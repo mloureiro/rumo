@@ -1,7 +1,9 @@
 {
   "marketplace": "claude-plugin",
-  "_comment": "Registry for rumo: one pnpm monorepo (API, CLI, browser client, server app, client app, Android wrapper, migration tool, shared contract and sealing packages, e2e). Personal repo, solo delivery. The models block records the model per role (Opus 5.5 for architect, QA, review and research; Sonnet 5.5 for dev and E2E).",
-  "repo": { "match": ["mloureiro/rumo(\\.git)?$"] },
+  "_comment": "Per-project Vera registry for rumo: one pnpm monorepo (API, CLI, browser client, server app, client app, Android wrapper, migration tool, shared contract and sealing packages, e2e) that replaces the agent-board fork, agent-board-client and agent-board-local-server. It carries the registry the rumo clone held by hand on 2026-11-30 (repo, delivery, models, checks, worktree, roles) and adds the design brief, pj-rumo:ui-design, to the roles that design, build or review UI, plus the designer role. The plugin has no domain skill yet: the product's rules live in the repository's AGENTS.md and its wiki. The pj-agent-board skills describe the old repositories and are not loaded here. The models block records the model per role (Opus 5.5 for architect, QA, review and research; Sonnet 5.5 for dev and E2E). No `branch` block: default feat/{id}/{desc}.",
+  "repo": {
+    "match": ["mloureiro/rumo(\\.git)?$"]
+  },
   "delivery": { "mode": "solo" },
   "models": {
     "architect": "claude-opus-5-5",
@@ -13,11 +15,18 @@
     "e2e": "claude-sonnet-5-5"
   },
   "checks": {
-    "static": { "format": "pnpm format:check", "lint": "pnpm lint", "typecheck": "pnpm typecheck" },
+    "static": {
+      "format": "pnpm format:check",
+      "lint": "pnpm lint",
+      "typecheck": "pnpm typecheck"
+    },
     "packageScoped": false,
     "unit": "pnpm test"
   },
-  "worktree": { "link": ["wiki"], "setup": ["pnpm install"] },
+  "worktree": {
+    "link": ["wiki"],
+    "setup": ["pnpm install"]
+  },
   "roles": {
     "architect": [
       "m:beads-workflow",
@@ -25,7 +34,9 @@
       "m:wiki-conventions",
       "topic-testing:test-design",
       "topic-review:security-audit",
-      "topic-typescript:typescript"
+      "topic-typescript:typescript",
+      "topic-ui-design:ui-design",
+      "pj-rumo:ui-design"
     ],
     "backend": [
       "m:beads-workflow",
@@ -46,7 +57,8 @@
       "topic-typescript:typescript",
       "topic-vitest:vitest",
       "topic-ui-design:ui-design",
-      "topic-ui-design:visual-qa"
+      "topic-ui-design:visual-qa",
+      "pj-rumo:ui-design"
     ],
     "e2e": [
       "m:beads-workflow",
@@ -54,7 +66,8 @@
       "m:wiki-conventions",
       "topic-testing:test-design",
       "topic-typescript:typescript",
-      "topic-ui-design:visual-qa"
+      "topic-ui-design:visual-qa",
+      "pj-rumo:ui-design"
     ],
     "qa": [
       "m:beads-workflow",
@@ -63,7 +76,18 @@
       "topic-testing:test-design",
       "topic-review:*",
       "topic-typescript:typescript",
-      "topic-vitest:vitest"
+      "topic-vitest:vitest",
+      "topic-ui-design:ui-design",
+      "topic-ui-design:visual-qa",
+      "pj-rumo:ui-design"
+    ],
+    "designer": [
+      "m:beads-workflow",
+      "m:wiki-conventions",
+      "topic-ui-design:ui-design",
+      "topic-ui-design:design-sources",
+      "topic-ui-design:visual-qa",
+      "pj-rumo:ui-design"
     ],
     "researcher": ["m:beads-workflow", "m:wiki-conventions"]
   }
