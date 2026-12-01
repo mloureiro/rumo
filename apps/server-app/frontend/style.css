@@ -1,61 +1,103 @@
 :root {
   color-scheme: light dark;
-  font:
-    13px -apple-system,
-    BlinkMacSystemFont,
-    'Helvetica Neue',
-    sans-serif;
+  font: var(--rumo-text-body) / var(--rumo-text-body-line) var(--rumo-font-sans);
 }
 
 body {
   margin: 0;
-  padding: 20px 24px;
+  padding: var(--rumo-space-4) var(--rumo-space-6);
+  background: var(--rumo-surface-page);
+  color: var(--rumo-text);
 }
 
 label {
   display: block;
-  margin-top: 12px;
+  margin-top: var(--rumo-space-3);
+  color: var(--rumo-text-strong);
   font-weight: 600;
 }
 
 .field {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 4px;
+  gap: var(--rumo-space-2);
+  margin-top: var(--rumo-space-1);
 }
 
 input {
   flex: 1;
   min-width: 0;
-  padding: 5px 8px;
+  padding: 5px var(--rumo-space-2);
+  border: 1px solid var(--rumo-border-strong);
+  border-radius: var(--rumo-radius-sm);
+  background: var(--rumo-surface-raised);
+  color: var(--rumo-text);
   font: inherit;
+}
+
+input::placeholder {
+  color: var(--rumo-text-muted);
+}
+
+button {
+  padding: 4px var(--rumo-space-3);
+  border: 1px solid var(--rumo-border-strong);
+  border-radius: var(--rumo-radius-sm);
+  background: var(--rumo-surface-raised);
+  color: var(--rumo-text-strong);
+  font: inherit;
+}
+
+button:hover:not(:disabled) {
+  background: var(--rumo-surface-sunken);
+}
+
+button[type='submit'] {
+  border-color: var(--rumo-accent);
+  background: var(--rumo-accent);
+  color: var(--rumo-text-on-accent);
+}
+
+button[type='submit']:hover:not(:disabled) {
+  border-color: var(--rumo-accent-hover);
+  background: var(--rumo-accent-hover);
+}
+
+button:disabled {
+  border-color: var(--rumo-border-subtle);
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text-muted);
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: var(--rumo-focus-ring-width) solid var(--rumo-focus-ring);
+  outline-offset: var(--rumo-focus-ring-offset);
 }
 
 .count {
   width: 96px;
-  color: GrayText;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-small);
   text-align: right;
 }
 
 #status {
   min-height: 2.6em;
-  margin: 14px 0 0;
+  margin: var(--rumo-space-3) 0 0;
 }
 
 .buttons {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 8px;
+  gap: var(--rumo-space-2);
+  margin-top: var(--rumo-space-2);
 }
 
 .code {
-  margin: 18px 0 8px;
-  font:
-    600 30px ui-monospace,
-    Menlo,
-    monospace;
+  margin: 18px 0 var(--rumo-space-2);
+  color: var(--rumo-text-strong);
+  font: 600 30px var(--rumo-font-mono);
   letter-spacing: 0.08em;
   text-align: center;
   user-select: all;
@@ -67,17 +109,19 @@ input {
 }
 
 .setup {
-  padding-bottom: 24px;
+  padding-bottom: var(--rumo-space-6);
 }
 
 .setup section {
-  padding-bottom: 12px;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  padding-bottom: var(--rumo-space-3);
+  border-bottom: 1px solid var(--rumo-border-subtle);
 }
 
 .setup h2 {
-  margin: 16px 0 6px;
-  font-size: 14px;
+  margin: var(--rumo-space-4) 0 6px;
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-title);
+  line-height: var(--rumo-text-title-line);
 }
 
 .setup p {
@@ -86,20 +130,29 @@ input {
 
 .command {
   margin: 6px 0;
-  padding: 6px 8px;
-  font:
-    12px ui-monospace,
-    Menlo,
-    monospace;
-  border-radius: 4px;
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  padding: 6px var(--rumo-space-2);
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-sm);
+  background: var(--rumo-surface-sunken);
+  font: var(--rumo-text-small) / var(--rumo-text-small-line) var(--rumo-font-mono);
   user-select: all;
   white-space: pre-wrap;
   word-break: break-all;
 }
 
+code {
+  font-family: var(--rumo-font-mono);
+}
+
 .hint {
-  color: GrayText;
+  color: var(--rumo-text-muted);
+}
+
+.warning {
+  padding: 6px var(--rumo-space-2);
+  border-radius: var(--rumo-radius-sm);
+  background: var(--rumo-warning-subtle);
+  color: var(--rumo-warning);
 }
 
 .state {
@@ -107,15 +160,13 @@ input {
 }
 
 .secret {
-  font:
-    600 14px ui-monospace,
-    Menlo,
-    monospace;
+  color: var(--rumo-text-strong);
+  font: 600 var(--rumo-text-title) var(--rumo-font-mono);
   user-select: all;
   word-break: break-all;
 }
 
 .secret-inline {
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: var(--rumo-font-mono);
   user-select: all;
 }
