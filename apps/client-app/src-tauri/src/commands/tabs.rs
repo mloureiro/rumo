@@ -124,10 +124,30 @@ pub async fn tab_navigate(
 }
 
 #[tauri::command]
-pub async fn tab_title(app: AppHandle, webview: Webview, title: String) -> Result<(), String> {
+pub async fn tab_title(
+    app: AppHandle,
+    webview: Webview,
+    title: String,
+    attention: bool,
+) -> Result<(), String> {
     let (server, tab) = windows::tab_of_label(webview.label()).ok_or_else(|| UNKNOWN.to_owned())?;
     let title = page_input::tab_title(&title).map_err(input)?;
-    dispatch(&app, server, move |tabs| tabs.title(tab, &title));
+    dispatch(&app, server, move |tabs| {
+        tabs.title(tab, &title, Some(attention))
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn tab_open(app: AppHandle, webview: Webview, kind: String) -> Result<(), String> {
+    let kind = page_input::tab_kind(&kind).map_err(input)?;
+    dispatch(&app, server_of(&webview)?, move |tabs| tabs.open_kind(kind));
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn tab_new_task(app: AppHandle, webview: Webview) -> Result<(), String> {
+    dispatch(&app, server_of(&webview)?, Tabs::new_task);
     Ok(())
 }
 

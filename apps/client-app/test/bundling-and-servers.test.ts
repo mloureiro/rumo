@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import 'fake-indexeddb/auto';
 import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, serverNamespace } from '@rumo/web';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { assembleFrontend } from '../scripts/assemble.js';
 import { createBridge } from '../src/bridge/bridge.js';
@@ -80,6 +80,7 @@ describe('bundling', () => {
     const added = (await filesUnder(outDir)).filter((name) => !(name in WEB_FILES));
     expect(added).toContain(path.join('_native', 'list.html'));
     expect(added).toContain(path.join('_native', 'tabbar.html'));
+    expect(added).toContain(path.join('_native', 'menu.html'));
     expect(added.every((name) => name.startsWith('_native'))).toBe(true);
     const page = await readFile(path.join(outDir, '_native', 'list.html'), 'utf8');
     expect(page).not.toMatch(/(?:src|href)="https?:/);
@@ -210,7 +211,7 @@ describe('bridge', () => {
     const own = ['list_add_server', 'list_remove_server', 'open_server', 'open_all_servers'];
     for (const command of own) expect(granted).not.toContain(permission(command));
 
-    for (const name of ['page', 'list', 'tabbar', 'tab']) {
+    for (const name of ['page', 'list', 'tabbar', 'tab', 'menu']) {
       const capability = await json('capabilities', `${name}.json`);
       expect(capability.windows, name).toBeUndefined();
       expect(capability.remote, name).toBeUndefined();
@@ -219,6 +220,7 @@ describe('bridge', () => {
     const list = await json('capabilities', 'list.json');
     expect(list.webviews).toEqual(['list']);
     expect(list.permissions).not.toContain(permission('server_fetch'));
+    expect(list.permissions).toContain(permission('list_unreachable'));
     const tab = await json('capabilities', 'tab.json');
     expect(tab.webviews).toEqual(['tab-*']);
     expect([...(tab.permissions as string[])].sort()).toEqual(
@@ -230,11 +232,52 @@ describe('bridge', () => {
     expect(tabbar.webviews).toEqual(['tabbar-*']);
     expect(tabbar.permissions).not.toContain(permission('server_fetch'));
     expect(tabbar.permissions).toContain(permission('tabbar_banner'));
+    expect(tabbar.permissions).toContain(permission('menu_open'));
+    for (const command of [
+      'tab_open',
+      'tab_new_task',
+      'menu_context',
+      'menu_ready',
+      'menu_close',
+    ]) {
+      expect(tabbar.permissions, command).not.toContain(permission(command));
+    }
     expect(tabbar.permissions).not.toContain(permission('page_heartbeat'));
     expect(tabbar.permissions).not.toContain(permission('tab_navigate'));
     expect(tabbar.permissions).not.toContain(permission('tab_focused'));
+    const menu = await json('capabilities', 'menu.json');
+    expect(menu.webviews).toEqual(['menu-*']);
+    expect([...(menu.permissions as string[])].sort()).toEqual(
+      [
+        ...[
+          'menu_context',
+          'menu_ready',
+          'menu_close',
+          'pane_focus',
+          'tab_open',
+          'tab_new_task',
+        ].map(permission),
+        'core:event:allow-listen',
+        'core:event:allow-unlisten',
+      ].sort(),
+    );
+    for (const command of [
+      'menu_open',
+      'tabs_snapshot',
+      'tab_select',
+      'tab_close',
+      'server_fetch',
+    ]) {
+      expect(menu.permissions, command).not.toContain(permission(command));
+    }
+    for (const name of ['page', 'tab']) {
+      const capability = await json('capabilities', `${name}.json`);
+      for (const command of ['menu_open', 'menu_context', 'menu_ready', 'menu_close']) {
+        expect(capability.permissions, `${name} ${command}`).not.toContain(permission(command));
+      }
+    }
     const everyGranted = new Set<string>();
-    for (const name of ['page', 'list', 'tabbar', 'tab']) {
+    for (const name of ['page', 'list', 'tabbar', 'tab', 'menu']) {
       const capability = await json('capabilities', `${name}.json`);
       for (const entry of capability.permissions as string[]) everyGranted.add(entry);
     }
@@ -407,7 +450,19 @@ async function mountPage(setup: ListSetup): Promise<{
   return { root, internals };
 }
 
+function viewport(narrow: boolean): void {
+  window.matchMedia = ((query: string) =>
+    ({
+      matches: narrow && query.includes('480px'),
+      media: query,
+    }) as MediaQueryList) as typeof window.matchMedia;
+}
+
 describe('server list page', () => {
+  beforeEach(() => {
+    viewport(false);
+    Element.prototype.scrollIntoView = vi.fn();
+  });
   afterEach(clearStorage);
 
   it("[client-app-003] an open failure shows the error with the server's name", async () => {
@@ -553,6 +608,44 @@ describe('server list page', () => {
     expect(alertsText(root)).not.toContain(BLANK_NAME_MESSAGE);
   });
 
+  it('the add form has no placeholders and a blank name focuses its field with the problem scrolled into view', async () => {
+    const { root } = await mountPage({ servers: [] });
+    const [name] = [...root.querySelectorAll('form input')] as HTMLInputElement[];
+    expect(name?.hasAttribute('placeholder')).toBe(false);
+    root.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    const problem = root.querySelector<HTMLElement>('#add-problem');
+    expect(document.activeElement).toBe(name);
+    expect(problem?.parentElement?.classList.contains('add')).toBe(true);
+    expect(name?.getAttribute('aria-describedby')).toBe('add-problem');
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+  });
+
+  it('below 480 px the add problem sits inside the field it is about', async () => {
+    viewport(true);
+    const { root } = await mountPage({
+      servers: [],
+      handlers: {
+        list_add_server: () => {
+          throw 'address insecure';
+        },
+      },
+    });
+    const [name, address] = [...root.querySelectorAll('form input')] as HTMLInputElement[];
+    const form = root.querySelector('form');
+    form?.dispatchEvent(new Event('submit', { cancelable: true }));
+    const problem = root.querySelector<HTMLElement>('#add-problem');
+    expect(problem?.parentElement).toBe(name?.closest('.name'));
+
+    (name as HTMLInputElement).value = 'Remote';
+    (address as HTMLInputElement).value = 'http://board.example.test';
+    form?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => {
+      expect(problem?.parentElement).toBe(address?.closest('.address'));
+    });
+    expect(document.activeElement).toBe(address);
+    expect(address?.getAttribute('aria-describedby')).toBe('add-problem');
+  });
+
   it('[client-app-005] renaming from the list sends the new name and refuses a blank one', async () => {
     const { root, internals } = await mountPage({ servers: [ALPHA] });
     press(root, 'Rename');
@@ -568,5 +661,142 @@ describe('server list page', () => {
     await vi.waitFor(() => {
       expect(argsOf(internals, 'rename_server')).toEqual([{ serverId: ALPHA.id, name: 'Gamma' }]);
     });
+  });
+});
+
+describe('server list rows and head', () => {
+  afterEach(clearStorage);
+
+  const buttonNames = (item: Element | null): string[] =>
+    [...(item?.querySelectorAll('button') ?? [])].map((control) => control.textContent ?? '');
+  const allServers = (root: ParentNode): HTMLElement | undefined =>
+    [...root.querySelectorAll<HTMLElement>('button')].find(
+      (control) => control.textContent === 'All servers',
+    );
+
+  it('heads the page Servers with the count and shows All servers only while a server is listed', async () => {
+    const filled = await mountPage({ servers: [ALPHA, BETA] });
+    expect(filled.root.querySelector('h1')?.textContent).toBe('Servers');
+    expect(filled.root.querySelector('.count')?.textContent).toBe('2');
+    expect(allServers(filled.root)?.hidden).toBe(false);
+
+    const none = await mountPage({ servers: [] });
+    expect(allServers(none.root)?.hidden).toBe(true);
+    expect(none.root.querySelector<HTMLElement>('.empty')?.hidden).toBe(false);
+    expect(none.root.querySelector<HTMLElement>('.empty')?.textContent).toContain('No servers yet');
+  });
+
+  it('orders the row buttons Remove, Rename, Open', async () => {
+    const { root } = await mountPage({ servers: [ALPHA] });
+    expect(buttonNames(root.querySelector('li'))).toEqual(['Remove', 'Rename', 'Open']);
+  });
+
+  it('offers Retry on a failed open and Retry opens the server again', async () => {
+    let attempts = 0;
+    const { root, internals } = await mountPage({
+      servers: [ALPHA],
+      handlers: {
+        open_server: () => {
+          attempts += 1;
+          if (attempts === 1) throw 'Alpha could not be opened: refused';
+        },
+      },
+    });
+    press(root, 'Open');
+    await vi.waitFor(() => {
+      expect(alertsText(root)).toContain('Alpha could not be opened');
+    });
+    press(root.querySelector('[role="alert"]') as HTMLElement, 'Retry');
+    await vi.waitFor(() => {
+      expect(argsOf(internals, 'open_server')).toHaveLength(2);
+    });
+    expect(alertsText(root)).toBe('');
+  });
+
+  it('shows the unreachable line for the servers list_unreachable returns and drops it after a good open', async () => {
+    let records: { serverId: string; at: number }[] = [
+      { serverId: ALPHA.id, at: Date.now() / 1000 - 90 },
+    ];
+    const { root } = await mountPage({
+      servers: [ALPHA, BETA],
+      handlers: {
+        list_unreachable: () => records,
+        open_server: () => {
+          records = [];
+        },
+      },
+    });
+    const [first, second] = [...root.querySelectorAll('li')];
+    expect(first?.querySelector('.state')?.textContent).toBe('Could not be reached, 1 min ago');
+    expect(second?.querySelector('.state')).toBeNull();
+
+    press(first as HTMLElement, 'Open');
+    await vi.waitFor(() => {
+      expect(root.querySelector('.state')).toBeNull();
+    });
+  });
+
+  it('reads Opening… and disables the row while the server opens', async () => {
+    let finish: () => void = () => undefined;
+    const { root } = await mountPage({
+      servers: [ALPHA],
+      handlers: {
+        open_server: () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      },
+    });
+    press(root, 'Open');
+    const item = root.querySelector('li');
+    expect(buttonNames(item)).toEqual(['Remove', 'Rename', 'Opening…']);
+    expect([...(item?.querySelectorAll('button') ?? [])].every((control) => control.disabled)).toBe(
+      true,
+    );
+
+    finish();
+    await vi.waitFor(() => {
+      expect(buttonNames(root.querySelector('li'))).toEqual(['Remove', 'Rename', 'Open']);
+    });
+    expect(
+      [...root.querySelectorAll('li button')].some((control) => control.hasAttribute('disabled')),
+    ).toBe(false);
+  });
+
+  it('puts the blank-name and add errors under their field as its description', async () => {
+    const { root } = await mountPage({
+      servers: [ALPHA],
+      handlers: {
+        list_add_server: () => {
+          throw 'address insecure';
+        },
+      },
+    });
+    const describedBy = (input: Element): string | undefined => {
+      const id = input.getAttribute('aria-describedby');
+      return (id !== null ? document.getElementById(id)?.textContent : undefined) ?? undefined;
+    };
+    const [name, address] = [...root.querySelectorAll<HTMLInputElement>('form.add input')];
+    const submit = (form: Element | null): void => {
+      form?.dispatchEvent(new Event('submit', { cancelable: true }));
+    };
+
+    submit(root.querySelector('form.add'));
+    expect(describedBy(name as HTMLInputElement)).toBe(BLANK_NAME_MESSAGE);
+    expect(address?.hasAttribute('aria-describedby')).toBe(false);
+
+    (name as HTMLInputElement).value = 'Remote';
+    (address as HTMLInputElement).value = 'http://board.example.test';
+    submit(root.querySelector('form.add'));
+    await vi.waitFor(() => {
+      expect(describedBy(address as HTMLInputElement)).toBe(ADDRESS_PROBLEM_MESSAGES.insecure);
+    });
+    expect(name?.hasAttribute('aria-describedby')).toBe(false);
+
+    press(root, 'Rename');
+    const rename = root.querySelector('form.inline input') as HTMLInputElement;
+    rename.value = '';
+    submit(root.querySelector('form.inline'));
+    expect(describedBy(rename)).toBe(BLANK_NAME_MESSAGE);
   });
 });

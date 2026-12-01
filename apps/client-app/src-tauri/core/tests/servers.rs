@@ -12,7 +12,7 @@ use rumo_client_core::opening::{
     LaunchWindow, Opening, WindowAction, launch_plan, plan_open, window_error,
 };
 use rumo_client_core::orphans::{orphans, sweep, tab_file_name};
-use rumo_client_core::ports::{FileStore, PortError};
+use rumo_client_core::ports::{ConfirmRequest, FileStore, PortError};
 use rumo_client_core::removal::{Effect, RETRY_DELAYS, Removal};
 use rumo_client_core::servers::{ASIDE_FILE, SERVERS_FILE, ServerError, Servers};
 use rumo_client_core::tokens::{key_service, token_service};
@@ -582,5 +582,33 @@ fn client_app_008_a_partly_readable_servers_file_keeps_every_store() {
     assert_eq!(
         std::fs::read(directory.path().join(ASIDE_FILE)).unwrap(),
         document.as_bytes()
+    );
+}
+
+#[test]
+fn client_app_002_the_confirmations_name_their_action_and_mark_only_removal_destructive() {
+    let harness = harness([], servers_file(&[ALPHA]), false);
+    let scope = scope_of(FIRST_ID);
+    harness
+        .bridge
+        .page_add_server(&scope, "Gamma", "https://gamma.example.test")
+        .unwrap();
+    harness.bridge.page_remove_server(&scope, FIRST_ID).unwrap();
+    assert_eq!(
+        harness.confirm.asked(),
+        vec![
+            ConfirmRequest {
+                message: "Add the server \"Gamma\" at https://gamma.example.test/?".to_owned(),
+                detail: None,
+                confirm_label: "Add".to_owned(),
+                destructive: false,
+            },
+            ConfirmRequest {
+                message: "Remove the server \"Alpha\"?".to_owned(),
+                detail: Some("Its window closes and its stored data is deleted.".to_owned()),
+                confirm_label: "Remove".to_owned(),
+                destructive: true,
+            },
+        ]
     );
 }

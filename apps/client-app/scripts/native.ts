@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { InlineConfig } from 'vite';
 
-export const NATIVE_PAGES = ['list', 'tabbar'] as const;
+export const NATIVE_PAGES = ['list', 'tabbar', 'menu'] as const;
 export const NATIVE_BASE = '/_native/';
 
 const NATIVE_SOURCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/native');

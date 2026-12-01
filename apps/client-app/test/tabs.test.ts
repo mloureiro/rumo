@@ -1,16 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installRouting } from '../src/bridge/routing.js';
-import type { LayoutView, PaneView, TabbarBackend } from '../src/native/tabbar/backend.js';
+import type {
+  LayoutView,
+  MenuChange,
+  PageKind,
+  PaneView,
+  TabbarBackend,
+  TabView,
+} from '../src/native/tabbar/backend.js';
 import { mountTabbar } from '../src/native/tabbar/page.js';
+
+const tab = (id: number, label: string, kind: PageKind, attention = false): TabView => ({
+  id,
+  label,
+  home: kind === 'board',
+  kind,
+  attention,
+});
 
 const TABS: PaneView = {
   selected: 0,
   tabs: [
-    { id: 0, label: 'Board', home: true },
-    { id: 1, label: 'Backlog', home: false },
-    { id: 2, label: 'Fix the login redirect', home: false },
-    { id: 3, label: 'Schedules', home: false },
+    tab(0, 'Board', 'board'),
+    tab(1, 'Backlog', 'backlog'),
+    tab(2, 'Fix the login redirect', 'task'),
+    tab(3, 'Schedules', 'schedules'),
   ],
 };
 
@@ -18,23 +33,30 @@ interface Fake {
   readonly backend: TabbarBackend;
   readonly calls: string[];
   push(view: PaneView | LayoutView): void;
+  menuChanged(change: MenuChange): void;
 }
 
 const layoutOf = (view: PaneView | LayoutView): LayoutView =>
-  'panes' in view ? view : { panes: [view], focused: 0, split: [] };
+  'panes' in view ? view : { panes: [view], focused: 0, split: [], full: false };
 
 function fakeBackend(initial: PaneView | LayoutView = TABS): Fake {
   const calls: string[] = [];
   let handler: ((view: LayoutView) => void) | undefined;
+  let menuHandler: ((change: MenuChange) => void) | undefined;
   return {
     calls,
     push: (view) => handler?.(layoutOf(view)),
+    menuChanged: (change) => menuHandler?.(change),
     backend: {
       snapshot: async () => layoutOf(initial),
       select: async (tab) => void calls.push(`select ${tab}`),
       close: async (tab) => void calls.push(`close ${tab}`),
       cycle: async (direction) => void calls.push(`cycle ${direction}`),
       split: async () => void calls.push('split'),
+      openMenu: async ({ pane, left, bottom }) => void calls.push(`menu ${pane} ${left} ${bottom}`),
+      onMenuChanged: async (next) => {
+        menuHandler = next;
+      },
       move: async (tab, pane) => void calls.push(`move ${tab} ${pane}`),
       closePane: async (pane) => void calls.push(`close pane ${pane}`),
       focusPane: async (pane) => void calls.push(`focus pane ${pane}`),
@@ -136,11 +158,7 @@ describe('tab bar keyboard', () => {
 describe('tab bar layout', () => {
   const MANY: PaneView = {
     selected: 7,
-    tabs: Array.from({ length: 9 }, (_, id) => ({
-      id,
-      label: `Tab ${id}`,
-      home: id === 0,
-    })),
+    tabs: Array.from({ length: 9 }, (_, id) => tab(id, `Tab ${id}`, id === 0 ? 'board' : 'task')),
   };
 
   function lay(scroller: HTMLElement): void {
@@ -200,6 +218,19 @@ describe('tab bar layout', () => {
     fake.push({ ...MANY, selected: 1 });
     expect(scroller.scrollLeft).toBe(100 - 24);
   });
+
+  it('aligns the start of a selected tab wider than the scroller so its leading mark stays visible', async () => {
+    const fake = fakeBackend(TABS);
+    await mountTabbar(root, fake.backend);
+    const scroller = root.querySelector<HTMLElement>('.scroller');
+    if (!scroller) throw new Error('no scroller');
+    lay(scroller);
+    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 120 });
+    width.mockReturnValue(200);
+
+    fake.push(MANY);
+    expect(scroller.scrollLeft).toBe(700 - 24);
+  });
 });
 
 describe('tab bar mouse and cycling', () => {
@@ -249,6 +280,7 @@ describe('tab routing from the page', () => {
     report.mockResolvedValue(undefined);
     window.history.replaceState(null, '', '/');
     document.title = '';
+    document.documentElement.removeAttribute('data-rumo-attention');
   });
 
   afterEach(() => {
@@ -292,15 +324,36 @@ describe('tab routing from the page', () => {
       report.mock.calls.filter(([command]) => command === 'tab_title').map(([, args]) => args);
 
     document.title = 'Fix login · Rumo';
-    await vi.waitFor(() => expect(titles()).toEqual([{ title: 'Fix login' }]));
+    await vi.waitFor(() => expect(titles()).toEqual([{ title: 'Fix login', attention: false }]));
 
     document.title = 'Rumo';
     await vi.waitFor(() => expect(titles()).toHaveLength(2));
-    expect(titles()[1]).toEqual({ title: 'Rumo' });
+    expect(titles()[1]).toEqual({ title: 'Rumo', attention: false });
 
     document.title = 'Rumo';
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(titles()).toHaveLength(2);
+  });
+
+  it('reports the needs-me attribute with the title and keeps it across a title change', async () => {
+    stop = installRouting({ target: window, label: 'tab-6ba7-2', report });
+    const titles = (): unknown[] =>
+      report.mock.calls.filter(([command]) => command === 'tab_title').map(([, args]) => args);
+
+    document.title = 'Fix login · Rumo';
+    await vi.waitFor(() => expect(titles()).toHaveLength(1));
+
+    document.documentElement.setAttribute('data-rumo-attention', 'needs-me');
+    await vi.waitFor(() => expect(titles()).toHaveLength(2));
+    expect(titles()[1]).toEqual({ title: 'Fix login', attention: true });
+
+    document.title = 'Other · Rumo';
+    await vi.waitFor(() => expect(titles()).toHaveLength(3));
+    expect(titles()[2]).toEqual({ title: 'Other', attention: true });
+
+    document.documentElement.removeAttribute('data-rumo-attention');
+    await vi.waitFor(() => expect(titles()).toHaveLength(4));
+    expect(titles()[3]).toEqual({ title: 'Other', attention: false });
   });
 });
 
@@ -309,22 +362,17 @@ describe('split view', () => {
     panes: [
       {
         selected: 1,
-        tabs: [
-          { id: 0, label: 'Board', home: true },
-          { id: 1, label: 'Backlog', home: false },
-        ],
+        tabs: [tab(0, 'Board', 'board'), tab(1, 'Backlog', 'backlog')],
       },
       {
         selected: 3,
-        tabs: [
-          { id: 2, label: 'Closed', home: false },
-          { id: 3, label: 'Fix the login redirect', home: false },
-        ],
+        tabs: [tab(2, 'Closed', 'closed'), tab(3, 'Fix the login redirect', 'task')],
       },
-      { selected: 4, tabs: [{ id: 4, label: 'Settings', home: false }] },
+      { selected: 4, tabs: [tab(4, 'Settings', 'settings')] },
     ],
     focused: 1,
     split: [0.3, 0.6],
+    full: false,
   };
 
   const panes = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.pane')];
@@ -454,7 +502,7 @@ describe('split view', () => {
 
   it('[client-app-029] a window with one pane shows no divider and the pane list shrinks when a pane closes', async () => {
     const fake = await mounted(SPLIT);
-    fake.push({ panes: [SPLIT.panes[0] as PaneView], focused: 0, split: [] });
+    fake.push({ panes: [SPLIT.panes[0] as PaneView], focused: 0, split: [], full: false });
     expect(panes()).toHaveLength(1);
     expect(dividers()).toHaveLength(0);
     expect(panes()[0]?.getAttribute('aria-label')).toBe('Tabs');
@@ -474,5 +522,126 @@ describe('tab focus report', () => {
     window.dispatchEvent(new Event('focus'));
     const focused = report.mock.calls.filter(([command]) => command === 'tab_focused');
     expect(focused).toEqual([['tab_focused', {}]]);
+  });
+});
+
+describe('tab bar marks and icons', () => {
+  const ICONS: PaneView = {
+    selected: 0,
+    tabs: [
+      tab(0, 'Board', 'board'),
+      tab(1, 'Backlog', 'backlog'),
+      tab(2, 'Closed', 'closed'),
+      tab(3, 'Schedules', 'schedules'),
+      tab(4, 'Settings', 'settings'),
+      tab(5, 'Fix the login redirect', 'task', true),
+      tab(6, 'Write the docs', 'task'),
+    ],
+  };
+
+  const iconOf = (id: number): string | undefined =>
+    [...(selectButton(id).querySelector('i')?.classList ?? [])].find(
+      (name) => name.startsWith('ph-') && name !== 'ph-bold' && name !== 'ph-fill',
+    );
+
+  it('each page tab leads with its kind icon and Board is icon only', async () => {
+    await mounted(ICONS);
+    expect([1, 2, 3, 4].map(iconOf)).toEqual(['ph-tray', 'ph-archive', 'ph-repeat', 'ph-gear-six']);
+    expect(selectButton(0).getAttribute('aria-label')).toBe('Board');
+    expect(selectButton(0).querySelector('.ph-kanban')).not.toBeNull();
+    expect(selectButton(0).querySelector('.ph-fill')).not.toBeNull();
+    expect(root.querySelector('[data-home] .tab-close')).toBeNull();
+    expect(selectButton(0).textContent).toBe('');
+  });
+
+  it('Board uses the bold icon while another tab is selected', async () => {
+    await mounted({ ...ICONS, selected: 1 });
+    expect(selectButton(0).querySelector('.ph-fill')).toBeNull();
+    expect(selectButton(0).querySelector('.ph-bold.ph-kanban')).not.toBeNull();
+  });
+
+  it('only a task that needs the owner carries the Needs you mark', async () => {
+    const fake = await mounted(ICONS);
+    const marks = (): string[] =>
+      [...root.querySelectorAll('[aria-label="Needs you"]')].map(
+        (mark) => mark.closest<HTMLElement>('.tab')?.dataset.id ?? '',
+      );
+    expect(marks()).toEqual(['5']);
+    expect(root.querySelector('[aria-label="Needs you"]')?.getAttribute('role')).toBe('img');
+
+    fake.push({
+      ...ICONS,
+      tabs: ICONS.tabs.map((entry) => ({ ...entry, attention: false })),
+    });
+    expect(marks()).toEqual([]);
+  });
+
+  it('Split is icon only, named Split in every pane, and splits from its own pane', async () => {
+    const { calls } = await mounted({
+      panes: [ICONS, { selected: 9, tabs: [tab(9, 'Other', 'task')] }],
+      focused: 0,
+      split: [0.5],
+      full: false,
+    });
+    const splits = [...root.querySelectorAll<HTMLElement>('.pane-split')];
+    expect(splits.map((split) => split.getAttribute('aria-label'))).toEqual(['Split', 'Split']);
+    expect(splits.map((split) => split.title)).toEqual(['Split', 'Split']);
+    expect(splits.map((split) => split.textContent)).toEqual(['', '']);
+    splits[1]?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toEqual(['focus pane 1', 'split']);
+  });
+});
+
+describe('tab bar open menu', () => {
+  const add = (pane = 0): HTMLButtonElement => {
+    const found = root.querySelectorAll<HTMLButtonElement>('.tab-add')[pane];
+    if (!found) throw new Error('no add button');
+    return found;
+  };
+
+  it('the add button sits after the tabs and is named for what it opens', async () => {
+    await mounted();
+    const button = add();
+    expect(button.getAttribute('aria-label')).toBe('Open a page or a new task');
+    expect(button.title).toBe('Open');
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    expect(button.previousElementSibling?.classList.contains('scroller')).toBe(true);
+    expect(button.parentElement?.querySelector(':scope > .pane-actions')).not.toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('clicking the add button of a pane asks the shell for a menu under it', async () => {
+    const { calls } = await mounted({
+      panes: [
+        { selected: 0, tabs: [tab(0, 'Board', 'board')] },
+        { selected: 8, tabs: [tab(8, 'Other', 'task')] },
+      ],
+      focused: 0,
+      split: [0.5],
+      full: false,
+    });
+    const box = { left: 412, bottom: 30 } as DOMRect;
+    vi.spyOn(add(1), 'getBoundingClientRect').mockReturnValue(box);
+    add(1).click();
+    expect(calls).toEqual(['menu 1 412 30']);
+  });
+
+  it('the add button reports the menu as expanded only while it is open', async () => {
+    const fake = await mounted();
+    fake.menuChanged({ pane: 0, open: true, restoreFocus: false });
+    expect(add().getAttribute('aria-expanded')).toBe('true');
+    fake.menuChanged({ pane: 0, open: false, restoreFocus: false });
+    expect(add().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('returns focus to the add button of the pane only when the shell asks', async () => {
+    const fake = await mounted();
+    selectButton(0).focus();
+    fake.menuChanged({ pane: 0, open: false, restoreFocus: false });
+    expect(document.activeElement).toBe(selectButton(0));
+    fake.menuChanged({ pane: 0, open: false, restoreFocus: true });
+    expect(document.activeElement).toBe(add());
   });
 });

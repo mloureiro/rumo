@@ -87,7 +87,7 @@ async fn client_app_036_no_store_holds_decrypted_content_after_a_journey() {
 
     let mut tabs = Tabs::new();
     tabs.open("/tasks/t-1");
-    tabs.title(1, &format!("{TITLE} · Rumo"));
+    tabs.title(1, &format!("{TITLE} · Rumo"), None);
     tab_file::write(&tab_files, server, &tabs).unwrap();
     let mut logged: Vec<String> = LogEvent::ALL
         .iter()

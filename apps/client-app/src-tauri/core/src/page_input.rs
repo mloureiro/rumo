@@ -1,4 +1,6 @@
 use crate::ids::ServerId;
+use crate::menu::CloseReason;
+use crate::tabs::OpenableKind;
 use url::Url;
 
 pub const TITLE_MAX_CHARS: usize = 200;
@@ -21,6 +23,8 @@ pub enum InputError {
     TabTitle,
     TabIntent,
     TabDirection,
+    TabKind,
+    MenuReason,
     TooManyHeaders,
     BodyTooLarge,
     SignIn,
@@ -37,6 +41,8 @@ impl InputError {
             Self::TabTitle => "refused tab title",
             Self::TabIntent => "refused tab intent",
             Self::TabDirection => "refused tab direction",
+            Self::TabKind => "refused tab kind",
+            Self::MenuReason => "refused menu close reason",
             Self::TooManyHeaders => "too many headers",
             Self::BodyTooLarge => "request body too large",
             Self::SignIn => "refused sign-in input",
@@ -134,6 +140,26 @@ pub fn tab_direction(text: &str) -> Result<bool, InputError> {
         "next" => Ok(true),
         "previous" => Ok(false),
         _ => Err(InputError::TabDirection),
+    }
+}
+
+pub fn tab_kind(text: &str) -> Result<OpenableKind, InputError> {
+    match text {
+        "backlog" => Ok(OpenableKind::Backlog),
+        "schedules" => Ok(OpenableKind::Schedules),
+        "closed" => Ok(OpenableKind::Closed),
+        "settings" => Ok(OpenableKind::Settings),
+        _ => Err(InputError::TabKind),
+    }
+}
+
+pub fn menu_close_reason(text: &str) -> Result<CloseReason, InputError> {
+    match text {
+        "choice" => Ok(CloseReason::Choice),
+        "escape" => Ok(CloseReason::Escape),
+        "dismiss" => Ok(CloseReason::Dismiss),
+        "layout" => Ok(CloseReason::Layout),
+        _ => Err(InputError::MenuReason),
     }
 }
 

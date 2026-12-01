@@ -1,10 +1,11 @@
 use crate::clock::SystemClock;
-use crate::commands::{list, page, tabs, watch};
+use crate::commands::{add_menu, list, page, tabs, watch};
 use crate::confirm::NativeConfirm;
 use crate::fetches::Fetches;
 use crate::keychain::{Background, Keychain};
+use crate::menus::MenuSlots;
 use crate::removals::Removals;
-use crate::state::{AppState, CONTRACT};
+use crate::state::{AppState, CONTRACT, OpenFailures};
 use crate::tab_registry::{TabQueue, TabRegistry};
 use crate::{alerts, handover, menu, windows};
 use rumo_client_core::bridge::Bridge;
@@ -16,7 +17,7 @@ use rumo_client_core::keybindings;
 use rumo_client_core::opening::{LaunchWindow, launch_plan};
 use rumo_client_core::orphans::sweep;
 use rumo_client_core::servers::Servers;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use tauri::{App, AppHandle, Manager, RunEvent};
 
 const TAB_FILES_DIRECTORY: &str = "tab-files";
@@ -45,7 +46,7 @@ fn build_state(app: &App) -> Result<AppState, Box<dyn std::error::Error>> {
         tab_files: Arc::new(DirStore::new(data.join(TAB_FILES_DIRECTORY))),
         fetches: Fetches::default(),
         removals: Removals::default(),
-        open_failures: Mutex::new(Vec::new()),
+        open_failures: OpenFailures::default(),
     })
 }
 
@@ -82,6 +83,7 @@ pub fn run() {
         .manage(EarlyLinks::holding())
         .manage(TabRegistry::default())
         .manage(TabQueue::start())
+        .manage(MenuSlots::default())
         .invoke_handler(tauri::generate_handler![
             page::server_fetch,
             page::server_fetch_cancel,
@@ -102,6 +104,7 @@ pub fn run() {
             list::retry_store_deletion,
             list::take_open_failures,
             list::list_is_complete,
+            list::list_unreachable,
             tabs::tabs_snapshot,
             tabs::tab_select,
             tabs::tab_close,
@@ -114,6 +117,12 @@ pub fn run() {
             tabs::tab_focused,
             tabs::tab_navigate,
             tabs::tab_title,
+            tabs::tab_open,
+            tabs::tab_new_task,
+            add_menu::menu_open,
+            add_menu::menu_context,
+            add_menu::menu_ready,
+            add_menu::menu_close,
             watch::page_heartbeat,
             watch::tabbar_banner,
         ])

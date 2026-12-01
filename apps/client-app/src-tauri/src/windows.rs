@@ -1,7 +1,7 @@
-use crate::server_tabs;
 use crate::state::AppState;
 use crate::tab_registry::TabRegistry;
 use crate::{alerts, links, webkit};
+use crate::{menus, server_tabs};
 use rumo_client_core::bridge::Scope;
 use rumo_client_core::ids::ServerId;
 use rumo_client_core::layout;
@@ -25,6 +25,7 @@ const TABBAR_PAGE: &str = "_native/tabbar.html";
 const APP_ORIGIN: &str = "tauri://localhost";
 const TAB_PREFIX: &str = "tab-";
 pub const TABBAR_PREFIX: &str = "tabbar-";
+const MENU_PREFIX: &str = "menu-";
 pub const BRIDGE_SCRIPT: &str = include_str!("../../dist-bridge/bridge.js");
 
 pub fn server_window_label(server: ServerId) -> String {
@@ -43,13 +44,23 @@ pub fn server_of_bar_label(label: &str) -> Option<ServerId> {
     ServerId::parse(label.strip_prefix(TABBAR_PREFIX)?).ok()
 }
 
+pub fn menu_label(server: ServerId) -> String {
+    format!("{MENU_PREFIX}{server}")
+}
+
+pub fn server_of_menu_label(label: &str) -> Option<ServerId> {
+    ServerId::parse(label.strip_prefix(MENU_PREFIX)?).ok()
+}
+
 pub fn tab_of_label(label: &str) -> Option<(ServerId, TabId)> {
     let (server, number) = label.strip_prefix(TAB_PREFIX)?.rsplit_once('-')?;
     Some((ServerId::parse(server).ok()?, number.parse().ok()?))
 }
 
 pub fn server_of_label(label: &str) -> Option<ServerId> {
-    server_of_bar_label(label).or_else(|| tab_of_label(label).map(|(server, _)| server))
+    server_of_bar_label(label)
+        .or_else(|| server_of_menu_label(label))
+        .or_else(|| tab_of_label(label).map(|(server, _)| server))
 }
 
 pub fn server_of_window_label(label: &str) -> Option<ServerId> {
@@ -174,6 +185,7 @@ pub fn create_server_window(app: &AppHandle, entry: &ServerEntry) -> tauri::Resu
         WindowEvent::Destroyed => {
             handle.state::<TabRegistry>().remove(server);
             alerts::forget(&handle, server);
+            menus::forget(&handle, server);
             reload_all_servers(&handle);
         }
         _ => {}
@@ -214,11 +226,14 @@ mod tests {
         assert_eq!(server_of_bar_label(&tabbar_label(server)), Some(server));
         assert_eq!(server_of_label(&tabbar_label(server)), Some(server));
         assert_eq!(server_of_label(&tab_label(server, 0)), Some(server));
+        assert_eq!(server_of_label(&menu_label(server)), Some(server));
+        assert_eq!(server_of_bar_label(&menu_label(server)), None);
         for label in [
             "list",
             "all-servers",
             "tab-nope-1",
             "tabbar-nope",
+            "menu-nope",
             &format!("tab-{ID}-x"),
             &format!("tab-{ID}"),
             &format!("server-{ID}"),

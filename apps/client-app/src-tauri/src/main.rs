@@ -8,6 +8,7 @@ mod handover;
 mod keychain;
 mod links;
 mod menu;
+mod menus;
 mod notifications;
 mod removals;
 mod server_tabs;

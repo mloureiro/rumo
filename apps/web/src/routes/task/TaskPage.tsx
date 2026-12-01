@@ -6,6 +6,7 @@ import { LinkRulesProvider, Markdown, usePageTitle } from '../../components/inde
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { useNow } from '../board/clock.js';
 import { ActionPanel } from './ActionPanel.js';
+import { useNeedsMeAttention } from './attention.js';
 import { ContextBar } from './ContextBar.js';
 import { CONTEXT_FEATURE } from '../board/context-model.js';
 import { canEditPrompt, canFork, polishState, type PolishRewrite } from './action-model.js';
@@ -37,6 +38,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     null,
   );
   usePageTitle(view?.title ?? 'Task');
+  useNeedsMeAttention(view?.task.status);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {

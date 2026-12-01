@@ -1,31 +1,23 @@
-import { h } from '../shared/dom.js';
-import type { LayoutView, PaneView, TabView, TabbarBackend } from './backend.js';
+import { h, icon } from '../shared/dom.js';
+import type { LayoutView, PageKind, PaneView, TabView, TabbarBackend } from './backend.js';
 
 export const FADE_PX = 24;
 export const NUDGE = 0.02;
-const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
-const HOME_ICON_PATH = 'M2 7.5 8 2l6 5.5V14H10V9.5H6V14H2z';
+const PAGE_GLYPHS: Partial<Record<PageKind, string>> = {
+  backlog: 'tray',
+  closed: 'archive',
+  schedules: 'repeat',
+  settings: 'gear-six',
+};
 const EDITABLE = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 
 interface PaneBar {
   readonly element: HTMLElement;
   readonly homeSlot: HTMLElement;
   readonly scroller: HTMLElement;
+  readonly add: HTMLButtonElement;
   readonly actions: HTMLElement;
   selected: number | undefined;
-}
-
-function homeIcon(): SVGSVGElement {
-  const icon = document.createElementNS(SVG_NAMESPACE, 'svg');
-  icon.setAttribute('viewBox', '0 0 16 16');
-  icon.setAttribute('width', '16');
-  icon.setAttribute('height', '16');
-  icon.setAttribute('aria-hidden', 'true');
-  const shape = document.createElementNS(SVG_NAMESPACE, 'path');
-  shape.setAttribute('d', HOME_ICON_PATH);
-  shape.setAttribute('fill', 'currentColor');
-  icon.append(shape);
-  return icon;
 }
 
 function isTyping(target: EventTarget | null): boolean {
@@ -39,12 +31,21 @@ function edges(split: readonly number[]): number[] {
 export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Promise<void> {
   const bar = h('div', { class: 'bar' });
   const banner = h('div', { class: 'banner', role: 'status', hidden: '' });
-  root.replaceChildren(h('div', { class: 'strip' }, bar, banner));
+  const strip = h('div', { class: 'strip' }, bar);
+  root.replaceChildren(strip);
 
   function showBanner(text: string | null): void {
-    banner.textContent = text ?? '';
+    banner.replaceChildren(
+      ...(text === null
+        ? []
+        : [icon('warning-circle', { weight: 'fill' }), h('span', { class: 'banner-text' }, text)]),
+    );
     banner.title = text ?? '';
     banner.hidden = text === null;
+    for (const paneBar of paneBars) {
+      revealSelected(paneBar.scroller);
+      updateClip(paneBar.scroller);
+    }
   }
 
   const fail = (action: string) => (): void => {
@@ -67,7 +68,7 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
 
   const paneBars: PaneBar[] = [];
   const dividers: HTMLElement[] = [];
-  let current: LayoutView = { panes: [], focused: 0, split: [] };
+  let current: LayoutView = { panes: [], focused: 0, split: [], full: false };
   let dragged: number | undefined;
 
   function updateClip(scroller: HTMLElement): void {
@@ -81,7 +82,9 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
     if (!tab) return;
     const left = tab.offsetLeft;
     const right = left + tab.offsetWidth;
-    if (left - FADE_PX < scroller.scrollLeft) {
+    if (tab.offsetWidth + 2 * FADE_PX > scroller.clientWidth) {
+      scroller.scrollLeft = Math.max(0, left - FADE_PX);
+    } else if (left - FADE_PX < scroller.scrollLeft) {
       scroller.scrollLeft = Math.max(0, left - FADE_PX);
     } else if (right + FADE_PX > scroller.scrollLeft + scroller.clientWidth) {
       scroller.scrollLeft = right + FADE_PX - scroller.clientWidth;
@@ -94,6 +97,7 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
     if (isSelected) wrapper.dataset.selected = '';
 
     const label = tab.home ? 'Board' : tab.label;
+    const glyph = PAGE_GLYPHS[tab.kind];
     const choose = h('button', {
       type: 'button',
       class: 'tab-select',
@@ -104,8 +108,15 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
     });
     if (tab.home) {
       choose.setAttribute('aria-label', label);
-      choose.append(homeIcon());
+      choose.append(icon('kanban', { weight: isSelected ? 'fill' : 'bold' }));
     } else {
+      if (tab.attention) {
+        choose.append(
+          icon('warning-circle', { weight: 'fill', name: 'Needs you', extra: 'attention' }),
+        );
+      } else if (glyph !== undefined) {
+        choose.append(icon(glyph));
+      }
       choose.append(h('span', { class: 'tab-label' }, label));
     }
     choose.addEventListener('click', () => select(tab.id));
@@ -120,7 +131,7 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
           tabindex: '-1',
           'aria-label': `Close ${label}`,
         },
-        '×',
+        icon('x'),
       );
       dismiss.addEventListener('click', () => close(tab.id));
       wrapper.append(dismiss);
@@ -147,12 +158,29 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
   function createPaneBar(index: number): PaneBar {
     const homeSlot = h('div', { class: 'home-slot' });
     const scroller = h('div', { class: 'scroller' });
+    const add = h(
+      'button',
+      {
+        type: 'button',
+        class: 'pane-action tab-add',
+        'aria-label': 'Open a page or a new task',
+        'aria-haspopup': 'menu',
+        'aria-expanded': 'false',
+        title: 'Open',
+      },
+      icon('plus'),
+    );
+    add.addEventListener('click', () => {
+      const { left, bottom } = add.getBoundingClientRect();
+      void backend.openMenu({ pane: index, left, bottom }).catch(fail('open menu'));
+    });
     const actions = h('div', { class: 'pane-actions' });
     const element = h(
       'div',
       { class: 'pane', role: 'tablist', 'data-pane': String(index) },
       homeSlot,
       scroller,
+      add,
       actions,
     );
     scroller.addEventListener('scroll', () => updateClip(scroller));
@@ -180,19 +208,19 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
       const owner = current.panes.findIndex((pane) => pane.tabs.some((entry) => entry.id === tab));
       if (owner !== index) void backend.move(tab, index).catch(fail('move'));
     });
-    return { element, homeSlot, scroller, actions, selected: undefined };
+    return { element, homeSlot, scroller, add, actions, selected: undefined };
   }
 
-  function buildActions(index: number, count: number): HTMLElement[] {
+  function buildActions(index: number): HTMLElement[] {
     const split = h(
       'button',
       {
         type: 'button',
         class: 'pane-action pane-split',
-        'aria-label': count > 1 ? `Split pane ${index + 1}` : 'Split tab',
-        title: 'Split tab into a new pane',
+        'aria-label': 'Split',
+        title: 'Split',
       },
-      '◫',
+      icon('square-split-horizontal'),
     );
     split.addEventListener('click', () => splitFrom(index));
     if (index === 0) return [split];
@@ -204,7 +232,7 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
         'aria-label': `Close pane ${index + 1}`,
         title: 'Close pane, moving its tabs left',
       },
-      '×',
+      icon('x'),
     );
     shut.addEventListener('click', () => closePane(index));
     return [split, shut];
@@ -258,6 +286,7 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
     const count = view.panes.length;
     const bounds = edges(view.split);
     bar.toggleAttribute('data-split', count > 1);
+    strip.toggleAttribute('data-split', count > 1);
 
     while (paneBars.length > count) paneBars.pop()?.element.remove();
     while (paneBars.length < count) {
@@ -286,7 +315,8 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
       const built = pane.tabs.map((tab) => buildTab(tab, tab.id === pane.selected));
       paneBar.homeSlot.replaceChildren(...built.filter((element) => 'home' in element.dataset));
       paneBar.scroller.replaceChildren(...built.filter((element) => !('home' in element.dataset)));
-      paneBar.actions.replaceChildren(...buildActions(index, count));
+      paneBar.actions.replaceChildren(...buildActions(index));
+      if (index === count - 1) paneBar.element.insertBefore(banner, paneBar.actions);
       if (changed) revealSelected(paneBar.scroller);
       updateClip(paneBar.scroller);
     });
@@ -357,6 +387,13 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
       revealSelected(paneBar.scroller);
       updateClip(paneBar.scroller);
     }
+  });
+
+  await backend.onMenuChanged(({ pane, open, restoreFocus }) => {
+    const add = paneBars[pane]?.add;
+    if (!add) return;
+    add.setAttribute('aria-expanded', String(open));
+    if (!open && restoreFocus) add.focus();
   });
 
   let live = false;
