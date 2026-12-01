@@ -9,7 +9,7 @@ const PAGES = ['setup.html', 'connect.html', 'pair.html'];
 const read = (path: string): string => readFileSync(path, 'utf8');
 const stylesheet = read(join(frontend, 'style.css'));
 
-describe('server app windows', () => {
+describe('[server-app-092] server app windows', () => {
   it.each(PAGES)('%s links tokens, both icon weights, then its own stylesheet', (page) => {
     const links = [
       ...read(join(frontend, page)).matchAll(/<link rel="stylesheet" href="([^"]+)"/g),
