@@ -36,7 +36,7 @@ import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
-import { POLL_MS, boardKey, featuresOf, useEventStream } from '../board/board-data.js';
+import { POLL_MS, boardKey, featuresOf, useStreamState } from '../board/board-data.js';
 import { fetchProjectNames } from '../../projects/fetch-projects.js';
 import { attempt, attemptTaskField, sealPromptAsUser } from '../board/card-model.js';
 import { skillsOf, type Skill } from './catalog-model.js';
@@ -115,7 +115,6 @@ export const taskKey = (serverId: string, keyId: string, id: string) =>
 export function useTaskData(id: string): TaskData | null {
   const { active, clientOf, connectionOf } = useServers();
   const { state } = useKeys();
-  const queryClient = useQueryClient();
   const serverId = active?.id ?? null;
   const keys = state.status === 'unlocked' ? state.keys : null;
   const clientRef = useRef<ServerClient | null>(null);
@@ -126,11 +125,7 @@ export function useTaskData(id: string): TaskData | null {
   const features = serverId === null ? [] : featuresOf(connectionOf(serverId));
   const enabled = keys !== null && hasClient;
 
-  const stream = useEventStream(
-    scope,
-    keys === null || !hasClient ? null : clientRef.current,
-    () => void queryClient.invalidateQueries({ queryKey: boardKey(scope, keyId) }),
-  );
+  const stream = useStreamState(scope, keys === null || !hasClient ? null : clientRef.current);
 
   const detail = useQuery({
     queryKey: taskKey(scope, keyId, id),

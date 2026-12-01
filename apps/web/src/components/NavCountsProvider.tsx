@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { useProjectFilter } from '../projects/project-filter.js';
-import { useTaskList } from '../routes/board/board-data.js';
+import { useTaskListOwner } from '../routes/board/board-data.js';
 import { ServerScope, useServers } from '../servers/index.js';
 import { NavCountsContext, NO_COUNTS, countNav, type NavCounts } from './nav-counts.js';
 
@@ -9,7 +9,7 @@ type Report = (serverId: string, counts: NavCounts | null) => void;
 
 function Counter(props: { readonly serverId: string; readonly report: Report }): null {
   const { serverId, report } = props;
-  const { tasks, features } = useTaskList();
+  const { tasks, features } = useTaskListOwner();
   const { projectId } = useProjectFilter();
   const filter = features.includes('projects') ? projectId : null;
   const { needsMe, proposals } = useMemo(() => countNav(tasks.data, filter), [tasks.data, filter]);

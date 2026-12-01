@@ -119,7 +119,9 @@ export interface TaskList {
   readonly tasks: UseQueryResult<BoardCard[]>;
 }
 
-export function useTaskList(): TaskList {
+const ignoreChange = (): void => undefined;
+
+function useTaskListFor(owner: boolean): TaskList {
   const { active, clientOf, connectionOf } = useServers();
   const { state } = useKeys();
   const queryClient = useQueryClient();
@@ -135,9 +137,11 @@ export function useTaskList(): TaskList {
   const stream = useEventStream(
     scope,
     keys === null || !hasClient ? null : clientRef.current,
-    () => void queryClient.invalidateQueries({ queryKey: boardKey(scope, keyId) }),
+    owner
+      ? () => void queryClient.invalidateQueries({ queryKey: boardKey(scope, keyId) })
+      : ignoreChange,
   );
-  const interval = stream === 'open' ? false : POLL_MS;
+  const interval = owner && stream !== 'open' ? POLL_MS : false;
   const enabled = keys !== null && hasClient;
 
   const tasks = useQuery({
@@ -159,6 +163,13 @@ export function useTaskList(): TaskList {
   });
   return { scope, keys, keyId, features, enabled, stream, clientRef, tasks };
 }
+
+export const useTaskList = (): TaskList => useTaskListFor(false);
+
+export const useTaskListOwner = (): TaskList => useTaskListFor(true);
+
+export const useStreamState = (serverId: string, client: ServerClient | null): StreamState =>
+  useEventStream(serverId, client, ignoreChange);
 
 export function useBoardData(): BoardData | null {
   const { active } = useServers();
