@@ -24,7 +24,7 @@ export const RUN_TIMEOUT_MS = 90_000;
 export const POLL_TIMEOUT_MS = 90_000;
 
 export const BOARD_NAMES = {
-  boardLink: /^board$/i,
+  boardLink: /^board\b/i,
   settingsLink: /^settings$/i,
   newTask: /^new task$/i,
   lock: /^lock$/i,

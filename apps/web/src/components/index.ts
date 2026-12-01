@@ -1,5 +1,10 @@
 export { AccountMenu } from './AccountMenu.js';
-export { AppHeader, NAV_ITEMS } from './AppHeader.js';
+export { AppHeader } from './AppHeader.js';
+export { NAV_ITEMS } from './nav-items.js';
+export { NavCountsProvider } from './NavCountsProvider.js';
+export { useNavCounts } from './nav-counts.js';
+export { BOTTOM_BAR_HEIGHT, useBottomBar } from './bottom-bar.js';
+export { PhoneNav } from './PhoneNav.js';
 export {
   DESKTOP_QUERY,
   PHONE_QUERY,

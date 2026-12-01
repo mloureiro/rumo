@@ -51,8 +51,8 @@ describe('schedules page', () => {
     expect(await screen.findByText('Nightly build')).toBeInTheDocument();
     expect(await screen.findByText('Weekly report')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('combobox', { name: 'Project' }));
-    await user.click(await screen.findByRole('option', { name: 'Work' }));
+    await user.click(await screen.findByRole('button', { name: /^Project: / }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Work\s*\d*$/ }));
 
     await waitFor(() => expect(screen.queryByText('Nightly build')).not.toBeInTheDocument());
     expect(await screen.findByText('Weekly report')).toBeInTheDocument();

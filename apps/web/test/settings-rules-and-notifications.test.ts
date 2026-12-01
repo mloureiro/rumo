@@ -8,6 +8,9 @@ import { renderApp } from './render.js';
 
 let world: PagesWorld;
 
+const readsInput = (url: string): boolean =>
+  !url.includes('closed=true') && !url.includes('withoutInput=true');
+
 const render = (path = '/settings') => {
   vi.stubGlobal('fetch', world.fetch);
   return renderApp({ path, check: world.check, clock: frozenClock });
@@ -276,14 +279,13 @@ describe('Settings › Notifications', () => {
 
   it('[web-073] a task newly in Needs me fires a notification while the window is not in front', async () => {
     world.eventsStatus = 503;
+    world.features = [...world.features, 'lean-task-list'];
     await world.setDocument('settings', JSON.stringify({ notifications: { desktop: true } }), 1);
     const { shown } = grant('granted');
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     render('/closed');
     await screen.findByRole('heading', { name: 'Closed' });
-    await waitFor(() =>
-      expect(world.taskLists.some((url) => !url.includes('closed=true'))).toBe(true),
-    );
+    await waitFor(() => expect(world.taskLists.some(readsInput)).toBe(true));
     expect(shown).toEqual([]);
 
     await world.seedTask({
@@ -299,7 +301,7 @@ describe('Settings › Notifications', () => {
 
   it('[web-073] polls the attention list while the event stream is down and reads each new task title once', async () => {
     world.eventsStatus = 503;
-    world.features = [...world.features, 'attention'];
+    world.features = [...world.features, 'attention', 'lean-task-list'];
     await world.setDocument('settings', JSON.stringify({ notifications: { desktop: true } }), 1);
     const { shown } = grant('granted');
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
@@ -323,7 +325,7 @@ describe('Settings › Notifications', () => {
     );
     expect(titleReads).toHaveLength(1);
     expect(shown).toHaveLength(1);
-    expect(world.taskLists.slice(listsBefore).every((url) => url.includes('closed='))).toBe(true);
+    expect(world.taskLists.slice(listsBefore).some(readsInput)).toBe(false);
   }, 20_000);
 
   it('[web-073] stops polling the attention list while the event stream is open and reads it again on a change', async () => {
@@ -366,6 +368,7 @@ describe('Settings › Notifications', () => {
     enabled: boolean;
     focused: boolean;
   }): Promise<string[]> => {
+    world.features = [...world.features, 'attention'];
     await world.setDocument(
       'settings',
       JSON.stringify({ notifications: { desktop: options.enabled } }),
@@ -391,12 +394,12 @@ describe('Settings › Notifications', () => {
 
   it('[web-073] stays silent in a browser that has not granted the permission', async () => {
     expect(await silentCase({ permission: 'denied', enabled: true, focused: false })).toEqual([]);
-    expect(world.taskLists.filter((url) => !url.includes('closed=true'))).toEqual([]);
+    expect(world.attentionPolls).toBe(0);
   }, 20_000);
 
   it('[web-073] stays silent with the setting off', async () => {
     expect(await silentCase({ permission: 'granted', enabled: false, focused: false })).toEqual([]);
-    expect(world.taskLists.filter((url) => !url.includes('closed=true'))).toEqual([]);
+    expect(world.attentionPolls).toBe(0);
   }, 20_000);
 });
 

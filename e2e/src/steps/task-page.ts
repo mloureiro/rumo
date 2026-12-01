@@ -16,7 +16,7 @@ import type { PlaywrightBoardHandle } from '../harness/playwright.js';
 import { killStubTree } from '../harness/run.js';
 
 export const NAMES = {
-  boardLink: 'Board',
+  boardLink: /^board\b/i,
   actionPanel: 'Task actions',
   reply: 'Reply',
   thread: 'Thread',
@@ -259,7 +259,7 @@ export async function waitForRunStart(world: TaskWorld, marker: string): Promise
 
 export async function unlockIfAsked(page: Page, passphrase: string): Promise<void> {
   const field = page.getByLabel(UNLOCK_NAMES.passphrase);
-  const board = page.getByRole('link', { name: NAMES.boardLink, exact: true });
+  const board = page.getByRole('link', { name: NAMES.boardLink });
   await expect(field.or(page.getByRole('button', { name: /^lock$/i }))).toBeVisible({
     timeout: UNLOCK_WAIT_MS,
   });

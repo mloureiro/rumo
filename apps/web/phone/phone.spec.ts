@@ -70,11 +70,11 @@ async function seededWorld(): Promise<PhoneWorld> {
   return world;
 }
 
-const menuButton = (page: Page): Locator => page.getByRole('button', { name: 'Menu' });
+const bar = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
 
-async function openMenu(page: Page): Promise<void> {
-  await menuButton(page).click();
-  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+async function chooseProject(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: /^Project: / }).click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${name}\\s*\\d*$`) }).click();
 }
 
 async function openTask(page: Page, title: string): Promise<void> {
@@ -140,6 +140,7 @@ test.describe('phone journeys', () => {
 
   test('[web-098] the board journey completes at the phone viewport', async ({ page }) => {
     await start(page, await seededWorld());
+    await expect(bar(page).getByRole('link', { name: /^Board\s*,\s*2 need you$/ })).toBeVisible();
     const card = page.getByText('Talk to me').first();
     await card.scrollIntoViewIfNeeded();
     await expect(card).toBeVisible();
@@ -148,13 +149,11 @@ test.describe('phone journeys', () => {
 
   test('[web-098] the project filter journey completes at the phone viewport', async ({ page }) => {
     await start(page, await seededWorld());
-    await page.getByRole('button', { name: 'Projects' }).click();
-    await page.getByRole('link', { name: 'Alpha', exact: true }).click();
+    await chooseProject(page, 'Alpha');
     await expect(page.getByText('Alpha chore').first()).toBeVisible();
     await expect(page.getByText('Bravo chore')).toHaveCount(0);
     await fitsViewport(page);
-    await page.getByRole('button', { name: 'Projects' }).click();
-    await page.getByRole('link', { name: 'Bravo', exact: true }).click();
+    await chooseProject(page, 'Bravo');
     await expect(page.getByText('Bravo chore').first()).toBeVisible();
     await expect(page.getByText('Alpha chore')).toHaveCount(0);
   });
@@ -163,6 +162,7 @@ test.describe('phone journeys', () => {
     await start(page, await seededWorld());
     await openTask(page, 'Talk to me');
     await expect(page.getByRole('region', { name: 'Task actions' })).toBeInViewport();
+    await expect(bar(page)).toHaveCount(0);
     await fitsViewport(page);
   });
 
@@ -207,8 +207,9 @@ test.describe('phone journeys', () => {
     const world = await seededWorld();
     await world.seedSchedule({ id: 'sched-1', title: 'Nightly build' });
     await start(page, world);
-    await openMenu(page);
-    await page.getByRole('link', { name: /^schedules$/i }).click();
+    await bar(page)
+      .getByRole('link', { name: /^schedules$/i })
+      .click();
     await expect(page.getByText('Nightly build').first()).toBeVisible();
     await fitsViewport(page);
     await page
@@ -225,8 +226,9 @@ test.describe('phone journeys', () => {
 
   test('[web-098] the settings journey completes at the phone viewport', async ({ page }) => {
     await start(page, await seededWorld());
-    await openMenu(page);
-    await page.getByRole('link', { name: /^settings$/i }).click();
+    await bar(page)
+      .getByRole('link', { name: /^settings$/i })
+      .click();
     await page
       .getByRole('tab', { name: /^machines$/i })
       .or(page.getByRole('link', { name: /^machines$/i }))

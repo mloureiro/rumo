@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TRANSCRIPT_POLL_MS } from '../src/routes/task/TranscriptDrawer.js';
 import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
 import { renderApp } from './render.js';
+import { media } from './setup.js';
 import {
   DIRECTORY_DOCS,
   DIRECTORY_REPO,
@@ -49,6 +50,15 @@ afterEach(() => {
 });
 
 describe('header and breadcrumb', () => {
+  it('[web-001] a task page on a phone shows no bottom bar', async () => {
+    media.phone = true;
+    await world.seed({ id: ID, title: 'Ship the badge', status: 'needs-me' });
+    openTask();
+
+    expect(await screen.findByRole('heading', { name: 'Ship the badge' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+  });
+
   it('[web-037] shows the breadcrumb with the project, icon, title, status and creator', async () => {
     await world.seed({ id: ID, title: 'Ship the badge', status: 'needs-me', icon: '🚀' });
     openTask();

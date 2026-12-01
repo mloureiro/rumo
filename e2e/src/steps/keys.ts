@@ -16,7 +16,7 @@ export const SETUP_NAMES = {
   recoveryKey: /^recovery key$/i,
   stored: /(stored|saved|written)/i,
   done: /^(continue|done|finish)$/i,
-  boardLink: /^board$/i,
+  boardLink: /^board\b/i,
 } as const;
 
 export const SETTINGS_NAMES = {

@@ -75,18 +75,38 @@ describe('header and navigation', () => {
     expect(screen.getByRole('link', { name: 'Schedules' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('[web-001] below the desktop width the Menu drawer holds the links and Backlog is its own page', async () => {
-    media.phone = true;
-    const { user } = renderApp();
-    expect(screen.queryByRole('link', { name: 'Board' })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+  it.each([375, 768])(
+    '[web-001] at %i px a bottom bar carries the navigation and Settings, and there is no Menu button',
+    async (width) => {
+      media.width = width;
+      const { user } = renderApp();
+      const nav = await screen.findByRole('navigation', { name: 'Main' });
+      expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1);
+      expect(
+        within(nav)
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(['Board', 'Backlog', 'Closed', 'Schedules', 'Settings']);
+      expect(screen.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await user.click(within(nav).getByRole('link', { name: 'Backlog' }));
+      expect(await screen.findByRole('heading', { name: 'Backlog' })).toBeInTheDocument();
+      expect(document.title).toBe('Backlog · Rumo');
+      expect(within(nav).getByRole('link', { name: 'Backlog' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    },
+  );
+
+  it('[web-001] the desktop width has the header navigation and no bottom bar', async () => {
+    renderApp();
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    for (const name of ['Board', 'Backlog', 'Closed', 'Schedules', 'Settings']) {
-      expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
-    }
-    await user.click(within(nav).getByRole('link', { name: 'Backlog' }));
-    expect(await screen.findByRole('heading', { name: 'Backlog' })).toBeInTheDocument();
-    expect(document.title).toBe('Backlog · Rumo');
+    expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1);
+    expect(nav.closest('header')).not.toBeNull();
   });
 
   it('[web-001] the compact header has a New task icon button in place of the labelled one', async () => {

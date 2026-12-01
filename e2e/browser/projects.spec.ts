@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { bindings } from '@rumo/sealing';
 
 import type { BoardUser } from '../src/fixtures/users.js';
@@ -11,9 +11,16 @@ import { enrolledMachine } from '../src/fixtures/machines.js';
 import { createTask } from '../src/fixtures/tasks.js';
 import { useBoard } from '../src/harness/playwright.js';
 import {
+  PROJECT_MENU,
+  chooseProject,
+  chooseProjectAction,
+  openProjectMenu,
+  projectItemName,
+  projectPill,
+} from '../src/steps/project-menu.js';
+import {
   addServer,
   cardOf,
-  chooseOption,
   closeServerList,
   seedAccount,
   serverEntryAt,
@@ -25,11 +32,10 @@ import {
 type ProjectRow = RouteOutput<'client.projects.list'>['projects'][number];
 
 const UI = {
-  filter: /^project( filter)?$/i,
   allProjects: /^all projects$/i,
-  nav: /projects/i,
-  openNav: /projects/i,
-  newProject: /^new project$/i,
+  mainNav: /^main$/i,
+  drawer: /^menu$/i,
+  newProject: PROJECT_MENU.newProject,
   nameField: /^name$/i,
   iconField: /^icon$/i,
   create: /^create( project)?$/i,
@@ -48,8 +54,6 @@ const SCHEDULE_EVERY_MS = 3_600_000;
 const PHONE_VIEWPORT = { width: 390, height: 844 } as const;
 
 const suffix = (): string => randomBytes(3).toString('hex');
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const projectFilter = (page: Page): Locator => page.getByRole('combobox', { name: UI.filter });
 
 interface World extends Account {
   readonly defaultProject: string;
@@ -116,25 +120,7 @@ async function findProject(account: Account, name: string): Promise<ProjectRow |
 async function openBoard(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await unlockAll(page, DEFAULT_PASSPHRASE);
-  await expect(projectFilter(page)).toBeVisible();
-}
-
-async function projectsNav(page: Page): Promise<Locator> {
-  const nav = page.getByRole('navigation', { name: UI.nav });
-  if (!(await nav.isVisible())) await page.getByRole('button', { name: UI.openNav }).click();
-  await expect(nav).toBeVisible();
-  return nav;
-}
-
-function actionsOf(nav: Locator, name: string): Locator {
-  return nav.getByRole('button', {
-    name: new RegExp(`(actions|more|menu).*${escaped(name)}`, 'i'),
-  });
-}
-
-async function chooseAction(page: Page, nav: Locator, name: string, action: RegExp): Promise<void> {
-  await actionsOf(nav, name).click();
-  await page.getByRole('menuitem', { name: action }).click();
+  await expect(projectPill(page)).toBeVisible();
 }
 
 async function quiet(stream: { nextEvent(ms: number): Promise<unknown> }): Promise<void> {
@@ -288,28 +274,28 @@ test.describe('projects in the browser client', () => {
     await expect(cardOf(page, alpha.title)).toBeVisible();
     await expect(cardOf(page, bravo.title)).toBeVisible();
     await expect(cardOf(page, plain)).toBeVisible();
-    await expect(projectFilter(page)).toContainText(UI.allProjects);
+    await expect(projectPill(page)).toContainText(UI.allProjects);
   });
 
   test('[web-081] the project filter narrows the board to one project', async ({ page }) => {
     const { alpha, bravo, plain } = await seedProjects();
     await openBoard(page, harness.board.url);
-    await chooseOption(page, projectFilter(page), alpha.name);
+    await chooseProject(page, alpha.name);
     await expect(cardOf(page, alpha.title)).toBeVisible();
     await expect(cardOf(page, bravo.title)).toHaveCount(0);
     await expect(cardOf(page, plain)).toHaveCount(0);
-    await chooseOption(page, projectFilter(page), UI.allProjects);
+    await chooseProject(page, PROJECT_MENU.allProjects);
     await expect(cardOf(page, bravo.title)).toBeVisible();
   });
 
   test('[web-081] the chosen project survives a reload on the same device', async ({ page }) => {
     const { alpha, bravo } = await seedProjects();
     await openBoard(page, harness.board.url);
-    await chooseOption(page, projectFilter(page), alpha.name);
+    await chooseProject(page, alpha.name);
     await expect(cardOf(page, bravo.title)).toHaveCount(0);
     await page.reload();
     await unlockAll(page, DEFAULT_PASSPHRASE);
-    await expect(projectFilter(page)).toContainText(alpha.name);
+    await expect(projectPill(page)).toContainText(alpha.name);
     await expect(cardOf(page, alpha.title)).toBeVisible();
     await expect(cardOf(page, bravo.title)).toHaveCount(0);
   });
@@ -320,13 +306,13 @@ test.describe('projects in the browser client', () => {
   }) => {
     const { alpha, bravo } = await seedProjects();
     await openBoard(page, harness.board.url);
-    await chooseOption(page, projectFilter(page), alpha.name);
+    await chooseProject(page, alpha.name);
     await expect(cardOf(page, bravo.title)).toHaveCount(0);
     const other = await browser.newContext();
     try {
       const fresh = await other.newPage();
       await openBoard(fresh, harness.board.url);
-      await expect(projectFilter(fresh)).toContainText(UI.allProjects);
+      await expect(projectPill(fresh)).toContainText(UI.allProjects);
       await expect(cardOf(fresh, alpha.title)).toBeVisible();
       await expect(cardOf(fresh, bravo.title)).toBeVisible();
     } finally {
@@ -334,29 +320,29 @@ test.describe('projects in the browser client', () => {
     }
   });
 
-  test('[web-082] the sidebar lists the projects and navigates by project', async ({ page }) => {
+  test('[web-082] the header menu lists the projects and navigates by project', async ({
+    page,
+  }) => {
     const { alpha, bravo, plain } = await seedProjects();
     await openBoard(page, harness.board.url);
-    const nav = await projectsNav(page);
-    await expect(nav.getByRole('link', { name: alpha.name })).toBeVisible();
-    await expect(nav.getByRole('link', { name: bravo.name })).toBeVisible();
-    await nav.getByRole('link', { name: bravo.name }).click();
+    const menu = await openProjectMenu(page);
+    await expect(menu.getByRole('menuitem', { name: projectItemName(alpha.name) })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: projectItemName(bravo.name) })).toBeVisible();
+    await menu.getByRole('menuitem', { name: projectItemName(bravo.name) }).click();
     await expect(cardOf(page, bravo.title)).toBeVisible();
     await expect(cardOf(page, alpha.title)).toHaveCount(0);
     await expect(cardOf(page, plain)).toHaveCount(0);
   });
 
-  test('[web-082] the sidebar is a drawer on a phone @phone', async ({ page }) => {
+  test('[web-082] the project is chosen from the pill on a phone, above the bottom bar @phone', async ({
+    page,
+  }) => {
     const { alpha, bravo } = await seedProjects();
     await page.setViewportSize(PHONE_VIEWPORT);
     await openBoard(page, harness.board.url);
-    const nav = page.getByRole('navigation', { name: UI.nav });
-    await expect(nav).toBeHidden();
-    await page.getByRole('button', { name: UI.openNav }).click();
-    await expect(nav).toBeVisible();
-    await expect(nav.getByRole('link', { name: alpha.name })).toBeVisible();
-    await nav.getByRole('link', { name: alpha.name }).click();
-    await expect(nav).toBeHidden();
+    await expect(page.getByRole('navigation', { name: UI.mainNav })).toBeVisible();
+    await expect(page.getByRole('button', { name: UI.drawer })).toHaveCount(0);
+    await chooseProject(page, alpha.name);
     await expect(cardOf(page, alpha.title)).toBeVisible();
     await expect(cardOf(page, bravo.title)).toHaveCount(0);
   });
@@ -365,12 +351,16 @@ test.describe('projects in the browser client', () => {
     const { world } = await seedProjects();
     const name = `Created ${suffix()}`;
     await openBoard(page, harness.board.url);
-    const nav = await projectsNav(page);
-    await nav.getByRole('button', { name: UI.newProject }).click();
+    const menu = await openProjectMenu(page);
+    await menu.getByRole('menuitem', { name: UI.newProject }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(UI.nameField).fill(name);
     await dialog.getByRole('button', { name: UI.create }).click();
-    await expect(nav.getByRole('link', { name })).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(
+      (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect.poll(() => findProject(world, name)).toBeDefined();
     const stored = await findProject(world, name);
     expect(stored?.name).not.toBeNull();
@@ -385,13 +375,15 @@ test.describe('projects in the browser client', () => {
     const after = `After ${suffix()}`;
     await createProject(world.user, world.key, before);
     await openBoard(page, harness.board.url);
-    const nav = await projectsNav(page);
-    await chooseAction(page, nav, before, UI.rename);
+    await chooseProjectAction(page, before, UI.rename);
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(UI.nameField).fill(after);
     await dialog.getByRole('button', { name: UI.save }).click();
-    await expect(nav.getByRole('link', { name: after })).toBeVisible();
-    await expect(nav.getByRole('link', { name: before })).toHaveCount(0);
+    await expect(dialog).toBeHidden();
+    const menu = await openProjectMenu(page);
+    await expect(menu.getByRole('menuitem', { name: projectItemName(after) })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: projectItemName(before) })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expect.poll(() => findProject(world, after)).toBeDefined();
     expect(await findProject(world, before)).toBeUndefined();
     expect((await findProject(world, after))?.name).not.toContain(after);
@@ -405,8 +397,7 @@ test.describe('projects in the browser client', () => {
     const icon = '🚀';
     await createProject(world.user, world.key, name);
     await openBoard(page, harness.board.url);
-    const nav = await projectsNav(page);
-    await chooseAction(page, nav, name, UI.changeIcon);
+    await chooseProjectAction(page, name, UI.changeIcon);
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(UI.iconField).fill(icon);
     await dialog.getByRole('button', { name: UI.save }).click();
@@ -417,20 +408,28 @@ test.describe('projects in the browser client', () => {
     expect(await world.key.open(bindings.projectIcon(stored.id), stored.icon)).toBe(icon);
   });
 
-  test('[web-083] an archived project leaves the switcher', async ({ page }) => {
+  test('[web-083] an archived project leaves the list for the Archived group and returns when restored', async ({
+    page,
+  }) => {
     const { world } = await seedProjects();
     const name = `Archived ${suffix()}`;
     await createProject(world.user, world.key, name);
     await openBoard(page, harness.board.url);
-    const nav = await projectsNav(page);
-    await expect(nav.getByRole('link', { name })).toBeVisible();
-    await chooseAction(page, nav, name, UI.archive);
-    await expect(nav.getByRole('link', { name })).toHaveCount(0);
+    await expect(
+      (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await chooseProjectAction(page, name, UI.archive);
     await expect
       .poll(async () => (await findProject(world, name))?.archivedAt ?? null)
       .not.toBeNull();
-    await projectFilter(page).click();
-    await expect(page.getByRole('option', { name })).toHaveCount(0);
+    const menu = await openProjectMenu(page);
+    await expect(menu.getByRole('menuitem', { name: projectItemName(name) })).toHaveCount(0);
+    await menu.getByRole('menuitem', { name: `Unarchive ${name}` }).click();
+    await expect.poll(async () => (await findProject(world, name))?.archivedAt ?? null).toBeNull();
+    await expect(
+      (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
+    ).toBeVisible();
   });
 
   test('[web-083] an empty project is deleted from the client', async ({ page }) => {
@@ -438,10 +437,12 @@ test.describe('projects in the browser client', () => {
     const name = `Doomed ${suffix()}`;
     await createProject(world.user, world.key, name);
     await openBoard(page, harness.board.url);
-    const nav = await projectsNav(page);
-    await chooseAction(page, nav, name, UI.remove);
+    await chooseProjectAction(page, name, UI.remove);
     await page.getByRole('dialog').getByRole('button', { name: UI.confirmRemove }).click();
-    await expect(nav.getByRole('link', { name })).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(
+      (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
+    ).toHaveCount(0);
     await expect.poll(() => findProject(world, name)).toBeUndefined();
   });
 
@@ -454,8 +455,7 @@ test.describe('projects in the browser client', () => {
     const project = await createProject(world.user, world.key, name);
     const taskId = await addTask(board, world, `busy task ${suffix()}`, project);
     await openBoard(page, board.url);
-    const nav = await projectsNav(page);
-    await chooseAction(page, nav, name, UI.remove);
+    await chooseProjectAction(page, name, UI.remove);
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('radio', { name: UI.moveTasks })).toBeVisible();
     await expect(dialog.getByRole('radio', { name: UI.deleteTasks })).toBeVisible();
@@ -474,8 +474,7 @@ test.describe('projects in the browser client', () => {
     const project = await createProject(world.user, world.key, name);
     const taskId = await addTask(board, world, `wiped task ${suffix()}`, project);
     await openBoard(page, board.url);
-    const nav = await projectsNav(page);
-    await chooseAction(page, nav, name, UI.remove);
+    await chooseProjectAction(page, name, UI.remove);
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: UI.deleteTasks }).check();
     await dialog.getByRole('button', { name: UI.confirmRemove }).click();
@@ -485,10 +484,10 @@ test.describe('projects in the browser client', () => {
   });
 });
 
-test.describe('projects of several servers in the sidebar', () => {
+test.describe('projects of several servers in the header menu', () => {
   const harness = usePair({ parts: ['api', 'web'], features: ['projects'] });
 
-  test('[web-082] the sidebar lists the projects of each open server and navigates by project', async ({
+  test('[web-082] the header menu lists the projects of each open server and navigates by project', async ({
     page,
   }) => {
     const { pair } = harness;
@@ -509,13 +508,13 @@ test.describe('projects of several servers in the sidebar', () => {
     await addServer(page, { name: 'Projects B', url: pair.b.url });
     await unlockAll(page, DEFAULT_PASSPHRASE);
     await closeServerList(page);
-    const nav = await projectsNav(page);
-    const groupA = nav.getByRole('group', { name: entryA.name });
-    const groupB = nav.getByRole('group', { name: 'Projects B' });
-    await expect(groupA.getByRole('link', { name: names.a })).toBeVisible();
-    await expect(groupB.getByRole('link', { name: names.b })).toBeVisible();
-    await expect(groupA.getByRole('link', { name: names.b })).toHaveCount(0);
-    await groupB.getByRole('link', { name: names.b }).click();
+    const menu = await openProjectMenu(page);
+    const groupA = menu.getByRole('group', { name: entryA.name });
+    const groupB = menu.getByRole('group', { name: 'Projects B' });
+    await expect(groupA.getByRole('menuitem', { name: projectItemName(names.a) })).toBeVisible();
+    await expect(groupB.getByRole('menuitem', { name: projectItemName(names.b) })).toBeVisible();
+    await expect(groupA.getByRole('menuitem', { name: projectItemName(names.b) })).toHaveCount(0);
+    await groupB.getByRole('menuitem', { name: projectItemName(names.b) }).click();
     await expect(cardOf(page, titles.b)).toBeVisible();
     await expect(cardOf(page, titles.a)).toHaveCount(0);
   });
