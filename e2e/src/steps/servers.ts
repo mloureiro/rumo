@@ -158,6 +158,7 @@ export async function addServer(
   await openServerList(page);
   await page.getByRole('button', { name: SERVER_UI.add }).click();
   const dialog = page.getByRole('dialog', { name: SERVER_UI.add });
+  await expect(dialog.getByLabel(SERVER_UI.nameField)).toBeFocused();
   await dialog.getByLabel(SERVER_UI.nameField).fill(server.name);
   await dialog.getByLabel(SERVER_UI.addressField).fill(server.url);
   await dialog.getByRole('button', { name: SERVER_UI.submitAdd }).click();

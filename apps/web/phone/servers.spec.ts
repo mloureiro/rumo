@@ -25,6 +25,7 @@ async function addServerB(page: Page): Promise<void> {
   await expect(page.getByRole('list', { name: /servers/i })).toBeVisible();
   await page.getByRole('button', { name: /^add server$/i }).click();
   const dialog = page.getByRole('dialog', { name: /^add server$/i });
+  await expect(dialog.getByLabel(/^name$/i)).toBeFocused();
   await dialog.getByLabel(/^name$/i).fill('Server B');
   await dialog.getByLabel(/^address$/i).fill(B_ORIGIN);
   await dialog.getByRole('button', { name: /^add( server)?$/i }).click();
