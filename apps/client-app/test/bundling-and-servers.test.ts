@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import 'fake-indexeddb/auto';
 import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, serverNamespace } from '@rumo/web';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { assembleFrontend } from '../scripts/assemble.js';
 import { createBridge } from '../src/bridge/bridge.js';
@@ -450,7 +450,19 @@ async function mountPage(setup: ListSetup): Promise<{
   return { root, internals };
 }
 
+function viewport(narrow: boolean): void {
+  window.matchMedia = ((query: string) =>
+    ({
+      matches: narrow && query.includes('480px'),
+      media: query,
+    }) as MediaQueryList) as typeof window.matchMedia;
+}
+
 describe('server list page', () => {
+  beforeEach(() => {
+    viewport(false);
+    Element.prototype.scrollIntoView = vi.fn();
+  });
   afterEach(clearStorage);
 
   it("[client-app-003] an open failure shows the error with the server's name", async () => {
@@ -594,6 +606,44 @@ describe('server list page', () => {
       expect(alertsText(root)).toContain(ADDRESS_PROBLEM_MESSAGES.insecure);
     });
     expect(alertsText(root)).not.toContain(BLANK_NAME_MESSAGE);
+  });
+
+  it('the add form has no placeholders and a blank name focuses its field with the problem scrolled into view', async () => {
+    const { root } = await mountPage({ servers: [] });
+    const [name] = [...root.querySelectorAll('form input')] as HTMLInputElement[];
+    expect(name?.hasAttribute('placeholder')).toBe(false);
+    root.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    const problem = root.querySelector<HTMLElement>('#add-problem');
+    expect(document.activeElement).toBe(name);
+    expect(problem?.parentElement?.classList.contains('add')).toBe(true);
+    expect(name?.getAttribute('aria-describedby')).toBe('add-problem');
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+  });
+
+  it('below 480 px the add problem sits inside the field it is about', async () => {
+    viewport(true);
+    const { root } = await mountPage({
+      servers: [],
+      handlers: {
+        list_add_server: () => {
+          throw 'address insecure';
+        },
+      },
+    });
+    const [name, address] = [...root.querySelectorAll('form input')] as HTMLInputElement[];
+    const form = root.querySelector('form');
+    form?.dispatchEvent(new Event('submit', { cancelable: true }));
+    const problem = root.querySelector<HTMLElement>('#add-problem');
+    expect(problem?.parentElement).toBe(name?.closest('.name'));
+
+    (name as HTMLInputElement).value = 'Remote';
+    (address as HTMLInputElement).value = 'http://board.example.test';
+    form?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => {
+      expect(problem?.parentElement).toBe(address?.closest('.address'));
+    });
+    expect(document.activeElement).toBe(address);
+    expect(address?.getAttribute('aria-describedby')).toBe('add-problem');
   });
 
   it('[client-app-005] renaming from the list sends the new name and refuses a blank one', async () => {

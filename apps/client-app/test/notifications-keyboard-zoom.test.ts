@@ -209,6 +209,19 @@ describe('expired banner in the tab bar', () => {
     expect(banner().textContent).toBe('');
   });
 
+  it('the banner sits in the last pane before its actions, carries its full text as a tooltip and takes no clicks', async () => {
+    const two = backend(TEXT);
+    const split = { panes: [VIEW, VIEW], focused: 0, split: [0.5], full: false };
+    two.backend.snapshot = async () => split;
+    await mountTabbar(root, two.backend);
+    const actions = [...root.querySelectorAll<HTMLElement>('.pane-actions')];
+    expect(actions[0]?.querySelector('.banner')).toBeNull();
+    expect(actions[1]?.firstElementChild).toBe(banner());
+    expect(banner().title).toBe(TEXT);
+    expect(banner().querySelector('.banner-text')?.textContent).toBe(TEXT);
+    expect(banner().onclick).toBeNull();
+  });
+
   it('[client-app-043] a window opened while the session is expired shows the banner at once', async () => {
     await mountTabbar(root, backend(TEXT).backend);
     expect(banner().hidden).toBe(false);

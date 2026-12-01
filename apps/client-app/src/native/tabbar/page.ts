@@ -31,12 +31,14 @@ function edges(split: readonly number[]): number[] {
 export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Promise<void> {
   const bar = h('div', { class: 'bar' });
   const banner = h('div', { class: 'banner', role: 'status', hidden: '' });
-  const strip = h('div', { class: 'strip' }, bar, banner);
+  const strip = h('div', { class: 'strip' }, bar);
   root.replaceChildren(strip);
 
   function showBanner(text: string | null): void {
     banner.replaceChildren(
-      ...(text === null ? [] : [icon('warning-circle', { weight: 'fill' }), text]),
+      ...(text === null
+        ? []
+        : [icon('warning-circle', { weight: 'fill' }), h('span', { class: 'banner-text' }, text)]),
     );
     banner.title = text ?? '';
     banner.hidden = text === null;
@@ -76,7 +78,9 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
     if (!tab) return;
     const left = tab.offsetLeft;
     const right = left + tab.offsetWidth;
-    if (left - FADE_PX < scroller.scrollLeft) {
+    if (tab.offsetWidth + 2 * FADE_PX > scroller.clientWidth) {
+      scroller.scrollLeft = Math.max(0, left - FADE_PX);
+    } else if (left - FADE_PX < scroller.scrollLeft) {
       scroller.scrollLeft = Math.max(0, left - FADE_PX);
     } else if (right + FADE_PX > scroller.scrollLeft + scroller.clientWidth) {
       scroller.scrollLeft = right + FADE_PX - scroller.clientWidth;
@@ -307,7 +311,10 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
       const built = pane.tabs.map((tab) => buildTab(tab, tab.id === pane.selected));
       paneBar.homeSlot.replaceChildren(...built.filter((element) => 'home' in element.dataset));
       paneBar.scroller.replaceChildren(...built.filter((element) => !('home' in element.dataset)));
-      paneBar.actions.replaceChildren(...buildActions(index));
+      paneBar.actions.replaceChildren(
+        ...(index === count - 1 ? [banner] : []),
+        ...buildActions(index),
+      );
       if (changed) revealSelected(paneBar.scroller);
       updateClip(paneBar.scroller);
     });

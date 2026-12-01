@@ -218,6 +218,19 @@ describe('tab bar layout', () => {
     fake.push({ ...MANY, selected: 1 });
     expect(scroller.scrollLeft).toBe(100 - 24);
   });
+
+  it('aligns the start of a selected tab wider than the scroller so its leading mark stays visible', async () => {
+    const fake = fakeBackend(TABS);
+    await mountTabbar(root, fake.backend);
+    const scroller = root.querySelector<HTMLElement>('.scroller');
+    if (!scroller) throw new Error('no scroller');
+    lay(scroller);
+    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 120 });
+    width.mockReturnValue(200);
+
+    fake.push(MANY);
+    expect(scroller.scrollLeft).toBe(700 - 24);
+  });
 });
 
 describe('tab bar mouse and cycling', () => {

@@ -332,7 +332,7 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
   const addProblem = h('p', { role: 'alert', class: 'error-text problem', id: 'add-problem' });
 
   function addForm(): HTMLFormElement {
-    const name = h('input', { name: 'name', placeholder: 'mac-mini' });
+    const name = h('input', { name: 'name' });
     const address = h('input', { name: 'address', placeholder: 'https://board.example.org' });
     const submit = h('button', { type: 'submit', class: 'btn btn-primary' }, icon('plus'));
     submit.append('Add server');
@@ -350,8 +350,14 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
       addProblem,
     );
     const show = (text: string, target: HTMLInputElement): void => {
+      const wrapper = target.closest('.name, .address');
+      if (window.matchMedia('(width < 480px)').matches && wrapper !== null)
+        wrapper.append(addProblem);
+      else form.append(addProblem);
       addProblem.replaceChildren(icon('warning-circle'), text);
       flagField(target, addProblem.id);
+      target.focus();
+      addProblem.scrollIntoView({ block: 'nearest' });
     };
     form.addEventListener('submit', (event) => {
       event.preventDefault();

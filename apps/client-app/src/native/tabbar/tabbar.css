@@ -58,14 +58,12 @@ button {
 }
 
 .banner {
-  position: absolute;
-  top: 50%;
-  right: 40px;
-  z-index: 4;
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 6px;
-  max-width: 45%;
+  min-width: 24px;
+  max-width: 45vw;
   height: 24px;
   padding: 0 10px 0 8px;
   overflow: hidden;
@@ -75,10 +73,7 @@ button {
   color: var(--rumo-text-strong);
   font-size: var(--rumo-text-small);
   font-weight: 500;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  transform: translateY(-50%);
-  pointer-events: none;
 }
 
 .banner i {
@@ -87,8 +82,11 @@ button {
   font-size: var(--rumo-icon-md);
 }
 
-.strip[data-split] .banner {
-  right: 72px;
+.banner-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .banner[hidden] {
@@ -97,7 +95,8 @@ button {
 
 .pane-actions {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 2px;
   margin-left: auto;
@@ -128,7 +127,9 @@ button {
 }
 
 .pane-action:focus-visible,
-.divider:focus-visible {
+.divider:focus-visible,
+.tab-close:focus-visible,
+.tab:has(> .tab-select:focus-visible) {
   outline: var(--rumo-focus-ring-width) solid var(--rumo-focus-ring);
   outline-offset: -2px;
 }
@@ -341,10 +342,8 @@ button {
   color: var(--rumo-text-strong);
 }
 
-.tab-select:focus-visible,
-.tab-close:focus-visible {
-  outline: var(--rumo-focus-ring-width) solid var(--rumo-focus-ring);
-  outline-offset: -2px;
+.tab-select:focus-visible {
+  outline: none;
 }
 
 .tab-add {

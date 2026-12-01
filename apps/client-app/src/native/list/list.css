@@ -96,7 +96,6 @@ code {
   font-weight: 500;
   white-space: nowrap;
   cursor: default;
-  transition: background-color var(--rumo-duration-fast) var(--rumo-ease-standard);
 }
 
 .btn i {
@@ -378,7 +377,7 @@ input[aria-invalid='true'] {
   flex-direction: column;
   gap: var(--rumo-space-2);
   max-width: 44ch;
-  padding: 28px 24px;
+  padding: 28px 20px;
 }
 
 .empty > i {
@@ -444,7 +443,13 @@ input[aria-invalid='true'] {
   .add-row .name,
   .add-row .address {
     flex: 1 1 100%;
+    flex-direction: column;
+    gap: var(--rumo-space-1);
     width: 100%;
+  }
+
+  .add-row .field {
+    flex: none;
   }
 
   .add-row .btn {
@@ -453,6 +458,10 @@ input[aria-invalid='true'] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .btn {
+    transition: background-color var(--rumo-duration-fast) var(--rumo-ease-standard);
+  }
+
   .spin {
     animation: spin 0.9s linear infinite;
   }
@@ -472,5 +481,13 @@ input[aria-invalid='true'] {
   .list-area {
     flex: none;
     overflow: visible;
+  }
+
+  .empty {
+    padding: 12px 20px;
+  }
+
+  .empty > i {
+    display: none;
   }
 }
