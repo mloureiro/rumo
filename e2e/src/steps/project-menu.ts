@@ -37,4 +37,10 @@ export async function chooseProjectAction(
     .getByRole('menuitem', { name: new RegExp(`^project actions for ${escaped(project)}$`, 'i') })
     .click();
   await menu.getByRole('menuitem', { name: action }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+}
+
+export async function closeProjectMenu(page: Page): Promise<void> {
+  await projectPill(page).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
 }

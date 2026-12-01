@@ -111,7 +111,7 @@ function ProjectRow(props: {
       >
         {project.label}
       </Menu.Item>
-      <Menu position="bottom-end" width={200} withinPortal={false}>
+      <Menu position="bottom-end" width={200} withinPortal={false} floatingStrategy="fixed">
         <Menu.Target>
           <ActionIcon
             variant="subtle"

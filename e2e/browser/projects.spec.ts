@@ -14,6 +14,7 @@ import {
   PROJECT_MENU,
   chooseProject,
   chooseProjectAction,
+  closeProjectMenu,
   openProjectMenu,
   projectItemName,
   projectPill,
@@ -360,7 +361,7 @@ test.describe('projects in the browser client', () => {
     await expect(
       (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
     ).toBeVisible();
-    await page.keyboard.press('Escape');
+    await closeProjectMenu(page);
     await expect.poll(() => findProject(world, name)).toBeDefined();
     const stored = await findProject(world, name);
     expect(stored?.name).not.toBeNull();
@@ -383,7 +384,7 @@ test.describe('projects in the browser client', () => {
     const menu = await openProjectMenu(page);
     await expect(menu.getByRole('menuitem', { name: projectItemName(after) })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: projectItemName(before) })).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    await closeProjectMenu(page);
     await expect.poll(() => findProject(world, after)).toBeDefined();
     expect(await findProject(world, before)).toBeUndefined();
     expect((await findProject(world, after))?.name).not.toContain(after);
@@ -418,7 +419,7 @@ test.describe('projects in the browser client', () => {
     await expect(
       (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
     ).toBeVisible();
-    await page.keyboard.press('Escape');
+    await closeProjectMenu(page);
     await chooseProjectAction(page, name, UI.archive);
     await expect
       .poll(async () => (await findProject(world, name))?.archivedAt ?? null)

@@ -17,6 +17,7 @@ const card = (page: Page, title: string) => page.getByRole('article').filter({ h
 async function openServers(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Account', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Servers…' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
 async function addServerB(page: Page): Promise<void> {

@@ -52,7 +52,9 @@
 
 .rumo-project-menu {
   max-width: calc(100vw - 16px);
+  max-height: min(70vh, 560px);
   padding: var(--rumo-space-1) 0;
+  overflow-y: auto;
 }
 
 .rumo-project-menu [role='group'] {
