@@ -13,6 +13,7 @@
     "allow-retry-store-deletion",
     "allow-take-open-failures",
     "allow-list-is-complete",
+    "allow-list-unreachable",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

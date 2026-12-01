@@ -219,7 +219,7 @@ pub async fn report_tab(
     if let Some((server, tab)) = windows::tab_of_label(webview.label()) {
         crate::server_tabs::dispatch(&app, server, move |tabs| {
             let mut effects = tabs::navigate(tabs, tab, TabIntent::Route, &report.path);
-            effects.extend(tabs.title(tab, &report.title));
+            effects.extend(tabs.title(tab, &report.title, None));
             effects
         });
     }

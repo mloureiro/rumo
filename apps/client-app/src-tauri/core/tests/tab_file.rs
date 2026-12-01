@@ -176,8 +176,8 @@ fn client_app_036_tab_file_holds_paths_and_selection_only() {
     let mut tabs = Tabs::new();
     tabs.open("/tasks/t-1?transcript=1");
     tabs.open("/backlog");
-    tabs.title(1, "Secret decrypted title · Rumo");
-    tabs.title(2, "Another private title · Rumo");
+    tabs.title(1, "Secret decrypted title · Rumo", None);
+    tabs.title(2, "Another private title · Rumo", None);
 
     let written: Value = serde_json::from_slice(&tab_file::encode(&tabs)).unwrap();
     assert_eq!(
@@ -211,4 +211,17 @@ fn client_app_036_tab_file_write_is_atomic_and_named_after_the_server() {
     let reread = tab_file::read(&store, id(FIRST_ID)).tabs;
     assert_eq!(restored_paths(&reread), vec!["/closed", "/backlog"]);
     assert_eq!(reread.selected(), 2);
+}
+
+#[test]
+fn client_app_036_a_saved_file_with_two_settings_paths_restores_one_settings_tab() {
+    let body = json!({
+        "v": VERSION,
+        "panes": [{"tabs": ["/settings", "/settings/machines"], "selected": 2}],
+        "split": [],
+        "focused": 0,
+    });
+    let tabs = tab_file::decode(body.to_string().as_bytes()).unwrap();
+    let paths: Vec<&str> = tabs.tabs().iter().map(|tab| tab.path.as_str()).collect();
+    assert_eq!(paths, vec!["/", "/settings"]);
 }

@@ -18,6 +18,7 @@ use tauri::{
 };
 
 const TABS_CHANGED_EVENT: &str = "tabs-changed";
+const NEW_TASK_SCRIPT: &str = "window.dispatchEvent(new CustomEvent('rumo:new-task'))";
 
 pub fn bounds_rect(bounds: Bounds) -> Rect {
     Rect {
@@ -176,6 +177,11 @@ fn apply(app: &AppHandle, server: ServerId, step: Step) {
                 let _ = state.tab_files.write(&tab_file_name(server), &step.file);
             }
             Effect::Layout => place(&window, &step.view),
+            Effect::NewTask(tab) => {
+                if let Some(webview) = app.get_webview(&tab_label(server, tab)) {
+                    let _ = webview.eval(NEW_TASK_SCRIPT);
+                }
+            }
             Effect::LimitReached => {}
         }
     }

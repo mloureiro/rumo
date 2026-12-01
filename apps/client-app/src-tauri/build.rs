@@ -19,6 +19,7 @@ fn main() {
         "retry_store_deletion",
         "take_open_failures",
         "list_is_complete",
+        "list_unreachable",
         "tabs_snapshot",
         "tab_select",
         "tab_close",
@@ -31,6 +32,8 @@ fn main() {
         "tab_focused",
         "tab_navigate",
         "tab_title",
+        "tab_open",
+        "tab_new_task",
         "page_heartbeat",
         "tabbar_banner",
     ]);

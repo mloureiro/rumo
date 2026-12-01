@@ -219,6 +219,7 @@ describe('bridge', () => {
     const list = await json('capabilities', 'list.json');
     expect(list.webviews).toEqual(['list']);
     expect(list.permissions).not.toContain(permission('server_fetch'));
+    expect(list.permissions).toContain(permission('list_unreachable'));
     const tab = await json('capabilities', 'tab.json');
     expect(tab.webviews).toEqual(['tab-*']);
     expect([...(tab.permissions as string[])].sort()).toEqual(
@@ -230,6 +231,8 @@ describe('bridge', () => {
     expect(tabbar.webviews).toEqual(['tabbar-*']);
     expect(tabbar.permissions).not.toContain(permission('server_fetch'));
     expect(tabbar.permissions).toContain(permission('tabbar_banner'));
+    expect(tabbar.permissions).toContain(permission('tab_open'));
+    expect(tabbar.permissions).toContain(permission('tab_new_task'));
     expect(tabbar.permissions).not.toContain(permission('page_heartbeat'));
     expect(tabbar.permissions).not.toContain(permission('tab_navigate'));
     expect(tabbar.permissions).not.toContain(permission('tab_focused'));

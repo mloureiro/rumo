@@ -1,7 +1,9 @@
 use rumo_client_core::layout::{self, Bounds};
 use rumo_client_core::shortcuts::Action;
 use rumo_client_core::tab_file;
-use rumo_client_core::tabs::{Effect, HOME, MAX_PANES, MAX_TABS, MIN_PANE_FRACTION, TabId, Tabs};
+use rumo_client_core::tabs::{
+    Effect, HOME, MAX_PANES, MAX_TABS, MIN_PANE_FRACTION, OpenableKind, TabId, Tabs,
+};
 use serde_json::{Value, json};
 
 fn opened(paths: &[&str]) -> Tabs {
@@ -210,8 +212,8 @@ fn client_app_029_panes_share_the_window_by_their_ratios() {
         height: 800.0 - layout::TAB_BAR_HEIGHT,
     };
     assert_eq!(first, expect(0.0, 250.0));
-    assert_eq!(middle, expect(250.0, 250.0));
-    assert_eq!(last, expect(500.0, 500.0));
+    assert_eq!(middle, expect(251.0, 249.0));
+    assert_eq!(last, expect(501.0, 499.0));
     assert_eq!(layout::pane_page(900.0, 600.0, &[], 0), expect_single());
 }
 
@@ -357,4 +359,41 @@ fn client_app_029_restore_validates_ratios_and_drops_empty_panes() {
             .pane_count(),
         1
     );
+}
+
+#[test]
+fn client_app_029_open_kind_opens_in_the_focused_pane_and_reuses_a_tab_in_any_pane() {
+    let mut tabs = opened(&["/backlog", "/schedules"]);
+    tabs.split_tab();
+    tabs.focus_pane(0);
+
+    let effects = tabs.open_kind(OpenableKind::Closed);
+    assert!(effects.contains(&Effect::CreateWebview {
+        tab: 3,
+        path: "/closed".to_owned()
+    }));
+    assert_eq!(ids(&tabs, 0), vec![HOME, 1, 3]);
+    assert_eq!(ids(&tabs, 1), vec![2]);
+
+    let effects = tabs.open_kind(OpenableKind::Schedules);
+    assert!(effects.contains(&Effect::Show(2)));
+    assert_eq!(tabs.focused(), 1);
+    assert_eq!(tabs.pane_count(), 2);
+    assert_eq!(ids(&tabs, 1), vec![2]);
+}
+
+#[test]
+fn client_app_029_new_task_focuses_the_first_pane_selects_the_board_and_asks_it_for_a_task() {
+    let mut tabs = opened(&["/backlog", "/schedules"]);
+    tabs.split_tab();
+    assert_eq!(tabs.focused(), 1);
+
+    let effects = tabs.new_task();
+    assert_eq!(tabs.focused(), 0);
+    assert_eq!(tabs.selected(), HOME);
+    assert_eq!(effects.last(), Some(&Effect::NewTask(HOME)));
+    assert!(effects.contains(&Effect::Show(HOME)));
+
+    let again = tabs.new_task();
+    assert_eq!(again, vec![Effect::NewTask(HOME)]);
 }

@@ -1,9 +1,11 @@
+use crate::clock::SystemClock;
 use crate::state::{AppState, OpenFailure};
 use crate::windows;
 use rumo_client_core::handover::{EarlyLinks, HandoverPlan, plan};
 use rumo_client_core::handshake::Handshake;
 use rumo_client_core::ids::ServerId;
 use rumo_client_core::opening::{Opening, WindowAction, plan_open, window_error};
+use rumo_client_core::ports::Clock;
 use rumo_client_core::servers::ServerEntry;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
@@ -12,16 +14,46 @@ const FAILURES_QUEUED_EVENT: &str = "open-failures-queued";
 const SERVERS_CHANGED_EVENT: &str = "servers-changed";
 const LINK_NOTICE_NAME: &str = "Rumo";
 
-pub fn queue_failure(app: &AppHandle, state: &AppState, name: &str, text: String) {
-    state.queue_open_failure(OpenFailure {
+pub fn queue_failure(
+    app: &AppHandle,
+    state: &AppState,
+    name: &str,
+    server_id: Option<ServerId>,
+    text: String,
+) {
+    state.open_failures.queue(OpenFailure {
         name: name.to_owned(),
         text,
+        server_id,
     });
     let _ = windows::show_list(app);
     let _ = app.emit_to(windows::LIST_LABEL, FAILURES_QUEUED_EVENT, ());
 }
 
 pub async fn open_entry(
+    app: &AppHandle,
+    state: &AppState,
+    entry: &ServerEntry,
+    store_on_success: bool,
+) -> Result<(), String> {
+    let outcome = attempt(app, state, entry, store_on_success).await;
+    let changed = match &outcome {
+        Ok(()) => state.open_failures.clear_unreachable(entry.id),
+        Err(_) if store_on_success => false,
+        Err(_) => {
+            state
+                .open_failures
+                .mark_unreachable(entry.id, SystemClock.now_secs());
+            true
+        }
+    };
+    if changed {
+        let _ = app.emit_to(windows::LIST_LABEL, SERVERS_CHANGED_EVENT, ());
+    }
+    outcome
+}
+
+async fn attempt(
     app: &AppHandle,
     state: &AppState,
     entry: &ServerEntry,
@@ -63,14 +95,14 @@ async fn handle(app: &AppHandle, links: Vec<String>) {
         HandoverPlan::ShowList { message } => {
             let _ = windows::show_list(app);
             if let Some(text) = message {
-                queue_failure(app, &state, LINK_NOTICE_NAME, text);
+                queue_failure(app, &state, LINK_NOTICE_NAME, None, text);
             }
         }
         HandoverPlan::Open(server) => {
             if let Some(entry) = state.bridge.servers().get(server)
                 && let Err(text) = open_entry(app, &state, &entry, false).await
             {
-                queue_failure(app, &state, &entry.name, text);
+                queue_failure(app, &state, &entry.name, Some(entry.id), text);
             }
         }
         HandoverPlan::Add { name, url } => {
@@ -80,7 +112,7 @@ async fn handle(app: &AppHandle, links: Vec<String>) {
                 url,
             };
             if let Err(text) = open_entry(app, &state, &entry, true).await {
-                queue_failure(app, &state, &entry.name, text);
+                queue_failure(app, &state, &entry.name, Some(entry.id), text);
             }
         }
     }

@@ -1,4 +1,5 @@
 use crate::ids::ServerId;
+use crate::tabs::OpenableKind;
 use url::Url;
 
 pub const TITLE_MAX_CHARS: usize = 200;
@@ -21,6 +22,7 @@ pub enum InputError {
     TabTitle,
     TabIntent,
     TabDirection,
+    TabKind,
     TooManyHeaders,
     BodyTooLarge,
     SignIn,
@@ -37,6 +39,7 @@ impl InputError {
             Self::TabTitle => "refused tab title",
             Self::TabIntent => "refused tab intent",
             Self::TabDirection => "refused tab direction",
+            Self::TabKind => "refused tab kind",
             Self::TooManyHeaders => "too many headers",
             Self::BodyTooLarge => "request body too large",
             Self::SignIn => "refused sign-in input",
@@ -134,6 +137,16 @@ pub fn tab_direction(text: &str) -> Result<bool, InputError> {
         "next" => Ok(true),
         "previous" => Ok(false),
         _ => Err(InputError::TabDirection),
+    }
+}
+
+pub fn tab_kind(text: &str) -> Result<OpenableKind, InputError> {
+    match text {
+        "backlog" => Ok(OpenableKind::Backlog),
+        "schedules" => Ok(OpenableKind::Schedules),
+        "closed" => Ok(OpenableKind::Closed),
+        "settings" => Ok(OpenableKind::Settings),
+        _ => Err(InputError::TabKind),
     }
 }
 

@@ -3,7 +3,8 @@ use rumo_client_core::shortcuts::{
     menu_select_id,
 };
 use rumo_client_core::tabs::{
-    Effect, HOME, MAX_LABEL_CHARS, MAX_TABS, Page, Route, TabId, Tabs, classify, label_from_title,
+    Effect, HOME, MAX_LABEL_CHARS, MAX_TABS, OpenableKind, Page, PageKind, Route, TabId, Tabs,
+    classify, label_from_title,
 };
 
 fn opened(paths: &[&str]) -> Tabs {
@@ -163,7 +164,7 @@ fn client_app_019_navigation_in_a_tab_is_in_place_and_board_closes_the_tab() {
     assert_eq!(tabs.route(2, "/tasks/t-1?transcript=1"), vec![]);
     assert_eq!(tabs.tabs().len(), 3);
 
-    tabs.title(2, "Fix login · Rumo");
+    tabs.title(2, "Fix login · Rumo", None);
     assert_eq!(
         tabs.route(2, "/schedules"),
         vec![Effect::UpdateBar, Effect::WriteTabFile]
@@ -212,7 +213,6 @@ fn client_app_020_sign_in_and_expiry_pages_stay_in_their_tab() {
         "/auth/login",
         "/auth/expired",
         "/unknown",
-        "/settings/profile",
         "/backlogs",
     ] {
         assert_eq!(classify(path), Route::Stay, "{path}");
@@ -230,6 +230,11 @@ fn client_app_020_sign_in_and_expiry_pages_stay_in_their_tab() {
     assert_eq!(classify("/?x=1"), Route::Home);
     assert_eq!(classify("/tasks/a_b-9"), Route::Page(Page::Task));
     assert_eq!(classify("/settings/"), Route::Page(Page::Settings));
+    assert_eq!(
+        classify("/settings/machines/x"),
+        Route::Page(Page::Settings)
+    );
+    assert_eq!(classify("/settingsx"), Route::Stay);
 }
 
 #[test]
@@ -278,13 +283,16 @@ fn client_app_023_label_strips_the_suffix_caps_at_200_and_falls_back_to_a_path_l
     let mut tabs = opened(&["/backlog", "/tasks/t-1"]);
     assert_eq!(tabs.tabs()[1].label, "Backlog");
     assert_eq!(tabs.tabs()[2].label, "Task");
-    assert_eq!(tabs.title(2, "Fix login · Rumo"), vec![Effect::UpdateBar]);
+    assert_eq!(
+        tabs.title(2, "Fix login · Rumo", None),
+        vec![Effect::UpdateBar]
+    );
     assert_eq!(tabs.tabs()[2].label, "Fix login");
-    assert_eq!(tabs.title(2, "Fix login · Rumo"), vec![]);
-    assert_eq!(tabs.title(2, "Rumo"), vec![Effect::UpdateBar]);
+    assert_eq!(tabs.title(2, "Fix login · Rumo", None), vec![]);
+    assert_eq!(tabs.title(2, "Rumo", None), vec![Effect::UpdateBar]);
     assert_eq!(tabs.tabs()[2].label, "Task");
-    assert_eq!(tabs.title(HOME, "Anything"), vec![]);
-    assert_eq!(tabs.title(99, "Anything"), vec![]);
+    assert_eq!(tabs.title(HOME, "Anything", None), vec![]);
+    assert_eq!(tabs.title(99, "Anything", None), vec![]);
     assert_eq!(tabs.view()[0].tabs[0].label, "Board");
 }
 
@@ -504,4 +512,118 @@ fn client_app_019_a_background_tab_reaching_the_board_closes_without_moving_the_
     );
     assert_eq!(tabs.selected(), 1);
     assert_eq!(ids(&tabs), vec![HOME, 1]);
+}
+
+#[test]
+fn client_app_017_every_settings_path_is_one_settings_tab_and_tasks_stay_per_path() {
+    let mut tabs = opened(&["/settings", "/backlog"]);
+    assert_eq!(tabs.open("/settings/machines")[0], Effect::Hide(2));
+    assert_eq!(tabs.selected(), 1);
+    tabs.select(2);
+    assert_eq!(tabs.open("/settings/machines/x")[0], Effect::Hide(2));
+    assert_eq!(ids(&tabs), vec![HOME, 1, 2]);
+    assert_eq!(tabs.tabs()[1].path, "/settings");
+
+    tabs.open("/tasks/a");
+    tabs.open("/tasks/b");
+    assert_eq!(ids(&tabs), vec![HOME, 1, 2, 3, 4]);
+    assert_eq!(tabs.open("/tasks/a?x=1")[0], Effect::Hide(4));
+    assert_eq!(tabs.selected(), 3);
+    assert_eq!(ids(&tabs), vec![HOME, 1, 2, 3, 4]);
+}
+
+#[test]
+fn client_app_017_a_tab_moving_within_settings_keeps_its_identity() {
+    let mut tabs = opened(&["/settings"]);
+    assert_eq!(
+        tabs.route(1, "/settings/machines"),
+        vec![Effect::WriteTabFile]
+    );
+    assert_eq!(tabs.tabs()[1].path, "/settings/machines");
+    assert_eq!(tabs.tabs()[1].kind, PageKind::Settings);
+}
+
+#[test]
+fn client_app_017_the_view_names_the_kind_of_each_tab() {
+    let tabs = opened(&[
+        "/backlog",
+        "/schedules",
+        "/closed",
+        "/settings",
+        "/tasks/t-1",
+    ]);
+    let kinds: Vec<PageKind> = tabs.view()[0].tabs.iter().map(|tab| tab.kind).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            PageKind::Board,
+            PageKind::Backlog,
+            PageKind::Schedules,
+            PageKind::Closed,
+            PageKind::Settings,
+            PageKind::Task,
+        ]
+    );
+    assert_eq!(
+        serde_json::to_value(PageKind::Schedules).unwrap(),
+        serde_json::json!("schedules")
+    );
+}
+
+#[test]
+fn client_app_021_the_layout_reports_full_exactly_when_a_page_would_not_open() {
+    let mut tabs = Tabs::new();
+    for number in 0..MAX_TABS - 1 {
+        tabs.open(&format!("/tasks/t-{number}"));
+    }
+    assert!(!tabs.layout().full);
+    assert_ne!(tabs.open("/backlog"), vec![Effect::LimitReached]);
+
+    let mut tabs = Tabs::new();
+    for number in 0..MAX_TABS {
+        tabs.open(&format!("/tasks/t-{number}"));
+    }
+    assert!(tabs.layout().full);
+    assert_eq!(
+        tabs.open_kind(OpenableKind::Backlog),
+        vec![Effect::LimitReached]
+    );
+}
+
+#[test]
+fn client_app_023_the_attention_mark_follows_the_page_report_and_not_the_other_paths() {
+    let mut tabs = opened(&["/tasks/t-1", "/backlog"]);
+    let marked = |tabs: &Tabs| {
+        tabs.view()[0]
+            .tabs
+            .iter()
+            .map(|tab| tab.attention)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(marked(&tabs), vec![false, false, false]);
+
+    assert_eq!(
+        tabs.title(1, "Fix login · Rumo", Some(true)),
+        vec![Effect::UpdateBar]
+    );
+    assert_eq!(marked(&tabs), vec![false, true, false]);
+    assert_eq!(tabs.title(1, "Fix login · Rumo", Some(true)), vec![]);
+
+    assert_eq!(tabs.title(1, "Fix login · Rumo", None), vec![]);
+    assert_eq!(marked(&tabs), vec![false, true, false]);
+
+    assert_eq!(
+        tabs.title(1, "Fix login · Rumo", Some(false)),
+        vec![Effect::UpdateBar]
+    );
+    assert_eq!(marked(&tabs), vec![false, false, false]);
+
+    assert_eq!(tabs.title(HOME, "Anything", Some(true)), vec![]);
+    assert_eq!(marked(&tabs), vec![false, false, false]);
+
+    tabs.title(1, "Fix login · Rumo", Some(true));
+    tabs.route(1, "/tasks/t-1?transcript=1");
+    assert_eq!(marked(&tabs), vec![false, true, false]);
+    tabs.route(1, "/tasks/t-2");
+    assert_eq!(marked(&tabs), vec![false, false, false]);
 }

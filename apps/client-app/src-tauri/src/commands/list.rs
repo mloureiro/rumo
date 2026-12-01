@@ -1,5 +1,5 @@
 use crate::commands::page::start_removal;
-use crate::state::{AppState, OpenFailure};
+use crate::state::{AppState, OpenFailure, Unreachable};
 use crate::{handover, windows};
 use rumo_client_core::ids::ServerId;
 use rumo_client_core::servers::ServerEntry;
@@ -83,10 +83,15 @@ pub async fn retry_store_deletion(
 
 #[tauri::command]
 pub async fn take_open_failures(state: Shared<'_>) -> Result<Vec<OpenFailure>, String> {
-    Ok(state.take_open_failures())
+    Ok(state.open_failures.take())
 }
 
 #[tauri::command]
 pub async fn list_is_complete(state: Shared<'_>) -> Result<bool, String> {
     Ok(state.bridge.servers().complete())
+}
+
+#[tauri::command]
+pub async fn list_unreachable(state: Shared<'_>) -> Result<Vec<Unreachable>, String> {
+    Ok(state.open_failures.unreachable())
 }

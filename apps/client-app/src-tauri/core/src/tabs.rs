@@ -12,9 +12,41 @@ const MAX_PATH_BYTES: usize = 2048;
 const MAX_TASK_ID_CHARS: usize = 128;
 const HOME_PATH: &str = "/";
 const HOME_LABEL: &str = "Board";
+const SETTINGS_PATH: &str = "/settings";
+const SETTINGS_PREFIX: &str = "/settings/";
 const BOARD_TITLE: &str = "Rumo";
 const TITLE_SUFFIX: &str = " · Rumo";
 const ELLIPSIS: char = '…';
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PageKind {
+    Board,
+    Backlog,
+    Schedules,
+    Closed,
+    Settings,
+    Task,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenableKind {
+    Backlog,
+    Schedules,
+    Closed,
+    Settings,
+}
+
+impl OpenableKind {
+    fn path(self) -> &'static str {
+        match self {
+            Self::Backlog => "/backlog",
+            Self::Schedules => "/schedules",
+            Self::Closed => "/closed",
+            Self::Settings => "/settings",
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -26,6 +58,16 @@ pub enum Page {
 }
 
 impl Page {
+    pub fn kind(self) -> PageKind {
+        match self {
+            Self::Backlog => PageKind::Backlog,
+            Self::Schedules => PageKind::Schedules,
+            Self::Closed => PageKind::Closed,
+            Self::Settings => PageKind::Settings,
+            Self::Task => PageKind::Task,
+        }
+    }
+
     pub fn path_label(self) -> &'static str {
         match self {
             Self::Backlog => "Backlog",
@@ -86,7 +128,7 @@ pub fn classify(path: &str) -> Route {
     if name == "/closed" {
         return Route::Page(Page::Closed);
     }
-    if name == "/settings" {
+    if name == SETTINGS_PATH || name.starts_with(SETTINGS_PREFIX) {
         return Route::Page(Page::Settings);
     }
     if name.strip_prefix("/tasks/").is_some_and(is_task_id) {
@@ -116,8 +158,24 @@ pub struct Tab {
     pub id: TabId,
     pub path: String,
     pub label: String,
+    pub kind: PageKind,
+    pub attention: bool,
     pub loaded: bool,
     fallback_label: &'static str,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Identity<'a> {
+    Kind(PageKind),
+    Task(&'a str),
+}
+
+fn identity_of(kind: PageKind, path: &str) -> Identity<'_> {
+    if kind == PageKind::Task {
+        Identity::Task(pathname(path))
+    } else {
+        Identity::Kind(kind)
+    }
 }
 
 impl Tab {
@@ -126,6 +184,8 @@ impl Tab {
             id: HOME,
             path: HOME_PATH.to_owned(),
             label: HOME_LABEL.to_owned(),
+            kind: PageKind::Board,
+            attention: false,
             loaded: true,
             fallback_label: HOME_LABEL,
         }
@@ -136,13 +196,15 @@ impl Tab {
             id,
             path: path.to_owned(),
             label: page.path_label().to_owned(),
+            kind: page.kind(),
+            attention: false,
             loaded,
             fallback_label: page.path_label(),
         }
     }
 
-    fn identity(&self) -> &str {
-        pathname(&self.path)
+    fn identity(&self) -> Identity<'_> {
+        identity_of(self.kind, &self.path)
     }
 }
 
@@ -157,6 +219,7 @@ pub enum Effect {
     WriteTabFile,
     Layout,
     LimitReached,
+    NewTask(TabId),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -164,6 +227,8 @@ pub struct TabView {
     pub id: TabId,
     pub label: String,
     pub home: bool,
+    pub kind: PageKind,
+    pub attention: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -177,6 +242,7 @@ pub struct LayoutView {
     pub panes: Vec<PaneView>,
     pub focused: usize,
     pub split: Vec<f64>,
+    pub full: bool,
 }
 
 impl LayoutView {
@@ -384,7 +450,7 @@ impl Tabs {
                     .iter()
                     .flat_map(|pane| &pane.tabs)
                     .chain(&local)
-                    .any(|tab| tab.identity() == pathname(path));
+                    .any(|tab| tab.identity() == identity_of(page.kind(), path));
                 if duplicate || tabs.count() + local.len() > MAX_TABS {
                     continue;
                 }
@@ -527,6 +593,8 @@ impl Tabs {
                         id: tab.id,
                         label: tab.label.clone(),
                         home: tab.id == HOME,
+                        kind: tab.kind,
+                        attention: tab.attention,
                     })
                     .collect(),
             })
@@ -538,7 +606,19 @@ impl Tabs {
             panes: self.view(),
             focused: self.focused,
             split: self.split.clone(),
+            full: self.count() > MAX_TABS,
         }
+    }
+
+    pub fn open_kind(&mut self, kind: OpenableKind) -> Vec<Effect> {
+        self.open(kind.path())
+    }
+
+    pub fn new_task(&mut self) -> Vec<Effect> {
+        self.focused = 0;
+        let mut effects = self.select(HOME);
+        effects.push(Effect::NewTask(HOME));
+        effects
     }
 
     pub fn open(&mut self, path: &str) -> Vec<Effect> {
@@ -554,7 +634,7 @@ impl Tabs {
             .panes
             .iter()
             .flat_map(|pane| &pane.tabs)
-            .find(|tab| tab.identity() == pathname(path))
+            .find(|tab| tab.identity() == identity_of(page.kind(), path))
         {
             let id = existing.id;
             return self.select(id);
@@ -613,20 +693,22 @@ impl Tabs {
         };
         match route {
             Route::Page(page) if current.path != path => {
-                let moved = current.identity() != pathname(path);
+                let moved = current.identity() != identity_of(page.kind(), path);
                 current.path = path.to_owned();
+                current.kind = page.kind();
                 current.fallback_label = page.path_label();
                 if !moved {
                     return vec![Effect::WriteTabFile];
                 }
                 current.fallback_label.clone_into(&mut current.label);
+                current.attention = false;
                 vec![Effect::UpdateBar, Effect::WriteTabFile]
             }
             Route::Home | Route::Page(_) | Route::Stay => Vec::new(),
         }
     }
 
-    pub fn title(&mut self, tab: TabId, title: &str) -> Vec<Effect> {
+    pub fn title(&mut self, tab: TabId, title: &str, attention: Option<bool>) -> Vec<Effect> {
         if tab == HOME {
             return Vec::new();
         }
@@ -641,10 +723,12 @@ impl Tabs {
             return Vec::new();
         };
         let label = label_from_title(title).unwrap_or_else(|| current.fallback_label.to_owned());
-        if current.label == label {
+        let mark = attention.unwrap_or(current.attention);
+        if current.label == label && current.attention == mark {
             return Vec::new();
         }
         current.label = label;
+        current.attention = mark;
         vec![Effect::UpdateBar]
     }
 
