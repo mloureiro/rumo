@@ -1,13 +1,14 @@
 import { TASK_STATUSES } from '@rumo/contract';
-import { MantineProvider } from '@mantine/core';
+import { MantineProvider, Paper } from '@mantine/core';
 import { render as renderNode, screen, within } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PriorityBadge, StatusBadge, type BadgeStatus } from '../src/components/index.js';
 import { frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
+import { theme } from '../src/theme/index.js';
 import { PROJECT_HOME, TaskWorld } from './task-world.js';
 
 const LABELS: Record<BadgeStatus, string> = {
@@ -22,8 +23,14 @@ const LABELS: Record<BadgeStatus, string> = {
   ended: 'Ended',
 };
 
+const BorderedPaper = Paper as unknown as ComponentType<{
+  withBorder: boolean;
+  id: string;
+  children?: ReactNode;
+}>;
+
 const inMantine = (node: ReturnType<typeof createElement>) =>
-  renderNode(createElement(MantineProvider, { env: 'test' }, node));
+  renderNode(createElement(MantineProvider, { env: 'test', theme }, node));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -50,6 +57,22 @@ describe('badges', () => {
     const badge = screen.getByText('Needs me').closest('.mantine-Badge-root');
     expect(badge).not.toBeNull();
     expect(getComputedStyle(badge as Element).textTransform).toBe('none');
+  });
+
+  it('[web-107] the badge keeps its full label at the caption size and bordered surfaces use the subtle border', () => {
+    inMantine(
+      createElement(
+        BorderedPaper,
+        { withBorder: true, id: 'surface' },
+        createElement(StatusBadge, { status: 'needs-me' }),
+      ),
+    );
+    const badge = screen.getByText('Needs me').closest<HTMLElement>('.mantine-Badge-root');
+    expect(badge?.style.getPropertyValue('--badge-fz')).toBe('var(--rumo-text-caption)');
+    expect(badge?.style.minWidth).toBe('max-content');
+    expect(document.getElementById('surface')?.style.getPropertyValue('--paper-border-color')).toBe(
+      'var(--rumo-border-subtle)',
+    );
   });
 
   it('[web-107] priority shows for urgent and high and is absent for normal and low', () => {

@@ -15,10 +15,12 @@ export function LookBadge(props: LookBadgeProps): ReactNode {
   return (
     <Badge
       tt="none"
+      miw="max-content"
       variant="light"
       leftSection={<Glyph size="var(--rumo-icon-sm)" weight={look.weight} aria-hidden="true" />}
       style={[
         {
+          '--badge-fz': 'var(--rumo-text-caption)',
           '--badge-color': look.color,
           '--badge-bg': look.background,
           '--badge-bd': look.border === undefined ? 'none' : `1px solid ${look.border}`,

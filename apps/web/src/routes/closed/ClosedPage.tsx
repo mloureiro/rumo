@@ -62,13 +62,13 @@ export function ClosedPage(): ReactNode {
               style={{ listStyle: 'none' }}
             >
               <Group justify="space-between" wrap="nowrap">
-                <Group gap="xs" wrap="nowrap">
+                <Group gap="xs" wrap="nowrap" miw={0}>
                   {card.icon === null ? null : <span aria-hidden="true">{card.icon}</span>}
                   <Anchor component={Link} to={`/tasks/${card.task.id}`}>
                     {card.title}
                   </Anchor>
                 </Group>
-                <Group gap="xs" wrap="nowrap">
+                <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
                   <StatusBadge status={card.task.status} />
                   {at === null ? null : (
                     <Text size="sm" c="dimmed">

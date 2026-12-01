@@ -81,7 +81,12 @@ export const theme = createTheme({
     Textarea: Textarea.extend({ defaultProps: { radius: 'sm' } }),
     Select: Select.extend({ defaultProps: { radius: 'sm' } }),
     Badge: Badge.extend({ defaultProps: { radius: 'sm' } }),
-    Paper: Paper.extend({ defaultProps: { radius: 'md' } }),
+    Paper: Paper.extend({
+      defaultProps: {
+        radius: 'md',
+        styles: { root: { '--paper-border-color': 'var(--rumo-border-subtle)' } },
+      },
+    }),
     Menu: Menu.extend({ defaultProps: { radius: 'md' } }),
     Modal: Modal.extend({ defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL } }),
     Drawer: Drawer.extend({ defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL } }),
