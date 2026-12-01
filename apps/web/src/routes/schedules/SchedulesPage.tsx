@@ -1,7 +1,7 @@
-import { Alert, Badge, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
-import { usePageTitle } from '../../components/index.js';
+import { PriorityBadge, StatusBadge, usePageTitle } from '../../components/index.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
 import { notOffered } from '../../servers/index.js';
 import { useNow } from '../board/clock.js';
@@ -30,8 +30,9 @@ function ScheduleRow(props: {
         <Stack gap={2}>
           <Group gap="xs">
             <Text fw={500}>{view.title}</Text>
-            {wire.paused ? <Badge color="yellow">Paused</Badge> : null}
-            {wire.ended ? <Badge color="gray">Ended</Badge> : null}
+            <PriorityBadge priority={wire.priority} />
+            {wire.paused ? <StatusBadge status="paused" /> : null}
+            {wire.ended ? <StatusBadge status="ended" /> : null}
           </Group>
           <Text size="sm" c="dimmed">
             {repeatText(wire)}
@@ -45,7 +46,7 @@ function ScheduleRow(props: {
           <Button variant="default" onClick={props.onEdit}>
             Edit
           </Button>
-          <Button variant="default" color="red" onClick={props.onDelete}>
+          <Button variant="default" c="var(--rumo-danger)" onClick={props.onDelete}>
             Delete
           </Button>
         </Group>
@@ -67,7 +68,7 @@ export function SchedulesPage(): ReactNode {
       <Title order={1}>Schedules</Title>
       {data !== null && !data.offered ? <Text c="dimmed">{SCHEDULES_UNAVAILABLE}</Text> : null}
       {data?.failed === true ? (
-        <Alert color="red" role="alert">
+        <Alert color="var(--rumo-danger)" role="alert">
           The schedules could not be loaded.
         </Alert>
       ) : null}

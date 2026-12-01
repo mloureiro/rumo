@@ -1,10 +1,20 @@
 import {
+  Button,
   Drawer,
+  Menu,
   Modal,
+  Paper,
+  Select,
+  TextInput,
+  Textarea,
+  Badge,
   createTheme,
   defaultVariantColorsResolver,
+  rem,
   type VariantColorsResolver,
 } from '@mantine/core';
+
+import { mantineColors, tokens } from './tokens.js';
 
 const CLOSE = { 'aria-label': 'Close dialog' };
 const STILL = { transitionProps: { duration: 0 } };
@@ -18,14 +28,67 @@ const variantColorResolver: VariantColorsResolver = (input) => {
   };
 };
 
+const { text, space, radius, breakpoint } = tokens;
+
 export const theme = createTheme({
-  primaryColor: 'indigo',
-  primaryShade: { light: 7, dark: 8 },
+  colors: { rumo: mantineColors.rumo, gray: mantineColors.gray, dark: mantineColors.dark },
+  primaryColor: 'rumo',
+  primaryShade: { light: 6, dark: 5 },
+  fontFamily: tokens.font.sans,
+  fontFamilyMonospace: tokens.font.mono,
+  headings: { fontFamily: tokens.font.sans },
+  fontSizes: {
+    xs: rem(text.caption.size),
+    sm: rem(text.small.size),
+    md: rem(text.body.size),
+    lg: rem(text.title.size),
+    xl: rem(text.heading.size),
+  },
+  lineHeights: {
+    xs: String(text.caption.line),
+    sm: String(text.small.line),
+    md: String(text.body.line),
+    lg: String(text.title.line),
+    xl: String(text.heading.line),
+  },
+  spacing: {
+    xs: rem(space['2']),
+    sm: rem(space['3']),
+    md: rem(space['4']),
+    lg: rem(space['6']),
+    xl: rem(space['8']),
+  },
+  radius: {
+    xs: rem(radius.sm),
+    sm: rem(radius.sm),
+    md: rem(radius.md),
+    lg: rem(radius.lg),
+    xl: rem(radius.full),
+  },
+  breakpoints: {
+    xs: '36em',
+    sm: `${breakpoint.tablet}em`,
+    md: '62em',
+    lg: `${breakpoint.desktop}em`,
+    xl: '88em',
+  },
   defaultRadius: 'md',
   focusRing: 'always',
   variantColorResolver,
   components: {
-    Modal: Modal.extend({ defaultProps: { closeButtonProps: CLOSE, ...STILL } }),
-    Drawer: Drawer.extend({ defaultProps: { closeButtonProps: CLOSE, ...STILL } }),
+    Button: Button.extend({ defaultProps: { radius: 'sm' } }),
+    TextInput: TextInput.extend({ defaultProps: { radius: 'sm' } }),
+    Textarea: Textarea.extend({ defaultProps: { radius: 'sm' } }),
+    Select: Select.extend({ defaultProps: { radius: 'sm' } }),
+    Badge: Badge.extend({ defaultProps: { radius: 'sm' } }),
+    Paper: Paper.extend({
+      defaultProps: {
+        radius: 'md',
+        styles: { root: { '--paper-border-color': 'var(--rumo-border-subtle)' } },
+      },
+    }),
+    Menu: Menu.extend({ defaultProps: { radius: 'md' } }),
+    Modal: Modal.extend({ defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL } }),
+    Drawer: Drawer.extend({ defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL } }),
   },
 });

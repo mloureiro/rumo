@@ -1,4 +1,5 @@
 import '@mantine/core/styles.css';
+import './theme/tokens.css';
 import './theme/focus.css';
 
 import { StrictMode } from 'react';

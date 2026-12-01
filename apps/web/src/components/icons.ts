@@ -1,0 +1,11 @@
+export { Archive } from '@phosphor-icons/react/dist/csr/Archive';
+export { ArrowUp } from '@phosphor-icons/react/dist/csr/ArrowUp';
+export { CheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle';
+export { Circle } from '@phosphor-icons/react/dist/csr/Circle';
+export { CircleDashed } from '@phosphor-icons/react/dist/csr/CircleDashed';
+export { CircleHalf } from '@phosphor-icons/react/dist/csr/CircleHalf';
+export { Clock } from '@phosphor-icons/react/dist/csr/Clock';
+export { Flame } from '@phosphor-icons/react/dist/csr/Flame';
+export { PauseCircle } from '@phosphor-icons/react/dist/csr/PauseCircle';
+export { StopCircle } from '@phosphor-icons/react/dist/csr/StopCircle';
+export { WarningCircle } from '@phosphor-icons/react/dist/csr/WarningCircle';

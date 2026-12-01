@@ -199,18 +199,18 @@ importers:
 
   apps/api:
     dependencies:
-      '@rumo/contract':
-        specifier: workspace:^1.0.0
-        version: link:../../packages/contract
-      '@rumo/sealing':
-        specifier: workspace:^1.0.0
-        version: link:../../packages/sealing
       '@electric-sql/pglite':
         specifier: ^0.6.0
         version: 0.6.0
       '@node-saml/node-saml':
         specifier: 5.2.0
         version: 5.2.0
+      '@rumo/contract':
+        specifier: workspace:^1.0.0
+        version: link:../../packages/contract
+      '@rumo/sealing':
+        specifier: workspace:^1.0.0
+        version: link:../../packages/sealing
       '@simplewebauthn/server':
         specifier: ^14.1.0
         version: 14.1.0
@@ -257,15 +257,15 @@ importers:
 
   apps/cli:
     dependencies:
+      '@clack/prompts':
+        specifier: ^1.9.0
+        version: 1.9.0
       '@rumo/contract':
         specifier: workspace:^1.0.0
         version: link:../../packages/contract
       '@rumo/sealing':
         specifier: workspace:^1.0.0
         version: link:../../packages/sealing
-      '@clack/prompts':
-        specifier: ^1.9.0
-        version: 1.9.0
       commander:
         specifier: ^15.1.0
         version: 15.1.0
@@ -370,12 +370,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@rumo/contract':
-        specifier: workspace:^1.0.0
-        version: link:../../packages/contract
-      '@rumo/sealing':
-        specifier: workspace:^1.0.0
-        version: link:../../packages/sealing
       '@dnd-kit/core':
         specifier: 6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -385,6 +379,15 @@ importers:
       '@mantine/hooks':
         specifier: ^9.8.2
         version: 9.8.2(react@19.3.1)
+      '@phosphor-icons/react':
+        specifier: 2.1.10
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rumo/contract':
+        specifier: workspace:^1.0.0
+        version: link:../../packages/contract
+      '@rumo/sealing':
+        specifier: workspace:^1.0.0
+        version: link:../../packages/sealing
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.0)(react@19.3.1)
@@ -498,7 +501,11 @@ importers:
         specifier: ^1.65.1
         version: 1.65.1
 
-  tools/repo: {}
+  tools/repo:
+    devDependencies:
+      '@phosphor-icons/web':
+        specifier: 2.1.2
+        version: 2.1.2
 
 packages:
 
@@ -1251,6 +1258,16 @@ packages:
   '@peculiar/x509@2.2.0':
     resolution: {integrity: sha512-adpW58ySPQMOUPv8pTKT3RIyCFqfUFt8X05ukPdtkQToXDVr8dMtxuenik1yx8tNFTbpApWsM/Hi5SzlIx48+Q==}
     engines: {node: '>=20.0.0'}
+
+  '@phosphor-icons/react@2.1.10':
+    resolution: {integrity: sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA==}
+    engines: {node: '>=10'}
+    peerDependencies:
+      react: '>= 16.8'
+      react-dom: '>= 16.8'
+
+  '@phosphor-icons/web@2.1.2':
+    resolution: {integrity: sha512-rPAR9o/bEcp4Cw4DEeZHXf+nlGCMNGkNDRizYHM47NLxz9vvEHp/Tt6FMK1NcWadzw/pFDPnRBGi/ofRya958A==}
 
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
@@ -3763,6 +3780,13 @@ snapshots:
       pvtsutils: 1.3.6
       tslib: 2.9.1
       tsyringe: 4.10.0
+
+  '@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
+  '@phosphor-icons/web@2.1.2': {}
 
   '@pinojs/redact@0.4.0': {}
 
