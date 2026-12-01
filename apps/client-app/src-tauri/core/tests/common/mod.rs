@@ -20,7 +20,8 @@ use rumo_client_core::handshake::ClientInfo;
 use rumo_client_core::headers::Header;
 use rumo_client_core::ids::ServerId;
 use rumo_client_core::ports::{
-    Clock, Confirm, FileStore, Http, HttpRequest, HttpResponse, Limits, PortError, SecretStore,
+    Clock, Confirm, ConfirmRequest, FileStore, Http, HttpRequest, HttpResponse, Limits, PortError,
+    SecretStore,
 };
 use rumo_client_core::servers::{ServerEntry, Servers};
 use std::collections::{BTreeMap, VecDeque};
@@ -224,7 +225,7 @@ impl FileStore for MemoryFiles {
 #[derive(Clone)]
 pub struct FakeConfirm {
     answer: bool,
-    asked: Arc<Mutex<Vec<String>>>,
+    asked: Arc<Mutex<Vec<ConfirmRequest>>>,
 }
 
 impl FakeConfirm {
@@ -235,14 +236,14 @@ impl FakeConfirm {
         }
     }
 
-    pub fn asked(&self) -> Vec<String> {
+    pub fn asked(&self) -> Vec<ConfirmRequest> {
         self.asked.lock().unwrap().clone()
     }
 }
 
 impl Confirm for FakeConfirm {
-    fn confirm(&self, message: &str) -> bool {
-        self.asked.lock().unwrap().push(message.to_owned());
+    fn confirm(&self, request: &ConfirmRequest) -> bool {
+        self.asked.lock().unwrap().push(request.clone());
         self.answer
     }
 }

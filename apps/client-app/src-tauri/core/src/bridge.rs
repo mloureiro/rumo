@@ -5,7 +5,8 @@ use crate::ids::ServerId;
 use crate::opening::{WindowAction, window_error};
 use crate::paths::{self, Refusal};
 use crate::ports::{
-    ByteStream, Clock, Confirm, FileStore, Http, HttpRequest, HttpResponse, PortError, SecretStore,
+    ByteStream, Clock, Confirm, ConfirmRequest, FileStore, Http, HttpRequest, HttpResponse,
+    PortError, SecretStore,
 };
 use crate::removal::{Effect, Removal};
 use crate::servers::{ServerEntry, ServerError, Servers, trimmed_name};
@@ -250,10 +251,13 @@ where
         }
         let url = crate::address::check_address(address).map_err(BridgeError::Address)?;
         let name = trimmed_name(name)?;
-        if !self
-            .confirm
-            .confirm(&format!("Add the server \"{name}\" at {url}?"))
-        {
+        let request = ConfirmRequest {
+            message: format!("Add the server \"{name}\" at {url}?"),
+            detail: None,
+            confirm_label: "Add".to_owned(),
+            destructive: false,
+        };
+        if !self.confirm.confirm(&request) {
             return Ok(None);
         }
         let entry = self
@@ -268,11 +272,13 @@ where
         server_id: &str,
     ) -> Result<Option<(Removal, Vec<Effect>)>, BridgeError> {
         let entry = self.entry(scope, server_id)?;
-        let question = format!(
-            "Remove the server \"{}\"? Its window closes and its stored data is deleted.",
-            entry.name
-        );
-        if !self.confirm.confirm(&question) {
+        let request = ConfirmRequest {
+            message: format!("Remove the server \"{}\"?", entry.name),
+            detail: Some("Its window closes and its stored data is deleted.".to_owned()),
+            confirm_label: "Remove".to_owned(),
+            destructive: true,
+        };
+        if !self.confirm.confirm(&request) {
             return Ok(None);
         }
         self.servers.remove(entry.id)?;

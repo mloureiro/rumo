@@ -44,8 +44,16 @@ pub trait SecretStore: Send + Sync {
     fn accounts(&self, service: &str) -> Result<Vec<String>, PortError>;
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConfirmRequest {
+    pub message: String,
+    pub detail: Option<String>,
+    pub confirm_label: String,
+    pub destructive: bool,
+}
+
 pub trait Confirm: Send + Sync {
-    fn confirm(&self, message: &str) -> bool;
+    fn confirm(&self, request: &ConfirmRequest) -> bool;
 }
 
 pub trait Clock: Send + Sync {
