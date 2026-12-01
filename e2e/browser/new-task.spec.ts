@@ -76,6 +76,13 @@ async function openNewTask(page: Page): Promise<Locator> {
   return prompt;
 }
 
+async function closeNewTask(page: Page): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: BOARD_NAMES.newTask });
+  if (!(await dialog.isVisible())) return;
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden({ timeout: UI_TIMEOUT_MS });
+}
+
 async function createProject(account: Account, name: string): Promise<string> {
   const id = randomUUID();
   await account.user.ok('client.projects.create', {
@@ -245,6 +252,7 @@ async function editors(account: Account): Promise<Editor[]> {
     {
       name: 'reply box',
       open: async (page) => {
+        await closeNewTask(page);
         await goToTask(page, replyTitle);
         return replyBox(page);
       },
@@ -255,6 +263,7 @@ async function editors(account: Account): Promise<Editor[]> {
     {
       name: 'question other field',
       open: async (page) => {
+        await closeNewTask(page);
         await goToTask(page, askTitle);
         const other = questionForm(page).getByRole('textbox', {
           name: TASK_PAGE.questionOther,

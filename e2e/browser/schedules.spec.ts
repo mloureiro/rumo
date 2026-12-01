@@ -86,7 +86,7 @@ test.describe('[web-067] Schedules page', () => {
     await page.getByRole('link', { name: /^schedules$/i }).click();
   };
 
-  const pickProject = async (page: Page, name: RegExp): Promise<void> => {
+  const pickProject = async (page: Page, name: string | RegExp): Promise<void> => {
     await chooseProject(page, name);
   };
 
@@ -109,7 +109,7 @@ test.describe('[web-067] Schedules page', () => {
     await expect(rowOf(page, inDefault)).toBeVisible();
     await expect(rowOf(page, inSecond)).toBeVisible();
 
-    await pickProject(page, new RegExp(SECOND_PROJECT, 'i'));
+    await pickProject(page, SECOND_PROJECT);
     await expect(rowOf(page, inSecond)).toBeVisible();
     await expect(rowOf(page, inDefault)).toHaveCount(0);
   });

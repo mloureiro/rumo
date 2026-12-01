@@ -6,6 +6,7 @@ import { bindings } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { UNLOCK_NAMES } from '../fixtures/browser.js';
+import { unlockedShell } from './account-menu.js';
 import { DEFAULT_PASSPHRASE, unlockedKey, type UnlockedKey } from '../fixtures/keys.js';
 import { enrolledMachine, type EnrolledMachine } from '../fixtures/machines.js';
 import { createTask, type CreatedTask, type TaskInput } from '../fixtures/tasks.js';
@@ -260,7 +261,7 @@ export async function waitForRunStart(world: TaskWorld, marker: string): Promise
 export async function unlockIfAsked(page: Page, passphrase: string): Promise<void> {
   const field = page.getByLabel(UNLOCK_NAMES.passphrase);
   const board = page.getByRole('link', { name: NAMES.boardLink });
-  await expect(field.or(page.getByRole('button', { name: /^lock$/i }))).toBeVisible({
+  await expect(field.or(unlockedShell(page))).toBeVisible({
     timeout: UNLOCK_WAIT_MS,
   });
   if (!(await field.isVisible())) return;

@@ -5,6 +5,7 @@ import { UNLOCK_NAMES, unlockInPage } from '../fixtures/browser.js';
 import { DEFAULT_PASSPHRASE, unlockedKey, type UnlockedKey } from '../fixtures/keys.js';
 import { noLoginUser, type BoardUser } from '../fixtures/users.js';
 import type { Board } from '../harness/board.js';
+import { unlockedShell } from './account-menu.js';
 import { SERVER_LIST_KEY } from './servers.js';
 import { NAMES as TASK_PAGE, panelButton, replyBox } from './task-page.js';
 
@@ -67,9 +68,9 @@ export async function unlockWith(page: Page, passphrase: string): Promise<void> 
 }
 
 export async function unlockIfAsked(page: Page, passphrase: string): Promise<void> {
-  await expect(passphraseField(page).or(page.getByRole('button', { name: /^lock$/i }))).toBeVisible(
-    { timeout: UI_TIMEOUT_MS },
-  );
+  await expect(passphraseField(page).or(unlockedShell(page))).toBeVisible({
+    timeout: UI_TIMEOUT_MS,
+  });
   if (await passphraseField(page).isVisible()) await unlockInPage(page, passphrase);
   await waitForBoard(page);
 }

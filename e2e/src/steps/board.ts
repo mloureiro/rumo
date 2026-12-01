@@ -7,6 +7,7 @@ import { routeByName } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
 
 import { UNLOCK_NAMES, unlockInPage } from '../fixtures/browser.js';
+import { unlockedShell } from './account-menu.js';
 import { DEFAULT_PASSPHRASE, unlockedKey, type UnlockedKey } from '../fixtures/keys.js';
 import { postgresAllowedIn } from '../fixtures/boards.js';
 import { startLoginBoard, type LoginBoard } from '../fixtures/login-board.js';
@@ -79,13 +80,11 @@ export function passphraseField(page: Page): Locator {
 }
 
 export async function unlockIfAsked(page: Page, passphrase: string): Promise<void> {
-  await expect(
-    passphraseField(page).or(page.getByRole('button', { name: BOARD_NAMES.lock })),
-  ).toBeVisible({
+  await expect(passphraseField(page).or(unlockedShell(page))).toBeVisible({
     timeout: UI_TIMEOUT_MS,
   });
   if (await passphraseField(page).isVisible()) await unlockInPage(page, passphrase);
-  await expect(page.getByRole('button', { name: BOARD_NAMES.lock })).toBeVisible({
+  await expect(unlockedShell(page)).toBeVisible({
     timeout: UI_TIMEOUT_MS,
   });
   await expect(passphraseField(page)).toHaveCount(0);

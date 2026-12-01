@@ -62,22 +62,27 @@ test.describe('phone viewport journeys on a no-login board', () => {
     await unlockJourney(page, await world.get());
   });
 
-  test('[web-001] the bottom bar carries the navigation and Settings at the phone viewport @phone', async ({
-    page,
-  }) => {
-    await openBoard(page, await world.get());
-    const bar = page.getByRole('navigation', { name: 'Main' });
-    await expect(bar.getByRole('link')).toHaveText([
-      /^Board/,
-      /^Backlog/,
-      'Closed',
-      'Schedules',
-      'Settings',
-    ]);
-    await bar.getByRole('link', { name: 'Closed' }).click();
-    await expect(page.getByRole('heading', { name: 'Closed' })).toBeVisible();
-    await expect(bar.getByRole('link', { name: 'Closed' })).toHaveAttribute('aria-current', 'page');
-  });
+  test(
+    '[web-001] the bottom bar carries the navigation and Settings at the phone viewport @phone',
+    { tag: '@phone-only' },
+    async ({ page }) => {
+      await openBoard(page, await world.get());
+      const bar = page.getByRole('navigation', { name: 'Main' });
+      await expect(bar.getByRole('link')).toHaveText([
+        /^Board/,
+        /^Backlog/,
+        'Closed',
+        'Schedules',
+        'Settings',
+      ]);
+      await bar.getByRole('link', { name: 'Closed' }).click();
+      await expect(page.getByRole('heading', { name: 'Closed' })).toBeVisible();
+      await expect(bar.getByRole('link', { name: 'Closed' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    },
+  );
 
   test('[web-098] the board journey completes at the phone viewport @phone', async ({ page }) => {
     await boardJourney(page, await world.get());
@@ -90,11 +95,13 @@ test.describe('phone viewport journeys on a no-login board', () => {
     await projectFilterJourney(page, await world.get());
   });
 
-  test('[web-098] the task page journey completes at the phone viewport @phone', async ({
-    page,
-  }) => {
-    await taskPageJourney(page, await world.get());
-  });
+  test(
+    '[web-098] the task page journey completes at the phone viewport @phone',
+    { tag: '@phone-only' },
+    async ({ page }) => {
+      await taskPageJourney(page, await world.get());
+    },
+  );
 
   test('[web-098] the reply journey completes at the phone viewport @phone', async ({ page }) => {
     await replyJourney(page, await world.get());

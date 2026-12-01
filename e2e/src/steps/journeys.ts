@@ -13,6 +13,7 @@ import {
 } from '@playwright/test';
 
 import { call } from '../client/contract-client.js';
+import { unlockedShell } from './account-menu.js';
 import { chooseProject, projectPill } from './project-menu.js';
 import { postgresAllowedIn } from '../fixtures/boards.js';
 import { approveHandoff, UNLOCK_NAMES, unlockInPage } from '../fixtures/browser.js';
@@ -359,11 +360,9 @@ export async function unlockIfAsked(page: Page, passphrase: string): Promise<voi
   await expect(page.getByRole('main').or(passphraseField(page)).first()).toBeVisible({
     timeout: UI_TIMEOUT_MS,
   });
-  await expect(passphraseField(page).or(page.getByRole('button', { name: /^lock$/i }))).toBeVisible(
-    {
-      timeout: UI_TIMEOUT_MS,
-    },
-  );
+  await expect(passphraseField(page).or(unlockedShell(page))).toBeVisible({
+    timeout: UI_TIMEOUT_MS,
+  });
   if (await passphraseField(page).isVisible()) await unlockInPage(page, passphrase);
   await waitForBoard(page);
 }
