@@ -2,6 +2,7 @@ import { Button, Group, Modal, Radio, Stack, Text, TextInput } from '@mantine/co
 import type { ProjectDeleteThen } from '@rumo/contract';
 import { useState, type ReactNode } from 'react';
 
+import { Trash } from '../components/icons.js';
 import type { ProjectEntry } from './fetch-projects.js';
 
 export type ProjectDialog =
@@ -103,6 +104,7 @@ function DeleteForm(props: {
   readonly project: ProjectEntry;
   readonly hasTasks: boolean;
   readonly onSubmit: (then: ProjectDeleteThen | undefined) => Promise<void>;
+  readonly onCancel: () => void;
 }): ReactNode {
   const [then, setThen] = useState<ProjectDeleteThen>('move-to-default');
   const [busy, setBusy] = useState(false);
@@ -139,7 +141,16 @@ function DeleteForm(props: {
           </Radio.Group>
         ) : null}
         <Group justify="flex-end">
-          <Button type="submit" color="red" disabled={busy}>
+          <Button variant="subtle" color="var(--rumo-text)" onClick={props.onCancel}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="subtle"
+            color="var(--rumo-danger)"
+            leftSection={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            disabled={busy}
+          >
             Delete project
           </Button>
         </Group>
@@ -199,6 +210,7 @@ export function ProjectDialogs(props: {
           project={dialog.project}
           hasTasks={dialog.hasTasks}
           onSubmit={(then) => finish(actions.remove(dialog.project, then))}
+          onCancel={onClose}
         />
       ) : null}
     </Modal>

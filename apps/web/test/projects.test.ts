@@ -392,6 +392,15 @@ describe('project management', () => {
     );
   });
 
+  it('[web-083] Cancel closes the delete dialog without deleting', async () => {
+    const { user } = render();
+    await actionsOf(user, 'Bravo', 'Delete');
+    const dialog = await screen.findByRole('dialog', { name: 'Delete project' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(writesTo(deleteClientProjectRoute.path)).toHaveLength(0);
+  });
+
   it('[web-083] deleting a project with tasks can delete the tasks too', async () => {
     const { user } = render();
     await actionsOf(user, 'Alpha', 'Delete');

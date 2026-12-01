@@ -44,7 +44,7 @@
 
 .rumo-project-emoji {
   flex: none;
-  width: var(--rumo-icon-md);
+  min-width: calc(var(--rumo-icon-md) + var(--rumo-space-1));
   font-size: var(--rumo-icon-md);
   line-height: 1;
   text-align: center;
@@ -124,6 +124,10 @@
   color: var(--rumo-accent-text);
   font-size: var(--rumo-text-small);
   font-weight: 600;
+}
+
+.rumo-project-menu[data-compact] .rumo-project-new {
+  min-height: 44px;
 }
 
 .rumo-project-new svg {

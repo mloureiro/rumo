@@ -1,4 +1,4 @@
-import { Button, Group, Menu, Text } from '@mantine/core';
+import { ActionIcon, Button, Group, Menu, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 
@@ -7,6 +7,7 @@ import { useServers } from '../servers/index.js';
 import { ServersDialog } from '../servers-dialog/index.js';
 import { ColorSchemeItems } from './ColorSchemeItems.js';
 import { CaretDown, HardDrives, UserCircle } from './icons.js';
+import { useCompactShell } from './layout-tier.js';
 import { SignOutMenuItem } from './SignOutMenuItem.js';
 
 export function AccountMenu(): ReactNode {
@@ -17,16 +18,23 @@ export function AccountMenu(): ReactNode {
   const signedInTo =
     view?.state === 'up' && view.server.session === 'valid' ? (active?.name ?? null) : null;
   const unlocked = state.status === 'unlocked';
+  const compact = useCompactShell();
   return (
     <>
       <Menu position="bottom-end" width={240}>
         <Menu.Target>
-          <Button variant="default" aria-label="Account" px="xs">
-            <Group component="span" gap={4} wrap="nowrap">
+          {compact ? (
+            <ActionIcon variant="subtle" color="var(--rumo-text)" size={44} aria-label="Account">
               <UserCircle size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-              <CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-            </Group>
-          </Button>
+            </ActionIcon>
+          ) : (
+            <Button variant="default" aria-label="Account" px="xs">
+              <Group component="span" gap={4} wrap="nowrap">
+                <UserCircle size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
+                <CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+              </Group>
+            </Button>
+          )}
         </Menu.Target>
         <Menu.Dropdown>
           {signedInTo === null ? null : (

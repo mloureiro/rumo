@@ -111,6 +111,54 @@ test.describe('destructive actions in menus', () => {
   });
 });
 
+async function painted(
+  locator: Locator,
+  token: string,
+): Promise<{ readonly token: string; readonly label: string }> {
+  return locator.evaluate((element, name) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const resolved = getComputedStyle(probe).color;
+    probe.remove();
+    const label = element.querySelector('.mantine-Button-label') ?? element;
+    return { token: resolved, label: getComputedStyle(label).color };
+  }, token);
+}
+
+test.describe('filled and danger buttons', () => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`New task draws its label in the on-accent token, ${colorScheme} @desktop`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await start(page, await seededWorld());
+      const found = await painted(
+        page.locator('header').getByRole('button', { name: 'New task' }),
+        '--rumo-text-on-accent',
+      );
+      expect(found.label).toBe(found.token);
+    });
+
+    test(`Delete project draws its label in the danger token, ${colorScheme} @desktop`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await start(page, await seededWorld());
+      await page.getByRole('button', { name: /^Project: / }).click();
+      await page.getByRole('menuitem', { name: 'Project actions for Alpha' }).click();
+      await page.getByRole('menuitem', { name: 'Delete' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Delete project' });
+      const found = await painted(
+        dialog.getByRole('button', { name: 'Delete project' }),
+        '--rumo-danger',
+      );
+      expect(found.label).toBe(found.token);
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    });
+  }
+});
+
 test.describe('phone journeys', () => {
   test('[web-098] the sign in journey completes at the phone viewport', async ({ page }) => {
     const world = new PhoneWorld('none');
