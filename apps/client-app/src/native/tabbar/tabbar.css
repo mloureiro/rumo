@@ -59,7 +59,7 @@ button {
 
 .banner {
   display: inline-flex;
-  flex: 0 1 auto;
+  flex: 0 1000 auto;
   align-items: center;
   gap: 6px;
   min-width: 24px;
