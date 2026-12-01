@@ -159,6 +159,25 @@ test.describe('filled and danger buttons', () => {
   }
 });
 
+test.describe('compact header targets', () => {
+  test('the header controls are at least 44 px and the header stays one row', async ({ page }) => {
+    await start(page, await seededWorld());
+    const header = page.locator('header');
+    const controls = [
+      header.getByRole('button', { name: 'New task' }),
+      header.getByRole('button', { name: 'Account', exact: true }),
+      header.getByRole('button', { name: /^Project: / }),
+    ];
+    for (const control of controls) {
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    expect((await header.boundingBox())?.height).toBeLessThan(70);
+  });
+});
+
 test.describe('phone journeys', () => {
   test('[web-098] the sign in journey completes at the phone viewport', async ({ page }) => {
     const world = new PhoneWorld('none');

@@ -2,7 +2,9 @@ import { Button, Combobox, useCombobox } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
 
 import { CaretDown, HardDrives } from '../components/icons.js';
+import { useCompactShell } from '../components/layout-tier.js';
 import { useServers } from '../servers/index.js';
+import './server-filter.css';
 
 export const ALL_SERVERS_LABEL = 'All servers';
 const ALL_VALUE = '';
@@ -10,6 +12,7 @@ const ALL_VALUE = '';
 export function ServerFilterSelect(): ReactNode {
   const listId = useId();
   const { servers, selection, select } = useServers();
+  const compact = useCompactShell();
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() });
   if (servers.length < 2) return null;
   const current = servers.find((server) => server.id === selection);
@@ -27,7 +30,12 @@ export function ServerFilterSelect(): ReactNode {
         <Button
           variant="default"
           radius="xl"
-          h="var(--rumo-pill-h)"
+          h={compact ? 44 : 'var(--rumo-pill-h)'}
+          classNames={{
+            root: 'rumo-server-filter',
+            label: 'rumo-server-filter-label',
+            section: 'rumo-server-filter-section',
+          }}
           px="sm"
           leftSection={<HardDrives size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
           rightSection={<CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />}

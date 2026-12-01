@@ -68,7 +68,7 @@ export function NewTaskButton(): ReactNode {
   if (!enabled) return null;
   if (compact) {
     return (
-      <ActionIcon size="lg" aria-label="New task" onClick={open}>
+      <ActionIcon size={44} aria-label="New task" onClick={open}>
         <Plus size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
       </ActionIcon>
     );

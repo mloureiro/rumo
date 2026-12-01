@@ -2,3 +2,7 @@
   outline: var(--rumo-focus-ring-width) solid var(--rumo-focus-ring) !important;
   outline-offset: var(--rumo-focus-ring-offset);
 }
+
+[data-menu-dropdown] > [role='presentation'][data-autofocus]:focus-visible {
+  outline: 0 !important;
+}
