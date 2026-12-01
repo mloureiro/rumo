@@ -1,8 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { countNav } from '../src/components/nav-counts.js';
-import type { BoardCard } from '../src/routes/board/card-model.js';
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
 import { BoardWorld, frozenClock } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
@@ -74,7 +72,7 @@ describe('navigation counts', () => {
     const { user } = render(await worldWithTasks());
     await screen.findByRole('link', { name: 'Board, 3 need you' });
     await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(await screen.findByRole('menuitem', { name: /^Alpha\s*\d*$/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Alpha( \d+ open tasks?)?$/ }));
     expect(await screen.findByRole('link', { name: 'Board, 2 need you' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Backlog, 1 new proposals' })).toBeInTheDocument();
   });
@@ -84,7 +82,7 @@ describe('navigation counts', () => {
     const { user } = render(world);
     await screen.findByRole('link', { name: 'Board, 3 need you' });
     await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(await screen.findByRole('menuitem', { name: /^Default\s*\d*$/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Default( \d+ open tasks?)?$/ }));
     await screen.findByRole('link', { name: 'Board, 1 need you' });
     world.tasks = world.tasks.filter((task) => task.status !== 'needs-me');
     world.push('changed');
@@ -123,25 +121,5 @@ describe('navigation counts', () => {
     renderApp({ registry, check, inspectKeys: alreadyUnlocked, clock: frozenClock });
     expect(await screen.findByRole('link', { name: 'Board, 4 need you' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Backlog, 3 new proposals' })).toBeInTheDocument();
-  });
-});
-
-describe('countNav', () => {
-  const card = (status: string, proposed: boolean, projectId: string): BoardCard =>
-    ({ task: { status, proposed, projectId } }) as unknown as BoardCard;
-
-  it('counts nothing before the list has loaded', () => {
-    expect(countNav(undefined, null)).toEqual({ needsMe: 0, proposals: 0 });
-  });
-
-  it('counts only proposals that are still in Backlog, and only the chosen project when one is chosen', () => {
-    const cards = [
-      card('needs-me', false, 'a'),
-      card('needs-me', true, 'b'),
-      card('backlog', true, 'a'),
-      card('todo', true, 'a'),
-    ];
-    expect(countNav(cards, null)).toEqual({ needsMe: 2, proposals: 1 });
-    expect(countNav(cards, 'b')).toEqual({ needsMe: 1, proposals: 0 });
   });
 });

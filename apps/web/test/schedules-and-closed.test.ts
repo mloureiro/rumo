@@ -52,7 +52,7 @@ describe('schedules page', () => {
     expect(await screen.findByText('Weekly report')).toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(await screen.findByRole('menuitem', { name: /^Work\s*\d*$/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Work( \d+ open tasks?)?$/ }));
 
     await waitFor(() => expect(screen.queryByText('Nightly build')).not.toBeInTheDocument());
     expect(await screen.findByText('Weekly report')).toBeInTheDocument();

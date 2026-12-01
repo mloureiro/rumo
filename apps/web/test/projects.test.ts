@@ -58,7 +58,7 @@ const render = (path = '/') => {
 
 const pill = async (): Promise<HTMLElement> => screen.findByRole('button', { name: /^Project: / });
 
-const named = (name: string): RegExp => new RegExp(`^${name}\\s*\\d*$`);
+const named = (name: string): RegExp => new RegExp(`^${name}( \\d+ open tasks?)?$`);
 
 const openMenu = async (user: UserEvent): Promise<HTMLElement> => {
   await user.click(await pill());
@@ -234,7 +234,7 @@ describe('project menu', () => {
     media.phone = true;
     const { user } = render();
     const menu = await openMenu(user);
-    expect(within(menu).getByRole('menuitem', { name: named('Bravo') })).toBeInTheDocument();
+    expect(await within(menu).findByRole('menuitem', { name: named('Bravo') })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
   });
 
@@ -251,7 +251,7 @@ describe('project management', () => {
   it('[web-083] a project is created with its name and icon sealed', async () => {
     const { user } = render();
     const menu = await openMenu(user);
-    await user.click(within(menu).getByRole('menuitem', { name: 'New project…' }));
+    await user.click(await within(menu).findByRole('menuitem', { name: 'New project…' }));
     const dialog = await screen.findByRole('dialog', { name: 'New project' });
     await user.type(within(dialog).getByLabelText('Name'), 'Charlie');
     await user.type(within(dialog).getByLabelText('Icon'), '🌱');
@@ -273,7 +273,7 @@ describe('project management', () => {
   it('[web-083] Create waits for a name', async () => {
     const { user } = render();
     const menu = await openMenu(user);
-    await user.click(within(menu).getByRole('menuitem', { name: 'New project…' }));
+    await user.click(await within(menu).findByRole('menuitem', { name: 'New project…' }));
     const dialog = await screen.findByRole('dialog', { name: 'New project' });
     expect(within(dialog).getByRole('button', { name: 'Create project' })).toBeDisabled();
     await user.type(within(dialog).getByLabelText('Name'), '   ');

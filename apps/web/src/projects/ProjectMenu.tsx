@@ -1,4 +1,4 @@
-import { ActionIcon, Menu, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Menu, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
@@ -70,7 +70,14 @@ function Glyph(props: { readonly project: ProjectEntry | null }): ReactNode {
 
 function Count(props: { readonly value: number | undefined }): ReactNode {
   if (props.value === undefined || props.value <= 0) return null;
-  return <span className="rumo-project-count">{props.value}</span>;
+  return (
+    <>
+      <span className="rumo-project-count" aria-hidden="true">
+        {props.value}
+      </span>
+      <VisuallyHidden>{`${props.value} open ${props.value === 1 ? 'task' : 'tasks'}`}</VisuallyHidden>
+    </>
+  );
 }
 
 function stepFocus(event: KeyboardEvent<HTMLElement>): void {

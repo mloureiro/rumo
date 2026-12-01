@@ -472,14 +472,14 @@ describe('several servers on one board', () => {
     const groupA = await within(menu).findByRole('group', { name: 'localhost' });
     const groupB = await within(menu).findByRole('group', { name: 'Server B' });
     expect(
-      await within(groupA).findByRole('menuitem', { name: /^Alpha\s*\d*$/ }),
+      await within(groupA).findByRole('menuitem', { name: /^Alpha( \d+ open tasks?)?$/ }),
     ).toBeInTheDocument();
     expect(
-      await within(groupB).findByRole('menuitem', { name: /^Bravo\s*\d*$/ }),
+      await within(groupB).findByRole('menuitem', { name: /^Bravo( \d+ open tasks?)?$/ }),
     ).toBeInTheDocument();
     expect(within(groupA).queryByRole('menuitem', { name: /^Bravo/ })).toBeNull();
 
-    await user.click(within(groupB).getByRole('menuitem', { name: /^Bravo\s*\d*$/ }));
+    await user.click(within(groupB).getByRole('menuitem', { name: /^Bravo( \d+ open tasks?)?$/ }));
     expect(await screen.findByRole('link', { name: 'Task on B' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Task on A' })).toBeNull());
   });
