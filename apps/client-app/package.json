@@ -20,6 +20,7 @@
     "@rumo/web": "workspace:^0.0.0"
   },
   "devDependencies": {
+    "@phosphor-icons/web": "2.1.2",
     "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/cli": "2.12.6",
     "fake-indexeddb": "^6.2.8",

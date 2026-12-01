@@ -17,6 +17,12 @@ export interface ServerEntry {
 export interface OpenFailure {
   readonly name: string;
   readonly text: string;
+  readonly serverId: string | null;
+}
+
+export interface Unreachable {
+  readonly serverId: string;
+  readonly at: number;
 }
 
 export interface StoreFailure {

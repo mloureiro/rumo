@@ -573,3 +573,140 @@ describe('server list page', () => {
     });
   });
 });
+
+describe('server list rows and head', () => {
+  afterEach(clearStorage);
+
+  const buttonNames = (item: Element | null): string[] =>
+    [...(item?.querySelectorAll('button') ?? [])].map((control) => control.textContent ?? '');
+  const allServers = (root: ParentNode): HTMLElement | undefined =>
+    [...root.querySelectorAll<HTMLElement>('button')].find(
+      (control) => control.textContent === 'All servers',
+    );
+
+  it('heads the page Servers with the count and shows All servers only while a server is listed', async () => {
+    const filled = await mountPage({ servers: [ALPHA, BETA] });
+    expect(filled.root.querySelector('h1')?.textContent).toBe('Servers');
+    expect(filled.root.querySelector('.count')?.textContent).toBe('2');
+    expect(allServers(filled.root)?.hidden).toBe(false);
+
+    const none = await mountPage({ servers: [] });
+    expect(allServers(none.root)?.hidden).toBe(true);
+    expect(none.root.querySelector<HTMLElement>('.empty')?.hidden).toBe(false);
+    expect(none.root.querySelector<HTMLElement>('.empty')?.textContent).toContain('No servers yet');
+  });
+
+  it('orders the row buttons Remove, Rename, Open', async () => {
+    const { root } = await mountPage({ servers: [ALPHA] });
+    expect(buttonNames(root.querySelector('li'))).toEqual(['Remove', 'Rename', 'Open']);
+  });
+
+  it('offers Retry on a failed open and Retry opens the server again', async () => {
+    let attempts = 0;
+    const { root, internals } = await mountPage({
+      servers: [ALPHA],
+      handlers: {
+        open_server: () => {
+          attempts += 1;
+          if (attempts === 1) throw 'Alpha could not be opened: refused';
+        },
+      },
+    });
+    press(root, 'Open');
+    await vi.waitFor(() => {
+      expect(alertsText(root)).toContain('Alpha could not be opened');
+    });
+    press(root.querySelector('[role="alert"]') as HTMLElement, 'Retry');
+    await vi.waitFor(() => {
+      expect(argsOf(internals, 'open_server')).toHaveLength(2);
+    });
+    expect(alertsText(root)).toBe('');
+  });
+
+  it('shows the unreachable line for the servers list_unreachable returns and drops it after a good open', async () => {
+    let records: { serverId: string; at: number }[] = [
+      { serverId: ALPHA.id, at: Date.now() / 1000 - 90 },
+    ];
+    const { root } = await mountPage({
+      servers: [ALPHA, BETA],
+      handlers: {
+        list_unreachable: () => records,
+        open_server: () => {
+          records = [];
+        },
+      },
+    });
+    const [first, second] = [...root.querySelectorAll('li')];
+    expect(first?.querySelector('.state')?.textContent).toBe('Could not be reached, 1 min ago');
+    expect(second?.querySelector('.state')).toBeNull();
+
+    press(first as HTMLElement, 'Open');
+    await vi.waitFor(() => {
+      expect(root.querySelector('.state')).toBeNull();
+    });
+  });
+
+  it('reads Opening… and disables the row while the server opens', async () => {
+    let finish: () => void = () => undefined;
+    const { root } = await mountPage({
+      servers: [ALPHA],
+      handlers: {
+        open_server: () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      },
+    });
+    press(root, 'Open');
+    const item = root.querySelector('li');
+    expect(buttonNames(item)).toEqual(['Remove', 'Rename', 'Opening…']);
+    expect([...(item?.querySelectorAll('button') ?? [])].every((control) => control.disabled)).toBe(
+      true,
+    );
+
+    finish();
+    await vi.waitFor(() => {
+      expect(buttonNames(root.querySelector('li'))).toEqual(['Remove', 'Rename', 'Open']);
+    });
+    expect(
+      [...root.querySelectorAll('li button')].some((control) => control.hasAttribute('disabled')),
+    ).toBe(false);
+  });
+
+  it('puts the blank-name and add errors under their field as its description', async () => {
+    const { root } = await mountPage({
+      servers: [ALPHA],
+      handlers: {
+        list_add_server: () => {
+          throw 'address insecure';
+        },
+      },
+    });
+    const describedBy = (input: Element): string | undefined => {
+      const id = input.getAttribute('aria-describedby');
+      return (id !== null ? document.getElementById(id)?.textContent : undefined) ?? undefined;
+    };
+    const [name, address] = [...root.querySelectorAll<HTMLInputElement>('form.add input')];
+    const submit = (form: Element | null): void => {
+      form?.dispatchEvent(new Event('submit', { cancelable: true }));
+    };
+
+    submit(root.querySelector('form.add'));
+    expect(describedBy(name as HTMLInputElement)).toBe(BLANK_NAME_MESSAGE);
+    expect(address?.hasAttribute('aria-describedby')).toBe(false);
+
+    (name as HTMLInputElement).value = 'Remote';
+    (address as HTMLInputElement).value = 'http://board.example.test';
+    submit(root.querySelector('form.add'));
+    await vi.waitFor(() => {
+      expect(describedBy(address as HTMLInputElement)).toBe(ADDRESS_PROBLEM_MESSAGES.insecure);
+    });
+    expect(name?.hasAttribute('aria-describedby')).toBe(false);
+
+    press(root, 'Rename');
+    const rename = root.querySelector('form.inline input') as HTMLInputElement;
+    rename.value = '';
+    submit(root.querySelector('form.inline'));
+    expect(describedBy(rename)).toBe(BLANK_NAME_MESSAGE);
+  });
+});
