@@ -395,5 +395,20 @@ fn client_app_029_new_task_focuses_the_first_pane_selects_the_board_and_asks_it_
     assert!(effects.contains(&Effect::Show(HOME)));
 
     let again = tabs.new_task();
-    assert_eq!(again, vec![Effect::NewTask(HOME)]);
+    assert_eq!(again, vec![Effect::Show(HOME), Effect::NewTask(HOME)]);
+}
+
+#[test]
+fn client_app_029_new_task_refocuses_the_first_pane_when_the_board_is_already_selected() {
+    let mut tabs = opened(&["/backlog"]);
+    tabs.split_tab();
+    assert_eq!(tabs.focused(), 1);
+    assert_eq!(selected_of(&tabs), vec![HOME, 1]);
+
+    let effects = tabs.new_task();
+    assert_eq!(tabs.focused(), 0);
+    assert!(effects.contains(&Effect::UpdateBar));
+    assert!(effects.contains(&Effect::WriteTabFile));
+    assert!(effects.contains(&Effect::Show(HOME)));
+    assert_eq!(effects.last(), Some(&Effect::NewTask(HOME)));
 }

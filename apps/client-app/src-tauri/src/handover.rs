@@ -112,7 +112,7 @@ async fn handle(app: &AppHandle, links: Vec<String>) {
                 url,
             };
             if let Err(text) = open_entry(app, &state, &entry, true).await {
-                queue_failure(app, &state, &entry.name, Some(entry.id), text);
+                queue_failure(app, &state, &entry.name, None, text);
             }
         }
     }

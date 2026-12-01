@@ -615,8 +615,10 @@ impl Tabs {
     }
 
     pub fn new_task(&mut self) -> Vec<Effect> {
-        self.focused = 0;
         let mut effects = self.select(HOME);
+        if !effects.contains(&Effect::Show(HOME)) {
+            effects.push(Effect::Show(HOME));
+        }
         effects.push(Effect::NewTask(HOME));
         effects
     }
