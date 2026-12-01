@@ -82,6 +82,35 @@ async function openTask(page: Page, title: string): Promise<void> {
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 }
 
+test.describe('destructive actions in menus', () => {
+  test('Sign out renders its label and icon in the danger token @desktop', async ({ page }) => {
+    const world = new PhoneWorld('none');
+    await serve(page.context(), world);
+    await page.goto('/');
+    await page.getByRole('button', { name: /^sign in with your browser$/i }).click();
+    world.approve();
+    await unlock(page);
+    await expect(page.getByRole('main')).toBeVisible();
+    await page.getByRole('button', { name: 'Account', exact: true }).click();
+    const item = page.getByRole('menuitem', { name: 'Sign out' });
+    const painted = await item.evaluate((element) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--rumo-danger)';
+      document.body.append(probe);
+      const token = getComputedStyle(probe).color;
+      probe.remove();
+      const icon = element.querySelector('svg');
+      return {
+        token,
+        label: getComputedStyle(element).color,
+        icon: icon === null ? null : getComputedStyle(icon).color,
+      };
+    });
+    expect(painted.label).toBe(painted.token);
+    expect(painted.icon).toBe(painted.token);
+  });
+});
+
 test.describe('phone journeys', () => {
   test('[web-098] the sign in journey completes at the phone viewport', async ({ page }) => {
     const world = new PhoneWorld('none');

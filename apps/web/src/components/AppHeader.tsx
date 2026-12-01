@@ -150,6 +150,7 @@ export function AppHeader(): ReactNode {
             <ServerFilterSelect />
             <ProjectFilterSelect />
           </Group>
+          <span className="rumo-nav-separator" aria-hidden="true" />
           <Group component="nav" aria-label="Main" gap={0} wrap="nowrap" align="stretch">
             <NavLinks />
           </Group>

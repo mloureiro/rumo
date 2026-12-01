@@ -1,0 +1,5 @@
+.rumo-danger-item:hover:not(:disabled, [data-disabled]),
+.rumo-danger-item:focus:not(:disabled, [data-disabled]),
+.rumo-danger-item[data-menu-active]:not(:disabled, [data-disabled]) {
+  background-color: var(--rumo-danger-subtle);
+}
