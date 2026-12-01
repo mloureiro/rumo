@@ -28,6 +28,7 @@ import {
   type Account,
   type Worker,
 } from '../src/steps/board.js';
+import { chooseAccountItem } from '../src/steps/account-menu.js';
 import { NAMES as TASK_PAGE, panelButton, questionForm, replyBox } from '../src/steps/task-page.js';
 
 const FORM = {
@@ -73,6 +74,13 @@ async function openNewTask(page: Page): Promise<Locator> {
   }
   await expect(prompt).toBeVisible({ timeout: UI_TIMEOUT_MS });
   return prompt;
+}
+
+async function closeNewTask(page: Page): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: BOARD_NAMES.newTask });
+  if (!(await dialog.isVisible())) return;
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden({ timeout: UI_TIMEOUT_MS });
 }
 
 async function createProject(account: Account, name: string): Promise<string> {
@@ -244,6 +252,7 @@ async function editors(account: Account): Promise<Editor[]> {
     {
       name: 'reply box',
       open: async (page) => {
+        await closeNewTask(page);
         await goToTask(page, replyTitle);
         return replyBox(page);
       },
@@ -254,6 +263,7 @@ async function editors(account: Account): Promise<Editor[]> {
     {
       name: 'question other field',
       open: async (page) => {
+        await closeNewTask(page);
         await goToTask(page, askTitle);
         const other = questionForm(page).getByRole('textbox', {
           name: TASK_PAGE.questionOther,
@@ -401,7 +411,7 @@ test.describe('drafts', () => {
       await (await editor.open(page)).fill(text);
       expect((await draftEntries(page, text)).length).toBeGreaterThan(0);
 
-      await page.getByRole('button', { name: BOARD_NAMES.lock }).click();
+      await chooseAccountItem(page, BOARD_NAMES.lock);
       await expect(passphraseField(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
       await assertEmptyEverywhere(page, text);
 
@@ -427,7 +437,7 @@ test.describe('drafts after sign-out', () => {
     await (await openNewTask(page)).fill(text);
     expect((await draftEntries(page, text)).length).toBeGreaterThan(0);
 
-    await page.getByRole('button', { name: BOARD_NAMES.signOut }).click();
+    await chooseAccountItem(page, BOARD_NAMES.signOut);
 
     await expect(boardLink(page)).toHaveCount(0, { timeout: UI_TIMEOUT_MS });
     await assertEmptyEverywhere(page, text);

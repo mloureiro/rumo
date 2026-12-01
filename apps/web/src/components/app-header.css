@@ -1,0 +1,49 @@
+.rumo-header {
+  min-height: 52px;
+  background: var(--rumo-surface-raised);
+  border-bottom: 1px solid var(--rumo-border-subtle);
+}
+
+.rumo-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--rumo-space-2);
+  padding: 0 var(--rumo-space-3);
+  color: var(--rumo-text);
+  font-size: var(--rumo-text-small);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rumo-nav-link:hover {
+  background: var(--rumo-surface-sunken);
+}
+
+.rumo-nav-link[aria-current='page'] {
+  color: var(--rumo-accent-text);
+}
+
+.rumo-nav-link[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--rumo-space-3) -1px;
+  height: 2px;
+  background: var(--rumo-accent);
+}
+
+.rumo-nav-separator {
+  align-self: center;
+  width: 1px;
+  height: 24px;
+  margin: 0 var(--rumo-space-1);
+  background: var(--rumo-border-subtle);
+}
+
+.rumo-gear[aria-current='page'] {
+  color: var(--rumo-accent-text);
+  background: var(--rumo-accent-subtle);
+  box-shadow: 0 0 0 1px var(--rumo-accent);
+}

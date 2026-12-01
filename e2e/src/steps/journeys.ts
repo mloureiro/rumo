@@ -13,6 +13,8 @@ import {
 } from '@playwright/test';
 
 import { call } from '../client/contract-client.js';
+import { unlockedShell } from './account-menu.js';
+import { chooseProject, projectPill } from './project-menu.js';
 import { postgresAllowedIn } from '../fixtures/boards.js';
 import { approveHandoff, UNLOCK_NAMES, unlockInPage } from '../fixtures/browser.js';
 import { DEFAULT_PASSPHRASE, unlockedKey, type UnlockedKey } from '../fixtures/keys.js';
@@ -34,8 +36,6 @@ export const NAMES = {
   board: /^board$/i,
   settings: /^settings$/i,
   schedules: /^schedules$/i,
-  menu: /^(open )?(menu|navigation|sidebar|projects)$/i,
-  allProjects: /^all projects$/i,
   newTask: /^new task$/i,
   prompt: /^prompt$/i,
   title: /^title$/i,
@@ -360,11 +360,9 @@ export async function unlockIfAsked(page: Page, passphrase: string): Promise<voi
   await expect(page.getByRole('main').or(passphraseField(page)).first()).toBeVisible({
     timeout: UI_TIMEOUT_MS,
   });
-  await expect(passphraseField(page).or(page.getByRole('button', { name: /^lock$/i }))).toBeVisible(
-    {
-      timeout: UI_TIMEOUT_MS,
-    },
-  );
+  await expect(passphraseField(page).or(unlockedShell(page))).toBeVisible({
+    timeout: UI_TIMEOUT_MS,
+  });
   if (await passphraseField(page).isVisible()) await unlockInPage(page, passphrase);
   await waitForBoard(page);
 }
@@ -376,9 +374,7 @@ export async function openBoard(page: Page, world: JourneyWorld): Promise<void> 
 
 export async function navigate(page: Page, name: RegExp): Promise<void> {
   const link = page.getByRole('link', { name }).first();
-  const menu = page.getByRole('button', { name: NAMES.menu }).first();
-  await expect(link.or(menu).first()).toBeVisible({ timeout: UI_TIMEOUT_MS });
-  if (!(await link.isVisible())) await menu.click();
+  await expect(link).toBeVisible({ timeout: UI_TIMEOUT_MS });
   await link.click();
 }
 
@@ -547,20 +543,12 @@ export async function projectFilterJourney(page: Page, world: JourneyWorld): Pro
     project: second,
   });
   await openBoard(page, world);
-  const project = (name: string): Locator =>
-    page
-      .getByRole('link', { name, exact: true })
-      .or(page.getByRole('button', { name, exact: true }))
-      .first();
-  const menu = page.getByRole('button', { name: NAMES.menu }).first();
-  await expect(project(firstName).or(menu).first()).toBeVisible({ timeout: UI_TIMEOUT_MS });
-  if (!(await project(firstName).isVisible())) await menu.click();
-  await project(firstName).click();
+  await expect(projectPill(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  await chooseProject(page, firstName);
   await expect(page.getByText(firstTitle).first()).toBeVisible({ timeout: UI_TIMEOUT_MS });
   await expect(page.getByText(secondTitle)).toHaveCount(0);
   await expectFitsViewport(page);
-  if (!(await project(secondName).isVisible())) await menu.click();
-  await project(secondName).click();
+  await chooseProject(page, secondName);
   await expect(page.getByText(secondTitle).first()).toBeVisible({ timeout: UI_TIMEOUT_MS });
   await expect(page.getByText(firstTitle)).toHaveCount(0);
 }
@@ -570,6 +558,7 @@ export async function taskPageJourney(page: Page, world: JourneyWorld): Promise<
   await newTask(world, { prompt: title, title, status: 'backlog' });
   await openTask(page, world, title);
   await expect(actionPanel(page)).toBeInViewport();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
   await expectFitsViewport(page);
 }
 

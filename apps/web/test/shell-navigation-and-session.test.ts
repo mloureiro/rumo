@@ -19,17 +19,53 @@ import {
   otherServer,
 } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
+import { chooseFromAccountMenu, lockBehindDialogs } from './page-helpers.js';
 import { alreadyUnlocked, renderApp, testEnvironment, upCheck } from './render.js';
 import { media } from './setup.js';
 
+const HOME = { id: 'srv-1', name: 'Local', url: 'http://localhost/' };
+
 describe('header and navigation', () => {
-  it('[web-001] the header links Board, Schedules, Closed and Settings', async () => {
+  it('[web-001] the header holds the brand, the navigation, the gear, Account and New task in that order', async () => {
     renderApp();
+    await screen.findByRole('button', { name: 'New task' });
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    const names = within(nav)
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+    expect(names).toEqual(['Board', 'Backlog', 'Closed', 'Schedules']);
+
+    const header = screen.getByRole('banner');
+    const order = within(header)
+      .getAllByRole('link')
+      .concat(within(header).getAllByRole('button'))
+      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+      .map((item) => item.getAttribute('aria-label') ?? item.textContent);
+    expect(order).toEqual([
+      'Rumo, board',
+      'Board',
+      'Backlog',
+      'Closed',
+      'Schedules',
+      'Settings',
+      'Account',
+      'New task',
+    ]);
+  });
+
+  it('[web-001] the current item and the gear on Settings carry aria-current', async () => {
+    const { user } = renderApp();
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    for (const name of ['Board', 'Schedules', 'Closed', 'Settings']) {
-      expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
-    }
-    expect(within(nav).queryByRole('link', { name: 'Backlog' })).not.toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current');
+
+    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    await screen.findByRole('heading', { name: 'Settings' });
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).queryByRole('link', { current: 'page' })).toBeNull();
   });
 
   it('[web-001] navigating from the header shows the page and marks its link current', async () => {
@@ -39,18 +75,122 @@ describe('header and navigation', () => {
     expect(screen.getByRole('link', { name: 'Schedules' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('[web-001] on a phone-sized viewport the menu holds the links and Backlog is its own page', async () => {
-    media.phone = true;
-    const { user } = renderApp();
-    expect(screen.queryByRole('link', { name: 'Board' })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+  it.each([375, 768])(
+    '[web-001] at %i px a bottom bar carries the navigation and Settings, and there is no Menu button',
+    async (width) => {
+      media.width = width;
+      const { user } = renderApp();
+      const nav = await screen.findByRole('navigation', { name: 'Main' });
+      expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1);
+      expect(
+        within(nav)
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(['Board', 'Backlog', 'Closed', 'Schedules', 'Settings']);
+      expect(screen.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await user.click(within(nav).getByRole('link', { name: 'Backlog' }));
+      expect(await screen.findByRole('heading', { name: 'Backlog' })).toBeInTheDocument();
+      expect(document.title).toBe('Backlog · Rumo');
+      expect(within(nav).getByRole('link', { name: 'Backlog' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    },
+  );
+
+  it('[web-001] the desktop width has the header navigation and no bottom bar', async () => {
+    renderApp();
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    for (const name of ['Board', 'Backlog', 'Schedules', 'Closed', 'Settings']) {
-      expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
-    }
-    await user.click(within(nav).getByRole('link', { name: 'Backlog' }));
-    expect(await screen.findByRole('heading', { name: 'Backlog' })).toBeInTheDocument();
-    expect(document.title).toBe('Backlog · Rumo');
+    expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1);
+    expect(nav.closest('header')).not.toBeNull();
+  });
+
+  it('[web-001] the compact header has a New task icon button in place of the labelled one', async () => {
+    media.width = 768;
+    renderApp();
+    const button = await screen.findByRole('button', { name: 'New task' });
+    expect(button).toHaveTextContent('');
+    expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
+  });
+});
+
+describe('Account menu', () => {
+  const open = async (user: ReturnType<typeof renderApp>['user']) => {
+    await user.click(await screen.findByRole('button', { name: 'Account' }));
+    return screen.findByRole('menu');
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('[web-001] a signed-in unlocked session sees every row', async () => {
+    const fake = new FakeBoard({ session: 'valid' });
+    vi.stubGlobal('fetch', fake.fetch);
+    const { user } = renderApp({ check: fake.check, registry: fixedRegistry([HOME]) });
+    const menu = await open(user);
+    expect(menu).toHaveTextContent('Signed in to Local');
+    const rows = Array.from(menu.querySelectorAll('[role^="menuitem"]')).map(
+      (item) => item.textContent,
+    );
+    expect(rows).toEqual(['Servers…', 'Light', 'Dark', 'System', 'Lock', 'Sign out']);
+    expect(within(menu).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  it('[web-001] a server without login has no Sign out and no signed-in line', async () => {
+    const fake = new FakeBoard({ session: 'not-required' });
+    vi.stubGlobal('fetch', fake.fetch);
+    const { user } = renderApp({ check: fake.check, registry: fixedRegistry([HOME]) });
+    const menu = await open(user);
+    expect(within(menu).getByRole('menuitem', { name: 'Lock' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: 'Sign out' })).toBeNull();
+    expect(menu).not.toHaveTextContent('Signed in to');
+  });
+
+  it('[web-001] Servers… opens the servers dialog', async () => {
+    const { user } = renderApp();
+    await chooseFromAccountMenu(user, 'Servers…');
+    expect(await screen.findByRole('dialog', { name: 'Servers' })).toBeInTheDocument();
+  });
+});
+
+describe('locked and signed-out header', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('[web-001] while locked the header holds the mark and Account only and c does nothing', async () => {
+    const board = new KeyBoard();
+    vi.stubGlobal('fetch', board.fetch);
+    const { user } = renderApp({
+      check: 'real',
+      inspectKeys: 'real',
+      kdf: TEST_KDF,
+      registry: fixedRegistry([HOME]),
+    });
+    await screen.findByLabelText('Passphrase');
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('link', { name: 'Rumo, board' })).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: 'Account' })).toBeInTheDocument();
+    expect(within(header).queryByRole('navigation')).toBeNull();
+    expect(within(header).queryByRole('button', { name: 'New task' })).toBeNull();
+    expect(within(header).queryByRole('link', { name: 'Settings' })).toBeNull();
+    await user.keyboard('c');
+    expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull();
+  });
+
+  it('[web-001] while signed out the header holds the mark and Account only', async () => {
+    const fake = new FakeBoard({ session: 'none' });
+    vi.stubGlobal('fetch', fake.fetch);
+    renderApp({ check: fake.check, registry: fixedRegistry([HOME]) });
+    await screen.findByRole('heading', { name: 'Sign in' });
+    const header = screen.getByRole('banner');
+    expect(within(header).queryByRole('navigation')).toBeNull();
+    expect(within(header).queryByRole('button', { name: 'New task' })).toBeNull();
+    expect(within(header).getByRole('button', { name: 'Account' })).toBeInTheDocument();
   });
 });
 
@@ -60,7 +200,7 @@ describe('keyboard order', () => {
     await user.click(await screen.findByRole('link', { name: 'Schedules' }));
     await screen.findByRole('heading', { name: 'Schedules' });
     await user.tab();
-    expect(await screen.findByRole('link', { name: 'Board' })).toHaveFocus();
+    expect(await screen.findByRole('link', { name: 'Rumo, board' })).toHaveFocus();
   });
 });
 
@@ -74,7 +214,7 @@ describe('New task', () => {
 
   it('[web-002] pressing c opens the New task form', async () => {
     const { user } = renderApp();
-    await screen.findByRole('navigation', { name: 'Main' });
+    await screen.findByRole('button', { name: 'New task' });
     await user.keyboard('c');
     expect(await screen.findByRole('dialog', { name: 'New task' })).toBeInTheDocument();
   });
@@ -97,10 +237,8 @@ describe('New task', () => {
 });
 
 describe('colour scheme', () => {
-  const choose = async (user: ReturnType<typeof renderApp>['user'], name: RegExp) => {
-    await user.click(await screen.findByRole('button', { name: /colour scheme/i }));
-    await user.click(await screen.findByRole('menuitem', { name }));
-  };
+  const choose = (user: ReturnType<typeof renderApp>['user'], name: RegExp) =>
+    chooseFromAccountMenu(user, name, 'menuitemradio');
 
   it('[web-003] the user switches light, dark and system and the choice is kept on this device', async () => {
     const { user, unmount } = renderApp();
@@ -118,10 +256,14 @@ describe('colour scheme', () => {
 
   it('[web-003] a saved choice is applied on the next visit', async () => {
     localStorage.setItem('ab:device:color-scheme', 'dark');
-    renderApp();
+    const { user } = renderApp();
     await screen.findByRole('navigation', { name: 'Main' });
     expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
-    expect(await screen.findByRole('button', { name: /colour scheme: dark/i })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Account' }));
+    expect(await screen.findByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 
   it('[web-003] system follows the operating system', async () => {
@@ -158,8 +300,6 @@ describe('page titles', () => {
   });
 });
 
-const HOME = { id: 'srv-1', name: 'Local', url: 'http://localhost/' };
-
 describe('sign-out and other tabs', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -179,18 +319,18 @@ describe('sign-out and other tabs', () => {
   it('[web-005] signing out locks the page, shows Signed out and tells the other tabs', async () => {
     const { fake, tabs, user } = signedIn();
     localStorage.setItem('ab:srv-1:draft:new', 'unsent text');
-    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await chooseFromAccountMenu(user, 'Sign out');
     expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeInTheDocument();
     expect(fake.callsTo('/api/auth/logout')).toHaveLength(1);
     expect(tabs.posted).toEqual([{ serverId: 'srv-1', event: 'signed-out' }]);
     expect(localStorage.getItem('ab:srv-1:draft:new')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).toBeNull();
   });
 
   it('[web-005] a server without login shows no sign-out', async () => {
     signedIn('not-required');
     expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).toBeNull();
   });
 
   it('[web-005] signing out of another server drops its client token', async () => {
@@ -202,7 +342,7 @@ describe('sign-out and other tabs', () => {
       registry: fixedRegistry([otherServer]),
       sessionChannel: null,
     });
-    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await chooseFromAccountMenu(user, 'Sign out');
     await screen.findByRole('heading', { name: 'Signed out' });
     expect(await serverNamespace('server-b').secrets.get('client-token')).toBeUndefined();
   });
@@ -217,7 +357,7 @@ describe('sign-out and other tabs', () => {
       context: { pageOrigin: 'tauri://localhost', bridge },
       sessionChannel: null,
     });
-    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await chooseFromAccountMenu(user, 'Sign out');
     await screen.findByRole('heading', { name: 'Signed out' });
     expect(bridge.signedOut).toEqual(['server-b']);
     expect(fake.callsTo('/api/auth/logout')).toHaveLength(0);
@@ -225,7 +365,7 @@ describe('sign-out and other tabs', () => {
 
   it('[web-008] a sign-out in another tab resets this tab to the sign-in page', async () => {
     const { fake, tabs } = signedIn();
-    await screen.findByRole('button', { name: 'Sign out' });
+    await screen.findByRole('button', { name: 'New task' });
     fake.session = 'none';
     act(() => tabs.receive({ serverId: 'srv-1', event: 'signed-out' }));
     expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeInTheDocument();
@@ -322,10 +462,10 @@ describe('Lock', () => {
     serverNamespace('srv-2').local.set('draft:new', 'another server');
     expect(await serverNamespace('srv-1').secrets.get(DATA_KEYS_NAME)).toBeDefined();
 
-    await act(async () => screen.getByRole('button', { name: 'Lock', hidden: true }).click());
+    await lockBehindDialogs();
     expect(await screen.findByLabelText('Passphrase')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Lock' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New task' })).toBeNull();
     expect(await serverNamespace('srv-1').secrets.get(DATA_KEYS_NAME)).toBeUndefined();
     expect(serverNamespace('srv-1').local.get('draft:new')).toBeNull();
     expect(serverNamespace('srv-2').local.get('draft:new')).toBe('another server');

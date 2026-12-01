@@ -11,9 +11,9 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 
+import { usePhone } from '../components/layout-tier.js';
 import { dialogPortal } from '../components/PageStart.js';
 import { useDraft, useLastDirectoryStore } from '../drafts/index.js';
 import { useRecentIcons } from '../pages/index.js';
@@ -32,7 +32,6 @@ import {
 import { WhenFields } from './WhenFields.js';
 
 const DRAFT_NAME = 'new';
-const PHONE_QUERY = '(max-width: 48em)';
 
 function chosenProject(
   projects: readonly ProjectOption[],
@@ -273,7 +272,7 @@ export function NewTaskDialog(props: {
   readonly opened: boolean;
   readonly onClose: () => void;
 }): ReactNode {
-  const phone = useMediaQuery(PHONE_QUERY, false, { getInitialValueInEffect: false }) ?? false;
+  const phone = usePhone();
   return (
     <Modal
       opened={props.opened}

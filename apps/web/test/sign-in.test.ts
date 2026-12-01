@@ -66,7 +66,7 @@ describe('sign-in page', () => {
     expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(
       screen.getAllByRole('button', {
-        name: /sign in with your browser|colour scheme|new task|projects|servers/i,
+        name: /sign in with your browser|account|new task|projects/i,
       }).length,
     );
   });
@@ -93,6 +93,35 @@ describe('sign-in page', () => {
   });
 });
 
+describe('the filled method', () => {
+  const filled = (): string[] =>
+    screen
+      .getAllByRole('button')
+      .filter((button) => button.getAttribute('data-variant') === 'filled')
+      .map((button) => button.textContent ?? '');
+
+  it('[web-011] without WebAuthn the browser hand-off is the one filled button', async () => {
+    open(board());
+    await screen.findByRole('button', { name: 'Sign in with a passkey' });
+    expect(filled()).toEqual([HANDOFF.name]);
+  });
+
+  it('[web-011] with WebAuthn the passkey button is the one filled button', async () => {
+    vi.stubGlobal('PublicKeyCredential', class {});
+    Object.defineProperty(navigator, 'credentials', {
+      configurable: true,
+      value: { create: vi.fn(), get: vi.fn() },
+    });
+    try {
+      open(board());
+      expect(await screen.findByRole('button', { name: 'Sign in with a passkey' })).toBeEnabled();
+      expect(filled()).toEqual(['Sign in with a passkey']);
+    } finally {
+      Reflect.deleteProperty(navigator, 'credentials');
+    }
+  });
+});
+
 describe('Signed out and drafts', () => {
   it('[web-007] a 401 with no earlier answer shows the sign-in page without Signed out and removes that server drafts', async () => {
     localStorage.setItem('ab:srv-1:draft:new', 'unsent text');
@@ -108,7 +137,7 @@ describe('Signed out and drafts', () => {
     const fake = board('valid');
     const spy = vi.spyOn(window, 'setInterval');
     const { user } = open(fake);
-    await screen.findByRole('button', { name: 'Sign out' });
+    await screen.findByRole('button', { name: 'New task' });
 
     fake.session = 'expired';
     await act(async () => void window.dispatchEvent(new Event('focus')));

@@ -7,8 +7,14 @@ import {
   configureClientTaskRoute,
 } from '@rumo/contract';
 import { bindings, open, type Keys } from '@rumo/sealing';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 
 import { callRoute } from '../../auth/api.js';
 import { useKeys } from '../../keys/index.js';
@@ -102,7 +108,20 @@ export function useEventStream(
   return state;
 }
 
-export function useBoardData(): BoardData | null {
+export interface TaskList {
+  readonly scope: string;
+  readonly keys: Keys | null;
+  readonly keyId: string;
+  readonly features: readonly string[];
+  readonly enabled: boolean;
+  readonly stream: StreamState;
+  readonly clientRef: MutableRefObject<ServerClient | null>;
+  readonly tasks: UseQueryResult<BoardCard[]>;
+}
+
+const ignoreChange = (): void => undefined;
+
+function useTaskListFor(owner: boolean): TaskList {
   const { active, clientOf, connectionOf } = useServers();
   const { state } = useKeys();
   const queryClient = useQueryClient();
@@ -113,16 +132,16 @@ export function useBoardData(): BoardData | null {
   const hasClient = clientRef.current !== null;
   const keyId = keys?.keyId ?? '';
   const scope = serverId ?? '';
-  const { projectId: filter } = useProjectFilter();
   const features = serverId === null ? [] : featuresOf(connectionOf(serverId));
-  const withProjects = features.includes('projects');
 
   const stream = useEventStream(
     scope,
     keys === null || !hasClient ? null : clientRef.current,
-    () => void queryClient.invalidateQueries({ queryKey: boardKey(scope, keyId) }),
+    owner
+      ? () => void queryClient.invalidateQueries({ queryKey: boardKey(scope, keyId) })
+      : ignoreChange,
   );
-  const interval = stream === 'open' ? false : POLL_MS;
+  const interval = owner && stream !== 'open' ? POLL_MS : false;
   const enabled = keys !== null && hasClient;
 
   const tasks = useQuery({
@@ -142,6 +161,22 @@ export function useBoardData(): BoardData | null {
       );
     },
   });
+  return { scope, keys, keyId, features, enabled, stream, clientRef, tasks };
+}
+
+export const useTaskList = (): TaskList => useTaskListFor(false);
+
+export const useTaskListOwner = (): TaskList => useTaskListFor(true);
+
+export const useStreamState = (serverId: string, client: ServerClient | null): StreamState =>
+  useEventStream(serverId, client, ignoreChange);
+
+export function useBoardData(): BoardData | null {
+  const { active } = useServers();
+  const { scope, keys, keyId, features, enabled, stream, clientRef, tasks } = useTaskList();
+  const serverId = active?.id ?? null;
+  const { projectId: filter } = useProjectFilter();
+  const withProjects = features.includes('projects');
 
   const machines = useQuery({
     queryKey: [...boardKey(scope, keyId), 'machines'],

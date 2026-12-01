@@ -70,17 +70,113 @@ async function seededWorld(): Promise<PhoneWorld> {
   return world;
 }
 
-const menuButton = (page: Page): Locator => page.getByRole('button', { name: 'Menu' });
+const bar = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
 
-async function openMenu(page: Page): Promise<void> {
-  await menuButton(page).click();
-  await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+async function chooseProject(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: /^Project: / }).click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${name}( \\d+ open tasks?)?$`) }).click();
 }
 
 async function openTask(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: title }).first().click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 }
+
+test.describe('destructive actions in menus', () => {
+  test('Sign out renders its label and icon in the danger token @desktop', async ({ page }) => {
+    const world = new PhoneWorld('none');
+    await serve(page.context(), world);
+    await page.goto('/');
+    await page.getByRole('button', { name: /^sign in with your browser$/i }).click();
+    world.approve();
+    await unlock(page);
+    await expect(page.getByRole('main')).toBeVisible();
+    await page.getByRole('button', { name: 'Account', exact: true }).click();
+    const item = page.getByRole('menuitem', { name: 'Sign out' });
+    const painted = await item.evaluate((element) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--rumo-danger)';
+      document.body.append(probe);
+      const token = getComputedStyle(probe).color;
+      probe.remove();
+      const icon = element.querySelector('svg');
+      return {
+        token,
+        label: getComputedStyle(element).color,
+        icon: icon === null ? null : getComputedStyle(icon).color,
+      };
+    });
+    expect(painted.label).toBe(painted.token);
+    expect(painted.icon).toBe(painted.token);
+  });
+});
+
+async function painted(
+  locator: Locator,
+  token: string,
+): Promise<{ readonly token: string; readonly label: string }> {
+  return locator.evaluate((element, name) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const resolved = getComputedStyle(probe).color;
+    probe.remove();
+    const label = element.querySelector('.mantine-Button-label') ?? element;
+    return { token: resolved, label: getComputedStyle(label).color };
+  }, token);
+}
+
+test.describe('filled and danger buttons', () => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`New task draws its label in the on-accent token, ${colorScheme} @desktop`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await start(page, await seededWorld());
+      const found = await painted(
+        page.locator('header').getByRole('button', { name: 'New task' }),
+        '--rumo-text-on-accent',
+      );
+      expect(found.label).toBe(found.token);
+    });
+
+    test(`Delete project draws its label in the danger token, ${colorScheme} @desktop`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await start(page, await seededWorld());
+      await page.getByRole('button', { name: /^Project: / }).click();
+      await page.getByRole('menuitem', { name: 'Project actions for Alpha' }).click();
+      await page.getByRole('menuitem', { name: 'Delete' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Delete project' });
+      const found = await painted(
+        dialog.getByRole('button', { name: 'Delete project' }),
+        '--rumo-danger',
+      );
+      expect(found.label).toBe(found.token);
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    });
+  }
+});
+
+test.describe('compact header targets', () => {
+  test('the header controls are at least 44 px and the header stays one row', async ({ page }) => {
+    await start(page, await seededWorld());
+    const header = page.locator('header');
+    const controls = [
+      header.getByRole('button', { name: 'New task' }),
+      header.getByRole('button', { name: 'Account', exact: true }),
+      header.getByRole('button', { name: /^Project: / }),
+    ];
+    for (const control of controls) {
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    expect((await header.boundingBox())?.height).toBeLessThan(70);
+  });
+});
 
 test.describe('phone journeys', () => {
   test('[web-098] the sign in journey completes at the phone viewport', async ({ page }) => {
@@ -111,6 +207,7 @@ test.describe('phone journeys', () => {
 
   test('[web-098] the board journey completes at the phone viewport', async ({ page }) => {
     await start(page, await seededWorld());
+    await expect(bar(page).getByRole('link', { name: /^Board\s*,\s*2 need you$/ })).toBeVisible();
     const card = page.getByText('Talk to me').first();
     await card.scrollIntoViewIfNeeded();
     await expect(card).toBeVisible();
@@ -119,13 +216,11 @@ test.describe('phone journeys', () => {
 
   test('[web-098] the project filter journey completes at the phone viewport', async ({ page }) => {
     await start(page, await seededWorld());
-    await page.getByRole('button', { name: 'Projects' }).click();
-    await page.getByRole('link', { name: 'Alpha', exact: true }).click();
+    await chooseProject(page, 'Alpha');
     await expect(page.getByText('Alpha chore').first()).toBeVisible();
     await expect(page.getByText('Bravo chore')).toHaveCount(0);
     await fitsViewport(page);
-    await page.getByRole('button', { name: 'Projects' }).click();
-    await page.getByRole('link', { name: 'Bravo', exact: true }).click();
+    await chooseProject(page, 'Bravo');
     await expect(page.getByText('Bravo chore').first()).toBeVisible();
     await expect(page.getByText('Alpha chore')).toHaveCount(0);
   });
@@ -134,6 +229,7 @@ test.describe('phone journeys', () => {
     await start(page, await seededWorld());
     await openTask(page, 'Talk to me');
     await expect(page.getByRole('region', { name: 'Task actions' })).toBeInViewport();
+    await expect(bar(page)).toHaveCount(0);
     await fitsViewport(page);
   });
 
@@ -178,8 +274,9 @@ test.describe('phone journeys', () => {
     const world = await seededWorld();
     await world.seedSchedule({ id: 'sched-1', title: 'Nightly build' });
     await start(page, world);
-    await openMenu(page);
-    await page.getByRole('link', { name: /^schedules$/i }).click();
+    await bar(page)
+      .getByRole('link', { name: /^schedules$/i })
+      .click();
     await expect(page.getByText('Nightly build').first()).toBeVisible();
     await fitsViewport(page);
     await page
@@ -196,8 +293,9 @@ test.describe('phone journeys', () => {
 
   test('[web-098] the settings journey completes at the phone viewport', async ({ page }) => {
     await start(page, await seededWorld());
-    await openMenu(page);
-    await page.getByRole('link', { name: /^settings$/i }).click();
+    await bar(page)
+      .getByRole('link', { name: /^settings$/i })
+      .click();
     await page
       .getByRole('tab', { name: /^machines$/i })
       .or(page.getByRole('link', { name: /^machines$/i }))
@@ -211,7 +309,8 @@ test.describe('phone journeys', () => {
     page,
   }) => {
     await start(page, await seededWorld());
-    await page.getByRole('button', { name: 'Servers' }).click();
+    await page.getByRole('button', { name: 'Account' }).click();
+    await page.getByRole('menuitem', { name: 'Servers…' }).click();
     const list = page.getByRole('dialog', { name: 'Servers' });
     await expect(list).toBeInViewport();
     await list.getByRole('button', { name: 'Add server' }).click();

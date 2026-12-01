@@ -1,5 +1,21 @@
-export { AppHeader, NAV_ITEMS, PHONE_QUERY, usePhone } from './AppHeader.js';
-export { ColorSchemeMenu } from './ColorSchemeMenu.js';
+export { AccountMenu } from './AccountMenu.js';
+export { AppHeader } from './AppHeader.js';
+export { NAV_ITEMS } from './nav-items.js';
+export { NavCountsProvider } from './NavCountsProvider.js';
+export { useNavCounts } from './nav-counts.js';
+export { BOTTOM_BAR_HEIGHT, useBottomBar } from './bottom-bar.js';
+export { PhoneNav } from './PhoneNav.js';
+export {
+  DESKTOP_QUERY,
+  PHONE_QUERY,
+  TABLET_QUERY,
+  useCompactShell,
+  useLayoutTier,
+  usePhone,
+} from './layout-tier.js';
+export type { LayoutTier } from './layout-tier.js';
+export { ProductMark } from './ProductMark.js';
+export { useShellState } from './shell-state.js';
 export { ConnectionBanners } from './ConnectionBanners.js';
 export { useNotificationPermission } from './notification-permission.js';
 export type { Permission } from './notification-permission.js';
@@ -9,7 +25,6 @@ export { NewTaskButton, NewTaskProvider, useNewTask } from './new-task.js';
 export { APP_TITLE, pageTitle, usePageTitle } from './page-title.js';
 export { ServerStatePanel, panelFor } from './ServerStatePanel.js';
 export { ErrorBoundaryPanel } from './ErrorBoundaryPanel.js';
-export { SignOutButton } from './SignOutButton.js';
 export { ToastProvider, Toasts, createToastHub, useToastHub, useToasts } from './toasts.js';
 export type { Toast, ToastHub } from './toasts.js';
 export { LinkRulesProvider, Markdown } from './Markdown.js';

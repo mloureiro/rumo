@@ -1,4 +1,4 @@
-import { Button } from '@mantine/core';
+import { ActionIcon, Button } from '@mantine/core';
 import {
   createContext,
   useCallback,
@@ -10,9 +10,12 @@ import {
 } from 'react';
 
 import { NewTaskDialog } from '../new-task/index.js';
+import { Plus } from './icons.js';
+import { useCompactShell } from './layout-tier.js';
 
 interface NewTaskValue {
   readonly opened: boolean;
+  readonly enabled: boolean;
   open(): void;
   close(): void;
 }
@@ -30,32 +33,52 @@ const isTyping = (target: EventTarget | null): boolean => {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 };
 
-export function NewTaskProvider({ children }: { readonly children: ReactNode }): ReactNode {
+export function NewTaskProvider(props: {
+  readonly enabled: boolean;
+  readonly children: ReactNode;
+}): ReactNode {
+  const { enabled, children } = props;
   const [opened, setOpened] = useState(false);
-  const open = useCallback(() => setOpened(true), []);
+  const open = useCallback(() => setOpened(enabled), [enabled]);
   const close = useCallback(() => setOpened(false), []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'c' || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (!enabled || event.key !== 'c' || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.defaultPrevented || isTyping(event.target)) return;
       event.preventDefault();
       setOpened(true);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [enabled]);
 
-  const value = useMemo(() => ({ opened, open, close }), [opened, open, close]);
+  const value = useMemo(() => ({ opened, enabled, open, close }), [opened, enabled, open, close]);
   return (
     <NewTaskContext.Provider value={value}>
       {children}
-      <NewTaskDialog opened={opened} onClose={close} />
+      <NewTaskDialog opened={opened && enabled} onClose={close} />
     </NewTaskContext.Provider>
   );
 }
 
 export function NewTaskButton(): ReactNode {
-  const { open } = useNewTask();
-  return <Button onClick={open}>New task</Button>;
+  const { enabled, open } = useNewTask();
+  const compact = useCompactShell();
+  if (!enabled) return null;
+  if (compact) {
+    return (
+      <ActionIcon size={44} aria-label="New task" onClick={open}>
+        <Plus size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
+      </ActionIcon>
+    );
+  }
+  return (
+    <Button
+      leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+      onClick={open}
+    >
+      New task
+    </Button>
+  );
 }

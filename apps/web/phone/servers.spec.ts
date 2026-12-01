@@ -14,11 +14,18 @@ async function worldWith(title: string): Promise<PhoneWorld> {
 
 const card = (page: Page, title: string) => page.getByRole('article').filter({ hasText: title });
 
+async function openServers(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Servers…' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+}
+
 async function addServerB(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^servers$/i }).click();
+  await openServers(page);
   await expect(page.getByRole('list', { name: /servers/i })).toBeVisible();
   await page.getByRole('button', { name: /^add server$/i }).click();
   const dialog = page.getByRole('dialog', { name: /^add server$/i });
+  await expect(dialog.getByLabel(/^name$/i)).toBeFocused();
   await dialog.getByLabel(/^name$/i).fill('Server B');
   await dialog.getByLabel(/^address$/i).fill(B_ORIGIN);
   await dialog.getByRole('button', { name: /^add( server)?$/i }).click();
@@ -90,7 +97,7 @@ test.describe('several servers', () => {
         JSON.parse(localStorage.getItem('ab:servers') ?? '[]') as { id: string; name: string }[],
     );
     const idB = entries.find((entry) => entry.name === 'Server B')?.id ?? '';
-    await page.getByRole('button', { name: /^servers$/i }).click();
+    await openServers(page);
     const row = page
       .getByRole('list', { name: /servers/i })
       .getByRole('listitem')

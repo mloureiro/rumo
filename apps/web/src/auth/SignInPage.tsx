@@ -7,10 +7,12 @@ import {
   authSamlStartRoute,
 } from '@rumo/contract';
 import { Alert, Button, Stack, Text, Title } from '@mantine/core';
+import type { Icon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
+import { ArrowSquareOut, Fingerprint, ShieldCheck, UserPlus } from '../components/icons.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useServers, type ServerEntry } from '../servers/index.js';
 import { useEnvironment } from '../session/environment.js';
@@ -42,6 +44,10 @@ const approvalLink = (server: ServerEntry, started: { code: string; flow: string
   link.searchParams.set('flow', started.flow);
   return link.href;
 };
+
+function MethodIcon({ as: Glyph }: { readonly as: Icon }): ReactNode {
+  return <Glyph size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />;
+}
 
 export function SignInPage(props: SignInPageProps): ReactNode {
   const { server, signedOut = false, allowHandoff = true, intro } = props;
@@ -76,6 +82,7 @@ export function SignInPage(props: SignInPageProps): ReactNode {
   const sameOrigin = kind === 'same-origin';
   const viaHandoff = kind === 'native';
   const webauthn = webAuthnAvailable();
+  const passkeyPrimary = sameOrigin && webauthn && offered?.passkeys === true;
   const error = failure ?? routed;
 
   const run = async (action: () => Promise<void>): Promise<void> => {
@@ -148,7 +155,8 @@ export function SignInPage(props: SignInPageProps): ReactNode {
       {offered?.passkeys === true && (sameOrigin || viaHandoff) ? (
         <>
           <Button
-            variant="default"
+            variant={passkeyPrimary ? 'filled' : 'default'}
+            leftSection={<MethodIcon as={Fingerprint} />}
             disabled={sameOrigin && !webauthn}
             aria-describedby={sameOrigin && !webauthn ? 'passkey-unavailable' : undefined}
             onClick={methodAction(signInWithPasskey)}
@@ -163,16 +171,32 @@ export function SignInPage(props: SignInPageProps): ReactNode {
         </>
       ) : null}
       {offered?.oidc != null && (sameOrigin || viaHandoff) ? (
-        <Button variant="default" onClick={methodAction(() => startRedirect(authOidcStartRoute))}>
+        <Button
+          variant="default"
+          leftSection={<MethodIcon as={ShieldCheck} />}
+          onClick={methodAction(() => startRedirect(authOidcStartRoute))}
+        >
           {offered.oidc.label}
         </Button>
       ) : null}
       {offered?.saml != null && (sameOrigin || viaHandoff) ? (
-        <Button variant="default" onClick={methodAction(() => startRedirect(authSamlStartRoute))}>
+        <Button
+          variant="default"
+          leftSection={<MethodIcon as={ShieldCheck} />}
+          onClick={methodAction(() => startRedirect(authSamlStartRoute))}
+        >
           {offered.saml.label}
         </Button>
       ) : null}
-      {allowHandoff ? <Button onClick={() => void startHandoff()}>{HANDOFF_LABEL}</Button> : null}
+      {allowHandoff ? (
+        <Button
+          variant={passkeyPrimary ? 'default' : 'filled'}
+          leftSection={<MethodIcon as={ArrowSquareOut} />}
+          onClick={() => void startHandoff()}
+        >
+          {HANDOFF_LABEL}
+        </Button>
+      ) : null}
       {handoff !== null && channel !== null ? (
         <HandoffWaiting
           server={server}
@@ -195,7 +219,11 @@ export function SignInPage(props: SignInPageProps): ReactNode {
             onSignedIn={() => session.signedIn(server.id)}
           />
         ) : (
-          <Button variant="subtle" onClick={() => setSigningUp(true)}>
+          <Button
+            variant="subtle"
+            leftSection={<MethodIcon as={UserPlus} />}
+            onClick={() => setSigningUp(true)}
+          >
             Create account
           </Button>
         )

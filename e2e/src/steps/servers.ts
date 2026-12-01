@@ -8,11 +8,12 @@ import { noLoginUser, type BoardUser } from '../fixtures/users.js';
 import type { Board } from '../harness/board.js';
 import { missingParts, type PartName } from '../harness/paths.js';
 import { featureSkipReason, partSkipReason, recordSkip } from '../harness/skip.js';
+import { chooseAccountItem } from './account-menu.js';
 
 export const SERVER_LIST_KEY = 'ab:servers';
 
 export const SERVER_UI = {
-  openList: /^servers$/i,
+  openList: /^servers…?$/i,
   list: /servers/i,
   add: /^add server$/i,
   nameField: /^name$/i,
@@ -24,8 +25,7 @@ export const SERVER_UI = {
   serverFilter: /^server( filter)?$/i,
   allServers: /^all servers$/i,
   newTask: /^new task$/i,
-  boardLink: 'Board',
-  phoneMenu: 'Menu',
+  boardLink: /^board\b/i,
   draftField: /prompt|new task|task/i,
 } as const;
 
@@ -116,7 +116,7 @@ export function serverRow(page: Page, name: string): Locator {
 
 export async function openServerList(page: Page): Promise<void> {
   if (await serverList(page).isVisible()) return;
-  await page.getByRole('button', { name: SERVER_UI.openList }).click();
+  await chooseAccountItem(page, SERVER_UI.openList);
   await expect(serverList(page)).toBeVisible();
 }
 
@@ -130,9 +130,7 @@ export async function closeServerList(page: Page): Promise<void> {
 
 export async function unlockAll(page: Page, passphrase: string): Promise<void> {
   const field = page.getByLabel(UNLOCK_NAMES.passphrase).first();
-  const board = page
-    .getByRole('link', { name: SERVER_UI.boardLink, exact: true })
-    .or(page.getByRole('button', { name: SERVER_UI.phoneMenu, exact: true }));
+  const board = page.getByRole('link', { name: SERVER_UI.boardLink });
   for (let round = 0; round < 6; round += 1) {
     await expect(field.or(board).first()).toBeVisible({ timeout: UNLOCK_TIMEOUT_MS });
     if (!(await field.isVisible())) {
@@ -160,6 +158,7 @@ export async function addServer(
   await openServerList(page);
   await page.getByRole('button', { name: SERVER_UI.add }).click();
   const dialog = page.getByRole('dialog', { name: SERVER_UI.add });
+  await expect(dialog.getByLabel(SERVER_UI.nameField)).toBeFocused();
   await dialog.getByLabel(SERVER_UI.nameField).fill(server.name);
   await dialog.getByLabel(SERVER_UI.addressField).fill(server.url);
   await dialog.getByRole('button', { name: SERVER_UI.submitAdd }).click();

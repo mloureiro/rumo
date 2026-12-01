@@ -21,6 +21,9 @@ const STILL = { transitionProps: { duration: 0 } };
 
 const variantColorResolver: VariantColorsResolver = (input) => {
   const colors = defaultVariantColorsResolver(input);
+  if (input.variant === 'filled' && (input.color === undefined || input.color === 'rumo')) {
+    return { ...colors, color: 'var(--rumo-text-on-accent)' };
+  }
   if (input.variant !== 'light') return colors;
   return {
     ...colors,

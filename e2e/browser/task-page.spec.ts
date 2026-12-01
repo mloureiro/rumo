@@ -236,8 +236,7 @@ test.describe('task page on a running worker', () => {
       const box = replyBox(page);
       const draft = 'a draft typed while the run is going';
       await typeInto(box, draft);
-      await box.press('Home');
-      for (let step = 0; step < 5; step += 1) await box.press('ArrowRight');
+      for (let step = 0; step < draft.length - 5; step += 1) await box.press('ArrowLeft');
       expect(await caretOffset(box)).toBe(5);
 
       await expect(statusBadge(page)).not.toHaveText(STATUS_LABELS.running, { timeout: 60_000 });

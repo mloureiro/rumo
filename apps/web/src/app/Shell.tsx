@@ -1,4 +1,4 @@
-import { Box, Group } from '@mantine/core';
+import { Box } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
@@ -7,17 +7,21 @@ import { KeyGate, useKeys } from '../keys/index.js';
 import { PairingPanel } from '../pairing/index.js';
 import {
   AppHeader,
-  usePhone,
+  BOTTOM_BAR_HEIGHT,
+  useBottomBar,
+  useShellState,
   ConnectionBanners,
   ErrorBoundaryPanel,
+  NavCountsProvider,
   NewTaskProvider,
+  PhoneNav,
   ServerStatePanel,
   NeedsMeNotifier,
   PageStart,
   Toasts,
   panelFor,
 } from '../components/index.js';
-import { ProjectFilterGuard, ProjectFilterProvider, ProjectsSidebar } from '../projects/index.js';
+import { ProjectFilterGuard, ProjectFilterProvider } from '../projects/index.js';
 import { useServers } from '../servers/index.js';
 import { useEnvironment } from '../session/index.js';
 
@@ -50,22 +54,32 @@ function Content(): ReactNode {
 
 export function Shell(): ReactNode {
   const { epoch } = useKeys();
-  const phone = usePhone();
+  const { canCompose } = useShellState();
+  const bottomBar = useBottomBar();
   return (
     <ProjectFilterProvider>
-      <NewTaskProvider key={epoch}>
-        <PageStart />
-        <ProjectFilterGuard />
-        <AppHeader />
-        <ConnectionBanners />
-        <Group align="flex-start" wrap="nowrap" gap={0}>
-          {phone ? null : <ProjectsSidebar />}
-          <Box component="main" p="md" style={{ flex: 1, minWidth: 0 }}>
+      <NewTaskProvider key={epoch} enabled={canCompose}>
+        <NavCountsProvider>
+          <PageStart />
+          <ProjectFilterGuard />
+          <AppHeader />
+          <ConnectionBanners />
+          <Box
+            component="main"
+            style={{
+              minWidth: 0,
+              padding: 'var(--mantine-spacing-md)',
+              paddingBottom: bottomBar
+                ? `calc(${BOTTOM_BAR_HEIGHT} + var(--mantine-spacing-md) + env(safe-area-inset-bottom))`
+                : 'var(--mantine-spacing-md)',
+            }}
+          >
             <Content />
           </Box>
-        </Group>
-        <NeedsMeNotifier />
-        <Toasts />
+          <PhoneNav />
+          <NeedsMeNotifier />
+          <Toasts />
+        </NavCountsProvider>
       </NewTaskProvider>
     </ProjectFilterProvider>
   );

@@ -11,6 +11,7 @@ import {
 import { serverNamespace } from '../src/storage/index.js';
 import { BoardWorld, frozenClock } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
+import { chooseFromAccountMenu } from './page-helpers.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp, versionDocument } from './render.js';
 
 const B_ORIGIN = 'https://b.example';
@@ -35,7 +36,7 @@ const storedList = (): { id: string; name: string; url: string }[] =>
   }[];
 
 const openServers = async (user: UserEvent): Promise<HTMLElement> => {
-  await user.click(await screen.findByRole('button', { name: 'Servers' }));
+  await chooseFromAccountMenu(user, 'Servers…');
   return screen.findByRole('dialog', { name: 'Servers' });
 };
 
@@ -444,7 +445,7 @@ describe('several servers on one board', () => {
     expect(await screen.findByRole('link', { name: 'Task on A' })).toBeInTheDocument();
   });
 
-  it('[web-086] the sidebar lists the projects of each server and choosing one opens that server', async () => {
+  it('[web-086] the project menu groups the projects by server and choosing one opens that server', async () => {
     const a = new ProjectsWorld({ session: 'not-required' });
     const b = new ProjectsWorld({ session: 'not-required' });
     a.features = ['projects'];
@@ -466,14 +467,19 @@ describe('several servers on one board', () => {
     });
     const { user } = await openTwo({ a, b });
 
-    const nav = await screen.findByRole('navigation', { name: 'Projects' });
-    const groupA = await within(nav).findByRole('group', { name: 'localhost' });
-    const groupB = await within(nav).findByRole('group', { name: 'Server B' });
-    expect(await within(groupA).findByRole('link', { name: 'Alpha' })).toBeInTheDocument();
-    expect(await within(groupB).findByRole('link', { name: 'Bravo' })).toBeInTheDocument();
-    expect(within(groupA).queryByRole('link', { name: 'Bravo' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: /^Project: / }));
+    const menu = await screen.findByRole('menu');
+    const groupA = await within(menu).findByRole('group', { name: 'localhost' });
+    const groupB = await within(menu).findByRole('group', { name: 'Server B' });
+    expect(
+      await within(groupA).findByRole('menuitem', { name: /^Alpha( \d+ open tasks?)?$/ }),
+    ).toBeInTheDocument();
+    expect(
+      await within(groupB).findByRole('menuitem', { name: /^Bravo( \d+ open tasks?)?$/ }),
+    ).toBeInTheDocument();
+    expect(within(groupA).queryByRole('menuitem', { name: /^Bravo/ })).toBeNull();
 
-    await user.click(within(groupB).getByRole('link', { name: 'Bravo' }));
+    await user.click(within(groupB).getByRole('menuitem', { name: /^Bravo( \d+ open tasks?)?$/ }));
     expect(await screen.findByRole('link', { name: 'Task on B' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Task on A' })).toBeNull());
   });

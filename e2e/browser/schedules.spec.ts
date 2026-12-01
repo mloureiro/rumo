@@ -10,6 +10,7 @@ import { enrolledMachine, type EnrolledMachine } from '../src/fixtures/machines.
 import { noLoginUser, type BoardUser } from '../src/fixtures/users.js';
 import { setClockOffset } from '../src/harness/clock.js';
 import { useBoard } from '../src/harness/playwright.js';
+import { chooseProject } from '../src/steps/project-menu.js';
 import { NAMES } from '../src/steps/scenario.js';
 
 type UiSchedule = RouteOutput<'client.schedules.list'>['schedules'][number];
@@ -85,9 +86,8 @@ test.describe('[web-067] Schedules page', () => {
     await page.getByRole('link', { name: /^schedules$/i }).click();
   };
 
-  const pickProject = async (page: Page, name: RegExp): Promise<void> => {
-    await page.getByRole('combobox', { name: NAMES.projectFilter }).click();
-    await page.getByRole('option', { name }).click();
+  const pickProject = async (page: Page, name: string | RegExp): Promise<void> => {
+    await chooseProject(page, name);
   };
 
   const rowOf = (page: Page, title: string) =>
@@ -109,7 +109,7 @@ test.describe('[web-067] Schedules page', () => {
     await expect(rowOf(page, inDefault)).toBeVisible();
     await expect(rowOf(page, inSecond)).toBeVisible();
 
-    await pickProject(page, new RegExp(SECOND_PROJECT, 'i'));
+    await pickProject(page, SECOND_PROJECT);
     await expect(rowOf(page, inSecond)).toBeVisible();
     await expect(rowOf(page, inDefault)).toHaveCount(0);
   });
