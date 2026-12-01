@@ -65,6 +65,7 @@ button {
   min-width: 24px;
   max-width: 45vw;
   height: 24px;
+  margin-left: auto;
   padding: 0 10px 0 8px;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--rumo-status-needs-me-strong) 45%, transparent);
@@ -93,10 +94,13 @@ button {
   display: none;
 }
 
+.banner:not([hidden]) + .pane-actions {
+  margin-left: 0;
+}
+
 .pane-actions {
   display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
   align-items: center;
   gap: 2px;
   margin-left: auto;

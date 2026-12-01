@@ -42,6 +42,10 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
     );
     banner.title = text ?? '';
     banner.hidden = text === null;
+    for (const paneBar of paneBars) {
+      revealSelected(paneBar.scroller);
+      updateClip(paneBar.scroller);
+    }
   }
 
   const fail = (action: string) => (): void => {
@@ -311,10 +315,8 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
       const built = pane.tabs.map((tab) => buildTab(tab, tab.id === pane.selected));
       paneBar.homeSlot.replaceChildren(...built.filter((element) => 'home' in element.dataset));
       paneBar.scroller.replaceChildren(...built.filter((element) => !('home' in element.dataset)));
-      paneBar.actions.replaceChildren(
-        ...(index === count - 1 ? [banner] : []),
-        ...buildActions(index),
-      );
+      paneBar.actions.replaceChildren(...buildActions(index));
+      if (index === count - 1) paneBar.element.insertBefore(banner, paneBar.actions);
       if (changed) revealSelected(paneBar.scroller);
       updateClip(paneBar.scroller);
     });

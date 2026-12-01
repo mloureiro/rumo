@@ -586,7 +586,7 @@ describe('tab bar open menu', () => {
     expect(button.title).toBe('Open');
     expect(button.getAttribute('aria-haspopup')).toBe('menu');
     expect(button.previousElementSibling?.classList.contains('scroller')).toBe(true);
-    expect(button.nextElementSibling?.classList.contains('pane-actions')).toBe(true);
+    expect(button.parentElement?.querySelector(':scope > .pane-actions')).not.toBeNull();
     expect(button.getAttribute('aria-expanded')).toBe('false');
   });
 

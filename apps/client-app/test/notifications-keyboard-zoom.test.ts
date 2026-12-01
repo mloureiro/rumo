@@ -209,14 +209,15 @@ describe('expired banner in the tab bar', () => {
     expect(banner().textContent).toBe('');
   });
 
-  it('the banner sits in the last pane before its actions, carries its full text as a tooltip and takes no clicks', async () => {
+  it('the banner is a sibling right before the actions of the last pane, carries its full text as a tooltip and takes no clicks', async () => {
     const two = backend(TEXT);
     const split = { panes: [VIEW, VIEW], focused: 0, split: [0.5], full: false };
     two.backend.snapshot = async () => split;
     await mountTabbar(root, two.backend);
     const actions = [...root.querySelectorAll<HTMLElement>('.pane-actions')];
-    expect(actions[0]?.querySelector('.banner')).toBeNull();
-    expect(actions[1]?.firstElementChild).toBe(banner());
+    expect(root.querySelectorAll('.pane-actions .banner')).toHaveLength(0);
+    expect(banner().nextElementSibling).toBe(actions[1]);
+    expect(actions[0]?.previousElementSibling?.classList.contains('banner')).toBe(false);
     expect(banner().title).toBe(TEXT);
     expect(banner().querySelector('.banner-text')?.textContent).toBe(TEXT);
     expect(banner().onclick).toBeNull();
@@ -226,5 +227,55 @@ describe('expired banner in the tab bar', () => {
     await mountTabbar(root, backend(TEXT).backend);
     expect(banner().hidden).toBe(false);
     expect(banner().textContent).toBe(TEXT);
+  });
+
+  it('showing the banner reveals the selected tab again, because it narrows the last pane', async () => {
+    const many: PaneView = {
+      selected: 7,
+      tabs: Array.from({ length: 9 }, (_, id) => ({
+        id,
+        label: `Tab ${id}`,
+        home: id === 0,
+        kind: id === 0 ? 'board' : 'task',
+        attention: false,
+      })),
+    };
+    const fake = backend(null);
+    fake.backend.snapshot = async () => ({ panes: [many], focused: 0, split: [], full: false });
+    const left = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return Number(this.dataset.id ?? 0) * 100;
+    });
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    try {
+      await mountTabbar(root, fake.backend);
+      const scroller = root.querySelector<HTMLElement>('.scroller');
+      if (!scroller) throw new Error('no scroller');
+      let scrollLeft = 0;
+      let clientWidth = 400;
+      Object.defineProperty(scroller, 'scrollLeft', {
+        configurable: true,
+        get: () => scrollLeft,
+        set: (value: number) => {
+          scrollLeft = value;
+        },
+      });
+      Object.defineProperty(scroller, 'clientWidth', {
+        configurable: true,
+        get: () => clientWidth,
+      });
+      Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 900 });
+
+      scrollLeft = 500;
+      clientWidth = 250;
+      fake.push(TEXT);
+
+      expect(scrollLeft).toBe(700 + 100 + 24 - 250);
+      expect(scroller.hasAttribute('data-clip-end')).toBe(true);
+    } finally {
+      left.mockRestore();
+      width.mockRestore();
+    }
   });
 });
