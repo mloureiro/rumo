@@ -29,7 +29,7 @@ export const NAMES = {
   createTask: /^create( task)?$/i,
   settings: /^settings$/i,
   notifications: /notifications/i,
-  allProjects: /^all projects\s*\d*$/i,
+  allProjects: /^all projects( \d+ open tasks?)?$/i,
 } as const;
 
 export const SETTINGS_PAGES = {

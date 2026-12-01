@@ -74,7 +74,7 @@ const bar = (page: Page): Locator => page.getByRole('navigation', { name: 'Main'
 
 async function chooseProject(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: /^Project: / }).click();
-  await page.getByRole('menuitem', { name: new RegExp(`^${name}\\s*\\d*$`) }).click();
+  await page.getByRole('menuitem', { name: new RegExp(`^${name}( \\d+ open tasks?)?$`) }).click();
 }
 
 async function openTask(page: Page, title: string): Promise<void> {

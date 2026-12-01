@@ -2,14 +2,14 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export const PROJECT_MENU = {
   pill: /^project: /i,
-  allProjects: /^all projects\s*\d*$/i,
+  allProjects: /^all projects( \d+ open tasks?)?$/i,
   newProject: /^new project…$/i,
 } as const;
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const projectItemName = (name: string | RegExp): RegExp =>
-  typeof name === 'string' ? new RegExp(`^${escaped(name)}\\s*\\d*$`) : name;
+  typeof name === 'string' ? new RegExp(`^${escaped(name)}( \\d+ open tasks?)?$`) : name;
 
 export const projectPill = (page: Page): Locator =>
   page.getByRole('button', { name: PROJECT_MENU.pill });
