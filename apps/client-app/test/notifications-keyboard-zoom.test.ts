@@ -143,7 +143,10 @@ describe('heartbeat', () => {
 });
 
 describe('expired banner in the tab bar', () => {
-  const VIEW: PaneView = { selected: 0, tabs: [{ id: 0, label: 'Board', home: true }] };
+  const VIEW: PaneView = {
+    selected: 0,
+    tabs: [{ id: 0, label: 'Board', home: true, kind: 'board', attention: false }],
+  };
   const TEXT = 'Your session expired. Sign in again to keep receiving notifications.';
   let root: HTMLElement;
 
@@ -165,11 +168,13 @@ describe('expired banner in the tab bar', () => {
     return {
       push: (text) => handler?.(text),
       backend: {
-        snapshot: async () => ({ panes: [VIEW], focused: 0, split: [] }),
+        snapshot: async () => ({ panes: [VIEW], focused: 0, split: [], full: false }),
         select: async () => undefined,
         close: async () => undefined,
         cycle: async () => undefined,
         split: async () => undefined,
+        open: async () => undefined,
+        newTask: async () => undefined,
         move: async () => undefined,
         closePane: async () => undefined,
         focusPane: async () => undefined,

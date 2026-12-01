@@ -2,10 +2,15 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 import { command } from '../shared/invoke.js';
 
+export type OpenableKind = 'backlog' | 'schedules' | 'closed' | 'settings';
+export type PageKind = 'board' | 'task' | OpenableKind;
+
 export interface TabView {
   readonly id: number;
   readonly label: string;
   readonly home: boolean;
+  readonly kind: PageKind;
+  readonly attention: boolean;
 }
 
 export interface PaneView {
@@ -17,6 +22,7 @@ export interface LayoutView {
   readonly panes: readonly PaneView[];
   readonly focused: number;
   readonly split: readonly number[];
+  readonly full: boolean;
 }
 
 export interface TabbarBackend {
@@ -25,6 +31,8 @@ export interface TabbarBackend {
   close(tab: number): Promise<void>;
   cycle(direction: 'next' | 'previous'): Promise<void>;
   split(): Promise<void>;
+  open(kind: OpenableKind): Promise<void>;
+  newTask(): Promise<void>;
   move(tab: number, pane: number): Promise<void>;
   closePane(pane: number): Promise<void>;
   focusPane(pane: number): Promise<void>;
@@ -40,6 +48,8 @@ export const tauriBackend: TabbarBackend = {
   close: (tab) => command('tab_close', { tab }),
   cycle: (dir) => command('tab_cycle', { dir }),
   split: () => command('tab_split'),
+  open: (kind) => command('tab_open', { kind }),
+  newTask: () => command('tab_new_task'),
   move: (tab, pane) => command('tab_move', { tab, pane }),
   closePane: (pane) => command('pane_close', { pane }),
   focusPane: (pane) => command('pane_focus', { pane }),

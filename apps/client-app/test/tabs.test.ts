@@ -1,16 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installRouting } from '../src/bridge/routing.js';
-import type { LayoutView, PaneView, TabbarBackend } from '../src/native/tabbar/backend.js';
+import type {
+  LayoutView,
+  PageKind,
+  PaneView,
+  TabbarBackend,
+  TabView,
+} from '../src/native/tabbar/backend.js';
 import { mountTabbar } from '../src/native/tabbar/page.js';
+
+const tab = (id: number, label: string, kind: PageKind, attention = false): TabView => ({
+  id,
+  label,
+  home: kind === 'board',
+  kind,
+  attention,
+});
 
 const TABS: PaneView = {
   selected: 0,
   tabs: [
-    { id: 0, label: 'Board', home: true },
-    { id: 1, label: 'Backlog', home: false },
-    { id: 2, label: 'Fix the login redirect', home: false },
-    { id: 3, label: 'Schedules', home: false },
+    tab(0, 'Board', 'board'),
+    tab(1, 'Backlog', 'backlog'),
+    tab(2, 'Fix the login redirect', 'task'),
+    tab(3, 'Schedules', 'schedules'),
   ],
 };
 
@@ -21,7 +35,7 @@ interface Fake {
 }
 
 const layoutOf = (view: PaneView | LayoutView): LayoutView =>
-  'panes' in view ? view : { panes: [view], focused: 0, split: [] };
+  'panes' in view ? view : { panes: [view], focused: 0, split: [], full: false };
 
 function fakeBackend(initial: PaneView | LayoutView = TABS): Fake {
   const calls: string[] = [];
@@ -35,6 +49,8 @@ function fakeBackend(initial: PaneView | LayoutView = TABS): Fake {
       close: async (tab) => void calls.push(`close ${tab}`),
       cycle: async (direction) => void calls.push(`cycle ${direction}`),
       split: async () => void calls.push('split'),
+      open: async (kind) => void calls.push(`open ${kind}`),
+      newTask: async () => void calls.push('new task'),
       move: async (tab, pane) => void calls.push(`move ${tab} ${pane}`),
       closePane: async (pane) => void calls.push(`close pane ${pane}`),
       focusPane: async (pane) => void calls.push(`focus pane ${pane}`),
@@ -136,11 +152,7 @@ describe('tab bar keyboard', () => {
 describe('tab bar layout', () => {
   const MANY: PaneView = {
     selected: 7,
-    tabs: Array.from({ length: 9 }, (_, id) => ({
-      id,
-      label: `Tab ${id}`,
-      home: id === 0,
-    })),
+    tabs: Array.from({ length: 9 }, (_, id) => tab(id, `Tab ${id}`, id === 0 ? 'board' : 'task')),
   };
 
   function lay(scroller: HTMLElement): void {
@@ -309,22 +321,17 @@ describe('split view', () => {
     panes: [
       {
         selected: 1,
-        tabs: [
-          { id: 0, label: 'Board', home: true },
-          { id: 1, label: 'Backlog', home: false },
-        ],
+        tabs: [tab(0, 'Board', 'board'), tab(1, 'Backlog', 'backlog')],
       },
       {
         selected: 3,
-        tabs: [
-          { id: 2, label: 'Closed', home: false },
-          { id: 3, label: 'Fix the login redirect', home: false },
-        ],
+        tabs: [tab(2, 'Closed', 'closed'), tab(3, 'Fix the login redirect', 'task')],
       },
-      { selected: 4, tabs: [{ id: 4, label: 'Settings', home: false }] },
+      { selected: 4, tabs: [tab(4, 'Settings', 'settings')] },
     ],
     focused: 1,
     split: [0.3, 0.6],
+    full: false,
   };
 
   const panes = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.pane')];
@@ -454,7 +461,7 @@ describe('split view', () => {
 
   it('[client-app-029] a window with one pane shows no divider and the pane list shrinks when a pane closes', async () => {
     const fake = await mounted(SPLIT);
-    fake.push({ panes: [SPLIT.panes[0] as PaneView], focused: 0, split: [] });
+    fake.push({ panes: [SPLIT.panes[0] as PaneView], focused: 0, split: [], full: false });
     expect(panes()).toHaveLength(1);
     expect(dividers()).toHaveLength(0);
     expect(panes()[0]?.getAttribute('aria-label')).toBe('Tabs');
@@ -474,5 +481,224 @@ describe('tab focus report', () => {
     window.dispatchEvent(new Event('focus'));
     const focused = report.mock.calls.filter(([command]) => command === 'tab_focused');
     expect(focused).toEqual([['tab_focused', {}]]);
+  });
+});
+
+describe('tab bar marks and icons', () => {
+  const ICONS: PaneView = {
+    selected: 0,
+    tabs: [
+      tab(0, 'Board', 'board'),
+      tab(1, 'Backlog', 'backlog'),
+      tab(2, 'Closed', 'closed'),
+      tab(3, 'Schedules', 'schedules'),
+      tab(4, 'Settings', 'settings'),
+      tab(5, 'Fix the login redirect', 'task', true),
+      tab(6, 'Write the docs', 'task'),
+    ],
+  };
+
+  const iconOf = (id: number): string | undefined =>
+    [...(selectButton(id).querySelector('i')?.classList ?? [])].find(
+      (name) => name.startsWith('ph-') && name !== 'ph-bold' && name !== 'ph-fill',
+    );
+
+  it('each page tab leads with its kind icon and Board is icon only', async () => {
+    await mounted(ICONS);
+    expect([1, 2, 3, 4].map(iconOf)).toEqual(['ph-tray', 'ph-archive', 'ph-repeat', 'ph-gear-six']);
+    expect(selectButton(0).getAttribute('aria-label')).toBe('Board');
+    expect(selectButton(0).querySelector('.ph-kanban')).not.toBeNull();
+    expect(selectButton(0).querySelector('.ph-fill')).not.toBeNull();
+    expect(root.querySelector('[data-home] .tab-close')).toBeNull();
+    expect(selectButton(0).textContent).toBe('');
+  });
+
+  it('Board uses the bold icon while another tab is selected', async () => {
+    await mounted({ ...ICONS, selected: 1 });
+    expect(selectButton(0).querySelector('.ph-fill')).toBeNull();
+    expect(selectButton(0).querySelector('.ph-bold.ph-kanban')).not.toBeNull();
+  });
+
+  it('only a task that needs the owner carries the Needs you mark', async () => {
+    const fake = await mounted(ICONS);
+    const marks = (): string[] =>
+      [...root.querySelectorAll('[aria-label="Needs you"]')].map(
+        (mark) => mark.closest<HTMLElement>('.tab')?.dataset.id ?? '',
+      );
+    expect(marks()).toEqual(['5']);
+    expect(root.querySelector('[aria-label="Needs you"]')?.getAttribute('role')).toBe('img');
+
+    fake.push({
+      ...ICONS,
+      tabs: ICONS.tabs.map((entry) => ({ ...entry, attention: false })),
+    });
+    expect(marks()).toEqual([]);
+  });
+
+  it('Split is icon only, named Split in every pane, and splits from its own pane', async () => {
+    const { calls } = await mounted({
+      panes: [ICONS, { selected: 9, tabs: [tab(9, 'Other', 'task')] }],
+      focused: 0,
+      split: [0.5],
+      full: false,
+    });
+    const splits = [...root.querySelectorAll<HTMLElement>('.pane-split')];
+    expect(splits.map((split) => split.getAttribute('aria-label'))).toEqual(['Split', 'Split']);
+    expect(splits.map((split) => split.title)).toEqual(['Split', 'Split']);
+    expect(splits.map((split) => split.textContent)).toEqual(['', '']);
+    splits[1]?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toEqual(['focus pane 1', 'split']);
+  });
+});
+
+describe('tab bar open menu', () => {
+  const view = (kinds: PageKind[], full = false): LayoutView => ({
+    panes: [
+      {
+        selected: 0,
+        tabs: [tab(0, 'Board', 'board'), ...kinds.map((kind, id) => tab(id + 1, kind, kind))],
+      },
+    ],
+    focused: 0,
+    split: [],
+    full,
+  });
+
+  const add = (pane = 0): HTMLButtonElement => {
+    const found = root.querySelectorAll<HTMLButtonElement>('.tab-add')[pane];
+    if (!found) throw new Error('no add button');
+    return found;
+  };
+  const menu = (): HTMLElement | null => root.querySelector('[role="menu"]');
+  const items = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  const labels = (): (string | null)[] => items().map((item) => item.textContent);
+
+  it('the add button sits after the tabs and is named for what it opens', async () => {
+    await mounted();
+    const button = add();
+    expect(button.getAttribute('aria-label')).toBe('Open a page or a new task');
+    expect(button.title).toBe('Open');
+    expect(button.previousElementSibling?.classList.contains('scroller')).toBe(true);
+    expect(button.nextElementSibling?.classList.contains('pane-actions')).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('lists only the pages with no tab, then New task, and never Board', async () => {
+    await mounted(view(['backlog', 'settings']));
+    add().click();
+    expect(add().getAttribute('aria-expanded')).toBe('true');
+    expect(menu()?.querySelector('.menu-head')?.textContent).toBe('Open in a new tab');
+    expect(labels()).toEqual(['Closed', 'Schedules', 'New task']);
+    expect(menu()?.querySelector('.menu-reason')).toBeNull();
+    expect(items().some((item) => item.getAttribute('aria-disabled') === 'true')).toBe(false);
+  });
+
+  it('counts a page open in another pane as already open', async () => {
+    await mounted({
+      panes: [
+        view(['backlog']).panes[0] as PaneView,
+        { selected: 8, tabs: [tab(8, 'Closed', 'closed'), tab(9, 'Settings', 'settings')] },
+      ],
+      focused: 0,
+      split: [0.5],
+      full: false,
+    });
+    add(1).click();
+    expect(labels()).toEqual(['Schedules', 'New task']);
+  });
+
+  it('with every page open only New task is left', async () => {
+    await mounted(view(['backlog', 'closed', 'schedules', 'settings']));
+    add().click();
+    expect(labels()).toEqual(['New task']);
+    expect(menu()?.querySelector('.menu-sep')).toBeNull();
+  });
+
+  it('at the tab limit the page items are disabled with the reason and New task is not', async () => {
+    await mounted(view(['backlog'], true));
+    add().click();
+    const reason = menu()?.querySelector('.menu-reason');
+    expect(reason?.textContent).toBe('20 tabs open: close one first');
+    const [closed, schedules, settings, newTask] = items();
+    for (const page of [closed, schedules, settings]) {
+      expect(page?.getAttribute('aria-disabled')).toBe('true');
+      expect(page?.getAttribute('aria-describedby')).toBe(reason?.id);
+    }
+    expect(newTask?.getAttribute('aria-disabled')).toBeNull();
+    expect(newTask?.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('choosing a page opens it and closes the menu; New task asks for a task', async () => {
+    const { calls } = await mounted(view(['backlog']));
+    add().click();
+    items()[1]?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toEqual(['open schedules']);
+    expect(menu()).toBeNull();
+
+    add().click();
+    items().at(-1)?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toEqual(['open schedules', 'new task']);
+    expect(menu()).toBeNull();
+  });
+
+  it('choosing a page from an unfocused pane focuses that pane first', async () => {
+    const { calls } = await mounted({
+      panes: [view([]).panes[0] as PaneView, { selected: 8, tabs: [tab(8, 'Other', 'task')] }],
+      focused: 0,
+      split: [0.5],
+      full: false,
+    });
+    add(1).click();
+    items()[0]?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toEqual(['focus pane 1', 'open backlog']);
+  });
+
+  it('arrows move over every row, Enter on a disabled one does nothing, Escape returns focus to the add button', async () => {
+    const { calls } = await mounted(view(['backlog'], true));
+    add().click();
+    expect(document.activeElement).toBe(items()[0]);
+
+    press(document.activeElement as Element, 'ArrowDown');
+    expect(document.activeElement).toBe(items()[1]);
+    press(document.activeElement as Element, 'End');
+    expect(document.activeElement).toBe(items().at(-1));
+    press(document.activeElement as Element, 'ArrowDown');
+    expect(document.activeElement).toBe(items()[0]);
+    press(document.activeElement as Element, 'ArrowUp');
+    expect(document.activeElement).toBe(items().at(-1));
+
+    items()[0]?.focus();
+    items()[0]?.click();
+    expect(calls).toEqual([]);
+    expect(menu()).not.toBeNull();
+
+    press(document.activeElement as Element, 'Escape');
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(add());
+    expect(add().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('a second click on the add button, a click elsewhere and a new layout all close the menu', async () => {
+    const fake = await mounted(view(['backlog']));
+    add().click();
+    add().click();
+    expect(menu()).toBeNull();
+
+    add().click();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(menu()).toBeNull();
+
+    add().click();
+    fake.push(view(['backlog', 'closed']));
+    expect(menu()).toBeNull();
   });
 });
