@@ -230,6 +230,14 @@ describe('project menu', () => {
     expect(await pill()).toHaveTextContent('Alpha');
   });
 
+  it('[web-082] the pill is disabled from its first render on Settings and on a task page', async () => {
+    const settings = render('/settings');
+    expect(await pill()).toBeDisabled();
+    settings.unmount();
+    render(`/tasks/${TASK_HOME}`);
+    expect(await pill()).toBeDisabled();
+  });
+
   it('[web-082] on a phone the pill opens the same menu above the bottom bar', async () => {
     media.phone = true;
     const { user } = render();
