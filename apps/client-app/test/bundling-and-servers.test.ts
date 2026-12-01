@@ -80,6 +80,7 @@ describe('bundling', () => {
     const added = (await filesUnder(outDir)).filter((name) => !(name in WEB_FILES));
     expect(added).toContain(path.join('_native', 'list.html'));
     expect(added).toContain(path.join('_native', 'tabbar.html'));
+    expect(added).toContain(path.join('_native', 'menu.html'));
     expect(added.every((name) => name.startsWith('_native'))).toBe(true);
     const page = await readFile(path.join(outDir, '_native', 'list.html'), 'utf8');
     expect(page).not.toMatch(/(?:src|href)="https?:/);
@@ -210,7 +211,7 @@ describe('bridge', () => {
     const own = ['list_add_server', 'list_remove_server', 'open_server', 'open_all_servers'];
     for (const command of own) expect(granted).not.toContain(permission(command));
 
-    for (const name of ['page', 'list', 'tabbar', 'tab']) {
+    for (const name of ['page', 'list', 'tabbar', 'tab', 'menu']) {
       const capability = await json('capabilities', `${name}.json`);
       expect(capability.windows, name).toBeUndefined();
       expect(capability.remote, name).toBeUndefined();
@@ -231,13 +232,52 @@ describe('bridge', () => {
     expect(tabbar.webviews).toEqual(['tabbar-*']);
     expect(tabbar.permissions).not.toContain(permission('server_fetch'));
     expect(tabbar.permissions).toContain(permission('tabbar_banner'));
-    expect(tabbar.permissions).toContain(permission('tab_open'));
-    expect(tabbar.permissions).toContain(permission('tab_new_task'));
+    expect(tabbar.permissions).toContain(permission('menu_open'));
+    for (const command of [
+      'tab_open',
+      'tab_new_task',
+      'menu_context',
+      'menu_ready',
+      'menu_close',
+    ]) {
+      expect(tabbar.permissions, command).not.toContain(permission(command));
+    }
     expect(tabbar.permissions).not.toContain(permission('page_heartbeat'));
     expect(tabbar.permissions).not.toContain(permission('tab_navigate'));
     expect(tabbar.permissions).not.toContain(permission('tab_focused'));
+    const menu = await json('capabilities', 'menu.json');
+    expect(menu.webviews).toEqual(['menu-*']);
+    expect([...(menu.permissions as string[])].sort()).toEqual(
+      [
+        ...[
+          'menu_context',
+          'menu_ready',
+          'menu_close',
+          'pane_focus',
+          'tab_open',
+          'tab_new_task',
+        ].map(permission),
+        'core:event:allow-listen',
+        'core:event:allow-unlisten',
+      ].sort(),
+    );
+    for (const command of [
+      'menu_open',
+      'tabs_snapshot',
+      'tab_select',
+      'tab_close',
+      'server_fetch',
+    ]) {
+      expect(menu.permissions, command).not.toContain(permission(command));
+    }
+    for (const name of ['page', 'tab']) {
+      const capability = await json('capabilities', `${name}.json`);
+      for (const command of ['menu_open', 'menu_context', 'menu_ready', 'menu_close']) {
+        expect(capability.permissions, `${name} ${command}`).not.toContain(permission(command));
+      }
+    }
     const everyGranted = new Set<string>();
-    for (const name of ['page', 'list', 'tabbar', 'tab']) {
+    for (const name of ['page', 'list', 'tabbar', 'tab', 'menu']) {
       const capability = await json('capabilities', `${name}.json`);
       for (const entry of capability.permissions as string[]) everyGranted.add(entry);
     }

@@ -34,6 +34,10 @@ fn main() {
         "tab_title",
         "tab_open",
         "tab_new_task",
+        "menu_open",
+        "menu_context",
+        "menu_ready",
+        "menu_close",
         "page_heartbeat",
         "tabbar_banner",
     ]);

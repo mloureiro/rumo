@@ -1,9 +1,10 @@
 use crate::state::AppState;
 use crate::tab_registry::{Step, TabQueue, TabRegistry};
 use crate::windows::{self, BRIDGE_SCRIPT, TABBAR_PREFIX, server_window_label, tab_label};
-use crate::{alerts, links, webkit};
+use crate::{alerts, links, menus, webkit};
 use rumo_client_core::ids::ServerId;
 use rumo_client_core::layout::{self, Bounds};
+use rumo_client_core::menu::CloseReason;
 use rumo_client_core::navigation::{Navigation, classify};
 use rumo_client_core::orphans::tab_file_name;
 use rumo_client_core::ports::FileStore;
@@ -63,6 +64,7 @@ pub fn relayout(window: &Window) {
     if let Some(view) = registry.view(server) {
         place(window, &view);
     }
+    menus::close_queued(window.app_handle(), server, CloseReason::Layout);
 }
 
 fn app_url(path: &str) -> WebviewUrl {
@@ -164,13 +166,13 @@ fn apply(app: &AppHandle, server: ServerId, step: Step) {
                 }
             }
             Effect::UpdateBar => {
-                let _ = app.emit_to(
-                    EventTarget::Webview {
-                        label: windows::tabbar_label(server),
-                    },
-                    TABS_CHANGED_EVENT,
-                    &step.view,
-                );
+                for label in [windows::tabbar_label(server), windows::menu_label(server)] {
+                    let _ = app.emit_to(
+                        EventTarget::Webview { label },
+                        TABS_CHANGED_EVENT,
+                        &step.view,
+                    );
+                }
             }
             Effect::WriteTabFile => {
                 let state = app.state::<Arc<AppState>>();

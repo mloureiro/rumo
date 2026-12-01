@@ -1,4 +1,5 @@
 use crate::ids::ServerId;
+use crate::menu::CloseReason;
 use crate::tabs::OpenableKind;
 use url::Url;
 
@@ -23,6 +24,7 @@ pub enum InputError {
     TabIntent,
     TabDirection,
     TabKind,
+    MenuReason,
     TooManyHeaders,
     BodyTooLarge,
     SignIn,
@@ -40,6 +42,7 @@ impl InputError {
             Self::TabIntent => "refused tab intent",
             Self::TabDirection => "refused tab direction",
             Self::TabKind => "refused tab kind",
+            Self::MenuReason => "refused menu close reason",
             Self::TooManyHeaders => "too many headers",
             Self::BodyTooLarge => "request body too large",
             Self::SignIn => "refused sign-in input",
@@ -147,6 +150,16 @@ pub fn tab_kind(text: &str) -> Result<OpenableKind, InputError> {
         "closed" => Ok(OpenableKind::Closed),
         "settings" => Ok(OpenableKind::Settings),
         _ => Err(InputError::TabKind),
+    }
+}
+
+pub fn menu_close_reason(text: &str) -> Result<CloseReason, InputError> {
+    match text {
+        "choice" => Ok(CloseReason::Choice),
+        "escape" => Ok(CloseReason::Escape),
+        "dismiss" => Ok(CloseReason::Dismiss),
+        "layout" => Ok(CloseReason::Layout),
+        _ => Err(InputError::MenuReason),
     }
 }
 

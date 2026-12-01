@@ -1,5 +1,4 @@
 import { h, icon } from '../shared/dom.js';
-import { createAddMenu, type AddChoice } from './add-menu.js';
 import type { LayoutView, PageKind, PaneView, TabView, TabbarBackend } from './backend.js';
 
 export const FADE_PX = 24;
@@ -34,7 +33,6 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
   const banner = h('div', { class: 'banner', role: 'status', hidden: '' });
   const strip = h('div', { class: 'strip' }, bar, banner);
   root.replaceChildren(strip);
-  const menu = createAddMenu(strip);
 
   function showBanner(text: string | null): void {
     banner.replaceChildren(
@@ -164,7 +162,10 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
       },
       icon('plus'),
     );
-    add.addEventListener('click', () => menu.toggle(add, current, chooseFor(index)));
+    add.addEventListener('click', () => {
+      const { left, bottom } = add.getBoundingClientRect();
+      void backend.openMenu({ pane: index, left, bottom }).catch(fail('open menu'));
+    });
     const actions = h('div', { class: 'pane-actions' });
     const element = h(
       'div',
@@ -200,18 +201,6 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
       if (owner !== index) void backend.move(tab, index).catch(fail('move'));
     });
     return { element, homeSlot, scroller, add, actions, selected: undefined };
-  }
-
-  function chooseFor(pane: number): (choice: AddChoice) => void {
-    return (choice) => {
-      const run = (): Promise<void> =>
-        choice === 'new-task' ? backend.newTask() : backend.open(choice.page);
-      const ready =
-        choice === 'new-task' || pane === current.focused
-          ? Promise.resolve()
-          : backend.focusPane(pane);
-      void ready.then(run).catch(fail('open'));
-    };
   }
 
   function buildActions(index: number): HTMLElement[] {
@@ -286,7 +275,6 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
       ? document.activeElement?.closest<HTMLElement>('.tab')?.dataset.id
       : undefined;
     current = view;
-    menu.close();
     const count = view.panes.length;
     const bounds = edges(view.split);
     bar.toggleAttribute('data-split', count > 1);
@@ -390,6 +378,13 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
       revealSelected(paneBar.scroller);
       updateClip(paneBar.scroller);
     }
+  });
+
+  await backend.onMenuChanged(({ pane, open, restoreFocus }) => {
+    const add = paneBars[pane]?.add;
+    if (!add) return;
+    add.setAttribute('aria-expanded', String(open));
+    if (!open && restoreFocus) add.focus();
   });
 
   let live = false;

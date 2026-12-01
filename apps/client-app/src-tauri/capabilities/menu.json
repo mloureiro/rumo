@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "menu",
+  "description": "The open menu of a server window's tab bar. Matched by webview label only.",
+  "webviews": ["menu-*"],
+  "permissions": [
+    "allow-menu-context",
+    "allow-menu-ready",
+    "allow-menu-close",
+    "allow-pane-focus",
+    "allow-tab-open",
+    "allow-tab-new-task",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

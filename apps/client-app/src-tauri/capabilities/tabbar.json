@@ -13,8 +13,7 @@
     "allow-pane-close",
     "allow-pane-focus",
     "allow-split-resize",
-    "allow-tab-open",
-    "allow-tab-new-task",
+    "allow-menu-open",
     "allow-tabbar-banner",
     "core:event:allow-listen",
     "core:event:allow-unlisten"

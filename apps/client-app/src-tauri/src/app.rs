@@ -1,8 +1,9 @@
 use crate::clock::SystemClock;
-use crate::commands::{list, page, tabs, watch};
+use crate::commands::{add_menu, list, page, tabs, watch};
 use crate::confirm::NativeConfirm;
 use crate::fetches::Fetches;
 use crate::keychain::{Background, Keychain};
+use crate::menus::MenuSlots;
 use crate::removals::Removals;
 use crate::state::{AppState, CONTRACT, OpenFailures};
 use crate::tab_registry::{TabQueue, TabRegistry};
@@ -82,6 +83,7 @@ pub fn run() {
         .manage(EarlyLinks::holding())
         .manage(TabRegistry::default())
         .manage(TabQueue::start())
+        .manage(MenuSlots::default())
         .invoke_handler(tauri::generate_handler![
             page::server_fetch,
             page::server_fetch_cancel,
@@ -117,6 +119,10 @@ pub fn run() {
             tabs::tab_title,
             tabs::tab_open,
             tabs::tab_new_task,
+            add_menu::menu_open,
+            add_menu::menu_context,
+            add_menu::menu_ready,
+            add_menu::menu_close,
             watch::page_heartbeat,
             watch::tabbar_banner,
         ])

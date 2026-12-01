@@ -11,6 +11,7 @@ pub mod keybindings;
 pub mod layout;
 pub mod links;
 pub mod log;
+pub mod menu;
 pub mod navigation;
 pub mod notify;
 pub mod opening;
