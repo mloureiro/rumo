@@ -211,7 +211,8 @@ test.describe('phone journeys', () => {
     page,
   }) => {
     await start(page, await seededWorld());
-    await page.getByRole('button', { name: 'Servers' }).click();
+    await page.getByRole('button', { name: 'Account' }).click();
+    await page.getByRole('menuitem', { name: 'Servers…' }).click();
     const list = page.getByRole('dialog', { name: 'Servers' });
     await expect(list).toBeInViewport();
     await list.getByRole('button', { name: 'Add server' }).click();

@@ -21,6 +21,6 @@ const ROLES = {
 
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {},
-  light: { ...ROLES },
-  dark: { ...ROLES },
+  light: { ...ROLES, '--mantine-color-black': 'var(--rumo-text-strong)' },
+  dark: { ...ROLES, '--mantine-color-white': 'var(--rumo-text-strong)' },
 });

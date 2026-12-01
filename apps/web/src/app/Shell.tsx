@@ -7,7 +7,8 @@ import { KeyGate, useKeys } from '../keys/index.js';
 import { PairingPanel } from '../pairing/index.js';
 import {
   AppHeader,
-  usePhone,
+  useCompactShell,
+  useShellState,
   ConnectionBanners,
   ErrorBoundaryPanel,
   NewTaskProvider,
@@ -50,16 +51,17 @@ function Content(): ReactNode {
 
 export function Shell(): ReactNode {
   const { epoch } = useKeys();
-  const phone = usePhone();
+  const compact = useCompactShell();
+  const { canCompose } = useShellState();
   return (
     <ProjectFilterProvider>
-      <NewTaskProvider key={epoch}>
+      <NewTaskProvider key={epoch} enabled={canCompose}>
         <PageStart />
         <ProjectFilterGuard />
         <AppHeader />
         <ConnectionBanners />
         <Group align="flex-start" wrap="nowrap" gap={0}>
-          {phone ? null : <ProjectsSidebar />}
+          {compact ? null : <ProjectsSidebar />}
           <Box component="main" p="md" style={{ flex: 1, minWidth: 0 }}>
             <Content />
           </Box>

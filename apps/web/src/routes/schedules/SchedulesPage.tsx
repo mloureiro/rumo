@@ -1,6 +1,7 @@
 import { Alert, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { Trash } from '../../components/icons.js';
 import { PriorityBadge, StatusBadge, usePageTitle } from '../../components/index.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
 import { notOffered } from '../../servers/index.js';
@@ -46,7 +47,12 @@ function ScheduleRow(props: {
           <Button variant="default" onClick={props.onEdit}>
             Edit
           </Button>
-          <Button variant="default" c="var(--rumo-danger)" onClick={props.onDelete}>
+          <Button
+            variant="subtle"
+            color="var(--rumo-danger)"
+            leftSection={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            onClick={props.onDelete}
+          >
             Delete
           </Button>
         </Group>

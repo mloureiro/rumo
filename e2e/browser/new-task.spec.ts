@@ -28,6 +28,7 @@ import {
   type Account,
   type Worker,
 } from '../src/steps/board.js';
+import { chooseAccountItem } from '../src/steps/account-menu.js';
 import { NAMES as TASK_PAGE, panelButton, questionForm, replyBox } from '../src/steps/task-page.js';
 
 const FORM = {
@@ -401,7 +402,7 @@ test.describe('drafts', () => {
       await (await editor.open(page)).fill(text);
       expect((await draftEntries(page, text)).length).toBeGreaterThan(0);
 
-      await page.getByRole('button', { name: BOARD_NAMES.lock }).click();
+      await chooseAccountItem(page, BOARD_NAMES.lock);
       await expect(passphraseField(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
       await assertEmptyEverywhere(page, text);
 
@@ -427,7 +428,7 @@ test.describe('drafts after sign-out', () => {
     await (await openNewTask(page)).fill(text);
     expect((await draftEntries(page, text)).length).toBeGreaterThan(0);
 
-    await page.getByRole('button', { name: BOARD_NAMES.signOut }).click();
+    await chooseAccountItem(page, BOARD_NAMES.signOut);
 
     await expect(boardLink(page)).toHaveCount(0, { timeout: UI_TIMEOUT_MS });
     await assertEmptyEverywhere(page, text);

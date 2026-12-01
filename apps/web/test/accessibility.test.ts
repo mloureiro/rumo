@@ -269,10 +269,35 @@ describe('keyboard operation and focus', () => {
   it('[web-080] Tab walks the header before the page and a dialog keeps focus inside', async () => {
     const { user } = render('/schedules');
     await screen.findByText('Nightly build');
-    await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Board' }));
-    await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Schedules' }));
+    const stops: string[] = [];
+    for (let press = 0; press < 12; press += 1) {
+      await user.tab();
+      const stop = document.activeElement;
+      stops.push(stop?.getAttribute('aria-label') ?? stop?.textContent ?? '');
+    }
+    expect(
+      stops.filter((name) =>
+        [
+          'Rumo, board',
+          'Board',
+          'Backlog',
+          'Closed',
+          'Schedules',
+          'Settings',
+          'Account',
+          'New task',
+        ].includes(name),
+      ),
+    ).toEqual([
+      'Rumo, board',
+      'Board',
+      'Backlog',
+      'Closed',
+      'Schedules',
+      'Settings',
+      'Account',
+      'New task',
+    ]);
 
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog');

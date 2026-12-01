@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 
@@ -14,4 +14,20 @@ export const rowOf = async (text: string): Promise<HTMLElement> => {
   const row = (await screen.findByText(text)).closest('li');
   if (row === null) throw new Error(`no row for ${text}`);
   return row;
+};
+
+export const chooseFromAccountMenu = async (
+  user: UserEvent,
+  name: string | RegExp,
+  role: 'menuitem' | 'menuitemradio' = 'menuitem',
+): Promise<void> => {
+  await user.click(await screen.findByRole('button', { name: 'Account' }));
+  await user.click(await screen.findByRole(role, { name }));
+};
+
+export const lockBehindDialogs = async (): Promise<void> => {
+  await act(async () => screen.getByRole('button', { name: 'Account', hidden: true }).click());
+  await act(async () =>
+    (await screen.findByRole('menuitem', { name: 'Lock', hidden: true })).click(),
+  );
 };

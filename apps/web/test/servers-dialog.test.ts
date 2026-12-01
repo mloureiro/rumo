@@ -11,6 +11,7 @@ import {
 import { serverNamespace } from '../src/storage/index.js';
 import { BoardWorld, frozenClock } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
+import { chooseFromAccountMenu } from './page-helpers.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp, versionDocument } from './render.js';
 
 const B_ORIGIN = 'https://b.example';
@@ -35,7 +36,7 @@ const storedList = (): { id: string; name: string; url: string }[] =>
   }[];
 
 const openServers = async (user: UserEvent): Promise<HTMLElement> => {
-  await user.click(await screen.findByRole('button', { name: 'Servers' }));
+  await chooseFromAccountMenu(user, 'Servers…');
   return screen.findByRole('dialog', { name: 'Servers' });
 };
 

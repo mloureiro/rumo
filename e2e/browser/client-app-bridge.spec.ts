@@ -24,6 +24,7 @@ import {
   startHandoff,
   useLoginBoard,
 } from '../src/steps/bridge.js';
+import { chooseAccountItem } from '../src/steps/account-menu.js';
 import { NOT_ANSWERING } from '../src/steps/journeys.js';
 import { UI_TIMEOUT_MS, unlockIfAsked, waitForBoard } from '../src/steps/keys.js';
 
@@ -141,7 +142,7 @@ test.describe('client app sessions through the native bridge', () => {
       expect(stored).not.toContain(token);
       expect(JSON.stringify(await client.context.cookies())).not.toContain(token);
 
-      await client.page.getByRole('button', { name: BRIDGE_NAMES.signOut }).click();
+      await chooseAccountItem(client.page, BRIDGE_NAMES.signOut);
       await expect.poll(() => host.tokenFor(serverId), { timeout: UI_TIMEOUT_MS }).toBeUndefined();
       await expect(signInButton(client.page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 
@@ -187,7 +188,7 @@ test.describe('client app sessions through the native bridge', () => {
       expect((await indexedDbRows(client.page, `rumo:${serverId}`)).length).toBeGreaterThan(0);
 
       await client.page.getByRole('button', { name: /close dialog/i }).click();
-      await client.page.getByRole('button', { name: BRIDGE_NAMES.signOut }).click();
+      await chooseAccountItem(client.page, BRIDGE_NAMES.signOut);
       await expect.poll(() => host.tokenFor(serverId), { timeout: UI_TIMEOUT_MS }).toBeUndefined();
       await expect(signInButton(client.page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 

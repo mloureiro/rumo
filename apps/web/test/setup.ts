@@ -13,16 +13,39 @@ class ResizeObserverStub {
   disconnect(): void {}
 }
 
+const DESKTOP_WIDTH = 1280;
+const PHONE_WIDTH = 375;
+const EM = 16;
+
 interface MediaState {
+  width: number;
   phone: boolean;
   dark: boolean;
   coarse: boolean;
 }
 
-export const media: MediaState = { phone: false, dark: false, coarse: false };
+export const media: MediaState = {
+  width: DESKTOP_WIDTH,
+  get phone(): boolean {
+    return this.width < 768;
+  },
+  set phone(value: boolean) {
+    this.width = value ? PHONE_WIDTH : DESKTOP_WIDTH;
+  },
+  dark: false,
+  coarse: false,
+};
+
+const widthBounds = (query: string): boolean => {
+  const bounds = [...query.matchAll(/\((min|max)-width:\s*([\d.]+)em\)/g)];
+  return bounds.every(([, edge, em]) => {
+    const limit = Number(em) * EM;
+    return edge === 'min' ? media.width >= limit : media.width <= limit;
+  });
+};
 
 const matches = (query: string): boolean => {
-  if (query.includes('max-width')) return media.phone;
+  if (query.includes('-width')) return widthBounds(query);
   if (query.includes('prefers-color-scheme: dark')) return media.dark;
   if (query.includes('pointer: coarse')) return media.coarse;
   return false;
@@ -53,7 +76,7 @@ globalThis.ResizeObserver = ResizeObserverStub;
 window.HTMLElement.prototype.scrollIntoView = () => undefined;
 
 beforeEach(() => {
-  media.phone = false;
+  media.width = DESKTOP_WIDTH;
   media.dark = false;
   media.coarse = false;
   localStorage.clear();

@@ -1,6 +1,7 @@
 import { Button, Combobox, useCombobox } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
 
+import { CaretDown, HardDrives } from '../components/icons.js';
 import { useServers } from '../servers/index.js';
 
 export const ALL_SERVERS_LABEL = 'All servers';
@@ -25,6 +26,11 @@ export function ServerFilterSelect(): ReactNode {
       <Combobox.Target withAriaAttributes={false}>
         <Button
           variant="default"
+          radius="xl"
+          h="var(--rumo-pill-h)"
+          px="sm"
+          leftSection={<HardDrives size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          rightSection={<CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />}
           role="combobox"
           aria-label="Server"
           aria-haspopup="listbox"

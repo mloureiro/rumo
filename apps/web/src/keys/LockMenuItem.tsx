@@ -1,18 +1,18 @@
-import { Button } from '@mantine/core';
+import { Menu } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { LockSimple } from '../components/icons.js';
 import { useToasts } from '../components/toasts.js';
 import { useKeys } from './KeysProvider.js';
 
-export function LockButton(): ReactNode {
-  const { state, lock } = useKeys();
+export function LockMenuItem(): ReactNode {
+  const { lock } = useKeys();
   const toasts = useToasts();
   const [busy, setBusy] = useState(false);
-  if (state.status !== 'unlocked') return null;
   return (
-    <Button
-      variant="default"
-      loading={busy}
+    <Menu.Item
+      leftSection={<LockSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+      disabled={busy}
       onClick={() => {
         setBusy(true);
         lock()
@@ -23,6 +23,6 @@ export function LockButton(): ReactNode {
       }}
     >
       Lock
-    </Button>
+    </Menu.Item>
   );
 }

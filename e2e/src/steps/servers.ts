@@ -8,11 +8,12 @@ import { noLoginUser, type BoardUser } from '../fixtures/users.js';
 import type { Board } from '../harness/board.js';
 import { missingParts, type PartName } from '../harness/paths.js';
 import { featureSkipReason, partSkipReason, recordSkip } from '../harness/skip.js';
+import { chooseAccountItem } from './account-menu.js';
 
 export const SERVER_LIST_KEY = 'ab:servers';
 
 export const SERVER_UI = {
-  openList: /^servers$/i,
+  openList: /^servers…?$/i,
   list: /servers/i,
   add: /^add server$/i,
   nameField: /^name$/i,
@@ -116,7 +117,7 @@ export function serverRow(page: Page, name: string): Locator {
 
 export async function openServerList(page: Page): Promise<void> {
   if (await serverList(page).isVisible()) return;
-  await page.getByRole('button', { name: SERVER_UI.openList }).click();
+  await chooseAccountItem(page, SERVER_UI.openList);
   await expect(serverList(page)).toBeVisible();
 }
 

@@ -5,13 +5,14 @@ import {
   replyClientTaskRoute,
 } from '@rumo/contract';
 import { bindings, open, seal } from '@rumo/sealing';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { draftStore, textHash } from '../src/storage/index.js';
 import { OWNER_KEYS, frozenClock, hours, isoAt } from './board-world.js';
 import { json } from './fake-board.js';
+import { lockBehindDialogs } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO, PROJECT_WORK, TaskWorld } from './task-world.js';
 
@@ -361,7 +362,7 @@ describe('last directory', () => {
     await create(user);
     expect(lastKey()).toBeDefined();
 
-    await act(async () => screen.getByRole('button', { name: 'Lock', hidden: true }).click());
+    await lockBehindDialogs();
     await waitFor(() => expect(lastKey()).toBeUndefined());
   });
 });
@@ -458,7 +459,7 @@ describe('drafts', () => {
     await user.type(await replyBox(), 'to be locked away');
     expect(draftKeys()).toHaveLength(1);
 
-    await act(async () => screen.getByRole('button', { name: 'Lock', hidden: true }).click());
+    await lockBehindDialogs();
     await waitFor(() => expect(draftKeys()).toEqual([]));
     expect(storedValues()).not.toContain('to be locked away');
   });
