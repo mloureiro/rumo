@@ -13,7 +13,7 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { COLUMN_LABELS } from '../board/columns.js';
+import { PriorityBadge, StatusBadge } from '../../components/index.js';
 import type { TaskActions } from './task-data.js';
 import type { TaskView } from './task-model.js';
 
@@ -97,9 +97,8 @@ export function TaskHeader(props: {
           <Title order={1} size="h2">
             {view.title}
           </Title>
-          <Badge role="status" aria-label="Task status" variant="light">
-            {COLUMN_LABELS[task.status]}
-          </Badge>
+          <StatusBadge status={task.status} role="status" aria-label="Task status" />
+          <PriorityBadge priority={task.priority} />
           <Text size="sm" c="dimmed">
             Created by {CREATOR_LABELS[task.createdBy]}
           </Text>

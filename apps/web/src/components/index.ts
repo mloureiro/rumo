@@ -15,3 +15,7 @@ export type { Toast, ToastHub } from './toasts.js';
 export { LinkRulesProvider, Markdown } from './Markdown.js';
 export { linkTargets, parseLinkRules } from './link-rules.js';
 export type { LinkRule, LinkTarget } from './link-rules.js';
+export { PRIORITY_LOOKS, STATUS_LOOKS } from './badge-maps.js';
+export type { BadgeLook, BadgeStatus } from './badge-maps.js';
+export { PriorityBadge } from './PriorityBadge.js';
+export { StatusBadge } from './StatusBadge.js';

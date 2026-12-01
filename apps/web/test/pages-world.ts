@@ -45,6 +45,7 @@ export interface SeedSchedule {
   readonly everyMs?: number;
   readonly projectId?: string;
   readonly paused?: boolean;
+  readonly priority?: WireSchedule['priority'];
 }
 
 export type DocumentName = 'settings' | 'links' | 'titles';
@@ -124,7 +125,7 @@ export class PagesWorld extends TaskWorld {
         bindings.input({ origin: { schedule: input.id }, creator: 'user' }),
         input.prompt ?? `prompt of ${input.title}`,
       ),
-      priority: 'normal',
+      priority: input.priority ?? 'normal',
       model: null,
       effort: null,
       requestedLane: null,

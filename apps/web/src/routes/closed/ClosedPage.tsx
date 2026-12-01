@@ -1,10 +1,10 @@
 import { listClientTasksRoute } from '@rumo/contract';
-import { Alert, Anchor, Badge, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { usePageTitle } from '../../components/index.js';
+import { StatusBadge, usePageTitle } from '../../components/index.js';
 import { usePage } from '../../pages/index.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
 import { useNow } from '../board/clock.js';
@@ -45,7 +45,7 @@ export function ClosedPage(): ReactNode {
     <Stack>
       <Title order={1}>Closed</Title>
       {closed.isError ? (
-        <Alert color="red" role="alert">
+        <Alert color="var(--rumo-danger)" role="alert">
           The closed tasks could not be loaded.
         </Alert>
       ) : null}
@@ -69,7 +69,7 @@ export function ClosedPage(): ReactNode {
                   </Anchor>
                 </Group>
                 <Group gap="xs" wrap="nowrap">
-                  <Badge variant="light">{card.task.status}</Badge>
+                  <StatusBadge status={card.task.status} />
                   {at === null ? null : (
                     <Text size="sm" c="dimmed">
                       {agoText(at, now)}

@@ -284,9 +284,13 @@ describe('keyboard operation and focus', () => {
 
   it('[web-080] every focused control gets an outline the component styles cannot switch off', () => {
     const css = readFileSync(join(process.cwd(), 'src/theme/focus.css'), 'utf8');
-    expect(css).toMatch(/:focus-visible\s*\{[^}]*outline:\s*2px solid[^}]*!important/);
+    expect(css).toMatch(
+      /:focus-visible\s*\{[^}]*outline:\s*var\(--rumo-focus-ring-width\) solid var\(--rumo-focus-ring\)[^}]*!important/,
+    );
     const main = readFileSync(join(process.cwd(), 'src/main.tsx'), 'utf8');
     expect(main).toContain("import './theme/focus.css'");
+    expect(main.indexOf('./theme/tokens.css')).toBeGreaterThan(-1);
+    expect(main.indexOf('./theme/tokens.css')).toBeLessThan(main.indexOf('./theme/focus.css'));
   });
 });
 

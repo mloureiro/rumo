@@ -35,7 +35,7 @@ import {
   type BrowserEnvironment,
   type SessionChannel,
 } from '../session/index.js';
-import { deviceColorSchemeManager, theme } from '../theme/index.js';
+import { cssVariablesResolver, deviceColorSchemeManager, theme } from '../theme/index.js';
 import { AuthLayout } from './AuthLayout.js';
 import { createQueryClient } from './query-client.js';
 import { Shell } from './Shell.js';
@@ -88,6 +88,7 @@ export function App(props: AppProps): ReactNode {
   return (
     <MantineProvider
       theme={theme}
+      cssVariablesResolver={cssVariablesResolver}
       defaultColorScheme="auto"
       env={props.mantineEnv ?? 'default'}
       colorSchemeManager={colorSchemeManager}
