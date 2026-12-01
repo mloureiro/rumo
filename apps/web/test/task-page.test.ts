@@ -343,6 +343,43 @@ describe('pull requests', () => {
   });
 });
 
+describe('attention mark for the client app', () => {
+  const attention = (): string | null =>
+    document.documentElement.getAttribute('data-rumo-attention');
+
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-rumo-attention');
+  });
+
+  it('sets the attribute while the task needs me and clears it when the status changes', async () => {
+    await world.seed({ id: ID, title: 'Ask me', status: 'needs-me' });
+    const { user } = openTask();
+    await screen.findByRole('heading', { name: 'Ask me' });
+    expect(attention()).toBe('needs-me');
+
+    await user.type(await screen.findByRole('textbox', { name: 'Reply' }), 'go on');
+    await user.click(await screen.findByRole('button', { name: 'Send & continue' }));
+    await waitFor(() => expect(attention()).toBeNull());
+  });
+
+  it('does not set the attribute for another status', async () => {
+    await world.seed({ id: ID, title: 'Queued', status: 'todo' });
+    openTask();
+    await screen.findByRole('heading', { name: 'Queued' });
+    expect(attention()).toBeNull();
+  });
+
+  it('clears the attribute when the page is left', async () => {
+    await world.seed({ id: ID, title: 'Ask me', status: 'needs-me' });
+    const { unmount } = openTask();
+    await screen.findByRole('heading', { name: 'Ask me' });
+    expect(attention()).toBe('needs-me');
+
+    unmount();
+    expect(attention()).toBeNull();
+  });
+});
+
 describe('field alerts', () => {
   it('[web-041] an unreadable title and PR show alerts and the page still renders', async () => {
     const task = await world.seed({

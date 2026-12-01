@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { currentBridge } from '../bridge/current.js';
 import { NewTaskDialog } from '../new-task/index.js';
 import { Plus } from './icons.js';
 import { useCompactShell } from './layout-tier.js';
@@ -27,6 +28,8 @@ export const useNewTask = (): NewTaskValue => {
   if (value === null) throw new Error('useNewTask needs a NewTaskProvider');
   return value;
 };
+
+const NEW_TASK_EVENT = 'rumo:new-task';
 
 const isTyping = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false;
@@ -52,6 +55,12 @@ export function NewTaskProvider(props: {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [enabled]);
+
+  useEffect(() => {
+    if (currentBridge()?.kind !== 'client-app') return undefined;
+    window.addEventListener(NEW_TASK_EVENT, open);
+    return () => window.removeEventListener(NEW_TASK_EVENT, open);
+  }, [open]);
 
   const value = useMemo(() => ({ opened, enabled, open, close }), [opened, enabled, open, close]);
   return (

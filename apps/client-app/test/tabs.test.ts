@@ -280,6 +280,7 @@ describe('tab routing from the page', () => {
     report.mockResolvedValue(undefined);
     window.history.replaceState(null, '', '/');
     document.title = '';
+    document.documentElement.removeAttribute('data-rumo-attention');
   });
 
   afterEach(() => {
@@ -323,15 +324,36 @@ describe('tab routing from the page', () => {
       report.mock.calls.filter(([command]) => command === 'tab_title').map(([, args]) => args);
 
     document.title = 'Fix login · Rumo';
-    await vi.waitFor(() => expect(titles()).toEqual([{ title: 'Fix login' }]));
+    await vi.waitFor(() => expect(titles()).toEqual([{ title: 'Fix login', attention: false }]));
 
     document.title = 'Rumo';
     await vi.waitFor(() => expect(titles()).toHaveLength(2));
-    expect(titles()[1]).toEqual({ title: 'Rumo' });
+    expect(titles()[1]).toEqual({ title: 'Rumo', attention: false });
 
     document.title = 'Rumo';
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(titles()).toHaveLength(2);
+  });
+
+  it('reports the needs-me attribute with the title and keeps it across a title change', async () => {
+    stop = installRouting({ target: window, label: 'tab-6ba7-2', report });
+    const titles = (): unknown[] =>
+      report.mock.calls.filter(([command]) => command === 'tab_title').map(([, args]) => args);
+
+    document.title = 'Fix login · Rumo';
+    await vi.waitFor(() => expect(titles()).toHaveLength(1));
+
+    document.documentElement.setAttribute('data-rumo-attention', 'needs-me');
+    await vi.waitFor(() => expect(titles()).toHaveLength(2));
+    expect(titles()[1]).toEqual({ title: 'Fix login', attention: true });
+
+    document.title = 'Other · Rumo';
+    await vi.waitFor(() => expect(titles()).toHaveLength(3));
+    expect(titles()[2]).toEqual({ title: 'Other', attention: true });
+
+    document.documentElement.removeAttribute('data-rumo-attention');
+    await vi.waitFor(() => expect(titles()).toHaveLength(4));
+    expect(titles()[3]).toEqual({ title: 'Other', attention: false });
   });
 });
 

@@ -5,10 +5,11 @@ import {
   replyClientTaskRoute,
 } from '@rumo/contract';
 import { bindings, open, seal } from '@rumo/sealing';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { RumoBridge } from '../src/bridge/types.js';
 import { draftStore, textHash } from '../src/storage/index.js';
 import { OWNER_KEYS, frozenClock, hours, isoAt } from './board-world.js';
 import { json } from './fake-board.js';
@@ -364,6 +365,52 @@ describe('last directory', () => {
 
     await lockBehindDialogs();
     await waitFor(() => expect(lastKey()).toBeUndefined());
+  });
+});
+
+describe('new task from the client app', () => {
+  const fireNewTask = (): void => {
+    act(() => {
+      window.dispatchEvent(new CustomEvent('rumo:new-task'));
+    });
+  };
+
+  afterEach(() => {
+    delete window.rumoBridge;
+  });
+
+  it('opens the dialog when the client app asks for it', async () => {
+    window.rumoBridge = { kind: 'client-app' } as RumoBridge;
+    render();
+    await screen.findByRole('button', { name: 'New task' });
+
+    fireNewTask();
+
+    expect(await screen.findByRole('dialog', { name: 'New task' })).toBeInTheDocument();
+  });
+
+  it('does nothing while locked', async () => {
+    window.rumoBridge = { kind: 'client-app' } as RumoBridge;
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({
+      check: world.check,
+      clock: frozenClock,
+      inspectKeys: async () => ({ status: 'locked', owner: 'owner', keyId: 'a'.repeat(16) }),
+    });
+    await screen.findByLabelText('Passphrase');
+
+    fireNewTask();
+
+    expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull();
+  });
+
+  it('does nothing without the client app bridge', async () => {
+    render();
+    await screen.findByRole('button', { name: 'New task' });
+
+    fireNewTask();
+
+    expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull();
   });
 });
 

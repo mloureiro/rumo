@@ -1,4 +1,6 @@
 const TITLE_SUFFIX = ' · Rumo';
+const ATTENTION_ATTRIBUTE = 'data-rumo-attention';
+const ATTENTION_VALUE = 'needs-me';
 const HOME_LABEL = /-0$/;
 const WATCHED_MUTATIONS = { childList: true, characterData: true, subtree: true } as const;
 
@@ -52,12 +54,16 @@ function watchHistory({ target, label, report }: RoutingOptions): () => void {
 function watchTitle({ target, report }: RoutingOptions): () => void {
   const doc = target.document;
   let last = '';
+  let lastAttention = false;
   let observer: MutationObserver | undefined;
+  let attentionObserver: MutationObserver | undefined;
   const announce = (): void => {
     const title = stripSuffix(doc.title);
-    if (title === last) return;
+    const attention = doc.documentElement?.getAttribute(ATTENTION_ATTRIBUTE) === ATTENTION_VALUE;
+    if (title === last && attention === lastAttention) return;
     last = title;
-    send(report, 'tab_title', { title });
+    lastAttention = attention;
+    send(report, 'tab_title', { title, attention });
   };
   const start = (): void => {
     const element = doc.querySelector('title');
@@ -68,12 +74,18 @@ function watchTitle({ target, report }: RoutingOptions): () => void {
     });
     observer = watching;
     watching.observe(element ?? doc.documentElement, WATCHED_MUTATIONS);
+    attentionObserver ??= new MutationObserver(announce);
+    attentionObserver.observe(doc.documentElement, {
+      attributes: true,
+      attributeFilter: [ATTENTION_ATTRIBUTE],
+    });
     announce();
   };
   if (doc.documentElement) start();
   else doc.addEventListener('DOMContentLoaded', start, { once: true });
   return () => {
     observer?.disconnect();
+    attentionObserver?.disconnect();
     doc.removeEventListener('DOMContentLoaded', start);
   };
 }
