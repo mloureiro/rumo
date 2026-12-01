@@ -67,7 +67,8 @@ test.describe('bundled client on a phone with the mobile bridge', () => {
     await board.install(context);
     await open(page);
     expect(await page.evaluate(() => window.rumoBridge?.kind)).toBe('mobile');
-    await page.getByRole('button', { name: 'Servers' }).click();
+    await page.getByRole('button', { name: 'Account', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Servers…' }).click();
     await page.getByRole('button', { name: 'Add server' }).click();
     await page.getByLabel(/^name/i).fill('Home');
     await page.getByLabel(/address/i).fill('https://board.example.com');
