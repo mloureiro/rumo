@@ -5,13 +5,18 @@ import { expect, test, type Page } from '@playwright/test';
 import { useBoard } from '../src/harness/playwright.js';
 import {
   BOARD_NAMES,
+  POLL_TIMEOUT_MS,
   RUN_TIMEOUT_MS,
   UI_TIMEOUT_MS,
+  backlogCount,
   createTitled,
+  openBacklog,
   openTaskPage,
   openText,
+  proposalRow,
   seedAccount,
   startWorker,
+  statusOf,
   stdinMessages,
   uniqueTitle,
   waitForStatus,
@@ -20,6 +25,8 @@ import {
 } from '../src/steps/board.js';
 
 const START_PROPOSAL = 'Start';
+const REVIEW_PROPOSAL = 'Review…';
+const DISCARD_PROPOSAL = 'Discard';
 
 interface Proposal {
   readonly id: string;
@@ -57,10 +64,16 @@ async function startFromTaskPage(page: Page, account: Account, proposal: Proposa
   await page.getByRole('button', { name: START_PROPOSAL, exact: true }).click();
 }
 
+async function reviewFromBacklog(page: Page, account: Account, proposal: Proposal): Promise<void> {
+  await openBacklog(page, account);
+  await expect(proposalRow(page, proposal.title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  await proposalRow(page, proposal.title).getByRole('button', { name: REVIEW_PROPOSAL }).click();
+}
+
 test.describe('proposals', () => {
   const harness = useBoard({
     parts: ['api', 'web', 'cli'],
-    features: ['machine-grant'],
+    features: ['machine-grant', 'proposal-seen'],
     auth: 'no-login',
   });
   let worker: Worker | null = null;
@@ -120,13 +133,15 @@ test.describe('proposals', () => {
     );
   });
 
-  test('[web-030] starting a proposal shows its editable prompt and the run receives the edit', async ({
+  test("[web-030] Review… on the Backlog page shows the editable prompt and the run receives the edit as the user's", async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 2);
     const account = await seedAccount(harness.board);
     const proposal = await proposeFromRun(account, worker as Worker);
-    await startFromTaskPage(page, account, proposal);
+    const agentEnvelope = (await account.user.ok('client.tasks.get', { id: proposal.id })).task
+      .input;
+    await reviewFromBacklog(page, account, proposal);
 
     const dialog = page.getByRole('dialog');
     const prompt = dialog.getByRole('textbox', { name: BOARD_NAMES.prompt });
@@ -140,6 +155,51 @@ test.describe('proposals', () => {
     expect(received.some((message) => message.includes(edited))).toBe(true);
     expect(received.some((message) => message.includes(proposal.body))).toBe(false);
     const stored = (await account.user.ok('client.tasks.get', { id: proposal.id })).task;
+    expect(stored.input).not.toBe(agentEnvelope);
     expect(await openText(account, proposal.id, 'input', stored.input, 'user')).toContain(edited);
+  });
+
+  test('[web-053] Discard on the Backlog page closes the proposal and it is listed in Closed', async ({
+    page,
+  }) => {
+    test.setTimeout(RUN_TIMEOUT_MS * 2);
+    const account = await seedAccount(harness.board);
+    const proposal = await proposeFromRun(account, worker as Worker);
+    await openBacklog(page, account);
+    await expect(proposalRow(page, proposal.title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+
+    await proposalRow(page, proposal.title).getByRole('button', { name: DISCARD_PROPOSAL }).click();
+    await expect(proposalRow(page, proposal.title)).toHaveCount(0, { timeout: UI_TIMEOUT_MS });
+    expect((await account.user.ok('client.tasks.get', { id: proposal.id })).task.closed).toBe(true);
+    expect(await statusOf(account, proposal.id)).toBe('backlog');
+
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: /^closed/i })
+      .click();
+    await expect(
+      page.getByRole('list', { name: 'Closed tasks' }).getByRole('link', { name: proposal.title }),
+    ).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  });
+
+  test('[web-110] Review… marks a proposal seen and the Backlog count drops on a second page of the account', async ({
+    page,
+  }) => {
+    test.setTimeout(RUN_TIMEOUT_MS * 2);
+    const account = await seedAccount(harness.board);
+    const proposal = await proposeFromRun(account, worker as Worker);
+    await openBacklog(page, account);
+    await expect(proposalRow(page, proposal.title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    const unseen = await backlogCount(page);
+    expect(unseen).toBeGreaterThan(0);
+    const other = await page.context().newPage();
+    await openBacklog(other, account);
+    await expect.poll(() => backlogCount(other), { timeout: UI_TIMEOUT_MS }).toBe(unseen);
+
+    await proposalRow(page, proposal.title).getByRole('button', { name: REVIEW_PROPOSAL }).click();
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: UI_TIMEOUT_MS });
+
+    await expect.poll(() => backlogCount(page), { timeout: UI_TIMEOUT_MS }).toBe(unseen - 1);
+    await expect.poll(() => backlogCount(other), { timeout: POLL_TIMEOUT_MS }).toBe(unseen - 1);
   });
 });

@@ -10,6 +10,7 @@ import {
   BOARD_NAMES,
   UI_TIMEOUT_MS,
   backlogCard,
+  backlogHandle,
   backlogOrder,
   card,
   cardIn,
@@ -127,7 +128,7 @@ test.describe('board', () => {
     await expect.poll(() => orderIn(page, 'todo', titles)).toEqual(after);
   });
 
-  test('[web-029] cards reorder within Backlog and the order persists after a reload', async ({
+  test('[web-029] a Backlog row reorders by its handle and the order persists after a reload', async ({
     page,
   }) => {
     const account = await seedAccount(harness.board);
@@ -148,7 +149,7 @@ test.describe('board', () => {
     expect(before).toHaveLength(3);
     const last = before[2] as string;
     const head = before[0] as string;
-    await persistedMouseDrag(page, backlogCard(page, last), backlogCard(page, head), 'top');
+    await persistedMouseDrag(page, backlogHandle(page, last), backlogCard(page, head), 'top');
     await expect
       .poll(() => backlogOrder(page, titles))
       .toEqual([last, before[0] as string, before[1] as string]);
