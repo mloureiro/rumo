@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { emptyResult } from '../../schemas/common.js';
 import { machineName } from '../../schemas/ids.js';
+import { queryBoolean } from '../../schemas/query.js';
 import { storedMachineName, uiMachine, uiMachineCatalog } from '../../schemas/ui-machine.js';
 import { TOKEN_PATTERN } from '../../session.js';
 import { clientCommand, clientQuery } from '../route.js';
@@ -9,7 +10,7 @@ import { clientCommand, clientQuery } from '../route.js';
 const named = z.object({ name: machineName }).strict();
 
 export const listClientMachinesRoute = clientQuery('machines/list', {
-  request: z.object({}).strict(),
+  request: z.object({ withPresence: queryBoolean.optional() }).strict(),
   response: z
     .object({
       machines: z.array(uiMachine),

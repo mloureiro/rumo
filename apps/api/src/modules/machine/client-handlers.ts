@@ -30,9 +30,9 @@ const sealedDocument = async (
 };
 
 export const clientHandlers = (): HandlerTable => ({
-  'client.machines.list': ({ principal, context }) =>
+  'client.machines.list': ({ input, principal, context }) =>
     context.services.database.withOwner(principal.owner, async (tx) => ({
-      onlineWithinSeconds: ONLINE_WINDOW_SECONDS,
+      ...(input.withPresence === true ? { onlineWithinSeconds: ONLINE_WINDOW_SECONDS } : {}),
       machines: (await listMachineRows(tx)).map(({ clientLevel, ...row }) => ({
         ...row,
         createdAt: row.createdAt.toISOString(),

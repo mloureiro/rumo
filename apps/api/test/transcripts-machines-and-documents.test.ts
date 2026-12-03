@@ -263,8 +263,11 @@ describe('machine tokens', () => {
     );
   });
 
-  it('[api-127] the machine list states how recent a sighting counts as online', async () => {
-    const listed = await call(board, 'client.machines.list', {});
+  it('[api-127] the machine list states how recent a sighting counts as online only when asked', async () => {
+    const plain = await call(board, 'client.machines.list', {});
+    expect(plain.status).toBe(200);
+    expect(plain.body).not.toHaveProperty('onlineWithinSeconds');
+    const listed = await call(board, 'client.machines.list', { withPresence: 'true' } as never);
     expect(listed.body.onlineWithinSeconds).toBe(ONLINE_WINDOW_SECONDS);
     expect(ONLINE_WINDOW_SECONDS).toBeGreaterThan(0);
   });

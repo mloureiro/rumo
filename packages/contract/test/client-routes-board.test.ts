@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import {
   ACCOUNT_TABLES,
   FEATURES,
   MACHINE_STATES,
+  listClientMachinesRoute,
   routeByName,
   type AnyRoute,
 } from '../src/index.js';
@@ -271,6 +272,23 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(
       parse(route('client.machines.set-grant').request, { name: legacy, grant: true }).success,
     ).toBe(false);
+  });
+
+  it('[contract-003] machines/list answers a 1.2 strict schema unless the request asks for presence', () => {
+    const list = route('client.machines.list');
+    const row = (
+      cases.find((entry) => entry.name === 'client.machines.list')!.response as {
+        machines: unknown[];
+      }
+    ).machines;
+    const v12Answer = z
+      .object({ machines: listClientMachinesRoute.response.shape.machines })
+      .strict();
+    expect(parse(v12Answer, { machines: row }).success).toBe(true);
+    expect(parse(v12Answer, { machines: row, onlineWithinSeconds: 270 }).success).toBe(false);
+    expect(parse(list.request, { withPresence: 'true' }).success).toBe(true);
+    expect(parse(list.request, { withPresence: 'maybe' }).success).toBe(false);
+    expect(parse(list.response, { machines: row, onlineWithinSeconds: 270 }).success).toBe(true);
   });
 
   it('[contract-003] machines/set-grant carries the machine-grant feature', () => {

@@ -2,7 +2,7 @@
 
 ## 1.3.0
 
-The `machine-presence` feature marks a server whose `machines/list` answer carries `onlineWithinSeconds`: how recent a machine's `lastSeenAt` must be for the machine to count as online. `onlineWithinSeconds` is optional, so a 1.3 client reads the list of a 1.2 server and shows no offline mark, and a 1.2 client ignores nothing new because the answer schema only gains an optional field. A client uses the field only when the server advertises the feature. The contract level stays 1.
+The `machine-presence` feature marks a server whose `machines/list` answers carry `onlineWithinSeconds`, how recent a machine's `lastSeenAt` must be for the machine to count as online, when the request sets `withPresence`. Without the flag the answer is the 1.2 shape, so a 1.2 client, whose strict answer schema has no such key, keeps parsing a 1.3 server's list. A client sets `withPresence` only when the server advertises the feature, because a 1.2 server refuses the unknown field. The contract level stays 1.
 
 ## 1.2.0
 
