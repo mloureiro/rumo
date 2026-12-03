@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+The `proposal-seen` feature marks a server that stores when the user first saw an agent's proposal. `tasks/list` items carry `proposalSeenAt`, an ISO time or null, only when the request sets `withProposalSeen`. Without the flag the answer is the 1.3 shape, so a 1.3 client, whose strict list item schema has no such key, keeps parsing a 1.4 server's list. A client sets `withProposalSeen` only when the server advertises the feature, because a 1.3 server refuses the unknown field. `tasks/mark-proposals-seen` takes up to `MAX_SEEN_IDS` task ids and sets the seen time of the proposals among them that have none. `BoardExport` task rows accept an optional `proposalSeenAt`. The contract level stays 1.
+
 ## 1.3.0
 
 The `machine-presence` feature marks a server whose `machines/list` answers carry `onlineWithinSeconds`, how recent a machine's `lastSeenAt` must be for the machine to count as online, when the request sets `withPresence`. Without the flag the answer is the 1.2 shape, so a 1.2 client, whose strict answer schema has no such key, keeps parsing a 1.3 server's list. A client sets `withPresence` only when the server advertises the feature, because a 1.2 server refuses the unknown field. The contract level stays 1.

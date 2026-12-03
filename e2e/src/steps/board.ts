@@ -53,7 +53,8 @@ export const COLUMN_NAMES: Record<BoardStatus, RegExp> = {
 
 const EMPTY_BOARD_HEADING = /^no tasks yet/i;
 const BACKLOG_LINK_NAME = /^backlog/i;
-const BACKLOG_COLUMN_NAME = /^backlog/i;
+const BACKLOG_COLUMN_NAME = /^backlog \d/i;
+const PROPOSED_SECTION_NAME = /^proposed by agents/i;
 
 export type RailStatus = Exclude<BoardStatus, 'waiting'>;
 
@@ -136,8 +137,25 @@ export function backlogColumn(page: Page): Locator {
   return page.getByRole('region', { name: BACKLOG_COLUMN_NAME });
 }
 
+export async function backlogCount(page: Page): Promise<number> {
+  const found = /(\d+) new proposals/.exec((await backlogLink(page).textContent()) ?? '');
+  return found === null ? 0 : Number(found[1]);
+}
+
+export function proposedSection(page: Page): Locator {
+  return page.getByRole('region', { name: PROPOSED_SECTION_NAME });
+}
+
+export function proposalRow(page: Page, title: string): Locator {
+  return proposedSection(page).getByRole('listitem').filter({ hasText: title }).first();
+}
+
 export function backlogCard(page: Page, title: string): Locator {
-  return backlogColumn(page).getByRole('article').filter({ hasText: title }).first();
+  return backlogColumn(page).getByRole('listitem').filter({ hasText: title }).first();
+}
+
+export function backlogHandle(page: Page, title: string): Locator {
+  return backlogColumn(page).getByRole('button', { name: `Reorder ${title}` });
 }
 
 export async function openBacklog(page: Page, account: Account): Promise<void> {
@@ -187,7 +205,7 @@ export async function orderIn(
 }
 
 export async function backlogOrder(page: Page, titles: readonly string[]): Promise<string[]> {
-  return orderOf(await backlogColumn(page).getByRole('article').allTextContents(), titles);
+  return orderOf(await backlogColumn(page).getByRole('listitem').allTextContents(), titles);
 }
 
 function orderOf(texts: readonly string[], titles: readonly string[]): string[] {

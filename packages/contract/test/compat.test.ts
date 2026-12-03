@@ -119,6 +119,18 @@ describe('compat', () => {
     ]);
   });
 
+  it('[contract-002] a 1.3 server without proposal-seen stays compatible with a 1.4 client, and a 1.3 client with a 1.4 server', () => {
+    const v13 = FEATURES.filter((feature) => feature !== 'proposal-seen');
+    expect(FEATURES).toContain('proposal-seen');
+    const older = server({ version: '1.3.0', features: v13 });
+    const newer = server({ version: '1.4.0', features: [...FEATURES] });
+    expect(compat(client({ version: '1.4.0' }), older).kind).toBe('compatible');
+    expect(compat(client({ version: '1.3.0' }), newer).kind).toBe('compatible');
+    expect(compat(client({ version: '1.4.0' }), older, ['proposal-seen']).missing).toEqual([
+      'proposal-seen',
+    ]);
+  });
+
   it('[contract-002] two clients or two servers throw', () => {
     expect(() => compat(client(), client())).toThrow(TypeError);
     expect(() => compat(server(), server())).toThrow(TypeError);

@@ -8,7 +8,7 @@ import {
   type AccountTable,
   type BoardExportRecord,
 } from '@rumo/contract';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -136,6 +136,14 @@ describe.each(TARGETS)('board import on $name', (target) => {
         });
         const [user] = await tx.select().from(schema.appUser);
         expect(user?.keyId).toBe('0123456789abcdef');
+        const seen = await tx
+          .select({ id: schema.task.id, at: schema.task.proposalSeenAt })
+          .from(schema.task)
+          .where(inArray(schema.task.id, ['t-unassigned', 't-parent']));
+        expect(seen.find((row) => row.id === 't-unassigned')?.at?.toISOString()).toBe(
+          '2026-03-01T10:00:00.000Z',
+        );
+        expect(seen.find((row) => row.id === 't-parent')?.at).toBeNull();
         const [child] = await tx.select().from(schema.task).where(eq(schema.task.id, 't-child'));
         expect(child).toMatchObject({
           parentId: 't-parent',
@@ -409,6 +417,17 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         system.lookupMachine(tokenHashOf('mover', 0)),
       );
       expect(moved).toMatchObject({ owner, machineId: 'alpha', actsAsOwner: true });
+      const seenOn = async (database: Database) =>
+        database.withOwner(owner, async (tx) =>
+          (
+            await tx
+              .select({ at: schema.task.proposalSeenAt })
+              .from(schema.task)
+              .where(eq(schema.task.id, 't-unassigned'))
+          )[0]?.at?.toISOString(),
+        );
+      expect(await seenOn(source.database)).toBe('2026-03-01T10:00:00.000Z');
+      expect(await seenOn(destination.database)).toBe('2026-03-01T10:00:00.000Z');
       const projects = await destination.database.withOwner(owner, (tx) =>
         tx.select().from(schema.project),
       );

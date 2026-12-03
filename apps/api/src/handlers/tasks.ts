@@ -13,6 +13,7 @@ import {
   type Vocabulary,
   leaveOutInput,
   listTasks,
+  markProposalsSeen,
   moveTask,
   presentListItems,
   presentUiTasks,
@@ -108,6 +109,7 @@ export const createTaskHandlers =
                   projectId: input.project,
                   withoutInput: isTrue(input.withoutInput),
                 }),
+                { withProposalSeen: isTrue(input.withProposalSeen) },
               ),
             ),
             isTrue(input.withoutInput),
@@ -149,6 +151,12 @@ export const createTaskHandlers =
           const row = await moveTask(tx, input, principal.owner, { scheduling, clock });
           const [ui] = await presentUiTasks(tx, [row]);
           return ui!;
+        }),
+
+      'client.tasks.mark-proposals-seen': ({ input, principal }) =>
+        write(principal.owner, async (tx) => {
+          await markProposalsSeen(tx, input.ids);
+          return {};
         }),
     };
   };

@@ -19,15 +19,6 @@
   overflow-x: auto;
 }
 
-.rumo-board-plain {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(240px, 1fr);
-  gap: var(--rumo-space-3);
-  align-items: start;
-  overflow-x: auto;
-}
-
 .rumo-board-track {
   display: flex;
   flex-direction: column;

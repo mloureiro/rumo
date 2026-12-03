@@ -12,13 +12,15 @@ export const NO_COUNTS: NavCounts = { needsMe: 0, proposals: 0 };
 export function countNav(
   cards: readonly BoardCard[] | undefined,
   projectId: string | null,
+  seenKnown: boolean,
 ): NavCounts {
   let needsMe = 0;
   let proposals = 0;
   for (const { task } of cards ?? []) {
     if (projectId !== null && task.projectId !== projectId) continue;
     if (task.status === 'needs-me') needsMe += 1;
-    if (task.proposed && task.status === 'backlog') proposals += 1;
+    const seen = seenKnown && (task.proposalSeenAt ?? null) !== null;
+    if (task.proposed && task.status === 'backlog' && !seen) proposals += 1;
   }
   return { needsMe, proposals };
 }

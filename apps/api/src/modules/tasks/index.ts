@@ -2,6 +2,7 @@ export { claimTask, isScheduleFull } from './claim.js';
 export { createTask } from './create.js';
 export { droppedPriority, moveTask } from './move.js';
 export { edgePosition } from './positions.js';
+export { markProposalsSeen } from './proposal-seen.js';
 export { getTask, listTasks, lockTask, taskOrder } from './queries.js';
 export { formatServerEvent, recordServerEvent, type ServerEvent } from './server-events.js';
 export { leaveOutInput, presentListItems, presentUiTasks, presentWireTasks } from './present.js';

@@ -26,7 +26,6 @@ export interface ColumnViewProps {
   readonly onMoveMerged?: () => void;
   readonly loading?: boolean;
   readonly layout?: 'column' | 'section';
-  readonly plain?: boolean;
   readonly collapsed?: boolean;
   readonly onToggle?: () => void;
   readonly control?: ReactNode;
@@ -119,7 +118,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
           {loading ? (
             <div className="rumo-col-skeleton" aria-hidden="true" />
           ) : cards.length === 0 ? (
-            <EmptyColumnBox status={status} over={drop.isOver} plain={props.plain === true} />
+            <EmptyColumnBox status={status} over={drop.isOver} />
           ) : (
             cards.map((card) => (
               <CardView

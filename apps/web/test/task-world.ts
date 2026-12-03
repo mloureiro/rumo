@@ -94,7 +94,9 @@ const COMMANDS: readonly string[] = [
 
 const taskOnly = (task: UiTaskListItem) =>
   Object.fromEntries(
-    Object.entries(task).filter(([key]) => key !== 'lastNote' && key !== 'context'),
+    Object.entries(task).filter(
+      ([key]) => key !== 'lastNote' && key !== 'context' && key !== 'proposalSeenAt',
+    ),
   );
 
 export class TaskWorld extends BoardWorld {

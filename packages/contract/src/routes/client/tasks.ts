@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { taskRef } from '../../schemas/common.js';
+import { emptyResult, taskRef } from '../../schemas/common.js';
 import { projectId } from '../../schemas/ids.js';
 import { queryBoolean } from '../../schemas/query.js';
 import {
@@ -10,6 +10,7 @@ import {
   uiTaskCreate,
   uiTaskDetail,
   uiTaskListItem,
+  uiTaskMarkProposalsSeen,
   uiTaskMove,
   uiTaskRemovePr,
   uiTaskSetNotBefore,
@@ -41,6 +42,7 @@ export const listClientTasksRoute = clientQuery('tasks/list', {
       closed: queryBoolean.optional(),
       project: projectId.optional(),
       withoutInput: queryBoolean.optional(),
+      withProposalSeen: queryBoolean.optional(),
     })
     .strict(),
   response: z.object({ tasks: z.array(uiTaskListItem) }).strict(),
@@ -173,6 +175,12 @@ export const moveClientTaskRoute = clientCommand('tasks/move', {
   errors: guardedWrite,
 });
 
+export const markProposalsSeenClientTaskRoute = clientCommand('tasks/mark-proposals-seen', {
+  request: uiTaskMarkProposalsSeen,
+  response: emptyResult,
+  feature: 'proposal-seen',
+});
+
 export const setProjectClientTaskRoute = clientCommand('tasks/set-project', {
   request: uiTaskSetProject,
   response: uiTask,
@@ -203,4 +211,5 @@ export const clientTaskRoutes = [
   setClosedClientTaskRoute,
   moveClientTaskRoute,
   setProjectClientTaskRoute,
+  markProposalsSeenClientTaskRoute,
 ] as const;

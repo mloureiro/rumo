@@ -1,11 +1,451 @@
-import type { ReactNode } from 'react';
+import { DndContext, DragOverlay } from '@dnd-kit/core';
+import { Button, VisuallyHidden } from '@mantine/core';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
-import { usePageTitle } from '../../components/index.js';
-import { BoardView } from '../board/index.js';
+import { Checks, Plus, Sparkle, Tray } from '../../components/icons.js';
+import { usePageTitle, useNewTask, usePhone } from '../../components/index.js';
+import { useServers } from '../../servers/index.js';
+import { usePromptOf, featuresOf, type BoardData } from '../board/board-data.js';
+import { BoardAlert, BoardSources, REFRESH_WARNING, useNow } from '../board/index.js';
+import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
+import {
+  cardUid,
+  sealPromptAsUser,
+  type BoardCard,
+  type OpenedPrompt,
+} from '../board/card-model.js';
+import { SERVER_UNAVAILABLE, useBacklogActions } from './backlog-actions.js';
+import { useBacklogReorder, type Anchors, type ReorderRow } from './backlog-reorder.js';
+import './backlog.css';
+import { BacklogRow, BacklogRowFace, StaticHandle } from './BacklogRow.js';
+import { ProposalRow, type ProposalOrigin } from './ProposalRow.js';
+import { isUnseen, useMarkSeen } from './proposal-seen.js';
 
-const BACKLOG_ONLY = ['backlog'] as const;
+interface FocusAfter {
+  readonly uid: string;
+  readonly section: 'proposal' | 'parked';
+  readonly action: 'discard' | 'review' | 'move';
+  readonly index: number;
+  readonly outcome?: 'ok' | 'failed';
+}
+
+interface Pending {
+  readonly card: BoardCard;
+  readonly source: BoardData;
+  readonly prompt: OpenedPrompt;
+}
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : 'The request failed.';
+
+function SectionHead(props: {
+  readonly kind: 'proposal' | 'parked';
+  readonly title: string;
+  readonly count: number | null;
+  readonly phone: boolean;
+  readonly children?: ReactNode;
+}): ReactNode {
+  const { kind, title, count, children } = props;
+  return (
+    <div className="rumo-backlog-head" data-phone={props.phone ? 'true' : undefined}>
+      {kind === 'proposal' ? (
+        <Sparkle
+          className="rumo-backlog-head-icon"
+          size="var(--rumo-icon-md)"
+          weight="fill"
+          aria-hidden="true"
+        />
+      ) : (
+        <Tray
+          className="rumo-backlog-head-icon"
+          size="var(--rumo-icon-md)"
+          weight="bold"
+          aria-hidden="true"
+        />
+      )}
+      <h2 tabIndex={-1} data-heading={kind}>
+        {title}
+      </h2>
+      {count === null ? null : <span className="rumo-backlog-count">{count}</span>}
+      {children}
+    </div>
+  );
+}
+
+function RowPlaceholder(): ReactNode {
+  return <div className="rumo-backlog-skeleton" aria-hidden="true" />;
+}
+
+function BacklogView(props: {
+  readonly sources: readonly BoardData[];
+  readonly several: boolean;
+}): ReactNode {
+  const { sources, several } = props;
+  const now = useNow();
+  const phone = usePhone();
+  const { connectionOf } = useServers();
+  const { enabled, open } = useNewTask();
+  const promptOf = usePromptOf();
+  const markSeen = useMarkSeen();
+  const actions = useBacklogActions();
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const focusAfter = useRef<FocusAfter | null>(null);
+  const [settled, setSettled] = useState(0);
+
+  const cards = useMemo(() => sources.flatMap((source) => source.cards ?? []), [sources]);
+  const proposals = useMemo(
+    () => cards.filter((card) => card.task.status === 'backlog' && card.task.proposed),
+    [cards],
+  );
+  const parked = useMemo(
+    () => cards.filter((card) => card.task.status === 'backlog' && !card.task.proposed),
+    [cards],
+  );
+  const loading = sources.every((source) => source.cards === undefined);
+  const filter = sources.find((source) => source.projectFilter !== null)?.projectFilter ?? null;
+  const scope = filter?.name ?? null;
+
+  const sourceOf = useCallback(
+    (card: BoardCard): BoardData | undefined =>
+      sources.find((source) => source.serverId === card.serverId) ?? sources[0],
+    [sources],
+  );
+  const whereOf = (card: BoardCard): string | null => {
+    const source = sourceOf(card);
+    const names = source?.projectNames ?? null;
+    const project =
+      filter === null && names !== null && names.size > 1
+        ? (names.get(card.task.projectId) ?? null)
+        : null;
+    const parts = [project, several ? (source?.serverName ?? null) : null].filter(
+      (part): part is string => part !== null,
+    );
+    return parts.length === 0 ? null : parts.join(' · ');
+  };
+  const originOf = (card: BoardCard): ProposalOrigin | null => {
+    const parent = cards.find(
+      (candidate) =>
+        candidate.serverId === card.serverId && candidate.task.id === card.task.parentId,
+    );
+    return parent === undefined ? null : { id: parent.task.id, title: parent.title };
+  };
+  const unseenOf = (card: BoardCard): boolean =>
+    card.serverId !== undefined && isUnseen(card.task, featuresOf(connectionOf(card.serverId)));
+  const unseen = proposals.filter(unseenOf);
+
+  const run = useCallback(
+    async (card: BoardCard, task: () => Promise<string | null>): Promise<void> => {
+      const uid = cardUid(card);
+      setWorking((current) => new Set(current).add(uid));
+      setErrors((current) =>
+        Object.fromEntries(Object.entries(current).filter(([k]) => k !== uid)),
+      );
+      const failure = await task();
+      if (focusAfter.current?.uid === uid) {
+        focusAfter.current = { ...focusAfter.current, outcome: failure === null ? 'ok' : 'failed' };
+        setSettled((count) => count + 1);
+      }
+      setWorking((current) => new Set([...current].filter((other) => other !== uid)));
+      if (failure !== null) setErrors((current) => ({ ...current, [uid]: failure }));
+    },
+    [],
+  );
+
+  const review = (card: BoardCard): void => {
+    void run(card, async () => {
+      const source = sourceOf(card);
+      if (source === undefined) return SERVER_UNAVAILABLE;
+      const prompt = await promptOf(source, card).catch(() => null);
+      if (prompt === null) return 'The prompt could not be opened.';
+      void markSeen(source, [card.task.id]);
+      setPending({ card, source, prompt });
+      return null;
+    });
+  };
+
+  const leaving = (
+    card: BoardCard,
+    section: FocusAfter['section'],
+    action: FocusAfter['action'],
+  ): void => {
+    const list = section === 'proposal' ? proposals : parked;
+    focusAfter.current = {
+      uid: cardUid(card),
+      section,
+      action,
+      index: list.findIndex((candidate) => cardUid(candidate) === cardUid(card)),
+    };
+  };
+
+  const start = (text: string): void => {
+    if (pending === null) return;
+    const { card, source, prompt } = pending;
+    setPending(null);
+    leaving(card, 'proposal', 'review');
+    void run(card, async () => {
+      try {
+        const startInput = await sealPromptAsUser(source.keys, card.task.id, prompt.shape, text);
+        return await actions.move(source, { id: card.task.id, status: 'todo', startInput });
+      } catch (error) {
+        return messageOf(error);
+      }
+    });
+  };
+
+  const discard = (card: BoardCard): void => {
+    leaving(card, 'proposal', 'discard');
+    void run(card, async () => {
+      const source = sourceOf(card);
+      return source === undefined ? SERVER_UNAVAILABLE : actions.close(source, card.task.id);
+    });
+  };
+
+  const moveToTodo = (card: BoardCard): void => {
+    leaving(card, 'parked', 'move');
+    void run(card, async () => {
+      const source = sourceOf(card);
+      return source === undefined
+        ? SERVER_UNAVAILABLE
+        : actions.move(source, { id: card.task.id, status: 'todo' });
+    });
+  };
+
+  const markAllSeen = (): void => {
+    document.querySelector<HTMLElement>("[data-heading='proposal']")?.focus();
+    for (const source of sources) {
+      const ids = unseen
+        .filter((card) => sourceOf(card)?.serverId === source.serverId)
+        .map((card) => card.task.id);
+      void markSeen(source, ids);
+    }
+  };
+
+  const rows = useMemo<ReorderRow[]>(
+    () =>
+      parked.map((card) => ({
+        uid: cardUid(card),
+        id: card.task.id,
+        serverId: card.serverId,
+        priority: card.task.priority,
+        title: card.title,
+      })),
+    [parked],
+  );
+  const onMove = useCallback(
+    (row: ReorderRow, anchors: Anchors): void => {
+      const card = parked.find((candidate) => cardUid(candidate) === row.uid);
+      const source = card === undefined ? undefined : sourceOf(card);
+      if (card === undefined || source === undefined) return;
+      void run(card, () =>
+        actions.move(source, { id: card.task.id, status: 'backlog', ...anchors }),
+      );
+    },
+    [parked, sourceOf, run, actions],
+  );
+  const reorder = useBacklogReorder(rows, onMove);
+  const lifted = parked.find((card) => cardUid(card) === reorder.draggingUid);
+
+  const newBacklogTask = (
+    <Button
+      variant="default"
+      leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+      disabled={!enabled}
+      onClick={() => open({ when: 'backlog' })}
+    >
+      New backlog task
+    </Button>
+  );
+
+  useEffect(() => {
+    const target = focusAfter.current;
+    if (target?.outcome === undefined) return;
+    const list = target.section === 'proposal' ? proposals : parked;
+    const present = list.some((card) => cardUid(card) === target.uid);
+    if (present === (target.outcome === 'ok')) return;
+    focusAfter.current = null;
+    const rows = document.querySelectorAll<HTMLElement>(`li[data-kind='${target.section}']`);
+    const row = rows[Math.min(target.index, rows.length - 1)];
+    const fallback =
+      target.section === 'proposal' ? "[data-heading='parked']" : "[data-heading='page']";
+    (
+      row?.querySelector<HTMLElement>(`[data-action='${target.action}']`) ??
+      document.querySelector<HTMLElement>(fallback)
+    )?.focus();
+  }, [proposals, parked, settled]);
+
+  const empty = !loading && proposals.length === 0 && parked.length === 0;
+
+  return (
+    <>
+      {sources.some((source) => source.refreshFailed) ? (
+        <BoardAlert>{REFRESH_WARNING}</BoardAlert>
+      ) : null}
+      {empty ? (
+        <div className="rumo-backlog-empty">
+          <h2>{scope === null ? 'Nothing parked yet' : `Nothing parked in ${scope}`}</h2>
+          <p>
+            Park a task here when it should not run yet. Workers never take a Backlog task; move it
+            to Todo when it is ready. Tasks an agent proposes land here too, at the top.
+          </p>
+          <div>{newBacklogTask}</div>
+        </div>
+      ) : (
+        <>
+          {loading || proposals.length > 0 ? (
+            <section
+              className="rumo-backlog-section"
+              aria-label={loading ? 'Proposed' : `Proposed by agents ${proposals.length}`}
+              aria-busy={loading ? 'true' : undefined}
+            >
+              <SectionHead
+                kind="proposal"
+                title={phone ? 'Proposed' : 'Proposed by agents'}
+                count={loading ? null : proposals.length}
+                phone={phone}
+              >
+                {unseen.length === 0 ? null : (
+                  <>
+                    <span className="rumo-backlog-new">{unseen.length} new</span>
+                    <Button
+                      className="rumo-backlog-head-end"
+                      variant="subtle"
+                      leftSection={
+                        <Checks size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+                      }
+                      onClick={markAllSeen}
+                    >
+                      Mark all seen
+                    </Button>
+                  </>
+                )}
+              </SectionHead>
+              <ul className="rumo-backlog-list">
+                {loading ? (
+                  <li>
+                    <RowPlaceholder />
+                  </li>
+                ) : (
+                  proposals.map((card) => (
+                    <ProposalRow
+                      key={cardUid(card)}
+                      card={card}
+                      unseen={unseenOf(card)}
+                      phone={phone}
+                      now={now}
+                      origin={originOf(card)}
+                      where={whereOf(card)}
+                      busy={working.has(cardUid(card))}
+                      error={errors[cardUid(card)] ?? null}
+                      onReview={() => review(card)}
+                      onDiscard={() => discard(card)}
+                    />
+                  ))
+                )}
+              </ul>
+            </section>
+          ) : null}
+          <section
+            className="rumo-backlog-section"
+            aria-label={loading ? 'Backlog' : `Backlog ${parked.length}`}
+            aria-busy={loading ? 'true' : undefined}
+          >
+            <SectionHead
+              kind="parked"
+              title="Backlog"
+              count={loading ? null : parked.length}
+              phone={phone}
+            >
+              {parked.length === 0 ? null : (
+                <span className="rumo-backlog-caption rumo-backlog-head-end">
+                  By priority, then your order
+                </span>
+              )}
+            </SectionHead>
+            {loading ? (
+              <ul className="rumo-backlog-list">
+                <li>
+                  <RowPlaceholder />
+                </li>
+              </ul>
+            ) : parked.length === 0 ? (
+              <p className="rumo-backlog-note">
+                {scope === null ? 'Nothing parked.' : `Nothing parked in ${scope}.`} Park a task
+                here when it should not run yet: New task, When: Backlog.
+              </p>
+            ) : (
+              <DndContext {...reorder.dndProps}>
+                <ul className="rumo-backlog-list">
+                  {parked.map((card) => (
+                    <BacklogRow
+                      key={cardUid(card)}
+                      card={card}
+                      phone={phone}
+                      now={now}
+                      where={whereOf(card)}
+                      busy={working.has(cardUid(card))}
+                      error={errors[cardUid(card)] ?? null}
+                      landing={reorder.landingOf(cardUid(card))}
+                      picked={reorder.pickedUid === cardUid(card)}
+                      onMoveToTodo={() => moveToTodo(card)}
+                      onKeyDown={reorder.onKeyDown(cardUid(card))}
+                      onBlur={reorder.onBlur(cardUid(card))}
+                    />
+                  ))}
+                </ul>
+                {createPortal(
+                  <DragOverlay dropAnimation={null}>
+                    {lifted === undefined ? null : (
+                      <ul className="rumo-backlog-lifted">
+                        <BacklogRowFace
+                          card={lifted}
+                          phone={phone}
+                          now={now}
+                          where={whereOf(lifted)}
+                          busy={false}
+                          error={null}
+                          onMoveToTodo={() => undefined}
+                          handle={<StaticHandle />}
+                          lifted
+                        />
+                      </ul>
+                    )}
+                  </DragOverlay>,
+                  document.body,
+                )}
+              </DndContext>
+            )}
+          </section>
+        </>
+      )}
+      <VisuallyHidden role="status" aria-live="polite">
+        {reorder.said}
+      </VisuallyHidden>
+      <ProposalStartDialog
+        proposal={
+          pending === null
+            ? null
+            : { id: pending.card.task.id, title: pending.card.title, text: pending.prompt.text }
+        }
+        onClose={() => setPending(null)}
+        onStart={start}
+      />
+    </>
+  );
+}
 
 export function BacklogPage(): ReactNode {
   usePageTitle('Backlog');
-  return <BoardView heading="Backlog" only={BACKLOG_ONLY} />;
+  return (
+    <div className="rumo-backlog">
+      <h1 className="rumo-backlog-heading" tabIndex={-1} data-heading="page">
+        Backlog
+      </h1>
+      <BoardSources>
+        {(sources, several) => <BacklogView sources={sources} several={several} />}
+      </BoardSources>
+    </div>
+  );
 }

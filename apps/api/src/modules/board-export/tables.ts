@@ -168,6 +168,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
       'forkOf',
       'occurrenceFinishedAt',
       'proposed',
+      'proposalSeenAt',
       'createdAt',
       'updatedAt',
     ),

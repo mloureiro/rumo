@@ -193,6 +193,7 @@ export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, stri
     fork_of: ID,
     occurrence_finished_at: TIME,
     proposed: FLAG,
+    proposal_seen_at: TIME,
     created_at: TIME,
     updated_at: TIME,
   },

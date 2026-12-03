@@ -1,0 +1,1 @@
+ALTER TABLE "task" ADD COLUMN "proposal_seen_at" timestamp with time zone;

@@ -93,7 +93,7 @@ describe('header and navigation', () => {
         'page',
       );
       await user.click(within(nav).getByRole('link', { name: 'Backlog' }));
-      expect(await screen.findByRole('heading', { name: 'Backlog' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Backlog' })).toBeInTheDocument();
       expect(document.title).toBe('Backlog · Rumo');
       expect(within(nav).getByRole('link', { name: 'Backlog' })).toHaveAttribute(
         'aria-current',

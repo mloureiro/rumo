@@ -8,13 +8,12 @@ import { DROP_LINES, EMPTY_LINES } from './columns.js';
 export function EmptyColumnBox(props: {
   readonly status: TaskStatus;
   readonly over: boolean;
-  readonly plain: boolean;
 }): ReactNode {
-  const { status, over, plain } = props;
+  const { status, over } = props;
   const { enabled, open } = useNewTask();
   const dropLine = over ? DROP_LINES[status] : undefined;
 
-  if (status === 'todo' && !plain) {
+  if (status === 'todo') {
     return (
       <button
         type="button"
