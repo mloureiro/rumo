@@ -45,6 +45,7 @@ describe('GET /api/version', () => {
     for (const feature of document.features) expect(FEATURES).toContain(feature);
     expect(document.features).toContain('context-usage');
     expect(document.features).toContain('machine-presence');
+    expect(document.features).toContain('proposal-seen');
     expect(answer.headers['access-control-allow-origin']).toBe('*');
   });
 

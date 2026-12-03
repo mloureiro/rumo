@@ -219,6 +219,7 @@ const taskRow = z
     forkOf: nullable(taskId),
     occurrenceFinishedAt: nullable(exportTime),
     proposed: z.boolean(),
+    proposalSeenAt: nullable(exportTime).optional(),
     createdAt: exportTime,
     updatedAt: exportTime,
   })

@@ -67,6 +67,7 @@ export const uiTaskListItem = uiTask
       .strict()
       .nullable(),
     context: uiRunContext.nullable(),
+    proposalSeenAt: isoTime.nullable().optional(),
   })
   .strict();
 
@@ -207,6 +208,10 @@ export const uiTaskSetProject = z
   .object({ id: taskId, projectId, directoryId: directoryId.nullable() })
   .strict();
 
+export const MAX_SEEN_IDS = 200;
+export const uiTaskMarkProposalsSeen = z
+  .object({ ids: z.array(taskId).min(1).max(MAX_SEEN_IDS) })
+  .strict();
 export const uiTaskSetPriority = z.object({ id: taskId, priority }).strict();
 export const uiTaskSetNotBefore = z.object({ id: taskId, notBefore: isoTime.nullable() }).strict();
 export const uiTaskRemovePr = z.object({ id: taskId, prId }).strict();

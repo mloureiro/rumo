@@ -265,6 +265,14 @@ describe('BoardExport', () => {
     expect(BOARD_EXPORT_MEDIA_TYPE).toBe('application/x-ndjson');
   });
 
+  it('[contract-013] a task row keeps its proposal seen time and still parses without the key', () => {
+    const task = (row: unknown) => boardExportRecord.safeParse({ owner, table: 'task', row });
+    expect(task(set(rows.task, { proposalSeenAt: time })).success).toBe(true);
+    expect(task(set(rows.task, { proposalSeenAt: null })).success).toBe(true);
+    expect(task(rows.task).success).toBe(true);
+    expect(task(set(rows.task, { proposalSeenAt: 'yesterday' })).success).toBe(false);
+  });
+
   it('[contract-013] the header names its format version and its source', () => {
     expect(boardExportHeader.safeParse({ ...header, version: 2 }).success).toBe(false);
     expect(boardExportHeader.safeParse({ ...header, format: 'other' }).success).toBe(false);

@@ -67,6 +67,7 @@ describe('client route table', () => {
         "POST /api/client/tasks/done",
         "POST /api/client/tasks/edit",
         "POST /api/client/tasks/fork",
+        "POST /api/client/tasks/mark-proposals-seen",
         "POST /api/client/tasks/move",
         "POST /api/client/tasks/remove-pr",
         "POST /api/client/tasks/reply",

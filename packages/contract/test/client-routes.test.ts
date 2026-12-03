@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import {
   CLIENT_BODY_LIMIT,
   clientEvent,
   clientRoutes,
+  listClientTasksRoute,
+  MAX_SEEN_IDS,
   routeByName,
   type AnyRoute,
   answerInput,
@@ -222,6 +224,11 @@ const cases: Case[] = [
     response: uiTask,
   },
   { name: 'client.tasks.set-closed', request: { id: task, closed: true }, response: uiTask },
+  {
+    name: 'client.tasks.mark-proposals-seen',
+    request: { ids: [task] },
+    response: {},
+  },
   { name: 'client.tasks.move', request: { id: task, status: 'todo' }, response: uiTask },
   {
     name: 'client.tasks.set-project',
@@ -375,6 +382,34 @@ describe('client routes: tasks, schedules, transcript, me, revision, events', ()
       expect(parse(request, { project: 'default' }).success).toBe(false);
       expect(parse(request, {}).success).toBe(true);
     }
+  });
+
+  it('[contract-003] tasks/list answers a 1.3 strict list schema unless the request asks for the proposal seen time', () => {
+    const list = route('client.tasks.list');
+    const item = { ...uiTask, lastNote: null, context: null };
+    const v13Item = listClientTasksRoute.response.shape.tasks.element.omit({
+      proposalSeenAt: true,
+    });
+    const v13Answer = z.object({ tasks: z.array(v13Item) }).strict();
+    expect(parse(v13Answer, { tasks: [item] }).success).toBe(true);
+    expect(parse(v13Answer, { tasks: [{ ...item, proposalSeenAt: time }] }).success).toBe(false);
+    expect(parse(list.request, { withProposalSeen: 'true' }).success).toBe(true);
+    expect(parse(list.request, { withProposalSeen: 'maybe' }).success).toBe(false);
+    for (const proposalSeenAt of [time, null]) {
+      expect(parse(list.response, { tasks: [{ ...item, proposalSeenAt }] }).success).toBe(true);
+    }
+    expect(parse(list.response, { tasks: [item] }).success).toBe(true);
+  });
+
+  it('[contract-003] tasks/mark-proposals-seen takes one to MAX_SEEN_IDS task ids and carries the proposal-seen feature', () => {
+    const marked = route('client.tasks.mark-proposals-seen');
+    const ids = (count: number) => Array.from({ length: count }, (_, index) => `t${index}`);
+    expect(marked.feature).toBe('proposal-seen');
+    expect(parse(marked.request, { ids: ids(1) }).success).toBe(true);
+    expect(parse(marked.request, { ids: ids(MAX_SEEN_IDS) }).success).toBe(true);
+    expect(parse(marked.request, { ids: [] }).success).toBe(false);
+    expect(parse(marked.request, { ids: ids(MAX_SEEN_IDS + 1) }).success).toBe(false);
+    expect(parse(marked.request, { ids: ['not a task id!'] }).success).toBe(false);
   });
 
   it('[contract-003] tasks/list reads closed as a string and turns it into a boolean', () => {

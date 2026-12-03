@@ -85,6 +85,7 @@ export const task = pgTable(
     forkOf: text('fork_of'),
     occurrenceFinishedAt: timestamp('occurrence_finished_at', { withTimezone: true }),
     proposed: boolean('proposed').notNull().default(false),
+    proposalSeenAt: timestamp('proposal_seen_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

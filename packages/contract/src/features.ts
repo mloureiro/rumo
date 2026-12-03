@@ -23,6 +23,7 @@ export const FEATURE_LABELS = {
   'context-usage': 'context usage',
   'lean-task-list': 'task lists without prompts',
   'machine-presence': 'machine presence',
+  'proposal-seen': 'proposal seen state',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

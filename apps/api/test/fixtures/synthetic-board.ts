@@ -211,7 +211,12 @@ export const syntheticRecords = (options: SyntheticOptions): BoardExportRecord[]
       legacyDirectory: envelope('legacy-child'),
       openQuestionNoteId: 'n-question',
     }),
-    task('t-unassigned', { legacyDirectory: envelope('legacy-unassigned'), status: 'backlog' }),
+    task('t-unassigned', {
+      legacyDirectory: envelope('legacy-unassigned'),
+      status: 'backlog',
+      proposed: true,
+      proposalSeenAt: AT,
+    }),
     task('t-beta', {
       machine: machines[1] ?? machines[0] ?? null,
       legacyDirectory: envelope('legacy-beta'),
