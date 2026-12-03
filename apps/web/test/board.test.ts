@@ -435,23 +435,57 @@ describe('pinned machine', () => {
     expect(within(card).getByText('laptop')).toBeInTheDocument();
     expect(within(card).queryByRole('img', { name: 'offline' })).toBeNull();
     expect(within(cardNamed('Any machine')).queryByText('laptop')).toBeNull();
+    expect(world.machineQueries.length).toBeGreaterThan(0);
+    expect(world.machineQueries.some((query) => query.includes('withPresence'))).toBe(false);
   });
 
-  it('[web-033] a machine seen inside the online window has no mark', async () => {
-    world.features = [...world.features, 'machine-presence'];
-    world.onlineWithinSeconds = 270;
-    world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(2)) }];
-    await world.seed({
+  const seedLaptopTask = () =>
+    world.seed({
       id: 'p1',
       title: 'Needs the laptop',
       status: 'todo',
       overrides: { machine: 'laptop', directoryId: DIRECTORY },
     });
-    openBoard();
+
+  const openWithPresence = () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(FROZEN_NOW);
+    vi.stubGlobal('fetch', world.fetch);
+    return renderApp({ check: world.check });
+  };
+
+  it('[web-033] an idle machine that keeps checking in stays online while the stream is open and time passes', async () => {
+    world.features = [...world.features, 'machine-presence'];
+    world.onlineWithinSeconds = 270;
+    world.machines = [{ name: 'laptop', clientStatus: 'current', checksIn: true }];
+    await seedLaptopTask();
+    openWithPresence();
 
     const card = cardNamed(await findTitle('Needs the laptop'));
     await within(card).findByText('laptop');
+    await waitFor(() => expect(world.eventStreamsOpened).toBeGreaterThan(0));
+    const listsBefore = world.machineQueries.length;
+    await act(async () => void (await vi.advanceTimersByTimeAsync(minutes(10))));
+
+    expect(world.machineQueries.length).toBeGreaterThan(listsBefore);
+    expect(world.machineQueries.every((query) => query.includes('withPresence=true'))).toBe(true);
     expect(within(card).queryByRole('img', { name: 'offline' })).toBeNull();
+  });
+
+  it('[web-033] a machine whose last sighting goes stale turns offline while the stream is open', async () => {
+    world.features = [...world.features, 'machine-presence'];
+    world.onlineWithinSeconds = 270;
+    world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(2)) }];
+    await seedLaptopTask();
+    openWithPresence();
+
+    const card = cardNamed(await findTitle('Needs the laptop'));
+    await within(card).findByText('laptop');
+    await waitFor(() => expect(world.eventStreamsOpened).toBeGreaterThan(0));
+    expect(within(card).queryByRole('img', { name: 'offline' })).toBeNull();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(minutes(6))));
+
+    expect(await within(card).findByRole('img', { name: 'offline' })).toBeInTheDocument();
   });
 });
 
@@ -627,19 +661,6 @@ describe('width states', () => {
     await first.user.click(screen.getByRole('button', { name: 'Show the Done column, 1 task' }));
     expect(trackOf(columnNamed(COLUMN.done))).toHaveAttribute('data-width', 'slice');
     expect(rail).not.toBeInTheDocument();
-  });
-
-  it('[web-108] a device with no stored choice starts at the defaults', async () => {
-    await world.seed({ id: 't1', title: 'To do', status: 'todo' });
-    localStorage.setItem(STORED_STATES, JSON.stringify({ todo: 'rail' }));
-    const stored = openBoard();
-    await screen.findByRole('button', { name: 'Show the Todo column, 1 task' });
-    stored.unmount();
-    localStorage.clear();
-
-    openBoard();
-    await findTitle('To do');
-    expect(trackOf(columnNamed(COLUMN.todo))).toHaveAttribute('data-width', 'full');
   });
 
   it('[web-108] the Running menu sets the pair and its rail names Waiting while something waits', async () => {

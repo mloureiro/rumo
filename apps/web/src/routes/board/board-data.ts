@@ -30,6 +30,7 @@ import { parseTime } from './format.js';
 
 export const POLL_MS = 5_000;
 export const MACHINES_POLL_MS = 15_000;
+export const PRESENCE_REFRESH_MS = 60_000;
 export const LEAN_LIST_FEATURE = 'lean-task-list';
 
 export const leanList = (features: readonly string[]): { withoutInput?: 'true' } =>
@@ -197,11 +198,21 @@ export function useBoardData(): BoardData | null {
   const machines = useQuery({
     queryKey: [...boardKey(scope, keyId), 'machines'],
     enabled,
-    refetchInterval: stream === 'open' ? false : MACHINES_POLL_MS,
+    refetchInterval:
+      stream !== 'open'
+        ? MACHINES_POLL_MS
+        : features.includes(MACHINE_PRESENCE_FEATURE)
+          ? PRESENCE_REFRESH_MS
+          : false,
     queryFn: async (): Promise<MachineSnapshot> => {
       const client = clientRef.current;
       if (client === null || keys === null) return { machines: [], onlineWithinSeconds: null };
-      const answer = await callRoute(client, listClientMachinesRoute, {});
+      const presence = features.includes(MACHINE_PRESENCE_FEATURE);
+      const answer = await callRoute(
+        client,
+        listClientMachinesRoute,
+        presence ? { withPresence: 'true' } : {},
+      );
       const listed = await Promise.all(
         answer.machines
           .filter((machine) => machine.revokedAt === null)
