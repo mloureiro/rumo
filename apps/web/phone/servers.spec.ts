@@ -8,7 +8,7 @@ const B_ORIGIN = 'https://b.example';
 async function worldWith(title: string): Promise<PhoneWorld> {
   const world = new PhoneWorld();
   await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
-  await world.seed({ id: 'only', title, status: 'backlog' });
+  await world.seed({ id: 'only', title, status: 'todo' });
   return world;
 }
 
