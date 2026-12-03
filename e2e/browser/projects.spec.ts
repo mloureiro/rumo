@@ -102,7 +102,7 @@ async function addTask(
   const task = await createTask(board, world.user, world.key, {
     prompt: title,
     title,
-    status: 'backlog',
+    status: 'todo',
     ...(project === undefined ? {} : { project }),
   });
   return task.id;

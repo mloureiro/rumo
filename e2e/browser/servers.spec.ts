@@ -54,7 +54,7 @@ function worldOf(pair: BoardPair): Promise<World> {
       [pair.b, world.titleB],
     ] as const) {
       const { user, key } = await seedAccount(board);
-      await createTask(board, user, key, { prompt: title, title, status: 'backlog' });
+      await createTask(board, user, key, { prompt: title, title, status: 'todo' });
     }
     return world;
   };

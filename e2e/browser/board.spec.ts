@@ -1,5 +1,5 @@
 import { MIN_CLIENT } from '@rumo/contract';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { enrolledMachine } from '../src/fixtures/machines.js';
 import { useBoard } from '../src/harness/playwright.js';
@@ -9,14 +9,19 @@ import {
   POLL_TIMEOUT_MS,
   BOARD_NAMES,
   UI_TIMEOUT_MS,
+  backlogCard,
+  backlogOrder,
   card,
   cardIn,
   column,
   createTitled,
   mouseDrag,
+  openBacklog,
   openBoard,
   orderIn,
   persistedMouseDrag,
+  rail,
+  reopenBacklog,
   reopenBoard,
   seedAccount,
   startWorker,
@@ -27,6 +32,18 @@ import {
 } from '../src/steps/board.js';
 
 const REFRESH_FAILURE = /refresh|could(n.t| not)|unable|failed|not answering|retry/i;
+const DESKTOP_VIEWPORT = { width: 1280, height: 800 };
+
+async function chooseWidth(page: Page, menu: string, choice: string): Promise<void> {
+  await page.getByRole('button', { name: menu }).click();
+  await page.getByRole('menuitemradio', { name: choice }).click();
+}
+
+async function boxOf(target: Locator): Promise<{ x: number; width: number }> {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error('the element has no box');
+  return box;
+}
 
 test.describe('board', () => {
   const harness = useBoard({ parts: ['api', 'web', 'cli'], features: [], auth: 'no-login' });
@@ -38,9 +55,9 @@ test.describe('board', () => {
     await openBoard(page, account);
 
     const title = uniqueTitle('live card');
-    await createTitled(account, title, { prompt: title, status: 'backlog' });
+    await createTitled(account, title, { prompt: title, status: 'todo' });
 
-    await expect(cardIn(page, 'backlog', title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    await expect(cardIn(page, 'todo', title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
   });
 
   test('[web-028] with the event stream blocked a change still appears by polling', async ({
@@ -52,17 +69,17 @@ test.describe('board', () => {
     await openBoard(page, account);
 
     const title = uniqueTitle('polled card');
-    await createTitled(account, title, { prompt: title, status: 'backlog' });
+    await createTitled(account, title, { prompt: title, status: 'todo' });
 
-    await expect(cardIn(page, 'backlog', title)).toBeVisible({ timeout: POLL_TIMEOUT_MS });
+    await expect(cardIn(page, 'todo', title)).toBeVisible({ timeout: POLL_TIMEOUT_MS });
   });
 
   test('[web-028] a failed refresh keeps the stale cards and shows a warning', async ({ page }) => {
     const account = await seedAccount(harness.board);
     const stale = uniqueTitle('stale card');
-    await createTitled(account, stale, { prompt: stale, status: 'backlog' });
+    await createTitled(account, stale, { prompt: stale, status: 'todo' });
     await openBoard(page, account);
-    await expect(cardIn(page, 'backlog', stale)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    await expect(cardIn(page, 'todo', stale)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 
     const refreshWarning = page.getByRole('alert').filter({ hasText: REFRESH_FAILURE });
     await expect(refreshWarning).toHaveCount(0);
@@ -74,37 +91,32 @@ test.describe('board', () => {
       }),
     );
     const fresh = uniqueTitle('unseen card');
-    await createTitled(account, fresh, { prompt: fresh, status: 'backlog' });
+    await createTitled(account, fresh, { prompt: fresh, status: 'todo' });
 
     await expect(refreshWarning).toBeVisible({ timeout: UI_TIMEOUT_MS });
-    await expect(cardIn(page, 'backlog', stale)).toBeVisible();
+    await expect(cardIn(page, 'todo', stale)).toBeVisible();
     await expect(card(page, fresh)).toHaveCount(0);
   });
 
-  test('[web-029] dragging moves a card from Backlog to Todo and the order persists after a reload', async ({
+  test('[web-029] dragging moves a card from Todo to Needs me and the Todo order persists after a reload', async ({
     page,
   }) => {
     const account = await seedAccount(harness.board);
     const moved = uniqueTitle('moves');
-    const [first, second, third] = [
-      uniqueTitle('todo one'),
-      uniqueTitle('todo two'),
-      uniqueTitle('todo three'),
-    ];
-    const movedId = await createTitled(account, moved, { prompt: moved, status: 'backlog' });
-    for (const title of [first, second, third]) {
+    const titles = [uniqueTitle('todo one'), uniqueTitle('todo two'), uniqueTitle('todo three')];
+    const movedId = await createTitled(account, moved, { prompt: moved, status: 'todo' });
+    for (const title of titles) {
       await createTitled(account, title, { prompt: title, status: 'todo' });
     }
     await openBoard(page, account);
-    await expect(cardIn(page, 'backlog', moved)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-
-    await mouseDrag(page, cardIn(page, 'backlog', moved), column(page, 'todo'));
     await expect(cardIn(page, 'todo', moved)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-    await expect.poll(() => statusOf(account, movedId)).toBe('todo');
 
-    const titles = [first, second, third, moved];
+    await mouseDrag(page, cardIn(page, 'todo', moved), column(page, 'needs-me'));
+    await expect(cardIn(page, 'needs-me', moved)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    await expect.poll(() => statusOf(account, movedId)).toBe('needs-me');
+
     const before = await orderIn(page, 'todo', titles);
-    expect(before).toHaveLength(4);
+    expect(before).toHaveLength(3);
     const last = before[before.length - 1] as string;
     const head = before[0] as string;
     await persistedMouseDrag(page, cardIn(page, 'todo', last), cardIn(page, 'todo', head), 'top');
@@ -127,44 +139,37 @@ test.describe('board', () => {
     for (const title of titles) {
       await createTitled(account, title, { prompt: title, status: 'backlog' });
     }
-    await openBoard(page, account);
-    await expect(cardIn(page, 'backlog', titles[2] as string)).toBeVisible({
+    await openBacklog(page, account);
+    await expect(backlogCard(page, titles[2] as string)).toBeVisible({
       timeout: UI_TIMEOUT_MS,
     });
 
-    const before = await orderIn(page, 'backlog', titles);
+    const before = await backlogOrder(page, titles);
     expect(before).toHaveLength(3);
     const last = before[2] as string;
     const head = before[0] as string;
-    await persistedMouseDrag(
-      page,
-      cardIn(page, 'backlog', last),
-      cardIn(page, 'backlog', head),
-      'top',
-    );
+    await persistedMouseDrag(page, backlogCard(page, last), backlogCard(page, head), 'top');
     await expect
-      .poll(() => orderIn(page, 'backlog', titles))
+      .poll(() => backlogOrder(page, titles))
       .toEqual([last, before[0] as string, before[1] as string]);
-    const after = await orderIn(page, 'backlog', titles);
+    const after = await backlogOrder(page, titles);
 
-    await reopenBoard(page, account);
-    await expect.poll(() => orderIn(page, 'backlog', titles)).toEqual(after);
+    await reopenBacklog(page, account);
+    await expect.poll(() => backlogOrder(page, titles)).toEqual(after);
   });
 
-  test('[web-029] dropping a card on Running or Waiting is refused', async ({ page }) => {
+  test('[web-029] dropping a card on Running is refused', async ({ page }) => {
     const account = await seedAccount(harness.board);
     const title = uniqueTitle('stays put');
     const id = await createTitled(account, title, { prompt: title, status: 'todo' });
     await openBoard(page, account);
     await expect(cardIn(page, 'todo', title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 
-    for (const refused of ['running', 'waiting'] as const) {
-      await mouseDrag(page, cardIn(page, 'todo', title), column(page, refused));
-      await settleFrames(page);
-      await expect(cardIn(page, 'todo', title)).toBeVisible();
-      await expect(cardIn(page, refused, title)).toHaveCount(0);
-      expect(await statusOf(account, id)).toBe('todo');
-    }
+    await mouseDrag(page, cardIn(page, 'todo', title), column(page, 'running'));
+    await settleFrames(page);
+    await expect(cardIn(page, 'todo', title)).toBeVisible();
+    await expect(cardIn(page, 'running', title)).toHaveCount(0);
+    expect(await statusOf(account, id)).toBe('todo');
   });
 
   test(
@@ -175,19 +180,56 @@ test.describe('board', () => {
     async ({ page }) => {
       const account = await seedAccount(harness.board);
       const title = uniqueTitle('touch moves');
-      const id = await createTitled(account, title, { prompt: title, status: 'backlog' });
+      const id = await createTitled(account, title, { prompt: title, status: 'todo' });
       await openBoard(page, account);
-      await expect(cardIn(page, 'backlog', title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-
-      await touchDrag(page, cardIn(page, 'backlog', title), column(page, 'todo'));
-
       await expect(cardIn(page, 'todo', title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-      await expect.poll(() => statusOf(account, id)).toBe('todo');
+
+      await touchDrag(page, cardIn(page, 'todo', title), column(page, 'needs-me'));
+
+      await expect(cardIn(page, 'needs-me', title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+      await expect.poll(() => statusOf(account, id)).toBe('needs-me');
     },
   );
 
+  test('[web-029] a column set to Hidden or Slice is kept after a reload and an open slice slides over its neighbours', async ({
+    page,
+  }) => {
+    const account = await seedAccount(harness.board);
+    const todo = uniqueTitle('hidden todo');
+    const waiting = uniqueTitle('needs me beside');
+    await createTitled(account, todo, { prompt: todo, status: 'todo' });
+    await createTitled(account, waiting, { prompt: waiting, status: 'needs-me' });
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    await openBoard(page, account);
+    await expect(cardIn(page, 'needs-me', waiting)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+
+    await chooseWidth(page, 'Todo column width', 'Hidden');
+    await expect(rail(page, 'todo')).toBeVisible();
+    await chooseWidth(page, 'Running and Waiting width', 'Slice, opens on hover');
+    await expect(column(page, 'todo')).toHaveCount(0);
+
+    await reopenBoard(page, account);
+    await expect(rail(page, 'todo')).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    const closed = await boxOf(column(page, 'running'));
+    const needsMe = await boxOf(column(page, 'needs-me'));
+    expect(closed.width).toBeLessThan(needsMe.width / 2);
+
+    await column(page, 'running').hover();
+    const boardEdge = (await boxOf(rail(page, 'todo'))).x;
+    await expect
+      .poll(async () => (await boxOf(column(page, 'running'))).width)
+      .toBeGreaterThan(closed.width * 2);
+    await expect
+      .poll(async () => (await boxOf(column(page, 'running'))).x)
+      .toBeCloseTo(boardEdge, 0);
+    const open = await boxOf(column(page, 'running'));
+    expect(open.x + open.width).toBeGreaterThan(needsMe.x);
+  });
+
   test('[web-032] a banner names a machine whose CLI is no longer accepted', async ({ page }) => {
     const account = await seedAccount(harness.board);
+    const seeded = uniqueTitle('beside the banner');
+    await createTitled(account, seeded, { prompt: seeded, status: 'todo' });
     const name = `old-cli-${Date.now().toString(36)}`;
     const machine = await enrolledMachine(harness.board, account.user, {
       key: account.key,

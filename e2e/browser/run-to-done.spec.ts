@@ -80,7 +80,7 @@ test.describe('server-app layout run to Done', () => {
     try {
       await openBoard(page, account);
       const title = uniqueTitle('layout card');
-      await page.getByRole('button', { name: BOARD_NAMES.newTask }).click();
+      await page.getByRole('button', { name: BOARD_NAMES.newTask }).first().click();
       await page.getByLabel(BOARD_NAMES.prompt).fill(`${title}\n#stub: done`);
       await page.getByLabel(BOARD_NAMES.title).fill(title);
       await page.getByRole('checkbox', { name: /auto-?done/i }).check();

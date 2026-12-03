@@ -127,7 +127,7 @@ test.describe('new task form', () => {
 
     try {
       await openBoard(page, account);
-      await page.getByRole('button', { name: BOARD_NAMES.newTask }).click();
+      await page.getByRole('button', { name: BOARD_NAMES.newTask }).first().click();
       await page.getByLabel(BOARD_NAMES.prompt).fill(values.prompt);
       await page.getByLabel(BOARD_NAMES.title).fill(title);
       await setField(page, FORM.project, projectName);

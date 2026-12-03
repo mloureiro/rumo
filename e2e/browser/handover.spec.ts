@@ -52,7 +52,7 @@ test.describe('handover from the server app to the client app', () => {
       [pair.b, titles.titleB],
     ] as const) {
       const { user, key } = await seedAccount(board);
-      await createTask(board, user, key, { prompt: title, title, status: 'backlog' });
+      await createTask(board, user, key, { prompt: title, title, status: 'todo' });
     }
     return titles;
   }

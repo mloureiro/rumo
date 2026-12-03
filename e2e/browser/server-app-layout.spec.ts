@@ -104,7 +104,10 @@ function request(
 }
 
 async function createCard(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: /new task/i }).click();
+  await page
+    .getByRole('button', { name: /new task/i })
+    .first()
+    .click();
   await page.getByLabel(/title/i).fill(title);
   await page.getByLabel(/prompt/i).fill(title);
   await page.getByRole('button', { name: /^create/i }).click();
@@ -195,7 +198,7 @@ test.describe('restarting the server app on the same root', () => {
     test.setTimeout(START_TIMEOUT_MS + SIGHTING_WAIT_MS);
     const { layout, user, key } = harness.current;
     const title = 'card that survives the restart';
-    await createTask(layout, user, key, { prompt: title, title, status: 'backlog' });
+    await createTask(layout, user, key, { prompt: title, title, status: 'needs-me' });
 
     const issued = await user.ok('client.machines.issue', { name: 'app-worker' });
     const tokenFile = writeSecretFile(layout.tmp.path('secrets', 'token'), issued.token);

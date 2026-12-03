@@ -7,11 +7,8 @@ import {
   BOARD_NAMES,
   RUN_TIMEOUT_MS,
   UI_TIMEOUT_MS,
-  cardIn,
-  column,
   createTitled,
-  mouseDrag,
-  openBoard,
+  openTaskPage,
   openText,
   seedAccount,
   startWorker,
@@ -21,6 +18,8 @@ import {
   type Account,
   type Worker,
 } from '../src/steps/board.js';
+
+const START_PROPOSAL = 'Start';
 
 interface Proposal {
   readonly id: string;
@@ -50,8 +49,12 @@ async function proposeFromRun(account: Account, worker: Worker): Promise<Proposa
   throw new Error(`the run did not propose "${title}"`);
 }
 
-async function dragToTodo(page: Page, title: string): Promise<void> {
-  await mouseDrag(page, cardIn(page, 'backlog', title), column(page, 'todo'));
+async function startFromTaskPage(page: Page, account: Account, proposal: Proposal): Promise<void> {
+  await openTaskPage(page, account, proposal.id);
+  await expect(page.getByRole('heading', { name: proposal.title })).toBeVisible({
+    timeout: UI_TIMEOUT_MS,
+  });
+  await page.getByRole('button', { name: START_PROPOSAL, exact: true }).click();
 }
 
 test.describe('proposals', () => {
@@ -105,9 +108,7 @@ test.describe('proposals', () => {
     const agentEnvelope = (await account.user.ok('client.tasks.get', { id: proposal.id })).task
       .input;
 
-    await openBoard(page, account);
-    await expect(cardIn(page, 'backlog', proposal.title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-    await dragToTodo(page, proposal.title);
+    await startFromTaskPage(page, account, proposal);
     await page.getByRole('dialog').getByRole('button', { name: BOARD_NAMES.start }).click();
 
     await waitForStatus(account, proposal.id, 'needs-me');
@@ -119,16 +120,13 @@ test.describe('proposals', () => {
     );
   });
 
-  test('[web-030] dragging a proposal to Todo shows its editable prompt and the run receives the edit', async ({
+  test('[web-030] starting a proposal shows its editable prompt and the run receives the edit', async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 2);
     const account = await seedAccount(harness.board);
     const proposal = await proposeFromRun(account, worker as Worker);
-    await openBoard(page, account);
-    await expect(cardIn(page, 'backlog', proposal.title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-
-    await dragToTodo(page, proposal.title);
+    await startFromTaskPage(page, account, proposal);
 
     const dialog = page.getByRole('dialog');
     const prompt = dialog.getByRole('textbox', { name: BOARD_NAMES.prompt });

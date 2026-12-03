@@ -18,7 +18,7 @@ test.describe('connection check', () => {
     const task = await createTask({ url: board.url }, user, key, {
       prompt: 'a card that stays while the server is away',
       title: 'Card that stays',
-      status: 'backlog',
+      status: 'todo',
     });
 
     await page.goto(board.url);
