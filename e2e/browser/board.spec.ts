@@ -191,7 +191,7 @@ test.describe('board', () => {
     },
   );
 
-  test('[web-029] a column set to Hidden or Slice is kept after a reload and an open slice slides over its neighbours', async ({
+  test('[web-108] a column set to Hidden or Slice is kept after a reload and an open slice slides over its neighbours', async ({
     page,
   }) => {
     const account = await seedAccount(harness.board);
