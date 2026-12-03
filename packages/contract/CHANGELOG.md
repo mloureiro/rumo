@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+The `machine-presence` feature marks a server whose `machines/list` answers carry `onlineWithinSeconds`, how recent a machine's `lastSeenAt` must be for the machine to count as online, when the request sets `withPresence`. Without the flag the answer is the 1.2 shape, so a 1.2 client, whose strict answer schema has no such key, keeps parsing a 1.3 server's list. A client sets `withPresence` only when the server advertises the feature, because a 1.2 server refuses the unknown field. The contract level stays 1.
+
 ## 1.2.0
 
 The `lean-task-list` feature marks a server that leaves the sealed `input` out of `client.tasks.list` and `machine.list-tasks` items when the request sets `withoutInput`; `client.tasks.get` and `machine.get-task` still serve the prompt. `input` is optional on list items, so a 1.2 client reads the lists of a 1.1 server, and a 1.1 client, which never sets `withoutInput`, gets the prompts from a 1.2 server as before. A client sets `withoutInput` only when the server advertises the feature, because a 1.1 server refuses the unknown field. The contract level stays 1.

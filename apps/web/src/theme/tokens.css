@@ -55,6 +55,7 @@
   --rumo-accent-text: #3853b6;
   --rumo-accent-hover: #304aac;
   --rumo-accent-subtle: #dde4f3;
+  --rumo-accent-subtle-raised: #dde5f6;
   --rumo-focus-ring: #4767d3;
   --rumo-danger: #b32322;
   --rumo-danger-subtle: #feeeeb;
@@ -104,6 +105,7 @@
   --rumo-accent-text: #99b5fe;
   --rumo-accent-hover: #425ebb;
   --rumo-accent-subtle: #171d29;
+  --rumo-accent-subtle-raised: #22293a;
   --rumo-focus-ring: #88a7fd;
   --rumo-danger: #f07f77;
   --rumo-danger-subtle: #3b1c1a;

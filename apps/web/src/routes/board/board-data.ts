@@ -30,15 +30,24 @@ import { parseTime } from './format.js';
 
 export const POLL_MS = 5_000;
 export const MACHINES_POLL_MS = 15_000;
+export const PRESENCE_REFRESH_MS = 60_000;
 export const LEAN_LIST_FEATURE = 'lean-task-list';
 
 export const leanList = (features: readonly string[]): { withoutInput?: 'true' } =>
   features.includes(LEAN_LIST_FEATURE) ? { withoutInput: 'true' } : {};
 
+export const MACHINE_PRESENCE_FEATURE = 'machine-presence';
+
 export interface BoardMachine {
   readonly name: string;
   readonly incompatible: boolean;
   readonly heldUntil: ReadonlyMap<string, number>;
+  readonly lastSeenAt: number | null;
+}
+
+interface MachineSnapshot {
+  readonly machines: readonly BoardMachine[];
+  readonly onlineWithinSeconds: number | null;
 }
 
 export type StreamState = 'unknown' | 'open' | 'down';
@@ -76,10 +85,18 @@ export interface BoardData {
   readonly keys: Keys;
   readonly cards: readonly BoardCard[] | undefined;
   readonly machines: readonly BoardMachine[];
+  readonly onlineWithinSeconds: number | null;
   readonly projectNames: ReadonlyMap<string, string> | null;
   readonly refreshFailed: boolean;
   readonly failure: string | null;
   readonly stream: StreamState;
+  readonly projectFilter: BoardProjectFilter | null;
+  readonly workerless: boolean;
+}
+
+export interface BoardProjectFilter {
+  readonly name: string | null;
+  readonly hidden: number;
 }
 
 export const boardKey = (serverId: string, keyId: string) => ['board', serverId, keyId] as const;
@@ -177,21 +194,27 @@ export function useBoardData(): BoardData | null {
   const serverId = active?.id ?? null;
   const { projectId: filter } = useProjectFilter();
   const withProjects = features.includes('projects');
+  const presence = features.includes(MACHINE_PRESENCE_FEATURE);
 
   const machines = useQuery({
     queryKey: [...boardKey(scope, keyId), 'machines'],
     enabled,
-    refetchInterval: stream === 'open' ? false : MACHINES_POLL_MS,
-    queryFn: async (): Promise<BoardMachine[]> => {
+    refetchInterval: stream !== 'open' ? MACHINES_POLL_MS : presence ? PRESENCE_REFRESH_MS : false,
+    queryFn: async (): Promise<MachineSnapshot> => {
       const client = clientRef.current;
-      if (client === null || keys === null) return [];
-      const answer = await callRoute(client, listClientMachinesRoute, {});
-      return Promise.all(
+      if (client === null || keys === null) return { machines: [], onlineWithinSeconds: null };
+      const answer = await callRoute(
+        client,
+        listClientMachinesRoute,
+        presence ? { withPresence: 'true' } : {},
+      );
+      const listed = await Promise.all(
         answer.machines
           .filter((machine) => machine.revokedAt === null)
           .map(async (machine) => ({
             name: machine.name,
             incompatible: machine.clientStatus === 'incompatible',
+            lastSeenAt: parseTime(machine.lastSeenAt),
             heldUntil: parseHolds(
               machine.usage === null
                 ? null
@@ -203,6 +226,10 @@ export function useBoardData(): BoardData | null {
             ),
           })),
       );
+      return {
+        machines: listed,
+        onlineWithinSeconds: presence ? (answer.onlineWithinSeconds ?? null) : null,
+      };
     },
   });
 
@@ -216,13 +243,13 @@ export function useBoardData(): BoardData | null {
     },
   });
 
+  const filtering = filter !== null && withProjects;
   const cards = useMemo(
-    () =>
-      filter === null || !withProjects
-        ? tasks.data
-        : tasks.data?.filter((card) => card.task.projectId === filter),
-    [tasks.data, filter, withProjects],
+    () => (filtering ? tasks.data?.filter((card) => card.task.projectId === filter) : tasks.data),
+    [tasks.data, filter, filtering],
   );
+  const hidden = filtering ? (tasks.data?.length ?? 0) - (cards?.length ?? 0) : 0;
+  const filterName = filter === null ? null : (projects.data?.get(filter) ?? null);
 
   return useMemo(
     () =>
@@ -233,11 +260,14 @@ export function useBoardData(): BoardData | null {
             serverName: active?.name ?? '',
             keys,
             cards,
-            machines: machines.data ?? [],
+            machines: machines.data?.machines ?? [],
+            onlineWithinSeconds: machines.data?.onlineWithinSeconds ?? null,
             projectNames: withProjects && projects.data !== undefined ? projects.data : null,
             refreshFailed: tasks.isError,
             failure: tasks.error instanceof Error ? tasks.error.message : null,
             stream,
+            projectFilter: filtering ? { name: filterName, hidden } : null,
+            workerless: machines.data !== undefined && machines.data.machines.length === 0,
           },
     [
       serverId,
@@ -250,6 +280,9 @@ export function useBoardData(): BoardData | null {
       projects.data,
       withProjects,
       stream,
+      filtering,
+      filterName,
+      hidden,
     ],
   );
 }

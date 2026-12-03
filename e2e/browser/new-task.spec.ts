@@ -70,7 +70,7 @@ async function setField(page: Page, label: RegExp, value: string): Promise<void>
 async function openNewTask(page: Page): Promise<Locator> {
   const prompt = page.getByLabel(BOARD_NAMES.prompt);
   if (!(await prompt.isVisible())) {
-    await page.getByRole('button', { name: BOARD_NAMES.newTask }).click();
+    await page.getByRole('button', { name: BOARD_NAMES.newTask }).first().click();
   }
   await expect(prompt).toBeVisible({ timeout: UI_TIMEOUT_MS });
   return prompt;
@@ -127,7 +127,7 @@ test.describe('new task form', () => {
 
     try {
       await openBoard(page, account);
-      await page.getByRole('button', { name: BOARD_NAMES.newTask }).click();
+      await page.getByRole('button', { name: BOARD_NAMES.newTask }).first().click();
       await page.getByLabel(BOARD_NAMES.prompt).fill(values.prompt);
       await page.getByLabel(BOARD_NAMES.title).fill(title);
       await setField(page, FORM.project, projectName);

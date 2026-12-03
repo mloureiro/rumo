@@ -209,7 +209,7 @@ export function cardOf(page: Page, title: string): Locator {
 }
 
 export async function runJourney(page: Page, journey: JourneyMarker): Promise<void> {
-  await page.getByRole('button', { name: JOURNEY_NAMES.newTask }).click();
+  await page.getByRole('button', { name: JOURNEY_NAMES.newTask }).first().click();
   await page.getByLabel(JOURNEY_NAMES.prompt).fill(journey.prompt);
   await page.getByLabel(JOURNEY_NAMES.title).fill(journey.title);
   const form = page.getByRole('dialog');

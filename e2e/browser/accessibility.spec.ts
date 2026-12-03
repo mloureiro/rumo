@@ -272,7 +272,7 @@ const PAGES: readonly PageUnderTest[] = [
 ];
 
 async function openBoardWithTask(page: Page, world: JourneyWorld, title: string): Promise<void> {
-  await newTask(world, { prompt: title, title, status: 'backlog' });
+  await newTask(world, { prompt: title, title, status: 'needs-me' });
   await openBoard(page, world);
   await expect(page.getByText(title).first()).toBeVisible({ timeout: UI_TIMEOUT_MS });
 }

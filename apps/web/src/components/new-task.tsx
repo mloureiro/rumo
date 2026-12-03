@@ -5,19 +5,20 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 
 import { currentBridge } from '../bridge/current.js';
-import { NewTaskDialog } from '../new-task/index.js';
+import { NewTaskDialog, type NewTaskPreset } from '../new-task/index.js';
 import { Plus } from './icons.js';
 import { useCompactShell } from './layout-tier.js';
 
 interface NewTaskValue {
   readonly opened: boolean;
   readonly enabled: boolean;
-  open(): void;
+  open(preset?: NewTaskPreset): void;
   close(): void;
 }
 
@@ -42,14 +43,30 @@ export function NewTaskProvider(props: {
 }): ReactNode {
   const { enabled, children } = props;
   const [opened, setOpened] = useState(false);
-  const open = useCallback(() => setOpened(enabled), [enabled]);
-  const close = useCallback(() => setOpened(false), []);
+  const [preset, setPreset] = useState<NewTaskPreset | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const open = useCallback(
+    (next?: NewTaskPreset) => {
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setPreset(next === undefined ? null : { ...next });
+      setOpened(enabled);
+    },
+    [enabled],
+  );
+  const close = useCallback(() => {
+    setPreset(null);
+    setOpened(false);
+    if (opener.current?.isConnected === true) opener.current.focus();
+    opener.current = null;
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (!enabled || event.key !== 'c' || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.defaultPrevented || isTyping(event.target)) return;
       event.preventDefault();
+      setPreset(null);
       setOpened(true);
     };
     document.addEventListener('keydown', onKey);
@@ -58,15 +75,16 @@ export function NewTaskProvider(props: {
 
   useEffect(() => {
     if (currentBridge()?.kind !== 'client-app') return undefined;
-    window.addEventListener(NEW_TASK_EVENT, open);
-    return () => window.removeEventListener(NEW_TASK_EVENT, open);
+    const onEvent = (): void => open();
+    window.addEventListener(NEW_TASK_EVENT, onEvent);
+    return () => window.removeEventListener(NEW_TASK_EVENT, onEvent);
   }, [open]);
 
   const value = useMemo(() => ({ opened, enabled, open, close }), [opened, enabled, open, close]);
   return (
     <NewTaskContext.Provider value={value}>
       {children}
-      <NewTaskDialog opened={opened && enabled} onClose={close} />
+      <NewTaskDialog opened={opened && enabled} preset={preset} onClose={close} />
     </NewTaskContext.Provider>
   );
 }
@@ -77,7 +95,7 @@ export function NewTaskButton(): ReactNode {
   if (!enabled) return null;
   if (compact) {
     return (
-      <ActionIcon size={44} aria-label="New task" onClick={open}>
+      <ActionIcon size={44} aria-label="New task" onClick={() => open()}>
         <Plus size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
       </ActionIcon>
     );
@@ -85,7 +103,7 @@ export function NewTaskButton(): ReactNode {
   return (
     <Button
       leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-      onClick={open}
+      onClick={() => open()}
     >
       New task
     </Button>

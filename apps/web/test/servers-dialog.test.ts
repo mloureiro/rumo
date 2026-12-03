@@ -407,9 +407,9 @@ describe('several servers on one board', () => {
   };
 
   it('[web-086] the board shows the tasks of several servers together, each card naming its server', async () => {
-    await home.seed({ id: 'a1', title: 'Task on A', status: 'backlog' });
+    await home.seed({ id: 'a1', title: 'Task on A', status: 'todo' });
     const b = new BoardWorld({ session: 'not-required' });
-    await b.seed({ id: 'b1', title: 'Task on B', status: 'backlog' });
+    await b.seed({ id: 'b1', title: 'Task on B', status: 'todo' });
     await openTwo({ b });
 
     const cardA = (await screen.findByRole('link', { name: 'Task on A' })).closest('article');
@@ -419,9 +419,9 @@ describe('several servers on one board', () => {
   });
 
   it('[web-086] the server filter shows one server at a time and All servers brings both back', async () => {
-    await home.seed({ id: 'a1', title: 'Task on A', status: 'backlog' });
+    await home.seed({ id: 'a1', title: 'Task on A', status: 'todo' });
     const b = new BoardWorld({ session: 'not-required' });
-    await b.seed({ id: 'b1', title: 'Task on B', status: 'backlog' });
+    await b.seed({ id: 'b1', title: 'Task on B', status: 'todo' });
     const { user } = await openTwo({ b });
     await screen.findByRole('link', { name: 'Task on B' });
 
@@ -438,7 +438,7 @@ describe('several servers on one board', () => {
   });
 
   it('[web-085] each server has its own sign-in state: one board shows while another asks for its passphrase', async () => {
-    await home.seed({ id: 'a1', title: 'Task on A', status: 'backlog' });
+    await home.seed({ id: 'a1', title: 'Task on A', status: 'todo' });
     await openTwo({ inspect: (serverId, bId) => (serverId === bId ? 'locked' : 'unlocked') });
 
     expect(await screen.findByLabelText(/passphrase/i)).toBeInTheDocument();
@@ -458,11 +458,11 @@ describe('several servers on one board', () => {
       { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
       { id: PROJECT_BRAVO, name: 'Bravo', icon: null, isDefault: false },
     ]);
-    await a.seed({ id: 'a1', title: 'Task on A', status: 'backlog' });
+    await a.seed({ id: 'a1', title: 'Task on A', status: 'todo' });
     await b.seed({
       id: 'b1',
       title: 'Task on B',
-      status: 'backlog',
+      status: 'todo',
       overrides: { projectId: PROJECT_BRAVO },
     });
     const { user } = await openTwo({ a, b });
@@ -485,9 +485,9 @@ describe('several servers on one board', () => {
   });
 
   it('[web-085] two entries holding a task with the same id show two cards', async () => {
-    await home.seed({ id: 'same', title: 'Task on A', status: 'backlog' });
+    await home.seed({ id: 'same', title: 'Task on A', status: 'todo' });
     const b = new BoardWorld({ session: 'not-required' });
-    await b.seed({ id: 'same', title: 'Task on B', status: 'backlog' });
+    await b.seed({ id: 'same', title: 'Task on B', status: 'todo' });
     await openTwo({ b });
     await screen.findByRole('link', { name: 'Task on B' });
     expect(screen.getAllByRole('article')).toHaveLength(2);

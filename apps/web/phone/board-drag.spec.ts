@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+
+import { PROJECT_HOME_ID } from '../test/projects-world.js';
+import { PhoneWorld, serve, unlock } from './world.js';
+
+test('[web-029] dragging a card onto Done at 1280 does not scroll the page sideways and the drop lands @desktop', async ({
+  page,
+}) => {
+  const world = new PhoneWorld();
+  await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+  await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
+  await world.seed({ id: 'n1', title: 'Needs a look', status: 'needs-me' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await serve(page.context(), world);
+  await page.goto('/');
+  await unlock(page);
+  await expect(page.getByRole('link', { name: 'Mover' })).toBeVisible();
+
+  const card = page.getByRole('link', { name: 'Mover' });
+  const done = page.getByRole('region', { name: /^Done/ });
+  const from = await card.boundingBox();
+  const to = await done.boundingBox();
+  if (from === null || to === null) throw new Error('no layout');
+  await page.mouse.move(from.x + 20, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 30, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 20 });
+  await expect(done.getByText('Drop here to mark it done')).toBeVisible();
+  const lifted = page.locator('[data-lifted="true"]');
+  await expect(lifted).toHaveCount(1);
+  expect(await lifted.evaluate((element) => element.closest('.rumo-board') === null)).toBe(true);
+  const scrolled = await page.evaluate(() => window.scrollX);
+  expect(scrolled).toBe(0);
+  await page.mouse.up();
+
+  await expect(done.getByRole('link', { name: 'Mover' })).toBeVisible();
+});

@@ -107,6 +107,18 @@ describe('compat', () => {
     ]);
   });
 
+  it('[contract-002] a 1.2 server without machine-presence stays compatible with a 1.3 client, and a 1.2 client with a 1.3 server', () => {
+    const v12 = FEATURES.filter((feature) => feature !== 'machine-presence');
+    expect(FEATURES).toContain('machine-presence');
+    const older = server({ version: '1.2.0', features: v12 });
+    const newer = server({ version: '1.3.0', features: [...FEATURES] });
+    expect(compat(client({ version: '1.3.0' }), older).kind).toBe('compatible');
+    expect(compat(client({ version: '1.2.0' }), newer).kind).toBe('compatible');
+    expect(compat(client({ version: '1.3.0' }), older, ['machine-presence']).missing).toEqual([
+      'machine-presence',
+    ]);
+  });
+
   it('[contract-002] two clients or two servers throw', () => {
     expect(() => compat(client(), client())).toThrow(TypeError);
     expect(() => compat(server(), server())).toThrow(TypeError);

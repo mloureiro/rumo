@@ -81,7 +81,7 @@ button {
 
 .menu-item:hover,
 .menu-item:focus-visible {
-  background: color-mix(in srgb, var(--rumo-accent) 16%, var(--rumo-surface-raised));
+  background: var(--rumo-accent-subtle-raised);
 }
 
 .menu-item:focus-visible {

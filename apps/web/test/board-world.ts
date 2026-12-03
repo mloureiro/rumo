@@ -89,6 +89,8 @@ export interface WorldMachine {
   clientStatus: 'unknown' | 'incompatible' | 'outdated' | 'current';
   usage?: string | null;
   revokedAt?: string | null;
+  lastSeenAt?: string | null;
+  checksIn?: boolean;
 }
 
 export class BoardWorld extends FakeBoard {
@@ -96,6 +98,7 @@ export class BoardWorld extends FakeBoard {
   machines: WorldMachine[] = [];
   projects: { id: string; name: string }[] = [];
   features: string[] = [];
+  onlineWithinSeconds: number | undefined;
   listStatus = 200;
   eventsStatus = 200;
   eventStreamsOpened = 0;
@@ -103,6 +106,7 @@ export class BoardWorld extends FakeBoard {
   readonly configures: Record<string, unknown>[] = [];
   readonly doneIds: string[] = [];
   readonly listQueries: string[] = [];
+  readonly machineQueries: string[] = [];
   private streams: ReadableStreamDefaultController<Uint8Array>[] = [];
   private readonly encoder = new TextEncoder();
 
@@ -205,11 +209,16 @@ export class BoardWorld extends FakeBoard {
         : json(this.listStatus, { error: { code: 'unavailable', message: 'down' } });
     }
     if (method === 'GET' && path === listClientMachinesRoute.path) {
+      this.machineQueries.push(this.current.pathWithQuery);
+      const withPresence =
+        new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get('withPresence') ===
+        'true';
       return json(200, {
         machines: this.machines.map((machine) => ({
           name: machine.name,
           createdAt: at(-hours(48)),
-          lastSeenAt: null,
+          lastSeenAt:
+            machine.checksIn === true ? new Date().toISOString() : (machine.lastSeenAt ?? null),
           revokedAt: machine.revokedAt ?? null,
           clientVersion: null,
           clientStatus: machine.clientStatus,
@@ -217,6 +226,9 @@ export class BoardWorld extends FakeBoard {
           usageUpdatedAt: null,
           grant: false,
         })),
+        ...(this.onlineWithinSeconds === undefined || !withPresence
+          ? {}
+          : { onlineWithinSeconds: this.onlineWithinSeconds }),
       });
     }
     if (method === 'GET' && path === listClientProjectsRoute.path) {

@@ -1,31 +1,59 @@
-import { Alert, Box, Stack, Text } from '@mantine/core';
+import { Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { Warning } from '../../components/icons.js';
+import { useLayoutTier } from '../../components/layout-tier.js';
 import { useBoardActions, usePromptOf, type BoardData } from './board-data.js';
+import { BoardEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
+import './board.css';
 import type { CardEditValue } from './CardEditDialog.js';
 import {
   cardUid,
+  offlineMachine,
   sealIcon,
   sealLabels,
   sealPromptAsUser,
   type BoardCard,
+  type OfflineMachine,
   type OpenedPrompt,
 } from './card-model.js';
 import { useNow } from './clock.js';
-import { canDropOn, groupByStatus, moveFor, type DropTarget, type MoveRequest } from './columns.js';
-import { ColumnView } from './ColumnView.js';
+import {
+  BOARD_TRACKS,
+  PHONE_SECTIONS,
+  canDropOn,
+  groupByStatus,
+  moveFor,
+  withoutIdleWaiting,
+  type DropTarget,
+  type MoveRequest,
+} from './columns.js';
+import {
+  trackSizes,
+  useColumnStates,
+  widthKeyOf,
+  type ColumnState,
+  type WidthKey,
+} from './column-state.js';
+import { CardFace } from './CardFace.js';
+import { ColumnRail } from './ColumnRail.js';
+import { ColumnView, type ColumnViewProps } from './ColumnView.js';
+import { ColumnWidthMenu } from './ColumnWidthMenu.js';
 import { BoardDnd, selectionReleased } from './drag.js';
 import { isMergedOnly } from './badges.js';
 import { ProposalStartDialog } from './ProposalStartDialog.js';
+import { useSliceOpen } from './slice-open.js';
+import { useSliceShift } from './slice-shift.js';
 
 export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
 
-const LAYOUT: readonly (readonly TaskStatus[])[] = [
+const ONLY_LAYOUT: readonly (readonly TaskStatus[])[] = [
   ['backlog'],
-  ['waiting', 'todo'],
+  ['todo'],
   ['running'],
+  ['waiting'],
   ['needs-me'],
   ['done'],
 ];
@@ -37,14 +65,25 @@ interface PendingStart {
   readonly prompt: OpenedPrompt;
 }
 
+function BoardAlert(props: { readonly title?: string; readonly children: ReactNode }): ReactNode {
+  return (
+    <div className="rumo-board-notice rumo-board-alert" role="alert">
+      <Warning size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+      <div>
+        {props.title === undefined ? null : <strong>{props.title}</strong>} {props.children}
+      </div>
+    </div>
+  );
+}
+
 export function CliBanner(props: { readonly data: BoardData }): ReactNode {
   const names = props.data.machines.filter((machine) => machine.incompatible).map((m) => m.name);
   if (names.length === 0) return null;
   return (
-    <Alert role="alert" color="yellow" variant="light" title="CLI no longer accepted">
+    <BoardAlert title="CLI no longer accepted">
       The CLI on {names.join(', ')} is no longer accepted by this server. Update it on{' '}
       {names.length === 1 ? 'that machine' : 'those machines'} so it can take tasks again.
-    </Alert>
+    </BoardAlert>
   );
 }
 
@@ -57,7 +96,13 @@ export function Board(props: {
   const actions = useBoardActions();
   const promptOf = usePromptOf();
   const now = useNow();
+  const tier = useLayoutTier();
+  const [dragging, setDragging] = useState(false);
+  const [doneOpen, setDoneOpen] = useState(false);
   const [pending, setPending] = useState<PendingStart | null>(null);
+  const columns = useColumnStates();
+  const slices = useSliceOpen(dragging);
+  const tracksRef = useRef<HTMLDivElement>(null);
   const several = props.showServers === true || sources.length > 1;
   const cards = useMemo(() => sources.flatMap((source) => source.cards ?? []), [sources]);
   const groups = useMemo(() => groupByStatus(cards), [cards]);
@@ -88,6 +133,16 @@ export function Board(props: {
       return null;
     },
     [sourceOf],
+  );
+
+  const offlineFor = useCallback(
+    (card: BoardCard): OfflineMachine | null => {
+      const source = sourceOf(card);
+      return source === undefined
+        ? null
+        : offlineMachine(card.task, source.machines, source.onlineWithinSeconds, now);
+    },
+    [sourceOf, now],
   );
 
   const onDrop = useCallback(
@@ -161,58 +216,169 @@ export function Board(props: {
     await actions.move(source, { ...move, startInput });
   };
 
-  const columns = LAYOUT.map((stack) =>
-    stack.filter((status) => only === undefined || only.includes(status)),
-  ).filter((stack) => stack.length > 0);
+  const loading = sources.every((source) => source.cards === undefined);
+  const settled = sources.every((source) => source.cards !== undefined);
+  const columnFor = (status: TaskStatus, extra: Partial<ColumnViewProps> = {}): ReactNode => (
+    <ColumnView
+      key={status}
+      status={status}
+      cards={groups[status]}
+      now={now}
+      loading={loading}
+      projectNameFor={projectNameFor}
+      serverNameFor={serverNameFor}
+      usageHoldFor={usageHoldFor}
+      offlineFor={offlineFor}
+      onEdit={onEdit}
+      {...(status === 'needs-me'
+        ? { mergedCount: merged.length, onMoveMerged: () => void moveMerged() }
+        : {})}
+      {...extra}
+    />
+  );
+
+  const emptyBoard = only === undefined && settled && cards.length === 0;
+  const filter = sources.find((source) => source.projectFilter !== null)?.projectFilter ?? null;
+  const hiddenByFilter = sources.reduce(
+    (sum, source) => sum + (source.projectFilter?.hidden ?? 0),
+    0,
+  );
+  const workerless = sources.some((source) => source.workerless);
+
+  const desktop = tier === 'desktop';
+  const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
+  const keyOf = (track: readonly TaskStatus[]): WidthKey | null => {
+    const first = track[0];
+    return desktop && first !== undefined ? widthKeyOf(first) : null;
+  };
+  const widthOf = (track: readonly TaskStatus[]): ColumnState => {
+    const key = keyOf(track);
+    return key === null ? 'full' : columns.states[key];
+  };
+  useSliceShift(tracksRef, [tier, emptyBoard, ...tracks.map(widthOf)].join(','));
+
+  const controlFor = (status: TaskStatus, key: WidthKey | null): ReactNode =>
+    key === null || status === 'waiting' ? undefined : (
+      <ColumnWidthMenu
+        column={key}
+        current={columns.states[key]}
+        onChange={(next) => columns.set(key, next)}
+        onOpenChange={(open) => slices.hold(key, open)}
+      />
+    );
+
+  const body = ((): ReactNode => {
+    if (only !== undefined) {
+      const statuses = ONLY_LAYOUT.flat().filter((status) => only.includes(status));
+      return (
+        <div className="rumo-board-plain" tabIndex={0}>
+          {statuses.map((status) => (
+            <div key={status} className="rumo-board-track">
+              {columnFor(status, { plain: true })}
+            </div>
+          ))}
+        </div>
+      );
+    }
+    if (tier === 'phone') {
+      return (
+        <div className="rumo-board-sections">
+          {withoutIdleWaiting([PHONE_SECTIONS], groups)[0]?.map((status) =>
+            columnFor(
+              status,
+              status === 'done'
+                ? {
+                    layout: 'section',
+                    collapsed: !doneOpen,
+                    onToggle: () => setDoneOpen(!doneOpen),
+                  }
+                : { layout: 'section' },
+            ),
+          )}
+        </div>
+      );
+    }
+    return (
+      <Box
+        ref={tracksRef}
+        className="rumo-board-tracks"
+        data-tier={tier}
+        style={
+          desktop ? { '--board-columns': trackSizes(tracks.map(widthOf)).join(' ') } : undefined
+        }
+        {...(tier === 'tablet' ? { tabIndex: 0, role: 'region', 'aria-label': 'Board' } : {})}
+      >
+        {tracks.map((track) => {
+          const key = keyOf(track);
+          const width = widthOf(track);
+          const first = track[0];
+          return (
+            <div
+              key={track.join('+')}
+              className="rumo-board-track"
+              data-paired={track.length > 1 ? 'true' : undefined}
+              data-width={desktop ? width : undefined}
+              data-width-key={key ?? undefined}
+              data-open={
+                key !== null && width === 'slice' && slices.isOpen(key) ? 'true' : undefined
+              }
+              onClickCapture={
+                key !== null && width === 'slice' ? (event) => slices.tap(key, event) : undefined
+              }
+            >
+              {width === 'rail' && key !== null && first !== undefined ? (
+                <ColumnRail
+                  status={first}
+                  count={groups[first].length}
+                  waiting={groups.waiting.length}
+                  onRestore={() => columns.restore(key)}
+                />
+              ) : (
+                track.map((status) => columnFor(status, { control: controlFor(status, key) }))
+              )}
+            </div>
+          );
+        })}
+      </Box>
+    );
+  })();
 
   return (
     <Stack gap="sm">
       {sources.some((source) => source.refreshFailed) ? (
-        <Alert role="alert" color="orange" variant="light">
-          {REFRESH_WARNING}
-        </Alert>
+        <BoardAlert>{REFRESH_WARNING}</BoardAlert>
       ) : null}
       {sources.map((source) => (
         <CliBanner key={source.serverId} data={source} />
       ))}
-      {sources.every((source) => source.cards === undefined && !source.refreshFailed) ? (
-        <Text c="dimmed" size="sm">
-          Loading the board…
-        </Text>
-      ) : null}
-      <BoardDnd onDrop={(id, target) => void onDrop(id, target)}>
-        <Box
-          tabIndex={0}
-          style={{
-            display: 'grid',
-            gridAutoFlow: 'column',
-            gridAutoColumns: 'minmax(240px, 1fr)',
-            gap: 'var(--mantine-spacing-sm)',
-            overflowX: 'auto',
-            alignItems: 'start',
+      {emptyBoard ? (
+        filter !== null && hiddenByFilter > 0 ? (
+          <BoardFilteredEmpty projectName={filter.name} hidden={hiddenByFilter} />
+        ) : (
+          <BoardEmpty workerless={workerless} />
+        )
+      ) : (
+        <BoardDnd
+          onDrop={(id, target) => void onDrop(id, target)}
+          onDragging={setDragging}
+          overlay={(id) => {
+            const card = cards.find((candidate) => cardUid(candidate) === id);
+            return card === undefined ? null : (
+              <CardFace
+                card={card}
+                now={now}
+                projectName={projectNameFor(card)}
+                serverName={serverNameFor(card)}
+                usageHoldUntil={usageHoldFor(card)}
+                offline={offlineFor(card)}
+                lifted
+              />
+            );
           }}
         >
-          {columns.map((stack) => (
-            <Stack key={stack.join('+')} gap="sm">
-              {stack.map((status) => (
-                <ColumnView
-                  key={status}
-                  status={status}
-                  cards={groups[status]}
-                  now={now}
-                  projectNameFor={projectNameFor}
-                  serverNameFor={serverNameFor}
-                  usageHoldFor={usageHoldFor}
-                  onEdit={onEdit}
-                  {...(status === 'needs-me'
-                    ? { mergedCount: merged.length, onMoveMerged: () => void moveMerged() }
-                    : {})}
-                />
-              ))}
-            </Stack>
-          ))}
-        </Box>
-      </BoardDnd>
+          <div className="rumo-board">{body}</div>
+        </BoardDnd>
+      )}
       <ProposalStartDialog
         proposal={
           pending === null

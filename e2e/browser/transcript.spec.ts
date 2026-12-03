@@ -79,7 +79,7 @@ test.describe('transcript drawer and context bar', () => {
     const task = await newTask(w, {
       prompt: 'seeded transcript runs',
       title: 'Transcript thinking',
-      status: 'backlog',
+      status: 'needs-me',
     });
     await seedTranscriptRun(w, task, 'seed-run-first-0001', [
       { kind: 'text', data: { type: 'text', text: 'First run answer' } },

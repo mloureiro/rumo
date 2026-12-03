@@ -86,7 +86,7 @@
 }
 
 .rumo-project-item[data-current] {
-  background: var(--rumo-accent-subtle);
+  background: var(--rumo-accent-subtle-raised);
   color: var(--rumo-accent-text);
   font-weight: 700;
 }

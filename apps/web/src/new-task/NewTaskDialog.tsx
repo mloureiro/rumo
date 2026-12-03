@@ -28,6 +28,7 @@ import {
   resolvePlace,
   restoreForm,
   type NewTaskForm,
+  type NewTaskPreset,
 } from './new-task-model.js';
 import { WhenFields } from './WhenFields.js';
 
@@ -52,9 +53,10 @@ const titled = (value: string): string => value.charAt(0).toUpperCase() + value.
 
 function Fields(props: {
   readonly options: NewTaskOptions;
+  readonly preset: NewTaskPreset | null;
   readonly onCreated: () => void;
 }): ReactNode {
-  const { options, onCreated } = props;
+  const { options, preset, onCreated } = props;
   const [raw, setRaw] = useDraft(DRAFT_NAME);
   const lastDirectory = useLastDirectoryStore();
   const recentIcons = useRecentIcons();
@@ -82,6 +84,12 @@ function Fields(props: {
   }).staleRemembered;
   const problems = formProblems(form);
   const canCreate = form.prompt.trim() !== '' && Object.keys(problems).length === 0 && !submitting;
+
+  useEffect(() => {
+    if (preset === null) return;
+    const merged = { ...restoreForm(raw), ...preset };
+    setRaw(isBlankForm(merged) ? '' : JSON.stringify(merged));
+  }, [preset]);
 
   useEffect(() => {
     if (listsKnown && staleRemembered) lastDirectory?.clear();
@@ -263,13 +271,19 @@ function Fields(props: {
   );
 }
 
-function Body(props: { readonly onClose: () => void }): ReactNode {
+function Body(props: {
+  readonly preset: NewTaskPreset | null;
+  readonly onClose: () => void;
+}): ReactNode {
   const options = useNewTaskOptions();
-  return options === null ? null : <Fields options={options} onCreated={props.onClose} />;
+  return options === null ? null : (
+    <Fields options={options} preset={props.preset} onCreated={props.onClose} />
+  );
 }
 
 export function NewTaskDialog(props: {
   readonly opened: boolean;
+  readonly preset: NewTaskPreset | null;
   readonly onClose: () => void;
 }): ReactNode {
   const phone = usePhone();
@@ -291,7 +305,7 @@ export function NewTaskDialog(props: {
       closeOnClickOutside={false}
       styles={{ inner: { pointerEvents: 'none' }, content: { pointerEvents: 'auto' } }}
     >
-      <Body onClose={props.onClose} />
+      <Body preset={props.preset} onClose={props.onClose} />
     </Modal>
   );
 }

@@ -11,4 +11,4 @@ export async function chooseAccountItem(page: Page, name: RegExp): Promise<void>
 }
 
 export const unlockedShell = (page: Page): Locator =>
-  page.getByRole('button', { name: /^new task$/i });
+  page.getByRole('button', { name: /^new task$/i }).first();

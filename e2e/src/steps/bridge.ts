@@ -119,7 +119,7 @@ export async function accountOnLoginBoard(board: LoginBoard, passphrase: string)
     user,
     passphrase,
     seedTask: (title, prompt) =>
-      createTask({ url: board.url }, user, key, { title, prompt, status: 'backlog' }),
+      createTask({ url: board.url }, user, key, { title, prompt, status: 'todo' }),
   };
 }
 

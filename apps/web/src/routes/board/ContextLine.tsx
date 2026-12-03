@@ -14,10 +14,10 @@ export function ContextLine(props: { readonly usage: ContextUsage }): ReactNode 
       aria-valuenow={usage.percent}
       aria-valuetext={`${usage.percent}% of ${tokensText(usage.window)} tokens`}
       h={3}
-      bg="var(--mantine-color-default-border)"
+      bg="var(--rumo-border-subtle)"
       style={{ borderRadius: 2, overflow: 'hidden' }}
     >
-      <Box h="100%" w={`${usage.percent}%`} bg="var(--mantine-color-blue-6)" />
+      <Box h="100%" w={`${usage.percent}%`} bg="var(--rumo-status-running)" />
     </Box>
   );
 }

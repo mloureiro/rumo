@@ -1,142 +1,121 @@
-import { inText, parseTime } from './format.js';
+import type { Priority, PrState } from '@rumo/contract';
+
+import { PRIORITY_LOOKS } from '../../components/badge-maps.js';
+import { agoText, inText, parseTime } from './format.js';
 import type { BoardCard } from './card-model.js';
 
-export type BadgeKind =
-  | 'priority'
+export type TagKind =
+  | 'label'
   | 'question'
   | 'auto-done'
   | 'proposed'
-  | 'delay'
   | 'watches'
-  | 'wake'
   | 'usage-hold'
   | 'slot'
   | 'repeat'
   | 'pause'
   | 'lane'
-  | 'borrowed'
-  | 'label';
+  | 'borrowed';
 
-export interface BadgeSpec {
-  readonly kind: BadgeKind;
+export interface TagSpec {
+  readonly kind: TagKind;
   readonly label: string;
-  readonly color: string;
   readonly title?: string;
 }
 
-export interface BadgeContext {
+export interface TagContext {
   readonly now: number;
   readonly usageHoldUntil: number | null;
 }
 
-const PRIORITY_COLORS = { urgent: 'red', high: 'orange', low: 'gray' } as const;
-const capitalise = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+export const priorityShown = (card: BoardCard): Priority | null =>
+  PRIORITY_LOOKS[card.task.priority] === undefined ? null : card.task.priority;
 
-export function badgesOf(card: BoardCard, context: BadgeContext): BadgeSpec[] {
+export function tagsOf(card: BoardCard, context: TagContext): TagSpec[] {
   const { task } = card;
   const { now } = context;
-  const badges: BadgeSpec[] = [];
-  if (task.priority !== 'normal') {
-    badges.push({
-      kind: 'priority',
-      label: capitalise(task.priority),
-      color: PRIORITY_COLORS[task.priority],
-    });
-  }
-  if (task.openQuestion) badges.push({ kind: 'question', label: 'Question', color: 'orange' });
+  const tags: TagSpec[] = card.labels.map((label) => ({ kind: 'label', label }));
+  if (task.openQuestion) tags.push({ kind: 'question', label: 'Question' });
   if (task.autoDone) {
-    badges.push({
+    tags.push({
       kind: 'auto-done',
       label: 'Auto-done',
-      color: 'green',
       title: 'Its agent may move it to Done when it judges every acceptance criterion met',
     });
   }
-  if (task.proposed) badges.push({ kind: 'proposed', label: 'Proposed', color: 'grape' });
-
-  const startsAt = parseTime(task.notBefore);
-  const startsIn = startsAt === null ? null : inText(startsAt, now);
-  if (task.status === 'todo' && startsIn !== null) {
-    badges.push({ kind: 'delay', label: `Starts ${startsIn}`, color: 'teal' });
-  }
-
+  if (task.proposed) tags.push({ kind: 'proposed', label: 'Proposed' });
   if (card.watches > 0) {
-    badges.push({
+    tags.push({
       kind: 'watches',
       label: card.watches === 1 ? '1 watch' : `${card.watches} watches`,
-      color: 'cyan',
     });
-  }
-
-  const wakesAt = parseTime(task.wakeAt);
-  const wakesIn = wakesAt === null ? null : inText(wakesAt, now);
-  if (task.status === 'waiting' && wakesIn !== null) {
-    badges.push({
-      kind: 'wake',
-      label: task.waitCheck ? `Checks, wakes ${wakesIn}` : `Wakes ${wakesIn}`,
-      color: 'cyan',
-    });
-  } else if (task.status === 'todo' && task.woken) {
-    badges.push({ kind: 'wake', label: 'Woken', color: 'cyan' });
   }
 
   const holdEnds = context.usageHoldUntil === null ? null : inText(context.usageHoldUntil, now);
   if (task.status === 'todo' && holdEnds !== null) {
-    badges.push({ kind: 'usage-hold', label: `Usage hold, ends ${holdEnds}`, color: 'yellow' });
+    tags.push({ kind: 'usage-hold', label: `Usage hold, ends ${holdEnds}` });
   }
-
   if (task.status === 'todo' && task.held === true) {
-    badges.push({
+    tags.push({
       kind: 'slot',
       label: 'Waits for a slot',
-      color: 'yellow',
       title: 'Its schedule runs at its limit of cards at once',
     });
   }
-  if (task.scheduleId !== null) badges.push({ kind: 'repeat', label: 'Repeat', color: 'cyan' });
-  if (task.status === 'todo' && task.paused) {
-    badges.push({ kind: 'pause', label: 'Paused', color: 'yellow' });
-  }
-
-  if (task.status === 'running' && task.machine !== null) {
-    badges.push({
-      kind: 'lane',
-      label: task.lane === null ? task.machine : `${task.machine} · ${task.lane}`,
-      color: 'blue',
-    });
-  } else if ((task.status === 'todo' || task.status === 'backlog') && task.requestedLane !== null) {
-    badges.push({ kind: 'lane', label: task.requestedLane, color: 'teal' });
+  if (task.scheduleId !== null) tags.push({ kind: 'repeat', label: 'Repeat' });
+  if (task.status === 'todo' && task.paused) tags.push({ kind: 'pause', label: 'Paused' });
+  if ((task.status === 'todo' || task.status === 'backlog') && task.requestedLane !== null) {
+    tags.push({ kind: 'lane', label: task.requestedLane });
   }
   if (task.status === 'running' && task.borrowed) {
-    badges.push({
-      kind: 'borrowed',
-      label: 'Borrowed',
-      color: 'grape',
-      title: "Running in another lane's slot",
-    });
+    tags.push({ kind: 'borrowed', label: 'Borrowed', title: "Running in another lane's slot" });
   }
-
-  for (const label of card.labels) badges.push({ kind: 'label', label, color: 'indigo' });
-  return badges;
+  return tags;
 }
 
-export interface PrSummary {
-  readonly state: 'open' | 'merged' | 'closed';
-  readonly count: number;
+export function timeOf(card: BoardCard, now: number): string | null {
+  const { task } = card;
+  switch (task.status) {
+    case 'running': {
+      if (task.stopRequested === true) return 'Stopping';
+      const activeAt = parseTime(task.lastActiveAt);
+      return activeAt === null ? 'No activity yet' : `active ${agoText(activeAt, now)}`;
+    }
+    case 'todo': {
+      const startsAt = parseTime(task.notBefore);
+      const startsIn = startsAt === null ? null : inText(startsAt, now);
+      if (startsIn !== null) return `starts ${startsIn}`;
+      return task.woken ? 'Woken' : 'queued';
+    }
+    case 'waiting': {
+      const wakesAt = parseTime(task.wakeAt);
+      const wakesIn = wakesAt === null ? null : inText(wakesAt, now);
+      if (wakesIn !== null) return task.waitCheck ? `checks, wakes ${wakesIn}` : `wakes ${wakesIn}`;
+      return ageOf(card, now);
+    }
+    default:
+      return ageOf(card, now);
+  }
 }
 
-export function prSummaries(card: BoardCard): PrSummary[] {
+function ageOf(card: BoardCard, now: number): string | null {
+  const at = parseTime(card.task.lastNote?.createdAt ?? card.task.lastActiveAt);
+  return at === null ? null : agoText(at, now);
+}
+
+export const MAX_PR_ICONS = 3;
+
+export interface PrIcons {
+  readonly shown: readonly PrState[];
+  readonly more: number;
+}
+
+export function prStatesOf(card: BoardCard): PrIcons {
   const { task } = card;
   const states = task.prs.flatMap((pr) => (pr.state === null ? [] : [pr.state]));
   if (states.length === 0 && task.promptPrState !== null) states.push(task.promptPrState);
-  return (['open', 'merged', 'closed'] as const).flatMap((state) => {
-    const count = states.filter((candidate) => candidate === state).length;
-    return count === 0 ? [] : [{ state, count }];
-  });
+  return { shown: states.slice(0, MAX_PR_ICONS), more: Math.max(0, states.length - MAX_PR_ICONS) };
 }
-
-export const prText = (summary: PrSummary): string =>
-  `${summary.count > 1 ? `${summary.count} ` : ''}PR ${summary.state}`;
 
 export const isMergedOnly = (card: BoardCard): boolean =>
   card.task.prs.length > 0 && card.task.prs.every((pr) => pr.state === 'merged');

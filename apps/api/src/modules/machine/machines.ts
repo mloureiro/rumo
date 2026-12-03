@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto';
 
-import { TOKEN_PREFIXES, MAX_FEED_REQUEST_ACKS, type FeedAction } from '@rumo/contract';
+import {
+  DISPATCH_TICK,
+  MAX_FEED_REQUEST_ACKS,
+  TOKEN_PREFIXES,
+  type FeedAction,
+} from '@rumo/contract';
 import { tokenHash } from '@rumo/sealing';
 import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
@@ -13,6 +18,7 @@ import { hasLegacyDirs } from '../machine-directories/index.js';
 export type MachineDocument = 'catalog' | 'usage' | 'feeds';
 
 const SIGHTING_INTERVAL_SECONDS = 30;
+export const ONLINE_WINDOW_SECONDS = 2 * DISPATCH_TICK.everySeconds + SIGHTING_INTERVAL_SECONDS;
 
 const clearedDocuments = {
   catalog: null,

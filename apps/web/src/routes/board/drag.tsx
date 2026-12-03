@@ -1,5 +1,6 @@
 import {
   DndContext,
+  DragOverlay,
   PointerSensor,
   pointerWithin,
   useDraggable,
@@ -10,7 +11,8 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import type { TaskStatus } from '@rumo/contract';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { DropTarget } from './columns.js';
 
@@ -26,15 +28,22 @@ const SELECTION_RELEASED_MS = 100;
 export const selectionReleased = (): Promise<void> =>
   new Promise((done) => setTimeout(done, SELECTION_RELEASED_MS));
 
+let releaseSwallow: (() => void) | null = null;
+
 function swallowNextClick(): void {
+  releaseSwallow?.();
   const swallow = (event: MouseEvent): void => {
     if (!(event.target instanceof Element) || event.target.closest('article') === null) return;
     event.preventDefault();
     event.stopPropagation();
   };
-  const target = window;
-  target.addEventListener('click', swallow, true);
-  setTimeout(() => target.removeEventListener('click', swallow, true), CLICK_AFTER_DROP_MS);
+  window.addEventListener('click', swallow, true);
+  const timer = setTimeout(() => releaseSwallow?.(), CLICK_AFTER_DROP_MS);
+  releaseSwallow = () => {
+    clearTimeout(timer);
+    window.removeEventListener('click', swallow, true);
+    releaseSwallow = null;
+  };
 }
 
 class PointerTypeSensor extends PointerSensor {
@@ -56,8 +65,24 @@ const collide: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
   const typeOf = (hit: (typeof hits)[number]): unknown =>
     hit.data?.droppableContainer.data.current?.type;
+  const stack =
+    args.pointerCoordinates !== null && 'elementsFromPoint' in document
+      ? document
+          .elementsFromPoint(args.pointerCoordinates.x, args.pointerCoordinates.y)
+          .filter((element) => element.closest('[data-lifted]') === null)
+      : [];
+  const depth = (hit: (typeof hits)[number]): number => {
+    const node = hit.data?.droppableContainer.node.current;
+    const found =
+      node === null || node === undefined ? -1 : stack.findIndex((e) => node.contains(e));
+    return found < 0 ? stack.length : found;
+  };
+  const rank = (hit: (typeof hits)[number]): number =>
+    depth(hit) * 2 + (typeOf(hit) === 'card' ? 0 : 1);
   const cards = hits.filter((hit) => typeOf(hit) === 'card' && hit.id !== args.active.id);
-  return cards.length > 0 ? cards : hits.filter((hit) => typeOf(hit) === 'column');
+  const columns = hits.filter((hit) => typeOf(hit) === 'column');
+  if (stack.length > 0) return [...cards, ...columns].sort((a, b) => rank(a) - rank(b));
+  return cards.length > 0 ? cards : columns;
 };
 
 const pointerY = (event: DragEndEvent): number | null => {
@@ -69,9 +94,12 @@ const pointerY = (event: DragEndEvent): number | null => {
 
 export function BoardDnd(props: {
   readonly onDrop: (activeId: string, target: DropTarget) => void;
+  readonly onDragging?: (active: boolean) => void;
+  readonly overlay: (activeId: string) => ReactNode;
   readonly children: ReactNode;
 }): ReactNode {
   const dragging = useRef(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerTypeSensor));
 
   useEffect(() => {
@@ -79,11 +107,16 @@ export function BoardDnd(props: {
       if (dragging.current && event.cancelable) event.preventDefault();
     };
     window.addEventListener('touchmove', hold, { passive: false });
-    return () => window.removeEventListener('touchmove', hold);
+    return () => {
+      window.removeEventListener('touchmove', hold);
+      releaseSwallow?.();
+    };
   }, []);
 
   const onDragEnd = (event: DragEndEvent): void => {
     dragging.current = false;
+    setActiveId(null);
+    props.onDragging?.(false);
     swallowNextClick();
     const { active, over } = event;
     const data = over?.data.current as
@@ -107,17 +140,28 @@ export function BoardDnd(props: {
   return (
     <DndContext
       sensors={sensors}
+      autoScroll={{ threshold: { x: 0, y: 0.2 } }}
       collisionDetection={collide}
-      onDragStart={() => {
+      onDragStart={(event) => {
         dragging.current = true;
+        setActiveId(String(event.active.id));
+        props.onDragging?.(true);
       }}
       onDragEnd={onDragEnd}
       onDragCancel={() => {
         dragging.current = false;
+        setActiveId(null);
+        props.onDragging?.(false);
         swallowNextClick();
       }}
     >
       {props.children}
+      {createPortal(
+        <DragOverlay dropAnimation={null}>
+          {activeId === null ? null : props.overlay(activeId)}
+        </DragOverlay>,
+        document.body,
+      )}
     </DndContext>
   );
 }
@@ -131,13 +175,6 @@ export function useCardDrag(
   const drag = useDraggable({ id, disabled: !draggable });
   const drop = useDroppable({ id, disabled: !droppable, data: { type: 'card', status, id } });
   const style: CSSProperties = {
-    transform:
-      drag.transform === null
-        ? undefined
-        : `translate3d(${drag.transform.x}px, ${drag.transform.y}px, 0)`,
-    zIndex: drag.isDragging ? 20 : undefined,
-    position: drag.isDragging ? 'relative' : undefined,
-    opacity: drag.isDragging ? 0.85 : undefined,
     userSelect: draggable ? 'none' : undefined,
     WebkitTouchCallout: draggable ? 'none' : undefined,
   };

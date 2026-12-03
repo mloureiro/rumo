@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bindClientKey } from '../src/auth/index.js';
 import { systemClock } from '../src/clock.js';
 import * as schema from '../src/db/schema/index.js';
+import { ONLINE_WINDOW_SECONDS } from '../src/modules/machine/machines.js';
 import {
   OWNER,
   blind,
@@ -260,6 +261,14 @@ describe('machine tokens', () => {
     expect((await call(board, 'machine.version', {}, { token: reply.body.token })).status).toBe(
       200,
     );
+  });
+
+  it('[api-127] the machine list states how recent a sighting counts as online only when asked', async () => {
+    const plain = await call(board, 'client.machines.list', {});
+    expect(plain.status).toBe(200);
+    expect(plain.body).not.toHaveProperty('onlineWithinSeconds');
+    const listed = await call(board, 'client.machines.list', { withPresence: 'true' } as never);
+    expect(listed.body.onlineWithinSeconds).toBe(ONLINE_WINDOW_SECONDS);
   });
 
   it('[api-083] re-issuing clears that machine’s documents, grant and old token and leaves the others', async () => {

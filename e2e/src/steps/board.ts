@@ -41,14 +41,30 @@ export const BOARD_NAMES = {
   context: /context/i,
 } as const;
 
-export const COLUMN_NAMES: Record<TaskStatus, RegExp> = {
-  backlog: /^backlog/i,
+export type BoardStatus = Exclude<TaskStatus, 'backlog'>;
+
+export const COLUMN_NAMES: Record<BoardStatus, RegExp> = {
   todo: /^todo/i,
   running: /^running/i,
   waiting: /^waiting/i,
   'needs-me': /^needs me/i,
   done: /^done/i,
 };
+
+const EMPTY_BOARD_HEADING = /^no tasks yet/i;
+const BACKLOG_LINK_NAME = /^backlog/i;
+const BACKLOG_COLUMN_NAME = /^backlog/i;
+
+export type RailStatus = Exclude<BoardStatus, 'waiting'>;
+
+const RAIL_NAMES: Record<RailStatus, RegExp> = {
+  todo: /^show the todo column/i,
+  running: /^show (running|the running column)/i,
+  'needs-me': /^show the needs me column/i,
+  done: /^show the done column/i,
+};
+
+export type WidthKey = 'todo' | 'running' | 'needsMe' | 'done';
 
 export interface Account {
   readonly user: BoardUser;
@@ -93,34 +109,88 @@ export async function unlockIfAsked(page: Page, passphrase: string): Promise<voi
 export async function openBoard(page: Page, account: Account): Promise<void> {
   await page.goto(account.url);
   await unlockIfAsked(page, account.key.passphrase);
-  await expect(column(page, 'backlog')).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  await expect(boardBody(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+}
+
+function boardBody(page: Page): Locator {
+  return column(page, 'todo')
+    .or(rail(page, 'todo'))
+    .or(page.getByRole('heading', { name: EMPTY_BOARD_HEADING }));
 }
 
 export async function reopenBoard(page: Page, account: Account): Promise<void> {
   await page.reload();
   await unlockIfAsked(page, account.key.passphrase);
-  if (!(await column(page, 'backlog').isVisible())) await boardLink(page).click();
-  await expect(column(page, 'backlog')).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  if (!(await column(page, 'todo').or(rail(page, 'todo')).isVisible()))
+    await boardLink(page).click();
+  await expect(column(page, 'todo').or(rail(page, 'todo'))).toBeVisible({ timeout: UI_TIMEOUT_MS });
 }
 
-export function column(page: Page, status: TaskStatus): Locator {
+export function backlogLink(page: Page): Locator {
+  return page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: BACKLOG_LINK_NAME });
+}
+
+export function backlogColumn(page: Page): Locator {
+  return page.getByRole('region', { name: BACKLOG_COLUMN_NAME });
+}
+
+export function backlogCard(page: Page, title: string): Locator {
+  return backlogColumn(page).getByRole('article').filter({ hasText: title }).first();
+}
+
+export async function openBacklog(page: Page, account: Account): Promise<void> {
+  await page.goto(account.url);
+  await unlockIfAsked(page, account.key.passphrase);
+  await backlogLink(page).click();
+  await expect(backlogColumn(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+}
+
+export async function reopenBacklog(page: Page, account: Account): Promise<void> {
+  await page.reload();
+  await unlockIfAsked(page, account.key.passphrase);
+  await expect(backlogColumn(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+}
+
+export async function openTaskPage(page: Page, account: Account, id: string): Promise<void> {
+  await page.goto(`${account.url}/tasks/${id}`);
+  await unlockIfAsked(page, account.key.passphrase);
+}
+
+export function column(page: Page, status: BoardStatus): Locator {
   return page.getByRole('region', { name: COLUMN_NAMES[status] });
+}
+
+export function rail(page: Page, status: RailStatus): Locator {
+  return page.getByRole('button', { name: RAIL_NAMES[status] });
+}
+
+export function sliceTrack(page: Page, key: WidthKey): Locator {
+  return page.locator(`[data-width-key="${key}"]`);
 }
 
 export function card(page: Page, title: string): Locator {
   return page.getByRole('article').filter({ hasText: title }).first();
 }
 
-export function cardIn(page: Page, status: TaskStatus, title: string): Locator {
+export function cardIn(page: Page, status: BoardStatus, title: string): Locator {
   return column(page, status).getByRole('article').filter({ hasText: title }).first();
 }
 
 export async function orderIn(
   page: Page,
-  status: TaskStatus,
+  status: BoardStatus,
   titles: readonly string[],
 ): Promise<string[]> {
-  const texts = await column(page, status).getByRole('article').allTextContents();
+  return orderOf(await column(page, status).getByRole('article').allTextContents(), titles);
+}
+
+export async function backlogOrder(page: Page, titles: readonly string[]): Promise<string[]> {
+  return orderOf(await backlogColumn(page).getByRole('article').allTextContents(), titles);
+}
+
+function orderOf(texts: readonly string[], titles: readonly string[]): string[] {
   return titles
     .map((title) => ({ title, at: texts.findIndex((text) => text.includes(title)) }))
     .filter((entry) => entry.at >= 0)
