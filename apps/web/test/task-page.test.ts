@@ -115,6 +115,40 @@ describe('header and breadcrumb', () => {
   });
 });
 
+describe('seen state of a proposal', () => {
+  const seed = (overrides: Record<string, unknown>) =>
+    world.seed({ id: ID, title: 'Proposed work', status: 'backlog', overrides });
+
+  it('[web-110] opening a proposal marks it seen once', async () => {
+    world.features.push('proposal-seen');
+    await seed({ proposed: true, createdBy: 'agent' });
+    openTask();
+
+    await screen.findByRole('heading', { name: 'Proposed work' });
+
+    await waitFor(() => expect(world.seenCalls).toEqual([[ID]]));
+  });
+
+  it('[web-110] sends nothing when the server has no seen state', async () => {
+    await seed({ proposed: true, createdBy: 'agent' });
+    openTask();
+
+    await screen.findByRole('heading', { name: 'Proposed work' });
+
+    expect(world.seenCalls).toEqual([]);
+  });
+
+  it('[web-110] sends nothing for a task that is not a proposal', async () => {
+    world.features.push('proposal-seen');
+    await seed({});
+    openTask();
+
+    await screen.findByRole('heading', { name: 'Proposed work' });
+
+    expect(world.seenCalls).toEqual([]);
+  });
+});
+
 describe('configuration', () => {
   it('[web-038] shows the settings and changing the priority is sent at once', async () => {
     await world.seed({

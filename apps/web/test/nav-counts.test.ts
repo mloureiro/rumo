@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
-import { BoardWorld, frozenClock } from './board-world.js';
+import { BoardWorld, frozenClock, isoAt, minutes } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
 import { media } from './setup.js';
@@ -66,6 +66,18 @@ describe('navigation counts', () => {
     expect(await screen.findByRole('link', { name: 'Board, 3 need you' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Backlog, 2 new proposals' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Closed' })).toBeInTheDocument();
+  });
+
+  it('[web-110] with the seen state, Backlog counts only the proposals not yet seen', async () => {
+    const world = await worldWithTasks();
+    world.features = ['projects', 'proposal-seen'];
+    const seen = world.tasks.find((task) => task.id === 'p1');
+    if (seen !== undefined) seen.proposalSeenAt = isoAt(-minutes(5));
+    render(world);
+
+    expect(
+      await screen.findByRole('link', { name: 'Backlog, 1 new proposals' }),
+    ).toBeInTheDocument();
   });
 
   it('[web-001] the counts follow the chosen project', async () => {

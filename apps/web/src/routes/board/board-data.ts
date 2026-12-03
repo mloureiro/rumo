@@ -36,6 +36,15 @@ export const LEAN_LIST_FEATURE = 'lean-task-list';
 export const leanList = (features: readonly string[]): { withoutInput?: 'true' } =>
   features.includes(LEAN_LIST_FEATURE) ? { withoutInput: 'true' } : {};
 
+export const PROPOSAL_SEEN_FEATURE = 'proposal-seen';
+
+export const listRequest = (
+  features: readonly string[],
+): { withoutInput?: 'true'; withProposalSeen?: 'true' } => ({
+  ...leanList(features),
+  ...(features.includes(PROPOSAL_SEEN_FEATURE) ? { withProposalSeen: 'true' as const } : {}),
+});
+
 export const MACHINE_PRESENCE_FEATURE = 'machine-presence';
 
 export interface BoardMachine {
@@ -168,7 +177,7 @@ function useTaskListFor(owner: boolean): TaskList {
     queryFn: async (): Promise<BoardCard[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];
-      const answer = await callRoute(client, listClientTasksRoute, leanList(features));
+      const answer = await callRoute(client, listClientTasksRoute, listRequest(features));
       const withContext = features.includes(CONTEXT_FEATURE);
       return Promise.all(
         answer.tasks.map(async (task) => ({
@@ -319,7 +328,7 @@ export interface BoardActions {
   done(source: BoardSource, id: string): Promise<unknown>;
 }
 
-const optimistic = async (
+export const optimistic = async (
   queryClient: QueryClient,
   key: readonly unknown[],
   change: (cards: BoardCard[]) => BoardCard[],

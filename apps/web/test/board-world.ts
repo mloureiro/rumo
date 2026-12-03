@@ -4,6 +4,7 @@ import {
   listClientMachinesRoute,
   listClientProjectsRoute,
   listClientTasksRoute,
+  markProposalsSeenClientTaskRoute,
   moveClientTaskRoute,
   clientEventsRoute,
   type TaskStatus,
@@ -105,6 +106,7 @@ export class BoardWorld extends FakeBoard {
   readonly moves: Record<string, unknown>[] = [];
   readonly configures: Record<string, unknown>[] = [];
   readonly doneIds: string[] = [];
+  readonly seenCalls: string[][] = [];
   readonly listQueries: string[] = [];
   readonly machineQueries: string[] = [];
   private streams: ReadableStreamDefaultController<Uint8Array>[] = [];
@@ -199,13 +201,23 @@ export class BoardWorld extends FakeBoard {
       const lean =
         new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get('withoutInput') ===
         'true';
-      const withoutInput = (task: UiTaskListItem): UiTaskListItem => {
+      const withSeen =
+        new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get(
+          'withProposalSeen',
+        ) === 'true';
+      const shaped = (task: UiTaskListItem): UiTaskListItem => {
         const copy = { ...task };
-        delete copy.input;
+        if (lean) delete copy.input;
+        if (!withSeen) delete copy.proposalSeenAt;
         return copy;
       };
+      const closedOnly =
+        new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get('closed') ===
+        'true';
       return this.listStatus === 200
-        ? json(200, { tasks: lean ? this.tasks.map(withoutInput) : this.tasks })
+        ? json(200, {
+            tasks: this.tasks.filter((task) => task.closed === closedOnly).map(shaped),
+          })
         : json(this.listStatus, { error: { code: 'unavailable', message: 'down' } });
     }
     if (method === 'GET' && path === listClientMachinesRoute.path) {
@@ -235,6 +247,16 @@ export class BoardWorld extends FakeBoard {
       return this.projectsAnswer();
     }
     if (method === 'POST' && path === moveClientTaskRoute.path) return this.move(body ?? {});
+    if (method === 'POST' && path === markProposalsSeenClientTaskRoute.path) {
+      const ids = (body?.ids ?? []) as string[];
+      this.seenCalls.push(ids);
+      for (const task of this.tasks) {
+        if (ids.includes(task.id) && task.proposed && (task.proposalSeenAt ?? null) === null) {
+          task.proposalSeenAt = at(0);
+        }
+      }
+      return json(200, {});
+    }
     if (method === 'POST' && path === configureClientTaskRoute.path) {
       this.configures.push(body ?? {});
       const task = this.tasks.find((candidate) => candidate.id === body?.id);

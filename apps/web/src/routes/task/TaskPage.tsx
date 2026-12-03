@@ -1,8 +1,9 @@
 import { Alert, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
 import { LinkRulesProvider, Markdown, usePageTitle } from '../../components/index.js';
+import { useMarkSeen } from '../backlog/proposal-seen.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { useNow } from '../board/clock.js';
 import { ActionPanel } from './ActionPanel.js';
@@ -39,6 +40,14 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   );
   usePageTitle(view?.title ?? 'Task');
   useNeedsMeAttention(view?.task.status);
+  const markSeen = useMarkSeen();
+  const marked = useRef(false);
+  const proposal = view?.task.proposed === true && view.task.status === 'backlog';
+  useEffect(() => {
+    if (!proposal || marked.current) return;
+    marked.current = true;
+    void markSeen(data, [id]);
+  }, [proposal, markSeen, data, id]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
