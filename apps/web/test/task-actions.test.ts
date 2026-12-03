@@ -669,7 +669,7 @@ describe('actions per status', () => {
     await waitFor(() => expect(world.moves).toEqual([{ id: ID, status: 'todo' }]));
   });
 
-  it('[web-053] a proposal offers Start, which shows the prompt first, and Discard', async () => {
+  it("[web-030] a proposal's task page Start shows the prompt first and starts it with the edited prompt as the user's", async () => {
     await world.seed({
       id: ID,
       title: 'Proposed',
@@ -682,6 +682,8 @@ describe('actions per status', () => {
     const dialog = await screen.findByRole('dialog');
     const prompt = within(dialog).getByRole('textbox', { name: 'Prompt' });
     expect(prompt).toHaveValue('Do the thing');
+    await user.clear(prompt);
+    await user.type(prompt, 'Do it my way');
     await user.click(within(dialog).getByRole('button', { name: 'Move to Todo' }));
 
     await waitFor(() => expect(world.moves).toHaveLength(1));
@@ -693,7 +695,7 @@ describe('actions per status', () => {
         bindings.input({ origin: { task: ID }, creator: 'user' }),
         String(move.startInput),
       ),
-    ).toBe('Do the thing');
+    ).toBe('Do it my way');
   });
 
   it('[web-053] a proposal can be discarded and has no Send & continue', async () => {

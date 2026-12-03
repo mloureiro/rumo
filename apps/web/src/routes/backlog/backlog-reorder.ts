@@ -4,6 +4,7 @@ import {
   useSensors,
   type DragEndEvent,
   type DragOverEvent,
+  type DndContextProps,
   type DragStartEvent,
 } from '@dnd-kit/core';
 import type { Priority } from '@rumo/contract';
@@ -114,10 +115,20 @@ interface KeyDrag {
   readonly state: KeyState;
 }
 
+export interface BacklogReorder {
+  readonly dndProps: Omit<DndContextProps, 'children'>;
+  readonly draggingUid: string | null;
+  readonly pickedUid: string | null;
+  landingOf(uid: string): LandingSide | null;
+  onKeyDown(uid: string): (event: KeyboardEvent<HTMLElement>) => void;
+  onBlur(uid: string): () => void;
+  readonly said: string;
+}
+
 export function useBacklogReorder(
   rows: readonly ReorderRow[],
   onMove: (row: ReorderRow, anchors: Anchors) => void,
-) {
+): BacklogReorder {
   const sensors = useSensors(useSensor(PointerTypeSensor));
   const [pointer, setPointer] = useState<PointerDrag | null>(null);
   const [keys, setKeys] = useState<KeyDrag | null>(null);

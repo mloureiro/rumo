@@ -9,11 +9,13 @@ import type { ServerClient } from '../src/transport/client.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { dragCard } from './board-drag.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
-import { renderApp } from './render.js';
+import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
+import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
 import { media } from './setup.js';
 import { TaskWorld } from './task-world.js';
 
 const SEEN = 'proposal-seen';
+const B_ORIGIN = 'https://b.example';
 
 let world: TaskWorld;
 
@@ -149,6 +151,14 @@ describe('empty states', () => {
     expect(within(backlog).getByText(/^Nothing parked\. Park a task here/)).toBeVisible();
   });
 
+  it('[web-110] shows the order caption only while something is parked', async () => {
+    await proposal('p1', 'Only a proposal');
+    openBacklog();
+    await screen.findByRole('region', { name: 'Backlog 0' });
+
+    expect(screen.queryByText('By priority, then your order')).not.toBeInTheDocument();
+  });
+
   it('[web-110] hides the Proposed section while there are no proposals', async () => {
     await parked('b1', 'Plain task');
     openBacklog();
@@ -279,7 +289,7 @@ describe('Discard', () => {
 describe('focus after a row leaves', () => {
   it('[web-110] moves to the same action of the row that takes its place, else the previous row', async () => {
     await proposal('p1', 'First');
-    await proposal('p2', 'Second');
+    await proposal('p2', 'Second', { proposalSeenAt: isoAt(-minutes(5)) });
     await proposal('p3', 'Third');
     const { user } = openBacklog();
 
@@ -288,7 +298,7 @@ describe('focus after a row leaves', () => {
     );
     await waitFor(() =>
       expect(
-        within(screen.getByRole('listitem', { name: 'Second, not seen' })).getByRole('button', {
+        within(screen.getByRole('listitem', { name: 'Second' })).getByRole('button', {
           name: 'Discard',
         }),
       ).toHaveFocus(),
@@ -297,23 +307,6 @@ describe('focus after a row leaves', () => {
     await user.click(
       within(await rowOf('Third, not seen')).getByRole('button', { name: 'Discard' }),
     );
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole('listitem', { name: 'Second, not seen' })).getByRole('button', {
-          name: 'Discard',
-        }),
-      ).toHaveFocus(),
-    );
-  });
-
-  it("[web-110] after a successful Discard of a seen proposal, focus is on the next proposal's Discard", async () => {
-    const seen = { proposalSeenAt: isoAt(-minutes(5)) };
-    await proposal('p1', 'First', seen);
-    await proposal('p2', 'Second', seen);
-    const { user } = openBacklog();
-
-    await user.click(within(await rowOf('First')).getByRole('button', { name: 'Discard' }));
-
     await waitFor(() =>
       expect(
         within(screen.getByRole('listitem', { name: 'Second' })).getByRole('button', {
@@ -339,18 +332,6 @@ describe('focus after a row leaves', () => {
           name: 'Review…',
         }),
       ).toHaveFocus(),
-    );
-  });
-
-  it('[web-110] after discarding the last seen proposal, focus is on the Backlog heading', async () => {
-    await proposal('p1', 'Only one', { proposalSeenAt: isoAt(-minutes(5)) });
-    await parked('b1', 'Parked');
-    const { user } = openBacklog();
-
-    await user.click(within(await rowOf('Only one')).getByRole('button', { name: 'Discard' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Backlog', level: 2 })).toHaveFocus(),
     );
   });
 
@@ -403,13 +384,11 @@ describe('focus after a row leaves', () => {
   });
 
   it('[web-110] moves to the next section heading when the section empties', async () => {
-    await proposal('p1', 'Only one');
+    await proposal('p1', 'Only one', { proposalSeenAt: isoAt(-minutes(5)) });
     await parked('b1', 'Parked');
     const { user } = openBacklog();
 
-    await user.click(
-      within(await rowOf('Only one, not seen')).getByRole('button', { name: 'Discard' }),
-    );
+    await user.click(within(await rowOf('Only one')).getByRole('button', { name: 'Discard' }));
 
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Backlog', level: 2 })).toHaveFocus(),
@@ -428,14 +407,6 @@ describe('focus after a row leaves', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Proposed by agents', level: 2 })).toHaveFocus(),
     );
-  });
-
-  it('[web-110] shows the order caption only while something is parked', async () => {
-    await proposal('p1', 'Only a proposal');
-    openBacklog();
-    await screen.findByRole('region', { name: 'Backlog 0' });
-
-    expect(screen.queryByText('By priority, then your order')).not.toBeInTheDocument();
   });
 });
 
@@ -647,5 +618,50 @@ describe('reorder', () => {
 
     expect(screen.getByText('Urgent task, position 1 of 4')).toBeInTheDocument();
     expect(world.moves).toHaveLength(0);
+  });
+});
+
+describe('several servers', () => {
+  it('[web-110] opening a proposal of a server that is not the active one opens it there and marks it seen there', async () => {
+    const a = new TaskWorld({ session: 'not-required' });
+    a.features = [SEEN];
+    await a.seed({
+      id: 'ap1',
+      title: 'A proposal',
+      status: 'backlog',
+      overrides: { proposed: true, createdBy: 'agent' },
+    });
+    const b = new TaskWorld({ session: 'not-required' });
+    b.features = [SEEN];
+    await b.seed({
+      id: 'bp1',
+      title: 'B proposal',
+      status: 'backlog',
+      overrides: { proposed: true, createdBy: 'agent' },
+    });
+    const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
+    const added = await registry.add({ name: 'Server B', address: B_ORIGIN });
+    if (!added.ok) throw new Error('the server was not added');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL, init?: RequestInit) =>
+        (new URL(String(input), PAGE_ORIGIN).origin === B_ORIGIN ? b : a).fetch(input, init),
+      ),
+    );
+    const check: ConnectionCheck = async (server, transport) =>
+      (server.id === added.entry.id ? b : a).check(server, transport);
+    const { user } = renderApp({
+      path: '/backlog',
+      registry,
+      check,
+      inspectKeys: alreadyUnlocked,
+      clock: frozenClock,
+    });
+
+    await user.click(await screen.findByRole('link', { name: 'B proposal' }));
+
+    expect(await screen.findByRole('heading', { name: 'B proposal' })).toBeInTheDocument();
+    await waitFor(() => expect(b.seenCalls).toEqual([['bp1']]));
+    expect(a.seenCalls).toEqual([]);
   });
 });

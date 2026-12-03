@@ -1,11 +1,20 @@
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { iconLabel } from '../../components/icon-label.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
+import { useServers } from '../../servers/index.js';
 import { priorityShown } from '../board/badges.js';
 import type { BoardCard } from '../board/card-model.js';
 import { agoText, parseTime, spanText } from '../board/format.js';
+
+export function useOpenOnServer(card: BoardCard): () => void {
+  const { active, select } = useServers();
+  const { serverId } = card;
+  return useCallback(() => {
+    if (serverId !== undefined && serverId !== active?.id) select(serverId);
+  }, [serverId, active?.id, select]);
+}
 
 export function ageOf(card: BoardCard, now: number, ago: boolean): string {
   const at = parseTime(card.task.createdAt);
@@ -21,6 +30,7 @@ export function RowTitle(props: {
 }): ReactNode {
   const { card, unseen, dot, badgeFirst } = props;
   const priority = priorityShown(card);
+  const onOpen = useOpenOnServer(card);
   const badge = priority === null ? null : <PriorityBadge priority={priority} />;
   return (
     <div className="rumo-backlog-title">
@@ -32,7 +42,11 @@ export function RowTitle(props: {
             {card.icon}
           </span>
         )}
-        <Link to={`/tasks/${card.task.id}`} data-unseen={unseen === true ? 'true' : undefined}>
+        <Link
+          to={`/tasks/${card.task.id}`}
+          onClick={onOpen}
+          data-unseen={unseen === true ? 'true' : undefined}
+        >
           {card.title}
         </Link>
       </span>

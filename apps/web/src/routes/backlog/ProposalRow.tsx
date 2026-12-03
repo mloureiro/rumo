@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { Eye, Robot, X } from '../../components/icons.js';
 import type { BoardCard } from '../board/card-model.js';
 import './backlog.css';
-import { RowTitle, ageOf } from './RowTitle.js';
+import { RowTitle, ageOf, useOpenOnServer } from './RowTitle.js';
 
 export interface ProposalOrigin {
   readonly id: string;
@@ -26,6 +26,7 @@ export function ProposalRow(props: {
 }): ReactNode {
   const { card, unseen, phone, now, origin, where, busy, error } = props;
   const age = ageOf(card, now, !phone);
+  const onOpen = useOpenOnServer(card);
   return (
     <li
       className="rumo-backlog-row"
@@ -45,7 +46,7 @@ export function ProposalRow(props: {
             ) : (
               <>
                 <span>Agent of</span>
-                <Link to={`/tasks/${origin.id}`} className="rumo-backlog-parent">
+                <Link to={`/tasks/${origin.id}`} className="rumo-backlog-parent" onClick={onOpen}>
                   {origin.title}
                 </Link>
               </>
