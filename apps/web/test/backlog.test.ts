@@ -306,6 +306,54 @@ describe('focus after a row leaves', () => {
     );
   });
 
+  it("[web-110] after a successful Discard of a seen proposal, focus is on the next proposal's Discard", async () => {
+    const seen = { proposalSeenAt: isoAt(-minutes(5)) };
+    await proposal('p1', 'First', seen);
+    await proposal('p2', 'Second', seen);
+    const { user } = openBacklog();
+
+    await user.click(within(await rowOf('First')).getByRole('button', { name: 'Discard' }));
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('listitem', { name: 'Second' })).getByRole('button', {
+          name: 'Discard',
+        }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("[web-110] after Review… and Move to Todo on a seen proposal, focus is on the next proposal's Review…", async () => {
+    const seen = { proposalSeenAt: isoAt(-minutes(5)) };
+    await proposal('p1', 'First', seen);
+    await proposal('p2', 'Second', seen);
+    const { user } = openBacklog();
+    await user.click(within(await rowOf('First')).getByRole('button', { name: 'Review…' }));
+    const dialog = await screen.findByRole('dialog');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Move to Todo' }));
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('listitem', { name: 'Second' })).getByRole('button', {
+          name: 'Review…',
+        }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it('[web-110] after discarding the last seen proposal, focus is on the Backlog heading', async () => {
+    await proposal('p1', 'Only one', { proposalSeenAt: isoAt(-minutes(5)) });
+    await parked('b1', 'Parked');
+    const { user } = openBacklog();
+
+    await user.click(within(await rowOf('Only one')).getByRole('button', { name: 'Discard' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Backlog', level: 2 })).toHaveFocus(),
+    );
+  });
+
   it("[web-110] keeps focus on the failed row's own action when Discard fails", async () => {
     await proposal('p1', 'First');
     await proposal('p2', 'Second');

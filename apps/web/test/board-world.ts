@@ -39,7 +39,9 @@ export interface SeedTask {
 
 const wireOf = (task: UiTaskListItem) =>
   Object.fromEntries(
-    Object.entries(task).filter(([key]) => key !== 'lastNote' && key !== 'context'),
+    Object.entries(task).filter(
+      ([key]) => key !== 'lastNote' && key !== 'context' && key !== 'proposalSeenAt',
+    ),
   );
 
 const base = (id: string, status: TaskStatus): Omit<UiTaskListItem, 'title' | 'input'> => ({
