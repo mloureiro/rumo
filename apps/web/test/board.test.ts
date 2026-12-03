@@ -156,8 +156,8 @@ describe('columns and counts', () => {
     await screen.findByRole('link', { name: 'To do' });
     expect(
       screen.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
-    ).toEqual(['Todo 1', 'Running 0', 'Waiting 1', 'Needs me 0', 'Done 0']);
-    expect(document.querySelector('.rumo-board-tracks')).toHaveAttribute('tabindex', '0');
+    ).toEqual(['Board', 'Todo 1', 'Running 0', 'Waiting 1', 'Needs me 0', 'Done 0']);
+    expect(screen.getByRole('region', { name: 'Board' })).toHaveAttribute('tabindex', '0');
   });
 
   it('[web-027] each empty column holds one box naming what lands there and Needs me is tinted only with cards', async () => {
@@ -213,6 +213,7 @@ describe('columns and counts', () => {
     await user.selectOptions(within(dialog).getByLabelText('When'), 'Backlog');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'New task in Todo' })).toHaveFocus();
 
     await user.click(screen.getByRole('button', { name: 'New task' }));
     dialog = await screen.findByRole('dialog', { name: 'New task' });

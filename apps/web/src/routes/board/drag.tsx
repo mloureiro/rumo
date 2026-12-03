@@ -109,6 +109,7 @@ export function BoardDnd(props: {
   return (
     <DndContext
       sensors={sensors}
+      autoScroll={{ threshold: { x: 0, y: 0.2 } }}
       collisionDetection={collide}
       onDragStart={() => {
         dragging.current = true;

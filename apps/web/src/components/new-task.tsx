@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -43,8 +44,11 @@ export function NewTaskProvider(props: {
   const { enabled, children } = props;
   const [opened, setOpened] = useState(false);
   const [preset, setPreset] = useState<NewTaskPreset | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const open = useCallback(
     (next?: NewTaskPreset) => {
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPreset(next === undefined ? null : { ...next });
       setOpened(enabled);
     },
@@ -53,6 +57,8 @@ export function NewTaskProvider(props: {
   const close = useCallback(() => {
     setPreset(null);
     setOpened(false);
+    if (opener.current?.isConnected === true) opener.current.focus();
+    opener.current = null;
   }, []);
 
   useEffect(() => {

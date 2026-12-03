@@ -1,4 +1,4 @@
-import { Alert, Box, Stack, Text } from '@mantine/core';
+import { Alert, Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 
@@ -242,7 +242,7 @@ export function Board(props: {
         className="rumo-board-tracks"
         data-tier={tier}
         style={{ '--board-tracks': tracks.length }}
-        {...(tier === 'tablet' ? { tabIndex: 0 } : {})}
+        {...(tier === 'tablet' ? { tabIndex: 0, role: 'region', 'aria-label': 'Board' } : {})}
       >
         {tracks.map((track) => (
           <div
@@ -267,11 +267,6 @@ export function Board(props: {
       {sources.map((source) => (
         <CliBanner key={source.serverId} data={source} />
       ))}
-      {sources.every((source) => source.cards === undefined && !source.refreshFailed) ? (
-        <Text c="dimmed" size="sm">
-          Loading the board…
-        </Text>
-      ) : null}
       {emptyBoard ? (
         filter !== null && hiddenByFilter > 0 ? (
           <BoardFilteredEmpty projectName={filter.name} hidden={hiddenByFilter} />

@@ -79,6 +79,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
       data-variant={status === 'waiting' ? 'waiting' : undefined}
       data-tinted={tinted ? 'true' : undefined}
       data-over={drop.isOver ? 'true' : undefined}
+      data-empty={!loading && cards.length === 0 ? 'true' : undefined}
     >
       {collapsible ? (
         <button
