@@ -1,6 +1,6 @@
 import { Alert, Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { useBoardActions, usePromptOf, type BoardData } from './board-data.js';
@@ -26,10 +26,21 @@ import {
   type DropTarget,
   type MoveRequest,
 } from './columns.js';
+import {
+  trackSize,
+  useColumnStates,
+  widthKeyOf,
+  type ColumnState,
+  type WidthKey,
+} from './column-state.js';
+import { ColumnRail } from './ColumnRail.js';
 import { ColumnView, type ColumnViewProps } from './ColumnView.js';
+import { ColumnWidthMenu } from './ColumnWidthMenu.js';
 import { BoardDnd, selectionReleased } from './drag.js';
 import { isMergedOnly } from './badges.js';
 import { ProposalStartDialog } from './ProposalStartDialog.js';
+import { useSliceOpen } from './slice-open.js';
+import { useSliceShift } from './slice-shift.js';
 
 export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
@@ -74,6 +85,9 @@ export function Board(props: {
   const [dragging, setDragging] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
   const [pending, setPending] = useState<PendingStart | null>(null);
+  const columns = useColumnStates();
+  const slices = useSliceOpen(dragging);
+  const tracksRef = useRef<HTMLDivElement>(null);
   const several = props.showServers === true || sources.length > 1;
   const cards = useMemo(() => sources.flatMap((source) => source.cards ?? []), [sources]);
   const groups = useMemo(() => groupByStatus(cards), [cards]);
@@ -205,6 +219,28 @@ export function Board(props: {
   );
   const workerless = sources.some((source) => source.workerless);
 
+  const desktop = tier === 'desktop';
+  const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
+  const keyOf = (track: readonly TaskStatus[]): WidthKey | null => {
+    const first = track[0];
+    return desktop && first !== undefined ? widthKeyOf(first) : null;
+  };
+  const widthOf = (track: readonly TaskStatus[]): ColumnState => {
+    const key = keyOf(track);
+    return key === null ? 'full' : columns.states[key];
+  };
+  useSliceShift(tracksRef, [tier, emptyBoard, ...tracks.map(widthOf)].join(','));
+
+  const controlFor = (status: TaskStatus, key: WidthKey | null): ReactNode =>
+    key === null || status === 'waiting' ? undefined : (
+      <ColumnWidthMenu
+        column={key}
+        current={columns.states[key]}
+        onChange={(next) => columns.set(key, next)}
+        onOpenChange={(open) => slices.hold(key, open)}
+      />
+    );
+
   const body = ((): ReactNode => {
     if (only !== undefined) {
       const statuses = ONLY_LAYOUT.flat().filter((status) => only.includes(status));
@@ -236,23 +272,49 @@ export function Board(props: {
         </div>
       );
     }
-    const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
     return (
       <Box
+        ref={tracksRef}
         className="rumo-board-tracks"
         data-tier={tier}
-        style={{ '--board-tracks': tracks.length }}
+        style={
+          desktop
+            ? { '--board-columns': tracks.map((t) => trackSize(widthOf(t))).join(' ') }
+            : undefined
+        }
         {...(tier === 'tablet' ? { tabIndex: 0, role: 'region', 'aria-label': 'Board' } : {})}
       >
-        {tracks.map((track) => (
-          <div
-            key={track.join('+')}
-            className="rumo-board-track"
-            data-paired={track.length > 1 ? 'true' : undefined}
-          >
-            {track.map((status) => columnFor(status))}
-          </div>
-        ))}
+        {tracks.map((track) => {
+          const key = keyOf(track);
+          const width = widthOf(track);
+          const first = track[0];
+          return (
+            <div
+              key={track.join('+')}
+              className="rumo-board-track"
+              data-paired={track.length > 1 ? 'true' : undefined}
+              data-width={desktop ? width : undefined}
+              data-width-key={key ?? undefined}
+              data-open={
+                key !== null && width === 'slice' && slices.isOpen(key) ? 'true' : undefined
+              }
+              onClickCapture={
+                key !== null && width === 'slice' ? (event) => slices.tap(key, event) : undefined
+              }
+            >
+              {width === 'rail' && key !== null && first !== undefined ? (
+                <ColumnRail
+                  status={first}
+                  count={groups[first].length}
+                  waiting={groups.waiting.length}
+                  onRestore={() => columns.restore(key)}
+                />
+              ) : (
+                track.map((status) => columnFor(status, { control: controlFor(status, key) }))
+              )}
+            </div>
+          );
+        })}
       </Box>
     );
   })();

@@ -56,8 +56,24 @@ const collide: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
   const typeOf = (hit: (typeof hits)[number]): unknown =>
     hit.data?.droppableContainer.data.current?.type;
+  const stack =
+    args.pointerCoordinates !== null && 'elementsFromPoint' in document
+      ? document
+          .elementsFromPoint(args.pointerCoordinates.x, args.pointerCoordinates.y)
+          .filter((element) => element.closest('[data-lifted]') === null)
+      : [];
+  const depth = (hit: (typeof hits)[number]): number => {
+    const node = hit.data?.droppableContainer.node.current;
+    const found =
+      node === null || node === undefined ? -1 : stack.findIndex((e) => node.contains(e));
+    return found < 0 ? stack.length : found;
+  };
+  const rank = (hit: (typeof hits)[number]): number =>
+    depth(hit) * 2 + (typeOf(hit) === 'card' ? 0 : 1);
   const cards = hits.filter((hit) => typeOf(hit) === 'card' && hit.id !== args.active.id);
-  return cards.length > 0 ? cards : hits.filter((hit) => typeOf(hit) === 'column');
+  const columns = hits.filter((hit) => typeOf(hit) === 'column');
+  if (stack.length > 0) return [...cards, ...columns].sort((a, b) => rank(a) - rank(b));
+  return cards.length > 0 ? cards : columns;
 };
 
 const pointerY = (event: DragEndEvent): number | null => {

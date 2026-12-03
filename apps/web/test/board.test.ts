@@ -463,6 +463,168 @@ describe('live updates', () => {
   });
 });
 
+const trackOf = (column: HTMLElement): HTMLElement => {
+  const track = column.closest<HTMLElement>('[data-width]');
+  if (track === null) throw new Error('column has no track');
+  return track;
+};
+
+const STORED_STATES = 'ab:device:board-columns';
+
+describe('width states', () => {
+  it('[web-027] every column but Waiting has a width control and a fresh device shows Done as a slice', async () => {
+    await world.seed({ id: 'w1', title: 'Waiting on CI', status: 'waiting' });
+    openBoard();
+
+    await findTitle('Waiting on CI');
+    for (const name of [
+      'Todo column width',
+      'Running and Waiting width',
+      'Needs me column width',
+      'Done column width',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole('button', { name: /width$/ })).toHaveLength(4);
+    expect(
+      within(columnNamed(COLUMN.waiting)).queryByRole('button', { name: /width$/ }),
+    ).not.toBeInTheDocument();
+    expect(trackOf(columnNamed(COLUMN.todo))).toHaveAttribute('data-width', 'full');
+    expect(trackOf(columnNamed(COLUMN.done))).toHaveAttribute('data-width', 'slice');
+    expect(localStorage.getItem(STORED_STATES)).toBeNull();
+  });
+
+  it('[web-027] hiding a column leaves a rail that restores the previous state and the choice survives a reload', async () => {
+    await world.seed({ id: 't1', title: 'To do', status: 'todo' });
+    await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
+    const first = openBoard();
+    await findTitle('To do');
+
+    await first.user.click(screen.getByRole('button', { name: 'Done column width' }));
+    expect(
+      await screen.findByRole('menuitemradio', { name: 'Slice, opens on hover' }),
+    ).toBeChecked();
+    expect(await screen.findByText('Remembered on this device.')).toBeInTheDocument();
+    await first.user.click(await screen.findByRole('menuitemradio', { name: 'Hidden' }));
+
+    const rail = await screen.findByRole('button', { name: 'Show the Done column, 1 task' });
+    expect(screen.queryByRole('region', { name: COLUMN.done })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(STORED_STATES) ?? 'null')).toMatchObject({
+      done: 'rail',
+      restore: { done: 'slice' },
+    });
+    first.unmount();
+
+    openBoard();
+    await findTitle('To do');
+    expect(
+      screen.getByRole('button', { name: 'Show the Done column, 1 task' }),
+    ).toBeInTheDocument();
+    await first.user.click(screen.getByRole('button', { name: 'Show the Done column, 1 task' }));
+    expect(trackOf(columnNamed(COLUMN.done))).toHaveAttribute('data-width', 'slice');
+    expect(rail).not.toBeInTheDocument();
+  });
+
+  it('[web-027] a device with no stored choice starts at the defaults', async () => {
+    await world.seed({ id: 't1', title: 'To do', status: 'todo' });
+    localStorage.setItem(STORED_STATES, JSON.stringify({ todo: 'rail' }));
+    const stored = openBoard();
+    await screen.findByRole('button', { name: 'Show the Todo column, 1 task' });
+    stored.unmount();
+    localStorage.clear();
+
+    openBoard();
+    await findTitle('To do');
+    expect(trackOf(columnNamed(COLUMN.todo))).toHaveAttribute('data-width', 'full');
+  });
+
+  it('[web-027] the Running menu sets the pair and its rail names Waiting while something waits', async () => {
+    await world.seed({ id: 'r1', title: 'Running now', status: 'running' });
+    await world.seed({ id: 'w1', title: 'Waiting on CI', status: 'waiting' });
+    await world.seed({ id: 'w2', title: 'Waiting on review', status: 'waiting' });
+    const { user } = openBoard();
+    await findTitle('Running now');
+
+    await user.click(screen.getByRole('button', { name: 'Running and Waiting width' }));
+    expect(
+      await screen.findByText('Waiting follows Running. Remembered on this device.'),
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Hidden' }));
+
+    await screen.findByRole('button', { name: 'Show Running (1) and Waiting (2)' });
+    expect(screen.queryByRole('region', { name: COLUMN.waiting })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: COLUMN.running })).not.toBeInTheDocument();
+  });
+
+  it('[web-027] the Needs me rail says how many tasks need you and keeps its tint only while it holds tasks', async () => {
+    await world.seed({ id: 'n1', title: 'Needs a look', status: 'needs-me' });
+    await world.seed({ id: 'n2', title: 'Needs another', status: 'needs-me' });
+    localStorage.setItem(STORED_STATES, JSON.stringify({ needsMe: 'rail', running: 'rail' }));
+    openBoard();
+
+    const rail = await screen.findByRole('button', {
+      name: 'Show the Needs me column, 2 tasks need you',
+    });
+    expect(rail).toHaveAttribute('data-tinted', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Show the Running column, 0 tasks' }),
+    ).not.toHaveAttribute('data-tinted');
+  });
+
+  it('[web-027] a tablet and a phone ignore the stored states', async () => {
+    await world.seed({ id: 't1', title: 'To do', status: 'todo' });
+    localStorage.setItem(STORED_STATES, JSON.stringify({ todo: 'rail', done: 'slice' }));
+    media.width = 800;
+    const tablet = openBoard();
+
+    await findTitle('To do');
+    expect(screen.queryByRole('button', { name: /width$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Show the/ })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-width]')).toBeNull();
+    tablet.unmount();
+
+    media.phone = true;
+    openBoard();
+    await findTitle('To do');
+    expect(screen.queryByRole('button', { name: /^Show the/ })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-width]')).toBeNull();
+  });
+
+  it('[web-027] a first tap on a slice opens it without following the card and a tap elsewhere closes it', async () => {
+    media.coarse = true;
+    await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
+    const { user } = openBoard();
+    await findTitle('Finished');
+    const track = trackOf(columnNamed(COLUMN.done));
+    expect(track).not.toHaveAttribute('data-open');
+
+    await user.click(screen.getByRole('link', { name: 'Finished' }));
+    expect(track).toHaveAttribute('data-open', 'true');
+    expect(columnNamed(COLUMN.done)).toBeInTheDocument();
+
+    await user.click(document.body);
+    expect(track).not.toHaveAttribute('data-open');
+
+    await user.click(screen.getByRole('link', { name: 'Finished' }));
+    await user.click(screen.getByRole('link', { name: 'Finished' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: COLUMN.done })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('[web-027] a slice stays open while its width menu is open', async () => {
+    await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
+    const { user } = openBoard();
+    await findTitle('Finished');
+    const track = trackOf(columnNamed(COLUMN.done));
+
+    await user.click(screen.getByRole('button', { name: 'Done column width' }));
+    expect(track).toHaveAttribute('data-open', 'true');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(track).not.toHaveAttribute('data-open'));
+  });
+});
+
 describe('drag and drop', () => {
   it('[web-029] dragging a card to another column moves it and the server keeps the move', async () => {
     await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
@@ -575,6 +737,29 @@ describe('drag and drop', () => {
     });
 
     expect(world.moves).toHaveLength(0);
+  });
+
+  it('[web-029] Todo, Needs me and Done rails take drops and the Running rail refuses them', async () => {
+    await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
+    localStorage.setItem(
+      STORED_STATES,
+      JSON.stringify({ needsMe: 'rail', done: 'rail', running: 'rail' }),
+    );
+    openBoard();
+    await findTitle('Mover');
+
+    await dragCard(
+      cardNamed('Mover'),
+      screen.getByRole('button', { name: /^Show the Running column/ }),
+    );
+    expect(world.moves).toHaveLength(0);
+
+    await dragCard(
+      cardNamed('Mover'),
+      screen.getByRole('button', { name: /^Show the Needs me column/ }),
+    );
+    await waitFor(() => expect(world.moves).toHaveLength(1));
+    expect(world.moves[0]).toMatchObject({ id: 't1', status: 'needs-me' });
   });
 });
 

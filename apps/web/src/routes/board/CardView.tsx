@@ -64,6 +64,7 @@ function CardViewBase(props: CardViewProps): ReactNode {
         p="xs"
         radius="sm"
         data-open-question={task.openQuestion ? 'true' : undefined}
+        data-lifted={drag.isDragging ? 'true' : undefined}
         style={{
           ...drag.style,
           borderColor: task.openQuestion ? 'var(--mantine-color-orange-6)' : undefined,

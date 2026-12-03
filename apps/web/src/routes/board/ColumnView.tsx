@@ -28,6 +28,7 @@ export interface ColumnViewProps {
   readonly plain?: boolean;
   readonly collapsed?: boolean;
   readonly onToggle?: () => void;
+  readonly control?: ReactNode;
 }
 
 function Heading(props: {
@@ -106,7 +107,10 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
           )}
         </button>
       ) : (
-        <div className="rumo-col-head">{heading}</div>
+        <div className="rumo-col-head">
+          {heading}
+          {props.control}
+        </div>
       )}
       {collapsed ? null : (
         <div className="rumo-col-body">
