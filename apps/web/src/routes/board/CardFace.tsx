@@ -1,6 +1,7 @@
 import { Tooltip, VisuallyHidden } from '@mantine/core';
 import type { PrState } from '@rumo/contract';
-import { useId, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { useMediaQuery } from '@mantine/hooks';
+import { useId, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
@@ -46,12 +47,12 @@ function Tag(props: { readonly tag: TagSpec }): ReactNode {
       className="rumo-tag"
       data-kind={tag.kind}
       data-quiet={tag.kind === 'label' || tag.kind === 'question' ? undefined : 'true'}
-      title={tag.title}
+      title={tag.title ?? tag.label}
     >
       {tag.kind === 'question' ? (
         <Question size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
       ) : null}
-      {tag.label}
+      <span className="rumo-tag-text">{tag.label}</span>
     </span>
   );
 }
@@ -76,6 +77,8 @@ function OfflineChip(props: {
 }): ReactNode {
   const { machine, offline, now } = props;
   const id = useId();
+  const coarse = useMediaQuery('(pointer: coarse)', false, { getInitialValueInEffect: false });
+  const [tapped, setTapped] = useState(false);
   const seen = offline.lastSeenAt === null ? 'never' : agoText(offline.lastSeenAt, now);
   const text = `${machine} is offline, last seen ${seen}. This task waits for it.`;
   return (
@@ -88,6 +91,7 @@ function OfflineChip(props: {
         position="bottom-start"
         color="var(--rumo-text-strong)"
         events={{ hover: true, focus: true, touch: true }}
+        {...(coarse ? { opened: tapped } : {})}
         styles={{
           tooltip: {
             color: 'var(--rumo-surface-raised)',
@@ -98,7 +102,14 @@ function OfflineChip(props: {
           },
         }}
       >
-        <span className="rumo-card-machine" data-offline="true" tabIndex={0} aria-describedby={id}>
+        <span
+          className="rumo-card-machine"
+          data-offline="true"
+          tabIndex={0}
+          aria-describedby={id}
+          onClick={() => setTapped((open) => !open)}
+          onBlur={() => setTapped(false)}
+        >
           <WifiSlash size="var(--rumo-icon-sm)" weight="bold" role="img" aria-label="offline" />
           {machine}
         </span>
