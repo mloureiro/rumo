@@ -306,6 +306,54 @@ describe('focus after a row leaves', () => {
     );
   });
 
+  it("[web-110] keeps focus on the failed row's own action when Discard fails", async () => {
+    await proposal('p1', 'First');
+    await proposal('p2', 'Second');
+    world.failCommand = setClosedClientTaskRoute.path;
+    const { user } = openBacklog();
+
+    await user.click(
+      within(await rowOf('First, not seen')).getByRole('button', { name: 'Discard' }),
+    );
+
+    const row = await rowOf('First, not seen');
+    await within(row).findByRole('alert');
+    await waitFor(() => expect(within(row).getByRole('button', { name: 'Discard' })).toHaveFocus());
+  });
+
+  it("[web-110] keeps focus on the failed row's own action when Move to Todo fails", async () => {
+    await parked('b1', 'Alpha');
+    await parked('b2', 'Bravo');
+    const { user } = openBacklog();
+    await screen.findByRole('listitem', { name: 'Alpha' });
+    const answer = world.fetch;
+    vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) =>
+      String(input).includes('tasks/move')
+        ? Promise.resolve(
+            new Response(
+              JSON.stringify({ error: { code: 'conflict', message: 'The task changed.' } }),
+              {
+                status: 409,
+                headers: { 'content-type': 'application/json' },
+              },
+            ),
+          )
+        : answer(input, init),
+    );
+
+    await user.click(
+      within(screen.getByRole('listitem', { name: 'Alpha' })).getByRole('button', {
+        name: 'Move to Todo',
+      }),
+    );
+
+    const row = await screen.findByRole('listitem', { name: 'Alpha' });
+    await within(row).findByRole('alert');
+    await waitFor(() =>
+      expect(within(row).getByRole('button', { name: 'Move to Todo' })).toHaveFocus(),
+    );
+  });
+
   it('[web-110] moves to the next section heading when the section empties', async () => {
     await proposal('p1', 'Only one');
     await parked('b1', 'Parked');

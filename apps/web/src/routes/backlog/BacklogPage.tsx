@@ -27,6 +27,7 @@ interface FocusAfter {
   readonly section: 'proposal' | 'parked';
   readonly action: 'discard' | 'review' | 'move';
   readonly index: number;
+  readonly outcome?: 'ok' | 'failed';
 }
 
 interface Pending {
@@ -92,6 +93,7 @@ function BacklogView(props: {
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const focusAfter = useRef<FocusAfter | null>(null);
+  const [settled, setSettled] = useState(0);
 
   const cards = useMemo(() => sources.flatMap((source) => source.cards ?? []), [sources]);
   const proposals = useMemo(
@@ -142,7 +144,10 @@ function BacklogView(props: {
         Object.fromEntries(Object.entries(current).filter(([k]) => k !== uid)),
       );
       const failure = await task();
-      if (failure !== null && focusAfter.current?.uid === uid) focusAfter.current = null;
+      if (focusAfter.current?.uid === uid) {
+        focusAfter.current = { ...focusAfter.current, outcome: failure === null ? 'ok' : 'failed' };
+        setSettled((count) => count + 1);
+      }
       setWorking((current) => new Set([...current].filter((other) => other !== uid)));
       if (failure !== null) setErrors((current) => ({ ...current, [uid]: failure }));
     },
@@ -256,19 +261,20 @@ function BacklogView(props: {
 
   useEffect(() => {
     const target = focusAfter.current;
-    if (target === null) return;
+    if (target?.outcome === undefined) return;
     const list = target.section === 'proposal' ? proposals : parked;
-    if (list.some((card) => cardUid(card) === target.uid)) return;
+    const present = list.some((card) => cardUid(card) === target.uid);
+    if (present === (target.outcome === 'ok')) return;
     focusAfter.current = null;
     const rows = document.querySelectorAll<HTMLElement>(`li[data-kind='${target.section}']`);
-    const next = rows[Math.min(target.index, rows.length - 1)];
+    const row = rows[Math.min(target.index, rows.length - 1)];
     const fallback =
       target.section === 'proposal' ? "[data-heading='parked']" : "[data-heading='page']";
     (
-      next?.querySelector<HTMLElement>(`[data-action='${target.action}']`) ??
+      row?.querySelector<HTMLElement>(`[data-action='${target.action}']`) ??
       document.querySelector<HTMLElement>(fallback)
     )?.focus();
-  }, [proposals, parked]);
+  }, [proposals, parked, settled]);
 
   const empty = !loading && proposals.length === 0 && parked.length === 0;
 
