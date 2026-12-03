@@ -34,6 +34,8 @@ export type IntervalUnit = keyof typeof INTERVAL_UNITS;
 
 export const TITLE_FROM_PROMPT_LENGTH = 80;
 
+export type NewTaskPreset = Readonly<Partial<NewTaskForm>>;
+
 export interface NewTaskForm {
   readonly prompt: string;
   readonly title: string;
