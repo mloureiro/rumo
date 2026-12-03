@@ -3,6 +3,7 @@ import { announceChange, announceRevoked } from '../events/index.js';
 import { ApiError } from '../../errors.js';
 import { isoOrNull } from './machine-handlers.js';
 import {
+  ONLINE_WINDOW_SECONDS,
   issueMachineToken,
   listCatalogs,
   listFeeds,
@@ -31,6 +32,7 @@ const sealedDocument = async (
 export const clientHandlers = (): HandlerTable => ({
   'client.machines.list': ({ principal, context }) =>
     context.services.database.withOwner(principal.owner, async (tx) => ({
+      onlineWithinSeconds: ONLINE_WINDOW_SECONDS,
       machines: (await listMachineRows(tx)).map(({ clientLevel, ...row }) => ({
         ...row,
         createdAt: row.createdAt.toISOString(),

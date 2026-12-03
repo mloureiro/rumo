@@ -13,6 +13,7 @@ import { hasLegacyDirs } from '../machine-directories/index.js';
 export type MachineDocument = 'catalog' | 'usage' | 'feeds';
 
 const SIGHTING_INTERVAL_SECONDS = 30;
+export const ONLINE_WINDOW_SECONDS = 270;
 
 const clearedDocuments = {
   catalog: null,

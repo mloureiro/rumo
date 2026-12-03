@@ -10,7 +10,12 @@ const named = z.object({ name: machineName }).strict();
 
 export const listClientMachinesRoute = clientQuery('machines/list', {
   request: z.object({}).strict(),
-  response: z.object({ machines: z.array(uiMachine) }).strict(),
+  response: z
+    .object({
+      machines: z.array(uiMachine),
+      onlineWithinSeconds: z.number().int().positive().optional(),
+    })
+    .strict(),
 });
 
 export const catalogsClientMachinesRoute = clientQuery('machines/catalogs', {

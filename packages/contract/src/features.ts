@@ -22,6 +22,7 @@ export const FEATURE_LABELS = {
   'run-inbox': 'the run inbox',
   'context-usage': 'context usage',
   'lean-task-list': 'task lists without prompts',
+  'machine-presence': 'machine presence',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;
