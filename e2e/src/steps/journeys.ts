@@ -555,7 +555,7 @@ export async function projectFilterJourney(page: Page, world: JourneyWorld): Pro
 
 export async function taskPageJourney(page: Page, world: JourneyWorld): Promise<void> {
   const title = uniqueMarker('task-journey');
-  await newTask(world, { prompt: title, title, status: 'backlog' });
+  await newTask(world, { prompt: title, title, status: 'needs-me' });
   await openTask(page, world, title);
   await expect(actionPanel(page)).toBeInViewport();
   await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
