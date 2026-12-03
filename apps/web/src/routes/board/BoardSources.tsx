@@ -1,4 +1,3 @@
-import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { SignInPage } from '../../auth/index.js';
@@ -6,7 +5,6 @@ import { ServerStatePanel, panelFor } from '../../components/index.js';
 import { KeyGate } from '../../keys/index.js';
 import { PairingPanel } from '../../pairing/index.js';
 import { ServerScope, useServers, type ServerEntry } from '../../servers/index.js';
-import { Board } from './Board.js';
 import { useBoardData, type BoardData } from './board-data.js';
 
 type Report = (serverId: string, data: BoardData | null) => void;
@@ -38,7 +36,14 @@ function Pane(props: { readonly server: ServerEntry; readonly report: Report }):
   );
 }
 
-export function MultiBoard(props: { readonly only?: readonly TaskStatus[] }): ReactNode {
+type Render = (sources: readonly BoardData[], several: boolean) => ReactNode;
+
+function SingleSource(props: { readonly children: Render }): ReactNode {
+  const data = useBoardData();
+  return data === null ? null : props.children([data], false);
+}
+
+function MultiSources(props: { readonly children: Render }): ReactNode {
   const { viewed } = useServers();
   const [reported, setReported] = useState<Readonly<Record<string, BoardData>>>({});
   const report = useCallback<Report>((serverId, data) => {
@@ -58,13 +63,16 @@ export function MultiBoard(props: { readonly only?: readonly TaskStatus[] }): Re
           <Pane server={server} report={report} />
         </ServerScope>
       ))}
-      {sources.length === 0 ? null : (
-        <Board
-          sources={sources}
-          showServers
-          {...(props.only === undefined ? {} : { only: props.only })}
-        />
-      )}
+      {sources.length === 0 ? null : props.children(sources, true)}
     </>
+  );
+}
+
+export function BoardSources(props: { readonly children: Render }): ReactNode {
+  const { viewed } = useServers();
+  return viewed.length > 1 ? (
+    <MultiSources>{props.children}</MultiSources>
+  ) : (
+    <SingleSource>{props.children}</SingleSource>
   );
 }

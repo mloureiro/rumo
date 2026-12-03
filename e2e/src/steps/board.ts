@@ -137,7 +137,11 @@ export function backlogColumn(page: Page): Locator {
 }
 
 export function backlogCard(page: Page, title: string): Locator {
-  return backlogColumn(page).getByRole('article').filter({ hasText: title }).first();
+  return backlogColumn(page).getByRole('listitem').filter({ hasText: title }).first();
+}
+
+export function backlogHandle(page: Page, title: string): Locator {
+  return backlogColumn(page).getByRole('button', { name: `Reorder ${title}` });
 }
 
 export async function openBacklog(page: Page, account: Account): Promise<void> {
@@ -187,7 +191,7 @@ export async function orderIn(
 }
 
 export async function backlogOrder(page: Page, titles: readonly string[]): Promise<string[]> {
-  return orderOf(await backlogColumn(page).getByRole('article').allTextContents(), titles);
+  return orderOf(await backlogColumn(page).getByRole('listitem').allTextContents(), titles);
 }
 
 function orderOf(texts: readonly string[], titles: readonly string[]): string[] {

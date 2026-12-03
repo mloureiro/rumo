@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Warning } from '../../components/icons.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
-import { useBoardActions, usePromptOf, type BoardData } from './board-data.js';
+import { useBoardActions, type BoardData } from './board-data.js';
 import { BoardEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
 import type { CardEditValue } from './CardEditDialog.js';
@@ -13,10 +13,8 @@ import {
   offlineMachine,
   sealIcon,
   sealLabels,
-  sealPromptAsUser,
   type BoardCard,
   type OfflineMachine,
-  type OpenedPrompt,
 } from './card-model.js';
 import { useNow } from './clock.js';
 import {
@@ -40,32 +38,18 @@ import { CardFace } from './CardFace.js';
 import { ColumnRail } from './ColumnRail.js';
 import { ColumnView, type ColumnViewProps } from './ColumnView.js';
 import { ColumnWidthMenu } from './ColumnWidthMenu.js';
-import { BoardDnd, selectionReleased } from './drag.js';
+import { BoardDnd } from './drag.js';
 import { isMergedOnly } from './badges.js';
-import { ProposalStartDialog } from './ProposalStartDialog.js';
 import { useSliceOpen } from './slice-open.js';
 import { useSliceShift } from './slice-shift.js';
 
 export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
 
-const ONLY_LAYOUT: readonly (readonly TaskStatus[])[] = [
-  ['backlog'],
-  ['todo'],
-  ['running'],
-  ['waiting'],
-  ['needs-me'],
-  ['done'],
-];
-
-interface PendingStart {
-  readonly source: BoardData;
-  readonly card: BoardCard;
-  readonly move: MoveRequest;
-  readonly prompt: OpenedPrompt;
-}
-
-function BoardAlert(props: { readonly title?: string; readonly children: ReactNode }): ReactNode {
+export function BoardAlert(props: {
+  readonly title?: string;
+  readonly children: ReactNode;
+}): ReactNode {
   return (
     <div className="rumo-board-notice rumo-board-alert" role="alert">
       <Warning size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
@@ -88,18 +72,15 @@ export function CliBanner(props: { readonly data: BoardData }): ReactNode {
 }
 
 export function Board(props: {
-  readonly only?: readonly TaskStatus[];
   readonly sources: readonly BoardData[];
   readonly showServers?: boolean;
 }): ReactNode {
-  const { sources, only } = props;
+  const { sources } = props;
   const actions = useBoardActions();
-  const promptOf = usePromptOf();
   const now = useNow();
   const tier = useLayoutTier();
   const [dragging, setDragging] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
-  const [pending, setPending] = useState<PendingStart | null>(null);
   const columns = useColumnStates();
   const slices = useSliceOpen(dragging);
   const tracksRef = useRef<HTMLDivElement>(null);
@@ -163,16 +144,9 @@ export function Board(props: {
         ...(beforeId === undefined ? {} : { beforeId }),
         ...(afterId === undefined ? {} : { afterId }),
       };
-      if (card.task.proposed && card.task.status === 'backlog' && target.status === 'todo') {
-        const [prompt] = await Promise.all([promptOf(source, card), selectionReleased()]);
-        if (prompt !== null) {
-          setPending({ card, move, prompt, source });
-          return;
-        }
-      }
       await actions.move(source, move);
     },
-    [cards, groups, sourceOf, actions, promptOf],
+    [cards, groups, sourceOf, actions],
   );
 
   const editCard = useCallback(
@@ -208,14 +182,6 @@ export function Board(props: {
     }
   };
 
-  const start = async (text: string): Promise<void> => {
-    if (pending === null) return;
-    const { card, move, prompt, source } = pending;
-    setPending(null);
-    const startInput = await sealPromptAsUser(source.keys, card.task.id, prompt.shape, text);
-    await actions.move(source, { ...move, startInput });
-  };
-
   const loading = sources.every((source) => source.cards === undefined);
   const settled = sources.every((source) => source.cards !== undefined);
   const columnFor = (status: TaskStatus, extra: Partial<ColumnViewProps> = {}): ReactNode => (
@@ -237,7 +203,7 @@ export function Board(props: {
     />
   );
 
-  const emptyBoard = only === undefined && settled && cards.length === 0;
+  const emptyBoard = settled && cards.length === 0;
   const filter = sources.find((source) => source.projectFilter !== null)?.projectFilter ?? null;
   const hiddenByFilter = sources.reduce(
     (sum, source) => sum + (source.projectFilter?.hidden ?? 0),
@@ -268,18 +234,6 @@ export function Board(props: {
     );
 
   const body = ((): ReactNode => {
-    if (only !== undefined) {
-      const statuses = ONLY_LAYOUT.flat().filter((status) => only.includes(status));
-      return (
-        <div className="rumo-board-plain" tabIndex={0}>
-          {statuses.map((status) => (
-            <div key={status} className="rumo-board-track">
-              {columnFor(status, { plain: true })}
-            </div>
-          ))}
-        </div>
-      );
-    }
     if (tier === 'phone') {
       return (
         <div className="rumo-board-sections">
@@ -379,15 +333,6 @@ export function Board(props: {
           <div className="rumo-board">{body}</div>
         </BoardDnd>
       )}
-      <ProposalStartDialog
-        proposal={
-          pending === null
-            ? null
-            : { id: pending.card.task.id, title: pending.card.title, text: pending.prompt.text }
-        }
-        onClose={() => setPending(null)}
-        onStart={(text) => void start(text)}
-      />
     </Stack>
   );
 }

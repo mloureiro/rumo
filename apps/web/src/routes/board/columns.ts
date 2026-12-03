@@ -101,14 +101,12 @@ export function moveFor(
 }
 
 export const EMPTY_LINES: Readonly<Partial<Record<TaskStatus, string>>> = {
-  backlog: 'Nothing is parked in Backlog.',
   running: 'No agent is running. A task starts here when a worker takes it.',
   'needs-me': 'Nothing needs you. A task lands here when its agent finishes or asks a question.',
   done: 'Finished tasks land here.',
 };
 
 export const DROP_LINES: Readonly<Partial<Record<TaskStatus, string>>> = {
-  backlog: 'Drop here to park it',
   todo: 'Drop here to queue it',
   'needs-me': 'Drop here to ask for your review',
   done: 'Drop here to mark it done',
