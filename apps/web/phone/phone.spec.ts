@@ -32,17 +32,17 @@ async function seededWorld(): Promise<PhoneWorld> {
     { id: PROJECT_BRAVO, name: 'Bravo', icon: null, isDefault: false },
   ]);
   world.machines = [{ name: 'laptop', clientStatus: 'current' }];
-  await world.seed({ id: 'task-home', title: 'Home chore', status: 'backlog' });
+  await world.seed({ id: 'task-home', title: 'Home chore', status: 'todo' });
   await world.seed({
     id: 'task-alpha',
     title: 'Alpha chore',
-    status: 'backlog',
+    status: 'todo',
     overrides: { projectId: PROJECT_ALPHA },
   });
   await world.seed({
     id: 'task-bravo',
     title: 'Bravo chore',
-    status: 'backlog',
+    status: 'todo',
     overrides: { projectId: PROJECT_BRAVO },
   });
   await world.seed({ id: 'task-talk', title: 'Talk to me', status: 'needs-me' });

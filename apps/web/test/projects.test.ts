@@ -19,6 +19,7 @@ import { DIRECTORY_DOCS, DIRECTORY_REPO } from './task-world.js';
 const TASK_HOME = '88888888-8888-4888-8888-888888888881';
 const TASK_ALPHA = '88888888-8888-4888-8888-888888888882';
 const TASK_BRAVO = '88888888-8888-4888-8888-888888888883';
+const PROJECT_CHARLIE = '77777777-7777-4777-8777-777777777773';
 const FILTER_KEY = /^ab:[^:]+:project-filter$/;
 
 let world: ProjectsWorld;
@@ -32,17 +33,17 @@ beforeEach(async () => {
     { id: PROJECT_BRAVO, name: 'Bravo', icon: null, isDefault: false },
   ]);
   world.machines = [{ name: 'laptop', clientStatus: 'current' }];
-  await world.seed({ id: TASK_HOME, title: 'Home chore', status: 'backlog' });
+  await world.seed({ id: TASK_HOME, title: 'Home chore', status: 'todo' });
   await world.seed({
     id: TASK_ALPHA,
     title: 'Alpha chore',
-    status: 'backlog',
+    status: 'todo',
     overrides: { projectId: PROJECT_ALPHA },
   });
   await world.seed({
     id: TASK_BRAVO,
     title: 'Bravo chore',
-    status: 'backlog',
+    status: 'todo',
     overrides: { projectId: PROJECT_BRAVO },
   });
 });
@@ -117,6 +118,28 @@ describe('project filter', () => {
     expect(await screen.findByText('Bravo chore')).toBeInTheDocument();
     expect(screen.queryByText('Alpha chore')).not.toBeInTheDocument();
     await waitFor(async () => expect(await pill()).toHaveTextContent('Bravo'));
+  });
+
+  it('[web-081] a project with nothing open names itself, counts the tasks elsewhere and offers all projects', async () => {
+    world.rows.push({
+      id: PROJECT_CHARLIE,
+      name: 'Charlie',
+      icon: null,
+      isDefault: false,
+      archived: false,
+    });
+    const { user } = render();
+    await screen.findByText('Home chore');
+
+    await choose(user, 'Charlie');
+
+    expect(
+      await screen.findByRole('heading', { name: 'No open tasks in Charlie' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('3 open tasks are in other projects.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show all projects' }));
+    expect(await screen.findByText('Bravo chore')).toBeInTheDocument();
+    expect(await pill()).toHaveTextContent('All projects');
   });
 
   it('[web-081] another device starts on all projects', async () => {

@@ -80,6 +80,13 @@ export interface BoardData {
   readonly refreshFailed: boolean;
   readonly failure: string | null;
   readonly stream: StreamState;
+  readonly projectFilter: BoardProjectFilter | null;
+  readonly workerless: boolean;
+}
+
+export interface BoardProjectFilter {
+  readonly name: string | null;
+  readonly hidden: number;
 }
 
 export const boardKey = (serverId: string, keyId: string) => ['board', serverId, keyId] as const;
@@ -216,13 +223,13 @@ export function useBoardData(): BoardData | null {
     },
   });
 
+  const filtering = filter !== null && withProjects;
   const cards = useMemo(
-    () =>
-      filter === null || !withProjects
-        ? tasks.data
-        : tasks.data?.filter((card) => card.task.projectId === filter),
-    [tasks.data, filter, withProjects],
+    () => (filtering ? tasks.data?.filter((card) => card.task.projectId === filter) : tasks.data),
+    [tasks.data, filter, filtering],
   );
+  const hidden = filtering ? (tasks.data?.length ?? 0) - (cards?.length ?? 0) : 0;
+  const filterName = filter === null ? null : (projects.data?.get(filter) ?? null);
 
   return useMemo(
     () =>
@@ -238,6 +245,8 @@ export function useBoardData(): BoardData | null {
             refreshFailed: tasks.isError,
             failure: tasks.error instanceof Error ? tasks.error.message : null,
             stream,
+            projectFilter: filtering ? { name: filterName, hidden } : null,
+            workerless: machines.data !== undefined && machines.data.length === 0,
           },
     [
       serverId,
@@ -250,6 +259,9 @@ export function useBoardData(): BoardData | null {
       projects.data,
       withProjects,
       stream,
+      filtering,
+      filterName,
+      hidden,
     ],
   );
 }

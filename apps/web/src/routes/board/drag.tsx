@@ -69,6 +69,7 @@ const pointerY = (event: DragEndEvent): number | null => {
 
 export function BoardDnd(props: {
   readonly onDrop: (activeId: string, target: DropTarget) => void;
+  readonly onDragging?: (active: boolean) => void;
   readonly children: ReactNode;
 }): ReactNode {
   const dragging = useRef(false);
@@ -84,6 +85,7 @@ export function BoardDnd(props: {
 
   const onDragEnd = (event: DragEndEvent): void => {
     dragging.current = false;
+    props.onDragging?.(false);
     swallowNextClick();
     const { active, over } = event;
     const data = over?.data.current as
@@ -110,10 +112,12 @@ export function BoardDnd(props: {
       collisionDetection={collide}
       onDragStart={() => {
         dragging.current = true;
+        props.onDragging?.(true);
       }}
       onDragEnd={onDragEnd}
       onDragCancel={() => {
         dragging.current = false;
+        props.onDragging?.(false);
         swallowNextClick();
       }}
     >

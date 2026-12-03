@@ -2,7 +2,10 @@ import { Alert, Box, Stack, Text } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 
+import { useLayoutTier } from '../../components/layout-tier.js';
 import { useBoardActions, usePromptOf, type BoardData } from './board-data.js';
+import { BoardEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
+import './board.css';
 import type { CardEditValue } from './CardEditDialog.js';
 import {
   cardUid,
@@ -13,8 +16,17 @@ import {
   type OpenedPrompt,
 } from './card-model.js';
 import { useNow } from './clock.js';
-import { canDropOn, groupByStatus, moveFor, type DropTarget, type MoveRequest } from './columns.js';
-import { ColumnView } from './ColumnView.js';
+import {
+  BOARD_TRACKS,
+  PHONE_SECTIONS,
+  canDropOn,
+  groupByStatus,
+  moveFor,
+  withoutIdleWaiting,
+  type DropTarget,
+  type MoveRequest,
+} from './columns.js';
+import { ColumnView, type ColumnViewProps } from './ColumnView.js';
 import { BoardDnd, selectionReleased } from './drag.js';
 import { isMergedOnly } from './badges.js';
 import { ProposalStartDialog } from './ProposalStartDialog.js';
@@ -22,10 +34,11 @@ import { ProposalStartDialog } from './ProposalStartDialog.js';
 export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
 
-const LAYOUT: readonly (readonly TaskStatus[])[] = [
+const ONLY_LAYOUT: readonly (readonly TaskStatus[])[] = [
   ['backlog'],
-  ['waiting', 'todo'],
+  ['todo'],
   ['running'],
+  ['waiting'],
   ['needs-me'],
   ['done'],
 ];
@@ -57,6 +70,9 @@ export function Board(props: {
   const actions = useBoardActions();
   const promptOf = usePromptOf();
   const now = useNow();
+  const tier = useLayoutTier();
+  const [dragging, setDragging] = useState(false);
+  const [doneOpen, setDoneOpen] = useState(false);
   const [pending, setPending] = useState<PendingStart | null>(null);
   const several = props.showServers === true || sources.length > 1;
   const cards = useMemo(() => sources.flatMap((source) => source.cards ?? []), [sources]);
@@ -161,9 +177,85 @@ export function Board(props: {
     await actions.move(source, { ...move, startInput });
   };
 
-  const columns = LAYOUT.map((stack) =>
-    stack.filter((status) => only === undefined || only.includes(status)),
-  ).filter((stack) => stack.length > 0);
+  const loading = sources.every((source) => source.cards === undefined);
+  const settled = sources.every((source) => source.cards !== undefined);
+  const columnFor = (status: TaskStatus, extra: Partial<ColumnViewProps> = {}): ReactNode => (
+    <ColumnView
+      key={status}
+      status={status}
+      cards={groups[status]}
+      now={now}
+      loading={loading}
+      projectNameFor={projectNameFor}
+      serverNameFor={serverNameFor}
+      usageHoldFor={usageHoldFor}
+      onEdit={onEdit}
+      {...(status === 'needs-me'
+        ? { mergedCount: merged.length, onMoveMerged: () => void moveMerged() }
+        : {})}
+      {...extra}
+    />
+  );
+
+  const emptyBoard = only === undefined && settled && cards.length === 0;
+  const filter = sources.find((source) => source.projectFilter !== null)?.projectFilter ?? null;
+  const hiddenByFilter = sources.reduce(
+    (sum, source) => sum + (source.projectFilter?.hidden ?? 0),
+    0,
+  );
+  const workerless = sources.some((source) => source.workerless);
+
+  const body = ((): ReactNode => {
+    if (only !== undefined) {
+      const statuses = ONLY_LAYOUT.flat().filter((status) => only.includes(status));
+      return (
+        <div className="rumo-board-plain" tabIndex={0}>
+          {statuses.map((status) => (
+            <div key={status} className="rumo-board-track">
+              {columnFor(status, { plain: true })}
+            </div>
+          ))}
+        </div>
+      );
+    }
+    if (tier === 'phone') {
+      return (
+        <div className="rumo-board-sections">
+          {withoutIdleWaiting([PHONE_SECTIONS], groups)[0]?.map((status) =>
+            columnFor(
+              status,
+              status === 'done'
+                ? {
+                    layout: 'section',
+                    collapsed: !doneOpen,
+                    onToggle: () => setDoneOpen(!doneOpen),
+                  }
+                : { layout: 'section' },
+            ),
+          )}
+        </div>
+      );
+    }
+    const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
+    return (
+      <Box
+        className="rumo-board-tracks"
+        data-tier={tier}
+        style={{ '--board-tracks': tracks.length }}
+        {...(tier === 'tablet' ? { tabIndex: 0 } : {})}
+      >
+        {tracks.map((track) => (
+          <div
+            key={track.join('+')}
+            className="rumo-board-track"
+            data-paired={track.length > 1 ? 'true' : undefined}
+          >
+            {track.map((status) => columnFor(status))}
+          </div>
+        ))}
+      </Box>
+    );
+  })();
 
   return (
     <Stack gap="sm">
@@ -180,39 +272,19 @@ export function Board(props: {
           Loading the board…
         </Text>
       ) : null}
-      <BoardDnd onDrop={(id, target) => void onDrop(id, target)}>
-        <Box
-          tabIndex={0}
-          style={{
-            display: 'grid',
-            gridAutoFlow: 'column',
-            gridAutoColumns: 'minmax(240px, 1fr)',
-            gap: 'var(--mantine-spacing-sm)',
-            overflowX: 'auto',
-            alignItems: 'start',
-          }}
-        >
-          {columns.map((stack) => (
-            <Stack key={stack.join('+')} gap="sm">
-              {stack.map((status) => (
-                <ColumnView
-                  key={status}
-                  status={status}
-                  cards={groups[status]}
-                  now={now}
-                  projectNameFor={projectNameFor}
-                  serverNameFor={serverNameFor}
-                  usageHoldFor={usageHoldFor}
-                  onEdit={onEdit}
-                  {...(status === 'needs-me'
-                    ? { mergedCount: merged.length, onMoveMerged: () => void moveMerged() }
-                    : {})}
-                />
-              ))}
-            </Stack>
-          ))}
-        </Box>
-      </BoardDnd>
+      {emptyBoard ? (
+        filter !== null && hiddenByFilter > 0 ? (
+          <BoardFilteredEmpty projectName={filter.name} hidden={hiddenByFilter} />
+        ) : (
+          <BoardEmpty workerless={workerless} />
+        )
+      ) : (
+        <BoardDnd onDrop={(id, target) => void onDrop(id, target)} onDragging={setDragging}>
+          <div className="rumo-board" data-dragging={dragging ? 'true' : undefined}>
+            {body}
+          </div>
+        </BoardDnd>
+      )}
       <ProposalStartDialog
         proposal={
           pending === null
