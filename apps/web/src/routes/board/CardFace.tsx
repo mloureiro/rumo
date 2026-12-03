@@ -18,6 +18,7 @@ import { PriorityBadge } from '../../components/PriorityBadge.js';
 import { priorityShown, prStatesOf, tagsOf, timeOf, type TagSpec } from './badges.js';
 import './card.css';
 import type { BoardCard, OfflineMachine } from './card-model.js';
+import { COARSE_QUERY } from './slice-open.js';
 import { isPinned } from './card-model.js';
 import { ContextLine } from './ContextLine.js';
 import { agoText } from './format.js';
@@ -77,7 +78,7 @@ function OfflineChip(props: {
 }): ReactNode {
   const { machine, offline, now } = props;
   const id = useId();
-  const coarse = useMediaQuery('(pointer: coarse)', false, { getInitialValueInEffect: false });
+  const coarse = useMediaQuery(COARSE_QUERY, false, { getInitialValueInEffect: false });
   const [tapped, setTapped] = useState(false);
   const seen = offline.lastSeenAt === null ? 'never' : agoText(offline.lastSeenAt, now);
   const text = `${machine} is offline, last seen ${seen}. This task waits for it.`;

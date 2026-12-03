@@ -9,8 +9,7 @@ import { CardFace } from './CardFace.js';
 import { cardUid, type BoardCard, type OfflineMachine } from './card-model.js';
 import { canDragFrom, canDropOn } from './columns.js';
 import { useCardDrag } from './drag.js';
-
-export const COARSE_QUERY = '(pointer: coarse)';
+import { COARSE_QUERY } from './slice-open.js';
 
 export interface CardViewProps {
   readonly card: BoardCard;

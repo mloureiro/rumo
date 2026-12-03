@@ -9,8 +9,6 @@ import { cardNamed, cardsIn, columnNamed, dragCard, installBoardLayout } from '.
 import { renderApp } from './render.js';
 import { TaskWorld } from './task-world.js';
 
-// The Backlog page is a one-column board until its redesign, so no real page has both columns the
-// proposal drop needs; this gives the board the two so that path stays proven.
 vi.mock('../src/routes/backlog/BacklogPage.js', async () => {
   const { createElement } = await import('react');
   const { BoardView } = await import('../src/routes/board/index.js');

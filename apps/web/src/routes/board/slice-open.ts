@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 
 import { WIDTH_KEYS, type WidthKey } from './column-state.js';
 
-const COARSE_QUERY = '(pointer: coarse)';
+export const COARSE_QUERY = '(pointer: coarse)';
 const SLICE_TRACK = '[data-width="slice"]';
 
 function sliceKeyAt(x: number, y: number): WidthKey | null {
