@@ -59,6 +59,7 @@ export function ProposalRow(props: {
             variant="subtle"
             color="var(--rumo-danger)"
             leftSection={<X size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            data-action="discard"
             disabled={busy}
             onClick={props.onDiscard}
           >
@@ -67,6 +68,7 @@ export function ProposalRow(props: {
           <Button
             variant="default"
             leftSection={<Eye size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            data-action="review"
             disabled={busy}
             onClick={props.onReview}
           >

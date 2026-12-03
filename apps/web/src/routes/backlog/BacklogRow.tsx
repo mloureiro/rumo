@@ -51,6 +51,7 @@ export function BacklogRowFace(props: FaceProps): ReactNode {
           <Button
             variant="default"
             leftSection={<Circle size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            data-action="move"
             disabled={busy}
             onClick={props.onMoveToTodo}
           >

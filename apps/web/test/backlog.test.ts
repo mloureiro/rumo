@@ -276,6 +276,73 @@ describe('Discard', () => {
   });
 });
 
+describe('focus after a row leaves', () => {
+  it('[web-110] moves to the same action of the row that takes its place, else the previous row', async () => {
+    await proposal('p1', 'First');
+    await proposal('p2', 'Second');
+    await proposal('p3', 'Third');
+    const { user } = openBacklog();
+
+    await user.click(
+      within(await rowOf('First, not seen')).getByRole('button', { name: 'Discard' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('listitem', { name: 'Second, not seen' })).getByRole('button', {
+          name: 'Discard',
+        }),
+      ).toHaveFocus(),
+    );
+
+    await user.click(
+      within(await rowOf('Third, not seen')).getByRole('button', { name: 'Discard' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('listitem', { name: 'Second, not seen' })).getByRole('button', {
+          name: 'Discard',
+        }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it('[web-110] moves to the next section heading when the section empties', async () => {
+    await proposal('p1', 'Only one');
+    await parked('b1', 'Parked');
+    const { user } = openBacklog();
+
+    await user.click(
+      within(await rowOf('Only one, not seen')).getByRole('button', { name: 'Discard' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Backlog', level: 2 })).toHaveFocus(),
+    );
+  });
+
+  it('[web-110] Mark all seen leaves focus on the Proposed heading', async () => {
+    await proposal('p1', 'Unseen one');
+    const { user } = openBacklog();
+    await rowOf('Unseen one, not seen');
+
+    await user.click(
+      within(await proposedSection()).getByRole('button', { name: 'Mark all seen' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Proposed by agents', level: 2 })).toHaveFocus(),
+    );
+  });
+
+  it('[web-110] shows the order caption only while something is parked', async () => {
+    await proposal('p1', 'Only a proposal');
+    openBacklog();
+    await screen.findByRole('region', { name: 'Backlog 0' });
+
+    expect(screen.queryByText('By priority, then your order')).not.toBeInTheDocument();
+  });
+});
+
 describe('Mark all seen', () => {
   it('[web-110] sends the unseen proposals shown and no others, then clears the count', async () => {
     await proposal('p1', 'Unseen one');

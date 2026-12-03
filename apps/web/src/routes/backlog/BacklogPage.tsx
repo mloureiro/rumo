@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { Button, VisuallyHidden } from '@mantine/core';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Checks, Plus, Sparkle, Tray } from '../../components/icons.js';
@@ -22,6 +22,13 @@ import { BacklogRow, BacklogRowFace, StaticHandle } from './BacklogRow.js';
 import { ProposalRow, type ProposalOrigin } from './ProposalRow.js';
 import { isUnseen, useMarkSeen } from './proposal-seen.js';
 
+interface FocusAfter {
+  readonly uid: string;
+  readonly section: 'proposal' | 'parked';
+  readonly action: 'discard' | 'review' | 'move';
+  readonly index: number;
+}
+
 interface Pending {
   readonly card: BoardCard;
   readonly source: BoardData;
@@ -35,11 +42,12 @@ function SectionHead(props: {
   readonly kind: 'proposal' | 'parked';
   readonly title: string;
   readonly count: number | null;
+  readonly phone: boolean;
   readonly children?: ReactNode;
 }): ReactNode {
   const { kind, title, count, children } = props;
   return (
-    <div className="rumo-backlog-head">
+    <div className="rumo-backlog-head" data-phone={props.phone ? 'true' : undefined}>
       {kind === 'proposal' ? (
         <Sparkle
           className="rumo-backlog-head-icon"
@@ -55,7 +63,9 @@ function SectionHead(props: {
           aria-hidden="true"
         />
       )}
-      <h2>{title}</h2>
+      <h2 tabIndex={-1} data-heading={kind}>
+        {title}
+      </h2>
       {count === null ? null : <span className="rumo-backlog-count">{count}</span>}
       {children}
     </div>
@@ -81,6 +91,7 @@ function BacklogView(props: {
   const [pending, setPending] = useState<Pending | null>(null);
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const focusAfter = useRef<FocusAfter | null>(null);
 
   const cards = useMemo(() => sources.flatMap((source) => source.cards ?? []), [sources]);
   const proposals = useMemo(
@@ -131,6 +142,7 @@ function BacklogView(props: {
         Object.fromEntries(Object.entries(current).filter(([k]) => k !== uid)),
       );
       const failure = await task();
+      if (failure !== null && focusAfter.current?.uid === uid) focusAfter.current = null;
       setWorking((current) => new Set([...current].filter((other) => other !== uid)));
       if (failure !== null) setErrors((current) => ({ ...current, [uid]: failure }));
     },
@@ -149,10 +161,25 @@ function BacklogView(props: {
     });
   };
 
+  const leaving = (
+    card: BoardCard,
+    section: FocusAfter['section'],
+    action: FocusAfter['action'],
+  ): void => {
+    const list = section === 'proposal' ? proposals : parked;
+    focusAfter.current = {
+      uid: cardUid(card),
+      section,
+      action,
+      index: list.findIndex((candidate) => cardUid(candidate) === cardUid(card)),
+    };
+  };
+
   const start = (text: string): void => {
     if (pending === null) return;
     const { card, source, prompt } = pending;
     setPending(null);
+    leaving(card, 'proposal', 'review');
     void run(card, async () => {
       try {
         const startInput = await sealPromptAsUser(source.keys, card.task.id, prompt.shape, text);
@@ -164,6 +191,7 @@ function BacklogView(props: {
   };
 
   const discard = (card: BoardCard): void => {
+    leaving(card, 'proposal', 'discard');
     void run(card, async () => {
       const source = sourceOf(card);
       return source === undefined ? SERVER_UNAVAILABLE : actions.close(source, card.task.id);
@@ -171,6 +199,7 @@ function BacklogView(props: {
   };
 
   const moveToTodo = (card: BoardCard): void => {
+    leaving(card, 'parked', 'move');
     void run(card, async () => {
       const source = sourceOf(card);
       return source === undefined
@@ -180,6 +209,7 @@ function BacklogView(props: {
   };
 
   const markAllSeen = (): void => {
+    document.querySelector<HTMLElement>("[data-heading='proposal']")?.focus();
     for (const source of sources) {
       const ids = unseen
         .filter((card) => sourceOf(card)?.serverId === source.serverId)
@@ -224,6 +254,22 @@ function BacklogView(props: {
     </Button>
   );
 
+  useEffect(() => {
+    const target = focusAfter.current;
+    if (target === null) return;
+    const list = target.section === 'proposal' ? proposals : parked;
+    if (list.some((card) => cardUid(card) === target.uid)) return;
+    focusAfter.current = null;
+    const rows = document.querySelectorAll<HTMLElement>(`li[data-kind='${target.section}']`);
+    const next = rows[Math.min(target.index, rows.length - 1)];
+    const fallback =
+      target.section === 'proposal' ? "[data-heading='parked']" : "[data-heading='page']";
+    (
+      next?.querySelector<HTMLElement>(`[data-action='${target.action}']`) ??
+      document.querySelector<HTMLElement>(fallback)
+    )?.focus();
+  }, [proposals, parked]);
+
   const empty = !loading && proposals.length === 0 && parked.length === 0;
 
   return (
@@ -252,6 +298,7 @@ function BacklogView(props: {
                 kind="proposal"
                 title={phone ? 'Proposed' : 'Proposed by agents'}
                 count={loading ? null : proposals.length}
+                phone={phone}
               >
                 {unseen.length === 0 ? null : (
                   <>
@@ -299,10 +346,17 @@ function BacklogView(props: {
             aria-label={loading ? 'Backlog' : `Backlog ${parked.length}`}
             aria-busy={loading ? 'true' : undefined}
           >
-            <SectionHead kind="parked" title="Backlog" count={loading ? null : parked.length}>
-              <span className="rumo-backlog-caption rumo-backlog-head-end">
-                By priority, then your order
-              </span>
+            <SectionHead
+              kind="parked"
+              title="Backlog"
+              count={loading ? null : parked.length}
+              phone={phone}
+            >
+              {parked.length === 0 ? null : (
+                <span className="rumo-backlog-caption rumo-backlog-head-end">
+                  By priority, then your order
+                </span>
+              )}
             </SectionHead>
             {loading ? (
               <ul className="rumo-backlog-list">
@@ -380,7 +434,9 @@ export function BacklogPage(): ReactNode {
   usePageTitle('Backlog');
   return (
     <div className="rumo-backlog">
-      <h1 className="rumo-backlog-heading">Backlog</h1>
+      <h1 className="rumo-backlog-heading" tabIndex={-1} data-heading="page">
+        Backlog
+      </h1>
       <BoardSources>
         {(sources, several) => <BacklogView sources={sources} several={several} />}
       </BoardSources>
