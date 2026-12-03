@@ -381,6 +381,7 @@ button.rumo-col-head {
 
 .rumo-board-track[data-width='slice'] > .rumo-col {
   position: relative;
+  z-index: 1;
   width: 100%;
   overflow: clip;
   transition:
@@ -421,7 +422,7 @@ button.rumo-col-head {
 
 @media (prefers-reduced-motion: reduce) {
   .rumo-board-track[data-width='slice'] > .rumo-col {
-    transition: none;
+    transition-duration: 0s;
   }
 }
 

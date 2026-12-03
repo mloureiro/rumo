@@ -43,6 +43,14 @@ export const trackSize = (state: ColumnState): string => {
   return state === 'rail' ? 'var(--rumo-board-rail)' : `minmax(0, ${TRACK_FR[state]}fr)`;
 };
 
+export function trackSizes(states: readonly ColumnState[]): string[] {
+  if (states.includes('full')) return states.map(trackSize);
+  const rails = states.filter((state) => state === 'rail').length;
+  const open = states.length - rails;
+  const quarter = `calc((100% - ${rails} * var(--rumo-board-rail) - ${states.length - 1} * var(--rumo-space-3)) / ${open * TRACK_FR.full})`;
+  return states.map((state) => (state === 'rail' ? trackSize(state) : quarter));
+}
+
 const isState = (value: unknown): value is ColumnState =>
   value === 'full' || value === 'slice' || value === 'rail';
 

@@ -27,7 +27,7 @@ import {
   type MoveRequest,
 } from './columns.js';
 import {
-  trackSize,
+  trackSizes,
   useColumnStates,
   widthKeyOf,
   type ColumnState,
@@ -278,9 +278,7 @@ export function Board(props: {
         className="rumo-board-tracks"
         data-tier={tier}
         style={
-          desktop
-            ? { '--board-columns': tracks.map((t) => trackSize(widthOf(t))).join(' ') }
-            : undefined
+          desktop ? { '--board-columns': trackSizes(tracks.map(widthOf)).join(' ') } : undefined
         }
         {...(tier === 'tablet' ? { tabIndex: 0, role: 'region', 'aria-label': 'Board' } : {})}
       >

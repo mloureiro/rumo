@@ -26,15 +26,22 @@ const SELECTION_RELEASED_MS = 100;
 export const selectionReleased = (): Promise<void> =>
   new Promise((done) => setTimeout(done, SELECTION_RELEASED_MS));
 
+let releaseSwallow: (() => void) | null = null;
+
 function swallowNextClick(): void {
+  releaseSwallow?.();
   const swallow = (event: MouseEvent): void => {
     if (!(event.target instanceof Element) || event.target.closest('article') === null) return;
     event.preventDefault();
     event.stopPropagation();
   };
-  const target = window;
-  target.addEventListener('click', swallow, true);
-  setTimeout(() => target.removeEventListener('click', swallow, true), CLICK_AFTER_DROP_MS);
+  window.addEventListener('click', swallow, true);
+  const timer = setTimeout(() => releaseSwallow?.(), CLICK_AFTER_DROP_MS);
+  releaseSwallow = () => {
+    clearTimeout(timer);
+    window.removeEventListener('click', swallow, true);
+    releaseSwallow = null;
+  };
 }
 
 class PointerTypeSensor extends PointerSensor {
@@ -96,7 +103,10 @@ export function BoardDnd(props: {
       if (dragging.current && event.cancelable) event.preventDefault();
     };
     window.addEventListener('touchmove', hold, { passive: false });
-    return () => window.removeEventListener('touchmove', hold);
+    return () => {
+      window.removeEventListener('touchmove', hold);
+      releaseSwallow?.();
+    };
   }, []);
 
   const onDragEnd = (event: DragEndEvent): void => {

@@ -39,8 +39,9 @@ beforeEach(() => {
   restoreLayout = installBoardLayout();
 });
 
-afterEach(() => {
+afterEach(async () => {
   restoreLayout();
+  if (vi.isFakeTimers()) await vi.runOnlyPendingTimersAsync();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });

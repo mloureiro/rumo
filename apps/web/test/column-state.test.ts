@@ -5,6 +5,7 @@ import {
   parseColumnStates,
   restoredColumn,
   trackSize,
+  trackSizes,
   widthKeyOf,
   withColumnState,
 } from '../src/routes/board/column-state.js';
@@ -63,6 +64,25 @@ describe('column states', () => {
       done: 'slice',
       restore: { todo: 'full', running: 'full', needsMe: 'full', done: 'full' },
     });
+  });
+
+  it('size slices as a quarter of the reference full width when no column is full', () => {
+    const quarter = (rails: number, open: number, gaps: number) =>
+      `calc((100% - ${rails} * var(--rumo-board-rail) - ${gaps} * var(--rumo-space-3)) / ${open * 4})`;
+    expect(trackSizes(['slice', 'slice', 'slice', 'slice'])).toEqual(
+      Array(4).fill(quarter(0, 4, 3)),
+    );
+    expect(trackSizes(['rail', 'slice', 'rail', 'slice'])).toEqual([
+      'var(--rumo-board-rail)',
+      quarter(2, 2, 3),
+      'var(--rumo-board-rail)',
+      quarter(2, 2, 3),
+    ]);
+    expect(trackSizes(['slice', 'full', 'rail'])).toEqual([
+      'minmax(0, 1fr)',
+      'minmax(0, 4fr)',
+      'var(--rumo-board-rail)',
+    ]);
   });
 
   it('size a full track at four fractions, a slice at one and a rail at the rail token', () => {
