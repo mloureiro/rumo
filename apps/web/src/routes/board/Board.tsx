@@ -1,7 +1,8 @@
-import { Alert, Box, Stack } from '@mantine/core';
+import { Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { Warning } from '../../components/icons.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { useBoardActions, usePromptOf, type BoardData } from './board-data.js';
 import { BoardEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
@@ -9,10 +10,12 @@ import './board.css';
 import type { CardEditValue } from './CardEditDialog.js';
 import {
   cardUid,
+  offlineMachine,
   sealIcon,
   sealLabels,
   sealPromptAsUser,
   type BoardCard,
+  type OfflineMachine,
   type OpenedPrompt,
 } from './card-model.js';
 import { useNow } from './clock.js';
@@ -33,6 +36,7 @@ import {
   type ColumnState,
   type WidthKey,
 } from './column-state.js';
+import { CardFace } from './CardFace.js';
 import { ColumnRail } from './ColumnRail.js';
 import { ColumnView, type ColumnViewProps } from './ColumnView.js';
 import { ColumnWidthMenu } from './ColumnWidthMenu.js';
@@ -61,14 +65,25 @@ interface PendingStart {
   readonly prompt: OpenedPrompt;
 }
 
+function BoardAlert(props: { readonly title?: string; readonly children: ReactNode }): ReactNode {
+  return (
+    <div className="rumo-board-notice rumo-board-alert" role="alert">
+      <Warning size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+      <div>
+        {props.title === undefined ? null : <strong>{props.title}</strong>} {props.children}
+      </div>
+    </div>
+  );
+}
+
 export function CliBanner(props: { readonly data: BoardData }): ReactNode {
   const names = props.data.machines.filter((machine) => machine.incompatible).map((m) => m.name);
   if (names.length === 0) return null;
   return (
-    <Alert role="alert" color="yellow" variant="light" title="CLI no longer accepted">
+    <BoardAlert title="CLI no longer accepted">
       The CLI on {names.join(', ')} is no longer accepted by this server. Update it on{' '}
       {names.length === 1 ? 'that machine' : 'those machines'} so it can take tasks again.
-    </Alert>
+    </BoardAlert>
   );
 }
 
@@ -118,6 +133,16 @@ export function Board(props: {
       return null;
     },
     [sourceOf],
+  );
+
+  const offlineFor = useCallback(
+    (card: BoardCard): OfflineMachine | null => {
+      const source = sourceOf(card);
+      return source === undefined
+        ? null
+        : offlineMachine(card.task, source.machines, source.onlineWithinSeconds, now);
+    },
+    [sourceOf, now],
   );
 
   const onDrop = useCallback(
@@ -203,6 +228,7 @@ export function Board(props: {
       projectNameFor={projectNameFor}
       serverNameFor={serverNameFor}
       usageHoldFor={usageHoldFor}
+      offlineFor={offlineFor}
       onEdit={onEdit}
       {...(status === 'needs-me'
         ? { mergedCount: merged.length, onMoveMerged: () => void moveMerged() }
@@ -320,9 +346,7 @@ export function Board(props: {
   return (
     <Stack gap="sm">
       {sources.some((source) => source.refreshFailed) ? (
-        <Alert role="alert" color="orange" variant="light">
-          {REFRESH_WARNING}
-        </Alert>
+        <BoardAlert>{REFRESH_WARNING}</BoardAlert>
       ) : null}
       {sources.map((source) => (
         <CliBanner key={source.serverId} data={source} />
@@ -334,10 +358,25 @@ export function Board(props: {
           <BoardEmpty workerless={workerless} />
         )
       ) : (
-        <BoardDnd onDrop={(id, target) => void onDrop(id, target)} onDragging={setDragging}>
-          <div className="rumo-board" data-dragging={dragging ? 'true' : undefined}>
-            {body}
-          </div>
+        <BoardDnd
+          onDrop={(id, target) => void onDrop(id, target)}
+          onDragging={setDragging}
+          overlay={(id) => {
+            const card = cards.find((candidate) => cardUid(candidate) === id);
+            return card === undefined ? null : (
+              <CardFace
+                card={card}
+                now={now}
+                projectName={projectNameFor(card)}
+                serverName={serverNameFor(card)}
+                usageHoldUntil={usageHoldFor(card)}
+                offline={offlineFor(card)}
+                lifted
+              />
+            );
+          }}
+        >
+          <div className="rumo-board">{body}</div>
         </BoardDnd>
       )}
       <ProposalStartDialog

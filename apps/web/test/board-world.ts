@@ -89,6 +89,7 @@ export interface WorldMachine {
   clientStatus: 'unknown' | 'incompatible' | 'outdated' | 'current';
   usage?: string | null;
   revokedAt?: string | null;
+  lastSeenAt?: string | null;
 }
 
 export class BoardWorld extends FakeBoard {
@@ -96,6 +97,7 @@ export class BoardWorld extends FakeBoard {
   machines: WorldMachine[] = [];
   projects: { id: string; name: string }[] = [];
   features: string[] = [];
+  onlineWithinSeconds: number | undefined;
   listStatus = 200;
   eventsStatus = 200;
   eventStreamsOpened = 0;
@@ -209,7 +211,7 @@ export class BoardWorld extends FakeBoard {
         machines: this.machines.map((machine) => ({
           name: machine.name,
           createdAt: at(-hours(48)),
-          lastSeenAt: null,
+          lastSeenAt: machine.lastSeenAt ?? null,
           revokedAt: machine.revokedAt ?? null,
           clientVersion: null,
           clientStatus: machine.clientStatus,
@@ -217,6 +219,9 @@ export class BoardWorld extends FakeBoard {
           usageUpdatedAt: null,
           grant: false,
         })),
+        ...(this.onlineWithinSeconds === undefined
+          ? {}
+          : { onlineWithinSeconds: this.onlineWithinSeconds }),
       });
     }
     if (method === 'GET' && path === listClientProjectsRoute.path) {

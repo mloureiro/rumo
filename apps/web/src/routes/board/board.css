@@ -180,15 +180,16 @@ button.rumo-col-head {
 }
 
 .rumo-col[data-layout='section'] .rumo-col-body {
-  padding-top: var(--rumo-space-2);
+  gap: 0;
+  padding: 0;
 }
 
-.rumo-board[data-dragging='true'] {
-  overflow-x: clip;
+.rumo-col[data-layout='section'] .rumo-col-body > :is(.rumo-empty-box, .rumo-col-skeleton) {
+  margin: var(--rumo-space-2);
 }
 
-.rumo-board[data-dragging='true'] .rumo-col-body {
-  overflow: visible;
+.rumo-col[data-layout='section'] .rumo-col-body > .mantine-Button-root {
+  margin: var(--rumo-space-2);
 }
 
 .rumo-col-body > * {
@@ -347,6 +348,10 @@ button.rumo-col-head {
   border-radius: var(--rumo-radius-md);
 }
 
+.rumo-board-alert {
+  margin-top: 0;
+}
+
 .rumo-board-notice > svg {
   flex: none;
   margin-top: 2px;
@@ -412,12 +417,6 @@ button.rumo-col-head {
 .rumo-board-track[data-width='slice']:is(:hover, :has(:focus-visible), [data-open='true'])
   > .rumo-col[data-variant='waiting'] {
   background: var(--rumo-surface-page);
-}
-
-.rumo-board[data-dragging='true']
-  .rumo-board-track[data-width='slice']:is(:hover, :has(:focus-visible), [data-open='true'])
-  > .rumo-col {
-  overflow: visible;
 }
 
 @media (prefers-reduced-motion: reduce) {

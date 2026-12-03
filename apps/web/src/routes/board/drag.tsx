@@ -1,5 +1,6 @@
 import {
   DndContext,
+  DragOverlay,
   PointerSensor,
   pointerWithin,
   useDraggable,
@@ -10,7 +11,8 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import type { TaskStatus } from '@rumo/contract';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { DropTarget } from './columns.js';
 
@@ -93,9 +95,11 @@ const pointerY = (event: DragEndEvent): number | null => {
 export function BoardDnd(props: {
   readonly onDrop: (activeId: string, target: DropTarget) => void;
   readonly onDragging?: (active: boolean) => void;
+  readonly overlay: (activeId: string) => ReactNode;
   readonly children: ReactNode;
 }): ReactNode {
   const dragging = useRef(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerTypeSensor));
 
   useEffect(() => {
@@ -111,6 +115,7 @@ export function BoardDnd(props: {
 
   const onDragEnd = (event: DragEndEvent): void => {
     dragging.current = false;
+    setActiveId(null);
     props.onDragging?.(false);
     swallowNextClick();
     const { active, over } = event;
@@ -137,18 +142,26 @@ export function BoardDnd(props: {
       sensors={sensors}
       autoScroll={{ threshold: { x: 0, y: 0.2 } }}
       collisionDetection={collide}
-      onDragStart={() => {
+      onDragStart={(event) => {
         dragging.current = true;
+        setActiveId(String(event.active.id));
         props.onDragging?.(true);
       }}
       onDragEnd={onDragEnd}
       onDragCancel={() => {
         dragging.current = false;
+        setActiveId(null);
         props.onDragging?.(false);
         swallowNextClick();
       }}
     >
       {props.children}
+      {createPortal(
+        <DragOverlay dropAnimation={null}>
+          {activeId === null ? null : props.overlay(activeId)}
+        </DragOverlay>,
+        document.body,
+      )}
     </DndContext>
   );
 }
@@ -162,13 +175,6 @@ export function useCardDrag(
   const drag = useDraggable({ id, disabled: !draggable });
   const drop = useDroppable({ id, disabled: !droppable, data: { type: 'card', status, id } });
   const style: CSSProperties = {
-    transform:
-      drag.transform === null
-        ? undefined
-        : `translate3d(${drag.transform.x}px, ${drag.transform.y}px, 0)`,
-    zIndex: drag.isDragging ? 20 : undefined,
-    position: drag.isDragging ? 'relative' : undefined,
-    opacity: drag.isDragging ? 0.85 : undefined,
     userSelect: draggable ? 'none' : undefined,
     WebkitTouchCallout: draggable ? 'none' : undefined,
   };

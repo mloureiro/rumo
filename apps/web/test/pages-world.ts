@@ -197,7 +197,7 @@ export class PagesWorld extends TaskWorld {
           return {
             name: machine.name,
             createdAt: isoAt(-hours(48)),
-            lastSeenAt: null,
+            lastSeenAt: machine.lastSeenAt ?? null,
             revokedAt: machine.revokedAt ?? null,
             clientVersion: null,
             clientStatus: machine.clientStatus,
@@ -210,6 +210,9 @@ export class PagesWorld extends TaskWorld {
           };
         }),
       ),
+      ...(this.onlineWithinSeconds === undefined
+        ? {}
+        : { onlineWithinSeconds: this.onlineWithinSeconds }),
     });
   }
 

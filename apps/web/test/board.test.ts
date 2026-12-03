@@ -89,7 +89,7 @@ describe('columns and counts', () => {
     expect(within(card).getByRole('img', { name: /🚀/ })).toBeInTheDocument();
   });
 
-  it('[web-027] Waiting is not rendered while nothing waits', async () => {
+  it('[web-109] Waiting is not rendered while nothing waits', async () => {
     await world.seed({ id: 't1', title: 'To do', status: 'todo' });
     openBoard();
 
@@ -97,7 +97,7 @@ describe('columns and counts', () => {
     expect(screen.queryByRole('region', { name: COLUMN.waiting })).not.toBeInTheDocument();
   });
 
-  it('[web-027] with nothing running and something waiting, Running keeps its box and Waiting sits under it', async () => {
+  it('[web-109] with nothing running and something waiting, Running keeps its box and Waiting sits under it', async () => {
     await world.seed({ id: 'w1', title: 'Waiting on CI', status: 'waiting' });
     openBoard();
 
@@ -137,7 +137,7 @@ describe('columns and counts', () => {
     expect(screen.getByRole('button', { name: /^Done/ })).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('[web-027] on a phone Waiting is left out while nothing waits', async () => {
+  it('[web-109] on a phone Waiting is left out while nothing waits', async () => {
     media.phone = true;
     await world.seed({ id: 't1', title: 'To do', status: 'todo' });
     openBoard();
@@ -261,7 +261,7 @@ describe('empty board', () => {
 });
 
 describe('card', () => {
-  it('[web-033] shows icon, PR states, title, badges, liveness, last note, project and an orange border for a question', async () => {
+  it('[web-033] a running card shows icon, title, tags, machine, PR icons, project and when it was last active', async () => {
     world.projects = [
       { id: '11111111-1111-4111-8111-111111111111', name: 'Home' },
       { id: '22222222-2222-4222-8222-222222222222', name: 'Work' },
@@ -275,12 +275,14 @@ describe('card', () => {
       labels: ['infra'],
       note: 'Waiting for the build',
       overrides: {
-        openQuestion: true,
         lastActiveAt: isoAt(-minutes(3)),
         machine: 'laptop',
+        lane: 'deep',
         prs: [
           { id: 'pr1', pr: await sealPr(), state: 'open' },
           { id: 'pr2', pr: await sealPr(), state: 'merged' },
+          { id: 'pr3', pr: await sealPr(), state: 'closed' },
+          { id: 'pr4', pr: await sealPr(), state: 'open' },
         ],
       },
     });
@@ -288,13 +290,41 @@ describe('card', () => {
 
     const card = cardNamed(await findTitle('Ship the thing'));
     expect(within(card).getByRole('img', { name: /🚀/ })).toBeInTheDocument();
-    expect(within(card).getByText('PR open')).toBeInTheDocument();
-    expect(within(card).getByText('PR merged')).toBeInTheDocument();
-    expect(within(card).getByText('Active 3 min ago')).toBeInTheDocument();
-    expect(within(card).getByText('Waiting for the build')).toBeInTheDocument();
+    expect(
+      within(card)
+        .getAllByRole('img', { name: /^PR / })
+        .map((icon) => icon.getAttribute('aria-label')),
+    ).toEqual(['PR open', 'PR merged', 'PR closed']);
+    expect(within(card).getByText('+1')).toBeInTheDocument();
+    expect(within(card).getByText('active 3 min ago')).toBeInTheDocument();
+    expect(within(card).getByText('laptop · deep')).toBeInTheDocument();
     expect(within(card).getByText('infra')).toBeInTheDocument();
     expect(await within(card).findByText('Home')).toBeInTheDocument();
+    expect(within(card).queryByText('Waiting for the build')).not.toBeInTheDocument();
+  });
+
+  it('[web-033] a Needs me card shows its last message and a question edge, and urgent and high badges come first', async () => {
+    await world.seed({
+      id: 'n1',
+      title: 'Pick a colour',
+      status: 'needs-me',
+      note: 'Which colour should the badge use?',
+      overrides: { openQuestion: true, priority: 'urgent' },
+    });
+    await world.seed({
+      id: 'n2',
+      title: 'Quiet one',
+      status: 'needs-me',
+      overrides: { priority: 'low' },
+    });
+    openBoard();
+
+    const card = cardNamed(await findTitle('Pick a colour'));
+    expect(within(card).getByText('Which colour should the badge use?')).toBeInTheDocument();
+    expect(within(card).getByText('Question')).toBeInTheDocument();
     expect(card).toHaveAttribute('data-open-question', 'true');
+    expect(card.firstElementChild).toHaveTextContent('Urgent');
+    expect(within(cardNamed('Quiet one')).queryByText('Low')).not.toBeInTheDocument();
   });
 
   it('[web-033] hides the project when only one project shows', async () => {
@@ -349,6 +379,79 @@ describe('card', () => {
     expect(await open(await OWNER_KEYS, bindings.labels({ task: 't1' }), sent.labels)).toBe(
       JSON.stringify(['alpha', 'beta']),
     );
+  });
+});
+
+describe('pinned machine', () => {
+  const DIRECTORY = '4f8d9a50-0000-4000-8000-000000000001';
+  const LAPTOP_SEEN = isoAt(-hours(3));
+
+  const seedPinned = async (): Promise<void> => {
+    world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: LAPTOP_SEEN }];
+    await world.seed({
+      id: 'p1',
+      title: 'Needs the laptop',
+      status: 'todo',
+      overrides: { machine: 'laptop', directoryId: DIRECTORY },
+    });
+    await world.seed({
+      id: 'p2',
+      title: 'Any machine',
+      status: 'todo',
+      overrides: { machine: null },
+    });
+  };
+
+  it('[web-033] a card pinned to an offline machine shows the red offline mark and a tooltip, and nothing else changes', async () => {
+    world.features = [...world.features, 'machine-presence'];
+    world.onlineWithinSeconds = 270;
+    await seedPinned();
+    const { user } = openBoard();
+
+    const card = cardNamed(await findTitle('Needs the laptop'));
+    const mark = await within(card).findByRole('img', { name: 'offline' });
+    const chip = mark.closest<HTMLElement>('[data-offline]');
+    if (chip === null) throw new Error('no machine chip');
+    expect(chip).toHaveTextContent('laptop');
+    expect(chip).toHaveAttribute('tabindex', '0');
+    const described = document.getElementById(chip.getAttribute('aria-describedby') ?? '');
+    expect(described).toHaveTextContent(
+      'laptop is offline, last seen 3 h ago. This task waits for it.',
+    );
+    expect(within(card).queryByText('queued')).toBeInTheDocument();
+    expect(card).not.toHaveAttribute('data-open-question');
+
+    await user.hover(chip);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'laptop is offline, last seen 3 h ago. This task waits for it.',
+    );
+    expect(within(cardNamed('Any machine')).queryByRole('img', { name: 'offline' })).toBeNull();
+  });
+
+  it('[web-033] a pinned card shows its machine with no mark when the server has no machine presence', async () => {
+    await seedPinned();
+    openBoard();
+    const card = cardNamed(await findTitle('Needs the laptop'));
+    expect(within(card).getByText('laptop')).toBeInTheDocument();
+    expect(within(card).queryByRole('img', { name: 'offline' })).toBeNull();
+    expect(within(cardNamed('Any machine')).queryByText('laptop')).toBeNull();
+  });
+
+  it('[web-033] a machine seen inside the online window has no mark', async () => {
+    world.features = [...world.features, 'machine-presence'];
+    world.onlineWithinSeconds = 270;
+    world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(2)) }];
+    await world.seed({
+      id: 'p1',
+      title: 'Needs the laptop',
+      status: 'todo',
+      overrides: { machine: 'laptop', directoryId: DIRECTORY },
+    });
+    openBoard();
+
+    const card = cardNamed(await findTitle('Needs the laptop'));
+    await within(card).findByText('laptop');
+    expect(within(card).queryByRole('img', { name: 'offline' })).toBeNull();
   });
 });
 
@@ -473,7 +576,7 @@ const trackOf = (column: HTMLElement): HTMLElement => {
 const STORED_STATES = 'ab:device:board-columns';
 
 describe('width states', () => {
-  it('[web-027] every column but Waiting has a width control and a fresh device shows Done as a slice', async () => {
+  it('[web-108] every column but Waiting has a width control and a fresh device shows Done as a slice', async () => {
     await world.seed({ id: 'w1', title: 'Waiting on CI', status: 'waiting' });
     openBoard();
 
@@ -495,7 +598,7 @@ describe('width states', () => {
     expect(localStorage.getItem(STORED_STATES)).toBeNull();
   });
 
-  it('[web-027] hiding a column leaves a rail that restores the previous state and the choice survives a reload', async () => {
+  it('[web-108] hiding a column leaves a rail that restores the previous state and the choice survives a reload', async () => {
     await world.seed({ id: 't1', title: 'To do', status: 'todo' });
     await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
     const first = openBoard();
@@ -526,7 +629,7 @@ describe('width states', () => {
     expect(rail).not.toBeInTheDocument();
   });
 
-  it('[web-027] a device with no stored choice starts at the defaults', async () => {
+  it('[web-108] a device with no stored choice starts at the defaults', async () => {
     await world.seed({ id: 't1', title: 'To do', status: 'todo' });
     localStorage.setItem(STORED_STATES, JSON.stringify({ todo: 'rail' }));
     const stored = openBoard();
@@ -539,7 +642,7 @@ describe('width states', () => {
     expect(trackOf(columnNamed(COLUMN.todo))).toHaveAttribute('data-width', 'full');
   });
 
-  it('[web-027] the Running menu sets the pair and its rail names Waiting while something waits', async () => {
+  it('[web-108] the Running menu sets the pair and its rail names Waiting while something waits', async () => {
     await world.seed({ id: 'r1', title: 'Running now', status: 'running' });
     await world.seed({ id: 'w1', title: 'Waiting on CI', status: 'waiting' });
     await world.seed({ id: 'w2', title: 'Waiting on review', status: 'waiting' });
@@ -557,7 +660,7 @@ describe('width states', () => {
     expect(screen.queryByRole('region', { name: COLUMN.running })).not.toBeInTheDocument();
   });
 
-  it('[web-027] the Needs me rail says how many tasks need you and keeps its tint only while it holds tasks', async () => {
+  it('[web-108] the Needs me rail says how many tasks need you and keeps its tint only while it holds tasks', async () => {
     await world.seed({ id: 'n1', title: 'Needs a look', status: 'needs-me' });
     await world.seed({ id: 'n2', title: 'Needs another', status: 'needs-me' });
     localStorage.setItem(STORED_STATES, JSON.stringify({ needsMe: 'rail', running: 'rail' }));
@@ -572,7 +675,7 @@ describe('width states', () => {
     ).not.toHaveAttribute('data-tinted');
   });
 
-  it('[web-027] a tablet and a phone ignore the stored states', async () => {
+  it('[web-108] a tablet and a phone ignore the stored states', async () => {
     await world.seed({ id: 't1', title: 'To do', status: 'todo' });
     localStorage.setItem(STORED_STATES, JSON.stringify({ todo: 'rail', done: 'slice' }));
     media.width = 800;
@@ -591,7 +694,7 @@ describe('width states', () => {
     expect(document.querySelector('[data-width]')).toBeNull();
   });
 
-  it('[web-027] a first tap on a slice opens it without following the card and a tap elsewhere closes it', async () => {
+  it('[web-108] a first tap on a slice opens it without following the card and a tap elsewhere closes it', async () => {
     media.coarse = true;
     await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
     const { user } = openBoard();
@@ -613,7 +716,7 @@ describe('width states', () => {
     );
   });
 
-  it('[web-027] a slice stays open while its width menu is open', async () => {
+  it('[web-108] a slice stays open while its width menu is open', async () => {
     await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
     const { user } = openBoard();
     await findTitle('Finished');

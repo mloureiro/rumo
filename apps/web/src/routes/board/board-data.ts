@@ -35,10 +35,18 @@ export const LEAN_LIST_FEATURE = 'lean-task-list';
 export const leanList = (features: readonly string[]): { withoutInput?: 'true' } =>
   features.includes(LEAN_LIST_FEATURE) ? { withoutInput: 'true' } : {};
 
+export const MACHINE_PRESENCE_FEATURE = 'machine-presence';
+
 export interface BoardMachine {
   readonly name: string;
   readonly incompatible: boolean;
   readonly heldUntil: ReadonlyMap<string, number>;
+  readonly lastSeenAt: number | null;
+}
+
+interface MachineSnapshot {
+  readonly machines: readonly BoardMachine[];
+  readonly onlineWithinSeconds: number | null;
 }
 
 export type StreamState = 'unknown' | 'open' | 'down';
@@ -76,6 +84,7 @@ export interface BoardData {
   readonly keys: Keys;
   readonly cards: readonly BoardCard[] | undefined;
   readonly machines: readonly BoardMachine[];
+  readonly onlineWithinSeconds: number | null;
   readonly projectNames: ReadonlyMap<string, string> | null;
   readonly refreshFailed: boolean;
   readonly failure: string | null;
@@ -189,16 +198,17 @@ export function useBoardData(): BoardData | null {
     queryKey: [...boardKey(scope, keyId), 'machines'],
     enabled,
     refetchInterval: stream === 'open' ? false : MACHINES_POLL_MS,
-    queryFn: async (): Promise<BoardMachine[]> => {
+    queryFn: async (): Promise<MachineSnapshot> => {
       const client = clientRef.current;
-      if (client === null || keys === null) return [];
+      if (client === null || keys === null) return { machines: [], onlineWithinSeconds: null };
       const answer = await callRoute(client, listClientMachinesRoute, {});
-      return Promise.all(
+      const listed = await Promise.all(
         answer.machines
           .filter((machine) => machine.revokedAt === null)
           .map(async (machine) => ({
             name: machine.name,
             incompatible: machine.clientStatus === 'incompatible',
+            lastSeenAt: parseTime(machine.lastSeenAt),
             heldUntil: parseHolds(
               machine.usage === null
                 ? null
@@ -210,6 +220,12 @@ export function useBoardData(): BoardData | null {
             ),
           })),
       );
+      return {
+        machines: listed,
+        onlineWithinSeconds: features.includes(MACHINE_PRESENCE_FEATURE)
+          ? (answer.onlineWithinSeconds ?? null)
+          : null,
+      };
     },
   });
 
@@ -240,13 +256,14 @@ export function useBoardData(): BoardData | null {
             serverName: active?.name ?? '',
             keys,
             cards,
-            machines: machines.data ?? [],
+            machines: machines.data?.machines ?? [],
+            onlineWithinSeconds: machines.data?.onlineWithinSeconds ?? null,
             projectNames: withProjects && projects.data !== undefined ? projects.data : null,
             refreshFailed: tasks.isError,
             failure: tasks.error instanceof Error ? tasks.error.message : null,
             stream,
             projectFilter: filtering ? { name: filterName, hidden } : null,
-            workerless: machines.data !== undefined && machines.data.length === 0,
+            workerless: machines.data !== undefined && machines.data.machines.length === 0,
           },
     [
       serverId,

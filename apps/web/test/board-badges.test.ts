@@ -1,14 +1,17 @@
-import { screen } from '@testing-library/react';
 import type { UiTaskListItem } from '@rumo/contract';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { badgesOf, isMergedOnly, prSummaries, prText } from '../src/routes/board/badges.js';
+import {
+  isMergedOnly,
+  priorityShown,
+  prStatesOf,
+  tagsOf,
+  timeOf,
+} from '../src/routes/board/badges.js';
 import type { BoardCard } from '../src/routes/board/card-model.js';
 import { agoText, inText, spanText } from '../src/routes/board/format.js';
 import { applyMove, groupByStatus, moveFor } from '../src/routes/board/columns.js';
-import { BoardWorld, FROZEN_NOW, hours, isoAt, minutes, frozenClock } from './board-world.js';
-import { cardNamed } from './board-drag.js';
-import { renderApp } from './render.js';
+import { BoardWorld, FROZEN_NOW, hours, isoAt, minutes } from './board-world.js';
 
 const world = new BoardWorld();
 
@@ -29,31 +32,34 @@ const cardOf = async (
   };
 };
 
-const labelsOf = (card: BoardCard, usageHoldUntil: number | null = null): string[] =>
-  badgesOf(card, { now: FROZEN_NOW, usageHoldUntil }).map(
-    (badge) => `${badge.kind}: ${badge.label}`,
-  );
+const tagsText = (card: BoardCard, usageHoldUntil: number | null = null): string[] =>
+  tagsOf(card, { now: FROZEN_NOW, usageHoldUntil }).map((tag) => `${tag.kind}: ${tag.label}`);
 
-describe('card badges under a frozen clock', () => {
-  it('[web-036] a plain task has no badges', async () => {
-    expect(labelsOf(await cardOf({ status: 'todo' }))).toEqual([]);
+describe('card priority', () => {
+  it('[web-036] only urgent and high show a priority badge', async () => {
+    const shown = await Promise.all(
+      (['urgent', 'high', 'normal', 'low'] as const).map(async (priority) =>
+        priorityShown(await cardOf({ priority })),
+      ),
+    );
+    expect(shown).toEqual(['urgent', 'high', null, null]);
+  });
+});
+
+describe('card tags under a frozen clock', () => {
+  it('[web-036] a plain task has no tags', async () => {
+    expect(tagsText(await cardOf({ status: 'todo' }))).toEqual([]);
   });
 
-  it('[web-036] every badge kind renders the same text on every run', async () => {
+  it('[web-036] every tag kind renders the same text on every run', async () => {
     const cases: Record<string, BoardCard> = {
       urgentQuestion: await cardOf({ status: 'needs-me', priority: 'urgent', openQuestion: true }),
       highAutoDone: await cardOf({ status: 'todo', priority: 'high', autoDone: true }),
       lowProposed: await cardOf({ status: 'backlog', priority: 'low', proposed: true }),
       delayed: await cardOf({ status: 'todo', notBefore: isoAt(hours(3)) }),
-      delayPassed: await cardOf({ status: 'todo', notBefore: isoAt(-minutes(5)) }),
       watching: await cardOf({ status: 'running' }, { watches: 2 }),
       oneWatch: await cardOf({ status: 'running' }, { watches: 1 }),
       waking: await cardOf({ status: 'waiting', wakeAt: isoAt(minutes(20)) }),
-      wakingWithCheck: await cardOf({
-        status: 'waiting',
-        wakeAt: isoAt(minutes(2)),
-        waitCheck: true,
-      }),
       woken: await cardOf({ status: 'todo', woken: true }),
       slot: await cardOf({ status: 'todo', held: true }),
       repeat: await cardOf({ status: 'todo', scheduleId: 'sched1' }),
@@ -66,20 +72,15 @@ describe('card badges under a frozen clock', () => {
         lane: 'deep',
         borrowed: true,
       }),
-      runningNoLane: await cardOf({ status: 'running', machine: 'laptop' }),
       labelled: await cardOf({ status: 'todo' }, { labels: ['infra', 'urgent-fix'] }),
     };
     const rendered = Object.fromEntries(
-      Object.entries(cases).map(([name, card]) => [name, labelsOf(card)]),
+      Object.entries(cases).map(([name, card]) => [name, tagsText(card)]),
     );
     expect(rendered).toMatchInlineSnapshot(`
       {
-        "delayPassed": [],
-        "delayed": [
-          "delay: Starts in 3 h",
-        ],
+        "delayed": [],
         "highAutoDone": [
-          "priority: High",
           "auto-done: Auto-done",
         ],
         "labelled": [
@@ -87,7 +88,6 @@ describe('card badges under a frozen clock', () => {
           "label: urgent-fix",
         ],
         "lowProposed": [
-          "priority: Low",
           "proposed: Proposed",
         ],
         "oneWatch": [
@@ -104,42 +104,30 @@ describe('card badges under a frozen clock', () => {
           "lane: deep",
         ],
         "runningLane": [
-          "lane: laptop · deep",
           "borrowed: Borrowed",
-        ],
-        "runningNoLane": [
-          "lane: laptop",
         ],
         "slot": [
           "slot: Waits for a slot",
         ],
         "urgentQuestion": [
-          "priority: Urgent",
           "question: Question",
         ],
-        "waking": [
-          "wake: Wakes in 20 min",
-        ],
-        "wakingWithCheck": [
-          "wake: Checks, wakes in 2 min",
-        ],
+        "waking": [],
         "watching": [
           "watches: 2 watches",
         ],
-        "woken": [
-          "wake: Woken",
-        ],
+        "woken": [],
       }
     `);
   });
 
   it('[web-036] a usage hold shows when a Todo task is held until a later time', async () => {
     const card = await cardOf({ status: 'todo' });
-    expect(labelsOf(card, FROZEN_NOW + hours(2))).toEqual(['usage-hold: Usage hold, ends in 2 h']);
-    expect(labelsOf(card, FROZEN_NOW - minutes(1))).toEqual([]);
+    expect(tagsText(card, FROZEN_NOW + hours(2))).toEqual(['usage-hold: Usage hold, ends in 2 h']);
+    expect(tagsText(card, FROZEN_NOW - minutes(1))).toEqual([]);
   });
 
-  it('[web-036] badges keep a fixed order whatever the task holds', async () => {
+  it('[web-036] tags keep a fixed order, labels and the question first', async () => {
     const card = await cardOf(
       {
         status: 'todo',
@@ -155,37 +143,85 @@ describe('card badges under a frozen clock', () => {
       },
       { watches: 1, labels: ['a'] },
     );
-    expect(labelsOf(card, FROZEN_NOW + hours(1))).toEqual([
-      'priority: High',
+    expect(tagsText(card, FROZEN_NOW + hours(1))).toEqual([
+      'label: a',
       'question: Question',
       'auto-done: Auto-done',
       'proposed: Proposed',
-      'delay: Starts in 30 min',
       'watches: 1 watch',
       'usage-hold: Usage hold, ends in 1 h',
       'slot: Waits for a slot',
       'repeat: Repeat',
       'pause: Paused',
       'lane: deep',
-      'label: a',
     ]);
   });
 });
 
-describe('card pull request states', () => {
-  it('[web-033] counts each state and writes the plural', async () => {
-    const pr = (state: 'open' | 'merged' | 'closed' | null) => ({ id: 'p', pr: 'abe1.x', state });
-    const card = await cardOf({
-      prs: [pr('open'), pr('open'), pr('merged'), pr('closed'), pr(null)],
+describe('card time line', () => {
+  const timeOfCard = async (overrides: Partial<UiTaskListItem>): Promise<string | null> =>
+    timeOf(await cardOf(overrides), FROZEN_NOW);
+
+  it('[web-036] says what the task is doing or waiting for, by column', async () => {
+    const lastNote = (minutesAgo: number): UiTaskListItem['lastNote'] => ({
+      createdAt: isoAt(-minutes(minutesAgo)),
+      preview: null,
+      author: 'agent',
+      kind: 'question',
     });
-    expect(prSummaries(card).map(prText)).toEqual(['2 PR open', 'PR merged', 'PR closed']);
+    const rendered = {
+      running: await timeOfCard({ status: 'running', lastActiveAt: isoAt(-minutes(3)) }),
+      runningSilent: await timeOfCard({ status: 'running' }),
+      stopping: await timeOfCard({ status: 'running', stopRequested: true }),
+      todoDelayed: await timeOfCard({ status: 'todo', notBefore: isoAt(hours(2)) }),
+      todoDelayPassed: await timeOfCard({ status: 'todo', notBefore: isoAt(-minutes(5)) }),
+      todoWoken: await timeOfCard({ status: 'todo', woken: true }),
+      waiting: await timeOfCard({ status: 'waiting', wakeAt: isoAt(minutes(25)) }),
+      waitingCheck: await timeOfCard({
+        status: 'waiting',
+        wakeAt: isoAt(minutes(2)),
+        waitCheck: true,
+      }),
+      waitingNoWake: await timeOfCard({ status: 'waiting', lastNote: lastNote(10) }),
+      needsMe: await timeOfCard({ status: 'needs-me', lastNote: lastNote(3) }),
+      doneNoDate: await timeOfCard({ status: 'done' }),
+    };
+    expect(rendered).toEqual({
+      running: 'active 3 min ago',
+      runningSilent: 'No activity yet',
+      stopping: 'Stopping',
+      todoDelayed: 'starts in 2 h',
+      todoDelayPassed: 'queued',
+      todoWoken: 'Woken',
+      waiting: 'wakes in 25 min',
+      waitingCheck: 'checks, wakes in 2 min',
+      waitingNoWake: '10 min ago',
+      needsMe: '3 min ago',
+      doneNoDate: null,
+    });
+  });
+});
+
+describe('card pull request icons', () => {
+  const pr = (state: 'open' | 'merged' | 'closed' | null) => ({ id: 'p', pr: 'abe1.x', state });
+
+  it('[web-033] shows each known state in order, up to three, and counts the rest', async () => {
+    const card = await cardOf({
+      prs: [pr('open'), pr('merged'), pr('closed'), pr('open'), pr(null)],
+    });
+    expect(prStatesOf(card)).toEqual({ shown: ['open', 'merged', 'closed'], more: 1 });
     expect(isMergedOnly(card)).toBe(false);
   });
 
   it('[web-033] falls back to the prompt PR state when the task has none of its own', async () => {
-    const card = await cardOf({ promptPrState: 'merged' });
-    expect(prSummaries(card).map(prText)).toEqual(['PR merged']);
+    const card = await cardOf({ promptPrState: 'merged', prs: [pr(null)] });
+    expect(prStatesOf(card)).toEqual({ shown: ['merged'], more: 0 });
     expect(isMergedOnly(card)).toBe(false);
+  });
+
+  it('[web-033] a task with only merged PRs is merged only', async () => {
+    expect(isMergedOnly(await cardOf({ prs: [pr('merged'), pr('merged')] }))).toBe(true);
+    expect(isMergedOnly(await cardOf({ prs: [] }))).toBe(false);
   });
 });
 
@@ -233,47 +269,5 @@ describe('column helpers', () => {
       id: 'c',
       status: 'todo',
     });
-  });
-});
-
-describe('card markup', () => {
-  it('[web-036] a card with many badges renders the same markup under the frozen clock', async () => {
-    const seeded = new BoardWorld();
-    await seeded.seed({
-      id: 'snap',
-      title: 'Snapshot card',
-      status: 'todo',
-      icon: '🧪',
-      labels: ['qa'],
-      overrides: {
-        priority: 'high',
-        autoDone: true,
-        notBefore: isoAt(hours(1)),
-        scheduleId: 'weekly',
-        prs: [{ id: 'p1', pr: 'abe1.x'.padEnd(60, 'x'), state: 'open' }],
-      },
-    });
-    vi.stubGlobal('fetch', seeded.fetch);
-    renderApp({ check: seeded.check, clock: frozenClock });
-    await screen.findByRole('link', { name: 'Snapshot card' });
-
-    const texts = Array.from(
-      cardNamed('Snapshot card').querySelectorAll('[data-badge], [data-pr-state], a, [role=img]'),
-    ).map((element) =>
-      `${element.tagName.toLowerCase()} ${element.getAttribute('data-badge') ?? element.getAttribute('data-pr-state') ?? ''} ${element.textContent}`.trim(),
-    );
-    expect(texts).toMatchInlineSnapshot(`
-      [
-        "span  🧪",
-        "a  Snapshot card",
-        "p open PR open",
-        "div priority High",
-        "div auto-done Auto-done",
-        "div delay Starts in 1 h",
-        "div repeat Repeat",
-        "div label qa",
-      ]
-    `);
-    vi.unstubAllGlobals();
   });
 });
