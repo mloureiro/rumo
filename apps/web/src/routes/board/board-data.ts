@@ -194,20 +194,15 @@ export function useBoardData(): BoardData | null {
   const serverId = active?.id ?? null;
   const { projectId: filter } = useProjectFilter();
   const withProjects = features.includes('projects');
+  const presence = features.includes(MACHINE_PRESENCE_FEATURE);
 
   const machines = useQuery({
     queryKey: [...boardKey(scope, keyId), 'machines'],
     enabled,
-    refetchInterval:
-      stream !== 'open'
-        ? MACHINES_POLL_MS
-        : features.includes(MACHINE_PRESENCE_FEATURE)
-          ? PRESENCE_REFRESH_MS
-          : false,
+    refetchInterval: stream !== 'open' ? MACHINES_POLL_MS : presence ? PRESENCE_REFRESH_MS : false,
     queryFn: async (): Promise<MachineSnapshot> => {
       const client = clientRef.current;
       if (client === null || keys === null) return { machines: [], onlineWithinSeconds: null };
-      const presence = features.includes(MACHINE_PRESENCE_FEATURE);
       const answer = await callRoute(
         client,
         listClientMachinesRoute,
@@ -233,9 +228,7 @@ export function useBoardData(): BoardData | null {
       );
       return {
         machines: listed,
-        onlineWithinSeconds: features.includes(MACHINE_PRESENCE_FEATURE)
-          ? (answer.onlineWithinSeconds ?? null)
-          : null,
+        onlineWithinSeconds: presence ? (answer.onlineWithinSeconds ?? null) : null,
       };
     },
   });

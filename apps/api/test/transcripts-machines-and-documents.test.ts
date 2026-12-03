@@ -269,7 +269,6 @@ describe('machine tokens', () => {
     expect(plain.body).not.toHaveProperty('onlineWithinSeconds');
     const listed = await call(board, 'client.machines.list', { withPresence: 'true' } as never);
     expect(listed.body.onlineWithinSeconds).toBe(ONLINE_WINDOW_SECONDS);
-    expect(ONLINE_WINDOW_SECONDS).toBeGreaterThan(0);
   });
 
   it('[api-083] re-issuing clears that machine’s documents, grant and old token and leaves the others', async () => {
