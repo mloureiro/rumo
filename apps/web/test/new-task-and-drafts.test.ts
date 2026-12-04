@@ -820,6 +820,34 @@ describe('drafts', () => {
     expect(world.created).toEqual([]);
   });
 
+  it('[web-065] an opener preset stores no draft while nothing is written, so a plain open shows Now', async () => {
+    const { user } = render('/backlog');
+    await user.click(await screen.findByRole('button', { name: 'New backlog task' }));
+    let dialog = await screen.findByRole('dialog', { name: 'New task' });
+    expect(within(dialog).getByRole('radio', { name: 'Backlog' })).toBeChecked();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(draftKeys()).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'New task' }));
+    dialog = await screen.findByRole('dialog', { name: 'New task' });
+    expect(within(dialog).getByRole('radio', { name: 'Now' })).toBeChecked();
+  });
+
+  it('[web-065] an opener preset reaches the draft once a prompt is written', async () => {
+    const { user } = render('/backlog');
+    await user.click(await screen.findByRole('button', { name: 'New backlog task' }));
+    let dialog = await screen.findByRole('dialog', { name: 'New task' });
+    await user.type(promptOf(dialog), 'parked idea');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'New task' }));
+    dialog = await screen.findByRole('dialog', { name: 'New task' });
+    expect(within(dialog).getByRole('radio', { name: 'Backlog' })).toBeChecked();
+    expect(promptOf(dialog)).toHaveValue('parked idea');
+  });
+
   it('[web-065] a sent form leaves no draft behind', async () => {
     const { user } = render();
     const dialog = await openForm(user);

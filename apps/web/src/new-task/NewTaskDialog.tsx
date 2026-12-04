@@ -107,7 +107,8 @@ function Fields(props: {
   const lastDirectory = useLastDirectoryStore();
   const recentIcons = useRecentIcons();
   const [submitting, setSubmitting] = useState(false);
-  const form = useMemo(() => restoreForm(raw), [raw]);
+  const [pending, setPending] = useState<NewTaskPreset | null>(preset);
+  const form = useMemo(() => ({ ...restoreForm(raw), ...pending }), [raw, pending]);
   const remembered = useMemo(() => lastDirectory?.read() ?? null, [lastDirectory]);
   const { projectId: filtered } = useProjectFilter();
   const projectId = chosenProject(options.projects, form.projectId, filtered);
@@ -131,13 +132,12 @@ function Fields(props: {
   const canCreate = form.prompt.trim() !== '' && Object.keys(problems).length === 0 && !submitting;
 
   useEffect(() => {
-    if (preset === null) return;
-    const merged = { ...restoreForm(raw), ...preset };
-    setRaw(isBlankForm(merged) ? '' : JSON.stringify(merged));
+    setPending(preset);
   }, [preset]);
 
   const change = (next: Partial<NewTaskForm>): void => {
     const merged = { ...form, ...next };
+    setPending(null);
     setRaw(isBlankForm(merged) ? '' : JSON.stringify(merged));
   };
 
@@ -322,7 +322,7 @@ export function NewTaskDialog(props: {
       title="New task"
       centered={!phone}
       fullScreen={phone}
-      {...(phone ? {} : { size: 600, yOffset: 'calc(52px + var(--rumo-space-4))' })}
+      {...(phone ? {} : { size: 600, yOffset: 'calc(var(--rumo-header-h) + var(--rumo-space-4))' })}
       classNames={{
         content: 'rumo-new-task-modal',
         header: 'rumo-new-task-header',
