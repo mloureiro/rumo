@@ -170,7 +170,14 @@ test.describe('proposals', () => {
 
     await proposalRow(page, proposal.title).getByRole('button', { name: DISCARD_PROPOSAL }).click();
     await expect(proposalRow(page, proposal.title)).toHaveCount(0, { timeout: UI_TIMEOUT_MS });
-    expect((await account.user.ok('client.tasks.get', { id: proposal.id })).task.closed).toBe(true);
+    await expect
+      .poll(
+        async () => (await account.user.ok('client.tasks.get', { id: proposal.id })).task.closed,
+        {
+          timeout: UI_TIMEOUT_MS,
+        },
+      )
+      .toBe(true);
     expect(await statusOf(account, proposal.id)).toBe('backlog');
 
     await page
