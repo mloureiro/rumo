@@ -5,13 +5,12 @@ const byId = (id) => document.getElementById(id);
 const COPIED_MS = 2000;
 const URL_HELP =
   'Use the full address, starting with https://, for example https://board.tail1234.ts.net.';
-const TONES = { todo: 'todo', done: 'done', off: 'muted', unavailable: 'muted', failed: 'failed' };
+const TONES = { todo: 'todo', done: 'done', off: 'muted', unavailable: 'muted' };
 const STATE_ICONS = {
   todo: ['ph', 'circle'],
   done: ['ph-fill', 'check-circle'],
   off: ['ph', 'circle'],
   unavailable: ['ph', 'circle-dashed'],
-  failed: ['ph-fill', 'x-circle'],
 };
 
 let status;
@@ -26,6 +25,7 @@ const ui = {
   busy: null,
   messages: {},
   banner: '',
+  pollError: '',
 };
 
 function h(tag, className, ...children) {
@@ -170,17 +170,16 @@ function stepRow(row) {
 }
 
 function bannerNode() {
-  return h(
-    'div',
-    'banner',
-    icon('ph-fill', 'warning'),
-    h(
-      'div',
-      '',
-      h('strong', '', 'Remote access is saved, but the server did not restart.'),
-      ` ${ui.banner}. Choose Restart server in the menu-bar menu, then come back here.`,
-    ),
-  );
+  const body =
+    ui.banner === ''
+      ? h('div', '', h('strong', '', 'Could not read the server state.'), ` ${ui.pollError}`)
+      : h(
+          'div',
+          '',
+          h('strong', '', 'Remote access is saved, but the server did not restart.'),
+          ` ${ui.banner}. Choose Restart server in the menu-bar menu, then come back here.`,
+        );
+  return h('div', 'banner', icon('ph-fill', 'warning'), body);
 }
 
 function focusTarget(key, rowId) {
@@ -197,7 +196,15 @@ function focusTarget(key, rowId) {
   );
 }
 
+function renderBanner() {
+  const banner = byId('banner');
+  const shown = ui.banner !== '' || ui.pollError !== '';
+  banner.hidden = !shown;
+  banner.replaceChildren(...(shown ? bannerNode().childNodes : []));
+}
+
 function render() {
+  renderBanner();
   if (status === undefined) return;
   const model = describeSetup(status, ui);
   const snapshot = JSON.stringify({ model, ui, port: status.port });
@@ -225,9 +232,6 @@ function render() {
   byId('required-count').textContent = model.required.label;
   byId('required').replaceChildren(...model.requiredRows.map(stepRow));
   byId('optional').replaceChildren(...model.optionalRows.map(stepRow));
-  const banner = byId('banner');
-  banner.hidden = ui.banner === '';
-  banner.replaceChildren(...(ui.banner === '' ? [] : bannerNode().childNodes));
   const field = byId('public-url');
   if (typing !== null && field !== null) {
     field.focus();
@@ -358,11 +362,12 @@ byId('close').addEventListener('click', () => invoke('close_self'));
 const refresh = () =>
   invoke('setup_state')
     .then((view) => {
+      ui.pollError = '';
       takeView(view);
       render();
     })
     .catch((error) => {
-      ui.messages = { ...ui.messages, worker: sentence(error) };
+      ui.pollError = sentence(error);
       render();
     });
 refresh();

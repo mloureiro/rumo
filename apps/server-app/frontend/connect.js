@@ -24,7 +24,9 @@ const STATUS_ICONS = {
 };
 
 function renderStatus(shown) {
-  status.className = `status ${shown.phase}`;
+  status.className = ['failed', 'connecting'].includes(shown.phase)
+    ? `status ${shown.phase}`
+    : 'status';
   statusIcon.className = STATUS_ICONS[shown.phase];
   statusHead.textContent = shown.headline ?? '';
   statusText.textContent = (() => {

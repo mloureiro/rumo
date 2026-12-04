@@ -221,3 +221,22 @@ describe('[server-app-093] Set up page markup', () => {
     ]);
   });
 });
+
+describe('Set up page state polling', () => {
+  it('shows a failed state read in the banner and clears it on the next good read', async () => {
+    await open(REMOTE_ON);
+    const real = invoke;
+    invoke = () => Promise.reject('connection refused');
+    await vi.advanceTimersByTimeAsync(3000);
+
+    const banner = document.querySelector<HTMLElement>('#banner');
+    expect(banner?.hidden).toBe(false);
+    expect(banner?.textContent).toContain('Could not read the server state. Connection refused');
+
+    invoke = real;
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(banner?.hidden).toBe(true);
+    expect(banner?.textContent).toBe('');
+  });
+});

@@ -21,7 +21,12 @@ function showFailure(shown) {
 
 byId('copy-code').addEventListener('click', async () => {
   const button = byId('copy-code');
-  await navigator.clipboard.writeText(byId('code').textContent);
+  try {
+    await navigator.clipboard.writeText(byId('code').textContent);
+  } catch (error) {
+    byId('note').textContent = String(error);
+    return;
+  }
   button.classList.add('copied');
   button.querySelector('i').className = 'ph ph-check';
   button.querySelector('span').textContent = 'Copied';
@@ -34,7 +39,9 @@ byId('copy-code').addEventListener('click', async () => {
 
 byId('close').addEventListener('click', () => invoke('close_self'));
 
-invoke('pair_state').then((shown) => {
-  if (shown.type === 'pair-code') showCode(shown);
-  else showFailure(shown);
-});
+invoke('pair_state')
+  .then((shown) => {
+    if (shown.type === 'pair-code') showCode(shown);
+    else showFailure(shown);
+  })
+  .catch((error) => showFailure({ message: String(error) }));
