@@ -209,6 +209,20 @@ export function polishState(view: TaskView, entry: ThreadEntry): PolishState {
   return { usable: true, rewrite };
 }
 
+const dayNumber = (at: Date): number =>
+  Math.floor(Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) / 86_400_000);
+
+export function untilText(target: number, now: number): string {
+  const at = new Date(target);
+  const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const days = dayNumber(at) - dayNumber(new Date(now));
+  if (days <= 0) return time;
+  if (days === 1) return `tomorrow ${time}`;
+  return `${at.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
+}
+
+export const fullTime = (target: number): string => new Date(target).toLocaleString();
+
 export const oneLine = (text: string, limit: number): string => {
   const first = text.split(/\r?\n/).find((line) => line.trim() !== '') ?? '';
   const flat = first.replace(/\s+/g, ' ').trim();

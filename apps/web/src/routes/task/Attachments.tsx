@@ -27,7 +27,13 @@ function PullRequestRow(props: { readonly pr: TaskPr; readonly onRemove: () => v
       {pr.url === null ? (
         <span className="rumo-task-pr-link">{pr.label}</span>
       ) : (
-        <a className="rumo-task-pr-link" href={pr.url} target="_blank" rel="noopener noreferrer">
+        <a
+          className="rumo-task-pr-link"
+          href={pr.url}
+          title={pr.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           {pr.label}
         </a>
       )}
@@ -39,7 +45,7 @@ function PullRequestRow(props: { readonly pr: TaskPr; readonly onRemove: () => v
       <button
         type="button"
         className="rumo-task-icon-button"
-        aria-label={`Remove pull request ${pr.label}`}
+        aria-label={`Remove pull request ${pr.url ?? pr.label}`}
         onClick={props.onRemove}
       >
         <X size={ICON} weight="bold" aria-hidden="true" />

@@ -1,5 +1,5 @@
-import { Box, Button, Checkbox, Kbd, Radio, Stack, Text, Textarea } from '@mantine/core';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, Checkbox, Kbd, Radio, Stack, Textarea } from '@mantine/core';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { PaperPlaneRight, Plus, X } from '../../components/icons.js';
 import { usePhone } from '../../components/index.js';
@@ -87,6 +87,7 @@ function Fields(props: QuestionFormProps): ReactNode {
   const [note, setNote] = useState(props.handover === '' ? (restored.note ?? '') : props.handover);
   const [active, setActive] = useState(0);
   const phone = usePhone();
+  const formId = useId();
   const [noteOpen, setNoteOpen] = useState(false);
   const noteShown = noteOpen || note !== '';
   const noteField = useRef<HTMLTextAreaElement>(null);
@@ -164,31 +165,35 @@ function Fields(props: QuestionFormProps): ReactNode {
       {questions.map((question, index) => {
         const choice = choices[index] ?? { picks: [], other: '' };
         const Control = question.multiSelect ? Checkbox : Radio;
+        const titleId = `${formId}-${index}`;
         return (
-          <Box
+          <div
             key={index}
-            component="fieldset"
-            m={0}
-            p="xs"
-            style={{
-              border: '1px solid var(--mantine-color-default-border)',
-              borderRadius: 'var(--mantine-radius-sm)',
-              minWidth: 0,
-            }}
+            role="group"
+            aria-labelledby={titleId}
+            className="rumo-task-question-block"
             onFocusCapture={() => setActive(index)}
             onPointerDown={() => setActive(index)}
           >
-            <Text component="legend" size="sm" fw={600} px={4}>
-              {question.question}
-            </Text>
-            <Stack gap={6}>
+            <div className="rumo-task-question-head">
+              <h2 id={titleId} className="rumo-task-question-title">
+                {question.question}
+              </h2>
               {question.header === '' ? null : (
                 <span className="rumo-task-question-tag">{question.header}</span>
               )}
+            </div>
+            <div className="rumo-task-options">
               {question.options.map((option, at) => (
                 <Control
                   key={option.label}
                   name={`question-${index}`}
+                  classNames={{
+                    root: 'rumo-task-option-row',
+                    body: 'rumo-task-option-body',
+                    labelWrapper: 'rumo-task-option-wrapper',
+                    label: 'rumo-task-option-label',
+                  }}
                   checked={choice.picks.includes(option.label)}
                   onChange={() => pick(index, option.label)}
                   onClick={
@@ -198,42 +203,44 @@ function Fields(props: QuestionFormProps): ReactNode {
                   }
                   label={
                     <>
-                      {option.label}
-                      {option.recommended ? (
-                        <span className="rumo-task-recommended">Recommended</span>
-                      ) : null}
+                      <span className="rumo-task-option-main">
+                        <span className="rumo-task-option-name">
+                          {option.label}
+                          {option.recommended ? (
+                            <span className="rumo-task-recommended">Recommended</span>
+                          ) : null}
+                        </span>
+                        {option.description === null ? null : (
+                          <span className="rumo-task-option-description">{option.description}</span>
+                        )}
+                      </span>
                       {active === index && at < NUMBER_KEYS.length ? (
-                        <Kbd size="xs" ml={6}>
-                          {at + 1}
-                        </Kbd>
+                        <Kbd size="xs">{at + 1}</Kbd>
                       ) : null}
-                      {option.description === null ? null : (
-                        <Text size="xs" c="dimmed" component="span" display="block">
-                          {option.description}
-                        </Text>
-                      )}
                     </>
                   }
                 />
               ))}
-              <Textarea
-                aria-label="Other"
-                size="xs"
-                autosize
-                minRows={1}
-                placeholder={
-                  question.multiSelect || choice.picks.length === 0
-                    ? 'Other…'
-                    : 'Other… (replaces your choice)'
-                }
-                value={choice.other}
-                onChange={(event) => {
-                  const other = event.currentTarget.value;
-                  update(index, (current) => typeOther(question, current, other));
-                }}
-              />
-            </Stack>
-          </Box>
+              <div className="rumo-task-option-other">
+                <Textarea
+                  aria-label="Other"
+                  size="xs"
+                  autosize
+                  minRows={1}
+                  placeholder={
+                    question.multiSelect || choice.picks.length === 0
+                      ? 'Other…'
+                      : 'Other… (replaces your choice)'
+                  }
+                  value={choice.other}
+                  onChange={(event) => {
+                    const other = event.currentTarget.value;
+                    update(index, (current) => typeOther(question, current, other));
+                  }}
+                />
+              </div>
+            </div>
+          </div>
         );
       })}
       {noteShown ? (
@@ -271,7 +278,8 @@ function Fields(props: QuestionFormProps): ReactNode {
         <div className="rumo-task-actions-end">
           <Button
             type="button"
-            variant="default"
+            variant="subtle"
+            color="var(--rumo-text)"
             leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
             onClick={props.onDismiss}
             disabled={busy}

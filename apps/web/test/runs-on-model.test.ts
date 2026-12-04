@@ -5,6 +5,7 @@ import {
   groupsOf,
   isOnline,
   resolveRunsOn,
+  splitPath,
   typeaheadMatch,
   type MachineDirectories,
   type RunsOnGroup,
@@ -130,5 +131,13 @@ describe('typeaheadMatch', () => {
   it('[web-111] matches nothing for an empty or unknown prefix', () => {
     expect(typeaheadMatch(paths, '')).toBeNull();
     expect(typeaheadMatch(paths, 'zzz')).toBeNull();
+  });
+});
+
+describe('splitPath', () => {
+  it('keeps the last segment apart so a long path can shorten in the middle', () => {
+    expect(splitPath('~/workspace/rumo')).toEqual({ head: '~/workspace/', tail: 'rumo' });
+    expect(splitPath('/work/repo/')).toEqual({ head: '/work/', tail: 'repo/' });
+    expect(splitPath('rumo')).toEqual({ head: '', tail: 'rumo' });
   });
 });

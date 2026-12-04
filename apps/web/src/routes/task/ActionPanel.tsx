@@ -1,4 +1,4 @@
-import { Button, Menu, Modal } from '@mantine/core';
+import { Button, Menu } from '@mantine/core';
 import { Fragment, useState, type ReactNode } from 'react';
 
 import {
@@ -27,14 +27,17 @@ import { agoText, parseTime } from '../board/format.js';
 import {
   canTakeBack,
   currentSuggestion,
+  fullTime,
   isProposal,
   openQuestionOf,
   panelKind,
   panelLayout,
+  untilText,
   type PanelActionId,
 } from './action-model.js';
 import type { Skill } from './catalog-model.js';
 import { answerDraftName } from './compose.js';
+import { ConfirmDialog } from './ConfirmDialog.js';
 import { PinnedPanel } from './PinnedPanel.js';
 import { QuestionForm } from './QuestionForm.js';
 import { ReplyBox } from './ReplyBox.js';
@@ -76,28 +79,20 @@ function TakeBack(props: { readonly onConfirm: () => void; readonly machine: str
       >
         Take back
       </Button>
-      <Modal opened={asking} onClose={() => setAsking(false)} title="Take the task back?">
-        <p className="rumo-task-confirm">
-          The agent has been quiet for a while, so {props.machine ?? 'its worker'} may be off. The
-          task moves to Needs me. If the worker is still alive, its result is dropped.
-        </p>
-        <div className="rumo-task-confirm-actions">
-          <Button variant="subtle" color="var(--rumo-text)" onClick={() => setAsking(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="subtle"
-            color="var(--rumo-danger)"
-            leftSection={glyph(ArrowUDownLeft)}
-            onClick={() => {
-              setAsking(false);
-              props.onConfirm();
-            }}
-          >
-            Take back
-          </Button>
-        </div>
-      </Modal>
+      <ConfirmDialog
+        opened={asking}
+        title="Take the task back?"
+        onClose={() => setAsking(false)}
+        confirmLabel="Take back"
+        confirmIcon={glyph(ArrowUDownLeft)}
+        onConfirm={() => {
+          setAsking(false);
+          props.onConfirm();
+        }}
+      >
+        The agent has been quiet for a while, so {props.machine ?? 'its worker'} may be off. The
+        task moves to Needs me. If the worker is still alive, its result is dropped.
+      </ConfirmDialog>
     </>
   );
 }
@@ -322,6 +317,7 @@ export function ActionPanel(props: {
   };
 
   const lastActive = parseTime(task.lastActiveAt);
+  const wakeAt = parseTime(task.wakeAt);
   const moreSpecs = layout.more.map((id) => [id, specs[id]] as const);
   const lastId = layout.end.at(-1);
 
@@ -362,11 +358,16 @@ export function ActionPanel(props: {
     if (kind === 'todo') {
       return (
         <p className="rumo-task-line">
-          {delayedUntil !== null
-            ? `Delayed until ${new Date(delayedUntil).toLocaleString()}.`
-            : task.paused
-              ? 'Paused to free its slot.'
-              : 'Queued.'}{' '}
+          {delayedUntil !== null ? (
+            <>
+              Delayed until{' '}
+              <span title={fullTime(delayedUntil)}>{untilText(delayedUntil, now)}</span>.
+            </>
+          ) : task.paused ? (
+            'Paused to free its slot.'
+          ) : (
+            'Queued.'
+          )}{' '}
           {task.next === 'resume'
             ? `The next run resumes the agent's session${task.machine === null ? '' : ` on ${task.machine}`}.`
             : 'The next free worker starts it.'}
@@ -377,8 +378,12 @@ export function ActionPanel(props: {
       return (
         <p className="rumo-task-line">
           {task.waitCheck ? 'Waiting for a check to pass' : 'Waiting'}
-          {task.wakeAt === null ? '' : `, until ${new Date(task.wakeAt).toLocaleString()}`}. Its
-          slot is free. Send &amp; continue ends the wait with your reply.
+          {wakeAt === null ? null : (
+            <>
+              , until <span title={fullTime(wakeAt)}>{untilText(wakeAt, now)}</span>
+            </>
+          )}
+          . Its slot is free. Send &amp; continue ends the wait with your reply.
         </p>
       );
     }
@@ -422,7 +427,7 @@ export function ActionPanel(props: {
   if (kind === 'closed') {
     return (
       <PinnedPanel label="Task actions">
-        <div className="rumo-task-actions">
+        <div className="rumo-task-actions" data-line="">
           <div className="rumo-task-actions-start">{line()}</div>
           <div className="rumo-task-actions-end">{layout.end.map(button)}</div>
         </div>

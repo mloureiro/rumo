@@ -175,6 +175,21 @@ describe('prompt in the thread', () => {
     expect(within(thread).getByRole('button', { name: 'Show less' })).toBeInTheDocument();
   });
 
+  it('[web-045] names the agent as the author of a proposal prompt', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Proposed',
+      status: 'backlog',
+      prompt: 'Try this',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    openTask();
+
+    const thread = await screen.findByRole('region', { name: 'Thread' });
+    const prompt = await within(thread).findByRole('article', { name: 'Prompt' });
+    expect(prompt).toHaveTextContent(/^Agent\s*Prompt, /);
+  });
+
   it('[web-045] shows the prompt in full when it is the only entry', async () => {
     await world.seed({ id: ID, title: 'Alone', status: 'todo', prompt: 'Only this' });
     openTask();
@@ -292,8 +307,33 @@ describe('details', () => {
     await pick(user, 'Priority', 'Urgent');
 
     expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.queryByText('Saved')).toBeNull();
     expect(await pill('Priority')).toHaveAccessibleName('Priority: Normal');
+  });
+
+  it('[web-113] the pill stays focusable while it saves and ignores another open', async () => {
+    await world.seed({ id: ID, title: 'Keys', status: 'todo' });
+    let release: () => void = () => undefined;
+    world.holdWrites = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { user } = openTask();
+    await screen.findByRole('heading', { name: 'Keys' });
+    const effort = await pill('Effort');
+
+    effort.focus();
+    await user.keyboard('{Enter}{ArrowDown}{Enter}');
+
+    await waitFor(() => expect(effort).toHaveAttribute('aria-disabled', 'true'));
+    expect(effort).toBeEnabled();
+    expect(effort).toHaveFocus();
+    await user.click(effort);
+    expect(screen.queryByRole('listbox', { name: 'Effort' })).toBeNull();
+
+    release();
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(effort).toHaveFocus();
   });
 
   it('[web-038] the project is changed from its pill', async () => {
@@ -463,6 +503,7 @@ describe('runs on', () => {
 
     await pickDirectory(user, '/work/docs');
     let dialog = within(await screen.findByRole('dialog', { name: 'Change where it runs' }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveFocus());
     expect(dialog.getByText(/session on laptop/)).toHaveTextContent(
       'Running it on laptop · /work/docs drops that session: the next run starts fresh there.',
     );
@@ -561,6 +602,26 @@ describe('pull requests', () => {
         screen.queryByRole('link', { name: 'https://example.test/pr/1' }),
       ).not.toBeInTheDocument(),
     );
+  });
+
+  it('[web-040] a GitHub pull request reads repo#number and keeps its URL as the link and in Remove', async () => {
+    const url = 'https://github.com/acme/rumo/pull/191';
+    await world.seed({
+      id: ID,
+      title: 'Labelled',
+      status: 'needs-me',
+      overrides: { prs: [{ id: 'pr1', pr: await prOf(ID, url), state: 'open' }] },
+    });
+    openTask();
+
+    const section = await screen.findByRole('region', { name: 'Pull requests' });
+    expect(await within(section).findByRole('link', { name: 'rumo#191' })).toHaveAttribute(
+      'href',
+      url,
+    );
+    expect(
+      within(section).getByRole('button', { name: `Remove pull request ${url}` }),
+    ).toBeInTheDocument();
   });
 
   it('[web-040] shows a PR whose link is not http as plain text', async () => {

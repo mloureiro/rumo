@@ -1,4 +1,4 @@
-import { Button, Modal, Switch } from '@mantine/core';
+import { Switch } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
 import { RunsOn, type RunsOnValue } from '../../components/runs-on/index.js';
@@ -16,6 +16,7 @@ import {
 } from '../../components/icons.js';
 import { usePhone } from '../../components/layout-tier.js';
 import { PullRequestList, WatchList } from './Attachments.js';
+import { ConfirmDialog } from './ConfirmDialog.js';
 import { ContextBar, useContextUsage } from './ContextBar.js';
 import { DetailPill } from './DetailPill.js';
 import {
@@ -340,6 +341,7 @@ export function TaskDetails(props: {
       </Row>
       <Row marks={marks} name="autoDone">
         <Switch
+          className="rumo-task-switch"
           label="Agent may mark it done"
           checked={task.autoDone}
           disabled={saving('autoDone')}
@@ -401,29 +403,21 @@ export function TaskDetails(props: {
           <ContextBar usage={usage} />
         </Section>
       )}
-      <Modal opened={asking} onClose={() => setAsking(false)} title="Change where it runs">
-        <p className="rumo-task-confirm">
-          This task has a session on {task.machine ?? 'a machine'}. Running it on{' '}
-          {placeTarget(pending?.machine ?? null, pathOf(pending?.directoryId ?? null))} drops that
-          session: the next run starts fresh there.
-        </p>
-        <div className="rumo-task-confirm-actions">
-          <Button variant="subtle" color="var(--rumo-text)" onClick={() => setAsking(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="subtle"
-            color="var(--rumo-danger)"
-            leftSection={<Warning size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={() => {
-              setAsking(false);
-              place(pending);
-            }}
-          >
-            Drop session and change
-          </Button>
-        </div>
-      </Modal>
+      <ConfirmDialog
+        opened={asking}
+        title="Change where it runs"
+        onClose={() => setAsking(false)}
+        confirmLabel="Drop session and change"
+        confirmIcon={<Warning size={ICON} weight="bold" aria-hidden="true" />}
+        onConfirm={() => {
+          setAsking(false);
+          place(pending);
+        }}
+      >
+        This task has a session on {task.machine ?? 'a machine'}. Running it on{' '}
+        {placeTarget(pending?.machine ?? null, pathOf(pending?.directoryId ?? null))} drops that
+        session: the next run starts fresh there.
+      </ConfirmDialog>
     </div>
   );
 }

@@ -55,12 +55,14 @@ function RenameForm(props: {
           data-autofocus
         />
       </label>
-      <Button type="button" variant="subtle" color="var(--rumo-text)" onClick={props.onCancel}>
-        Cancel
-      </Button>
-      <Button type="submit" disabled={trimmed === ''}>
-        Save title
-      </Button>
+      <div className="rumo-task-rename-actions">
+        <Button type="button" variant="subtle" color="var(--rumo-text)" onClick={props.onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={trimmed === ''}>
+          Save title
+        </Button>
+      </div>
     </form>
   );
 }
@@ -132,9 +134,9 @@ export function TaskHeader(props: {
             value={view.icon ?? ''}
             onChange={(icon) => void marks.apply('icon', () => actions.setIcon(icon))}
           />
-          <h1 className="rumo-task-title">{view.title}</h1>
-          {compact ? null : (
-            <>
+          <div className="rumo-task-title-text">
+            <h1 className="rumo-task-title">{view.title}</h1>
+            {compact ? null : (
               <button
                 type="button"
                 className="rumo-task-icon-button"
@@ -143,6 +145,10 @@ export function TaskHeader(props: {
               >
                 <PencilSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
               </button>
+            )}
+          </div>
+          {compact ? null : (
+            <>
               <div className="rumo-task-title-end">
                 {onTranscript === null ? null : (
                   <Button
@@ -174,6 +180,7 @@ export function TaskHeader(props: {
               <Glyph
                 size="var(--rumo-icon-md)"
                 weight={value === 'urgent' ? 'fill' : 'bold'}
+                data-priority={value}
                 aria-hidden="true"
               />
             );

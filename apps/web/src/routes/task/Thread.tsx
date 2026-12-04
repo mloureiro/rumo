@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Markdown } from '../../components/index.js';
 import { agoText, parseTime } from '../board/format.js';
 import type { PolishRewrite, PolishState } from './action-model.js';
+import { alignNewest, keepNewestAligned } from './scroll-newest.js';
 import { describeValue, type ThreadEntry } from './task-model.js';
 
 export interface PolishSupport {
@@ -180,21 +181,23 @@ function NoteView(props: {
 const PROMPT_LINES_HINT = 'Show full prompt';
 
 function PromptEntry(props: {
+  readonly author: string;
   readonly text: string;
   readonly at: number | null;
   readonly now: number;
   readonly collapsible: boolean;
 }): ReactNode {
-  const { text, at, now, collapsible } = props;
+  const { author, text, at, now, collapsible } = props;
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const collapsed = collapsible && !open;
   return (
     <article className="rumo-task-note-entry" aria-label="Prompt" data-kind="prompt">
       <div className="rumo-task-entry-head">
-        <span className="rumo-task-entry-author">You</span>
-        <span className="rumo-task-badge">Prompt</span>
-        {at === null ? null : <span className="rumo-task-entry-time">{agoText(at, now)}</span>}
+        <span className="rumo-task-entry-author">{author}</span>
+        <span className="rumo-task-entry-time">
+          Prompt{at === null ? '' : `, ${agoText(at, now)}`}
+        </span>
       </div>
       <div
         id={bodyId}
@@ -221,7 +224,11 @@ function PromptEntry(props: {
 export function Thread(props: {
   readonly entries: readonly ThreadEntry[];
   readonly now: number;
-  readonly prompt: { readonly text: string; readonly at: number | null } | null;
+  readonly prompt: {
+    readonly author: string;
+    readonly text: string;
+    readonly at: number | null;
+  } | null;
   readonly polish?: PolishSupport | null;
 }): ReactNode {
   const { entries, now, prompt, polish = null } = props;
@@ -229,18 +236,18 @@ export function Thread(props: {
   const seen = useRef(0);
   useEffect(() => {
     const target = end.current;
-    if (entries.length > seen.current && target !== null) {
-      const panel = document.querySelector<HTMLElement>('[data-pinned-panel]');
-      target.style.scrollMarginBottom = `${panel?.offsetHeight ?? 0}px`;
-      target.scrollIntoView({ block: 'end' });
-    }
+    const before = seen.current;
     seen.current = entries.length;
+    if (entries.length <= before || target === null) return undefined;
+    alignNewest(target);
+    return before === 0 ? keepNewestAligned(target) : undefined;
   }, [entries.length]);
   return (
     <Box component="section" aria-label="Thread">
       <Stack gap="xs">
         {prompt === null ? null : (
           <PromptEntry
+            author={prompt.author}
             text={prompt.text}
             at={prompt.at}
             now={now}

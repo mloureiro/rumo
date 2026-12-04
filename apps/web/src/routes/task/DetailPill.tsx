@@ -46,8 +46,11 @@ export function DetailPill(props: {
           aria-controls={listId}
           data-tone={tone?.(value)}
           data-mantine-stop-propagation={combobox.dropdownOpened ? 'true' : undefined}
-          disabled={disabled || saving}
-          onClick={() => combobox.toggleDropdown()}
+          disabled={disabled}
+          aria-disabled={saving ? true : undefined}
+          onClick={() => {
+            if (!saving) combobox.toggleDropdown();
+          }}
         >
           {icon?.(value)}
           <span className="rumo-task-pill-text">{shown}</span>

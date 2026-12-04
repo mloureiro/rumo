@@ -90,16 +90,25 @@ const parseJson = (source: string): unknown => {
 const httpUrl = (value: string | null): string | null =>
   value !== null && /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
 
+const GITHUB_PR_URL =
+  /^https?:\/\/(?:www\.)?github\.com\/[^/\s]+\/([^/\s]+)\/pull\/(\d+)(?:[/?#]\S*)?$/i;
+
+export function prLabelOf(url: string): string {
+  const match = GITHUB_PR_URL.exec(url.trim());
+  return match === null ? url : `${match[1]}#${match[2]}`;
+}
+
 export function parsePr(source: string): { label: string; url: string | null } {
   const parsed = parseJson(source);
   if (typeof parsed === 'object' && parsed !== null) {
     const body = record(parsed);
     const given = text(body.url) ?? text(body.link);
-    const label = text(body.title) ?? text(body.label) ?? given ?? source;
+    const label =
+      text(body.title) ?? text(body.label) ?? (given === null ? source : prLabelOf(given));
     return { label, url: httpUrl(given) };
   }
   const trimmed = source.trim();
-  return { label: trimmed, url: httpUrl(trimmed) };
+  return { label: prLabelOf(trimmed), url: httpUrl(trimmed) };
 }
 
 export function parseWatches(

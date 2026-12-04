@@ -21,6 +21,7 @@ import { TranscriptDrawer } from './TranscriptDrawer.js';
 import './task.css';
 
 const LIVE_STATUSES = ['running', 'waiting'];
+const PROMPT_AUTHORS = { user: 'You', agent: 'Agent', intake: 'Intake' } as const;
 
 const isEditable = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -126,7 +127,11 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
         <Thread
           entries={view.thread}
           now={now}
-          prompt={view.prompt === null ? null : { text: view.prompt, at: created }}
+          prompt={
+            view.prompt === null
+              ? null
+              : { author: PROMPT_AUTHORS[view.task.createdBy], text: view.prompt, at: created }
+          }
           polish={polish}
         />
         {hasTranscripts ? (

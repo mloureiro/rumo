@@ -10,6 +10,7 @@ import {
   consequenceOf,
   directoryOf,
   resolveRunsOn,
+  splitPath,
   typeaheadMatch,
   type Consequence,
   type RunsOnGroup,
@@ -178,8 +179,9 @@ export function RunsOn(props: {
         <span className="rumo-runs-on-sep" aria-hidden="true">
           ·
         </span>
-        <span className="rumo-runs-on-path">
-          <bdi dir="ltr">{pillPath}</bdi>
+        <span className="rumo-runs-on-path" title={pillPath}>
+          <span className="rumo-runs-on-path-head">{splitPath(pillPath).head}</span>
+          <span className="rumo-runs-on-path-tail">{splitPath(pillPath).tail}</span>
         </span>
       </>
     );
