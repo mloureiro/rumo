@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import type { Feature } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
-import { test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 import type { RouteOutput } from '../client/contract-client.js';
 import { unlockInPage } from '../fixtures/browser.js';
@@ -18,14 +18,14 @@ import { missingFeatures, type Board } from '../harness/board.js';
 import { missingParts, type PartName } from '../harness/paths.js';
 import { featureSkipReason, partSkipReason, recordSkip } from '../harness/skip.js';
 import type { RunningCli } from '../harness/cli.js';
+import { pickRunsOn } from './new-task-dialog.js';
 import { eventually, runIn } from './polling.js';
 import { NAMES as TASK_PAGE, panelButton, questionForm, replyBox } from './task-page.js';
 
 export const NAMES = {
   newTask: /^new task$/i,
   prompt: /prompt/i,
-  title: /title/i,
-  directory: /directory/i,
+  title: /^title( \(optional\))?$/i,
   createTask: /^create( task)?$/i,
   settings: /^settings$/i,
   notifications: /notifications/i,
@@ -38,21 +38,6 @@ export const SETTINGS_PAGES = {
   notifications: /^notifications$/i,
   account: /^account$/i,
 } as const;
-
-export function escapeRegExp(text: string): RegExp {
-  return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-}
-
-export async function choose(page: Page, control: Locator, name: RegExp): Promise<void> {
-  const tag = await control.evaluate((element) => element.tagName);
-  if (tag === 'SELECT') {
-    const label = await control.locator('option').filter({ hasText: name }).first().textContent();
-    await control.selectOption({ label: label ?? '' });
-    return;
-  }
-  await control.click();
-  await page.getByRole('option', { name }).click();
-}
 
 export async function openSettings(page: Page, section: RegExp): Promise<void> {
   await page.getByRole('link', { name: NAMES.settings }).click();
@@ -386,11 +371,11 @@ export async function runScenario(input: ScenarioInput): Promise<ScenarioResult>
 
   await page.goto(board.url);
   await unlockInPage(page, key.passphrase);
-  await page.getByRole('button', { name: NAMES.newTask }).click();
+  await page.getByRole('banner').getByRole('button', { name: NAMES.newTask }).click();
   const form = page.getByRole('dialog', { name: NAMES.newTask });
   await form.getByLabel(NAMES.prompt).fill(prompt);
   await form.getByLabel(NAMES.title).fill(title);
-  await choose(page, form.getByLabel(NAMES.directory), escapeRegExp(`dir-${marker}`));
+  await pickRunsOn(page, 'scenario', directory);
   await form.getByRole('button', { name: NAMES.createTask }).click();
 
   const created = await eventually(

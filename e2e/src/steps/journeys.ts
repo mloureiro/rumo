@@ -38,7 +38,7 @@ export const NAMES = {
   schedules: /^schedules$/i,
   newTask: /^new task$/i,
   prompt: /^prompt$/i,
-  title: /^title$/i,
+  title: /^title( \(optional\))?$/i,
   create: /^create( task)?$/i,
   handoff: /^sign in with your browser$/i,
   machinesSection: /^machines$/i,

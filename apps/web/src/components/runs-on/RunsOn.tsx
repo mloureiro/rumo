@@ -1,0 +1,305 @@
+import { Combobox, useCombobox } from '@mantine/core';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
+
+import { agoText } from '../../routes/board/format.js';
+import { CaretDown, Check, Desktop, Info, Plugs, Shuffle, Warning, WifiSlash } from '../icons.js';
+import { usePhone } from '../layout-tier.js';
+import { useRunsOnData } from './runs-on-data.js';
+import {
+  consequenceOf,
+  directoryOf,
+  resolveRunsOn,
+  typeaheadMatch,
+  type Consequence,
+  type RunsOnGroup,
+  type RunsOnValue,
+} from './runs-on-model.js';
+import './runs-on.css';
+
+const ANY_VALUE = 'any';
+const DIRECTORY_PREFIX = 'dir:';
+const TYPEAHEAD_RESET_MS = 800;
+
+const ICON = 'var(--rumo-icon-md)';
+
+export const ANY_MACHINE = 'Any machine';
+export const ANY_DESCRIPTION = 'The first free machine takes it, with no working directory';
+export const NO_MACHINE_LINE =
+  'No machine is connected yet, so there is nothing to choose. The task waits in Todo until one connects.';
+export const MACHINES_FAILED_LINE =
+  'Machines could not be loaded, so the task can only run on any machine.';
+export const LOADING_DIRECTORIES = 'Loading directories…';
+export const DIRECTORIES_FAILED = 'Its directories could not be loaded.';
+export const SETTINGS_LINK = 'Add a directory in Settings › Machines';
+
+const lastSeen = (lastSeenAt: number | null, now: number): string =>
+  lastSeenAt === null ? 'never' : agoText(lastSeenAt, now);
+
+function Line(props: {
+  readonly id: string;
+  readonly consequence: Consequence;
+  readonly now: number;
+}): ReactNode {
+  const { id, consequence, now } = props;
+  switch (consequence.kind) {
+    case 'pinned':
+      return (
+        <p id={id} className="rumo-runs-on-line" data-tone="info">
+          <Info size={ICON} weight="bold" aria-hidden="true" />
+          <span>
+            Only <strong>{consequence.machine}</strong> runs it, in{' '}
+            <strong className="rumo-runs-on-path">{consequence.path}</strong>.
+          </span>
+        </p>
+      );
+    case 'pinned-offline':
+      return (
+        <p id={id} className="rumo-runs-on-line" data-tone="warning">
+          <Warning size={ICON} weight="bold" aria-hidden="true" />
+          <span>
+            {consequence.machine} is offline, last seen {lastSeen(consequence.lastSeenAt, now)}. The
+            task waits until it is back. Choose Any machine to run it elsewhere.
+          </span>
+        </p>
+      );
+    case 'no-machine':
+      return (
+        <p id={id} className="rumo-runs-on-line" data-tone="info">
+          <Plugs size={ICON} weight="bold" aria-hidden="true" />
+          <span>{NO_MACHINE_LINE}</span>
+        </p>
+      );
+    case 'machines-failed':
+      return (
+        <p id={id} className="rumo-runs-on-line" data-tone="info">
+          <Info size={ICON} weight="bold" aria-hidden="true" />
+          <span>{MACHINES_FAILED_LINE}</span>
+        </p>
+      );
+    case 'any':
+      return (
+        <p id={id} className="rumo-runs-on-line" data-tone="info">
+          <Info size={ICON} weight="bold" aria-hidden="true" />
+          <span>The first free machine takes it and runs it with no working directory.</span>
+        </p>
+      );
+  }
+}
+
+function GroupHeader(props: { readonly group: RunsOnGroup; readonly now: number }): ReactNode {
+  const { group, now } = props;
+  return (
+    <span className="rumo-runs-on-group">
+      <Desktop size={ICON} weight="bold" aria-hidden="true" />
+      <span>{group.machine}</span>
+      {group.online === true ? (
+        <span className="rumo-runs-on-group-state" data-state="online">
+          <span className="rumo-runs-on-dot" aria-hidden="true" />
+          online
+        </span>
+      ) : null}
+      {group.online === false ? (
+        <span className="rumo-runs-on-group-state" data-state="offline">
+          <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
+          offline, last seen {lastSeen(group.lastSeenAt, now)}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+export function RunsOn(props: {
+  readonly value: RunsOnValue;
+  readonly projectId: string;
+  readonly projectLabel: string;
+  readonly onChange: (value: RunsOnValue) => void;
+}): ReactNode {
+  const { value, projectId, projectLabel, onChange } = props;
+  const data = useRunsOnData(projectId);
+  const phone = usePhone();
+  const listId = useId();
+  const lineId = useId();
+  const typed = useRef({ text: '', at: 0 });
+  const combobox = useCombobox({
+    onDropdownOpen: () => combobox.updateSelectedOptionIndex('active'),
+    onDropdownClose: () => combobox.resetSelectedOption(),
+  });
+
+  useEffect(() => {
+    if (data.loaded && resolveRunsOn(value, data.groups, true) === null && value !== null) {
+      onChange(null);
+    }
+  }, [data.loaded, data.groups, value, onChange]);
+
+  if (data.state === 'unsupported') return null;
+
+  const found = directoryOf(data.groups, value);
+  const consequence = consequenceOf(data.state, value, data.groups);
+  const offline = consequence.kind === 'pinned-offline';
+  const interactive = data.state === 'ready';
+  const readyGroups = data.groups.filter((group) => group.listing.status === 'ready');
+  const paths = readyGroups.flatMap((group) =>
+    group.listing.status === 'ready' ? group.listing.directories.map((entry) => entry.path) : [],
+  );
+  const unpinnable = interactive && data.groups.length === 0;
+
+  const summary = found === null ? ANY_MACHINE : `${found.group.machine} ${found.directory.path}`;
+  const pillBody =
+    found === null ? (
+      <>
+        <Shuffle size={ICON} weight="bold" aria-hidden="true" />
+        <span className="rumo-runs-on-machine">{ANY_MACHINE}</span>
+      </>
+    ) : (
+      <>
+        {offline ? (
+          <WifiSlash size={ICON} weight="bold" data-offline="" aria-hidden="true" />
+        ) : (
+          <Desktop size={ICON} weight="bold" aria-hidden="true" />
+        )}
+        <span className="rumo-runs-on-machine">{found.group.machine}</span>
+        <span className="rumo-runs-on-sep" aria-hidden="true">
+          ·
+        </span>
+        <span className="rumo-runs-on-path">
+          <bdi dir="ltr">{found.directory.path}</bdi>
+        </span>
+      </>
+    );
+
+  const choose = (option: string): void => {
+    combobox.closeDropdown();
+    if (option === ANY_VALUE) {
+      onChange(null);
+      return;
+    }
+    const id = option.slice(DIRECTORY_PREFIX.length);
+    const group = data.groups.find(
+      (candidate) =>
+        candidate.listing.status === 'ready' &&
+        candidate.listing.directories.some((entry) => entry.id === id),
+    );
+    if (group !== undefined) onChange({ machine: group.machine, directoryId: id });
+  };
+
+  const typeahead = (event: KeyboardEvent<HTMLButtonElement>): void => {
+    if (!combobox.dropdownOpened || event.key.length !== 1 || event.ctrlKey || event.metaKey)
+      return;
+    const entry = typed.current;
+    const at = Date.now();
+    if (entry.text === '' && event.key === ' ') return;
+    entry.text = at - entry.at > TYPEAHEAD_RESET_MS ? event.key : `${entry.text}${event.key}`;
+    entry.at = at;
+    const index = typeaheadMatch(paths, entry.text);
+    if (index === null) return;
+    event.preventDefault();
+    combobox.selectOption(index + 1);
+  };
+
+  return (
+    <div className="rumo-runs-on" data-phone={phone ? '' : undefined}>
+      {data.state === 'no-machine' ? (
+        <div className="rumo-runs-on-pill" data-inert="" aria-describedby={lineId}>
+          <Shuffle size={ICON} weight="bold" aria-hidden="true" />
+          <span className="rumo-runs-on-machine">{ANY_MACHINE}</span>
+        </div>
+      ) : (
+        <Combobox
+          store={combobox}
+          width={phone ? 'calc(100vw - 32px)' : 340}
+          position="bottom-start"
+          onOptionSubmit={choose}
+        >
+          <Combobox.Target withAriaAttributes={false}>
+            <button
+              type="button"
+              className="rumo-runs-on-pill"
+              role="combobox"
+              aria-label={`Runs on: ${summary}`}
+              aria-haspopup="listbox"
+              aria-expanded={combobox.dropdownOpened}
+              aria-controls={listId}
+              aria-describedby={lineId}
+              data-mantine-stop-propagation={combobox.dropdownOpened ? 'true' : undefined}
+              disabled={!interactive}
+              onClick={() => combobox.toggleDropdown()}
+              onKeyDown={typeahead}
+            >
+              {pillBody}
+              <CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            </button>
+          </Combobox.Target>
+          <Combobox.Dropdown className="rumo-runs-on-menu" data-phone={phone ? '' : undefined}>
+            <Combobox.Options id={listId} aria-label="Runs on">
+              <Combobox.Option
+                value={ANY_VALUE}
+                active={value === null}
+                aria-selected={value === null}
+                className="rumo-runs-on-option"
+                data-any=""
+              >
+                <Shuffle size={ICON} weight="bold" aria-hidden="true" />
+                <span className="rumo-runs-on-option-text">
+                  <span>{ANY_MACHINE}</span>
+                  <span className="rumo-runs-on-description">{ANY_DESCRIPTION}</span>
+                </span>
+                {value === null ? <Check size={ICON} weight="bold" aria-hidden="true" /> : null}
+              </Combobox.Option>
+              {data.groups.map((group) => (
+                <Combobox.Group
+                  key={group.machine}
+                  label={<GroupHeader group={group} now={data.now} />}
+                  classNames={{ groupLabel: 'rumo-runs-on-group-label' }}
+                >
+                  {group.listing.status === 'loading' ? (
+                    <p className="rumo-runs-on-row-note" role="presentation">
+                      {LOADING_DIRECTORIES}
+                    </p>
+                  ) : null}
+                  {group.listing.status === 'failed' ? (
+                    <p className="rumo-runs-on-row-note" role="presentation">
+                      {DIRECTORIES_FAILED}
+                    </p>
+                  ) : null}
+                  {group.listing.status === 'ready'
+                    ? group.listing.directories.map((entry) => {
+                        const selected =
+                          value?.machine === group.machine && value.directoryId === entry.id;
+                        return (
+                          <Combobox.Option
+                            key={entry.id}
+                            value={`${DIRECTORY_PREFIX}${entry.id}`}
+                            active={selected}
+                            aria-selected={selected}
+                            className="rumo-runs-on-option"
+                          >
+                            <span className="rumo-runs-on-path">{entry.path}</span>
+                            {selected ? (
+                              <Check size={ICON} weight="bold" aria-hidden="true" />
+                            ) : null}
+                          </Combobox.Option>
+                        );
+                      })
+                    : null}
+                </Combobox.Group>
+              ))}
+            </Combobox.Options>
+            {unpinnable ? (
+              <>
+                <div className="rumo-runs-on-rule" />
+                <p className="rumo-runs-on-note">
+                  {projectLabel} has no directory on any machine, so it cannot be pinned to one.{' '}
+                  <Link to="/settings" className="rumo-runs-on-link">
+                    {SETTINGS_LINK}
+                  </Link>
+                </p>
+              </>
+            ) : null}
+          </Combobox.Dropdown>
+        </Combobox>
+      )}
+      <Line id={lineId} consequence={consequence} now={data.now} />
+    </div>
+  );
+}

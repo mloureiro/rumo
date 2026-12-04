@@ -1,6 +1,7 @@
 import { NativeSelect, SimpleGrid, Stack, Textarea, TextInput } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { CalendarBlank, CircleDashed, Play, Repeat } from '../components/icons.js';
 import type { Option } from './new-task-data.js';
 import {
   INTERVAL_UNITS,
@@ -13,6 +14,22 @@ import {
   type RepeatKind,
   type WhenKind,
 } from './new-task-model.js';
+import { Segments, type Segment } from './Segments.js';
+
+const ICON = 'var(--rumo-icon-sm)';
+
+const WHEN_ICONS: Record<WhenKind, ReactNode> = {
+  now: <Play size={ICON} weight="bold" aria-hidden="true" />,
+  later: <CalendarBlank size={ICON} weight="bold" aria-hidden="true" />,
+  repeating: <Repeat size={ICON} weight="bold" aria-hidden="true" />,
+  backlog: <CircleDashed size={ICON} weight="bold" aria-hidden="true" />,
+};
+
+const WHEN_SEGMENTS: readonly Segment<WhenKind>[] = WHEN_KINDS.map((kind) => ({
+  value: kind,
+  label: WHEN_LABELS[kind],
+  icon: WHEN_ICONS[kind],
+}));
 
 const REPEAT_LABELS: Record<RepeatKind, string> = {
   interval: 'Every interval',
@@ -31,11 +48,12 @@ export function WhenFields(props: {
   const kinds = REPEAT_KINDS.filter((kind) => kind !== 'after' || schedules.length > 0);
   return (
     <Stack gap="xs">
-      <NativeSelect
+      <Segments
         label="When"
+        grid
         value={form.when}
-        data={WHEN_KINDS.map((kind) => ({ value: kind, label: WHEN_LABELS[kind] }))}
-        onChange={(event) => onChange({ when: event.currentTarget.value as WhenKind })}
+        options={WHEN_SEGMENTS}
+        onChange={(when) => onChange({ when })}
       />
       {form.when === 'later' || repeating ? (
         <TextInput

@@ -271,14 +271,19 @@ export class TaskWorld extends BoardWorld {
     }
     if (method === 'GET' && path === listClientDirectoriesRoute.path) {
       const keys = await OWNER_KEYS;
+      const project = query.get('project');
       return json(200, {
         directories: await Promise.all(
-          this.directories.map(async (directory) => ({
-            id: directory.id,
-            path: await seal(keys, bindings.directoryPath(directory.id), directory.path),
-            repo: null,
-            projectId: directory.projectId ?? PROJECT_HOME,
-          })),
+          this.directories
+            .filter(
+              (directory) => project === null || (directory.projectId ?? PROJECT_HOME) === project,
+            )
+            .map(async (directory) => ({
+              id: directory.id,
+              path: await seal(keys, bindings.directoryPath(directory.id), directory.path),
+              repo: null,
+              projectId: directory.projectId ?? PROJECT_HOME,
+            })),
         ),
       });
     }

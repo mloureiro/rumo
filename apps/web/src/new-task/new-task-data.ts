@@ -1,8 +1,8 @@
 import {
+  catalogsClientMachinesRoute,
   createClientTaskRoute,
-  listClientDirectoriesRoute,
-  listClientMachinesRoute,
   listClientSchedulesRoute,
+  sharedClientAgentsRoute,
   type UiTaskCreate,
 } from '@rumo/contract';
 import { bindings, type Keys } from '@rumo/sealing';
@@ -16,6 +16,8 @@ import type { ServerClient } from '../transport/client.js';
 import { fetchProjectEntries } from '../projects/fetch-projects.js';
 import { boardKey, featuresOf } from '../routes/board/board-data.js';
 import { attempt } from '../routes/board/card-model.js';
+import { parseSharedAgents } from '../routes/settings/agents-model.js';
+import { lanesOf, type Lane } from '../routes/task/catalog-model.js';
 
 export interface Option {
   readonly id: string;
@@ -26,14 +28,10 @@ export interface ProjectOption extends Option {
   readonly isDefault: boolean;
 }
 
-export interface DirectoryOption extends Option {
-  readonly projectId: string;
-}
-
 export interface NewTaskOptions {
   readonly projects: readonly ProjectOption[];
-  readonly directories: readonly DirectoryOption[] | undefined;
-  readonly machines: readonly string[] | undefined;
+  readonly lanesByMachine: ReadonlyMap<string, readonly Lane[]> | undefined;
+  readonly agents: readonly string[] | undefined;
   readonly schedules: readonly Option[];
   readonly directoriesEnabled: boolean;
   readonly create: (request: UiTaskCreate) => Promise<void>;
@@ -69,33 +67,36 @@ export function useNewTaskOptions(): NewTaskOptions | null {
     },
   });
 
-  const directories = useQuery({
-    queryKey: [...base, 'directories'],
-    enabled: enabled && features.includes('directories'),
-    queryFn: async (): Promise<DirectoryOption[]> => {
+  const catalogs = useQuery({
+    queryKey: [...base, 'catalogs'],
+    enabled,
+    queryFn: async (): Promise<Map<string, readonly Lane[]>> => {
       const client = clientRef.current;
-      if (client === null || keys === null) return [];
-      const answer = await callRoute(client, listClientDirectoriesRoute, {});
-      return Promise.all(
-        answer.directories.map(async (directory) => ({
-          id: directory.id,
-          projectId: directory.projectId,
-          label:
-            (await attempt(keys, bindings.directoryPath(directory.id), directory.path)) ??
-            'Unreadable directory',
-        })),
-      );
+      const lanes = new Map<string, readonly Lane[]>();
+      if (client === null || keys === null) return lanes;
+      const answer = await callRoute(client, catalogsClientMachinesRoute, {});
+      for (const entry of answer.catalogs) {
+        const text = await attempt(
+          keys,
+          bindings.machineDocument('machine.catalog', entry.name),
+          entry.catalog,
+        );
+        if (text !== null) lanes.set(entry.name, lanesOf(text));
+      }
+      return lanes;
     },
   });
 
-  const machines = useQuery({
-    queryKey: [...base, 'machines'],
-    enabled: enabled && features.includes('directories'),
+  const agents = useQuery({
+    queryKey: [...base, 'shared-agents'],
+    enabled: enabled && features.includes('shared-agents'),
     queryFn: async (): Promise<string[]> => {
       const client = clientRef.current;
-      if (client === null) return [];
-      const answer = await callRoute(client, listClientMachinesRoute, {});
-      return answer.machines.filter((machine) => machine.revokedAt === null).map((m) => m.name);
+      if (client === null || keys === null) return [];
+      const { document } = await callRoute(client, sharedClientAgentsRoute, {});
+      if (document === null) return [];
+      const text = await attempt(keys, bindings.sharedAgents(document.version), document.document);
+      return parseSharedAgents(text).map((agent) => agent.name);
     },
   });
 
@@ -131,8 +132,8 @@ export function useNewTaskOptions(): NewTaskOptions | null {
     serverId,
     keys,
     projects: projects.data ?? [],
-    directories: features.includes('directories') ? directories.data : [],
-    machines: features.includes('directories') ? machines.data : [],
+    lanesByMachine: catalogs.data,
+    agents: agents.data,
     schedules: schedules.data ?? [],
     directoriesEnabled: features.includes('directories'),
     create: mutation.mutateAsync,

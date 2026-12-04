@@ -369,7 +369,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
   }
   try {
     const paths = readLocalDirectories(ctx.dirs.config).entries.map((entry) => entry.path);
-    if (await sendCatalog(s, ctx.rt, paths)) log('CATALOG sent');
+    if (await sendCatalog(s, ctx.rt, paths, config.lanes)) log('CATALOG sent');
   } catch (error) {
     log(`WARN sending the catalog failed: ${message(error)}`);
   }

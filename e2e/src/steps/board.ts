@@ -33,7 +33,7 @@ export const BOARD_NAMES = {
   send: 'Send & continue',
   create: /^(create|add)( task)?$/i,
   prompt: /^prompt$/i,
-  title: /^title$/i,
+  title: /^title( \(optional\))?$/i,
   reply: 'Reply',
   other: 'Other',
   submitAnswer: 'Submit answer',

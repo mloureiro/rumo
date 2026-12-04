@@ -264,7 +264,7 @@ test.describe('phone journeys', () => {
     await start(page, world);
     await page.getByRole('button', { name: /^new task$/i }).click();
     await page.getByLabel(/^prompt$/i).fill('prompt of the phone task');
-    await page.getByLabel(/^title$/i).fill('Phone task');
+    await page.getByLabel(/^title( \(optional\))?$/i).fill('Phone task');
     await fitsViewport(page);
     await page.getByRole('button', { name: /^create( task)?$/i }).click();
     await expect.poll(() => world.callsTo('/api/client/tasks/create').length).toBeGreaterThan(0);

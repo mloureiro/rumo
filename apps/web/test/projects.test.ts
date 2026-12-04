@@ -515,21 +515,37 @@ describe('directories per project', () => {
   const openForm = async (user: UserEvent): Promise<HTMLElement> => {
     await user.click(await screen.findByRole('button', { name: 'New task' }));
     const dialog = await screen.findByRole('dialog', { name: 'New task' });
-    await within(dialog).findByRole('option', { name: 'Alpha' });
+    await within(dialog).findByRole('button', { name: /^Project: / });
+    await waitFor(() =>
+      expect(within(dialog).getByRole('combobox', { name: /^Runs on: / })).toBeEnabled(),
+    );
     return dialog;
+  };
+
+  const directoryPaths = async (
+    user: UserEvent,
+    dialog: HTMLElement,
+  ): Promise<(string | null)[]> => {
+    await user.click(within(dialog).getByRole('combobox', { name: /^Runs on: / }));
+    const list = await screen.findByRole('listbox', { name: 'Runs on' });
+    const paths = within(list)
+      .getAllByRole('option')
+      .slice(1)
+      .map((option) => option.textContent);
+    await user.keyboard('{Escape}');
+    return paths;
   };
 
   it('[web-084] the form offers only the directories of the chosen project', async () => {
     const { user } = render();
     const dialog = await openForm(user);
     const form = within(dialog);
-    expect(form.getByLabelText('Project')).toHaveValue(PROJECT_HOME_ID);
-    expect(form.getByRole('option', { name: '/srv/repo' })).toBeInTheDocument();
-    expect(form.queryByRole('option', { name: '/alpha/docs' })).not.toBeInTheDocument();
+    expect(await directoryPaths(user, dialog)).toEqual(['/srv/repo']);
 
-    await user.selectOptions(form.getByLabelText('Project'), 'Alpha');
-    expect(await form.findByRole('option', { name: '/alpha/docs' })).toBeInTheDocument();
-    expect(form.queryByRole('option', { name: '/srv/repo' })).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: /^Project: / }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Alpha' }));
+    await waitFor(() => expect(form.getByRole('button', { name: 'Project: Alpha' })).toBeVisible());
+    await waitFor(async () => expect(await directoryPaths(user, dialog)).toEqual(['/alpha/docs']));
   });
 
   it('[web-084] the form starts on the project chosen in the header', async () => {
@@ -537,18 +553,8 @@ describe('directories per project', () => {
     await screen.findByText('Home chore');
     await choose(user, 'Alpha');
     const dialog = await openForm(user);
-    expect(within(dialog).getByLabelText('Project')).toHaveValue(PROJECT_ALPHA);
-    expect(within(dialog).getByRole('option', { name: '/alpha/docs' })).toBeInTheDocument();
-  });
-
-  it('[web-084] changing the project drops a directory of the other project', async () => {
-    const { user } = render();
-    const dialog = await openForm(user);
-    const form = within(dialog);
-    await user.selectOptions(form.getByLabelText('Directory'), '/srv/repo');
-    expect(form.getByLabelText('Directory')).toHaveValue(DIRECTORY_REPO);
-    await user.selectOptions(form.getByLabelText('Project'), 'Alpha');
-    expect(await form.findByLabelText('Directory')).toHaveValue('');
+    expect(within(dialog).getByRole('button', { name: 'Project: Alpha' })).toBeInTheDocument();
+    expect(await directoryPaths(user, dialog)).toEqual(['/alpha/docs']);
   });
 
   it('[web-084] a new task of a project other than the default sends that project', async () => {
@@ -567,8 +573,10 @@ describe('directories per project', () => {
     const { user } = render();
     const dialog = await openForm(user);
     const form = within(dialog);
-    await user.selectOptions(form.getByLabelText('Project'), 'Alpha');
-    await user.selectOptions(await form.findByLabelText('Directory'), '/alpha/docs');
+    await user.click(form.getByRole('button', { name: /^Project: / }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Alpha' }));
+    await user.click(await form.findByRole('combobox', { name: /^Runs on: / }));
+    await user.click(await screen.findByRole('option', { name: '/alpha/docs' }));
     await user.type(form.getByRole('textbox', { name: 'Prompt' }), 'Write the docs');
     await user.click(form.getByRole('button', { name: 'Create task' }));
     await waitFor(() => expect(created).toHaveLength(1));

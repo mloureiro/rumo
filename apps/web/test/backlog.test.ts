@@ -140,7 +140,7 @@ describe('empty states', () => {
     expect(await screen.findByRole('heading', { name: 'Nothing parked yet' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'New backlog task' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('combobox', { name: 'When' })).toHaveValue('backlog');
+    expect(within(dialog).getByRole('radio', { name: 'Backlog' })).toBeChecked();
   });
 
   it('[web-110] with proposals and nothing parked, the Backlog section says so', async () => {

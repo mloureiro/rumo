@@ -407,7 +407,7 @@ describe('recent icons', () => {
   const openIcons = async (user: ReturnType<typeof render>['user']) => {
     await user.click(await screen.findByRole('button', { name: 'New task' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'New task' }));
-    await user.click(dialog.getByRole('button', { name: 'Icon' }));
+    await user.click(dialog.getByRole('button', { name: /icon/i }));
     return dialog;
   };
 
@@ -427,7 +427,7 @@ describe('recent icons', () => {
       expect(world.settingsValue().icons).toEqual({ recent: ['🧪', '🔥', '🚀'] }),
     );
 
-    await user.click(dialog.getByRole('button', { name: 'Icon' }));
+    await user.click(dialog.getByRole('button', { name: /icon/i }));
     const reopened = await dialog.findByRole('group', { name: 'Recent icons' });
     await user.click(within(reopened).getByRole('button', { name: /🚀/ }));
     await waitFor(() =>

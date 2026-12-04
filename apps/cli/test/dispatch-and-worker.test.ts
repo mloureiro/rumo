@@ -388,6 +388,54 @@ describe('dispatch tick', () => {
     expect(stub.bodies('set-catalog')).toHaveLength(1);
   });
 
+  it('[cli-086] a tick publishes the lanes, name and default only, and resends only when they change', async () => {
+    const rigged = await rig({
+      env: PROCESS,
+      config:
+        'machine: test-machine\nlanes:\n  deep:\n    slots: 2\n    cwd: /srv/deep\n  quick:\n    slots: 1\n    default: true\n',
+    });
+    const { stub, cli } = rigged;
+    const lanesOf = async (index: number) =>
+      (
+        JSON.parse(
+          await stub.open(
+            bindings.machineDocument('machine.catalog', 'test-machine'),
+            stub.bodies('set-catalog')[index]?.catalog as string,
+          ),
+        ) as { lanes: unknown }
+      ).lanes;
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(await lanesOf(0)).toEqual([
+      { name: 'deep', default: false },
+      { name: 'quick', default: true },
+    ]);
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.bodies('set-catalog')).toHaveLength(1);
+
+    writeFileSync(
+      path.join(contextOf(rigged).dirs.config, 'config.yaml'),
+      'machine: test-machine\nlanes:\n  deep:\n    slots: 2\n    default: true\n  quick:\n    slots: 1\n',
+    );
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.bodies('set-catalog')).toHaveLength(2);
+    expect(await lanesOf(1)).toEqual([
+      { name: 'deep', default: true },
+      { name: 'quick', default: false },
+    ]);
+  });
+
+  it('[cli-086] without lanes in the config the catalog lists the general lane as default', async () => {
+    const { stub, cli } = await rig({ env: PROCESS });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    const document = JSON.parse(
+      await stub.open(
+        bindings.machineDocument('machine.catalog', 'test-machine'),
+        stub.bodies('set-catalog')[0]?.catalog as string,
+      ),
+    ) as { lanes: unknown };
+    expect(document.lanes).toEqual([{ name: 'general', default: true }]);
+  });
+
   it('[cli-069] a worker starts as a transient systemd unit on Linux and as a detached process otherwise', async () => {
     const bin = mkdtempSync(path.join(os.tmpdir(), 'board-systemd-'));
     chmodSync(

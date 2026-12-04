@@ -2,6 +2,7 @@ import { Button, Group, Popover, SimpleGrid, Stack, Text, UnstyledButton } from 
 import { useState, type ReactNode } from 'react';
 
 import { ICONS, iconLabel } from '../components/icon-label.js';
+import { Smiley } from '../components/icons.js';
 
 export function IconPicker(props: {
   readonly value: string;
@@ -16,15 +17,25 @@ export function IconPicker(props: {
   return (
     <Popover opened={opened} onChange={setOpened} withinPortal={false} position="bottom-start">
       <Popover.Target>
-        <Button
-          variant="default"
-          aria-label="Icon"
+        <button
+          type="button"
+          className="rumo-new-task-icon"
+          aria-label={
+            props.value === ''
+              ? 'Add a task icon'
+              : `Task icon: ${iconLabel(props.value)}. Change icon`
+          }
           aria-haspopup="dialog"
           aria-expanded={opened}
+          data-empty={props.value === '' ? '' : undefined}
           onClick={() => setOpened((current) => !current)}
         >
-          {props.value === '' ? 'Icon' : props.value}
-        </Button>
+          {props.value === '' ? (
+            <Smiley size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
+          ) : (
+            props.value
+          )}
+        </button>
       </Popover.Target>
       <Popover.Dropdown>
         {props.recent === undefined || props.recent.length === 0 ? null : (

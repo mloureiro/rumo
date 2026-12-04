@@ -203,22 +203,22 @@ describe('columns and counts', () => {
     await user.click(screen.getByRole('button', { name: 'New task' }));
     let dialog = await screen.findByRole('dialog', { name: 'New task' });
     await user.type(within(dialog).getByRole('textbox', { name: 'Prompt' }), 'keep me');
-    await user.selectOptions(within(dialog).getByLabelText('When'), 'Backlog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Backlog' }));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     await user.click(screen.getByRole('button', { name: 'New task in Todo' }));
     dialog = await screen.findByRole('dialog', { name: 'New task' });
-    expect(within(dialog).getByLabelText('When')).toHaveValue('now');
+    expect(within(dialog).getByRole('radio', { name: 'Now' })).toBeChecked();
     expect(within(dialog).getByRole('textbox', { name: 'Prompt' })).toHaveValue('keep me');
-    await user.selectOptions(within(dialog).getByLabelText('When'), 'Backlog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Backlog' }));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'New task in Todo' })).toHaveFocus();
 
     await user.click(screen.getByRole('button', { name: 'New task' }));
     dialog = await screen.findByRole('dialog', { name: 'New task' });
-    expect(within(dialog).getByLabelText('When')).toHaveValue('backlog');
+    expect(within(dialog).getByRole('radio', { name: 'Backlog' })).toBeChecked();
   });
 
   it('[web-027] never writes decrypted task content to web storage', async () => {

@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  consequenceOf,
+  groupsOf,
+  isOnline,
+  resolveRunsOn,
+  typeaheadMatch,
+  type MachineDirectories,
+  type RunsOnGroup,
+} from '../src/components/runs-on/runs-on-model.js';
+
+const NOW = 1_000_000_000;
+const ready = (...paths: string[]): MachineDirectories => ({
+  status: 'ready',
+  directories: paths.map((path, index) => ({ id: `${path}#${index}`, path })),
+});
+
+describe('isOnline', () => {
+  it('[web-111] counts a sighting exactly at the window as online and one second later as offline', () => {
+    expect(isOnline(NOW - 270_000, 270, NOW)).toBe(true);
+    expect(isOnline(NOW - 271_000, 270, NOW)).toBe(false);
+  });
+
+  it('[web-111] treats a machine never seen as offline', () => {
+    expect(isOnline(null, 270, NOW)).toBe(false);
+  });
+});
+
+describe('groupsOf', () => {
+  const machines = [
+    { name: 'b-online', lastSeenAt: NOW - 1000 },
+    { name: 'a-offline', lastSeenAt: NOW - 3_600_000 },
+    { name: 'c-online', lastSeenAt: NOW - 2000 },
+    { name: 'empty', lastSeenAt: NOW },
+  ];
+  const listings = new Map<string, MachineDirectories>([
+    ['b-online', ready('/z', '/a')],
+    ['a-offline', ready('/x')],
+    ['c-online', { status: 'loading' }],
+    ['empty', ready()],
+  ]);
+
+  it('[web-111] orders online machines first, then by name, sorts paths and drops machines with none', () => {
+    const groups = groupsOf(machines, listings, 270, NOW);
+
+    expect(groups.map((group) => group.machine)).toEqual(['b-online', 'c-online', 'a-offline']);
+    const first = groups[0]?.listing;
+    expect(first?.status === 'ready' && first.directories.map((d) => d.path)).toEqual(['/a', '/z']);
+  });
+
+  it('[web-111] keeps a machine whose directories are loading or failed', () => {
+    const groups = groupsOf(
+      [{ name: 'm', lastSeenAt: null }],
+      new Map<string, MachineDirectories>([['m', { status: 'failed' }]]),
+      null,
+      NOW,
+    );
+
+    expect(groups.map((group) => group.listing.status)).toEqual(['failed']);
+  });
+
+  it('[web-111] carries no online state without presence and orders by name only', () => {
+    const groups = groupsOf(machines, listings, null, NOW);
+
+    expect(groups.map((group) => group.online)).toEqual([null, null, null]);
+    expect(groups.map((group) => group.machine)).toEqual(['a-offline', 'b-online', 'c-online']);
+  });
+});
+
+describe('resolveRunsOn and consequenceOf', () => {
+  const groups: readonly RunsOnGroup[] = [
+    { machine: 'laptop', lastSeenAt: NOW, online: true, listing: ready('/code') },
+    { machine: 'mini', lastSeenAt: null, online: false, listing: ready('/work') },
+    { machine: 'plain', lastSeenAt: null, online: null, listing: ready('/plain') },
+  ];
+  const laptop = { machine: 'laptop', directoryId: '/code#0' };
+  const mini = { machine: 'mini', directoryId: '/work#0' };
+
+  it('[web-111] keeps a listed value, drops an unlisted one once loaded and keeps anything while loading', () => {
+    const stale = { machine: 'laptop', directoryId: 'gone' };
+
+    expect(resolveRunsOn(laptop, groups, true)).toBe(laptop);
+    expect(resolveRunsOn(stale, groups, true)).toBeNull();
+    expect(resolveRunsOn(stale, groups, false)).toBe(stale);
+    expect(resolveRunsOn({ machine: 'revoked', directoryId: '/code#0' }, groups, true)).toBeNull();
+    expect(resolveRunsOn(null, groups, true)).toBeNull();
+  });
+
+  it('[web-111] keeps a stored place while its machine could not list its directories', () => {
+    const failed: readonly RunsOnGroup[] = [
+      ...groups,
+      { machine: 'broken', lastSeenAt: NOW, online: true, listing: { status: 'failed' } },
+    ];
+    const pinned = { machine: 'broken', directoryId: '/repo#0' };
+
+    expect(resolveRunsOn(pinned, failed, true)).toBe(pinned);
+  });
+
+  it('[web-111] names the consequence of each choice', () => {
+    expect(consequenceOf('ready', null, groups)).toEqual({ kind: 'any' });
+    expect(consequenceOf('ready', laptop, groups)).toEqual({
+      kind: 'pinned',
+      machine: 'laptop',
+      path: '/code',
+    });
+    expect(consequenceOf('ready', mini, groups)).toEqual({
+      kind: 'pinned-offline',
+      machine: 'mini',
+      path: '/work',
+      lastSeenAt: null,
+    });
+    expect(consequenceOf('ready', { machine: 'plain', directoryId: '/plain#0' }, groups).kind).toBe(
+      'pinned',
+    );
+    expect(consequenceOf('no-machine', null, [])).toEqual({ kind: 'no-machine' });
+    expect(consequenceOf('machines-failed', null, [])).toEqual({ kind: 'machines-failed' });
+  });
+});
+
+describe('typeaheadMatch', () => {
+  const paths = ['~/code/rumo', '~/workspace/rumo', '/srv/data'];
+
+  it('[web-111] matches the start of the path with or without its root', () => {
+    expect(typeaheadMatch(paths, '~/w')).toBe(1);
+    expect(typeaheadMatch(paths, 'code')).toBe(0);
+    expect(typeaheadMatch(paths, 'SRV')).toBe(2);
+  });
+
+  it('[web-111] matches nothing for an empty or unknown prefix', () => {
+    expect(typeaheadMatch(paths, '')).toBeNull();
+    expect(typeaheadMatch(paths, 'zzz')).toBeNull();
+  });
+});

@@ -20,6 +20,7 @@ import {
   waitForStatus,
   type Account,
 } from '../src/steps/board.js';
+import { setAutoDone } from '../src/steps/new-task-dialog.js';
 import { STATUS_LABELS, statusBadge } from '../src/steps/task-page.js';
 
 test.describe('server-app layout run to Done', () => {
@@ -83,7 +84,7 @@ test.describe('server-app layout run to Done', () => {
       await page.getByRole('button', { name: BOARD_NAMES.newTask }).first().click();
       await page.getByLabel(BOARD_NAMES.prompt).fill(`${title}\n#stub: done`);
       await page.getByLabel(BOARD_NAMES.title).fill(title);
-      await page.getByRole('checkbox', { name: /auto-?done/i }).check();
+      await setAutoDone(page);
       await page.getByRole('button', { name: BOARD_NAMES.create }).click();
 
       await expect(cardIn(page, 'done', title)).toBeVisible({ timeout: RUN_TIMEOUT_MS });

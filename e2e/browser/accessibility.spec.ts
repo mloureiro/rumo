@@ -109,7 +109,12 @@ async function tabThrough(page: Page): Promise<Traversal> {
       withoutIndicator: [] as string[],
     };
     Object.assign(window, { __traversal: state });
-    (document.activeElement as HTMLElement | null)?.blur();
+    // A plain blur leaves Chromium's Tab starting point at the blurred control, skipping everything before it.
+    const start = document.createElement('span');
+    start.tabIndex = -1;
+    document.body.prepend(start);
+    start.focus();
+    start.remove();
   });
 
   let stops = 0;
