@@ -148,7 +148,5 @@ export function typeaheadMatch(paths: readonly string[], typed: string): number 
 
 export function splitPath(path: string): { readonly head: string; readonly tail: string } {
   const at = path.lastIndexOf('/', path.length - 2);
-  return at === -1
-    ? { head: '', tail: path }
-    : { head: path.slice(0, at + 1), tail: path.slice(at + 1) };
+  return at === -1 ? { head: '', tail: path } : { head: path.slice(0, at), tail: path.slice(at) };
 }

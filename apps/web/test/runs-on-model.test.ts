@@ -136,8 +136,8 @@ describe('typeaheadMatch', () => {
 
 describe('splitPath', () => {
   it('keeps the last segment apart so a long path can shorten in the middle', () => {
-    expect(splitPath('~/workspace/rumo')).toEqual({ head: '~/workspace/', tail: 'rumo' });
-    expect(splitPath('/work/repo/')).toEqual({ head: '/work/', tail: 'repo/' });
+    expect(splitPath('~/workspace/rumo')).toEqual({ head: '~/workspace', tail: '/rumo' });
+    expect(splitPath('/work/repo/')).toEqual({ head: '/work', tail: '/repo/' });
     expect(splitPath('rumo')).toEqual({ head: '', tail: 'rumo' });
   });
 });
