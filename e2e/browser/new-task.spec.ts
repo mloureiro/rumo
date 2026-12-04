@@ -28,43 +28,45 @@ import {
   type Account,
   type Worker,
 } from '../src/steps/board.js';
+import {
+  NEW_TASK_FIELDS,
+  newTaskDialog,
+  openMoreOptions,
+  pickAnyMachine,
+  pickRunsOn,
+  setAutoDone,
+} from '../src/steps/new-task-dialog.js';
 import { chooseAccountItem } from '../src/steps/account-menu.js';
 import { NAMES as TASK_PAGE, panelButton, questionForm, replyBox } from '../src/steps/task-page.js';
 
-const FORM = {
-  project: /^project$/i,
-  icon: /icon/i,
-  directory: /^(directory|folder)$/i,
-  labels: /^labels?$/i,
-  priority: /^priority$/i,
-  model: /^model$/i,
-  effort: /^effort$/i,
-  lane: /^lane$/i,
-  agent: /^agent$/i,
-  autoDone: /auto-?done/i,
-} as const;
+async function chooseProject(page: Page, name: string): Promise<void> {
+  await newTaskDialog(page)
+    .getByRole('button', { name: /^project:/i })
+    .click();
+  await page.getByRole('menuitem', { name }).click();
+}
 
-async function setField(page: Page, label: RegExp, value: string): Promise<void> {
-  const field = page.getByLabel(label).first();
-  const role = await field.getAttribute('role');
-  const tag = await field.evaluate((element) => element.tagName);
-  if (tag === 'SELECT') {
-    await field.selectOption({ label: value });
-    return;
+async function typeLabel(page: Page, label: string): Promise<void> {
+  const field = newTaskDialog(page).getByRole('combobox', { name: NEW_TASK_FIELDS.labels });
+  await field.fill(label);
+  await page.keyboard.press('Enter');
+}
+
+async function chooseOrType(page: Page, name: RegExp, value: string): Promise<string> {
+  const dialog = newTaskDialog(page);
+  const picker = dialog.getByRole('combobox', { name });
+  if (await picker.isVisible()) {
+    await picker.click();
+    const option = page
+      .getByRole('option')
+      .filter({ hasNotText: /^default/i })
+      .first();
+    const chosen = ((await option.textContent()) ?? '').trim();
+    await option.click();
+    return chosen;
   }
-  if (role === 'combobox' || (await field.getAttribute('aria-haspopup')) !== null) {
-    await field.click();
-    const option = page.getByRole('option', { name: value }).first();
-    if (await option.isVisible().catch(() => false)) {
-      await option.click();
-      return;
-    }
-    await field.fill(value);
-    await page.keyboard.press('Enter');
-    return;
-  }
-  await field.fill(value);
-  if (label === FORM.labels) await page.keyboard.press('Enter');
+  await dialog.getByRole('textbox', { name }).fill(value);
+  return value;
 }
 
 async function openNewTask(page: Page): Promise<Locator> {
@@ -100,7 +102,7 @@ test.describe('new task form', () => {
     auth: 'no-login',
   });
 
-  test('[web-061] the form takes prompt, project, icon, directory, title, labels, priority, model, effort, lane, agent and auto-done', async ({
+  test('[web-061] [web-084] [web-111] [web-112] the form takes prompt, project, icon, Runs on, title, labels, priority, model, effort, lane, agent and auto-done and the task is pinned to the chosen directory', async ({
     page,
   }) => {
     const account = await seedAccount(harness.board);
@@ -128,20 +130,22 @@ test.describe('new task form', () => {
     try {
       await openBoard(page, account);
       await page.getByRole('button', { name: BOARD_NAMES.newTask }).first().click();
-      await page.getByLabel(BOARD_NAMES.prompt).fill(values.prompt);
-      await page.getByLabel(BOARD_NAMES.title).fill(title);
-      await setField(page, FORM.project, projectName);
-      await page.getByRole('button', { name: FORM.icon }).first().click();
+      const dialog = newTaskDialog(page);
+      await dialog.getByLabel(BOARD_NAMES.prompt).fill(values.prompt);
+      await dialog.getByLabel(BOARD_NAMES.title).fill(title);
+      await chooseProject(page, projectName);
+      await dialog.getByRole('button', { name: /^add a task icon$/i }).click();
       await page.getByRole('button', { name: values.icon }).first().click();
-      await setField(page, FORM.directory, projectDirectory);
-      await setField(page, FORM.labels, values.label);
-      await setField(page, FORM.priority, 'High');
-      await setField(page, FORM.model, 'Opus');
-      await setField(page, FORM.effort, 'High');
-      await setField(page, FORM.lane, values.lane);
-      await setField(page, FORM.agent, values.agent);
-      await page.getByRole('checkbox', { name: FORM.autoDone }).check();
-      await page.getByRole('button', { name: BOARD_NAMES.create }).click();
+      await pickRunsOn(page, worker.machine.name, projectDirectory);
+      await dialog.getByRole('radio', { name: 'High', exact: true }).check();
+      await openMoreOptions(page);
+      await typeLabel(page, values.label);
+      await dialog.getByLabel('Model', { exact: true }).selectOption({ label: 'Opus' });
+      await dialog.getByLabel('Effort', { exact: true }).selectOption({ label: 'High' });
+      const lane = await chooseOrType(page, NEW_TASK_FIELDS.lane, values.lane);
+      const agent = await chooseOrType(page, NEW_TASK_FIELDS.agent, values.agent);
+      await setAutoDone(page);
+      await dialog.getByRole('button', { name: BOARD_NAMES.create }).click();
 
       await expect(card(page, title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
       const listed = await account.user.ok('client.tasks.list', { project: projectId });
@@ -152,9 +156,10 @@ test.describe('new task form', () => {
         priority: 'high',
         model: 'opus',
         effort: 'high',
-        requestedLane: values.lane,
+        requestedLane: lane,
         autoDone: true,
         projectId,
+        machine: worker.machine.name,
       });
       expect(task.directoryId).not.toBeNull();
       expect(await account.key.open(bindings.title({ task: task.id }), task.title)).toBe(title);
@@ -165,14 +170,14 @@ test.describe('new task form', () => {
         values.icon,
       );
       expect(await account.key.open(bindings.agent({ task: task.id }), task.agent as string)).toBe(
-        values.agent,
+        agent,
       );
 
       await card(page, title).getByRole('link', { name: title }).click();
       for (const shown of [title, projectName, values.prompt, values.label, values.icon]) {
         await expect(page.getByText(shown).first()).toBeVisible({ timeout: UI_TIMEOUT_MS });
       }
-      await expect(page.getByLabel(FORM.lane, { exact: true })).toHaveValue(values.lane, {
+      await expect(page.getByLabel(NEW_TASK_FIELDS.lane)).toHaveValue(lane, {
         timeout: UI_TIMEOUT_MS,
       });
 
@@ -189,19 +194,92 @@ test.describe('new task form', () => {
           shown.stdout.includes(directory),
         ),
       ).toBe(true);
-      for (const text of [
-        title,
-        values.prompt,
-        values.label,
-        values.lane,
-        values.agent,
-        values.icon,
-      ]) {
+      for (const text of [title, values.prompt, values.label, lane, agent, values.icon]) {
         expect(shown.stdout).toContain(text);
       }
     } finally {
       await worker.stop();
     }
+  });
+});
+
+test.describe('new task Runs on', () => {
+  const harness = useBoard({
+    parts: ['api', 'web', 'cli'],
+    features: ['directories'],
+    auth: 'no-login',
+  });
+  let worker: Worker | null = null;
+
+  test.beforeEach(async () => {
+    const account = await seedAccount(harness.board);
+    worker = await startWorker(harness.board, account);
+  });
+
+  test.afterEach(async () => {
+    await worker?.stop();
+    worker = null;
+  });
+
+  async function createFromDialog(
+    page: Page,
+    account: Account,
+    title: string,
+    runsOn: (page: Page) => Promise<void>,
+  ): Promise<string> {
+    await openBoard(page, account);
+    await page.getByRole('button', { name: BOARD_NAMES.newTask }).first().click();
+    const dialog = newTaskDialog(page);
+    await dialog.getByLabel(BOARD_NAMES.prompt).fill(`${title}\n#stub: done`);
+    await dialog.getByLabel(BOARD_NAMES.title).fill(title);
+    await runsOn(page);
+    await dialog.getByRole('button', { name: BOARD_NAMES.create }).click();
+    await expect(card(page, title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    const listed = await account.user.ok('client.tasks.list', {});
+    const found = [];
+    for (const task of listed.tasks) {
+      if ((await account.key.open(bindings.title({ task: task.id }), task.title)) === title) {
+        found.push(task);
+      }
+    }
+    expect(found).toHaveLength(1);
+    return (found[0] as (typeof found)[number]).id;
+  }
+
+  test('[web-084] [web-111] a task pinned through Runs on carries the machine and directory and is claimed by that worker', async ({
+    page,
+  }) => {
+    test.setTimeout(RUN_TIMEOUT_MS + 60_000);
+    const account = await seedAccount(harness.board);
+    const pinned = worker as Worker;
+    const title = uniqueTitle('pinned');
+
+    const id = await createFromDialog(page, account, title, (current) =>
+      pickRunsOn(current, pinned.machine.name, pinned.directory),
+    );
+
+    await waitForStatus(account, id, 'needs-me');
+    const task = (await account.user.ok('client.tasks.get', { id })).task;
+    expect(task.machine).toBe(pinned.machine.name);
+    expect(task.directoryId).not.toBeNull();
+  });
+
+  test('[web-084] [web-111] a task created with Any machine is not pinned and a worker still claims it', async ({
+    page,
+  }) => {
+    test.setTimeout(RUN_TIMEOUT_MS + 60_000);
+    const account = await seedAccount(harness.board);
+    const title = uniqueTitle('any machine');
+
+    const id = await createFromDialog(page, account, title, async (current) => {
+      await pickRunsOn(current, (worker as Worker).machine.name, (worker as Worker).directory);
+      await pickAnyMachine(current);
+    });
+
+    const task = (await account.user.ok('client.tasks.get', { id })).task;
+    expect(task.machine).toBeNull();
+    expect(task.directoryId).toBeNull();
+    await waitForStatus(account, id, 'needs-me');
   });
 });
 
@@ -290,8 +368,14 @@ async function editors(account: Account): Promise<Editor[]> {
 }
 
 async function leaveAndReturn(page: Page): Promise<void> {
+  await closeNewTask(page);
   await page.getByRole('link', { name: BOARD_NAMES.settingsLink }).click();
   await boardLink(page).click();
+}
+
+async function reopenClosed(page: Page, account: Account): Promise<void> {
+  await closeNewTask(page);
+  await reopenBoard(page, account);
 }
 
 async function assertEmptyEverywhere(page: Page, text: string): Promise<void> {
@@ -332,7 +416,7 @@ test.describe('drafts', () => {
       await leaveAndReturn(page);
       await expect(await editor.open(page)).toHaveValue(text, { timeout: UI_TIMEOUT_MS });
 
-      await reopenBoard(page, account);
+      await reopenClosed(page, account);
       await expect(await editor.open(page)).toHaveValue(text, { timeout: UI_TIMEOUT_MS });
 
       await hideAndShowTab(page);
@@ -372,7 +456,7 @@ test.describe('drafts', () => {
       },
       { own: entries, value: otherText },
     );
-    await reopenBoard(page, account);
+    await reopenClosed(page, account);
     await expect(await openNewTask(page)).toHaveValue('');
   });
 

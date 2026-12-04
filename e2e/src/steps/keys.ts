@@ -186,7 +186,7 @@ export interface JourneyMarker {
 export const JOURNEY_NAMES = {
   newTask: /^new task$/i,
   prompt: /^prompt$/i,
-  title: /^title$/i,
+  title: /^title( \(optional\))?$/i,
   icon: /icon/i,
   create: /^(create|add)( task)?$/i,
   label: /labels?/i,
