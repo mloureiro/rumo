@@ -13,12 +13,14 @@ pub const WORKER_DATA_KEY: &str = "worker-data-key";
 pub const PENDING_WORKER_TOKEN: &str = "worker-token.pending";
 pub const PENDING_WORKER_DATA_KEY: &str = "worker-data-key.pending";
 pub const SIGNUP_TOKEN: &str = "signup-token";
-pub const ACCOUNTS: [&str; 5] = [
+pub const FIRST_PASSKEY_ADDED: &str = "first-passkey-added";
+pub const ACCOUNTS: [&str; 6] = [
     WORKER_TOKEN,
     WORKER_DATA_KEY,
     PENDING_WORKER_TOKEN,
     PENDING_WORKER_DATA_KEY,
     SIGNUP_TOKEN,
+    FIRST_PASSKEY_ADDED,
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]

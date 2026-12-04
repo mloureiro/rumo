@@ -22,16 +22,21 @@ fn open(
     page: &str,
     title: &str,
     size: (f64, f64),
+    resizable: bool,
 ) -> tauri::Result<Option<WebviewWindow>> {
     if let Some(existing) = app.get_webview_window(label) {
         existing.show()?;
         existing.set_focus()?;
         return Ok(None);
     }
-    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into()))
+    let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into()))
         .title(title)
         .inner_size(size.0, size.1)
-        .resizable(false)
+        .resizable(resizable);
+    if resizable {
+        builder = builder.min_inner_size(size.0, size.1);
+    }
+    let window = builder
         .minimizable(false)
         .maximizable(false)
         .center()
@@ -55,7 +60,8 @@ pub fn show_connect(app: &AppHandle) {
         CONNECT_LABEL,
         "connect.html",
         "Connect worker",
-        (460.0, 330.0),
+        (460.0, 420.0),
+        false,
     ) else {
         return;
     };
@@ -89,7 +95,8 @@ pub fn show_reply(app: &AppHandle, reply: &Value) {
         PAIR_LABEL,
         "pair.html",
         "Pair a device",
-        (420.0, 260.0),
+        (420.0, 330.0),
+        false,
     );
 }
 
@@ -139,7 +146,14 @@ pub fn close_self(window: WebviewWindow) {
 }
 
 pub fn show_setup(app: &AppHandle) {
-    let _ = open(app, SETUP_LABEL, "setup.html", "Set up", (620.0, 720.0));
+    let _ = open(
+        app,
+        SETUP_LABEL,
+        "setup.html",
+        "Set up",
+        (620.0, 720.0),
+        true,
+    );
 }
 
 fn setup_view(console: &Console, extra: Value) -> Result<Value, String> {
@@ -204,9 +218,25 @@ pub fn setup_first_passkey_done(
     console: State<Arc<Console>>,
 ) -> Result<Value, String> {
     only_from(&window, SETUP_LABEL)?;
-    console.setup().first_passkey_close()?;
+    console.setup().first_passkey_done()?;
     let restarted = restart(&console);
     setup_view(&console, json!({ "restart": restarted }))
+}
+
+#[tauri::command]
+pub fn setup_open_board(window: WebviewWindow, console: State<Arc<Console>>) -> Result<(), String> {
+    only_from(&window, SETUP_LABEL)?;
+    let reply = console
+        .dispatch(Action::OpenBoard)
+        .ok_or_else(|| "the board could not be opened".to_string())?;
+    if reply["ok"].as_bool() == Some(true) {
+        Ok(())
+    } else {
+        Err(reply["message"]
+            .as_str()
+            .unwrap_or("the board could not be opened")
+            .to_string())
+    }
 }
 
 #[tauri::command]
