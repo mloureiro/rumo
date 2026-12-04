@@ -7,6 +7,7 @@ import { parse } from 'yaml';
 
 import type { Runtime } from '../runtime.js';
 import type { Session } from '../transport/session.js';
+import type { Lane } from './config.js';
 
 export interface CatalogSkill {
   readonly name: string;
@@ -55,6 +56,7 @@ export function readSkills(root: string): CatalogSkill[] {
 export function catalogDocument(
   rt: Pick<Runtime, 'env' | 'homedir'>,
   directories: readonly string[],
+  lanes: readonly Lane[],
 ): string {
   const configured = rt.env.CLAUDE_CONFIG_DIR;
   const root =
@@ -64,16 +66,21 @@ export function catalogDocument(
     const skills = readSkills(path.join(directory, '.claude'));
     if (skills.length > 0) dirs[directory] = skills;
   }
-  return JSON.stringify({ skills: readSkills(root), dirs });
+  return JSON.stringify({
+    skills: readSkills(root),
+    dirs,
+    lanes: lanes.map(({ name, default: isDefault }) => ({ name, default: isDefault })),
+  });
 }
 
 export async function sendCatalog(
   s: Session,
   rt: Pick<Runtime, 'env' | 'homedir'>,
   directories: readonly string[],
+  lanes: readonly Lane[],
 ): Promise<boolean> {
   if (s.dryRun) return false;
-  const document = catalogDocument(rt, directories);
+  const document = catalogDocument(rt, directories, lanes);
   const index = await blindIndex(s.keys, `catalog:${s.machine}:${document}`);
   if (index === s.info.catalogIndex) return false;
   await s.command(setCatalogRoute, {
