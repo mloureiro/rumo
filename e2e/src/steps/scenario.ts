@@ -371,7 +371,7 @@ export async function runScenario(input: ScenarioInput): Promise<ScenarioResult>
 
   await page.goto(board.url);
   await unlockInPage(page, key.passphrase);
-  await page.getByRole('button', { name: NAMES.newTask }).click();
+  await page.getByRole('banner').getByRole('button', { name: NAMES.newTask }).click();
   const form = page.getByRole('dialog', { name: NAMES.newTask });
   await form.getByLabel(NAMES.prompt).fill(prompt);
   await form.getByLabel(NAMES.title).fill(title);
