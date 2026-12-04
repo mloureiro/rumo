@@ -103,7 +103,7 @@ export class TaskWorld extends BoardWorld {
   readonly threads = new Map<string, unknown[]>();
   readonly runs = new Map<string, { id: string; machine: string; startedAt: string }[]>();
   readonly events = new Map<string, StoredEvent[]>();
-  directories: { id: string; path: string; projectId?: string }[] = [];
+  directories: { id: string; path: string; projectId?: string; machine?: string }[] = [];
   readonly requests: string[] = [];
   readonly priorities: Record<string, unknown>[] = [];
   readonly projectChanges: Record<string, unknown>[] = [];
@@ -276,7 +276,11 @@ export class TaskWorld extends BoardWorld {
         directories: await Promise.all(
           this.directories
             .filter(
-              (directory) => project === null || (directory.projectId ?? PROJECT_HOME) === project,
+              (directory) =>
+                (project === null || (directory.projectId ?? PROJECT_HOME) === project) &&
+                (directory.machine === undefined ||
+                  query.get('machine') === null ||
+                  directory.machine === query.get('machine')),
             )
             .map(async (directory) => ({
               id: directory.id,

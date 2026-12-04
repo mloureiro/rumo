@@ -1,6 +1,7 @@
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { Trash } from '../../components/icons.js';
 import type { ScheduleView } from './schedule-model.js';
 
 export function DeleteScheduleDialog(props: {
@@ -22,10 +23,16 @@ export function DeleteScheduleDialog(props: {
       <Stack>
         <Text>{view?.title} will stop creating tasks. Tasks it already created stay.</Text>
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>
+          <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
             Cancel
           </Button>
-          <Button color="red" loading={busy} onClick={confirm}>
+          <Button
+            variant="subtle"
+            color="var(--rumo-danger)"
+            loading={busy}
+            leftSection={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            onClick={confirm}
+          >
             Delete
           </Button>
         </Group>

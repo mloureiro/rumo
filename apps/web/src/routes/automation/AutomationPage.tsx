@@ -1,0 +1,166 @@
+import { Button, Select } from '@mantine/core';
+import { useId, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
+
+import { Desktop, FunnelSimpleX, SquaresFour, WifiSlash } from '../../components/icons.js';
+import { usePageTitle } from '../../components/index.js';
+import { useProjectFilter, useProjects } from '../../projects/index.js';
+import { useNow } from '../board/clock.js';
+import {
+  ALL_MACHINES,
+  MACHINE_PARAM,
+  emptyNoteTitle,
+  feedGroups,
+  hasNoPinnedOrFeeds,
+  machineOptions,
+  scheduleGroups,
+} from './automation-model.js';
+import './automation.css';
+import { useFeeds, useMachines } from './feed-data.js';
+import { FeedsSection } from './FeedsSection.js';
+import { useSchedules } from './schedule-data.js';
+import { SchedulesSection } from './SchedulesSection.js';
+
+const ICON = 'var(--rumo-icon-md)';
+const ALL_VALUE = '';
+
+export function AutomationPage(): ReactNode {
+  usePageTitle('Automation');
+  const [params, setParams] = useSearchParams();
+  const raw = params.get(MACHINE_PARAM);
+  const machine = raw === null || raw === '' ? null : raw;
+  const { projectId } = useProjectFilter();
+  const projects = useProjects();
+  const project =
+    projectId === null
+      ? null
+      : (projects?.projects?.find((entry) => entry.id === projectId)?.label ?? null);
+  const schedules = useSchedules(projectId);
+  const feeds = useFeeds();
+  const machines = useMachines();
+  const now = useNow();
+  const filterId = useId();
+
+  const chooseMachine = (value: string | null): void =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value === null || value === ALL_VALUE) next.delete(MACHINE_PARAM);
+        else next.set(MACHINE_PARAM, value);
+        return next;
+      },
+      { replace: true },
+    );
+
+  const groups = scheduleGroups(schedules?.schedules ?? [], machine);
+  const shownFeeds = feeds?.machines === undefined ? null : feedGroups(feeds.machines, machine);
+  const options = machineOptions(
+    machines,
+    schedules?.schedules ?? [],
+    feeds?.machines ?? [],
+    machine,
+  );
+  const noteShown =
+    machine !== null &&
+    schedules?.schedules !== undefined &&
+    shownFeeds !== null &&
+    hasNoPinnedOrFeeds(groups, shownFeeds);
+  const hasAny = groups.some((group) => group.kind === 'any');
+
+  return (
+    <div className="rumo-auto">
+      <div className="rumo-auto-title-row">
+        <div>
+          <h1 className="rumo-auto-heading">Automation</h1>
+          <p className="rumo-auto-intro">
+            Work that creates tasks by itself. A schedule repeats a task you wrote. A feed asks
+            another tool for items on a machine and makes one task per item.
+          </p>
+        </div>
+        <div className="rumo-auto-filter">
+          <label htmlFor={filterId}>Machine</label>
+          <Select
+            id={filterId}
+            allowDeselect={false}
+            value={machine ?? ALL_VALUE}
+            data={[
+              { value: ALL_VALUE, label: ALL_MACHINES },
+              ...options.map((option) => ({ value: option.name, label: option.name })),
+            ]}
+            leftSection={
+              machine === null ? (
+                <SquaresFour size={ICON} weight="bold" aria-hidden="true" />
+              ) : options.find((option) => option.name === machine)?.online === false ? (
+                <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
+              ) : (
+                <Desktop size={ICON} weight="bold" aria-hidden="true" />
+              )
+            }
+            renderOption={({ option }) => {
+              const found = options.find((entry) => entry.name === option.value);
+              return (
+                <span className="rumo-auto-option">
+                  {option.value === ALL_VALUE ? (
+                    <SquaresFour size={ICON} weight="bold" aria-hidden="true" />
+                  ) : found?.online === false ? (
+                    <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
+                  ) : (
+                    <Desktop size={ICON} weight="bold" aria-hidden="true" />
+                  )}
+                  <span>{option.label}</span>
+                  {found?.online === true ? <span className="rumo-auto-state">online</span> : null}
+                  {found?.online === false ? (
+                    <span className="rumo-auto-state" data-offline="">
+                      offline
+                    </span>
+                  ) : null}
+                </span>
+              );
+            }}
+            onChange={chooseMachine}
+          />
+        </div>
+      </div>
+      {noteShown && machine !== null ? (
+        <div className="rumo-auto-empty">
+          <h2>
+            <Desktop size={ICON} weight="bold" aria-hidden="true" />
+            {emptyNoteTitle(machine, project)}
+          </h2>
+          <p>
+            Pin a schedule to it with Runs on, or set up a feed on it with{' '}
+            <code>rumo feeds add &lt;name&gt; &lt;file&gt;</code>.
+            {hasAny
+              ? ` Schedules that run on any machine are below: ${machine} may take them.`
+              : ''}
+          </p>
+          <div>
+            <Button
+              variant="default"
+              leftSection={<FunnelSimpleX size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={() => chooseMachine(null)}
+            >
+              Show all machines
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      <SchedulesSection
+        data={schedules}
+        groups={groups}
+        machine={machine}
+        project={project}
+        machines={machines}
+        now={now}
+      />
+      {noteShown ? null : (
+        <FeedsSection
+          data={feeds}
+          machine={machine}
+          projectSelected={projectId !== null}
+          now={now}
+        />
+      )}
+    </div>
+  );
+}

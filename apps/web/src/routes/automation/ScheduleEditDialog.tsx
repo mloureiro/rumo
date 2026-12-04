@@ -4,6 +4,7 @@ import {
   Button,
   Checkbox,
   Group,
+  Input,
   Modal,
   NumberInput,
   Select,
@@ -13,8 +14,12 @@ import {
 } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+import { Check } from '../../components/icons.js';
+import { RunsOn, type RunsOnValue } from '../../components/runs-on/index.js';
 import { useDraft } from '../../drafts/index.js';
-import type { ScheduleEdit, ScheduleView } from './schedule-model.js';
+import { usePage } from '../../pages/index.js';
+import { useProjects } from '../../projects/index.js';
+import { placeOf, type ScheduleEdit, type ScheduleView } from './schedule-model.js';
 
 const titled = (text: string): string => `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
 const MS_PER_MINUTE = 60_000;
@@ -26,6 +31,11 @@ function EditForm(props: {
 }): ReactNode {
   const { view, onClose, onSave } = props;
   const { wire } = view;
+  const page = usePage();
+  const projectLabel =
+    useProjects()?.projects?.find((project) => project.id === wire.projectId)?.label ??
+    'This project';
+  const [place, setPlace] = useState<RunsOnValue>(placeOf(wire));
   const prompt = view.prompt ?? '';
   const [titleDraft, setTitleDraft] = useDraft(`schedule:${wire.id}:title`, view.title);
   const [promptDraft, setPromptDraft] = useDraft(`schedule:${wire.id}:prompt`, prompt);
@@ -56,7 +66,14 @@ function EditForm(props: {
     }
     setBusy(true);
     setError(null);
-    onSave(view, { title: title.trim(), prompt: text, priority, autoDone, everyMinutes: minutes })
+    onSave(view, {
+      title: title.trim(),
+      prompt: text,
+      priority,
+      autoDone,
+      everyMinutes: minutes,
+      place,
+    })
       .then(() => {
         setTitleDraft('');
         setPromptDraft('');
@@ -100,6 +117,17 @@ function EditForm(props: {
             onChange={(value) => setMinutes(typeof value === 'number' ? value : null)}
           />
         )}
+        {page?.features.includes('directories') === true ? (
+          <Input.Wrapper label="Runs on">
+            <RunsOn
+              value={place}
+              projectId={wire.projectId}
+              projectLabel={projectLabel}
+              onChange={setPlace}
+              resetUnlisted={false}
+            />
+          </Input.Wrapper>
+        ) : null}
         <Checkbox
           label="Auto-done"
           checked={autoDone}
@@ -111,11 +139,15 @@ function EditForm(props: {
           </Alert>
         )}
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>
+          <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" loading={busy}>
-            Save
+          <Button
+            type="submit"
+            loading={busy}
+            leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          >
+            Save schedule
           </Button>
         </Group>
       </Stack>

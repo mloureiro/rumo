@@ -10,10 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
-import { PROJECT_WORK } from './task-world.js';
+import { DIRECTORY_REPO, PROJECT_WORK } from './task-world.js';
 
 const FIRST = '66666666-6666-4666-8666-666666666661';
 const SECOND = '66666666-6666-4666-8666-666666666662';
+const LAPTOP_CODE = '77777777-7777-4777-8777-777777777777';
 
 let world: PagesWorld;
 
@@ -42,11 +43,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('schedules page', () => {
+describe('Automation page, schedules', () => {
   it('[web-067] lists the schedules of all projects and of one project', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     await world.seedSchedule({ id: SECOND, title: 'Weekly report', projectId: PROJECT_WORK });
-    const { user } = render('/schedules');
+    const { user } = render('/automation');
 
     expect(await screen.findByText('Nightly build')).toBeInTheDocument();
     expect(await screen.findByText('Weekly report')).toBeInTheDocument();
@@ -60,7 +61,7 @@ describe('schedules page', () => {
 
   it('[web-067] pauses and resumes a schedule', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
-    const { user } = render('/schedules');
+    const { user } = render('/automation');
     const row = within(await rowOf('Nightly build'));
 
     await user.click(row.getByRole('button', { name: 'Pause' }));
@@ -75,7 +76,7 @@ describe('schedules page', () => {
 
   it('[web-067] deletes a schedule only after the confirmation', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
-    const { user } = render('/schedules');
+    const { user } = render('/automation');
     await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog');
     expect(world.writes).toHaveLength(0);
@@ -87,7 +88,7 @@ describe('schedules page', () => {
 
   it('[web-067] edits the title and prompt and seals them for the schedule', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
-    const { user } = render('/schedules');
+    const { user } = render('/automation');
     await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog'));
 
@@ -96,7 +97,7 @@ describe('schedules page', () => {
     await user.type(dialog.getByLabelText('Title'), 'Nightly build v2');
     await user.clear(dialog.getByLabelText('Prompt'));
     await user.type(dialog.getByLabelText('Prompt'), 'build it twice');
-    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
 
     await waitFor(() =>
       expect(world.writes.some((write) => write.path === updateClientScheduleRoute.path)).toBe(
@@ -121,7 +122,7 @@ describe('schedules page', () => {
 
   it('[web-064] keeps unsaved schedule text across closing the editor and drops it after saving', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
-    const { user } = render('/schedules');
+    const { user } = render('/automation');
     await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
     let dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByLabelText('Prompt'), ' and test');
@@ -131,15 +132,99 @@ describe('schedules page', () => {
     await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
     dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByLabelText('Prompt')).toHaveValue('build it and test');
-    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(Object.keys(localStorage).filter((key) => key.includes(':draft:'))).toEqual([]);
   });
 
   it('[web-067] says so when the server offers no schedules', async () => {
     world.features = [];
-    render('/schedules');
+    render('/automation');
     expect(await screen.findByText('This server does not offer schedules.')).toBeInTheDocument();
+  });
+});
+
+describe('schedule form, Runs on', () => {
+  beforeEach(async () => {
+    world.features = ['schedules', 'projects', 'directories'];
+    world.machines = [
+      { name: 'mac-mini', clientStatus: 'current' },
+      { name: 'laptop', clientStatus: 'current' },
+    ];
+    world.directories = [
+      { id: DIRECTORY_REPO, path: '~/workspace/rumo', machine: 'mac-mini' },
+      { id: LAPTOP_CODE, path: '~/code/rumo', machine: 'laptop' },
+    ];
+    await world.seedSchedule({
+      id: FIRST,
+      title: 'Nightly build',
+      prompt: 'build it',
+      machine: 'mac-mini',
+      directoryId: DIRECTORY_REPO,
+    });
+  });
+
+  const openForm = async (user: ReturnType<typeof render>['user']) => {
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    return within(await screen.findByRole('dialog'));
+  };
+
+  const sentUpdate = async () => {
+    await waitFor(() =>
+      expect(world.writes.some((write) => write.path === updateClientScheduleRoute.path)).toBe(
+        true,
+      ),
+    );
+    return world.writes.find((write) => write.path === updateClientScheduleRoute.path)?.body;
+  };
+
+  it('[web-067] moving the schedule to another directory sends the place and reseals the prompt under it', async () => {
+    const { user } = render('/automation');
+    const form = await openForm(user);
+
+    await user.click(await form.findByRole('combobox', { name: /^Runs on: mac-mini/ }));
+    await user.click(await screen.findByRole('option', { name: '~/code/rumo' }));
+    await user.click(form.getByRole('button', { name: 'Save schedule' }));
+
+    const sent = await sentUpdate();
+    expect(sent?.place).toEqual({ machine: 'laptop', directoryId: LAPTOP_CODE });
+    expect(
+      await open(
+        await OWNER_KEYS,
+        bindings.input({ origin: { schedule: FIRST }, creator: 'user', directoryId: LAPTOP_CODE }),
+        String(sent?.input),
+      ),
+    ).toBe('build it');
+    expect(await within(await rowOf('Nightly build')).findByText('laptop')).toBeInTheDocument();
+  });
+
+  it('[web-067] choosing Any machine unpins the schedule', async () => {
+    const { user } = render('/automation');
+    const form = await openForm(user);
+
+    await user.click(await form.findByRole('combobox', { name: /^Runs on: mac-mini/ }));
+    await user.click(await screen.findByRole('option', { name: /^Any machine/ }));
+    await user.click(form.getByRole('button', { name: 'Save schedule' }));
+
+    expect((await sentUpdate())?.place).toBeNull();
+    expect(
+      await within(await rowOf('Nightly build')).findByText('Any machine'),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-067] saving leaves a place the lists no longer show exactly as it was', async () => {
+    world.schedules[0]!.machine = 'retired';
+    world.schedules[0]!.directoryId = '88888888-8888-4888-8888-888888888888';
+    const { user } = render('/automation');
+    const form = await openForm(user);
+    await form.findByRole('combobox', { name: 'Runs on: Any machine' });
+
+    await user.click(form.getByRole('button', { name: 'Save schedule' }));
+
+    expect((await sentUpdate())?.place).toEqual({
+      machine: 'retired',
+      directoryId: '88888888-8888-4888-8888-888888888888',
+    });
   });
 });
 

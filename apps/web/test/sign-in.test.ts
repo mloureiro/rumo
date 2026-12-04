@@ -206,12 +206,12 @@ describe('hand-off in the same origin', () => {
   it('[web-015] after sign-in the user lands on the page first asked for', async () => {
     const fake = board();
     const spy = vi.spyOn(window, 'setInterval');
-    const { user } = open(fake, { path: '/schedules' });
+    const { user } = open(fake, { path: '/automation' });
     await user.click(await screen.findByRole('button', HANDOFF));
     await screen.findByText('ABCD-2345');
     fake.approve();
     await tickPolls(spy);
-    expect(await screen.findByRole('heading', { name: 'Schedules' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Automation' })).toBeInTheDocument();
   });
 });
 
@@ -380,7 +380,7 @@ describe('sign-up', () => {
 });
 
 describe('redirect sign-in', () => {
-  const pending = (kind: 'oidc' | 'saml', returnTo = '/schedules'): void =>
+  const pending = (kind: 'oidc' | 'saml', returnTo = '/automation'): void =>
     localStorage.setItem(
       'ab:device:pending-sign-in',
       JSON.stringify({ kind, serverId: 'srv-1', verifier: 'v'.repeat(43), returnTo }),
@@ -388,7 +388,7 @@ describe('redirect sign-in', () => {
 
   it('[web-014] the OIDC button leaves in the same tab and remembers the page and verifier', async () => {
     const fake = board();
-    const { user, environment } = open(fake, { path: '/schedules' });
+    const { user, environment } = open(fake, { path: '/automation' });
     await user.click(await screen.findByRole('button', { name: 'Acme SSO' }));
     await waitFor(() => expect(environment.assign).toHaveBeenCalledOnce());
     expect(environment.assign).toHaveBeenCalledWith('https://idp.example/authorize?state=state-1');
@@ -400,7 +400,7 @@ describe('redirect sign-in', () => {
       string,
       string
     >;
-    expect(saved).toMatchObject({ kind: 'oidc', serverId: 'srv-1', returnTo: '/schedules' });
+    expect(saved).toMatchObject({ kind: 'oidc', serverId: 'srv-1', returnTo: '/automation' });
     expect(saved.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
@@ -416,7 +416,7 @@ describe('redirect sign-in', () => {
     pending('oidc');
     const fake = board();
     open(fake, { path: '/auth/callback?code=c1&state=state-1&iss=https%3A%2F%2Fidp.example' });
-    expect(await screen.findByRole('heading', { name: 'Schedules' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Automation' })).toBeInTheDocument();
     expect(fake.callsTo('/api/auth/oidc/finish')[0]?.body).toEqual({
       code: 'c1',
       state: 'state-1',

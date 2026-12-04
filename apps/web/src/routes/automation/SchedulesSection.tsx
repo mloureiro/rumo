@@ -1,0 +1,247 @@
+import { Alert, Button, Text } from '@mantine/core';
+import { useState, type ReactNode } from 'react';
+
+import {
+  CalendarDots,
+  Clock,
+  Desktop,
+  PencilSimple,
+  Pause,
+  Play,
+  Plus,
+  Shuffle,
+  Trash,
+  WifiSlash,
+} from '../../components/icons.js';
+import { PriorityBadge, StatusBadge, useNewTask } from '../../components/index.js';
+import { notOffered } from '../../servers/index.js';
+import { inText, parseTime } from '../board/format.js';
+import type { ScheduleGroup } from './automation-model.js';
+import { scheduleCount } from './automation-model.js';
+import { DeleteScheduleDialog } from './DeleteScheduleDialog.js';
+import type { MachineInfo } from './feed-data.js';
+import { ScheduleEditDialog } from './ScheduleEditDialog.js';
+import type { SchedulesData } from './schedule-data.js';
+import { repeatText, type ScheduleView } from './schedule-model.js';
+
+export const NO_SCHEDULES = 'There are no schedules.';
+export const SCHEDULES_UNAVAILABLE = notOffered('schedules');
+
+const ICON = 'var(--rumo-icon-md)';
+
+function MachineEnd(props: {
+  readonly machine: string | null;
+  readonly info: MachineInfo | undefined;
+}): ReactNode {
+  const { machine, info } = props;
+  if (machine === null) {
+    return (
+      <span className="rumo-auto-machine">
+        <Shuffle size={ICON} weight="bold" aria-hidden="true" />
+        Any machine
+      </span>
+    );
+  }
+  if (info?.online === false) {
+    return (
+      <span className="rumo-auto-machine" data-offline="">
+        <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
+        {machine} offline
+      </span>
+    );
+  }
+  return (
+    <span className="rumo-auto-machine">
+      <Desktop size={ICON} weight="bold" aria-hidden="true" />
+      {machine}
+    </span>
+  );
+}
+
+function ScheduleRow(props: {
+  readonly view: ScheduleView;
+  readonly now: number;
+  readonly showMachine: boolean;
+  readonly info: MachineInfo | undefined;
+  readonly onPause: () => void;
+  readonly onEdit: () => void;
+  readonly onDelete: () => void;
+}): ReactNode {
+  const { view, now } = props;
+  const { wire } = view;
+  const next = inText(parseTime(wire.nextRunAt) ?? 0, now);
+  return (
+    <li className="rumo-auto-row">
+      <div className="rumo-auto-main">
+        <div className="rumo-auto-title">
+          <span className="rumo-auto-name">{view.title}</span>
+          <PriorityBadge priority={wire.priority} />
+          {wire.paused ? <StatusBadge status="paused" /> : null}
+          {wire.ended ? <StatusBadge status="ended" /> : null}
+        </div>
+        <div className="rumo-auto-meta">
+          <span>{repeatText(wire)}</span>
+          {next === null || wire.paused || wire.ended ? null : (
+            <span>
+              <Clock size={ICON} weight="bold" aria-hidden="true" />
+              Next run {next}
+            </span>
+          )}
+        </div>
+      </div>
+      {props.showMachine ? <MachineEnd machine={wire.machine} info={props.info} /> : null}
+      <div className="rumo-auto-actions">
+        <Button
+          variant="subtle"
+          color="var(--rumo-danger)"
+          leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+          onClick={props.onDelete}
+        >
+          Delete
+        </Button>
+        <Button
+          variant="default"
+          leftSection={<PencilSimple size={ICON} weight="bold" aria-hidden="true" />}
+          onClick={props.onEdit}
+        >
+          Edit
+        </Button>
+        <Button
+          variant="default"
+          leftSection={
+            wire.paused ? (
+              <Play size={ICON} weight="bold" aria-hidden="true" />
+            ) : (
+              <Pause size={ICON} weight="bold" aria-hidden="true" />
+            )
+          }
+          onClick={props.onPause}
+        >
+          {wire.paused ? 'Resume' : 'Pause'}
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function GroupHead(props: {
+  readonly group: ScheduleGroup;
+  readonly machine: string;
+  readonly info: MachineInfo | undefined;
+}): ReactNode {
+  const { group, machine, info } = props;
+  if (group.kind === 'pinned') {
+    return (
+      <div className="rumo-auto-group">
+        {info?.online === false ? (
+          <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
+        ) : (
+          <Desktop size={ICON} weight="bold" aria-hidden="true" />
+        )}
+        <strong>Pinned to {machine}</strong>
+        {info?.online === false ? <span data-offline="">offline</span> : null}
+      </div>
+    );
+  }
+  return (
+    <div className="rumo-auto-group">
+      <Shuffle size={ICON} weight="bold" aria-hidden="true" />
+      <strong>Any machine</strong>
+      <span>{machine} may take these, or another machine</span>
+    </div>
+  );
+}
+
+export function SchedulesSection(props: {
+  readonly data: SchedulesData | null;
+  readonly groups: readonly ScheduleGroup[];
+  readonly machine: string | null;
+  readonly project: string | null;
+  readonly machines: readonly MachineInfo[];
+  readonly now: number;
+}): ReactNode {
+  const { data, groups, machine, project, machines, now } = props;
+  const [editing, setEditing] = useState<ScheduleView | null>(null);
+  const [deleting, setDeleting] = useState<ScheduleView | null>(null);
+  const { enabled, open } = useNewTask();
+  const shown = groups.reduce((sum, group) => sum + group.schedules.length, 0);
+  const infoOf = (name: string | null): MachineInfo | undefined =>
+    machines.find((candidate) => candidate.name === name);
+
+  return (
+    <section className="rumo-auto-section" aria-labelledby="rumo-auto-schedules">
+      <div className="rumo-auto-head">
+        <CalendarDots size={ICON} weight="bold" aria-hidden="true" />
+        <h2 id="rumo-auto-schedules">Schedules</h2>
+        {data?.schedules === undefined ? null : (
+          <span className="rumo-auto-count">{scheduleCount(shown, project, machine)}</span>
+        )}
+        <Button
+          className="rumo-auto-head-end"
+          variant="default"
+          disabled={!enabled}
+          leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
+          onClick={() => open({ when: 'repeating' })}
+        >
+          New schedule
+        </Button>
+      </div>
+      {data !== null && !data.offered ? <Text c="dimmed">{SCHEDULES_UNAVAILABLE}</Text> : null}
+      {data?.failed === true ? (
+        <Alert color="var(--rumo-danger)" role="alert">
+          The schedules could not be loaded.
+        </Alert>
+      ) : null}
+      {data?.schedules !== undefined && shown === 0 ? (
+        <p className="rumo-auto-note">{NO_SCHEDULES}</p>
+      ) : null}
+      {shown === 0 ? null : (
+        <div className="rumo-auto-list">
+          {groups.map((group) => (
+            <div key={group.kind}>
+              {machine === null ? null : (
+                <GroupHead group={group} machine={machine} info={infoOf(machine)} />
+              )}
+              <ul
+                aria-label={
+                  group.kind === 'pinned'
+                    ? `Pinned to ${machine}`
+                    : group.kind === 'any'
+                      ? 'Any machine'
+                      : 'Schedules'
+                }
+              >
+                {group.schedules.map((view) => (
+                  <ScheduleRow
+                    key={view.wire.id}
+                    view={view}
+                    now={now}
+                    showMachine={group.kind === 'all'}
+                    info={infoOf(view.wire.machine)}
+                    onPause={() => void data?.setPaused(view.wire.id, !view.wire.paused)}
+                    onEdit={() => setEditing(view)}
+                    onDelete={() => setDeleting(view)}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+      {data === null ? null : (
+        <>
+          <ScheduleEditDialog
+            view={editing}
+            onClose={() => setEditing(null)}
+            onSave={(view, edit) => data.update(view, edit)}
+          />
+          <DeleteScheduleDialog
+            view={deleting}
+            onClose={() => setDeleting(null)}
+            onDelete={(view) => data.remove(view.wire.id)}
+          />
+        </>
+      )}
+    </section>
+  );
+}
