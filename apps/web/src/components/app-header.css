@@ -1,5 +1,5 @@
 .rumo-header {
-  min-height: 52px;
+  min-height: var(--rumo-header-h);
   background: var(--rumo-surface-raised);
   border-bottom: 1px solid var(--rumo-border-subtle);
 }

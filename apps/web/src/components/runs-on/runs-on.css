@@ -29,7 +29,7 @@ button.rumo-runs-on-pill {
 }
 
 .rumo-runs-on[data-phone] .rumo-runs-on-pill {
-  height: 44px;
+  height: var(--rumo-pill-h-touch);
 }
 
 button.rumo-runs-on-pill:hover:not(:disabled),
