@@ -16,6 +16,7 @@ import {
   releaseTask,
   replyBox,
   stubStdin,
+  submitShortcut,
   taskOf,
   useWorld,
   waitForRunStart,
@@ -24,6 +25,7 @@ import {
 } from '../src/steps/task-page.js';
 
 const OTHER_ANSWER = 'Only the intro paragraph';
+const ANSWER_NOTE = 'Keep the wording short';
 
 async function askingTask(w: TaskWorld, marker: string, questions: readonly unknown[]) {
   const task = await newTask(w, {
@@ -67,11 +69,14 @@ test.describe('questions with a running worker', () => {
       .getByRole('group', { name: SCOPE_QUESTION.question })
       .getByRole('textbox', { name: NAMES.questionOther })
       .fill(OTHER_ANSWER);
+    await form.getByRole('button', { name: NAMES.questionNoteToggle }).click();
+    await form.getByRole('textbox', { name: NAMES.questionNote }).fill(ANSWER_NOTE);
     await form.getByRole('button', { name: NAMES.submitAnswer }).click();
 
     await expectQuestionClosed(w, task.id);
     await expectStdinContaining(w, 'Red', seen);
     await expectStdinContaining(w, OTHER_ANSWER, seen);
+    await expectStdinContaining(w, ANSWER_NOTE, seen);
   });
 
   test('[api-069] the user dismisses a question and the run carries on', async ({ page }) => {
@@ -142,7 +147,7 @@ test.describe('questions with a running worker', () => {
     const form = questionForm(page);
     await form.getByRole('radio', { name: /Blue/ }).focus();
     await page.keyboard.press('1');
-    await page.keyboard.press('ControlOrMeta+Enter');
+    await page.keyboard.press(await submitShortcut(page));
 
     await expectQuestionClosed(w, task.id);
     await expectStdinContaining(w, 'Red', seen);

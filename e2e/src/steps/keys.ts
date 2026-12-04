@@ -7,7 +7,7 @@ import { noLoginUser, type BoardUser } from '../fixtures/users.js';
 import type { Board } from '../harness/board.js';
 import { unlockedShell } from './account-menu.js';
 import { SERVER_LIST_KEY } from './servers.js';
-import { NAMES as TASK_PAGE, panelButton, replyBox } from './task-page.js';
+import { NAMES as TASK_PAGE, panelAction, replyBox } from './task-page.js';
 
 export const SETUP_NAMES = {
   passphrase: /^passphrase$/i,
@@ -232,7 +232,7 @@ export async function runJourney(page: Page, journey: JourneyMarker): Promise<vo
   await cardOf(page, journey.title).getByRole('link', { name: journey.title }).click();
   const reply = replyBox(page);
   await reply.fill(journey.draft);
-  await panelButton(page, TASK_PAGE.comment).click();
+  await panelAction(page, TASK_PAGE.comment);
   await expect(reply).toHaveValue('');
   await reply.fill(`${journey.draft} still typing`);
   await page

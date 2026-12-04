@@ -32,6 +32,7 @@ export const NAMES = {
   rerunFresh: 'Re-run fresh',
   moveToBacklog: 'Move to Backlog',
   close: 'Close',
+  more: 'More',
   fork: 'Fork',
   forkDialog: 'Fork',
   forkInstructions: 'Instructions',
@@ -39,6 +40,7 @@ export const NAMES = {
   skillList: 'Skills',
   questionForm: 'Question',
   questionNote: 'Note',
+  questionNoteToggle: 'Add a note for the agent',
   questionOther: 'Other',
   submitAnswer: 'Submit answer',
   dismissQuestion: 'Dismiss',
@@ -301,6 +303,47 @@ export function replyBox(page: Page): Locator {
 
 export function panelButton(page: Page, name: string): Locator {
   return actionPanel(page).getByRole('button', { name, exact: true });
+}
+
+async function openMore(page: Page): Promise<void> {
+  await actionPanel(page).getByRole('button', { name: NAMES.more, exact: true }).click();
+}
+
+export async function panelAction(page: Page, name: string): Promise<void> {
+  await expect(actionPanel(page)).toBeVisible();
+  const direct = panelButton(page, name);
+  if ((await direct.count()) > 0) {
+    await direct.click();
+    return;
+  }
+  await openMore(page);
+  await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
+export async function expectPanelAction(page: Page, name: string): Promise<void> {
+  await expect(actionPanel(page)).toBeVisible();
+  const direct = panelButton(page, name);
+  if ((await direct.count()) > 0) {
+    await expect(direct).toBeVisible();
+    return;
+  }
+  await openMore(page);
+  await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+}
+
+export async function submitShortcut(page: Page): Promise<string> {
+  const apple = await page.evaluate(() => {
+    const reported = (navigator as { userAgentData?: { platform?: string } }).userAgentData
+      ?.platform;
+    const platform = reported === undefined || reported === '' ? navigator.platform : reported;
+    return /mac|iphone|ipad|ipod/i.test(platform);
+  });
+  return apple ? 'Meta+Enter' : 'Control+Enter';
+}
+
+export function detailPill(page: Page, label: string): Locator {
+  return page.getByRole('combobox', { name: new RegExp(`^${label}:`) });
 }
 
 export async function taskMenuItem(page: Page, name: string): Promise<void> {
