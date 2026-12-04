@@ -6,9 +6,9 @@ and the notification logic; this walk covers what only a phone shows.
 
 ## What you need
 
-- A Mac running the server app with remote access on (`install.md` section 4.1): a tunnel to the server's port, its
+- A Mac running the server app with remote access on (`install.md` section 4.2): a tunnel to the server's port, its
   https address `<public-url>` (for example `https://my-mac.tail1234.ts.net`) set in **Set up…**, and your first
-  passkey made (section 4.2). The board then signs everyone in with passkeys (ADR-0013 option a).
+  passkey made (section 4.3). The board then signs everyone in with passkeys (ADR-0013 option a).
 - A way to use that passkey on the phone: a passkey kept in a password manager the phone shares, a security key, or the
   cross-device sign-in (the phone's browser shows a QR code that the Mac or another phone with the passkey scans).
 - The APK: the `rumo-mobile-apk` artifact of a green `Mobile APK` run, or the file attached to the
