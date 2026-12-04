@@ -116,7 +116,11 @@ describe('where the badges appear', () => {
 
     const status = await screen.findByRole('status', { name: 'Task status' });
     expect(status).toHaveTextContent('Needs me');
-    expect(within(status.parentElement as HTMLElement).getByText('Urgent')).toBeInTheDocument();
+    expect(
+      within(status.parentElement as HTMLElement).getByRole('combobox', {
+        name: 'Priority: Urgent',
+      }),
+    ).toBeInTheDocument();
   });
 
   it('[web-107] a Closed row shows the status word and no priority', async () => {
