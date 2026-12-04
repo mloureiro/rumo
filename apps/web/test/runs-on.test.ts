@@ -60,7 +60,7 @@ let changes: RunsOnValue[];
 
 const MAC_MINI_RUMO: RunsOnValue = { machine: 'mac-mini', directoryId: DIRECTORY_REPO };
 
-const mount = (initial: RunsOnValue = null, projectLabel = 'Work') => {
+const mount = (initial: RunsOnValue = null, projectLabel = 'Work', resetUnlisted = true) => {
   const Host = (): ReactNode => {
     const [value, setValue] = useState<RunsOnValue>(initial);
     return createElement(
@@ -70,6 +70,7 @@ const mount = (initial: RunsOnValue = null, projectLabel = 'Work') => {
         value,
         projectId: PROJECT_WORK,
         projectLabel,
+        resetUnlisted,
         onChange: (next: RunsOnValue) => {
           changes.push(next);
           setValue(next);
@@ -307,6 +308,14 @@ describe('Runs on', () => {
 
     await waitFor(() => expect(changes).toEqual([null]));
     expect(held()).toBe('null');
+  });
+
+  it('[web-111] keeps a place that is no longer listed when the opener turns the reset off', async () => {
+    mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', false);
+
+    await screen.findByRole('combobox', { name: 'Runs on: Any machine' });
+    await waitFor(() => expect(world.directoryQueries.length).toBeGreaterThan(1));
+    expect(changes).toEqual([]);
   });
 
   it('[web-111] a stored place that is listed stays', async () => {
