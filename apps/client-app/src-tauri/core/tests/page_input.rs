@@ -107,10 +107,10 @@ fn client_app_002_sign_in_and_pairing_inputs_are_capped_and_free_of_control_char
 fn client_app_018_tab_kind_accepts_the_four_openable_kinds_only() {
     use rumo_client_core::tabs::OpenableKind;
     assert_eq!(tab_kind("backlog"), Ok(OpenableKind::Backlog));
-    assert_eq!(tab_kind("schedules"), Ok(OpenableKind::Schedules));
+    assert_eq!(tab_kind("automation"), Ok(OpenableKind::Automation));
     assert_eq!(tab_kind("closed"), Ok(OpenableKind::Closed));
     assert_eq!(tab_kind("settings"), Ok(OpenableKind::Settings));
-    for bad in ["board", "task", "automation", "", "Backlog", "/backlog"] {
+    for bad in ["board", "task", "Automation", "", "Backlog", "/backlog"] {
         assert_eq!(tab_kind(bad), Err(InputError::TabKind), "{bad:?}");
     }
 }

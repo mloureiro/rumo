@@ -56,7 +56,15 @@ export interface ScheduleEdit {
   readonly priority: Priority;
   readonly autoDone: boolean;
   readonly everyMinutes: number | null;
+  readonly place: SchedulePlace;
 }
+
+export type SchedulePlace = { readonly machine: string; readonly directoryId: string } | null;
+
+export const placeOf = (wire: WireSchedule): SchedulePlace =>
+  wire.machine === null || wire.directoryId === null
+    ? null
+    : { machine: wire.machine, directoryId: wire.directoryId };
 
 const repeatOf = (wire: WireSchedule, everyMinutes: number | null): UiScheduleUpdate['repeat'] => {
   if (wire.everyMs !== null) {
@@ -82,17 +90,14 @@ export async function updateRequest(
   const { wire } = view;
   const [title, input] = await Promise.all([
     seal(keys, bindings.title({ schedule: wire.id }), edit.title),
-    seal(keys, inputBinding(wire.id, view.agent, wire.directoryId), edit.prompt),
+    seal(keys, inputBinding(wire.id, view.agent, edit.place?.directoryId ?? null), edit.prompt),
   ]);
   return {
     id: wire.id,
     title,
     input,
     ...(wire.agent === null || wire.agent === undefined ? {} : { agent: wire.agent }),
-    place:
-      wire.machine === null || wire.directoryId === null
-        ? null
-        : { machine: wire.machine, directoryId: wire.directoryId },
+    place: edit.place,
     priority: edit.priority,
     model: wire.model,
     effort: wire.effort,

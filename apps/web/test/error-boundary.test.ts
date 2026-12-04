@@ -25,8 +25,8 @@ describe('error boundary', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { user } = renderApp();
     await screen.findByRole('alert');
-    await user.click(screen.getByRole('link', { name: 'Schedules' }));
-    expect(await screen.findByRole('heading', { name: 'Schedules' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Automation' }));
+    expect(await screen.findByRole('heading', { name: 'Automation' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

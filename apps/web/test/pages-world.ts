@@ -46,6 +46,8 @@ export interface SeedSchedule {
   readonly projectId?: string;
   readonly paused?: boolean;
   readonly priority?: WireSchedule['priority'];
+  readonly machine?: string;
+  readonly directoryId?: string;
 }
 
 export type DocumentName = 'settings' | 'links' | 'titles';
@@ -130,9 +132,9 @@ export class PagesWorld extends TaskWorld {
       effort: null,
       requestedLane: null,
       autoDone: false,
-      machine: null,
+      machine: input.machine ?? null,
       projectId: input.projectId ?? PROJECT_HOME,
-      directoryId: null,
+      directoryId: input.directoryId ?? null,
       legacyDirectory: null,
       everyMs: input.everyMs ?? 3_600_000,
       cron: null,
@@ -358,6 +360,9 @@ export class PagesWorld extends TaskWorld {
           found.input = String(body?.input);
           found.priority = body?.priority as WireSchedule['priority'];
           found.autoDone = body?.autoDone === true;
+          const place = body?.place as { machine: string; directoryId: string } | null | undefined;
+          found.machine = place?.machine ?? null;
+          found.directoryId = place?.directoryId ?? null;
           const repeat = body?.repeat as { everyMs?: number } | undefined;
           if (repeat?.everyMs !== undefined) found.everyMs = repeat.everyMs;
           return json(200, { schedule: found, pending: 'updated' });

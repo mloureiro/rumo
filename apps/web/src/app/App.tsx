@@ -2,7 +2,7 @@ import type { KdfParams } from '@rumo/sealing';
 import { MantineProvider } from '@mantine/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ComponentType, type ReactNode } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { ApprovePage, OIDC_RETURN_PATH, ReturnPage, SAML_RETURN_PATH } from '../auth/index.js';
 import { currentBridge } from '../bridge/index.js';
@@ -10,11 +10,11 @@ import { ToastProvider, useToastHub } from '../components/index.js';
 import { KeysProvider, type KeyInspector } from '../keys/index.js';
 import { ClockProvider, type Clock } from '../routes/board/clock.js';
 import {
+  AutomationPage,
   BacklogPage,
   BoardPage,
   ClosedPage,
   NotFoundPage,
-  SchedulesPage,
   SettingsPage,
   TaskLink,
   TaskPage,
@@ -51,6 +51,11 @@ export interface AppProps {
   readonly inspectKeys?: KeyInspector;
   readonly kdf?: KdfParams;
   readonly clock?: Clock;
+}
+
+function SchedulesRedirect(): ReactNode {
+  const { search } = useLocation();
+  return <Navigate to={`/automation${search}`} replace />;
 }
 
 export function App(props: AppProps): ReactNode {
@@ -123,7 +128,8 @@ export function App(props: AppProps): ReactNode {
                         <Route element={<Shell />}>
                           <Route index element={<BoardPage />} />
                           <Route path="backlog" element={<BacklogPage />} />
-                          <Route path="schedules" element={<SchedulesPage />} />
+                          <Route path="automation" element={<AutomationPage />} />
+                          <Route path="schedules" element={<SchedulesRedirect />} />
                           <Route path="closed" element={<ClosedPage />} />
                           <Route path="settings" element={<SettingsPage />} />
                           <Route path="tasks/:id" element={<TaskPage />} />

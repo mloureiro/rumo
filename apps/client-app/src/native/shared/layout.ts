@@ -1,4 +1,4 @@
-export type OpenableKind = 'backlog' | 'schedules' | 'closed' | 'settings';
+export type OpenableKind = 'backlog' | 'automation' | 'closed' | 'settings';
 export type PageKind = 'board' | 'task' | OpenableKind;
 
 export interface TabView {

@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn client_app_018_open_from_home_routes_home_and_from_a_tab_opens_a_new_one() {
         let mut tabs = Tabs::new();
-        let effects = navigate(&mut tabs, HOME, TabIntent::Open, "/schedules");
+        let effects = navigate(&mut tabs, HOME, TabIntent::Open, "/automation");
         assert_eq!(
             effects[0],
             Effect::Navigate {
@@ -185,8 +185,20 @@ mod tests {
     #[test]
     fn client_app_019_route_from_a_tab_stays_in_that_tab() {
         let mut tabs = with_pages();
-        navigate(&mut tabs, 2, TabIntent::Route, "/schedules");
+        navigate(&mut tabs, 2, TabIntent::Route, "/automation");
         assert_eq!(tabs.tabs().len(), 3);
-        assert_eq!(tabs.tabs()[2].path, "/schedules");
+        assert_eq!(tabs.tabs()[2].path, "/automation");
+    }
+
+    #[test]
+    fn client_app_053_a_schedules_path_opens_and_routes_as_the_automation_tab() {
+        let mut tabs = with_pages();
+        navigate(&mut tabs, 1, TabIntent::Open, "/schedules");
+        assert_eq!(tabs.tabs().len(), 4);
+        assert_eq!(tabs.tabs()[3].label, "Automation");
+
+        navigate(&mut tabs, 2, TabIntent::Route, "/schedules");
+        assert_eq!(tabs.tabs().len(), 4);
+        assert_eq!(tabs.tabs()[2].label, "Automation");
     }
 }

@@ -17,7 +17,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/', label: 'Board', icon: Kanban, count: 'needs-me' },
   { to: '/backlog', label: 'Backlog', icon: Tray, count: 'proposals' },
   { to: '/closed', label: 'Closed', icon: Archive },
-  { to: '/schedules', label: 'Schedules', icon: Repeat, setApart: true },
+  { to: '/automation', label: 'Automation', icon: Repeat, setApart: true },
 ];
 
 export const SETTINGS_ITEM: NavItem = { to: SETTINGS_PATH, label: 'Settings', icon: GearSix };

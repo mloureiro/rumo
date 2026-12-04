@@ -252,13 +252,13 @@ const PAGES: readonly PageUnderTest[] = [
     },
   },
   {
-    name: 'schedules',
+    name: 'automation',
     open: async (page, world) => {
       await grantOwner(world);
       await createSchedule(world, uniqueMarker('a11y-schedule'), 'a prompt for the a11y schedule');
       await openBoard(page, world);
-      await navigate(page, NAMES.schedules);
-      await expect(page).toHaveURL(/schedules/i, { timeout: UI_TIMEOUT_MS });
+      await navigate(page, NAMES.automation);
+      await expect(page).toHaveURL(/automation/i, { timeout: UI_TIMEOUT_MS });
       await expect(page.getByRole('main')).toBeVisible({ timeout: UI_TIMEOUT_MS });
     },
   },
@@ -283,7 +283,7 @@ async function openBoardWithTask(page: Page, world: JourneyWorld, title: string)
 }
 
 function needsFor(name: string): readonly ('schedules' | 'machine-grant')[] {
-  return name === 'schedules' ? ['schedules', 'machine-grant'] : [];
+  return name === 'automation' ? ['schedules', 'machine-grant'] : [];
 }
 
 test.describe('accessibility of the primary pages', () => {
