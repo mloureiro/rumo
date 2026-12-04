@@ -36,6 +36,29 @@ export function skillsOf(source: string, directoryPath: string | null): readonly
   return [...merged.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export interface Lane {
+  readonly name: string;
+  readonly default: boolean;
+}
+
+export function lanesOf(source: string): readonly Lane[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source);
+  } catch {
+    return [];
+  }
+  const { lanes } = record(parsed);
+  if (!Array.isArray(lanes)) return [];
+  const listed = new Map<string, Lane>();
+  for (const entry of lanes) {
+    const { name, default: isDefault } = record(entry);
+    if (typeof name !== 'string' || name === '' || listed.has(name)) continue;
+    listed.set(name, { name, default: isDefault === true });
+  }
+  return [...listed.values()];
+}
+
 export function matchSkills(skills: readonly Skill[], query: string): readonly Skill[] {
   const wanted = query.toLowerCase();
   return skills.filter((skill) => skill.name.toLowerCase().startsWith(wanted));

@@ -14,6 +14,7 @@ import {
 import { bindings, seal, type Keys } from '@rumo/sealing';
 
 import { sealPromptAsUser, serializeLabels } from '../routes/board/card-model.js';
+import type { Lane } from '../routes/task/catalog-model.js';
 
 export const WHEN_KINDS = ['now', 'later', 'repeating', 'backlog', 'needs-me'] as const;
 export type WhenKind = (typeof WHEN_KINDS)[number];
@@ -353,4 +354,55 @@ export function resolvePlace(input: PlaceInput): ResolvedPlace {
   const directoryId =
     input.directoriesKnown === true && wanted !== '' && !directories.includes(wanted) ? '' : wanted;
   return { directoryId, machine, staleRemembered: remembered !== null && !usable };
+}
+
+export interface ChoiceOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+const byName = (a: string, b: string): number => a.localeCompare(b);
+
+const withExtra = (
+  options: readonly ChoiceOption[],
+  current: string,
+  suffix: string,
+): readonly ChoiceOption[] =>
+  current === '' || options.some((option) => option.value === current)
+    ? options
+    : [...options, { value: current, label: `${current} (${suffix})` }];
+
+export function laneOptions(
+  lanesByMachine: ReadonlyMap<string, readonly Lane[]> | undefined,
+  pinned: string | null,
+  current: string,
+): readonly ChoiceOption[] | null {
+  if (lanesByMachine === undefined) return null;
+  const inScope =
+    pinned === null ? [...lanesByMachine.values()].flat() : (lanesByMachine.get(pinned) ?? []);
+  const names = [...new Set(inScope.map((lane) => lane.name))].sort(byName);
+  if (names.length === 0) return null;
+  const pinnedDefault = pinned === null ? undefined : inScope.find((lane) => lane.default)?.name;
+  const first: ChoiceOption = {
+    value: '',
+    label: pinnedDefault === undefined ? 'Default' : `Default (${pinnedDefault})`,
+  };
+  return withExtra(
+    [first, ...names.map((name) => ({ value: name, label: name }))],
+    current,
+    'not reported',
+  );
+}
+
+export function agentOptions(
+  agents: readonly string[] | undefined,
+  current: string,
+): readonly ChoiceOption[] | null {
+  if (agents === undefined || agents.length === 0) return null;
+  const names = [...new Set(agents)].sort(byName);
+  return withExtra(
+    [{ value: '', label: 'Default agent' }, ...names.map((name) => ({ value: name, label: name }))],
+    current,
+    'not shared',
+  );
 }
