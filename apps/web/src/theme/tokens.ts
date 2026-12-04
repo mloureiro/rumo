@@ -113,6 +113,9 @@ export const tokens = {
     'pill-h': 28,
     'pill-h-coarse': 36,
     'touch-target': 44,
+    'control-h': 32,
+    'badge-h': 24,
+    'key-h': 20,
     'header-h': 52,
     'board-rail': 40,
     'task-details-w': 360,
@@ -124,7 +127,7 @@ export const tokens = {
     light: { float: '0 8px 24px rgb(0 0 0 / 0.16), 0 1px 2px rgb(0 0 0 / 0.08)' },
     dark: { float: '0 8px 24px rgb(0 0 0 / 0.48), 0 1px 2px rgb(0 0 0 / 0.32)' },
   },
-  duration: { intent: 80, fast: 120, base: 200 },
+  duration: { intent: 80, fast: 120, base: 200, spin: 900, saved: 3000 },
   ease: { standard: 'cubic-bezier(0.2, 0, 0, 1)' },
   breakpoint: { tablet: 48, desktop: 75 },
 } as const;
