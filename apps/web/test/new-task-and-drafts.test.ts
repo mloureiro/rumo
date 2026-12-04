@@ -3,6 +3,7 @@ import {
   createClientTaskRoute,
   listClientSchedulesRoute,
   replyClientTaskRoute,
+  sharedClientAgentsRoute,
 } from '@rumo/contract';
 import { bindings, open, seal } from '@rumo/sealing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -10,17 +11,20 @@ import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RumoBridge } from '../src/bridge/types.js';
+import { MORE_OPTIONS_DEFAULTS } from '../src/new-task/new-task-model.js';
 import { draftStore, textHash } from '../src/storage/index.js';
 import { OWNER_KEYS, frozenClock, hours, isoAt } from './board-world.js';
 import { json } from './fake-board.js';
 import { lockBehindDialogs } from './page-helpers.js';
 import { renderApp } from './render.js';
+import { media } from './setup.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO, PROJECT_WORK, TaskWorld } from './task-world.js';
 
 const SCHEDULE = '66666666-6666-4666-8666-666666666666';
 
 class NewTaskWorld extends TaskWorld {
   readonly created: Record<string, unknown>[] = [];
+  sharedAgents: { version: number; text: string } | null = null;
 
   protected override async answer(
     method: string,
@@ -30,6 +34,21 @@ class NewTaskWorld extends TaskWorld {
     if (method === 'POST' && path === createClientTaskRoute.path) {
       this.created.push(body ?? {});
       return json(200, { task: null });
+    }
+    if (method === 'GET' && path === sharedClientAgentsRoute.path) {
+      if (this.sharedAgents === null) return json(200, { document: null });
+      const keys = await OWNER_KEYS;
+      return json(200, {
+        document: {
+          document: await seal(
+            keys,
+            bindings.sharedAgents(this.sharedAgents.version),
+            this.sharedAgents.text,
+          ),
+          version: this.sharedAgents.version,
+          pushedAt: isoAt(-hours(1)),
+        },
+      });
     }
     if (method === 'GET' && path === listClientSchedulesRoute.path) {
       const keys = await OWNER_KEYS;
@@ -83,12 +102,36 @@ const render = (path = '/') => {
 const openForm = async (user: UserEvent): Promise<HTMLElement> => {
   await user.click(await screen.findByRole('button', { name: 'New task' }));
   const dialog = await screen.findByRole('dialog', { name: 'New task' });
-  await within(dialog).findByRole('option', { name: '/work/repo' });
+  await waitFor(() =>
+    expect(within(dialog).getByRole('combobox', { name: /^Runs on: / })).toBeEnabled(),
+  );
   return dialog;
 };
 
 const createButton = (dialog: HTMLElement) =>
   within(dialog).getByRole('button', { name: 'Create task' });
+
+const promptOf = (dialog: HTMLElement) => within(dialog).getByRole('textbox', { name: 'Prompt' });
+
+const titleOf = (dialog: HTMLElement) => within(dialog).getByRole('textbox', { name: /^Title/ });
+
+const chooseWhen = (user: UserEvent, dialog: HTMLElement, label: string) =>
+  user.click(within(dialog).getByRole('radio', { name: label }));
+
+const runsOnPill = (dialog: HTMLElement) =>
+  within(dialog).getByRole('combobox', { name: /^Runs on: / });
+
+const pinTo = async (
+  user: UserEvent,
+  dialog: HTMLElement,
+  path: string | RegExp,
+): Promise<void> => {
+  await user.click(runsOnPill(dialog));
+  await user.click(await screen.findByRole('option', { name: path }));
+};
+
+const openMore = (user: UserEvent, dialog: HTMLElement) =>
+  user.click(within(dialog).getByRole('button', { name: 'More options' }));
 
 const submitted = async (): Promise<Record<string, unknown>> => {
   await waitFor(() => expect(world.created).toHaveLength(1));
@@ -131,19 +174,21 @@ describe('new task form', () => {
     const dialog = await openForm(user);
     const form = within(dialog);
 
-    await user.type(form.getByRole('textbox', { name: 'Prompt' }), 'Fix the badge');
-    await user.type(form.getByRole('textbox', { name: 'Title' }), 'Badge fix');
-    await user.selectOptions(form.getByLabelText('Project'), 'Work');
-    await user.click(form.getByRole('button', { name: 'Icon' }));
+    await user.type(promptOf(dialog), 'Fix the badge');
+    await user.type(titleOf(dialog), 'Badge fix');
+    await user.click(form.getByRole('button', { name: /^Project: / }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Work' }));
+    await user.click(form.getByRole('button', { name: 'Add a task icon' }));
     await user.click(await form.findByRole('button', { name: /🚀/ }));
-    await user.selectOptions(form.getByLabelText('Directory'), '/work/docs');
-    await user.type(form.getByLabelText('Labels'), 'bug, ui{Enter}');
-    await user.selectOptions(form.getByLabelText('Priority'), 'High');
+    await pinTo(user, dialog, '/work/docs');
+    await user.click(form.getByRole('radio', { name: 'High' }));
+    await openMore(user, dialog);
+    await user.type(form.getByRole('combobox', { name: 'Labels' }), 'bug{Enter}ui{Enter}');
     await user.selectOptions(form.getByLabelText('Model'), 'Opus');
     await user.selectOptions(form.getByLabelText('Effort'), 'High');
     await user.type(form.getByLabelText('Lane'), 'fast');
     await user.type(form.getByLabelText('Agent'), 'e2e-agent');
-    await user.click(form.getByRole('checkbox', { name: 'Auto-done' }));
+    await user.click(form.getByRole('switch', { name: 'Auto-done' }));
     await user.click(createButton(dialog));
 
     const sent = await submitted();
@@ -183,10 +228,7 @@ describe('new task form', () => {
     const dialog = await openForm(user);
     expect(createButton(dialog)).toBeDisabled();
 
-    await user.type(
-      within(dialog).getByRole('textbox', { name: 'Prompt' }),
-      'Tidy the board{Enter}and more',
-    );
+    await user.type(promptOf(dialog), 'Tidy the board{Enter}and more');
     await user.click(createButton(dialog));
 
     const sent = await submitted();
@@ -197,37 +239,72 @@ describe('new task form', () => {
     expect(sent).not.toHaveProperty('projectId');
   });
 
-  it('[web-061] refuses a lane or agent the server would not accept', async () => {
+  it('[web-061] refuses a lane or agent the server would not accept and opens More options to show it', async () => {
     const { user } = render();
     const dialog = await openForm(user);
-    await user.type(within(dialog).getByRole('textbox', { name: 'Prompt' }), 'go');
+    await user.type(promptOf(dialog), 'go');
+    await openMore(user, dialog);
     await user.type(within(dialog).getByLabelText('Agent'), 'Not Valid');
 
     expect(createButton(dialog)).toBeDisabled();
     expect(within(dialog).getByText(/Lowercase letters, digits and dashes/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'More options' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
-  const whens: readonly (readonly [string, unknown])[] = [
-    ['Now', 'now'],
-    ['Backlog', 'backlog'],
-    ['Needs me', 'hold'],
-  ];
-  for (const [label, expected] of whens) {
-    it(`[web-062] When ${label} sends ${JSON.stringify(expected)}`, async () => {
-      const { user } = render();
-      const dialog = await openForm(user);
-      await user.type(within(dialog).getByRole('textbox', { name: 'Prompt' }), 'go');
-      await user.selectOptions(within(dialog).getByLabelText('When'), label);
-      await user.click(createButton(dialog));
-      expect((await submitted()).when).toEqual(expected);
-    });
-  }
+  it('[web-061] More options shows its summary while closed and opens on a restored non-default value', async () => {
+    const first = render();
+    const dialog = await openForm(first.user);
+    expect(within(dialog).getByText(MORE_OPTIONS_DEFAULTS)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Model')).toBeNull();
+
+    await first.user.type(promptOf(dialog), 'keep');
+    await openMore(first.user, dialog);
+    await first.user.selectOptions(within(dialog).getByLabelText('Model'), 'Opus');
+    await first.user.click(within(dialog).getByRole('button', { name: 'More options' }));
+    expect(within(dialog).getByText('Opus')).toBeInTheDocument();
+    first.unmount();
+
+    const second = render();
+    const reopened = await openForm(second.user);
+    expect(within(reopened).getByRole('button', { name: 'More options' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(within(reopened).getByLabelText('Model')).toHaveValue('opus');
+  });
+
+  it('[web-062] When offers Now, Later, Repeating and Backlog, and Now and Backlog send their kind', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+    expect(
+      within(within(dialog).getByRole('radiogroup', { name: 'When' }))
+        .getAllByRole('radio')
+        .map((radio) => radio.getAttribute('value')),
+    ).toEqual(['now', 'later', 'repeating', 'backlog']);
+    expect(within(dialog).getByRole('radio', { name: 'Now' })).toBeChecked();
+    await user.type(promptOf(dialog), 'go');
+
+    await chooseWhen(user, dialog, 'Backlog');
+    await user.click(createButton(dialog));
+    expect((await submitted()).when).toBe('backlog');
+  });
+
+  it('[web-062] When Now sends now', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+    await user.type(promptOf(dialog), 'go');
+    await user.click(createButton(dialog));
+    expect((await submitted()).when).toBe('now');
+  });
 
   it('[web-062] When Later needs a start time and sends it', async () => {
     const { user } = render();
     const dialog = await openForm(user);
-    await user.type(within(dialog).getByRole('textbox', { name: 'Prompt' }), 'go');
-    await user.selectOptions(within(dialog).getByLabelText('When'), 'Later');
+    await user.type(promptOf(dialog), 'go');
+    await chooseWhen(user, dialog, 'Later');
     expect(createButton(dialog)).toBeDisabled();
 
     fireEvent.change(within(dialog).getByLabelText('Start at'), {
@@ -241,11 +318,11 @@ describe('new task form', () => {
     const { user } = render();
     const dialog = await openForm(user);
     const form = within(dialog);
-    await user.type(form.getByRole('textbox', { name: 'Prompt' }), 'go');
-    await user.selectOptions(form.getByLabelText('When'), 'Repeating');
+    await user.type(promptOf(dialog), 'go');
+    await chooseWhen(user, dialog, 'Repeating');
     await user.clear(form.getByLabelText('Every'));
     await user.type(form.getByLabelText('Every'), '2');
-    await user.type(form.getByLabelText(/^Runs/), '3');
+    await user.type(form.getByLabelText('Runs'), '3');
     await user.type(form.getByLabelText(/^At most/), '2');
     await user.click(createButton(dialog));
 
@@ -256,8 +333,8 @@ describe('new task form', () => {
     const { user } = render();
     const dialog = await openForm(user);
     const form = within(dialog);
-    await user.type(form.getByRole('textbox', { name: 'Prompt' }), 'go');
-    await user.selectOptions(form.getByLabelText('When'), 'Repeating');
+    await user.type(promptOf(dialog), 'go');
+    await chooseWhen(user, dialog, 'Repeating');
     await user.clear(form.getByLabelText('Every'));
     await user.type(form.getByLabelText('Every'), '0');
 
@@ -269,8 +346,8 @@ describe('new task form', () => {
     const { user } = render();
     const dialog = await openForm(user);
     const form = within(dialog);
-    await user.type(form.getByRole('textbox', { name: 'Prompt' }), 'go');
-    await user.selectOptions(form.getByLabelText('When'), 'Repeating');
+    await user.type(promptOf(dialog), 'go');
+    await chooseWhen(user, dialog, 'Repeating');
     await user.selectOptions(form.getByLabelText('Repeat'), 'Cron schedule');
     await user.type(form.getByLabelText('Crons'), '0 9 * * *{Enter}30 17 * * *');
     await user.clear(form.getByLabelText('Timezone'));
@@ -288,8 +365,8 @@ describe('new task form', () => {
     const { user } = render();
     const dialog = await openForm(user);
     const form = within(dialog);
-    await user.type(form.getByRole('textbox', { name: 'Prompt' }), 'go');
-    await user.selectOptions(form.getByLabelText('When'), 'Repeating');
+    await user.type(promptOf(dialog), 'go');
+    await chooseWhen(user, dialog, 'Repeating');
     await waitFor(() =>
       expect(within(form.getByLabelText('Repeat')).getAllByRole('option')).toHaveLength(3),
     );
@@ -301,13 +378,145 @@ describe('new task form', () => {
 
     expect((await submitted()).when).toEqual({ after: { scheduleId: SCHEDULE, delayMs: 300_000 } });
   });
+
+  it('[web-084] Runs on pinned sends the machine and directory together; Any machine sends no place', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+    expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: Any machine');
+    await user.type(promptOf(dialog), 'go');
+    await pinTo(user, dialog, '/work/docs');
+    expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: laptop /work/docs');
+
+    await pinTo(user, dialog, /^Any machine/);
+    await user.click(createButton(dialog));
+    expect(await submitted()).not.toHaveProperty('place');
+  });
+
+  it('[web-084] changing the project resets Runs on to Any machine', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+    await pinTo(user, dialog, '/work/docs');
+
+    await user.click(within(dialog).getByRole('button', { name: /^Project: / }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Work' }));
+
+    await waitFor(() => expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: Any machine'));
+  });
+
+  it('[web-112] Lane and Agent are pickers when the machines and the server report them', async () => {
+    world.features = [...world.features, 'shared-agents'];
+    world.catalogs = [
+      { name: 'laptop', catalog: JSON.stringify({ lanes: [{ name: 'ui', default: true }] }) },
+    ];
+    world.sharedAgents = { version: 1, text: JSON.stringify([{ name: 'reviewer', prompt: 'x' }]) };
+    const { user } = render();
+    const dialog = await openForm(user);
+    await user.type(promptOf(dialog), 'go');
+    await openMore(user, dialog);
+
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Lane' }));
+    await user.click(await screen.findByRole('option', { name: 'ui' }));
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Agent' }));
+    await user.click(await screen.findByRole('option', { name: 'reviewer' }));
+    await user.click(createButton(dialog));
+
+    const sent = await submitted();
+    expect(sent.lane).toBe('ui');
+    expect(
+      await open(await OWNER_KEYS, bindings.agent({ task: String(sent.id) }), String(sent.agent)),
+    ).toBe('reviewer');
+  });
+
+  it('[web-061] Mod+Enter creates the task from any field', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+    await user.type(promptOf(dialog), 'go');
+
+    await user.keyboard('{Control>}{Enter}{/Control}');
+
+    expect((await submitted()).when).toBe('now');
+  });
+
+  it('[web-061] Command+Enter creates on an Apple platform, which the hint names', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const { user } = render();
+    const dialog = await openForm(user);
+    expect(within(dialog).getByText('⌘')).toBeInTheDocument();
+    await user.type(promptOf(dialog), 'go');
+
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(world.created).toEqual([]);
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
+
+    await submitted();
+  });
+
+  it('[web-061] a draft from the old dialog opens: Needs me becomes Now and a stale place is Any machine', async () => {
+    const first = render();
+    const dialog = await openForm(first.user);
+    await first.user.type(promptOf(dialog), 'x');
+    const [key = ''] = draftKeys();
+    first.unmount();
+    const stored = JSON.parse(localStorage.getItem(key) ?? '') as Record<string, unknown>;
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        ...stored,
+        value: JSON.stringify({
+          prompt: 'old draft',
+          when: 'needs-me',
+          priority: 'urgent',
+          directoryId: '99999999-9999-4999-8999-999999999999',
+          machine: 'gone',
+          unknownKey: 1,
+        }),
+      }),
+    );
+
+    const second = render();
+    const reopened = await openForm(second.user);
+
+    expect(promptOf(reopened)).toHaveValue('old draft');
+    expect(within(reopened).getByRole('radio', { name: 'Now' })).toBeChecked();
+    expect(within(reopened).getByRole('radio', { name: 'Urgent' })).toBeChecked();
+    await waitFor(() => expect(runsOnPill(reopened)).toHaveAccessibleName('Runs on: Any machine'));
+    await second.user.click(createButton(reopened));
+    const sent = await submitted();
+    expect(sent.when).toBe('now');
+    expect(sent).not.toHaveProperty('place');
+  });
+
+  it('[web-061] on a phone the dialog is full screen with Cancel, a sticky Create task and no key hint', async () => {
+    media.phone = true;
+    const { user } = render();
+    const dialog = await openForm(user);
+
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(within(dialog).queryByText('Ctrl')).toBeNull();
+    expect(createButton(dialog).closest('.rumo-new-task-foot')).not.toBeNull();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('[web-084] Escape closes the Runs on list and keeps the dialog', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+    await user.click(runsOnPill(dialog));
+    await screen.findByRole('listbox', { name: 'Runs on' });
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Runs on' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
+  });
 });
 
 describe('last directory', () => {
   const create = async (user: UserEvent): Promise<void> => {
     const dialog = await openForm(user);
-    await user.type(within(dialog).getByRole('textbox', { name: 'Prompt' }), 'go');
-    await user.selectOptions(within(dialog).getByLabelText('Directory'), '/work/docs');
+    await user.type(promptOf(dialog), 'go');
+    await pinTo(user, dialog, '/work/docs');
     await user.click(createButton(dialog));
     await submitted();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -329,24 +538,32 @@ describe('last directory', () => {
     expect(storedValues()).not.toContain('/work/docs');
 
     first.unmount();
+    world.created.length = 0;
     const second = render();
     const dialog = await openForm(second.user);
-    expect(within(dialog).getByLabelText('Directory')).toHaveValue(DIRECTORY_DOCS);
+    await waitFor(() =>
+      expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: laptop /work/docs'),
+    );
+    expect(storedValues()).not.toContain('/work/docs');
   });
 
-  it('[web-063] drops a directory the server no longer lists', async () => {
+  it('[web-063] does not offer a directory the server no longer lists, and creates with Any machine', async () => {
     const first = render();
     await create(first.user);
     first.unmount();
+    world.created.length = 0;
 
     world.directories = [{ id: DIRECTORY_REPO, path: '/work/repo' }];
     const second = render();
     const dialog = await openForm(second.user);
-    expect(within(dialog).getByLabelText('Directory')).toHaveValue('');
-    await waitFor(() => expect(lastKey()).toBeUndefined());
+    expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: Any machine');
+    await second.user.type(promptOf(dialog), 'go');
+    await second.user.click(createButton(dialog));
+
+    expect(await submitted()).not.toHaveProperty('place');
   });
 
-  it('[web-063] drops a directory when no listed machine matches the remembered one', async () => {
+  it('[web-063] does not offer a directory when no listed machine matches the remembered one', async () => {
     const first = render();
     await create(first.user);
     first.unmount();
@@ -354,8 +571,25 @@ describe('last directory', () => {
     world.machines = [{ name: 'desktop', clientStatus: 'current' }];
     const second = render();
     const dialog = await openForm(second.user);
-    expect(within(dialog).getByLabelText('Directory')).toHaveValue('');
-    await waitFor(() => expect(lastKey()).toBeUndefined());
+    expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: Any machine');
+  });
+
+  it('[web-063] Any machine chosen on purpose is not overridden by the remembered place', async () => {
+    const first = render();
+    await create(first.user);
+    first.unmount();
+    world.created.length = 0;
+
+    const second = render();
+    const dialog = await openForm(second.user);
+    await waitFor(() =>
+      expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: laptop /work/docs'),
+    );
+    await pinTo(second.user, dialog, /^Any machine/);
+    await second.user.type(promptOf(dialog), 'go');
+    await second.user.click(createButton(dialog));
+
+    expect(await submitted()).not.toHaveProperty('place');
   });
 
   it('[web-063] Lock clears the remembered directory', async () => {
@@ -554,27 +788,32 @@ describe('drafts', () => {
     const first = render();
     const dialog = await openForm(first.user);
     const form = within(dialog);
-    await first.user.type(form.getByRole('textbox', { name: 'Prompt' }), 'keep me');
-    await first.user.type(form.getByRole('textbox', { name: 'Title' }), 'Kept title');
-    await first.user.selectOptions(form.getByLabelText('Priority'), 'Urgent');
-    await first.user.selectOptions(form.getByLabelText('When'), 'Backlog');
-    await first.user.type(form.getByLabelText('Labels'), 'later, soon{Enter}');
+    await first.user.type(promptOf(dialog), 'keep me');
+    await first.user.type(titleOf(dialog), 'Kept title');
+    await first.user.click(form.getByRole('radio', { name: 'Urgent' }));
+    await chooseWhen(first.user, dialog, 'Backlog');
+    await openMore(first.user, dialog);
+    await first.user.type(
+      form.getByRole('combobox', { name: 'Labels' }),
+      'later{Enter}soon{Enter}',
+    );
     first.unmount();
 
     const second = render();
     const reopened = within(await openForm(second.user));
     expect(reopened.getByRole('textbox', { name: 'Prompt' })).toHaveValue('keep me');
-    expect(reopened.getByRole('textbox', { name: 'Title' })).toHaveValue('Kept title');
-    expect(reopened.getByLabelText('Priority')).toHaveValue('urgent');
-    expect(reopened.getByLabelText('When')).toHaveValue('backlog');
-    expect(reopened.getByLabelText('Labels')).toHaveValue('later, soon');
+    expect(reopened.getByRole('textbox', { name: /^Title/ })).toHaveValue('Kept title');
+    expect(reopened.getByRole('radio', { name: 'Urgent' })).toBeChecked();
+    expect(reopened.getByRole('radio', { name: 'Backlog' })).toBeChecked();
+    expect(reopened.getByText('later')).toBeInTheDocument();
+    expect(reopened.getByText('soon')).toBeInTheDocument();
     expect(world.created).toEqual([]);
   });
 
   it('[web-065] a sent form leaves no draft behind', async () => {
     const { user } = render();
     const dialog = await openForm(user);
-    await user.type(within(dialog).getByRole('textbox', { name: 'Prompt' }), 'one shot');
+    await user.type(promptOf(dialog), 'one shot');
     expect(draftKeys()).toHaveLength(1);
     await user.click(createButton(dialog));
     await submitted();
@@ -619,8 +858,8 @@ describe('drafts', () => {
   it('[web-066] a New task draft holds only the typed fields', async () => {
     const { user } = render();
     const dialog = await openForm(user);
-    await user.type(within(dialog).getByRole('textbox', { name: 'Prompt' }), 'typed prompt');
-    await user.selectOptions(within(dialog).getByLabelText('Directory'), '/work/repo');
+    await user.type(promptOf(dialog), 'typed prompt');
+    await pinTo(user, dialog, '/work/repo');
 
     const stored = storedValues();
     expect(stored).toContain('typed prompt');

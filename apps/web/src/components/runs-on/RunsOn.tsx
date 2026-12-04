@@ -219,6 +219,7 @@ export function RunsOn(props: {
               aria-expanded={combobox.dropdownOpened}
               aria-controls={listId}
               aria-describedby={lineId}
+              data-mantine-stop-propagation={combobox.dropdownOpened ? 'true' : undefined}
               disabled={!interactive}
               onClick={() => combobox.toggleDropdown()}
               onKeyDown={typeahead}

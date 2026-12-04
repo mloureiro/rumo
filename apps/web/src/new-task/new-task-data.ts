@@ -1,8 +1,6 @@
 import {
   catalogsClientMachinesRoute,
   createClientTaskRoute,
-  listClientDirectoriesRoute,
-  listClientMachinesRoute,
   listClientSchedulesRoute,
   sharedClientAgentsRoute,
   type UiTaskCreate,
@@ -30,14 +28,8 @@ export interface ProjectOption extends Option {
   readonly isDefault: boolean;
 }
 
-export interface DirectoryOption extends Option {
-  readonly projectId: string;
-}
-
 export interface NewTaskOptions {
   readonly projects: readonly ProjectOption[];
-  readonly directories: readonly DirectoryOption[] | undefined;
-  readonly machines: readonly string[] | undefined;
   readonly lanesByMachine: ReadonlyMap<string, readonly Lane[]> | undefined;
   readonly agents: readonly string[] | undefined;
   readonly schedules: readonly Option[];
@@ -72,36 +64,6 @@ export function useNewTaskOptions(): NewTaskOptions | null {
       return entries
         .filter((entry) => !entry.archived)
         .map((entry) => ({ id: entry.id, label: entry.label, isDefault: entry.isDefault }));
-    },
-  });
-
-  const directories = useQuery({
-    queryKey: [...base, 'directories'],
-    enabled: enabled && features.includes('directories'),
-    queryFn: async (): Promise<DirectoryOption[]> => {
-      const client = clientRef.current;
-      if (client === null || keys === null) return [];
-      const answer = await callRoute(client, listClientDirectoriesRoute, {});
-      return Promise.all(
-        answer.directories.map(async (directory) => ({
-          id: directory.id,
-          projectId: directory.projectId,
-          label:
-            (await attempt(keys, bindings.directoryPath(directory.id), directory.path)) ??
-            'Unreadable directory',
-        })),
-      );
-    },
-  });
-
-  const machines = useQuery({
-    queryKey: [...base, 'machines'],
-    enabled: enabled && features.includes('directories'),
-    queryFn: async (): Promise<string[]> => {
-      const client = clientRef.current;
-      if (client === null) return [];
-      const answer = await callRoute(client, listClientMachinesRoute, {});
-      return answer.machines.filter((machine) => machine.revokedAt === null).map((m) => m.name);
     },
   });
 
@@ -170,8 +132,6 @@ export function useNewTaskOptions(): NewTaskOptions | null {
     serverId,
     keys,
     projects: projects.data ?? [],
-    directories: features.includes('directories') ? directories.data : [],
-    machines: features.includes('directories') ? machines.data : [],
     lanesByMachine: catalogs.data,
     agents: agents.data,
     schedules: schedules.data ?? [],

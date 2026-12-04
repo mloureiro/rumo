@@ -1,38 +1,73 @@
-import { EFFORTS, MODEL_ALIASES, PRIORITIES } from '@rumo/contract';
+import { PRIORITIES } from '@rumo/contract';
+import { Button, Modal, Textarea, TextInput } from '@mantine/core';
 import {
-  Button,
-  Checkbox,
-  Group,
-  Modal,
-  NativeSelect,
-  SimpleGrid,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-} from '@mantine/core';
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 
+import { ArrowDown, ArrowUp, Equals, Flame, Plus } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
 import { dialogPortal } from '../components/PageStart.js';
+import { isApplePlatform } from '../components/platform.js';
+import { RunsOn, type RunsOnValue } from '../components/runs-on/index.js';
+import { useRunsOnData } from '../components/runs-on/runs-on-data.js';
+import { directoryOf } from '../components/runs-on/runs-on-model.js';
 import { useDraft, useLastDirectoryStore } from '../drafts/index.js';
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { newTaskId } from '../routes/task/compose.js';
 import { IconPicker } from './IconPicker.js';
+import { MoreOptions } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
 import {
   buildCreate,
   formProblems,
   isBlankForm,
-  resolvePlace,
   restoreForm,
   type NewTaskForm,
   type NewTaskPreset,
 } from './new-task-model.js';
+import './new-task.css';
+import { ProjectPill } from './ProjectPill.js';
+import { Segments, type Segment } from './Segments.js';
 import { WhenFields } from './WhenFields.js';
 
 const DRAFT_NAME = 'new';
+
+const ICON = 'var(--rumo-icon-sm)';
+
+const PRIORITY_OPTIONS: Record<NewTaskForm['priority'], Segment<NewTaskForm['priority']>> = {
+  urgent: {
+    value: 'urgent',
+    label: 'Urgent',
+    tone: 'urgent',
+    icon: <Flame size={ICON} weight="fill" aria-hidden="true" />,
+  },
+  high: {
+    value: 'high',
+    label: 'High',
+    tone: 'high',
+    icon: <ArrowUp size={ICON} weight="bold" aria-hidden="true" />,
+  },
+  normal: {
+    value: 'normal',
+    label: 'Normal',
+    icon: <Equals size={ICON} weight="bold" aria-hidden="true" />,
+  },
+  low: {
+    value: 'low',
+    label: 'Low',
+    icon: <ArrowDown size={ICON} weight="bold" aria-hidden="true" />,
+  },
+};
+
+const PRIORITY_SEGMENTS = PRIORITIES.map((priority) => PRIORITY_OPTIONS[priority]);
+
+const DRAFT_NOTE = 'Unsent text is kept as a draft on this device.';
 
 function chosenProject(
   projects: readonly ProjectOption[],
@@ -49,7 +84,16 @@ function chosenProject(
 const sentProject = (projects: readonly ProjectOption[], projectId: string): string =>
   projects.find((project) => project.isDefault)?.id === projectId ? '' : projectId;
 
-const titled = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
+function CreateHint(): ReactNode {
+  const apple = isApplePlatform();
+  return (
+    <span className="rumo-new-task-hint">
+      <kbd>{apple ? '⌘' : 'Ctrl'}</kbd>
+      <kbd>{apple ? '⏎' : 'Enter'}</kbd>
+      creates. {DRAFT_NOTE}
+    </span>
+  );
+}
 
 function Fields(props: {
   readonly options: NewTaskOptions;
@@ -57,6 +101,7 @@ function Fields(props: {
   readonly onCreated: () => void;
 }): ReactNode {
   const { options, preset, onCreated } = props;
+  const phone = usePhone();
   const [raw, setRaw] = useDraft(DRAFT_NAME);
   const lastDirectory = useLastDirectoryStore();
   const recentIcons = useRecentIcons();
@@ -64,24 +109,18 @@ function Fields(props: {
   const form = useMemo(() => restoreForm(raw), [raw]);
   const remembered = useMemo(() => lastDirectory?.read() ?? null, [lastDirectory]);
   const { projectId: filtered } = useProjectFilter();
-  const listsKnown = options.directories !== undefined && options.machines !== undefined;
   const projectId = chosenProject(options.projects, form.projectId, filtered);
-  const directories = (options.directories ?? []).filter(
-    (directory) => projectId === '' || directory.projectId === projectId,
-  );
-  const place = resolvePlace({
-    form,
-    remembered,
-    directories: directories.map((directory) => directory.id),
-    machines: options.machines ?? [],
-    directoriesKnown: listsKnown,
-  });
-  const staleRemembered = resolvePlace({
-    form,
-    remembered,
-    directories: (options.directories ?? []).map((directory) => directory.id),
-    machines: options.machines ?? [],
-  }).staleRemembered;
+  const projectLabel =
+    options.projects.find((project) => project.id === projectId)?.label ?? 'This project';
+  const runsOn = useRunsOnData(projectId);
+
+  const candidate: RunsOnValue =
+    form.directoryId === null
+      ? remembered
+      : form.directoryId !== '' && form.machine !== ''
+        ? { machine: form.machine, directoryId: form.directoryId }
+        : null;
+  const place = directoryOf(runsOn.groups, candidate) === null ? null : candidate;
   const problems = formProblems(form);
   const canCreate = form.prompt.trim() !== '' && Object.keys(problems).length === 0 && !submitting;
 
@@ -91,17 +130,17 @@ function Fields(props: {
     setRaw(isBlankForm(merged) ? '' : JSON.stringify(merged));
   }, [preset]);
 
-  useEffect(() => {
-    if (listsKnown && staleRemembered) lastDirectory?.clear();
-  }, [listsKnown, staleRemembered, lastDirectory]);
-
   const change = (next: Partial<NewTaskForm>): void => {
     const merged = { ...form, ...next };
     setRaw(isBlankForm(merged) ? '' : JSON.stringify(merged));
   };
 
-  const submit = async (event: FormEvent): Promise<void> => {
-    event.preventDefault();
+  const choosePlace = (value: RunsOnValue): void => {
+    if (value === null && form.directoryId === null && place === null) return;
+    change({ directoryId: value?.directoryId ?? '', machine: value?.machine ?? '' });
+  };
+
+  const submit = async (): Promise<void> => {
     if (!canCreate) return;
     setSubmitting(true);
     try {
@@ -110,14 +149,13 @@ function Fields(props: {
         {
           ...form,
           projectId: sentProject(options.projects, projectId),
-          directoryId: place.directoryId,
+          directoryId: place?.directoryId ?? '',
+          machine: place?.machine ?? '',
         },
-        { id: newTaskId(), machine: place.machine },
+        newTaskId(),
       );
       await options.create(request);
-      if (place.directoryId !== '' && place.machine !== null) {
-        lastDirectory?.write({ machine: place.machine, directoryId: place.directoryId });
-      }
+      if (place !== null) lastDirectory?.write(place);
       setRaw('');
       onCreated();
     } catch {
@@ -127,29 +165,48 @@ function Fields(props: {
     setSubmitting(false);
   };
 
-  const machines = options.machines ?? [];
-  const noMachine = options.directoriesEnabled && machines.length === 0 && listsKnown;
+  const onSubmit = (event: FormEvent): void => {
+    event.preventDefault();
+    void submit();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLFormElement>): void => {
+    const modified = isApplePlatform() ? event.metaKey : event.ctrlKey;
+    if (event.key !== 'Enter' || !modified || event.defaultPrevented) return;
+    event.preventDefault();
+    void submit();
+  };
+
+  const create = (
+    <Button
+      type="submit"
+      disabled={!canCreate}
+      loading={submitting}
+      fullWidth={phone}
+      leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+    >
+      Create task
+    </Button>
+  );
 
   return (
-    <form onSubmit={(event) => void submit(event)}>
-      <Stack>
+    <form
+      className="rumo-new-task"
+      data-phone={phone ? '' : undefined}
+      onSubmit={onSubmit}
+      onKeyDown={onKeyDown}
+    >
+      <div className="rumo-new-task-fields">
         <Textarea
           label="Prompt"
           autosize
-          minRows={4}
+          minRows={phone ? 3 : 4}
           maxRows={14}
           value={form.prompt}
           onChange={(event) => change({ prompt: event.currentTarget.value })}
           data-autofocus
         />
-        <Group align="flex-end" wrap="nowrap">
-          <TextInput
-            label="Title"
-            placeholder="First line of the prompt"
-            value={form.title}
-            onChange={(event) => change({ title: event.currentTarget.value })}
-            style={{ flex: 1 }}
-          />
+        <div className="rumo-new-task-title">
           <IconPicker
             value={form.icon}
             recent={recentIcons.icons}
@@ -158,115 +215,79 @@ function Fields(props: {
               recentIcons.record(icon);
             }}
           />
-        </Group>
-        <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          {options.projects.length > 0 ? (
-            <NativeSelect
-              label="Project"
-              value={projectId}
-              data={options.projects.map((project) => ({
-                value: project.id,
-                label: project.label,
-              }))}
-              onChange={(event) =>
-                change({ projectId: event.currentTarget.value, directoryId: null })
-              }
-            />
-          ) : null}
-          {options.directoriesEnabled ? (
-            <NativeSelect
-              label="Directory"
-              value={place.directoryId}
-              disabled={noMachine}
-              description={noMachine ? 'No machine is connected yet' : undefined}
-              data={[
-                { value: '', label: 'No directory' },
-                ...directories.map((directory) => ({
-                  value: directory.id,
-                  label: directory.label,
-                })),
-              ]}
-              onChange={(event) => change({ directoryId: event.currentTarget.value })}
-            />
-          ) : null}
-          {options.directoriesEnabled && machines.length > 1 ? (
-            <NativeSelect
-              label="Machine"
-              value={place.machine ?? ''}
-              data={machines}
-              onChange={(event) => change({ machine: event.currentTarget.value })}
-            />
-          ) : null}
           <TextInput
-            label="Labels"
-            description="Separate labels with commas"
-            value={form.labels}
-            onChange={(event) => change({ labels: event.currentTarget.value })}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.preventDefault();
-            }}
+            label={
+              <>
+                Title <span className="rumo-new-task-optional">(optional)</span>
+              </>
+            }
+            placeholder="First line of the prompt"
+            value={form.title}
+            onChange={(event) => change({ title: event.currentTarget.value })}
           />
-          <NativeSelect
+        </div>
+        <div className="rumo-quick">
+          <span className="rumo-quick-label">When</span>
+          <WhenFields
+            form={form}
+            problems={problems}
+            schedules={options.schedules}
+            onChange={change}
+          />
+          <span className="rumo-quick-label">Priority</span>
+          <Segments
             label="Priority"
             value={form.priority}
-            data={PRIORITIES.map((priority) => ({ value: priority, label: titled(priority) }))}
-            onChange={(event) =>
-              change({ priority: event.currentTarget.value as NewTaskForm['priority'] })
-            }
+            options={PRIORITY_SEGMENTS}
+            onChange={(priority) => change({ priority })}
           />
-          <NativeSelect
-            label="Model"
-            value={form.model}
-            data={[
-              { value: '', label: 'Default' },
-              ...MODEL_ALIASES.map((model) => ({ value: model.value, label: model.label })),
-            ]}
-            onChange={(event) => change({ model: event.currentTarget.value })}
-          />
-          <NativeSelect
-            label="Effort"
-            value={form.effort}
-            data={[
-              { value: '', label: 'Default' },
-              ...EFFORTS.map((effort) => ({ value: effort, label: titled(effort) })),
-            ]}
-            onChange={(event) =>
-              change({ effort: event.currentTarget.value as NewTaskForm['effort'] })
-            }
-          />
-          <TextInput
-            label="Lane"
-            value={form.lane}
-            error={problems.lane}
-            onChange={(event) => change({ lane: event.currentTarget.value })}
-          />
-          <TextInput
-            label="Agent"
-            value={form.agent}
-            error={problems.agent}
-            onChange={(event) => change({ agent: event.currentTarget.value })}
-          />
-        </SimpleGrid>
-        <Checkbox
-          label="Auto-done"
-          checked={form.autoDone}
-          onChange={(event) => change({ autoDone: event.currentTarget.checked })}
-        />
-        <WhenFields
+          {options.projects.length > 0 ? (
+            <>
+              <span className="rumo-quick-label">Project</span>
+              <div>
+                <ProjectPill
+                  projects={options.projects}
+                  value={projectId}
+                  onChange={(next) => change({ projectId: next, directoryId: null, machine: '' })}
+                />
+              </div>
+            </>
+          ) : null}
+          {options.directoriesEnabled ? (
+            <>
+              <span className="rumo-quick-label" data-top="">
+                Runs on
+              </span>
+              <RunsOn
+                value={candidate}
+                projectId={projectId}
+                projectLabel={projectLabel}
+                onChange={choosePlace}
+              />
+            </>
+          ) : null}
+        </div>
+        <MoreOptions
           form={form}
           problems={problems}
-          schedules={options.schedules}
+          options={options}
+          pinnedMachine={place?.machine ?? null}
           onChange={change}
         />
-        <Group justify="space-between">
-          <Text size="xs" c="dimmed">
-            Unsent text is kept as a draft on this device.
-          </Text>
-          <Button type="submit" disabled={!canCreate} loading={submitting}>
-            Create task
-          </Button>
-        </Group>
-      </Stack>
+      </div>
+      <div className="rumo-new-task-foot">
+        {phone ? (
+          <>
+            {create}
+            <span className="rumo-new-task-note">{DRAFT_NOTE}</span>
+          </>
+        ) : (
+          <>
+            <CreateHint />
+            {create}
+          </>
+        )}
+      </div>
     </form>
   );
 }
@@ -294,7 +315,22 @@ export function NewTaskDialog(props: {
       title="New task"
       centered={!phone}
       fullScreen={phone}
-      size="lg"
+      {...(phone ? {} : { size: 600 })}
+      classNames={{
+        content: 'rumo-new-task-modal',
+        header: 'rumo-new-task-header',
+        title: 'rumo-new-task-heading',
+        body: 'rumo-new-task-modal-body',
+      }}
+      {...(phone
+        ? {
+            closeButtonProps: {
+              'aria-label': 'Cancel',
+              icon: 'Cancel',
+              className: 'rumo-new-task-cancel',
+            },
+          }
+        : {})}
       portalProps={dialogPortal()}
       onEnterTransitionEnd={() =>
         dialogPortal().target?.querySelector<HTMLElement>('[role="dialog"]')?.focus()

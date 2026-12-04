@@ -4,6 +4,7 @@ import {
   MAX_SCHEDULE_CONCURRENT,
   MAX_SCHEDULE_CRONS,
   MIN_INTERVAL_MS,
+  MODEL_ALIASES,
   PRIORITIES,
   agentName,
   laneName,
@@ -16,7 +17,7 @@ import { bindings, seal, type Keys } from '@rumo/sealing';
 import { sealPromptAsUser, serializeLabels } from '../routes/board/card-model.js';
 import type { Lane } from '../routes/task/catalog-model.js';
 
-export const WHEN_KINDS = ['now', 'later', 'repeating', 'backlog', 'needs-me'] as const;
+export const WHEN_KINDS = ['now', 'later', 'repeating', 'backlog'] as const;
 export type WhenKind = (typeof WHEN_KINDS)[number];
 
 export const WHEN_LABELS: Record<WhenKind, string> = {
@@ -24,7 +25,6 @@ export const WHEN_LABELS: Record<WhenKind, string> = {
   later: 'Later',
   repeating: 'Repeating',
   backlog: 'Backlog',
-  'needs-me': 'Needs me',
 };
 
 export const REPEAT_KINDS = ['interval', 'crons', 'after'] as const;
@@ -197,7 +197,6 @@ export const splitCrons = (text: string): string[] =>
 export function buildWhen(form: NewTaskForm): WhenResult {
   if (form.when === 'now') return { ok: true, when: 'now' };
   if (form.when === 'backlog') return { ok: true, when: 'backlog' };
-  if (form.when === 'needs-me') return { ok: true, when: 'hold' };
 
   const start = localTime(form.startAt);
   if (form.when === 'later') {
@@ -279,22 +278,19 @@ export function formProblems(form: NewTaskForm): FormProblems {
   return when.ok ? problems : { ...problems, ...when.problems };
 }
 
-export interface CreateContext {
-  readonly id: string;
-  readonly machine: string | null;
-}
-
 export async function buildCreate(
   keys: Keys,
   form: NewTaskForm,
-  context: CreateContext,
+  id: string,
 ): Promise<UiTaskCreate> {
-  const { id } = context;
   const when = buildWhen(form);
   if (!when.ok) throw new Error('The When options are not valid.');
   const agent = form.agent.trim() === '' ? null : form.agent.trim();
-  const directoryId =
-    form.directoryId === null || form.directoryId === '' ? null : form.directoryId;
+  const place =
+    form.directoryId === null || form.directoryId === '' || form.machine === ''
+      ? null
+      : { machine: form.machine, directoryId: form.directoryId };
+  const directoryId = place?.directoryId ?? null;
   const title = form.title.trim() === '' ? titleFromPrompt(form.prompt) : form.title.trim();
   const icon = form.icon.trim();
   const labels = splitLabels(form.labels);
@@ -309,51 +305,13 @@ export async function buildCreate(
     ...(form.autoDone ? { autoDone: true } : {}),
     ...(form.projectId === '' ? {} : { projectId: form.projectId }),
     when: when.when,
-    ...(directoryId === null || context.machine === null
-      ? {}
-      : { place: { machine: context.machine, directoryId } }),
+    ...(place === null ? {} : { place }),
     ...(agent === null ? {} : { agent: await seal(keys, bindings.agent({ task: id }), agent) }),
     ...(icon === '' ? {} : { icon: await seal(keys, bindings.icon({ task: id }), icon) }),
     ...(labels.length === 0
       ? {}
       : { labels: await seal(keys, bindings.labels({ task: id }), serializeLabels(labels)) }),
   };
-}
-
-export interface Remembered {
-  readonly machine: string;
-  readonly directoryId: string;
-}
-
-export interface PlaceInput {
-  readonly form: Pick<NewTaskForm, 'directoryId' | 'machine'>;
-  readonly remembered: Remembered | null;
-  readonly directories: readonly string[];
-  readonly machines: readonly string[];
-  readonly directoriesKnown?: boolean;
-}
-
-export interface ResolvedPlace {
-  readonly directoryId: string;
-  readonly machine: string | null;
-  readonly staleRemembered: boolean;
-}
-
-export function resolvePlace(input: PlaceInput): ResolvedPlace {
-  const { form, remembered, directories, machines } = input;
-  const usable =
-    remembered !== null &&
-    machines.includes(remembered.machine) &&
-    directories.includes(remembered.directoryId);
-  const machine = machines.includes(form.machine)
-    ? form.machine
-    : usable
-      ? remembered.machine
-      : (machines[0] ?? null);
-  const wanted = form.directoryId ?? (usable ? remembered.directoryId : '');
-  const directoryId =
-    input.directoriesKnown === true && wanted !== '' && !directories.includes(wanted) ? '' : wanted;
-  return { directoryId, machine, staleRemembered: remembered !== null && !usable };
 }
 
 export interface ChoiceOption {
@@ -406,3 +364,31 @@ export function agentOptions(
     'not shared',
   );
 }
+
+export const titled = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
+
+export const MORE_OPTIONS_DEFAULTS = 'Model, effort, agent, lane and auto-done at their defaults';
+
+type MoreOptionsFields = Pick<NewTaskForm, 'model' | 'effort' | 'agent' | 'lane' | 'autoDone'>;
+
+export function moreOptionsSummary(form: MoreOptionsFields): string {
+  const parts = [
+    form.model === ''
+      ? null
+      : (MODEL_ALIASES.find((model) => model.value === form.model)?.label ?? form.model),
+    form.effort === '' ? null : `${titled(form.effort)} effort`,
+    form.agent === '' ? null : `Agent ${form.agent}`,
+    form.lane === '' ? null : `Lane ${form.lane}`,
+    form.autoDone ? 'Auto-done' : null,
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? MORE_OPTIONS_DEFAULTS : parts.join(' · ');
+}
+
+export const moreOptionsOpen = (form: MoreOptionsFields, problems: FormProblems): boolean =>
+  form.model !== '' ||
+  form.effort !== '' ||
+  form.agent !== '' ||
+  form.lane !== '' ||
+  form.autoDone ||
+  problems.lane !== undefined ||
+  problems.agent !== undefined;
