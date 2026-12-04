@@ -83,6 +83,8 @@ export function resolveRunsOn(
   loaded: boolean,
 ): RunsOnValue {
   if (stored === null || !loaded) return stored;
+  const group = groups.find((candidate) => candidate.machine === stored.machine);
+  if (group?.listing.status === 'failed') return stored;
   return directoryOf(groups, stored) === null ? null : stored;
 }
 

@@ -87,6 +87,16 @@ describe('resolveRunsOn and consequenceOf', () => {
     expect(resolveRunsOn(null, groups, true)).toBeNull();
   });
 
+  it('[web-111] keeps a stored place while its machine could not list its directories', () => {
+    const failed: readonly RunsOnGroup[] = [
+      ...groups,
+      { machine: 'broken', lastSeenAt: NOW, online: true, listing: { status: 'failed' } },
+    ];
+    const pinned = { machine: 'broken', directoryId: '/repo#0' };
+
+    expect(resolveRunsOn(pinned, failed, true)).toBe(pinned);
+  });
+
   it('[web-111] names the consequence of each choice', () => {
     expect(consequenceOf('ready', null, groups)).toEqual({ kind: 'any' });
     expect(consequenceOf('ready', laptop, groups)).toEqual({
