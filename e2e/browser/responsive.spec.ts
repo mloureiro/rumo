@@ -16,7 +16,7 @@ import {
   releaseTask,
   replyBox,
   replyJourney,
-  schedulesJourney,
+  automationJourney,
   sendButton,
   settingsJourney,
   signInJourney,
@@ -72,7 +72,7 @@ test.describe('phone viewport journeys on a no-login board', () => {
         /^Board/,
         /^Backlog/,
         'Closed',
-        'Schedules',
+        'Automation',
         'Settings',
       ]);
       await bar.getByRole('link', { name: 'Closed' }).click();
@@ -119,11 +119,11 @@ test.describe('phone viewport journeys on a no-login board', () => {
     await newTaskJourney(page, await world.get());
   });
 
-  test('[web-098] the schedules journey completes at the phone viewport @phone', async ({
+  test('[web-098] the Automation journey completes at the phone viewport @phone', async ({
     page,
   }) => {
     harness.needs(['schedules', 'machine-grant']);
-    await schedulesJourney(page, await world.get());
+    await automationJourney(page, await world.get());
   });
 
   test('[web-098] the settings journey completes at the phone viewport @phone', async ({

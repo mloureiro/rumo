@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use rumo_server_core::credentials::{
-    ACCOUNTS, CredentialStore, FileStore, PENDING_WORKER_DATA_KEY, PENDING_WORKER_TOKEN,
-    SIGNUP_TOKEN, WORKER_DATA_KEY, WORKER_TOKEN,
+    ACCOUNTS, CredentialStore, FIRST_PASSKEY_ADDED, FileStore, PENDING_WORKER_DATA_KEY,
+    PENDING_WORKER_TOKEN, SIGNUP_TOKEN, WORKER_DATA_KEY, WORKER_TOKEN,
 };
 use rumo_server_core::lock::{Acquired, InstanceLock, is_held};
 use rumo_server_core::opener::{Opener, open_logs_folder, open_settings_file};
@@ -89,7 +89,8 @@ fn server_app_054_the_default_root_uses_the_bare_service_name_and_any_other_a_su
 }
 
 #[test]
-fn server_app_054_the_accounts_are_the_worker_pair_its_pending_pair_and_the_sign_up_token() {
+fn server_app_054_the_accounts_are_the_worker_pair_its_pending_pair_the_sign_up_token_and_the_passkey_flag()
+ {
     assert_eq!(WORKER_TOKEN, "worker-token");
     assert_eq!(WORKER_DATA_KEY, "worker-data-key");
     assert_eq!(
@@ -99,7 +100,8 @@ fn server_app_054_the_accounts_are_the_worker_pair_its_pending_pair_and_the_sign
             WORKER_DATA_KEY,
             PENDING_WORKER_TOKEN,
             PENDING_WORKER_DATA_KEY,
-            SIGNUP_TOKEN
+            SIGNUP_TOKEN,
+            FIRST_PASSKEY_ADDED
         ]
     );
 }

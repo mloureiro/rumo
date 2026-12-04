@@ -160,7 +160,7 @@ describe('axe checks on every page', () => {
   }, 30_000);
 
   it('[web-080] the schedules page and its editors have no violations', async () => {
-    const { user } = render('/schedules');
+    const { user } = render('/automation');
     const row = (await screen.findByText('Nightly build')).closest('li') as HTMLElement;
     expect(await violations()).toEqual([]);
     await user.click(within(row).getByRole('button', { name: 'Edit' }));
@@ -242,14 +242,14 @@ describe('axe checks on every page', () => {
 
   it('[web-080] the pages follow the system colour scheme and stay free of violations in dark', async () => {
     media.dark = false;
-    const light = render('/schedules');
+    const light = render('/automation');
     await screen.findByText('Nightly build');
     expect(schemeOf()).toBe('light');
     expect(await violations()).toEqual([]);
     light.unmount();
 
     media.dark = true;
-    render('/schedules');
+    render('/automation');
     await screen.findByText('Nightly build');
     expect(schemeOf()).toBe('dark');
     expect(await violations()).toEqual([]);
@@ -278,7 +278,7 @@ describe('keyboard operation and focus', () => {
   });
 
   it('[web-080] Tab walks the header before the page and a dialog keeps focus inside', async () => {
-    const { user } = render('/schedules');
+    const { user } = render('/automation');
     await screen.findByText('Nightly build');
     const stops: string[] = [];
     for (let press = 0; press < 12; press += 1) {
@@ -295,7 +295,7 @@ describe('keyboard operation and focus', () => {
             'Board',
             'Backlog',
             'Closed',
-            'Schedules',
+            'Automation',
             'Settings',
             'Account',
             'New task',
@@ -306,7 +306,7 @@ describe('keyboard operation and focus', () => {
       'Board',
       'Backlog',
       'Closed',
-      'Schedules',
+      'Automation',
       'Settings',
       'Account',
       'New task',

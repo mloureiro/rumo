@@ -5,15 +5,42 @@
     <title>Pair a device</title>
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="vendor/phosphor/regular/style.css" />
+    <link rel="stylesheet" href="vendor/phosphor/bold/style.css" />
     <link rel="stylesheet" href="vendor/phosphor/fill/style.css" />
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
-    <p id="code" class="code"></p>
-    <p id="note" class="note"></p>
-    <div class="buttons">
-      <button type="button" id="close">Close</button>
-    </div>
-    <script src="pair.js"></script>
+  <body class="window">
+    <main class="main compact">
+      <h1>Pair a device</h1>
+      <div id="shown" class="shown" hidden>
+        <div class="code-row">
+          <span id="code" class="code"></span>
+          <button type="button" id="copy-code" class="copy">
+            <i class="ph ph-copy" aria-hidden="true"></i><span>Copy</span>
+          </button>
+        </div>
+        <ol class="lead steps-list">
+          <li>On the device, add this server.</li>
+          <li>Choose Pair.</li>
+          <li>Enter the code.</li>
+        </ol>
+        <p id="note" class="help"></p>
+      </div>
+      <div id="failed" class="status failed" role="alert" hidden>
+        <i class="ph-fill ph-warning danger" aria-hidden="true"></i>
+        <div class="msg">
+          <span class="head danger">No pairing code</span>
+          <span id="reason" class="reason"></span>
+        </div>
+      </div>
+      <p id="failed-help" class="lead" hidden>
+        Pairing needs the board running, request signing on, and remote access off. Check the first
+        lines of the menu-bar menu, then choose Pair a device… again.
+      </p>
+    </main>
+    <footer class="foot plain">
+      <button type="button" id="close" class="primary">Close</button>
+    </footer>
+    <script type="module" src="pair.js"></script>
   </body>
 </html>

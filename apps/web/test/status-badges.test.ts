@@ -147,7 +147,7 @@ describe('where the badges appear', () => {
       priority: 'urgent',
     });
     vi.stubGlobal('fetch', pages.fetch);
-    renderApp({ path: '/schedules', check: pages.check, clock: frozenClock });
+    renderApp({ path: '/automation', check: pages.check, clock: frozenClock });
 
     const row = (await screen.findByText('Nightly build')).closest('li') as HTMLElement;
     expect(within(row).getByText('Paused')).toBeInTheDocument();

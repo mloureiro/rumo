@@ -6,3 +6,11 @@
 [data-menu-dropdown] > [role='presentation'][data-autofocus]:focus-visible {
   outline: 0 !important;
 }
+
+:root[data-mantine-color-scheme] .mantine-Input-input[data-variant='default'] {
+  --input-bd: var(--rumo-border-strong);
+}
+
+:root[data-mantine-color-scheme] .mantine-Checkbox-input:not(:checked, :indeterminate) {
+  border-color: var(--rumo-border-strong);
+}

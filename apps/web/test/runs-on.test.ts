@@ -64,6 +64,7 @@ const mount = (
   initial: RunsOnValue = null,
   projectLabel = 'Work',
   keepUnlisted?: { readonly path: string | null },
+  resetUnlisted = true,
 ) => {
   const Host = (): ReactNode => {
     const [value, setValue] = useState<RunsOnValue>(initial);
@@ -75,6 +76,7 @@ const mount = (
         projectId: PROJECT_WORK,
         projectLabel,
         ...(keepUnlisted === undefined ? {} : { keepUnlisted }),
+        resetUnlisted,
         onChange: (next: RunsOnValue) => {
           changes.push(next);
           setValue(next);
@@ -332,6 +334,14 @@ describe('Runs on', () => {
     await screen.findByRole('combobox', {
       name: 'Runs on: mac-mini a directory outside Work',
     });
+    expect(changes).toEqual([]);
+  });
+
+  it('[web-111] keeps a place that is no longer listed when the opener turns the reset off', async () => {
+    mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', undefined, false);
+
+    await screen.findByRole('combobox', { name: 'Runs on: Any machine' });
+    await waitFor(() => expect(world.directoryQueries.length).toBeGreaterThan(1));
     expect(changes).toEqual([]);
   });
 

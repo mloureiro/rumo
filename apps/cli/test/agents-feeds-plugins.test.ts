@@ -532,6 +532,41 @@ describe('rumo feeds', () => {
     expect(cli.stdout()).toMatch(/failed .*no JSON/);
   });
 
+  it('[cli-087] publishes the last run with its tasks and the earlier runs newest first, and keeps them through a pause', async () => {
+    const { stub, cli, work } = await started(
+      items({ key: 'pr-1', prompt: 'review PR 1' }, { key: 'pr-2', prompt: 'review PR 2' }),
+    );
+    await cli.run('feeds', 'run', 'prs');
+    writeFileSync(path.join(work, 'items.json'), items({ key: 'pr-1', prompt: 'review PR 1' }));
+    await cli.run('feeds', 'run', 'prs');
+    writeFileSync(
+      path.join(work, 'items.json'),
+      items({ key: 'pr-1', prompt: 'review PR 1' }, { key: 'pr-3', prompt: 'review PR 3' }),
+    );
+    await cli.run('feeds', 'run', 'prs');
+    await cli.run('feeds', 'pause', 'prs');
+    const published = stub.published.feeds.at(-1) ?? '';
+    const document = JSON.parse(
+      await stub.open(bindings.machineDocument('machine.feeds', 'test-machine'), published),
+    ) as {
+      feeds: {
+        paused: boolean;
+        last: { startedAt: string; tasks: { outcome: string }[] };
+        history: { counts: { created: number; closed: number }; tasks?: unknown }[];
+      }[];
+    };
+    const [feed] = document.feeds;
+    expect(feed?.paused).toBe(true);
+    expect(feed?.last.startedAt).toEqual(expect.any(String));
+    expect(feed?.last.tasks.map((task) => task.outcome)).toEqual(['created']);
+    expect(feed?.history).toHaveLength(2);
+    expect(feed?.history.map((run) => [run.counts.created, run.counts.closed])).toEqual([
+      [0, 1],
+      [2, 0],
+    ]);
+    expect(feed?.history.every((run) => run.tasks === undefined)).toBe(true);
+  });
+
   it('[cli-043] lists the feeds, and pauses, resumes and removes one, publishing the document to the board', async () => {
     const { stub, cli } = await started(items());
     expect(await cli.run('feeds')).toBe(0);

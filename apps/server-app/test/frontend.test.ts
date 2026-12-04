@@ -10,13 +10,14 @@ const read = (path: string): string => readFileSync(path, 'utf8');
 const stylesheet = read(join(frontend, 'style.css'));
 
 describe('[server-app-092] server app windows', () => {
-  it.each(PAGES)('%s links tokens, both icon weights, then its own stylesheet', (page) => {
+  it.each(PAGES)('%s links tokens, the three icon weights, then its own stylesheet', (page) => {
     const links = [
       ...read(join(frontend, page)).matchAll(/<link rel="stylesheet" href="([^"]+)"/g),
     ];
     expect(links.map((match) => match[1])).toEqual([
       'tokens.css',
       'vendor/phosphor/regular/style.css',
+      'vendor/phosphor/bold/style.css',
       'vendor/phosphor/fill/style.css',
       'style.css',
     ]);
@@ -36,8 +37,26 @@ describe('[server-app-092] server app windows', () => {
         ),
       ),
     );
-    const unstyled = [...used].filter((name) => !stylesheet.includes(`.${name}`));
+    const unstyled = [...used].filter(
+      (name) => !/^ph(-|$)/.test(name) && !stylesheet.includes(`.${name}`),
+    );
     expect(unstyled).toEqual([]);
+  });
+
+  it('gives the disabled look to every disabled button except the busy pressed one', () => {
+    const selectors = [...stylesheet.matchAll(/([^{}]*button[^{}]*:disabled[^{}]*)\{/g)]
+      .flatMap((match) => (match[1] ?? '').split(','))
+      .map((selector) => selector.trim())
+      .filter((selector) => !selector.includes(':hover'));
+    expect(selectors.length).toBeGreaterThan(0);
+    for (const selector of selectors) expect(selector).toContain(":not([aria-busy='true'])");
+  });
+
+  it('writes no pixel size in the stylesheet except 0 and 1px', () => {
+    const literals = [...stylesheet.matchAll(/(?<![\w.-])(\d*\.?\d+)px/g)]
+      .map((match) => match[0])
+      .filter((literal) => literal !== '0px' && literal !== '1px');
+    expect(literals).toEqual([]);
   });
 
   it('lets the window load fonts from its own files and nothing else by default', () => {
@@ -47,5 +66,20 @@ describe('[server-app-092] server app windows', () => {
     const directives = config.app.security.csp.split(';').map((part) => part.trim());
     expect(directives).toContain("font-src 'self'");
     expect(directives).toContain("default-src 'none'");
+  });
+});
+
+describe('[server-app-093] Set up window', () => {
+  it('titles Set up with the product name and drops the repository keys section', () => {
+    const setup = read(join(frontend, 'setup.html'));
+    expect(setup).toContain('<h1>Set up the Rumo server</h1>');
+    expect(setup).not.toMatch(/Keys that can wait|repository/i);
+  });
+});
+
+describe('[server-app-094] Pair and Connect windows', () => {
+  it.each(['connect.html', 'pair.html'])('%s has exactly one filled button', (page) => {
+    const filled = read(join(frontend, page)).match(/class="primary"/g) ?? [];
+    expect(filled).toHaveLength(1);
   });
 });

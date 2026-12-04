@@ -116,8 +116,9 @@ export function RunsOn(props: {
   readonly projectLabel: string;
   readonly onChange: (value: RunsOnValue) => void;
   readonly keepUnlisted?: { readonly path: string | null };
+  readonly resetUnlisted?: boolean;
 }): ReactNode {
-  const { value, projectId, projectLabel, onChange, keepUnlisted } = props;
+  const { value, projectId, projectLabel, onChange, keepUnlisted, resetUnlisted = true } = props;
   const data = useRunsOnData(projectId);
   const phone = usePhone();
   const listId = useId();
@@ -131,13 +132,14 @@ export function RunsOn(props: {
   useEffect(() => {
     if (
       keepUnlisted === undefined &&
+      resetUnlisted &&
       data.loaded &&
       resolveRunsOn(value, data.groups, true) === null &&
       value !== null
     ) {
       onChange(null);
     }
-  }, [keepUnlisted, data.loaded, data.groups, value, onChange]);
+  }, [keepUnlisted, resetUnlisted, data.loaded, data.groups, value, onChange]);
 
   if (data.state === 'unsupported') return null;
 

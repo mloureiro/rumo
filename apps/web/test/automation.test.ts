@@ -1,0 +1,490 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
+import { MemoryRouter, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { countParts, runWhen, taskLines } from '../src/routes/automation/automation-model.js';
+import {
+  HISTORY_ERROR_MAX,
+  LAST_ERROR_MAX,
+  MAX_RUNS,
+  MAX_RUN_TASKS,
+  parseFeeds,
+  type FeedRunView,
+} from '../src/routes/automation/feed-model.js';
+import { frozenClock, isoAt, minutes } from './board-world.js';
+import { PagesWorld } from './pages-world.js';
+import { renderApp } from './render.js';
+import { DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
+
+const LAPTOP_CODE = '77777777-7777-4777-8777-777777777777';
+const CREATED_ONE = '88888888-8888-4888-8888-888888888881';
+const CREATED_TWO = '88888888-8888-4888-8888-888888888882';
+const CLOSED_ONE = '88888888-8888-4888-8888-888888888883';
+const GONE = '99999999-9999-4999-8999-999999999999';
+const NIGHTLY = '66666666-6666-4666-8666-666666666661';
+const NOTES = '66666666-6666-4666-8666-666666666662';
+const INDEX = '66666666-6666-4666-8666-666666666663';
+const REPORT = '66666666-6666-4666-8666-666666666664';
+
+const counts = (listed: number, created: number, closed: number) => ({
+  listed,
+  created,
+  requeued: 0,
+  rescheduled: 0,
+  closed,
+  failed: 0,
+});
+
+const run = (
+  minutesAgo: number,
+  figures: ReturnType<typeof counts>,
+  extra: Record<string, unknown> = {},
+) => ({
+  startedAt: isoAt(-minutes(minutesAgo + 1)),
+  at: isoAt(-minutes(minutesAgo)),
+  ok: true,
+  error: null,
+  counts: figures,
+  ...extra,
+});
+
+const feed = (name: string, extra: Record<string, unknown>) => ({
+  id: Buffer.from(name).toString('hex').slice(0, 16).padEnd(16, '0'),
+  name,
+  status: 'idle',
+  paused: false,
+  integration: 'tools:github',
+  action: 'open-issues',
+  everyMs: 600_000,
+  ...extra,
+});
+
+let world: PagesWorld;
+let location = '';
+
+const Probe = (): ReactNode => {
+  const { pathname, search } = useLocation();
+  location = `${pathname}${search}`;
+  return null;
+};
+
+const render = (path: string) => {
+  vi.stubGlobal('fetch', world.fetch);
+  const router: ComponentType<{ children?: ReactNode }> = ({ children }) =>
+    createElement(MemoryRouter, { initialEntries: [path] }, children, createElement(Probe));
+  return renderApp({ router, check: world.check, clock: frozenClock });
+};
+
+const publish = (name: string, text: string): void => {
+  world.feedMachines.push({ name, text, requests: [] });
+};
+
+beforeEach(async () => {
+  world = new PagesWorld({ session: 'not-required' });
+  location = '';
+  world.features = ['schedules', 'projects', 'feeds', 'directories', 'machine-presence'];
+  world.onlineWithinSeconds = 270;
+  world.projects = [
+    { id: PROJECT_HOME, name: 'Home' },
+    { id: PROJECT_WORK, name: 'Work' },
+  ];
+  world.machines = [
+    { name: 'mac-mini', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
+    { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(180)) },
+    { name: 'studio', clientStatus: 'current', lastSeenAt: isoAt(-minutes(2)) },
+  ];
+  world.directories = [
+    { id: DIRECTORY_REPO, path: '~/workspace/rumo', machine: 'mac-mini' },
+    { id: LAPTOP_CODE, path: '~/code/rumo', machine: 'laptop' },
+  ];
+  await world.seedSchedule({
+    id: NIGHTLY,
+    title: 'Nightly audit',
+    machine: 'mac-mini',
+    directoryId: DIRECTORY_REPO,
+  });
+  await world.seedSchedule({ id: NOTES, title: 'Release notes', paused: true });
+  await world.seedSchedule({
+    id: INDEX,
+    title: 'Rebuild index',
+    machine: 'laptop',
+    directoryId: LAPTOP_CODE,
+  });
+  await world.seedSchedule({ id: REPORT, title: 'Work report', projectId: PROJECT_WORK });
+  await world.seedTask({ id: CREATED_ONE, title: 'Login page crashes', status: 'todo' });
+  await world.seedTask({ id: CREATED_TWO, title: 'Export fails', status: 'todo' });
+  await world.seedTask({
+    id: CLOSED_ONE,
+    title: 'Dark mode toggle',
+    status: 'done',
+    overrides: { closed: true },
+  });
+  publish(
+    'mac-mini',
+    JSON.stringify({
+      feeds: [
+        feed('github-issues', {
+          last: run(4, counts(14, 2, 1), {
+            tasks: [
+              { id: CREATED_ONE, outcome: 'created' },
+              { id: CREATED_TWO, outcome: 'created' },
+              { id: CLOSED_ONE, outcome: 'closed' },
+              { id: GONE, outcome: 'requeued' },
+            ],
+          }),
+          history: [run(14, counts(13, 0, 0)), run(24, counts(13, 1, 0))],
+        }),
+        feed('sentry-errors', {
+          last: run(62, counts(0, 0, 0), { ok: false, error: '401 Unauthorized: token expired' }),
+          history: [run(122, counts(3, 1, 0))],
+        }),
+        feed('docs-links', { last: null, history: [] }),
+      ],
+    }),
+  );
+  publish(
+    'laptop',
+    JSON.stringify({ feeds: [feed('linear-inbox', { last: run(180, counts(5, 0, 0)) })] }),
+  );
+  publish('old-box', 'not a document');
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const list = async (name: string): Promise<HTMLElement> => screen.findByRole('list', { name });
+
+const openFeed = async (user: ReturnType<typeof render>['user'], name: string) => {
+  await user.click(await screen.findByRole('button', { name: `Show runs of ${name}` }));
+  return screen.findByRole('region', { name: `Runs of ${name}` });
+};
+
+const chooseMachine = async (user: ReturnType<typeof render>['user'], name: string | RegExp) => {
+  await user.click(await screen.findByRole('combobox', { name: 'Machine' }));
+  await user.click(await screen.findByRole('option', { name }));
+};
+
+describe('Automation machine filter', () => {
+  it('[web-115] with a machine in the URL, schedules show pinned then any-machine and feeds show that machine only', async () => {
+    render('/automation?machine=mac-mini');
+
+    expect(await screen.findByRole('combobox', { name: 'Machine' })).toHaveValue('mac-mini');
+    expect(
+      within(await list('Pinned to mac-mini'))
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual([expect.stringContaining('Nightly audit')]);
+    expect(within(await list('Any machine')).getByText('Release notes')).toBeInTheDocument();
+    expect(screen.queryByText('Rebuild index')).not.toBeInTheDocument();
+    expect(await screen.findByText('3 that mac-mini may run')).toBeInTheDocument();
+
+    expect(await screen.findByText('github-issues')).toBeInTheDocument();
+    expect(screen.queryByText('linear-inbox')).not.toBeInTheDocument();
+    expect(screen.getByText('3 on mac-mini')).toBeInTheDocument();
+  });
+
+  it('[web-115] choosing a machine and All machines rewrites the URL and keeps other parameters', async () => {
+    const { user } = render('/automation?from=link');
+    await screen.findByText('Nightly audit');
+
+    await chooseMachine(user, /^laptop/);
+    await waitFor(() => expect(location).toBe('/automation?from=link&machine=laptop'));
+    expect(await screen.findByText('linear-inbox')).toBeInTheDocument();
+    expect(screen.queryByText('github-issues')).not.toBeInTheDocument();
+
+    await chooseMachine(user, 'All machines');
+    await waitFor(() => expect(location).toBe('/automation?from=link'));
+    expect(await screen.findByText('github-issues')).toBeInTheDocument();
+  });
+
+  it('[web-115] schedules follow the header project while feeds ignore it, and the feeds say so', async () => {
+    const { user } = render('/automation');
+    expect(await screen.findByText('Work report')).toBeInTheDocument();
+    expect(screen.queryByText('Feeds are not filtered by project.')).not.toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: /^Project: / }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Work( \d+ open tasks?)?$/ }));
+
+    await waitFor(() => expect(screen.queryByText('Nightly audit')).not.toBeInTheDocument());
+    expect(await screen.findByText('Work report')).toBeInTheDocument();
+    expect(await screen.findByText('1 in Work')).toBeInTheDocument();
+    expect(screen.getByText('Feeds are not filtered by project.')).toBeInTheDocument();
+    expect(screen.getByText('github-issues')).toBeInTheDocument();
+    expect(screen.getByText('4 on 2 machines')).toBeInTheDocument();
+  });
+
+  it('[web-115] a machine with nothing pinned and no feeds gets a note that clears the filter', async () => {
+    const { user } = render('/automation?machine=studio');
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Nothing is pinned to studio, and it has no feeds',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('github-issues')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Show all machines' }));
+    await waitFor(() => expect(location).toBe('/automation'));
+    expect(await screen.findByText('github-issues')).toBeInTheDocument();
+  });
+
+  it('[web-067] /schedules lands on /automation and keeps its query', async () => {
+    render('/schedules?machine=laptop');
+
+    await waitFor(() => expect(location).toBe('/automation?machine=laptop'));
+    expect(await screen.findByRole('heading', { name: 'Automation', level: 1 })).toBeVisible();
+  });
+});
+
+describe('Automation schedules', () => {
+  it('[web-067] a row ends with its machine, offline in words, then Delete, Edit and Pause or Resume', async () => {
+    render('/automation');
+
+    const audit = within((await screen.findByText('Nightly audit')).closest('li') as HTMLElement);
+    expect(audit.getByText('mac-mini')).toBeInTheDocument();
+    expect(audit.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Delete',
+      'Edit',
+      'Pause',
+    ]);
+    const notes = within((await screen.findByText('Release notes')).closest('li') as HTMLElement);
+    expect(notes.getByText('Any machine')).toBeInTheDocument();
+    expect(notes.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    const index = within((await screen.findByText('Rebuild index')).closest('li') as HTMLElement);
+    expect(index.getByText('laptop offline')).toBeInTheDocument();
+  });
+
+  it('[web-067] a pinned schedule shows its directory path in the row', async () => {
+    render('/automation');
+
+    const audit = within((await screen.findByText('Nightly audit')).closest('li') as HTMLElement);
+    expect(await audit.findByText('~/workspace/rumo')).toBeInTheDocument();
+  });
+
+  it('[web-067] New schedule opens New task with Repeating chosen', async () => {
+    const { user } = render('/automation');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New schedule' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'New schedule' }));
+
+    expect(await screen.findByRole('radio', { name: 'Repeating' })).toBeChecked();
+  });
+});
+
+describe('Automation feeds', () => {
+  it('[web-116] a feed row opens its runs from the name, by pointer and by keyboard, and several stay open', async () => {
+    const { user } = render('/automation');
+    const toggle = await screen.findByRole('button', { name: 'Show runs of github-issues' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(toggle);
+    const region = await screen.findByRole('region', { name: 'Runs of github-issues' });
+    expect(screen.getByRole('button', { name: 'Hide runs of github-issues' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(region.textContent).toMatch(/14\s*listed\s*·\s*2\s*created\s*·\s*1\s*closed/);
+    expect(within(region).getAllByText('OK')).toHaveLength(3);
+
+    const second = screen.getByRole('button', { name: 'Show runs of sentry-errors' });
+    second.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('region', { name: 'Runs of sentry-errors' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Runs of github-issues' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Hide runs of github-issues' }));
+    expect(screen.queryByRole('region', { name: 'Runs of github-issues' })).not.toBeInTheDocument();
+  });
+
+  it('[web-116] the newest run links the tasks it touched, closed ones included, and a missing task shows its id', async () => {
+    const { user } = render('/automation');
+    const region = within(await openFeed(user, 'github-issues'));
+
+    expect(await region.findByRole('link', { name: 'Login page crashes' })).toHaveAttribute(
+      'href',
+      `/tasks/${CREATED_ONE}`,
+    );
+    expect(region.getByRole('link', { name: 'Export fails' })).toBeInTheDocument();
+    expect(region.getByRole('link', { name: 'Dark mode toggle' })).toHaveAttribute(
+      'href',
+      `/tasks/${CLOSED_ONE}`,
+    );
+    await waitFor(() => expect(region.getByText('99999999')).toBeInTheDocument());
+    expect(region.getByText('99999999').closest('a')).toBeNull();
+    expect(region.getAllByText('Created')).toHaveLength(1);
+    expect(
+      region.getByText(
+        'Task links are kept for the newest run only; earlier runs show their counts.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-116] Run now keeps focus while its request is pending and the row says so in a status', async () => {
+    const { user } = render('/automation');
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+    const run = row.getByRole('button', { name: 'Run now' });
+
+    run.focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(world.feedRequests).toHaveLength(1));
+    await waitFor(() => expect(row.getByRole('status')).toHaveTextContent('Request sent'));
+    expect(row.getByRole('button', { name: 'Run now' })).toHaveAttribute('aria-disabled', 'true');
+    expect(row.getByRole('button', { name: 'Run now' })).toHaveFocus();
+    await user.click(row.getByRole('button', { name: 'Run now' }));
+    expect(world.feedRequests).toHaveLength(1);
+  });
+
+  it('[web-116] a failed run shows its error and the row says when it failed', async () => {
+    const { user } = render('/automation');
+    const row = within((await screen.findByText('sentry-errors')).closest('li') as HTMLElement);
+    expect(row.getByText('Last run 1 h ago, failed')).toBeInTheDocument();
+
+    await user.click(row.getByRole('button', { name: 'Show runs of sentry-errors' }));
+
+    const region = within(await row.findByRole('region', { name: 'Runs of sentry-errors' }));
+    expect(region.getByText('Failed')).toBeInTheDocument();
+    expect(region.getByText('401 Unauthorized: token expired')).toBeInTheDocument();
+  });
+
+  it('[web-116] a machine on an older CLI shows its last run and says history needs a newer CLI', async () => {
+    const { user } = render('/automation');
+    const region = within(await openFeed(user, 'linear-inbox'));
+
+    expect(region.getAllByRole('listitem')).toHaveLength(1);
+    expect(region.getByText('History needs a newer CLI on laptop.')).toBeInTheDocument();
+  });
+
+  it('[web-116] a feed that never ran says when it first runs', async () => {
+    const { user } = render('/automation');
+    const row = within((await screen.findByText('docs-links')).closest('li') as HTMLElement);
+    expect(row.getByText('Never run')).toBeInTheDocument();
+
+    await user.click(row.getByRole('button', { name: 'Show runs of docs-links' }));
+
+    expect(
+      await row.findByText(
+        "No run yet. It first runs at mac-mini's next check, or now with Run now.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-116] a machine whose feeds cannot be read says so and lists no rows', async () => {
+    render('/automation');
+
+    const group = within(await screen.findByRole('region', { name: 'old-box' }));
+    expect(group.getByText('The feeds of this machine cannot be read here.')).toBeInTheDocument();
+    expect(group.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('feed history parsing', () => {
+  const entry = (extra: Record<string, unknown>): string =>
+    JSON.stringify({ feeds: [{ id: 'f', name: 'f', ...extra }] });
+  const base = {
+    at: isoAt(0),
+    ok: true,
+    error: null,
+    counts: counts(1, 0, 0),
+  };
+
+  it('[web-116] keeps ten runs, the newest first, with errors and task lists cut to their bounds', () => {
+    const long = 'e'.repeat(500);
+    const tasks = Array.from({ length: 30 }, (_, index) => ({
+      id: `task-${index}`,
+      outcome: 'created',
+    }));
+    const [parsed] =
+      parseFeeds(
+        entry({
+          last: { ...base, ok: false, error: long, tasks },
+          history: Array.from({ length: 12 }, () => ({ ...base, ok: false, error: long, tasks })),
+        }),
+      ) ?? [];
+
+    expect(parsed?.runs).toHaveLength(MAX_RUNS);
+    expect(parsed?.runs[0]?.error).toHaveLength(LAST_ERROR_MAX);
+    expect(parsed?.runs[0]?.tasks).toHaveLength(MAX_RUN_TASKS);
+    expect(parsed?.runs[1]?.error).toHaveLength(HISTORY_ERROR_MAX);
+    expect(parsed?.runs[1]?.tasks).toEqual([]);
+    expect(parsed?.history).toBe('available');
+  });
+
+  it('[web-116] drops a run that fails validation and keeps the feed', () => {
+    const [parsed] =
+      parseFeeds(
+        entry({
+          last: { ...base, ok: 'yes' },
+          history: [{ ...base, at: 'not a time' }, { ...base, counts: null }, base],
+        }),
+      ) ?? [];
+
+    expect(parsed?.runs).toHaveLength(1);
+  });
+
+  it('[web-116] reads a document with no history as unavailable and an empty history as no run yet', () => {
+    const [older] = parseFeeds(entry({ last: base })) ?? [];
+    const [fresh] = parseFeeds(entry({ last: null, history: [] })) ?? [];
+
+    expect(older?.history).toBe('unavailable');
+    expect(older?.runs).toHaveLength(1);
+    expect(fresh?.history).toBe('available');
+    expect(fresh?.runs).toEqual([]);
+  });
+
+  it('[web-116] tells a document that is not JSON or has no feeds list from one with no feeds', () => {
+    expect(parseFeeds('nope')).toBeNull();
+    expect(parseFeeds(JSON.stringify({ other: [] }))).toBeNull();
+    expect(parseFeeds(JSON.stringify({ feeds: [] }))).toEqual([]);
+  });
+});
+
+describe('feed run presentation', () => {
+  const view = (counts: FeedRunView['counts']): FeedRunView => ({
+    startedAt: null,
+    at: isoAt(0),
+    ok: true,
+    invalid: false,
+    error: null,
+    counts,
+    tasks: [],
+  });
+
+  it('[web-116] names the day as Today, Yesterday or the date, with the time', () => {
+    const now = new Date(2026, 10, 25, 12, 0).getTime();
+    const at = (day: number, hour: number, minute: number): FeedRunView => ({
+      ...view(counts(0, 0, 0)),
+      at: new Date(2026, 10, day, hour, minute).toISOString(),
+    });
+
+    expect(runWhen(at(25, 9, 10), now).absolute).toBe('Today 09:10');
+    expect(runWhen(at(24, 18, 0), now).absolute).toBe('Yesterday 18:00');
+    expect(runWhen(at(20, 8, 5), now).absolute).toBe('20 Nov 08:05');
+  });
+
+  it('[web-116] counts listed, created and closed always and the rest only when not zero', () => {
+    expect(countParts(view(counts(3, 1, 0))).map((part) => part.label)).toEqual([
+      'listed',
+      'created',
+      'closed',
+    ]);
+    expect(
+      countParts(view({ ...counts(3, 1, 0), requeued: 2, failed: 1 })).map((part) => part.label),
+    ).toEqual(['listed', 'created', 'closed', 'requeued', 'failed']);
+  });
+
+  it('[web-116] groups touched tasks under created, closed, requeued and rescheduled', () => {
+    expect(
+      taskLines([
+        { id: 'a', outcome: 'closed' },
+        { id: 'b', outcome: 'created' },
+        { id: 'c', outcome: 'created' },
+      ]),
+    ).toEqual([
+      { outcome: 'created', label: 'Created', ids: ['b', 'c'] },
+      { outcome: 'closed', label: 'Closed', ids: ['a'] },
+    ]);
+  });
+});

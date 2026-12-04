@@ -145,6 +145,7 @@ pub fn run(running: Running) {
             windows::setup_remote,
             windows::setup_first_passkey,
             windows::setup_first_passkey_done,
+            windows::setup_open_board,
             windows::setup_connect_worker,
             windows::close_self
         ])

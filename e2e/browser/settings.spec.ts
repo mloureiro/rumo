@@ -256,7 +256,8 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       await expect(page.getByText(target.name)).toBeVisible();
       const row = rowOf(page, feedName);
       await expect(row).toBeVisible();
-      await expect(row).toContainText(/idle/i);
+      await expect(row).toContainText(/never run/i);
+      await expect(row).not.toContainText(/paused/i);
 
       await publish('paused');
       await page.reload();

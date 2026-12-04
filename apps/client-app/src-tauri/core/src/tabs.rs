@@ -23,7 +23,7 @@ const ELLIPSIS: char = '…';
 pub enum PageKind {
     Board,
     Backlog,
-    Schedules,
+    Automation,
     Closed,
     Settings,
     Task,
@@ -32,7 +32,7 @@ pub enum PageKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpenableKind {
     Backlog,
-    Schedules,
+    Automation,
     Closed,
     Settings,
 }
@@ -41,7 +41,7 @@ impl OpenableKind {
     fn path(self) -> &'static str {
         match self {
             Self::Backlog => "/backlog",
-            Self::Schedules => "/schedules",
+            Self::Automation => "/automation",
             Self::Closed => "/closed",
             Self::Settings => "/settings",
         }
@@ -51,7 +51,7 @@ impl OpenableKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     Backlog,
-    Schedules,
+    Automation,
     Closed,
     Settings,
     Task,
@@ -61,7 +61,7 @@ impl Page {
     pub fn kind(self) -> PageKind {
         match self {
             Self::Backlog => PageKind::Backlog,
-            Self::Schedules => PageKind::Schedules,
+            Self::Automation => PageKind::Automation,
             Self::Closed => PageKind::Closed,
             Self::Settings => PageKind::Settings,
             Self::Task => PageKind::Task,
@@ -71,7 +71,7 @@ impl Page {
     pub fn path_label(self) -> &'static str {
         match self {
             Self::Backlog => "Backlog",
-            Self::Schedules => "Schedules",
+            Self::Automation => "Automation",
             Self::Closed => "Closed",
             Self::Settings => "Settings",
             Self::Task => "Task",
@@ -122,8 +122,8 @@ pub fn classify(path: &str) -> Route {
     if name == "/backlog" {
         return Route::Page(Page::Backlog);
     }
-    if name == "/schedules" {
-        return Route::Page(Page::Schedules);
+    if name == "/automation" || name == "/schedules" {
+        return Route::Page(Page::Automation);
     }
     if name == "/closed" {
         return Route::Page(Page::Closed);

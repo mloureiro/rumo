@@ -151,7 +151,7 @@ describe('Settings › Feeds', () => {
     await openTab(user, 'Feeds');
     expect(await screen.findByRole('heading', { name: 'laptop' })).toBeInTheDocument();
     const row = within(await rowOf('issues'));
-    expect(row.getByText('idle')).toBeInTheDocument();
+    expect(row.getByText('Never run')).toBeInTheDocument();
     expect(row.getByRole('button', { name: 'Run now' })).toBeEnabled();
     expect(row.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
   });
@@ -180,7 +180,7 @@ describe('Settings › Feeds', () => {
     const { user } = render();
     await openTab(user, 'Feeds');
     const row = within(await rowOf('issues'));
-    expect(row.getByText('paused')).toBeInTheDocument();
+    expect(row.getByText('Paused')).toBeInTheDocument();
     await user.click(row.getByRole('button', { name: 'Resume' }));
     await waitFor(() =>
       expect(world.feedRequests).toContainEqual({

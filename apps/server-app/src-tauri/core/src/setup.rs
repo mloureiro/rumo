@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 
 use crate::cli::SetupCommand;
 use crate::credential_flow;
-use crate::credentials::{CredentialStore, SIGNUP_TOKEN};
+use crate::credentials::{CredentialStore, FIRST_PASSKEY_ADDED, SIGNUP_TOKEN};
 use crate::paths::AppPaths;
 use crate::settings::{self, Settings};
 use crate::spec::{self, ChildSpec};
@@ -34,6 +34,7 @@ pub struct SetupStatus {
     pub public_url: Option<String>,
     pub sign_in: SignIn,
     pub first_passkey_open: bool,
+    pub first_passkey_added: bool,
     pub worker_connected: bool,
     pub user_name: String,
     pub port: u16,
@@ -128,6 +129,19 @@ impl SetupPlace {
             .map_err(|error| error.to_string())
     }
 
+    pub fn first_passkey_added(&self) -> Result<bool, String> {
+        self.store
+            .get(&self.service, FIRST_PASSKEY_ADDED)
+            .map(|flag| flag.is_some_and(|flag| !flag.is_empty()))
+            .map_err(|error| error.to_string())
+    }
+
+    fn forget_first_passkey_added(&self) -> Result<(), String> {
+        self.store
+            .delete(&self.service, FIRST_PASSKEY_ADDED)
+            .map_err(|error| error.to_string())
+    }
+
     pub fn worker_connected(&self) -> Result<bool, String> {
         credential_flow::read_pair(self.store.as_ref(), &self.service, false)
             .map(|pair| pair.is_some())
@@ -144,6 +158,7 @@ impl SetupPlace {
                 SignIn::NoLogin
             },
             first_passkey_open: settings.remote() && self.signup_token()?.is_some(),
+            first_passkey_added: settings.remote() && self.first_passkey_added()?,
             worker_connected,
             user_name: settings.user_name,
             port: settings.port,
@@ -181,9 +196,14 @@ impl SetupPlace {
 
     pub fn remote_on(&self, address: &str) -> Result<Settings, String> {
         let origin = settings::public_url(address.trim()).map_err(|error| error.to_string())?;
-        self.edit(|document| {
-            document.insert("publicUrl".to_string(), Value::String(origin));
-        })
+        let previous = self.settings()?.public_url;
+        let settings = self.edit(|document| {
+            document.insert("publicUrl".to_string(), Value::String(origin.clone()));
+        })?;
+        if previous.as_deref() != Some(origin.as_str()) {
+            self.forget_first_passkey_added()?;
+        }
+        Ok(settings)
     }
 
     pub fn remote_off(&self) -> Result<Settings, String> {
@@ -192,6 +212,7 @@ impl SetupPlace {
             document.remove("remoteHosts");
         })?;
         self.first_passkey_close()?;
+        self.forget_first_passkey_added()?;
         Ok(settings)
     }
 
@@ -215,6 +236,13 @@ impl SetupPlace {
         self.store
             .delete(&self.service, SIGNUP_TOKEN)
             .map_err(|error| error.to_string())
+    }
+
+    pub fn first_passkey_done(&self) -> Result<(), String> {
+        self.store
+            .set(&self.service, FIRST_PASSKEY_ADDED, "1")
+            .map_err(|error| error.to_string())?;
+        self.first_passkey_close()
     }
 
     pub fn api_plan(
@@ -272,7 +300,7 @@ fn command_lines(place: &SetupPlace, command: &SetupCommand) -> Result<Vec<Strin
             ])
         }
         SetupCommand::FirstPasskeyDone => {
-            place.first_passkey_close()?;
+            place.first_passkey_done()?;
             Ok(vec!["The first-passkey step is closed.".to_string(), apply])
         }
     }

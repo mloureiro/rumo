@@ -34,7 +34,7 @@ describe('header and navigation', () => {
     const names = within(nav)
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(names).toEqual(['Board', 'Backlog', 'Closed', 'Schedules']);
+    expect(names).toEqual(['Board', 'Backlog', 'Closed', 'Automation']);
 
     const header = screen.getByRole('banner');
     const order = within(header)
@@ -47,7 +47,7 @@ describe('header and navigation', () => {
       'Board',
       'Backlog',
       'Closed',
-      'Schedules',
+      'Automation',
       'Settings',
       'Account',
       'New task',
@@ -71,9 +71,12 @@ describe('header and navigation', () => {
 
   it('[web-001] navigating from the header shows the page and marks its link current', async () => {
     const { user } = renderApp();
-    await user.click(await screen.findByRole('link', { name: 'Schedules' }));
-    expect(await screen.findByRole('heading', { name: 'Schedules' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Schedules' })).toHaveAttribute('aria-current', 'page');
+    await user.click(await screen.findByRole('link', { name: 'Automation' }));
+    expect(await screen.findByRole('heading', { name: 'Automation' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Automation' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it.each([375, 768])(
@@ -87,7 +90,7 @@ describe('header and navigation', () => {
         within(nav)
           .getAllByRole('link')
           .map((link) => link.textContent),
-      ).toEqual(['Board', 'Backlog', 'Closed', 'Schedules', 'Settings']);
+      ).toEqual(['Board', 'Backlog', 'Closed', 'Automation', 'Settings']);
       expect(screen.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
       expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute(
         'aria-current',
@@ -198,8 +201,8 @@ describe('locked and signed-out header', () => {
 describe('keyboard order', () => {
   it('[web-080] activating a header link puts the next Tab stop at the top of the page', async () => {
     const { user } = renderApp();
-    await user.click(await screen.findByRole('link', { name: 'Schedules' }));
-    await screen.findByRole('heading', { name: 'Schedules' });
+    await user.click(await screen.findByRole('link', { name: 'Automation' }));
+    await screen.findByRole('heading', { name: 'Automation' });
     await user.tab();
     expect(await screen.findByRole('link', { name: 'Rumo, board' })).toHaveFocus();
   });
