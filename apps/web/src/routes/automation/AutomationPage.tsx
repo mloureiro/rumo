@@ -94,7 +94,7 @@ export function AutomationPage(): ReactNode {
               dropdown: 'rumo-auto-menu',
               option: 'rumo-auto-menu-option',
             }}
-            comboboxProps={{ width: 280, position: 'bottom-end' }}
+            comboboxProps={{ width: 'max-content', position: 'bottom-end' }}
             rightSection={<CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />}
             rightSectionPointerEvents="none"
             value={machine ?? ALL_VALUE}
