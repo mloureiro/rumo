@@ -43,7 +43,7 @@ fn restored(body: &Value) -> Tabs {
 
 #[test]
 fn client_app_029_splits_moves_and_closes_panes_within_the_tab_limit() {
-    let mut tabs = opened(&["/backlog", "/schedules", "/closed"]);
+    let mut tabs = opened(&["/backlog", "/automation", "/closed"]);
     assert_eq!(tabs.selected(), 3);
 
     let effects = tabs.split_tab();
@@ -255,7 +255,7 @@ fn client_app_029_layout_round_trips_through_the_tab_file() {
     let mut tabs = opened(&[
         "/backlog",
         "/tasks/t-1?transcript=1",
-        "/schedules",
+        "/automation",
         "/closed",
         "/settings",
     ]);
@@ -295,7 +295,7 @@ fn client_app_029_restore_validates_ratios_and_drops_empty_panes() {
             "v": 1,
             "panes": [
                 {"tabs": ["/backlog"], "selected": 0},
-                {"tabs": ["/schedules", "/closed"], "selected": 2},
+                {"tabs": ["/automation", "/closed"], "selected": 2},
                 {"tabs": ["/settings"], "selected": 1},
             ],
             "split": split,
@@ -363,7 +363,7 @@ fn client_app_029_restore_validates_ratios_and_drops_empty_panes() {
 
 #[test]
 fn client_app_029_open_kind_opens_in_the_focused_pane_and_reuses_a_tab_in_any_pane() {
-    let mut tabs = opened(&["/backlog", "/schedules"]);
+    let mut tabs = opened(&["/backlog", "/automation"]);
     tabs.split_tab();
     tabs.focus_pane(0);
 
@@ -375,7 +375,7 @@ fn client_app_029_open_kind_opens_in_the_focused_pane_and_reuses_a_tab_in_any_pa
     assert_eq!(ids(&tabs, 0), vec![HOME, 1, 3]);
     assert_eq!(ids(&tabs, 1), vec![2]);
 
-    let effects = tabs.open_kind(OpenableKind::Schedules);
+    let effects = tabs.open_kind(OpenableKind::Automation);
     assert!(effects.contains(&Effect::Show(2)));
     assert_eq!(tabs.focused(), 1);
     assert_eq!(tabs.pane_count(), 2);
@@ -384,7 +384,7 @@ fn client_app_029_open_kind_opens_in_the_focused_pane_and_reuses_a_tab_in_any_pa
 
 #[test]
 fn client_app_029_new_task_focuses_the_first_pane_selects_the_board_and_asks_it_for_a_task() {
-    let mut tabs = opened(&["/backlog", "/schedules"]);
+    let mut tabs = opened(&["/backlog", "/automation"]);
     tabs.split_tab();
     assert_eq!(tabs.focused(), 1);
 

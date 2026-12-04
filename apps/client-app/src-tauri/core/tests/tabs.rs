@@ -73,7 +73,7 @@ fn client_app_018_leaving_home_opens_a_tab_or_selects_the_existing_one() {
     let mut tabs = Tabs::new();
     for (index, path) in [
         "/backlog",
-        "/schedules",
+        "/automation",
         "/closed",
         "/settings",
         "/tasks/t-1",
@@ -166,11 +166,11 @@ fn client_app_019_navigation_in_a_tab_is_in_place_and_board_closes_the_tab() {
 
     tabs.title(2, "Fix login · Rumo", None);
     assert_eq!(
-        tabs.route(2, "/schedules"),
+        tabs.route(2, "/automation"),
         vec![Effect::UpdateBar, Effect::WriteTabFile]
     );
-    assert_eq!(tabs.tabs()[2].path, "/schedules");
-    assert_eq!(tabs.tabs()[2].label, "Schedules");
+    assert_eq!(tabs.tabs()[2].path, "/automation");
+    assert_eq!(tabs.tabs()[2].label, "Automation");
     assert_eq!(tabs.tabs().len(), 3);
 
     assert_eq!(
@@ -298,7 +298,7 @@ fn client_app_023_label_strips_the_suffix_caps_at_200_and_falls_back_to_a_path_l
 
 #[test]
 fn client_app_025_shortcuts_close_select_and_cycle_one_tab_per_press() {
-    let mut tabs = opened(&["/backlog", "/schedules", "/closed"]);
+    let mut tabs = opened(&["/backlog", "/automation", "/closed"]);
     assert_eq!(tabs.selected(), 3);
 
     assert_eq!(
@@ -475,12 +475,12 @@ fn client_app_025_shortcuts_close_select_and_cycle_one_tab_per_press() {
 
 #[test]
 fn client_app_025_closing_a_tab_loads_an_unloaded_neighbour_only() {
-    let mut tabs = Tabs::restore(["/backlog", "/schedules", "/closed"], 0);
+    let mut tabs = Tabs::restore(["/backlog", "/automation", "/closed"], 0);
     assert_eq!(tabs.selected(), HOME);
     assert_eq!(
         tabs.select(2),
         vec![
-            create(2, "/schedules"),
+            create(2, "/automation"),
             Effect::Hide(HOME),
             Effect::Show(2),
             Effect::UpdateBar,
@@ -547,7 +547,7 @@ fn client_app_017_a_tab_moving_within_settings_keeps_its_identity() {
 fn client_app_017_the_view_names_the_kind_of_each_tab() {
     let tabs = opened(&[
         "/backlog",
-        "/schedules",
+        "/automation",
         "/closed",
         "/settings",
         "/tasks/t-1",
@@ -558,16 +558,27 @@ fn client_app_017_the_view_names_the_kind_of_each_tab() {
         vec![
             PageKind::Board,
             PageKind::Backlog,
-            PageKind::Schedules,
+            PageKind::Automation,
             PageKind::Closed,
             PageKind::Settings,
             PageKind::Task,
         ]
     );
     assert_eq!(
-        serde_json::to_value(PageKind::Schedules).unwrap(),
-        serde_json::json!("schedules")
+        serde_json::to_value(PageKind::Automation).unwrap(),
+        serde_json::json!("automation")
     );
+}
+
+#[test]
+fn client_app_053_a_saved_schedules_path_is_the_automation_tab() {
+    let mut tabs = opened(&["/schedules"]);
+    assert_eq!(tabs.tabs()[1].kind, PageKind::Automation);
+    assert_eq!(tabs.tabs()[1].label, "Automation");
+
+    tabs.route(1, "/automation");
+    assert_eq!(tabs.tabs().len(), 2);
+    assert_eq!(tabs.tabs()[1].kind, PageKind::Automation);
 }
 
 #[test]

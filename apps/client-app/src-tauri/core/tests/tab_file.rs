@@ -6,7 +6,7 @@ use rumo_client_core::log::{LogEvent, line};
 use rumo_client_core::orphans::tab_file_name;
 use rumo_client_core::ports::{FileStore, PortError};
 use rumo_client_core::tab_file::{self, VERSION};
-use rumo_client_core::tabs::{Effect, HOME, MAX_TABS, Tabs};
+use rumo_client_core::tabs::{Effect, HOME, MAX_TABS, PageKind, Tabs};
 use serde_json::{Value, json};
 
 struct Unreadable;
@@ -108,6 +108,7 @@ fn client_app_024_restores_order_and_selection_loading_only_the_selected_tab() {
         vec!["/backlog", "/closed", "/schedules"]
     );
     assert_eq!(filtered.selected(), 2);
+    assert_eq!(filtered.tabs()[3].kind, PageKind::Automation);
 
     stored(
         &files,

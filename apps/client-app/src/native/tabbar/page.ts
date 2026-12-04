@@ -6,7 +6,7 @@ export const NUDGE = 0.02;
 const PAGE_GLYPHS: Partial<Record<PageKind, string>> = {
   backlog: 'tray',
   closed: 'archive',
-  schedules: 'repeat',
+  automation: 'repeat',
   settings: 'gear-six',
 };
 const EDITABLE = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';

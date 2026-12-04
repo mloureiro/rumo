@@ -25,7 +25,7 @@ const TABS: PaneView = {
     tab(0, 'Board', 'board'),
     tab(1, 'Backlog', 'backlog'),
     tab(2, 'Fix the login redirect', 'task'),
-    tab(3, 'Schedules', 'schedules'),
+    tab(3, 'Automation', 'automation'),
   ],
 };
 
@@ -148,7 +148,7 @@ describe('tab bar keyboard', () => {
     const names = [...root.querySelectorAll('.tab-close')].map((button) =>
       button.getAttribute('aria-label'),
     );
-    expect(names).toEqual(['Close Backlog', 'Close Fix the login redirect', 'Close Schedules']);
+    expect(names).toEqual(['Close Backlog', 'Close Fix the login redirect', 'Close Automation']);
     expect(root.querySelector('[data-home] .tab-close')).toBeNull();
     expect(selectButton(2).getAttribute('title')).toBe('Fix the login redirect');
     expect(selectButton(0).getAttribute('aria-label')).toBe('Board');
@@ -308,12 +308,12 @@ describe('tab routing from the page', () => {
     window.history.replaceState(null, '', '/tasks/t-1');
     stop = installRouting({ target: window, label: 'tab-6ba7-3', report });
 
-    window.history.pushState(null, '', '/schedules');
+    window.history.pushState(null, '', '/automation');
     window.history.pushState(null, '', '/');
     window.dispatchEvent(new PopStateEvent('popstate'));
 
     expect(navigations()).toEqual([
-      ['tab_navigate', { path: '/schedules', intent: 'route' }],
+      ['tab_navigate', { path: '/automation', intent: 'route' }],
       ['tab_navigate', { path: '/', intent: 'route' }],
     ]);
   });
@@ -532,7 +532,7 @@ describe('tab bar marks and icons', () => {
       tab(0, 'Board', 'board'),
       tab(1, 'Backlog', 'backlog'),
       tab(2, 'Closed', 'closed'),
-      tab(3, 'Schedules', 'schedules'),
+      tab(3, 'Automation', 'automation'),
       tab(4, 'Settings', 'settings'),
       tab(5, 'Fix the login redirect', 'task', true),
       tab(6, 'Write the docs', 'task'),

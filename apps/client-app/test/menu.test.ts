@@ -86,7 +86,7 @@ describe('open menu page', () => {
   it('lists only the pages with no tab, then New task, and never Board', async () => {
     const { calls } = await mounted(view(['backlog', 'settings']));
     expect(menu()?.querySelector('.menu-head')?.textContent).toBe('Open in a new tab');
-    expect(labels()).toEqual(['Closed', 'Schedules', 'New task']);
+    expect(labels()).toEqual(['Closed', 'Automation', 'New task']);
     expect(menu()?.classList.contains('menu-full')).toBe(false);
     expect(menu()?.querySelector('.menu-reason')).toBeNull();
     expect(items().some((item) => item.getAttribute('aria-disabled') === 'true')).toBe(false);
@@ -103,11 +103,11 @@ describe('open menu page', () => {
       split: [0.5],
       full: false,
     });
-    expect(labels()).toEqual(['Schedules', 'New task']);
+    expect(labels()).toEqual(['Automation', 'New task']);
   });
 
   it('with every page open only New task is left', async () => {
-    await mounted(view(['backlog', 'closed', 'schedules', 'settings']));
+    await mounted(view(['backlog', 'closed', 'automation', 'settings']));
     expect(labels()).toEqual(['New task']);
     expect(menu()?.querySelector('.menu-sep')).toBeNull();
   });
@@ -117,8 +117,8 @@ describe('open menu page', () => {
     expect(menu()?.classList.contains('menu-full')).toBe(true);
     const reason = menu()?.querySelector('.menu-reason');
     expect(reason?.textContent).toBe('20 tabs open: close one first');
-    const [closed, schedules, settings, newTask] = items();
-    for (const page of [closed, schedules, settings]) {
+    const [closed, automation, settings, newTask] = items();
+    for (const page of [closed, automation, settings]) {
       expect(page?.getAttribute('aria-disabled')).toBe('true');
       expect(page?.getAttribute('aria-describedby')).toBe(reason?.id);
     }
@@ -135,7 +135,7 @@ describe('open menu page', () => {
     const page = await mounted(view(['backlog']));
     items()[1]?.click();
     await settle();
-    expect(page.calls.slice(1)).toEqual(['open schedules', 'close choice']);
+    expect(page.calls.slice(1)).toEqual(['open automation', 'close choice']);
 
     root.replaceChildren();
     const task = await mounted(view(['backlog']));
