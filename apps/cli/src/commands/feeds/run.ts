@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { getTaskRoute, setClosedRoute, setFeedsRoute } from '@rumo/contract';
+import { SEALED_LIMITS, getTaskRoute, setClosedRoute, setFeedsRoute } from '@rumo/contract';
 import { bindings, blindIndex, seal } from '@rumo/sealing';
 
 import { CliError } from '../../errors.js';
@@ -16,7 +16,19 @@ import type { Session } from '../../transport/session.js';
 import { feedIdOf } from '../../feeds/ids.js';
 import { parseFeed, type FeedConfig } from '../../feeds/definition.js';
 import { parseItems } from '../../feeds/items.js';
-import { readFeedState, writeFeedState, type FeedCounts, type FeedRun } from '../../feeds/store.js';
+import {
+  LAST_ERROR_MAX,
+  MAX_RUN_TASKS,
+  cutText,
+  nextFeedState,
+  withoutTasks,
+  readFeedState,
+  writeFeedState,
+  type FeedCounts,
+  type FeedOutcome,
+  type FeedRun,
+  type FeedTaskRef,
+} from '../../feeds/store.js';
 
 const PROGRAM_TIMEOUT_MS = 120_000;
 const PROGRAM_MAX_BYTES = 1024 * 1024;
@@ -70,6 +82,11 @@ export async function runFeed(ctx: Context, s: Session, feed: FeedConfig): Promi
   const state = readFeedState(ctx.dirs, feed.name);
   const counts = { listed: 0, created: 0, requeued: 0, rescheduled: 0, closed: 0, failed: 0 };
   let error: string | null = null;
+  const startedAt = new Date().toISOString();
+  const tasks: FeedTaskRef[] = [];
+  const touched = (id: string, outcome: FeedOutcome): void => {
+    if (tasks.length < MAX_RUN_TASKS) tasks.push({ id, outcome });
+  };
   const items: Record<string, string> = { ...state.items };
   const placed: Context = { ...ctx, rt: { ...ctx.rt, cwd: () => feed.dir } };
   try {
@@ -95,6 +112,7 @@ export async function runFeed(ctx: Context, s: Session, feed: FeedConfig): Promi
         if (outcome.result === 'created') counts.created += 1;
         if (outcome.result === 'requeued') counts.requeued += 1;
         if (outcome.result === 'rescheduled') counts.rescheduled += 1;
+        if (outcome.result !== 'exists') touched(outcome.task.id, outcome.result);
       } catch {
         counts.failed += 1;
       }
@@ -107,6 +125,7 @@ export async function runFeed(ctx: Context, s: Session, feed: FeedConfig): Promi
         if (task.status === 'todo' && task.next === 'fresh' && !task.closed) {
           await asOwner(s, id, () => s.command(setClosedRoute, { id, closed: true }));
           counts.closed += 1;
+          touched(id, 'closed');
         }
         delete items[key];
       } catch {
@@ -117,20 +136,55 @@ export async function runFeed(ctx: Context, s: Session, feed: FeedConfig): Promi
     error = caught instanceof Error ? caught.message : String(caught);
   }
   const run: FeedRun = {
+    startedAt,
     at: new Date().toISOString(),
     ok: error === null && counts.failed === 0,
-    error,
+    error: error === null ? null : cutText(error, LAST_ERROR_MAX),
     counts: counts as FeedCounts,
+    tasks,
   };
-  if (!ctx.dryRun) writeFeedState(ctx.dirs, feed.name, { paused: state.paused, last: run, items });
+  if (!ctx.dryRun) writeFeedState(ctx.dirs, feed.name, nextFeedState(state, run, items));
   return run;
+}
+
+interface FeedEntry {
+  last: FeedRun | null;
+  history: readonly FeedRun[];
+}
+
+const sizeOf = (text: string): number => new TextEncoder().encode(text).length;
+
+export function fitFeedsDocument<T extends FeedEntry>(
+  entries: readonly T[],
+  limit: number,
+): string {
+  const kept = entries.map((entry) => ({ ...entry, history: [...entry.history] }));
+  const text = (): string => JSON.stringify({ feeds: kept });
+  let document = text();
+  while (sizeOf(document) > limit) {
+    const longest = kept.reduce((best, entry) =>
+      entry.history.length > best.history.length ? entry : best,
+    );
+    if (longest.history.length > 0) {
+      longest.history.pop();
+    } else {
+      const heaviest = kept.reduce((best, entry) =>
+        (entry.last?.tasks?.length ?? 0) > (best.last?.tasks?.length ?? 0) ? entry : best,
+      );
+      if (heaviest.last?.tasks === undefined || heaviest.last.tasks.length === 0) break;
+
+      heaviest.last = withoutTasks(heaviest.last);
+    }
+    document = text();
+  }
+  return document;
 }
 
 export async function publishFeeds(ctx: Context, s: Session): Promise<void> {
   if (s.dryRun || !s.supports('feeds')) return;
   const { feeds } = feedsOf(ctx);
-  const document = JSON.stringify({
-    feeds: feeds.map((feed) => {
+  const document = fitFeedsDocument(
+    feeds.map((feed) => {
       const state = readFeedState(ctx.dirs, feed.name);
       return {
         id: feedIdOf(feed.name),
@@ -141,9 +195,11 @@ export async function publishFeeds(ctx: Context, s: Session): Promise<void> {
         everyMs: feed.everyMs,
         paused: state.paused,
         last: state.last,
+        history: state.history,
       };
     }),
-  });
+    SEALED_LIMITS['machine.feeds'],
+  );
   const index = await blindIndex(s.keys, `feeds:${s.machine}:${document}`);
   if (index === s.info.feedsIndex) return;
   await s.command(setFeedsRoute, {
