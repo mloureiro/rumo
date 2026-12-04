@@ -188,6 +188,7 @@ function focusTarget(key, rowId) {
   if (same) return same;
   const rowNode = document.querySelector(`.step[data-row="${rowId}"]`);
   return (
+    rowNode?.querySelector('.detail button[data-copy]:not(:disabled)') ??
     rowNode?.querySelector(
       '.act button:not(.danger):not(:disabled), .row-actions button:not(.danger):not(:disabled)',
     ) ??

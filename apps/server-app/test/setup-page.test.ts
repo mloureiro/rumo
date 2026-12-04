@@ -151,7 +151,8 @@ describe('[server-app-093] Set up page focus', () => {
     key('passkey-create')?.focus();
     key('passkey-create')?.click();
     await settle();
-    expect(document.activeElement).toBe(key('passkey-new'));
+    expect(document.activeElement).toBe(key('copy-name'));
+    expect(document.activeElement).not.toBe(key('passkey-new'));
 
     key('passkey-done')?.focus();
     key('passkey-done')?.click();
