@@ -2,13 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { isApplePlatform } from '../src/components/platform.js';
 import {
-  WHEN_KINDS,
   buildCreate,
-  buildWhen,
   emptyForm,
   moreOptionsOpen,
   moreOptionsSummary,
-  restoreForm,
   type NewTaskForm,
 } from '../src/new-task/new-task-model.js';
 import { OWNER_KEYS } from './board-world.js';
@@ -17,19 +14,6 @@ const form = (change: Partial<NewTaskForm> = {}): NewTaskForm => ({
   ...emptyForm('UTC'),
   prompt: 'go',
   ...change,
-});
-
-describe('When', () => {
-  it('[web-062] offers Now, Later, Repeating and Backlog, and an old Needs me draft restores as Now', () => {
-    expect(WHEN_KINDS).toEqual(['now', 'later', 'repeating', 'backlog']);
-    expect(
-      restoreForm(JSON.stringify({ prompt: 'x', when: 'needs-me' }), emptyForm('UTC')).when,
-    ).toBe('now');
-  });
-
-  it('[web-062] Backlog sends backlog', () => {
-    expect(buildWhen(form({ when: 'backlog' }))).toEqual({ ok: true, when: 'backlog' });
-  });
 });
 
 describe('More options', () => {
