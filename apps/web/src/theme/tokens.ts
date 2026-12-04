@@ -115,6 +115,7 @@ export const tokens = {
     'touch-target': 44,
     'header-h': 52,
     'board-rail': 40,
+    'task-details-w': 360,
     'focus-ring-width': 2,
     'focus-ring-offset': 2,
   },
