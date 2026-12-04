@@ -459,6 +459,7 @@ export async function renderOutputs(
 
 const PHOSPHOR_WEIGHTS = [
   { weight: 'regular', font: 'Phosphor.woff2' },
+  { weight: 'bold', font: 'Phosphor-Bold.woff2' },
   { weight: 'fill', font: 'Phosphor-Fill.woff2' },
 ] as const;
 
