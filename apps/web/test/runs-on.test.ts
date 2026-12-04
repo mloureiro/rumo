@@ -60,7 +60,11 @@ let changes: RunsOnValue[];
 
 const MAC_MINI_RUMO: RunsOnValue = { machine: 'mac-mini', directoryId: DIRECTORY_REPO };
 
-const mount = (initial: RunsOnValue = null, projectLabel = 'Work') => {
+const mount = (
+  initial: RunsOnValue = null,
+  projectLabel = 'Work',
+  keepUnlisted?: { readonly path: string | null },
+) => {
   const Host = (): ReactNode => {
     const [value, setValue] = useState<RunsOnValue>(initial);
     return createElement(
@@ -70,6 +74,7 @@ const mount = (initial: RunsOnValue = null, projectLabel = 'Work') => {
         value,
         projectId: PROJECT_WORK,
         projectLabel,
+        keepUnlisted,
         onChange: (next: RunsOnValue) => {
           changes.push(next);
           setValue(next);
@@ -307,6 +312,27 @@ describe('Runs on', () => {
 
     await waitFor(() => expect(changes).toEqual([null]));
     expect(held()).toBe('null');
+  });
+
+  it('[web-111] with keepUnlisted an unlisted place is never cleared and shows the machine with the given path', async () => {
+    mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', { path: '~/elsewhere' });
+
+    const trigger = await screen.findByRole('combobox', {
+      name: 'Runs on: mac-mini ~/elsewhere',
+    });
+    await waitFor(() => expect(trigger).toBeEnabled());
+    expect(changes).toEqual([]);
+    expect(held()).toContain(LAPTOP_CODE);
+    expect(describedBy(trigger)).toContain('Only mac-mini runs it, in ~/elsewhere.');
+  });
+
+  it('[web-111] with keepUnlisted and no known path the pill says the directory is outside the project', async () => {
+    mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', { path: null });
+
+    await screen.findByRole('combobox', {
+      name: 'Runs on: mac-mini a directory outside Work',
+    });
+    expect(changes).toEqual([]);
   });
 
   it('[web-111] a stored place that is listed stays', async () => {

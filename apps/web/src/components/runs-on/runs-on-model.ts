@@ -106,10 +106,22 @@ export function consequenceOf(
   state: RunsOnState,
   value: RunsOnValue,
   groups: readonly RunsOnGroup[],
+  unlistedPath?: string,
 ): Consequence {
   if (state === 'no-machine') return { kind: 'no-machine' };
   if (state === 'machines-failed') return { kind: 'machines-failed' };
   const found = directoryOf(groups, value);
+  if (found === null && value !== null && unlistedPath !== undefined) {
+    const group = groups.find((candidate) => candidate.machine === value.machine);
+    return group?.online === false
+      ? {
+          kind: 'pinned-offline',
+          machine: value.machine,
+          path: unlistedPath,
+          lastSeenAt: group.lastSeenAt,
+        }
+      : { kind: 'pinned', machine: value.machine, path: unlistedPath };
+  }
   if (found === null) return { kind: 'any' };
   const { group, directory } = found;
   return group.online === false
