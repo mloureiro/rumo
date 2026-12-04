@@ -29,7 +29,7 @@ button.rumo-runs-on-pill {
 }
 
 .rumo-runs-on[data-phone] .rumo-runs-on-pill {
-  height: var(--rumo-pill-h-coarse);
+  height: 44px;
 }
 
 button.rumo-runs-on-pill:hover:not(:disabled),
@@ -60,15 +60,19 @@ button.rumo-runs-on-pill:disabled {
 }
 
 .rumo-runs-on-machine {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
+  max-width: 100%;
 }
 
 .rumo-runs-on-sep {
   flex: none;
   color: var(--rumo-text-muted);
   font-weight: 400;
+}
+
+.rumo-runs-on-pill .rumo-runs-on-path {
+  direction: rtl;
+  text-align: left;
 }
 
 .rumo-runs-on-path {
@@ -157,7 +161,7 @@ button.rumo-runs-on-pill:disabled {
 }
 
 .rumo-runs-on-option[aria-selected='true'] {
-  background: var(--rumo-accent-subtle);
+  background: var(--rumo-accent-subtle-raised);
 }
 
 .rumo-runs-on-option > svg:first-child {

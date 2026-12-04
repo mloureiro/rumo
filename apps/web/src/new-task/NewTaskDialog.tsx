@@ -3,6 +3,7 @@ import { Button, Modal, Textarea, TextInput } from '@mantine/core';
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
@@ -113,6 +114,11 @@ function Fields(props: {
   const projectLabel =
     options.projects.find((project) => project.id === projectId)?.label ?? 'This project';
   const runsOn = useRunsOnData(projectId);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    promptRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const candidate: RunsOnValue =
     form.directoryId === null
@@ -198,6 +204,7 @@ function Fields(props: {
     >
       <div className="rumo-new-task-fields">
         <Textarea
+          ref={promptRef}
           label="Prompt"
           autosize
           minRows={phone ? 3 : 4}
@@ -315,7 +322,7 @@ export function NewTaskDialog(props: {
       title="New task"
       centered={!phone}
       fullScreen={phone}
-      {...(phone ? {} : { size: 600 })}
+      {...(phone ? {} : { size: 600, yOffset: 'calc(52px + var(--rumo-space-4))' })}
       classNames={{
         content: 'rumo-new-task-modal',
         header: 'rumo-new-task-header',
@@ -332,9 +339,6 @@ export function NewTaskDialog(props: {
           }
         : {})}
       portalProps={dialogPortal()}
-      onEnterTransitionEnd={() =>
-        dialogPortal().target?.querySelector<HTMLElement>('[role="dialog"]')?.focus()
-      }
       withOverlay={false}
       trapFocus={false}
       lockScroll={false}

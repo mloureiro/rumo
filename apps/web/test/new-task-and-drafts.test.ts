@@ -223,6 +223,16 @@ describe('new task form', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('[web-061] the Prompt has focus when the dialog opens, so typing right away lands in it', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+
+    await waitFor(() => expect(promptOf(dialog)).toHaveFocus());
+    await user.keyboard('Write now');
+
+    expect(promptOf(dialog)).toHaveValue('Write now');
+  });
+
   it('[web-061] a blank title is taken from the first line of the prompt and Create waits for a prompt', async () => {
     const { user } = render();
     const dialog = await openForm(user);

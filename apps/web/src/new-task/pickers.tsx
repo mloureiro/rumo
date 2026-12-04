@@ -1,6 +1,7 @@
 import { Select, TextInput } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { Warning } from '../components/icons.js';
 import type { Lane } from '../routes/task/catalog-model.js';
 import { agentOptions, laneOptions, type ChoiceOption } from './new-task-model.js';
 
@@ -12,6 +13,15 @@ interface ChoiceProps {
   readonly onChange: (value: string) => void;
 }
 
+function problem(error: string | undefined): ReactNode {
+  return error === undefined ? undefined : (
+    <span className="rumo-new-task-error">
+      <Warning size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+      {error}
+    </span>
+  );
+}
+
 function Choice(props: ChoiceProps): ReactNode {
   const { label, options, value, error, onChange } = props;
   if (options === null) {
@@ -19,7 +29,7 @@ function Choice(props: ChoiceProps): ReactNode {
       <TextInput
         label={label}
         value={value}
-        error={error}
+        error={problem(error)}
         onChange={(event) => onChange(event.currentTarget.value)}
       />
     );
@@ -29,7 +39,7 @@ function Choice(props: ChoiceProps): ReactNode {
       label={label}
       data={options.map((option) => ({ value: option.value, label: option.label }))}
       value={value}
-      error={error}
+      error={problem(error)}
       allowDeselect={false}
       onChange={(next) => onChange(next ?? '')}
     />

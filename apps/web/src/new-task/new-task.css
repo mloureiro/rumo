@@ -1,7 +1,7 @@
 .rumo-new-task-modal.rumo-new-task-modal {
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 48px);
+  max-height: calc(100dvh - 2 * var(--modal-y-offset));
   overflow: hidden;
   background: var(--rumo-surface-raised);
 }
@@ -447,4 +447,15 @@
   display: flex;
   align-items: center;
   min-height: 36px;
+}
+
+.rumo-new-task-error {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.rumo-new-task-error > svg {
+  flex: none;
+  margin-top: 2px;
 }

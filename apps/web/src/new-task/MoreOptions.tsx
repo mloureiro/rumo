@@ -116,7 +116,7 @@ export function MoreOptions(props: {
             </legend>
             <TagsInput
               label="Labels"
-              placeholder="Add a label, Enter to keep it"
+              placeholder={labels.length === 0 ? 'Add a label, Enter to keep it' : undefined}
               value={labels}
               onChange={(next) => onChange({ labels: next.join(', ') })}
             />

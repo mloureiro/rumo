@@ -162,7 +162,9 @@ export function RunsOn(props: {
         <span className="rumo-runs-on-sep" aria-hidden="true">
           ·
         </span>
-        <span className="rumo-runs-on-path">{found.directory.path}</span>
+        <span className="rumo-runs-on-path">
+          <bdi dir="ltr">{found.directory.path}</bdi>
+        </span>
       </>
     );
 
