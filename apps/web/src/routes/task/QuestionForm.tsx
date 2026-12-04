@@ -1,19 +1,10 @@
-import {
-  Alert,
-  Badge,
-  Box,
-  Button,
-  Checkbox,
-  Group,
-  Kbd,
-  Radio,
-  Stack,
-  Text,
-  Textarea,
-} from '@mantine/core';
+import { Box, Button, Checkbox, Kbd, Radio, Stack, Text, Textarea } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { PaperPlaneRight, Plus, X } from '../../components/icons.js';
+import { usePhone } from '../../components/index.js';
 import { useDraftStore } from '../../drafts/index.js';
+import { BoardAlert } from '../board/index.js';
 import {
   isAnswered,
   restoreAnswerDraft,
@@ -25,6 +16,9 @@ import {
   type Choice,
   type Question,
 } from './question-model.js';
+import { SendHint, isSubmitKey } from './submit-key.js';
+
+const ICON = 'var(--rumo-icon-md)';
 
 const NUMBER_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
@@ -58,22 +52,27 @@ function Changed(props: {
 }): ReactNode {
   return (
     <Stack>
-      <Alert color="red" title="The question changed">
-        <Text size="sm">
-          The server now serves other questions under the one you were answering. An agent&apos;s
-          question is never edited, so the server may be misleading you. Your picks were dropped and
-          nothing was sent. Read the changed questions carefully before you answer, or leave the
-          task alone.
-        </Text>
-      </Alert>
-      <Group justify="flex-end">
-        <Button variant="default" onClick={props.onDismiss} disabled={props.busy}>
-          Dismiss
-        </Button>
-        <Button variant="default" onClick={props.onShow}>
-          Show the changed questions
-        </Button>
-      </Group>
+      <BoardAlert title="The question changed">
+        The server now serves other questions under the one you were answering. An agent&apos;s
+        question is never edited, so the server may be misleading you. Your picks were dropped and
+        nothing was sent. Read the changed questions carefully before you answer, or leave the task
+        alone.
+      </BoardAlert>
+      <div className="rumo-task-actions">
+        <div className="rumo-task-actions-end">
+          <Button
+            variant="default"
+            leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
+            onClick={props.onDismiss}
+            disabled={props.busy}
+          >
+            Dismiss
+          </Button>
+          <Button variant="default" onClick={props.onShow}>
+            Show the changed questions
+          </Button>
+        </div>
+      </div>
     </Stack>
   );
 }
@@ -87,10 +86,17 @@ function Fields(props: QuestionFormProps): ReactNode {
   const [choices, setChoices] = useState<readonly Choice[]>(restored.choices);
   const [note, setNote] = useState(props.handover === '' ? (restored.note ?? '') : props.handover);
   const [active, setActive] = useState(0);
+  const phone = usePhone();
+  const [noteOpen, setNoteOpen] = useState(false);
+  const noteShown = noteOpen || note !== '';
   const noteField = useRef<HTMLTextAreaElement>(null);
   const ready = choices.every(
     (choice, index) => questions[index]?.multiSelect === true || isAnswered(choice),
   );
+
+  useEffect(() => {
+    if (noteOpen) noteField.current?.focus();
+  }, [noteOpen]);
 
   useEffect(() => {
     if (props.focusNote) {
@@ -127,7 +133,7 @@ function Fields(props: QuestionFormProps): ReactNode {
     const onKey = (event: KeyboardEvent): void => {
       if (overlayOpen() || event.defaultPrevented) return;
       const { pick: choose, submit: send, active: at } = latest.current;
-      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      if (isSubmitKey(event)) {
         event.preventDefault();
         send();
         return;
@@ -147,6 +153,7 @@ function Fields(props: QuestionFormProps): ReactNode {
   return (
     <Stack
       component="form"
+      className="rumo-task-question"
       aria-label="Question"
       gap="sm"
       onSubmit={(event) => {
@@ -176,9 +183,7 @@ function Fields(props: QuestionFormProps): ReactNode {
             </Text>
             <Stack gap={6}>
               {question.header === '' ? null : (
-                <Badge variant="light" tt="none" w="fit-content">
-                  {question.header}
-                </Badge>
+                <span className="rumo-task-question-tag">{question.header}</span>
               )}
               {question.options.map((option, at) => (
                 <Control
@@ -195,9 +200,7 @@ function Fields(props: QuestionFormProps): ReactNode {
                     <>
                       {option.label}
                       {option.recommended ? (
-                        <Badge size="xs" color="teal" variant="light" ml={6}>
-                          Recommended
-                        </Badge>
+                        <span className="rumo-task-recommended">Recommended</span>
                       ) : null}
                       {active === index && at < NUMBER_KEYS.length ? (
                         <Kbd size="xs" ml={6}>
@@ -233,29 +236,59 @@ function Fields(props: QuestionFormProps): ReactNode {
           </Box>
         );
       })}
-      <Textarea
-        ref={noteField}
-        aria-label="Note"
-        autosize
-        minRows={2}
-        maxRows={8}
-        placeholder="Anything else the agent should know (optional)"
-        value={note}
-        onChange={(event) => setNote(event.currentTarget.value)}
-      />
-      <Group justify="space-between" wrap="wrap">
-        <Text size="xs" c="dimmed">
-          Number keys pick an option. <Kbd size="xs">Ctrl</Kbd>+<Kbd size="xs">Enter</Kbd> sends.
-        </Text>
-        <Group gap="xs">
-          <Button type="button" variant="default" onClick={props.onDismiss} disabled={busy}>
+      {noteShown ? (
+        <Textarea
+          ref={noteField}
+          aria-label="Note"
+          autosize
+          minRows={2}
+          maxRows={8}
+          placeholder="Anything else the agent should know (optional)"
+          value={note}
+          onChange={(event) => setNote(event.currentTarget.value)}
+        />
+      ) : null}
+      <div className="rumo-task-actions" data-stack="">
+        <div className="rumo-task-actions-start">
+          <button
+            type="button"
+            className="rumo-task-text-action"
+            aria-expanded={noteShown}
+            onClick={() => {
+              if (note === '') setNoteOpen(!noteOpen);
+            }}
+          >
+            <Plus size={ICON} weight="bold" aria-hidden="true" />
+            Add a note for the agent
+          </button>
+          {phone ? null : (
+            <>
+              <span className="rumo-task-hint">Number keys pick an option.</span>
+              <SendHint />
+            </>
+          )}
+        </div>
+        <div className="rumo-task-actions-end">
+          <Button
+            type="button"
+            variant="default"
+            leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
+            onClick={props.onDismiss}
+            disabled={busy}
+          >
             Dismiss
           </Button>
-          <Button type="submit" disabled={!ready || busy}>
+          <Button
+            type="submit"
+            variant="filled"
+            className="rumo-task-primary"
+            leftSection={<PaperPlaneRight size={ICON} weight="bold" aria-hidden="true" />}
+            disabled={!ready || busy}
+          >
             Submit answer
           </Button>
-        </Group>
-      </Group>
+        </div>
+      </div>
     </Stack>
   );
 }

@@ -43,10 +43,9 @@ export function PinnedPanel(props: {
       component="section"
       aria-label={props.label}
       withBorder
-      shadow="md"
       p="sm"
-      radius="md"
       data-pinned-panel
+      className="rumo-task-panel"
       style={{
         position: 'sticky',
         bottom,
@@ -57,7 +56,6 @@ export function PinnedPanel(props: {
         maxHeight: height === null ? '50dvh' : `${Math.floor(height / 2)}px`,
         overflowY: 'auto',
         overscrollBehavior: 'contain',
-        background: 'var(--mantine-color-body)',
       }}
     >
       {props.children}

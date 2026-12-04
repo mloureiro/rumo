@@ -26,14 +26,88 @@ export type PolishState =
 
 const APPLIES_IN: readonly string[] = ['backlog', 'needs-me'];
 
-export const isProposal = (task: UiTask): boolean => task.createdBy === 'agent';
+export type PanelTask = Pick<UiTask, 'closed' | 'createdBy' | 'status'>;
 
-export function panelKind(task: UiTask): PanelKind {
+export const isProposal = (task: PanelTask): boolean => task.createdBy === 'agent';
+
+export function panelKind(task: PanelTask): PanelKind {
   if (task.closed) return 'closed';
   if (task.status === 'running') return 'running';
   if (task.status === 'backlog') return 'backlog';
   if (task.status === 'todo') return 'todo';
   return 'reply';
+}
+
+export type PanelActionId =
+  | 'comment'
+  | 'stop'
+  | 'stopAndSend'
+  | 'send'
+  | 'sendAndContinue'
+  | 'markDone'
+  | 'rerun'
+  | 'moveToBacklog'
+  | 'close'
+  | 'moveToTodo'
+  | 'runNow'
+  | 'wakeNow'
+  | 'start'
+  | 'discard'
+  | 'reopen';
+
+export interface PanelLayout {
+  readonly start: readonly PanelActionId[];
+  readonly more: readonly PanelActionId[];
+  readonly hint: boolean;
+  readonly end: readonly PanelActionId[];
+}
+
+export interface PanelLayoutInput {
+  readonly task: PanelTask;
+  readonly stoppable: boolean;
+  readonly delayed: boolean;
+  readonly phone: boolean;
+}
+
+export function panelLayout(input: PanelLayoutInput): PanelLayout {
+  const { task, stoppable, delayed, phone } = input;
+  const kind = panelKind(task);
+  if (kind === 'closed') return { start: [], more: [], hint: false, end: ['reopen'] };
+  if (isProposal(task)) {
+    return { start: ['discard'], more: [], hint: false, end: ['comment', 'start'] };
+  }
+  if (kind === 'running') {
+    return phone
+      ? { start: [], more: ['comment', 'stop'], hint: false, end: ['stopAndSend', 'send'] }
+      : { start: [], more: [], hint: true, end: ['comment', 'stop', 'stopAndSend', 'send'] };
+  }
+  if (kind === 'backlog') {
+    return { start: [], more: [], hint: false, end: ['comment', 'moveToTodo'] };
+  }
+  if (kind === 'todo') {
+    return {
+      start: [],
+      more: stoppable ? ['stop'] : [],
+      hint: false,
+      end: delayed ? ['comment', 'runNow'] : ['comment'],
+    };
+  }
+  if (task.status === 'waiting') {
+    return phone
+      ? { start: [], more: ['comment', 'stop'], hint: false, end: ['sendAndContinue', 'wakeNow'] }
+      : {
+          start: [],
+          more: ['stop'],
+          hint: false,
+          end: ['comment', 'sendAndContinue', 'wakeNow'],
+        };
+  }
+  return {
+    start: [],
+    more: [...(phone ? (['comment'] as const) : []), 'rerun', 'moveToBacklog', 'close'],
+    hint: !phone,
+    end: [...(phone ? [] : (['comment'] as const)), 'markDone', 'sendAndContinue'],
+  };
 }
 
 export function canEditPrompt(view: TaskView): boolean {

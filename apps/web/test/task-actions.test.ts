@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { renderApp } from './render.js';
+import { media } from './setup.js';
 import { chooseTaskMenuItem, taskMenuItems } from './task-menu.js';
 import { DIRECTORY_REPO, SESSION, TaskWorld } from './task-world.js';
 
@@ -36,6 +37,20 @@ const openTask = (id = ID) => {
 const panel = () => screen.findByRole('region', { name: 'Task actions' });
 const replyBox = async () => within(await panel()).findByRole('textbox', { name: 'Reply' });
 const panelButton = async (name: string) => within(await panel()).findByRole('button', { name });
+const panelButtonNames = async () =>
+  within(await panel())
+    .getAllByRole('button')
+    .map((button) => button.getAttribute('aria-label') ?? button.textContent ?? '');
+const openMore = async (user: ReturnType<typeof renderApp>['user']) =>
+  user.click(await panelButton('More'));
+const moreItemNames = async () =>
+  (await screen.findAllByRole('menuitem')).map((item) => item.textContent ?? '');
+const chooseMoreItem = async (user: ReturnType<typeof renderApp>['user'], name: string) => {
+  await openMore(user);
+  await user.click(await screen.findByRole('menuitem', { name }));
+};
+const stubPlatform = (platform: string) =>
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
 
 const noteText = async (
   taskId: string,
@@ -92,6 +107,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(window, 'visualViewport');
@@ -505,18 +521,13 @@ describe('actions in Needs me and Done', () => {
   for (const status of ['needs-me', 'done'] as const) {
     it(`[web-051] ${status} offers every action`, async () => {
       await world.seed({ id: ID, title: 'Finished', status });
-      openTask();
+      const { user } = openTask();
 
-      for (const name of [
-        'Send & continue',
-        'Mark done',
-        'Re-run fresh',
-        'Comment',
-        'Move to Backlog',
-        'Close',
-      ]) {
+      for (const name of ['Send & continue', 'Mark done', 'Comment']) {
         expect(await panelButton(name)).toBeVisible();
       }
+      await openMore(user);
+      expect(await moreItemNames()).toEqual(['Re-run fresh', 'Move to Backlog', 'Close']);
       expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
       if (status === 'done') expect(await panelButton('Mark done')).toBeDisabled();
     });
@@ -550,7 +561,7 @@ describe('actions in Needs me and Done', () => {
   it('[web-051] Re-run fresh asks the server to start over', async () => {
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
-    await user.click(await panelButton('Re-run fresh'));
+    await chooseMoreItem(user, 'Re-run fresh');
 
     await waitFor(() => expect(world.commandsTo(rerunClientTaskRoute)).toEqual([{ id: ID }]));
   });
@@ -558,7 +569,7 @@ describe('actions in Needs me and Done', () => {
   it('[web-051] Move to Backlog moves the task', async () => {
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
-    await user.click(await panelButton('Move to Backlog'));
+    await chooseMoreItem(user, 'Move to Backlog');
 
     await waitFor(() => expect(world.moves).toEqual([{ id: ID, status: 'backlog' }]));
   });
@@ -566,7 +577,7 @@ describe('actions in Needs me and Done', () => {
   it('[web-051] Close closes the task', async () => {
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
-    await user.click(await panelButton('Close'));
+    await chooseMoreItem(user, 'Close');
 
     await waitFor(() =>
       expect(world.commandsTo(setClosedClientTaskRoute)).toEqual([{ id: ID, closed: true }]),
@@ -643,7 +654,7 @@ describe('actions per status', () => {
   it('[web-053] a Todo task that resumes can be stopped', async () => {
     await world.seed({ id: ID, title: 'Queued', status: 'todo', overrides: { next: 'resume' } });
     const { user } = openTask();
-    await user.click(await panelButton('Stop'));
+    await chooseMoreItem(user, 'Stop');
 
     await waitFor(() => expect(world.commandsTo(stopClientTaskRoute)).toEqual([{ id: ID }]));
   });
@@ -656,8 +667,10 @@ describe('actions per status', () => {
       overrides: { wakeAt: isoAt(minutes(30)) },
     });
     const { user } = openTask();
-    expect(await panelButton('Stop')).toBeVisible();
     expect(await panelButton('Send & continue')).toBeVisible();
+    await openMore(user);
+    expect(await moreItemNames()).toEqual(['Stop']);
+    await user.keyboard('{Escape}');
     await user.click(await panelButton('Wake now'));
 
     await waitFor(() => expect(world.commandsTo(wakeNowClientTaskRoute)).toEqual([{ id: ID }]));
@@ -724,6 +737,200 @@ describe('actions per status', () => {
     await waitFor(() =>
       expect(world.commandsTo(setClosedClientTaskRoute)).toEqual([{ id: ID, closed: false }]),
     );
+  });
+});
+
+describe('action panel groups', () => {
+  const filledNames = async () =>
+    within(await panel())
+      .getAllByRole('button')
+      .filter((button) => button.getAttribute('data-variant') === 'filled')
+      .map((button) => button.textContent);
+
+  it('[web-114] the reply row reads More, Comment, Mark done, Send & continue with only the last filled, disabled or not', async () => {
+    await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
+    openTask();
+
+    expect(await panelButtonNames()).toEqual(['More', 'Comment', 'Mark done', 'Send & continue']);
+    expect(await filledNames()).toEqual(['Send & continue']);
+    expect(await panelButton('Send & continue')).toBeDisabled();
+  });
+
+  it('[web-114] More holds Close last, after the other items', async () => {
+    await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
+    const { user } = openTask();
+    await openMore(user);
+
+    expect((await moreItemNames()).at(-1)).toBe('Close');
+  });
+
+  it('[web-114] a running task reads Comment, Stop, Stop & send, Send with Send filled', async () => {
+    await world.seed({ id: ID, title: 'Busy', status: 'running' });
+    openTask();
+
+    expect(await panelButtonNames()).toEqual(['Comment', 'Stop', 'Stop & send', 'Send']);
+    expect(await filledNames()).toEqual(['Send']);
+  });
+
+  it('[web-114] a phone keeps Comment as the first item of More and shows no hint', async () => {
+    media.phone = true;
+    await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
+    const { user } = openTask();
+
+    expect(await panelButtonNames()).toEqual(['More', 'Mark done', 'Send & continue']);
+    expect(within(await panel()).queryByText('sends')).not.toBeInTheDocument();
+    await openMore(user);
+    expect(await moreItemNames()).toEqual(['Comment', 'Re-run fresh', 'Move to Backlog', 'Close']);
+  });
+
+  it('[web-114] a proposal starts with Discard and ends with Comment and a filled Start', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Proposed',
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    openTask();
+
+    expect(await panelButtonNames()).toEqual(['Discard', 'Comment', 'Start']);
+    expect(await filledNames()).toEqual(['Start']);
+  });
+
+  it('[web-114] a queued Todo task has Comment as its filled primary', async () => {
+    await world.seed({ id: ID, title: 'Queued', status: 'todo' });
+    openTask();
+
+    expect(await panelButtonNames()).toEqual(['Comment']);
+    expect(await filledNames()).toEqual(['Comment']);
+  });
+
+  it('[web-114] a closed task shows its line and a filled Reopen', async () => {
+    await world.seed({ id: ID, title: 'Closed', status: 'done', overrides: { closed: true } });
+    openTask();
+
+    expect(await filledNames()).toEqual(['Reopen']);
+    expect(
+      within(await panel()).getByText('This task is closed. Workers ignore it.'),
+    ).toBeVisible();
+  });
+
+  it('[web-114] Take back is a danger text button with its own confirmation', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Quiet',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(30)) },
+    });
+    const { user } = openTask();
+    await user.click(await panelButton('Take back'));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Take the task back?' });
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Take back' })).toBeVisible();
+  });
+});
+
+describe('submit key and hint by platform', () => {
+  const sendsAndContinues = () =>
+    waitFor(() => expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1));
+
+  it('[web-114] on an Apple platform the hint reads the command key and Meta+Enter sends', async () => {
+    stubPlatform('MacIntel');
+    await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
+    const { user } = openTask();
+    const hint = within(await panel())
+      .getByText('sends')
+      .closest('.rumo-task-hint');
+    expect(hint?.textContent).toBe('⌘⏎sends');
+
+    await user.type(await replyBox(), 'with the command key');
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(world.commandsTo(replyClientTaskRoute)).toEqual([]);
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    await sendsAndContinues();
+  });
+
+  it('[web-114] elsewhere the hint reads Ctrl and Ctrl+Enter sends while Meta+Enter does not', async () => {
+    stubPlatform('Linux x86_64');
+    await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
+    const { user } = openTask();
+    const hint = within(await panel())
+      .getByText('sends')
+      .closest('.rumo-task-hint');
+    expect(hint?.textContent).toBe('Ctrl⏎sends');
+
+    await user.type(await replyBox(), 'with control');
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    expect(world.commandsTo(replyClientTaskRoute)).toEqual([]);
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    await sendsAndContinues();
+  });
+
+  it('[web-114] the question form follows the platform too', async () => {
+    stubPlatform('MacIntel');
+    await seedQuestion();
+    const { user } = openTask();
+    const question = await screen.findByRole('form', { name: 'Question' });
+    expect(within(question).getByText('sends').closest('.rumo-task-hint')?.textContent).toBe(
+      '⌘⏎sends',
+    );
+
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(world.commandsTo(answerClientTaskRoute)).toEqual([]);
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1));
+  });
+});
+
+describe('question form note', () => {
+  it('[web-114] the note starts closed, opens from its toggle and ends with Dismiss and a filled Submit answer', async () => {
+    await seedQuestion();
+    const { user } = openTask();
+    const question = await screen.findByRole('form', { name: 'Question' });
+
+    expect(within(question).queryByRole('textbox', { name: 'Note' })).not.toBeInTheDocument();
+    expect(within(question).getByText('Number keys pick an option.')).toBeVisible();
+    const toggle = within(question).getByRole('button', { name: 'Add a note for the agent' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+
+    expect(await within(question).findByRole('textbox', { name: 'Note' })).toHaveFocus();
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const buttons = within(question).getAllByRole('button');
+    expect(buttons.slice(-2).map((button) => button.textContent)).toEqual([
+      'Dismiss',
+      'Submit answer',
+    ]);
+    expect(buttons.at(-1)).toHaveAttribute('data-variant', 'filled');
+  });
+
+  it('[web-114] a note that holds text stays open and its toggle does not hide it', async () => {
+    await seedQuestion();
+    const { user } = openTask();
+    const question = await screen.findByRole('form', { name: 'Question' });
+    await user.click(within(question).getByRole('button', { name: 'Add a note for the agent' }));
+    await user.type(await within(question).findByRole('textbox', { name: 'Note' }), 'keep me');
+    await user.click(within(question).getByRole('button', { name: 'Add a note for the agent' }));
+
+    expect(within(question).getByRole('textbox', { name: 'Note' })).toHaveValue('keep me');
+  });
+
+  it('[web-114] an unreadable question offers Dismiss alone as the filled action', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Unreadable',
+      status: 'running',
+      overrides: { openQuestion: true },
+    });
+    await world.seedNotes(ID, [
+      { id: 'q1', author: 'agent', kind: 'question', body: 'Questions', questions: 'not json' },
+    ]);
+    const { user } = openTask();
+
+    expect(await screen.findByText('The question cannot be read')).toBeVisible();
+    expect(await panelButtonNames()).toEqual(['Dismiss']);
+    await user.click(await panelButton('Dismiss'));
+    await waitFor(() => expect(world.commandsTo(dismissQuestionClientTaskRoute)).toHaveLength(1));
   });
 });
 
@@ -840,6 +1047,7 @@ describe('questions', () => {
         name: /Wide/,
       }),
     );
+    await user.click(within(question).getByRole('button', { name: 'Add a note for the agent' }));
     await user.type(within(question).getByRole('textbox', { name: 'Note' }), 'thanks');
     await user.keyboard('{Control>}{Enter}{/Control}');
 

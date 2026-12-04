@@ -804,12 +804,9 @@ describe('drafts', () => {
     await seedQuestion();
     const first = openTask();
     await first.user.type(await otherField(), 'something teal');
-    await first.user.type(
-      within(await screen.findByRole('form', { name: 'Question' })).getByRole('textbox', {
-        name: 'Note',
-      }),
-      'a side note',
-    );
+    const open = within(await screen.findByRole('form', { name: 'Question' }));
+    await first.user.click(open.getByRole('button', { name: 'Add a note for the agent' }));
+    await first.user.type(await open.findByRole('textbox', { name: 'Note' }), 'a side note');
     first.unmount();
 
     const second = openTask();
