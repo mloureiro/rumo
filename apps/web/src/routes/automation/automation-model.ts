@@ -119,7 +119,7 @@ export function lastRunSummary(feed: Feed, now: number): RunSummary {
   const [newest] = feed.runs;
   if (newest === undefined) return { state: 'never', text: 'Never run' };
   const state = runState(newest);
-  const ago = agoText(parseTime(newest.at) ?? now, now);
+  const ago = agoText(parseTime(newest.startedAt ?? newest.at) ?? now, now);
   const outcome = state === 'ok' ? 'OK' : state === 'failed' ? 'failed' : 'invalid';
   return { state, text: `Last run ${ago}, ${outcome}` };
 }
