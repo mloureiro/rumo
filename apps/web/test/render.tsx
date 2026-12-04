@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 
 import { deriveKeys, type KdfParams } from '@rumo/sealing';
@@ -40,6 +40,7 @@ export interface RenderOptions {
   readonly inspectKeys?: KeyInspector | 'real';
   readonly kdf?: KdfParams;
   readonly clock?: () => number;
+  readonly router?: ComponentType<{ children?: ReactNode }>;
 }
 
 export const alreadyUnlocked: KeyInspector = async () => ({
@@ -63,7 +64,7 @@ export function renderApp(options: RenderOptions = {}) {
   const user = userEvent.setup();
   const view = render(
     <App
-      router={Router}
+      router={options.router ?? Router}
       registry={registry}
       context={context}
       {...(options.check === 'real' ? {} : { check: options.check ?? upCheck })}
