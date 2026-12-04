@@ -122,7 +122,7 @@ export function useRunsOnData(projectId: string): RunsOnData {
 
   if (!known || keys === null) return { state: 'loading', groups: [], loaded: false, now };
   if (!supported) return { state: 'unsupported', groups: [], loaded: true, now };
-  if (machines.isError) return { state: 'machines-failed', groups: [], loaded: true, now };
+  if (machines.isError) return { state: 'machines-failed', groups: [], loaded: false, now };
   if (machines.data === undefined) return { state: 'loading', groups: [], loaded: false, now };
   if (machines.data.machines.length === 0)
     return { state: 'no-machine', groups: [], loaded: true, now };

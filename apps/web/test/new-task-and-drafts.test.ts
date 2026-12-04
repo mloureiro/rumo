@@ -1,6 +1,7 @@
 import {
   answerClientTaskRoute,
   createClientTaskRoute,
+  listClientMachinesRoute,
   listClientSchedulesRoute,
   replyClientTaskRoute,
   sharedClientAgentsRoute,
@@ -25,6 +26,7 @@ const SCHEDULE = '66666666-6666-4666-8666-666666666666';
 class NewTaskWorld extends TaskWorld {
   readonly created: Record<string, unknown>[] = [];
   sharedAgents: { version: number; text: string } | null = null;
+  machinesFail = false;
 
   protected override async answer(
     method: string,
@@ -34,6 +36,9 @@ class NewTaskWorld extends TaskWorld {
     if (method === 'POST' && path === createClientTaskRoute.path) {
       this.created.push(body ?? {});
       return json(200, { task: null });
+    }
+    if (this.machinesFail && method === 'GET' && path === listClientMachinesRoute.path) {
+      return json(500, { error: { code: 'unavailable', message: 'down' } });
     }
     if (method === 'GET' && path === sharedClientAgentsRoute.path) {
       if (this.sharedAgents === null) return json(200, { document: null });
@@ -597,6 +602,29 @@ describe('last directory', () => {
     );
     await pinTo(second.user, dialog, /^Any machine/);
     await second.user.type(promptOf(dialog), 'go');
+    await second.user.click(createButton(dialog));
+
+    expect(await submitted()).not.toHaveProperty('place');
+  });
+
+  it('[web-063] keeps a pinned draft when the machine list cannot be loaded, and sends no place', async () => {
+    const first = render();
+    const firstDialog = await openForm(first.user);
+    await pinTo(first.user, firstDialog, '/work/docs');
+    await first.user.type(promptOf(firstDialog), 'go');
+    await waitFor(() => expect(draftKeys()).toHaveLength(1));
+    const [key = ''] = draftKeys();
+    const pinned = localStorage.getItem(key);
+    expect(pinned).toContain(DIRECTORY_DOCS);
+    first.unmount();
+
+    world.machinesFail = true;
+    const second = render();
+    await second.user.click(await screen.findByRole('button', { name: 'New task' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New task' });
+    await screen.findByText(/Machines could not be loaded/);
+    expect(promptOf(dialog)).toHaveValue('go');
+    expect(localStorage.getItem(key)).toBe(pinned);
     await second.user.click(createButton(dialog));
 
     expect(await submitted()).not.toHaveProperty('place');
