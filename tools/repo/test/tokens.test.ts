@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  PHOSPHOR_DIR,
   collectOutputs,
   loadSource,
   resolveColourTheme,
@@ -40,6 +41,10 @@ describe('generated token files', () => {
   it.each([...outputs.keys()])('[repo-010] a hand edit of %s is reported stale', (path) => {
     const edited = new Map([[path, tamper(outputs.get(path)!)]]);
     expect(staleFiles(edited, readCommitted)).toEqual([path]);
+  });
+
+  it.each(['regular', 'bold', 'fill'])('[repo-010] vendors the %s icon weight', (weight) => {
+    expect([...outputs.keys()]).toContain(`${PHOSPHOR_DIR}/${weight}/style.css`);
   });
 
   it('[repo-010] a missing file is reported stale', () => {

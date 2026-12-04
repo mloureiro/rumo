@@ -8,7 +8,9 @@ use std::sync::Arc;
 use common::Bed;
 use rumo_server_core::app::{self, Host, Start};
 use rumo_server_core::cli::{Invocation, SetupCommand, parse};
-use rumo_server_core::credentials::{CredentialStore, FileStore, SIGNUP_TOKEN};
+use rumo_server_core::credentials::{
+    CredentialError, CredentialStore, FIRST_PASSKEY_ADDED, FileStore, SIGNUP_TOKEN,
+};
 use rumo_server_core::login_item::Build;
 use rumo_server_core::overrides::Overrides;
 use rumo_server_core::paths::AppPaths;
@@ -52,6 +54,25 @@ fn read_settings(place: &SetupPlace) -> String {
 
 fn token(store: &FileStore) -> Option<String> {
     store.get(SERVICE, SIGNUP_TOKEN).unwrap()
+}
+
+struct RefusesFlag(FileStore);
+
+impl CredentialStore for RefusesFlag {
+    fn get(&self, service: &str, account: &str) -> Result<Option<String>, CredentialError> {
+        self.0.get(service, account)
+    }
+
+    fn set(&self, service: &str, account: &str, value: &str) -> Result<(), CredentialError> {
+        if account == FIRST_PASSKEY_ADDED {
+            return Err(CredentialError::new("the store refused the flag"));
+        }
+        self.0.set(service, account, value)
+    }
+
+    fn delete(&self, service: &str, account: &str) -> Result<(), CredentialError> {
+        self.0.delete(service, account)
+    }
 }
 
 fn command(place: &SetupPlace, command: SetupCommand) -> (i32, String, String) {
@@ -234,6 +255,7 @@ fn server_app_089_the_status_reports_the_mode_the_step_the_worker_and_the_file()
             "publicUrl": "https://board.example.net",
             "signIn": "passkeys",
             "firstPasskeyOpen": false,
+            "firstPasskeyAdded": false,
             "workerConnected": false,
             "userName": "ines",
             "port": 5001,
@@ -326,6 +348,79 @@ fn server_app_089_the_setup_commands_print_their_result_and_how_to_apply_it() {
     let (code, out, _) = command(&bed.place, SetupCommand::RemoteOff);
     assert_eq!((code, out.lines().last()), (0, Some(APPLY)));
     assert!(!read_settings(&bed.place).contains("publicUrl"));
+}
+
+fn added(bed: &Place) -> bool {
+    bed.place.status(false).unwrap().first_passkey_added
+}
+
+#[test]
+fn server_app_093_the_added_flag_is_off_until_done_and_survives_the_same_address() {
+    let bed = place();
+    write_settings(&bed.place, "{}");
+    bed.place.remote_on("https://board.example.net").unwrap();
+    assert!(!added(&bed));
+
+    bed.place.first_passkey_open().unwrap();
+    bed.place.first_passkey_done().unwrap();
+    assert!(added(&bed));
+    assert!(!bed.place.status(false).unwrap().first_passkey_open);
+
+    bed.place.remote_on("https://Board.Example.NET/").unwrap();
+    assert!(added(&bed));
+}
+
+#[test]
+fn server_app_093_the_added_flag_is_cleared_by_remote_off_and_by_another_address() {
+    let bed = place();
+    write_settings(&bed.place, "{}");
+    bed.place.remote_on("https://board.example.net").unwrap();
+    bed.place.first_passkey_done().unwrap();
+
+    bed.place.remote_on("https://other.example.net").unwrap();
+    assert!(!added(&bed));
+    assert_eq!(bed.store.get(SERVICE, FIRST_PASSKEY_ADDED).unwrap(), None);
+
+    bed.place.first_passkey_done().unwrap();
+    bed.place.remote_off().unwrap();
+    assert_eq!(bed.store.get(SERVICE, FIRST_PASSKEY_ADDED).unwrap(), None);
+    bed.place.remote_on("https://other.example.net").unwrap();
+    assert!(!added(&bed));
+}
+
+#[test]
+fn server_app_093_a_store_failure_while_setting_the_flag_is_an_error_and_keeps_the_open_step() {
+    let bed = place();
+    write_settings(&bed.place, "{}");
+    bed.place.remote_on("https://board.example.net").unwrap();
+    bed.place.first_passkey_open().unwrap();
+
+    let refusing = SetupPlace {
+        store: Arc::new(RefusesFlag(FileStore::new(
+            bed._dir.path().join("credentials.json"),
+        ))),
+        ..bed.place.clone()
+    };
+    assert_eq!(
+        refusing.first_passkey_done().unwrap_err(),
+        "the store refused the flag"
+    );
+    let (code, _, err) = command(&refusing, SetupCommand::FirstPasskeyDone);
+    assert_eq!(code, REFUSED_EXIT_CODE);
+    assert_eq!(err.trim(), "the store refused the flag");
+    assert!(token(&bed.store).is_some());
+    assert!(!added(&bed));
+}
+
+#[test]
+fn server_app_093_the_status_command_prints_the_added_flag() {
+    let bed = place();
+    write_settings(&bed.place, "{}");
+    bed.place.remote_on("https://board.example.net").unwrap();
+    command(&bed.place, SetupCommand::FirstPasskeyDone);
+    let (_, out, _) = command(&bed.place, SetupCommand::Status);
+    let status: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(status["firstPasskeyAdded"], true);
 }
 
 fn host(bed: &Bed) -> Host {

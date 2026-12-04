@@ -1,30 +1,69 @@
+import { connectPhase } from './connect-view.js';
+
 const invoke = window.__TAURI_INTERNALS__.invoke;
+const byId = (id) => document.getElementById(id);
 const inputs = [
-  {
-    field: 'token',
-    input: document.getElementById('token'),
-    count: document.getElementById('token-count'),
-  },
-  {
-    field: 'data-key',
-    input: document.getElementById('data-key'),
-    count: document.getElementById('data-key-count'),
-  },
+  { field: 'token', input: byId('token'), count: byId('token-count') },
+  { field: 'data-key', input: byId('data-key'), count: byId('data-key-count') },
 ];
-const status = document.getElementById('status');
-const connect = document.getElementById('connect');
-const close = document.getElementById('close');
+const status = byId('status');
+const statusIcon = byId('status-icon');
+const statusHead = byId('status-head');
+const statusText = byId('status-text');
+const connect = byId('connect');
+const connectIcon = connect.querySelector('i');
+const close = byId('close');
 let polling;
+let shownPhase = 'empty';
+
+const STATUS_ICONS = {
+  empty: '',
+  connecting: 'ph ph-circle-notch spin',
+  failed: 'ph-fill ph-warning danger',
+  connected: '',
+};
+
+function renderStatus(shown) {
+  status.className = ['failed', 'connecting'].includes(shown.phase)
+    ? `status ${shown.phase}`
+    : 'status';
+  statusIcon.className = STATUS_ICONS[shown.phase];
+  statusHead.textContent = shown.headline ?? '';
+  statusText.textContent = (() => {
+    if (shown.phase === 'connecting') return 'Connecting…';
+    return shown.reason ?? '';
+  })();
+  statusText.className = shown.phase === 'failed' ? 'reason' : '';
+  connectIcon.className =
+    shown.phase === 'connecting' ? 'ph ph-circle-notch spin' : 'ph-bold ph-plugs-connected';
+  if (shown.phase === 'failed' && shownPhase !== 'failed') statusHead.focus();
+}
+
+function renderConnected(shown) {
+  const connected = shown.phase === 'connected';
+  byId('entry').hidden = connected;
+  byId('done').hidden = !connected;
+  byId('done-title').textContent = connected ? `Connected as ${shown.machine}` : '';
+  connect.hidden = connected;
+  close.classList.toggle('primary', connected);
+}
 
 function render(view) {
   view.fields.forEach((field, index) => {
     const { input, count } = inputs[index];
-    count.textContent = field.count === 1 ? '1 character' : `${field.count} characters`;
+    count.textContent = (() => {
+      if (field.count === 0) return '';
+      return field.count === 1 ? '1 character' : `${field.count} characters`;
+    })();
     if (field.count === 0) input.value = '';
     input.disabled = !view.can_close;
   });
-  status.textContent = view.status ?? '';
+  const shown = connectPhase(view);
+  renderStatus(shown);
+  renderConnected(shown);
+  shownPhase = shown.phase;
   connect.disabled = !view.connect_enabled;
+  connect.setAttribute('aria-busy', String(shown.phase === 'connecting'));
   close.disabled = !view.can_close;
   if (view.can_close && polling !== undefined) {
     clearInterval(polling);
@@ -38,7 +77,7 @@ for (const { field, input } of inputs) {
   );
 }
 
-document.getElementById('form').addEventListener('submit', async (event) => {
+byId('form').addEventListener('submit', async (event) => {
   event.preventDefault();
   render(await invoke('enrol_connect'));
   polling ??= setInterval(async () => render(await invoke('enrol_state')), 250);

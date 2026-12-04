@@ -84,42 +84,62 @@ icon; wait for `API: Running`.
 
 ## 4. Set up (server app)
 
-Open the tray menu and choose **Set up…** (it opened by itself if the app created its settings). Work through the
-sections in order. Every step has a command-line equivalent for a terminal or a script; a command that changes the
-settings tells you to click **Restart server** in the tray afterwards.
+Open the tray menu and choose **Set up…** (it opened by itself if the app created its settings). The window lists one
+required step, **Connect a worker**, and an optional group for reaching the board from your phone or another computer:
+**Remote access**, **First passkey** and **Phone**. Every row shows its state (To do, Done, Off, On or Not available
+yet), and the one button still to press is the filled one. Every step has a command-line equivalent for a terminal or
+a script; a command that changes the settings tells you to click **Restart server** in the tray afterwards.
 
 ```bash
 <server> setup status
 ```
 
-### 4.1 Remote access (optional, off by default)
+### 4.1 Worker
+
+Click **Open board**, open Settings › Machines › **Add machine**, and copy the machine token and the data key it shows
+once. Click **Connect worker…**, paste the two values and click **Connect**. The window shows `Connected as <machine>`; the
+Set up row reads Done and the tray row reaches `Worker: ok`. The detailed walk is `server-app.md`, "023: Connect worker…
+window".
+
+A worker on another host uses the CLI from section 1:
+
+```bash
+rumo init --url <public-url> --token-file <token file> --data-key-file <data key file>
+```
+
+Create a card in the browser and check that it reaches Done.
+
+### 4.2 Remote access (optional, off by default)
 
 With remote access on, the board is reachable from anywhere through an https tunnel, by a plain browser or the phone,
 and **everyone signs in with a passkey**, this Mac's browser included. With it off, the board answers on this Mac only
 (`http://127.0.0.1:<port>`) and needs no sign-in.
 
-1. Start a tunnel to the server's port and note the https address it prints, one of:
+1. Click **Set up remote access**. The row opens with the two tunnel commands and a **Copy** button on each.
+2. Start a tunnel to the server's port and note the https address it prints, one of:
    - Tailscale Funnel (public internet): `tailscale funnel --bg <port>`. `tailscale serve --bg <port>` instead keeps
      it inside your tailnet.
    - Cloudflare: `cloudflared tunnel --url http://127.0.0.1:<port>` (a temporary `trycloudflare.com` address; use a
      named tunnel for an address that lasts).
-2. In **Remote access**, paste the address and click **Turn on**. The API restarts in sign-in mode; the board is no
-   longer open without sign-in, on this Mac too.
+3. Paste the address into the field and click **Turn on remote access**. The API restarts in sign-in mode; the board is
+   no longer open without sign-in, on this Mac too.
 
 ```bash
 <server> setup remote --public-url <public-url>
 ```
 
-The address must be `https://` with a bare host name. Changing the tunnel's address means turning remote access on
-again with the new one, and the passkeys made for the old address no longer work: keep a stable address.
+The address must be `https://` with a bare host name. Changing the tunnel's address means clicking **Change address** and
+turning remote access on again with the new one, and the passkeys made for the old address no longer work: keep a
+stable address.
 
-### 4.2 First passkey
+### 4.3 First passkey
 
-1. In **Sign-in**, click **Create my first passkey**. The window shows your user name and a one-time sign-up token,
-   and opens `<public-url>` in the browser.
+1. Click **Create my first passkey**. The row shows your user name and a one-time sign-up token, each with a **Copy**
+   button, and opens `<public-url>` in the browser.
 2. In the browser choose **Create account**, enter the user name and the token exactly as shown, and create the
    passkey (Touch ID, iCloud Keychain, a security key or a password manager).
-3. The board opens with your data. Back in the window, click **I added my passkey**. The token stops working.
+3. The board opens with your data. Back in the window, click **I added my passkey**. The token stops working and the row
+   reads Done.
 
 ```bash
 <server> setup first-passkey
@@ -133,36 +153,9 @@ Add a second passkey from the board's Settings › Account › Passkeys (**Add p
 the phone's, so that losing one device does not lock you out. The client app and the Android app refuse to register
 passkeys.
 
-### 4.3 Worker
-
-Click **Connect worker…** and paste the worker's existing token and data key (after a migration, the pair the old
-setup used). The window shows `Connected as <machine>`; the tray row reaches `Worker: ok`. The detailed walk is
-`server-app.md`, "023: Connect worker… window".
-
-A worker on another host uses the CLI from section 1:
-
-```bash
-rumo init --url <public-url> --token-file <token file> --data-key-file <data key file>
-```
-
-Create a card in the browser and check that it reaches Done.
-
 ### 4.4 Phone
 
-Needs remote access on. Section 8 walks it.
-
-### 4.5 Keys that can wait
-
-These two keys matter only for the builds you keep after the walk (section 9). Until then the APK is signed with a
-throwaway key and the CLI checks update checksums only.
-
-- **Android release keystore.** From `<repo>`: `sh scripts/keys/android-keystore.sh`. It creates the keystore outside
-  the repository and prints the two `gh secret set` commands for `MOBILE_KEYSTORE_B64` and `MOBILE_KEYSTORE_PASSWORD`.
-  Back up the keystore and its password: an APK signed with another key cannot update the installed app.
-- **CLI update signing key (minisign).** From `<repo>`: `sh scripts/keys/minisign-init.sh`. The secret key and its
-  password stay on your Mac and off GitHub (back them up). Commit `apps/cli/update-key.pub` and merge it **before the
-  CLI release build you keep**: the CLI embeds the public key at build time, and a CLI built earlier trusts no key and
-  never refuses an unsigned update.
+Needs remote access on and the first passkey added; until then the row reads Not available yet. Section 8 walks it.
 
 ## 5. Client app
 
@@ -194,7 +187,16 @@ Keychain, login item and launchd run only on the default root.
 
 Only after the walk has passed:
 
-1. Keys: run the two scripts of section 4.5, set the two secrets, commit and merge `apps/cli/update-key.pub`.
+1. Keys. These two matter only for the builds you keep after the walk: until now the APK is signed with a throwaway
+   key and the CLI checks update checksums only. Set the two secrets, commit and merge `apps/cli/update-key.pub`.
+   - **Android release keystore.** From `<repo>`: `sh scripts/keys/android-keystore.sh`. It creates the keystore outside
+     the repository and prints the two `gh secret set` commands for `MOBILE_KEYSTORE_B64` and
+     `MOBILE_KEYSTORE_PASSWORD`. Back up the keystore and its password: an APK signed with another key cannot update
+     the installed app.
+   - **CLI update signing key (minisign).** From `<repo>`: `sh scripts/keys/minisign-init.sh`. The secret key and its
+     password stay on your Mac and off GitHub (back them up). Commit `apps/cli/update-key.pub` and merge it **before
+     the CLI release build you keep**: the CLI embeds the public key at build time, and a CLI built earlier trusts no
+     key and never refuses an unsigned update.
 2. Tags: push the `*-v1.0.0` tags of every part (each part's CHANGELOG lists its release steps). A CLI release stays a
    draft until you sign it: `pnpm --filter @rumo/cli release:sign cli-v1.0.0`.
 3. Install the tagged builds over the walked ones the same way as section 1. The data, the passkeys and the worker

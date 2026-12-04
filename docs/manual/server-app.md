@@ -67,16 +67,23 @@ it recovers, and Open board reaches the client app first and the browser second.
 
 ## 023: Connect worker… window
 
-1. With the API running, click Connect worker…. A small window opens in front. The two fields show dots, one per typed
-   character, and a count beside each (`0 characters`). The Connect button is disabled while a field is empty. The
-   window shows no machine name.
-2. Paste a wrong token and a wrong data key and click Connect. The window shows `Connecting…`, the fields are locked
-   and the close button does nothing until the answer arrives.
-3. The answer is the refusal's reason. Nothing is stored: `Worker not connected` stays on the tray, and Keychain Access
-   (search `dev.mloureiro.rumo-server`) holds no `worker-token` or `worker-data-key` item.
-4. Paste the real token and data key and click Connect. The window shows `Connected as <machine>` and the fields are
-   empty. Close the window. The tray row now reads `Worker: …` and Restart worker, Disconnect worker and Check worker are
-   enabled.
+1. With the API running, click Connect worker… on the tray (or on the Set up window). A window of 460 by 420 opens in
+   front, titled Connect worker, with the heading `Connect a worker` and the line `On the board, open Settings,
+Machines, Add machine. Paste the two values it shows here.`. The fields `Machine token` and `Data key` show dots,
+   one per typed character, and a count on the label row at the right (empty at first, then `47 characters`). Under
+   them: `Add machine shows it once. If it is lost, reissue it from Settings, Machines.` and `Shown on the same page
+as the token.`. The footer reads Close, then Connect, filled and with a plug icon, disabled while a field is empty.
+   The window shows no machine name.
+2. Paste a wrong token and a wrong data key and click Connect. The status reads `Connecting…` with a turning circle,
+   Connect shows the same turning circle, the fields are locked and Close does nothing until the answer arrives.
+3. The answer is the failure: the headline `The worker could not connect` in red with a warning icon and, under it, the
+   refusal's reason in a grey monospace block. Keyboard focus sits on the headline and the fields keep what you typed.
+   Nothing is stored: `Worker not connected` stays on the tray, and Keychain Access (search
+   `dev.mloureiro.rumo-server`) holds no `worker-token` or `worker-data-key` item.
+4. Paste the real token and data key and click Connect. The form is replaced by a green check, the heading
+   `Connected as <machine>` and the line `This Mac now takes tasks from the board. The menu-bar menu shows the
+worker's state.`. Close is now the filled button. Close the window. The tray row now reads `Worker: …` and Restart
+   worker, Disconnect worker and Check worker are enabled.
 5. While a connect is running (for example with a slow worker host), open the tray menu. Only Open board, Connect
    worker… and Quit are enabled.
 6. Click Check worker. The check log opens and the worker row shows `check: N problem(s)`.
@@ -90,44 +97,67 @@ mid-connection.
 Set `"requestSignature": true` in `<root>/settings.json`, quit and reopen the app.
 
 1. Click the tray icon. Pair a device… is enabled once the API row reads `Running`.
-2. Click it. A small window shows a code such as `ABCD-2345` and the time it is valid until (10 minutes from now).
-3. In a browser on this Mac open `http://127.0.0.1:<port>/`. The board reports that it needs pairing. Enter the code.
+2. Click it. A window of 420 by 330 shows the heading `Pair a device`, a code such as `ABCD-2345` in large type with a
+   Copy button, the three steps (add this server, choose Pair, enter the code) and the line `Enter it on the device
+within 10 minutes (until <time>). It works once.`. Close is the filled button.
+3. Click Copy. The button reads Copied for about two seconds. Paste somewhere: the code is on the clipboard.
+4. In a browser on this Mac open `http://127.0.0.1:<port>/`. The board reports that it needs pairing. Enter the code.
    The board opens. Use the code again in a private window. It is refused: a code works once.
-4. Click Pair a device… again and wait 11 minutes. The new code is refused as expired.
-5. Open `<root>/logs/app.log`. It says `pairing code issued` and holds no code.
+5. Click Pair a device… again and wait 11 minutes. The new code is refused as expired.
+6. Open `<root>/logs/app.log`. It says `pairing code issued` and holds no code.
 
 Pairing is for devices that reach the board on this Mac without sign-in. With remote access on (next entry) the API
-runs with sign-in, Pair a device… is grey, and a device signs in through the browser hand-off instead.
+runs with sign-in, Pair a device… is grey, and a device signs in through the browser hand-off instead. If the API
+refuses a code while the window is open, the window shows `No pairing code` in red, the reason in a monospace block and
+the three conditions pairing needs.
 
 Expected: only a paired device gets in, a code is single-use and short-lived, and no code is in any log.
 
-## 089: Remote access and first passkey
+## 089: Set up window, remote access and first passkey
 
 The board is reached from anywhere through a tunnel, and then needs sign-in with passkeys everywhere. Have Tailscale
 Funnel or `cloudflared` installed on this Mac, and a phone that is not on this Mac's network (mobile data).
 
-1. Click Set up… on the tray (it also opens by itself on the very first launch). Section 1 shows the two tunnel
-   commands with this app's port filled in.
-2. Run one of them in a terminal: `tailscale funnel --bg <port>` (prints an `https://…ts.net` address) or
+1. Click Set up… on the tray (it also opens by itself on the very first launch). The window is 620 by 720 with the
+   heading `Set up the Rumo server`. First check that every icon renders in this window and not only in a browser: the
+   state circles in front of each row, the small icon on each button (the arrow out of a square on Open board, the plug
+   on Connect worker…, the globe on Set up remote access). None may show as an empty box, a letter or a missing glyph.
+   If one does, stop: the font does not load in the app's webview.
+2. On a first run, the group Required holds Connect a worker (To do, with Open board and a filled Connect worker…),
+   and the group Optional holds Remote access (Off), First passkey and Phone (both Not available yet). Everything fits
+   without a scrollbar, and Close sits in a footer that stays at the bottom.
+3. Click Open board. The board opens (in the client app, or in the browser when it is not installed). Click Connect
+   worker… and finish the Connect worker window (entry 023). Within a few seconds the row reads Done, the group count
+   reads `1 of 1 done`, and no button is filled any more.
+4. Resize the window larger: it grows and shows more. Try to make it narrower or shorter than 620 by 720: the window
+   refuses.
+5. Click Set up remote access. The row opens with the two tunnel commands (this app's port filled in), each with a Copy
+   button, and the button becomes Hide. Click Copy on one: it reads Copied for about two seconds.
+6. Run one of them in a terminal: `tailscale funnel --bg <port>` (prints an `https://…ts.net` address) or
    `cloudflared tunnel --url http://127.0.0.1:<port>` (prints an `https://…trycloudflare.com` address).
-3. Paste the https address into the field and click Turn on. The API restarts; `<root>/settings.json` now holds
-   `publicUrl` and every other key as before. Typing an `http://` address, a path or a port is refused and the file is
-   left as it was.
-4. Section 2 now offers Create my first passkey. Click it. The window shows the name to sign up with and a one-time
-   token, and the default browser opens `<publicUrl>/`.
-5. In Safari or Chrome at `<publicUrl>/`, sign up with that name and the token and add a passkey. The board opens with
-   your existing boards (the account is the one the board used without sign-in).
-6. Back in the window click I added my passkey. The API restarts and the token is gone: signing up again with it is
-   refused.
-7. Sign out in the browser and sign in again with the passkey.
-8. On the phone's browser, off the LAN, open `<publicUrl>/`. Sign in with your browser: the phone shows a code;
-   approve it from the signed-in browser on this Mac. The board opens on the phone.
-9. Open `http://127.0.0.1:<port>/` on this Mac in a private window. It asks for sign-in too: there is no board
-   without sign-in while remote access is on. Click Open board on the tray with the client app closed: the browser
-   opens `<publicUrl>/`.
-10. Open `<root>/logs/app.log` and `<root>/logs/api.log`. Neither holds the token.
-11. Click Turn off in Section 1. The API restarts without sign-in, `publicUrl` and `remoteHosts` are gone from the
-    settings file, and `<publicUrl>/` answers with an error. Stop the tunnel (`tailscale funnel reset` or Ctrl-C).
+7. Type `board.example.net` in the field and click Turn on remote access, now filled. The message `Use the full address,
+starting with https://, for example https://board.tail1234.ts.net.` appears under the field and nowhere else.
+8. Paste the https address and click Turn on remote access. The API restarts; `<root>/settings.json` now holds
+   `publicUrl` and every other key as before. The lead now reads `The board is reachable at <publicUrl>…`, Remote
+   access reads On with Turn off (red text) first and Change address last, and First passkey is To do with a filled
+   Create my first passkey. If the restart fails, a banner at the top says so and names Restart server in the tray.
+9. Click Create my first passkey. The row shows the name to sign up with and a one-time token, each with Copy, and the
+   default browser opens `<publicUrl>/`. I added my passkey is filled and Create a new token is quiet.
+10. In Safari or Chrome at `<publicUrl>/`, sign up with that name and the token and add a passkey. The board opens with
+    your existing boards (the account is the one the board used without sign-in).
+11. Back in the window click I added my passkey. The API restarts and the token is gone: signing up again with it is
+    refused. First passkey reads Done and Phone shows its instruction with a Copy button for the address. Close the
+    window and open Set up… again: First passkey is still Done.
+12. Sign out in the browser and sign in again with the passkey.
+13. On the phone's browser, off the LAN, open `<publicUrl>/`. Sign in with your browser: the phone shows a code;
+    approve it from the signed-in browser on this Mac. The board opens on the phone.
+14. Open `http://127.0.0.1:<port>/` on this Mac in a private window. It asks for sign-in too: there is no board
+    without sign-in while remote access is on. Click Open board on the tray with the client app closed: the browser
+    opens `<publicUrl>/`.
+15. Open `<root>/logs/app.log` and `<root>/logs/api.log`. Neither holds the token.
+16. Click Turn off in the Remote access row. The API restarts without sign-in, `publicUrl` and `remoteHosts` are gone
+    from the settings file, First passkey reads Not available yet again, and `<publicUrl>/` answers with an error. Stop
+    the tunnel (`tailscale funnel reset` or Ctrl-C).
 
 The same steps run without the window, from a terminal, with the app's binary
 `"<app>/Contents/MacOS/rumo-server"`: `setup status`, `setup remote --public-url https://<host>`,
@@ -136,7 +166,7 @@ The same steps run without the window, from a terminal, with the app's binary
 the app; click Restart server to apply.
 
 Expected: remote access always means sign-in, the token works only for the board's own name and only while the step is
-open, and nothing secret reaches a log.
+open, nothing secret reaches a log, and every icon renders in the app's window.
 
 ## 060: Keychain prompt after an ad-hoc rebuild
 

@@ -1,92 +1,376 @@
+import { describeSetup } from './setup-view.js';
+
 const invoke = window.__TAURI_INTERNALS__.invoke;
 const byId = (id) => document.getElementById(id);
-const publicUrl = byId('public-url');
-const message = byId('message');
-let shownPort;
+const COPIED_MS = 2000;
+const URL_HELP =
+  'Use the full address, starting with https://, for example https://board.tail1234.ts.net.';
+const TONES = { todo: 'todo', done: 'done', off: 'muted', unavailable: 'muted' };
+const STATE_ICONS = {
+  todo: ['ph', 'circle'],
+  done: ['ph-fill', 'check-circle'],
+  off: ['ph', 'circle'],
+  unavailable: ['ph', 'circle-dashed'],
+};
 
-function say(text) {
-  message.textContent = text ?? '';
+let status;
+let lastSnapshot = '';
+let pendingFocus = null;
+const ui = {
+  remoteOpen: false,
+  token: null,
+  urlDraft: '',
+  urlError: '',
+  copied: '',
+  busy: null,
+  messages: {},
+  banner: '',
+  pollError: '',
+};
+
+function h(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children.filter((child) => child !== null && child !== undefined));
+  return node;
 }
 
-function restartNote(view) {
+function icon(weight, name, extra) {
+  const node = h('i', `${weight} ph-${name}${extra ? ` ${extra}` : ''}`);
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+}
+
+function button(item, rowId) {
+  const busy = ui.busy;
+  const pressed = busy !== null && busy.id === item.id;
+  const node = h('button', item.rank === 'secondary' ? '' : item.rank);
+  node.type = 'button';
+  node.dataset.key = item.id;
+  node.dataset.row = rowId;
+  if (item.copies !== undefined) node.dataset.copy = item.copies;
+  node.disabled = busy !== null && busy.row === rowId;
+  if (pressed) node.setAttribute('aria-busy', 'true');
+  const copied = ui.copied === item.id;
+  const glyph = (() => {
+    if (pressed) return icon('ph', 'circle-notch', 'spin');
+    if (copied) return icon('ph', 'check');
+    if (item.id.startsWith('copy-')) return icon('ph', 'copy');
+    return item.icon ? icon('ph-bold', item.icon) : null;
+  })();
+  if (copied) node.classList.add('copied');
+  node.append(...[glyph, copied ? 'Copied' : item.label].filter((part) => part !== null));
+  return node;
+}
+
+function copyButton(key, text, row) {
+  return button({ id: `copy-${key}`, label: 'Copy', rank: 'secondary', copies: text }, row);
+}
+
+function commandBlock(key, text, help) {
+  return [
+    h('div', 'cmd', h('code', '', text), copyButton(key, text, 'remote')),
+    h('p', 'help', help),
+  ];
+}
+
+function secretRow(title, key, value, help) {
+  return h(
+    'div',
+    'sub',
+    h('span', 'sub-title', title),
+    h('div', 'pair-row', h('span', 'secret', value), copyButton(key, value, 'passkey')),
+    help ? h('p', 'help', help) : null,
+  );
+}
+
+function remoteDetail(detail) {
+  const field = h('input');
+  field.id = 'public-url';
+  field.type = 'url';
+  field.placeholder = 'https://board.example.net';
+  field.autocomplete = 'off';
+  field.autocapitalize = 'off';
+  field.spellcheck = false;
+  field.value = ui.urlDraft;
+  if (ui.urlError) {
+    field.classList.add('invalid');
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', 'url-error');
+  }
+  const label = h('label', 'sub-title', '2. Enter the https address the tunnel printed');
+  label.htmlFor = 'public-url';
+  const error = ui.urlError
+    ? h('p', 'message danger', icon('ph-fill', 'warning'), h('span', '', ui.urlError))
+    : null;
+  if (error) error.id = 'url-error';
+  return h(
+    'div',
+    'detail',
+    h(
+      'div',
+      'sub',
+      h('span', 'sub-title', `1. Start a tunnel to port ${status.port}`),
+      ...commandBlock(
+        'tailscale',
+        `tailscale funnel --bg ${status.port}`,
+        'Tailscale Funnel prints an address ending in .ts.net.',
+      ),
+      ...commandBlock(
+        'cloudflared',
+        `cloudflared tunnel --url http://127.0.0.1:${status.port}`,
+        'Cloudflare prints a trycloudflare.com address that changes on every start. A named tunnel keeps one address.',
+      ),
+    ),
+    h('div', 'sub', label, field, error),
+    h('div', 'row-actions', button(detail.confirm, 'remote')),
+  );
+}
+
+function tokenDetail(detail) {
+  return h(
+    'div',
+    'detail',
+    secretRow('Name to sign up with', 'name', detail.userName),
+    secretRow('One-time token', 'token', detail.token, 'Shown only here. It works once.'),
+    h(
+      'p',
+      'help',
+      'No browser opened? Go to ',
+      h('span', 'mono', detail.signUpUrl),
+      ' ',
+      copyButton('url', detail.signUpUrl, 'passkey'),
+    ),
+    h('div', 'row-actions', ...detail.actions.map((item) => button(item, 'passkey'))),
+  );
+}
+
+function stepRow(row) {
+  const [weight, name] = STATE_ICONS[row.state];
+  const tone = TONES[row.state];
+  const message = ui.messages[row.id];
+  const heading = h('div', 'name', row.name, h('span', `state ${tone}`, row.word));
+  heading.tabIndex = -1;
+  const actions = row.actions.map((item) => button(item, row.id));
+  const below = row.actionsBelow === true && actions.length > 0;
+  const node = h(
+    'div',
+    'step',
+    icon(weight, name, tone),
+    heading,
+    actions.length > 0 && !below ? h('div', 'act', ...actions) : null,
+    h('p', 'desc', row.description),
+    below ? h('div', 'row-actions', ...actions) : null,
+    message ? h('p', 'message danger', icon('ph-fill', 'warning'), h('span', '', message)) : null,
+    row.detail?.kind === 'remote' ? remoteDetail(row.detail) : null,
+    row.detail?.kind === 'token' ? tokenDetail(row.detail) : null,
+  );
+  node.dataset.row = row.id;
+  return node;
+}
+
+function bannerNode() {
+  const body =
+    ui.banner === ''
+      ? h('div', '', h('strong', '', 'Could not read the server state.'), ` ${ui.pollError}`)
+      : h(
+          'div',
+          '',
+          h('strong', '', 'Remote access is saved, but the server did not restart.'),
+          ` ${ui.banner}. Choose Restart server in the menu-bar menu, then come back here.`,
+        );
+  return h('div', 'banner', icon('ph-fill', 'warning'), body);
+}
+
+function focusTarget(key, rowId) {
+  const same = document.querySelector(`button[data-key="${key}"]:not(:disabled)`);
+  if (same) return same;
+  const rowNode = document.querySelector(`.step[data-row="${rowId}"]`);
+  return (
+    rowNode?.querySelector('.detail button[data-copy]:not(:disabled)') ??
+    rowNode?.querySelector(
+      '.act button:not(.danger):not(:disabled), .row-actions button:not(.danger):not(:disabled)',
+    ) ??
+    rowNode?.querySelector('.name') ??
+    null
+  );
+}
+
+function renderBanner() {
+  const banner = byId('banner');
+  const shown = ui.banner !== '' || ui.pollError !== '';
+  banner.hidden = !shown;
+  banner.replaceChildren(...(shown ? bannerNode().childNodes : []));
+}
+
+function render() {
+  renderBanner();
+  if (status === undefined) return;
+  const model = describeSetup(status, ui);
+  const snapshot = JSON.stringify({ model, ui, port: status.port });
+  if (snapshot === lastSnapshot) return;
+  lastSnapshot = snapshot;
+  const active = document.activeElement;
+  const typing =
+    active?.id === 'public-url'
+      ? {
+          start: active.selectionStart,
+          end: active.selectionEnd,
+          direction: active.selectionDirection,
+        }
+      : null;
+  const focused = (() => {
+    if (active?.dataset?.key !== undefined)
+      return { key: active.dataset.key, row: active.dataset.row };
+    return active === document.body ? pendingFocus : null;
+  })();
+  byId('lead').replaceChildren(
+    model.lead.before,
+    h('span', 'mono', model.lead.address),
+    model.lead.after,
+  );
+  byId('required-count').textContent = model.required.label;
+  byId('required').replaceChildren(...model.requiredRows.map(stepRow));
+  byId('optional').replaceChildren(...model.optionalRows.map(stepRow));
+  const field = byId('public-url');
+  if (typing !== null && field !== null) {
+    field.focus();
+    field.setSelectionRange(typing.start, typing.end, typing.direction);
+  } else if (focused !== null && ui.busy === null) {
+    focusTarget(focused.key, focused.row)?.focus();
+  }
+}
+
+function sentence(text) {
+  const reason = String(text);
+  return reason.charAt(0).toUpperCase() + reason.slice(1);
+}
+
+function takeView(view) {
+  status = view.status;
   const restart = view.restart;
-  if (restart === undefined || restart.ok !== false) return '';
-  return `Saved, but the server did not restart: ${restart.message}. Use Restart server in the tray.`;
+  if (restart !== undefined) ui.banner = restart.ok === false ? String(restart.message) : '';
 }
 
-function render(view) {
-  const status = view.status;
-  if (status.port !== shownPort) {
-    shownPort = status.port;
-    byId('tailscale').textContent = `tailscale funnel --bg ${status.port}`;
-    byId('cloudflared').textContent = `cloudflared tunnel --url http://127.0.0.1:${status.port}`;
-  }
-  if (status.remote) {
-    publicUrl.value = status.publicUrl;
-    byId('remote-state').textContent = `On at ${status.publicUrl}: sign-in with passkeys.`;
-  } else {
-    byId('remote-state').textContent = 'Off: this Mac only, without sign-in.';
-  }
-  byId('remote-off').disabled = !status.remote;
-
-  byId('sign-in-local').hidden = status.remote;
-  byId('sign-in-remote').hidden = !status.remote;
-  byId('passkey-done').hidden = !status.firstPasskeyOpen;
-  if (!status.firstPasskeyOpen) byId('passkey-open').hidden = true;
-  byId('passkey-create').textContent = status.firstPasskeyOpen
-    ? 'Create a new token'
-    : 'Create my first passkey';
-
-  byId('worker-state').textContent = status.workerConnected
-    ? 'A worker is connected.'
-    : 'No worker is connected yet.';
-
-  byId('phone-text').textContent = status.remote
-    ? `On the phone, add ${status.publicUrl}, choose Sign in with your browser, and approve the code it shows from a signed-in browser.`
-    : 'Turn on remote access first.';
-}
-
-function showToken(view) {
-  byId('passkey-name').textContent = view.userName;
-  byId('passkey-token').textContent = view.token;
-  byId('passkey-url').textContent = view.signUpUrl;
-  byId('passkey-open').hidden = false;
-}
-
-async function run(command, args, after) {
-  say('');
+async function run(command, args, row, id, after) {
+  ui.messages = { ...ui.messages, [row]: '' };
+  ui.urlError = '';
+  ui.banner = '';
+  ui.busy = { row, id };
+  pendingFocus = document.activeElement?.dataset?.key === id ? { key: id, row } : null;
+  render();
   try {
     const view = await invoke(command, args);
-    render(view);
+    ui.busy = null;
+    if (view !== undefined && view !== null) takeView(view);
     if (after) after(view);
-    const note = restartNote(view);
-    if (note) say(note);
   } catch (error) {
-    say(String(error));
+    ui.busy = null;
+    if (id === 'remote-confirm') ui.urlError = sentence(error);
+    else ui.messages = { ...ui.messages, [row]: sentence(error) };
   }
+  render();
+  pendingFocus = null;
 }
 
-byId('remote-on').addEventListener('click', () =>
-  run('setup_remote', { publicUrl: publicUrl.value }),
-);
-byId('remote-off').addEventListener('click', () => run('setup_remote', { publicUrl: null }));
-byId('passkey-create').addEventListener('click', () =>
-  run('setup_first_passkey', {}, (view) => {
-    showToken(view);
-    if (view.browserFailure) say(`The browser did not open: ${view.browserFailure}`);
-  }),
-);
-byId('passkey-done').addEventListener('click', () => run('setup_first_passkey_done', {}));
-byId('connect-worker').addEventListener('click', () =>
-  invoke('setup_connect_worker').catch((error) => say(String(error))),
-);
+const ACTIONS = {
+  'open-board': () => run('setup_open_board', {}, 'worker', 'open-board'),
+  'connect-worker': () => run('setup_connect_worker', {}, 'worker', 'connect-worker'),
+  'remote-toggle': () => {
+    ui.remoteOpen = !ui.remoteOpen;
+    ui.urlError = '';
+    ui.urlDraft = ui.remoteOpen && status.remote ? status.publicUrl : '';
+    render();
+  },
+  'remote-confirm': () => {
+    if (!/^https:\/\//i.test(ui.urlDraft.trim())) {
+      ui.urlError = URL_HELP;
+      render();
+      return;
+    }
+    return run(
+      'setup_remote',
+      { publicUrl: ui.urlDraft.trim() },
+      'remote',
+      'remote-confirm',
+      () => {
+        ui.remoteOpen = false;
+        ui.urlDraft = '';
+      },
+    );
+  },
+  'remote-off': () =>
+    run('setup_remote', { publicUrl: null }, 'remote', 'remote-off', () => {
+      ui.remoteOpen = false;
+      ui.urlDraft = '';
+      ui.token = null;
+    }),
+  'passkey-create': () => createToken('passkey-create'),
+  'passkey-new': () => createToken('passkey-new'),
+  'passkey-done': () =>
+    run('setup_first_passkey_done', {}, 'passkey', 'passkey-done', () => {
+      ui.token = null;
+    }),
+};
+
+function createToken(id) {
+  return run('setup_first_passkey', {}, 'passkey', id, (view) => {
+    ui.token = {
+      userName: view.userName,
+      token: view.token,
+      signUpUrl: view.signUpUrl,
+      browserFailure: view.browserFailure ?? null,
+    };
+  });
+}
+
+async function copy(node) {
+  const key = node.dataset.key;
+  try {
+    await navigator.clipboard.writeText(node.dataset.copy);
+  } catch (error) {
+    ui.messages = { ...ui.messages, [node.dataset.row]: sentence(error) };
+    render();
+    return;
+  }
+  ui.copied = key;
+  render();
+  setTimeout(() => {
+    if (ui.copied === key) ui.copied = '';
+    render();
+  }, COPIED_MS);
+}
+
+document.addEventListener('click', (event) => {
+  const node = event.target.closest('button[data-key]');
+  if (node === null || node.disabled) return;
+  if (node.dataset.copy !== undefined) void copy(node);
+  else void ACTIONS[node.dataset.key]?.();
+});
+
+document.addEventListener('input', (event) => {
+  if (event.target.id !== 'public-url') return;
+  ui.urlDraft = event.target.value;
+  if (ui.urlError) {
+    ui.urlError = '';
+    render();
+  }
+});
+
 byId('close').addEventListener('click', () => invoke('close_self'));
 
 const refresh = () =>
   invoke('setup_state')
-    .then(render)
-    .catch((error) => say(String(error)));
+    .then((view) => {
+      ui.pollError = '';
+      takeView(view);
+      render();
+    })
+    .catch((error) => {
+      ui.pollError = sentence(error);
+      render();
+    });
 refresh();
 setInterval(() => {
-  if (document.activeElement !== publicUrl) refresh();
+  if (document.activeElement?.id !== 'public-url') refresh();
 }, 3000);
