@@ -111,9 +111,10 @@
 
 .rumo-auto-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--rumo-space-2);
-  min-height: 36px;
+  gap: var(--rumo-space-1) var(--rumo-space-2);
+  min-height: var(--rumo-pill-h-coarse);
   color: var(--rumo-text-strong);
 }
 
@@ -136,7 +137,65 @@
 }
 
 .rumo-auto-head-end {
+  flex: none;
   margin-inline-start: auto;
+}
+
+.rumo-auto-skeleton {
+  height: 56px;
+  background: var(--rumo-surface-sunken);
+  border-radius: var(--rumo-radius-md);
+}
+
+.rumo-auto-path {
+  font-family: var(--rumo-font-mono);
+}
+
+.rumo-auto-pill.rumo-auto-pill {
+  height: var(--rumo-pill-h);
+  min-height: var(--rumo-pill-h);
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-full);
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rumo-auto-pill.rumo-auto-pill:hover,
+.rumo-auto-pill.rumo-auto-pill[aria-expanded='true'] {
+  border-color: var(--rumo-border-strong);
+}
+
+.rumo-auto-menu-option:has([data-after-all]) {
+  margin-bottom: var(--rumo-space-1);
+  border-bottom: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-sm) var(--rumo-radius-sm) 0 0;
+}
+
+.rumo-auto-tick {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--rumo-accent-text);
+}
+
+.rumo-auto-state + .rumo-auto-tick {
+  margin-inline-start: var(--rumo-space-2);
+}
+
+.rumo-auto-dialog-title.rumo-auto-dialog-title {
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-title);
+  font-weight: 600;
+  line-height: var(--rumo-text-title-line);
+}
+
+.rumo-feed-actions [data-disabled] {
+  background: var(--rumo-surface-sunken);
+  border-color: var(--rumo-border-subtle);
+  color: var(--rumo-text-muted);
+  cursor: not-allowed;
 }
 
 .rumo-auto-caption,
@@ -193,6 +252,11 @@
   color: var(--rumo-text-muted);
 }
 
+.rumo-auto-group > strong {
+  flex: none;
+  white-space: nowrap;
+}
+
 .rumo-auto-group > span {
   color: var(--rumo-text-muted);
   font-size: var(--rumo-text-caption);
@@ -212,7 +276,7 @@
 }
 
 .rumo-auto-row {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) 11rem auto;
   border-top: 1px solid var(--rumo-border-subtle);
 }
 
@@ -261,9 +325,20 @@
 }
 
 .rumo-auto-machine {
+  grid-column: 2;
+  min-width: 0;
   color: var(--rumo-text-muted);
   font-size: var(--rumo-text-caption);
   white-space: nowrap;
+}
+
+.rumo-auto-row > .rumo-auto-actions {
+  grid-column: 3;
+}
+
+.rumo-auto-actions > :last-child,
+.rumo-feed-actions > :first-child {
+  min-width: 7rem;
 }
 
 .rumo-auto-actions,
@@ -287,7 +362,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--rumo-space-1);
-  min-height: 28px;
+  min-height: var(--rumo-pill-h);
   padding: 0 var(--rumo-space-1) 0 0;
   border: 0;
   border-radius: var(--rumo-radius-sm);
@@ -522,6 +597,56 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .rumo-auto-machine,
+  .rumo-auto-row > .rumo-auto-actions {
+    grid-column: 1;
+  }
+
+  .rumo-auto-actions > :last-child,
+  .rumo-feed-actions > :first-child {
+    min-width: 0;
+  }
+
+  .rumo-auto-actions .mantine-Button-root,
+  .rumo-feed-actions .mantine-Button-root,
+  .rumo-auto-head-end,
+  .rumo-auto-empty .mantine-Button-root,
+  .rumo-auto-dialog .mantine-Button-root {
+    min-height: var(--rumo-touch-target);
+  }
+
+  .rumo-auto-pill.rumo-auto-pill {
+    height: var(--rumo-touch-target);
+    min-height: var(--rumo-touch-target);
+  }
+
+  .rumo-auto-menu-option {
+    min-height: var(--rumo-touch-target);
+    align-items: center;
+  }
+
+  .rumo-auto-dialog .mantine-Input-input,
+  .rumo-auto-dialog .mantine-Select-input {
+    min-height: var(--rumo-touch-target);
+  }
+
+  .rumo-auto-dialog .mantine-Checkbox-root {
+    display: flex;
+    align-items: center;
+    min-height: var(--rumo-touch-target);
+  }
+
+  .rumo-auto-dialog .mantine-Modal-close {
+    width: var(--rumo-touch-target);
+    height: var(--rumo-touch-target);
+  }
+
+  .rumo-run-when {
+    flex-direction: row;
+    gap: var(--rumo-space-2);
+    align-items: baseline;
+  }
+
   .rumo-auto-actions,
   .rumo-feed-actions {
     justify-content: flex-end;
@@ -560,6 +685,6 @@
   .rumo-run-link {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
+    min-height: var(--rumo-pill-h-coarse);
   }
 }

@@ -26,6 +26,7 @@ export { Eye } from '@phosphor-icons/react/dist/csr/Eye';
 export { EyeSlash } from '@phosphor-icons/react/dist/csr/EyeSlash';
 export { Fingerprint } from '@phosphor-icons/react/dist/csr/Fingerprint';
 export { Flame } from '@phosphor-icons/react/dist/csr/Flame';
+export { FolderOpen } from '@phosphor-icons/react/dist/csr/FolderOpen';
 export { FolderSimple } from '@phosphor-icons/react/dist/csr/FolderSimple';
 export { FunnelSimpleX } from '@phosphor-icons/react/dist/csr/FunnelSimpleX';
 export { GearSix } from '@phosphor-icons/react/dist/csr/GearSix';

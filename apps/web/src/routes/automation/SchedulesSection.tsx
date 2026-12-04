@@ -1,10 +1,11 @@
-import { Alert, Button, Text } from '@mantine/core';
+import { Alert, Button } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import {
   CalendarDots,
   Clock,
   Desktop,
+  FolderOpen,
   PencilSimple,
   Pause,
   Play,
@@ -13,6 +14,8 @@ import {
   Trash,
   WifiSlash,
 } from '../../components/icons.js';
+import { directoryOf } from '../../components/runs-on/runs-on-model.js';
+import { useRunsOnData } from '../../components/runs-on/runs-on-data.js';
 import { PriorityBadge, StatusBadge, useNewTask } from '../../components/index.js';
 import { notOffered } from '../../servers/index.js';
 import { inText, parseTime } from '../board/format.js';
@@ -22,7 +25,7 @@ import { DeleteScheduleDialog } from './DeleteScheduleDialog.js';
 import type { MachineInfo } from './feed-data.js';
 import { ScheduleEditDialog } from './ScheduleEditDialog.js';
 import type { SchedulesData } from './schedule-data.js';
-import { repeatText, type ScheduleView } from './schedule-model.js';
+import { placeOf, repeatText, type ScheduleView } from './schedule-model.js';
 
 export const NO_SCHEDULES = 'There are no schedules.';
 export const SCHEDULES_UNAVAILABLE = notOffered('schedules');
@@ -63,6 +66,7 @@ function ScheduleRow(props: {
   readonly now: number;
   readonly showMachine: boolean;
   readonly info: MachineInfo | undefined;
+  readonly path: string | null;
   readonly onPause: () => void;
   readonly onEdit: () => void;
   readonly onDelete: () => void;
@@ -85,6 +89,12 @@ function ScheduleRow(props: {
             <span>
               <Clock size={ICON} weight="bold" aria-hidden="true" />
               Next run {next}
+            </span>
+          )}
+          {props.path === null ? null : (
+            <span className="rumo-auto-path">
+              <FolderOpen size={ICON} weight="bold" aria-hidden="true" />
+              {props.path}
             </span>
           )}
         </div>
@@ -164,12 +174,18 @@ export function SchedulesSection(props: {
   const [editing, setEditing] = useState<ScheduleView | null>(null);
   const [deleting, setDeleting] = useState<ScheduleView | null>(null);
   const { enabled, open } = useNewTask();
+  const places = useRunsOnData('');
   const shown = groups.reduce((sum, group) => sum + group.schedules.length, 0);
+  const loading = data !== null && data.offered && !data.failed && data.schedules === undefined;
   const infoOf = (name: string | null): MachineInfo | undefined =>
     machines.find((candidate) => candidate.name === name);
 
   return (
-    <section className="rumo-auto-section" aria-labelledby="rumo-auto-schedules">
+    <section
+      className="rumo-auto-section"
+      aria-labelledby="rumo-auto-schedules"
+      aria-busy={loading ? 'true' : undefined}
+    >
       <div className="rumo-auto-head">
         <CalendarDots size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-auto-schedules">Schedules</h2>
@@ -186,7 +202,9 @@ export function SchedulesSection(props: {
           New schedule
         </Button>
       </div>
-      {data !== null && !data.offered ? <Text c="dimmed">{SCHEDULES_UNAVAILABLE}</Text> : null}
+      {data !== null && !data.offered ? (
+        <p className="rumo-auto-note">{SCHEDULES_UNAVAILABLE}</p>
+      ) : null}
       {data?.failed === true ? (
         <Alert color="var(--rumo-danger)" role="alert">
           The schedules could not be loaded.
@@ -195,6 +213,7 @@ export function SchedulesSection(props: {
       {data?.schedules !== undefined && shown === 0 ? (
         <p className="rumo-auto-note">{NO_SCHEDULES}</p>
       ) : null}
+      {loading ? <div className="rumo-auto-skeleton" aria-hidden="true" /> : null}
       {shown === 0 ? null : (
         <div className="rumo-auto-list">
           {groups.map((group) => (
@@ -218,6 +237,7 @@ export function SchedulesSection(props: {
                     now={now}
                     showMachine={group.kind === 'all'}
                     info={infoOf(view.wire.machine)}
+                    path={directoryOf(places.groups, placeOf(view.wire))?.directory.path ?? null}
                     onPause={() => void data?.setPaused(view.wire.id, !view.wire.paused)}
                     onEdit={() => setEditing(view)}
                     onDelete={() => setDeleting(view)}

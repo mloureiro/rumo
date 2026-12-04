@@ -19,7 +19,13 @@ export function DeleteScheduleDialog(props: {
       .finally(() => setBusy(false));
   };
   return (
-    <Modal opened={view !== null} onClose={onClose} title="Delete schedule" centered>
+    <Modal
+      opened={view !== null}
+      onClose={onClose}
+      title="Delete schedule"
+      centered
+      classNames={{ content: 'rumo-auto-dialog', title: 'rumo-auto-dialog-title' }}
+    >
       <Stack>
         <Text>{view?.title} will stop creating tasks. Tasks it already created stay.</Text>
         <Group justify="flex-end">

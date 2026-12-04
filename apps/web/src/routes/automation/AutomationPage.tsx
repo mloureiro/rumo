@@ -2,7 +2,14 @@ import { Button, Select } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { Desktop, FunnelSimpleX, SquaresFour, WifiSlash } from '../../components/icons.js';
+import {
+  CaretDown,
+  Check,
+  Desktop,
+  FunnelSimpleX,
+  SquaresFour,
+  WifiSlash,
+} from '../../components/icons.js';
 import { usePageTitle } from '../../components/index.js';
 import { useProjectFilter, useProjects } from '../../projects/index.js';
 import { useNow } from '../board/clock.js';
@@ -82,6 +89,14 @@ export function AutomationPage(): ReactNode {
           <Select
             id={filterId}
             allowDeselect={false}
+            classNames={{
+              input: 'rumo-auto-pill',
+              dropdown: 'rumo-auto-menu',
+              option: 'rumo-auto-menu-option',
+            }}
+            comboboxProps={{ width: 280, position: 'bottom-end' }}
+            rightSection={<CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />}
+            rightSectionPointerEvents="none"
             value={machine ?? ALL_VALUE}
             data={[
               { value: ALL_VALUE, label: ALL_MACHINES },
@@ -96,10 +111,13 @@ export function AutomationPage(): ReactNode {
                 <Desktop size={ICON} weight="bold" aria-hidden="true" />
               )
             }
-            renderOption={({ option }) => {
+            renderOption={({ option, checked }) => {
               const found = options.find((entry) => entry.name === option.value);
               return (
-                <span className="rumo-auto-option">
+                <span
+                  className="rumo-auto-option"
+                  data-after-all={option.value === ALL_VALUE ? '' : undefined}
+                >
                   {option.value === ALL_VALUE ? (
                     <SquaresFour size={ICON} weight="bold" aria-hidden="true" />
                   ) : found?.online === false ? (
@@ -113,6 +131,14 @@ export function AutomationPage(): ReactNode {
                     <span className="rumo-auto-state" data-offline="">
                       offline
                     </span>
+                  ) : null}
+                  {checked === true ? (
+                    <Check
+                      className="rumo-auto-tick"
+                      size={ICON}
+                      weight="bold"
+                      aria-hidden="true"
+                    />
                   ) : null}
                 </span>
               );

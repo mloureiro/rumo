@@ -50,7 +50,7 @@ const run = (
 });
 
 const feed = (name: string, extra: Record<string, unknown>) => ({
-  id: name.padEnd(16, '0'),
+  id: Buffer.from(name).toString('hex').slice(0, 16).padEnd(16, '0'),
   name,
   status: 'idle',
   paused: false,
@@ -256,6 +256,13 @@ describe('Automation schedules', () => {
     expect(index.getByText('laptop offline')).toBeInTheDocument();
   });
 
+  it('[web-067] a pinned schedule shows its directory path in the row', async () => {
+    render('/automation');
+
+    const audit = within((await screen.findByText('Nightly audit')).closest('li') as HTMLElement);
+    expect(await audit.findByText('~/workspace/rumo')).toBeInTheDocument();
+  });
+
   it('[web-067] New schedule opens New task with Repeating chosen', async () => {
     const { user } = render('/automation');
 
@@ -312,6 +319,22 @@ describe('Automation feeds', () => {
         'Task links are kept for the newest run only; earlier runs show their counts.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('[web-116] Run now keeps focus while its request is pending and the row says so in a status', async () => {
+    const { user } = render('/automation');
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+    const run = row.getByRole('button', { name: 'Run now' });
+
+    run.focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(world.feedRequests).toHaveLength(1));
+    await waitFor(() => expect(row.getByRole('status')).toHaveTextContent('Request sent'));
+    expect(row.getByRole('button', { name: 'Run now' })).toHaveAttribute('aria-disabled', 'true');
+    expect(row.getByRole('button', { name: 'Run now' })).toHaveFocus();
+    await user.click(row.getByRole('button', { name: 'Run now' }));
+    expect(world.feedRequests).toHaveLength(1);
   });
 
   it('[web-116] a failed run shows its error and the row says when it failed', async () => {

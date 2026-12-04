@@ -1,5 +1,5 @@
-import { Alert, Button, Text } from '@mantine/core';
-import { useId, useState, type ReactNode } from 'react';
+import { Alert, Button } from '@mantine/core';
+import { useId, useState, type MouseEvent, type ReactNode } from 'react';
 
 import {
   CaretDown,
@@ -30,6 +30,14 @@ export const UNREADABLE_FEEDS = 'The feeds of this machine cannot be read here.'
 export const PROJECT_NOTE = 'Feeds are not filtered by project.';
 
 const ICON = 'var(--rumo-icon-md)';
+
+const inert = (pending: boolean) =>
+  pending ? { 'aria-disabled': true, 'data-disabled': true } : {};
+
+const guard = (event: MouseEvent<HTMLButtonElement>, act: () => void): void => {
+  if (event.currentTarget.getAttribute('aria-disabled') === 'true') return;
+  act();
+};
 
 function FeedRow(props: {
   readonly feed: Feed;
@@ -66,7 +74,9 @@ function FeedRow(props: {
               <span className="rumo-feed-name">{feed.name}</span>
             </button>
             {feed.paused ? <StatusBadge status="paused" /> : null}
-            {pending ? <span className="rumo-feed-pending">Request sent</span> : null}
+            <span className="rumo-feed-pending" role="status">
+              {pending ? 'Request sent' : ''}
+            </span>
           </div>
           <div className="rumo-feed-meta">
             {feed.integration === null || feed.action === null ? null : (
@@ -95,7 +105,7 @@ function FeedRow(props: {
         <div className="rumo-feed-actions">
           <Button
             variant="default"
-            disabled={requests.includes(requestKey(toggleAction, feed.id))}
+            {...inert(requests.includes(requestKey(toggleAction, feed.id)))}
             leftSection={
               feed.paused ? (
                 <Play size={ICON} weight="bold" aria-hidden="true" />
@@ -103,15 +113,15 @@ function FeedRow(props: {
                 <Pause size={ICON} weight="bold" aria-hidden="true" />
               )
             }
-            onClick={() => props.onRequest(toggleAction)}
+            onClick={(event) => guard(event, () => props.onRequest(toggleAction))}
           >
             {feed.paused ? 'Resume' : 'Pause'}
           </Button>
           <Button
             variant="default"
-            disabled={requests.includes(requestKey('run', feed.id))}
+            {...inert(requests.includes(requestKey('run', feed.id)))}
             leftSection={<Lightning size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={() => props.onRequest('run')}
+            onClick={(event) => guard(event, () => props.onRequest('run'))}
           >
             Run now
           </Button>
@@ -194,7 +204,7 @@ export function FeedList(props: {
   const { data, machine, now } = props;
   const machines = useMachines();
   if (data === null) return null;
-  if (!data.offered) return <Text c="dimmed">{NO_FEEDS_SERVER}</Text>;
+  if (!data.offered) return <p className="rumo-auto-note">{NO_FEEDS_SERVER}</p>;
   const groups = data.machines === undefined ? [] : feedGroups(data.machines, machine);
   return (
     <>
@@ -202,6 +212,9 @@ export function FeedList(props: {
         <Alert color="var(--rumo-danger)" role="alert">
           The feeds could not be loaded.
         </Alert>
+      ) : null}
+      {data.machines === undefined && !data.failed ? (
+        <div className="rumo-auto-skeleton" aria-hidden="true" />
       ) : null}
       {data.machines !== undefined && groups.length === 0 ? (
         <p className="rumo-auto-note">{NO_FEEDS}</p>
@@ -232,7 +245,15 @@ export function FeedsSection(props: {
   const { data, machine, projectSelected, now } = props;
   const groups = data?.machines === undefined ? null : feedGroups(data.machines, machine);
   return (
-    <section className="rumo-auto-section" aria-labelledby="rumo-auto-feeds">
+    <section
+      className="rumo-auto-section"
+      aria-labelledby="rumo-auto-feeds"
+      aria-busy={
+        data !== null && data.offered && !data.failed && data.machines === undefined
+          ? 'true'
+          : undefined
+      }
+    >
       <div className="rumo-auto-head">
         <Rss size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-auto-feeds">Feeds</h2>

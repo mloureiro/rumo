@@ -15,12 +15,14 @@ import {
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { Check } from '../../components/icons.js';
+import { usePhone } from '../../components/index.js';
 import { RunsOn, type RunsOnValue } from '../../components/runs-on/index.js';
 import { useDraft } from '../../drafts/index.js';
 import { usePage } from '../../pages/index.js';
 import { useProjects } from '../../projects/index.js';
 import { placeOf, type ScheduleEdit, type ScheduleView } from './schedule-model.js';
 
+const DIALOG = { content: 'rumo-auto-dialog', title: 'rumo-auto-dialog-title' };
 const titled = (text: string): string => `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
 const MS_PER_MINUTE = 60_000;
 
@@ -32,6 +34,7 @@ function EditForm(props: {
   const { view, onClose, onSave } = props;
   const { wire } = view;
   const page = usePage();
+  const phone = usePhone();
   const projectLabel =
     useProjects()?.projects?.find((project) => project.id === wire.projectId)?.label ??
     'This project';
@@ -113,6 +116,7 @@ function EditForm(props: {
             label="Repeat every (minutes)"
             min={1}
             allowDecimal={false}
+            hideControls={phone}
             value={minutes}
             onChange={(value) => setMinutes(typeof value === 'number' ? value : null)}
           />
@@ -134,7 +138,7 @@ function EditForm(props: {
           onChange={(event) => setAutoDone(event.currentTarget.checked)}
         />
         {error === null ? null : (
-          <Alert color="red" role="alert">
+          <Alert color="var(--rumo-danger)" role="alert">
             {error}
           </Alert>
         )}
@@ -162,7 +166,14 @@ export function ScheduleEditDialog(props: {
 }): ReactNode {
   const { view, onClose, onSave } = props;
   return (
-    <Modal opened={view !== null} onClose={onClose} title="Edit schedule" centered size="lg">
+    <Modal
+      opened={view !== null}
+      onClose={onClose}
+      title="Edit schedule"
+      centered
+      size="lg"
+      classNames={DIALOG}
+    >
       {view === null ? null : (
         <EditForm key={view.wire.id} view={view} onClose={onClose} onSave={onSave} />
       )}
