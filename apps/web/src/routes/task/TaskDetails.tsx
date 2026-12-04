@@ -1,0 +1,429 @@
+import { Button, Modal, Switch } from '@mantine/core';
+import { useId, useState, type ReactNode } from 'react';
+
+import { RunsOn, type RunsOnValue } from '../../components/runs-on/index.js';
+import {
+  CaretRight,
+  Eye,
+  FolderSimple,
+  Gauge,
+  GitPullRequest,
+  Plus,
+  SlidersHorizontal,
+  Tag,
+  Warning,
+  X,
+} from '../../components/icons.js';
+import { usePhone } from '../../components/layout-tier.js';
+import { PullRequestList, WatchList } from './Attachments.js';
+import { ContextBar, useContextUsage } from './ContextBar.js';
+import { DetailPill } from './DetailPill.js';
+import {
+  DEFAULT_VALUE,
+  contextSummary,
+  detailsSummary,
+  effortOptions,
+  isEffort,
+  labelsSummary,
+  laneOptions,
+  modelOptions,
+  placeTarget,
+  pullRequestSummary,
+  trimLabel,
+  type PillOption,
+} from './details-model.js';
+import { SaveMark, type SaveMarks } from './save-marks.js';
+import type { TaskActions, TaskData } from './task-data.js';
+import type { TaskView } from './task-model.js';
+
+const ICON = 'var(--rumo-icon-md)';
+
+function Section(props: {
+  readonly name: string;
+  readonly icon: ReactNode;
+  readonly summary: string;
+  readonly count?: number;
+  readonly compact: boolean;
+  readonly children: ReactNode;
+}): ReactNode {
+  const { name, icon, summary, count, compact, children } = props;
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
+  if (!compact) {
+    return (
+      <section className="rumo-task-section" aria-label={name}>
+        <h2 className="rumo-task-section-title">
+          {icon}
+          {name}
+          {count === undefined ? null : <span className="rumo-task-count">{count}</span>}
+        </h2>
+        {children}
+      </section>
+    );
+  }
+  return (
+    <section className="rumo-task-section" aria-label={name} data-compact="">
+      <button
+        type="button"
+        className="rumo-task-disclosure"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {icon}
+        <span className="rumo-task-disclosure-name">{name}</span>
+        <span className="rumo-task-disclosure-summary">{summary}</span>
+        <CaretRight
+          className="rumo-task-disclosure-caret"
+          size="var(--rumo-icon-md)"
+          weight="bold"
+          aria-hidden="true"
+        />
+      </button>
+      <div id={bodyId} hidden={!open}>
+        {open ? children : null}
+      </div>
+    </section>
+  );
+}
+
+function Row(props: {
+  readonly label?: string;
+  readonly marks: SaveMarks;
+  readonly name: string;
+  readonly children: ReactNode;
+  readonly note?: ReactNode;
+}): ReactNode {
+  return (
+    <div className="rumo-task-row" data-wide={props.label === undefined ? '' : undefined}>
+      {props.label === undefined ? null : (
+        <span className="rumo-task-row-label">{props.label}</span>
+      )}
+      <div className="rumo-task-row-value">
+        <div className="rumo-task-row-control">
+          {props.children}
+          <SaveMark marks={props.marks} name={props.name} />
+        </div>
+        {props.note}
+      </div>
+    </div>
+  );
+}
+
+function LaneField(props: {
+  readonly value: string | null;
+  readonly disabled: boolean;
+  readonly onCommit: (lane: string | null) => void;
+}): ReactNode {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = (): void => {
+    if (draft === null) return;
+    const lane = draft.trim() === '' ? null : draft.trim();
+    setDraft(null);
+    if (lane !== props.value) props.onCommit(lane);
+  };
+  return (
+    <input
+      className="rumo-task-input"
+      aria-label="Lane"
+      value={draft ?? props.value ?? ''}
+      disabled={props.disabled}
+      placeholder="Any lane"
+      onChange={(event) => setDraft(event.currentTarget.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') commit();
+      }}
+    />
+  );
+}
+
+function LabelsEditor(props: {
+  readonly labels: readonly string[];
+  readonly marks: SaveMarks;
+  readonly actions: TaskActions;
+}): ReactNode {
+  const { labels, marks, actions } = props;
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const close = (): void => {
+    setAdding(false);
+    setDraft('');
+  };
+  const keep = (): void => {
+    const label = trimLabel(draft, labels);
+    close();
+    if (label !== null) void marks.apply('labels', () => actions.setLabels([...labels, label]));
+  };
+  return (
+    <div className="rumo-task-labels">
+      <ul className="rumo-task-chips">
+        {labels.map((label) => (
+          <li key={label} className="rumo-task-chip">
+            <span>{label}</span>
+            <button
+              type="button"
+              aria-label={`Remove label ${label}`}
+              onClick={() =>
+                void marks.apply('labels', () =>
+                  actions.setLabels(labels.filter((entry) => entry !== label)),
+                )
+              }
+            >
+              <X size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+        <li>
+          {adding ? (
+            <input
+              className="rumo-task-input"
+              aria-label="New label"
+              value={draft}
+              data-autofocus
+              autoFocus
+              onChange={(event) => setDraft(event.currentTarget.value)}
+              onBlur={close}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  keep();
+                }
+                if (event.key === 'Escape') close();
+              }}
+            />
+          ) : (
+            <button type="button" className="rumo-task-add" onClick={() => setAdding(true)}>
+              <Plus size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+              Add
+            </button>
+          )}
+        </li>
+      </ul>
+      <SaveMark marks={marks} name="labels" />
+    </div>
+  );
+}
+
+export function TaskDetails(props: {
+  readonly view: TaskView;
+  readonly data: TaskData;
+  readonly actions: TaskActions;
+  readonly marks: SaveMarks;
+  readonly taskId: string;
+  readonly live: boolean;
+  readonly compact: boolean;
+  readonly projectName: string | null;
+}): ReactNode {
+  const { view, data, actions, marks, taskId, live, compact, projectName } = props;
+  const { task } = view;
+  const phone = usePhone();
+  const usage = useContextUsage(data, taskId, live);
+  const [pending, setPending] = useState<RunsOnValue>(null);
+  const [asking, setAsking] = useState(false);
+
+  const projectOptions: PillOption[] = data.projects.map((project) => ({
+    value: project.id,
+    label: project.name,
+  }));
+  if (
+    projectOptions.length > 0 &&
+    !projectOptions.some((option) => option.value === task.projectId)
+  ) {
+    projectOptions.unshift({ value: task.projectId, label: 'Unknown project' });
+  }
+  const lanes = laneOptions(data.lanesByMachine, task.machine, task.requestedLane);
+  const running = task.status === 'running';
+  const runsOnValue: RunsOnValue =
+    task.machine !== null && task.directoryId !== null
+      ? { machine: task.machine, directoryId: task.directoryId }
+      : null;
+  const pathOf = (directoryId: string | null): string | null =>
+    directoryId === null
+      ? null
+      : (data.directories.find((directory) => directory.id === directoryId)?.path ?? null);
+  const pinnedPath = pathOf(task.directoryId) ?? view.legacyDirectory;
+  const legacyOnly = task.directoryId === null ? view.legacyDirectory : null;
+
+  const place = (value: RunsOnValue): void =>
+    void marks.apply('runs-on', () => actions.configure({ place: value }));
+  const chooseRunsOn = (next: RunsOnValue): void => {
+    const same =
+      next?.machine === runsOnValue?.machine && next?.directoryId === runsOnValue?.directoryId;
+    if (same) return;
+    if (task.sessionId !== null) {
+      setPending(next);
+      setAsking(true);
+      return;
+    }
+    place(next);
+  };
+
+  const saving = (name: string): boolean => marks.saving === name;
+  const configure = (name: string, change: Parameters<TaskActions['configure']>[0]): void =>
+    void marks.apply(name, () => actions.configure(change));
+
+  const body = (
+    <>
+      {projectOptions.length === 0 ? null : (
+        <Row label="Project" marks={marks} name="project">
+          <DetailPill
+            label="Project"
+            value={task.projectId}
+            options={projectOptions}
+            saving={saving('project')}
+            icon={() => <FolderSimple size={ICON} weight="bold" aria-hidden="true" />}
+            onPick={(value) => void marks.apply('project', () => actions.setProject(value))}
+          />
+        </Row>
+      )}
+      {data.features.includes('directories') ? (
+        <Row
+          label="Runs on"
+          marks={marks}
+          name="runs-on"
+          note={
+            legacyOnly === null ? null : (
+              <p className="rumo-task-note rumo-task-path">{legacyOnly}</p>
+            )
+          }
+        >
+          <RunsOn
+            value={runsOnValue}
+            projectId={task.projectId}
+            projectLabel={projectName ?? 'this project'}
+            keepUnlisted={{ path: pinnedPath }}
+            onChange={chooseRunsOn}
+          />
+        </Row>
+      ) : null}
+      <Row label="Model" marks={marks} name="model">
+        <DetailPill
+          label="Model"
+          value={task.model ?? DEFAULT_VALUE}
+          options={modelOptions(task.model)}
+          saving={saving('model')}
+          onPick={(value) => configure('model', { model: value === DEFAULT_VALUE ? null : value })}
+        />
+      </Row>
+      <Row label="Effort" marks={marks} name="effort">
+        <DetailPill
+          label="Effort"
+          value={task.effort ?? DEFAULT_VALUE}
+          options={effortOptions()}
+          saving={saving('effort')}
+          onPick={(value) => configure('effort', { effort: isEffort(value) ? value : null })}
+        />
+      </Row>
+      <Row
+        label="Lane"
+        marks={marks}
+        name="lane"
+        note={running ? <p className="rumo-task-note">Locked while the task is running</p> : null}
+      >
+        {lanes === null ? (
+          <LaneField
+            value={task.requestedLane}
+            disabled={running}
+            onCommit={(lane) => configure('lane', { lane })}
+          />
+        ) : (
+          <DetailPill
+            label="Lane"
+            value={task.requestedLane ?? DEFAULT_VALUE}
+            options={lanes}
+            disabled={running}
+            saving={saving('lane')}
+            onPick={(value) => configure('lane', { lane: value === DEFAULT_VALUE ? null : value })}
+          />
+        )}
+      </Row>
+      <Row marks={marks} name="autoDone">
+        <Switch
+          label="Agent may mark it done"
+          checked={task.autoDone}
+          disabled={saving('autoDone')}
+          onChange={(event) => configure('autoDone', { autoDone: event.currentTarget.checked })}
+        />
+      </Row>
+    </>
+  );
+
+  return (
+    <div className="rumo-task-details-body">
+      <Section
+        name="Details"
+        icon={<SlidersHorizontal size={ICON} weight="bold" aria-hidden="true" />}
+        summary={detailsSummary(task)}
+        compact={compact}
+      >
+        <div className="rumo-task-rows" data-phone={phone ? '' : undefined}>
+          {body}
+        </div>
+      </Section>
+      {view.prs.length === 0 ? null : (
+        <Section
+          name="Pull requests"
+          icon={<GitPullRequest size={ICON} weight="bold" aria-hidden="true" />}
+          summary={pullRequestSummary(view.prs)}
+          count={view.prs.length}
+          compact={compact}
+        >
+          <PullRequestList prs={view.prs} actions={actions} />
+        </Section>
+      )}
+      <Section
+        name="Labels"
+        icon={<Tag size={ICON} weight="bold" aria-hidden="true" />}
+        summary={labelsSummary(view.labels)}
+        compact={compact}
+      >
+        <LabelsEditor labels={view.labels} marks={marks} actions={actions} />
+      </Section>
+      {view.watches.length === 0 ? null : (
+        <Section
+          name="Watches"
+          icon={<Eye size={ICON} weight="bold" aria-hidden="true" />}
+          summary={String(view.watches.length)}
+          count={view.watches.length}
+          compact={compact}
+        >
+          <WatchList watches={view.watches} actions={actions} />
+        </Section>
+      )}
+      {usage === null ? null : (
+        <Section
+          name="Context"
+          icon={<Gauge size={ICON} weight="bold" aria-hidden="true" />}
+          summary={contextSummary(usage.percent)}
+          compact={compact}
+        >
+          <ContextBar usage={usage} />
+        </Section>
+      )}
+      <Modal opened={asking} onClose={() => setAsking(false)} title="Change where it runs">
+        <p className="rumo-task-confirm">
+          This task has a session on {task.machine ?? 'a machine'}. Running it on{' '}
+          {placeTarget(pending?.machine ?? null, pathOf(pending?.directoryId ?? null))} drops that
+          session: the next run starts fresh there.
+        </p>
+        <div className="rumo-task-confirm-actions">
+          <Button variant="subtle" color="var(--rumo-text)" onClick={() => setAsking(false)}>
+            Cancel
+          </Button>
+          <Button
+            variant="subtle"
+            color="var(--rumo-danger)"
+            leftSection={<Warning size={ICON} weight="bold" aria-hidden="true" />}
+            onClick={() => {
+              setAsking(false);
+              place(pending);
+            }}
+          >
+            Drop session and change
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}

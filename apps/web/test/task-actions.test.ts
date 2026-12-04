@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { renderApp } from './render.js';
+import { chooseTaskMenuItem, taskMenuItems } from './task-menu.js';
 import { DIRECTORY_REPO, SESSION, TaskWorld } from './task-world.js';
 
 const ID = 't1';
@@ -108,26 +109,27 @@ describe('edit prompt', () => {
   for (const [label, status, overrides] of hidden) {
     it(`[web-042] offers no Edit prompt on ${label}`, async () => {
       await world.seed({ id: ID, title: 'Plain', status, overrides });
-      openTask();
+      const { user } = openTask();
       await screen.findByRole('heading', { name: 'Plain' });
 
-      expect(screen.queryByRole('button', { name: 'Edit prompt' })).not.toBeInTheDocument();
+      expect(await taskMenuItems(user)).not.toContain('Edit prompt');
     });
   }
 
   for (const status of ['todo', 'backlog'] as const) {
     it(`[web-042] offers Edit prompt on the user's own never-claimed ${status} task`, async () => {
       await world.seed({ id: ID, title: 'Mine', status });
-      openTask();
+      const { user } = openTask();
 
-      expect(await screen.findByRole('button', { name: 'Edit prompt' })).toBeInTheDocument();
+      await screen.findByRole('heading', { name: 'Mine' });
+      expect(await taskMenuItems(user)).toContain('Edit prompt');
     });
   }
 
   it('[web-042] saving seals the new title and prompt and keeps the old text as a note', async () => {
     await world.seed({ id: ID, title: 'Old title', status: 'backlog', prompt: 'Old prompt text' });
     const { user } = openTask();
-    await user.click(await screen.findByRole('button', { name: 'Edit prompt' }));
+    await chooseTaskMenuItem(user, 'Edit prompt');
     const dialog = await screen.findByRole('dialog', { name: 'Edit prompt' });
     const title = within(dialog).getByRole('textbox', { name: 'Title' });
     const prompt = within(dialog).getByRole('textbox', { name: 'Prompt' });
@@ -164,7 +166,7 @@ describe('edit prompt', () => {
       overrides: { directoryId: DIRECTORY_REPO, machine: 'laptop' },
     });
     const { user } = openTask();
-    await user.click(await screen.findByRole('button', { name: 'Edit prompt' }));
+    await chooseTaskMenuItem(user, 'Edit prompt');
     const dialog = await screen.findByRole('dialog', { name: 'Edit prompt' });
     await user.type(within(dialog).getByRole('textbox', { name: 'Prompt' }), ' more');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -194,7 +196,7 @@ describe('fork', () => {
       overrides: { sessionId: SESSION, directoryId: DIRECTORY_REPO, machine: 'laptop' },
     });
     const { user } = openTask();
-    await user.click(await screen.findByRole('button', { name: 'Fork' }));
+    await chooseTaskMenuItem(user, 'Fork');
     const dialog = await screen.findByRole('dialog', { name: 'Fork' });
     await user.type(within(dialog).getByRole('textbox', { name: 'Instructions' }), 'Second pass');
     await user.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Follow-up title');
@@ -226,9 +228,9 @@ describe('fork', () => {
 
   it('[web-043] a task without a session or a server without forks offers no Fork', async () => {
     await world.seed({ id: ID, title: 'Fresh', status: 'done' });
-    openTask();
+    const { user } = openTask();
     await screen.findByRole('heading', { name: 'Fresh' });
-    expect(screen.queryByRole('button', { name: 'Fork' })).not.toBeInTheDocument();
+    expect(await taskMenuItems(user)).not.toContain('Fork');
   });
 
   it('[web-043] a server without the forks feature offers no Fork', async () => {
@@ -239,9 +241,9 @@ describe('fork', () => {
       status: 'done',
       overrides: { sessionId: SESSION },
     });
-    openTask();
+    const { user } = openTask();
     await screen.findByRole('heading', { name: 'Has session' });
-    expect(screen.queryByRole('button', { name: 'Fork' })).not.toBeInTheDocument();
+    expect(await taskMenuItems(user)).not.toContain('Fork');
   });
 });
 

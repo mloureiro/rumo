@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock } from './board-world.js';
 import { renderApp } from './render.js';
+import { chooseTaskMenuItem } from './task-menu.js';
 import { SESSION, TaskWorld } from './task-world.js';
 
 const ID = '99999999-9999-4999-8999-999999999991';
@@ -31,13 +32,13 @@ describe('drafts in the task editors', () => {
   it('[web-064] Edit prompt keeps unsent text after the dialog closes and drops it after saving', async () => {
     await world.seed({ id: ID, title: 'Mine', status: 'backlog', prompt: 'Old prompt' });
     const { user } = openTask();
-    await user.click(await screen.findByRole('button', { name: 'Edit prompt' }));
+    await chooseTaskMenuItem(user, 'Edit prompt');
     let dialog = within(await screen.findByRole('dialog', { name: 'Edit prompt' }));
     await user.type(dialog.getByRole('textbox', { name: 'Prompt' }), ' with more');
     await user.click(screen.getByRole('button', { name: 'Close dialog' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: 'Edit prompt' }));
+    await chooseTaskMenuItem(user, 'Edit prompt');
     dialog = within(await screen.findByRole('dialog', { name: 'Edit prompt' }));
     expect(dialog.getByRole('textbox', { name: 'Prompt' })).toHaveValue('Old prompt with more');
     await user.click(dialog.getByRole('button', { name: 'Save' }));
@@ -49,7 +50,7 @@ describe('drafts in the task editors', () => {
   it('[web-064] a saved edit of the same text leaves no draft behind', async () => {
     await world.seed({ id: ID, title: 'Mine', status: 'backlog', prompt: 'Old prompt' });
     const { user } = openTask();
-    await user.click(await screen.findByRole('button', { name: 'Edit prompt' }));
+    await chooseTaskMenuItem(user, 'Edit prompt');
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit prompt' }));
     await user.type(dialog.getByRole('textbox', { name: 'Prompt' }), 'x');
     expect(draftKeys()).toHaveLength(1);
@@ -65,14 +66,14 @@ describe('drafts in the task editors', () => {
       overrides: { sessionId: SESSION },
     });
     const { user } = openTask();
-    await user.click(await screen.findByRole('button', { name: 'Fork' }));
+    await chooseTaskMenuItem(user, 'Fork');
     let dialog = within(await screen.findByRole('dialog', { name: 'Fork' }));
     await user.type(dialog.getByRole('textbox', { name: 'Instructions' }), 'Second pass');
     await user.type(dialog.getByRole('textbox', { name: 'Title' }), 'Follow-up');
     await user.click(screen.getByRole('button', { name: 'Close dialog' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: 'Fork' }));
+    await chooseTaskMenuItem(user, 'Fork');
     dialog = within(await screen.findByRole('dialog', { name: 'Fork' }));
     expect(dialog.getByRole('textbox', { name: 'Instructions' })).toHaveValue('Second pass');
     expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveValue('Follow-up');

@@ -1,92 +1,89 @@
-import type { PrState } from '@rumo/contract';
-import { Anchor, Badge, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { GitMerge, GitPullRequest, Prohibit, Stop, X } from '../../components/icons.js';
 import type { TaskActions } from './task-data.js';
 import type { TaskPr, TaskWatch } from './task-model.js';
 
-const PR_LABELS: Record<PrState, { label: string; color: string }> = {
-  open: { label: 'Open', color: 'green' },
-  merged: { label: 'Merged', color: 'violet' },
-  closed: { label: 'Closed', color: 'gray' },
-};
+const ICON = 'var(--rumo-icon-md)';
 
-export function PullRequests(props: {
-  readonly prs: readonly TaskPr[];
-  readonly actions: TaskActions;
-}): ReactNode {
-  if (props.prs.length === 0) return null;
+const PR_LOOKS = {
+  open: { label: 'Open', icon: GitPullRequest, color: 'var(--rumo-pr-open)' },
+  merged: { label: 'Merged', icon: GitMerge, color: 'var(--rumo-pr-merged)' },
+  closed: { label: 'Closed', icon: Prohibit, color: 'var(--rumo-pr-closed)' },
+} as const;
+
+function PullRequestRow(props: { readonly pr: TaskPr; readonly onRemove: () => void }): ReactNode {
+  const { pr } = props;
+  const look = pr.state === null ? null : PR_LOOKS[pr.state];
+  const Glyph = look?.icon ?? GitPullRequest;
   return (
-    <Paper component="section" aria-label="Pull requests" withBorder p="sm" radius="md">
-      <Stack gap="xs">
-        <Title order={2} size="h4">
-          Pull requests
-        </Title>
-        <Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: 'none' }}>
-          {props.prs.map((pr) => (
-            <li key={pr.id}>
-              <Group gap="xs" wrap="nowrap">
-                {pr.url === null ? (
-                  <Text size="sm">{pr.label}</Text>
-                ) : (
-                  <Anchor href={pr.url} target="_blank" rel="noopener noreferrer" size="sm">
-                    {pr.label}
-                  </Anchor>
-                )}
-                {pr.state === null ? null : (
-                  <Badge size="sm" variant="light" color={PR_LABELS[pr.state].color}>
-                    {PR_LABELS[pr.state].label}
-                  </Badge>
-                )}
-                <Button
-                  size="compact-xs"
-                  variant="default"
-                  aria-label={`Remove pull request ${pr.label}`}
-                  onClick={() => void props.actions.removePr(pr.id)}
-                >
-                  Remove
-                </Button>
-              </Group>
-            </li>
-          ))}
-        </Stack>
-      </Stack>
-    </Paper>
+    <li className="rumo-task-pr">
+      <Glyph
+        size={ICON}
+        weight="bold"
+        aria-hidden="true"
+        style={{ color: look?.color ?? 'var(--rumo-text-muted)' }}
+      />
+      {pr.url === null ? (
+        <span className="rumo-task-pr-link">{pr.label}</span>
+      ) : (
+        <a className="rumo-task-pr-link" href={pr.url} target="_blank" rel="noopener noreferrer">
+          {pr.label}
+        </a>
+      )}
+      {look === null ? null : (
+        <span className="rumo-task-pr-state" style={{ color: look.color }}>
+          {look.label}
+        </span>
+      )}
+      <button
+        type="button"
+        className="rumo-task-icon-button"
+        aria-label={`Remove pull request ${pr.label}`}
+        onClick={props.onRemove}
+      >
+        <X size={ICON} weight="bold" aria-hidden="true" />
+      </button>
+    </li>
   );
 }
 
-export function WatchesList(props: {
+export function PullRequestList(props: {
+  readonly prs: readonly TaskPr[];
+  readonly actions: TaskActions;
+}): ReactNode {
+  return (
+    <ul className="rumo-task-list">
+      {props.prs.map((pr) => (
+        <PullRequestRow key={pr.id} pr={pr} onRemove={() => void props.actions.removePr(pr.id)} />
+      ))}
+    </ul>
+  );
+}
+
+export function WatchList(props: {
   readonly watches: readonly TaskWatch[];
   readonly actions: TaskActions;
 }): ReactNode {
-  if (props.watches.length === 0) return null;
   return (
-    <Paper component="section" aria-label="Watches" withBorder p="sm" radius="md">
-      <Stack gap="xs">
-        <Title order={2} size="h4">
-          Watches
-        </Title>
-        <Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: 'none' }}>
-          {props.watches.map((watch, index) => (
-            <li key={watch.id ?? index}>
-              <Group gap="xs" wrap="nowrap" justify="space-between">
-                <Text size="sm">{watch.text}</Text>
-                <Button
-                  size="compact-xs"
-                  variant="default"
-                  aria-label={`Stop watch ${watch.text}`}
-                  disabled={watch.id === null || watch.stopping}
-                  onClick={() => {
-                    if (watch.id !== null) void props.actions.stopWatch(watch.id);
-                  }}
-                >
-                  {watch.stopping ? 'Stopping' : 'Stop'}
-                </Button>
-              </Group>
-            </li>
-          ))}
-        </Stack>
-      </Stack>
-    </Paper>
+    <ul className="rumo-task-list">
+      {props.watches.map((watch, index) => (
+        <li key={watch.id ?? index} className="rumo-task-watch">
+          <span>{watch.text}</span>
+          <button
+            type="button"
+            className="rumo-task-text-action"
+            aria-label={`Stop watch ${watch.text}`}
+            disabled={watch.id === null || watch.stopping}
+            onClick={() => {
+              if (watch.id !== null) void props.actions.stopWatch(watch.id);
+            }}
+          >
+            <Stop size={ICON} weight="bold" aria-hidden="true" />
+            {watch.stopping ? 'Stopping' : 'Stop'}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

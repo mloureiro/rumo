@@ -303,6 +303,14 @@ export function panelButton(page: Page, name: string): Locator {
   return actionPanel(page).getByRole('button', { name, exact: true });
 }
 
+export async function taskMenuItem(page: Page, name: string): Promise<void> {
+  await page
+    .getByRole('button', { name: /^Task( actions menu)?$/ })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
 export function thread(page: Page): Locator {
   return page.getByRole('region', { name: NAMES.thread });
 }

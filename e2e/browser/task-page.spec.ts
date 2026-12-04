@@ -19,6 +19,7 @@ import {
   newTask,
   openTask,
   panelButton,
+  taskMenuItem,
   releaseTask,
   replyBox,
   statusBadge,
@@ -70,7 +71,7 @@ test.describe('task page on a running worker', () => {
     const title = 'Fork follow-up from the page';
 
     await openTask(page, w, parent);
-    await page.getByRole('button', { name: NAMES.fork, exact: true }).click();
+    await taskMenuItem(page, NAMES.fork);
     const dialog = page.getByRole('dialog', { name: NAMES.forkDialog });
     await dialog.getByLabel(NAMES.forkInstructions).fill(`#stub: done\n${instructions}`);
     await dialog.getByLabel(NAMES.forkTitle).fill(title);

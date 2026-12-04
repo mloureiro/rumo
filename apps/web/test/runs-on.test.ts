@@ -74,7 +74,7 @@ const mount = (
         value,
         projectId: PROJECT_WORK,
         projectLabel,
-        keepUnlisted,
+        ...(keepUnlisted === undefined ? {} : { keepUnlisted }),
         onChange: (next: RunsOnValue) => {
           changes.push(next);
           setValue(next);

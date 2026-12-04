@@ -1,24 +1,24 @@
-import { Alert, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
-import { LinkRulesProvider, Markdown, usePageTitle } from '../../components/index.js';
+import { LinkRulesProvider, useCompactShell, usePageTitle } from '../../components/index.js';
 import { useMarkSeen } from '../backlog/proposal-seen.js';
+import { BoardAlert } from '../board/index.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { useNow } from '../board/clock.js';
+import { parseTime } from '../board/format.js';
 import { ActionPanel } from './ActionPanel.js';
 import { useNeedsMeAttention } from './attention.js';
-import { ContextBar } from './ContextBar.js';
-import { CONTEXT_FEATURE } from '../board/context-model.js';
 import { canEditPrompt, canFork, polishState, type PolishRewrite } from './action-model.js';
-import { PullRequests, WatchesList } from './Attachments.js';
-import { Configuration, DirectorySection } from './Configuration.js';
+import { useSaveMarks } from './save-marks.js';
 import { useTaskActions, useTaskData, type TaskData } from './task-data.js';
+import { TaskDetails } from './TaskDetails.js';
 import { TaskHeader } from './TaskHeader.js';
 import { EditPromptDialog, ForkDialog, PolishDialog } from './PromptDialogs.js';
 import { Thread, type PolishSupport } from './Thread.js';
 import type { ThreadEntry } from './task-model.js';
 import { TranscriptDrawer } from './TranscriptDrawer.js';
+import './task.css';
 
 const LIVE_STATUSES = ['running', 'waiting'];
 
@@ -31,6 +31,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const { view } = data;
   const actions = useTaskActions(data, id);
   const now = useNow();
+  const compact = useCompactShell();
+  const marks = useSaveMarks();
   const [transcript, setTranscript] = useState(false);
   const [forking, setForking] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -48,6 +50,17 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     marked.current = true;
     void markSeen(data, [id]);
   }, [proposal, markSeen, data, id]);
+
+  const hasNotes = (view?.thread.length ?? 0) > 0;
+  const loaded = view !== undefined;
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!loaded || scrolled.current) return;
+    scrolled.current = true;
+    if (hasNotes) {
+      document.querySelector('[data-pinned-panel]')?.scrollIntoView({ block: 'end' });
+    }
+  }, [loaded, hasNotes]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -70,95 +83,80 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   );
 
   if (data.notFound) {
-    return (
-      <Alert role="alert" color="red" variant="light" title="Task not found">
-        This task does not exist or was removed.
-      </Alert>
-    );
+    return <BoardAlert title="Task not found">This task does not exist or was removed.</BoardAlert>;
   }
   if (view === undefined) {
     return data.failure === null ? (
-      <Text c="dimmed" size="sm">
-        Loading the task…
-      </Text>
+      <p className="rumo-task-loading">Loading the task…</p>
     ) : (
-      <Alert role="alert" color="orange" variant="light">
-        Could not load the task. {data.failure}
-      </Alert>
+      <BoardAlert>Could not load the task. {data.failure}</BoardAlert>
     );
   }
 
   const projectName =
     data.projects.find((project) => project.id === view.task.projectId)?.name ?? null;
   const hasTranscripts = data.features.includes('transcripts');
+  const live = LIVE_STATUSES.includes(view.task.status);
+  const created = parseTime(view.task.createdAt);
+  const details = (
+    <TaskDetails
+      view={view}
+      data={data}
+      actions={actions}
+      marks={marks}
+      taskId={id}
+      live={live}
+      compact={compact}
+      projectName={projectName}
+    />
+  );
 
   return (
-    <Stack gap="md" style={{ marginBottom: 'calc(-1 * var(--mantine-spacing-md))' }}>
-      <TaskHeader
-        view={view}
-        projectName={projectName}
-        actions={actions}
-        extra={
-          <Group gap="xs">
-            {canEditPrompt(view) ? (
-              <Button size="xs" variant="default" onClick={() => setEditing(true)}>
-                Edit prompt
-              </Button>
-            ) : null}
-            {canFork(view, data.features) ? (
-              <Button size="xs" variant="default" onClick={() => setForking(true)}>
-                Fork
-              </Button>
-            ) : null}
-            {hasTranscripts ? (
-              <Button size="xs" variant="default" onClick={() => setTranscript(true)}>
-                Transcript
-              </Button>
-            ) : null}
-          </Group>
-        }
-      />
-      {data.failure === null ? null : (
-        <Alert role="alert" color="orange" variant="light">
-          Could not refresh the task. Showing the last version received; retrying.
-        </Alert>
-      )}
-      {view.alerts.map((alert) => (
-        <Alert key={alert} role="alert" color="yellow" variant="light">
-          {alert}
-        </Alert>
-      ))}
-      {data.features.includes(CONTEXT_FEATURE) ? (
-        <ContextBar data={data} taskId={id} live={LIVE_STATUSES.includes(view.task.status)} />
-      ) : null}
-      <Configuration view={view} actions={actions} projects={data.projects} />
-      <DirectorySection view={view} directories={data.directories} actions={actions} />
-      <PullRequests prs={view.prs} actions={actions} />
-      <WatchesList watches={view.watches} actions={actions} />
-      {view.prompt === null ? null : (
-        <Paper component="section" aria-label="Prompt" withBorder p="sm" radius="md">
-          <Title order={2} size="h4" mb="xs">
-            Prompt
-          </Title>
-          <Markdown>{view.prompt}</Markdown>
-        </Paper>
-      )}
-      <Thread entries={view.thread} now={now} polish={polish} />
-      {hasTranscripts ? (
-        <TranscriptDrawer
-          data={data}
-          taskId={id}
-          live={LIVE_STATUSES.includes(view.task.status)}
-          opened={transcript}
-          onClose={() => setTranscript(false)}
+    <div className="rumo-task-page" data-compact={compact ? '' : undefined}>
+      <div className="rumo-task-main">
+        <TaskHeader
+          view={view}
+          projectName={projectName}
+          actions={actions}
+          marks={marks}
+          now={now}
+          compact={compact}
+          onTranscript={hasTranscripts ? () => setTranscript(true) : null}
+          onEditPrompt={canEditPrompt(view) ? () => setEditing(true) : null}
+          onFork={canFork(view, data.features) ? () => setForking(true) : null}
         />
-      ) : null}
-      <ActionPanel
-        view={view}
-        actions={actions}
-        skills={data.skills}
-        onStartProposal={() => setStarting(true)}
-      />
+        {data.failure === null ? null : (
+          <BoardAlert>
+            Could not refresh the task. Showing the last version received; retrying.
+          </BoardAlert>
+        )}
+        {view.alerts.map((alert) => (
+          <BoardAlert key={alert}>{alert}</BoardAlert>
+        ))}
+        {compact ? details : null}
+        <Thread
+          entries={view.thread}
+          now={now}
+          prompt={view.prompt === null ? null : { text: view.prompt, at: created }}
+          polish={polish}
+        />
+        {hasTranscripts ? (
+          <TranscriptDrawer
+            data={data}
+            taskId={id}
+            live={live}
+            opened={transcript}
+            onClose={() => setTranscript(false)}
+          />
+        ) : null}
+        <ActionPanel
+          view={view}
+          actions={actions}
+          skills={data.skills}
+          onStartProposal={() => setStarting(true)}
+        />
+      </div>
+      {compact ? null : <aside className="rumo-task-aside">{details}</aside>}
       <ForkDialog
         taskId={id}
         opened={forking}
@@ -194,7 +192,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           void actions.move('todo', text);
         }}
       />
-    </Stack>
+    </div>
   );
 }
 

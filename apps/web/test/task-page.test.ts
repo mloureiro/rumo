@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { bindings, open, seal } from '@rumo/sealing';
+import { setPriorityClientTaskRoute } from '@rumo/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TRANSCRIPT_POLL_MS } from '../src/routes/task/TranscriptDrawer.js';
@@ -67,10 +68,9 @@ describe('header and breadcrumb', () => {
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(crumbs).getByRole('link', { name: 'Board' })).toHaveAttribute('href', '/');
     expect(await within(crumbs).findByText('Home')).toBeInTheDocument();
-    expect(within(crumbs).getByText('Ship the badge')).toBeInTheDocument();
     expect(screen.getByText('🚀')).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Task status' })).toHaveTextContent('Needs me');
-    expect(screen.getByText('Created by you')).toBeInTheDocument();
+    expect(screen.getByText('Created by you, 2 h ago')).toBeInTheDocument();
   });
 
   it('[web-037] a task link in the CLI form /t/<id> opens the task page', async () => {
@@ -115,6 +115,76 @@ describe('header and breadcrumb', () => {
   });
 });
 
+describe('header actions', () => {
+  it('[web-037] a phone has a back row whose Task menu starts with Transcript and Rename', async () => {
+    media.phone = true;
+    await world.seed({ id: ID, title: 'Phone task', status: 'todo' });
+    const { user } = openTask();
+
+    const back = await screen.findByRole('link', { name: 'Board' });
+    expect(back).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Task actions menu' }));
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+      'Transcript',
+      'Rename',
+      'Edit prompt',
+    ]);
+
+    await user.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('Phone task');
+  });
+
+  it('[web-037] a desktop has the Transcript button and no Task menu when nothing is offered', async () => {
+    await world.seed({ id: ID, title: 'Plain', status: 'needs-me' });
+    openTask();
+
+    expect(await screen.findByRole('button', { name: 'Transcript' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Task' })).toBeNull();
+  });
+
+  it('[web-038] priority is a pill beside the status with all four choices', async () => {
+    await world.seed({ id: ID, title: 'Prioritised', status: 'todo' });
+    const { user } = openTask();
+
+    await user.click(await pill('Priority'));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
+      'Urgent',
+      'High',
+      'Normal',
+      'Low',
+    ]);
+  });
+});
+
+describe('prompt in the thread', () => {
+  it('[web-045] heads the thread, collapsed while other entries follow, and opens in full', async () => {
+    await world.seed({ id: ID, title: 'Prompted', status: 'needs-me', prompt: 'Do the thing' });
+    await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'Done it' }]);
+    const { user } = openTask();
+
+    const thread = await screen.findByRole('region', { name: 'Thread' });
+    const entries = await within(thread).findAllByRole('article');
+    expect(entries[0]).toHaveAccessibleName('Prompt');
+    expect(
+      within(entries[0]!).getByText('Do the thing').closest('[data-collapsed]'),
+    ).not.toBeNull();
+
+    await user.click(within(thread).getByRole('button', { name: 'Show full prompt' }));
+    expect(within(entries[0]!).getByText('Do the thing').closest('[data-collapsed]')).toBeNull();
+    expect(within(thread).getByRole('button', { name: 'Show less' })).toBeInTheDocument();
+  });
+
+  it('[web-045] shows the prompt in full when it is the only entry', async () => {
+    await world.seed({ id: ID, title: 'Alone', status: 'todo', prompt: 'Only this' });
+    openTask();
+
+    const thread = await screen.findByRole('region', { name: 'Thread' });
+    expect(await within(thread).findByText('Only this')).toBeInTheDocument();
+    expect(within(thread).queryByRole('button', { name: 'Show full prompt' })).toBeNull();
+  });
+});
+
 describe('seen state of a proposal', () => {
   const seed = (overrides: Record<string, unknown>) =>
     world.seed({ id: ID, title: 'Proposed work', status: 'backlog', overrides });
@@ -149,8 +219,37 @@ describe('seen state of a proposal', () => {
   });
 });
 
-describe('configuration', () => {
-  it('[web-038] shows the settings and changing the priority is sent at once', async () => {
+const pill = (name: string) => screen.findByRole('combobox', { name: new RegExp(`^${name}: `) });
+
+type User = ReturnType<typeof openTask>['user'];
+
+const pick = async (user: User, name: string, option: string | RegExp): Promise<void> => {
+  await user.click(await pill(name));
+  await user.click(await screen.findByRole('option', { name: option }));
+};
+
+const laneCatalog = (...lanes: string[]): string =>
+  JSON.stringify({ lanes: lanes.map((name) => ({ name })) });
+
+describe('details', () => {
+  it('[web-113] puts the conversation before Details on a desktop and Details before it on a phone', async () => {
+    await world.seed({ id: ID, title: 'Order', status: 'todo' });
+    const desktop = openTask();
+    const thread = await screen.findByRole('region', { name: 'Thread' });
+    const details = await screen.findByRole('region', { name: 'Details' });
+    expect(thread.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    desktop.unmount();
+
+    media.phone = true;
+    openTask();
+    const phoneThread = await screen.findByRole('region', { name: 'Thread' });
+    const phoneDetails = await screen.findByRole('region', { name: 'Details' });
+    expect(
+      phoneThread.compareDocumentPosition(phoneDetails) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+  });
+
+  it('[web-113] a pill applies on pick, says Saved, and the switch and model go through configure', async () => {
     await world.seed({
       id: ID,
       title: 'Configure me',
@@ -160,57 +259,49 @@ describe('configuration', () => {
     const { user } = openTask();
     await screen.findByRole('heading', { name: 'Configure me' });
 
-    expect(screen.getByRole('combobox', { name: 'Priority' })).toHaveValue('high');
-    expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveValue('low');
-    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('opus');
-    expect(screen.getByRole('switch', { name: 'Auto-done' })).toBeChecked();
+    expect(await pill('Priority')).toHaveAccessibleName('Priority: High');
+    expect(await pill('Effort')).toHaveAccessibleName('Effort: Low');
+    expect(await pill('Model')).toHaveAccessibleName('Model: Opus');
+    expect(screen.getByRole('switch', { name: 'Agent may mark it done' })).toBeChecked();
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Priority' }), 'urgent');
+    await pick(user, 'Priority', 'Urgent');
     await waitFor(() => expect(world.priorities).toEqual([{ id: ID, priority: 'urgent' }]));
-  });
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
 
-  it('[web-038] model, effort, lane and auto-done go through configure', async () => {
-    await world.seed({ id: ID, title: 'Configure me', status: 'todo' });
-    const { user } = openTask();
-    await screen.findByRole('heading', { name: 'Configure me' });
-
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'sonnet');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Effort' }), 'high');
-    await user.click(screen.getByRole('switch', { name: 'Auto-done' }));
-    await user.type(screen.getByRole('textbox', { name: 'Lane' }), 'fast{Enter}');
+    await pick(user, 'Model', 'Sonnet');
+    await pick(user, 'Effort', 'High');
+    await pick(user, 'Model', 'Default');
+    await user.click(screen.getByRole('switch', { name: 'Agent may mark it done' }));
 
     await waitFor(() =>
       expect(world.configures).toEqual([
         { id: ID, model: 'sonnet' },
         { id: ID, effort: 'high' },
-        { id: ID, autoDone: true },
-        { id: ID, lane: 'fast' },
+        { id: ID, model: null },
+        { id: ID, autoDone: false },
       ]),
     );
   });
 
-  it('[web-038] the lane cannot change while the task runs', async () => {
-    await world.seed({
-      id: ID,
-      title: 'Busy',
-      status: 'running',
-      overrides: { requestedLane: 'main' },
-    });
-    openTask();
-    await screen.findByRole('heading', { name: 'Busy' });
+  it('[web-113] a refused change shows Not saved beside the pill and keeps the server value', async () => {
+    await world.seed({ id: ID, title: 'Refused', status: 'todo' });
+    world.failCommand = setPriorityClientTaskRoute.path;
+    const { user } = openTask();
+    await screen.findByRole('heading', { name: 'Refused' });
 
-    expect(screen.getByRole('textbox', { name: 'Lane' })).toBeDisabled();
+    await pick(user, 'Priority', 'Urgent');
+
+    expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument();
+    expect(screen.queryByText('Saved')).toBeNull();
+    expect(await pill('Priority')).toHaveAccessibleName('Priority: Normal');
   });
 
-  it('[web-038] the project is changed from the page', async () => {
+  it('[web-038] the project is changed from its pill', async () => {
     await world.seed({ id: ID, title: 'Move me', status: 'todo' });
     const { user } = openTask();
     await screen.findByRole('heading', { name: 'Move me' });
 
-    const select = await within(screen.getByRole('main')).findByRole('combobox', {
-      name: 'Project',
-    });
-    await user.selectOptions(select, 'Work');
+    await pick(user, 'Project', 'Work');
 
     await waitFor(() =>
       expect(world.projectChanges).toEqual([
@@ -218,26 +309,192 @@ describe('configuration', () => {
       ]),
     );
   });
+
+  it('[web-038] lane is a free text field while no machine reports lanes, locked while running', async () => {
+    await world.seed({ id: ID, title: 'Lanes', status: 'todo' });
+    const first = openTask();
+    await first.user.type(await screen.findByRole('textbox', { name: 'Lane' }), 'fast{Enter}');
+    await waitFor(() => expect(world.configures).toEqual([{ id: ID, lane: 'fast' }]));
+    first.unmount();
+
+    await world.seed({
+      id: 'busy',
+      title: 'Busy',
+      status: 'running',
+      overrides: { requestedLane: 'main' },
+    });
+    openTask('busy');
+    await screen.findByRole('heading', { name: 'Busy' });
+    expect(screen.getByRole('textbox', { name: 'Lane' })).toBeDisabled();
+    expect(screen.getByText('Locked while the task is running')).toBeInTheDocument();
+  });
+
+  it('[web-038] lane is a pill listing the pinned machine lanes, or every machine lanes when unpinned', async () => {
+    world.machines = [
+      { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
+      { name: 'mac-mini', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
+    ];
+    world.catalogs = [
+      { name: 'laptop', catalog: laneCatalog('fast', 'slow') },
+      { name: 'mac-mini', catalog: laneCatalog('slow', 'gpu') },
+    ];
+    await world.seed({ id: ID, title: 'Any', status: 'todo' });
+    await world.seed({
+      id: 'pinned',
+      title: 'Pinned',
+      status: 'todo',
+      overrides: { machine: 'laptop', directoryId: DIRECTORY_REPO },
+    });
+    const unpinned = openTask();
+    await unpinned.user.click(await pill('Lane'));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
+      'Any lane',
+      'fast',
+      'slow',
+      'gpu',
+    ]);
+    unpinned.unmount();
+
+    const pinned = openTask('pinned');
+    await pinned.user.click(await pill('Lane'));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
+      'Any lane',
+      'fast',
+      'slow',
+    ]);
+    await pinned.user.click(screen.getByRole('option', { name: 'fast' }));
+    await waitFor(() => expect(world.configures).toEqual([{ id: 'pinned', lane: 'fast' }]));
+  });
+
+  it('[web-113] labels are removed and added in place and sent sealed as the whole list', async () => {
+    await world.seed({ id: ID, title: 'Labelled', status: 'todo', labels: ['a', 'b'] });
+    const { user } = openTask();
+    const section = await screen.findByRole('region', { name: 'Labels' });
+
+    await user.click(within(section).getByRole('button', { name: 'Remove label a' }));
+    await waitFor(() => expect(world.configures).toHaveLength(1));
+    const keys = await OWNER_KEYS;
+    expect(
+      await open(keys, bindings.labels({ task: ID }), String(world.configures[0]?.labels)),
+    ).toBe('["b"]');
+
+    await user.click(await within(section).findByRole('button', { name: 'Add' }));
+    await user.type(within(section).getByRole('textbox', { name: 'New label' }), 'urgent{Enter}');
+    await waitFor(() => expect(world.configures).toHaveLength(2));
+    expect(
+      await open(keys, bindings.labels({ task: ID }), String(world.configures[1]?.labels)),
+    ).toBe('["b","urgent"]');
+  });
+
+  it('[web-113] the task icon is changed and cleared from the title row', async () => {
+    await world.seed({ id: ID, title: 'Iconic', status: 'todo', icon: '🚀' });
+    const { user } = openTask();
+
+    await user.click(await screen.findByRole('button', { name: /Change icon/ }));
+    await user.click(screen.getByRole('button', { name: 'No icon' }));
+
+    await waitFor(() => expect(world.configures).toEqual([{ id: ID, icon: null }]));
+    expect(await screen.findByRole('button', { name: 'Add a task icon' })).toBeInTheDocument();
+  });
+
+  it('[web-038] the compact Details row names its values and opens in place', async () => {
+    media.phone = true;
+    await world.seed({
+      id: ID,
+      title: 'Compact',
+      status: 'todo',
+      labels: ['x', 'y'],
+      overrides: { machine: 'laptop', model: 'opus', effort: 'high' },
+    });
+    const { user } = openTask();
+
+    const row = await screen.findByRole('button', { name: /^Details/ });
+    expect(row).toHaveTextContent('laptop, Opus, high effort');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('combobox', { name: /^Model/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Labels/ })).toHaveTextContent('x, y');
+
+    await user.click(row);
+
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(await pill('Model')).toBeInTheDocument();
+  });
 });
 
-describe('directory', () => {
-  it('[web-039] shows the working directory path from the directory list', async () => {
+describe('runs on', () => {
+  beforeEach(() => {
+    world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) }];
+  });
+
+  const pickDirectory = async (user: User, path: string): Promise<void> => {
+    await user.click(await pill('Runs on'));
+    await user.click(await screen.findByRole('option', { name: path }));
+  };
+
+  it('[web-039] applies a new directory at once when the task has no session', async () => {
     await world.seed({
       id: ID,
       title: 'Placed',
       status: 'todo',
       overrides: { directoryId: DIRECTORY_REPO, machine: 'laptop' },
     });
+    const { user } = openTask();
+    await screen.findByRole('combobox', { name: 'Runs on: laptop /work/repo' });
+
+    await pickDirectory(user, '/work/docs');
+
+    await waitFor(() =>
+      expect(world.configures).toEqual([
+        { id: ID, place: { machine: 'laptop', directoryId: DIRECTORY_DOCS } },
+      ]),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('[web-039] asks before dropping the session and sends nothing on Cancel', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Has session',
+      status: 'needs-me',
+      overrides: { directoryId: DIRECTORY_REPO, machine: 'laptop', sessionId: SESSION },
+    });
+    const { user } = openTask();
+    await screen.findByRole('combobox', { name: 'Runs on: laptop /work/repo' });
+
+    await pickDirectory(user, '/work/docs');
+    let dialog = within(await screen.findByRole('dialog', { name: 'Change where it runs' }));
+    expect(dialog.getByText(/session on laptop/)).toHaveTextContent(
+      'Running it on laptop · /work/docs drops that session: the next run starts fresh there.',
+    );
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(world.configures).toEqual([]);
+
+    await pickDirectory(user, '/work/docs');
+    dialog = within(await screen.findByRole('dialog', { name: 'Change where it runs' }));
+    await user.click(dialog.getByRole('button', { name: 'Drop session and change' }));
+    await waitFor(() =>
+      expect(world.configures).toEqual([
+        { id: ID, place: { machine: 'laptop', directoryId: DIRECTORY_DOCS } },
+      ]),
+    );
+  });
+
+  it('[web-039] opens a task pinned to an unlisted directory without unpinning it', async () => {
+    world.directories = [{ id: DIRECTORY_REPO, path: '/work/repo', projectId: PROJECT_WORK }];
+    await world.seed({
+      id: ID,
+      title: 'Elsewhere',
+      status: 'todo',
+      overrides: { directoryId: DIRECTORY_REPO, machine: 'laptop' },
+    });
     openTask();
 
-    const section = await screen.findByRole('region', { name: 'Directory' });
+    await screen.findByRole('combobox', { name: 'Runs on: laptop /work/repo' });
     await waitFor(() =>
-      expect(
-        within(section)
-          .getAllByText('/work/repo')
-          .some((element) => element.tagName === 'P'),
-      ).toBe(true),
+      expect(world.requests.some((request) => request.includes('machine=laptop'))).toBe(true),
     );
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^Runs on/ })).toBeEnabled());
+    expect(world.configures).toEqual([]);
   });
 
   it('[web-039] shows a legacy directory when the task has no directory id', async () => {
@@ -245,8 +502,7 @@ describe('directory', () => {
     task.legacyDirectory = await sealed(bindings.workdir({ task: ID }), '/old/place');
     openTask();
 
-    const section = await screen.findByRole('region', { name: 'Directory' });
-    expect(within(section).getByText('/old/place')).toBeInTheDocument();
+    expect(await screen.findByText('/old/place')).toBeInTheDocument();
   });
 
   it('[web-039] shows the legacy directory of a task made by a schedule, sealed under the schedule', async () => {
@@ -259,55 +515,8 @@ describe('directory', () => {
     task.legacyDirectory = await sealed(bindings.workdir({ schedule: 'sched1' }), '/old/place');
     openTask();
 
-    const section = await screen.findByRole('region', { name: 'Directory' });
-    expect(within(section).getByText('/old/place')).toBeInTheDocument();
+    expect(await screen.findByText('/old/place')).toBeInTheDocument();
     expect(screen.queryByText('The working directory could not be read.')).toBeNull();
-  });
-
-  it('[web-039] clearing the directory without a session happens at once', async () => {
-    await world.seed({
-      id: ID,
-      title: 'Placed',
-      status: 'todo',
-      overrides: { directoryId: DIRECTORY_REPO, machine: 'laptop' },
-    });
-    const { user } = openTask();
-    await user.click(await screen.findByRole('button', { name: 'Clear directory' }));
-
-    await waitFor(() => expect(world.configures).toEqual([{ id: ID, place: null }]));
-  });
-
-  it('[web-039] changing the directory of a task with a session asks first', async () => {
-    await world.seed({
-      id: ID,
-      title: 'Has session',
-      status: 'needs-me',
-      overrides: { directoryId: DIRECTORY_REPO, machine: 'laptop', sessionId: SESSION },
-    });
-    const { user } = openTask();
-    await screen.findByRole('button', { name: 'Clear directory' });
-
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Working directory' }), [
-      '/work/docs',
-    ]);
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(/drops that session/i);
-    expect(world.configures).toEqual([]);
-
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(world.configures).toEqual([]);
-
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Working directory' }), [
-      '/work/docs',
-    ]);
-    await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Change directory' }),
-    );
-    await waitFor(() =>
-      expect(world.configures).toEqual([
-        { id: ID, place: { machine: 'laptop', directoryId: DIRECTORY_DOCS } },
-      ]),
-    );
   });
 });
 
@@ -377,6 +586,56 @@ describe('pull requests', () => {
   });
 });
 
+describe('pull request states', () => {
+  it('[web-040] each state has its word, an unknown state has none, and nothing claims a draft or checks', async () => {
+    await world.seed({
+      id: ID,
+      title: 'States',
+      status: 'needs-me',
+      overrides: {
+        prs: [
+          { id: 'pr1', pr: await prOf(ID, 'https://example.test/pr/1'), state: 'open' },
+          { id: 'pr2', pr: await prOf(ID, 'https://example.test/pr/2'), state: 'merged' },
+          { id: 'pr3', pr: await prOf(ID, 'https://example.test/pr/3'), state: 'closed' },
+          { id: 'pr4', pr: await prOf(ID, 'https://example.test/pr/4'), state: null },
+        ],
+      },
+    });
+    openTask();
+
+    const section = await screen.findByRole('region', { name: 'Pull requests' });
+    const rows = within(section).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'https://example.test/pr/1Open',
+      'https://example.test/pr/2Merged',
+      'https://example.test/pr/3Closed',
+      'https://example.test/pr/4',
+    ]);
+    expect(within(section).queryByText(/draft|check/i)).toBeNull();
+  });
+
+  it('[web-040] the compact row counts the three states and leaves out the empty ones', async () => {
+    media.phone = true;
+    await world.seed({
+      id: ID,
+      title: 'Counted',
+      status: 'needs-me',
+      overrides: {
+        prs: [
+          { id: 'pr1', pr: await prOf(ID, 'https://example.test/pr/1'), state: 'open' },
+          { id: 'pr2', pr: await prOf(ID, 'https://example.test/pr/2'), state: 'open' },
+          { id: 'pr3', pr: await prOf(ID, 'https://example.test/pr/3'), state: 'closed' },
+        ],
+      },
+    });
+    openTask();
+
+    expect(await screen.findByRole('button', { name: /^Pull requests/ })).toHaveTextContent(
+      '2 open, 1 closed',
+    );
+  });
+});
+
 describe('attention mark for the client app', () => {
   const attention = (): string | null =>
     document.documentElement.getAttribute('data-rumo-attention');
@@ -428,7 +687,7 @@ describe('field alerts', () => {
     openTask();
 
     expect(await screen.findByRole('heading', { name: 'Unreadable task' })).toBeInTheDocument();
-    const alerts = (await screen.findAllByRole('alert')).map((alert) => alert.textContent);
+    const alerts = (await screen.findAllByRole('alert')).map((alert) => alert.textContent?.trim());
     expect(alerts).toContain('The title could not be read.');
     expect(alerts).toContain('A pull request could not be read.');
     expect(screen.getByRole('region', { name: 'Thread' })).toBeInTheDocument();
@@ -548,14 +807,14 @@ describe('thread', () => {
     await waitFor(() =>
       expect(world.fetch.mock.calls.some(([url]) => String(url).includes('events'))).toBe(true),
     );
-    expect(scrolled).not.toHaveBeenCalled();
+    expect(scrolled).toHaveBeenCalledTimes(1);
 
     await world.seedNotes(ID, [{ id: 'n2', author: 'agent', body: 'Second note' }]);
     await act(async () => world.push('changed'));
 
     expect(await screen.findByText('Second note')).toBeInTheDocument();
     expect(screen.getByText('First note')).toBeInTheDocument();
-    expect(scrolled).toHaveBeenCalled();
+    expect(scrolled).toHaveBeenCalledTimes(2);
   });
 
   it('[web-045] never writes decrypted task content to web storage', async () => {
