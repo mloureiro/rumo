@@ -370,6 +370,9 @@ importers:
       '@tauri-apps/cli':
         specifier: 2.12.6
         version: 2.12.6
+      jsdom:
+        specifier: ^31.0.1
+        version: 31.0.1
 
   apps/web:
     dependencies:

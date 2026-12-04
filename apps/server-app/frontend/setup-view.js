@@ -1,9 +1,15 @@
 export const REQUIRED_TOTAL = 1;
 
-const LOCAL_LEAD = (port) =>
-  `The board is running on this Mac at http://127.0.0.1:${port}. Connect a worker so tasks can run. Everything else is optional.`;
-const REMOTE_LEAD = (url) =>
-  `The board is reachable at ${url}. Every browser signs in with a passkey, this Mac's too.`;
+const LOCAL_LEAD = (port) => ({
+  before: 'The board is running on this Mac at ',
+  address: `http://127.0.0.1:${port}`,
+  after: '. Connect a worker so tasks can run. Everything else is optional.',
+});
+const REMOTE_LEAD = (url) => ({
+  before: 'The board is reachable at ',
+  address: url,
+  after: ". Every browser signs in with a passkey, this Mac's too.",
+});
 
 const action = (id, label, icon, rank) => ({ id, label, icon, rank });
 
@@ -102,6 +108,7 @@ function passkeyRow(status, ui) {
       word: 'To do',
       description:
         'A sign-up token is open. Create a new token to see it again, or confirm once you have added the passkey.',
+      actionsBelow: true,
       actions: [
         action('passkey-new', 'Create a new token', 'arrow-clockwise', 'quiet'),
         action('passkey-done', 'I added my passkey', 'check', 'primary'),

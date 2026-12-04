@@ -43,6 +43,15 @@ describe('[server-app-092] server app windows', () => {
     expect(unstyled).toEqual([]);
   });
 
+  it('gives the disabled look to every disabled button except the busy pressed one', () => {
+    const selectors = [...stylesheet.matchAll(/([^{}]*button[^{}]*:disabled[^{}]*)\{/g)]
+      .flatMap((match) => (match[1] ?? '').split(','))
+      .map((selector) => selector.trim())
+      .filter((selector) => !selector.includes(':hover'));
+    expect(selectors.length).toBeGreaterThan(0);
+    for (const selector of selectors) expect(selector).toContain(":not([aria-busy='true'])");
+  });
+
   it('writes no pixel size in the stylesheet except 0 and 1px', () => {
     const literals = [...stylesheet.matchAll(/(?<![\w.-])(\d*\.?\d+)px/g)]
       .map((match) => match[0])

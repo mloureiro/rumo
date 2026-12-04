@@ -16,6 +16,7 @@ const STATE_ICONS = {
 
 let status;
 let lastSnapshot = '';
+let pendingFocus = null;
 const ui = {
   remoteOpen: false,
   token: null,
@@ -49,6 +50,7 @@ function button(item, rowId) {
   node.dataset.row = rowId;
   if (item.copies !== undefined) node.dataset.copy = item.copies;
   node.disabled = busy !== null && busy.row === rowId;
+  if (pressed) node.setAttribute('aria-busy', 'true');
   const copied = ui.copied === item.id;
   const glyph = (() => {
     if (pressed) return icon('ph', 'circle-notch', 'spin');
@@ -147,15 +149,18 @@ function stepRow(row) {
   const [weight, name] = STATE_ICONS[row.state];
   const tone = TONES[row.state];
   const message = ui.messages[row.id];
+  const heading = h('div', 'name', row.name, h('span', `state ${tone}`, row.word));
+  heading.tabIndex = -1;
+  const actions = row.actions.map((item) => button(item, row.id));
+  const below = row.actionsBelow === true && actions.length > 0;
   const node = h(
     'div',
     'step',
     icon(weight, name, tone),
-    h('div', 'name', row.name, h('span', `state ${tone}`, row.word)),
-    row.actions.length > 0
-      ? h('div', 'act', ...row.actions.map((item) => button(item, row.id)))
-      : null,
+    heading,
+    actions.length > 0 && !below ? h('div', 'act', ...actions) : null,
     h('p', 'desc', row.description),
+    below ? h('div', 'row-actions', ...actions) : null,
     message ? h('p', 'message danger', icon('ph-fill', 'warning'), h('span', '', message)) : null,
     row.detail?.kind === 'remote' ? remoteDetail(row.detail) : null,
     row.detail?.kind === 'token' ? tokenDetail(row.detail) : null,
@@ -178,21 +183,57 @@ function bannerNode() {
   );
 }
 
+function focusTarget(key, rowId) {
+  const same = document.querySelector(`button[data-key="${key}"]:not(:disabled)`);
+  if (same) return same;
+  const rowNode = document.querySelector(`.step[data-row="${rowId}"]`);
+  return (
+    rowNode?.querySelector(
+      '.act button:not(.danger):not(:disabled), .row-actions button:not(.danger):not(:disabled)',
+    ) ??
+    rowNode?.querySelector('.name') ??
+    null
+  );
+}
+
 function render() {
   if (status === undefined) return;
   const model = describeSetup(status, ui);
   const snapshot = JSON.stringify({ model, ui, port: status.port });
   if (snapshot === lastSnapshot) return;
   lastSnapshot = snapshot;
-  const focused = document.activeElement?.dataset?.key;
-  byId('lead').textContent = model.lead;
+  const active = document.activeElement;
+  const typing =
+    active?.id === 'public-url'
+      ? {
+          start: active.selectionStart,
+          end: active.selectionEnd,
+          direction: active.selectionDirection,
+        }
+      : null;
+  const focused = (() => {
+    if (active?.dataset?.key !== undefined)
+      return { key: active.dataset.key, row: active.dataset.row };
+    return active === document.body ? pendingFocus : null;
+  })();
+  byId('lead').replaceChildren(
+    model.lead.before,
+    h('span', 'mono', model.lead.address),
+    model.lead.after,
+  );
   byId('required-count').textContent = model.required.label;
   byId('required').replaceChildren(...model.requiredRows.map(stepRow));
   byId('optional').replaceChildren(...model.optionalRows.map(stepRow));
   const banner = byId('banner');
   banner.hidden = ui.banner === '';
   banner.replaceChildren(...(ui.banner === '' ? [] : bannerNode().childNodes));
-  if (focused) document.querySelector(`[data-key="${focused}"]`)?.focus();
+  const field = byId('public-url');
+  if (typing !== null && field !== null) {
+    field.focus();
+    field.setSelectionRange(typing.start, typing.end, typing.direction);
+  } else if (focused !== null && ui.busy === null) {
+    focusTarget(focused.key, focused.row)?.focus();
+  }
 }
 
 function sentence(text) {
@@ -211,6 +252,7 @@ async function run(command, args, row, id, after) {
   ui.urlError = '';
   ui.banner = '';
   ui.busy = { row, id };
+  pendingFocus = document.activeElement?.dataset?.key === id ? { key: id, row } : null;
   render();
   try {
     const view = await invoke(command, args);
@@ -223,6 +265,7 @@ async function run(command, args, row, id, after) {
     else ui.messages = { ...ui.messages, [row]: sentence(error) };
   }
   render();
+  pendingFocus = null;
 }
 
 const ACTIONS = {

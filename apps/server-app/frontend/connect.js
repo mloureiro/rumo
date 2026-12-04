@@ -61,6 +61,7 @@ function render(view) {
   renderConnected(shown);
   shownPhase = shown.phase;
   connect.disabled = !view.connect_enabled;
+  connect.setAttribute('aria-busy', String(shown.phase === 'connecting'));
   close.disabled = !view.can_close;
   if (view.can_close && polling !== undefined) {
     clearInterval(polling);

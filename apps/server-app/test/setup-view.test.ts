@@ -19,9 +19,10 @@ interface Row {
   description: string;
   actions: Item[];
   detail: Detail | null;
+  actionsBelow?: boolean;
 }
 interface Model {
-  lead: string;
+  lead: { before: string; address: string; after: string };
   required: { label: string };
   requiredRows: Row[];
   optionalRows: Row[];
@@ -61,9 +62,11 @@ const filled = (model: Model): string[] =>
 describe('[server-app-093] Set up rows', () => {
   it('opens a first run with the worker To do and the only filled button on it', () => {
     const model = build(FIRST_RUN);
-    expect(model.lead).toBe(
-      'The board is running on this Mac at http://127.0.0.1:4785. Connect a worker so tasks can run. Everything else is optional.',
-    );
+    expect(model.lead).toEqual({
+      before: 'The board is running on this Mac at ',
+      address: 'http://127.0.0.1:4785',
+      after: '. Connect a worker so tasks can run. Everything else is optional.',
+    });
     expect(model.required.label).toBe('0 of 1 done');
     expect(row(model, 'worker')).toMatchObject({ state: 'todo', word: 'To do' });
     expect(row(model, 'remote')).toMatchObject({ state: 'off', word: 'Off' });
@@ -112,9 +115,11 @@ describe('[server-app-093] Set up rows', () => {
   it('shows remote access On with Turn off first as a danger button and Change address last', () => {
     const model = build({ ...REMOTE_ON, workerConnected: true });
     const remote = row(model, 'remote');
-    expect(model.lead).toBe(
-      `The board is reachable at ${URL}. Every browser signs in with a passkey, this Mac's too.`,
-    );
+    expect(model.lead).toEqual({
+      before: 'The board is reachable at ',
+      address: URL,
+      after: ". Every browser signs in with a passkey, this Mac's too.",
+    });
     expect(remote).toMatchObject({ state: 'done', word: 'On', description: `On at ${URL}` });
     expect(remote.actions.map((item) => [item.label, item.rank])).toEqual([
       ['Turn off', 'danger'],
@@ -172,6 +177,7 @@ describe('[server-app-093] Set up rows', () => {
     const passkey = row(model, 'passkey');
     expect(passkey.detail).toBeNull();
     expect(passkey.actions.map((item) => item.id)).toEqual(['passkey-new', 'passkey-done']);
+    expect(passkey.actionsBelow).toBe(true);
   });
 
   it('marks First passkey Done and makes Phone available with a Copy of the address', () => {

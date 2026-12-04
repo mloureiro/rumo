@@ -166,14 +166,14 @@ button.danger:hover:not(:disabled) {
   background: var(--rumo-surface-sunken);
 }
 
-button:disabled {
+button:disabled:not([aria-busy='true']) {
   border-color: var(--rumo-border-subtle);
   background: var(--rumo-surface-sunken);
   color: var(--rumo-text-muted);
 }
 
-button.quiet:disabled,
-button.danger:disabled {
+button.quiet:disabled:not([aria-busy='true']),
+button.danger:disabled:not([aria-busy='true']) {
   border-color: transparent;
   background: transparent;
 }
@@ -224,6 +224,7 @@ input:disabled {
 
 input:focus-visible,
 button:focus-visible,
+.name:focus-visible,
 .head:focus-visible {
   outline: var(--rumo-focus-ring-width) solid var(--rumo-focus-ring);
   outline-offset: var(--rumo-focus-ring-offset);
@@ -413,6 +414,10 @@ button:focus-visible,
   font-family: var(--rumo-font-mono);
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+.step > .row-actions {
+  grid-column: 2 / 4;
 }
 
 .row-actions {
