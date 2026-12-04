@@ -34,6 +34,8 @@ export default tseslint.config(
         document: 'readonly',
         setInterval: 'readonly',
         clearInterval: 'readonly',
+        setTimeout: 'readonly',
+        navigator: 'readonly',
       },
     },
   },
