@@ -217,8 +217,9 @@ function orderOf(texts: readonly string[], titles: readonly string[]): string[] 
 }
 
 export async function goToTask(page: Page, title: string): Promise<void> {
-  if (!(await card(page, title).isVisible())) await boardLink(page).click();
-  await card(page, title).getByRole('link', { name: title }).click();
+  const link = card(page, title).getByRole('link', { name: title });
+  if (!(await link.isVisible())) await boardLink(page).click();
+  await link.click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: UI_TIMEOUT_MS });
 }
 
