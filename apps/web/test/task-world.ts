@@ -114,6 +114,7 @@ export class TaskWorld extends BoardWorld {
   linkRules: string | null = null;
   catalogs: { name: string; catalog: string }[] = [];
   failCommand: string | null = null;
+  holdWrites: Promise<void> | null = null;
   readonly failedSettings: Record<string, unknown>[] = [];
 
   private parentTask(id: string): Record<string, unknown> | null {
@@ -228,6 +229,7 @@ export class TaskWorld extends BoardWorld {
   ): Promise<Response> {
     const route = this.current.pathWithQuery;
     this.requests.push(`${method} ${route}`);
+    if (method === 'POST' && this.holdWrites !== null) await this.holdWrites;
     const query = new URL(route, 'http://localhost').searchParams;
     if (method === 'GET' && path === getClientTaskRoute.path) {
       const task = this.tasks.find((candidate) => candidate.id === query.get('id'));

@@ -30,6 +30,7 @@ import { bindings, seal, type Keys } from '@rumo/sealing';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 
+import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
 import { parseLinkRules, type LinkRule } from '../../components/index.js';
 import { useKeys } from '../../keys/index.js';
@@ -263,10 +264,20 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
     mutationFn: (call: (client: ServerClient) => Promise<unknown>) => call(clientFor()),
     onSettled: refresh,
   });
+  const setting = useMutation({
+    mutationFn: (call: (client: ServerClient) => Promise<unknown>) => call(clientFor()),
+    onSettled: refresh,
+    meta: INLINE_ERROR,
+  });
   const send = (call: (client: ServerClient) => Promise<unknown>) =>
     run.mutateAsync(call).catch(() => undefined);
   const act = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
     run.mutateAsync(call).then(
+      () => true,
+      () => false,
+    );
+  const apply = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
+    setting.mutateAsync(call).then(
       () => true,
       () => false,
     );
@@ -285,22 +296,22 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         }),
       ),
     setPriority: (priority) =>
-      act((client) => callRoute(client, setPriorityClientTaskRoute, { id, priority })),
+      apply((client) => callRoute(client, setPriorityClientTaskRoute, { id, priority })),
     configure: (change) =>
-      act((client) => callRoute(client, configureClientTaskRoute, { id, ...change })),
+      apply((client) => callRoute(client, configureClientTaskRoute, { id, ...change })),
     setProject: (projectId) =>
-      act((client) =>
+      apply((client) =>
         callRoute(client, setProjectClientTaskRoute, { id, projectId, directoryId: null }),
       ),
     setLabels: (labels) =>
-      act(async (client) =>
+      apply(async (client) =>
         callRoute(client, configureClientTaskRoute, {
           id,
           labels: labels.length === 0 ? null : await sealLabels(keys, id, labels),
         }),
       ),
     setIcon: (icon) =>
-      act(async (client) =>
+      apply(async (client) =>
         callRoute(client, configureClientTaskRoute, {
           id,
           icon: icon === null || icon === '' ? null : await sealIcon(keys, id, icon),
