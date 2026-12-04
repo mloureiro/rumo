@@ -112,7 +112,7 @@ export const tokens = {
   size: {
     'pill-h': 28,
     'pill-h-coarse': 36,
-    'pill-h-touch': 44,
+    'touch-target': 44,
     'header-h': 52,
     'board-rail': 40,
     'focus-ring-width': 2,

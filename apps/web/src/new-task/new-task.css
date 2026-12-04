@@ -12,7 +12,7 @@
 }
 
 .rumo-new-task-modal[data-full-screen] .rumo-new-task-header.rumo-new-task-header {
-  min-height: 52px;
+  min-height: var(--rumo-header-h);
   padding: 0 var(--rumo-space-1) 0 var(--rumo-space-4);
   border-bottom: 1px solid var(--rumo-border-subtle);
 }
@@ -105,7 +105,7 @@
 }
 
 .rumo-new-task[data-phone] .rumo-new-task-foot .mantine-Button-root {
-  height: 44px;
+  height: var(--rumo-touch-target);
 }
 
 .rumo-new-task[data-phone] .rumo-new-task-note {
@@ -113,13 +113,13 @@
 }
 
 .rumo-new-task[data-phone] .mantine-Input-input {
-  min-height: 44px;
+  min-height: var(--rumo-touch-target);
 }
 
 .rumo-new-task-cancel.rumo-new-task-cancel {
   width: auto;
-  min-width: 44px;
-  height: 44px;
+  min-width: var(--rumo-touch-target);
+  height: var(--rumo-touch-target);
   padding: 0 var(--rumo-space-2);
   color: var(--rumo-accent-text);
   font-size: var(--rumo-text-small);
@@ -167,8 +167,8 @@
 }
 
 .rumo-new-task[data-phone] .rumo-new-task-icon {
-  width: 44px;
-  height: 44px;
+  width: var(--rumo-touch-target);
+  height: var(--rumo-touch-target);
 }
 
 .rumo-quick {
@@ -309,7 +309,7 @@
 }
 
 .rumo-new-task[data-phone] .rumo-segment {
-  min-height: 44px;
+  min-height: var(--rumo-touch-target);
   padding: 0 var(--rumo-space-1);
 }
 
@@ -343,7 +343,7 @@
   align-items: center;
   gap: var(--rumo-space-2);
   width: 100%;
-  min-height: 44px;
+  min-height: var(--rumo-touch-target);
   padding: 0 var(--rumo-space-3);
   border: 0;
   background: transparent;
