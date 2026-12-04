@@ -6,6 +6,7 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '../src/app/index.js';
+import { INLINE_ERROR } from '../src/app/query-client.js';
 import { KeysProvider, useKeys, type KeyInspector, type KeysState } from '../src/keys/index.js';
 import { DATA_KEYS_NAME } from '../src/keys/stored-keys.js';
 import { ServersProvider } from '../src/servers/index.js';
@@ -426,6 +427,21 @@ describe('write feedback', () => {
     );
     await run(client, () => Promise.reject(new Error('The task was not saved.')));
     expect(await screen.findByRole('alert')).toHaveTextContent('The task was not saved.');
+  });
+
+  it('[web-009] a write marked inline reports nothing to the feedback', async () => {
+    const onError = vi.fn();
+    const client = createQueryClient({ onError });
+    await new MutationObserver(client, {
+      mutationFn: () => Promise.reject(new Error('refused')),
+      meta: INLINE_ERROR,
+    })
+      .mutate()
+      .catch(() => undefined);
+    expect(onError).not.toHaveBeenCalled();
+
+    await run(client, () => Promise.reject(new Error('refused')));
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 
   it('[web-009] a successful write refreshes every active view', async () => {

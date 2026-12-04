@@ -106,10 +106,22 @@ export function consequenceOf(
   state: RunsOnState,
   value: RunsOnValue,
   groups: readonly RunsOnGroup[],
+  unlistedPath?: string,
 ): Consequence {
   if (state === 'no-machine') return { kind: 'no-machine' };
   if (state === 'machines-failed') return { kind: 'machines-failed' };
   const found = directoryOf(groups, value);
+  if (found === null && value !== null && unlistedPath !== undefined) {
+    const group = groups.find((candidate) => candidate.machine === value.machine);
+    return group?.online === false
+      ? {
+          kind: 'pinned-offline',
+          machine: value.machine,
+          path: unlistedPath,
+          lastSeenAt: group.lastSeenAt,
+        }
+      : { kind: 'pinned', machine: value.machine, path: unlistedPath };
+  }
   if (found === null) return { kind: 'any' };
   const { group, directory } = found;
   return group.online === false
@@ -132,4 +144,9 @@ export function typeaheadMatch(paths: readonly string[], typed: string): number 
       path.toLowerCase().startsWith(wanted) || withoutRoot(path).toLowerCase().startsWith(wanted),
   );
   return index === -1 ? null : index;
+}
+
+export function splitPath(path: string): { readonly head: string; readonly tail: string } {
+  const at = path.lastIndexOf('/', path.length - 2);
+  return at === -1 ? { head: '', tail: path } : { head: path.slice(0, at), tail: path.slice(at) };
 }

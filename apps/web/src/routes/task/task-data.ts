@@ -30,6 +30,7 @@ import { bindings, seal, type Keys } from '@rumo/sealing';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 
+import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
 import { parseLinkRules, type LinkRule } from '../../components/index.js';
 import { useKeys } from '../../keys/index.js';
@@ -38,8 +39,14 @@ import { useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
 import { POLL_MS, boardKey, featuresOf, useStreamState } from '../board/board-data.js';
 import { fetchProjectNames } from '../../projects/fetch-projects.js';
-import { attempt, attemptTaskField, sealPromptAsUser } from '../board/card-model.js';
-import { skillsOf, type Skill } from './catalog-model.js';
+import {
+  attempt,
+  attemptTaskField,
+  sealIcon,
+  sealLabels,
+  sealPromptAsUser,
+} from '../board/card-model.js';
+import { lanesOf, skillsOf, type Lane, type Skill } from './catalog-model.js';
 import { newTaskId, sealAnswers, sealNote } from './compose.js';
 import type { Answer, Question } from './question-model.js';
 import { formatAnswers } from './question-model.js';
@@ -65,20 +72,23 @@ export interface TaskData {
   readonly projects: readonly ProjectOption[];
   readonly directories: readonly DirectoryOption[];
   readonly skills: readonly Skill[];
+  readonly lanesByMachine: ReadonlyMap<string, readonly Lane[]>;
   readonly linkRules: readonly LinkRule[];
 }
 
 export interface TaskActions {
   rename(title: string): Promise<unknown>;
-  setPriority(priority: Priority): Promise<unknown>;
+  setPriority(priority: Priority): Promise<boolean>;
   configure(change: {
     model?: string | null;
     effort?: Effort | null;
     lane?: string | null;
     autoDone?: boolean;
     place?: { machine: string; directoryId: string } | null;
-  }): Promise<unknown>;
-  setProject(projectId: string): Promise<unknown>;
+  }): Promise<boolean>;
+  setProject(projectId: string): Promise<boolean>;
+  setLabels(labels: readonly string[]): Promise<boolean>;
+  setIcon(icon: string | null): Promise<boolean>;
   removePr(prId: string): Promise<unknown>;
   stopWatch(watchId: string): Promise<unknown>;
   reply(text: string, resume: boolean): Promise<boolean>;
@@ -104,6 +114,7 @@ export interface TaskActions {
 }
 
 const NO_SKILLS: readonly Skill[] = [];
+const NO_LANES: ReadonlyMap<string, readonly Lane[]> = new Map();
 const NO_RULES: readonly LinkRule[] = [];
 
 const previousText = (title: string, prompt: string): string =>
@@ -169,7 +180,7 @@ export function useTaskData(id: string): TaskData | null {
   const machine = detail.data?.task.machine ?? null;
   const catalogs = useQuery({
     queryKey: [...boardKey(scope, keyId), 'catalogs'],
-    enabled: enabled && machine !== null,
+    enabled,
     queryFn: async () => {
       const client = clientRef.current;
       if (client === null || keys === null) return new Map<string, string>();
@@ -217,6 +228,10 @@ export function useTaskData(id: string): TaskData | null {
     () => (catalogText === undefined ? NO_SKILLS : skillsOf(catalogText, directoryPath)),
     [catalogText, directoryPath],
   );
+  const lanesByMachine = useMemo(() => {
+    if (catalogs.data === undefined) return NO_LANES;
+    return new Map([...catalogs.data].map(([name, text]) => [name, lanesOf(text)] as const));
+  }, [catalogs.data]);
 
   if (serverId === null || keys === null) return null;
   const missing = detail.error instanceof ApiError && detail.error.code === 'not-found';
@@ -230,6 +245,7 @@ export function useTaskData(id: string): TaskData | null {
     projects: projectOptions,
     directories: directories.data ?? [],
     skills,
+    lanesByMachine,
     linkRules: links.data ?? NO_RULES,
   };
 }
@@ -248,10 +264,20 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
     mutationFn: (call: (client: ServerClient) => Promise<unknown>) => call(clientFor()),
     onSettled: refresh,
   });
+  const setting = useMutation({
+    mutationFn: (call: (client: ServerClient) => Promise<unknown>) => call(clientFor()),
+    onSettled: refresh,
+    meta: INLINE_ERROR,
+  });
   const send = (call: (client: ServerClient) => Promise<unknown>) =>
     run.mutateAsync(call).catch(() => undefined);
   const act = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
     run.mutateAsync(call).then(
+      () => true,
+      () => false,
+    );
+  const apply = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
+    setting.mutateAsync(call).then(
       () => true,
       () => false,
     );
@@ -270,12 +296,26 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         }),
       ),
     setPriority: (priority) =>
-      send((client) => callRoute(client, setPriorityClientTaskRoute, { id, priority })),
+      apply((client) => callRoute(client, setPriorityClientTaskRoute, { id, priority })),
     configure: (change) =>
-      send((client) => callRoute(client, configureClientTaskRoute, { id, ...change })),
+      apply((client) => callRoute(client, configureClientTaskRoute, { id, ...change })),
     setProject: (projectId) =>
-      send((client) =>
+      apply((client) =>
         callRoute(client, setProjectClientTaskRoute, { id, projectId, directoryId: null }),
+      ),
+    setLabels: (labels) =>
+      apply(async (client) =>
+        callRoute(client, configureClientTaskRoute, {
+          id,
+          labels: labels.length === 0 ? null : await sealLabels(keys, id, labels),
+        }),
+      ),
+    setIcon: (icon) =>
+      apply(async (client) =>
+        callRoute(client, configureClientTaskRoute, {
+          id,
+          icon: icon === null || icon === '' ? null : await sealIcon(keys, id, icon),
+        }),
       ),
     removePr: (prId) => send((client) => callRoute(client, removePrClientTaskRoute, { id, prId })),
     stopWatch: (watchId) =>

@@ -114,6 +114,8 @@ export class TaskWorld extends BoardWorld {
   linkRules: string | null = null;
   catalogs: { name: string; catalog: string }[] = [];
   failCommand: string | null = null;
+  holdWrites: Promise<void> | null = null;
+  readonly failedSettings: Record<string, unknown>[] = [];
 
   private parentTask(id: string): Record<string, unknown> | null {
     const parentId = this.parentOf.get(id);
@@ -227,6 +229,7 @@ export class TaskWorld extends BoardWorld {
   ): Promise<Response> {
     const route = this.current.pathWithQuery;
     this.requests.push(`${method} ${route}`);
+    if (method === 'POST' && this.holdWrites !== null) await this.holdWrites;
     const query = new URL(route, 'http://localhost').searchParams;
     if (method === 'GET' && path === getClientTaskRoute.path) {
       const task = this.tasks.find((candidate) => candidate.id === query.get('id'));
@@ -355,6 +358,10 @@ export class TaskWorld extends BoardWorld {
     }
     if (method === 'POST') {
       const task = this.tasks.find((candidate) => candidate.id === body?.id);
+      if (this.failCommand === path) {
+        this.failedSettings.push(body ?? {});
+        return json(409, { error: { code: 'conflict', message: 'The task changed.' } });
+      }
       if (path === setPriorityClientTaskRoute.path && task !== undefined) {
         this.priorities.push(body ?? {});
         task.priority = body?.priority as UiTaskListItem['priority'];
@@ -383,6 +390,8 @@ export class TaskWorld extends BoardWorld {
           task.effort = (body?.effort as UiTaskListItem['effort']) ?? null;
         if ('lane' in (body ?? {})) task.requestedLane = (body?.lane as string | null) ?? null;
         if (typeof body?.autoDone === 'boolean') task.autoDone = body.autoDone;
+        if ('icon' in (body ?? {})) task.icon = (body?.icon as string | null) ?? null;
+        if ('labels' in (body ?? {})) task.labels = (body?.labels as string | null) ?? null;
         if ('place' in (body ?? {})) {
           const place = body?.place as { directoryId: string } | null;
           task.directoryId = place === null ? null : place.directoryId;

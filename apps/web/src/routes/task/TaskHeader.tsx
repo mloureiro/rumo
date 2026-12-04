@@ -1,23 +1,35 @@
-import {
-  Anchor,
-  Badge,
-  Box,
-  Breadcrumbs,
-  Button,
-  Group,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { Anchor, Button } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { PriorityBadge, StatusBadge } from '../../components/index.js';
+import { StatusBadge } from '../../components/index.js';
+import {
+  ArrowDown,
+  ArrowUp,
+  CaretLeft,
+  Equals,
+  Flame,
+  PencilSimple,
+  Question,
+  Scroll,
+} from '../../components/icons.js';
+import { IconPicker } from '../../new-task/IconPicker.js';
+import '../../new-task/new-task.css';
+import { agoText, parseTime } from '../board/format.js';
+import { DetailPill } from './DetailPill.js';
+import { priorityOptions, isPriority } from './details-model.js';
+import { SaveMark, type SaveMarks } from './save-marks.js';
 import type { TaskActions } from './task-data.js';
+import { TaskMenu } from './TaskMenu.js';
 import type { TaskView } from './task-model.js';
 
 const CREATOR_LABELS = { user: 'you', agent: 'an agent', intake: 'intake' } as const;
+const PRIORITY_ICONS = {
+  urgent: Flame,
+  high: ArrowUp,
+  normal: Equals,
+  low: ArrowDown,
+} as const;
 
 function RenameForm(props: {
   readonly title: string;
@@ -28,26 +40,29 @@ function RenameForm(props: {
   const trimmed = value.trim();
   return (
     <form
+      className="rumo-task-rename"
       onSubmit={(event) => {
         event.preventDefault();
         if (trimmed !== '') props.onSave(trimmed);
       }}
     >
-      <Group align="flex-end" gap="xs">
-        <TextInput
-          label="Title"
+      <label className="rumo-task-rename-field">
+        <span>Title</span>
+        <input
+          className="rumo-task-input"
           value={value}
           onChange={(event) => setValue(event.currentTarget.value)}
           data-autofocus
-          style={{ flex: 1 }}
         />
+      </label>
+      <div className="rumo-task-rename-actions">
+        <Button type="button" variant="subtle" color="var(--rumo-text)" onClick={props.onCancel}>
+          Cancel
+        </Button>
         <Button type="submit" disabled={trimmed === ''}>
           Save title
         </Button>
-        <Button type="button" variant="default" onClick={props.onCancel}>
-          Cancel
-        </Button>
-      </Group>
+      </div>
     </form>
   );
 }
@@ -56,28 +71,54 @@ export function TaskHeader(props: {
   readonly view: TaskView;
   readonly projectName: string | null;
   readonly actions: TaskActions;
-  readonly extra?: ReactNode;
+  readonly marks: SaveMarks;
+  readonly now: number;
+  readonly compact: boolean;
+  readonly onTranscript: (() => void) | null;
+  readonly onEditPrompt: (() => void) | null;
+  readonly onFork: (() => void) | null;
 }): ReactNode {
-  const { view, projectName, actions } = props;
+  const { view, projectName, actions, marks, now, compact, onTranscript } = props;
   const { task } = view;
   const [renaming, setRenaming] = useState(false);
+  const created = parseTime(task.createdAt);
+  const ago = created === null ? null : agoText(created, now);
+  const menu = (
+    <TaskMenu
+      compact={compact}
+      items={{
+        onTranscript,
+        onRename: () => setRenaming(true),
+        onEditPrompt: props.onEditPrompt,
+        onFork: props.onFork,
+      }}
+    />
+  );
+  const byline = compact
+    ? [projectName, ago].filter((part): part is string => part !== null).join(', ')
+    : `Created by ${CREATOR_LABELS[task.createdBy]}${ago === null ? '' : `, ${ago}`}`;
+
   return (
-    <Stack gap="xs">
-      <Box component="nav" aria-label="Breadcrumb">
-        <Breadcrumbs>
-          <Anchor component={Link} to="/" size="sm">
+    <header className="rumo-task-header">
+      {compact ? (
+        <div className="rumo-task-back">
+          <Link to="/" className="rumo-task-back-link">
+            <CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
             Board
-          </Anchor>
+          </Link>
+          {menu}
+        </div>
+      ) : (
+        <nav aria-label="Breadcrumb" className="rumo-task-crumbs">
+          <Link to="/">Board</Link>
           {projectName === null ? null : (
-            <Text size="sm" span>
-              {projectName}
-            </Text>
+            <>
+              <span aria-hidden="true">/</span>
+              <span>{projectName}</span>
+            </>
           )}
-          <Text size="sm" span aria-current="page">
-            {view.title}
-          </Text>
-        </Breadcrumbs>
-      </Box>
+        </nav>
+      )}
       {renaming ? (
         <RenameForm
           title={view.title}
@@ -88,45 +129,87 @@ export function TaskHeader(props: {
           onCancel={() => setRenaming(false)}
         />
       ) : (
-        <Group gap="sm" wrap="wrap">
-          {view.icon === null ? null : (
-            <Text span aria-hidden size="xl">
-              {view.icon}
-            </Text>
+        <div className="rumo-task-title-row">
+          <IconPicker
+            value={view.icon ?? ''}
+            onChange={(icon) => void marks.apply('icon', () => actions.setIcon(icon))}
+          />
+          <div className="rumo-task-title-text">
+            <h1 className="rumo-task-title">{view.title}</h1>
+            {compact ? null : (
+              <button
+                type="button"
+                className="rumo-task-icon-button"
+                aria-label="Rename"
+                onClick={() => setRenaming(true)}
+              >
+                <PencilSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {compact ? null : (
+            <>
+              <div className="rumo-task-title-end">
+                {onTranscript === null ? null : (
+                  <Button
+                    variant="default"
+                    leftSection={
+                      <Scroll size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+                    }
+                    onClick={onTranscript}
+                  >
+                    Transcript
+                  </Button>
+                )}
+                {menu}
+              </div>
+            </>
           )}
-          <Title order={1} size="h2">
-            {view.title}
-          </Title>
-          <StatusBadge status={task.status} role="status" aria-label="Task status" />
-          <PriorityBadge priority={task.priority} />
-          <Text size="sm" c="dimmed">
-            Created by {CREATOR_LABELS[task.createdBy]}
-          </Text>
-          <Button size="xs" variant="default" onClick={() => setRenaming(true)}>
-            Rename
-          </Button>
-          {props.extra}
-        </Group>
+        </div>
       )}
-      {view.labels.length === 0 ? null : (
-        <Group gap={4} aria-label="Labels" role="list">
-          {view.labels.map((label) => (
-            <Badge key={label} role="listitem" variant="outline" size="sm">
-              {label}
-            </Badge>
-          ))}
-        </Group>
-      )}
+      <div className="rumo-task-meta">
+        <StatusBadge status={task.status} role="status" aria-label="Task status" />
+        <DetailPill
+          label="Priority"
+          value={task.priority}
+          options={priorityOptions()}
+          saving={marks.saving === 'priority'}
+          icon={(value) => {
+            const Glyph = isPriority(value) ? PRIORITY_ICONS[value] : Equals;
+            return (
+              <Glyph
+                size="var(--rumo-icon-md)"
+                weight={value === 'urgent' ? 'fill' : 'bold'}
+                data-priority={value}
+                aria-hidden="true"
+              />
+            );
+          }}
+          tone={(value) => (value === 'urgent' || value === 'high' ? value : undefined)}
+          onPick={(value) => {
+            if (isPriority(value)) void marks.apply('priority', () => actions.setPriority(value));
+          }}
+        />
+        <SaveMark marks={marks} name="priority" />
+        <SaveMark marks={marks} name="icon" />
+        {task.openQuestion ? (
+          <span className="rumo-task-badge">
+            <Question size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            Question
+          </span>
+        ) : null}
+        {byline === '' ? null : <span className="rumo-task-byline">{byline}</span>}
+      </div>
       {view.parent === null ? null : (
-        <Text size="sm">
+        <p className="rumo-task-related">
           Follow-up of{' '}
           <Anchor component={Link} to={`/tasks/${view.parent.id}`}>
             {view.parent.title}
           </Anchor>
-        </Text>
+        </p>
       )}
       {view.followUps.length === 0 ? null : (
-        <Text size="sm">
+        <p className="rumo-task-related">
           Follow-ups:{' '}
           {view.followUps.map((followUp, index) => (
             <span key={followUp.id}>
@@ -136,8 +219,8 @@ export function TaskHeader(props: {
               </Anchor>
             </span>
           ))}
-        </Text>
+        </p>
       )}
-    </Stack>
+    </header>
   );
 }

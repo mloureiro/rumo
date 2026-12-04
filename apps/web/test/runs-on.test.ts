@@ -60,7 +60,12 @@ let changes: RunsOnValue[];
 
 const MAC_MINI_RUMO: RunsOnValue = { machine: 'mac-mini', directoryId: DIRECTORY_REPO };
 
-const mount = (initial: RunsOnValue = null, projectLabel = 'Work', resetUnlisted = true) => {
+const mount = (
+  initial: RunsOnValue = null,
+  projectLabel = 'Work',
+  keepUnlisted?: { readonly path: string | null },
+  resetUnlisted = true,
+) => {
   const Host = (): ReactNode => {
     const [value, setValue] = useState<RunsOnValue>(initial);
     return createElement(
@@ -70,6 +75,7 @@ const mount = (initial: RunsOnValue = null, projectLabel = 'Work', resetUnlisted
         value,
         projectId: PROJECT_WORK,
         projectLabel,
+        ...(keepUnlisted === undefined ? {} : { keepUnlisted }),
         resetUnlisted,
         onChange: (next: RunsOnValue) => {
           changes.push(next);
@@ -310,8 +316,29 @@ describe('Runs on', () => {
     expect(held()).toBe('null');
   });
 
+  it('[web-111] with keepUnlisted an unlisted place is never cleared and shows the machine with the given path', async () => {
+    mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', { path: '~/elsewhere' });
+
+    const trigger = await screen.findByRole('combobox', {
+      name: 'Runs on: mac-mini ~/elsewhere',
+    });
+    await waitFor(() => expect(trigger).toBeEnabled());
+    expect(changes).toEqual([]);
+    expect(held()).toContain(LAPTOP_CODE);
+    expect(describedBy(trigger)).toContain('Only mac-mini runs it, in ~/elsewhere.');
+  });
+
+  it('[web-111] with keepUnlisted and no known path the pill says the directory is outside the project', async () => {
+    mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', { path: null });
+
+    await screen.findByRole('combobox', {
+      name: 'Runs on: mac-mini a directory outside Work',
+    });
+    expect(changes).toEqual([]);
+  });
+
   it('[web-111] keeps a place that is no longer listed when the opener turns the reset off', async () => {
-    mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', false);
+    mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', undefined, false);
 
     await screen.findByRole('combobox', { name: 'Runs on: Any machine' });
     await waitFor(() => expect(world.directoryQueries.length).toBeGreaterThan(1));

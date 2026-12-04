@@ -2,6 +2,7 @@ import { Box, Kbd, Text, Textarea, UnstyledButton } from '@mantine/core';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { matchSkills, slashTokenAt, type Skill } from './catalog-model.js';
+import { isSubmitKey } from './submit-key.js';
 
 export interface ReplyBoxProps {
   readonly value: string;
@@ -12,9 +13,6 @@ export interface ReplyBoxProps {
   readonly skills: readonly Skill[];
   readonly minRows?: number;
 }
-
-const isSubmitKey = (event: KeyboardEvent): boolean =>
-  event.key === 'Enter' && (event.metaKey || event.ctrlKey);
 
 export function ReplyBox(props: ReplyBoxProps): ReactNode {
   const { value, onChange, onSubmit, placeholder, suggestion, skills } = props;

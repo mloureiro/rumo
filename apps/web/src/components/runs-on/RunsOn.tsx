@@ -10,6 +10,7 @@ import {
   consequenceOf,
   directoryOf,
   resolveRunsOn,
+  splitPath,
   typeaheadMatch,
   type Consequence,
   type RunsOnGroup,
@@ -114,9 +115,10 @@ export function RunsOn(props: {
   readonly projectId: string;
   readonly projectLabel: string;
   readonly onChange: (value: RunsOnValue) => void;
+  readonly keepUnlisted?: { readonly path: string | null };
   readonly resetUnlisted?: boolean;
 }): ReactNode {
-  const { value, projectId, projectLabel, onChange, resetUnlisted = true } = props;
+  const { value, projectId, projectLabel, onChange, keepUnlisted, resetUnlisted = true } = props;
   const data = useRunsOnData(projectId);
   const phone = usePhone();
   const listId = useId();
@@ -129,6 +131,7 @@ export function RunsOn(props: {
 
   useEffect(() => {
     if (
+      keepUnlisted === undefined &&
       resetUnlisted &&
       data.loaded &&
       resolveRunsOn(value, data.groups, true) === null &&
@@ -136,12 +139,15 @@ export function RunsOn(props: {
     ) {
       onChange(null);
     }
-  }, [resetUnlisted, data.loaded, data.groups, value, onChange]);
+  }, [keepUnlisted, resetUnlisted, data.loaded, data.groups, value, onChange]);
 
   if (data.state === 'unsupported') return null;
 
   const found = directoryOf(data.groups, value);
-  const consequence = consequenceOf(data.state, value, data.groups);
+  const unlisted = keepUnlisted !== undefined && value !== null && found === null ? value : null;
+  const unlistedPath =
+    unlisted === null ? undefined : (keepUnlisted?.path ?? `a directory outside ${projectLabel}`);
+  const consequence = consequenceOf(data.state, value, data.groups, unlistedPath);
   const offline = consequence.kind === 'pinned-offline';
   const interactive = data.state === 'ready';
   const readyGroups = data.groups.filter((group) => group.listing.status === 'ready');
@@ -150,9 +156,16 @@ export function RunsOn(props: {
   );
   const unpinnable = interactive && data.groups.length === 0;
 
-  const summary = found === null ? ANY_MACHINE : `${found.group.machine} ${found.directory.path}`;
+  const summary =
+    found !== null
+      ? `${found.group.machine} ${found.directory.path}`
+      : unlisted !== null
+        ? `${unlisted.machine} ${unlistedPath}`
+        : ANY_MACHINE;
+  const pillMachine = found?.group.machine ?? unlisted?.machine ?? null;
+  const pillPath = found?.directory.path ?? unlistedPath ?? null;
   const pillBody =
-    found === null ? (
+    pillMachine === null || pillPath === null ? (
       <>
         <Shuffle size={ICON} weight="bold" aria-hidden="true" />
         <span className="rumo-runs-on-machine">{ANY_MACHINE}</span>
@@ -164,12 +177,13 @@ export function RunsOn(props: {
         ) : (
           <Desktop size={ICON} weight="bold" aria-hidden="true" />
         )}
-        <span className="rumo-runs-on-machine">{found.group.machine}</span>
+        <span className="rumo-runs-on-machine">{pillMachine}</span>
         <span className="rumo-runs-on-sep" aria-hidden="true">
           ·
         </span>
-        <span className="rumo-runs-on-path">
-          <bdi dir="ltr">{found.directory.path}</bdi>
+        <span className="rumo-runs-on-path" title={pillPath}>
+          <span className="rumo-runs-on-path-head">{splitPath(pillPath).head}</span>
+          <span className="rumo-runs-on-path-tail">{splitPath(pillPath).tail}</span>
         </span>
       </>
     );

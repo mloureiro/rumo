@@ -9,11 +9,11 @@
 .rumo-runs-on-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--rumo-space-2);
   min-width: 0;
   max-width: 100%;
   height: var(--rumo-pill-h);
-  padding: 0 var(--rumo-space-2) 0 10px;
+  padding: 0 var(--rumo-space-2) 0 var(--rumo-space-3);
   border: 1px solid var(--rumo-border-subtle);
   border-radius: var(--rumo-radius-full);
   background: var(--rumo-surface-sunken);
@@ -71,8 +71,19 @@ button.rumo-runs-on-pill:disabled {
 }
 
 .rumo-runs-on-pill .rumo-runs-on-path {
-  direction: rtl;
-  text-align: left;
+  display: flex;
+}
+
+.rumo-runs-on-path-head {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.rumo-runs-on-path-tail {
+  flex: none;
+  white-space: pre;
 }
 
 .rumo-runs-on-path {

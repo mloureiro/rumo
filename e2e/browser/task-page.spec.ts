@@ -4,6 +4,16 @@ import { expect, test } from '@playwright/test';
 
 import { setClockOffset } from '../src/harness/clock.js';
 import { useBoard } from '../src/harness/playwright.js';
+import {
+  RUN_TIMEOUT_MS,
+  createTitled,
+  openTaskPage,
+  seedAccount,
+  startWorker,
+  uniqueTitle,
+  waitForStatus as waitForAccountStatus,
+  type Worker,
+} from '../src/steps/board.js';
 import { settleFrames } from '../src/steps/polling.js';
 import {
   NAMES,
@@ -18,7 +28,11 @@ import {
   isTopmost,
   newTask,
   openTask,
+  detailPill,
+  expectPanelAction,
+  panelAction,
   panelButton,
+  taskMenuItem,
   releaseTask,
   replyBox,
   statusBadge,
@@ -70,7 +84,7 @@ test.describe('task page on a running worker', () => {
     const title = 'Fork follow-up from the page';
 
     await openTask(page, w, parent);
-    await page.getByRole('button', { name: NAMES.fork, exact: true }).click();
+    await taskMenuItem(page, NAMES.fork);
     const dialog = page.getByRole('dialog', { name: NAMES.forkDialog });
     await dialog.getByLabel(NAMES.forkInstructions).fill(`#stub: done\n${instructions}`);
     await dialog.getByLabel(NAMES.forkTitle).fill(title);
@@ -180,7 +194,7 @@ test.describe('task page on a running worker', () => {
     try {
       await openTask(page, w, task);
       await expectBadge(page, 'running');
-      await panelButton(page, NAMES.stop).click();
+      await panelAction(page, NAMES.stop);
       await expect.poll(() => stubInterrupts(w.stubLog, pid)).toBeGreaterThan(before);
     } finally {
       await releaseTask(w, task.id);
@@ -196,7 +210,7 @@ test.describe('task page on a running worker', () => {
       await openTask(page, w, task);
       await expectBadge(page, 'running');
       await replyBox(page).fill('a comment for the thread only');
-      await panelButton(page, NAMES.comment).click();
+      await panelAction(page, NAMES.comment);
       await expect(thread(page).getByText('a comment for the thread only')).toBeVisible();
       expect(stubStdin(w.stubLog).some((entry) => entry.includes('a comment for the thread'))).toBe(
         false,
@@ -364,7 +378,7 @@ test.describe('task page panel in Needs me and Done', () => {
       await openTask(page, w, task);
       await expectBadge(page, state);
       for (const action of PANEL_CASES) {
-        await expect(panelButton(page, action.name)).toBeVisible();
+        await expectPanelAction(page, action.name);
       }
     });
 
@@ -381,7 +395,7 @@ test.describe('task page panel in Needs me and Done', () => {
           return;
         }
         if (action.text) await replyBox(page).fill(ACTION_TEXT);
-        await panelButton(page, action.name).click();
+        await panelAction(page, action.name);
         if (action.name === NAMES.comment) {
           await expect.poll(() => userNotesOf(w, task.id)).toContain(ACTION_TEXT);
         }
@@ -394,4 +408,68 @@ test.describe('task page panel in Needs me and Done', () => {
       });
     }
   }
+
+  test('[web-113] a Details pill applies on pick, shows Saved and the server keeps the value', async ({
+    page,
+  }) => {
+    const w = await world.get();
+    const task = await taskIn(w, 'needs-me', 'pill');
+    await openTask(page, w, task);
+
+    await detailPill(page, 'Effort').click();
+    await page.getByRole('option', { name: 'High', exact: true }).click();
+
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(detailPill(page, 'Effort')).toHaveAccessibleName('Effort: High');
+    await expect.poll(async () => (await taskOf(w, task.id)).effort).toBe('high');
+  });
+});
+
+test.describe('task page Runs on with a session', () => {
+  test.describe.configure({ timeout: RUN_TIMEOUT_MS + 90_000 });
+  const harness = useBoard({
+    parts: ['api', 'web', 'cli'],
+    features: ['directories'],
+    auth: 'no-login',
+  });
+  let worker: Worker | null = null;
+
+  test.afterEach(async () => {
+    await worker?.stop();
+    worker = null;
+  });
+
+  test('[web-113] changing where a task with a session runs asks first, Cancel changes nothing and Drop session and change applies it', async ({
+    page,
+  }) => {
+    const account = await seedAccount(harness.board);
+    const started = await startWorker(harness.board, account);
+    worker = started;
+    const title = uniqueTitle('runs on session');
+    const id = await createTitled(account, title, { prompt: `${title}\n#stub: done` });
+    const current = async () => (await account.user.ok('client.tasks.get', { id })).task;
+    await waitForAccountStatus(account, id, 'needs-me');
+    await expect.poll(async () => (await current()).sessionId).not.toBeNull();
+    await openTaskPage(page, account, id);
+
+    const pick = async () => {
+      await page.getByRole('combobox', { name: /^Runs on:/ }).click();
+      await page
+        .getByRole('group', { name: started.machine.name })
+        .getByRole('option', { name: started.directory })
+        .click();
+    };
+    const dialog = page.getByRole('dialog', { name: 'Change where it runs' });
+
+    await pick();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    expect((await current()).directoryId).toBeNull();
+
+    await pick();
+    await dialog.getByRole('button', { name: 'Drop session and change' }).click();
+    await expect.poll(async () => (await current()).directoryId).not.toBeNull();
+    expect((await current()).machine).toBe(started.machine.name);
+  });
 });

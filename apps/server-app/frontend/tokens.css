@@ -30,8 +30,12 @@
   --rumo-pill-h: 28px;
   --rumo-pill-h-coarse: 36px;
   --rumo-touch-target: 44px;
+  --rumo-control-h: 32px;
+  --rumo-badge-h: 24px;
+  --rumo-key-h: 20px;
   --rumo-header-h: 52px;
   --rumo-board-rail: 40px;
+  --rumo-task-details-w: 360px;
   --rumo-focus-ring-width: 2px;
   --rumo-focus-ring-offset: 2px;
   --rumo-icon-sm: 13px;
@@ -41,6 +45,8 @@
   --rumo-duration-intent: 80ms;
   --rumo-duration-fast: 120ms;
   --rumo-duration-base: 200ms;
+  --rumo-duration-spin: 900ms;
+  --rumo-duration-saved: 3000ms;
   --rumo-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --rumo-bp-tablet: 48em;
   --rumo-bp-desktop: 75em;
