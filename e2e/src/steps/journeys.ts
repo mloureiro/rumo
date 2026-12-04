@@ -35,7 +35,7 @@ import { featureSkipReason, partSkipReason, recordSkip } from '../harness/skip.j
 export const NAMES = {
   board: /^board$/i,
   settings: /^settings$/i,
-  schedules: /^schedules$/i,
+  automation: /^automation$/i,
   newTask: /^new task$/i,
   prompt: /^prompt$/i,
   title: /^title( \(optional\))?$/i,
@@ -609,12 +609,12 @@ export async function newTaskJourney(page: Page, world: JourneyWorld): Promise<v
   await expect.poll(() => findTaskByTitle(world, title), { timeout: UI_TIMEOUT_MS }).not.toBeNull();
 }
 
-export async function schedulesJourney(page: Page, world: JourneyWorld): Promise<void> {
+export async function automationJourney(page: Page, world: JourneyWorld): Promise<void> {
   const title = uniqueMarker('schedule-journey');
   await grantOwner(world);
   await createSchedule(world, title, `prompt of ${title}`);
   await openBoard(page, world);
-  await navigate(page, NAMES.schedules);
+  await navigate(page, NAMES.automation);
   await expect(page.getByText(title).first()).toBeVisible({ timeout: UI_TIMEOUT_MS });
   await expectFitsViewport(page);
   const paused = async (): Promise<boolean | null> => {

@@ -10,6 +10,7 @@ import { enrolledMachine, type EnrolledMachine } from '../src/fixtures/machines.
 import { noLoginUser, type BoardUser } from '../src/fixtures/users.js';
 import { setClockOffset } from '../src/harness/clock.js';
 import { useBoard } from '../src/harness/playwright.js';
+import { startWorker, unlockIfAsked } from '../src/steps/board.js';
 import { chooseProject } from '../src/steps/project-menu.js';
 import { NAMES } from '../src/steps/scenario.js';
 
@@ -18,10 +19,10 @@ type UiSchedule = RouteOutput<'client.schedules.list'>['schedules'][number];
 const HOUR_MS = 3_600_000;
 const SECOND_PROJECT = 'Second project';
 
-test.describe('[web-067] Schedules page', () => {
+test.describe('Automation page, schedules', () => {
   const harness = useBoard({
     parts: ['api', 'web', 'cli'],
-    features: ['schedules', 'projects'],
+    features: ['schedules', 'projects', 'directories'],
     auth: 'no-login',
   });
 
@@ -83,7 +84,7 @@ test.describe('[web-067] Schedules page', () => {
     const { key } = await prepare();
     await page.goto(harness.board.url);
     await unlockInPage(page, key.passphrase);
-    await page.getByRole('link', { name: /^schedules$/i }).click();
+    await page.getByRole('link', { name: /^automation$/i }).click();
   };
 
   const pickProject = async (page: Page, name: string | RegExp): Promise<void> => {
@@ -160,7 +161,7 @@ test.describe('[web-067] Schedules page', () => {
     const form = page.getByRole('dialog');
     await form.getByLabel(NAMES.title).fill(edited);
     await form.getByLabel(NAMES.prompt).fill('edited prompt');
-    await form.getByRole('button', { name: /^save$/i }).click();
+    await form.getByRole('button', { name: /^save schedule$/i }).click();
 
     await expect
       .poll(async () => {
@@ -176,6 +177,81 @@ test.describe('[web-067] Schedules page', () => {
       })
       .toEqual([edited, 'edited prompt']);
     await expect(rowOf(page, edited)).toBeVisible();
+  });
+
+  test('[web-115] the machine filter lives in the URL and survives a reload', async ({ page }) => {
+    const { key, machine } = await prepare();
+    const title = `unpinned ${randomBytes(3).toString('hex')}`;
+    await addSchedule(title);
+    await openPage(page);
+    await pickProject(page, NAMES.allProjects);
+
+    const filter = page.getByRole('combobox', { name: 'Machine' });
+    await filter.click();
+    await page.getByRole('option', { name: machine.name }).click();
+    await expect(page).toHaveURL(new RegExp(`machine=${machine.name}`));
+
+    await page.reload();
+    await unlockIfAsked(page, key.passphrase);
+    await expect(filter).toHaveValue(machine.name);
+    await expect(page.getByRole('list', { name: 'Any machine' }).getByText(title)).toBeVisible();
+  });
+
+  test('[web-067] [web-111] the form moves a schedule to a worker directory and back to any machine', async ({
+    page,
+  }) => {
+    const { user, key } = await prepare();
+    const worker = await startWorker(
+      harness.board,
+      { user, key, url: harness.board.url },
+      { listen: false, grant: false },
+    );
+    const title = `movable ${randomBytes(3).toString('hex')}`;
+    const id = await addSchedule(title);
+    try {
+      await openPage(page);
+      await pickProject(page, NAMES.allProjects);
+
+      await rowOf(page, title)
+        .getByRole('button', { name: /^edit$/i })
+        .click();
+      const form = page.getByRole('dialog');
+      const runsOn = form.getByRole('combobox', { name: /^runs on:/i });
+      await expect(runsOn).toBeEnabled();
+      await runsOn.click();
+      await page
+        .getByRole('group', { name: worker.machine.name })
+        .getByRole('option', { name: worker.directory })
+        .click();
+      await form.getByRole('button', { name: /^save schedule$/i }).click();
+
+      await expect.poll(async () => (await stored(id))?.machine).toBe(worker.machine.name);
+      const pinned = await stored(id);
+      expect(pinned?.directoryId).not.toBeNull();
+      expect(
+        await key.open(
+          bindings.input({
+            origin: { schedule: id },
+            creator: 'user',
+            directoryId: pinned?.directoryId ?? null,
+          }),
+          pinned?.input ?? '',
+        ),
+      ).toBe(`prompt of ${title}`);
+      await expect(rowOf(page, title)).toContainText(worker.machine.name);
+
+      await rowOf(page, title)
+        .getByRole('button', { name: /^edit$/i })
+        .click();
+      await form.getByRole('combobox', { name: /^runs on:/i }).click();
+      await page.getByRole('option', { name: /^any machine/i }).click();
+      await form.getByRole('button', { name: /^save schedule$/i }).click();
+
+      await expect.poll(async () => (await stored(id))?.machine).toBeNull();
+      await expect(rowOf(page, title)).toContainText('Any machine');
+    } finally {
+      await worker.stop();
+    }
   });
 
   test('[web-067] a paused schedule does not fire when the test clock passes its next time', async ({

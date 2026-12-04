@@ -270,12 +270,38 @@ test.describe('phone journeys', () => {
     await expect.poll(() => world.callsTo('/api/client/tasks/create').length).toBeGreaterThan(0);
   });
 
-  test('[web-098] the schedules journey completes at the phone viewport', async ({ page }) => {
+  test('[web-098] the Automation journey completes at the phone viewport', async ({ page }) => {
     const world = await seededWorld();
     await world.seedSchedule({ id: 'sched-1', title: 'Nightly build' });
+    const ranAt = new Date(Date.now() - 4 * 60_000).toISOString();
+    world.feedMachines.push({
+      name: 'laptop',
+      requests: [],
+      text: JSON.stringify({
+        feeds: [
+          {
+            id: 'feed-1',
+            name: 'github-issues',
+            status: 'idle',
+            paused: false,
+            integration: 'tools:github',
+            action: 'open-issues',
+            everyMs: 600_000,
+            last: {
+              at: ranAt,
+              ok: true,
+              error: null,
+              counts: { listed: 14, created: 2, requeued: 0, rescheduled: 0, closed: 1, failed: 0 },
+              tasks: [],
+            },
+            history: [],
+          },
+        ],
+      }),
+    });
     await start(page, world);
     await bar(page)
-      .getByRole('link', { name: /^schedules$/i })
+      .getByRole('link', { name: /^automation$/i })
       .click();
     await expect(page.getByText('Nightly build').first()).toBeVisible();
     await fitsViewport(page);
@@ -289,6 +315,13 @@ test.describe('phone journeys', () => {
       .first()
       .click();
     await expect.poll(() => world.schedules[0]?.paused).toBe(false);
+
+    await page.getByRole('combobox', { name: 'Machine' }).click();
+    await page.getByRole('option', { name: 'laptop' }).click();
+    await expect(page).toHaveURL(/machine=laptop/);
+    await page.getByRole('button', { name: 'Show runs of github-issues' }).click();
+    await expect(page.getByRole('region', { name: 'Runs of github-issues' })).toBeVisible();
+    await fitsViewport(page);
   });
 
   test('[web-098] the settings journey completes at the phone viewport', async ({ page }) => {
