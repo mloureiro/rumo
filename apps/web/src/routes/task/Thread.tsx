@@ -226,9 +226,14 @@ export function Thread(props: {
 }): ReactNode {
   const { entries, now, prompt, polish = null } = props;
   const end = useRef<HTMLDivElement>(null);
-  const seen = useRef(entries.length);
+  const seen = useRef(0);
   useEffect(() => {
-    if (entries.length > seen.current) end.current?.scrollIntoView({ block: 'end' });
+    const target = end.current;
+    if (entries.length > seen.current && target !== null) {
+      const panel = document.querySelector<HTMLElement>('[data-pinned-panel]');
+      target.style.scrollMarginBottom = `${panel?.offsetHeight ?? 0}px`;
+      target.scrollIntoView({ block: 'end' });
+    }
     seen.current = entries.length;
   }, [entries.length]);
   return (

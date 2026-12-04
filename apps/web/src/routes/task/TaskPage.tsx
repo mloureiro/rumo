@@ -51,17 +51,6 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     void markSeen(data, [id]);
   }, [proposal, markSeen, data, id]);
 
-  const hasNotes = (view?.thread.length ?? 0) > 0;
-  const loaded = view !== undefined;
-  const scrolled = useRef(false);
-  useEffect(() => {
-    if (!loaded || scrolled.current) return;
-    scrolled.current = true;
-    if (hasNotes) {
-      document.querySelector('[data-pinned-panel]')?.scrollIntoView({ block: 'end' });
-    }
-  }, [loaded, hasNotes]);
-
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Backspace' && !isEditable(event.target)) event.preventDefault();

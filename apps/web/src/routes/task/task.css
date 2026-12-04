@@ -78,7 +78,16 @@
 }
 
 .rumo-task-title-row .rumo-new-task-icon[data-empty] {
+  order: 1;
   opacity: 0;
+}
+
+.rumo-task-title-row .rumo-task-icon-button {
+  order: 2;
+}
+
+.rumo-task-title-row .rumo-task-title-end {
+  order: 3;
 }
 
 .rumo-task-title-row:hover .rumo-new-task-icon[data-empty],
@@ -765,9 +774,18 @@ span.rumo-task-pr-link {
   font-size: var(--rumo-text-caption);
 }
 
+.rumo-task-note-entry .markdown > :first-child {
+  margin-top: 0;
+}
+
+.rumo-task-note-entry .markdown > :last-child {
+  margin-bottom: 0;
+}
+
 .rumo-task-prompt-body[data-collapsed] {
   max-height: calc(3 * var(--rumo-text-body-line) * 1em);
   overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
 
 .rumo-task-note-entry .rumo-task-text-action {
