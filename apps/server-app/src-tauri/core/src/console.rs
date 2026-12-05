@@ -404,7 +404,9 @@ impl Console {
             services.supervisor().restart_server();
         }
         let reply = backed_up(outcome);
-        self.note(ItemId::BackUpNow, &reply);
+        if reply["ok"] == true {
+            self.keep_failure(None);
+        }
         (self.events)(Event::Reply(reply));
         drop(held);
         (self.events)(Event::Changed);

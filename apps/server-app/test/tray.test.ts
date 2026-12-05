@@ -358,6 +358,30 @@ describe('tray menu, handover and pairing through the headless runner', () => {
     await session.closed;
   });
 
+  it('[server-app-095] a backup that ran and failed shows in Last backup and leaves the failed-action row out', async () => {
+    writeSettings(root, { port });
+    const session = start();
+    await untilMenu(session, apiRunning, 'the API running');
+    const fake = await fakeControlSocket(root, {});
+    fakes.push(fake);
+    rmSync(join(root, 'data'), { recursive: true, force: true });
+
+    const answer = await actionAnswer(session, 'backup-now', 'backup-now');
+    expect(answer).toMatchObject({ ok: false });
+    const failed = await untilMenu(
+      session,
+      (menu) =>
+        menu.busy.length === 0 &&
+        (menu.items.find((item) => item.id === 'last-backup')?.label ?? '').includes('failed'),
+      'Last backup failed',
+    );
+
+    expect(failed.items.some((item) => item.id === 'last-failure')).toBe(false);
+    expect(failed.attention).toBe(true);
+    session.send('quit');
+    await session.closed;
+  });
+
   it('[server-app-016] the version line reads the bundled versions and says unknown otherwise', async () => {
     writeSettings(root, { port });
     mkdirSync(join(resources.dir, 'cli'), { recursive: true });
