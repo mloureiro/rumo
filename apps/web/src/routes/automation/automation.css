@@ -668,6 +668,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .rumo-feed-row[data-menu] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .rumo-feed-row[data-menu] > .mantine-ActionIcon-root {
+    flex: none;
+  }
+
   .rumo-feed-toggle {
     min-height: var(--rumo-touch-target);
   }

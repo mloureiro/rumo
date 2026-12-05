@@ -1,22 +1,19 @@
-import { Alert, Button, Code, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
-import { ArrowsClockwise, Plus } from '../../components/icons.js';
+import { ArrowsClockwise, CheckCircle, Plus } from '../../components/icons.js';
 import { usePhone } from '../../components/index.js';
 import { KeyProblem, unlockWithPassphrase } from '../../keys/actions.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { PassphraseField } from '../../keys/PassphraseField.js';
 import { useServers } from '../../servers/index.js';
+import { TokenActions, TokenFields, type IssuedToken } from './TokenShown.js';
 
 export type IssueRequest =
   { readonly kind: 'add' } | { readonly kind: 'reissue'; readonly name: string };
 
-interface Shown {
-  readonly name: string;
-  readonly token: string;
-  readonly dataKey: string;
-}
+type Shown = IssuedToken;
 
 export const NAME_HELP =
   "Letters, digits, dots, dashes and underscores, up to 64. Use the name in the machine's config.";
@@ -51,17 +48,11 @@ function ShownToken(props: {
         />
       ) : null}
       <Stack className={sheet ? 'rumo-sheet-fields' : undefined}>
-        <Text>
-          Give the machine this token and data key. They are shown once and cannot be read again.
-        </Text>
-        <Text fw={500}>Token</Text>
-        <Code block>{shown.token}</Code>
-        <Text fw={500}>Data key</Text>
-        <Code block>{shown.dataKey}</Code>
+        <TokenFields issued={shown} />
       </Stack>
-      <Group justify="flex-end" className={sheet ? 'rumo-sheet-footer' : undefined}>
-        <Button onClick={props.onClose}>Done</Button>
-      </Group>
+      <div className={sheet ? 'rumo-sheet-footer' : 'rumo-token-footer'}>
+        <TokenActions issued={shown} onDone={props.onClose} />
+      </div>
     </div>
   );
 }
@@ -93,7 +84,12 @@ function Form(props: {
       const text =
         remembered ?? (await unlockWithPassphrase(client, state.keys.owner, passphrase)).dataKey;
       const machine = name.trim();
-      return { name: machine, token: await issue(machine), dataKey: text };
+      return {
+        name: machine,
+        token: await issue(machine),
+        dataKey: text,
+        url: active === null ? '' : new URL(active.url).origin,
+      };
     };
     work()
       .then(onShown, (cause: unknown) =>
@@ -189,7 +185,20 @@ export function IssueMachineDialog(props: {
         ? { fullScreen: true, withCloseButton: false }
         : {
             title:
-              request?.kind === 'reissue' ? `Reissue token for ${request.name}?` : 'Add machine',
+              shown === null ? (
+                request?.kind === 'reissue' ? (
+                  `Reissue token for ${request.name}?`
+                ) : (
+                  'Add machine'
+                )
+              ) : (
+                <span className="rumo-token-title">
+                  <CheckCircle size={ICON} weight="fill" aria-hidden="true" />
+                  {request?.kind === 'add'
+                    ? `${shown.name} is added`
+                    : `New token for ${shown.name}`}
+                </span>
+              ),
           })}
       classNames={sheet ? { content: 'rumo-sheet', body: 'rumo-sheet-body' } : {}}
       centered

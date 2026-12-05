@@ -392,6 +392,12 @@ describe('the machine page on a phone', () => {
     await user.click(sheet.getByRole('button', { name: 'Add machine' }));
 
     expect(await sheet.findByText('build-1 is added')).toBeInTheDocument();
+    expect(sheet.getByText('Copy both now.')).toBeInTheDocument();
+    expect(sheet.getByText('rumo init --url http://localhost')).toBeInTheDocument();
+    expect(sheet.getByText('Then, on build-1')).toBeInTheDocument();
+    for (const name of ['Copy token', 'Copy data key', 'Copy command', 'Copy both']) {
+      expect(sheet.getByRole('button', { name })).toBeInTheDocument();
+    }
     expect(sheet.getByRole('button', { name: 'Done' })).toBeInTheDocument();
     expect(sheet.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });
@@ -403,5 +409,16 @@ describe('the machine page with folders and no feeds', () => {
 
     expect(await screen.findByText('No feeds on this machine.')).toBeInTheDocument();
     expect(screen.getByText('rumo feeds add laptop <file>')).toBeInTheDocument();
+  });
+});
+
+describe('the drilled header for a machine that does not exist', () => {
+  it('[web-118] reads Machines on a phone, not the unknown name', async () => {
+    media.phone = true;
+    render('/settings/machines/nowhere');
+
+    expect(await screen.findByText('No machine named nowhere.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'nowhere' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Machines').length).toBeGreaterThan(0);
   });
 });

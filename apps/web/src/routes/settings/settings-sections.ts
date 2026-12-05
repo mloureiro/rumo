@@ -145,13 +145,17 @@ const nameOf = (segment: string): string => {
 
 export const drilledAt = (
   pathname: string,
+  machines?: readonly string[],
 ): {
   readonly back: { readonly to: string; readonly label: string };
   readonly title: string;
 } | null => {
   const [, , segment, name] = pathname.replace(/\/$/, '').split('/');
   if (segment === 'machines' && name !== undefined) {
-    return { back: { to: MACHINES_BASE, label: 'Machines' }, title: nameOf(name) };
+    const shown = nameOf(name);
+    if (machines === undefined || machines.includes(shown)) {
+      return { back: { to: MACHINES_BASE, label: 'Machines' }, title: shown };
+    }
   }
   const section = sectionAt(pathname);
   return section === null

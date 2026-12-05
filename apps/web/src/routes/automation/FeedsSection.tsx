@@ -77,7 +77,7 @@ function FeedRow(props: {
       : `${ACTION_LABEL[sentAction]} sent. ${machine} ${sentAction === 'run' ? 'runs it' : 'applies it'} on its next check.`;
   return (
     <li className="rumo-feed" data-open={open ? '' : undefined}>
-      <div className="rumo-feed-row">
+      <div className="rumo-feed-row" data-menu={props.actionsMenu ? '' : undefined}>
         <div className="rumo-feed-main">
           <div className="rumo-feed-title">
             <button
