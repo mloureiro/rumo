@@ -857,7 +857,7 @@ describe('submit key and hint by platform', () => {
     const hint = within(await panel())
       .getByText('sends')
       .closest('.rumo-task-hint');
-    expect(hint?.textContent).toBe('Ctrl⏎sends');
+    expect(hint?.textContent).toBe('CtrlEntersends');
 
     await user.type(await replyBox(), 'with control');
     await user.keyboard('{Meta>}{Enter}{/Meta}');

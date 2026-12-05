@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
-import { Check, Warning } from '../../components/icons.js';
+import { Check, Warning } from './icons.js';
 
 export const SAVED_MS = 3_000;
 export const NOT_SAVED = 'Not saved. Try again.';
@@ -41,12 +41,12 @@ export function SaveMark(props: { readonly marks: SaveMarks; readonly name: stri
   const { mark } = props.marks;
   if (mark === null || mark.key !== props.name) return null;
   return mark.state === 'saved' ? (
-    <span className="rumo-task-mark" data-state="saved" aria-live="polite">
+    <span className="rumo-save-mark" data-state="saved" aria-live="polite">
       <Check size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
       Saved
     </span>
   ) : (
-    <span className="rumo-task-mark" data-state="failed" role="alert">
+    <span className="rumo-save-mark" data-state="failed" role="alert">
       <Warning size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
       {NOT_SAVED}
     </span>

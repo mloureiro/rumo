@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { useUnsavedEdits } from '../../components/index.js';
 import { useDraft } from '../../drafts/index.js';
 import {
   isVersionConflict,
@@ -75,6 +76,7 @@ export function useRulesEditor<Rule>(
   const [error, setError] = useState<string | null>(null);
   const serialized = codec.serialize(rules);
   const dirty = serialized !== codec.serialize(saved);
+  useUnsavedEdits(dirty ? name.charAt(0).toUpperCase() + name.slice(1) : null);
 
   const change = (next: readonly Rule[]): void => {
     setRules(next);

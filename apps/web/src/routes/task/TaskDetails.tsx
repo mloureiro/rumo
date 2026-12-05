@@ -14,11 +14,16 @@ import {
   Warning,
   X,
 } from '../../components/icons.js';
-import { usePhone } from '../../components/layout-tier.js';
+import {
+  ConfirmDialog,
+  DetailPill,
+  SaveMark,
+  usePhone,
+  type PillOption,
+  type SaveMarks,
+} from '../../components/index.js';
 import { PullRequestList, WatchList } from './Attachments.js';
-import { ConfirmDialog } from './ConfirmDialog.js';
 import { ContextBar, useContextUsage } from './ContextBar.js';
-import { DetailPill } from './DetailPill.js';
 import {
   DEFAULT_VALUE,
   contextSummary,
@@ -31,9 +36,7 @@ import {
   placeTarget,
   pullRequestSummary,
   trimLabel,
-  type PillOption,
 } from './details-model.js';
-import { SaveMark, type SaveMarks } from './save-marks.js';
 import type { TaskActions, TaskData } from './task-data.js';
 import type { TaskView } from './task-model.js';
 

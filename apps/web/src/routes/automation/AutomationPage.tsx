@@ -11,6 +11,7 @@ import {
   WifiSlash,
 } from '../../components/icons.js';
 import { usePageTitle } from '../../components/index.js';
+import { useMachinePresence } from '../../components/machines/index.js';
 import { useProjectFilter, useProjects } from '../../projects/index.js';
 import { useNow } from '../board/clock.js';
 import {
@@ -23,7 +24,7 @@ import {
   scheduleGroups,
 } from './automation-model.js';
 import './automation.css';
-import { useFeeds, useMachines } from './feed-data.js';
+import { useFeeds } from './feed-data.js';
 import { FeedsSection } from './FeedsSection.js';
 import { useSchedules } from './schedule-data.js';
 import { SchedulesSection } from './SchedulesSection.js';
@@ -44,7 +45,7 @@ export function AutomationPage(): ReactNode {
       : (projects?.projects?.find((entry) => entry.id === projectId)?.label ?? null);
   const schedules = useSchedules(projectId);
   const feeds = useFeeds();
-  const machines = useMachines();
+  const machines = useMachinePresence().machines ?? [];
   const now = useNow();
   const filterId = useId();
 
@@ -62,7 +63,7 @@ export function AutomationPage(): ReactNode {
   const groups = scheduleGroups(schedules?.schedules ?? [], machine);
   const shownFeeds = feeds?.machines === undefined ? null : feedGroups(feeds.machines, machine);
   const options = machineOptions(
-    machines,
+    machines.map((entry) => ({ name: entry.machine.name, online: entry.online })),
     schedules?.schedules ?? [],
     feeds?.machines ?? [],
     machine,

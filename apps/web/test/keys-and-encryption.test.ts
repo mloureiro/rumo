@@ -14,6 +14,7 @@ import { DATA_KEYS_NAME, writeStoredKeys } from '../src/keys/stored-keys.js';
 import { serverNamespace } from '../src/storage/index.js';
 import { fixedRegistry } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
+import { openSettings as openSettingsPage } from './page-helpers.js';
 import { renderApp } from './render.js';
 
 const HOME = { id: 'srv-1', name: 'Local', url: 'http://localhost/' };
@@ -388,7 +389,7 @@ describe('Settings › Encryption', () => {
     const view = open(board);
     await unlock(view.user);
     await view.user.click(await screen.findByRole('link', { name: 'Settings' }));
-    await view.user.click(await screen.findByRole('tab', { name: 'Encryption' }));
+    await openSettingsPage(view.user, 'Encryption');
     return view;
   };
 

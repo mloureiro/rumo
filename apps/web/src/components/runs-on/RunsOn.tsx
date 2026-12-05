@@ -116,9 +116,8 @@ export function RunsOn(props: {
   readonly projectLabel: string;
   readonly onChange: (value: RunsOnValue) => void;
   readonly keepUnlisted?: { readonly path: string | null };
-  readonly resetUnlisted?: boolean;
 }): ReactNode {
-  const { value, projectId, projectLabel, onChange, keepUnlisted, resetUnlisted = true } = props;
+  const { value, projectId, projectLabel, onChange, keepUnlisted } = props;
   const data = useRunsOnData(projectId);
   const phone = usePhone();
   const listId = useId();
@@ -132,14 +131,13 @@ export function RunsOn(props: {
   useEffect(() => {
     if (
       keepUnlisted === undefined &&
-      resetUnlisted &&
       data.loaded &&
       resolveRunsOn(value, data.groups, true) === null &&
       value !== null
     ) {
       onChange(null);
     }
-  }, [keepUnlisted, resetUnlisted, data.loaded, data.groups, value, onChange]);
+  }, [keepUnlisted, data.loaded, data.groups, value, onChange]);
 
   if (data.state === 'unsupported') return null;
 
@@ -310,7 +308,7 @@ export function RunsOn(props: {
                 <div className="rumo-runs-on-rule" />
                 <p className="rumo-runs-on-note">
                   {projectLabel} has no directory on any machine, so it cannot be pinned to one.{' '}
-                  <Link to="/settings" className="rumo-runs-on-link">
+                  <Link to="/settings/machines" className="rumo-runs-on-link">
                     {SETTINGS_LINK}
                   </Link>
                 </p>

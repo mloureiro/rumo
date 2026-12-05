@@ -1,12 +1,8 @@
 import { EFFORTS, MODEL_ALIASES, PRIORITIES, type Effort, type Priority } from '@rumo/contract';
 
+import { optionLabel, type PillOption } from '../../components/pill-option.js';
 import type { Lane } from './catalog-model.js';
 import type { TaskPr } from './task-model.js';
-
-export interface PillOption {
-  readonly value: string;
-  readonly label: string;
-}
 
 export const DEFAULT_VALUE = '';
 export const ANY_LANE = 'Any lane';
@@ -56,10 +52,6 @@ export function laneOptions(
     { value: DEFAULT_VALUE, label: ANY_LANE },
     ...listed.map((name) => ({ value: name, label: name })),
   ];
-}
-
-export function optionLabel(options: readonly PillOption[], value: string): string {
-  return options.find((option) => option.value === value)?.label ?? value;
 }
 
 export function detailsSummary(task: {

@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
-import { LinkRulesProvider, useCompactShell, usePageTitle } from '../../components/index.js';
+import {
+  LinkRulesProvider,
+  useCompactShell,
+  usePageTitle,
+  useSaveMarks,
+} from '../../components/index.js';
 import { useMarkSeen } from '../backlog/proposal-seen.js';
 import { BoardAlert } from '../board/index.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
@@ -10,7 +15,6 @@ import { parseTime } from '../board/format.js';
 import { ActionPanel } from './ActionPanel.js';
 import { useNeedsMeAttention } from './attention.js';
 import { canEditPrompt, canFork, polishState, type PolishRewrite } from './action-model.js';
-import { useSaveMarks } from './save-marks.js';
 import { useTaskActions, useTaskData, type TaskData } from './task-data.js';
 import { TaskDetails } from './TaskDetails.js';
 import { TaskHeader } from './TaskHeader.js';

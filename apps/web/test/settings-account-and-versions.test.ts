@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILD_COMMIT } from '../src/build-info.js';
 import { PART_VERSION } from '../src/version.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
-import { openTab, rowOf } from './page-helpers.js';
+import { openSettings, rowOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp, serverVersion } from './render.js';
 
@@ -47,7 +47,7 @@ describe('Settings › Account passkeys', () => {
     world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
     const create = stubPasskeys();
     const { user } = render();
-    await openTab(user, 'Account');
+    await openSettings(user, 'Account');
     expect(await rowOf('Laptop key')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add passkey' }));
@@ -65,7 +65,7 @@ describe('Settings › Account passkeys', () => {
     world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
     stubPasskeys();
     const { user } = render();
-    await openTab(user, 'Account');
+    await openSettings(user, 'Account');
     await user.click(within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(world.passkeys).toHaveLength(1);
@@ -78,7 +78,7 @@ describe('Settings › Account passkeys', () => {
   it('[web-075] says so when the browser cannot register a passkey', async () => {
     vi.stubGlobal('PublicKeyCredential', undefined);
     const { user } = render();
-    await openTab(user, 'Account');
+    await openSettings(user, 'Account');
     expect(await screen.findByText('This browser cannot register a passkey.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add passkey' })).toBeDisabled();
   });
@@ -109,7 +109,7 @@ describe('Settings › Account export and import', () => {
     ];
     const saved = capture();
     const { user } = render();
-    await openTab(user, 'Account');
+    await openSettings(user, 'Account');
     await user.click(await screen.findByRole('button', { name: 'Export' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('The export was saved.');
@@ -174,7 +174,7 @@ describe('Settings › Account export and import', () => {
     const keys = await OWNER_KEYS;
     const file = await exportFile(keys.keyId);
     const { user } = render();
-    await openTab(user, 'Account');
+    await openSettings(user, 'Account');
     await screen.findByRole('button', { name: 'Import' });
     await user.upload(screen.getByLabelText('Import file'), file);
 
@@ -186,7 +186,7 @@ describe('Settings › Account export and import', () => {
   it('[web-075] refuses an export made with another key and imports nothing', async () => {
     const file = await exportFile('f'.repeat(16));
     const { user } = render();
-    await openTab(user, 'Account');
+    await openSettings(user, 'Account');
     await screen.findByRole('button', { name: 'Import' });
     await user.upload(screen.getByLabelText('Import file'), file);
 
@@ -198,7 +198,7 @@ describe('Settings › Account export and import', () => {
 
   it('[web-075] refuses a file that is not an export', async () => {
     const { user } = render();
-    await openTab(user, 'Account');
+    await openSettings(user, 'Account');
     await screen.findByRole('button', { name: 'Import' });
     await user.upload(screen.getByLabelText('Import file'), new File(['hello'], 'notes.txt'));
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -210,7 +210,7 @@ describe('Settings › Account export and import', () => {
   it('[web-075] offers no export or import on a server without it', async () => {
     world.features = [];
     const { user } = render();
-    await openTab(user, 'Account');
+    await openSettings(user, 'Account');
     expect(await screen.findByText('This server does not offer board export.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
   });
@@ -219,7 +219,7 @@ describe('Settings › Account export and import', () => {
 describe('Settings › Account deletion', () => {
   it('[web-075] deletes the account only once the username is typed', async () => {
     const { user } = render();
-    await openTab(user, 'Account');
+    await openSettings(user, 'Account');
     await user.click(await screen.findByRole('button', { name: 'Delete account' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(await dialog.findByText(/0 tasks, 0 schedules/)).toBeInTheDocument();
@@ -244,7 +244,7 @@ describe('Settings › Versions', () => {
       server: serverVersion({ server: { version: '2.3.4', commit: 'abc1234' } }),
     });
     const { user } = render(check);
-    await openTab(user, 'Versions');
+    await openSettings(user, 'Versions');
     const table = await screen.findByRole('table', { name: 'Versions' });
     const client = within(
       within(table).getByRole('rowheader', { name: 'Browser client' }).closest('tr')!,
@@ -258,7 +258,7 @@ describe('Settings › Versions', () => {
 
   it('[web-076] says when the server reports no commit', async () => {
     const { user } = render();
-    await openTab(user, 'Versions');
+    await openSettings(user, 'Versions');
     const table = await screen.findByRole('table', { name: 'Versions' });
     const row = within(within(table).getByRole('rowheader', { name: 'Server' }).closest('tr')!);
     expect(row.getByText('1.0.0')).toBeInTheDocument();

@@ -225,8 +225,7 @@
   border-radius: var(--rumo-radius-lg);
 }
 
-.rumo-auto-list ul,
-.rumo-auto-settings ul {
+.rumo-auto-list ul {
   margin: 0;
   padding: 0;
   list-style: none;

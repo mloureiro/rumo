@@ -263,6 +263,23 @@ describe('Automation schedules', () => {
     expect(await audit.findByText('~/workspace/rumo')).toBeInTheDocument();
   });
 
+  it('[web-067] a schedule pinned to a directory no machine lists still shows its machine when edited', async () => {
+    await world.seedSchedule({
+      id: '66666666-6666-4666-8666-666666666665',
+      title: 'Orphaned sync',
+      machine: 'laptop',
+      directoryId: GONE,
+    });
+    const { user } = render('/automation');
+
+    const row = within((await screen.findByText('Orphaned sync')).closest('li') as HTMLElement);
+    await user.click(row.getByRole('button', { name: 'Edit' }));
+
+    expect(
+      await screen.findByRole('combobox', { name: /^Runs on: laptop a directory outside/ }),
+    ).toBeInTheDocument();
+  });
+
   it('[web-067] New schedule opens New task with Repeating chosen', async () => {
     const { user } = render('/automation');
 

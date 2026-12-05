@@ -10,3 +10,12 @@ export function isApplePlatform(source: PlatformSource = navigator): boolean {
   const platform = reported === undefined || reported === '' ? (source.platform ?? '') : reported;
   return APPLE.test(platform);
 }
+
+export const isSubmitKey = (event: {
+  readonly key: string;
+  readonly metaKey: boolean;
+  readonly ctrlKey: boolean;
+}): boolean => event.key === 'Enter' && (isApplePlatform() ? event.metaKey : event.ctrlKey);
+
+export const submitKeys = (): readonly [string, string] =>
+  isApplePlatform() ? ['⌘', '⏎'] : ['Ctrl', 'Enter'];

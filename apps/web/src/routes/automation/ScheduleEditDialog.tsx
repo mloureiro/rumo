@@ -128,7 +128,7 @@ function EditForm(props: {
               projectId={wire.projectId}
               projectLabel={projectLabel}
               onChange={setPlace}
-              resetUnlisted={false}
+              keepUnlisted={{ path: null }}
             />
           </Input.Wrapper>
         ) : null}

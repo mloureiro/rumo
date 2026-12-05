@@ -1,7 +1,8 @@
 import { Button, Modal } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import { usePhone } from '../../components/index.js';
+import { usePhone } from './layout-tier.js';
+import './confirm-and-pills.css';
 
 export function ConfirmDialog(props: {
   readonly opened: boolean;
@@ -19,10 +20,10 @@ export function ConfirmDialog(props: {
       onClose={props.onClose}
       title={props.title}
       centered={!phone}
-      classNames={phone ? { inner: 'rumo-task-sheet-inner', content: 'rumo-task-sheet' } : {}}
+      classNames={phone ? { inner: 'rumo-confirm-sheet-inner', content: 'rumo-confirm-sheet' } : {}}
     >
-      <p className="rumo-task-confirm">{props.children}</p>
-      <div className="rumo-task-confirm-actions">
+      <p className="rumo-confirm">{props.children}</p>
+      <div className="rumo-confirm-actions">
         <Button variant="subtle" color="var(--rumo-text)" data-autofocus onClick={props.onClose}>
           Cancel
         </Button>

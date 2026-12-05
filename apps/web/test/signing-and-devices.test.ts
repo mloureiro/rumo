@@ -9,6 +9,7 @@ import { loadSigningKey } from '../src/signing/index.js';
 import { serverNamespace } from '../src/storage/index.js';
 import { fixedRegistry, nativeBridge, otherServer } from './fake-board.js';
 import { KeyBoard, PAIR_CODE } from './key-board.js';
+import { openSettings as openSettingsPage } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { GOLDEN_CANONICAL, GOLDEN_SIGNING_KEY } from './golden-signing.js';
 
@@ -28,7 +29,7 @@ const pairWith = async (user: ReturnType<typeof open>['user'], code: string = PA
 
 const openDevices = async (user: ReturnType<typeof open>['user']) => {
   await user.click(await screen.findByRole('link', { name: 'Settings' }));
-  await user.click(await screen.findByRole('tab', { name: 'Devices' }));
+  await openSettingsPage(user, 'Devices');
 };
 
 beforeEach(() => {

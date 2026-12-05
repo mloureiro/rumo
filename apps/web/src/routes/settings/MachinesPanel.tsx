@@ -2,7 +2,8 @@ import { Alert, Badge, Button, Group, Modal, Paper, Stack, Switch, Text } from '
 import { useState, type ReactNode } from 'react';
 
 import { IssueMachineDialog, type IssueRequest } from './IssueMachineDialog.js';
-import { useMachines } from './machine-data.js';
+import { useMachineActions } from './machine-data.js';
+import { useMachineViews } from './machine-views.js';
 import { STATUS_TEXT, type MachineView } from './machine-model.js';
 
 export const NO_MACHINES = 'No machines are set up.';
@@ -92,7 +93,8 @@ function MachineRow(props: {
 }
 
 export function MachinesPanel(): ReactNode {
-  const data = useMachines();
+  const data = useMachineActions();
+  const views = useMachineViews();
   const [issuing, setIssuing] = useState<IssueRequest | null>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
   if (data === null) return null;
@@ -102,14 +104,14 @@ export function MachinesPanel(): ReactNode {
         <Text>Machines run the agents. Each one has its own token.</Text>
         <Button onClick={() => setIssuing({ kind: 'add' })}>Add machine</Button>
       </Group>
-      {data.failed ? (
+      {views.failed ? (
         <Alert color="red" role="alert">
           The machines could not be loaded.
         </Alert>
       ) : null}
-      {data.machines?.length === 0 ? <Text c="dimmed">{NO_MACHINES}</Text> : null}
+      {views.machines?.length === 0 ? <Text c="dimmed">{NO_MACHINES}</Text> : null}
       <Stack component="ul" gap="xs" p={0} m={0} aria-label="Machines">
-        {(data.machines ?? []).map((view) => (
+        {(views.machines ?? []).map((view) => (
           <MachineRow
             key={view.machine.name}
             view={view}

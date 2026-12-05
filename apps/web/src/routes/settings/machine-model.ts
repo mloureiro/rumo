@@ -1,9 +1,8 @@
-import type { MachineState, RouteResponse, listClientMachinesRoute } from '@rumo/contract';
+import type { MachineState } from '@rumo/contract';
 import { bindings, type Keys } from '@rumo/sealing';
 
+import type { UiMachine } from '../../components/machines/index.js';
 import { attempt } from '../board/card-model.js';
-
-type UiMachine = RouteResponse<typeof listClientMachinesRoute>['machines'][number];
 
 export interface MachineView {
   readonly machine: UiMachine;

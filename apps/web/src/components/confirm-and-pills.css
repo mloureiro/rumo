@@ -1,0 +1,195 @@
+.rumo-detail-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rumo-space-2);
+  min-width: 0;
+  max-width: 100%;
+  height: var(--rumo-pill-h);
+  padding: 0 var(--rumo-space-2) 0 var(--rumo-space-3);
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-full);
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text-strong);
+  font: inherit;
+  font-size: var(--rumo-text-small);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rumo-detail-pill:hover:not(:disabled):not([aria-disabled='true']),
+.rumo-detail-pill[aria-expanded='true'] {
+  border-color: var(--rumo-border-strong);
+}
+
+.rumo-detail-pill:disabled,
+.rumo-detail-pill[aria-disabled='true'] {
+  color: var(--rumo-text-muted);
+  cursor: default;
+}
+
+.rumo-detail-pill[data-tone='urgent'] {
+  border-color: var(--rumo-priority-urgent);
+  background: var(--rumo-priority-urgent);
+  color: var(--rumo-text-on-priority-urgent);
+}
+
+.rumo-detail-pill[data-tone='high'] {
+  border-color: var(--rumo-priority-high);
+  background: var(--rumo-priority-high-subtle);
+  color: var(--rumo-priority-high);
+}
+
+.rumo-detail-pill > svg {
+  flex: none;
+}
+
+.rumo-detail-pill-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rumo-detail-pill-end {
+  display: inline-grid;
+  flex: none;
+  color: var(--rumo-text-muted);
+}
+
+.rumo-detail-pill[data-tone='urgent'] .rumo-detail-pill-end,
+.rumo-detail-pill[data-tone='high'] .rumo-detail-pill-end {
+  color: inherit;
+}
+
+.rumo-detail-pill-end > * {
+  grid-area: 1 / 1;
+}
+
+.rumo-detail-pill-spinner {
+  opacity: 0;
+  animation:
+    rumo-detail-pill-appear 0s linear 300ms forwards,
+    rumo-detail-pill-spin var(--rumo-duration-spin) linear infinite;
+}
+
+.rumo-detail-pill-end[data-saving] .rumo-detail-pill-caret {
+  animation: rumo-detail-pill-vanish 0s linear 300ms forwards;
+}
+
+@keyframes rumo-detail-pill-appear {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rumo-detail-pill-vanish {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes rumo-detail-pill-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumo-detail-pill-spinner {
+    animation: rumo-detail-pill-appear 0s linear 300ms forwards;
+  }
+}
+
+.rumo-detail-pill-menu {
+  min-width: 160px;
+  max-width: calc(100vw - var(--rumo-space-4));
+  padding: 0;
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-md);
+  background: var(--rumo-surface-raised);
+  box-shadow: var(--rumo-shadow-float);
+}
+
+.rumo-detail-pill-option {
+  display: flex;
+  align-items: center;
+  gap: var(--rumo-space-2);
+  min-height: var(--rumo-control-h);
+  padding: var(--rumo-space-1) var(--rumo-space-3);
+  border-radius: 0;
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-detail-pill-option[data-combobox-selected] {
+  background: var(--rumo-surface-sunken);
+}
+
+.rumo-detail-pill-option[aria-selected='true'] {
+  background: var(--rumo-accent-subtle-raised);
+}
+
+.rumo-detail-pill-option > svg:last-child:not(:first-child) {
+  margin-inline-start: auto;
+  color: var(--rumo-accent-text);
+}
+
+.rumo-save-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rumo-space-1);
+  font-size: var(--rumo-text-caption);
+  font-weight: 600;
+}
+
+.rumo-save-mark[data-state='saved'] {
+  color: var(--rumo-success);
+  animation: rumo-save-mark-fade var(--rumo-duration-base) var(--rumo-ease-standard)
+    calc(var(--rumo-duration-saved) - var(--rumo-duration-base)) forwards;
+}
+
+.rumo-save-mark[data-state='failed'] {
+  color: var(--rumo-danger);
+}
+
+@keyframes rumo-save-mark-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumo-save-mark[data-state='saved'] {
+    animation: none;
+  }
+}
+
+.rumo-confirm {
+  margin: 0 0 var(--rumo-space-4);
+  color: var(--rumo-text);
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--rumo-space-2);
+}
+
+.rumo-confirm-actions > * {
+  flex: none;
+}
+
+.rumo-confirm-sheet-inner {
+  align-items: flex-end;
+  padding: 0;
+}
+
+.rumo-confirm-sheet {
+  width: 100%;
+  max-width: 100%;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}

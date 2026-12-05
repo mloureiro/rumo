@@ -1,19 +1,13 @@
 import type { ReactNode } from 'react';
 
-import { isApplePlatform } from '../../components/platform.js';
-
-export const isSubmitKey = (event: {
-  readonly key: string;
-  readonly metaKey: boolean;
-  readonly ctrlKey: boolean;
-}): boolean => event.key === 'Enter' && (isApplePlatform() ? event.metaKey : event.ctrlKey);
+import { submitKeys } from '../../components/platform.js';
 
 export function SendHint(): ReactNode {
-  const apple = isApplePlatform();
+  const [modifier, enter] = submitKeys();
   return (
     <span className="rumo-task-hint">
-      <kbd>{apple ? '⌘' : 'Ctrl'}</kbd>
-      <kbd>⏎</kbd>
+      <kbd>{modifier}</kbd>
+      <kbd>{enter}</kbd>
       sends
     </span>
   );

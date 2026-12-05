@@ -19,7 +19,7 @@ import {
   X,
 } from '../../components/icons.js';
 import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
-import { usePhone } from '../../components/index.js';
+import { ConfirmDialog, usePhone } from '../../components/index.js';
 import { useDraft, useDraftStore } from '../../drafts/index.js';
 import { BoardAlert } from '../board/index.js';
 import { useNow } from '../board/clock.js';
@@ -37,7 +37,6 @@ import {
 } from './action-model.js';
 import type { Skill } from './catalog-model.js';
 import { answerDraftName } from './compose.js';
-import { ConfirmDialog } from './ConfirmDialog.js';
 import { PinnedPanel } from './PinnedPanel.js';
 import { QuestionForm } from './QuestionForm.js';
 import { ReplyBox } from './ReplyBox.js';

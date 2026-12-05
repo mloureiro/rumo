@@ -15,7 +15,10 @@ import {
   BoardPage,
   ClosedPage,
   NotFoundPage,
-  SettingsPage,
+  SETTINGS_SECTIONS,
+  SettingsIndex,
+  SettingsLayout,
+  SettingsPanelRoute,
   TaskLink,
   TaskPage,
 } from '../routes/index.js';
@@ -131,7 +134,18 @@ export function App(props: AppProps): ReactNode {
                           <Route path="automation" element={<AutomationPage />} />
                           <Route path="schedules" element={<SchedulesRedirect />} />
                           <Route path="closed" element={<ClosedPage />} />
-                          <Route path="settings" element={<SettingsPage />} />
+                          <Route path="settings" element={<SettingsLayout />}>
+                            <Route index element={<SettingsIndex />} />
+                            {SETTINGS_SECTIONS.map((section) => (
+                              <Route
+                                key={section.path}
+                                path={section.path}
+                                element={<SettingsPanelRoute section={section} />}
+                              />
+                            ))}
+                            <Route path="feeds" element={<Navigate to="/automation" replace />} />
+                            <Route path="*" element={<NotFoundPage />} />
+                          </Route>
                           <Route path="tasks/:id" element={<TaskPage />} />
                           <Route path="t/:id" element={<TaskLink />} />
                           <Route path="*" element={<NotFoundPage />} />

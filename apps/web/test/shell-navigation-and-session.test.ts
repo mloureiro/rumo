@@ -64,7 +64,7 @@ describe('header and navigation', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current');
 
     await user.click(screen.getByRole('link', { name: 'Settings' }));
-    await screen.findByRole('heading', { name: 'Settings' });
+    await screen.findByRole('navigation', { name: 'Settings' });
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).queryByRole('link', { current: 'page' })).toBeNull();
   });
@@ -293,8 +293,8 @@ describe('page titles', () => {
     expect(await screen.findByRole('heading', { name: 'Closed' })).toBeInTheDocument();
     expect(document.title).toBe('Closed · Rumo');
     await user.click(screen.getByRole('link', { name: 'Settings' }));
-    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
-    expect(document.title).toBe('Settings · Rumo');
+    expect(await screen.findByRole('navigation', { name: 'Settings' })).toBeInTheDocument();
+    expect(document.title).toBe('Machines · Rumo');
   });
 
   it('[web-018] an unknown address says so in the title', async () => {

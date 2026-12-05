@@ -16,10 +16,11 @@ import {
   WifiSlash,
 } from '../../components/icons.js';
 import { StatusBadge } from '../../components/index.js';
+import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { notOffered } from '../../servers/index.js';
 import { agoText, spanText } from '../board/format.js';
 import { feedCount, feedGroups, lastRunSummary } from './automation-model.js';
-import { useMachines, type FeedsData, type MachineInfo } from './feed-data.js';
+import type { FeedsData } from './feed-data.js';
 import './automation.css';
 import { requestKey, type Feed, type MachineFeeds } from './feed-model.js';
 import { FeedRuns } from './FeedRuns.js';
@@ -134,7 +135,7 @@ function FeedRow(props: {
 
 function MachineHead(props: {
   readonly name: string;
-  readonly info: MachineInfo | undefined;
+  readonly info: PresentMachine | undefined;
   readonly now: number;
 }): ReactNode {
   const { name, info, now } = props;
@@ -159,11 +160,12 @@ function MachineHead(props: {
 
 function MachineGroup(props: {
   readonly group: MachineFeeds;
-  readonly info: MachineInfo | undefined;
+  readonly info: PresentMachine | undefined;
   readonly now: number;
   readonly data: FeedsData;
+  readonly head: boolean;
 }): ReactNode {
-  const { group, info, now, data } = props;
+  const { group, info, now, data, head } = props;
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string): void =>
     setOpened((current) => {
@@ -173,7 +175,7 @@ function MachineGroup(props: {
     });
   return (
     <section className="rumo-auto-machine-group" aria-label={group.name}>
-      <MachineHead name={group.name} info={info} now={now} />
+      {head ? <MachineHead name={group.name} info={info} now={now} /> : null}
       {group.readable ? (
         <ul>
           {group.feeds.map((feed) => (
@@ -200,9 +202,17 @@ export function FeedList(props: {
   readonly data: FeedsData | null;
   readonly machine: string | null;
   readonly now: number;
+  readonly machineHead?: boolean;
+  readonly empty?: ReactNode;
 }): ReactNode {
-  const { data, machine, now } = props;
-  const machines = useMachines();
+  const {
+    data,
+    machine,
+    now,
+    machineHead = true,
+    empty = <p className="rumo-auto-note">{NO_FEEDS}</p>,
+  } = props;
+  const machines = useMachinePresence().machines ?? [];
   if (data === null) return null;
   if (!data.offered) return <p className="rumo-auto-note">{NO_FEEDS_SERVER}</p>;
   const groups = data.machines === undefined ? [] : feedGroups(data.machines, machine);
@@ -216,18 +226,17 @@ export function FeedList(props: {
       {data.machines === undefined && !data.failed ? (
         <div className="rumo-auto-skeleton" aria-hidden="true" />
       ) : null}
-      {data.machines !== undefined && groups.length === 0 ? (
-        <p className="rumo-auto-note">{NO_FEEDS}</p>
-      ) : null}
+      {data.machines !== undefined && groups.length === 0 ? empty : null}
       {groups.length === 0 ? null : (
         <div className="rumo-auto-list">
           {groups.map((group) => (
             <MachineGroup
               key={group.name}
               group={group}
-              info={machines.find((candidate) => candidate.name === group.name)}
+              info={machines.find((candidate) => candidate.machine.name === group.name)}
               now={now}
               data={data}
+              head={machineHead}
             />
           ))}
         </div>

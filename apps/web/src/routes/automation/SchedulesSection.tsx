@@ -17,12 +17,12 @@ import {
 import { directoryOf } from '../../components/runs-on/runs-on-model.js';
 import { useRunsOnData } from '../../components/runs-on/runs-on-data.js';
 import { PriorityBadge, StatusBadge, useNewTask } from '../../components/index.js';
+import type { PresentMachine } from '../../components/machines/index.js';
 import { notOffered } from '../../servers/index.js';
 import { inText, parseTime } from '../board/format.js';
 import type { ScheduleGroup } from './automation-model.js';
 import { scheduleCount } from './automation-model.js';
 import { DeleteScheduleDialog } from './DeleteScheduleDialog.js';
-import type { MachineInfo } from './feed-data.js';
 import { ScheduleEditDialog } from './ScheduleEditDialog.js';
 import type { SchedulesData } from './schedule-data.js';
 import { placeOf, repeatText, type ScheduleView } from './schedule-model.js';
@@ -34,7 +34,7 @@ const ICON = 'var(--rumo-icon-md)';
 
 function MachineEnd(props: {
   readonly machine: string | null;
-  readonly info: MachineInfo | undefined;
+  readonly info: PresentMachine | undefined;
 }): ReactNode {
   const { machine, info } = props;
   if (machine === null) {
@@ -65,7 +65,7 @@ function ScheduleRow(props: {
   readonly view: ScheduleView;
   readonly now: number;
   readonly showMachine: boolean;
-  readonly info: MachineInfo | undefined;
+  readonly info: PresentMachine | undefined;
   readonly path: string | null;
   readonly onPause: () => void;
   readonly onEdit: () => void;
@@ -137,7 +137,7 @@ function ScheduleRow(props: {
 function GroupHead(props: {
   readonly group: ScheduleGroup;
   readonly machine: string;
-  readonly info: MachineInfo | undefined;
+  readonly info: PresentMachine | undefined;
 }): ReactNode {
   const { group, machine, info } = props;
   if (group.kind === 'pinned') {
@@ -167,7 +167,7 @@ export function SchedulesSection(props: {
   readonly groups: readonly ScheduleGroup[];
   readonly machine: string | null;
   readonly project: string | null;
-  readonly machines: readonly MachineInfo[];
+  readonly machines: readonly PresentMachine[];
   readonly now: number;
 }): ReactNode {
   const { data, groups, machine, project, machines, now } = props;
@@ -177,8 +177,8 @@ export function SchedulesSection(props: {
   const places = useRunsOnData('');
   const shown = groups.reduce((sum, group) => sum + group.schedules.length, 0);
   const loading = data !== null && data.offered && !data.failed && data.schedules === undefined;
-  const infoOf = (name: string | null): MachineInfo | undefined =>
-    machines.find((candidate) => candidate.name === name);
+  const infoOf = (name: string | null): PresentMachine | undefined =>
+    machines.find((candidate) => candidate.machine.name === name);
 
   return (
     <section
