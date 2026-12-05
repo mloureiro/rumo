@@ -28,13 +28,12 @@ export const NAMES = {
   title: /^title( \(optional\))?$/i,
   createTask: /^create( task)?$/i,
   settings: /^settings$/i,
-  notifications: /notifications/i,
+  notifications: /notify me when a task needs me/i,
   allProjects: /^all projects( \d+ open tasks?)?$/i,
 } as const;
 
 export const SETTINGS_PAGES = {
-  machines: /^machines$/i,
-  feeds: /^feeds$/i,
+  machines: /^machines\b/i,
   notifications: /^notifications$/i,
   account: /^account$/i,
 } as const;
@@ -42,10 +41,15 @@ export const SETTINGS_PAGES = {
 export async function openSettings(page: Page, section: RegExp): Promise<void> {
   await page.getByRole('link', { name: NAMES.settings }).click();
   await page
+    .getByRole('navigation', { name: 'Settings' })
     .getByRole('link', { name: section })
-    .or(page.getByRole('tab', { name: section }))
-    .first()
     .click();
+}
+
+export async function openMachine(page: Page, name: string): Promise<void> {
+  await openSettings(page, SETTINGS_PAGES.machines);
+  await page.getByRole('link', { name: new RegExp(`^${name}\\b`) }).click();
+  await page.getByRole('heading', { level: 1, name }).waitFor();
 }
 
 export interface SettingsDocument {
@@ -455,7 +459,7 @@ export async function runScenario(input: ScenarioInput): Promise<ScenarioResult>
     throw new Error(`rumo schedule --key exited ${keyed.code}\n${keyed.stderr}`);
 
   await openSettings(page, SETTINGS_PAGES.notifications);
-  await page.getByRole('checkbox', { name: NAMES.notifications }).check();
+  await page.getByRole('switch', { name: NAMES.notifications }).check();
   await eventually(
     () => user.ok('client.settings.get', {}),
     (stored) => stored.document !== null,

@@ -76,8 +76,8 @@ test.describe('browser client request signature', () => {
     await waitForBoard(page);
     await page.getByRole('link', { name: /settings/i }).click();
     await page
-      .getByRole('tab', { name: /devices/i })
-      .or(page.getByRole('link', { name: /devices/i }))
+      .getByRole('navigation', { name: 'Settings' })
+      .getByRole('link', { name: /^devices$/i })
       .click();
     const revoke = page.getByRole('button', { name: /revoke/i });
     await expect(revoke).toHaveCount(1);
