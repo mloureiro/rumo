@@ -5,6 +5,7 @@ import {
 } from '@rumo/contract';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { INLINE_ERROR } from '../../app/query-client.js';
 import { machinePresenceKey } from '../../components/machines/index.js';
 import { usePage } from '../../pages/index.js';
 
@@ -32,11 +33,13 @@ export function useMachineActions(): MachineActions | null {
     mutationFn: (name: string) =>
       (page as NonNullable<typeof page>).call(revokeClientMachineRoute, { name }),
     onSettled: settled,
+    meta: INLINE_ERROR,
   });
   const grant = useMutation({
     mutationFn: (input: { name: string; grant: boolean }) =>
       (page as NonNullable<typeof page>).call(setGrantClientMachineRoute, input),
     onSettled: settled,
+    meta: INLINE_ERROR,
   });
 
   if (page === null) return null;

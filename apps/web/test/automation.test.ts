@@ -354,6 +354,19 @@ describe('Automation feeds', () => {
     expect(world.feedRequests).toHaveLength(1);
   });
 
+  it('[web-116] a feed request that does not reach the server says so on its row and raises no toast', async () => {
+    world.failing.add('feed-request');
+    const { user } = render('/automation');
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+
+    await user.click(row.getByRole('button', { name: 'Pause' }));
+
+    expect(await row.findByRole('alert')).toHaveTextContent(
+      'Pause did not reach the server. Try again.',
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
   it('[web-116] a failed run shows its error and the row says when it failed', async () => {
     const { user } = render('/automation');
     const row = within((await screen.findByText('sentry-errors')).closest('li') as HTMLElement);

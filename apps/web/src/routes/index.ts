@@ -7,6 +7,7 @@ export {
   SETTINGS_SECTIONS,
   SettingsIndex,
   SettingsLayout,
+  MachineDetailPage,
   SettingsPanelRoute,
 } from './settings/index.js';
 export { TaskLink, TaskPage } from './task/index.js';

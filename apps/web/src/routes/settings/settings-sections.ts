@@ -130,3 +130,31 @@ export const SETTINGS_TAB_REDIRECTS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(SETTINGS_SECTIONS.map((section) => [section.path, settingsHref(section)])),
   feeds: '/automation',
 };
+
+export const MACHINES_BASE = `${SETTINGS_BASE}/machines`;
+
+export const machineHref = (name: string): string => `${MACHINES_BASE}/${encodeURIComponent(name)}`;
+
+const nameOf = (segment: string): string => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+
+export const drilledAt = (
+  pathname: string,
+): {
+  readonly back: { readonly to: string; readonly label: string };
+  readonly title: string;
+} | null => {
+  const [, , segment, name] = pathname.replace(/\/$/, '').split('/');
+  if (segment === 'machines' && name !== undefined) {
+    return { back: { to: MACHINES_BASE, label: 'Machines' }, title: nameOf(name) };
+  }
+  const section = sectionAt(pathname);
+  return section === null
+    ? null
+    : { back: { to: SETTINGS_BASE, label: 'Settings' }, title: section.label };
+};

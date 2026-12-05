@@ -13,7 +13,7 @@ interface Mark {
 export interface SaveMarks {
   readonly mark: Mark | null;
   readonly saving: string | null;
-  apply(key: string, call: () => Promise<boolean>): Promise<void>;
+  apply(key: string, call: () => Promise<boolean | null>): Promise<void>;
 }
 
 export function useSaveMarks(): SaveMarks {
@@ -26,13 +26,16 @@ export function useSaveMarks(): SaveMarks {
     return () => clearTimeout(timer);
   }, [mark]);
 
-  const apply = useCallback(async (key: string, call: () => Promise<boolean>): Promise<void> => {
-    setMark(null);
-    setSaving(key);
-    const ok = await call();
-    setSaving(null);
-    setMark({ key, state: ok ? 'saved' : 'failed' });
-  }, []);
+  const apply = useCallback(
+    async (key: string, call: () => Promise<boolean | null>): Promise<void> => {
+      setMark(null);
+      setSaving(key);
+      const ok = await call();
+      setSaving(null);
+      setMark(ok === null ? null : { key, state: ok ? 'saved' : 'failed' });
+    },
+    [],
+  );
 
   return { mark, saving, apply };
 }

@@ -6,15 +6,23 @@ import {
 } from '@rumo/contract';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { INLINE_ERROR } from '../../app/query-client.js';
 import { usePage } from '../../pages/index.js';
 import { attemptTaskField, UNREADABLE_TITLE } from '../board/card-model.js';
 import { decryptFeeds, type MachineFeeds } from './feed-model.js';
 
 export const FEEDS_POLL_MS = 5_000;
 
+export interface FailedRequest {
+  readonly machine: string;
+  readonly id: string;
+  readonly action: FeedAction;
+}
+
 export interface FeedsData {
   readonly machines: readonly MachineFeeds[] | undefined;
   readonly failed: boolean;
+  readonly failedRequest: FailedRequest | null;
   readonly offered: boolean;
   request(machine: string, action: FeedAction, id: string): void;
 }
@@ -38,12 +46,14 @@ export function useFeeds(): FeedsData | null {
     mutationFn: (input: { machine: string; action: FeedAction; id: string }) =>
       (page as NonNullable<typeof page>).call(requestClientFeedRoute, input),
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    meta: INLINE_ERROR,
   });
 
   if (page === null) return null;
   return {
     machines: list.data,
     failed: list.isError,
+    failedRequest: request.isError ? request.variables : null,
     offered,
     request: (machine, action, id) => request.mutate({ machine, action, id }),
   };

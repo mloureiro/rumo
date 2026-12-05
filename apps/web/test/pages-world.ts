@@ -14,6 +14,7 @@ import {
   listClientPasskeysRoute,
   listClientSchedulesRoute,
   listClientTasksRoute,
+  moveClientDirectoryRoute,
   registerClientPasskeyRoute,
   registerOptionsClientPasskeyRoute,
   removeClientPasskeyRoute,
@@ -98,6 +99,9 @@ export class PagesWorld extends TaskWorld {
   usageTexts = new Map<string, string>();
   readonly issued: string[] = [];
   readonly revoked: string[] = [];
+  readonly directoryMoves: Record<string, unknown>[] = [];
+  readonly directoryUse = new Map<string, 'tasks' | 'running'>();
+  failing = new Set<'revoke' | 'grant' | 'feed-request'>();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
   passkeys: WorldPasskey[] = [];
@@ -201,7 +205,7 @@ export class PagesWorld extends TaskWorld {
             createdAt: isoAt(-hours(48)),
             lastSeenAt: machine.lastSeenAt ?? null,
             revokedAt: machine.revokedAt ?? null,
-            clientVersion: null,
+            clientVersion: machine.clientVersion ?? null,
             clientStatus: machine.clientStatus,
             usage:
               usage === undefined
@@ -374,7 +378,21 @@ export class PagesWorld extends TaskWorld {
           this.issued.push(name);
           return json(200, { token: known ? REISSUED_TOKEN : TOKEN });
         }
+        case moveClientDirectoryRoute.path: {
+          this.directoryMoves.push(body ?? {});
+          const use = this.directoryUse.get(String(body?.id));
+          if (use === 'running')
+            return json(409, { error: { code: 'conflict', message: 'running' } });
+          if (use === 'tasks' && body?.withUsers !== true) {
+            return json(409, { error: { code: 'directory-in-use', message: 'in use' } });
+          }
+          const moved = this.directories.find((entry) => entry.id === body?.id);
+          if (moved !== undefined) moved.projectId = String(body?.projectId);
+          return json(200, {});
+        }
         case revokeClientMachineRoute.path: {
+          if (this.failing.has('revoke'))
+            return json(500, { error: { code: 'internal', message: 'no answer' } });
           const machine = this.machines.find((entry) => entry.name === body?.name);
           if (machine === undefined) {
             return json(404, { error: { code: 'not-found', message: 'no machine' } });
@@ -384,10 +402,14 @@ export class PagesWorld extends TaskWorld {
           return json(200, {});
         }
         case setGrantClientMachineRoute.path:
+          if (this.failing.has('grant'))
+            return json(500, { error: { code: 'internal', message: 'no answer' } });
           if (body?.grant === true) this.grants.add(String(body.name));
           else this.grants.delete(String(body?.name));
           return json(200, {});
         case requestClientFeedRoute.path: {
+          if (this.failing.has('feed-request'))
+            return json(500, { error: { code: 'internal', message: 'no answer' } });
           this.feedRequests.push(body ?? {});
           const machine = this.feedMachines.find((entry) => entry.name === body?.machine);
           machine?.requests.push(`${String(body?.action)}:${String(body?.id)}`);

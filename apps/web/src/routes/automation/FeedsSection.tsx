@@ -1,3 +1,4 @@
+import type { FeedAction } from '@rumo/contract';
 import { Alert, Button } from '@mantine/core';
 import { useId, useState, type MouseEvent, type ReactNode } from 'react';
 
@@ -28,9 +29,17 @@ import { FeedRuns } from './FeedRuns.js';
 export const NO_FEEDS = 'No machine publishes feeds.';
 export const NO_FEEDS_SERVER = notOffered('feeds');
 export const UNREADABLE_FEEDS = 'The feeds of this machine cannot be read here.';
+export const unreadableOn = (machine: string): string =>
+  `The feeds of ${machine} cannot be read here. They were sealed with another key.`;
 export const PROJECT_NOTE = 'Feeds are not filtered by project.';
 
 const ICON = 'var(--rumo-icon-md)';
+
+const ACTION_LABEL: Readonly<Record<FeedAction, string>> = {
+  run: 'Run now',
+  pause: 'Pause',
+  resume: 'Resume',
+};
 
 const inert = (pending: boolean) =>
   pending ? { 'aria-disabled': true, 'data-disabled': true } : {};
@@ -44,6 +53,7 @@ function FeedRow(props: {
   readonly feed: Feed;
   readonly machine: string;
   readonly requests: readonly string[];
+  readonly failed: FeedAction | null;
   readonly open: boolean;
   readonly now: number;
   readonly onToggle: () => void;
@@ -128,6 +138,12 @@ function FeedRow(props: {
           </Button>
         </div>
       </div>
+      {props.failed === null ? null : (
+        <p className="rumo-feed-error" role="alert">
+          <WarningCircle size={ICON} weight="fill" aria-hidden="true" />
+          {ACTION_LABEL[props.failed]} did not reach the server. Try again.
+        </p>
+      )}
       {open ? <FeedRuns id={regionId} feed={feed} machine={machine} now={now} /> : null}
     </li>
   );
@@ -184,6 +200,11 @@ function MachineGroup(props: {
               feed={feed}
               machine={group.name}
               requests={group.requests}
+              failed={
+                data.failedRequest?.machine === group.name && data.failedRequest.id === feed.id
+                  ? data.failedRequest.action
+                  : null
+              }
               open={opened.has(feed.id)}
               now={now}
               onToggle={() => toggle(feed.id)}
@@ -192,7 +213,7 @@ function MachineGroup(props: {
           ))}
         </ul>
       ) : (
-        <p className="rumo-auto-note">{UNREADABLE_FEEDS}</p>
+        <p className="rumo-auto-note">{head ? UNREADABLE_FEEDS : unreadableOn(group.name)}</p>
       )}
     </section>
   );

@@ -2,6 +2,7 @@ import { Alert, Button, Code, Group, Modal, Stack, Text, TextInput } from '@mant
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
+import { ArrowsClockwise } from '../../components/icons.js';
 import { KeyProblem, unlockWithPassphrase } from '../../keys/actions.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { PassphraseField } from '../../keys/PassphraseField.js';
@@ -95,15 +96,24 @@ function Form(props: {
           </Alert>
         )}
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>
+          <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
             Cancel
           </Button>
           <Button
             type="submit"
             loading={busy}
             disabled={name.trim() === '' || (remembered === null && passphrase === '')}
+            {...(request.kind === 'add'
+              ? {}
+              : {
+                  variant: 'subtle',
+                  color: 'var(--rumo-danger)',
+                  leftSection: (
+                    <ArrowsClockwise size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+                  ),
+                })}
           >
-            {request.kind === 'add' ? 'Add machine' : 'Reissue'}
+            {request.kind === 'add' ? 'Add machine' : 'Reissue token'}
           </Button>
         </Group>
       </Stack>
@@ -121,7 +131,7 @@ export function IssueMachineDialog(props: {
     <Modal
       opened={request !== null}
       onClose={onClose}
-      title={request?.kind === 'reissue' ? 'Reissue token' : 'Add machine'}
+      title={request?.kind === 'reissue' ? `Reissue token for ${request.name}?` : 'Add machine'}
       centered
       size="lg"
     >

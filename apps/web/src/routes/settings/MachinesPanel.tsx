@@ -1,129 +1,124 @@
-import { Alert, Badge, Button, Group, Modal, Paper, Stack, Switch, Text } from '@mantine/core';
+import { Alert, Button } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
+import { CaretRight, Desktop, Plus } from '../../components/icons.js';
+import { LookBadge } from '../../components/LookBadge.js';
+import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
+import { useFeeds, useSchedules } from '../automation/index.js';
+import { useNow } from '../board/clock.js';
 import { IssueMachineDialog, type IssueRequest } from './IssueMachineDialog.js';
+import { useDirectoryCounts } from './machine-detail-data.js';
 import { useMachineActions } from './machine-data.js';
-import { useMachineViews } from './machine-views.js';
-import { STATUS_TEXT, type MachineView } from './machine-model.js';
+import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
+import {
+  addedOn,
+  countsLine,
+  needsAction,
+  presenceWord,
+  type MachineCounts,
+} from './machine-model.js';
+import { machineHref } from './settings-sections.js';
 
 export const NO_MACHINES = 'No machines are set up.';
+export const MACHINES_FAILED = 'The machines could not be loaded.';
 
-function RevokeDialog(props: {
-  readonly name: string | null;
-  readonly onClose: () => void;
-  readonly onRevoke: (name: string) => Promise<unknown>;
-}): ReactNode {
-  const { name, onClose, onRevoke } = props;
-  const [busy, setBusy] = useState(false);
-  return (
-    <Modal opened={name !== null} onClose={onClose} title="Revoke machine" centered>
-      <Stack>
-        <Text>{name} will be refused until it is issued a new token.</Text>
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            color="red"
-            loading={busy}
-            onClick={() => {
-              if (name === null) return;
-              setBusy(true);
-              onRevoke(name)
-                .then(onClose, () => undefined)
-                .finally(() => setBusy(false));
-            }}
-          >
-            Revoke
-          </Button>
-        </Group>
-      </Stack>
-    </Modal>
-  );
+function useCounts(machines: readonly string[]): (name: string) => MachineCounts {
+  const directories = useDirectoryCounts(machines);
+  const feeds = useFeeds();
+  const schedules = useSchedules(null);
+  return (name) => {
+    const group = feeds?.machines?.find((candidate) => candidate.name === name);
+    return {
+      directories: directories.get(name) ?? null,
+      feeds: group === undefined || !group.readable ? null : group.feeds.length,
+      pinned:
+        schedules?.schedules === undefined
+          ? null
+          : schedules.schedules.filter((view) => view.wire.machine === name).length,
+    };
+  };
 }
 
 function MachineRow(props: {
-  readonly view: MachineView;
-  readonly grants: boolean;
-  readonly onGrant: (grant: boolean) => void;
-  readonly onReissue: () => void;
-  readonly onRevoke: () => void;
+  readonly present: PresentMachine;
+  readonly counts: MachineCounts;
+  readonly now: number;
 }): ReactNode {
-  const { machine, usage } = props.view;
+  const { present, counts, now } = props;
+  const { machine } = present;
+  const { word, since } = presenceWord(present, now);
+  const facts = [
+    machine.clientVersion === null ? 'No CLI reported' : `CLI ${machine.clientVersion}`,
+    ...(since === null ? [`Added ${addedOn(machine.createdAt)}`] : [since]),
+    ...countsLine(counts),
+  ];
   return (
-    <Paper component="li" withBorder p="sm" style={{ listStyle: 'none' }}>
-      <Group justify="space-between" wrap="wrap">
-        <Stack gap={2}>
-          <Group gap="xs">
-            <Text fw={500}>{machine.name}</Text>
-            <Badge variant="light" color={machine.clientStatus === 'current' ? 'green' : 'yellow'}>
-              CLI {STATUS_TEXT[machine.clientStatus]}
-            </Badge>
-          </Group>
-          {machine.clientVersion === null ? null : (
-            <Text size="sm" c="dimmed">
-              Version {machine.clientVersion}
-            </Text>
-          )}
-          {usage.length === 0 ? null : (
-            <Text size="sm" c="dimmed">
-              {usage.join(', ')}
-            </Text>
-          )}
-        </Stack>
-        <Group gap="sm">
-          {props.grants ? (
-            <Switch
-              label="May act as me"
-              aria-label={`${machine.name} may act as me`}
-              checked={machine.grant}
-              onChange={(event) => props.onGrant(event.currentTarget.checked)}
-            />
-          ) : null}
-          <Button variant="default" onClick={props.onReissue}>
-            Reissue
-          </Button>
-          <Button variant="default" color="red" onClick={props.onRevoke}>
-            Revoke
-          </Button>
-        </Group>
-      </Group>
-    </Paper>
+    <li>
+      <Link to={machineHref(machine.name)} className="rumo-machine-row">
+        <Desktop size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
+        <span className="rumo-machine-text">
+          <span className="rumo-machine-head">
+            <span className="rumo-machine-name">{machine.name}</span>
+            {word === null ? null : <LookBadge look={PRESENCE_LOOKS[word]} />}
+            {needsAction(machine.clientStatus) ? (
+              <LookBadge look={CLI_LOOKS[machine.clientStatus]} />
+            ) : null}
+          </span>
+          <span className="rumo-machine-facts">{facts.join(' · ')}</span>
+        </span>
+        <CaretRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+      </Link>
+    </li>
   );
 }
 
 export function MachinesPanel(): ReactNode {
   const data = useMachineActions();
-  const views = useMachineViews();
+  const presence = useMachinePresence();
+  const now = useNow();
+  const countsOf = useCounts(presence.machines?.map((entry) => entry.machine.name) ?? []);
   const [issuing, setIssuing] = useState<IssueRequest | null>(null);
-  const [revoking, setRevoking] = useState<string | null>(null);
   if (data === null) return null;
   return (
-    <Stack gap="sm" maw={720}>
-      <Group justify="space-between">
-        <Text>Machines run the agents. Each one has its own token.</Text>
-        <Button onClick={() => setIssuing({ kind: 'add' })}>Add machine</Button>
-      </Group>
-      {views.failed ? (
-        <Alert color="red" role="alert">
-          The machines could not be loaded.
+    <div className="rumo-settings-block">
+      <div className="rumo-settings-lead">
+        <p>
+          Machines run the agents. Each one signs in with its own token, shown once when you add or
+          reissue it. Feeds and schedules across every machine are on{' '}
+          <Link to="/automation">Automation</Link>.
+        </p>
+        <Button
+          variant="default"
+          color="var(--rumo-accent-text)"
+          leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          onClick={() => setIssuing({ kind: 'add' })}
+        >
+          Add machine
+        </Button>
+      </div>
+      {presence.failed ? (
+        <Alert color="var(--rumo-danger)" role="alert">
+          {MACHINES_FAILED}
         </Alert>
       ) : null}
-      {views.machines?.length === 0 ? <Text c="dimmed">{NO_MACHINES}</Text> : null}
-      <Stack component="ul" gap="xs" p={0} m={0} aria-label="Machines">
-        {(views.machines ?? []).map((view) => (
-          <MachineRow
-            key={view.machine.name}
-            view={view}
-            grants={data.grants}
-            onGrant={(grant) => void data.setGrant(view.machine.name, grant)}
-            onReissue={() => setIssuing({ kind: 'reissue', name: view.machine.name })}
-            onRevoke={() => setRevoking(view.machine.name)}
-          />
-        ))}
-      </Stack>
+      {presence.machines === undefined && !presence.failed ? (
+        <div className="rumo-settings-skeleton" aria-hidden="true" />
+      ) : null}
+      {presence.machines?.length === 0 ? <p className="rumo-settings-note">{NO_MACHINES}</p> : null}
+      {presence.machines === undefined || presence.machines.length === 0 ? null : (
+        <ul className="rumo-machine-list" aria-label="Machines">
+          {presence.machines.map((present) => (
+            <MachineRow
+              key={present.machine.name}
+              present={present}
+              counts={countsOf(present.machine.name)}
+              now={now}
+            />
+          ))}
+        </ul>
+      )}
       <IssueMachineDialog request={issuing} issue={data.issue} onClose={() => setIssuing(null)} />
-      <RevokeDialog name={revoking} onClose={() => setRevoking(null)} onRevoke={data.revoke} />
-    </Stack>
+    </div>
   );
 }

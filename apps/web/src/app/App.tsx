@@ -18,6 +18,7 @@ import {
   SETTINGS_SECTIONS,
   SettingsIndex,
   SettingsLayout,
+  MachineDetailPage,
   SettingsPanelRoute,
   TaskLink,
   TaskPage,
@@ -143,6 +144,7 @@ export function App(props: AppProps): ReactNode {
                                 element={<SettingsPanelRoute section={section} />}
                               />
                             ))}
+                            <Route path="machines/:name" element={<MachineDetailPage />} />
                             <Route path="feeds" element={<Navigate to="/automation" replace />} />
                             <Route path="*" element={<NotFoundPage />} />
                           </Route>

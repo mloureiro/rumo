@@ -35,3 +35,10 @@ export const lockBehindDialogs = async (): Promise<void> => {
     (await screen.findByRole('menuitem', { name: 'Lock', hidden: true })).click(),
   );
 };
+
+export const openMachine = async (user: UserEvent, name: string): Promise<void> => {
+  const nav = await screen.findByRole('navigation', { name: 'Settings' });
+  await user.click(within(nav).getByRole('link', { name: /^Machines\b/ }));
+  await user.click(await screen.findByRole('link', { name: new RegExp(`^${name}\\b`) }));
+  await screen.findByRole('heading', { level: 1, name });
+};
