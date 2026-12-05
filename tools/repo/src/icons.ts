@@ -58,6 +58,12 @@ export const ICON_TARGETS: readonly IconTarget[] = [
     extras: [
       { source: `${ICON_SOURCES_DIR}/server-tray.svg`, output: 'tray.png', size: 22 },
       { source: `${ICON_SOURCES_DIR}/server-tray.svg`, output: 'tray@2x.png', size: 44 },
+      { source: `${ICON_SOURCES_DIR}/server-tray-alert.svg`, output: 'tray-alert.png', size: 22 },
+      {
+        source: `${ICON_SOURCES_DIR}/server-tray-alert.svg`,
+        output: 'tray-alert@2x.png',
+        size: 44,
+      },
     ],
   },
   {
