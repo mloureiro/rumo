@@ -371,6 +371,7 @@ test.describe('phone journeys', () => {
     await expect(list).toBeInViewport();
     await list.getByRole('button', { name: 'Add server' }).click();
     const add = page.getByRole('dialog', { name: 'Add server' });
+    await expect(add.getByLabel('Name')).toBeFocused();
     await add.getByLabel('Name').fill('Plain http');
     await add.getByLabel('Address').fill('http://lan.example');
     await add.getByRole('button', { name: 'Add', exact: true }).click();
