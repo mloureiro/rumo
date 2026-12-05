@@ -1,0 +1,9 @@
+.markdown pre {
+  max-width: 100%;
+  padding: var(--rumo-space-2) var(--rumo-space-3);
+  overflow-x: auto;
+  border-radius: var(--rumo-radius-sm);
+  background: var(--rumo-surface-sunken);
+  font-family: var(--rumo-font-mono);
+  font-size: var(--rumo-text-small);
+}

@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 
 import { linkRulesPlugin, type LinkRule } from './link-rules.js';
+import './markdown.css';
 
 const LinkRulesContext = createContext<readonly LinkRule[]>([]);
 

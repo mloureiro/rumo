@@ -77,6 +77,7 @@ export interface TaskData {
 }
 
 export interface TaskActions {
+  readonly panelFailure: string | null;
   rename(title: string): Promise<unknown>;
   setPriority(priority: Priority): Promise<boolean>;
   configure(change: {
@@ -112,6 +113,8 @@ export interface TaskActions {
   editPrompt(input: { title: string; text: string }): Promise<boolean>;
   applyPolish(input: { polishId: string; title: string; text: string }): Promise<boolean>;
 }
+
+export const PANEL_UNREACHED = 'The request did not reach the server.';
 
 const NO_SKILLS: readonly Skill[] = [];
 const NO_LANES: ReadonlyMap<string, readonly Lane[]> = new Map();
@@ -269,10 +272,20 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
     onSettled: refresh,
     meta: INLINE_ERROR,
   });
+  const panel = useMutation({
+    mutationFn: (call: (client: ServerClient) => Promise<unknown>) => call(clientFor()),
+    onSettled: refresh,
+    meta: INLINE_ERROR,
+  });
   const send = (call: (client: ServerClient) => Promise<unknown>) =>
     run.mutateAsync(call).catch(() => undefined);
   const act = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
     run.mutateAsync(call).then(
+      () => true,
+      () => false,
+    );
+  const command = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
+    panel.mutateAsync(call).then(
       () => true,
       () => false,
     );
@@ -288,6 +301,11 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
   };
 
   return {
+    panelFailure: !panel.isError
+      ? null
+      : panel.error instanceof ApiError
+        ? panel.error.message
+        : PANEL_UNREACHED,
     rename: async (title) =>
       send(async (client) =>
         callRoute(client, configureClientTaskRoute, {
@@ -321,7 +339,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
     stopWatch: (watchId) =>
       send((client) => callRoute(client, stopWatchClientTaskRoute, { id, watchId })),
     reply: (text, resume) =>
-      act(async (client) =>
+      command(async (client) =>
         callRoute(client, replyClientTaskRoute, {
           id,
           message: await sealNote(keys, id, 'comment', text),
@@ -329,26 +347,26 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         }),
       ),
     send: (text) =>
-      act(async (client) =>
+      command(async (client) =>
         callRoute(client, sendClientTaskRoute, {
           id,
           message: await sealNote(keys, id, 'comment', text),
         }),
       ),
     stop: (text) =>
-      act(async (client) =>
+      command(async (client) =>
         callRoute(client, stopClientTaskRoute, {
           id,
           ...(text === undefined ? {} : { message: await sealNote(keys, id, 'comment', text) }),
         }),
       ),
-    takeBack: () => act((client) => callRoute(client, takeBackClientTaskRoute, { id })),
-    done: () => act((client) => callRoute(client, doneClientTaskRoute, { id })),
-    rerun: () => act((client) => callRoute(client, rerunClientTaskRoute, { id })),
+    takeBack: () => command((client) => callRoute(client, takeBackClientTaskRoute, { id })),
+    done: () => command((client) => callRoute(client, doneClientTaskRoute, { id })),
+    rerun: () => command((client) => callRoute(client, rerunClientTaskRoute, { id })),
     setClosed: (closed) =>
-      act((client) => callRoute(client, setClosedClientTaskRoute, { id, closed })),
+      command((client) => callRoute(client, setClosedClientTaskRoute, { id, closed })),
     move: (status, startText) =>
-      act(async (client) => {
+      command(async (client) => {
         const shape = taskOf().promptShape;
         const startInput =
           startText === undefined || shape === null
@@ -360,11 +378,11 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
           ...(startInput === undefined ? {} : { startInput }),
         });
       }),
-    wakeNow: () => act((client) => callRoute(client, wakeNowClientTaskRoute, { id })),
+    wakeNow: () => command((client) => callRoute(client, wakeNowClientTaskRoute, { id })),
     runNow: () =>
-      act((client) => callRoute(client, setNotBeforeClientTaskRoute, { id, notBefore: null })),
+      command((client) => callRoute(client, setNotBeforeClientTaskRoute, { id, notBefore: null })),
     answer: (noteId, questions, answers, note) =>
-      act(async (client) => {
+      command(async (client) => {
         const message =
           formatAnswers(questions, answers) + (note.trim() === '' ? '' : `\n\n${note.trim()}`);
         return callRoute(client, answerClientTaskRoute, {
@@ -375,7 +393,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         });
       }),
     dismiss: (noteId) =>
-      act((client) =>
+      command((client) =>
         callRoute(client, dismissQuestionClientTaskRoute, { id, questionNoteId: noteId }),
       ),
     fork: ({ title, text }) =>

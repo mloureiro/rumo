@@ -16,6 +16,7 @@ import {
   Play,
   Sparkle,
   Stop,
+  WarningCircle,
   X,
 } from '../../components/icons.js';
 import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
@@ -64,6 +65,15 @@ interface ActionSpec {
 const glyph = (Icon: typeof Stop): ReactNode => (
   <Icon size={ICON} weight="bold" aria-hidden="true" />
 );
+
+function PanelFailure(props: { readonly reason: string | null }): ReactNode {
+  return props.reason === null ? null : (
+    <p className="rumo-task-failure" role="alert">
+      <WarningCircle size={ICON} weight="fill" aria-hidden="true" />
+      <span>{props.reason} Try again.</span>
+    </p>
+  );
+}
 
 function TakeBack(props: { readonly onConfirm: () => void; readonly machine: string | null }) {
   const [asking, setAsking] = useState(false);
@@ -214,6 +224,7 @@ export function ActionPanel(props: {
             onDismiss={() => void run(() => actions.dismiss(question.noteId))}
           />
         )}
+        <PanelFailure reason={actions.panelFailure} />
       </PinnedPanel>
     );
   }
@@ -430,6 +441,7 @@ export function ActionPanel(props: {
           <div className="rumo-task-actions-start">{line()}</div>
           <div className="rumo-task-actions-end">{layout.end.map(button)}</div>
         </div>
+        <PanelFailure reason={actions.panelFailure} />
       </PinnedPanel>
     );
   }
@@ -449,6 +461,7 @@ export function ActionPanel(props: {
         />
       </div>
       {actionsRow}
+      <PanelFailure reason={actions.panelFailure} />
     </PinnedPanel>
   );
 }

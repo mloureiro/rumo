@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID } from '../test/projects-world.js';
+import { DIRECTORY_REPO } from '../test/task-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
 const COLOUR = {
@@ -378,5 +379,55 @@ test.describe('phone journeys', () => {
     await expect(add.getByRole('alert')).toBeInViewport();
     await expect(add.getByRole('alert')).toContainText('Use https.');
     await fitsViewport(page);
+  });
+});
+
+test.describe('a code block in the conversation', () => {
+  test('scrolls inside itself and the task page keeps the phone width', async ({ page }) => {
+    const world = await seededWorld();
+    await world.seedNotes('task-talk', [
+      {
+        id: 'n2',
+        author: 'agent',
+        body: `\`\`\`ts\n${'const status = readStatus(task); '.repeat(8)}\n\`\`\``,
+      },
+    ]);
+    await start(page, world);
+    await openTask(page, 'Talk to me');
+    await expect(page.locator('.markdown pre')).toBeVisible();
+    await fitsViewport(page);
+  });
+});
+
+test.describe('the middle tier at 768 px', () => {
+  test.use({ viewport: { width: 768, height: 900 } });
+
+  test('the Needs me column is whole inside the viewport @desktop', async ({ page }) => {
+    await start(page, await seededWorld());
+    const column = page.getByRole('region', { name: /^Needs me/ });
+    await expect(column).toBeVisible();
+    const box = await column.boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(768);
+  });
+
+  test('a schedule line is muted and stays clear of its machine @desktop', async ({ page }) => {
+    const world = await seededWorld();
+    world.directories = [{ id: DIRECTORY_REPO, path: '~/workspace/rumo', machine: 'laptop' }];
+    await world.seedSchedule({
+      id: 'sched-1',
+      title: 'Nightly build',
+      machine: 'laptop',
+      directoryId: DIRECTORY_REPO,
+    });
+    await start(page, world, '/automation');
+    const line = page.locator('.rumo-auto-meta').first();
+    await expect(line).toBeVisible();
+    const found = await painted(line, '--rumo-text-muted');
+    expect(found.label).toBe(found.token);
+    const path = await page.locator('.rumo-auto-path').first().boundingBox();
+    const machine = await page.locator('.rumo-auto-machine').first().boundingBox();
+    expect((path?.x ?? 0) + (path?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(
+      machine?.x ?? 0,
+    );
   });
 });
