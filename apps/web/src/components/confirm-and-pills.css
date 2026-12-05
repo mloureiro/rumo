@@ -214,3 +214,8 @@
 .rumo-confirm-sheet .rumo-confirm-actions .mantine-Button-root {
   min-height: var(--rumo-touch-target);
 }
+
+.rumo-confirm-sheet .mantine-Modal-close {
+  width: var(--rumo-touch-target);
+  height: var(--rumo-touch-target);
+}

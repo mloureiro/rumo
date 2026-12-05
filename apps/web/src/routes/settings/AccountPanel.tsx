@@ -13,6 +13,7 @@ import { useKeys } from '../../keys/KeysProvider.js';
 import { usePage } from '../../pages/index.js';
 import { notOffered, useServers } from '../../servers/index.js';
 import { EXPORT_FILE, EXPORT_MEDIA_TYPE, buildAccountExport } from './account-export.js';
+import { deletionSummary } from './account-model.js';
 import { PasskeysSection } from './PasskeysSection.js';
 import {
   DangerButton,
@@ -176,9 +177,7 @@ function DeleteDialog(props: {
           </Text>
           {counts === undefined || counts === null ? null : (
             <Text size="sm" c="dimmed">
-              {counts.tasks} tasks, {counts.schedules} schedules, {counts.machines} machines and{' '}
-              {counts.notes} notes.
-              {counts.running > 0 ? ` ${counts.running} tasks are running.` : ''}
+              {deletionSummary(counts)}
             </Text>
           )}
           <TextInput

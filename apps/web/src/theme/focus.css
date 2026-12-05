@@ -28,3 +28,7 @@
   background: var(--button-bg);
   color: var(--rumo-text-muted);
 }
+
+.mantine-Button-root[data-variant='default']:is(:disabled, [data-disabled]) {
+  border-color: var(--rumo-border-subtle);
+}
