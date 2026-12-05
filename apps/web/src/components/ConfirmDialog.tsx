@@ -12,6 +12,7 @@ export function ConfirmDialog(props: {
   readonly confirmLabel: string;
   readonly confirmIcon: ReactNode;
   readonly onConfirm: () => void;
+  readonly note?: ReactNode;
   readonly error?: ReactNode;
   readonly busy?: boolean;
   readonly children: ReactNode;
@@ -26,6 +27,7 @@ export function ConfirmDialog(props: {
       classNames={phone ? { inner: 'rumo-confirm-sheet-inner', content: 'rumo-confirm-sheet' } : {}}
     >
       <p className="rumo-confirm">{props.children}</p>
+      {props.note === undefined ? null : <div className="rumo-confirm-note">{props.note}</div>}
       {props.error === undefined ? null : (
         <p className="rumo-confirm-error" role="alert">
           <WarningCircle size="var(--rumo-icon-md)" weight="fill" aria-hidden="true" />

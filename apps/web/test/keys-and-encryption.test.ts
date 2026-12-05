@@ -422,6 +422,8 @@ describe('Settings › Encryption', () => {
     const { user } = await openSettings(board);
     await fillChange(user, 'not the current one', NEXT);
     expect(await screen.findByRole('alert')).toHaveTextContent(/^Wrong passphrase\.$/);
+    expect(screen.getByLabelText('Current passphrase')).toBeInvalid();
+    expect(screen.getByLabelText('New passphrase')).toBeValid();
     expect(JSON.stringify(board.setup)).toBe(before);
   });
 
@@ -430,6 +432,7 @@ describe('Settings › Encryption', () => {
     const { user } = await openSettings(board);
     await fillChange(user, GOLDEN.passphrase, NEXT, `${NEXT}!`);
     expect(await screen.findByRole('alert')).toHaveTextContent(/match/i);
+    expect(screen.getByLabelText('Confirm new passphrase')).toBeInvalid();
     expect(board.calls.some((call) => call.path.endsWith('/keys/replace-slots'))).toBe(false);
   });
 

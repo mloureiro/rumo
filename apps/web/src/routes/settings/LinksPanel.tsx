@@ -1,117 +1,95 @@
-import { Checkbox, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
+import { Textarea, TextInput } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { linkTargets, parseLinkRules } from '../../components/index.js';
+import { notOffered } from '../../servers/index.js';
 import {
   linkProblem,
   parseLinkDrafts,
+  patternProblem,
   serializeLinkDrafts,
   type LinkRuleDraft,
 } from './link-rules-model.js';
-import { notOffered } from '../../servers/index.js';
-import { RulesFooter } from './RulesFooter.js';
-import { useRulesEditor, useRulesLoad, type RulesLoad } from './use-rules-document.js';
-import type { LoadedDocument } from '../../pages/index.js';
-import { ActionIcon } from '@mantine/core';
+import { RulesPage, type RulesKind } from './RulesPage.js';
 
 export const NO_LINK_RULES = notOffered('link-rules');
+
 const BLANK: LinkRuleDraft = { pattern: '', url: '', ignoreCase: false };
-const CODEC = { parse: parseLinkDrafts, serialize: serializeLinkDrafts };
+
+const KIND: RulesKind<LinkRuleDraft> = {
+  name: 'links',
+  feature: 'link-rules',
+  noun: 'link rules',
+  codec: { parse: parseLinkDrafts, serialize: serializeLinkDrafts },
+  notOffered: NO_LINK_RULES,
+  lead: 'A link rule turns text such as a ticket number into a link wherever a task’s text is shown. The pattern is a regular expression. The URL may use $1 to $9, $<name> and $& from the match.',
+  emptyTitle: 'There are no link rules.',
+  emptyHint: (
+    <>
+      Add one to turn text such as <code>sc-72195</code> into a link to its story: pattern{' '}
+      <code>sc-(\d+)</code>, URL <code>https://app.shortcut.com/acme/story/$1</code>.
+    </>
+  ),
+  blank: BLANK,
+  problem: linkProblem,
+  isBlank: (rule) => rule.pattern === '' && rule.url === '',
+};
 
 function TryIt(props: { readonly rules: readonly LinkRuleDraft[] }): ReactNode {
   const [sample, setSample] = useState('');
   const valid = parseLinkRules(serializeLinkDrafts(props.rules));
   const targets = sample === '' ? [] : linkTargets(sample, valid);
   return (
-    <Stack gap="xs">
-      <TextInput
+    <section className="rumo-settings-section">
+      <Textarea
         label="Try it"
-        description="Type some text a task might contain."
+        description="Text as a task would show it, with the rules above, saved or not."
+        autosize
+        minRows={2}
         value={sample}
         onChange={(event) => setSample(event.currentTarget.value)}
       />
       {sample === '' ? null : targets.length === 0 ? (
-        <Text size="sm" c="dimmed">
-          No rule matches this text.
-        </Text>
+        <p className="rumo-settings-note">No rule matches this text.</p>
       ) : (
-        <Stack gap={2} component="ul" aria-label="Matches" p={0} m={0}>
+        <ul className="rumo-try-matches" aria-label="Matches">
           {targets.map((target, index) => (
-            <Text
-              component="li"
-              size="sm"
-              key={`${target.text}-${index}`}
-              style={{ listStyle: 'none' }}
-            >
+            <li key={`${target.text}-${index}`}>
               {target.text} → {target.url}
-            </Text>
+            </li>
           ))}
-        </Stack>
+        </ul>
       )}
-    </Stack>
-  );
-}
-
-function Editor(props: {
-  readonly load: RulesLoad & { readonly loaded: LoadedDocument };
-}): ReactNode {
-  const editor = useRulesEditor('links', props.load, CODEC);
-  const { rules } = editor;
-  const problems = rules.map(linkProblem);
-  const update = (index: number, change: Partial<LinkRuleDraft>): void =>
-    editor.change(rules.map((rule, at) => (at === index ? { ...rule, ...change } : rule)));
-  return (
-    <Stack gap="sm" maw={720}>
-      <Text>
-        A link rule turns text such as a ticket number into a link in task text. The URL may use $1
-        to $9, $&lt;name&gt; and $&amp; from the match.
-      </Text>
-      {rules.length === 0 ? <Text c="dimmed">There are no link rules.</Text> : null}
-      {rules.map((rule, index) => (
-        <Paper key={index} withBorder p="sm" component="section" aria-label={`Rule ${index + 1}`}>
-          <Stack gap="xs">
-            <TextInput
-              label={`Pattern ${index + 1}`}
-              value={rule.pattern}
-              error={rule.pattern === '' && rule.url === '' ? null : problems[index]}
-              onChange={(event) => update(index, { pattern: event.currentTarget.value })}
-            />
-            <TextInput
-              label={`URL ${index + 1}`}
-              value={rule.url}
-              onChange={(event) => update(index, { url: event.currentTarget.value })}
-            />
-            <Group justify="space-between">
-              <Checkbox
-                label={`Ignore case ${index + 1}`}
-                checked={rule.ignoreCase}
-                onChange={(event) => update(index, { ignoreCase: event.currentTarget.checked })}
-              />
-              <ActionIcon
-                variant="default"
-                aria-label={`Remove rule ${index + 1}`}
-                onClick={() => editor.change(rules.filter((_, at) => at !== index))}
-              >
-                ×
-              </ActionIcon>
-            </Group>
-          </Stack>
-        </Paper>
-      ))}
-      <RulesFooter
-        editor={editor}
-        invalid={problems.some((problem) => problem !== null)}
-        onAdd={() => editor.change([...rules, BLANK])}
-      />
-      <TryIt rules={rules} />
-    </Stack>
+    </section>
   );
 }
 
 export function LinksPanel(): ReactNode {
-  const load = useRulesLoad('links', 'link-rules');
-  if (load.page !== null && !load.offered) return <Text c="dimmed">{NO_LINK_RULES}</Text>;
-  if (load.failed) return <Text c="dimmed">The link rules could not be loaded.</Text>;
-  if (load.loaded === undefined) return null;
-  return <Editor key={load.loaded.version} load={{ ...load, loaded: load.loaded }} />;
+  return (
+    <RulesPage
+      kind={KIND}
+      fields={(rule, index, update, problem) => {
+        const patternError = problem === null ? null : patternProblem(rule.pattern);
+        return (
+          <>
+            <TextInput
+              label={`Pattern ${index + 1}`}
+              classNames={{ input: 'rumo-mono-input' }}
+              value={rule.pattern}
+              error={patternError}
+              onChange={(event) => update({ pattern: event.currentTarget.value })}
+            />
+            <TextInput
+              label={`URL ${index + 1}`}
+              classNames={{ input: 'rumo-mono-input' }}
+              value={rule.url}
+              error={patternError === null ? problem : null}
+              onChange={(event) => update({ url: event.currentTarget.value })}
+            />
+          </>
+        );
+      }}
+      extra={(rules) => <TryIt rules={rules} />}
+    />
+  );
 }

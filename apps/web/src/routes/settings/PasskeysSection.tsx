@@ -1,12 +1,29 @@
-import { Alert, Button, Group, Modal, Paper, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
 import { PasskeyCancelled } from '../../auth/webauthn.js';
+import { ConfirmDialog } from '../../components/index.js';
+import { Fingerprint, Plus, Trash } from '../../components/icons.js';
+import { useNow } from '../board/clock.js';
+import { usageMeta } from './account-model.js';
 import { usePasskeys, type PasskeysData } from './passkey-data.js';
+import {
+  FormModal,
+  LoadFailed,
+  RowAction,
+  SettingsNotice,
+  SettingsRow,
+  SettingsRows,
+  SettingsSection,
+  Unavailable,
+} from './settings-parts.js';
 
 export const NO_PASSKEYS = 'No passkeys are registered.';
 export const PASSKEYS_UNAVAILABLE = 'This browser cannot register a passkey.';
+export const PASSKEYS_FAILED = 'The passkeys could not be loaded.';
+
+const ICON = 'var(--rumo-icon-md)';
 
 function AddDialog(props: {
   readonly opened: boolean;
@@ -36,107 +53,133 @@ function AddDialog(props: {
       .finally(() => setBusy(false));
   };
   return (
-    <Modal opened={props.opened} onClose={close} title="Add passkey" centered>
-      <form onSubmit={submit}>
-        <Stack>
+    <FormModal
+      opened={props.opened}
+      onClose={close}
+      title="Add passkey"
+      onSubmit={submit}
+      fields={
+        <>
           <TextInput
             label="Name"
+            description="To tell your passkeys apart."
             value={name}
             onChange={(event) => setName(event.currentTarget.value)}
             data-autofocus
           />
-          {error === null ? null : (
-            <Alert color="red" role="alert">
-              {error}
-            </Alert>
-          )}
-          <Group justify="flex-end">
-            <Button variant="default" onClick={close}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={busy} disabled={name.trim() === ''}>
-              Save
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
+          {error === null ? null : <SettingsNotice tone="danger">{error}</SettingsNotice>}
+          <Text size="sm" c="dimmed">
+            Your browser asks for your fingerprint, face or security key next.
+          </Text>
+        </>
+      }
+      footer={
+        <Button
+          type="submit"
+          loading={busy}
+          disabled={name.trim() === ''}
+          leftSection={<Fingerprint size={ICON} weight="bold" aria-hidden="true" />}
+        >
+          Add passkey
+        </Button>
+      }
+    />
+  );
+}
+
+function RemoveDialog(props: {
+  readonly target: { readonly id: string; readonly name: string } | null;
+  readonly data: PasskeysData;
+  readonly onClose: () => void;
+}): ReactNode {
+  const { target, data } = props;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const close = (): void => {
+    setFailed(false);
+    props.onClose();
+  };
+  const confirm = (): void => {
+    if (target === null) return;
+    setBusy(true);
+    setFailed(false);
+    data
+      .remove(target.id)
+      .then(close, () => setFailed(true))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <ConfirmDialog
+      opened={target !== null}
+      title={`Remove ${target?.name ?? 'passkey'}?`}
+      onClose={close}
+      confirmLabel={failed ? 'Try again' : 'Remove passkey'}
+      confirmIcon={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+      busy={busy}
+      error={
+        failed
+          ? `${target?.name ?? 'The passkey'} could not be removed. The server did not answer.`
+          : undefined
+      }
+      onConfirm={confirm}
+    >
+      {target?.name} will no longer sign you in.
+    </ConfirmDialog>
   );
 }
 
 export function PasskeysSection(): ReactNode {
   const data = usePasskeys();
+  const now = useNow();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
-  const [busy, setBusy] = useState(false);
   if (data === null) return null;
   return (
-    <Stack gap="xs" component="section" aria-label="Passkeys">
-      <Group justify="space-between">
-        <Title order={2} size="h3">
-          Passkeys
-        </Title>
-        <Button disabled={!data.available} onClick={() => setAdding(true)}>
+    <SettingsSection
+      id="rumo-account-passkeys"
+      icon={Fingerprint}
+      title="Passkeys"
+      help="A passkey signs you in to this server without a password."
+      action={
+        <Button
+          variant="default"
+          color="var(--rumo-accent-text)"
+          disabled={!data.available}
+          leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
+          onClick={() => setAdding(true)}
+        >
           Add passkey
         </Button>
-      </Group>
-      {data.available ? null : <Text c="dimmed">{PASSKEYS_UNAVAILABLE}</Text>}
-      {data.loaded && data.passkeys.length === 0 ? <Text c="dimmed">{NO_PASSKEYS}</Text> : null}
-      <Stack component="ul" gap="xs" p={0} m={0} aria-label="Registered passkeys">
-        {data.passkeys.map((passkey) => (
-          <Paper component="li" key={passkey.id} withBorder p="sm" style={{ listStyle: 'none' }}>
-            <Group justify="space-between" wrap="nowrap">
-              <Stack gap={0}>
-                <Text fw={500}>{passkey.name}</Text>
-                <Text size="sm" c="dimmed">
-                  Added {passkey.createdAt}
-                  {passkey.lastUsedAt === null ? '' : `, last used ${passkey.lastUsedAt}`}
-                </Text>
-              </Stack>
-              <Button
-                variant="default"
-                color="red"
-                onClick={() => setRemoving({ id: passkey.id, name: passkey.name })}
-              >
-                Remove
-              </Button>
-            </Group>
-          </Paper>
-        ))}
-      </Stack>
+      }
+    >
+      {data.available ? null : <Unavailable icon={Fingerprint}>{PASSKEYS_UNAVAILABLE}</Unavailable>}
+      {data.failed ? <LoadFailed onRetry={data.reload}>{PASSKEYS_FAILED}</LoadFailed> : null}
+      {data.loaded && data.passkeys.length === 0 ? (
+        <p className="rumo-settings-note">{NO_PASSKEYS}</p>
+      ) : null}
+      {data.passkeys.length === 0 ? null : (
+        <SettingsRows label="Registered passkeys">
+          {data.passkeys.map((passkey) => (
+            <SettingsRow
+              key={passkey.id}
+              label={passkey.name}
+              lead={Fingerprint}
+              title={passkey.name}
+              meta={usageMeta(passkey.createdAt, passkey.lastUsedAt, now)}
+              end={
+                <RowAction
+                  name={passkey.name}
+                  label="Remove"
+                  icon={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+                  onClick={() => setRemoving({ id: passkey.id, name: passkey.name })}
+                />
+              }
+            />
+          ))}
+        </SettingsRows>
+      )}
       <AddDialog opened={adding} onClose={() => setAdding(false)} data={data} />
-      <Modal
-        opened={removing !== null}
-        onClose={() => setRemoving(null)}
-        title="Remove passkey"
-        centered
-      >
-        <Stack>
-          <Text>{removing?.name} will no longer sign you in.</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setRemoving(null)}>
-              Cancel
-            </Button>
-            <Button
-              color="red"
-              loading={busy}
-              onClick={() => {
-                if (removing === null) return;
-                setBusy(true);
-                data
-                  .remove(removing.id)
-                  .then(
-                    () => setRemoving(null),
-                    () => undefined,
-                  )
-                  .finally(() => setBusy(false));
-              }}
-            >
-              Remove
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
-    </Stack>
+      <RemoveDialog target={removing} data={data} onClose={() => setRemoving(null)} />
+    </SettingsSection>
   );
 }

@@ -16,7 +16,13 @@ function Notice(props: {
     element.current?.scrollIntoView?.({ block: 'nearest' });
   }, []);
   return (
-    <Alert ref={element} role="status" color="gray" variant="light" p="xs">
+    <Alert
+      ref={element}
+      role="status"
+      variant="default"
+      p="xs"
+      style={{ '--alert-bg': 'var(--rumo-surface-sunken)', '--alert-bd': '1px solid transparent' }}
+    >
       <Group justify="space-between" wrap="nowrap" gap="xs">
         <Text size="sm">{notice.text}</Text>
         <Group gap="xs" wrap="nowrap">

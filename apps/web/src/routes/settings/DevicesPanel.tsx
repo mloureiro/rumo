@@ -1,22 +1,36 @@
 import { listClientDevicesRoute, revokeClientDeviceRoute, type UiDevice } from '@rumo/contract';
-import { Button, Group, Modal, Paper, Stack, Text } from '@mantine/core';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 
+import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
+import { ArrowsClockwise, Prohibit } from '../../components/icons.js';
+import { ConfirmDialog } from '../../components/index.js';
+import { LookBadge } from '../../components/LookBadge.js';
 import { useServers } from '../../servers/index.js';
 import { loadSigningKey, removeSigningKey } from '../../signing/index.js';
+import { useNow } from '../board/clock.js';
+import { DEVICE_KIND_LOOKS, THIS_DEVICE_LOOK, usageMeta } from './account-model.js';
+import {
+  LoadFailed,
+  RowAction,
+  SettingsNotice,
+  SettingsRow,
+  SettingsRows,
+  Unavailable,
+} from './settings-parts.js';
 
 export const DEVICES_FEATURE = 'devices';
 export const NO_DEVICES = 'This server does not manage devices.';
+export const DEVICES_FAILED = 'The devices could not be loaded.';
+export const DEVICES_LEAD =
+  'The signing keys this server accepts for your account. A revoked device has to pair or sign in again.';
 
-const describe = (device: UiDevice): string =>
-  device.lastUsedAt === null
-    ? `Added ${device.createdAt}`
-    : `Added ${device.createdAt}, last used ${device.lastUsedAt}`;
+const ICON = 'var(--rumo-icon-md)';
 
 export function DevicesPanel(): ReactNode {
   const { active, clientOf, connectionOf, recheck } = useServers();
+  const now = useNow();
   const [revoking, setRevoking] = useState<UiDevice | null>(null);
   const serverId = active?.id ?? null;
   const view = serverId === null ? null : connectionOf(serverId);
@@ -34,63 +48,101 @@ export function DevicesPanel(): ReactNode {
     enabled: serverId !== null && offered,
   });
 
+  const own = useQuery({
+    queryKey: ['own-signing-key', serverId],
+    queryFn: async () => (await loadSigningKey(serverId as string))?.deviceId ?? null,
+    enabled: serverId !== null && offered,
+  });
+
   const revoke = useMutation({
     mutationFn: async (device: UiDevice) => {
       const client = clientOf(serverId as string);
       if (client === null) return;
-      const own = await loadSigningKey(serverId as string);
+      const mine = await loadSigningKey(serverId as string);
       await callRoute(client, revokeClientDeviceRoute, { keyId: device.keyId });
-      if (own?.deviceId === device.keyId) {
+      if (mine?.deviceId === device.keyId) {
         await removeSigningKey(serverId as string);
         recheck(serverId as string);
       }
     },
-    onSettled: () => setRevoking(null),
+    onSuccess: () => setRevoking(null),
+    meta: INLINE_ERROR,
   });
 
-  if (!offered) return <Text c="dimmed">{NO_DEVICES}</Text>;
-  if (devices.isError) return <Text c="dimmed">The devices could not be loaded.</Text>;
+  if (!offered) return <Unavailable>{NO_DEVICES}</Unavailable>;
 
+  const list = devices.data?.devices;
+  const self = revoking !== null && revoking.keyId === own.data;
+  const closeDialog = (): void => {
+    revoke.reset();
+    setRevoking(null);
+  };
   return (
-    <Stack gap="xs" maw={640}>
-      <Text>Devices whose keys this server accepts.</Text>
-      {(devices.data?.devices ?? []).map((device) => (
-        <Paper key={device.keyId} withBorder p="sm" component="article" aria-label={device.label}>
-          <Group justify="space-between" wrap="nowrap">
-            <Stack gap={0}>
-              <Text fw={500}>{device.label}</Text>
-              <Text size="sm" c="dimmed">
-                {describe(device)}
-              </Text>
-            </Stack>
-            <Button variant="default" color="red" onClick={() => setRevoking(device)}>
-              Revoke
-            </Button>
-          </Group>
-        </Paper>
-      ))}
-      <Modal
+    <div className="rumo-settings-block">
+      <p className="rumo-settings-note">{DEVICES_LEAD}</p>
+      {devices.isError ? (
+        <LoadFailed onRetry={() => void devices.refetch()}>{DEVICES_FAILED}</LoadFailed>
+      ) : null}
+      {list === undefined && !devices.isError ? (
+        <div className="rumo-settings-skeleton" aria-hidden="true" />
+      ) : null}
+      {list === undefined || list.length === 0 ? null : (
+        <SettingsRows label="Devices">
+          {list.map((device) => {
+            const look = DEVICE_KIND_LOOKS[device.kind];
+            return (
+              <SettingsRow
+                key={device.keyId}
+                label={device.label}
+                lead={look.icon}
+                title={device.label}
+                badges={
+                  <>
+                    <LookBadge look={look} />
+                    {device.keyId === own.data ? <LookBadge look={THIS_DEVICE_LOOK} /> : null}
+                  </>
+                }
+                meta={usageMeta(device.createdAt, device.lastUsedAt, now)}
+                end={
+                  <RowAction
+                    name={device.label}
+                    label="Revoke"
+                    icon={<Prohibit size={ICON} weight="bold" aria-hidden="true" />}
+                    onClick={() => setRevoking(device)}
+                  />
+                }
+              />
+            );
+          })}
+        </SettingsRows>
+      )}
+      <ConfirmDialog
         opened={revoking !== null}
-        onClose={() => setRevoking(null)}
-        title="Revoke device"
-        centered
+        title={self ? 'Revoke this device?' : `Revoke ${revoking?.label ?? 'device'}?`}
+        onClose={closeDialog}
+        confirmLabel={revoke.isError ? 'Try again' : 'Revoke device'}
+        confirmIcon={
+          revoke.isError ? (
+            <ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />
+          ) : (
+            <Prohibit size={ICON} weight="bold" aria-hidden="true" />
+          )
+        }
+        busy={revoke.isPending}
+        note={
+          self ? (
+            <SettingsNotice tone="warn">
+              This is the device you are using. Revoking it signs you out of this server here.
+            </SettingsNotice>
+          ) : undefined
+        }
+        error={
+          revoke.isError ? 'The device could not be revoked. The server did not answer.' : undefined
+        }
+        onConfirm={() => revoking !== null && revoke.mutate(revoking)}
       >
-        <Stack>
-          <Text>{revoking?.label} will be refused until it is paired or signed in again.</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setRevoking(null)}>
-              Cancel
-            </Button>
-            <Button
-              color="red"
-              loading={revoke.isPending}
-              onClick={() => revoking !== null && revoke.mutate(revoking)}
-            >
-              Revoke
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
-    </Stack>
+        {revoking?.label} will be refused until it is paired or signed in again.
+      </ConfirmDialog>
+    </div>
   );
 }

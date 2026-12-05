@@ -329,13 +329,36 @@ test.describe('phone journeys', () => {
     await bar(page)
       .getByRole('link', { name: /^settings$/i })
       .click();
-    await page
-      .getByRole('tab', { name: /^machines$/i })
-      .or(page.getByRole('link', { name: /^machines$/i }))
-      .first()
-      .click();
+    const index = page.getByRole('navigation', { name: 'Settings' });
+    await expect(index.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await fitsViewport(page);
+
+    await index.getByRole('link', { name: /^machines\b/i }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Machines' })).toBeVisible();
     await expect(page.getByText('laptop').first()).toBeVisible();
     await fitsViewport(page);
+
+    await page.getByRole('banner').first().getByRole('link', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(index).toBeVisible();
+    await fitsViewport(page);
+
+    for (const name of [
+      'Account',
+      'Encryption',
+      'Devices',
+      'Notifications',
+      'Links',
+      'Titles',
+      'Agents',
+      'Versions',
+    ]) {
+      await index.getByRole('link', { name: new RegExp(`^${name}\\b`) }).click();
+      await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+      await fitsViewport(page);
+      await page.getByRole('banner').first().getByRole('link', { name: 'Settings' }).click();
+      await expect(index).toBeVisible();
+    }
   });
 
   test('[web-097] the servers dialog and its messages fit the phone viewport without scrolling', async ({

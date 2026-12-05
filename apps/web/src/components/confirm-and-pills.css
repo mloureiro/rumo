@@ -206,3 +206,7 @@
   font-size: var(--rumo-text-small);
   font-weight: 600;
 }
+
+.rumo-confirm-note {
+  margin: 0 0 var(--rumo-space-4);
+}

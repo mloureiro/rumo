@@ -40,8 +40,23 @@ export function useRulesLoad(name: DocumentName, feature: string): RulesLoad {
   };
 }
 
+export interface RulesCodec<Rule> {
+  readonly parse: (text: string | null) => readonly Rule[];
+  readonly serialize: (rules: readonly Rule[]) => string;
+}
+
+export const isReadable = <Rule>(codec: RulesCodec<Rule>, text: string | null): boolean => {
+  try {
+    codec.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export interface RulesEditor<Rule> {
   readonly rules: readonly Rule[];
+  readonly savedRules: readonly Rule[];
   readonly dirty: boolean;
   readonly saving: boolean;
   readonly conflict: boolean;
@@ -54,10 +69,8 @@ export interface RulesEditor<Rule> {
 export function useRulesEditor<Rule>(
   name: DocumentName,
   load: RulesLoad & { readonly loaded: LoadedDocument },
-  codec: {
-    readonly parse: (text: string | null) => readonly Rule[];
-    readonly serialize: (rules: readonly Rule[]) => string;
-  },
+  codec: RulesCodec<Rule>,
+  onSaved?: () => void,
 ): RulesEditor<Rule> {
   const queryClient = useQueryClient();
   const base = load.loaded.text ?? '';
@@ -92,6 +105,7 @@ export function useRulesEditor<Rule>(
       await saveDocument(load.page, name, serialized, load.loaded.version);
       setDraft('');
       await queryClient.invalidateQueries({ queryKey: [...load.page.base, 'rules', name] });
+      onSaved?.();
     } catch (cause) {
       if (isVersionConflict(cause)) setConflict(true);
       else setError(cause instanceof Error ? cause.message : 'The rules could not be saved.');
@@ -113,5 +127,5 @@ export function useRulesEditor<Rule>(
     () => void discard(),
   );
 
-  return { rules, dirty, saving, conflict, error, change, save, discard };
+  return { rules, savedRules: saved, dirty, saving, conflict, error, change, save, discard };
 }

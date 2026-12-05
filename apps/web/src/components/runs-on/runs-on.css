@@ -127,6 +127,15 @@ button.rumo-runs-on-pill:disabled {
   font-weight: 600;
 }
 
+.rumo-runs-on-pill .rumo-runs-on-path[data-prose],
+.rumo-runs-on-line .rumo-runs-on-path[data-prose] {
+  display: inline;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 400;
+}
+
 .rumo-runs-on-menu {
   max-width: calc(100vw - 16px);
   max-height: min(70vh, 480px);

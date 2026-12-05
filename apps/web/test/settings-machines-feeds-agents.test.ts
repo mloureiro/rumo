@@ -172,6 +172,20 @@ describe('Settings › Agents', () => {
     expect(await screen.findByText('No shared agents have been pushed yet.')).toBeInTheDocument();
   });
 
+  it('[web-119] shared agents that cannot be read say so and load again on retry', async () => {
+    world.sharedAgents = { version: 2, text: JSON.stringify({ agents: [{ name: 'reviewer' }] }) };
+    world.failing.add('shared-agents');
+    const { user } = render();
+    await openSettings(user, 'Agents');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The shared agents could not be read.',
+    );
+
+    world.failing.delete('shared-agents');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('reviewer')).toBeInTheDocument();
+  });
+
   it('[web-071] says so when the server stores no shared agents', async () => {
     world.features = [];
     const { user } = render();

@@ -185,7 +185,10 @@ describe('axe checks on every page', () => {
     ['Agents', () => screen.findByText('reviewer')],
     ['Links', () => screen.findByDisplayValue('A-(\\d+)')],
     ['Titles', () => screen.findByDisplayValue('^bug')],
-    ['Notifications', () => screen.findByRole('checkbox', { name: 'Notifications' })],
+    [
+      'Notifications',
+      () => screen.findByRole('switch', { name: 'Notify me when a task needs me' }),
+    ],
     ['Account', () => screen.findByRole('button', { name: 'Delete account' })],
     ['Encryption', () => screen.findByLabelText('Current passphrase')],
     ['Devices', () => screen.findByText('Work phone')],

@@ -339,7 +339,7 @@
 }
 
 .rumo-backlog-row[data-phone='true'][data-kind='parked'] .rumo-backlog-error {
-  padding-inline-start: calc(44px + var(--rumo-space-1));
+  padding-inline-start: calc(var(--rumo-touch-target) + var(--rumo-space-1));
 }
 
 .rumo-backlog-error {
@@ -378,7 +378,7 @@
 
 .rumo-backlog-head[data-phone='true'] .mantine-Button-root,
 .rumo-backlog-row[data-phone='true'] .mantine-Button-root {
-  min-height: 44px;
+  min-height: var(--rumo-touch-target);
 }
 
 .rumo-backlog-row[data-phone='true'][data-kind='proposal'] .rumo-backlog-grid {
@@ -401,7 +401,7 @@
 }
 
 .rumo-backlog-row[data-phone='true'][data-kind='parked'] .rumo-backlog-grid {
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: var(--rumo-touch-target) minmax(0, 1fr) auto;
   grid-template-areas:
     'handle title title'
     '. meta actions';
@@ -412,8 +412,8 @@
 .rumo-backlog-row[data-phone='true'][data-kind='parked'] .rumo-backlog-handle {
   grid-area: handle;
   align-self: start;
-  width: 44px;
-  height: 44px;
+  width: var(--rumo-touch-target);
+  height: var(--rumo-touch-target);
 }
 
 .rumo-backlog-row[data-phone='true'][data-kind='parked'] .rumo-backlog-title {

@@ -101,7 +101,9 @@ export class PagesWorld extends TaskWorld {
   readonly revoked: string[] = [];
   readonly directoryMoves: Record<string, unknown>[] = [];
   readonly directoryUse = new Map<string, 'tasks' | 'running'>();
-  failing = new Set<'revoke' | 'grant' | 'feed-request'>();
+  failing = new Set<
+    'revoke' | 'grant' | 'feed-request' | 'passkeys' | 'passkey-remove' | 'shared-agents'
+  >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
   passkeys: WorldPasskey[] = [];
@@ -284,6 +286,9 @@ export class PagesWorld extends TaskWorld {
         case getClientTitleRulesRoute.path:
           return json(200, { document: await this.sealedDocument('titles') });
         case sharedClientAgentsRoute.path: {
+          if (this.failing.has('shared-agents')) {
+            return json(500, { error: { code: 'internal', message: 'no answer' } });
+          }
           if (this.sharedAgents === null) return json(200, { document: null });
           const keys = await OWNER_KEYS;
           return json(200, {
@@ -301,6 +306,9 @@ export class PagesWorld extends TaskWorld {
         case listClientDevicesRoute.path:
           return json(200, { devices: this.devices });
         case listClientPasskeysRoute.path:
+          if (this.failing.has('passkeys')) {
+            return json(500, { error: { code: 'internal', message: 'no answer' } });
+          }
           return json(200, {
             passkeys: this.passkeys.map((passkey) => ({
               ...passkey,
@@ -436,6 +444,9 @@ export class PagesWorld extends TaskWorld {
           this.passkeys.push({ id: `cred-${this.passkeys.length + 1}`, name: String(body?.name) });
           return json(200, {});
         case removeClientPasskeyRoute.path:
+          if (this.failing.has('passkey-remove')) {
+            return json(500, { error: { code: 'internal', message: 'no answer' } });
+          }
           this.passkeys = this.passkeys.filter((passkey) => passkey.id !== body?.id);
           return json(200, {});
         case importClientAccountRoute.path: {

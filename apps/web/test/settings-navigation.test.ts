@@ -155,4 +155,43 @@ describe('Settings on a phone', () => {
       ).toBeTruthy(),
     );
   });
+
+  it('[web-064] unsaved rule edits ask before Back to Settings leaves and are lost on Discard changes', async () => {
+    const { user } = render('/settings/links');
+    await user.click(await screen.findByRole('button', { name: 'Add rule' }));
+    await user.click(await screen.findByLabelText('Pattern 1'));
+    await user.paste('A-(\\d+)');
+
+    const header = screen.getByRole('heading', { level: 1, name: 'Links' }).closest('header');
+    const back = () => within(header as HTMLElement).getByRole('link', { name: 'Settings' });
+    await user.click(back());
+    const guard = within(await screen.findByRole('dialog', { name: 'Discard changes?' }));
+    expect(guard.getByText('Your edits to Links are not saved.')).toBeInTheDocument();
+    await user.click(guard.getByRole('button', { name: 'Cancel' }));
+    expect(location).toBe('/settings/links');
+    expect(screen.getByLabelText('Pattern 1')).toHaveValue('A-(\\d+)');
+
+    await user.click(back());
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Discard changes?' })).getByRole('button', {
+        name: 'Discard changes',
+      }),
+    );
+    await waitFor(() => expect(location).toBe('/settings'));
+  });
+
+  it('[web-064] a reload or a closed tab is warned about only while rule edits are unsaved', async () => {
+    const { user } = render('/settings/titles');
+    const warned = (): boolean => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const add = await screen.findByRole('button', { name: 'Add rule' });
+    expect(warned()).toBe(false);
+    await user.click(add);
+    await waitFor(() => expect(warned()).toBe(true));
+    await user.click(screen.getByRole('button', { name: 'Remove rule 1' }));
+    await waitFor(() => expect(warned()).toBe(false));
+  });
 });

@@ -82,7 +82,7 @@
 }
 
 .rumo-project-menu[data-compact] .rumo-project-item {
-  min-height: 44px;
+  min-height: var(--rumo-touch-target);
 }
 
 .rumo-project-item[data-current] {
@@ -131,7 +131,7 @@
 }
 
 .rumo-project-menu[data-compact] .rumo-project-new {
-  min-height: 44px;
+  min-height: var(--rumo-touch-target);
 }
 
 .rumo-project-new svg {
@@ -144,6 +144,6 @@
 }
 
 .rumo-project-menu[data-compact] .rumo-project-actions {
-  width: 44px;
-  height: 44px;
+  width: var(--rumo-touch-target);
+  height: var(--rumo-touch-target);
 }

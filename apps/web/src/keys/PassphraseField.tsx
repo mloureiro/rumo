@@ -8,12 +8,14 @@ export function PassphraseField(props: {
   readonly autoComplete: 'current-password' | 'new-password';
   readonly autoFocus?: boolean;
   readonly description?: string;
+  readonly error?: string | null;
 }): ReactNode {
   return (
     <TextInput
       type="password"
       label={props.label}
       {...(props.description === undefined ? {} : { description: props.description })}
+      {...(props.error == null ? {} : { error: props.error, errorProps: { role: 'alert' } })}
       value={props.value}
       onChange={(event) => props.onChange(event.currentTarget.value)}
       autoComplete={props.autoComplete}

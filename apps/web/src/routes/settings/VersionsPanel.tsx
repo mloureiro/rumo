@@ -1,12 +1,16 @@
 import { CONTRACT } from '@rumo/contract';
-import { Paper, Stack, Table, Text } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { Button, Paper, Table } from '@mantine/core';
+import { useState, type ReactNode } from 'react';
 
 import { BUILD_COMMIT } from '../../build-info.js';
+import { CloudSlash, Copy } from '../../components/icons.js';
 import { useServers } from '../../servers/index.js';
 import { PART_VERSION } from '../../version.js';
+import { SettingsNotice, Unavailable } from './settings-parts.js';
 
 export const UNKNOWN_COMMIT = 'not reported';
+export const NO_SERVER_VERSION =
+  'The server did not report its version. It is offline or signed out.';
 
 interface Row {
   readonly name: string;
@@ -15,8 +19,14 @@ interface Row {
   readonly contract: string;
 }
 
+const reportOf = (rows: readonly Row[]): string =>
+  rows
+    .map((row) => `${row.name}: ${row.version}, commit ${row.commit}, contract ${row.contract}`)
+    .join('\n');
+
 export function VersionsPanel(): ReactNode {
   const { active, connectionOf } = useServers();
+  const [copy, setCopy] = useState<'copied' | 'refused' | null>(null);
   const view = active === null ? null : connectionOf(active.id);
   const server = view !== null && 'server' in view ? view.server : null;
   const rows: Row[] = [
@@ -37,10 +47,33 @@ export function VersionsPanel(): ReactNode {
           },
         ]),
   ];
+  const copyReport = (): void => {
+    navigator.clipboard.writeText(reportOf(rows)).then(
+      () => setCopy('copied'),
+      () => setCopy('refused'),
+    );
+  };
   return (
-    <Stack gap="xs" maw={640}>
-      <Text>The versions in use for this server.</Text>
-      <Paper withBorder>
+    <div className="rumo-settings-block">
+      <div className="rumo-settings-lead">
+        <p>Copy them into a bug report.</p>
+        <Button
+          variant="default"
+          color="var(--rumo-accent-text)"
+          leftSection={<Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          onClick={copyReport}
+        >
+          Copy for a bug report
+        </Button>
+      </div>
+      {copy === 'copied' ? (
+        <SettingsNotice tone="ok">Copied. Paste it into the bug report.</SettingsNotice>
+      ) : null}
+      {copy === 'refused' ? (
+        <SettingsNotice tone="danger">The browser did not allow copying.</SettingsNotice>
+      ) : null}
+      {server === null ? <Unavailable icon={CloudSlash}>{NO_SERVER_VERSION}</Unavailable> : null}
+      <Paper withBorder maw="44rem">
         <Table aria-label="Versions">
           <Table.Thead>
             <Table.Tr>
@@ -55,13 +88,17 @@ export function VersionsPanel(): ReactNode {
               <Table.Tr key={row.name}>
                 <Table.Th scope="row">{row.name}</Table.Th>
                 <Table.Td>{row.version}</Table.Td>
-                <Table.Td>{row.commit}</Table.Td>
+                <Table.Td>
+                  <span className={row.commit === UNKNOWN_COMMIT ? undefined : 'rumo-mono'}>
+                    {row.commit}
+                  </span>
+                </Table.Td>
                 <Table.Td>{row.contract}</Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
         </Table>
       </Paper>
-    </Stack>
+    </div>
   );
 }

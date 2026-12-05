@@ -52,9 +52,9 @@ describe('Settings › Account passkeys', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add passkey' }));
     const dialog = within(await screen.findByRole('dialog'));
-    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Add passkey' })).toBeDisabled();
     await user.type(dialog.getByLabelText('Name'), 'Phone key');
-    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await user.click(dialog.getByRole('button', { name: 'Add passkey' }));
 
     expect(await rowOf('Phone key')).toBeInTheDocument();
     expect(create).toHaveBeenCalledTimes(1);
@@ -69,10 +69,42 @@ describe('Settings › Account passkeys', () => {
     await user.click(within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(world.passkeys).toHaveLength(1);
-    await user.click(dialog.getByRole('button', { name: 'Remove' }));
+    expect(dialog.getByText('Laptop key will no longer sign you in.')).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Remove passkey' }));
 
     await waitFor(() => expect(screen.queryByText('Laptop key')).not.toBeInTheDocument());
     expect(world.passkeys).toEqual([]);
+  });
+
+  it('[web-119] a passkey list that fails to load says so and loads again on retry', async () => {
+    world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
+    world.failing.add('passkeys');
+    stubPasskeys();
+    const { user } = render();
+    await openSettings(user, 'Account');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The passkeys could not be loaded.');
+    expect(screen.queryByText('No passkeys are registered.')).not.toBeInTheDocument();
+
+    world.failing.delete('passkeys');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await rowOf('Laptop key')).toBeInTheDocument();
+  });
+
+  it('[web-119] a passkey that cannot be removed is said so in the confirmation and stays listed', async () => {
+    world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
+    world.failing.add('passkey-remove');
+    stubPasskeys();
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await user.click(within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Remove passkey' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'Laptop key could not be removed. The server did not answer.',
+    );
+    expect(dialog.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(world.passkeys).toHaveLength(1);
   });
 
   it('[web-075] says so when the browser cannot register a passkey', async () => {
@@ -263,5 +295,23 @@ describe('Settings › Versions', () => {
     const row = within(within(table).getByRole('rowheader', { name: 'Server' }).closest('tr')!);
     expect(row.getByText('1.0.0')).toBeInTheDocument();
     expect(row.getByText('not reported')).toBeInTheDocument();
+  });
+
+  it('[web-076] copies the versions for a bug report and says when the browser refuses', async () => {
+    const writeText = vi.fn(async () => undefined);
+    const { user } = render();
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await openSettings(user, 'Versions');
+    await user.click(await screen.findByRole('button', { name: 'Copy for a bug report' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Copied.');
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining('Server: 1.0.0, commit not reported'),
+    );
+
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    await user.click(screen.getByRole('button', { name: 'Copy for a bug report' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The browser did not allow copying.',
+    );
   });
 });

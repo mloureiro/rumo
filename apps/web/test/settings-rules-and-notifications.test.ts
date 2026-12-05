@@ -67,6 +67,7 @@ describe('Settings › Links', () => {
     expect(world.documents.links?.version).toBe(4);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save rules' })).toBeDisabled());
     expect(screen.getByLabelText('Pattern 2')).toHaveValue('BUG-(\\d+)');
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved. Version 4 applies');
   });
 
   it('[web-072] refuses a pattern that is not a regular expression and a URL that is not http', async () => {
@@ -111,8 +112,35 @@ describe('Settings › Links', () => {
     expect(screen.getByLabelText('Pattern 2')).toHaveValue('X-(\\d+)');
 
     await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    const confirmation = within(
+      await screen.findByRole('dialog', { name: 'Discard your changes?' }),
+    );
+    await user.click(confirmation.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByLabelText('Pattern 2')).toHaveValue('X-(\\d+)');
+
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Discard your changes?' })).getByRole(
+        'button',
+        { name: 'Discard changes' },
+      ),
+    );
     await waitFor(() => expect(screen.queryByLabelText('Pattern 1')).not.toBeInTheDocument());
     expect(screen.getByText('There are no link rules.')).toBeInTheDocument();
+  });
+
+  it('[web-119] a stored document that is not JSON shows the load failure instead of crashing', async () => {
+    await world.setDocument('links', 'not json at all', 3);
+    const { user } = render();
+    await openSettings(user, 'Links');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The link rules could not be loaded.',
+    );
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+
+    await world.setDocument('links', linkDocument([TICKET]), 4);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('Pattern 1')).toHaveValue('TICKET-(\\d+)');
   });
 
   const editRule = async (user: ReturnType<typeof render>['user']) => {
@@ -239,7 +267,7 @@ describe('Settings › Notifications', () => {
     const { requestPermission } = grant('default');
     const { user } = render();
     await openSettings(user, 'Notifications');
-    const box = await screen.findByRole('checkbox', { name: 'Notifications' });
+    const box = await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
     await waitFor(() => expect(box).toBeEnabled());
     expect(box).not.toBeChecked();
 
@@ -250,7 +278,9 @@ describe('Settings › Notifications', () => {
     expect(requestPermission).toHaveBeenCalledTimes(1);
     expect(world.settingsValue().icons).toEqual({ recent: ['🚀'] });
     expect(world.documents.settings?.version).toBe(6);
-    expect(await screen.findByRole('checkbox', { name: 'Notifications' })).toBeChecked();
+    expect(
+      await screen.findByRole('switch', { name: 'Notify me when a task needs me' }),
+    ).toBeChecked();
     expect(Object.keys(localStorage).some((key) => /notif/i.test(key))).toBe(false);
   });
 
@@ -268,7 +298,7 @@ describe('Settings › Notifications', () => {
     });
     const { user } = render();
     await openSettings(user, 'Notifications');
-    await screen.findByRole('checkbox', { name: 'Notifications' });
+    await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
     await waitFor(() => expect(screen.queryByText(/blocks notifications/)).toBeNull());
   });
 
@@ -277,7 +307,7 @@ describe('Settings › Notifications', () => {
     grant('granted');
     const { user } = render();
     await openSettings(user, 'Notifications');
-    const box = await screen.findByRole('checkbox', { name: 'Notifications' });
+    const box = await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
     await waitFor(() => expect(box).toBeChecked());
 
     await user.click(box);
@@ -292,7 +322,7 @@ describe('Settings › Notifications', () => {
     world.conflictOnce = 'settings';
     const { user } = render();
     await openSettings(user, 'Notifications');
-    const box = await screen.findByRole('checkbox', { name: 'Notifications' });
+    const box = await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
     await waitFor(() => expect(box).toBeEnabled());
     await user.click(box);
     await waitFor(() =>

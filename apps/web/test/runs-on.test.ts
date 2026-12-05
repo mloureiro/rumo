@@ -329,10 +329,12 @@ describe('Runs on', () => {
   it('[web-111] with keepUnlisted and no known path the pill says the directory is outside the project', async () => {
     mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', { path: null });
 
-    await screen.findByRole('combobox', {
+    const trigger = await screen.findByRole('combobox', {
       name: 'Runs on: mac-mini a directory outside Work',
     });
     expect(changes).toEqual([]);
+    expect(within(trigger).getByText('a directory outside Work')).toHaveAttribute('data-prose');
+    expect(within(trigger).getByText('mac-mini')).not.toHaveAttribute('data-prose');
   });
 
   it('[web-111] a stored place that is listed stays', async () => {

@@ -8,6 +8,7 @@ import { KeyProblem, unlockWithPassphrase } from '../../keys/actions.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { PassphraseField } from '../../keys/PassphraseField.js';
 import { useServers } from '../../servers/index.js';
+import { SheetBar } from './settings-parts.js';
 import { TokenActions, TokenFields, type IssuedToken } from './TokenShown.js';
 
 export type IssueRequest =
@@ -20,17 +21,6 @@ export const NAME_HELP =
 export const PASSPHRASE_HELP = 'Needed once to hand the machine your data key.';
 
 const ICON = 'var(--rumo-icon-md)';
-
-function SheetBar(props: { readonly title: string; readonly onClose: () => void }): ReactNode {
-  return (
-    <div className="rumo-sheet-bar">
-      <Button variant="subtle" onClick={props.onClose}>
-        Cancel
-      </Button>
-      <span className="rumo-sheet-title">{props.title}</span>
-    </div>
-  );
-}
 
 function ShownToken(props: {
   readonly shown: Shown;

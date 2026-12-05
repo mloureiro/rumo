@@ -12,7 +12,7 @@ import {
 import { useNavigate } from 'react-router';
 
 import { ConfirmDialog } from './ConfirmDialog.js';
-import { Trash } from './icons.js';
+import { ArrowCounterClockwise } from './icons.js';
 
 interface LeaveGuard {
   readonly unsaved: string | null;
@@ -58,7 +58,9 @@ export function LeaveGuardProvider(props: { readonly children: ReactNode }): Rea
         title="Discard changes?"
         onClose={() => setPending(null)}
         confirmLabel="Discard changes"
-        confirmIcon={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+        confirmIcon={
+          <ArrowCounterClockwise size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+        }
         onConfirm={() => {
           const target = pending;
           setPending(null);
