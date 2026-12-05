@@ -4,7 +4,7 @@ use std::fs;
 
 use rumo_server_core::activity::Busy;
 use rumo_server_core::backup_desk::BackupView;
-use rumo_server_core::menu::{BADGE, Inputs, ItemId, Menu, TITLE};
+use rumo_server_core::menu::{Entry, Failure, Inputs, ItemId, LAYOUT, Menu, TITLE};
 use rumo_server_core::status::{GaveUp, Row, RowState, Status};
 use rumo_server_core::versions::Versions;
 use rumo_server_core::worker::NOT_CONNECTED;
@@ -52,6 +52,22 @@ fn build_remote(status: &Status, request_signature: bool, remote: bool, busy: &[
         request_signature,
         remote,
         busy,
+        failure: None,
+    })
+}
+
+fn with_failure(item: ItemId, reason: &str) -> Menu {
+    Menu::build(&Inputs {
+        status: &running(),
+        backup: &BackupView::default(),
+        versions: &versions(),
+        request_signature: true,
+        remote: false,
+        busy: &[],
+        failure: Some(&Failure {
+            item,
+            reason: reason.to_string(),
+        }),
     })
 }
 
@@ -64,27 +80,27 @@ fn enabled(menu: &Menu) -> Vec<ItemId> {
 }
 
 #[test]
-fn server_app_011_the_items_come_in_the_catalogue_order_with_pairing_after_connect() {
+fn server_app_011_the_items_follow_the_grouped_layout_and_the_failure_row_is_absent_without_one() {
     let menu = build(&running(), true, &[]);
     let ids: Vec<ItemId> = menu.items.iter().map(|item| item.id).collect();
     assert_eq!(
         ids,
         [
-            ItemId::OpenBoard,
             ItemId::ApiStatus,
             ItemId::WorkerStatus,
             ItemId::LastBackup,
-            ItemId::Versions,
-            ItemId::RestartServer,
-            ItemId::BackUpNow,
-            ItemId::RestartWorker,
-            ItemId::DisconnectWorker,
-            ItemId::CheckWorker,
-            ItemId::OpenLogs,
-            ItemId::OpenSettings,
+            ItemId::OpenBoard,
             ItemId::ConnectWorker,
             ItemId::PairDevice,
+            ItemId::RestartWorker,
+            ItemId::CheckWorker,
+            ItemId::DisconnectWorker,
+            ItemId::RestartServer,
+            ItemId::BackUpNow,
+            ItemId::OpenLogs,
+            ItemId::OpenSettings,
             ItemId::SetUp,
+            ItemId::Versions,
             ItemId::Quit,
         ]
     );
@@ -103,19 +119,55 @@ fn server_app_011_the_items_come_in_the_catalogue_order_with_pairing_after_conne
         labels,
         [
             "Open board",
-            "Restart server",
-            "Back up now",
-            "Restart worker",
-            "Disconnect worker",
-            "Check worker",
-            "Open logs folder",
-            "Open settings file",
             "Connect worker\u{2026}",
             "Pair a device\u{2026}",
+            "Restart worker",
+            "Check worker",
+            "Disconnect worker",
+            "Restart server",
+            "Back up now",
+            "Open logs folder",
+            "Open settings file",
             "Set up\u{2026}",
             "Quit",
         ]
     );
+    assert_eq!(
+        menu.to_json()["layout"],
+        serde_json::json!([
+            "api-status",
+            "worker-status",
+            "last-backup",
+            "separator",
+            "open-board",
+            "connect-worker",
+            "pair-device",
+            "separator",
+            {"submenu": "Worker", "items": ["restart-worker", "check-worker", "separator", "disconnect-worker"]},
+            {"submenu": "Maintenance", "items": ["restart-server", "back-up-now", "separator", "open-logs", "open-settings"]},
+            "separator",
+            "set-up",
+            "separator",
+            "versions",
+            "quit",
+        ])
+    );
+    assert!(matches!(LAYOUT[3], Entry::Item(ItemId::LastFailure)));
+}
+
+#[test]
+fn server_app_011_a_worker_row_that_is_off_reads_not_connected_whatever_its_text() {
+    for text in [NOT_CONNECTED, "Not set up"] {
+        let off = status(
+            Row::new(RowState::Running, "Running"),
+            Row::new(RowState::Off, text),
+        );
+        assert_eq!(
+            build(&off, false, &[]).item(ItemId::WorkerStatus).label,
+            "Worker: not connected",
+            "{text}"
+        );
+    }
 }
 
 #[test]
@@ -140,12 +192,12 @@ fn server_app_012_open_board_connect_and_backup_follow_the_api_and_worker_items_
         enabled(&build(&unconnected(), true, &[])),
         [
             ItemId::OpenBoard,
+            ItemId::ConnectWorker,
+            ItemId::PairDevice,
             ItemId::RestartServer,
             ItemId::BackUpNow,
             ItemId::OpenLogs,
             ItemId::OpenSettings,
-            ItemId::ConnectWorker,
-            ItemId::PairDevice,
             ItemId::SetUp,
             ItemId::Quit
         ]
@@ -155,15 +207,15 @@ fn server_app_012_open_board_connect_and_backup_follow_the_api_and_worker_items_
         enabled(&build(&running(), true, &[])),
         [
             ItemId::OpenBoard,
-            ItemId::RestartServer,
-            ItemId::BackUpNow,
-            ItemId::RestartWorker,
-            ItemId::DisconnectWorker,
-            ItemId::CheckWorker,
-            ItemId::OpenLogs,
-            ItemId::OpenSettings,
             ItemId::ConnectWorker,
             ItemId::PairDevice,
+            ItemId::RestartWorker,
+            ItemId::CheckWorker,
+            ItemId::DisconnectWorker,
+            ItemId::RestartServer,
+            ItemId::BackUpNow,
+            ItemId::OpenLogs,
+            ItemId::OpenSettings,
             ItemId::SetUp,
             ItemId::Quit
         ]
@@ -176,10 +228,10 @@ fn server_app_012_open_board_connect_and_backup_follow_the_api_and_worker_items_
     assert_eq!(
         enabled(&build(&connected_api_down, true, &[])),
         [
-            ItemId::RestartServer,
             ItemId::RestartWorker,
-            ItemId::DisconnectWorker,
             ItemId::CheckWorker,
+            ItemId::DisconnectWorker,
+            ItemId::RestartServer,
             ItemId::OpenLogs,
             ItemId::OpenSettings,
             ItemId::SetUp,
@@ -267,20 +319,20 @@ fn server_app_090_pairing_needs_the_api_and_the_request_signature() {
 }
 
 #[test]
-fn server_app_015_the_first_failing_row_sets_the_mark_and_the_tooltip_and_recovery_clears_them() {
+fn server_app_015_the_first_failing_row_sets_attention_and_the_tooltip_and_recovery_clears_them() {
     let healthy = build(&running(), false, &[]);
-    assert!(!healthy.badge);
+    assert!(!healthy.attention);
     assert_eq!(healthy.tooltip, TITLE);
-    assert_eq!(healthy.to_json()["badge"], serde_json::Value::Null);
+    assert_eq!(healthy.to_json()["attention"], false);
 
     let both = status(
         Row::new(RowState::Failed, "Blocked: the backup folder is full"),
         Row::new(RowState::Failed, "error \u{2014} the tick failed"),
     );
     let failing = build(&both, false, &[]);
-    assert!(failing.badge);
+    assert!(failing.attention);
     assert_eq!(failing.tooltip, "Blocked: the backup folder is full");
-    assert_eq!(failing.to_json()["badge"], BADGE);
+    assert_eq!(failing.to_json()["attention"], true);
 
     let worker_only = status(
         Row::new(RowState::Running, "Running"),
@@ -295,10 +347,10 @@ fn server_app_015_the_first_failing_row_sets_the_mark_and_the_tooltip_and_recove
         Row::new(RowState::GaveUp, "Gave up after 3 restarts"),
         Row::new(RowState::Off, NOT_CONNECTED),
     );
-    assert!(build(&gave_up, false, &[]).badge);
+    assert!(build(&gave_up, false, &[]).attention);
 
     let recovered = build(&running(), false, &[]);
-    assert!(!recovered.badge);
+    assert!(!recovered.attention);
     assert_eq!(recovered.tooltip, TITLE);
 }
 
@@ -315,7 +367,7 @@ fn server_app_015_rows_that_are_still_coming_up_or_off_do_not_count_as_failing()
             Row::new(state, "calm"),
             Row::new(RowState::Off, NOT_CONNECTED),
         );
-        assert!(!build(&calm, false, &[]).badge, "{state:?}");
+        assert!(!build(&calm, false, &[]).attention, "{state:?}");
     }
 }
 
@@ -360,7 +412,10 @@ fn server_app_016_an_unreadable_part_reads_unknown() {
 fn server_app_011_the_status_rows_and_the_last_backup_row_read_from_the_state() {
     let menu = build(&unconnected(), false, &[]);
     assert_eq!(menu.item(ItemId::ApiStatus).label, "API: Running");
-    assert_eq!(menu.item(ItemId::WorkerStatus).label, NOT_CONNECTED);
+    assert_eq!(
+        menu.item(ItemId::WorkerStatus).label,
+        "Worker: not connected"
+    );
     assert_eq!(menu.item(ItemId::LastBackup).label, "Last backup: never");
 
     let with_backup = |backup: BackupView| {
@@ -371,6 +426,7 @@ fn server_app_011_the_status_rows_and_the_last_backup_row_read_from_the_state() 
             request_signature: false,
             remote: false,
             busy: &[],
+            failure: None,
         })
     };
     assert_eq!(
@@ -406,4 +462,79 @@ fn server_app_011_the_status_rows_and_the_last_backup_row_read_from_the_state() 
             .label,
         "Worker: ok"
     );
+}
+
+#[test]
+fn server_app_095_a_kept_failure_adds_the_row_after_last_backup_and_raises_attention() {
+    let menu = with_failure(ItemId::BackUpNow, "the API is not running");
+    let ids: Vec<ItemId> = menu.items.iter().map(|item| item.id).collect();
+    let at = ids.iter().position(|id| *id == ItemId::LastBackup).unwrap();
+    assert_eq!(ids[at + 1], ItemId::LastFailure);
+    let row = menu.item(ItemId::LastFailure);
+    assert_eq!(row.label, "Back up now failed: the API is not running");
+    assert!(!row.enabled);
+    assert!(menu.attention);
+    assert_eq!(menu.tooltip, TITLE);
+    assert_eq!(menu.to_json()["layout"][3], "last-failure");
+
+    assert_eq!(
+        with_failure(ItemId::PairDevice, "no code")
+            .item(ItemId::LastFailure)
+            .label,
+        "Pair a device failed: no code"
+    );
+    assert!(
+        !build(&running(), true, &[])
+            .items
+            .iter()
+            .any(|item| item.id == ItemId::LastFailure)
+    );
+}
+
+#[test]
+fn server_app_095_the_reason_is_its_first_line_cut_at_eighty_characters() {
+    let reason = |text: &str| {
+        let label = with_failure(ItemId::RestartServer, text)
+            .item(ItemId::LastFailure)
+            .label
+            .clone();
+        label
+            .strip_prefix("Restart server failed: ")
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(reason("first\nsecond"), "first");
+    assert_eq!(reason("\n  \nsecond"), "second");
+    assert_eq!(reason(""), "no reason given");
+    assert_eq!(reason(&"x".repeat(80)), "x".repeat(80));
+    assert_eq!(
+        reason(&"x".repeat(81)),
+        format!("{}\u{2026}", "x".repeat(79))
+    );
+}
+
+#[test]
+fn server_app_096_attention_follows_a_failed_backup_alone_and_the_menu_carries_no_title_mark() {
+    let backup = |last_error: Option<&str>| {
+        Menu::build(&Inputs {
+            status: &running(),
+            backup: &BackupView {
+                last_error: last_error.map(str::to_string),
+                ..BackupView::default()
+            },
+            versions: &versions(),
+            request_signature: false,
+            remote: false,
+            busy: &[],
+            failure: None,
+        })
+    };
+    let failed = backup(Some("the disk is full"));
+    assert!(failed.attention);
+    assert_eq!(failed.tooltip, TITLE);
+    assert!(!backup(None).attention);
+
+    let json = failed.to_json();
+    assert!(json.get("badge").is_none());
+    assert!(json.get("title").is_none());
 }

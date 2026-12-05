@@ -14,7 +14,7 @@ use crate::control::ControlClient;
 use crate::enrol::{EnrolError, EnrolForm, FormView};
 use crate::handover::{self, CommandRunner};
 use crate::log_file::AppLog;
-use crate::menu::{Inputs, ItemId, Menu, worker_connected};
+use crate::menu::{Failure, Inputs, ItemId, Menu, worker_connected};
 use crate::opener::{self, Opener};
 use crate::pairing;
 use crate::paths::AppPaths;
@@ -51,6 +51,7 @@ pub struct Console {
     opener: Arc<dyn Opener>,
     runner: Arc<dyn CommandRunner>,
     events: Events,
+    failure: Mutex<Option<Failure>>,
 }
 
 fn failed(action: &str, message: impl Into<String>) -> Value {
@@ -118,6 +119,7 @@ impl Console {
             opener,
             runner,
             events,
+            failure: Mutex::new(None),
         })
     }
 
@@ -147,6 +149,7 @@ impl Console {
         let status = self.status();
         let backup = self.backup_view();
         let (request_signature, remote) = self.signature_and_remote();
+        let failure = self.failure.lock().unwrap().clone();
         Menu::build(&Inputs {
             status: &status,
             backup: &backup,
@@ -154,7 +157,23 @@ impl Console {
             request_signature,
             remote,
             busy: &self.activity.active(),
+            failure: failure.as_ref(),
         })
+    }
+
+    fn keep_failure(&self, next: Option<Failure>) {
+        let changed = std::mem::replace(&mut *self.failure.lock().unwrap(), next.clone()) != next;
+        if changed {
+            (self.events)(Event::Menu);
+        }
+    }
+
+    fn note(&self, item: ItemId, reply: &Value) {
+        let next = (reply["ok"] == false).then(|| Failure {
+            item,
+            reason: reply["message"].as_str().unwrap_or_default().to_string(),
+        });
+        self.keep_failure(next);
     }
 
     pub fn setup(&self) -> &SetupPlace {
@@ -274,6 +293,18 @@ impl Console {
     }
 
     pub fn dispatch(self: &Arc<Self>, action: Action) -> Option<Value> {
+        let item = action.item();
+        if item == ItemId::OpenLogs {
+            self.keep_failure(None);
+        }
+        let reply = self.perform(action);
+        if let Some(reply) = &reply {
+            self.note(item, reply);
+        }
+        reply
+    }
+
+    fn perform(self: &Arc<Self>, action: Action) -> Option<Value> {
         let name = action.name();
         let menu = self.menu();
         if !menu.item(action.item()).enabled {
@@ -372,7 +403,9 @@ impl Console {
         {
             services.supervisor().restart_server();
         }
-        (self.events)(Event::Reply(backed_up(outcome)));
+        let reply = backed_up(outcome);
+        self.note(ItemId::BackUpNow, &reply);
+        (self.events)(Event::Reply(reply));
         drop(held);
         (self.events)(Event::Changed);
     }
