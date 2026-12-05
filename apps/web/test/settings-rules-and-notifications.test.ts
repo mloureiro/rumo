@@ -115,15 +115,13 @@ describe('Settings › Links', () => {
     expect(screen.getByText('There are no link rules.')).toBeInTheDocument();
   });
 
-  it('[web-064] asks before leaving with unsaved rules, restores them on return and drops them after saving', async () => {
-    const { user } = render();
+  const editRule = async (user: ReturnType<typeof render>['user']) => {
     await openSettings(user, 'Links');
     await user.click(await screen.findByRole('button', { name: 'Add rule' }));
     await user.click(await screen.findByLabelText('Pattern 1'));
     await user.paste('Z-(\\d+)');
     await user.click(screen.getByLabelText('URL 1'));
     await user.paste('https://z.test/$1');
-
     await user.click(
       within(screen.getByRole('navigation', { name: 'Settings' })).getByRole('link', {
         name: 'Titles',
@@ -131,9 +129,26 @@ describe('Settings › Links', () => {
     );
     const guard = await screen.findByRole('dialog', { name: 'Discard changes?' });
     expect(within(guard).getByText('Your edits to Links are not saved.')).toBeInTheDocument();
+    return guard;
+  };
+
+  it('[web-064] discarding at the leave prompt drops the edits and their draft', async () => {
+    const { user } = render();
+    const guard = await editRule(user);
+
     await user.click(within(guard).getByRole('button', { name: 'Discard changes' }));
     await openSettings(user, 'Titles');
     await openSettings(user, 'Links');
+
+    expect(await screen.findByText('There are no link rules.')).toBeInTheDocument();
+    expect(Object.keys(localStorage).filter((key) => key.includes(':draft:'))).toEqual([]);
+  });
+
+  it('[web-064] cancelling the leave prompt keeps the edits, and saving drops the draft', async () => {
+    const { user } = render();
+    const guard = await editRule(user);
+
+    await user.click(within(guard).getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByLabelText('Pattern 1')).toHaveValue('Z-(\\d+)');
     expect(Object.keys(localStorage).some((key) => key.includes(':draft:'))).toBe(true);
 

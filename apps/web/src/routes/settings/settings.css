@@ -198,3 +198,7 @@
   margin-top: 2px;
   color: var(--rumo-accent-text);
 }
+
+.rumo-settings-content {
+  min-width: 0;
+}

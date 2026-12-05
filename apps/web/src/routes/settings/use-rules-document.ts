@@ -76,7 +76,6 @@ export function useRulesEditor<Rule>(
   const [error, setError] = useState<string | null>(null);
   const serialized = codec.serialize(rules);
   const dirty = serialized !== codec.serialize(saved);
-  useUnsavedEdits(dirty ? name.charAt(0).toUpperCase() + name.slice(1) : null);
 
   const change = (next: readonly Rule[]): void => {
     setRules(next);
@@ -108,6 +107,11 @@ export function useRulesEditor<Rule>(
     await load.reload();
     setRules(saved);
   };
+
+  useUnsavedEdits(
+    dirty ? name.charAt(0).toUpperCase() + name.slice(1) : null,
+    () => void discard(),
+  );
 
   return { rules, dirty, saving, conflict, error, change, save, discard };
 }

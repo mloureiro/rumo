@@ -27,7 +27,9 @@ export function SettingsLayout(): ReactNode {
   return (
     <div className="rumo-settings" data-compact={compact ? '' : undefined}>
       {compact ? null : <SettingsNav />}
-      <Outlet />
+      <div className="rumo-settings-content">
+        <Outlet />
+      </div>
     </div>
   );
 }

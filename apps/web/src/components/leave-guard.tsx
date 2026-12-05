@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent,
   type ReactNode,
@@ -15,7 +16,7 @@ import { Trash } from './icons.js';
 
 interface LeaveGuard {
   readonly unsaved: string | null;
-  setUnsaved(label: string | null): void;
+  setUnsaved(label: string | null, discard?: () => void): void;
   ask(to: string): void;
 }
 
@@ -29,7 +30,18 @@ export function LeaveGuardProvider(props: { readonly children: ReactNode }): Rea
   const navigate = useNavigate();
   const [unsaved, setUnsaved] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const value = useMemo<LeaveGuard>(() => ({ unsaved, setUnsaved, ask: setPending }), [unsaved]);
+  const discard = useRef<(() => void) | null>(null);
+  const value = useMemo<LeaveGuard>(
+    () => ({
+      unsaved,
+      setUnsaved: (label, onDiscard) => {
+        discard.current = onDiscard ?? null;
+        setUnsaved(label);
+      },
+      ask: setPending,
+    }),
+    [unsaved],
+  );
 
   useEffect(() => {
     if (unsaved === null) return undefined;
@@ -50,6 +62,8 @@ export function LeaveGuardProvider(props: { readonly children: ReactNode }): Rea
         onConfirm={() => {
           const target = pending;
           setPending(null);
+          discard.current?.();
+          discard.current = null;
           setUnsaved(null);
           if (target !== null) void navigate(target);
         }}
@@ -60,10 +74,12 @@ export function LeaveGuardProvider(props: { readonly children: ReactNode }): Rea
   );
 }
 
-export function useUnsavedEdits(label: string | null): void {
+export function useUnsavedEdits(label: string | null, onDiscard?: () => void): void {
   const { setUnsaved } = useContext(LeaveGuardContext);
+  const latest = useRef(onDiscard);
+  latest.current = onDiscard;
   useEffect(() => {
-    setUnsaved(label);
+    setUnsaved(label, () => latest.current?.());
     return () => setUnsaved(null);
   }, [setUnsaved, label]);
 }

@@ -56,13 +56,23 @@ function Row(props: {
       className={index ? 'rumo-settings-row' : 'rumo-settings-link'}
       onClick={guarded(to)}
     >
-      <Glyph size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-      <span className="rumo-settings-row-text">
-        <span className="rumo-settings-row-label">{section.label}</span>
-        {index ? <span className="rumo-settings-row-blurb">{blurb}</span> : null}
-      </span>
-      {section.path === 'machines' ? <NeedAction count={attention} /> : null}
-      {index ? <CaretRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" /> : null}
+      {({ isActive }) => (
+        <>
+          <Glyph
+            size={index ? 'var(--rumo-icon-lg)' : 'var(--rumo-icon-md)'}
+            weight={isActive ? 'fill' : 'bold'}
+            aria-hidden="true"
+          />
+          <span className="rumo-settings-row-text">
+            <span className="rumo-settings-row-label">{section.label}</span>
+            {index ? <span className="rumo-settings-row-blurb">{blurb}</span> : null}
+          </span>
+          {section.path === 'machines' ? <NeedAction count={attention} /> : null}
+          {index ? (
+            <CaretRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+          ) : null}
+        </>
+      )}
     </NavLink>
   );
 }
@@ -77,7 +87,11 @@ export function SettingsNav(props: { readonly variant?: 'side' | 'index' }): Rea
       data-variant={index ? 'index' : 'side'}
       aria-label="Settings"
     >
-      {index ? <h1 className="rumo-settings-title">Settings</h1> : null}
+      {index ? (
+        <h1 className="rumo-settings-title">Settings</h1>
+      ) : (
+        <p className="rumo-settings-title">Settings</p>
+      )}
       {SETTINGS_GROUPS.map((group) => (
         <section key={group} className="rumo-settings-group" aria-label={group}>
           <h2 className="rumo-settings-group-label">{group}</h2>
