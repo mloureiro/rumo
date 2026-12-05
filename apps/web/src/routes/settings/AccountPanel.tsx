@@ -1,10 +1,11 @@
 import { deleteClientAccountRoute, summaryClientAccountRoute } from '@rumo/contract';
-import { Alert, Button, Group, Modal, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Text, TextInput } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
 import { downloadText } from '../../components/download.js';
+import { Database, DownloadSimple, Trash, UploadSimple } from '../../components/icons.js';
 import { useClock } from '../board/clock.js';
 import { KeyProblem } from '../../keys/actions.js';
 import { importExportedRows, parseAccountExport } from '../../keys/account-import.js';
@@ -12,7 +13,17 @@ import { useKeys } from '../../keys/KeysProvider.js';
 import { usePage } from '../../pages/index.js';
 import { notOffered, useServers } from '../../servers/index.js';
 import { EXPORT_FILE, EXPORT_MEDIA_TYPE, buildAccountExport } from './account-export.js';
+import { deletionSummary } from './account-model.js';
 import { PasskeysSection } from './PasskeysSection.js';
+import {
+  DangerButton,
+  FormModal,
+  SettingsNotice,
+  SettingsSection,
+  Unavailable,
+} from './settings-parts.js';
+
+const ICON = 'var(--rumo-icon-md)';
 
 export const OTHER_KEY = 'This file was exported with a different encryption key.';
 
@@ -66,22 +77,37 @@ function DataSection(): ReactNode {
   };
 
   return (
-    <Stack gap="xs" component="section" aria-label="Your data">
-      <Title order={2} size="h3">
-        Your data
-      </Title>
+    <SettingsSection
+      id="rumo-account-data"
+      icon={Database}
+      title="Your data"
+      help={
+        offered
+          ? 'The file holds everything sealed with your key. Import adds what the account does not have yet.'
+          : undefined
+      }
+    >
       {offered ? (
         <>
-          <Group>
-            <Button variant="default" loading={busy === 'export'} onClick={exportAccount}>
-              Export
-            </Button>
+          {message === null ? null : <SettingsNotice tone="ok">{message}</SettingsNotice>}
+          {error === null ? null : <SettingsNotice tone="danger">{error}</SettingsNotice>}
+          <div className="rumo-settings-actions">
             <Button
               variant="default"
               loading={busy === 'import'}
+              leftSection={<UploadSimple size={ICON} weight="bold" aria-hidden="true" />}
               onClick={() => file.current?.click()}
             >
               Import
+            </Button>
+            <Button
+              variant="default"
+              color="var(--rumo-accent-text)"
+              loading={busy === 'export'}
+              leftSection={<DownloadSimple size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={exportAccount}
+            >
+              Export
             </Button>
             <input
               ref={file}
@@ -90,22 +116,12 @@ function DataSection(): ReactNode {
               aria-label="Import file"
               onChange={importAccount}
             />
-          </Group>
-          <Text size="sm" c="dimmed">
-            The file holds everything sealed with your key. Import adds what the account does not
-            have yet.
-          </Text>
+          </div>
         </>
       ) : (
-        <Text c="dimmed">{notOffered('board-export')}</Text>
+        <Unavailable>{notOffered('board-export')}</Unavailable>
       )}
-      {message === null ? null : <Text role="status">{message}</Text>}
-      {error === null ? null : (
-        <Alert color="red" role="alert">
-          {error}
-        </Alert>
-      )}
-    </Stack>
+    </SettingsSection>
   );
 }
 
@@ -143,66 +159,74 @@ function DeleteDialog(props: {
   };
 
   const counts = summary.data;
+  const close = (): void => {
+    setError(null);
+    props.onClose();
+  };
   return (
-    <Modal opened={props.opened} onClose={props.onClose} title="Delete account" centered>
-      <form onSubmit={submit}>
-        <Stack>
+    <FormModal
+      opened={props.opened}
+      onClose={close}
+      title="Delete account?"
+      onSubmit={submit}
+      fields={
+        <>
           <Text>
-            This deletes {owner} and everything stored for it on this server. It cannot be undone.
-            Export first if you want a copy.
+            This deletes <strong>{owner}</strong> and everything stored for it on this server. It
+            cannot be undone. Export first if you want a copy.
           </Text>
           {counts === undefined || counts === null ? null : (
             <Text size="sm" c="dimmed">
-              {counts.tasks} tasks, {counts.schedules} schedules, {counts.machines} machines and{' '}
-              {counts.notes} notes.
-              {counts.running > 0 ? ` ${counts.running} tasks are running.` : ''}
+              {deletionSummary(counts)}
             </Text>
           )}
           <TextInput
             label="Type your username"
+            description={`Type ${owner} to confirm.`}
             value={typed}
             onChange={(event) => setTyped(event.currentTarget.value)}
             data-autofocus
           />
-          {error === null ? null : (
-            <Alert color="red" role="alert">
-              {error}
-            </Alert>
-          )}
-          <Group justify="flex-end">
-            <Button variant="default" onClick={props.onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" color="red" loading={busy} disabled={typed !== owner}>
-              Delete account
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
+          {error === null ? null : <SettingsNotice tone="danger">{error}</SettingsNotice>}
+        </>
+      }
+      footer={
+        <Button
+          type="submit"
+          variant="subtle"
+          color="var(--rumo-danger)"
+          loading={busy}
+          disabled={typed !== owner}
+          leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+        >
+          Delete account
+        </Button>
+      }
+    />
   );
 }
 
 export function AccountPanel(): ReactNode {
   const [deleting, setDeleting] = useState(false);
   return (
-    <Stack gap="lg" maw={720}>
+    <div className="rumo-settings-block">
       <PasskeysSection />
       <DataSection />
-      <Stack gap="xs" component="section" aria-label="Account deletion">
-        <Title order={2} size="h3">
-          Delete account
-        </Title>
-        <Text size="sm" c="dimmed">
-          Removes the account and all of its data from this server.
-        </Text>
-        <Group>
-          <Button color="red" variant="default" onClick={() => setDeleting(true)}>
-            Delete account
-          </Button>
-        </Group>
-      </Stack>
+      <SettingsSection
+        id="rumo-account-delete"
+        icon={Trash}
+        title="Delete account"
+        help="Removes the account and all of its data from this server. It cannot be undone. Export first if you want a copy."
+      >
+        <div>
+          <DangerButton
+            label="Delete account"
+            icon={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+            onClick={() => setDeleting(true)}
+          />
+        </div>
+      </SettingsSection>
       <DeleteDialog opened={deleting} onClose={() => setDeleting(false)} />
-    </Stack>
+    </div>
   );
 }

@@ -1,3 +1,10 @@
 export { AutomationPage } from './AutomationPage.js';
 export { FeedList } from './FeedsSection.js';
 export { useFeeds } from './feed-data.js';
+export { ScheduleEditDialog } from './ScheduleEditDialog.js';
+export { useSchedules } from './schedule-data.js';
+export { repeatText } from './schedule-model.js';
+export type { ScheduleView } from './schedule-model.js';
+export type { SchedulesData } from './schedule-data.js';
+export { MACHINE_PARAM } from './automation-model.js';
+export type { FeedsData } from './feed-data.js';

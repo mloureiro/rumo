@@ -17,8 +17,8 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--rumo-touch-target);
+  min-height: var(--rumo-touch-target);
   color: var(--rumo-text-muted);
   font-size: var(--rumo-text-caption);
   font-weight: 600;

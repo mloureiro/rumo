@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeyInspector } from '../src/keys/index.js';
 import { frozenClock, hours, isoAt } from './board-world.js';
 import { CONFIG_ALL, FakeBoard } from './fake-board.js';
-import { openTab } from './page-helpers.js';
+import { openSettings } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
@@ -182,11 +182,13 @@ describe('axe checks on every page', () => {
 
   const SECTIONS: readonly [string, () => Promise<HTMLElement>][] = [
     ['Machines', () => screen.findByText('laptop')],
-    ['Feeds', () => screen.findByText('issues')],
     ['Agents', () => screen.findByText('reviewer')],
     ['Links', () => screen.findByDisplayValue('A-(\\d+)')],
     ['Titles', () => screen.findByDisplayValue('^bug')],
-    ['Notifications', () => screen.findByRole('checkbox', { name: 'Notifications' })],
+    [
+      'Notifications',
+      () => screen.findByRole('switch', { name: 'Notify me when a task needs me' }),
+    ],
     ['Account', () => screen.findByRole('button', { name: 'Delete account' })],
     ['Encryption', () => screen.findByLabelText('Current passphrase')],
     ['Devices', () => screen.findByText('Work phone')],
@@ -195,7 +197,7 @@ describe('axe checks on every page', () => {
   for (const [section, content] of SECTIONS) {
     it(`[web-080] Settings › ${section} has no violations`, async () => {
       const { user } = render('/settings');
-      await openTab(user, section);
+      await openSettings(user, section);
       await content();
       expect(await violations()).toEqual([]);
     }, 30_000);
@@ -203,12 +205,12 @@ describe('axe checks on every page', () => {
 
   it('[web-080] the machine and account dialogs have no violations', async () => {
     const { user } = render('/settings');
-    await openTab(user, 'Machines');
+    await openSettings(user, 'Machines');
     await user.click(await screen.findByRole('button', { name: 'Add machine' }));
     await screen.findByRole('dialog');
     expect(await violations()).toEqual([]);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    await openTab(user, 'Account');
+    await openSettings(user, 'Account');
     await user.click(await screen.findByRole('button', { name: 'Delete account' }));
     await screen.findByRole('dialog');
     expect(await violations()).toEqual([]);
@@ -259,7 +261,7 @@ describe('axe checks on every page', () => {
 describe('keyboard operation and focus', () => {
   it('[web-080] no control is taken out of the tab order or put ahead of it', async () => {
     const { user } = render('/settings');
-    await openTab(user, 'Machines');
+    await openSettings(user, 'Machines');
     await screen.findByText('laptop');
     const controls = [
       ...document.body.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea'),

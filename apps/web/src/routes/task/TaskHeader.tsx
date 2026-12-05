@@ -2,7 +2,7 @@ import { Anchor, Button } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { StatusBadge } from '../../components/index.js';
+import { DetailPill, SaveMark, StatusBadge, type SaveMarks } from '../../components/index.js';
 import {
   ArrowDown,
   ArrowUp,
@@ -16,9 +16,7 @@ import {
 import { IconPicker } from '../../new-task/IconPicker.js';
 import '../../new-task/new-task.css';
 import { agoText, parseTime } from '../board/format.js';
-import { DetailPill } from './DetailPill.js';
 import { priorityOptions, isPriority } from './details-model.js';
-import { SaveMark, type SaveMarks } from './save-marks.js';
 import type { TaskActions } from './task-data.js';
 import { TaskMenu } from './TaskMenu.js';
 import type { TaskView } from './task-model.js';

@@ -14,6 +14,7 @@ import { DATA_KEYS_NAME, writeStoredKeys } from '../src/keys/stored-keys.js';
 import { serverNamespace } from '../src/storage/index.js';
 import { fixedRegistry } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
+import { openSettings as openSettingsPage } from './page-helpers.js';
 import { renderApp } from './render.js';
 
 const HOME = { id: 'srv-1', name: 'Local', url: 'http://localhost/' };
@@ -388,7 +389,7 @@ describe('Settings › Encryption', () => {
     const view = open(board);
     await unlock(view.user);
     await view.user.click(await screen.findByRole('link', { name: 'Settings' }));
-    await view.user.click(await screen.findByRole('tab', { name: 'Encryption' }));
+    await openSettingsPage(view.user, 'Encryption');
     return view;
   };
 
@@ -415,12 +416,20 @@ describe('Settings › Encryption', () => {
     expect(board.setup?.keyId).toBe(GOLDEN.keyId);
   });
 
+  it('[web-024] the new passphrase field states the minimum length', async () => {
+    const { user } = await openSettings(new KeyBoard());
+    expect(await screen.findByText('At least 14 characters.')).toBeInTheDocument();
+    expect(user).toBeDefined();
+  });
+
   it('[web-024] a wrong current passphrase only says it is wrong and changes nothing', async () => {
     const board = new KeyBoard();
     const before = JSON.stringify(board.setup);
     const { user } = await openSettings(board);
     await fillChange(user, 'not the current one', NEXT);
     expect(await screen.findByRole('alert')).toHaveTextContent(/^Wrong passphrase\.$/);
+    expect(screen.getByLabelText('Current passphrase')).toBeInvalid();
+    expect(screen.getByLabelText('New passphrase')).toBeValid();
     expect(JSON.stringify(board.setup)).toBe(before);
   });
 
@@ -429,6 +438,7 @@ describe('Settings › Encryption', () => {
     const { user } = await openSettings(board);
     await fillChange(user, GOLDEN.passphrase, NEXT, `${NEXT}!`);
     expect(await screen.findByRole('alert')).toHaveTextContent(/match/i);
+    expect(screen.getByLabelText('Confirm new passphrase')).toBeInvalid();
     expect(board.calls.some((call) => call.path.endsWith('/keys/replace-slots'))).toBe(false);
   });
 

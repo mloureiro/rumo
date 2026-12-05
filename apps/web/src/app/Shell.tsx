@@ -11,7 +11,9 @@ import {
   useBottomBar,
   useShellState,
   ConnectionBanners,
+  DrilledHeaderProvider,
   ErrorBoundaryPanel,
+  LeaveGuardProvider,
   NavCountsProvider,
   NewTaskProvider,
   PhoneNav,
@@ -60,25 +62,29 @@ export function Shell(): ReactNode {
     <ProjectFilterProvider>
       <NewTaskProvider key={epoch} enabled={canCompose}>
         <NavCountsProvider>
-          <PageStart />
-          <ProjectFilterGuard />
-          <AppHeader />
-          <ConnectionBanners />
-          <Box
-            component="main"
-            style={{
-              minWidth: 0,
-              padding: 'var(--mantine-spacing-md)',
-              paddingBottom: bottomBar
-                ? `calc(${BOTTOM_BAR_HEIGHT} + var(--mantine-spacing-md) + env(safe-area-inset-bottom))`
-                : 'var(--mantine-spacing-md)',
-            }}
-          >
-            <Content />
-          </Box>
-          <PhoneNav />
-          <NeedsMeNotifier />
-          <Toasts />
+          <LeaveGuardProvider>
+            <DrilledHeaderProvider>
+              <PageStart />
+              <ProjectFilterGuard />
+              <AppHeader />
+              <ConnectionBanners />
+              <Box
+                component="main"
+                style={{
+                  minWidth: 0,
+                  padding: 'var(--mantine-spacing-md)',
+                  paddingBottom: bottomBar
+                    ? `calc(${BOTTOM_BAR_HEIGHT} + var(--mantine-spacing-md) + env(safe-area-inset-bottom))`
+                    : 'var(--mantine-spacing-md)',
+                }}
+              >
+                <Content />
+              </Box>
+              <PhoneNav />
+              <NeedsMeNotifier />
+              <Toasts />
+            </DrilledHeaderProvider>
+          </LeaveGuardProvider>
         </NavCountsProvider>
       </NewTaskProvider>
     </ProjectFilterProvider>

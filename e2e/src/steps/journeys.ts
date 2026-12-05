@@ -41,7 +41,7 @@ export const NAMES = {
   title: /^title( \(optional\))?$/i,
   create: /^create( task)?$/i,
   handoff: /^sign in with your browser$/i,
-  machinesSection: /^machines$/i,
+  machinesSection: /^machines\b/i,
   pause: /^pause$/i,
   resume: /^resume$/i,
   actionPanel: 'Task actions',
@@ -632,9 +632,8 @@ export async function settingsJourney(page: Page, world: JourneyWorld): Promise<
   await openBoard(page, world);
   await navigate(page, NAMES.settings);
   await page
-    .getByRole('tab', { name: NAMES.machinesSection })
-    .or(page.getByRole('link', { name: NAMES.machinesSection }))
-    .first()
+    .getByRole('navigation', { name: 'Settings' })
+    .getByRole('link', { name: NAMES.machinesSection })
     .click();
   await expect(page.getByText(world.machine.name).first()).toBeVisible({ timeout: UI_TIMEOUT_MS });
   await expectFitsViewport(page);

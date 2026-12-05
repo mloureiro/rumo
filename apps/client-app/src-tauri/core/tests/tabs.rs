@@ -154,6 +154,43 @@ fn client_app_018_query_does_not_make_a_new_page() {
 }
 
 #[test]
+fn client_app_018_a_settings_tab_is_taken_to_the_requested_page() {
+    let mut tabs = opened(&["/settings/account"]);
+    tabs.select(HOME);
+
+    assert_eq!(
+        tabs.open("/settings/machines"),
+        vec![
+            Effect::Navigate {
+                tab: 1,
+                path: "/settings/machines".to_owned(),
+            },
+            Effect::Hide(HOME),
+            Effect::Show(1),
+            Effect::UpdateBar,
+            Effect::WriteTabFile,
+        ]
+    );
+    assert_eq!(paths(&tabs), vec!["/", "/settings/machines"]);
+    assert_eq!(tabs.tabs().len(), 2);
+
+    tabs.select(HOME);
+    assert_eq!(
+        tabs.open("/settings"),
+        vec![
+            Effect::Hide(HOME),
+            Effect::Show(1),
+            Effect::UpdateBar,
+            Effect::WriteTabFile,
+        ]
+    );
+    assert_eq!(paths(&tabs), vec!["/", "/settings/machines"]);
+
+    tabs.select(HOME);
+    assert_eq!(tabs.open("/settings/machines").len(), 4);
+}
+
+#[test]
 fn client_app_019_navigation_in_a_tab_is_in_place_and_board_closes_the_tab() {
     let mut tabs = opened(&["/backlog", "/tasks/t-1"]);
 
@@ -517,12 +554,12 @@ fn client_app_019_a_background_tab_reaching_the_board_closes_without_moving_the_
 #[test]
 fn client_app_017_every_settings_path_is_one_settings_tab_and_tasks_stay_per_path() {
     let mut tabs = opened(&["/settings", "/backlog"]);
-    assert_eq!(tabs.open("/settings/machines")[0], Effect::Hide(2));
+    assert_eq!(tabs.open("/settings/machines")[1], Effect::Hide(2));
     assert_eq!(tabs.selected(), 1);
     tabs.select(2);
-    assert_eq!(tabs.open("/settings/machines/x")[0], Effect::Hide(2));
+    assert_eq!(tabs.open("/settings/machines/x")[1], Effect::Hide(2));
     assert_eq!(ids(&tabs), vec![HOME, 1, 2]);
-    assert_eq!(tabs.tabs()[1].path, "/settings");
+    assert_eq!(tabs.tabs()[1].path, "/settings/machines/x");
 
     tabs.open("/tasks/a");
     tabs.open("/tasks/b");

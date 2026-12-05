@@ -286,15 +286,15 @@
 
 @media (pointer: coarse) {
   .rumo-card-action {
-    width: 44px;
-    height: 44px;
+    width: var(--rumo-touch-target);
+    height: var(--rumo-touch-target);
     margin: -8px -8px -8px 0;
   }
 }
 
 @media (pointer: coarse) {
   .rumo-card-machine[data-offline='true'] {
-    min-height: 44px;
+    min-height: var(--rumo-touch-target);
     margin-block: -13px;
   }
 }

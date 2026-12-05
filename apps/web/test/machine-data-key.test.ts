@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fixedRegistry, json } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
-import { openTab } from './page-helpers.js';
+import { openSettings } from './page-helpers.js';
 import { TOKEN } from './pages-world.js';
 import { renderApp } from './render.js';
 
@@ -43,7 +43,7 @@ const open = (board: MachineBoard) => {
 const unlock = async (user: ReturnType<typeof open>['user']): Promise<void> => {
   await user.type(await screen.findByLabelText('Passphrase'), GOLDEN.passphrase);
   await user.click(screen.getByRole('button', { name: 'Unlock' }));
-  await screen.findByRole('heading', { name: 'Settings' });
+  await screen.findByRole('navigation', { name: 'Settings' });
 };
 
 beforeEach(() => {
@@ -59,7 +59,7 @@ describe('data key shown for a machine', () => {
     const board = new MachineBoard({ features: ['machine-grant'] });
     const { user } = open(board);
     await unlock(user);
-    await openTab(user, 'Machines');
+    await openSettings(user, 'Machines');
     await user.click(await screen.findByRole('button', { name: 'Add machine' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.queryByLabelText('Passphrase')).not.toBeInTheDocument();
@@ -79,8 +79,8 @@ describe('data key shown for a machine', () => {
     first.unmount();
 
     const { user } = open(board);
-    await screen.findByRole('heading', { name: 'Settings' });
-    await openTab(user, 'Machines');
+    await screen.findByRole('navigation', { name: 'Settings' });
+    await openSettings(user, 'Machines');
     await user.click(await screen.findByRole('button', { name: 'Add machine' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByLabelText('Passphrase')).toBeInTheDocument();

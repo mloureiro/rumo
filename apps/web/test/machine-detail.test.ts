@@ -1,0 +1,424 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { createElement, type ComponentType, type ReactNode } from 'react';
+import { MemoryRouter, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { frozenClock, isoAt, minutes } from './board-world.js';
+import { PASSPHRASE, PagesWorld } from './pages-world.js';
+import { media } from './setup.js';
+import { NAME_HELP, PASSPHRASE_HELP } from '../src/routes/settings/IssueMachineDialog.js';
+import { renderApp } from './render.js';
+import { DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
+
+const DOTFILES = '33333333-3333-4333-8333-333333333334';
+const LAPTOP_CODE = '33333333-3333-4333-8333-333333333335';
+const NIGHTLY = '66666666-6666-4666-8666-666666666661';
+
+let world: PagesWorld;
+let location = '';
+
+const Probe = (): ReactNode => {
+  const { pathname } = useLocation();
+  location = pathname;
+  return null;
+};
+
+const render = (path: string) => {
+  vi.stubGlobal('fetch', world.fetch);
+  const router: ComponentType<{ children?: ReactNode }> = ({ children }) =>
+    createElement(MemoryRouter, { initialEntries: [path] }, children, createElement(Probe));
+  return renderApp({ router, check: world.check, clock: frozenClock });
+};
+
+const feedsOf = (...names: string[]): string =>
+  JSON.stringify({
+    feeds: names.map((name) => ({
+      id: Buffer.from(name).toString('hex').slice(0, 16).padEnd(16, '0'),
+      name,
+      status: 'idle',
+      paused: false,
+    })),
+  });
+
+beforeEach(async () => {
+  world = new PagesWorld({ session: 'not-required' });
+  location = '';
+  world.features = [
+    'schedules',
+    'projects',
+    'feeds',
+    'directories',
+    'machine-presence',
+    'machine-grant',
+  ];
+  world.onlineWithinSeconds = 270;
+  world.projects = [
+    { id: PROJECT_HOME, name: 'Home' },
+    { id: PROJECT_WORK, name: 'Work' },
+  ];
+  world.machines = [
+    {
+      name: 'mac-mini',
+      clientStatus: 'current',
+      clientVersion: '0.4.2',
+      lastSeenAt: isoAt(-minutes(1)),
+      usage: null,
+    },
+    {
+      name: 'laptop',
+      clientStatus: 'outdated',
+      clientVersion: '0.3.9',
+      lastSeenAt: isoAt(-minutes(180)),
+    },
+    { name: 'ci-box', clientStatus: 'unknown', lastSeenAt: null },
+  ];
+  world.directories = [
+    { id: DIRECTORY_REPO, path: '/work/rumo', machine: 'mac-mini', repo: 'github.com/acme/rumo' },
+    { id: DOTFILES, path: '/work/dotfiles', machine: 'mac-mini' },
+    { id: LAPTOP_CODE, path: '/code/rumo', machine: 'laptop' },
+  ];
+  await world.seedSchedule({
+    id: NIGHTLY,
+    title: 'Nightly audit',
+    machine: 'mac-mini',
+    directoryId: DIRECTORY_REPO,
+  });
+  world.feedMachines.push({ name: 'mac-mini', text: feedsOf('github-issues'), requests: [] });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('the machine page status', () => {
+  it('[web-118] an online machine shows Online, its CLI, the grant and when it was added', async () => {
+    render('/settings/machines/mac-mini');
+
+    const status = within(await screen.findByRole('region', { name: 'Status' }));
+    expect(status.getByText('Online')).toBeInTheDocument();
+    expect(status.getByText('Last seen 1 min ago')).toBeInTheDocument();
+    expect(status.getByText('CLI current')).toBeInTheDocument();
+    expect(status.getByText('Version 0.4.2')).toBeInTheDocument();
+    expect(status.getByRole('switch', { name: 'mac-mini may act as me' })).not.toBeChecked();
+    expect(screen.queryByText(/has not checked in/)).not.toBeInTheDocument();
+  });
+
+  it('[web-118] an offline machine with an outdated CLI explains what waits and what to update', async () => {
+    render('/settings/machines/laptop');
+
+    expect(
+      await screen.findByText(
+        "laptop has not checked in within the server's online window (last seen 3 h ago). Pause, Run now and new tasks pinned to it wait until it does.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Its CLI is outdated: update it on laptop.')).toBeInTheDocument();
+    expect(screen.getAllByText('Offline').length).toBeGreaterThan(0);
+  });
+
+  it('[web-118] a machine never seen reads Never seen and has no directories to list', async () => {
+    render('/settings/machines/ci-box');
+
+    expect((await screen.findAllByText('Never seen')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('This machine reports no directories yet.')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'No schedule is pinned to this machine. Unpinned schedules run on any machine.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-118] without the presence feature the status says when it was last seen and names no state', async () => {
+    world.features = world.features.filter((feature) => feature !== 'machine-presence');
+    render('/settings/machines/mac-mini');
+
+    const status = within(await screen.findByRole('region', { name: 'Status' }));
+    expect(await status.findByText('Last seen 1 min ago')).toBeInTheDocument();
+    expect(status.queryByText('Online')).not.toBeInTheDocument();
+    expect(status.queryByText('Offline')).not.toBeInTheDocument();
+  });
+
+  it('[web-118] a name that is not a machine says so and links back to Machines', async () => {
+    render('/settings/machines/nowhere');
+
+    expect(await screen.findByText('No machine named nowhere.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Machines' })).toHaveAttribute(
+      'href',
+      '/settings/machines',
+    );
+  });
+});
+
+describe('the machine page directories', () => {
+  it('[web-118] lists each folder with its repository and project', async () => {
+    render('/settings/machines/mac-mini');
+
+    const table = within(await screen.findByRole('table'));
+    expect(await table.findByText('/work/rumo')).toBeInTheDocument();
+    expect(table.getByText('github.com/acme/rumo')).toBeInTheDocument();
+    expect(table.getAllByRole('combobox', { name: /^Project of / })).toHaveLength(2);
+    expect(table.queryByText('/code/rumo')).not.toBeInTheDocument();
+  });
+
+  it('[web-118] picking another project moves the folder and confirms it', async () => {
+    const { user } = render('/settings/machines/mac-mini');
+    await user.click(await screen.findByRole('combobox', { name: 'Project of /work/rumo: Home' }));
+    await user.click(await screen.findByRole('option', { name: 'Work' }));
+
+    await waitFor(() =>
+      expect(world.directoryMoves).toEqual([{ id: DIRECTORY_REPO, projectId: PROJECT_WORK }]),
+    );
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+  });
+
+  it('[web-118] a folder in use asks first and then moves it with its tasks and schedules', async () => {
+    world.directoryUse.set(DIRECTORY_REPO, 'tasks');
+    const { user } = render('/settings/machines/mac-mini');
+    await user.click(await screen.findByRole('combobox', { name: 'Project of /work/rumo: Home' }));
+    await user.click(await screen.findByRole('option', { name: 'Work' }));
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('Move /work/rumo to Work?')).toBeInTheDocument();
+    expect(world.directoryMoves).toHaveLength(1);
+    await user.click(dialog.getByRole('button', { name: 'Move with them' }));
+
+    await waitFor(() => expect(world.directoryMoves).toHaveLength(2));
+    expect(world.directoryMoves[1]).toEqual({
+      id: DIRECTORY_REPO,
+      projectId: PROJECT_WORK,
+      withUsers: true,
+    });
+  });
+
+  it('[web-118] a folder with a running task stays put and says when it can move', async () => {
+    world.directoryUse.set(DIRECTORY_REPO, 'running');
+    const { user } = render('/settings/machines/mac-mini');
+    await user.click(await screen.findByRole('combobox', { name: 'Project of /work/rumo: Home' }));
+    await user.click(await screen.findByRole('option', { name: 'Work' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A task in this folder is running. Move it when the task ends.',
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('the machine page feeds and schedules', () => {
+  it('[web-118] shows only this machine feeds, with no machine heading, and their request failure inline', async () => {
+    world.feedMachines.push({ name: 'laptop', text: feedsOf('linear-inbox'), requests: [] });
+    world.failing.add('feed-request');
+    const { user } = render('/settings/machines/mac-mini');
+
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+    expect(screen.queryByText('linear-inbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'mac-mini', level: 3 })).not.toBeInTheDocument();
+
+    await user.click(row.getByRole('button', { name: 'Run now' }));
+    expect(await row.findByRole('alert')).toHaveTextContent(
+      'Run now did not reach the server. Try again.',
+    );
+  });
+
+  it('[web-118] feeds sealed with another key say so', async () => {
+    world.feedMachines[0] = { name: 'mac-mini', text: 'not a document', requests: [] };
+    render('/settings/machines/mac-mini');
+
+    expect(
+      await screen.findByText(
+        'The feeds of mac-mini cannot be read here. They were sealed with another key.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-118] a pinned schedule opens its editor in place and links to the filtered Automation', async () => {
+    const { user } = render('/settings/machines/mac-mini');
+
+    const list = within(await screen.findByRole('list', { name: 'Schedules pinned here' }));
+    expect(await list.findByText('Home › /work/rumo')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Open in Automation, filtered by this machine' }),
+    ).toHaveAttribute('href', '/automation?machine=mac-mini');
+
+    await user.click(list.getByRole('button', { name: /Nightly audit/ }));
+    expect(await screen.findByRole('dialog', { name: 'Edit schedule' })).toBeInTheDocument();
+    expect(location).toBe('/settings/machines/mac-mini');
+  });
+});
+
+describe('the machine page actions', () => {
+  it('[web-118] revoking confirms, then leaves for the list', async () => {
+    const { user } = render('/settings/machines/laptop');
+    await user.click(await screen.findByRole('button', { name: 'Revoke machine' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Revoke laptop?' }));
+    expect(world.revoked).toEqual([]);
+    await user.click(dialog.getByRole('button', { name: 'Revoke machine' }));
+
+    await waitFor(() => expect(location).toBe('/settings/machines'));
+    expect(world.revoked).toEqual(['laptop']);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('[web-118] a revoke the server does not answer keeps the dialog open and offers Try again', async () => {
+    world.failing.add('revoke');
+    const { user } = render('/settings/machines/laptop');
+    await user.click(await screen.findByRole('button', { name: 'Revoke machine' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Revoke machine' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'laptop could not be revoked. The server did not answer.',
+    );
+    expect(dialog.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(location).toBe('/settings/machines/laptop');
+  });
+
+  it('[web-105] a grant the server refuses says it is still off and shows no toast', async () => {
+    world.failing.add('grant');
+    const { user } = render('/settings/machines/mac-mini');
+    await user.click(await screen.findByRole('switch', { name: 'mac-mini may act as me' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The grant could not be changed. It is still off.',
+    );
+    expect(screen.getByRole('switch', { name: 'mac-mini may act as me' })).not.toBeChecked();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+});
+
+describe('the machines list rows', () => {
+  it('[web-069] shows presence, the CLI word when it needs action and the counts that are not zero', async () => {
+    render('/settings/machines');
+
+    const miniText = within(await screen.findByRole('link', { name: /^mac-mini/ }));
+    expect(miniText.getByText('Online')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        miniText.getByText(
+          'CLI 0.4.2 · Last seen 1 min ago · 2 directories · 1 feed · 1 pinned schedule',
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(miniText.queryByText(/^CLI current/)).not.toBeInTheDocument();
+
+    const laptop = within(screen.getByRole('link', { name: /^laptop/ }));
+    expect(laptop.getByText('Offline')).toBeInTheDocument();
+    expect(laptop.getByText('CLI outdated')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(laptop.getByText('CLI 0.3.9 · Last seen 3 h ago · 1 directory')).toBeInTheDocument(),
+    );
+
+    const ciBox = within(screen.getByRole('link', { name: /^ci-box/ }));
+    expect(ciBox.getByText('Never seen')).toBeInTheDocument();
+    expect(ciBox.getByText('CLI unknown')).toBeInTheDocument();
+    await waitFor(() => expect(ciBox.getByText(/No directories$/)).toBeInTheDocument());
+  });
+});
+
+describe('the machine page for a machine never seen', () => {
+  it('[web-118] raises no offline alert and no CLI line and says what is missing beside the badges', async () => {
+    render('/settings/machines/ci-box');
+
+    expect(await screen.findByText('No CLI reported yet')).toBeInTheDocument();
+    expect(screen.queryByText(/has not checked in/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Its CLI/)).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'No feeds. A feed runs in one of the machine’s directories, so it needs one first.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/^\d+$/, { selector: '.rumo-settings-count-text' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('[web-118] an unknown name is titled Machines and carries no scope line', async () => {
+    render('/settings/machines/nowhere');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Machines' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Only this machine/)).not.toBeInTheDocument();
+  });
+
+  it('[web-118] a folder with no repository shows a dash', async () => {
+    render('/settings/machines/mac-mini');
+
+    const row = within((await screen.findByText('/work/dotfiles')).closest('tr') as HTMLElement);
+    expect(row.getByLabelText('No repository')).toBeInTheDocument();
+  });
+});
+
+describe('the machine page feeds', () => {
+  it('[web-118] a pending request names the action and when the machine applies it', async () => {
+    const { user } = render('/settings/machines/mac-mini');
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+
+    await user.click(row.getByRole('button', { name: 'Pause' }));
+    await waitFor(() => expect(world.feedRequests).toHaveLength(1));
+
+    expect(
+      await row.findByText('Pause sent. mac-mini applies it on its next check.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('the machine page on a phone', () => {
+  it('[web-118] shows both badges under the header, only the last seen and grant in Status, and feed actions in a menu', async () => {
+    media.phone = true;
+    const { user } = render('/settings/machines/mac-mini');
+
+    const status = within(await screen.findByRole('region', { name: 'Status' }));
+    expect(await status.findByText('1 min ago')).toBeInTheDocument();
+    expect(status.queryByText('CLI')).not.toBeInTheDocument();
+    expect(status.queryByText('Added')).not.toBeInTheDocument();
+    expect(screen.getByText('CLI current')).toBeInTheDocument();
+    expect(screen.getByText('Read-only here:', { exact: false })).toBeInTheDocument();
+
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+    expect(row.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+    await user.click(row.getByRole('button', { name: 'Actions of github-issues' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Pause' }));
+    await waitFor(() => expect(world.feedRequests).toHaveLength(1));
+  });
+
+  it('[web-069] Add machine and its token open as full-screen sheets with the field help', async () => {
+    media.phone = true;
+    await world.seedKeySetup();
+    const { user } = render('/settings/machines');
+    await user.click(await screen.findByRole('button', { name: 'Add machine' }));
+
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByText(NAME_HELP)).toBeInTheDocument();
+    expect(sheet.getByText(PASSPHRASE_HELP)).toBeInTheDocument();
+    await user.type(sheet.getByLabelText('Name'), 'build-1');
+    await user.type(sheet.getByLabelText('Passphrase'), PASSPHRASE);
+    await user.click(sheet.getByRole('button', { name: 'Add machine' }));
+
+    expect(await sheet.findByText('build-1 is added')).toBeInTheDocument();
+    expect(sheet.getByText('Copy both now.')).toBeInTheDocument();
+    expect(sheet.getByText('rumo init --url http://localhost')).toBeInTheDocument();
+    expect(sheet.getByText('Then, on build-1')).toBeInTheDocument();
+    for (const name of ['Copy token', 'Copy data key', 'Copy command', 'Copy both']) {
+      expect(sheet.getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(sheet.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(sheet.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  });
+});
+
+describe('the machine page with folders and no feeds', () => {
+  it('[web-118] says no feeds and how to add one on the machine', async () => {
+    render('/settings/machines/laptop');
+
+    expect(await screen.findByText('No feeds on this machine.')).toBeInTheDocument();
+    expect(screen.getByText('rumo feeds add laptop <file>')).toBeInTheDocument();
+  });
+});
+
+describe('the drilled header for a machine that does not exist', () => {
+  it('[web-118] reads Machines on a phone, not the unknown name', async () => {
+    media.phone = true;
+    render('/settings/machines/nowhere');
+
+    expect(await screen.findByText('No machine named nowhere.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'nowhere' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Machines').length).toBeGreaterThan(0);
+  });
+});

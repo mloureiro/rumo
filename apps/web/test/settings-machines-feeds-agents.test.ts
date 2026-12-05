@@ -3,8 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock } from './board-world.js';
-import { FEED_ID, PASSPHRASE, PagesWorld, REISSUED_TOKEN, TOKEN } from './pages-world.js';
-import { openTab, rowOf } from './page-helpers.js';
+import { PASSPHRASE, PagesWorld, REISSUED_TOKEN, TOKEN } from './pages-world.js';
+import { openMachine, openSettings, rowOf } from './page-helpers.js';
 import { renderApp } from './render.js';
 
 let world: PagesWorld;
@@ -30,20 +30,32 @@ afterEach(() => {
 });
 
 describe('Settings › Machines', () => {
-  it('[web-069] lists machines with their CLI status and usage and leaves revoked ones out', async () => {
+  it('[web-069] lists machines as links to their page, with a CLI word only when it is not current', async () => {
     const { user } = render();
-    await openTab(user, 'Machines');
+    await openSettings(user, 'Machines');
     const laptop = within(await rowOf('laptop'));
-    expect(laptop.getByText('CLI current')).toBeInTheDocument();
-    expect(laptop.getByText(/sessions: 7, tokens: 12,345/)).toBeInTheDocument();
+    expect(laptop.getByRole('link')).toHaveAttribute('href', '/settings/machines/laptop');
+    expect(laptop.queryByText(/^CLI current/)).not.toBeInTheDocument();
     expect(within(await rowOf('old-box')).getByText('CLI outdated')).toBeInTheDocument();
     expect(screen.queryByText('gone')).not.toBeInTheDocument();
+  });
+
+  it('[web-069] a row holds no action control and Add machine is outlined', async () => {
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    const row = await rowOf('laptop');
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(row).queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add machine' })).toHaveAttribute(
+      'data-variant',
+      'default',
+    );
   });
 
   it('[web-069] adds a machine and shows its token and data key once', async () => {
     const setup = await world.seedKeySetup();
     const { user } = render();
-    await openTab(user, 'Machines');
+    await openSettings(user, 'Machines');
     await user.click(await screen.findByRole('button', { name: 'Add machine' }));
     const dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByLabelText('Name'), 'build-1');
@@ -70,7 +82,7 @@ describe('Settings › Machines', () => {
   it('[web-069] a wrong passphrase issues nothing', async () => {
     await world.seedKeySetup();
     const { user } = render();
-    await openTab(user, 'Machines');
+    await openSettings(user, 'Machines');
     await user.click(await screen.findByRole('button', { name: 'Add machine' }));
     const dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByLabelText('Name'), 'build-1');
@@ -84,11 +96,11 @@ describe('Settings › Machines', () => {
   it('[web-069] re-issuing shows a new token for the same machine', async () => {
     await world.seedKeySetup();
     const { user } = render();
-    await openTab(user, 'Machines');
-    await user.click(within(await rowOf('laptop')).getByRole('button', { name: 'Reissue' }));
-    const dialog = within(await screen.findByRole('dialog'));
+    await openMachine(user, 'laptop');
+    await user.click(screen.getByRole('button', { name: 'Reissue token' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Reissue token for laptop?' }));
     await user.type(dialog.getByLabelText('Passphrase'), PASSPHRASE);
-    await user.click(dialog.getByRole('button', { name: 'Reissue' }));
+    await user.click(dialog.getByRole('button', { name: 'Reissue token' }));
 
     expect(await dialog.findByText(REISSUED_TOKEN)).toBeInTheDocument();
     expect(world.issued).toEqual(['laptop']);
@@ -96,11 +108,11 @@ describe('Settings › Machines', () => {
 
   it('[web-069] revoking asks first and then removes the machine', async () => {
     const { user } = render();
-    await openTab(user, 'Machines');
-    await user.click(within(await rowOf('old-box')).getByRole('button', { name: 'Revoke' }));
+    await openMachine(user, 'old-box');
+    await user.click(screen.getByRole('button', { name: 'Revoke machine' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(world.revoked).toEqual([]);
-    await user.click(dialog.getByRole('button', { name: 'Revoke' }));
+    await user.click(dialog.getByRole('button', { name: 'Revoke machine' }));
 
     await waitFor(() => expect(screen.queryByText('old-box')).not.toBeInTheDocument());
     expect(world.revoked).toEqual(['old-box']);
@@ -109,14 +121,15 @@ describe('Settings › Machines', () => {
   it('[web-105] shows each machine grant off by default and toggles it', async () => {
     world.grants.add('old-box');
     const { user } = render();
-    await openTab(user, 'Machines');
+    await openMachine(user, 'laptop');
     const laptop = await screen.findByRole('switch', { name: 'laptop may act as me' });
-    const oldBox = screen.getByRole('switch', { name: 'old-box may act as me' });
     expect(laptop).not.toBeChecked();
-    expect(oldBox).toBeChecked();
-
     await user.click(laptop);
     await waitFor(() => expect(world.grants.has('laptop')).toBe(true));
+
+    await openMachine(user, 'old-box');
+    const oldBox = await screen.findByRole('switch', { name: 'old-box may act as me' });
+    expect(oldBox).toBeChecked();
     await user.click(oldBox);
     await waitFor(() => expect(world.grants.has('old-box')).toBe(false));
   });
@@ -124,78 +137,22 @@ describe('Settings › Machines', () => {
   it('[web-105] offers no grant toggle when the server has no machine grants', async () => {
     world.features = [];
     const { user } = render();
-    await openTab(user, 'Machines');
-    await rowOf('laptop');
+    await openMachine(user, 'laptop');
+    await screen.findByRole('region', { name: 'Status' });
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 });
 
-describe('Settings › Feeds', () => {
-  const publish = (status: 'idle' | 'paused'): void => {
-    world.feedMachines = [
-      {
-        name: 'laptop',
-        requests: [],
-        text: JSON.stringify({
-          feeds: [
-            { id: FEED_ID, name: 'issues', status, paused: status === 'paused', every: 3600 },
-          ],
-        }),
-      },
-    ];
-  };
-
-  it('[web-070] shows each machine feeds with their status', async () => {
-    publish('idle');
+describe('Settings › Machines load failure', () => {
+  it('[web-119] a machine list that fails to load says so and loads again on retry', async () => {
+    world.failing.add('machines');
     const { user } = render();
-    await openTab(user, 'Feeds');
-    expect(await screen.findByRole('heading', { name: 'laptop' })).toBeInTheDocument();
-    const row = within(await rowOf('issues'));
-    expect(row.getByText('Never run')).toBeInTheDocument();
-    expect(row.getByRole('button', { name: 'Run now' })).toBeEnabled();
-    expect(row.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
-  });
+    await openSettings(user, 'Machines');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The machines could not be loaded.');
 
-  it('[web-070] Run now, Pause and Resume send their request for the feed', async () => {
-    publish('idle');
-    const { user } = render();
-    await openTab(user, 'Feeds');
-    const row = within(await rowOf('issues'));
-    await user.click(row.getByRole('button', { name: 'Run now' }));
-    await waitFor(() =>
-      expect(world.feedRequests).toContainEqual({ machine: 'laptop', action: 'run', id: FEED_ID }),
-    );
-    await user.click(row.getByRole('button', { name: 'Pause' }));
-    await waitFor(() =>
-      expect(world.feedRequests).toContainEqual({
-        machine: 'laptop',
-        action: 'pause',
-        id: FEED_ID,
-      }),
-    );
-  });
-
-  it('[web-070] a paused feed offers Resume', async () => {
-    publish('paused');
-    const { user } = render();
-    await openTab(user, 'Feeds');
-    const row = within(await rowOf('issues'));
-    expect(row.getByText('Paused')).toBeInTheDocument();
-    await user.click(row.getByRole('button', { name: 'Resume' }));
-    await waitFor(() =>
-      expect(world.feedRequests).toContainEqual({
-        machine: 'laptop',
-        action: 'resume',
-        id: FEED_ID,
-      }),
-    );
-  });
-
-  it('[web-070] says so when the server offers no feeds', async () => {
-    world.features = [];
-    const { user } = render();
-    await openTab(user, 'Feeds');
-    expect(await screen.findByText('This server does not offer feeds.')).toBeInTheDocument();
+    world.failing.delete('machines');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await rowOf('laptop')).toBeInTheDocument();
   });
 });
 
@@ -211,27 +168,43 @@ describe('Settings › Agents', () => {
       }),
     };
     const { user } = render();
-    await openTab(user, 'Agents');
+    await openSettings(user, 'Agents');
     const list = await screen.findByRole('list', { name: 'Shared agents' });
     await within(list).findByText('reviewer');
     expect(within(list).getByText('Reviews a change')).toBeInTheDocument();
-    expect(within(list).getByText('Model opus. Tools Read')).toBeInTheDocument();
+    const facts = within(within(list).getByText('reviewer').closest('li') as HTMLElement);
+    expect(facts.getByText('Model').nextElementSibling).toHaveTextContent('opus');
+    expect(facts.getByText('Tools').nextElementSibling).toHaveTextContent('Read');
     expect(within(list).getByText('planner')).toBeInTheDocument();
-    const panel = screen.getByRole('tabpanel');
+    const panel = screen.getByRole('main');
     expect(within(panel).queryByRole('button')).not.toBeInTheDocument();
     expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('[web-071] says so when nothing was pushed or the server has none', async () => {
     const { user } = render();
-    await openTab(user, 'Agents');
+    await openSettings(user, 'Agents');
     expect(await screen.findByText('No shared agents have been pushed yet.')).toBeInTheDocument();
+  });
+
+  it('[web-119] shared agents that cannot be read say so and load again on retry', async () => {
+    world.sharedAgents = { version: 2, text: JSON.stringify({ agents: [{ name: 'reviewer' }] }) };
+    world.failing.add('shared-agents');
+    const { user } = render();
+    await openSettings(user, 'Agents');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The shared agents could not be read.',
+    );
+
+    world.failing.delete('shared-agents');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('reviewer')).toBeInTheDocument();
   });
 
   it('[web-071] says so when the server stores no shared agents', async () => {
     world.features = [];
     const { user } = render();
-    await openTab(user, 'Agents');
+    await openSettings(user, 'Agents');
     expect(
       await screen.findByText('This server does not offer shared agents.'),
     ).toBeInTheDocument();

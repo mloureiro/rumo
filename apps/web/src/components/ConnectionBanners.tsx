@@ -9,7 +9,12 @@ export function ConnectionBanners(): ReactNode {
   const { servers, connectionOf } = useServers();
   const down = servers.filter((server) => DOWN_STATES.has(connectionOf(server.id).state));
   return down.map((server) => (
-    <Alert key={server.id} role="status" color="yellow" variant="light">
+    <Alert
+      key={server.id}
+      role="status"
+      variant="default"
+      style={{ '--alert-bg': 'var(--rumo-warning-subtle)', '--alert-bd': '1px solid transparent' }}
+    >
       {servers.length > 1 ? (
         <Text span fw={600}>
           {server.name}{' '}

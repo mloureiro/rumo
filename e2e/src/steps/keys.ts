@@ -119,9 +119,8 @@ export async function passphraseOpensSlots(user: BoardUser, passphrase: string):
 export async function openNotificationSettings(page: Page): Promise<void> {
   await page.getByRole('link', { name: SETTINGS_NAMES.settings }).click();
   await page
-    .getByRole('tab', { name: SETTINGS_NAMES.notificationsSection })
-    .or(page.getByRole('link', { name: SETTINGS_NAMES.notificationsSection }))
-    .first()
+    .getByRole('navigation', { name: 'Settings' })
+    .getByRole('link', { name: SETTINGS_NAMES.notificationsSection })
     .click();
 }
 
@@ -132,9 +131,8 @@ export async function changePassphraseInSettings(
 ): Promise<void> {
   await page.getByRole('link', { name: SETTINGS_NAMES.settings }).click();
   await page
-    .getByRole('tab', { name: SETTINGS_NAMES.encryption })
-    .or(page.getByRole('link', { name: SETTINGS_NAMES.encryption }))
-    .first()
+    .getByRole('navigation', { name: 'Settings' })
+    .getByRole('link', { name: SETTINGS_NAMES.encryption })
     .click();
   await page.getByLabel(SETTINGS_NAMES.current).fill(current);
   await page.getByLabel(SETTINGS_NAMES.next).fill(next);
@@ -190,7 +188,7 @@ export const JOURNEY_NAMES = {
   icon: /icon/i,
   create: /^(create|add)( task)?$/i,
   label: /labels?/i,
-  notifications: /notifications/i,
+  notifications: /notify me when a task needs me/i,
 } as const;
 
 export function journeyMarker(marker: string): JourneyMarker {
@@ -226,7 +224,7 @@ export async function runJourney(page: Page, journey: JourneyMarker): Promise<vo
   await expect(card.getByText(journey.label)).toBeVisible();
 
   await openNotificationSettings(page);
-  await page.getByRole('checkbox', { name: JOURNEY_NAMES.notifications }).check();
+  await page.getByRole('switch', { name: JOURNEY_NAMES.notifications }).check();
 
   await page.getByRole('link', { name: SETUP_NAMES.boardLink }).click();
   await cardOf(page, journey.title).getByRole('link', { name: journey.title }).click();

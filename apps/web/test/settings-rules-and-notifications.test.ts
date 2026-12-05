@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock } from './board-world.js';
-import { openTab } from './page-helpers.js';
+import { openSettings } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 
@@ -33,7 +33,7 @@ describe('Settings › Links', () => {
   it('[web-072] shows the stored rules and tries them on a sample text', async () => {
     await world.setDocument('links', linkDocument([TICKET]), 3);
     const { user } = render();
-    await openTab(user, 'Links');
+    await openSettings(user, 'Links');
     expect(await screen.findByLabelText('Pattern 1')).toHaveValue('TICKET-(\\d+)');
     expect(screen.getByLabelText('URL 1')).toHaveValue('https://tracker.test/$1');
 
@@ -47,7 +47,7 @@ describe('Settings › Links', () => {
   it('[web-072] saves an added rule against the version it was loaded at', async () => {
     await world.setDocument('links', linkDocument([TICKET]), 3);
     const { user } = render();
-    await openTab(user, 'Links');
+    await openSettings(user, 'Links');
     await screen.findByLabelText('Pattern 1');
     await user.click(screen.getByRole('button', { name: 'Add rule' }));
     await user.click(await screen.findByLabelText('Pattern 2'));
@@ -67,11 +67,12 @@ describe('Settings › Links', () => {
     expect(world.documents.links?.version).toBe(4);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save rules' })).toBeDisabled());
     expect(screen.getByLabelText('Pattern 2')).toHaveValue('BUG-(\\d+)');
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved. Version 4 applies');
   });
 
   it('[web-072] refuses a pattern that is not a regular expression and a URL that is not http', async () => {
     const { user } = render();
-    await openTab(user, 'Links');
+    await openSettings(user, 'Links');
     await user.click(await screen.findByRole('button', { name: 'Add rule' }));
     await user.click(await screen.findByLabelText('Pattern 1'));
     await user.paste('([');
@@ -96,7 +97,7 @@ describe('Settings › Links', () => {
   it('[web-072] detects that the rules changed elsewhere and keeps the edit until discarded', async () => {
     await world.setDocument('links', linkDocument([TICKET]), 3);
     const { user } = render();
-    await openTab(user, 'Links');
+    await openSettings(user, 'Links');
     await screen.findByLabelText('Pattern 1');
     world.documents.links = { text: linkDocument([]), version: 4 };
     await user.click(screen.getByRole('button', { name: 'Add rule' }));
@@ -111,21 +112,98 @@ describe('Settings › Links', () => {
     expect(screen.getByLabelText('Pattern 2')).toHaveValue('X-(\\d+)');
 
     await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    const confirmation = within(
+      await screen.findByRole('dialog', { name: 'Discard your changes?' }),
+    );
+    await user.click(confirmation.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByLabelText('Pattern 2')).toHaveValue('X-(\\d+)');
+
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Discard your changes?' })).getByRole(
+        'button',
+        { name: 'Discard changes' },
+      ),
+    );
     await waitFor(() => expect(screen.queryByLabelText('Pattern 1')).not.toBeInTheDocument());
     expect(screen.getByText('There are no link rules.')).toBeInTheDocument();
   });
 
-  it('[web-064] keeps unsaved rules when the tab is left and drops them after saving', async () => {
+  it('[web-119] a failed save says the rules could not be saved, not the server words', async () => {
+    await world.setDocument('links', linkDocument([TICKET]), 3);
+    world.failing.add('document-write');
     const { user } = render();
-    await openTab(user, 'Links');
+    await openSettings(user, 'Links');
+    await screen.findByLabelText('Pattern 1');
+    expect(screen.queryByText(/Version 3, all changes saved/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add rule' }));
+    await user.click(await screen.findByLabelText('Pattern 2'));
+    await user.paste('X-(\\d+)');
+    await user.click(screen.getByLabelText('URL 2'));
+    await user.paste('https://x.test/$1');
+    await user.click(screen.getByRole('button', { name: 'Save rules' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^The link rules could not be saved\.$/,
+    );
+  });
+
+  it('[web-072] shows no save line until a version is stored or an edit is made', async () => {
+    const { user } = render();
+    await openSettings(user, 'Links');
+    await screen.findByText('There are no link rules.');
+    expect(screen.queryByText(/all changes saved/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add rule' }));
+    expect(await screen.findByText(/Fix 1 rule to save/)).toBeInTheDocument();
+  });
+
+  it('[web-119] a stored document that is not JSON shows the load failure instead of crashing', async () => {
+    await world.setDocument('links', 'not json at all', 3);
+    const { user } = render();
+    await openSettings(user, 'Links');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The link rules could not be loaded.',
+    );
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+
+    await world.setDocument('links', linkDocument([TICKET]), 4);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('Pattern 1')).toHaveValue('TICKET-(\\d+)');
+  });
+
+  const editRule = async (user: ReturnType<typeof render>['user']) => {
+    await openSettings(user, 'Links');
     await user.click(await screen.findByRole('button', { name: 'Add rule' }));
     await user.click(await screen.findByLabelText('Pattern 1'));
     await user.paste('Z-(\\d+)');
     await user.click(screen.getByLabelText('URL 1'));
     await user.paste('https://z.test/$1');
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Settings' })).getByRole('link', {
+        name: 'Titles',
+      }),
+    );
+    const guard = await screen.findByRole('dialog', { name: 'Discard changes?' });
+    expect(within(guard).getByText('Your edits to Links are not saved.')).toBeInTheDocument();
+    return guard;
+  };
 
-    await openTab(user, 'Titles');
-    await openTab(user, 'Links');
+  it('[web-064] discarding at the leave prompt drops the edits and their draft', async () => {
+    const { user } = render();
+    const guard = await editRule(user);
+
+    await user.click(within(guard).getByRole('button', { name: 'Discard changes' }));
+    await openSettings(user, 'Titles');
+    await openSettings(user, 'Links');
+
+    expect(await screen.findByText('There are no link rules.')).toBeInTheDocument();
+    expect(Object.keys(localStorage).filter((key) => key.includes(':draft:'))).toEqual([]);
+  });
+
+  it('[web-064] cancelling the leave prompt keeps the edits, and saving drops the draft', async () => {
+    const { user } = render();
+    const guard = await editRule(user);
+
+    await user.click(within(guard).getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByLabelText('Pattern 1')).toHaveValue('Z-(\\d+)');
     expect(Object.keys(localStorage).some((key) => key.includes(':draft:'))).toBe(true);
 
@@ -139,7 +217,7 @@ describe('Settings › Links', () => {
   it('[web-072] says so when the server stores no link rules', async () => {
     world.features = [];
     const { user } = render();
-    await openTab(user, 'Links');
+    await openSettings(user, 'Links');
     expect(await screen.findByText('This server does not offer link rules.')).toBeInTheDocument();
   });
 });
@@ -150,7 +228,7 @@ describe('Settings › Titles', () => {
   it('[web-072] tries the rules on a title and shows what would be set', async () => {
     await world.setDocument('titles', JSON.stringify({ version: 1, rules: [RULE] }), 2);
     const { user } = render();
-    await openTab(user, 'Titles');
+    await openSettings(user, 'Titles');
     expect(await screen.findByLabelText('Pattern 1')).toHaveValue('^bug: (.+)$');
     expect(screen.getByLabelText('Labels 1')).toHaveValue('bug');
     expect(screen.getByLabelText('Ignore case 1')).toBeChecked();
@@ -168,7 +246,7 @@ describe('Settings › Titles', () => {
   it('[web-072] saves an edited rule and refuses a rule that sets nothing', async () => {
     await world.setDocument('titles', JSON.stringify({ version: 1, rules: [RULE] }), 2);
     const { user } = render();
-    await openTab(user, 'Titles');
+    await openSettings(user, 'Titles');
     await screen.findByLabelText('Pattern 1');
     await user.clear(screen.getByLabelText('Labels 1'));
     await user.paste('bug, urgent');
@@ -215,8 +293,8 @@ describe('Settings › Notifications', () => {
     await world.setDocument('settings', JSON.stringify({ icons: { recent: ['🚀'] } }), 5);
     const { requestPermission } = grant('default');
     const { user } = render();
-    await openTab(user, 'Notifications');
-    const box = await screen.findByRole('checkbox', { name: 'Notifications' });
+    await openSettings(user, 'Notifications');
+    const box = await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
     await waitFor(() => expect(box).toBeEnabled());
     expect(box).not.toBeChecked();
 
@@ -227,7 +305,9 @@ describe('Settings › Notifications', () => {
     expect(requestPermission).toHaveBeenCalledTimes(1);
     expect(world.settingsValue().icons).toEqual({ recent: ['🚀'] });
     expect(world.documents.settings?.version).toBe(6);
-    expect(await screen.findByRole('checkbox', { name: 'Notifications' })).toBeChecked();
+    expect(
+      await screen.findByRole('switch', { name: 'Notify me when a task needs me' }),
+    ).toBeChecked();
     expect(Object.keys(localStorage).some((key) => /notif/i.test(key))).toBe(false);
   });
 
@@ -244,8 +324,8 @@ describe('Settings › Notifications', () => {
       },
     });
     const { user } = render();
-    await openTab(user, 'Notifications');
-    await screen.findByRole('checkbox', { name: 'Notifications' });
+    await openSettings(user, 'Notifications');
+    await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
     await waitFor(() => expect(screen.queryByText(/blocks notifications/)).toBeNull());
   });
 
@@ -253,8 +333,8 @@ describe('Settings › Notifications', () => {
     await world.setDocument('settings', JSON.stringify({ notifications: { desktop: true } }), 2);
     grant('granted');
     const { user } = render();
-    await openTab(user, 'Notifications');
-    const box = await screen.findByRole('checkbox', { name: 'Notifications' });
+    await openSettings(user, 'Notifications');
+    const box = await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
     await waitFor(() => expect(box).toBeChecked());
 
     await user.click(box);
@@ -268,8 +348,8 @@ describe('Settings › Notifications', () => {
     grant('granted');
     world.conflictOnce = 'settings';
     const { user } = render();
-    await openTab(user, 'Notifications');
-    const box = await screen.findByRole('checkbox', { name: 'Notifications' });
+    await openSettings(user, 'Notifications');
+    const box = await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
     await waitFor(() => expect(box).toBeEnabled());
     await user.click(box);
     await waitFor(() =>

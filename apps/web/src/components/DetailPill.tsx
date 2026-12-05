@@ -1,9 +1,10 @@
 import { Combobox, useCombobox } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
 
-import { CaretDown, Check, CircleNotch } from '../../components/icons.js';
-import { usePhone } from '../../components/layout-tier.js';
-import { optionLabel, type PillOption } from './details-model.js';
+import './confirm-and-pills.css';
+import { CaretDown, Check, CircleNotch } from './icons.js';
+import { usePhone } from './layout-tier.js';
+import { optionLabel, type PillOption } from './pill-option.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -38,7 +39,7 @@ export function DetailPill(props: {
       <Combobox.Target withAriaAttributes={false}>
         <button
           type="button"
-          className="rumo-task-pill"
+          className="rumo-detail-pill"
           role="combobox"
           aria-label={`${label}: ${shown}`}
           aria-haspopup="listbox"
@@ -53,17 +54,17 @@ export function DetailPill(props: {
           }}
         >
           {icon?.(value)}
-          <span className="rumo-task-pill-text">{shown}</span>
-          <span className="rumo-task-pill-end" data-saving={saving ? '' : undefined}>
+          <span className="rumo-detail-pill-text">{shown}</span>
+          <span className="rumo-detail-pill-end" data-saving={saving ? '' : undefined}>
             <CaretDown
-              className="rumo-task-caret"
+              className="rumo-detail-pill-caret"
               size="var(--rumo-icon-sm)"
               weight="bold"
               aria-hidden="true"
             />
             {saving ? (
               <CircleNotch
-                className="rumo-task-spinner"
+                className="rumo-detail-pill-spinner"
                 size="var(--rumo-icon-sm)"
                 weight="bold"
                 aria-hidden="true"
@@ -72,7 +73,7 @@ export function DetailPill(props: {
           </span>
         </button>
       </Combobox.Target>
-      <Combobox.Dropdown className="rumo-task-menu">
+      <Combobox.Dropdown className="rumo-detail-pill-menu">
         <Combobox.Options id={listId} aria-label={label}>
           {options.map((option) => (
             <Combobox.Option
@@ -80,10 +81,10 @@ export function DetailPill(props: {
               value={option.value}
               active={option.value === value}
               aria-selected={option.value === value}
-              className="rumo-task-option"
+              className="rumo-detail-pill-option"
             >
               {icon?.(option.value)}
-              <span className="rumo-task-option-text">{option.label}</span>
+              <span className="rumo-detail-pill-option-text">{option.label}</span>
               {option.value === value ? (
                 <Check size={ICON} weight="bold" aria-hidden="true" />
               ) : null}

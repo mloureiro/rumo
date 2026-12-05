@@ -14,3 +14,21 @@
 :root[data-mantine-color-scheme] .mantine-Checkbox-input:not(:checked, :indeterminate) {
   border-color: var(--rumo-border-strong);
 }
+
+.mantine-Switch-track {
+  box-shadow: inset 0 0 0 1px var(--rumo-border-strong);
+}
+
+.mantine-Switch-input:checked + .mantine-Switch-track {
+  box-shadow: none;
+}
+
+.mantine-Button-root:is(:disabled, [data-disabled]):not([data-variant='filled']) {
+  border: var(--button-bd);
+  background: var(--button-bg);
+  color: var(--rumo-text-muted);
+}
+
+.mantine-Button-root[data-variant='default']:is(:disabled, [data-disabled]) {
+  border-color: var(--rumo-border-subtle);
+}

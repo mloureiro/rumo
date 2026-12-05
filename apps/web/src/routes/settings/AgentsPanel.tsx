@@ -1,12 +1,13 @@
 import { sharedClientAgentsRoute } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
-import { Paper, Stack, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
+import { Robot } from '../../components/icons.js';
 import { usePage } from '../../pages/index.js';
 import { notOffered } from '../../servers/index.js';
 import { parseSharedAgents, type SharedAgent } from './agents-model.js';
+import { LoadFailed, SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
 
 export const NO_SHARED_AGENTS = 'No shared agents have been pushed yet.';
 export const AGENTS_UNAVAILABLE = notOffered('shared-agents');
@@ -33,27 +34,62 @@ export function AgentsPanel(): ReactNode {
       }
     },
   });
-  if (page !== null && !offered) return <Text c="dimmed">{AGENTS_UNAVAILABLE}</Text>;
+  if (page !== null && !offered) return <Unavailable>{AGENTS_UNAVAILABLE}</Unavailable>;
   if (agents.isError || agents.data === 'unreadable') {
-    return <Text c="dimmed">The shared agents could not be read.</Text>;
+    return (
+      <div className="rumo-settings-block">
+        <LoadFailed onRetry={() => void agents.refetch()}>
+          The shared agents could not be read.{' '}
+          <span className="rumo-settings-aside">
+            They were sealed with another key, or the request failed. Push them again from a
+            machine, or try again.
+          </span>
+        </LoadFailed>
+      </div>
+    );
   }
   return (
-    <Stack gap="xs" maw={720}>
-      <Text>Agents pushed from a machine. They are read only here.</Text>
-      {agents.data?.length === 0 ? <Text c="dimmed">{NO_SHARED_AGENTS}</Text> : null}
-      <Stack component="ul" gap="xs" p={0} m={0} aria-label="Shared agents">
-        {(agents.data ?? []).map((agent) => (
-          <Paper component="li" key={agent.name} withBorder p="sm" style={{ listStyle: 'none' }}>
-            <Text fw={500}>{agent.name}</Text>
-            {agent.description === null ? null : <Text size="sm">{agent.description}</Text>}
-            {agent.details.length === 0 ? null : (
-              <Text size="sm" c="dimmed">
-                {agent.details.join('. ')}
-              </Text>
-            )}
-          </Paper>
-        ))}
-      </Stack>
-    </Stack>
+    <div className="rumo-settings-block">
+      <p className="rumo-settings-note">
+        Change one with <code>rumo agents push &lt;name&gt;</code> on any machine; remove one with{' '}
+        <code>rumo agents rm --board &lt;name&gt;</code>. One push replaces the set for every
+        machine.
+      </p>
+      {agents.data === undefined ? (
+        <div className="rumo-settings-skeleton" aria-hidden="true" />
+      ) : null}
+      {agents.data?.length === 0 ? (
+        <div className="rumo-settings-empty">
+          <p>
+            <strong>{NO_SHARED_AGENTS}</strong>
+          </p>
+          <p className="rumo-settings-note">
+            Push one from a machine and every machine can run it:{' '}
+            <code>rumo agents push &lt;name&gt;</code>
+          </p>
+        </div>
+      ) : null}
+      {agents.data === undefined || agents.data.length === 0 ? null : (
+        <SettingsRows label="Shared agents">
+          {agents.data.map((agent) => (
+            <SettingsRow key={agent.name} label={agent.name} lead={Robot} title={agent.name}>
+              <p className="rumo-agent-description">
+                {agent.description ?? <span className="rumo-settings-muted">No description.</span>}
+              </p>
+              {agent.facts.length === 0 ? null : (
+                <dl className="rumo-settings-fact-grid">
+                  {agent.facts.map((fact) => (
+                    <Fragment key={fact.label}>
+                      <dt>{fact.label}</dt>
+                      <dd>{fact.label === 'Model' ? <code>{fact.value}</code> : fact.value}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              )}
+            </SettingsRow>
+          ))}
+        </SettingsRows>
+      )}
+    </div>
   );
 }

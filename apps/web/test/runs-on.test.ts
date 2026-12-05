@@ -64,7 +64,6 @@ const mount = (
   initial: RunsOnValue = null,
   projectLabel = 'Work',
   keepUnlisted?: { readonly path: string | null },
-  resetUnlisted = true,
 ) => {
   const Host = (): ReactNode => {
     const [value, setValue] = useState<RunsOnValue>(initial);
@@ -76,7 +75,6 @@ const mount = (
         projectId: PROJECT_WORK,
         projectLabel,
         ...(keepUnlisted === undefined ? {} : { keepUnlisted }),
-        resetUnlisted,
         onChange: (next: RunsOnValue) => {
           changes.push(next);
           setValue(next);
@@ -280,7 +278,7 @@ describe('Runs on', () => {
     expect(note).toHaveTextContent('so it cannot be pinned to one.');
     expect(
       within(note).getByRole('link', { name: 'Add a directory in Settings › Machines' }),
-    ).toHaveAttribute('href', '/settings');
+    ).toHaveAttribute('href', '/settings/machines');
   });
 
   it('[web-111] one machine failing to list its directories keeps its group and the others working', async () => {
@@ -331,18 +329,12 @@ describe('Runs on', () => {
   it('[web-111] with keepUnlisted and no known path the pill says the directory is outside the project', async () => {
     mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', { path: null });
 
-    await screen.findByRole('combobox', {
+    const trigger = await screen.findByRole('combobox', {
       name: 'Runs on: mac-mini a directory outside Work',
     });
     expect(changes).toEqual([]);
-  });
-
-  it('[web-111] keeps a place that is no longer listed when the opener turns the reset off', async () => {
-    mount({ machine: 'mac-mini', directoryId: LAPTOP_CODE }, 'Work', undefined, false);
-
-    await screen.findByRole('combobox', { name: 'Runs on: Any machine' });
-    await waitFor(() => expect(world.directoryQueries.length).toBeGreaterThan(1));
-    expect(changes).toEqual([]);
+    expect(within(trigger).getByText('a directory outside Work')).toHaveAttribute('data-prose');
+    expect(within(trigger).getByText('mac-mini')).not.toHaveAttribute('data-prose');
   });
 
   it('[web-111] a stored place that is listed stays', async () => {
@@ -357,7 +349,7 @@ describe('Runs on', () => {
     mount();
 
     await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull());
-    expect(world.machineQueries).toHaveLength(0);
+    expect(world.directoryQueries).toHaveLength(0);
     expect(screen.queryByText(/first free machine/)).toBeNull();
   });
 

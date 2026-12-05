@@ -47,7 +47,6 @@ export interface FeedRunView {
 export interface Feed {
   readonly id: string;
   readonly name: string;
-  readonly status: string;
   readonly paused: boolean;
   readonly integration: string | null;
   readonly action: string | null;
@@ -121,7 +120,6 @@ const parseFeed = (entry: unknown): Feed | null => {
     id,
     name,
     paused: isPaused,
-    status: typeof status === 'string' ? status : isPaused ? 'paused' : 'idle',
     integration: text(integration),
     action: text(action),
     everyMs: typeof everyMs === 'number' && everyMs > 0 ? everyMs : null,

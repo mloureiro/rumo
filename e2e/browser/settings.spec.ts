@@ -21,6 +21,7 @@ import {
   SETTINGS_PAGES,
   loseFocus,
   notificationCount,
+  openMachine,
   openSettings,
   readSettings,
   settingValue,
@@ -87,8 +88,32 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       .or(page.getByRole('row').filter({ hasText: name }))
       .first();
 
+  test('[web-117] /settings lands on Machines and older ?tab= and feeds links reach their pages', async ({
+    browser,
+  }) => {
+    const { user, key } = await prepare();
+    const { page } = await openSignedIn(browser, harness.board, user, key);
+    const follow = (path: string) =>
+      page.evaluate((target) => {
+        window.history.pushState(null, '', target);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }, path);
+
+    await follow('/settings');
+    await expect(page).toHaveURL(/\/settings\/machines$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Machines' })).toBeVisible();
+
+    await follow('/settings?tab=devices');
+    await expect(page).toHaveURL(/\/settings\/devices$/);
+
+    await follow('/settings/feeds');
+    await expect(page).toHaveURL(/\/automation$/);
+  });
+
   test.describe('Machines', () => {
-    test('[web-069] lists machines with their CLI status and usage', async ({ browser }) => {
+    test('[web-069] lists machines as links to a page with their CLI status and usage', async ({
+      browser,
+    }) => {
       const { user, key } = await prepare();
       const name = unique('listed');
       const machine = await enrolledMachine(harness.board, user, { key, name });
@@ -103,10 +128,12 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
 
       const { page } = await openSignedIn(browser, harness.board, user, key);
       await openSettings(page, SETTINGS_PAGES.machines);
-      const row = rowOf(page, name);
-      await expect(row).toBeVisible();
-      await expect(row).toContainText(/current/i);
-      await expect(row).toContainText(/12,?345/);
+      await expect(rowOf(page, name)).toBeVisible();
+
+      await openMachine(page, name);
+      const status = page.getByRole('region', { name: 'Status' });
+      await expect(status).toContainText(/cli current/i);
+      await expect(status).toContainText(/12,?345/);
     });
 
     test('[web-069] adds a machine and shows its token and data key once', async ({ browser }) => {
@@ -147,12 +174,10 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       expect(before.code, before.stderr).toBe(0);
 
       const { page } = await openSignedIn(browser, harness.board, user, key);
-      await openSettings(page, SETTINGS_PAGES.machines);
-      await rowOf(page, name)
-        .getByRole('button', { name: /^re-?issue/i })
-        .click();
+      await openMachine(page, name);
+      await page.getByRole('button', { name: /^re-?issue token$/i }).click();
       const dialog = page.getByRole('dialog');
-      await dialog.getByRole('button', { name: /^(re-?issue|confirm)$/i }).click();
+      await dialog.getByRole('button', { name: /^re-?issue token$/i }).click();
       await expect(dialog).toContainText(TOKEN_TEXT);
       const fresh = TOKEN_TEXT.exec(await dialog.innerText())?.[0] ?? '';
       expect(fresh).not.toBe(machine.token);
@@ -171,16 +196,14 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       const machine = await enrolledMachine(harness.board, user, { key, name, init: false });
 
       const { page } = await openSignedIn(browser, harness.board, user, key);
-      await openSettings(page, SETTINGS_PAGES.machines);
-      await expect(rowOf(page, name)).toBeVisible();
-      await rowOf(page, name)
-        .getByRole('button', { name: /^revoke$/i })
-        .click();
+      await openMachine(page, name);
+      await page.getByRole('button', { name: /^revoke machine$/i }).click();
       await page
         .getByRole('dialog')
-        .getByRole('button', { name: /^(revoke|confirm)$/i })
+        .getByRole('button', { name: /^revoke machine$/i })
         .click();
 
+      await expect(page).toHaveURL(/\/settings\/machines$/);
       await expect(rowOf(page, name)).toHaveCount(0);
       const stored = (await machineList(user)).find((entry) => entry.name === name);
       expect(stored === undefined || stored.revokedAt !== null).toBe(true);
@@ -247,13 +270,12 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       await target.machine.ok('machine.ack-feed-requests', { requests: pending });
     };
 
-    test("[web-070] shows each machine's feeds with their status", async ({ browser }) => {
+    test("[web-070] shows a machine's feeds on its page with their status", async ({ browser }) => {
       const { user, key } = await prepare();
       const target = await publish('idle');
       const { page } = await openSignedIn(browser, harness.board, user, key);
-      await openSettings(page, SETTINGS_PAGES.feeds);
+      await openMachine(page, target.name);
 
-      await expect(page.getByText(target.name)).toBeVisible();
       const row = rowOf(page, feedName);
       await expect(row).toBeVisible();
       await expect(row).toContainText(/never run/i);
@@ -261,7 +283,6 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
 
       await publish('paused');
       await page.reload();
-      await openSettings(page, SETTINGS_PAGES.feeds);
       await expect(rowOf(page, feedName)).toContainText(/paused/i);
     });
 
@@ -272,7 +293,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       const target = await publish('idle');
       await acknowledge(target);
       const { page } = await openSignedIn(browser, harness.board, user, key);
-      await openSettings(page, SETTINGS_PAGES.feeds);
+      await openMachine(page, target.name);
       const row = rowOf(page, feedName);
 
       await row.getByRole('button', { name: /^run now$/i }).click();
@@ -285,7 +306,6 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       await publish('paused');
 
       await page.reload();
-      await openSettings(page, SETTINGS_PAGES.feeds);
       await rowOf(page, feedName)
         .getByRole('button', { name: /^resume$/i })
         .click();
@@ -294,7 +314,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
   });
 
   test.describe('Notifications', () => {
-    const toggle = (page: Page) => page.getByRole('checkbox', { name: NAMES.notifications });
+    const toggle = (page: Page) => page.getByRole('switch', { name: NAMES.notifications });
 
     const enable = async (browser: Parameters<typeof signedInPage>[0]): Promise<void> => {
       const { user, key } = await prepare();
@@ -447,7 +467,7 @@ test.describe('[web-075] Settings › Account', () => {
     await page.getByRole('button', { name: /^add passkey$/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/name/i).fill(name);
-    await dialog.getByRole('button', { name: /^(save|register|add)$/i }).click();
+    await dialog.getByRole('button', { name: /^(save|register|add)( passkey)?$/i }).click();
 
     await expect
       .poll(async () => (await user.ok('client.passkeys.list', {})).passkeys.map((p) => p.name))
@@ -459,7 +479,7 @@ test.describe('[web-075] Settings › Account', () => {
     await row.getByRole('button', { name: /^(remove|delete)$/i }).click();
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: /^(remove|delete|confirm)$/i })
+      .getByRole('button', { name: /^(remove|delete|confirm)( passkey)?$/i })
       .click();
     await expect
       .poll(async () => (await user.ok('client.passkeys.list', {})).passkeys.map((p) => p.name))

@@ -263,6 +263,23 @@ describe('Automation schedules', () => {
     expect(await audit.findByText('~/workspace/rumo')).toBeInTheDocument();
   });
 
+  it('[web-067] a schedule pinned to a directory no machine lists still shows its machine when edited', async () => {
+    await world.seedSchedule({
+      id: '66666666-6666-4666-8666-666666666665',
+      title: 'Orphaned sync',
+      machine: 'laptop',
+      directoryId: GONE,
+    });
+    const { user } = render('/automation');
+
+    const row = within((await screen.findByText('Orphaned sync')).closest('li') as HTMLElement);
+    await user.click(row.getByRole('button', { name: 'Edit' }));
+
+    expect(
+      await screen.findByRole('combobox', { name: /^Runs on: laptop a directory outside/ }),
+    ).toBeInTheDocument();
+  });
+
   it('[web-067] New schedule opens New task with Repeating chosen', async () => {
     const { user } = render('/automation');
 
@@ -335,6 +352,19 @@ describe('Automation feeds', () => {
     expect(row.getByRole('button', { name: 'Run now' })).toHaveFocus();
     await user.click(row.getByRole('button', { name: 'Run now' }));
     expect(world.feedRequests).toHaveLength(1);
+  });
+
+  it('[web-116] a feed request that does not reach the server says so on its row and raises no toast', async () => {
+    world.failing.add('feed-request');
+    const { user } = render('/automation');
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+
+    await user.click(row.getByRole('button', { name: 'Pause' }));
+
+    expect(await row.findByRole('alert')).toHaveTextContent(
+      'Pause did not reach the server. Try again.',
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
   it('[web-116] a failed run shows its error and the row says when it failed', async () => {

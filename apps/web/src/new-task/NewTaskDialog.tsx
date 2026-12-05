@@ -13,7 +13,7 @@ import {
 import { ArrowDown, ArrowUp, Equals, Flame, Plus } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
 import { dialogPortal } from '../components/PageStart.js';
-import { isApplePlatform } from '../components/platform.js';
+import { isSubmitKey, submitKeys } from '../components/platform.js';
 import { RunsOn, type RunsOnValue } from '../components/runs-on/index.js';
 import { useRunsOnData } from '../components/runs-on/runs-on-data.js';
 import { directoryOf } from '../components/runs-on/runs-on-model.js';
@@ -86,11 +86,11 @@ const sentProject = (projects: readonly ProjectOption[], projectId: string): str
   projects.find((project) => project.isDefault)?.id === projectId ? '' : projectId;
 
 function CreateHint(): ReactNode {
-  const apple = isApplePlatform();
+  const [modifier, enter] = submitKeys();
   return (
     <span className="rumo-new-task-hint">
-      <kbd>{apple ? '⌘' : 'Ctrl'}</kbd>
-      <kbd>{apple ? '⏎' : 'Enter'}</kbd>
+      <kbd>{modifier}</kbd>
+      <kbd>{enter}</kbd>
       creates. {DRAFT_NOTE}
     </span>
   );
@@ -177,8 +177,7 @@ function Fields(props: {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>): void => {
-    const modified = isApplePlatform() ? event.metaKey : event.ctrlKey;
-    if (event.key !== 'Enter' || !modified || event.defaultPrevented) return;
+    if (!isSubmitKey(event) || event.defaultPrevented) return;
     event.preventDefault();
     void submit();
   };

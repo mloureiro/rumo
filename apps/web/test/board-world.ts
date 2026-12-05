@@ -94,6 +94,7 @@ export interface WorldMachine {
   revokedAt?: string | null;
   lastSeenAt?: string | null;
   checksIn?: boolean;
+  clientVersion?: string;
 }
 
 export class BoardWorld extends FakeBoard {
@@ -234,7 +235,7 @@ export class BoardWorld extends FakeBoard {
           lastSeenAt:
             machine.checksIn === true ? new Date().toISOString() : (machine.lastSeenAt ?? null),
           revokedAt: machine.revokedAt ?? null,
-          clientVersion: null,
+          clientVersion: machine.clientVersion ?? null,
           clientStatus: machine.clientStatus,
           usage: machine.usage ?? null,
           usageUpdatedAt: null,

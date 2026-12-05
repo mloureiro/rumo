@@ -217,7 +217,7 @@ describe('schedule form, Runs on', () => {
     world.schedules[0]!.directoryId = '88888888-8888-4888-8888-888888888888';
     const { user } = render('/automation');
     const form = await openForm(user);
-    await form.findByRole('combobox', { name: 'Runs on: Any machine' });
+    await form.findByRole('combobox', { name: /^Runs on: retired a directory outside/ });
 
     await user.click(form.getByRole('button', { name: 'Save schedule' }));
 

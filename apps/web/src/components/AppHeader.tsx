@@ -1,13 +1,15 @@
 import { ActionIcon, Group } from '@mantine/core';
 import { Fragment, type ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router';
+import { Link, NavLink, useLocation } from 'react-router';
 
 import { ProjectMenu } from '../projects/index.js';
 import { ServerFilterSelect } from '../servers-dialog/index.js';
 import { AccountMenu } from './AccountMenu.js';
 import './app-header.css';
-import { GearSix } from './icons.js';
+import { useDrilledHeader, type DrilledHeader } from './drilled-header.js';
+import { CaretLeft, GearSix } from './icons.js';
 import { useCompactShell } from './layout-tier.js';
+import { useGuardedClick } from './leave-guard.js';
 import { NavCount } from './NavCount.js';
 import { useNavCounts } from './nav-counts.js';
 import { NAV_ITEMS, SETTINGS_PATH } from './nav-items.js';
@@ -17,12 +19,18 @@ import { useShellState } from './shell-state.js';
 
 function NavLinks(): ReactNode {
   const counts = useNavCounts();
+  const guarded = useGuardedClick();
   return NAV_ITEMS.map((item) => {
     const Glyph = item.icon;
     return (
       <Fragment key={item.to}>
         {item.setApart === true ? <span className="rumo-nav-separator" aria-hidden="true" /> : null}
-        <NavLink className="rumo-nav-link" to={item.to} end={item.to === '/'}>
+        <NavLink
+          className="rumo-nav-link"
+          to={item.to}
+          end={item.to === '/'}
+          onClick={guarded(item.to)}
+        >
           {({ isActive }) => (
             <>
               <Glyph
@@ -47,10 +55,12 @@ function NavLinks(): ReactNode {
 
 function SettingsGear(): ReactNode {
   const current = useLocation().pathname.startsWith(SETTINGS_PATH);
+  const guarded = useGuardedClick();
   return (
     <ActionIcon
       component={NavLink}
       to={SETTINGS_PATH}
+      onClick={guarded(SETTINGS_PATH)}
       variant="subtle"
       color="var(--rumo-text)"
       size="lg"
@@ -62,8 +72,23 @@ function SettingsGear(): ReactNode {
   );
 }
 
+function DrilledTitle(props: { readonly header: DrilledHeader }): ReactNode {
+  const { back, title } = props.header;
+  const guarded = useGuardedClick();
+  return (
+    <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+      <Link className="rumo-drilled-back" to={back.to} onClick={guarded(back.to)}>
+        <CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+        {back.label}
+      </Link>
+      <h1 className="rumo-drilled-title">{title}</h1>
+    </Group>
+  );
+}
+
 export function AppHeader(): ReactNode {
   const compact = useCompactShell();
+  const drilled = useDrilledHeader();
   const { reduced } = useShellState();
   if (reduced) {
     return (
@@ -89,7 +114,9 @@ export function AppHeader(): ReactNode {
       px="md"
       py={compact ? 'xs' : 0}
     >
-      {compact ? (
+      {compact && drilled !== null ? (
+        <DrilledTitle header={drilled} />
+      ) : compact ? (
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
           <ProductMark compact />
           <ServerFilterSelect />

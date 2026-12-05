@@ -71,6 +71,7 @@ export class KeyBoard extends FakeBoard {
   features: readonly string[];
   devices: UiDevice[] = [];
   rejectSignedRequests = false;
+  readonly failing = new Set<'devices-list' | 'devices-revoke'>();
   checkHeaders = true;
   readonly bound = new Map<string, string>();
   readonly signingIds = new Map<string, string>();
@@ -183,8 +184,14 @@ export class KeyBoard extends FakeBoard {
         return json(200, { keyId: device.keyId });
       }
       case 'GET /api/client/devices/list':
+        if (this.failing.has('devices-list')) {
+          return json(500, { error: { code: 'internal', message: 'no answer' } });
+        }
         return json(200, { devices: this.devices });
       case 'POST /api/client/devices/revoke':
+        if (this.failing.has('devices-revoke')) {
+          return json(500, { error: { code: 'internal', message: 'no answer' } });
+        }
         this.devices = this.devices.filter((device) => device.keyId !== body?.keyId);
         this.bound.delete(this.signingIds.get(String(body?.keyId)) ?? '');
         return json(200, {});

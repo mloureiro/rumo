@@ -1,14 +1,7 @@
-import type { MachineState, RouteResponse, listClientMachinesRoute } from '@rumo/contract';
-import { bindings, type Keys } from '@rumo/sealing';
+import type { MachineState } from '@rumo/contract';
 
-import { attempt } from '../board/card-model.js';
-
-type UiMachine = RouteResponse<typeof listClientMachinesRoute>['machines'][number];
-
-export interface MachineView {
-  readonly machine: UiMachine;
-  readonly usage: readonly string[];
-}
+import type { PresentMachine } from '../../components/machines/index.js';
+import { agoText } from '../board/format.js';
 
 export const STATUS_TEXT: Readonly<Record<MachineState, string>> = {
   unknown: 'unknown',
@@ -17,6 +10,44 @@ export const STATUS_TEXT: Readonly<Record<MachineState, string>> = {
   current: 'current',
 };
 
+export type PresenceWord = 'Online' | 'Offline' | 'Never seen';
+
+export interface PresenceText {
+  readonly word: PresenceWord | null;
+  readonly since: string | null;
+}
+
+export function presenceWord(present: PresentMachine, now: number): PresenceText {
+  if (present.lastSeenAt === null) return { word: 'Never seen', since: null };
+  const since = `Last seen ${agoText(present.lastSeenAt, now)}`;
+  if (present.online === null) return { word: null, since };
+  return { word: present.online ? 'Online' : 'Offline', since };
+}
+
+export const needsAction = (state: MachineState): boolean => state !== 'current';
+
+const plural = (count: number, one: string, many: string): string =>
+  `${count} ${count === 1 ? one : many}`;
+
+export interface MachineCounts {
+  readonly directories: number | null;
+  readonly feeds: number | null;
+  readonly pinned: number | null;
+}
+
+export function countsLine(counts: MachineCounts): readonly string[] {
+  const parts: string[] = [];
+  if (counts.directories === 0) parts.push('No directories');
+  else if (counts.directories !== null) {
+    parts.push(plural(counts.directories, 'directory', 'directories'));
+  }
+  if (counts.feeds !== null && counts.feeds > 0) parts.push(plural(counts.feeds, 'feed', 'feeds'));
+  if (counts.pinned !== null && counts.pinned > 0) {
+    parts.push(plural(counts.pinned, 'pinned schedule', 'pinned schedules'));
+  }
+  return parts;
+}
+
 export const usageLines = (text: string | null): readonly string[] => {
   if (text === null) return [];
   try {
@@ -24,17 +55,11 @@ export const usageLines = (text: string | null): readonly string[] => {
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
     return Object.entries(parsed)
       .filter((entry): entry is [string, number] => Number.isFinite(entry[1]))
-      .map(([name, value]) => `${name}: ${value.toLocaleString('en-US')}`);
+      .map(([name, value]) => `${name} ${value.toLocaleString('en-US')}`);
   } catch {
     return [];
   }
 };
 
-export async function decryptMachine(keys: Keys, machine: UiMachine): Promise<MachineView> {
-  const usage = await attempt(
-    keys,
-    bindings.machineDocument('machine.usage', machine.name),
-    machine.usage,
-  );
-  return { machine, usage: usageLines(usage) };
-}
+export const addedOn = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

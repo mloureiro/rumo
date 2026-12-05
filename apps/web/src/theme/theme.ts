@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Drawer,
   Menu,
@@ -24,11 +25,7 @@ const variantColorResolver: VariantColorsResolver = (input) => {
   if (input.variant === 'filled' && (input.color === undefined || input.color === 'rumo')) {
     return { ...colors, color: 'var(--rumo-text-on-accent)' };
   }
-  if (input.variant !== 'light') return colors;
-  return {
-    ...colors,
-    color: `color-mix(in srgb, ${colors.color} 65%, var(--mantine-color-text))`,
-  };
+  return colors;
 };
 
 const { text, space, radius, breakpoint } = tokens;
@@ -91,7 +88,11 @@ export const theme = createTheme({
       },
     }),
     Menu: Menu.extend({ defaultProps: { radius: 'md' } }),
-    Modal: Modal.extend({ defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL } }),
+    Alert: Alert.extend({ styles: { message: { color: 'var(--rumo-text-strong)' } } }),
+    Modal: Modal.extend({
+      defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL },
+      styles: { title: { fontWeight: 600 } },
+    }),
     Drawer: Drawer.extend({ defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL } }),
   },
 });

@@ -1,12 +1,16 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 
-export const openTab = async (user: UserEvent, name: string): Promise<void> => {
+export const openSettings = async (user: UserEvent, page: string): Promise<void> => {
+  const name = new RegExp(`^${page}\\b`);
   await waitFor(async () => {
-    const tab = await screen.findByRole('tab', { name });
-    if (tab.getAttribute('aria-selected') !== 'true') await user.click(tab);
-    expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+    const nav = await screen.findByRole('navigation', { name: 'Settings' });
+    const link = within(nav).getByRole('link', { name });
+    if (link.getAttribute('aria-current') !== 'page') await user.click(link);
+    expect(
+      within(screen.getByRole('navigation', { name: 'Settings' })).getByRole('link', { name }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 };
 
@@ -30,4 +34,11 @@ export const lockBehindDialogs = async (): Promise<void> => {
   await act(async () =>
     (await screen.findByRole('menuitem', { name: 'Lock', hidden: true })).click(),
   );
+};
+
+export const openMachine = async (user: UserEvent, name: string): Promise<void> => {
+  const nav = await screen.findByRole('navigation', { name: 'Settings' });
+  await user.click(within(nav).getByRole('link', { name: /^Machines\b/ }));
+  await user.click(await screen.findByRole('link', { name: new RegExp(`^${name}\\b`) }));
+  await screen.findByRole('heading', { level: 1, name });
 };

@@ -16,7 +16,7 @@ export function LookBadge(props: LookBadgeProps): ReactNode {
     <Badge
       tt="none"
       miw="max-content"
-      variant="light"
+      variant="default"
       leftSection={<Glyph size="var(--rumo-icon-sm)" weight={look.weight} aria-hidden="true" />}
       style={[
         {

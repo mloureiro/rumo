@@ -2,6 +2,8 @@ import { Anchor, Group, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { useGuardedClick } from './leave-guard.js';
+
 const GRADIENT_ID = 'rumo-mark-gradient';
 
 function Mark(): ReactNode {
@@ -43,10 +45,12 @@ function Mark(): ReactNode {
 }
 
 export function ProductMark({ compact = false }: { readonly compact?: boolean }): ReactNode {
+  const guarded = useGuardedClick();
   return (
     <Anchor
       component={Link}
       to="/"
+      onClick={guarded('/')}
       aria-label={compact ? 'Rumo' : 'Rumo, board'}
       underline="never"
       c="var(--rumo-text-strong)"

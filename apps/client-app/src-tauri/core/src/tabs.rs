@@ -634,12 +634,21 @@ impl Tabs {
     fn open_page(&mut self, path: &str, page: Page) -> Vec<Effect> {
         if let Some(existing) = self
             .panes
-            .iter()
-            .flat_map(|pane| &pane.tabs)
+            .iter_mut()
+            .flat_map(|pane| &mut pane.tabs)
             .find(|tab| tab.identity() == identity_of(page.kind(), path))
         {
             let id = existing.id;
-            return self.select(id);
+            let mut effects = Vec::new();
+            if page == Page::Settings && pathname(path) != SETTINGS_PATH && existing.path != path {
+                path.clone_into(&mut existing.path);
+                effects.push(Effect::Navigate {
+                    tab: id,
+                    path: path.to_owned(),
+                });
+            }
+            effects.extend(self.select(id));
+            return effects;
         }
         if self.count() > MAX_TABS {
             return vec![Effect::LimitReached];

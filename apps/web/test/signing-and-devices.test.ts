@@ -9,6 +9,7 @@ import { loadSigningKey } from '../src/signing/index.js';
 import { serverNamespace } from '../src/storage/index.js';
 import { fixedRegistry, nativeBridge, otherServer } from './fake-board.js';
 import { KeyBoard, PAIR_CODE } from './key-board.js';
+import { openSettings as openSettingsPage } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { GOLDEN_CANONICAL, GOLDEN_SIGNING_KEY } from './golden-signing.js';
 
@@ -28,7 +29,7 @@ const pairWith = async (user: ReturnType<typeof open>['user'], code: string = PA
 
 const openDevices = async (user: ReturnType<typeof open>['user']) => {
   await user.click(await screen.findByRole('link', { name: 'Settings' }));
-  await user.click(await screen.findByRole('tab', { name: 'Devices' }));
+  await openSettingsPage(user, 'Devices');
 };
 
 beforeEach(() => {
@@ -236,14 +237,58 @@ describe('Settings › Devices', () => {
     expect(screen.getAllByRole('button', { name: 'Revoke' })).toHaveLength(2);
   });
 
+  it('[web-104] names each key by its kind and marks the one this client signs with', async () => {
+    const { board, user } = await pairedBoard();
+    board.addDevice('Chrome', 'session');
+    board.addDevice('mac-mini', 'machine');
+    await openDevices(user);
+    const own = (await screen.findByText('Web browser')).closest('li') as HTMLElement;
+    expect(within(own).getByText('This device')).toBeInTheDocument();
+    expect(within(own).getByText('Paired app')).toBeInTheDocument();
+    const chrome = screen.getByText('Chrome').closest('li') as HTMLElement;
+    expect(within(chrome).getByText('Browser sign-in')).toBeInTheDocument();
+    expect(within(chrome).queryByText('This device')).not.toBeInTheDocument();
+    const machine = screen.getByText('mac-mini').closest('li') as HTMLElement;
+    expect(within(machine).getByText('Machine')).toBeInTheDocument();
+  });
+
+  it('[web-119] a device list that fails to load says so and loads again on retry', async () => {
+    const { board, user } = await pairedBoard();
+    board.addDevice('Phone');
+    board.failing.add('devices-list');
+    await openDevices(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The devices could not be loaded.');
+
+    board.failing.delete('devices-list');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Phone')).toBeInTheDocument();
+  });
+
+  it('[web-119] a device that cannot be revoked is said so in the confirmation and stays listed', async () => {
+    const { board, user } = await pairedBoard();
+    board.addDevice('Phone');
+    board.failing.add('devices-revoke');
+    await openDevices(user);
+    const phone = (await screen.findByText('Phone')).closest('li') as HTMLElement;
+    await user.click(within(phone).getByRole('button', { name: 'Revoke' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Revoke Phone?' }));
+    await user.click(dialog.getByRole('button', { name: 'Revoke device' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'The device could not be revoked. The server did not answer.',
+    );
+    expect(dialog.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(board.devices.map((device) => device.label)).toContain('Phone');
+  });
+
   it('[web-104] revoking another device leaves this client paired', async () => {
     const { board, user } = await pairedBoard();
     board.addDevice('Phone');
     await openDevices(user);
-    const phone = (await screen.findByText('Phone')).closest('article') as HTMLElement;
+    const phone = (await screen.findByText('Phone')).closest('li') as HTMLElement;
     await user.click(within(phone).getByRole('button', { name: 'Revoke' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Revoke device' });
-    await user.click(within(dialog).getByRole('button', { name: 'Revoke' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Revoke Phone?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke device' }));
     await waitFor(() => expect(screen.queryByText('Phone')).toBeNull());
     expect(screen.getByText('Web browser')).toBeInTheDocument();
     expect(await loadSigningKey(HOME.id)).not.toBeNull();
@@ -255,8 +300,11 @@ describe('Settings › Devices', () => {
     await openDevices(user);
     expect(await screen.findAllByRole('button', { name: 'Revoke' })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Revoke' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Revoke device' });
-    await user.click(within(dialog).getByRole('button', { name: 'Revoke' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Revoke this device?' });
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      'This is the device you are using.',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke device' }));
     expect(await screen.findByLabelText('Pairing code')).toBeInTheDocument();
     expect(await loadSigningKey(HOME.id)).toBeNull();
     expect(board.devices).toEqual([]);

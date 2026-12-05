@@ -16,7 +16,8 @@ import {
   type Choice,
   type Question,
 } from './question-model.js';
-import { SendHint, isSubmitKey } from './submit-key.js';
+import { isSubmitKey } from '../../components/platform.js';
+import { SendHint } from './submit-key.js';
 
 const ICON = 'var(--rumo-icon-md)';
 

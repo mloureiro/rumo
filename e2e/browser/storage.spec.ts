@@ -48,7 +48,7 @@ test.describe('web storage holds volatile state only', () => {
     await expect(card.getByText(journey.label)).toBeVisible();
 
     await openNotificationSettings(page);
-    await expect(page.getByRole('checkbox', { name: JOURNEY_NAMES.notifications })).toBeChecked();
+    await expect(page.getByRole('switch', { name: JOURNEY_NAMES.notifications })).toBeChecked();
     expect((await user.ok('client.settings.get', {})).document).not.toBeNull();
   });
 

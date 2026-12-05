@@ -6,6 +6,7 @@ import {
 } from '@rumo/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { INLINE_ERROR } from '../../app/query-client.js';
 import { createPasskey, webAuthnAvailable } from '../../auth/webauthn.js';
 import { usePage } from '../../pages/index.js';
 
@@ -17,7 +18,9 @@ export interface PasskeysData {
     readonly lastUsedAt: string | null;
   }[];
   readonly loaded: boolean;
+  readonly failed: boolean;
   readonly available: boolean;
+  reload(): void;
   add(name: string): Promise<unknown>;
   remove(id: string): Promise<unknown>;
 }
@@ -41,17 +44,21 @@ export function usePasskeys(): PasskeysData | null {
       return current.call(registerClientPasskeyRoute, { flow, response, name });
     },
     onSettled: settled,
+    meta: INLINE_ERROR,
   });
   const remove = useMutation({
     mutationFn: (id: string) =>
       (page as NonNullable<typeof page>).call(removeClientPasskeyRoute, { id }),
     onSettled: settled,
+    meta: INLINE_ERROR,
   });
   if (page === null) return null;
   return {
     passkeys: list.data ?? [],
     loaded: list.data !== undefined,
+    failed: list.isError,
     available: webAuthnAvailable(),
+    reload: () => void list.refetch(),
     add: (name) => add.mutateAsync(name),
     remove: (id) => remove.mutateAsync(id),
   };

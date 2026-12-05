@@ -41,8 +41,9 @@ function Line(props: {
   readonly id: string;
   readonly consequence: Consequence;
   readonly now: number;
+  readonly prose: boolean;
 }): ReactNode {
-  const { id, consequence, now } = props;
+  const { id, consequence, now, prose } = props;
   switch (consequence.kind) {
     case 'pinned':
       return (
@@ -50,7 +51,10 @@ function Line(props: {
           <Info size={ICON} weight="bold" aria-hidden="true" />
           <span>
             Only <strong>{consequence.machine}</strong> runs it, in{' '}
-            <strong className="rumo-runs-on-path">{consequence.path}</strong>.
+            <strong className="rumo-runs-on-path" data-prose={prose ? '' : undefined}>
+              {consequence.path}
+            </strong>
+            .
           </span>
         </p>
       );
@@ -116,9 +120,8 @@ export function RunsOn(props: {
   readonly projectLabel: string;
   readonly onChange: (value: RunsOnValue) => void;
   readonly keepUnlisted?: { readonly path: string | null };
-  readonly resetUnlisted?: boolean;
 }): ReactNode {
-  const { value, projectId, projectLabel, onChange, keepUnlisted, resetUnlisted = true } = props;
+  const { value, projectId, projectLabel, onChange, keepUnlisted } = props;
   const data = useRunsOnData(projectId);
   const phone = usePhone();
   const listId = useId();
@@ -132,14 +135,13 @@ export function RunsOn(props: {
   useEffect(() => {
     if (
       keepUnlisted === undefined &&
-      resetUnlisted &&
       data.loaded &&
       resolveRunsOn(value, data.groups, true) === null &&
       value !== null
     ) {
       onChange(null);
     }
-  }, [keepUnlisted, resetUnlisted, data.loaded, data.groups, value, onChange]);
+  }, [keepUnlisted, data.loaded, data.groups, value, onChange]);
 
   if (data.state === 'unsupported') return null;
 
@@ -162,6 +164,7 @@ export function RunsOn(props: {
       : unlisted !== null
         ? `${unlisted.machine} ${unlistedPath}`
         : ANY_MACHINE;
+  const outside = unlisted !== null && keepUnlisted?.path == null;
   const pillMachine = found?.group.machine ?? unlisted?.machine ?? null;
   const pillPath = found?.directory.path ?? unlistedPath ?? null;
   const pillBody =
@@ -181,9 +184,15 @@ export function RunsOn(props: {
         <span className="rumo-runs-on-sep" aria-hidden="true">
           ·
         </span>
-        <span className="rumo-runs-on-path" title={pillPath}>
-          <span className="rumo-runs-on-path-head">{splitPath(pillPath).head}</span>
-          <span className="rumo-runs-on-path-tail">{splitPath(pillPath).tail}</span>
+        <span className="rumo-runs-on-path" title={pillPath} data-prose={outside ? '' : undefined}>
+          {outside ? (
+            pillPath
+          ) : (
+            <>
+              <span className="rumo-runs-on-path-head">{splitPath(pillPath).head}</span>
+              <span className="rumo-runs-on-path-tail">{splitPath(pillPath).tail}</span>
+            </>
+          )}
         </span>
       </>
     );
@@ -310,7 +319,7 @@ export function RunsOn(props: {
                 <div className="rumo-runs-on-rule" />
                 <p className="rumo-runs-on-note">
                   {projectLabel} has no directory on any machine, so it cannot be pinned to one.{' '}
-                  <Link to="/settings" className="rumo-runs-on-link">
+                  <Link to="/settings/machines" className="rumo-runs-on-link">
                     {SETTINGS_LINK}
                   </Link>
                 </p>
@@ -319,7 +328,7 @@ export function RunsOn(props: {
           </Combobox.Dropdown>
         </Combobox>
       )}
-      <Line id={lineId} consequence={consequence} now={data.now} />
+      <Line id={lineId} consequence={consequence} now={data.now} prose={outside} />
     </div>
   );
 }
