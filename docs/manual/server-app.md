@@ -61,10 +61,12 @@ Other preparation:
 6. Switch the menu bar between a light and a dark appearance (System Settings › Appearance, or a dark wallpaper under a
    transparent bar). Both icons, the plain mark and the attention icon, follow the bar: dark on light, light on dark.
    The disc stays readable in both and does not lose its gap from the mark.
-7. With the API running, stop it so that a Back up now fails: quit the app, run `nc -l <port>`, open the app, and while
-   the port is held choose Maintenance, then Back up now. A grey row `Back up now failed: <reason>` (cut to 80
-   characters, first line only) appears under `Last backup`, and the attention icon is shown. Stop `nc` and choose
-   Maintenance, then Restart server: the row goes away and the icon returns to the plain mark.
+7. With the API running, make an action fail: in a terminal run `mv "<root>/settings.json" "<root>/settings.off"`, then
+   choose Maintenance, then Open settings file. Nothing opens. A grey row `Open settings file failed: <reason>` (cut to
+   80 characters, first line only) appears under `Last backup`, and the attention icon is shown. Run
+   `mv "<root>/settings.off" "<root>/settings.json"` and choose Maintenance, then Open settings file again: the file
+   opens, the row goes away and the icon returns to the plain mark. Choosing Open logs folder instead of the second
+   attempt also clears the row.
 8. Choose Maintenance, then Open logs folder, and Maintenance, then Open settings file. Finder shows `<root>/logs` and
    the default editor opens `<root>/settings.json`.
 9. With the client app installed, click Open board. The client app comes forward and shows or adds the server

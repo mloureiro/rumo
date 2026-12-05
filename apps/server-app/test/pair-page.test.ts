@@ -40,9 +40,7 @@ describe('Pair a device page', () => {
     document.querySelector<HTMLButtonElement>('#copy-code')?.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(document.querySelector('#copy-reason')?.textContent).toBe(
-      'NotAllowedError: Clipboard blocked',
-    );
+    expect(document.querySelector('#copy-reason')?.textContent).toBe('Clipboard blocked');
     expect(document.querySelector<HTMLElement>('#copy-failed')?.hidden).toBe(false);
     expect(document.querySelector('#note')?.textContent).toContain('Enter it on the device within');
     expect(document.querySelector('#code')?.textContent).toBe('ABCD-1234');

@@ -24,7 +24,7 @@ byId('copy-code').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(byId('code').textContent);
   } catch (error) {
-    byId('copy-reason').textContent = String(error);
+    byId('copy-reason').textContent = error?.message || String(error);
     byId('copy-failed').hidden = false;
     return;
   }
