@@ -48,7 +48,7 @@ process group with its output appended to `<root>/logs/<name>.log`, a pid file `
 program path) and an environment cleared down to the variables the spec lists: the real API executable starts and
 answers `/healthz` with no `PATH` or `HOME`, so none is passed. Order: API, then the worker once the API is first
 healthy; stop is the reverse, SIGTERM to the group and SIGKILL after the grace. Crashes restart after 1 s, 5 s and
-25 s and the fourth gives up until Restart server. The restart count resets after 10 minutes stable, counted from the
+25 s and the fourth gives up until Maintenance, then Restart server. The restart count resets after 10 minutes stable, counted from the
 first healthy `/healthz`. `/healthz` is probed every 60 s (2 s timeout, three misses are a crash) and never while
 `Supervisor::set_hold(true)` (the backup hold) or during a restart. The orphan sweep runs first: the process a pid file
 names is terminated, SIGKILL included, only when its command starts with the recorded program, it leads its own

@@ -35,35 +35,47 @@ runs.
 Other preparation:
 
 - `claude` and `gh` installed and signed in, for the worker entries.
-- The client app installed for entry 023 step 7, and uninstalled (or renamed) for step 8.
+- The client app installed for entry 023 step 9, and uninstalled (or renamed) for step 10.
 - The app is ad-hoc signed, so macOS may refuse to open a downloaded copy on first launch. Remove the quarantine flag
   with `xattr -dr com.apple.quarantine "Rumo Server.app"` or approve it in System Settings › Privacy & Security.
 - Keep the app out of `/tmp`: LaunchServices ignores bundles there.
 
-## 023: the tray (text, mark, Open board)
+## 023: the tray (text, icons, grouped menu, Open board)
 
 1. Launch the app. No window opens and there is no Dock icon, only an icon in the menu bar.
-2. Click the icon. The items, top to bottom: Open board; the rows `API: …`, `Worker not connected`,
-   `Last backup: never`; the version line; Restart server, Back up now, Restart worker, Disconnect worker, Check
-   worker; Open logs folder, Open settings file; Connect worker…, Pair a device…, Set up…; Quit. The rows and the
-   version line are grey. Set up… is always enabled.
-3. Wait until the row reads `API: Running`. Open board, Back up now and Connect worker… are enabled. Restart worker,
-   Disconnect worker and Check worker are grey. Pair a device… is grey while `requestSignature` is not `true` in
-   `<root>/settings.json`, and while remote access is on.
+2. Click the icon. The items, top to bottom: the rows `API: …`, `Worker: not connected`, `Last backup: never`; a
+   separator; Open board, Connect worker…, Pair a device…; a separator; the submenus Worker (Restart worker, Check
+   worker, a separator, Disconnect worker) and Maintenance (Restart server, Back up now, a separator, Open logs folder,
+   Open settings file); a separator; Set up…; a separator; the version line and Quit. The rows and the version line are
+   grey. Set up… is always enabled.
+3. Wait until the row reads `API: Running`. Open board and Connect worker… are enabled, and so are Back up now and
+   Restart server in the Maintenance submenu. Restart worker, Check worker and Disconnect worker in the Worker submenu
+   are grey. Pair a device… is grey while `requestSignature` is not `true` in `<root>/settings.json`, and while remote
+   access is on.
 4. Read the version line: `server app <X> · API <Y> · CLI <Z>`. The three versions are the release's. After you
    rename `<resources>/api/version` and reopen the app, the line reads `API unknown`; rename it back.
-5. Quit the app. In a terminal run `nc -l <port>` (this holds the port), then open the app. The tray icon carries a `!`
-   and hovering it shows the API row's text (the port is in use). Stop `nc` with Ctrl-C and click Restart server. The
-   row reads `API: Running` again and the `!` disappears.
-6. Click Open logs folder and Open settings file. Finder shows `<root>/logs` and the default editor opens
-   `<root>/settings.json`.
-7. With the client app installed, click Open board. The client app comes forward and shows or adds the server
+5. Quit the app. In a terminal run `nc -l <port>` (this holds the port), then open the app. The menu-bar icon switches
+   to the attention icon (the same mark with a disc at the top right, no `!`), and hovering it shows the API row's text
+   (the port is in use). Stop `nc` with Ctrl-C and choose Maintenance, then Restart server. The row reads
+   `API: Running` again and the icon returns to the plain mark.
+6. Switch the menu bar between a light and a dark appearance (System Settings › Appearance, or a dark wallpaper under a
+   transparent bar). Both icons, the plain mark and the attention icon, follow the bar: dark on light, light on dark.
+   The disc stays readable in both and does not lose its gap from the mark.
+7. With the API running, stop it so that a Back up now fails: quit the app, run `nc -l <port>`, open the app, and while
+   the port is held choose Maintenance, then Back up now. A grey row `Back up now failed: <reason>` (cut to 80
+   characters, first line only) appears under `Last backup`, and the attention icon is shown. Stop `nc` and choose
+   Maintenance, then Restart server: the row goes away and the icon returns to the plain mark.
+8. Choose Maintenance, then Open logs folder, and Maintenance, then Open settings file. Finder shows `<root>/logs` and
+   the default editor opens `<root>/settings.json`.
+9. With the client app installed, click Open board. The client app comes forward and shows or adds the server
    `http://127.0.0.1:<port>/`. No browser window opens.
-8. Quit the client app and rename it so that LaunchServices cannot find it, then click Open board. The default browser
-   opens `http://127.0.0.1:<port>/` and the board loads.
+10. Quit the client app and rename it so that LaunchServices cannot find it, then click Open board. The default browser
+    opens `http://127.0.0.1:<port>/` and the board loads.
 
-Expected: the menu text, the order and the enablement are as listed, the `!` follows the failing row and clears when
-it recovers, and Open board reaches the client app first and the browser second.
+Expected: the menu text, the order, the two submenus and the enablement are as listed, the attention icon follows a
+failing row, a failed action or a failed backup and clears when it recovers (a failed action also clears when the next
+action succeeds), the icon reads on light and dark menu bars, and Open board reaches the client app first and the
+browser second.
 
 ## 023: Connect worker… window
 
@@ -78,16 +90,16 @@ as the token.`. The footer reads Close, then Connect, filled and with a plug ico
    Connect shows the same turning circle, the fields are locked and Close does nothing until the answer arrives.
 3. The answer is the failure: the headline `The worker could not connect` in red with a warning icon and, under it, the
    refusal's reason in a grey monospace block. Keyboard focus sits on the headline and the fields keep what you typed.
-   Nothing is stored: `Worker not connected` stays on the tray, and Keychain Access (search
+   Nothing is stored: `Worker: not connected` stays on the tray, and Keychain Access (search
    `dev.mloureiro.rumo-server`) holds no `worker-token` or `worker-data-key` item.
 4. Paste the real token and data key and click Connect. The form is replaced by a green check, the heading
    `Connected as <machine>` and the line `This Mac now takes tasks from the board. The menu-bar menu shows the
 worker's state.`. Close is now the filled button. Close the window. The tray row now reads `Worker: …` and Restart
-   worker, Disconnect worker and Check worker are enabled.
+   worker, Check worker and Disconnect worker, all in the Worker submenu, are enabled.
 5. While a connect is running (for example with a slow worker host), open the tray menu. Only Open board, Connect
    worker… and Quit are enabled.
-6. Click Check worker. The check log opens and the worker row shows `check: N problem(s)`.
-7. Click Disconnect worker. The row reads `Worker not connected` and the two Keychain items are gone.
+6. Choose Worker, then Check worker. The check log opens and the worker row shows `check: N problem(s)`.
+7. Choose Worker, then Disconnect worker. The row reads `Worker: not connected` and the two Keychain items are gone.
 
 Expected: the secrets are only ever shown as dots and counts, a refusal stores nothing, and the window cannot be closed
 mid-connection.
@@ -140,7 +152,7 @@ starting with https://, for example https://board.tail1234.ts.net.` appears unde
 8. Paste the https address and click Turn on remote access. The API restarts; `<root>/settings.json` now holds
    `publicUrl` and every other key as before. The lead now reads `The board is reachable at <publicUrl>…`, Remote
    access reads On with Turn off (red text) first and Change address last, and First passkey is To do with a filled
-   Create my first passkey. If the restart fails, a banner at the top says so and names Restart server in the tray.
+   Create my first passkey. If the restart fails, a banner at the top says so and names Maintenance, then Restart server, in the tray.
 9. Click Create my first passkey. The row shows the name to sign up with and a one-time token, each with Copy, and the
    default browser opens `<publicUrl>/`. I added my passkey is filled and Create a new token is quiet.
 10. In Safari or Chrome at `<publicUrl>/`, sign up with that name and the token and add a passkey. The board opens with
@@ -163,7 +175,7 @@ The same steps run without the window, from a terminal, with the app's binary
 `"<app>/Contents/MacOS/rumo-server"`: `setup status`, `setup remote --public-url https://<host>`,
 `setup first-passkey` (prints the address, the name and the token on three lines), `setup first-passkey --done` and
 `setup remote --off`. Each changing command ends with the sentence to restart the server from the tray or to reopen
-the app; click Restart server to apply.
+the app; choose Maintenance, then Restart server, to apply.
 
 Expected: remote access always means sign-in, the token works only for the board's own name and only while the step is
 open, nothing secret reaches a log, and every icon renders in the app's window.
@@ -230,7 +242,7 @@ Expected: the README states it.
 
 ## Restore from a backup
 
-1. Open the app, add a card to the board, click Back up now and wait for `Last backup: <date>` to change.
+1. Open the app, add a card to the board, choose Maintenance, then Back up now, and wait for `Last backup: <date>` to change.
 2. Add a second card, then Quit.
 3. In a terminal: `mv "<data>" "<data>.aside"` then `cp -R "<backups>/manual-<stamp>" "<data>"`. `<data>` and `<backups>`
    are `dataDir` and `backupDir` of the settings (`<root>/data` and `<root>/backups` by default); `<stamp>` is the newest
