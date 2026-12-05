@@ -129,6 +129,33 @@ describe('Settings › Links', () => {
     expect(screen.getByText('There are no link rules.')).toBeInTheDocument();
   });
 
+  it('[web-119] a failed save says the rules could not be saved, not the server words', async () => {
+    await world.setDocument('links', linkDocument([TICKET]), 3);
+    world.failing.add('document-write');
+    const { user } = render();
+    await openSettings(user, 'Links');
+    await screen.findByLabelText('Pattern 1');
+    expect(screen.queryByText(/Version 3, all changes saved/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add rule' }));
+    await user.click(await screen.findByLabelText('Pattern 2'));
+    await user.paste('X-(\\d+)');
+    await user.click(screen.getByLabelText('URL 2'));
+    await user.paste('https://x.test/$1');
+    await user.click(screen.getByRole('button', { name: 'Save rules' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^The link rules could not be saved\.$/,
+    );
+  });
+
+  it('[web-072] shows no save line until a version is stored or an edit is made', async () => {
+    const { user } = render();
+    await openSettings(user, 'Links');
+    await screen.findByText('There are no link rules.');
+    expect(screen.queryByText(/all changes saved/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add rule' }));
+    expect(await screen.findByText(/Fix 1 rule to save/)).toBeInTheDocument();
+  });
+
   it('[web-119] a stored document that is not JSON shows the load failure instead of crashing', async () => {
     await world.setDocument('links', 'not json at all', 3);
     const { user } = render();

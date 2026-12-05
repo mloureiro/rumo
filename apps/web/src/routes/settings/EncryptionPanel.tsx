@@ -77,37 +77,44 @@ export function EncryptionPanel(): ReactNode {
         The passphrase protects the key that encrypts your data. Other devices need the new one the
         next time they open this server. Key id <code>{state.keys.keyId.slice(0, 8)}</code>.
       </p>
-      {done ? <SettingsNotice tone="ok">{PASSPHRASE_CHANGED}</SettingsNotice> : null}
-      {error?.field === 'form' ? <SettingsNotice tone="danger">{error.text}</SettingsNotice> : null}
-      <PassphraseField
-        label="Current passphrase"
-        value={current}
-        onChange={setCurrent}
-        autoComplete="current-password"
-        error={problem('current')}
-      />
-      <PassphraseField
-        label="New passphrase"
-        value={next}
-        onChange={setNext}
-        autoComplete="new-password"
-        error={problem('next')}
-      />
-      <PassphraseField
-        label="Confirm new passphrase"
-        value={confirmation}
-        onChange={setConfirmation}
-        autoComplete="new-password"
-        error={problem('confirmation')}
-      />
-      <div className="rumo-settings-actions">
-        <Button
-          type="submit"
-          loading={busy}
-          leftSection={<LockKey size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-        >
-          Change passphrase
-        </Button>
+      <div className="rumo-settings-form-card">
+        {done ? <SettingsNotice tone="ok">{PASSPHRASE_CHANGED}</SettingsNotice> : null}
+        {error?.field === 'form' ? (
+          <SettingsNotice tone="danger">{error.text}</SettingsNotice>
+        ) : null}
+        <PassphraseField
+          label="Current passphrase"
+          value={current}
+          onChange={setCurrent}
+          autoComplete="current-password"
+          error={problem('current')}
+        />
+        <PassphraseField
+          label="New passphrase"
+          description="At least 14 characters."
+          value={next}
+          onChange={setNext}
+          autoComplete="new-password"
+          error={problem('next')}
+        />
+        <PassphraseField
+          label="Confirm new passphrase"
+          value={confirmation}
+          onChange={setConfirmation}
+          autoComplete="new-password"
+          error={problem('confirmation')}
+        />
+        <div className="rumo-settings-actions">
+          <Button
+            type="submit"
+            variant="default"
+            color="var(--rumo-accent-text)"
+            loading={busy}
+            leftSection={<LockKey size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          >
+            Change passphrase
+          </Button>
+        </div>
       </div>
     </form>
   );

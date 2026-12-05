@@ -22,3 +22,9 @@
 .mantine-Switch-input:checked + .mantine-Switch-track {
   box-shadow: none;
 }
+
+.mantine-Button-root:is(:disabled, [data-disabled]):not([data-variant='filled']) {
+  border: var(--button-bd);
+  background: var(--button-bg);
+  color: var(--rumo-text-muted);
+}

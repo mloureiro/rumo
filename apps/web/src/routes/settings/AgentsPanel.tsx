@@ -1,7 +1,7 @@
 import { sharedClientAgentsRoute } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { Robot } from '../../components/icons.js';
 import { usePage } from '../../pages/index.js';
@@ -76,8 +76,15 @@ export function AgentsPanel(): ReactNode {
               <p className="rumo-agent-description">
                 {agent.description ?? <span className="rumo-settings-muted">No description.</span>}
               </p>
-              {agent.details.length === 0 ? null : (
-                <p className="rumo-agent-details">{agent.details.join('. ')}</p>
+              {agent.facts.length === 0 ? null : (
+                <dl className="rumo-settings-fact-grid">
+                  {agent.facts.map((fact) => (
+                    <Fragment key={fact.label}>
+                      <dt>{fact.label}</dt>
+                      <dd>{fact.label === 'Model' ? <code>{fact.value}</code> : fact.value}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
               )}
             </SettingsRow>
           ))}

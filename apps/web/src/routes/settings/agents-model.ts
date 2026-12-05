@@ -1,7 +1,7 @@
 export interface SharedAgent {
   readonly name: string;
   readonly description: string | null;
-  readonly details: readonly string[];
+  readonly facts: readonly { readonly label: string; readonly value: string }[];
 }
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -9,12 +9,13 @@ const record = (value: unknown): Record<string, unknown> =>
     ? (value as Record<string, unknown>)
     : {};
 
-const detailsOf = (agent: Record<string, unknown>): string[] => {
-  const details: string[] = [];
-  if (typeof agent.model === 'string' && agent.model !== '') details.push(`Model ${agent.model}`);
+const detailsOf = (agent: Record<string, unknown>): SharedAgent['facts'] => {
+  const details: { label: string; value: string }[] = [];
+  if (typeof agent.model === 'string' && agent.model !== '')
+    details.push({ label: 'Model', value: agent.model });
   if (Array.isArray(agent.tools)) {
     const tools = agent.tools.filter((tool): tool is string => typeof tool === 'string');
-    if (tools.length > 0) details.push(`Tools ${tools.join(', ')}`);
+    if (tools.length > 0) details.push({ label: 'Tools', value: tools.join(', ') });
   }
   return details;
 };
@@ -27,7 +28,7 @@ const agentOf = (name: unknown, value: unknown): SharedAgent | null => {
   return {
     name: label,
     description: typeof description === 'string' && description !== '' ? description : null,
-    details: detailsOf(agent),
+    facts: detailsOf(agent),
   };
 };
 

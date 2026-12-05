@@ -128,6 +128,11 @@
   min-width: 0;
 }
 
+.rumo-settings-link .rumo-settings-row-label {
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+}
+
 .rumo-settings-row-label {
   font-size: var(--rumo-text-body);
   font-weight: 500;
@@ -225,7 +230,7 @@
 .rumo-settings-lead p,
 .rumo-settings-note {
   margin: 0;
-  max-width: 44rem;
+  max-width: 36rem;
   color: var(--rumo-text-muted);
   font-size: var(--rumo-text-small);
   line-height: var(--rumo-text-small-line);
@@ -1040,4 +1045,41 @@
 .rumo-settings[data-compact] .mantine-Button-root,
 .rumo-settings[data-compact] .mantine-Switch-root {
   min-height: var(--rumo-touch-target);
+}
+
+.rumo-settings-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rumo-space-3);
+  padding: var(--rumo-space-4);
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-lg);
+  background: var(--rumo-surface-raised);
+}
+
+.rumo-settings-fact-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--rumo-space-1) var(--rumo-space-3);
+  margin: 0;
+  font-size: var(--rumo-text-caption);
+}
+
+.rumo-settings-fact-grid dt {
+  color: var(--rumo-text-muted);
+}
+
+.rumo-settings-fact-grid dd {
+  margin: 0;
+  color: var(--rumo-text);
+  overflow-wrap: anywhere;
+}
+
+.rumo-settings-fact-grid code {
+  font-family: var(--rumo-font-mono);
+}
+
+.rumo-rules-state svg {
+  vertical-align: -2px;
+  margin-inline-end: var(--rumo-space-1);
 }

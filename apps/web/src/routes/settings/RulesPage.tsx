@@ -1,7 +1,13 @@
 import { Button, Checkbox } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
-import { ArrowCounterClockwise, FloppyDisk, Plus, Trash } from '../../components/icons.js';
+import {
+  ArrowCounterClockwise,
+  CheckCircle,
+  FloppyDisk,
+  Plus,
+  Trash,
+} from '../../components/icons.js';
 import { ConfirmDialog } from '../../components/index.js';
 import type { DocumentName, LoadedDocument } from '../../pages/index.js';
 import {
@@ -54,8 +60,10 @@ function SaveState(props: {
       </span>
     );
   }
+  if (version === 0) return null;
   return (
     <span className="rumo-rules-state" data-tone="ok">
+      <CheckCircle size={ICON} weight="fill" aria-hidden="true" />
       Version {version}, all changes saved
     </span>
   );
@@ -143,7 +151,7 @@ function Editor<Rule extends { readonly ignoreCase: boolean }>(props: {
   readonly extra: (rules: readonly Rule[]) => ReactNode;
 }): ReactNode {
   const { kind, load } = props;
-  const editor = useRulesEditor(kind.name, load, kind.codec, props.onSaved);
+  const editor = useRulesEditor(kind.name, load, kind.codec, props.onSaved, kind.noun);
   const { rules } = editor;
   const problems = rules.map(kind.problem);
   const invalid = problems.filter((problem) => problem !== null).length;

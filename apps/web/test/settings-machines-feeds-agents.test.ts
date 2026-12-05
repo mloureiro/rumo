@@ -143,6 +143,19 @@ describe('Settings › Machines', () => {
   });
 });
 
+describe('Settings › Machines load failure', () => {
+  it('[web-119] a machine list that fails to load says so and loads again on retry', async () => {
+    world.failing.add('machines');
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The machines could not be loaded.');
+
+    world.failing.delete('machines');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await rowOf('laptop')).toBeInTheDocument();
+  });
+});
+
 describe('Settings › Agents', () => {
   it('[web-071] lists the shared agents read only', async () => {
     world.sharedAgents = {
@@ -159,7 +172,9 @@ describe('Settings › Agents', () => {
     const list = await screen.findByRole('list', { name: 'Shared agents' });
     await within(list).findByText('reviewer');
     expect(within(list).getByText('Reviews a change')).toBeInTheDocument();
-    expect(within(list).getByText('Model opus. Tools Read')).toBeInTheDocument();
+    const facts = within(within(list).getByText('reviewer').closest('li') as HTMLElement);
+    expect(facts.getByText('Model').nextElementSibling).toHaveTextContent('opus');
+    expect(facts.getByText('Tools').nextElementSibling).toHaveTextContent('Read');
     expect(within(list).getByText('planner')).toBeInTheDocument();
     const panel = screen.getByRole('main');
     expect(within(panel).queryByRole('button')).not.toBeInTheDocument();

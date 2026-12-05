@@ -71,6 +71,7 @@ export function useRulesEditor<Rule>(
   load: RulesLoad & { readonly loaded: LoadedDocument },
   codec: RulesCodec<Rule>,
   onSaved?: () => void,
+  noun = 'rules',
 ): RulesEditor<Rule> {
   const queryClient = useQueryClient();
   const base = load.loaded.text ?? '';
@@ -108,7 +109,7 @@ export function useRulesEditor<Rule>(
       onSaved?.();
     } catch (cause) {
       if (isVersionConflict(cause)) setConflict(true);
-      else setError(cause instanceof Error ? cause.message : 'The rules could not be saved.');
+      else setError(`The ${noun} could not be saved.`);
     } finally {
       setSaving(false);
     }

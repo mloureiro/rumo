@@ -102,7 +102,14 @@ export class PagesWorld extends TaskWorld {
   readonly directoryMoves: Record<string, unknown>[] = [];
   readonly directoryUse = new Map<string, 'tasks' | 'running'>();
   failing = new Set<
-    'revoke' | 'grant' | 'feed-request' | 'passkeys' | 'passkey-remove' | 'shared-agents'
+    | 'revoke'
+    | 'grant'
+    | 'feed-request'
+    | 'passkeys'
+    | 'passkey-remove'
+    | 'shared-agents'
+    | 'machines'
+    | 'document-write'
   >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
@@ -179,6 +186,9 @@ export class PagesWorld extends TaskWorld {
     const stored = this.documents[name];
     const current = stored?.version ?? 0;
     const expected = Number(body.expectedVersion);
+    if (this.failing.has('document-write')) {
+      return json(500, { error: { code: 'internal', message: 'raw server words' } });
+    }
     if (this.conflictOnce === name || expected !== current) {
       this.conflictOnce = null;
       return json(409, { error: { code: 'version-conflict', message: 'The document changed.' } });
@@ -276,6 +286,9 @@ export class PagesWorld extends TaskWorld {
               .map((task) => ({ id: task.id, projectId: task.projectId, since: task.updatedAt })),
           });
         case listClientMachinesRoute.path:
+          if (this.failing.has('machines')) {
+            return json(500, { error: { code: 'internal', message: 'no answer' } });
+          }
           return this.machineList();
         case listClientFeedsRoute.path:
           return this.feedList();

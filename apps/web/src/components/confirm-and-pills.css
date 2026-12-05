@@ -210,3 +210,7 @@
 .rumo-confirm-note {
   margin: 0 0 var(--rumo-space-4);
 }
+
+.rumo-confirm-sheet .rumo-confirm-actions .mantine-Button-root {
+  min-height: var(--rumo-touch-target);
+}

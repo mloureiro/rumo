@@ -416,6 +416,12 @@ describe('Settings › Encryption', () => {
     expect(board.setup?.keyId).toBe(GOLDEN.keyId);
   });
 
+  it('[web-024] the new passphrase field states the minimum length', async () => {
+    const { user } = await openSettings(new KeyBoard());
+    expect(await screen.findByText('At least 14 characters.')).toBeInTheDocument();
+    expect(user).toBeDefined();
+  });
+
   it('[web-024] a wrong current passphrase only says it is wrong and changes nothing', async () => {
     const board = new KeyBoard();
     const before = JSON.stringify(board.setup);
