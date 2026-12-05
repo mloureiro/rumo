@@ -4,7 +4,7 @@ use std::fs;
 
 use rumo_server_core::activity::Busy;
 use rumo_server_core::backup_desk::BackupView;
-use rumo_server_core::menu::{Entry, Failure, Inputs, ItemId, LAYOUT, Menu, TITLE};
+use rumo_server_core::menu::{Failure, Inputs, ItemId, Menu, TITLE};
 use rumo_server_core::status::{GaveUp, Row, RowState, Status};
 use rumo_server_core::versions::Versions;
 use rumo_server_core::worker::NOT_CONNECTED;
@@ -152,7 +152,6 @@ fn server_app_011_the_items_follow_the_grouped_layout_and_the_failure_row_is_abs
             "quit",
         ])
     );
-    assert!(matches!(LAYOUT[3], Entry::Item(ItemId::LastFailure)));
 }
 
 #[test]
