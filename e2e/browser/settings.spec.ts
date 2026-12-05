@@ -88,6 +88,28 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       .or(page.getByRole('row').filter({ hasText: name }))
       .first();
 
+  test('[web-117] /settings lands on Machines and older ?tab= and feeds links reach their pages', async ({
+    browser,
+  }) => {
+    const { user, key } = await prepare();
+    const { page } = await openSignedIn(browser, harness.board, user, key);
+    const follow = (path: string) =>
+      page.evaluate((target) => {
+        window.history.pushState(null, '', target);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }, path);
+
+    await follow('/settings');
+    await expect(page).toHaveURL(/\/settings\/machines$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Machines' })).toBeVisible();
+
+    await follow('/settings?tab=devices');
+    await expect(page).toHaveURL(/\/settings\/devices$/);
+
+    await follow('/settings/feeds');
+    await expect(page).toHaveURL(/\/automation$/);
+  });
+
   test.describe('Machines', () => {
     test('[web-069] lists machines as links to a page with their CLI status and usage', async ({
       browser,
