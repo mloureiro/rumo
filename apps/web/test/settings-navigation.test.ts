@@ -156,7 +156,7 @@ describe('Settings on a phone', () => {
     );
   });
 
-  it('[web-064] unsaved rule edits ask before Back to Settings leaves and are lost on Discard changes', async () => {
+  it('[web-072] unsaved rule edits ask before Back to Settings leaves and are lost on Discard changes', async () => {
     const { user } = render('/settings/links');
     await user.click(await screen.findByRole('button', { name: 'Add rule' }));
     await user.click(await screen.findByLabelText('Pattern 1'));
@@ -180,7 +180,7 @@ describe('Settings on a phone', () => {
     await waitFor(() => expect(location).toBe('/settings'));
   });
 
-  it('[web-064] a reload or a closed tab is warned about only while rule edits are unsaved', async () => {
+  it('[web-072] a reload or a closed tab is warned about only while rule edits are unsaved', async () => {
     const { user } = render('/settings/titles');
     const warned = (): boolean => {
       const event = new Event('beforeunload', { cancelable: true });

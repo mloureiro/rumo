@@ -31,16 +31,13 @@ export function LeaveGuardProvider(props: { readonly children: ReactNode }): Rea
   const [unsaved, setUnsaved] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const discard = useRef<(() => void) | null>(null);
+  const register = useCallback((label: string | null, onDiscard?: () => void): void => {
+    discard.current = onDiscard ?? null;
+    setUnsaved(label);
+  }, []);
   const value = useMemo<LeaveGuard>(
-    () => ({
-      unsaved,
-      setUnsaved: (label, onDiscard) => {
-        discard.current = onDiscard ?? null;
-        setUnsaved(label);
-      },
-      ask: setPending,
-    }),
-    [unsaved],
+    () => ({ unsaved, setUnsaved: register, ask: setPending }),
+    [unsaved, register],
   );
 
   useEffect(() => {
