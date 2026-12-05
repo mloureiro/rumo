@@ -21,6 +21,8 @@ use tauri::{AppHandle, Manager, RunEvent, Wry};
 
 const TRAY_ID: &str = "main";
 const TRAY_ICON: &[u8] = include_bytes!("../icons/tray@2x.png");
+const TRAY_ALERT_ICON: &[u8] = include_bytes!("../icons/tray-alert@2x.png");
+
 #[cfg(target_os = "macos")]
 fn hide_from_dock(app: &mut tauri::App) {
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -34,6 +36,27 @@ struct Items(Vec<(ItemId, MenuItem<Wry>)>);
 struct Root {
     menu: NativeMenu<Wry>,
     failure: Mutex<Option<MenuItem<Wry>>>,
+    attention: Mutex<bool>,
+}
+
+fn show_attention(handle: &AppHandle, root: &Root, attention: bool) {
+    let mut shown = root.attention.lock().unwrap();
+    if *shown == attention {
+        return;
+    }
+    let bytes = if attention {
+        TRAY_ALERT_ICON
+    } else {
+        TRAY_ICON
+    };
+    let (Some(tray), Ok(icon)) = (handle.tray_by_id(TRAY_ID), Image::from_bytes(bytes)) else {
+        return;
+    };
+    if tray.set_icon(Some(icon)).is_ok() {
+        // macOS drops the template flag when the image changes
+        let _ = tray.set_icon_as_template(true);
+        *shown = attention;
+    }
 }
 
 fn failure_position() -> usize {
@@ -77,6 +100,7 @@ fn refresh(handle: &AppHandle, console: &Console) {
     }
     if let Some(root) = handle.try_state::<Root>() {
         show_failure(handle, &root, &menu);
+        show_attention(handle, &root, menu.attention);
     }
     if let Some(tray) = handle.tray_by_id(TRAY_ID) {
         let _ = tray.set_tooltip(Some(menu.tooltip.as_str()));
@@ -281,6 +305,7 @@ pub fn run(running: Running) {
             app.manage(Root {
                 menu: native_menu,
                 failure: Mutex::new(None),
+                attention: Mutex::new(false),
             });
             app.manage(Arc::clone(&console));
             app.manage(windows::PairShown::default());

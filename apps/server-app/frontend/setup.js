@@ -177,7 +177,7 @@ function bannerNode() {
           'div',
           '',
           h('strong', '', 'Remote access is saved, but the server did not restart.'),
-          ` ${ui.banner}. Choose Restart server in the menu-bar menu, then come back here.`,
+          ` ${ui.banner}. Choose Maintenance, then Restart server, in the menu-bar menu, then come back here.`,
         );
   return h('div', 'banner', icon('ph-fill', 'warning'), body);
 }

@@ -24,9 +24,11 @@ byId('copy-code').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(byId('code').textContent);
   } catch (error) {
-    byId('note').textContent = String(error);
+    byId('copy-reason').textContent = String(error);
+    byId('copy-failed').hidden = false;
     return;
   }
+  byId('copy-failed').hidden = true;
   button.classList.add('copied');
   button.querySelector('i').className = 'ph ph-check';
   button.querySelector('span').textContent = 'Copied';
