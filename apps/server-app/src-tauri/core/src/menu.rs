@@ -7,7 +7,7 @@ use crate::status::{Row, RowState, Status};
 use crate::versions::Versions;
 
 pub const TITLE: &str = "Rumo Server";
-pub const BADGE: &str = "!";
+const REASON_LIMIT: usize = 80;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -16,6 +16,7 @@ pub enum ItemId {
     ApiStatus,
     WorkerStatus,
     LastBackup,
+    LastFailure,
     Versions,
     RestartServer,
     BackUpNow,
@@ -50,6 +51,55 @@ pub struct Item {
     pub enabled: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Entry {
+    Item(ItemId),
+    Separator,
+    Submenu(&'static str, &'static [Entry]),
+}
+
+pub const LAYOUT: &[Entry] = &[
+    Entry::Item(ItemId::ApiStatus),
+    Entry::Item(ItemId::WorkerStatus),
+    Entry::Item(ItemId::LastBackup),
+    Entry::Item(ItemId::LastFailure),
+    Entry::Separator,
+    Entry::Item(ItemId::OpenBoard),
+    Entry::Item(ItemId::ConnectWorker),
+    Entry::Item(ItemId::PairDevice),
+    Entry::Separator,
+    Entry::Submenu(
+        "Worker",
+        &[
+            Entry::Item(ItemId::RestartWorker),
+            Entry::Item(ItemId::CheckWorker),
+            Entry::Separator,
+            Entry::Item(ItemId::DisconnectWorker),
+        ],
+    ),
+    Entry::Submenu(
+        "Maintenance",
+        &[
+            Entry::Item(ItemId::RestartServer),
+            Entry::Item(ItemId::BackUpNow),
+            Entry::Separator,
+            Entry::Item(ItemId::OpenLogs),
+            Entry::Item(ItemId::OpenSettings),
+        ],
+    ),
+    Entry::Separator,
+    Entry::Item(ItemId::SetUp),
+    Entry::Separator,
+    Entry::Item(ItemId::Versions),
+    Entry::Item(ItemId::Quit),
+];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure {
+    pub item: ItemId,
+    pub reason: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inputs<'a> {
     pub status: &'a Status,
@@ -58,12 +108,13 @@ pub struct Inputs<'a> {
     pub request_signature: bool,
     pub remote: bool,
     pub busy: &'a [Busy],
+    pub failure: Option<&'a Failure>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Menu {
     pub items: Vec<Item>,
-    pub badge: bool,
+    pub attention: bool,
     pub tooltip: String,
     pub busy: Vec<Busy>,
 }
@@ -100,9 +151,33 @@ fn backup_label(backup: &BackupView) -> String {
 
 fn worker_label(row: &Row) -> String {
     if row.state == RowState::Off {
-        row.text.clone()
+        "Worker: not connected".to_string()
     } else {
         format!("Worker: {}", row.text)
+    }
+}
+
+fn cut_reason(reason: &str) -> String {
+    let line = reason
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("no reason given");
+    if line.chars().count() <= REASON_LIMIT {
+        return line.to_string();
+    }
+    let kept: String = line.chars().take(REASON_LIMIT - 1).collect();
+    format!("{kept}\u{2026}")
+}
+
+fn collect(entries: &[Entry], table: &[Item], failure: Option<&Item>, out: &mut Vec<Item>) {
+    for entry in entries {
+        match entry {
+            Entry::Item(ItemId::LastFailure) => out.extend(failure.cloned()),
+            Entry::Item(id) => out.extend(table.iter().find(|row| row.id == *id).cloned()),
+            Entry::Separator => {}
+            Entry::Submenu(_, children) => collect(children, table, failure, out),
+        }
     }
 }
 
@@ -117,7 +192,7 @@ impl Menu {
             label: label.to_string(),
             enabled,
         };
-        let items = vec![
+        let table = [
             item(ItemId::OpenBoard, "Open board", api_running),
             item(
                 ItemId::ApiStatus,
@@ -147,10 +222,26 @@ impl Menu {
             item(ItemId::SetUp, "Set up\u{2026}", true),
             item(ItemId::Quit, "Quit", true),
         ];
+        let failure_row = inputs.failure.and_then(|failure| {
+            let action = table.iter().find(|row| row.id == failure.item)?;
+            Some(item(
+                ItemId::LastFailure,
+                &format!(
+                    "{} failed: {}",
+                    action.label.trim_end_matches('\u{2026}'),
+                    cut_reason(&failure.reason)
+                ),
+                false,
+            ))
+        });
+        let mut items = Vec::new();
+        collect(LAYOUT, &table, failure_row.as_ref(), &mut items);
         let failing = failing_text(status);
         Menu {
             items,
-            badge: failing.is_some(),
+            attention: failing.is_some()
+                || inputs.failure.is_some()
+                || inputs.backup.last_error.is_some(),
             tooltip: failing.unwrap_or(TITLE).to_string(),
             busy: inputs.busy.to_vec(),
         }
@@ -160,14 +251,32 @@ impl Menu {
         self.items
             .iter()
             .find(|item| item.id == id)
-            .expect("every item is always built")
+            .expect("every item but the failure row is always built")
+    }
+
+    fn layout(&self, entries: &[Entry]) -> Vec<Value> {
+        entries
+            .iter()
+            .filter_map(|entry| match entry {
+                Entry::Item(id) => self
+                    .items
+                    .iter()
+                    .any(|item| item.id == *id)
+                    .then(|| Value::String(id.key())),
+                Entry::Separator => Some(Value::String("separator".to_string())),
+                Entry::Submenu(title, children) => {
+                    Some(json!({ "submenu": title, "items": self.layout(children) }))
+                }
+            })
+            .collect()
     }
 
     pub fn to_json(&self) -> Value {
         json!({
             "type": "menu",
             "items": self.items,
-            "badge": self.badge.then_some(BADGE),
+            "layout": self.layout(LAYOUT),
+            "attention": self.attention,
             "tooltip": self.tooltip,
             "busy": self.busy,
         })

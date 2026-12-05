@@ -88,7 +88,7 @@ Open the tray menu and choose **Set up…** (it opened by itself if the app crea
 required step, **Connect a worker**, and an optional group for reaching the board from your phone or another computer:
 **Remote access**, **First passkey** and **Phone**. Every row shows its state (To do, Done, Off, On or Not available
 yet), and the one button still to press is the filled one. Every step has a command-line equivalent for a terminal or
-a script; a command that changes the settings tells you to click **Restart server** in the tray afterwards.
+a script; a command that changes the settings tells you to choose **Maintenance**, then **Restart server**, in the tray afterwards.
 
 ```bash
 <server> setup status
@@ -216,7 +216,7 @@ It needs `rsvg-convert` and `magick` (`brew install librsvg imagemagick`). Commi
 
 ## If something goes wrong
 
-- Turn remote access off (`<server> setup remote --off`, then Restart server): the board is back on this Mac only,
+- Turn remote access off (`<server> setup remote --off`, then choose Maintenance, then Restart server): the board is back on this Mac only,
   without sign-in. Stop the tunnel (`tailscale funnel reset`, or quit `cloudflared`).
 - The migration never changed the old board: the old local server can start again from its own data.
 - `<root>/logs/app.log` and `<root>/logs/api.log` hold the reasons the tray rows show.

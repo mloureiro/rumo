@@ -9,23 +9,19 @@ use rumo_server_core::actions::Action;
 use rumo_server_core::app::Running;
 use rumo_server_core::console::{Console, Event};
 use rumo_server_core::handover::SystemRunner;
-use rumo_server_core::menu::{BADGE, ItemId, Menu, TITLE};
+use rumo_server_core::menu::{Entry, ItemId, LAYOUT, Menu, TITLE};
 use rumo_server_core::opener::SystemOpener;
 use rumo_server_core::signals;
 use tauri::image::Image;
-use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder};
+use tauri::menu::{
+    Menu as NativeMenu, MenuBuilder, MenuItem, MenuItemBuilder, Submenu, SubmenuBuilder,
+};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, Wry};
 
 const TRAY_ID: &str = "main";
 const TRAY_ICON: &[u8] = include_bytes!("../icons/tray@2x.png");
-const SEPARATED: [ItemId; 5] = [
-    ItemId::ApiStatus,
-    ItemId::RestartServer,
-    ItemId::OpenLogs,
-    ItemId::ConnectWorker,
-    ItemId::Quit,
-];
+const TRAY_ALERT_ICON: &[u8] = include_bytes!("../icons/tray-alert@2x.png");
 
 #[cfg(target_os = "macos")]
 fn hide_from_dock(app: &mut tauri::App) {
@@ -37,13 +33,76 @@ fn hide_from_dock(_: &mut tauri::App) {}
 
 struct Items(Vec<(ItemId, MenuItem<Wry>)>);
 
+struct Root {
+    menu: NativeMenu<Wry>,
+    failure: Mutex<Option<MenuItem<Wry>>>,
+    attention: Mutex<bool>,
+}
+
+fn show_attention(handle: &AppHandle, root: &Root, attention: bool) {
+    let mut shown = root.attention.lock().unwrap();
+    if *shown == attention {
+        return;
+    }
+    let bytes = if attention {
+        TRAY_ALERT_ICON
+    } else {
+        TRAY_ICON
+    };
+    let (Some(tray), Ok(icon)) = (handle.tray_by_id(TRAY_ID), Image::from_bytes(bytes)) else {
+        return;
+    };
+    if tray.set_icon(Some(icon)).is_ok() {
+        // macOS drops the template flag when the image changes
+        let _ = tray.set_icon_as_template(true);
+        *shown = attention;
+    }
+}
+
+fn failure_position() -> usize {
+    LAYOUT
+        .iter()
+        .position(|entry| matches!(entry, Entry::Item(ItemId::LastFailure)))
+        .unwrap_or(LAYOUT.len())
+}
+
+fn show_failure(handle: &AppHandle, root: &Root, menu: &Menu) {
+    let model = menu
+        .items
+        .iter()
+        .find(|model| model.id == ItemId::LastFailure);
+    let mut shown = root.failure.lock().unwrap();
+    match (model, shown.as_ref()) {
+        (Some(model), Some(item)) => {
+            let _ = item.set_text(&model.label);
+        }
+        (Some(model), None) => {
+            if let Ok(item) = MenuItemBuilder::with_id(model.id.key(), &model.label)
+                .enabled(false)
+                .build(handle)
+                && root.menu.insert(&item, failure_position()).is_ok()
+            {
+                *shown = Some(item);
+            }
+        }
+        (None, Some(item)) => {
+            let _ = root.menu.remove(item);
+            *shown = None;
+        }
+        (None, None) => {}
+    }
+}
+
 fn refresh(handle: &AppHandle, console: &Console) {
     let menu = console.menu();
     if let Some(items) = handle.try_state::<Items>() {
         apply(&items.0, &menu);
     }
+    if let Some(root) = handle.try_state::<Root>() {
+        show_failure(handle, &root, &menu);
+        show_attention(handle, &root, menu.attention);
+    }
     if let Some(tray) = handle.tray_by_id(TRAY_ID) {
-        let _ = tray.set_title(menu.badge.then_some(BADGE));
         let _ = tray.set_tooltip(Some(menu.tooltip.as_str()));
     }
 }
@@ -59,6 +118,7 @@ fn apply(items: &[(ItemId, MenuItem<Wry>)], menu: &Menu) {
 fn build_items(app: &tauri::App, menu: &Menu) -> tauri::Result<Vec<(ItemId, MenuItem<Wry>)>> {
     menu.items
         .iter()
+        .filter(|model| model.id != ItemId::LastFailure)
         .map(|model| {
             MenuItemBuilder::with_id(model.id.key(), &model.label)
                 .enabled(model.enabled)
@@ -66,6 +126,57 @@ fn build_items(app: &tauri::App, menu: &Menu) -> tauri::Result<Vec<(ItemId, Menu
                 .map(|item| (model.id, item))
         })
         .collect()
+}
+
+fn native_item(items: &[(ItemId, MenuItem<Wry>)], id: ItemId) -> Option<&MenuItem<Wry>> {
+    items
+        .iter()
+        .find(|(known, _)| *known == id)
+        .map(|(_, item)| item)
+}
+
+fn submenu(
+    app: &tauri::App,
+    title: &str,
+    children: &[Entry],
+    items: &[(ItemId, MenuItem<Wry>)],
+) -> tauri::Result<Submenu<Wry>> {
+    let mut builder = SubmenuBuilder::new(app, title);
+    for entry in children {
+        match entry {
+            Entry::Item(id) => {
+                if let Some(item) = native_item(items, *id) {
+                    builder = builder.item(item);
+                }
+            }
+            Entry::Separator => builder = builder.separator(),
+            Entry::Submenu(inner, deeper) => {
+                builder = builder.item(&submenu(app, inner, deeper, items)?);
+            }
+        }
+    }
+    builder.build()
+}
+
+fn build_native_menu(
+    app: &tauri::App,
+    items: &[(ItemId, MenuItem<Wry>)],
+) -> tauri::Result<NativeMenu<Wry>> {
+    let mut builder = MenuBuilder::new(app);
+    for entry in LAYOUT {
+        match entry {
+            Entry::Item(id) => {
+                if let Some(item) = native_item(items, *id) {
+                    builder = builder.item(item);
+                }
+            }
+            Entry::Separator => builder = builder.separator(),
+            Entry::Submenu(title, children) => {
+                builder = builder.item(&submenu(app, title, children, items)?);
+            }
+        }
+    }
+    builder.build()
 }
 
 fn action_of(id: ItemId) -> Option<Action> {
@@ -82,6 +193,7 @@ fn action_of(id: ItemId) -> Option<Action> {
         ItemId::ApiStatus
         | ItemId::WorkerStatus
         | ItemId::LastBackup
+        | ItemId::LastFailure
         | ItemId::Versions
         | ItemId::ConnectWorker
         | ItemId::SetUp
@@ -166,15 +278,9 @@ pub fn run(running: Running) {
 
             let menu = console.menu();
             let items = build_items(app, &menu)?;
-            let mut builder = MenuBuilder::new(app);
-            for (id, item) in &items {
-                if SEPARATED.contains(id) {
-                    builder = builder.separator();
-                }
-                builder = builder.item(item);
-            }
+            let native_menu = build_native_menu(app, &items)?;
             let mut tray = TrayIconBuilder::with_id(TRAY_ID)
-                .menu(&builder.build()?)
+                .menu(&native_menu)
                 .tooltip(TITLE)
                 .on_menu_event(|app, event| {
                     let console = app
@@ -196,6 +302,11 @@ pub fn run(running: Running) {
 
             let first_run = running.first_run;
             app.manage(Items(items));
+            app.manage(Root {
+                menu: native_menu,
+                failure: Mutex::new(None),
+                attention: Mutex::new(false),
+            });
             app.manage(Arc::clone(&console));
             app.manage(windows::PairShown::default());
             app.manage(running);

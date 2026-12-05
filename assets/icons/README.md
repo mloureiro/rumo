@@ -9,6 +9,7 @@ Approved SVG sources. `pnpm icons` generates every size from them (needs `rsvg-c
 | `client-grey.svg` | grey tile   | Android legacy and round icons, `apple-touch-icon.png`                  |
 | `server-grey.svg` | grey tile   | not used: no platform requires a tile for the server app               |
 | `server-tray.svg` | transparent | server app menu-bar icon: black shapes, loaded as a macOS template image |
+| `server-tray-alert.svg` | transparent | server app menu-bar icon while something needs attention: the tray mark with a disc at the top right, loaded as a macOS template image |
 
 ## Rules
 
@@ -17,7 +18,7 @@ Approved SVG sources. `pnpm icons` generates every size from them (needs `rsvg-c
 
 ## Outputs
 
-- `apps/client-app/src-tauri/icons`, `apps/server-app/src-tauri/icons` (also `tray.png`, `tray@2x.png`), `apps/mobile/src-tauri/icons` (including `android`).
+- `apps/client-app/src-tauri/icons`, `apps/server-app/src-tauri/icons` (also `tray.png`, `tray@2x.png`, `tray-alert.png`, `tray-alert@2x.png`), `apps/mobile/src-tauri/icons` (including `android`).
 - `apps/web/public`: `favicon.svg`, `apple-touch-icon.png`, `icon-512.png`.
 
 ## Regenerate

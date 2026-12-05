@@ -30,7 +30,7 @@ async function open(pairState: () => Promise<unknown>, writeText = async () => u
 }
 
 describe('Pair a device page', () => {
-  it('says why the code could not be copied and keeps the code on screen', async () => {
+  it('says why the code could not be copied on its own line and keeps the code and expiry on screen', async () => {
     await open(
       async () => CODE,
       async () => {
@@ -40,9 +40,27 @@ describe('Pair a device page', () => {
     document.querySelector<HTMLButtonElement>('#copy-code')?.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(document.querySelector('#note')?.textContent).toBe('NotAllowedError: Clipboard blocked');
+    expect(document.querySelector('#copy-reason')?.textContent).toBe('Clipboard blocked');
+    expect(document.querySelector<HTMLElement>('#copy-failed')?.hidden).toBe(false);
+    expect(document.querySelector('#note')?.textContent).toContain('Enter it on the device within');
     expect(document.querySelector('#code')?.textContent).toBe('ABCD-1234');
     expect(document.querySelector('#copy-code span')?.textContent).toBe('Copy');
+  });
+
+  it('clears the copy reason on the next good copy', async () => {
+    const writeText = vi
+      .fn<() => Promise<undefined>>()
+      .mockRejectedValueOnce(new Error('blocked'))
+      .mockResolvedValue(undefined);
+    await open(async () => CODE, writeText);
+    const copy = document.querySelector<HTMLButtonElement>('#copy-code');
+    copy?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    copy?.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(document.querySelector<HTMLElement>('#copy-failed')?.hidden).toBe(true);
+    expect(document.querySelector('#copy-code span')?.textContent).toBe('Copied');
   });
 
   it('shows the failure panel when the pairing state cannot be read', async () => {

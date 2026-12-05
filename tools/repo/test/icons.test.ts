@@ -47,6 +47,25 @@ describe('generated icons', () => {
   });
 });
 
+describe('server app tray icons', () => {
+  const server = ICON_TARGETS.find((target) => target.part === 'server-app')!;
+  const extras = server.extras ?? [];
+
+  it('[server-app-096] every extra is a PNG of its declared size', () => {
+    expect(extras.map((extra) => extra.output)).toEqual(
+      expect.arrayContaining(['tray-alert.png', 'tray-alert@2x.png']),
+    );
+    for (const extra of extras) {
+      const size = pngSize(`${root}/${server.output}/${extra.output}`);
+      expect(size).toEqual({ signature: PNG_SIGNATURE, width: extra.size, height: extra.size });
+    }
+  });
+
+  it('[server-app-096] the attention source is an SVG', () => {
+    expect(readFileSync(`${root}/assets/icons/server-tray-alert.svg`, 'utf8')).toContain('<svg');
+  });
+});
+
 describe('bundle icons', () => {
   it.each(ICON_TARGETS.map((target) => target.part))(
     '%s lists only icon files that exist',

@@ -13,8 +13,7 @@ use crate::paths::AppPaths;
 use crate::settings::{self, Settings};
 use crate::spec::{self, ChildSpec};
 
-pub const APPLY: &str =
-    "Restart the server from the tray (Restart server) or quit and reopen the app to apply.";
+pub const APPLY: &str = "Restart the server from the tray (Maintenance, Restart server) or quit and reopen the app to apply.";
 pub const REMOTE_OFF: &str =
     "remote access is off: turn it on with the tunnel's https address first";
 pub const TOKEN_BYTES: usize = 32;

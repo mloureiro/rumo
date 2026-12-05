@@ -35,27 +35,52 @@ interface MenuItem {
 interface Menu {
   type: 'menu';
   items: MenuItem[];
-  badge: string | null;
+  layout: unknown[];
+  attention: boolean;
   tooltip: string;
   busy: string[];
 }
 
 const ORDER = [
-  'open-board',
   'api-status',
   'worker-status',
   'last-backup',
-  'versions',
-  'restart-server',
-  'back-up-now',
-  'restart-worker',
-  'disconnect-worker',
-  'check-worker',
-  'open-logs',
-  'open-settings',
+  'open-board',
   'connect-worker',
   'pair-device',
+  'restart-worker',
+  'check-worker',
+  'disconnect-worker',
+  'restart-server',
+  'back-up-now',
+  'open-logs',
+  'open-settings',
   'set-up',
+  'versions',
+  'quit',
+];
+
+const LAYOUT = [
+  'api-status',
+  'worker-status',
+  'last-backup',
+  'separator',
+  'open-board',
+  'connect-worker',
+  'pair-device',
+  'separator',
+  {
+    submenu: 'Worker',
+    items: ['restart-worker', 'check-worker', 'separator', 'disconnect-worker'],
+  },
+  {
+    submenu: 'Maintenance',
+    items: ['restart-server', 'back-up-now', 'separator', 'open-logs', 'open-settings'],
+  },
+  'separator',
+  'set-up',
+  'separator',
+  'versions',
   'quit',
 ];
 
@@ -167,16 +192,17 @@ describe('tray menu, handover and pairing through the headless runner', () => {
     };
   }
 
-  it('[server-app-011] the menu lists the items in the catalogue order and the status rows', async () => {
+  it('[server-app-011] the menu lists the grouped layout, the status rows and no failed-action row', async () => {
     writeSettings(root, { port });
     const session = start();
     const menu = await untilMenu(session, apiRunning, 'the API running');
 
     expect(menu.items.map((item) => item.id)).toEqual(ORDER);
+    expect(menu.layout).toEqual(LAYOUT);
     const labels = Object.fromEntries(menu.items.map((item) => [item.id, item.label]));
     expect(labels).toMatchObject({
       'open-board': 'Open board',
-      'worker-status': 'Worker not connected',
+      'worker-status': 'Worker: not connected',
       'last-backup': 'Last backup: never',
       'restart-server': 'Restart server',
       'back-up-now': 'Back up now',
@@ -190,7 +216,7 @@ describe('tray menu, handover and pairing through the headless runner', () => {
       'set-up': 'Set up…',
       quit: 'Quit',
     });
-    expect(menu.badge).toBeNull();
+    expect(menu.attention).toBe(false);
     expect(menu.tooltip).toBe('Rumo Server');
     session.send('quit');
     expect(await session.closed).toBe(0);
@@ -215,11 +241,11 @@ describe('tray menu, handover and pairing through the headless runner', () => {
     const running = await untilMenu(session, apiRunning, 'the API running');
     expect(enabledOf(running)).toEqual([
       'open-board',
+      'connect-worker',
       'restart-server',
       'back-up-now',
       'open-logs',
       'open-settings',
-      'connect-worker',
       'set-up',
       'quit',
     ]);
@@ -268,14 +294,14 @@ describe('tray menu, handover and pairing through the headless runner', () => {
     await session.closed;
   });
 
-  it('[server-app-015] a failing row puts the mark on the tray with its text, and recovery clears it', async () => {
+  it('[server-app-015] a failing row raises the attention icon with its text as the tooltip, and recovery clears it', async () => {
     writeSettings(root, { port });
     const program = join(resources.dir, 'api/schema-version');
     rmSync(program);
     const session = start();
 
-    const failing = await untilMenu(session, (menu) => menu.badge !== null, 'the mark');
-    expect(failing.badge).toBe('!');
+    const failing = await untilMenu(session, (menu) => menu.attention, 'the attention icon');
+    expect(failing.attention).toBe(true);
     expect(failing.tooltip).toMatch(/^Blocked: /);
     expect(failing.items.find((item) => item.id === 'api-status')?.label).toContain(
       failing.tooltip,
@@ -285,10 +311,73 @@ describe('tray menu, handover and pairing through the headless runner', () => {
     session.send('restart-server');
     const recovered = await untilMenu(
       session,
-      (menu) => menu.badge === null && apiRunning(menu),
-      'the mark to clear',
+      (menu) => !menu.attention && apiRunning(menu),
+      'the attention icon to clear',
     );
     expect(recovered.tooltip).toBe('Rumo Server');
+    session.send('quit');
+    await session.closed;
+  });
+
+  it('[server-app-095] a refused action adds the failed-action row and raises attention, and a successful action clears it', async () => {
+    writeSettings(root, { port });
+    resources.configure('startup_delay_ms=1500');
+    const session = start();
+    const starting = await menuOf(session);
+    expect(apiRunning(starting)).toBe(false);
+    expect(starting.items.some((item) => item.id === 'last-failure')).toBe(false);
+
+    const refused = await actionAnswer(session, 'backup-now', 'backup-now');
+    expect(refused).toMatchObject({ ok: false, message: 'the API is not running' });
+    const failed = await untilMenu(
+      session,
+      (menu) => menu.items.some((item) => item.id === 'last-failure'),
+      'the failed-action row',
+    );
+    expect(failed.items.map((item) => item.id).slice(2, 5)).toEqual([
+      'last-backup',
+      'last-failure',
+      'open-board',
+    ]);
+    expect(failed.items.find((item) => item.id === 'last-failure')).toMatchObject({
+      label: 'Back up now failed: the API is not running',
+      enabled: false,
+    });
+    expect(failed.attention).toBe(true);
+    expect(failed.tooltip).toBe('Rumo Server');
+
+    const restarted = await actionAnswer(session, 'restart-server', 'restart-server');
+    expect(restarted).toMatchObject({ ok: true });
+    const cleared = await untilMenu(
+      session,
+      (menu) => !menu.items.some((item) => item.id === 'last-failure'),
+      'the row to clear',
+    );
+    expect(cleared.attention).toBe(false);
+    session.send('quit');
+    await session.closed;
+  });
+
+  it('[server-app-095] a backup that ran and failed shows in Last backup and leaves the failed-action row out', async () => {
+    writeSettings(root, { port });
+    const session = start();
+    await untilMenu(session, apiRunning, 'the API running');
+    const fake = await fakeControlSocket(root, {});
+    fakes.push(fake);
+    rmSync(join(root, 'data'), { recursive: true, force: true });
+
+    const answer = await actionAnswer(session, 'backup-now', 'backup-now');
+    expect(answer).toMatchObject({ ok: false });
+    const failed = await untilMenu(
+      session,
+      (menu) =>
+        menu.busy.length === 0 &&
+        (menu.items.find((item) => item.id === 'last-backup')?.label ?? '').includes('failed'),
+      'Last backup failed',
+    );
+
+    expect(failed.items.some((item) => item.id === 'last-failure')).toBe(false);
+    expect(failed.attention).toBe(true);
     session.send('quit');
     await session.closed;
   });

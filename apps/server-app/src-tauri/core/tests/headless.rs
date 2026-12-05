@@ -26,6 +26,20 @@ impl Opener for Recorder {
 }
 
 #[derive(Default)]
+struct FailsOnce(Mutex<bool>);
+
+impl Opener for FailsOnce {
+    fn open(&self, _: &Path) -> io::Result<()> {
+        let mut failed = self.0.lock().unwrap();
+        if *failed {
+            return Ok(());
+        }
+        *failed = true;
+        Err(io::Error::other("no editor"))
+    }
+}
+
+#[derive(Default)]
 struct RunnerRecorder(Mutex<Vec<Vec<String>>>);
 
 impl CommandRunner for RunnerRecorder {
@@ -216,6 +230,40 @@ fn server_app_070_an_access_log_that_is_already_full_is_rotated_at_start() {
             .unwrap()
             .len(),
         10 * 1024 * 1024
+    );
+}
+
+#[test]
+fn server_app_095_a_failed_action_adds_the_menu_row_and_the_next_good_action_or_open_logs_clears_it()
+ {
+    let bed = Bed::new();
+    let running = start(&host(&bed));
+    let events = drive(
+        &running,
+        "open-settings\nmenu\nopen-settings\nmenu\nrestart-worker\nmenu\nopen-logs\nmenu\n",
+        Arc::new(FailsOnce::default()),
+    );
+
+    let rows: Vec<Option<&str>> = events
+        .iter()
+        .filter(|event| event["type"] == "menu")
+        .map(|menu| {
+            menu["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["id"] == "last-failure")
+                .map(|item| item["label"].as_str().unwrap())
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            Some("Open settings file failed: no editor"),
+            None,
+            Some("Restart worker failed: Worker not connected"),
+            None,
+        ]
     );
 }
 

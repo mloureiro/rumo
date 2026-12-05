@@ -95,7 +95,7 @@ schema on the first import.
 
 ## 7. Set the server app's user name
 
-With the server app still quit, edit its settings file (the tray's Open settings file names it) and set `userName` to
+With the server app still quit, edit its settings file (the tray's Maintenance, then Open settings file names it) and set `userName` to
 `<owner>`, exactly as the dry run printed it. The app reads the file only at start. Content keys derive from the owner
 name, so any other value opens nothing. The tool refuses a different name before it writes anything, naming both names.
 The server app accepts only a `userName` of 1 to 64 characters from `a-z`, `0-9`, `.`, `_` and `-`. If `<owner>` has

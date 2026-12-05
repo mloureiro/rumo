@@ -48,7 +48,7 @@ process group with its output appended to `<root>/logs/<name>.log`, a pid file `
 program path) and an environment cleared down to the variables the spec lists: the real API executable starts and
 answers `/healthz` with no `PATH` or `HOME`, so none is passed. Order: API, then the worker once the API is first
 healthy; stop is the reverse, SIGTERM to the group and SIGKILL after the grace. Crashes restart after 1 s, 5 s and
-25 s and the fourth gives up until Restart server. The restart count resets after 10 minutes stable, counted from the
+25 s and the fourth gives up until Maintenance, then Restart server. The restart count resets after 10 minutes stable, counted from the
 first healthy `/healthz`. `/healthz` is probed every 60 s (2 s timeout, three misses are a crash) and never while
 `Supervisor::set_hold(true)` (the backup hold) or during a restart. The orphan sweep runs first: the process a pid file
 names is terminated, SIGKILL included, only when its command starts with the recorded program, it leads its own
@@ -71,15 +71,21 @@ The headless runner prints a `state` line whenever the rows change (`supervision
 
 ## Tray
 
-The menu is built from one pure model (`core::menu`) and refreshed whenever the supervision rows, the backup or the
-busy lock change. Items, in order: Open board, the API row, the worker row, the Last backup row, the version line,
-Restart server, Back up now, Restart worker, Disconnect worker, Check worker, Open logs folder, Open settings file,
-Connect worker…, Pair a device…, Quit. Open board and Connect worker… are enabled only while the API runs; Restart,
-Disconnect and Check worker only once a worker is connected; Back up now only while the API runs; Pair a device… only
-while the API runs with `requestSignature` on. While an enrolment, a backup, Quit or another recovery action runs,
-every item except Open board, Connect worker… and Quit is disabled, and a click that still arrives is refused and
-logged to `app.log` (`refused <action>: <reason>`). A row that is `failed` or gave up puts a `!` next to the tray icon
-and the tooltip reads that row's text; the mark clears when the row recovers.
+The menu is built from one pure model (`core::menu`) and refreshed whenever the supervision rows, the backup, a failed
+action or the busy lock change. Items, in order: the API, worker and Last backup rows (plus a failed-action row, below),
+a separator, Open board, Connect worker…, Pair a device…, a separator, the Worker submenu (Restart worker, Check worker,
+a separator, Disconnect worker), the Maintenance submenu (Restart server, Back up now, a separator, Open logs folder,
+Open settings file), a separator, Set up…, a separator, the version line and Quit. Open board and Connect worker… are
+enabled only while the API runs; Restart worker, Check worker and Disconnect worker only once a worker is connected;
+Back up now only while the API runs; Pair a device… only while the API runs with `requestSignature` on. While an
+enrolment, a backup, Quit or another recovery action runs, every item except Open board, Connect worker…, Set up… and
+Quit is disabled, and a click that still arrives is refused and logged to `app.log` (`refused <action>: <reason>`).
+
+A row that is `failed` or gave up, or a failed backup, switches the tray to the attention icon (the same mark with a
+disc at the top right, no `!`); the tooltip reads the failing row's text. A tray action that was refused or failed adds
+a grey row after Last backup, `<action> failed: <first line of the reason, cut to 80 characters>`, and also switches
+the icon. The next successful action or Open logs folder clears that row. A backup that ran and failed shows only in
+Last backup. The icon returns to the plain mark when nothing is failing.
 
 The version line reads `server app <X> · API <Y> · CLI <Z>`. The bundle step must write one line each to
 `resources/api/version` and `resources/cli/version` (`[A-Za-z0-9._+-]{1,64}`): neither executable can print its version
@@ -164,7 +170,7 @@ started (every start, including restarts), a database that is present while the 
 copied to `<backupDir>/pre-upgrade-<bundled version>-<stamp>` and the record is written only after the copy is
 whole. With no database the version is just recorded. A failed copy, an unreadable or invalid bundled version or an
 unusable `backupDir` leaves the API row failed ("Blocked: <reason>", `supervision.blocked`) and the API is not
-started; Restart server runs the check again.
+started; Restart server (in the Maintenance submenu) runs the check again.
 
 Restore (a card added after the backup is gone):
 
