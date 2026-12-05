@@ -504,7 +504,7 @@ describe('actions on a running task', () => {
     await waitFor(() => expect(world.commandsTo(takeBackClientTaskRoute)).toEqual([{ id: ID }]));
   });
 
-  it('[web-050] a refused action shows the server message and keeps the text', async () => {
+  it('[web-050] a refused action shows the server message in the panel and keeps the text', async () => {
     world.failCommand = sendClientTaskRoute.path;
     await world.seed({ id: ID, title: 'Busy', status: 'running' });
     const { user } = openTask();
@@ -512,8 +512,16 @@ describe('actions on a running task', () => {
     await user.type(box, 'will be refused');
     await user.click(await panelButton('Send'));
 
-    expect(await screen.findByText('The task changed.')).toBeInTheDocument();
+    const panel = screen.getByRole('region', { name: 'Task actions' });
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'The task changed. Try again.',
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(box).toHaveValue('will be refused');
+
+    world.failCommand = null;
+    await user.click(await panelButton('Send'));
+    await waitFor(() => expect(within(panel).queryByRole('alert')).not.toBeInTheDocument());
   });
 });
 

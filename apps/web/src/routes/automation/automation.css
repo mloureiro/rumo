@@ -314,7 +314,6 @@
   overflow-wrap: anywhere;
 }
 
-.rumo-auto-meta,
 .rumo-feed-error {
   display: flex;
   align-items: center;
@@ -326,6 +325,7 @@
   font-weight: 600;
 }
 
+.rumo-auto-meta,
 .rumo-feed-meta {
   display: flex;
   flex-wrap: wrap;
