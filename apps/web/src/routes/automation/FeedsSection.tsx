@@ -1,5 +1,5 @@
 import type { FeedAction } from '@rumo/contract';
-import { Alert, Button } from '@mantine/core';
+import { ActionIcon, Alert, Button, Menu } from '@mantine/core';
 import { useId, useState, type MouseEvent, type ReactNode } from 'react';
 
 import {
@@ -7,6 +7,7 @@ import {
   CaretRight,
   CheckCircle,
   Desktop,
+  DotsThree,
   Lightning,
   Pause,
   Play,
@@ -41,6 +42,9 @@ const ACTION_LABEL: Readonly<Record<FeedAction, string>> = {
   resume: 'Resume',
 };
 
+const isFeedAction = (value: string | undefined): value is FeedAction =>
+  value === 'run' || value === 'pause' || value === 'resume';
+
 const inert = (pending: boolean) =>
   pending ? { 'aria-disabled': true, 'data-disabled': true } : {};
 
@@ -54,6 +58,8 @@ function FeedRow(props: {
   readonly machine: string;
   readonly requests: readonly string[];
   readonly failed: FeedAction | null;
+  readonly onMachinePage: boolean;
+  readonly actionsMenu: boolean;
   readonly open: boolean;
   readonly now: number;
   readonly onToggle: () => void;
@@ -64,6 +70,11 @@ function FeedRow(props: {
   const pending = requests.some((request) => request.endsWith(`:${feed.id}`));
   const summary = lastRunSummary(feed, now);
   const toggleAction = feed.paused ? 'resume' : 'pause';
+  const sentAction = requests.find((request) => request.endsWith(`:${feed.id}`))?.split(':')[0];
+  const sent =
+    !props.onMachinePage || !isFeedAction(sentAction)
+      ? 'Request sent'
+      : `${ACTION_LABEL[sentAction]} sent. ${machine} ${sentAction === 'run' ? 'runs it' : 'applies it'} on its next check.`;
   return (
     <li className="rumo-feed" data-open={open ? '' : undefined}>
       <div className="rumo-feed-row">
@@ -86,11 +97,11 @@ function FeedRow(props: {
             </button>
             {feed.paused ? <StatusBadge status="paused" /> : null}
             <span className="rumo-feed-pending" role="status">
-              {pending ? 'Request sent' : ''}
+              {pending ? sent : ''}
             </span>
           </div>
           <div className="rumo-feed-meta">
-            {feed.integration === null || feed.action === null ? null : (
+            {props.actionsMenu || feed.integration === null || feed.action === null ? null : (
               <span>
                 <Plugs size={ICON} weight="bold" aria-hidden="true" />
                 {feed.integration} › {feed.action}
@@ -113,30 +124,67 @@ function FeedRow(props: {
             </span>
           </div>
         </div>
-        <div className="rumo-feed-actions">
-          <Button
-            variant="default"
-            {...inert(requests.includes(requestKey(toggleAction, feed.id)))}
-            leftSection={
-              feed.paused ? (
-                <Play size={ICON} weight="bold" aria-hidden="true" />
-              ) : (
-                <Pause size={ICON} weight="bold" aria-hidden="true" />
-              )
-            }
-            onClick={(event) => guard(event, () => props.onRequest(toggleAction))}
-          >
-            {feed.paused ? 'Resume' : 'Pause'}
-          </Button>
-          <Button
-            variant="default"
-            {...inert(requests.includes(requestKey('run', feed.id)))}
-            leftSection={<Lightning size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={(event) => guard(event, () => props.onRequest('run'))}
-          >
-            Run now
-          </Button>
-        </div>
+        {props.actionsMenu ? (
+          <Menu position="bottom-end" width={200}>
+            <Menu.Target>
+              <ActionIcon
+                variant="subtle"
+                color="var(--rumo-text-muted)"
+                size={44}
+                aria-label={`Actions of ${feed.name}`}
+              >
+                <DotsThree size={ICON} weight="bold" aria-hidden="true" />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item
+                disabled={requests.includes(requestKey(toggleAction, feed.id))}
+                leftSection={
+                  feed.paused ? (
+                    <Play size={ICON} weight="bold" aria-hidden="true" />
+                  ) : (
+                    <Pause size={ICON} weight="bold" aria-hidden="true" />
+                  )
+                }
+                onClick={() => props.onRequest(toggleAction)}
+              >
+                {feed.paused ? 'Resume' : 'Pause'}
+              </Menu.Item>
+              <Menu.Item
+                disabled={requests.includes(requestKey('run', feed.id))}
+                leftSection={<Lightning size={ICON} weight="bold" aria-hidden="true" />}
+                onClick={() => props.onRequest('run')}
+              >
+                Run now
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        ) : (
+          <div className="rumo-feed-actions">
+            <Button
+              variant="default"
+              {...inert(requests.includes(requestKey(toggleAction, feed.id)))}
+              leftSection={
+                feed.paused ? (
+                  <Play size={ICON} weight="bold" aria-hidden="true" />
+                ) : (
+                  <Pause size={ICON} weight="bold" aria-hidden="true" />
+                )
+              }
+              onClick={(event) => guard(event, () => props.onRequest(toggleAction))}
+            >
+              {feed.paused ? 'Resume' : 'Pause'}
+            </Button>
+            <Button
+              variant="default"
+              {...inert(requests.includes(requestKey('run', feed.id)))}
+              leftSection={<Lightning size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={(event) => guard(event, () => props.onRequest('run'))}
+            >
+              Run now
+            </Button>
+          </div>
+        )}
       </div>
       {props.failed === null ? null : (
         <p className="rumo-feed-error" role="alert">
@@ -180,8 +228,9 @@ function MachineGroup(props: {
   readonly now: number;
   readonly data: FeedsData;
   readonly head: boolean;
+  readonly actionsMenu: boolean;
 }): ReactNode {
-  const { group, info, now, data, head } = props;
+  const { group, info, now, data, head, actionsMenu } = props;
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string): void =>
     setOpened((current) => {
@@ -200,6 +249,8 @@ function MachineGroup(props: {
               feed={feed}
               machine={group.name}
               requests={group.requests}
+              onMachinePage={!head}
+              actionsMenu={actionsMenu}
               failed={
                 data.failedRequest?.machine === group.name && data.failedRequest.id === feed.id
                   ? data.failedRequest.action
@@ -225,12 +276,14 @@ export function FeedList(props: {
   readonly now: number;
   readonly machineHead?: boolean;
   readonly empty?: ReactNode;
+  readonly actionsMenu?: boolean;
 }): ReactNode {
   const {
     data,
     machine,
     now,
     machineHead = true,
+    actionsMenu = false,
     empty = <p className="rumo-auto-note">{NO_FEEDS}</p>,
   } = props;
   const machines = useMachinePresence().machines ?? [];
@@ -258,6 +311,7 @@ export function FeedList(props: {
               now={now}
               data={data}
               head={machineHead}
+              actionsMenu={actionsMenu}
             />
           ))}
         </div>

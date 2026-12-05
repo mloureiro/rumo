@@ -14,3 +14,11 @@
 :root[data-mantine-color-scheme] .mantine-Checkbox-input:not(:checked, :indeterminate) {
   border-color: var(--rumo-border-strong);
 }
+
+.mantine-Switch-track {
+  box-shadow: inset 0 0 0 1px var(--rumo-border-strong);
+}
+
+.mantine-Switch-input:checked + .mantine-Switch-track {
+  box-shadow: none;
+}

@@ -203,7 +203,8 @@ export class PagesWorld extends TaskWorld {
           return {
             name: machine.name,
             createdAt: isoAt(-hours(48)),
-            lastSeenAt: machine.lastSeenAt ?? null,
+            lastSeenAt:
+              machine.checksIn === true ? new Date().toISOString() : (machine.lastSeenAt ?? null),
             revokedAt: machine.revokedAt ?? null,
             clientVersion: machine.clientVersion ?? null,
             clientStatus: machine.clientStatus,

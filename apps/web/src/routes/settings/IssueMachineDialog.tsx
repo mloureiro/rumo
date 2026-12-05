@@ -2,7 +2,8 @@ import { Alert, Button, Code, Group, Modal, Stack, Text, TextInput } from '@mant
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
-import { ArrowsClockwise } from '../../components/icons.js';
+import { ArrowsClockwise, Plus } from '../../components/icons.js';
+import { usePhone } from '../../components/index.js';
 import { KeyProblem, unlockWithPassphrase } from '../../keys/actions.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { PassphraseField } from '../../keys/PassphraseField.js';
@@ -12,23 +13,74 @@ export type IssueRequest =
   { readonly kind: 'add' } | { readonly kind: 'reissue'; readonly name: string };
 
 interface Shown {
+  readonly name: string;
   readonly token: string;
   readonly dataKey: string;
+}
+
+export const NAME_HELP =
+  "Letters, digits, dots, dashes and underscores, up to 64. Use the name in the machine's config.";
+export const PASSPHRASE_HELP = 'Needed once to hand the machine your data key.';
+
+const ICON = 'var(--rumo-icon-md)';
+
+function SheetBar(props: { readonly title: string; readonly onClose: () => void }): ReactNode {
+  return (
+    <div className="rumo-sheet-bar">
+      <Button variant="subtle" onClick={props.onClose}>
+        Cancel
+      </Button>
+      <span className="rumo-sheet-title">{props.title}</span>
+    </div>
+  );
+}
+
+function ShownToken(props: {
+  readonly shown: Shown;
+  readonly sheet: boolean;
+  readonly adding: boolean;
+  readonly onClose: () => void;
+}): ReactNode {
+  const { shown, sheet } = props;
+  return (
+    <div className={sheet ? 'rumo-sheet-form' : undefined}>
+      {sheet ? (
+        <SheetBar
+          title={props.adding ? `${shown.name} is added` : `New token for ${shown.name}`}
+          onClose={props.onClose}
+        />
+      ) : null}
+      <Stack className={sheet ? 'rumo-sheet-fields' : undefined}>
+        <Text>
+          Give the machine this token and data key. They are shown once and cannot be read again.
+        </Text>
+        <Text fw={500}>Token</Text>
+        <Code block>{shown.token}</Code>
+        <Text fw={500}>Data key</Text>
+        <Code block>{shown.dataKey}</Code>
+      </Stack>
+      <Group justify="flex-end" className={sheet ? 'rumo-sheet-footer' : undefined}>
+        <Button onClick={props.onClose}>Done</Button>
+      </Group>
+    </div>
+  );
 }
 
 function Form(props: {
   readonly request: IssueRequest;
   readonly issue: (name: string) => Promise<string>;
   readonly onClose: () => void;
+  readonly shown: Shown | null;
+  readonly onShown: (shown: Shown) => void;
+  readonly sheet: boolean;
 }): ReactNode {
-  const { request, issue, onClose } = props;
+  const { request, issue, onClose, shown, onShown, sheet } = props;
   const { active, clientOf } = useServers();
   const { state, dataKey } = useKeys();
   const [name, setName] = useState(request.kind === 'reissue' ? request.name : '');
   const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [shown, setShown] = useState<Shown | null>(null);
   const remembered = dataKey();
 
   const submit = (event: FormEvent): void => {
@@ -40,10 +92,11 @@ function Form(props: {
     const work = async (): Promise<Shown> => {
       const text =
         remembered ?? (await unlockWithPassphrase(client, state.keys.owner, passphrase)).dataKey;
-      return { token: await issue(name.trim()), dataKey: text };
+      const machine = name.trim();
+      return { name: machine, token: await issue(machine), dataKey: text };
     };
     work()
-      .then(setShown, (cause: unknown) =>
+      .then(onShown, (cause: unknown) =>
         setError(cause instanceof KeyProblem ? cause.message : messageOf(cause)),
       )
       .finally(() => setBusy(false));
@@ -51,25 +104,16 @@ function Form(props: {
 
   if (shown !== null) {
     return (
-      <Stack>
-        <Text>
-          Give the machine this token and data key. They are shown once and cannot be read again.
-        </Text>
-        <Text fw={500}>Token</Text>
-        <Code block>{shown.token}</Code>
-        <Text fw={500}>Data key</Text>
-        <Code block>{shown.dataKey}</Code>
-        <Group justify="flex-end">
-          <Button onClick={onClose}>Done</Button>
-        </Group>
-      </Stack>
+      <ShownToken shown={shown} sheet={sheet} adding={request.kind === 'add'} onClose={onClose} />
     );
   }
 
+  const reissue = request.kind === 'reissue';
   return (
-    <form onSubmit={submit}>
-      <Stack>
-        {request.kind === 'reissue' ? (
+    <form onSubmit={submit} className={sheet ? 'rumo-sheet-form' : undefined}>
+      {sheet ? <SheetBar title="Add machine" onClose={onClose} /> : null}
+      <Stack className={sheet ? 'rumo-sheet-fields' : undefined}>
+        {reissue ? (
           <Text>
             A new token replaces the one {request.name} uses now. The old token stops working and
             the machine must be set up again with the new one.
@@ -77,6 +121,7 @@ function Form(props: {
         ) : (
           <TextInput
             label="Name"
+            description={NAME_HELP}
             value={name}
             onChange={(event) => setName(event.currentTarget.value)}
             data-autofocus
@@ -85,6 +130,7 @@ function Form(props: {
         {remembered === null ? (
           <PassphraseField
             label="Passphrase"
+            description={PASSPHRASE_HELP}
             value={passphrase}
             onChange={setPassphrase}
             autoComplete="current-password"
@@ -95,28 +141,29 @@ function Form(props: {
             {error}
           </Alert>
         )}
-        <Group justify="flex-end">
+      </Stack>
+      <Group justify="flex-end" className={sheet ? 'rumo-sheet-footer' : undefined}>
+        {sheet ? null : (
           <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            loading={busy}
-            disabled={name.trim() === '' || (remembered === null && passphrase === '')}
-            {...(request.kind === 'add'
-              ? {}
-              : {
-                  variant: 'subtle',
-                  color: 'var(--rumo-danger)',
-                  leftSection: (
-                    <ArrowsClockwise size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-                  ),
-                })}
-          >
-            {request.kind === 'add' ? 'Add machine' : 'Reissue token'}
-          </Button>
-        </Group>
-      </Stack>
+        )}
+        <Button
+          type="submit"
+          loading={busy}
+          disabled={name.trim() === '' || (remembered === null && passphrase === '')}
+          leftSection={
+            reissue ? (
+              <ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />
+            ) : (
+              <Plus size={ICON} weight="bold" aria-hidden="true" />
+            )
+          }
+          {...(reissue ? { variant: 'subtle', color: 'var(--rumo-danger)' } : {})}
+        >
+          {reissue ? 'Reissue token' : 'Add machine'}
+        </Button>
+      </Group>
     </form>
   );
 }
@@ -126,16 +173,38 @@ export function IssueMachineDialog(props: {
   readonly issue: (name: string) => Promise<string>;
   readonly onClose: () => void;
 }): ReactNode {
-  const { request, issue, onClose } = props;
+  const { request, issue } = props;
+  const phone = usePhone();
+  const [shown, setShown] = useState<Shown | null>(null);
+  const sheet = phone && request !== null && (request.kind === 'add' || shown !== null);
+  const close = (): void => {
+    setShown(null);
+    props.onClose();
+  };
   return (
     <Modal
       opened={request !== null}
-      onClose={onClose}
-      title={request?.kind === 'reissue' ? `Reissue token for ${request.name}?` : 'Add machine'}
+      onClose={close}
+      {...(sheet
+        ? { fullScreen: true, withCloseButton: false }
+        : {
+            title:
+              request?.kind === 'reissue' ? `Reissue token for ${request.name}?` : 'Add machine',
+          })}
+      classNames={sheet ? { content: 'rumo-sheet', body: 'rumo-sheet-body' } : {}}
       centered
       size="lg"
     >
-      {request === null ? null : <Form request={request} issue={issue} onClose={onClose} />}
+      {request === null ? null : (
+        <Form
+          request={request}
+          issue={issue}
+          onClose={close}
+          shown={shown}
+          onShown={setShown}
+          sheet={sheet}
+        />
+      )}
     </Modal>
   );
 }

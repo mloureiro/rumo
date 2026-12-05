@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { useCompactShell } from '../../components/index.js';
 import {
   ArrowRight,
   CalendarDots,
@@ -31,8 +32,10 @@ const ICON = 'var(--rumo-icon-md)';
 export function MachineFeedsSection(props: {
   readonly machine: string;
   readonly now: number;
+  readonly noDirectories: boolean;
 }): ReactNode {
-  const { machine, now } = props;
+  const { machine, now, noDirectories } = props;
+  const compact = useCompactShell();
   const data = useFeeds();
   const count = data?.machines?.find((group) => group.name === machine)?.feeds.length;
   return (
@@ -49,21 +52,37 @@ export function MachineFeedsSection(props: {
         </Link>
       </div>
       <p className="rumo-settings-note">
-        Defined in this machine’s <code>config.yaml</code>, so read-only here. Pause and Run now
-        reach the machine on its next check. Feeds are not filtered by the project in the header.
+        {compact ? (
+          <>
+            Read-only here: defined in the machine’s <code>config.yaml</code>.
+          </>
+        ) : (
+          <>
+            Defined in this machine’s <code>config.yaml</code>, so read-only here. Pause and Run now
+            reach the machine on its next check. Feeds are not filtered by the project in the
+            header.
+          </>
+        )}
       </p>
       <FeedList
         data={data}
         machine={machine}
         now={now}
         machineHead={false}
+        actionsMenu={compact}
         empty={
-          <div className="rumo-settings-empty">
-            <p>No feeds on this machine.</p>
+          noDirectories ? (
             <p className="rumo-settings-note">
-              Add one on the machine: <code>rumo feeds add {machine} &lt;file&gt;</code>
+              No feeds. A feed runs in one of the machine’s directories, so it needs one first.
             </p>
-          </div>
+          ) : (
+            <div className="rumo-settings-empty">
+              <p>No feeds on this machine.</p>
+              <p className="rumo-settings-note">
+                Add one on the machine: <code>rumo feeds add {machine} &lt;file&gt;</code>
+              </p>
+            </div>
+          )
         }
       />
     </section>

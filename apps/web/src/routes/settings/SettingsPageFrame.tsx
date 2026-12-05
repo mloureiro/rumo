@@ -6,7 +6,7 @@ import type { SettingsSection } from './settings-sections.js';
 export function SettingsPageFrame(props: {
   readonly section: SettingsSection;
   readonly title?: string;
-  readonly scope?: string;
+  readonly scope?: string | null;
   readonly crumb?: ReactNode;
   readonly titleEnd?: ReactNode;
   readonly action?: ReactNode;
@@ -28,10 +28,12 @@ export function SettingsPageFrame(props: {
               {titleEnd}
             </div>
           )}
-          <p className="rumo-settings-scope">
-            <ScopeIcon size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-            <span>{props.scope ?? section.scope}</span>
-          </p>
+          {props.scope === null ? null : (
+            <p className="rumo-settings-scope">
+              <ScopeIcon size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              <span>{props.scope ?? section.scope}</span>
+            </p>
+          )}
         </div>
         {action}
       </header>

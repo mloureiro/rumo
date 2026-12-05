@@ -1,9 +1,10 @@
+import type { MachineState } from '@rumo/contract';
 import { Alert, Button, Switch } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { ArrowsClockwise, CaretRight, Desktop, Prohibit, Pulse } from '../../components/icons.js';
-import { ConfirmDialog, SaveMark, useSaveMarks } from '../../components/index.js';
+import { ArrowsClockwise, CaretRight, Info, Prohibit, Pulse } from '../../components/icons.js';
+import { ConfirmDialog, SaveMark, useCompactShell, useSaveMarks } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
@@ -14,7 +15,7 @@ import { MachineFeedsSection, MachineSchedulesSection } from './MachineWorkSecti
 import { useMachineActions } from './machine-data.js';
 import { useMachineDirectories, useMachineUsage } from './machine-detail-data.js';
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
-import { addedOn, needsAction, presenceWord } from './machine-model.js';
+import { addedOn, presenceWord } from './machine-model.js';
 import { MACHINES_BASE, SETTINGS_SECTIONS } from './settings-sections.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
 
@@ -23,14 +24,19 @@ export const MACHINE_SCOPE =
 export const GRANT_HINT = 'Defaults to off for a new machine.';
 
 const ICON = 'var(--rumo-icon-md)';
-const MACHINES_SECTION = SETTINGS_SECTIONS.find((section) => section.path === 'machines');
-const MACHINES =
-  MACHINES_SECTION === undefined ? undefined : { ...MACHINES_SECTION, scopeIcon: Desktop };
+const MACHINES = SETTINGS_SECTIONS.find((section) => section.path === 'machines');
 
 const offlineNotice = (name: string, since: string | null): string =>
   `${name} has not checked in within the server's online window${
     since === null ? '' : ` (${since.charAt(0).toLowerCase()}${since.slice(1)})`
   }. Pause, Run now and new tasks pinned to it wait until it does.`;
+
+const cliNotice = (name: string, status: MachineState): string | null =>
+  status === 'incompatible'
+    ? `Its CLI is incompatible with this server: update it on ${name}.`
+    : status === 'outdated'
+      ? `Its CLI is outdated: update it on ${name}.`
+      : null;
 
 function StatusBlock(props: {
   readonly present: PresentMachine;
@@ -43,6 +49,7 @@ function StatusBlock(props: {
   const usage = useMachineUsage(machine);
   const marks = useSaveMarks();
   const { word, since } = presenceWord(present, now);
+  const compact = useCompactShell();
   const grantFailed = marks.mark?.key === 'grant' && marks.mark.state === 'failed';
   return (
     <section className="rumo-settings-section" aria-labelledby="rumo-machine-status">
@@ -51,16 +58,31 @@ function StatusBlock(props: {
         <h2 id="rumo-machine-status">Status</h2>
       </div>
       <dl className="rumo-machine-facts-grid">
-        <dt>Status</dt>
-        <dd>
-          {word === null ? null : <LookBadge look={PRESENCE_LOOKS[word]} />}
-          {since === null ? null : <span>{since}</span>}
-        </dd>
-        <dt>CLI</dt>
-        <dd>
-          <LookBadge look={CLI_LOOKS[machine.clientStatus]} />
-          {machine.clientVersion === null ? null : <span>Version {machine.clientVersion}</span>}
-        </dd>
+        {compact ? (
+          <>
+            <dt>{since === null ? 'Added' : 'Last seen'}</dt>
+            <dd>
+              {since === null ? addedOn(machine.createdAt) : since.replace(/^Last seen /, '')}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>Status</dt>
+            <dd>
+              {word === null ? null : <LookBadge look={PRESENCE_LOOKS[word]} />}
+              <span>{since ?? `Added ${addedOn(machine.createdAt)}`}</span>
+            </dd>
+            <dt>CLI</dt>
+            <dd>
+              <LookBadge look={CLI_LOOKS[machine.clientStatus]} />
+              <span>
+                {machine.clientVersion === null
+                  ? 'No CLI reported yet'
+                  : `Version ${machine.clientVersion}`}
+              </span>
+            </dd>
+          </>
+        )}
         {grants ? (
           <>
             <dt id="rumo-machine-grant">May act as me</dt>
@@ -90,9 +112,13 @@ function StatusBlock(props: {
             </dd>
           </>
         ) : null}
-        <dt>Added</dt>
-        <dd>{addedOn(machine.createdAt)}</dd>
-        {usage.length === 0 ? null : (
+        {compact ? null : (
+          <>
+            <dt>Added</dt>
+            <dd>{addedOn(machine.createdAt)}</dd>
+          </>
+        )}
+        {compact || usage.length === 0 ? null : (
           <>
             <dt>Usage</dt>
             <dd>{usage.join(', ')}</dd>
@@ -174,13 +200,14 @@ export function MachineDetailPage(): ReactNode {
   const directories = useMachineDirectories(name);
   const now = useNow();
   const [reissuing, setReissuing] = useState(false);
+  const compact = useCompactShell();
   const present = presence.machines?.find((entry) => entry.machine.name === name);
 
   if (MACHINES === undefined || actions === null) return null;
 
   if (present === undefined) {
     return (
-      <SettingsPageFrame section={MACHINES} title={name} scope={MACHINE_SCOPE}>
+      <SettingsPageFrame section={MACHINES} title="Machines" scope={null}>
         {presence.failed ? (
           <Alert color="var(--rumo-danger)" role="alert">
             The machines could not be loaded.
@@ -201,6 +228,8 @@ export function MachineDetailPage(): ReactNode {
 
   const { word, since } = presenceWord(present, now);
   const status = present.machine.clientStatus;
+  const offline = present.lastSeenAt !== null && present.online === false;
+  const cli = cliNotice(name, status);
   return (
     <SettingsPageFrame
       section={MACHINES}
@@ -213,7 +242,12 @@ export function MachineDetailPage(): ReactNode {
           <span aria-current="page">{name}</span>
         </nav>
       }
-      titleEnd={word === null ? undefined : <LookBadge look={PRESENCE_LOOKS[word]} />}
+      titleEnd={
+        <>
+          {word === null ? null : <LookBadge look={PRESENCE_LOOKS[word]} />}
+          {compact ? <LookBadge look={CLI_LOOKS[status]} /> : null}
+        </>
+      }
       action={
         <Button
           variant="default"
@@ -225,18 +259,13 @@ export function MachineDetailPage(): ReactNode {
         </Button>
       }
     >
-      {present.online === false || needsAction(status) ? (
+      {offline || cli !== null ? (
         <div className="rumo-settings-notice" role="status">
-          {present.online === false ? <p>{offlineNotice(name, since)}</p> : null}
-          {needsAction(status) ? (
-            <p>
-              {status === 'incompatible'
-                ? `Its CLI is incompatible with this server: update it on ${name}.`
-                : status === 'unknown'
-                  ? `Its CLI version is unknown: update it on ${name}.`
-                  : `Its CLI is outdated: update it on ${name}.`}
-            </p>
-          ) : null}
+          <Info size={ICON} weight="fill" aria-hidden="true" />
+          <div>
+            {offline ? <p>{offlineNotice(name, since)}</p> : null}
+            {cli === null ? null : <p>{cli}</p>}
+          </div>
         </div>
       ) : null}
       <StatusBlock
@@ -246,7 +275,11 @@ export function MachineDetailPage(): ReactNode {
         onGrant={(grant) => actions.setGrant(name, grant)}
       />
       <MachineDirectoriesSection machine={name} projects={projects} />
-      <MachineFeedsSection machine={name} now={now} />
+      <MachineFeedsSection
+        machine={name}
+        now={now}
+        noDirectories={directories.directories?.length === 0}
+      />
       <MachineSchedulesSection
         machine={name}
         now={now}

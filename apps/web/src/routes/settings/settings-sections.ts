@@ -104,7 +104,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     group: 'Machines',
     blurb: 'Each machine, its directories and feeds',
     scope: 'One row per machine of your account. Open one to see what belongs to it.',
-    scopeIcon: UserCircle,
+    scopeIcon: Desktop,
     icon: Desktop,
   },
   {

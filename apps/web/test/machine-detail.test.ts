@@ -4,7 +4,9 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock, isoAt, minutes } from './board-world.js';
-import { PagesWorld } from './pages-world.js';
+import { PASSPHRASE, PagesWorld } from './pages-world.js';
+import { media } from './setup.js';
+import { NAME_HELP, PASSPHRASE_HELP } from '../src/routes/settings/IssueMachineDialog.js';
 import { renderApp } from './render.js';
 import { DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
 
@@ -30,7 +32,12 @@ const render = (path: string) => {
 
 const feedsOf = (...names: string[]): string =>
   JSON.stringify({
-    feeds: names.map((name) => ({ id: `id-${name}`, name, status: 'idle', paused: false })),
+    feeds: names.map((name) => ({
+      id: Buffer.from(name).toString('hex').slice(0, 16).padEnd(16, '0'),
+      name,
+      status: 'idle',
+      paused: false,
+    })),
   });
 
 beforeEach(async () => {
@@ -113,10 +120,8 @@ describe('the machine page status', () => {
 
     expect((await screen.findAllByText('Never seen')).length).toBeGreaterThan(0);
     expect(await screen.findByText('This machine reports no directories yet.')).toBeInTheDocument();
-    expect(await screen.findByText('No feeds on this machine.')).toBeInTheDocument();
-    expect(screen.getByText('rumo feeds add ci-box <file>')).toBeInTheDocument();
     expect(
-      screen.getByText(
+      await screen.findByText(
         'No schedule is pinned to this machine. Unpinned schedules run on any machine.',
       ),
     ).toBeInTheDocument();
@@ -305,5 +310,98 @@ describe('the machines list rows', () => {
     expect(ciBox.getByText('Never seen')).toBeInTheDocument();
     expect(ciBox.getByText('CLI unknown')).toBeInTheDocument();
     await waitFor(() => expect(ciBox.getByText(/No directories$/)).toBeInTheDocument());
+  });
+});
+
+describe('the machine page for a machine never seen', () => {
+  it('[web-118] raises no offline alert and no CLI line and says what is missing beside the badges', async () => {
+    render('/settings/machines/ci-box');
+
+    expect(await screen.findByText('No CLI reported yet')).toBeInTheDocument();
+    expect(screen.queryByText(/has not checked in/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Its CLI/)).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'No feeds. A feed runs in one of the machine’s directories, so it needs one first.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/^\d+$/, { selector: '.rumo-settings-count-text' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('[web-118] an unknown name is titled Machines and carries no scope line', async () => {
+    render('/settings/machines/nowhere');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Machines' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Only this machine/)).not.toBeInTheDocument();
+  });
+
+  it('[web-118] a folder with no repository shows a dash', async () => {
+    render('/settings/machines/mac-mini');
+
+    const row = within((await screen.findByText('/work/dotfiles')).closest('tr') as HTMLElement);
+    expect(row.getByLabelText('No repository')).toBeInTheDocument();
+  });
+});
+
+describe('the machine page feeds', () => {
+  it('[web-118] a pending request names the action and when the machine applies it', async () => {
+    const { user } = render('/settings/machines/mac-mini');
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+
+    await user.click(row.getByRole('button', { name: 'Pause' }));
+    await waitFor(() => expect(world.feedRequests).toHaveLength(1));
+
+    expect(
+      await row.findByText('Pause sent. mac-mini applies it on its next check.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('the machine page on a phone', () => {
+  it('[web-118] shows both badges under the header, only the last seen and grant in Status, and feed actions in a menu', async () => {
+    media.phone = true;
+    const { user } = render('/settings/machines/mac-mini');
+
+    const status = within(await screen.findByRole('region', { name: 'Status' }));
+    expect(await status.findByText('1 min ago')).toBeInTheDocument();
+    expect(status.queryByText('CLI')).not.toBeInTheDocument();
+    expect(status.queryByText('Added')).not.toBeInTheDocument();
+    expect(screen.getByText('CLI current')).toBeInTheDocument();
+    expect(screen.getByText('Read-only here:', { exact: false })).toBeInTheDocument();
+
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+    expect(row.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+    await user.click(row.getByRole('button', { name: 'Actions of github-issues' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Pause' }));
+    await waitFor(() => expect(world.feedRequests).toHaveLength(1));
+  });
+
+  it('[web-069] Add machine and its token open as full-screen sheets with the field help', async () => {
+    media.phone = true;
+    await world.seedKeySetup();
+    const { user } = render('/settings/machines');
+    await user.click(await screen.findByRole('button', { name: 'Add machine' }));
+
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByText(NAME_HELP)).toBeInTheDocument();
+    expect(sheet.getByText(PASSPHRASE_HELP)).toBeInTheDocument();
+    await user.type(sheet.getByLabelText('Name'), 'build-1');
+    await user.type(sheet.getByLabelText('Passphrase'), PASSPHRASE);
+    await user.click(sheet.getByRole('button', { name: 'Add machine' }));
+
+    expect(await sheet.findByText('build-1 is added')).toBeInTheDocument();
+    expect(sheet.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(sheet.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  });
+});
+
+describe('the machine page with folders and no feeds', () => {
+  it('[web-118] says no feeds and how to add one on the machine', async () => {
+    render('/settings/machines/laptop');
+
+    expect(await screen.findByText('No feeds on this machine.')).toBeInTheDocument();
+    expect(screen.getByText('rumo feeds add laptop <file>')).toBeInTheDocument();
   });
 });

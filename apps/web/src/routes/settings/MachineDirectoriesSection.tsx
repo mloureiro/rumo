@@ -1,5 +1,5 @@
 import { Alert, Button, Modal } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 
 import { ArrowRight, FolderOpen, FolderSimple } from '../../components/icons.js';
 import { DetailPill, SaveMark, useSaveMarks } from '../../components/index.js';
@@ -29,7 +29,6 @@ function ProjectCell(props: {
   readonly projects: readonly ProjectEntry[] | undefined;
   readonly onPick: (directory: MachineDirectory, projectId: string) => void;
   readonly marks: ReturnType<typeof useSaveMarks>;
-  readonly blocked: boolean;
 }): ReactNode {
   const { directory, projects, marks } = props;
   if (projects === undefined) return null;
@@ -48,11 +47,6 @@ function ProjectCell(props: {
         onPick={(value) => props.onPick(directory, value)}
       />
       <SaveMark marks={marks} name={name} />
-      {props.blocked ? (
-        <p className="rumo-settings-error" role="alert">
-          {RUNNING_IN_FOLDER}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -92,13 +86,13 @@ export function MachineDirectoriesSection(props: {
       <div className="rumo-settings-section-head">
         <FolderOpen size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-directories">Directories</h2>
-        {directories === undefined ? null : (
+        {directories === undefined || directories.length === 0 ? null : (
           <span className="rumo-settings-count-text">{directories.length}</span>
         )}
       </div>
       {!offered ? <p className="rumo-settings-note">{notOffered('directories')}</p> : null}
       {offered ? (
-        <p className="rumo-settings-note">
+        <p className="rumo-settings-note rumo-dir-help">
           The folders this machine reports. A task runs here when its “Runs on” names this machine
           and one of these folders; the folder’s project decides which board shows it.
         </p>
@@ -128,21 +122,31 @@ export function MachineDirectoriesSection(props: {
           </thead>
           <tbody>
             {directories.map((directory) => (
-              <tr key={directory.id}>
-                <td className="rumo-dir-path">{directory.path}</td>
-                <td className="rumo-dir-repo">{directory.repo ?? ''}</td>
-                {projects === undefined ? null : (
-                  <td>
-                    <ProjectCell
-                      directory={directory}
-                      projects={projects}
-                      marks={marks}
-                      blocked={blocked === directory.id}
-                      onPick={(target, projectId) => pick(target, projectId)}
-                    />
+              <Fragment key={directory.id}>
+                <tr>
+                  <td className="rumo-dir-path">{directory.path}</td>
+                  <td className="rumo-dir-repo">
+                    {directory.repo ?? <span aria-label="No repository">—</span>}
                   </td>
-                )}
-              </tr>
+                  {projects === undefined ? null : (
+                    <td>
+                      <ProjectCell
+                        directory={directory}
+                        projects={projects}
+                        marks={marks}
+                        onPick={(target, projectId) => pick(target, projectId)}
+                      />
+                    </td>
+                  )}
+                </tr>
+                {blocked === directory.id ? (
+                  <tr className="rumo-dir-note">
+                    <td colSpan={3} role="alert">
+                      {RUNNING_IN_FOLDER}
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
             ))}
           </tbody>
         </table>

@@ -563,3 +563,107 @@
 .rumo-settings[data-compact] .rumo-dir-table td:last-child {
   padding-bottom: var(--rumo-space-3);
 }
+
+.rumo-dir-table {
+  table-layout: fixed;
+}
+
+.rumo-dir-table th:nth-child(1) {
+  width: 40%;
+}
+
+.rumo-dir-table th:nth-child(2) {
+  width: 32%;
+}
+
+.rumo-dir-note td {
+  padding-block: var(--rumo-space-2);
+  color: var(--rumo-danger);
+  font-size: var(--rumo-text-small);
+  font-weight: 600;
+}
+
+.rumo-dir-repo > span {
+  color: var(--rumo-text-muted);
+}
+
+.rumo-settings-notice {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.rumo-settings-notice > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--rumo-info);
+}
+
+.rumo-settings-notice > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rumo-space-2);
+}
+
+.rumo-settings[data-compact] .rumo-dir-table {
+  table-layout: auto;
+}
+
+.rumo-settings[data-compact] td.rumo-dir-repo,
+.rumo-settings[data-compact] .rumo-dir-help {
+  display: none;
+}
+
+.rumo-sheet.rumo-sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+.rumo-sheet-body.rumo-sheet-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0;
+}
+
+.rumo-sheet-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.rumo-sheet-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--rumo-touch-target);
+  border-bottom: 1px solid var(--rumo-border-subtle);
+}
+
+.rumo-sheet-bar .mantine-Button-root {
+  min-height: var(--rumo-touch-target);
+}
+
+.rumo-sheet-title {
+  position: absolute;
+  inset-inline: 0;
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-body);
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+
+.rumo-sheet-fields {
+  flex: 1;
+  padding: var(--rumo-space-4);
+}
+
+.rumo-sheet-footer {
+  padding: var(--rumo-space-3) var(--rumo-space-4);
+  border-top: 1px solid var(--rumo-border-subtle);
+}
+
+.rumo-sheet-footer .mantine-Button-root {
+  flex: 1;
+  min-height: var(--rumo-touch-target);
+}
