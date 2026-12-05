@@ -233,7 +233,7 @@ describe('the machine page feeds and schedules', () => {
     const { user } = render('/settings/machines/mac-mini');
 
     const list = within(await screen.findByRole('list', { name: 'Schedules pinned here' }));
-    expect(list.getByText('Home › /work/rumo')).toBeInTheDocument();
+    expect(await list.findByText('Home › /work/rumo')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open in Automation, filtered by this machine' }),
     ).toHaveAttribute('href', '/automation?machine=mac-mini');
