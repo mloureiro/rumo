@@ -347,10 +347,12 @@ export function detailPill(page: Page, label: string): Locator {
 }
 
 export async function taskMenuItem(page: Page, name: string): Promise<void> {
-  await page
-    .getByRole('button', { name: /^Task( actions menu)?$/ })
-    .first()
-    .click();
+  const direct = page.getByRole('button', { name, exact: true });
+  if ((await direct.count()) > 0) {
+    await direct.first().click();
+    return;
+  }
+  await page.getByRole('button', { name: 'Task actions menu', exact: true }).click();
   await page.getByRole('menuitem', { name, exact: true }).click();
 }
 

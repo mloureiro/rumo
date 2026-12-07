@@ -9,6 +9,8 @@ import {
   CaretLeft,
   Equals,
   Flame,
+  GitFork,
+  NotePencil,
   PencilSimple,
   Question,
   Scroll,
@@ -81,17 +83,7 @@ export function TaskHeader(props: {
   const [renaming, setRenaming] = useState(false);
   const created = parseTime(task.createdAt);
   const ago = created === null ? null : agoText(created, now);
-  const menu = (
-    <TaskMenu
-      compact={compact}
-      items={{
-        onTranscript,
-        onRename: () => setRenaming(true),
-        onEditPrompt: props.onEditPrompt,
-        onFork: props.onFork,
-      }}
-    />
-  );
+  const { onEditPrompt, onFork } = props;
   const byline = compact
     ? [projectName, ago].filter((part): part is string => part !== null).join(', ')
     : `Created by ${CREATOR_LABELS[task.createdBy]}${ago === null ? '' : `, ${ago}`}`;
@@ -104,7 +96,14 @@ export function TaskHeader(props: {
             <CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
             Board
           </Link>
-          {menu}
+          <TaskMenu
+            items={{
+              onTranscript,
+              onRename: () => setRenaming(true),
+              onEditPrompt,
+              onFork,
+            }}
+          />
         </div>
       ) : (
         <nav aria-label="Breadcrumb" className="rumo-task-crumbs">
@@ -148,6 +147,28 @@ export function TaskHeader(props: {
           {compact ? null : (
             <>
               <div className="rumo-task-title-end">
+                {onFork === null ? null : (
+                  <Button
+                    variant="default"
+                    leftSection={
+                      <GitFork size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+                    }
+                    onClick={onFork}
+                  >
+                    Fork
+                  </Button>
+                )}
+                {onEditPrompt === null ? null : (
+                  <Button
+                    variant="default"
+                    leftSection={
+                      <NotePencil size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+                    }
+                    onClick={onEditPrompt}
+                  >
+                    Edit prompt
+                  </Button>
+                )}
                 {onTranscript === null ? null : (
                   <Button
                     variant="default"
@@ -159,7 +180,6 @@ export function TaskHeader(props: {
                     Transcript
                   </Button>
                 )}
-                {menu}
               </div>
             </>
           )}

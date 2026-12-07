@@ -77,10 +77,6 @@
   background: transparent;
 }
 
-.rumo-task-title-row .rumo-new-task-icon[data-empty] {
-  opacity: 0;
-}
-
 .rumo-task-page[data-compact] .rumo-task-title-row .rumo-new-task-icon {
   min-width: var(--rumo-touch-target);
   min-height: var(--rumo-touch-target);
@@ -89,18 +85,6 @@
 .rumo-task-title-text {
   min-width: 0;
   text-wrap: balance;
-}
-
-.rumo-task-title-row:hover .rumo-new-task-icon[data-empty],
-.rumo-task-title-row .rumo-new-task-icon[data-empty]:focus-visible,
-.rumo-task-title-row .rumo-new-task-icon[data-empty][aria-expanded='true'] {
-  opacity: 1;
-}
-
-@media (pointer: coarse) {
-  .rumo-task-title-row .rumo-new-task-icon[data-empty] {
-    opacity: 1;
-  }
 }
 
 .rumo-task-title {
@@ -156,6 +140,10 @@
 .rumo-task-page[data-compact] .rumo-task-icon-button {
   width: var(--rumo-touch-target);
   height: var(--rumo-touch-target);
+}
+
+.rumo-task-menu-item {
+  min-height: var(--rumo-touch-target);
 }
 
 .rumo-task-meta {
@@ -625,6 +613,9 @@ span.rumo-task-pr-link {
 .rumo-task-prompt-body[data-collapsed] {
   max-height: calc(3 * var(--rumo-text-body-line) * 1em);
   overflow: hidden;
+}
+
+.rumo-task-prompt-body[data-cut] {
   mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
 

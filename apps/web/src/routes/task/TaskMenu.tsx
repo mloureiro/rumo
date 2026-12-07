@@ -1,14 +1,7 @@
-import { Button, Menu } from '@mantine/core';
+import { Menu } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import {
-  CaretDown,
-  DotsThree,
-  GitFork,
-  NotePencil,
-  PencilSimple,
-  Scroll,
-} from '../../components/icons.js';
+import { DotsThree, GitFork, NotePencil, PencilSimple, Scroll } from '../../components/icons.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -19,26 +12,21 @@ export interface TaskMenuItems {
   readonly onFork: (() => void) | null;
 }
 
-export function TaskMenu(props: {
-  readonly compact: boolean;
-  readonly items: TaskMenuItems;
-}): ReactNode {
-  const { compact, items } = props;
+export function TaskMenu(props: { readonly items: TaskMenuItems }): ReactNode {
+  const { items } = props;
   const entries: { label: string; icon: ReactNode; run: () => void }[] = [];
-  if (compact && items.onTranscript !== null) {
+  if (items.onTranscript !== null) {
     entries.push({
       label: 'Transcript',
       icon: <Scroll size={ICON} weight="bold" aria-hidden="true" />,
       run: items.onTranscript,
     });
   }
-  if (compact) {
-    entries.push({
-      label: 'Rename',
-      icon: <PencilSimple size={ICON} weight="bold" aria-hidden="true" />,
-      run: items.onRename,
-    });
-  }
+  entries.push({
+    label: 'Rename',
+    icon: <PencilSimple size={ICON} weight="bold" aria-hidden="true" />,
+    run: items.onRename,
+  });
   if (items.onEditPrompt !== null) {
     entries.push({
       label: 'Edit prompt',
@@ -53,26 +41,21 @@ export function TaskMenu(props: {
       run: items.onFork,
     });
   }
-  if (entries.length === 0) return null;
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
-        {compact ? (
-          <button type="button" className="rumo-task-icon-button" aria-label="Task actions menu">
-            <DotsThree size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-          </button>
-        ) : (
-          <Button
-            variant="default"
-            rightSection={<CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />}
-          >
-            Task
-          </Button>
-        )}
+        <button type="button" className="rumo-task-icon-button" aria-label="Task actions menu">
+          <DotsThree size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
+        </button>
       </Menu.Target>
       <Menu.Dropdown>
         {entries.map((entry) => (
-          <Menu.Item key={entry.label} leftSection={entry.icon} onClick={entry.run}>
+          <Menu.Item
+            key={entry.label}
+            className="rumo-task-menu-item"
+            leftSection={entry.icon}
+            onClick={entry.run}
+          >
             {entry.label}
           </Menu.Item>
         ))}
