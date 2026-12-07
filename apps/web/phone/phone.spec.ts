@@ -485,4 +485,25 @@ test.describe('the running liveness pulse', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await animationOf(slots.first().locator('> svg'))).toBe('none');
   });
+
+  test('pulses that start after reduced motion turns off join the shared phase @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await start(page, await runningWorld());
+    await expect(page.locator('.rumo-card-when[data-pulse="true"]')).toHaveCount(2);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const starts = document
+            .getAnimations()
+            .filter((animation) => (animation as CSSAnimation).animationName === 'rumo-live-pulse')
+            .map((animation) => animation.startTime);
+          return starts.length === 4 && new Set(starts).size === 1;
+        }),
+      )
+      .toBe(true);
+  });
 });
