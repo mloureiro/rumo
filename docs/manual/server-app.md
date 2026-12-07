@@ -43,7 +43,7 @@ Other preparation:
 ## 023: the tray (text, icons, grouped menu, Open board)
 
 1. Launch the app. No window opens and there is no Dock icon, only an icon in the menu bar.
-2. Click the icon. The items, top to bottom: the rows `API: …`, `Worker: not connected`, `Last backup: never`; a
+2. Click the icon. The items, top to bottom: the rows `API: …`, `Worker: Not connected`, `Last backup: never`; a
    separator; Open board, Connect worker…, Pair a device…; a separator; the submenus Worker (Restart worker, Check
    worker, a separator, Disconnect worker) and Maintenance (Restart server, Back up now, a separator, Open logs folder,
    Open settings file); a separator; Set up…; a separator; the version line and Quit. The rows and the version line are
@@ -92,7 +92,10 @@ as the token.`. The footer reads Close, then Connect, filled and with a plug ico
    Connect shows the same turning circle, the fields are locked and Close does nothing until the answer arrives.
 3. The answer is the failure: the headline `The worker could not connect` in red with a warning icon and, under it, the
    refusal's reason in a grey monospace block. Keyboard focus sits on the headline and the fields keep what you typed.
-   Nothing is stored: `Worker: not connected` stays on the tray, and Keychain Access (search
+   A reason long enough to wrap past the window shows whole, with the block scrolled fully into view. Past 8 lines
+   the block scrolls inside itself with a soft shadow at the edge that has more text, Tab reaches it (a focus ring)
+   and the arrow keys scroll it.
+   Nothing is stored: `Worker: Not connected` stays on the tray, and Keychain Access (search
    `dev.mloureiro.rumo-server`) holds no `worker-token` or `worker-data-key` item.
 4. Paste the real token and data key and click Connect. The form is replaced by a green check, the heading
    `Connected as <machine>` and the line `This Mac now takes tasks from the board. The menu-bar menu shows the
@@ -101,7 +104,11 @@ worker's state.`. Close is now the filled button. Close the window. The tray row
 5. While a connect is running (for example with a slow worker host), open the tray menu. Only Open board, Connect
    worker…, Set up… and Quit are enabled.
 6. Choose Worker, then Check worker. The check log opens and the worker row shows `check: N problem(s)`.
-7. Choose Worker, then Disconnect worker. The row reads `Worker: not connected` and the two Keychain items are gone.
+7. Choose Worker, then Disconnect worker. An alert asks `Disconnect the worker?` with `This Mac stops taking tasks. To
+connect it again, reissue its machine token from Settings, Machines on the board.`, and the buttons Disconnect
+   (first, red) and Cancel. Choose Cancel (or press Escape): nothing changes and the worker stays connected. Choose
+   Worker, then Disconnect worker again and choose Disconnect (or press Return). The row reads `Worker: Not connected`
+   and the two Keychain items are gone.
 
 Expected: the secrets are only ever shown as dots and counts, a refusal stores nothing, and the window cannot be closed
 mid-connection.
@@ -143,18 +150,24 @@ Funnel or `cloudflared` installed on this Mac, and a phone that is not on this M
 3. Click Open board. The board opens (in the client app, or in the browser when it is not installed). Click Connect
    worker… and finish the Connect worker window (entry 023). Within a few seconds the row reads Done, the group count
    reads `1 of 1 done`, and no button is filled any more.
+   Then make the worker refuse: on the board reissue this Mac's machine token (Settings, Machines), so the stored one
+   is refused. Within a few seconds the row reads Failed with a red cross, the tray's words as its description (for
+   example `Refused — …`), a grey line on how to recover, the count reads `0 of 1 done`, and Connect worker… is filled
+   again. Connect with the reissued token: the row reads Done again.
 4. Resize the window larger: it grows and shows more. Try to make it narrower or shorter than 620 by 720: the window
    refuses.
 5. Click Set up remote access. The row opens with the two tunnel commands (this app's port filled in), each with a Copy
-   button, and the button becomes Hide. Click Copy on one: it reads Copied for about two seconds.
+   button, and the button becomes Hide. The button keeps its width between Set up remote access and Hide. Click Copy on
+   one: it reads Copied for about two seconds.
 6. Run one of them in a terminal: `tailscale funnel --bg <port>` (prints an `https://…ts.net` address) or
    `cloudflared tunnel --url http://127.0.0.1:<port>` (prints an `https://…trycloudflare.com` address).
 7. Type `board.example.net` in the field and click Turn on remote access, now filled. The message `Use the full address,
 starting with https://, for example https://board.tail1234.ts.net.` appears under the field and nowhere else.
-8. Paste the https address and click Turn on remote access. The API restarts; `<root>/settings.json` now holds
+8. Paste the https address and press Return in the field (or click Turn on remote access). The API restarts; `<root>/settings.json` now holds
    `publicUrl` and every other key as before. The lead now reads `The board is reachable at <publicUrl>…`, Remote
    access reads On with Turn off (red text) first and Change address last, and First passkey is To do with a filled
-   Create my first passkey. If the restart fails, a banner at the top says so and names Maintenance, then Restart server, in the tray.
+   Create my first passkey. Click Change address, then Hide: Turn off stays where it was both times, and the button
+   keeps its width. If the restart fails, a banner at the top says so and names Maintenance, then Restart server, in the tray.
 9. Click Create my first passkey. The row shows the name to sign up with and a one-time token, each with Copy, and the
    default browser opens `<publicUrl>/`. I added my passkey is filled and Create a new token is quiet.
 10. In Safari or Chrome at `<publicUrl>/`, sign up with that name and the token and add a passkey. The board opens with

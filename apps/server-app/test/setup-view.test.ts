@@ -6,6 +6,7 @@ interface Item {
   label: string;
   rank: string;
   copies?: string;
+  alt?: string;
 }
 interface Detail {
   kind: string;
@@ -20,6 +21,7 @@ interface Row {
   actions: Item[];
   detail: Detail | null;
   actionsBelow?: boolean;
+  help?: string | null;
 }
 interface Model {
   lead: { before: string; address: string; after: string };
@@ -202,4 +204,61 @@ describe('[server-app-093] Set up rows', () => {
       description: 'Needs your first passkey.',
     });
   });
+});
+
+describe('[server-app-097] Set up worker failure', () => {
+  const failing = (failure: string | null, workerConnected = true) =>
+    build({ ...FIRST_RUN, workerConnected, workerFailure: failure });
+
+  it('reads Failed with the worker failure, a recovery line and Connect worker… filled', () => {
+    const model = failing('Refused — token is for another machine');
+    expect(row(model, 'worker')).toMatchObject({
+      state: 'failed',
+      word: 'Failed',
+      description: 'Refused — token is for another machine.',
+      help: expect.stringContaining('reissue it from Settings, Machines'),
+    });
+    expect(model.required.label).toBe('0 of 1 done');
+    expect(model.active).toBe('worker');
+    expect(filled(model)).toEqual(['connect-worker']);
+    expect(row(model, 'worker').actions.map((item) => item.id)).toEqual([
+      'open-board',
+      'connect-worker',
+    ]);
+  });
+
+  it('keeps a failure that already ends in a full stop as it is', () => {
+    expect(row(failing('Gave up after 3 crashes.'), 'worker').description).toBe(
+      'Gave up after 3 crashes.',
+    );
+  });
+
+  it('fails a worker that is not connected too', () => {
+    expect(row(failing('Refused — x', false), 'worker').state).toBe('failed');
+  });
+
+  it.each([null, ''])('stays Done for a connected worker with failure %j', (failure) => {
+    const model = failing(failure);
+    expect(row(model, 'worker')).toMatchObject({ state: 'done', help: null });
+    expect(model.required.label).toBe('1 of 1 done');
+  });
+});
+
+describe('[server-app-099] Set up remote access toggle', () => {
+  const toggle = (status: object, ui?: object) =>
+    row(build(status, ui), 'remote')
+      .actions.filter((item) => item.id === 'remote-toggle')
+      .map((item) => [item.label, item.alt]);
+
+  it.each([
+    ['off and closed', FIRST_RUN, undefined, ['Set up remote access', 'Hide']],
+    ['off and open', FIRST_RUN, { remoteOpen: true }, ['Hide', 'Set up remote access']],
+    ['on and closed', REMOTE_ON, undefined, ['Change address', 'Hide']],
+    ['on and open', REMOTE_ON, { remoteOpen: true }, ['Hide', 'Change address']],
+  ])(
+    'pairs the visible label with the reserved one when remote is %s',
+    (_name, status, ui, pair) => {
+      expect(toggle(status, ui)).toEqual([pair]);
+    },
+  );
 });

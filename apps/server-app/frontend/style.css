@@ -125,12 +125,30 @@ button {
   white-space: nowrap;
 }
 
-button:has(> i:first-child) {
+button:has(> i:first-child),
+button:has(> .swap > .swap-shown > i:first-child) {
   padding-left: var(--rumo-space-2);
 }
 
 button i {
   font-size: var(--rumo-icon-md);
+}
+
+.swap {
+  display: inline-grid;
+}
+
+.swap-shown,
+.swap-alt {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  gap: var(--rumo-space-1);
+  align-items: center;
+  justify-content: center;
+}
+
+.swap-alt {
+  visibility: hidden;
 }
 
 button:hover:not(:disabled) {
@@ -225,7 +243,8 @@ input:disabled {
 input:focus-visible,
 button:focus-visible,
 .name:focus-visible,
-.head:focus-visible {
+.head:focus-visible,
+.reason:focus-visible {
   outline: var(--rumo-focus-ring-width) solid var(--rumo-focus-ring);
   outline-offset: var(--rumo-focus-ring-offset);
 }
@@ -348,6 +367,10 @@ button:focus-visible,
   overflow-wrap: anywhere;
 }
 
+.step > .help {
+  grid-column: 2 / 4;
+}
+
 .message {
   display: flex;
   grid-column: 2 / 4;
@@ -452,6 +475,7 @@ label {
 
 .status {
   display: flex;
+  flex: none;
   gap: var(--rumo-space-2);
   align-items: flex-start;
   min-height: calc(var(--rumo-space-8) + var(--rumo-space-1));
@@ -484,14 +508,35 @@ label {
 }
 
 .reason {
+  box-sizing: content-box;
+  max-height: calc(8 * 1em * var(--rumo-text-small-line));
   padding: var(--rumo-space-1) var(--rumo-space-2);
   border: 1px solid var(--rumo-border-subtle);
   border-radius: var(--rumo-radius-sm);
-  background: var(--rumo-surface-sunken);
+  background-color: var(--rumo-surface-sunken);
+  background-image:
+    linear-gradient(var(--rumo-surface-sunken) 30%, transparent),
+    linear-gradient(transparent, var(--rumo-surface-sunken) 70%),
+    radial-gradient(farthest-side at 50% 0, var(--rumo-border-subtle), transparent),
+    radial-gradient(farthest-side at 50% 100%, var(--rumo-border-subtle), transparent);
+  background-position:
+    center top,
+    center bottom,
+    center top,
+    center bottom;
+  background-repeat: no-repeat;
+  background-size:
+    100% var(--rumo-space-4),
+    100% var(--rumo-space-4),
+    100% var(--rumo-space-2),
+    100% var(--rumo-space-2);
+  background-attachment: local, local, scroll, scroll;
   color: var(--rumo-text);
   font-family: var(--rumo-font-mono);
   font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
   overflow-wrap: anywhere;
+  overflow-y: auto;
 }
 
 .ok-panel {
