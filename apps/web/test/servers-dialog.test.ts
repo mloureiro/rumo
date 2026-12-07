@@ -69,16 +69,37 @@ describe('adding a server', () => {
     const dialog = await openAdd(user);
 
     await user.type(within(dialog).getByLabelText('Address'), 'https://second.example');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add server' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Give the server a name.');
 
     await user.type(within(dialog).getByLabelText('Name'), 'Second');
     await user.clear(within(dialog).getByLabelText('Address'));
     await user.type(within(dialog).getByLabelText('Address'), 'http://lan.example');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add server' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(ADDRESS_RULE);
 
     expect(storedList()).toHaveLength(1);
+  });
+
+  it('[web-134] a problem shows under the field that caused it, linked to it, and the confirm is named Add server', async () => {
+    const { user } = renderApp();
+    await openServers(user);
+    const dialog = await openAdd(user);
+    const name = within(dialog).getByLabelText('Name');
+    const address = within(dialog).getByLabelText('Address');
+
+    await user.type(address, 'http://lan.example');
+    await user.click(within(dialog).getByRole('button', { name: 'Add server' }));
+    expect(name).toHaveAccessibleDescription('Give the server a name.');
+    expect(name).toBeInvalid();
+    expect(address).toBeValid();
+
+    await user.type(name, 'Second');
+    await user.click(within(dialog).getByRole('button', { name: 'Add server' }));
+    expect(address).toHaveAccessibleDescription(ADDRESS_RULE);
+    expect(address).toBeInvalid();
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+    expect(within(dialog).getByRole('alert').closest('.mantine-Alert-root')).toBeNull();
   });
 
   it('[web-088] Test runs the handshake on the typed address, saves nothing and leaves Add available', async () => {
@@ -100,7 +121,7 @@ describe('adding a server', () => {
     expect(await within(dialog).findByRole('status')).toHaveTextContent('Up.');
     expect(seen).toContain('https://second.example/api/version');
     expect(storedList()).toHaveLength(1);
-    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeEnabled();
+    expect(within(dialog).getByRole('button', { name: 'Add server' })).toBeEnabled();
   });
 
   it('[web-088] Test names the problem of a server that cannot be reached', async () => {
@@ -124,13 +145,13 @@ describe('adding a server', () => {
     let dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Name'), 'Second');
     await user.type(within(dialog).getByLabelText('Address'), 'not an address');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add server' }));
     await within(dialog).findByRole('alert');
     expect(within(dialog).getByLabelText('Address')).toHaveFocus();
 
     await user.clear(within(dialog).getByLabelText('Address'));
     await user.type(within(dialog).getByLabelText('Address'), 'https://second.example');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add server' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add server' })).toBeNull());
     expect(storedList().map((entry) => entry.name)).toEqual(['localhost', 'Second']);
 
@@ -146,15 +167,14 @@ describe('adding a server', () => {
     const { user } = renderApp({ registry });
     await openServers(user);
     const row = rowOf('Second');
-    await user.click(within(row).getByRole('button', { name: 'Actions Second' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
-    await user.click(await within(row).findByRole('button', { name: /confirm/i }));
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
+    await user.click(await within(row).findByRole('button', { name: 'Remove Second' }));
     await screen.findByText('Removed Second.');
 
     const dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Name'), 'Third');
     await user.type(within(dialog).getByLabelText('Address'), 'https://third.example');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add server' }));
 
     await waitFor(() => expect(screen.queryByText('Removed Second.')).toBeNull());
   });
@@ -177,7 +197,7 @@ describe('adding a server', () => {
     let dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Name'), 'Second');
     await user.type(within(dialog).getByLabelText('Address'), 'https://second.example');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add server' }));
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add server' })).toBeNull());
 
@@ -261,20 +281,27 @@ describe('the server list', () => {
     expect(within(row).queryByLabelText(/address/i)).toBeNull();
   });
 
-  it('[web-095] Remove sits behind the row menu, is confirmed in the row and disarms when focus leaves the row', async () => {
+  it('[web-133] a row reads Remove, Rename, Test, Open with no row menu, and Remove asks Cancel or Remove in the row until focus leaves it', async () => {
     const { registry } = await withSecond();
     const { user } = renderApp({ registry });
     await openServers(user);
     const row = rowOf('Second');
-    expect(within(row).queryByRole('button', { name: /^remove/i })).toBeNull();
+    expect(
+      within(row)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Remove', 'Rename', 'Test', 'Open']);
 
-    await user.click(within(row).getByRole('button', { name: 'Actions Second' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
-    await within(row).findByRole('button', { name: /confirm/i });
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
+    expect(
+      within(row)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Remove']);
     expect(storedList()).toHaveLength(2);
 
     act(() => screen.getByRole('button', { name: 'Add server' }).focus());
-    await waitFor(() => expect(within(row).queryByRole('button', { name: /confirm/i })).toBeNull());
+    await waitFor(() => expect(within(row).queryByRole('button', { name: /^cancel/i })).toBeNull());
     expect(storedList()).toHaveLength(2);
   });
 
@@ -287,9 +314,8 @@ describe('the server list', () => {
     await openServers(user);
     const row = rowOf('Second');
 
-    await user.click(within(row).getByRole('button', { name: 'Actions Second' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
-    await user.click(await within(row).findByRole('button', { name: /confirm/i }));
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
+    await user.click(await within(row).findByRole('button', { name: 'Remove Second' }));
 
     await waitFor(() => expect(storedList().map((entry) => entry.name)).toEqual(['localhost']));
     expect(serverNamespace(id).local.keys()).toEqual([]);
@@ -354,9 +380,8 @@ describe('the server list', () => {
     await openServers(user);
     for (const name of ['Second', 'Third']) {
       const row = rowOf(name);
-      await user.click(within(row).getByRole('button', { name: `Actions ${name}` }));
-      await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
-      await user.click(await within(row).findByRole('button', { name: /confirm/i }));
+      await user.click(within(row).getByRole('button', { name: `Remove ${name}` }));
+      await user.click(await within(row).findByRole('button', { name: `Remove ${name}` }));
       await screen.findByText(`Removed ${name}.`);
     }
     const dismissers = screen.getAllByRole('button', { name: /^Dismiss message/ });

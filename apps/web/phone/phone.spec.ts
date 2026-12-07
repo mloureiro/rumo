@@ -378,7 +378,7 @@ test.describe('phone journeys', () => {
     await expect(add.getByLabel('Name')).toBeFocused();
     await add.getByLabel('Name').fill('Plain http');
     await add.getByLabel('Address').fill('http://lan.example');
-    await add.getByRole('button', { name: 'Add', exact: true }).click();
+    await add.getByRole('button', { name: 'Add server', exact: true }).click();
     await expect(add.getByRole('alert')).toBeInViewport();
     await expect(add.getByRole('alert')).toContainText('Use https.');
     await fitsViewport(page);

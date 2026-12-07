@@ -1,6 +1,7 @@
 import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { Plus } from '../components/icons.js';
 import { useServers } from '../servers/index.js';
 import { AddServerDialog } from './AddServerDialog.js';
 import { ServerRow, type RowNotice } from './ServerRow.js';
@@ -99,7 +100,13 @@ export function ServersDialog(props: {
             </Stack>
           )}
           <Group justify="flex-end">
-            <Button onClick={() => setAdding(true)}>Add server</Button>
+            <Button
+              variant="default"
+              leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+              onClick={() => setAdding(true)}
+            >
+              Add server
+            </Button>
           </Group>
         </Stack>
       </Modal>

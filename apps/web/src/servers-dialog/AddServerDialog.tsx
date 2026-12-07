@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
 import {
   useEffect,
   useRef,
@@ -8,10 +8,14 @@ import {
   type ReactNode,
 } from 'react';
 
+import { PlugsConnected, Plus, WarningCircle } from '../components/icons.js';
 import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, useServers } from '../servers/index.js';
+import './servers-dialog.css';
 import { testAddress } from './test-address.js';
 
-type Notice = { readonly tone: 'problem' | 'result'; readonly text: string };
+type Notice =
+  | { readonly tone: 'problem'; readonly field: 'name' | 'address'; readonly text: string }
+  | { readonly tone: 'result'; readonly text: string };
 
 export function AddServerDialog(props: {
   readonly opened: boolean;
@@ -49,7 +53,7 @@ export function AddServerDialog(props: {
     event.preventDefault();
     if (adding) return;
     if (name.trim() === '') {
-      setNotice({ tone: 'problem', text: BLANK_NAME_MESSAGE });
+      setNotice({ tone: 'problem', field: 'name', text: BLANK_NAME_MESSAGE });
       nameField.current?.focus();
       return;
     }
@@ -68,7 +72,11 @@ export function AddServerDialog(props: {
           onClose();
           return;
         }
-        setNotice({ tone: 'problem', text: ADDRESS_PROBLEM_MESSAGES[added.problem] });
+        setNotice({
+          tone: 'problem',
+          field: 'address',
+          text: ADDRESS_PROBLEM_MESSAGES[added.problem],
+        });
         addressField.current?.focus();
       },
       (cause: unknown) => {
@@ -76,6 +84,7 @@ export function AddServerDialog(props: {
         setAdding(false);
         setNotice({
           tone: 'problem',
+          field: 'address',
           text:
             cause instanceof Error && cause.message !== ''
               ? cause.message
@@ -92,10 +101,22 @@ export function AddServerDialog(props: {
     void testAddress(address, transportContext).then((outcome) => {
       if (attempt !== generation.current) return;
       setTesting(false);
-      setNotice({ tone: outcome.kind === 'invalid' ? 'problem' : 'result', text: outcome.message });
+      setNotice(
+        outcome.kind === 'invalid'
+          ? { tone: 'problem', field: 'address', text: outcome.message }
+          : { tone: 'result', text: outcome.message },
+      );
       if (outcome.kind === 'invalid') addressField.current?.focus();
     });
   };
+
+  const problemOf = (field: 'name' | 'address'): ReactNode =>
+    notice?.tone === 'problem' && notice.field === field ? (
+      <span className="rumo-field-error" role="alert">
+        <WarningCircle size="var(--rumo-icon-md)" weight="fill" aria-hidden="true" />
+        {notice.text}
+      </span>
+    ) : undefined;
 
   const pressedBackdrop = (event: MouseEvent): void => {
     backdropPress.current = event.target === event.currentTarget;
@@ -120,6 +141,7 @@ export function AddServerDialog(props: {
           <TextInput
             ref={nameField}
             label="Name"
+            error={problemOf('name')}
             value={name}
             onChange={(event) => setName(event.currentTarget.value)}
             data-autofocus
@@ -128,29 +150,37 @@ export function AddServerDialog(props: {
           <TextInput
             ref={addressField}
             label="Address"
+            error={problemOf('address')}
             value={address}
             onChange={(event) => setAddress(event.currentTarget.value)}
             autoComplete="off"
             inputMode="url"
           />
-          {notice === null ? null : notice.tone === 'problem' ? (
-            <Alert color="red" role="alert">
-              {notice.text}
-            </Alert>
-          ) : (
+          {notice?.tone === 'result' ? (
             <Text role="status" size="sm">
               {notice.text}
             </Text>
-          )}
+          ) : null}
           <Group justify="flex-end">
-            <Button variant="default" onClick={close}>
+            <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
               Cancel
             </Button>
-            <Button variant="default" onClick={test} disabled={testing} aria-label="Test">
+            <Button
+              variant="default"
+              leftSection={
+                <PlugsConnected size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              }
+              onClick={test}
+              disabled={testing}
+            >
               {testing ? 'Testing…' : 'Test'}
             </Button>
-            <Button type="submit" loading={adding} aria-label="Add">
-              {adding ? 'Adding…' : 'Add'}
+            <Button
+              type="submit"
+              loading={adding}
+              leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            >
+              Add server
             </Button>
           </Group>
         </Stack>

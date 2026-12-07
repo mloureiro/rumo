@@ -211,15 +211,14 @@ test.describe('several servers in one client', () => {
     await expect(cardOf(page, world.titleB)).toBeVisible();
   });
 
-  test('[web-095] Remove sits behind the row menu', async ({ page }) => {
+  test('[web-133] a row offers Remove, Rename, Test and Open and no row menu', async ({ page }) => {
     const { pair } = harness;
     await worldOf(pair);
     await openWithServers(page, pair, { again: false });
     await openServerList(page);
     const row = serverRow(page, NAME_B);
-    await expect(row.getByRole('button', { name: SERVER_UI.remove })).toHaveCount(0);
-    await row.getByRole('button', { name: SERVER_UI.rowMenu }).click();
-    await expect(page.getByRole('menuitem', { name: SERVER_UI.remove })).toBeVisible();
+    await expect(row.getByRole('button', { name: SERVER_UI.rowMenu })).toHaveCount(0);
+    await expect(row.getByRole('button')).toHaveText(['Remove', 'Rename', 'Test', 'Open']);
   });
 
   test('[web-095] Remove asks for confirmation in the row and disarms when focus leaves the row', async ({
@@ -231,9 +230,8 @@ test.describe('several servers in one client', () => {
     if (entryB === null) throw new Error('the entry was not added');
     await openServerList(page);
     const row = serverRow(page, NAME_B);
-    await row.getByRole('button', { name: SERVER_UI.rowMenu }).click();
-    await page.getByRole('menuitem', { name: SERVER_UI.remove }).click();
-    const confirm = row.getByRole('button', { name: SERVER_UI.confirmRemove });
+    await row.getByRole('button', { name: SERVER_UI.remove }).click();
+    const confirm = row.getByRole('button', { name: SERVER_UI.cancelRemove });
     await expect(confirm).toBeVisible();
     await expect(serverRow(page, NAME_B)).toBeVisible();
     expect((await readNamespace(page, entryB.id)).present).toBe(true);
@@ -257,9 +255,8 @@ test.describe('several servers in one client', () => {
 
     await openServerList(page);
     const row = serverRow(page, NAME_B);
-    await row.getByRole('button', { name: SERVER_UI.rowMenu }).click();
-    await page.getByRole('menuitem', { name: SERVER_UI.remove }).click();
-    await row.getByRole('button', { name: SERVER_UI.confirmRemove }).click();
+    await row.getByRole('button', { name: SERVER_UI.remove }).click();
+    await row.getByRole('button', { name: SERVER_UI.remove }).click();
     await expect(serverRow(page, NAME_B)).toHaveCount(0);
 
     const databases = await listDatabases(page);

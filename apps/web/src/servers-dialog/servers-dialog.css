@@ -1,0 +1,34 @@
+.rumo-server-actions {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rumo-space-2);
+}
+
+.rumo-server-end {
+  display: flex;
+  gap: var(--rumo-space-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+@media (min-width: 48em) {
+  .rumo-server-action {
+    min-width: 5.5rem;
+  }
+}
+
+.rumo-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rumo-space-1);
+  color: var(--rumo-danger);
+}
+
+.rumo-field-error svg {
+  flex: none;
+  margin-block-start: 0.15em;
+}

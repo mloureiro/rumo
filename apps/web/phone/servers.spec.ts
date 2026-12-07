@@ -28,7 +28,7 @@ async function addServerB(page: Page): Promise<void> {
   await expect(dialog.getByLabel(/^name$/i)).toBeFocused();
   await dialog.getByLabel(/^name$/i).fill('Server B');
   await dialog.getByLabel(/^address$/i).fill(B_ORIGIN);
-  await dialog.getByRole('button', { name: /^add( server)?$/i }).click();
+  await dialog.getByRole('button', { name: /^add server$/i }).click();
   await expect(dialog).toBeHidden();
   await expect(
     page
@@ -80,7 +80,7 @@ test.describe('several servers', () => {
     await expect(card(page, 'Task on A')).toBeVisible();
   });
 
-  test('[web-095] Remove sits behind the row menu, is confirmed in the row and deletes that namespace @desktop', async ({
+  test('[web-095] Remove is confirmed in the row, disarms when focus leaves it and deletes that namespace @desktop', async ({
     page,
   }) => {
     await serve(page.context(), await worldWith('Task on A'));
@@ -102,16 +102,15 @@ test.describe('several servers', () => {
       .getByRole('list', { name: /servers/i })
       .getByRole('listitem')
       .filter({ hasText: 'Server B' });
-    await expect(row.getByRole('button', { name: /^remove$/i })).toHaveCount(0);
-    await row.getByRole('button', { name: /actions|more|menu/i }).click();
-    await page.getByRole('menuitem', { name: /^remove$/i }).click();
-    const confirm = row.getByRole('button', { name: /confirm/i });
-    await expect(confirm).toBeVisible();
+    await expect(row.getByRole('button', { name: /actions|more|menu/i })).toHaveCount(0);
+    await row.getByRole('button', { name: /^remove/i }).click();
+    const cancel = row.getByRole('button', { name: /^cancel/i });
+    await expect(cancel).toBeVisible();
     await page.getByRole('button', { name: /^add server$/i }).focus();
-    await expect(confirm).toBeHidden();
-    await row.getByRole('button', { name: /actions|more|menu/i }).click();
-    await page.getByRole('menuitem', { name: /^remove$/i }).click();
-    await row.getByRole('button', { name: /confirm/i }).click();
+    await expect(cancel).toBeHidden();
+    await row.getByRole('button', { name: /^remove/i }).click();
+    await expect(cancel).toBeVisible();
+    await row.getByRole('button', { name: /^remove/i }).click();
     await expect(row).toHaveCount(0);
     const databases = await page.evaluate(async () =>
       (await indexedDB.databases()).map((entry) => entry.name),
