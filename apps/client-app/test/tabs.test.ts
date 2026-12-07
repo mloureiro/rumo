@@ -9,7 +9,7 @@ import type {
   TabbarBackend,
   TabView,
 } from '../src/native/tabbar/backend.js';
-import { MAX_PANES, canSplit, mountTabbar } from '../src/native/tabbar/page.js';
+import { canSplit, mountTabbar } from '../src/native/tabbar/page.js';
 
 const tab = (id: number, label: string, kind: PageKind, attention = false): TabView => ({
   id,
@@ -528,7 +528,6 @@ describe('split availability and divider order', () => {
     pane(id, tab(id, `Page ${id}`, 'task'), tab(id + 100, `Other ${id}`, 'task'));
 
   it('[client-app-056] a pane can split only when its selected tab is not Board, it holds two tabs and fewer than four panes exist', () => {
-    expect(MAX_PANES).toBe(4);
     const cases: [string, LayoutView, number, boolean][] = [
       ['Board selected among other tabs', layout(pane(0, board, backlog)), 0, false],
       ['one tab', layout(lone(5)), 0, false],

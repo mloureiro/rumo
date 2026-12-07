@@ -32,12 +32,12 @@ fn client_app_058_the_hidden_duplicate_zooms_like_a_visible_entry_on_its_own_key
         zoom::from_menu_id(duplicate.id),
         zoom::from_menu_id(twin.id)
     );
-    assert!(
+    assert_eq!(
         VIEW_MENU
             .iter()
             .filter(|entry| entry.accelerator == duplicate.accelerator)
-            .count()
-            == 1
+            .count(),
+        1
     );
 
     for entry in VIEW_MENU {

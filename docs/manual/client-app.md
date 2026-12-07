@@ -322,7 +322,7 @@ Open three tabs in a server window and a second server window.
 1. Press Cmd-= (and Cmd-Shift-= on a keyboard where the plus key needs shift). The pages of all three tabs grow one
    step. The tab bar keeps its size and its text.
 2. Open the View menu. It lists Zoom In once, then Zoom Out and Actual Size. Both Cmd-= and Cmd-Shift-= still zoom
-   in, whichever of them the menu shows. Open View › Zoom In, Zoom Out and Actual Size with the same window in front. Each moves the pages along the
+   in. View's Zoom In shows Cmd-= as its key. Open View › Zoom In, Zoom Out and Actual Size with the same window in front. Each moves the pages along the
    25 to 500 percent ladder (… 90, 100, 110, 125 …) and Actual Size returns to 100 percent.
 3. Open a new tab while the window is zoomed. The new tab opens at the same zoom.
 4. Switch to the second server window. Its pages are still at 100 percent. Zoom it out and go back to the first one:

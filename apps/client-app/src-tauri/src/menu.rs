@@ -110,7 +110,9 @@ fn hide_duplicate_entries() {
         let item = isize::try_from(index)
             .ok()
             .and_then(|index| view.itemAtIndex(index));
-        if let (true, Some(item)) = (entry.hidden_duplicate, item) {
+        if let (true, Some(item)) = (entry.hidden_duplicate, item)
+            && item.title().to_string() == entry.title
+        {
             item.setHidden(true);
             item.setAllowsKeyEquivalentWhenHidden(true);
         }
