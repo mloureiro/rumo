@@ -73,6 +73,7 @@ export function IconPicker(props: {
               {props.recent.map((icon) => (
                 <UnstyledButton
                   key={icon}
+                  className="rumo-icon-tile"
                   aria-label={iconLabel(icon)}
                   onClick={() => choose(icon)}
                   fz="xl"
@@ -89,6 +90,7 @@ export function IconPicker(props: {
           {ICONS.map((icon) => (
             <UnstyledButton
               key={icon}
+              className="rumo-icon-tile"
               aria-label={iconLabel(icon)}
               onClick={() => choose(icon)}
               fz="xl"

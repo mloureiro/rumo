@@ -11,7 +11,8 @@
   }
 
   .mantine-Menu-item,
-  .mantine-Combobox-option {
+  [data-combobox-option],
+  .mantine-Input-input {
     min-height: var(--rumo-touch-target);
   }
 

@@ -130,6 +130,12 @@
   background: var(--rumo-accent-subtle-raised);
 }
 
+@media (max-width: 74.99em) {
+  .rumo-detail-pill-option {
+    min-height: var(--rumo-touch-target);
+  }
+}
+
 .rumo-detail-pill-option > svg:last-child:not(:first-child) {
   margin-inline-start: auto;
   color: var(--rumo-accent-text);

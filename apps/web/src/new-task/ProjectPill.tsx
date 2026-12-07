@@ -2,7 +2,7 @@ import { Menu } from '@mantine/core';
 import type { ReactNode } from 'react';
 
 import { CaretDown, Check, FolderSimple } from '../components/icons.js';
-import { usePhone } from '../components/layout-tier.js';
+import { useCompactShell, usePhone } from '../components/layout-tier.js';
 import '../projects/project-menu.css';
 import type { ProjectOption } from './new-task-data.js';
 
@@ -13,6 +13,7 @@ export function ProjectPill(props: {
 }): ReactNode {
   const { projects, value, onChange } = props;
   const phone = usePhone();
+  const compact = useCompactShell();
   const current = projects.find((project) => project.id === value);
   return (
     <Menu position="bottom-start" width={phone ? 'calc(100vw - 32px)' : 260}>
@@ -28,7 +29,7 @@ export function ProjectPill(props: {
           <CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
         </button>
       </Menu.Target>
-      <Menu.Dropdown className="rumo-project-menu" data-compact={phone ? '' : undefined}>
+      <Menu.Dropdown className="rumo-project-menu" data-compact={compact ? '' : undefined}>
         {projects.map((project) => (
           <Menu.Item
             key={project.id}

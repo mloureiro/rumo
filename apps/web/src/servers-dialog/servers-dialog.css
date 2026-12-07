@@ -74,11 +74,6 @@
 }
 
 @media (max-width: 74.99em) {
-  .rumo-servers-dialog .mantine-Input-input,
-  .rumo-servers-form .mantine-Input-input {
-    min-height: var(--rumo-touch-target);
-  }
-
   .rumo-servers-rename {
     min-width: var(--rumo-touch-target);
   }

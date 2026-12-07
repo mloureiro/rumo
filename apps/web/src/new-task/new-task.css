@@ -146,10 +146,6 @@
   justify-content: center;
 }
 
-.rumo-new-task[data-phone] .mantine-Input-input {
-  min-height: var(--rumo-touch-target);
-}
-
 .rumo-new-task-cancel.rumo-new-task-cancel {
   width: auto;
   min-width: var(--rumo-touch-target);
@@ -203,6 +199,13 @@
 .rumo-new-task[data-phone] .rumo-new-task-icon {
   width: var(--rumo-touch-target);
   height: var(--rumo-touch-target);
+}
+
+@media (max-width: 74.99em) {
+  .rumo-icon-tile {
+    min-width: var(--rumo-touch-target);
+    min-height: var(--rumo-touch-target);
+  }
 }
 
 .rumo-quick {
