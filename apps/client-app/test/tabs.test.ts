@@ -9,7 +9,7 @@ import type {
   TabbarBackend,
   TabView,
 } from '../src/native/tabbar/backend.js';
-import { mountTabbar } from '../src/native/tabbar/page.js';
+import { MAX_PANES, canSplit, mountTabbar } from '../src/native/tabbar/page.js';
 
 const tab = (id: number, label: string, kind: PageKind, attention = false): TabView => ({
   id,
@@ -511,6 +511,95 @@ describe('split view', () => {
   });
 });
 
+describe('split availability and divider order', () => {
+  const pane = (selected: number, ...tabs: TabView[]): PaneView => ({ selected, tabs });
+  const layout = (...panes: PaneView[]): LayoutView => ({
+    panes,
+    focused: 0,
+    split: panes.slice(1).map((_, index) => (index + 1) / panes.length),
+    full: false,
+  });
+  const board = tab(0, 'Board', 'board');
+  const backlog = tab(1, 'Backlog', 'backlog');
+  const closed = tab(2, 'Closed', 'closed');
+  const task = tab(3, 'Fix the login redirect', 'task');
+  const lone = (id: number): PaneView => pane(id, tab(id, `Page ${id}`, 'task'));
+  const pair = (id: number): PaneView =>
+    pane(id, tab(id, `Page ${id}`, 'task'), tab(id + 100, `Other ${id}`, 'task'));
+
+  it('[client-app-056] a pane can split only when its selected tab is not Board, it holds two tabs and fewer than four panes exist', () => {
+    expect(MAX_PANES).toBe(4);
+    const cases: [string, LayoutView, number, boolean][] = [
+      ['Board selected among other tabs', layout(pane(0, board, backlog)), 0, false],
+      ['one tab', layout(lone(5)), 0, false],
+      ['a page tab selected among two tabs', layout(pane(1, board, backlog)), 0, true],
+      ['a page tab among two tabs, two panes', layout(pane(1, board, backlog), lone(7)), 0, true],
+      [
+        'a page tab among two tabs, three panes',
+        layout(pane(1, board, backlog), lone(7), lone(8)),
+        0,
+        true,
+      ],
+      ['four panes', layout(pane(1, board, backlog), lone(7), lone(8), lone(9)), 0, false],
+      ['the second pane judged on its own tabs', layout(pane(0, board, backlog), pair(5)), 1, true],
+      ['the second pane with one tab', layout(pane(1, board, backlog), lone(5)), 1, false],
+      ['a pane that does not exist', layout(pane(1, board, backlog)), 3, false],
+      ['a selection that is not among the tabs', layout(pane(99, closed, task)), 0, false],
+    ];
+    expect(cases.map(([, view, index]) => canSplit(view, index))).toEqual(
+      cases.map(([, , , expected]) => expected),
+    );
+  });
+
+  const splitButtons = (): HTMLButtonElement[] => [
+    ...root.querySelectorAll<HTMLButtonElement>('.pane-split'),
+  ];
+
+  it('[client-app-056] Split is disabled on a Board-only layout, does nothing when clicked, and works once a page tab is selected', async () => {
+    const fake = await mounted(pane(0, board));
+    const button = splitButtons()[0] as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.title).toBe('Split');
+    button.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fake.calls).toEqual([]);
+
+    fake.push(pane(1, board, backlog));
+    const enabled = splitButtons()[0] as HTMLButtonElement;
+    expect(enabled.disabled).toBe(false);
+    enabled.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fake.calls).toEqual(['focus pane 0', 'split']);
+
+    fake.push(layout(pane(1, board, backlog), lone(7), lone(8), lone(9)));
+    expect(splitButtons().map((split) => split.disabled)).toEqual([true, true, true, true]);
+  });
+
+  const order = (): string[] =>
+    [...(root.querySelector('.bar')?.children ?? [])].map((child) =>
+      child.classList.contains('pane')
+        ? 'pane'
+        : child.classList.contains('divider')
+          ? 'divider'
+          : '?',
+    );
+
+  it('[client-app-057] each divider follows the pane on its left, as panes are added and removed', async () => {
+    const fake = await mounted(layout(pair(1), pair(2)));
+    expect(order()).toEqual(['pane', 'divider', 'pane']);
+
+    fake.push(layout(pair(1), pair(2), pair(3)));
+    expect(order()).toEqual(['pane', 'divider', 'pane', 'divider', 'pane']);
+    const dividers = [...root.querySelectorAll<HTMLElement>('.divider')];
+    expect(dividers.map((divider) => divider.dataset.index)).toEqual(['0', '1']);
+
+    fake.push(layout(pair(1)));
+    expect(order()).toEqual(['pane']);
+  });
+});
+
 describe('tab focus report', () => {
   it('[client-app-029] a tab webview tells the shell when it takes focus', () => {
     const report = vi.fn<(command: string, args: Record<string, unknown>) => Promise<unknown>>(
@@ -578,7 +667,7 @@ describe('tab bar marks and icons', () => {
 
   it('Split is icon only, named Split in every pane, and splits from its own pane', async () => {
     const { calls } = await mounted({
-      panes: [ICONS, { selected: 9, tabs: [tab(9, 'Other', 'task')] }],
+      panes: [ICONS, { selected: 9, tabs: [tab(9, 'Other', 'task'), tab(10, 'Another', 'task')] }],
       focused: 0,
       split: [0.5],
       full: false,

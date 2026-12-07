@@ -124,10 +124,14 @@ button {
   font-size: var(--rumo-icon-md);
 }
 
-.pane-action:hover,
+.pane-action:hover:not(:disabled),
 .pane-action[aria-expanded='true'] {
   background: var(--rumo-border-subtle);
   color: var(--rumo-text-strong);
+}
+
+.pane-action:disabled {
+  opacity: 0.45;
 }
 
 .pane-action:focus-visible,

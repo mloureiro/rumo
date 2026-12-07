@@ -3,6 +3,7 @@ import type { LayoutView, PageKind, PaneView, TabView, TabbarBackend } from './b
 
 export const FADE_PX = 24;
 export const NUDGE = 0.02;
+export const MAX_PANES = 4;
 const PAGE_GLYPHS: Partial<Record<PageKind, string>> = {
   backlog: 'tray',
   closed: 'archive',
@@ -26,6 +27,13 @@ function isTyping(target: EventTarget | null): boolean {
 
 function edges(split: readonly number[]): number[] {
   return [0, ...split, 1];
+}
+
+export function canSplit(view: LayoutView, pane: number): boolean {
+  const entry = view.panes[pane];
+  if (!entry || view.panes.length >= MAX_PANES) return false;
+  const selected = entry.tabs.find((tab) => tab.id === entry.selected);
+  return entry.tabs.length >= 2 && selected !== undefined && !selected.home;
 }
 
 export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Promise<void> {
@@ -222,6 +230,7 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
       },
       icon('square-split-horizontal'),
     );
+    split.disabled = !canSplit(current, index);
     split.addEventListener('click', () => splitFrom(index));
     if (index === 0) return [split];
     const shut = h(
@@ -289,16 +298,17 @@ export async function mountTabbar(root: HTMLElement, backend: TabbarBackend): Pr
     strip.toggleAttribute('data-split', count > 1);
 
     while (paneBars.length > count) paneBars.pop()?.element.remove();
+    while (dividers.length > Math.max(count - 1, 0)) dividers.pop()?.remove();
     while (paneBars.length < count) {
-      const created = createPaneBar(paneBars.length);
+      const index = paneBars.length;
+      const created = createPaneBar(index);
+      if (index > 0) {
+        const divider = createDivider(index - 1);
+        dividers.push(divider);
+        bar.append(divider);
+      }
       paneBars.push(created);
       bar.append(created.element);
-    }
-    while (dividers.length > count - 1) dividers.pop()?.remove();
-    while (dividers.length < count - 1) {
-      const created = createDivider(dividers.length);
-      dividers.push(created);
-      bar.append(created);
     }
 
     view.panes.forEach((pane: PaneView, index: number) => {
