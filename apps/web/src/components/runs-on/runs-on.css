@@ -172,8 +172,10 @@ button.rumo-runs-on-pill:disabled {
   font-size: var(--rumo-text-small);
 }
 
-.rumo-runs-on-menu[data-phone] .rumo-runs-on-option {
-  min-height: var(--rumo-touch-target);
+@media (max-width: 74.99em) {
+  .rumo-runs-on-option {
+    min-height: var(--rumo-touch-target);
+  }
 }
 
 .rumo-runs-on-option[data-combobox-selected] {

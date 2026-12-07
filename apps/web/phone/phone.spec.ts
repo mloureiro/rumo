@@ -676,10 +676,14 @@ for (const width of [375, 768]) {
       expect(await undersizedTargets(page)).toEqual([]);
     });
 
-    test('[web-127] [web-137] New task with More options and its lists open meets the target', async ({
+    test('[web-127] [web-138] New task with More options and its lists open meets the target', async ({
       page,
     }) => {
-      await start(page, await pickerWorld());
+      const world = await pickerWorld();
+      world.machines = [{ name: 'laptop', clientStatus: 'current', checksIn: true }];
+      world.onlineWithinSeconds = 270;
+      world.directories = [{ id: DIRECTORY_REPO, path: '/work/repo', projectId: PROJECT_HOME_ID }];
+      await start(page, world);
       await page.getByRole('button', { name: /^new task$/i }).click();
       await page
         .getByRole('button', { name: /more options/i })
@@ -692,9 +696,44 @@ for (const width of [375, 768]) {
         await expectTouchSized(page);
         await page.keyboard.press('Escape');
       }
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: /^Project:/ })
+        .click();
+      await expect(page.getByRole('menuitem', { name: 'Alpha' })).toBeVisible();
+      await expect(page.locator('.rumo-project-menu')).toHaveCSS('opacity', '1');
+      await expectTouchSized(page);
+      await page.keyboard.press('Escape');
+      await page.getByRole('combobox', { name: /^Runs on/ }).click();
+      await expect(page.getByRole('option', { name: /\/work\/repo/ })).toBeVisible();
+      await expect(page.locator('.rumo-runs-on-menu')).toHaveCSS('opacity', '1');
+      await expectTouchSized(page);
     });
 
-    test('[web-137] the Unlock passphrase field meets the target', async ({ page }) => {
+    test('[web-127] the Transcript drawer run selector and an expanded tool call meet the target', async ({
+      page,
+    }) => {
+      const world = await seededWorld();
+      await world.seedRun('task-home', 'run-first-0001', [
+        { seq: 0, kind: 'text', data: { type: 'text', text: 'First run answer' } },
+      ]);
+      await world.seedRun('task-home', 'run-second-0002', [
+        { seq: 0, kind: 'tool_use', data: { id: 'tu1', name: 'Read', input: { path: '/a' } } },
+        { seq: 1, kind: 'tool_result', data: { toolUseId: 'tu1' }, output: 'Read output' },
+      ]);
+      await start(page, world);
+      await openTask(page, 'Home chore');
+      await page.getByRole('button', { name: 'Task actions menu' }).first().click();
+      await page.getByRole('menuitem', { name: 'Transcript' }).click();
+      const drawer = page.getByRole('dialog', { name: 'Transcript' });
+      await expect(drawer.getByRole('list', { name: 'Runs' }).getByRole('button')).toHaveCount(2);
+      const toolCall = drawer.getByRole('button', { name: /Read/ });
+      await toolCall.click();
+      await expect(drawer.getByText('Read output')).toBeVisible();
+      await expectTouchSized(page);
+    });
+
+    test('[web-138] the Unlock passphrase field meets the target', async ({ page }) => {
       await serve(page.context(), await seededWorld());
       await page.goto('/');
       await expect(page.getByLabel(/passphrase/i)).toBeVisible();
@@ -709,7 +748,7 @@ for (const width of [375, 768]) {
       await expectTouchSized(page);
     });
 
-    test('[web-127] [web-137] Automation, its machine filter and Edit schedule meet the target', async ({
+    test('[web-127] [web-138] Automation, its machine filter and Edit schedule meet the target', async ({
       page,
     }) => {
       await start(page, await automationWorld(), '/automation');
@@ -724,7 +763,7 @@ for (const width of [375, 768]) {
       await expectTouchSized(page);
     });
 
-    test('[web-137] the Settings forms, Add machine and Edit prompt meet the target', async ({
+    test('[web-138] the Settings forms, Add machine and Edit prompt meet the target', async ({
       page,
     }) => {
       await start(page, await settingsWorld(), '/settings/encryption');
@@ -756,7 +795,7 @@ for (const width of [375, 768]) {
       await expectTouchSized(page);
     });
 
-    test('[web-127] [web-137] the task page Details, Labels, Add and Rename meet the target', async ({
+    test('[web-127] [web-138] the task page Details, Labels, Add and Rename meet the target', async ({
       page,
     }) => {
       await start(page, await seededWorld());
@@ -785,7 +824,7 @@ for (const width of [375, 768]) {
       expect(box?.height).toBeGreaterThanOrEqual(44);
     });
 
-    test('[web-137] the project rename field meets the target', async ({ page }) => {
+    test('[web-138] the project rename field meets the target', async ({ page }) => {
       await start(page, await seededWorld(), '/settings/projects');
       await page
         .getByRole('button', { name: /^rename /i })
@@ -824,7 +863,7 @@ test.describe('targets at the desktop width', () => {
     expect((await button.boundingBox())?.height).toBe(36);
   });
 
-  test('[web-127] [web-137] a text input and a pill option keep their control height @desktop', async ({
+  test('[web-127] [web-138] a text input and a pill option keep their control height @desktop', async ({
     page,
   }) => {
     await serve(page.context(), await seededWorld());

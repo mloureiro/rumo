@@ -113,6 +113,7 @@ function ToolCall(props: {
   return (
     <Stack gap={4}>
       <UnstyledButton
+        className="rumo-transcript-tool"
         onClick={() => setOpened((current) => !current)}
         aria-expanded={opened}
         fz="sm"
@@ -240,6 +241,7 @@ export function TranscriptDrawer(props: {
             {list.map((run) => (
               <li key={run.id}>
                 <UnstyledButton
+                  className="rumo-transcript-run"
                   w="100%"
                   p="xs"
                   fz="sm"

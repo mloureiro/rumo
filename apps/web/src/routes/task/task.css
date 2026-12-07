@@ -1011,3 +1011,13 @@ p.rumo-task-line {
   inset-inline: calc((var(--rumo-badge-h) - var(--rumo-touch-target)) / 2);
   content: '';
 }
+
+@media (max-width: 74.99em) {
+  .rumo-transcript-run,
+  .rumo-transcript-tool {
+    display: flex;
+    align-items: center;
+    min-height: var(--rumo-touch-target);
+    text-align: start;
+  }
+}
