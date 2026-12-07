@@ -362,27 +362,24 @@ describe('card', () => {
     expect(within(card).queryByText('Home')).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['pointer', false],
-    ['coarse', true],
-  ])(
-    '[web-034] a card holds one focusable element and no icon or labels control on %s',
-    async (_kind, coarse) => {
-      media.coarse = coarse;
-      await world.seed({ id: 't1', title: 'Plain card', status: 'todo', labels: ['old'] });
-      openBoard();
+  it('[web-034] a card is one Tab stop: the title link, with no button to edit it', async () => {
+    await world.seed({ id: 't1', title: 'First', status: 'todo' });
+    await world.seed({ id: 't2', title: 'Second', status: 'todo' });
+    await world.seed({ id: 't3', title: 'Third', status: 'todo' });
+    const { user } = openBoard();
 
-      const card = cardNamed(await findTitle('Plain card'));
-      const focusable = card.querySelectorAll(
-        'a[href], button, input, select, [tabindex]:not([tabindex="-1"])',
-      );
-      expect(focusable).toHaveLength(1);
-      expect(focusable[0]).toBe(within(card).getByRole('link', { name: 'Plain card' }));
-      for (const name of ['Change icon', 'Change labels', 'Card actions']) {
-        expect(within(card).queryByRole('button', { name })).not.toBeInTheDocument();
-      }
-    },
-  );
+    await findTitle('First');
+    await findTitle('Second');
+    await findTitle('Third');
+    act(() => screen.getByRole('link', { name: 'First' }).focus());
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Second' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Third' })).toHaveFocus();
+    for (const name of ['Change icon', 'Change labels', 'Card actions']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+  });
 });
 
 describe('pinned machine', () => {

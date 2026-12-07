@@ -569,7 +569,7 @@ for (const width of [375, 768]) {
   test.describe(`44 px targets at ${width}`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test('[web-126] the board, a reply and a question page meet the target', async ({ page }) => {
+    test('[web-127] the board, a reply and a question page meet the target', async ({ page }) => {
       await start(page, await seededWorld());
       expect(await undersizedTargets(page)).toEqual([]);
       await openTask(page, 'Talk to me');
@@ -581,7 +581,7 @@ for (const width of [375, 768]) {
       expect(await undersizedTargets(page)).toEqual([]);
     });
 
-    test('[web-126] Backlog and its Undo notice meet the target', async ({ page }) => {
+    test('[web-127] Backlog and its Undo notice meet the target', async ({ page }) => {
       await start(page, await proposalWorld(), '/backlog');
       const row = page.getByRole('listitem', { name: /^Proposed work/ });
       await expect(row).toBeVisible();
@@ -591,7 +591,7 @@ for (const width of [375, 768]) {
       expect(await undersizedTargets(page)).toEqual([]);
     });
 
-    test('[web-126] New task with More options open meets the target', async ({ page }) => {
+    test('[web-127] New task with More options open meets the target', async ({ page }) => {
       await start(page, await seededWorld());
       await page.getByRole('button', { name: /^new task$/i }).click();
       await page
@@ -601,7 +601,7 @@ for (const width of [375, 768]) {
       expect(await undersizedTargets(page)).toEqual([]);
     });
 
-    test('[web-126] the Servers dialog and its menus meet the target', async ({ page }) => {
+    test('[web-127] the Servers dialog and its menus meet the target', async ({ page }) => {
       await start(page, await seededWorld());
       await page.getByRole('button', { name: 'Account', exact: true }).click();
       expect(await undersizedTargets(page)).toEqual([]);
@@ -610,7 +610,7 @@ for (const width of [375, 768]) {
       expect(await undersizedTargets(page)).toEqual([]);
     });
 
-    test('[web-126] Settings pages meet the target', async ({ page }) => {
+    test('[web-127] Settings pages meet the target', async ({ page }) => {
       await start(page, await seededWorld(), '/settings/machines');
       await expect(page.getByRole('heading', { level: 1, name: 'Machines' })).toBeVisible();
       expect(await undersizedTargets(page)).toEqual([]);
@@ -622,7 +622,7 @@ for (const width of [375, 768]) {
 }
 
 test.describe('targets at the desktop width', () => {
-  test('[web-126] a Mark done button keeps the control height @desktop', async ({ page }) => {
+  test('[web-127] a Mark done button keeps the control height @desktop', async ({ page }) => {
     await start(page, await seededWorld());
     await openTask(page, 'Talk to me');
     const button = page.getByRole('button', { name: 'Mark done' });

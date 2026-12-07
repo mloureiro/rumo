@@ -497,7 +497,7 @@ describe('Undo', () => {
       (_, element) => element?.tagName === 'LI' && element.textContent?.includes(text) === true,
     );
 
-  it('[web-125] Discard leaves a notice in the row place and Undo reopens the proposal there', async () => {
+  it('[web-126] Discard leaves a notice in the row place and Undo reopens the proposal there', async () => {
     await proposal('p1', 'First one');
     await proposal('p2', 'Doomed');
     await proposal('p3', 'Third one');
@@ -536,7 +536,7 @@ describe('Undo', () => {
     );
   });
 
-  it('[web-125] Move to Todo leaves a notice and Undo moves the task back between its old neighbours', async () => {
+  it('[web-126] Move to Todo leaves a notice and Undo moves the task back between its old neighbours', async () => {
     await parked('b1', 'Above');
     await parked('b2', 'Middle');
     await parked('b3', 'Below');
@@ -557,7 +557,7 @@ describe('Undo', () => {
     expect(screen.queryByText(/moved to Todo\./)).not.toBeInTheDocument();
   });
 
-  it('[web-125] a second row action replaces the notice', async () => {
+  it('[web-126] a second row action replaces the notice', async () => {
     await proposal('p1', 'Gone first');
     await proposal('p2', 'Gone second');
     const { user } = openBacklog();
@@ -578,7 +578,7 @@ describe('Undo', () => {
     ).toBe(false);
   });
 
-  it('[web-125] a failed Undo shows the error in the notice and keeps Undo', async () => {
+  it('[web-126] a failed Undo shows the error in the notice and keeps Undo', async () => {
     await proposal('p1', 'Stuck');
     const { user } = openBacklog();
     await user.click(
@@ -593,7 +593,7 @@ describe('Undo', () => {
     expect(within(line).getByRole('button', { name: 'Undo' })).toBeEnabled();
   });
 
-  it('[web-125] Move to Todo from the Review dialog leaves the same notice', async () => {
+  it('[web-126] Move to Todo from the Review dialog leaves the same notice', async () => {
     await proposal('p1', 'Reviewed');
     const { user } = openBacklog();
     await user.click(

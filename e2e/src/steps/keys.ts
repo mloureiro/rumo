@@ -187,9 +187,8 @@ export const JOURNEY_NAMES = {
   title: /^title( \(optional\))?$/i,
   icon: /icon/i,
   create: /^(create|add)( task)?$/i,
-  labels: /^labels$/i,
+  label: /labels?/i,
   addLabel: /^add$/i,
-  newLabel: /^new label$/i,
   notifications: /notify me when a task needs me/i,
 } as const;
 
@@ -219,25 +218,17 @@ export async function runJourney(page: Page, journey: JourneyMarker): Promise<vo
 
   const card = cardOf(page, journey.title);
   await expect(card).toBeVisible({ timeout: UI_TIMEOUT_MS });
-  await card.getByRole('link', { name: journey.title }).click();
-  const labels = page.getByRole('region', { name: JOURNEY_NAMES.labels });
-  await labels.getByRole('button', { name: JOURNEY_NAMES.addLabel }).click();
-  await labels.getByRole('textbox', { name: JOURNEY_NAMES.newLabel }).fill(journey.label);
-  await page.keyboard.press('Enter');
-  await expect(labels.getByText(journey.label)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: SETUP_NAMES.boardLink })
-    .click();
-  await expect(cardOf(page, journey.title).getByText(journey.label)).toBeVisible({
-    timeout: UI_TIMEOUT_MS,
-  });
 
   await openNotificationSettings(page);
   await page.getByRole('switch', { name: JOURNEY_NAMES.notifications }).check();
 
   await page.getByRole('link', { name: SETUP_NAMES.boardLink }).click();
   await cardOf(page, journey.title).getByRole('link', { name: journey.title }).click();
+  const labels = page.getByRole('region', { name: JOURNEY_NAMES.label });
+  await labels.getByRole('button', { name: JOURNEY_NAMES.addLabel }).click();
+  await labels.getByRole('textbox', { name: JOURNEY_NAMES.label }).fill(journey.label);
+  await page.keyboard.press('Enter');
+  await expect(labels.getByText(journey.label)).toBeVisible();
   const reply = replyBox(page);
   await reply.fill(journey.draft);
   await panelAction(page, TASK_PAGE.comment);

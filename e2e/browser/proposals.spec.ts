@@ -192,7 +192,7 @@ test.describe('proposals', () => {
     ).toBeVisible({ timeout: UI_TIMEOUT_MS });
   });
 
-  test('[web-125] Discard on the Backlog page leaves a notice and Undo brings the proposal back', async ({
+  test('[web-126] Discard on the Backlog page leaves a notice and Undo brings the proposal back', async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 2);
