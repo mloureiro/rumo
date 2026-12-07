@@ -34,7 +34,6 @@ export interface CardFaceProps {
   readonly serverName: string | null;
   readonly usageHoldUntil: number | null;
   readonly offline: OfflineMachine | null;
-  readonly actions?: ReactNode;
   readonly articleRef?: Ref<HTMLElement>;
   readonly articleProps?: HTMLAttributes<HTMLElement>;
   readonly dragging?: boolean;
@@ -178,7 +177,6 @@ export function CardFace(props: CardFaceProps): ReactNode {
         <Link to={`/tasks/${task.id}`} draggable={false} onClick={props.onOpen}>
           {card.title}
         </Link>
-        {props.actions}
       </div>
       {tags.length === 0 ? null : (
         <div className="rumo-card-tags">
