@@ -12,6 +12,41 @@ pub const MENU_ZOOM_OUT: &str = "zoom-out";
 pub const MENU_ZOOM_RESET: &str = "zoom-reset";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MenuEntry {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub accelerator: &'static str,
+    pub hidden_duplicate: bool,
+}
+
+pub const VIEW_MENU: [MenuEntry; 4] = [
+    MenuEntry {
+        id: MENU_ZOOM_IN,
+        title: "Zoom In",
+        accelerator: "CmdOrCtrl+=",
+        hidden_duplicate: false,
+    },
+    MenuEntry {
+        id: MENU_ZOOM_IN_SHIFTED,
+        title: "Zoom In",
+        accelerator: "CmdOrCtrl+Shift+=",
+        hidden_duplicate: true,
+    },
+    MenuEntry {
+        id: MENU_ZOOM_OUT,
+        title: "Zoom Out",
+        accelerator: "CmdOrCtrl+-",
+        hidden_duplicate: false,
+    },
+    MenuEntry {
+        id: MENU_ZOOM_RESET,
+        title: "Actual Size",
+        accelerator: "CmdOrCtrl+0",
+        hidden_duplicate: false,
+    },
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     In,
     Out,

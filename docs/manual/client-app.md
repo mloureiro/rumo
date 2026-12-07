@@ -42,7 +42,7 @@ Other preparation:
 1. Open the server from the list. A window titled with the server's name opens and shows its board.
 2. Look at the window's title bar. The close button is disabled (grey, no hover symbol).
 3. Press Cmd-W with the server window in front. Nothing happens and the window stays.
-4. Open the Window menu. It holds Minimize and no Close Window item. Check the File menu too: its only item is
+4. Open the Window menu. It holds Minimize, a separator and Servers, and no Close Window item. Check the File menu too: its only item is
    "Close Tab".
 5. Click the yellow minimise button. The window moves to the Dock, and clicking its Dock tile brings it back.
 6. Press Cmd-Q. The app quits and its Dock icon disappears: no process stays behind (`pgrep -x rumo-client`
@@ -57,8 +57,11 @@ Expected: the server window can only be minimised, Cmd-Q quits everything and th
    when it is the front one). If a server window is open it stays.
 3. Click the app's Dock icon. The list window opens again, in front.
 4. Click the Dock icon while the list is already open. It stays a single window, brought to the front.
+5. Close the list with Cmd-W and choose Window › Servers. The list window opens, in front.
+6. Open a server window so it covers the list, then choose Window › Servers. The list comes to the front and stays a
+   single window.
 
-Expected: the Dock icon always brings the server list back, and Cmd-W closes only the list window.
+Expected: the Dock icon and Window › Servers always bring the server list back, and Cmd-W closes only the list window.
 
 ## 027: menus and tab shortcuts
 
@@ -67,7 +70,7 @@ home board); each opens in its own tab.
 
 1. Open the File menu. Its only item is "Close Tab" (Cmd-W). Open the Edit menu: Undo, Redo, Cut, Copy, Paste and
    Select All are there; type in a page field and check that Cut, Copy, Paste and Select All act on it.
-2. Open the Window menu. It holds Minimize and no Close Window item.
+2. Open the Window menu. It holds Minimize, a separator and Servers (no key), and no Close Window item.
 3. Open the Tabs menu. It holds Next Tab (Ctrl-Tab), Previous Tab (Ctrl-Shift-Tab) and Select Tab 1 to 9
    (Cmd-1 to Cmd-9).
 4. Press Cmd-2. The first page tab is selected and the tab bar marks it. Press Cmd-9 with fewer tabs open. Nothing
@@ -90,7 +93,7 @@ Run this with a throwaway server and a copy of the settings, never with files yo
 pages in the server window first (Backlog, Schedules, Closed and a task).
 
 1. Select a page tab and choose Tabs › Split Tab (Cmd-Backslash). The tab moves into a new pane on the right, each pane has
-   its own tab bar, and home stays in the left pane. With home selected, Split Tab does nothing.
+   its own tab bar, and home stays in the left pane. With home selected, Split Tab does nothing and the tab strip's Split button is dimmed.
 2. Drag the divider between the two tab bars. Both panes resize while you drag, neither goes below a tenth of the
    window width, and the page areas follow the bar. Focus the divider with Tab and nudge it with the arrow keys.
 3. Click a page in the right pane, then one in the left pane. The tab bar marks the pane you clicked as the active
@@ -136,8 +139,17 @@ unlocked, and signing out in one tab signs every tab out.
    "<name> could not be opened: …" with that entry's name.
 5. Click Remove on the unreachable entry and confirm. The row disappears, and no error about stored data shows.
 6. Click "All servers". A window opens that shows the boards of the servers that have an open window.
+7. Type a name and an address in the add form without adding. Press Cmd-W, then click the Dock icon. The list opens
+   with both texts back in the form. Quit the app with Cmd-Q and open it again: the form is empty.
+8. Hover a row's name, then its address. Each shows a tooltip with its full text, also when the text is cut short.
+9. With two or more rows, click Remove on a middle row and confirm. Focus is on Open of the row that took its
+   place. Remove the last row: focus is on Open of the row before it. Remove the only row left: focus is in the Name
+   field of the add form.
+10. Click Rename, change the name and save. Focus is on that row's Rename. Click Rename again and press Escape:
+    focus is on Rename too.
 
-Expected: every action in the list reports its outcome in the list, with the entry's name in each error.
+Expected: every action in the list reports its outcome in the list, with the entry's name in each error, and focus
+never falls back to the page.
 
 ## 013: a handover link opens or adds the server (cold and warm)
 
@@ -309,7 +321,8 @@ Open three tabs in a server window and a second server window.
 
 1. Press Cmd-= (and Cmd-Shift-= on a keyboard where the plus key needs shift). The pages of all three tabs grow one
    step. The tab bar keeps its size and its text.
-2. Open View › Zoom In, Zoom Out and Actual Size with the same window in front. Each moves the pages along the
+2. Open the View menu. It lists Zoom In once, then Zoom Out and Actual Size. Both Cmd-= and Cmd-Shift-= still zoom
+   in. View's Zoom In shows Cmd-= as its key. Open View › Zoom In, Zoom Out and Actual Size with the same window in front. Each moves the pages along the
    25 to 500 percent ladder (… 90, 100, 110, 125 …) and Actual Size returns to 100 percent.
 3. Open a new tab while the window is zoomed. The new tab opens at the same zoom.
 4. Switch to the second server window. Its pages are still at 100 percent. Zoom it out and go back to the first one:
