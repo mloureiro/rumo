@@ -34,7 +34,6 @@ export interface CardFaceProps {
   readonly serverName: string | null;
   readonly usageHoldUntil: number | null;
   readonly offline: OfflineMachine | null;
-  readonly actions?: ReactNode;
   readonly articleRef?: Ref<HTMLElement>;
   readonly articleProps?: HTMLAttributes<HTMLElement>;
   readonly dragging?: boolean;
@@ -113,7 +112,7 @@ function OfflineChip(props: {
           onBlur={() => setTapped(false)}
         >
           <WifiSlash size="var(--rumo-icon-sm)" weight="bold" role="img" aria-label="offline" />
-          {machine}
+          <span>{machine}</span>
         </span>
       </Tooltip>
       <VisuallyHidden id={id}>{text}</VisuallyHidden>
@@ -135,7 +134,7 @@ function MachineChip(props: {
   return (
     <span className="rumo-card-machine" title={running ? undefined : `Pinned to ${task.machine}`}>
       <Desktop size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-      {name}
+      <span>{name}</span>
     </span>
   );
 }
@@ -178,7 +177,6 @@ export function CardFace(props: CardFaceProps): ReactNode {
         <Link to={`/tasks/${task.id}`} draggable={false} onClick={props.onOpen}>
           {card.title}
         </Link>
-        {props.actions}
       </div>
       {tags.length === 0 ? null : (
         <div className="rumo-card-tags">
@@ -191,8 +189,16 @@ export function CardFace(props: CardFaceProps): ReactNode {
       {card.context === null ? null : <ContextLine usage={card.context} />}
       <div className="rumo-card-meta">
         <span className="rumo-card-where">
-          {projectName === null ? null : <span className="rumo-card-name">{projectName}</span>}
-          {serverName === null ? null : <span className="rumo-card-name">{serverName}</span>}
+          {projectName === null ? null : (
+            <span className="rumo-card-name" title={projectName}>
+              {projectName}
+            </span>
+          )}
+          {serverName === null ? null : (
+            <span className="rumo-card-name" title={serverName}>
+              {serverName}
+            </span>
+          )}
           <MachineChip card={card} offline={offline} now={now} />
           {prs.shown.length === 0 ? null : (
             <span className="rumo-card-prs">

@@ -8,8 +8,7 @@ import { offlineMachine, type OfflineMachine } from '../../components/machines/i
 import { useBoardActions, type BoardData } from './board-data.js';
 import { BoardEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
-import type { CardEditValue } from './CardEditDialog.js';
-import { cardUid, sealIcon, sealLabels, type BoardCard } from './card-model.js';
+import { cardUid, type BoardCard } from './card-model.js';
 import { useNow } from './clock.js';
 import {
   BOARD_TRACKS,
@@ -143,31 +142,6 @@ export function Board(props: {
     [cards, groups, sourceOf, actions],
   );
 
-  const editCard = useCallback(
-    async (card: BoardCard, value: CardEditValue): Promise<void> => {
-      const source = sourceOf(card);
-      if (source === undefined) return;
-      const id = card.task.id;
-      await actions.configure(source, {
-        id,
-        ...(value.icon === undefined
-          ? {}
-          : { icon: value.icon === null ? null : await sealIcon(source.keys, id, value.icon) }),
-        ...(value.labels === undefined
-          ? {}
-          : {
-              labels:
-                value.labels === null ? null : await sealLabels(source.keys, id, value.labels),
-            }),
-      });
-    },
-    [actions, sourceOf],
-  );
-  const onEdit = useCallback(
-    (card: BoardCard, value: CardEditValue): void => void editCard(card, value),
-    [editCard],
-  );
-
   const merged = groups['needs-me'].filter(isMergedOnly);
   const moveMerged = async (): Promise<void> => {
     for (const card of merged) {
@@ -189,7 +163,6 @@ export function Board(props: {
       serverNameFor={serverNameFor}
       usageHoldFor={usageHoldFor}
       offlineFor={offlineFor}
-      onEdit={onEdit}
       {...(status === 'needs-me'
         ? { mergedCount: merged.length, onMoveMerged: () => void moveMerged() }
         : {})}
