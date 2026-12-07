@@ -47,7 +47,7 @@ function renderStatus(shown) {
   })();
   const failed = shown.phase === 'failed';
   statusText.className = failed ? 'reason' : '';
-  setRegion(failed);
+  setRegion(failed && statusText.scrollHeight > statusText.clientHeight);
   connectIcon.className =
     shown.phase === 'connecting' ? 'ph ph-circle-notch spin' : 'ph-bold ph-plugs-connected';
   if (failed && shownPhase !== 'failed') {

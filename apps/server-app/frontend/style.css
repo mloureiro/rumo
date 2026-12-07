@@ -517,8 +517,8 @@ label {
   background-image:
     linear-gradient(var(--rumo-surface-sunken) 30%, transparent),
     linear-gradient(transparent, var(--rumo-surface-sunken) 70%),
-    radial-gradient(farthest-side at 50% 0, var(--rumo-border-subtle), transparent),
-    radial-gradient(farthest-side at 50% 100%, var(--rumo-border-subtle), transparent);
+    radial-gradient(farthest-side at 50% 0, var(--rumo-border-strong), transparent),
+    radial-gradient(farthest-side at 50% 100%, var(--rumo-border-strong), transparent);
   background-position:
     center top,
     center bottom,
@@ -537,6 +537,7 @@ label {
   line-height: var(--rumo-text-small-line);
   overflow-wrap: anywhere;
   overflow-y: auto;
+  white-space: pre-wrap;
 }
 
 .ok-panel {

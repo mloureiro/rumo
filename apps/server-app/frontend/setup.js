@@ -378,7 +378,10 @@ document.addEventListener('input', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.isComposing || event.target.id !== 'public-url') return;
   event.preventDefault();
-  document.querySelector('button[data-key="remote-confirm"]:not(:disabled)')?.click();
+  const confirm = document.querySelector('button[data-key="remote-confirm"]:not(:disabled)');
+  if (!confirm) return;
+  confirm.focus();
+  confirm.click();
 });
 
 byId('close').addEventListener('click', () => invoke('close_self'));

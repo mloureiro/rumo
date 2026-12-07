@@ -329,6 +329,17 @@ describe('[server-app-099] Set up page remote controls', () => {
     expect(key('remote-off')).not.toBeNull();
   });
 
+  it('returns focus to the remote toggle when Enter saves the address', async () => {
+    await open(FIRST_RUN);
+    key('remote-toggle')?.click();
+    type(field(), BOARD);
+    field().focus();
+    enter();
+    await settle();
+
+    expect(document.activeElement).toBe(key('remote-toggle'));
+  });
+
   it('shows the https message without a call when Enter is pressed on a bad address', async () => {
     await open(FIRST_RUN);
     const calls: string[] = [];

@@ -45,8 +45,14 @@ describe('[server-app-101] Connect worker failure', () => {
     expect(document.activeElement).toBe(document.querySelector('#status-head'));
   });
 
-  it('makes the reason a focusable region named Failure reason while it is shown', async () => {
+  const overflow = (scrollHeight: number, clientHeight: number) => {
     Object.assign(HTMLElement.prototype, { scrollIntoView: vi.fn() });
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(scrollHeight);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(clientHeight);
+  };
+
+  it('makes an overflowing reason a focusable region named Failure reason', async () => {
+    overflow(300, 160);
     await open(view('Refused — a very long reason'));
     const reason = document.querySelector<HTMLElement>('#status-text');
 
@@ -54,6 +60,17 @@ describe('[server-app-101] Connect worker failure', () => {
     expect(reason?.getAttribute('tabindex')).toBe('0');
     expect(reason?.getAttribute('role')).toBe('region');
     expect(reason?.getAttribute('aria-label')).toBe('Failure reason');
+  });
+
+  it('leaves a reason that fits out of the tab order', async () => {
+    overflow(43, 43);
+    await open(view('Refused — token is for another machine'));
+    const reason = document.querySelector<HTMLElement>('#status-text');
+
+    expect(reason?.classList.contains('reason')).toBe(true);
+    expect(reason?.hasAttribute('tabindex')).toBe(false);
+    expect(reason?.hasAttribute('role')).toBe(false);
+    expect(reason?.hasAttribute('aria-label')).toBe(false);
   });
 
   it('carries no region attributes when nothing failed', async () => {
