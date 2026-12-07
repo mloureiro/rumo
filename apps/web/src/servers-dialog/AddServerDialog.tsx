@@ -8,14 +8,28 @@ import {
   type ReactNode,
 } from 'react';
 
-import { PlugsConnected, Plus, WarningCircle } from '../components/icons.js';
+import { Plugs, Plus, WarningCircle } from '../components/icons.js';
+import { usePhone } from '../components/layout-tier.js';
 import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, useServers } from '../servers/index.js';
 import './servers-dialog.css';
 import { testAddress } from './test-address.js';
 
+const ICON = 'var(--rumo-icon-md)';
+
 type Notice =
-  | { readonly tone: 'problem'; readonly field: 'name' | 'address'; readonly text: string }
+  | { readonly tone: 'problem'; readonly field: 'name' | 'address' | null; readonly text: string }
   | { readonly tone: 'result'; readonly text: string };
+
+function ProblemText(props: { readonly text: string }): ReactNode {
+  return (
+    <>
+      <WarningCircle size={ICON} weight="fill" aria-hidden="true" />
+      {props.text}
+    </>
+  );
+}
+
+const PROBLEM_LINE = { role: 'alert', className: 'rumo-servers-problem' } as const;
 
 export function AddServerDialog(props: {
   readonly opened: boolean;
@@ -33,6 +47,7 @@ export function AddServerDialog(props: {
   const addressField = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const backdropPress = useRef(false);
+  const phone = usePhone();
 
   useEffect(() => {
     if (!opened) return;
@@ -84,7 +99,7 @@ export function AddServerDialog(props: {
         setAdding(false);
         setNotice({
           tone: 'problem',
-          field: 'address',
+          field: null,
           text:
             cause instanceof Error && cause.message !== ''
               ? cause.message
@@ -101,22 +116,19 @@ export function AddServerDialog(props: {
     void testAddress(address, transportContext).then((outcome) => {
       if (attempt !== generation.current) return;
       setTesting(false);
-      setNotice(
-        outcome.kind === 'invalid'
-          ? { tone: 'problem', field: 'address', text: outcome.message }
-          : { tone: 'result', text: outcome.message },
-      );
-      if (outcome.kind === 'invalid') addressField.current?.focus();
+      if (outcome.kind === 'invalid') {
+        setNotice({ tone: 'problem', field: 'address', text: outcome.message });
+        addressField.current?.focus();
+      } else {
+        setNotice({ tone: 'result', text: outcome.message });
+      }
     });
   };
 
   const problemOf = (field: 'name' | 'address'): ReactNode =>
     notice?.tone === 'problem' && notice.field === field ? (
-      <span className="rumo-field-error" role="alert">
-        <WarningCircle size="var(--rumo-icon-md)" weight="fill" aria-hidden="true" />
-        {notice.text}
-      </span>
-    ) : undefined;
+      <ProblemText text={notice.text} />
+    ) : null;
 
   const pressedBackdrop = (event: MouseEvent): void => {
     backdropPress.current = event.target === event.currentTarget;
@@ -132,6 +144,8 @@ export function AddServerDialog(props: {
       opened={opened}
       onClose={close}
       title="Add server"
+      fullScreen={phone}
+      className="rumo-servers-form"
       closeOnClickOutside={false}
       overlayProps={{ onMouseDown: pressedBackdrop, onClick: releasedBackdrop }}
       trapFocus
@@ -141,21 +155,28 @@ export function AddServerDialog(props: {
           <TextInput
             ref={nameField}
             label="Name"
-            error={problemOf('name')}
             value={name}
             onChange={(event) => setName(event.currentTarget.value)}
+            error={problemOf('name')}
+            errorProps={PROBLEM_LINE}
             data-autofocus
             autoComplete="off"
           />
           <TextInput
             ref={addressField}
             label="Address"
-            error={problemOf('address')}
             value={address}
             onChange={(event) => setAddress(event.currentTarget.value)}
+            error={problemOf('address')}
+            errorProps={PROBLEM_LINE}
             autoComplete="off"
             inputMode="url"
           />
+          {notice?.tone === 'problem' && notice.field === null ? (
+            <p {...PROBLEM_LINE}>
+              <ProblemText text={notice.text} />
+            </p>
+          ) : null}
           {notice?.tone === 'result' ? (
             <Text role="status" size="sm">
               {notice.text}
@@ -167,18 +188,17 @@ export function AddServerDialog(props: {
             </Button>
             <Button
               variant="default"
-              leftSection={
-                <PlugsConnected size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-              }
               onClick={test}
               disabled={testing}
+              aria-label="Test"
+              leftSection={<Plugs size={ICON} weight="bold" aria-hidden="true" />}
             >
               {testing ? 'Testing…' : 'Test'}
             </Button>
             <Button
               type="submit"
               loading={adding}
-              leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+              leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
             >
               Add server
             </Button>

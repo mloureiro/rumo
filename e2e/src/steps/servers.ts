@@ -18,9 +18,10 @@ export const SERVER_UI = {
   add: /^add server$/i,
   nameField: /^name$/i,
   addressField: /^address$/i,
-  submitAdd: /^add server$/i,
-  remove: /^remove/i,
-  cancelRemove: /^cancel/i,
+  submitAdd: /^add( server)?$/i,
+  rowMenu: /actions|more|menu/i,
+  remove: /^remove$/i,
+  confirmRemove: /confirm/i,
   serverFilter: /^server(: .+)?$/i,
   allServers: /^all servers$/i,
   newTask: /^new task$/i,
@@ -111,6 +112,18 @@ export function serverList(page: Page): Locator {
 
 export function serverRow(page: Page, name: string): Locator {
   return serverList(page).getByRole('listitem').filter({ hasText: name });
+}
+
+export function removeButtonOf(row: Locator, name: string): Locator {
+  return row.getByRole('button', { name: `Remove ${name}`, exact: true });
+}
+
+export function cancelRemoveButtonOf(row: Locator, name: string): Locator {
+  return row.getByRole('button', { name: `Cancel remove ${name}`, exact: true });
+}
+
+export function confirmRemoveButtonOf(row: Locator, name: string): Locator {
+  return row.getByRole('button', { name: `Confirm remove ${name}`, exact: true });
 }
 
 export async function openServerList(page: Page): Promise<void> {

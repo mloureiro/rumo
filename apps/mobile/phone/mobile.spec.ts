@@ -70,10 +70,12 @@ test.describe('bundled client on a phone with the mobile bridge', () => {
     await page.getByRole('button', { name: 'Account', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Servers…' }).click();
     await page.getByRole('button', { name: 'Add server' }).click();
-    const add = page.getByRole('dialog', { name: 'Add server' });
-    await add.getByLabel(/^name/i).fill('Home');
-    await add.getByLabel(/address/i).fill('https://board.example.com');
-    await add.getByRole('button', { name: 'Add server' }).click();
+    await page.getByLabel(/^name/i).fill('Home');
+    await page.getByLabel(/address/i).fill('https://board.example.com');
+    await page
+      .getByRole('dialog', { name: 'Add server' })
+      .getByRole('button', { name: 'Add server' })
+      .click();
     await expect.poll(() => board.called('addServer').length).toBe(1);
     expect(board.called('addServer')[0]?.[0]).toEqual({
       name: 'Home',
