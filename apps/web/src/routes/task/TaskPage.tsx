@@ -156,7 +156,9 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
               : { author: PROMPT_AUTHORS[view.task.createdBy], text: view.prompt, at: created }
           }
           polish={polish}
-          openQuestionNoteId={formQuestion?.questions == null ? null : formQuestion.noteId}
+          openQuestionNoteId={
+            formQuestion === null || formQuestion.questions === null ? null : formQuestion.noteId
+          }
         />
         {hasTranscripts ? (
           <TranscriptDrawer

@@ -156,7 +156,11 @@ function NoteView(props: {
           <span className="rumo-task-entry-time">{agoText(created, now)}</span>
         )}
       </div>
-      {entry.body === null ? (
+      {questionShownInForm ? (
+        <Text size="sm" c="dimmed">
+          The question is below.
+        </Text>
+      ) : entry.body === null ? (
         <Text size="sm" c="dimmed">
           This note could not be read.
         </Text>
@@ -169,7 +173,7 @@ function NoteView(props: {
       ) : (
         <Markdown>{entry.body}</Markdown>
       )}
-      {entry.questions === null || questionShownInForm ? null : (
+      {questionShownInForm || entry.questions === null ? null : (
         <Questions source={entry.questions} />
       )}
       {entry.answers === null ? null : (

@@ -1131,12 +1131,27 @@ describe('questions', () => {
   });
 
   it('[web-055] shows the options once, in the form, while the question is open', async () => {
-    await seedQuestion();
+    await world.seed({
+      id: ID,
+      title: 'Asking',
+      status: 'running',
+      overrides: { openQuestion: true },
+    });
+    await world.seedNotes(ID, [
+      {
+        id: 'q1',
+        author: 'agent',
+        kind: 'question',
+        body: '- **Colour**: Which colour should the badge use?\n  - Red: A warm colour\n  - Blue (recommended): A cool colour',
+        questions: [COLOUR],
+      },
+    ]);
     openTask();
     await form();
 
     const thread = screen.getByRole('region', { name: 'Thread' });
     expect(within(thread).queryByText(/A warm colour/)).not.toBeInTheDocument();
+    expect(within(thread).getByText('The question is below.')).toBeInTheDocument();
     expect(within(await form()).getByText(/A warm colour/)).toBeInTheDocument();
   });
 

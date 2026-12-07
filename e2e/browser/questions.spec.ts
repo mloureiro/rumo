@@ -18,6 +18,7 @@ import {
   stubStdin,
   submitShortcut,
   taskOf,
+  thread,
   useWorld,
   waitForRunStart,
   waitForStatus,
@@ -122,7 +123,9 @@ test.describe('questions with a running worker', () => {
     }
   });
 
-  test('[web-048] Submit answer is in view on load with a two-question form', async ({ page }) => {
+  test('[web-048] Submit answer is in view on load with a two-question form, and the thread does not repeat the question', async ({
+    page,
+  }) => {
     const w = await world.get();
     const task = await askingTask(w, 'in-view-marker-9', [COLOUR_QUESTION, SCOPE_QUESTION]);
     try {
@@ -133,6 +136,7 @@ test.describe('questions with a running worker', () => {
       await expect(form.getByRole('button', { name: NAMES.submitAnswer })).toBeInViewport({
         ratio: 1,
       });
+      await expect(thread(page).getByRole('listitem')).toHaveCount(0);
     } finally {
       await releaseTask(w, task.id);
     }
