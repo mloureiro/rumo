@@ -160,7 +160,7 @@ test.describe('several servers', () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
-  test('[web-123] a row is one line and Remove stays put while Test runs @desktop', async ({
+  test('[web-136] a row is one line and Remove stays put while Test runs @desktop', async ({
     page,
   }) => {
     await serve(page.context(), await worldWith('Task on A'));
@@ -193,7 +193,7 @@ test.describe('several servers', () => {
     await expect(testButton).toHaveText('Test');
   });
 
-  test('[web-123] at 768 px a row is one line and every control of both dialogs is at least 44 px @desktop', async ({
+  test('[web-136] at 768 px a row is one line and every control of both dialogs is at least 44 px @desktop', async ({
     page,
   }) => {
     await serve(page.context(), await worldWith('Task on A'));
@@ -217,7 +217,7 @@ test.describe('several servers', () => {
     await expectTouchTargets(add);
   });
 
-  test('[web-123] both dialogs fill the phone and a row keeps one action line of 44 px controls', async ({
+  test('[web-136] both dialogs fill the phone and a row keeps one action line of 44 px controls', async ({
     page,
   }) => {
     await serve(page.context(), await worldWith('Task on A'));

@@ -259,7 +259,7 @@ describe('adding a server', () => {
 });
 
 describe("the two dialogs' buttons", () => {
-  it("[web-122] the Servers dialog's Add server is outlined with an icon and the form's Add server is its one filled button", async () => {
+  it("[web-135] the Servers dialog's Add server is outlined with an icon and the form's Add server is its one filled button", async () => {
     const { user } = renderApp();
     const servers = await openServers(user);
     const open = within(servers).getByRole('button', { name: 'Add server' });
@@ -316,7 +316,7 @@ describe('the server list', () => {
     expect(storedList().find((entry) => entry.name === 'Renamed')?.id).toBe(id);
   });
 
-  it("[web-122] a row's buttons read Remove, Rename, Test and Open, each with an icon, none filled and no row menu", async () => {
+  it("[web-135] a row's buttons read Remove, Rename, Test and Open, each with an icon, none filled and no row menu", async () => {
     const { registry } = await withSecond();
     const { user } = renderApp({ registry });
     await openServers(user);

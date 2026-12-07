@@ -74,17 +74,11 @@
 }
 
 @media (max-width: 74.99em) {
-  .rumo-servers-dialog .mantine-Button-root,
   .rumo-servers-dialog .mantine-Input-input,
-  .rumo-servers-dialog .mantine-Modal-close,
-  .rumo-servers-form .mantine-Button-root,
-  .rumo-servers-form .mantine-Input-input,
-  .rumo-servers-form .mantine-Modal-close {
+  .rumo-servers-form .mantine-Input-input {
     min-height: var(--rumo-touch-target);
   }
 
-  .rumo-servers-dialog .mantine-Modal-close,
-  .rumo-servers-form .mantine-Modal-close,
   .rumo-servers-rename {
     min-width: var(--rumo-touch-target);
   }
