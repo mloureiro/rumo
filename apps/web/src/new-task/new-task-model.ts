@@ -12,9 +12,9 @@ import {
   type Priority,
   type UiTaskCreate,
 } from '@rumo/contract';
-import { bindings, seal, type Keys } from '@rumo/sealing';
+import { bindings, seal, type Keys, type Origin } from '@rumo/sealing';
 
-import { sealPromptAsUser, serializeLabels } from '../routes/board/card-model.js';
+import { inputBinding, serializeLabels } from '../routes/board/card-model.js';
 import type { Lane } from '../routes/task/catalog-model.js';
 
 export const WHEN_KINDS = ['now', 'later', 'repeating', 'backlog'] as const;
@@ -292,12 +292,17 @@ export async function buildCreate(
       : { machine: form.machine, directoryId: form.directoryId };
   const directoryId = place?.directoryId ?? null;
   const title = form.title.trim() === '' ? titleFromPrompt(form.prompt) : form.title.trim();
+  const origin: Origin = form.when === 'repeating' ? { schedule: id } : { task: id };
   const icon = form.icon.trim();
   const labels = splitLabels(form.labels);
   return {
     id,
-    title: await seal(keys, bindings.title({ task: id }), title),
-    input: await sealPromptAsUser(keys, id, { forkOf: null, agent, directoryId }, form.prompt),
+    title: await seal(keys, bindings.title(origin), title),
+    input: await seal(
+      keys,
+      inputBinding(origin, 'user', { forkOf: null, agent, directoryId }),
+      form.prompt,
+    ),
     priority: form.priority,
     ...(form.model === '' ? {} : { model: form.model }),
     ...(form.effort === '' ? {} : { effort: form.effort }),
@@ -306,11 +311,11 @@ export async function buildCreate(
     ...(form.projectId === '' ? {} : { projectId: form.projectId }),
     when: when.when,
     ...(place === null ? {} : { place }),
-    ...(agent === null ? {} : { agent: await seal(keys, bindings.agent({ task: id }), agent) }),
-    ...(icon === '' ? {} : { icon: await seal(keys, bindings.icon({ task: id }), icon) }),
+    ...(agent === null ? {} : { agent: await seal(keys, bindings.agent(origin), agent) }),
+    ...(icon === '' ? {} : { icon: await seal(keys, bindings.icon(origin), icon) }),
     ...(labels.length === 0
       ? {}
-      : { labels: await seal(keys, bindings.labels({ task: id }), serializeLabels(labels)) }),
+      : { labels: await seal(keys, bindings.labels(origin), serializeLabels(labels)) }),
   };
 }
 
