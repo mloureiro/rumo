@@ -729,7 +729,7 @@ describe('actions per status', () => {
     expect(prompt).toHaveValue('Do the thing');
     await user.clear(prompt);
     await user.type(prompt, 'Do it my way');
-    await user.click(within(dialog).getByRole('button', { name: 'Move to Todo' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Start' }));
 
     await waitFor(() => expect(world.moves).toHaveLength(1));
     const move = world.moves[0] ?? {};

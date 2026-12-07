@@ -2,7 +2,7 @@ import { Button } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { Eye, Robot, X } from '../../components/icons.js';
+import { Play, Robot, X } from '../../components/icons.js';
 import type { BoardCard } from '../board/card-model.js';
 import './backlog.css';
 import { RowTitle, ageOf, useOpenOnServer } from './RowTitle.js';
@@ -21,7 +21,7 @@ export function ProposalRow(props: {
   readonly where: string | null;
   readonly busy: boolean;
   readonly error: string | null;
-  readonly onReview: () => void;
+  readonly onStart: () => void;
   readonly onDiscard: () => void;
 }): ReactNode {
   const { card, unseen, phone, now, origin, where, busy, error } = props;
@@ -68,12 +68,12 @@ export function ProposalRow(props: {
           </Button>
           <Button
             variant="default"
-            leftSection={<Eye size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-            data-action="review"
+            leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            data-action="start"
             disabled={busy}
-            onClick={props.onReview}
+            onClick={props.onStart}
           >
-            Review…
+            Start
           </Button>
         </div>
       </div>

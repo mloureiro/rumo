@@ -101,7 +101,7 @@ describe('sections', () => {
     expect(within(proposed).queryByRole('button', { name: 'Mark all seen' })).toBeNull();
     expect(await screen.findByRole('link', { name: 'Backlog, 2 new proposals' })).toBeVisible();
 
-    await user.click(within(await rowOf('Proposal one')).getByRole('button', { name: 'Review…' }));
+    await user.click(within(await rowOf('Proposal one')).getByRole('button', { name: 'Start' }));
     await screen.findByRole('dialog');
     expect(world.seenCalls).toEqual([]);
   });
@@ -120,6 +120,18 @@ describe('sections', () => {
     expect(
       within(await rowOf(/^Without a parent/)).getByText('Proposed by an agent'),
     ).toBeVisible();
+  });
+
+  it('[web-110] a proposal row offers Discard then Start, in that order', async () => {
+    await proposal('p1', 'Proposed work');
+    openBacklog();
+
+    const row = await rowOf('Proposed work, not seen');
+    expect(Array.from(row.querySelectorAll('button')).map((button) => button.textContent)).toEqual([
+      'Discard',
+      'Start',
+    ]);
+    expect(within(row).queryByRole('button', { name: /^Review/ })).toBeNull();
   });
 
   it('[web-110] uses the shorter heading and age on a phone', async () => {
@@ -168,13 +180,13 @@ describe('empty states', () => {
   });
 });
 
-describe('Review…', () => {
+describe('Start', () => {
   it('[web-030] shows the editable prompt before anything moves and marks the proposal seen', async () => {
     await proposal('p1', 'Proposed work');
     const { user } = openBacklog();
 
     await user.click(
-      within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Review…' }),
+      within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Start' }),
     );
 
     const dialog = await screen.findByRole('dialog');
@@ -186,7 +198,7 @@ describe('Review…', () => {
     expect(await rowOf('Proposed work')).toBeVisible();
   });
 
-  it('[web-030] on a server that lists tasks without prompts, fetches the prompt when reviewing', async () => {
+  it('[web-030] on a server that lists tasks without prompts, fetches the prompt when starting', async () => {
     world.features = [SEEN, LEAN_LIST_FEATURE];
     await proposal('p1', 'Proposed work');
     const { user } = openBacklog();
@@ -194,7 +206,7 @@ describe('Review…', () => {
     expect(world.listQueries.every((query) => query.includes('withoutInput=true'))).toBe(true);
 
     await user.click(
-      within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Review…' }),
+      within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Start' }),
     );
 
     const dialog = await screen.findByRole('dialog');
@@ -207,14 +219,14 @@ describe('Review…', () => {
     await proposal('p1', 'Proposed work');
     const { user } = openBacklog();
     await user.click(
-      within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Review…' }),
+      within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Start' }),
     );
 
     const dialog = await screen.findByRole('dialog');
     const prompt = within(dialog).getByRole('textbox', { name: 'Prompt' });
     await user.clear(prompt);
     await user.type(prompt, 'Do it my way');
-    await user.click(within(dialog).getByRole('button', { name: 'Move to Todo' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Start' }));
 
     await waitFor(() => expect(world.moves).toHaveLength(1));
     const move = world.moves[0] as { id: string; status: string; startInput: string };
@@ -231,11 +243,31 @@ describe('Review…', () => {
     );
   });
 
+  it("[web-128] the dialog's footer reads Cancel then Start and Cancel closes it without moving", async () => {
+    await proposal('p1', 'Proposed work');
+    const { user } = openBacklog();
+    await user.click(
+      within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Start' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+
+    const footer = dialog.getByRole('button', { name: 'Cancel' }).parentElement;
+    expect(
+      Array.from(footer?.querySelectorAll('button') ?? []).map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Start']);
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveAttribute('type', 'button');
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(world.moves).toHaveLength(0);
+    expect(await rowOf('Proposed work')).toBeVisible();
+  });
+
   it('[web-030] closing the prompt leaves the proposal in Backlog, already seen', async () => {
     await proposal('p1', 'Proposed work');
     const { user } = openBacklog();
     await user.click(
-      within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Review…' }),
+      within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Start' }),
     );
     const dialog = await screen.findByRole('dialog');
     await waitFor(() =>
@@ -316,20 +348,20 @@ describe('focus after a row leaves', () => {
     );
   });
 
-  it("[web-110] after Review… and Move to Todo on a seen proposal, focus is on the next proposal's Review…", async () => {
+  it("[web-110] after Start on a seen proposal, focus is on the next proposal's Start", async () => {
     const seen = { proposalSeenAt: isoAt(-minutes(5)) };
     await proposal('p1', 'First', seen);
     await proposal('p2', 'Second', seen);
     const { user } = openBacklog();
-    await user.click(within(await rowOf('First')).getByRole('button', { name: 'Review…' }));
+    await user.click(within(await rowOf('First')).getByRole('button', { name: 'Start' }));
     const dialog = await screen.findByRole('dialog');
 
-    await user.click(within(dialog).getByRole('button', { name: 'Move to Todo' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Start' }));
 
     await waitFor(() =>
       expect(
         within(screen.getByRole('listitem', { name: 'Second' })).getByRole('button', {
-          name: 'Review…',
+          name: 'Start',
         }),
       ).toHaveFocus(),
     );
@@ -593,14 +625,14 @@ describe('Undo', () => {
     expect(within(line).getByRole('button', { name: 'Undo' })).toBeEnabled();
   });
 
-  it('[web-126] Move to Todo from the Review dialog leaves the same notice', async () => {
+  it('[web-126] Move to Todo from the Start dialog leaves the same notice', async () => {
     await proposal('p1', 'Reviewed');
     const { user } = openBacklog();
     await user.click(
-      within(await rowOf('Reviewed, not seen')).getByRole('button', { name: 'Review…' }),
+      within(await rowOf('Reviewed, not seen')).getByRole('button', { name: 'Start' }),
     );
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move to Todo' }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start' }),
     );
 
     const line = await noticeLine('Reviewed moved to Todo.');

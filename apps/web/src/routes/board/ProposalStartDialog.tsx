@@ -1,6 +1,7 @@
 import { Button, Group, Modal, Stack, Textarea } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { Play } from '../../components/icons.js';
 import { useDraft } from '../../drafts/index.js';
 
 export interface ProposalStart {
@@ -12,6 +13,7 @@ export interface ProposalStart {
 function StartForm(props: {
   readonly id: string;
   readonly initial: string;
+  readonly onClose: () => void;
   readonly onStart: (text: string) => void;
 }): ReactNode {
   const [draft, setDraft] = useDraft(`proposal:${props.id}`, props.initial);
@@ -37,8 +39,15 @@ function StartForm(props: {
           data-autofocus
         />
         <Group justify="flex-end">
-          <Button type="submit" disabled={text.trim() === ''}>
-            Move to Todo
+          <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={text.trim() === ''}
+            leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          >
+            Start
           </Button>
         </Group>
       </Stack>
@@ -61,7 +70,12 @@ export function ProposalStartDialog(props: {
       centered
     >
       {proposal === null ? null : (
-        <StartForm id={proposal.id} initial={proposal.text} onStart={props.onStart} />
+        <StartForm
+          id={proposal.id}
+          initial={proposal.text}
+          onClose={props.onClose}
+          onStart={props.onStart}
+        />
       )}
     </Modal>
   );
