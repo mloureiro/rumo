@@ -20,6 +20,8 @@ fn main() {
         "take_open_failures",
         "list_is_complete",
         "list_unreachable",
+        "list_add_draft",
+        "list_save_add_draft",
         "tabs_snapshot",
         "tab_select",
         "tab_close",

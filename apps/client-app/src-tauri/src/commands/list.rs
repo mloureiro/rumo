@@ -1,5 +1,5 @@
 use crate::commands::page::start_removal;
-use crate::state::{AppState, OpenFailure, Unreachable};
+use crate::state::{AddDraft, AppState, OpenFailure, Unreachable};
 use crate::{handover, windows};
 use rumo_client_core::ids::ServerId;
 use rumo_client_core::servers::ServerEntry;
@@ -94,4 +94,19 @@ pub async fn list_is_complete(state: Shared<'_>) -> Result<bool, String> {
 #[tauri::command]
 pub async fn list_unreachable(state: Shared<'_>) -> Result<Vec<Unreachable>, String> {
     Ok(state.open_failures.unreachable())
+}
+
+#[tauri::command]
+pub async fn list_add_draft(state: Shared<'_>) -> Result<AddDraft, String> {
+    Ok(state.add_draft.get())
+}
+
+#[tauri::command]
+pub async fn list_save_add_draft(
+    state: Shared<'_>,
+    name: String,
+    address: String,
+) -> Result<(), String> {
+    state.add_draft.save(name, address);
+    Ok(())
 }

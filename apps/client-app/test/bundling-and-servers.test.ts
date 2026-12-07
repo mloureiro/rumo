@@ -221,6 +221,11 @@ describe('bridge', () => {
     expect(list.webviews).toEqual(['list']);
     expect(list.permissions).not.toContain(permission('server_fetch'));
     expect(list.permissions).toContain(permission('list_unreachable'));
+    for (const command of ['list_add_draft', 'list_save_add_draft']) {
+      expect(declared).toContain(command);
+      expect(list.permissions, command).toContain(permission(command));
+      expect(granted, command).not.toContain(permission(command));
+    }
     const tab = await json('capabilities', 'tab.json');
     expect(tab.webviews).toEqual(['tab-*']);
     expect([...(tab.permissions as string[])].sort()).toEqual(
@@ -243,6 +248,9 @@ describe('bridge', () => {
       expect(tabbar.permissions, command).not.toContain(permission(command));
     }
     expect(tabbar.permissions).not.toContain(permission('page_heartbeat'));
+    for (const command of ['list_add_draft', 'list_save_add_draft']) {
+      expect(tabbar.permissions, command).not.toContain(permission(command));
+    }
     expect(tabbar.permissions).not.toContain(permission('tab_navigate'));
     expect(tabbar.permissions).not.toContain(permission('tab_focused'));
     const menu = await json('capabilities', 'menu.json');
