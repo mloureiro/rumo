@@ -98,7 +98,7 @@ describe('one change event, one fetch', () => {
     expect(fromB).toBe(1);
   });
 
-  it('refreshes a server the filter excludes, once, while its group of the project menu is open', async () => {
+  it('[web-082] refreshes a server the filter excludes, once, while its group of the project menu is open', async () => {
     const a = await projectsWorld();
     const b = new ProjectsWorld({ session: 'not-required' });
     b.features = ['projects'];
@@ -138,7 +138,7 @@ describe('one change event, one fetch', () => {
     expect(b.projectLists).toBeGreaterThan(listsBefore);
   });
 
-  it('shows a project renamed on Settings in the pill and the open dropdown without a reload', async () => {
+  it('[web-082] shows a project renamed on Settings in the pill and the open dropdown without a reload', async () => {
     const world = await projectsWorld();
     vi.stubGlobal('fetch', world.fetch);
     const { user } = renderApp({ check: world.check, clock: frozenClock });
