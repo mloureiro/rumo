@@ -5,7 +5,7 @@ use crate::fetches::Fetches;
 use crate::keychain::{Background, Keychain};
 use crate::menus::MenuSlots;
 use crate::removals::Removals;
-use crate::state::{AppState, CONTRACT, OpenFailures};
+use crate::state::{AddDraftSlot, AppState, CONTRACT, OpenFailures};
 use crate::tab_registry::{TabQueue, TabRegistry};
 use crate::{alerts, handover, menu, windows};
 use rumo_client_core::bridge::Bridge;
@@ -47,6 +47,7 @@ fn build_state(app: &App) -> Result<AppState, Box<dyn std::error::Error>> {
         fetches: Fetches::default(),
         removals: Removals::default(),
         open_failures: OpenFailures::default(),
+        add_draft: AddDraftSlot::default(),
     })
 }
 
@@ -105,6 +106,8 @@ pub fn run() {
             list::take_open_failures,
             list::list_is_complete,
             list::list_unreachable,
+            list::list_add_draft,
+            list::list_save_add_draft,
             tabs::tabs_snapshot,
             tabs::tab_select,
             tabs::tab_close,
