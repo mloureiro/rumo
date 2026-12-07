@@ -110,6 +110,7 @@ export class PagesWorld extends TaskWorld {
     | 'shared-agents'
     | 'machines'
     | 'document-write'
+    | 'schedule-shape'
   >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
@@ -378,6 +379,7 @@ export class PagesWorld extends TaskWorld {
           return json(200, {});
         case updateClientScheduleRoute.path: {
           this.writes.push({ path, body: body ?? {} });
+          if (this.failing.has('schedule-shape')) return json(200, { code: 'ok' });
           const found = this.schedules.find((s) => s.id === body?.id);
           if (found === undefined) {
             return json(404, { error: { code: 'not-found', message: 'no' } });

@@ -27,6 +27,7 @@ class NewTaskWorld extends TaskWorld {
   readonly created: Record<string, unknown>[] = [];
   sharedAgents: { version: number; text: string } | null = null;
   machinesFail = false;
+  createAnswer: Response | null = null;
 
   protected override async answer(
     method: string,
@@ -35,7 +36,7 @@ class NewTaskWorld extends TaskWorld {
   ): Promise<Response> {
     if (method === 'POST' && path === createClientTaskRoute.path) {
       this.created.push(body ?? {});
-      return json(200, { task: null });
+      return this.createAnswer?.clone() ?? json(200, { task: null });
     }
     if (this.machinesFail && method === 'GET' && path === listClientMachinesRoute.path) {
       return json(500, { error: { code: 'unavailable', message: 'down' } });
@@ -226,6 +227,26 @@ describe('new task form', () => {
     const unbound = bindings.input({ origin: { task: id }, creator: 'user', agent: 'e2e-agent' });
     await expect(open(keys, unbound, String(sent.input))).rejects.toThrow();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('[web-133] an unreadable create answer is one sentence in the dialog, with the draft kept', async () => {
+    world.createAnswer = json(200, { id: 'x' });
+    const { user } = render();
+    const dialog = await openForm(user);
+
+    await user.type(promptOf(dialog), 'Fix the badge');
+    await user.click(createButton(dialog));
+
+    const line = await within(dialog).findByRole('alert');
+    expect(line).toHaveTextContent(
+      "The server's answer could not be read. The task may have been created: check the board before creating it again.",
+    );
+    expect(screen.getAllByRole('alert')).toEqual([line]);
+    expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
+    expect(promptOf(dialog)).toHaveValue('Fix the badge');
+
+    await user.type(promptOf(dialog), '!');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
   });
 
   it('[web-061] the Prompt has focus when the dialog opens, so typing right away lands in it', async () => {

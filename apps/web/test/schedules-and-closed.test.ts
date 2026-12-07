@@ -167,6 +167,42 @@ describe('Automation page, schedules', () => {
     expect(sent?.autoDone).toBe(true);
   });
 
+  it('[web-133] a save answered in the wrong shape shows the sentence and the hint in the dialog', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
+    world.failing.add('schedule-shape');
+    const { user } = render('/automation');
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    const dialogElement = await screen.findByRole('dialog');
+    const dialog = within(dialogElement);
+
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      "The server's answer could not be read. The schedule may have been saved: close this and check its row.",
+    );
+    expect(dialogElement.textContent).not.toContain('"code"');
+    expect(screen.getByRole('dialog', { name: 'Edit schedule' })).toBeInTheDocument();
+  });
+
+  it('[web-133] an empty title is reported under Title, nothing is written and typing clears it', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
+    const { user } = render('/automation');
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    await user.clear(dialog.getByLabelText('Title'));
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    const title = dialog.getByRole('textbox', { name: 'Title' });
+    expect(title).toBeInvalid();
+    expect(title).toHaveAccessibleDescription('Give the schedule a title.');
+    expect(world.writes).toHaveLength(0);
+
+    await user.type(title, 'N');
+    expect(title).toBeValid();
+    expect(dialog.queryByText('Give the schedule a title.')).toBeNull();
+  });
+
   it('[web-064] keeps unsaved schedule text across closing the editor and drops it after saving', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     const { user } = render('/automation');

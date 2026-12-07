@@ -3,6 +3,13 @@ import type { AnyRoute, RouteRequest, RouteResponse } from '@rumo/contract';
 import { readApiError } from '../session/api-error.js';
 import type { ServerClient } from '../transport/client.js';
 
+export class UnreadableAnswerError extends Error {
+  constructor() {
+    super("The server's answer could not be read.");
+    this.name = 'UnreadableAnswerError';
+  }
+}
+
 export async function callRoute<R extends AnyRoute>(
   client: ServerClient,
   route: R,
@@ -18,5 +25,7 @@ export async function callRoute<R extends AnyRoute>(
           body: JSON.stringify(input),
         });
   if (!response.ok) throw await readApiError(response);
-  return route.response.parse(await response.json()) as RouteResponse<R>;
+  const answer = route.response.safeParse(await response.json());
+  if (!answer.success) throw new UnreadableAnswerError();
+  return answer.data as RouteResponse<R>;
 }

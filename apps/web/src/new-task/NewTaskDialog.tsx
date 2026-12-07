@@ -20,6 +20,8 @@ import { useDraft, useLastDirectoryStore } from '../drafts/index.js';
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { newTaskId } from '../routes/task/compose.js';
+import { failureText } from './failure.js';
+import { FormFailure } from './FormFailure.js';
 import { IconPicker } from './IconPicker.js';
 import { MoreOptions } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
@@ -37,6 +39,8 @@ import { ProjectPill } from './ProjectPill.js';
 import { WhenFields } from './WhenFields.js';
 
 const DRAFT_NAME = 'new';
+
+const UNREADABLE_HINT = 'The task may have been created: check the board before creating it again.';
 
 const DRAFT_NOTE = 'Unsent text is kept as a draft on this device.';
 
@@ -77,6 +81,7 @@ function Fields(props: {
   const lastDirectory = useLastDirectoryStore();
   const recentIcons = useRecentIcons();
   const [submitting, setSubmitting] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const [pending, setPending] = useState<NewTaskPreset | null>(preset);
   const form = useMemo(() => ({ ...restoreForm(raw), ...pending }), [raw, pending]);
   const remembered = useMemo(() => lastDirectory?.read() ?? null, [lastDirectory]);
@@ -108,6 +113,7 @@ function Fields(props: {
   const change = (next: Partial<NewTaskForm>): void => {
     const merged = { ...form, ...next };
     setPending(null);
+    setFailure(null);
     setRaw(isBlankForm(merged) ? '' : JSON.stringify(merged));
   };
 
@@ -119,6 +125,7 @@ function Fields(props: {
   const submit = async (): Promise<void> => {
     if (!canCreate) return;
     setSubmitting(true);
+    setFailure(null);
     try {
       const request = await buildCreate(
         options.keys,
@@ -134,7 +141,8 @@ function Fields(props: {
       if (place !== null) lastDirectory?.write(place);
       setRaw('');
       onCreated();
-    } catch {
+    } catch (cause) {
+      setFailure(failureText(cause, 'Create task', UNREADABLE_HINT));
       setSubmitting(false);
       return;
     }
@@ -250,12 +258,14 @@ function Fields(props: {
         {phone ? (
           <>
             {create}
+            <FormFailure reason={failure} />
             <span className="rumo-new-task-note">{DRAFT_NOTE}</span>
           </>
         ) : (
           <>
             <CreateHint />
             {create}
+            <FormFailure reason={failure} />
           </>
         )}
       </div>
