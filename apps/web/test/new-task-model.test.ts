@@ -1,3 +1,5 @@
+import type { WireSchedule } from '@rumo/contract';
+import { bindings, open } from '@rumo/sealing';
 import { describe, expect, it } from 'vitest';
 
 import { isApplePlatform } from '../src/components/platform.js';
@@ -8,6 +10,8 @@ import {
   moreOptionsSummary,
   type NewTaskForm,
 } from '../src/new-task/new-task-model.js';
+import { attemptTaskField, openPrompt } from '../src/routes/board/card-model.js';
+import { decryptSchedule } from '../src/routes/automation/schedule-model.js';
 import { OWNER_KEYS } from './board-world.js';
 
 const form = (change: Partial<NewTaskForm> = {}): NewTaskForm => ({
@@ -60,6 +64,57 @@ describe('create request', () => {
     ] as const) {
       expect(await buildCreate(keys, form(change), ID)).not.toHaveProperty('place');
     }
+  });
+
+  it('[web-062] a repeating create opens for its schedule and every occurrence', async () => {
+    const keys = await OWNER_KEYS;
+    const create = await buildCreate(
+      keys,
+      form({
+        when: 'repeating',
+        repeat: 'interval',
+        title: 'Nightly',
+        agent: 'reviewer',
+        icon: 'moon',
+        labels: 'ops',
+        machine: 'laptop',
+        directoryId: 'dir',
+      }),
+      ID,
+    );
+    const occurrence = { id: 'occurrence-1', scheduleId: ID };
+    const fields = ['title', 'icon', 'labels', 'agent'] as const;
+    const envelopes = [create.title, create.icon, create.labels, create.agent];
+    const opened = await Promise.all(
+      fields.map((field, index) => attemptTaskField(keys, field, occurrence, envelopes[index])),
+    );
+    expect(opened).toEqual(['Nightly', 'moon', JSON.stringify(['ops']), 'reviewer']);
+
+    const prompt = await openPrompt(keys, {
+      ...occurrence,
+      input: create.input,
+      createdBy: 'user',
+      directoryId: 'dir',
+      agent: create.agent ?? null,
+    });
+    expect(prompt?.text).toBe('go');
+
+    const view = await decryptSchedule(keys, {
+      id: ID,
+      title: create.title,
+      input: create.input,
+      agent: create.agent ?? null,
+      directoryId: 'dir',
+    } as WireSchedule);
+    expect(view.title).toBe('Nightly');
+    expect(view.prompt).toBe('go');
+  });
+
+  it('[web-062] a create that does not repeat stays sealed for its task', async () => {
+    const keys = await OWNER_KEYS;
+    const create = await buildCreate(keys, form({ title: 'Once' }), ID);
+    expect(await open(keys, bindings.title({ task: ID }), create.title)).toBe('Once');
+    await expect(open(keys, bindings.title({ schedule: ID }), create.title)).rejects.toThrow();
   });
 });
 
