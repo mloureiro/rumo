@@ -359,6 +359,48 @@ describe('the machine page feeds', () => {
   });
 });
 
+describe('the machine page on the middle tier', () => {
+  it('[web-133] a feed row shows its two buttons and the integration line, not a menu', async () => {
+    media.width = 768;
+    world.feedMachines[0] = {
+      name: 'mac-mini',
+      text: JSON.stringify({
+        feeds: [
+          {
+            id: '6769746875622d69',
+            name: 'github-issues',
+            status: 'idle',
+            paused: false,
+            integration: 'tools:github',
+            action: 'open-issues',
+          },
+        ],
+      }),
+      requests: [],
+    };
+    render('/settings/machines/mac-mini');
+
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+    expect(row.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    expect(row.getByRole('button', { name: 'Run now' })).toBeInTheDocument();
+    expect(row.getByText('tools:github › open-issues')).toBeInTheDocument();
+    expect(row.queryByRole('button', { name: 'Actions of github-issues' })).not.toBeInTheDocument();
+  });
+
+  it('[web-134] Status shows the last seen, the CLI with its version and when it was added, and the header leaves the CLI badge out', async () => {
+    media.width = 768;
+    render('/settings/machines/mac-mini');
+
+    const status = within(await screen.findByRole('region', { name: 'Status' }));
+    expect(await status.findByText('Last seen 1 min ago')).toBeInTheDocument();
+    expect(status.getByText('CLI')).toBeInTheDocument();
+    expect(status.getByText('CLI current')).toBeInTheDocument();
+    expect(status.getByText('Version 0.4.2')).toBeInTheDocument();
+    expect(status.getByText('Added')).toBeInTheDocument();
+    expect(screen.getAllByText('CLI current')).toHaveLength(1);
+  });
+});
+
 describe('the machine page on a phone', () => {
   it('[web-118] shows both badges under the header, only the last seen and grant in Status, and feed actions in a menu', async () => {
     media.phone = true;

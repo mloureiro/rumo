@@ -514,12 +514,12 @@
   flex-direction: column;
 }
 
-.rumo-settings[data-compact] .rumo-machine-facts-grid {
+.rumo-machine-facts-grid[data-phone] {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--rumo-space-1);
 }
 
-.rumo-settings[data-compact] .rumo-machine-facts-grid dd {
+.rumo-machine-facts-grid[data-phone] dd {
   margin-bottom: var(--rumo-space-2);
 }
 

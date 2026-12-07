@@ -69,7 +69,6 @@ export function MachineFeedsSection(props: {
         machine={machine}
         now={now}
         machineHead={false}
-        actionsMenu={compact}
         empty={
           noDirectories ? (
             <p className="rumo-settings-note">

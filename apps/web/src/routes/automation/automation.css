@@ -593,6 +593,12 @@
   }
 }
 
+@media (max-width: 74.99em) {
+  .rumo-feed-toggle {
+    min-height: var(--rumo-touch-target);
+  }
+}
+
 @media (max-width: 47.99em) {
   .rumo-auto-title-row {
     flex-direction: column;

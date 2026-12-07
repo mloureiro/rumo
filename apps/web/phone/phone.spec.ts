@@ -321,6 +321,11 @@ test.describe('phone journeys', () => {
     await page.getByRole('button', { name: 'Show runs of github-issues' }).click();
     await expect(page.getByRole('region', { name: 'Runs of github-issues' })).toBeVisible();
     await fitsViewport(page);
+
+    await page.getByRole('button', { name: 'Actions of github-issues' }).click();
+    await page.getByRole('menuitem', { name: 'Pause' }).click();
+    await expect.poll(() => world.feedRequests).toHaveLength(1);
+    await fitsViewport(page);
   });
 
   test('[web-098] the settings journey completes at the phone viewport', async ({ page }) => {

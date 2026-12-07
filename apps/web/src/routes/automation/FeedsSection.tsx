@@ -17,7 +17,7 @@ import {
   WarningCircle,
   WifiSlash,
 } from '../../components/icons.js';
-import { StatusBadge } from '../../components/index.js';
+import { StatusBadge, usePhone } from '../../components/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { notOffered } from '../../servers/index.js';
 import { agoText, spanText } from '../board/format.js';
@@ -59,13 +59,13 @@ function FeedRow(props: {
   readonly requests: readonly string[];
   readonly failed: FeedAction | null;
   readonly onMachinePage: boolean;
-  readonly actionsMenu: boolean;
   readonly open: boolean;
   readonly now: number;
   readonly onToggle: () => void;
   readonly onRequest: (action: 'run' | 'pause' | 'resume') => void;
 }): ReactNode {
   const { feed, machine, requests, open, now } = props;
+  const menu = usePhone();
   const regionId = useId();
   const pending = requests.some((request) => request.endsWith(`:${feed.id}`));
   const summary = lastRunSummary(feed, now);
@@ -77,7 +77,7 @@ function FeedRow(props: {
       : `${ACTION_LABEL[sentAction]} sent. ${machine} ${sentAction === 'run' ? 'runs it' : 'applies it'} on its next check.`;
   return (
     <li className="rumo-feed" data-open={open ? '' : undefined}>
-      <div className="rumo-feed-row" data-menu={props.actionsMenu ? '' : undefined}>
+      <div className="rumo-feed-row" data-menu={menu ? '' : undefined}>
         <div className="rumo-feed-main">
           <div className="rumo-feed-title">
             <button
@@ -101,7 +101,7 @@ function FeedRow(props: {
             </span>
           </div>
           <div className="rumo-feed-meta">
-            {props.actionsMenu || feed.integration === null || feed.action === null ? null : (
+            {menu || feed.integration === null || feed.action === null ? null : (
               <span>
                 <Plugs size={ICON} weight="bold" aria-hidden="true" />
                 {feed.integration} › {feed.action}
@@ -124,7 +124,7 @@ function FeedRow(props: {
             </span>
           </div>
         </div>
-        {props.actionsMenu ? (
+        {menu ? (
           <Menu position="bottom-end" width={200}>
             <Menu.Target>
               <ActionIcon
@@ -228,9 +228,8 @@ function MachineGroup(props: {
   readonly now: number;
   readonly data: FeedsData;
   readonly head: boolean;
-  readonly actionsMenu: boolean;
 }): ReactNode {
-  const { group, info, now, data, head, actionsMenu } = props;
+  const { group, info, now, data, head } = props;
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string): void =>
     setOpened((current) => {
@@ -250,7 +249,6 @@ function MachineGroup(props: {
               machine={group.name}
               requests={group.requests}
               onMachinePage={!head}
-              actionsMenu={actionsMenu}
               failed={
                 data.failedRequest?.machine === group.name && data.failedRequest.id === feed.id
                   ? data.failedRequest.action
@@ -276,14 +274,12 @@ export function FeedList(props: {
   readonly now: number;
   readonly machineHead?: boolean;
   readonly empty?: ReactNode;
-  readonly actionsMenu?: boolean;
 }): ReactNode {
   const {
     data,
     machine,
     now,
     machineHead = true,
-    actionsMenu = false,
     empty = <p className="rumo-auto-note">{NO_FEEDS}</p>,
   } = props;
   const machines = useMachinePresence().machines ?? [];
@@ -311,7 +307,6 @@ export function FeedList(props: {
               now={now}
               data={data}
               head={machineHead}
-              actionsMenu={actionsMenu}
             />
           ))}
         </div>
