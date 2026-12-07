@@ -105,8 +105,8 @@ const render = (path = '/') => {
   return renderApp({ path, check: world.check, clock: frozenClock });
 };
 
-const openForm = async (user: UserEvent): Promise<HTMLElement> => {
-  await user.click(await screen.findByRole('button', { name: 'New task' }));
+const openForm = async (user: UserEvent, trigger?: HTMLElement): Promise<HTMLElement> => {
+  await user.click(trigger ?? (await screen.findByRole('button', { name: 'New task' })));
   const dialog = await screen.findByRole('dialog', { name: 'New task' });
   await waitFor(() =>
     expect(within(dialog).getByRole('combobox', { name: /^Runs on: / })).toBeEnabled(),
@@ -171,6 +171,28 @@ afterEach(() => {
 });
 
 describe('new task form', () => {
+  it.each([1280, 768])(
+    '[web-137] the header New task is outlined and expanded while the dialog is open and filled again after, at %i px',
+    async (width) => {
+      media.width = width;
+      const { user } = render();
+      const header = await within(await screen.findByRole('banner')).findByRole('button', {
+        name: 'New task',
+      });
+      expect(header).toHaveAttribute('data-variant', 'filled');
+      expect(header).toHaveAttribute('aria-expanded', 'false');
+
+      const dialog = await openForm(user, header);
+
+      expect(header).toHaveAttribute('data-variant', 'default');
+      expect(header).toHaveAttribute('aria-expanded', 'true');
+      await user.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
+      expect(header).toHaveAttribute('data-variant', 'filled');
+      expect(header).toHaveAttribute('aria-expanded', 'false');
+    },
+  );
+
   it('[web-061] sends every field sealed, with the prompt bound to the directory and agent', async () => {
     world.directories = [
       { id: DIRECTORY_REPO, path: '/work/repo' },
