@@ -146,10 +146,6 @@
   justify-content: center;
 }
 
-.rumo-new-task[data-phone] .mantine-Input-input {
-  min-height: var(--rumo-touch-target);
-}
-
 .rumo-new-task-cancel.rumo-new-task-cancel {
   width: auto;
   min-width: var(--rumo-touch-target);

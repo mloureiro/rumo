@@ -597,6 +597,11 @@
   .rumo-feed-toggle {
     min-height: var(--rumo-touch-target);
   }
+
+  .rumo-auto-pill.rumo-auto-pill {
+    height: var(--rumo-touch-target);
+    min-height: var(--rumo-touch-target);
+  }
 }
 
 @media (max-width: 47.99em) {
@@ -630,25 +635,14 @@
   }
 
   .rumo-auto-actions .mantine-Button-root,
-  .rumo-feed-actions .mantine-Button-root,
   .rumo-auto-head-end,
   .rumo-auto-empty .mantine-Button-root,
   .rumo-auto-dialog .mantine-Button-root {
     min-height: var(--rumo-touch-target);
   }
 
-  .rumo-auto-pill.rumo-auto-pill {
-    height: var(--rumo-touch-target);
-    min-height: var(--rumo-touch-target);
-  }
-
   .rumo-auto-menu-option {
-    min-height: var(--rumo-touch-target);
     align-items: center;
-  }
-
-  .rumo-auto-dialog .mantine-Input-input {
-    min-height: var(--rumo-touch-target);
   }
 
   .rumo-auto-dialog .mantine-Switch-root {
@@ -695,10 +689,6 @@
 
   .rumo-feed-row[data-menu] > .mantine-ActionIcon-root {
     flex: none;
-  }
-
-  .rumo-feed-toggle {
-    min-height: var(--rumo-touch-target);
   }
 
   .rumo-feed-runs {

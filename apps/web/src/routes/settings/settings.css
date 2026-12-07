@@ -1219,3 +1219,7 @@
 .rumo-settings[data-compact] .rumo-project-rename .rumo-project-actions {
   margin-inline-start: auto;
 }
+
+.rumo-settings[data-compact] .rumo-project-input {
+  height: var(--rumo-touch-target);
+}

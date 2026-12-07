@@ -527,21 +527,33 @@ async function undersizedTargets(page: Page): Promise<readonly Undersized[]> {
         '[role=menuitem]',
         '[role=option]',
         '[role=switch]',
-        'input[type=checkbox]',
-        'input[type=radio]',
+        '[role=combobox]',
+        'input:not([type=hidden], [type=file])',
+        'textarea',
+        'select',
       ].join(','),
     );
+    const toggled = (control: Element): boolean =>
+      control.getAttribute('role') === 'switch' ||
+      (control instanceof HTMLInputElement && ['checkbox', 'radio'].includes(control.type));
+    const boxOf = (control: Element): Element => {
+      if (toggled(control)) return control.closest('label, [class*="-body"]') ?? control;
+      let parent = control.parentElement;
+      for (let depth = 0; depth < 3 && parent !== null; depth += 1) {
+        if ([...parent.classList].some((name) => /^mantine-\w+-input$/.test(name))) return parent;
+        parent = parent.parentElement;
+      }
+      return control;
+    };
     const found: Undersized[] = [];
     for (const control of controls) {
       if (control.closest('[aria-hidden=true], [inert]') !== null) continue;
-      const row =
-        control instanceof HTMLInputElement || control.getAttribute('role') === 'switch'
-          ? (control.closest('label, [class*="-body"]') ?? control)
-          : control;
+      const row = boxOf(control);
       if (!row.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       const box = row.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
-      const iconOnly = (control.textContent ?? '').trim() === '' && row === control;
+      const field = !toggled(control) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(control.tagName);
+      const iconOnly = !field && (control.textContent ?? '').trim() === '' && row === control;
       const short = box.height < minimum - 0.01;
       const narrow = iconOnly && box.width < minimum - 0.01;
       if (short || narrow) {
@@ -570,13 +582,81 @@ async function proposalWorld(): Promise<PhoneWorld> {
   return world;
 }
 
+async function automationWorld(): Promise<PhoneWorld> {
+  const world = await seededWorld();
+  world.machines = [
+    { name: 'laptop', clientStatus: 'current' },
+    { name: 'mac-mini', clientStatus: 'current' },
+  ];
+  await world.seedSchedule({ id: 'sched-1', title: 'Nightly build' });
+  world.feedMachines.push({
+    name: 'laptop',
+    requests: [],
+    text: JSON.stringify({
+      feeds: [
+        {
+          id: 'feed-1',
+          name: 'github-issues',
+          status: 'idle',
+          paused: false,
+          integration: 'tools:github',
+          action: 'open-issues',
+          everyMs: 600_000,
+          last: null,
+          history: [],
+        },
+      ],
+    }),
+  });
+  return world;
+}
+
+async function pickerWorld(): Promise<PhoneWorld> {
+  const world = await seededWorld();
+  world.catalogs = [
+    { name: 'laptop', catalog: JSON.stringify({ lanes: [{ name: 'fast' }, { name: 'slow' }] }) },
+  ];
+  world.sharedAgents = {
+    version: 2,
+    text: JSON.stringify({ agents: [{ name: 'reviewer' }, { name: 'architect' }] }),
+  };
+  return world;
+}
+
+async function settingsWorld(): Promise<PhoneWorld> {
+  const world = await seededWorld();
+  await world.setDocument(
+    'links',
+    JSON.stringify({
+      version: 1,
+      rules: [{ pattern: 'ABS-(\\d+)', url: 'https://tickets.example/ABS-$1' }],
+    }),
+  );
+  await world.setDocument(
+    'titles',
+    JSON.stringify({ version: 1, rules: [{ pattern: '^bug', icon: '🐛' }] }),
+  );
+  return world;
+}
+
+async function expectTouchSized(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(1);
+  expect.soft(await undersizedTargets(page)).toEqual([]);
+}
+
 for (const width of [375, 768]) {
   test.describe(`44 px targets at ${width}`, () => {
     test.use({ viewport: { width, height: 900 } });
 
     test('[web-127] the board, a reply and a question page meet the target', async ({ page }) => {
       await start(page, await seededWorld());
-      expect(await undersizedTargets(page)).toEqual([]);
+      expect.soft(await undersizedTargets(page)).toEqual([]);
       await openTask(page, 'Talk to me');
       await expect(page.getByRole('textbox', { name: 'Reply' })).toBeVisible();
       expect(await undersizedTargets(page)).toEqual([]);
@@ -596,14 +676,94 @@ for (const width of [375, 768]) {
       expect(await undersizedTargets(page)).toEqual([]);
     });
 
-    test('[web-127] New task with More options open meets the target', async ({ page }) => {
-      await start(page, await seededWorld());
+    test('[web-127] [web-137] New task with More options and its lists open meets the target', async ({
+      page,
+    }) => {
+      await start(page, await pickerWorld());
       await page.getByRole('button', { name: /^new task$/i }).click();
       await page
         .getByRole('button', { name: /more options/i })
         .first()
         .click();
-      expect(await undersizedTargets(page)).toEqual([]);
+      await expectTouchSized(page);
+      for (const list of ['Agent', 'Lane']) {
+        await page.getByRole('combobox', { name: list }).click();
+        await expect(page.getByRole('listbox')).toBeVisible();
+        await expectTouchSized(page);
+        await page.keyboard.press('Escape');
+      }
+    });
+
+    test('[web-137] the Unlock passphrase field meets the target', async ({ page }) => {
+      await serve(page.context(), await seededWorld());
+      await page.goto('/');
+      await expect(page.getByLabel(/passphrase/i)).toBeVisible();
+      await expectTouchSized(page);
+    });
+
+    test('[web-127] a detail pill with its options open meets the target', async ({ page }) => {
+      await start(page, await seededWorld());
+      await openTask(page, 'Talk to me');
+      await page.getByRole('main').getByText('Normal', { exact: true }).first().click();
+      await expect(page.getByRole('option', { name: 'Urgent' })).toBeVisible();
+      await expectTouchSized(page);
+    });
+
+    test('[web-127] [web-137] Automation, its machine filter and Edit schedule meet the target', async ({
+      page,
+    }) => {
+      await start(page, await automationWorld(), '/automation');
+      await expect(page.getByRole('button', { name: 'Edit' }).first()).toBeVisible();
+      await expectTouchSized(page);
+      await page.locator('.rumo-auto-pill').first().click();
+      await expect(page.getByRole('listbox')).toBeVisible();
+      await expectTouchSized(page);
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Edit' }).first().click();
+      await expect(page.getByRole('dialog', { name: 'Edit schedule' })).toBeVisible();
+      await expectTouchSized(page);
+    });
+
+    test('[web-137] the Settings forms, Add machine and Edit prompt meet the target', async ({
+      page,
+    }) => {
+      await start(page, await settingsWorld(), '/settings/encryption');
+      await expect(page.getByRole('heading', { level: 1, name: 'Encryption' })).toBeVisible();
+      await expectTouchSized(page);
+      for (const [path, heading] of [
+        ['/settings/links', 'Links'],
+        ['/settings/titles', 'Titles'],
+      ] as const) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+        await expect(page.getByLabel('Pattern 1')).toBeVisible();
+        await expectTouchSized(page);
+      }
+      await page.goto('/settings/machines');
+      await page.getByRole('button', { name: /^add machine$/i }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectTouchSized(page);
+      await page.goto('/');
+      await openTask(page, 'Home chore');
+      const direct = page.getByRole('main').getByRole('button', { name: 'Edit prompt' });
+      if (await direct.isVisible()) {
+        await direct.click();
+      } else {
+        await page.getByRole('button', { name: 'Task actions menu' }).first().click();
+        await page.getByRole('menuitem', { name: /edit prompt/i }).click();
+      }
+      await expect(page.getByRole('dialog', { name: 'Edit prompt' })).toBeVisible();
+      await expectTouchSized(page);
+    });
+
+    test('[web-137] the project rename field meets the target', async ({ page }) => {
+      await start(page, await seededWorld(), '/settings/projects');
+      await page
+        .getByRole('button', { name: /^rename /i })
+        .first()
+        .click();
+      await expect(page.locator('input.rumo-project-input')).toBeVisible();
+      await expectTouchSized(page);
     });
 
     test('[web-127] the Servers dialog and its menus meet the target', async ({ page }) => {
@@ -633,5 +793,22 @@ test.describe('targets at the desktop width', () => {
     const button = page.getByRole('button', { name: 'Mark done' });
     await expect(button).toBeVisible();
     expect((await button.boundingBox())?.height).toBe(36);
+  });
+
+  test('[web-127] [web-137] a text input and a pill option keep their control height @desktop', async ({
+    page,
+  }) => {
+    await serve(page.context(), await seededWorld());
+    await page.goto('/');
+    const passphrase = page.getByLabel(/passphrase/i);
+    await expect(passphrase).toBeVisible();
+    expect((await passphrase.boundingBox())?.height).toBe(36);
+    await unlock(page);
+    await expect(page.getByRole('main')).toBeVisible();
+    await openTask(page, 'Talk to me');
+    await page.getByRole('main').getByText('Normal', { exact: true }).first().click();
+    const option = page.getByRole('option', { name: 'Urgent' });
+    await expect(option).toBeVisible();
+    expect((await option.boundingBox())?.height).toBe(32);
   });
 });
