@@ -65,7 +65,7 @@ function card(page: Page, title: string): Locator {
   return page.locator('article.rumo-card', { has: page.getByRole('link', { name: title }) });
 }
 
-test('[web-140] a heavy card keeps its time on the where line at the row end on a desktop @desktop', async ({
+test('[web-125] a heavy card keeps its time on the where line at the row end on a desktop @desktop', async ({
   page,
 }) => {
   await openBoard(page);
@@ -88,7 +88,7 @@ test('[web-140] a heavy card keeps its time on the where line at the row end on 
 test.describe('at 768 by 900', () => {
   test.use({ viewport: { width: 768, height: 900 } });
 
-  test('[web-140] a light and a heavy card put the time under the where group, at the row end @desktop', async ({
+  test('[web-125] a light and a heavy card put the time under the where group, at the row end @desktop', async ({
     page,
   }) => {
     await openBoard(page);
