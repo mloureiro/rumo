@@ -1,7 +1,6 @@
 import type { UiTask, UiTaskListItem } from '@rumo/contract';
 import { bindings, open, seal, type Binding, type Keys, type Origin } from '@rumo/sealing';
 
-export { isPinned, offlineMachine } from '../../components/machines/pinned-offline.js';
 import { readContext, type ContextUsage } from './context-model.js';
 
 export const UNREADABLE_TITLE = 'Unreadable task';
