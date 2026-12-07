@@ -1102,7 +1102,6 @@
   display: flex;
   align-items: center;
   gap: var(--rumo-space-3);
-  min-height: 60px;
   padding: var(--rumo-space-3) var(--rumo-space-4);
 }
 
