@@ -65,14 +65,7 @@
   display: block;
 }
 
-.rumo-project-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
 .rumo-project-item {
-  flex: 1;
   min-width: 0;
   min-height: 36px;
   padding-inline: var(--rumo-space-3);
@@ -106,23 +99,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.rumo-project-archived {
-  color: var(--rumo-text-muted);
-}
-
-.rumo-project-unarchive {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rumo-space-1);
-  color: var(--rumo-accent-text);
-  font-size: var(--rumo-text-caption);
-  font-weight: 600;
-}
-
-.rumo-project-archived .rumo-project-unarchive svg {
-  color: inherit;
-}
-
 .rumo-project-new {
   min-height: 36px;
   color: var(--rumo-accent-text);
@@ -136,14 +112,4 @@
 
 .rumo-project-new svg {
   color: inherit;
-}
-
-.rumo-project-actions {
-  flex: none;
-  margin-inline: 0 var(--rumo-space-1);
-}
-
-.rumo-project-menu[data-compact] .rumo-project-actions {
-  width: var(--rumo-touch-target);
-  height: var(--rumo-touch-target);
 }

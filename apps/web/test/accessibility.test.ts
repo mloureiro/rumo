@@ -123,11 +123,7 @@ describe('axe checks on every page', () => {
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     expect(await violations()).toEqual([]);
     await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    const menu = await screen.findByRole('menu');
-    expect(await violations(OPEN_MENU_RULES)).toEqual([]);
-    await user.click(
-      within(menu).getByRole('menuitem', { name: /^Project actions for /, hidden: false }),
-    );
+    await screen.findByRole('menu');
     expect(await violations(OPEN_MENU_RULES)).toEqual([]);
   }, 30_000);
 

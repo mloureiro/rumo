@@ -147,7 +147,7 @@ export interface TaskList {
 
 const ignoreChange = (): void => undefined;
 
-function useTaskListFor(owner: boolean): TaskList {
+export function useTaskListOwnedIf(owner: boolean): TaskList {
   const { active, clientOf, connectionOf } = useServers();
   const { state } = useKeys();
   const queryClient = useQueryClient();
@@ -190,9 +190,9 @@ function useTaskListFor(owner: boolean): TaskList {
   return { scope, keys, keyId, features, enabled, stream, clientRef, tasks };
 }
 
-export const useTaskList = (): TaskList => useTaskListFor(false);
+export const useTaskList = (): TaskList => useTaskListOwnedIf(false);
 
-export const useTaskListOwner = (): TaskList => useTaskListFor(true);
+export const useTaskListOwner = (): TaskList => useTaskListOwnedIf(true);
 
 export const useStreamState = (serverId: string, client: ServerClient | null): StreamState =>
   useEventStream(serverId, client, ignoreChange);
