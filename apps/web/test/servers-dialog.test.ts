@@ -146,8 +146,7 @@ describe('adding a server', () => {
     const { user } = renderApp({ registry });
     await openServers(user);
     const row = rowOf('Second');
-    await user.click(within(row).getByRole('button', { name: 'Actions Second' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
     await user.click(await within(row).findByRole('button', { name: /confirm/i }));
     await screen.findByText('Removed Second.');
 
@@ -229,6 +228,11 @@ describe('the server list', () => {
     const row = rowOf('Second');
 
     await user.click(within(row).getByRole('button', { name: 'Rename Second' }));
+    expect(
+      within(row)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Save']);
     const input = within(row).getByLabelText('New name for Second');
     await user.clear(input);
     await user.click(within(row).getByRole('button', { name: 'Save' }));
@@ -251,6 +255,27 @@ describe('the server list', () => {
     expect(storedList().find((entry) => entry.name === 'Renamed')?.id).toBe(id);
   });
 
+  it("[web-122] a row's buttons read Remove, Rename, Test and Open, each with an icon, none filled and no row menu", async () => {
+    const { registry } = await withSecond();
+    const { user } = renderApp({ registry });
+    await openServers(user);
+    const row = rowOf('Second');
+
+    const buttons = within(row).getAllByRole('button');
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Remove Second',
+      'Rename Second',
+      'Test Second',
+      'Open Second',
+    ]);
+    for (const button of buttons) {
+      expect(button.querySelector('svg')).not.toBeNull();
+      expect(button).not.toHaveAttribute('data-variant', 'filled');
+    }
+    expect(within(row).queryByRole('button', { name: /^actions/i })).toBeNull();
+    expect(row).not.toHaveTextContent('⋯');
+  });
+
   it('[web-094] a row offers no way to edit the address', async () => {
     const { registry } = await withSecond();
     const { user } = renderApp({ registry });
@@ -261,20 +286,39 @@ describe('the server list', () => {
     expect(within(row).queryByLabelText(/address/i)).toBeNull();
   });
 
-  it('[web-095] Remove sits behind the row menu, is confirmed in the row and disarms when focus leaves the row', async () => {
+  it("[web-095] Remove is a danger button at the start of the row's actions, is confirmed in the row, disarms when focus leaves and deletes nothing until confirmed", async () => {
     const { registry } = await withSecond();
     const { user } = renderApp({ registry });
     await openServers(user);
     const row = rowOf('Second');
-    expect(within(row).queryByRole('button', { name: /^remove/i })).toBeNull();
 
-    await user.click(within(row).getByRole('button', { name: 'Actions Second' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
-    await within(row).findByRole('button', { name: /confirm/i });
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
+    expect(
+      within(row).getByText(
+        'Remove Second? Its keys, drafts and cache on this device are deleted.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(row)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Remove']);
+    expect(within(row).getByRole('button', { name: 'Confirm remove Second' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Cancel remove Second' })).toHaveFocus();
     expect(storedList()).toHaveLength(2);
 
+    await user.click(within(row).getByRole('button', { name: 'Cancel remove Second' }));
+    expect(within(row).queryByRole('button', { name: /^confirm remove/i })).toBeNull();
+    await waitFor(() =>
+      expect(within(row).getByRole('button', { name: 'Remove Second' })).toHaveFocus(),
+    );
+    expect(within(row).getAllByRole('button')).toHaveLength(4);
+
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
     act(() => screen.getByRole('button', { name: 'Add server' }).focus());
-    await waitFor(() => expect(within(row).queryByRole('button', { name: /confirm/i })).toBeNull());
+    await waitFor(() =>
+      expect(within(row).queryByRole('button', { name: /^confirm/i })).toBeNull(),
+    );
     expect(storedList()).toHaveLength(2);
   });
 
@@ -287,8 +331,7 @@ describe('the server list', () => {
     await openServers(user);
     const row = rowOf('Second');
 
-    await user.click(within(row).getByRole('button', { name: 'Actions Second' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
     await user.click(await within(row).findByRole('button', { name: /confirm/i }));
 
     await waitFor(() => expect(storedList().map((entry) => entry.name)).toEqual(['localhost']));
@@ -354,8 +397,7 @@ describe('the server list', () => {
     await openServers(user);
     for (const name of ['Second', 'Third']) {
       const row = rowOf(name);
-      await user.click(within(row).getByRole('button', { name: `Actions ${name}` }));
-      await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+      await user.click(within(row).getByRole('button', { name: `Remove ${name}` }));
       await user.click(await within(row).findByRole('button', { name: /confirm/i }));
       await screen.findByText(`Removed ${name}.`);
     }
