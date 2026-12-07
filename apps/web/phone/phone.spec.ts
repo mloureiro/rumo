@@ -756,6 +756,35 @@ for (const width of [375, 768]) {
       await expectTouchSized(page);
     });
 
+    test('[web-127] [web-137] the task page Details, Labels, Add and Rename meet the target', async ({
+      page,
+    }) => {
+      await start(page, await seededWorld());
+      await openTask(page, 'Home chore');
+      await page.getByRole('button', { name: /^Details/ }).click();
+      await expect(page.getByRole('textbox', { name: 'Lane' })).toBeVisible();
+      await page.getByRole('button', { name: /^Labels/ }).click();
+      const add = page.getByRole('button', { name: 'Add', exact: true });
+      await expect(add).toBeVisible();
+      await expectTouchSized(page);
+      await add.click();
+      await expect(page.getByRole('textbox', { name: 'New label' })).toBeVisible();
+      await expectTouchSized(page);
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Task actions menu' }).first().click();
+      await page.getByRole('menuitem', { name: 'Rename' }).click();
+      await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
+      await expectTouchSized(page);
+      await page.getByRole('button', { name: 'Cancel' }).click();
+      await page.getByRole('button', { name: /task icon/i }).click();
+      const tile = page.locator('.rumo-icon-tile').first();
+      await expect(tile).toBeVisible();
+      await expectTouchSized(page);
+      const box = await tile.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    });
+
     test('[web-137] the project rename field meets the target', async ({ page }) => {
       await start(page, await seededWorld(), '/settings/projects');
       await page

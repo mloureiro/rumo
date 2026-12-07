@@ -201,6 +201,13 @@
   height: var(--rumo-touch-target);
 }
 
+@media (max-width: 74.99em) {
+  .rumo-icon-tile {
+    min-width: var(--rumo-touch-target);
+    min-height: var(--rumo-touch-target);
+  }
+}
+
 .rumo-quick {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
