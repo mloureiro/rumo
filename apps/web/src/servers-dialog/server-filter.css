@@ -15,3 +15,18 @@
 .rumo-server-filter-section {
   flex: none;
 }
+
+.rumo-server-filter-icon {
+  --ai-bg: var(--rumo-surface-sunken);
+  --ai-hover: var(--rumo-surface-sunken);
+  --ai-bd: 1px solid var(--rumo-border-subtle);
+  --ai-color: var(--rumo-text-strong);
+  flex: none;
+  min-width: var(--rumo-touch-target);
+  padding: 0;
+}
+
+.rumo-server-filter-icon:hover:not(:disabled),
+.rumo-server-filter-icon[aria-expanded='true'] {
+  --ai-bd: 1px solid var(--rumo-border-strong);
+}

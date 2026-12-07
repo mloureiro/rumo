@@ -13,6 +13,7 @@ import { BoardWorld, frozenClock } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { chooseFromAccountMenu } from './page-helpers.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp, versionDocument } from './render.js';
+import { media } from './setup.js';
 
 const B_ORIGIN = 'https://b.example';
 const ADDRESS_RULE = 'Use https. Plain http is accepted only for localhost, 127.0.0.1 and [::1].';
@@ -426,7 +427,7 @@ describe('several servers on one board', () => {
     await screen.findByRole('link', { name: 'Task on B' });
 
     const choose = async (name: string): Promise<void> => {
-      await user.click(screen.getByRole('combobox', { name: 'Server' }));
+      await user.click(screen.getByRole('combobox', { name: /^Server: / }));
       await user.click(await screen.findByRole('option', { name }));
     };
     await choose('Server B');
@@ -435,6 +436,24 @@ describe('several servers on one board', () => {
     await choose('All servers');
     expect(await screen.findByRole('link', { name: 'Task on A' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Task on B' })).toBeInTheDocument();
+  });
+
+  it('the server filter shows its value at desktop width and is named by it', async () => {
+    await openTwo();
+
+    const filter = await screen.findByRole('combobox', { name: 'Server: All servers' });
+    expect(filter).toHaveTextContent('All servers');
+  });
+
+  it('the server filter is an icon with no text on a phone and its name follows the chosen server', async () => {
+    media.width = 375;
+    const { user } = await openTwo();
+
+    const filter = await screen.findByRole('combobox', { name: 'Server: All servers' });
+    expect(filter).toHaveTextContent('');
+    await user.click(filter);
+    await user.click(await screen.findByRole('option', { name: 'Server B' }));
+    expect(await screen.findByRole('combobox', { name: 'Server: Server B' })).toHaveTextContent('');
   });
 
   it('[web-085] each server has its own sign-in state: one board shows while another asks for its passphrase', async () => {
