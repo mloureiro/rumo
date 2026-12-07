@@ -386,6 +386,19 @@ describe('the machine page on the middle tier', () => {
     expect(row.getByText('tools:github › open-issues')).toBeInTheDocument();
     expect(row.queryByRole('button', { name: 'Actions of github-issues' })).not.toBeInTheDocument();
   });
+
+  it('[web-135] Status shows the last seen, the CLI with its version and when it was added, and the header leaves the CLI badge out', async () => {
+    media.width = 768;
+    render('/settings/machines/mac-mini');
+
+    const status = within(await screen.findByRole('region', { name: 'Status' }));
+    expect(await status.findByText('Last seen 1 min ago')).toBeInTheDocument();
+    expect(status.getByText('CLI')).toBeInTheDocument();
+    expect(status.getByText('CLI current')).toBeInTheDocument();
+    expect(status.getByText('Version 0.4.2')).toBeInTheDocument();
+    expect(status.getByText('Added')).toBeInTheDocument();
+    expect(screen.getAllByText('CLI current')).toHaveLength(1);
+  });
 });
 
 describe('the machine page on a phone', () => {

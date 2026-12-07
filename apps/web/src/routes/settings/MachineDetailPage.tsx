@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { ArrowsClockwise, CaretRight, Info, Prohibit, Pulse } from '../../components/icons.js';
-import { ConfirmDialog, SaveMark, useCompactShell, useSaveMarks } from '../../components/index.js';
+import { ConfirmDialog, SaveMark, usePhone, useSaveMarks } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
@@ -49,7 +49,7 @@ function StatusBlock(props: {
   const usage = useMachineUsage(machine);
   const marks = useSaveMarks();
   const { word, since } = presenceWord(present, now);
-  const compact = useCompactShell();
+  const phone = usePhone();
   const grantFailed = marks.mark?.key === 'grant' && marks.mark.state === 'failed';
   return (
     <section className="rumo-settings-section" aria-labelledby="rumo-machine-status">
@@ -57,8 +57,8 @@ function StatusBlock(props: {
         <Pulse size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-status">Status</h2>
       </div>
-      <dl className="rumo-machine-facts-grid">
-        {compact ? (
+      <dl className="rumo-machine-facts-grid" data-phone={phone ? '' : undefined}>
+        {phone ? (
           <>
             <dt>{since === null ? 'Added' : 'Last seen'}</dt>
             <dd>
@@ -112,13 +112,13 @@ function StatusBlock(props: {
             </dd>
           </>
         ) : null}
-        {compact ? null : (
+        {phone ? null : (
           <>
             <dt>Added</dt>
             <dd>{addedOn(machine.createdAt)}</dd>
           </>
         )}
-        {compact || usage.length === 0 ? null : (
+        {phone || usage.length === 0 ? null : (
           <>
             <dt>Usage</dt>
             <dd>{usage.join(', ')}</dd>
@@ -200,7 +200,7 @@ export function MachineDetailPage(): ReactNode {
   const directories = useMachineDirectories(name);
   const now = useNow();
   const [reissuing, setReissuing] = useState(false);
-  const compact = useCompactShell();
+  const phone = usePhone();
   const present = presence.machines?.find((entry) => entry.machine.name === name);
 
   if (MACHINES === undefined || actions === null) return null;
@@ -245,7 +245,7 @@ export function MachineDetailPage(): ReactNode {
       titleEnd={
         <>
           {word === null ? null : <LookBadge look={PRESENCE_LOOKS[word]} />}
-          {compact ? <LookBadge look={CLI_LOOKS[status]} /> : null}
+          {phone ? <LookBadge look={CLI_LOOKS[status]} /> : null}
         </>
       }
       action={
