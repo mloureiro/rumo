@@ -437,6 +437,19 @@ describe('details', () => {
     expect(await screen.findByRole('button', { name: 'Add a task icon' })).toBeInTheDocument();
   });
 
+  it('[web-113] the task icon picker opens and Escape closes it back to its trigger', async () => {
+    await world.seed({ id: ID, title: 'Iconic', status: 'todo', icon: '🚀' });
+    const { user } = openTask();
+
+    const trigger = await screen.findByRole('button', { name: /Change icon/ });
+    await user.click(trigger);
+    expect(await screen.findByRole('button', { name: 'No icon' })).toBeVisible();
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'No icon' })).toBeNull());
+    expect(trigger).toHaveFocus();
+  });
+
   it('[web-038] the compact Details row names its values and opens in place', async () => {
     media.phone = true;
     await world.seed({

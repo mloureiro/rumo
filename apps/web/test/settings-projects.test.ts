@@ -585,4 +585,62 @@ describe('Settings › Projects keyboard and busy behaviour', () => {
     expect(within(locked).queryByRole('button', { name: 'New project' })).not.toBeInTheDocument();
     expect(await screen.findByText('Alpha')).toBeInTheDocument();
   });
+
+  it('[web-083] focus returns to Delete when the confirmation closes without deleting', async () => {
+    const { user } = render();
+    const open = async () => {
+      await user.click(await screen.findByRole('button', { name: 'Delete Bravo' }));
+      return screen.findByRole('dialog', { name: 'Delete Bravo?' });
+    };
+    const dialog = await open();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete Bravo' })).toHaveFocus());
+
+    await open();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete Bravo' })).toHaveFocus());
+  });
+
+  it('[web-083] focus returns to Delete when the check fails', async () => {
+    intercept((url) =>
+      url.pathname === listClientTasksRoute.path && url.searchParams.has('project')
+        ? failing()
+        : null,
+    );
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'Delete Bravo' }));
+
+    await screen.findByText('The project could not be checked. Try again.');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete Bravo' })).toHaveFocus());
+  });
+
+  it('[web-083] focus returns to Archive when archiving fails', async () => {
+    const { user } = render();
+    const button = await screen.findByRole('button', { name: 'Archive Bravo' });
+    world.rows = world.rows.filter((row) => row.id !== PROJECT_BRAVO);
+    await user.click(button);
+    await screen.findByText('Not saved. Try again.');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Archive Bravo' })).toHaveFocus(),
+    );
+  });
+
+  it('[web-083] focus returns to Unarchive when unarchiving fails', async () => {
+    world.rows.push({
+      id: PROJECT_OLD,
+      name: 'Old API',
+      icon: null,
+      isDefault: false,
+      archived: true,
+    });
+    const { user } = render();
+    const button = await screen.findByRole('button', { name: 'Unarchive Old API' });
+    world.rows = world.rows.filter((row) => row.id !== PROJECT_OLD);
+    await user.click(button);
+
+    await screen.findByText('Not saved. Try again.');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Unarchive Old API' })).toHaveFocus(),
+    );
+  });
 });

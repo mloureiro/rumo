@@ -57,6 +57,7 @@ function ProjectsBody(props: {
   const [focus, setFocus] = useState<string | null>(null);
   const scope = useRef<HTMLDivElement>(null);
   const inFlight = useRef(new Set<string>());
+  const removed = useRef(false);
   const counts = useMemo(() => countByProject(tasks.data), [tasks.data]);
 
   useEffect(() => {
@@ -70,7 +71,7 @@ function ProjectsBody(props: {
     const target = holder?.matches('button') ? holder : holder?.querySelector('button');
     if (target === null || target === undefined) return;
     target.focus();
-    setFocus(null);
+    if (document.activeElement === target) setFocus(null);
   });
 
   if (projects === undefined) {
@@ -95,6 +96,7 @@ function ProjectsBody(props: {
       setDeleting({ project, hasTasks: await actions.inUse(project.id) });
     } catch {
       setCheckFailed(project.id);
+      setFocus(`delete:${project.id}`);
     } finally {
       setChecking(null);
     }
@@ -118,14 +120,14 @@ function ProjectsBody(props: {
     setFocus(`rename:${project.id}`);
   };
 
-  const apply = (key: string, run: () => Promise<void>, onSaved?: () => void): void => {
+  const apply = (key: string, run: () => Promise<void>, saved: string, failed: string): void => {
     if (inFlight.current.has(key)) return;
     inFlight.current.add(key);
     void marks
       .apply(key, async () => {
-        const saved = await attempt(run)();
-        if (saved) onSaved?.();
-        return saved;
+        const ok = await attempt(run)();
+        setFocus(ok ? saved : failed);
+        return ok;
       })
       .finally(() => inFlight.current.delete(key));
   };
@@ -164,14 +166,20 @@ function ProjectsBody(props: {
                 checkFailed={failureOf(project)}
                 archiving={marks.saving === `archive:${project.id}`}
                 onIcon={(icon) =>
-                  apply(`icon:${project.id}`, () => actions.setIcon(project.id, icon))
+                  apply(
+                    `icon:${project.id}`,
+                    () => actions.setIcon(project.id, icon),
+                    `glyph:${project.id}`,
+                    `glyph:${project.id}`,
+                  )
                 }
                 onRename={() => setRenaming(project.id)}
                 onArchive={() =>
                   apply(
                     `archive:${project.id}`,
                     () => actions.archive(project.id),
-                    () => setFocus(`unarchive:${project.id}`),
+                    `unarchive:${project.id}`,
+                    `archive:${project.id}`,
                   )
                 }
                 onDelete={() => void askDelete(project)}
@@ -203,7 +211,8 @@ function ProjectsBody(props: {
                   apply(
                     `archive:${project.id}`,
                     () => actions.unarchive(project.id),
-                    () => setFocus(`archive:${project.id}`),
+                    `archive:${project.id}`,
+                    `unarchive:${project.id}`,
                   )
                 }
                 onDelete={() => void askDelete(project)}
@@ -219,9 +228,14 @@ function ProjectsBody(props: {
           if (deleting === null) return;
           const { project } = deleting;
           await actions.remove(project.id, then);
+          removed.current = true;
           setFocus(focusAfterDelete(project));
         }}
-        onClose={() => setDeleting(null)}
+        onClose={() => {
+          if (!removed.current && deleting !== null) setFocus(`delete:${deleting.project.id}`);
+          removed.current = false;
+          setDeleting(null);
+        }}
       />
     </div>
   );

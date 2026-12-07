@@ -174,6 +174,7 @@ export function ProjectRow(props: {
             leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
             aria-label={`Delete ${label}`}
             loading={props.checking}
+            data-focus={`delete:${id}`}
             onClick={props.onDelete}
           >
             Delete
