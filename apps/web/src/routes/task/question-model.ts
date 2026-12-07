@@ -89,6 +89,22 @@ export function initialPicks(questions: readonly Question[]): readonly Choice[] 
 export const isAnswered = (pick: Choice): boolean =>
   pick.picks.length > 0 || pick.other.trim() !== '';
 
+export const unansweredIndexes = (
+  questions: readonly Question[],
+  choices: readonly Choice[],
+): readonly number[] =>
+  questions.flatMap((_, index) => {
+    const choice = choices[index];
+    return choice !== undefined && isAnswered(choice) ? [] : [index];
+  });
+
+export function missingAnswerText(questionCount: number, missing: readonly number[]): string {
+  const [first] = missing;
+  if (first === undefined) return '';
+  if (missing.length > 1) return `${missing.length} questions have no answer`;
+  return questionCount === 1 ? 'Pick an answer' : `Question ${first + 1} has no answer`;
+}
+
 export function toAnswers(picks: readonly Choice[]): readonly Answer[] {
   return picks.map((pick) => ({
     picks: pick.picks,

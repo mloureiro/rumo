@@ -54,11 +54,26 @@ export function PinnedPanel(props: {
         flexDirection: 'column',
         gap: 'var(--mantine-spacing-xs)',
         maxHeight: height === null ? '50dvh' : `${Math.floor(height / 2)}px`,
-        overflowY: 'auto',
-        overscrollBehavior: 'contain',
+        overflow: 'hidden',
       }}
     >
       {props.children}
     </Paper>
+  );
+}
+
+export function PanelBody(props: { readonly children: ReactNode }): ReactNode {
+  return (
+    <div className="rumo-task-panel-body" data-panel-body>
+      {props.children}
+    </div>
+  );
+}
+
+export function PanelFoot(props: { readonly children: ReactNode }): ReactNode {
+  return (
+    <div className="rumo-task-panel-foot" data-panel-foot>
+      {props.children}
+    </div>
   );
 }

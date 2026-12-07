@@ -16,6 +16,8 @@ const ROLES = {
   '--mantine-primary-color-filled-hover': 'var(--rumo-accent-hover)',
   '--mantine-primary-color-light': 'var(--rumo-accent-subtle)',
   '--mantine-primary-color-light-color': 'var(--rumo-accent-text)',
+  '--mantine-color-rumo-light-color': 'var(--rumo-accent-text)',
+  '--mantine-color-rumo-light-hover': 'var(--rumo-accent-subtle-raised)',
   '--mantine-primary-color-contrast': 'var(--rumo-text-on-accent)',
 } as const;
 

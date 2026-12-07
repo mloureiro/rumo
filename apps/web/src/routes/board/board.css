@@ -85,7 +85,7 @@
 
 .rumo-col[data-variant='waiting'] {
   background: transparent;
-  border-color: var(--rumo-status-waiting);
+  border-color: var(--rumo-status-waiting-border);
 }
 
 .rumo-col[data-over='true']:not([data-empty]) {

@@ -271,6 +271,15 @@ const PAIRS: Pair[] = [
   ['proposal', 'proposal-subtle', 4.5, 'Proposals count on its tint'],
   ['proposal', 'surface-raised', 4.5, 'Proposal sparkle on raised'],
   ['proposal', 'surface-page', 4.5, 'Proposal sparkle on the page'],
+  ['accent-text', 'accent-subtle-raised', 4.5, 'Quiet button label on its hover ground'],
+  ['text-muted', 'accent-subtle', 4.5, 'Muted text on a selected row'],
+  ['status-waiting-border', 'surface-page', 3, 'Waiting column border on the page'],
+];
+
+const FLOAT_EDGE_PAIRS: Pair[] = [
+  ['border-float', 'surface-raised', 3, 'Menu edge against a raised card'],
+  ['border-float', 'surface-page', 3, 'Menu edge against the page'],
+  ['border-float', 'surface-sunken', 3, 'Menu edge against a column'],
 ];
 
 describe('contrast floors', () => {
@@ -285,6 +294,25 @@ describe('contrast floors', () => {
         floor,
       );
     }
+  });
+
+  it.each(FLOAT_EDGE_PAIRS)(
+    '[repo-010] dark: %s on %s meets %s (%s)',
+    (foreground, background, floor) => {
+      const colours = resolved.colour.dark;
+      expect(
+        contrast(colours[foreground]!, colours[background]!),
+        `${foreground} on ${background}, dark`,
+      ).toBeGreaterThanOrEqual(floor);
+    },
+  );
+
+  it('[repo-011] in dark, the Waiting border is at most half as contrasted as the Needs me border', () => {
+    const colours = resolved.colour.dark;
+    const page = colours['surface-page']!;
+    expect(contrast(colours['status-waiting-border']!, page)).toBeLessThanOrEqual(
+      contrast(colours['status-needs-me-strong']!, page) / 2,
+    );
   });
 });
 

@@ -18,6 +18,7 @@ import {
   stubStdin,
   submitShortcut,
   taskOf,
+  thread,
   useWorld,
   waitForRunStart,
   waitForStatus,
@@ -117,6 +118,25 @@ test.describe('questions with a running worker', () => {
       await expect(form.getByRole('radio', { name: /Blue/ })).toBeChecked();
       await expect(form.getByRole('radio', { name: /Red/ })).not.toBeChecked();
       await expect(form.getByRole('radio', { name: /Green/ })).not.toBeChecked();
+    } finally {
+      await releaseTask(w, task.id);
+    }
+  });
+
+  test('[web-048] Submit answer is in view on load with a two-question form, and the thread does not repeat the question', async ({
+    page,
+  }) => {
+    const w = await world.get();
+    const task = await askingTask(w, 'in-view-marker-9', [COLOUR_QUESTION, SCOPE_QUESTION]);
+    try {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await openTask(page, w, task);
+      const form = questionForm(page);
+      await expect(form).toBeVisible();
+      await expect(form.getByRole('button', { name: NAMES.submitAnswer })).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(thread(page).getByRole('listitem')).toHaveCount(0);
     } finally {
       await releaseTask(w, task.id);
     }

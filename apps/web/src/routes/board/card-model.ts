@@ -1,7 +1,6 @@
 import type { UiTask, UiTaskListItem } from '@rumo/contract';
 import { bindings, open, seal, type Binding, type Keys, type Origin } from '@rumo/sealing';
 
-import type { BoardMachine } from './board-data.js';
 import { readContext, type ContextUsage } from './context-model.js';
 
 export const UNREADABLE_TITLE = 'Unreadable task';
@@ -15,30 +14,6 @@ export interface BoardCard {
   readonly note: string | null;
   readonly watches: number;
   readonly context: ContextUsage | null;
-}
-
-export const isPinned = (task: UiTaskListItem): boolean =>
-  task.machine !== null &&
-  (task.directoryId !== null ||
-    task.legacyDirectory !== null ||
-    (task.next === 'resume' && task.sessionId !== null));
-
-export interface OfflineMachine {
-  readonly lastSeenAt: number | null;
-}
-
-export function offlineMachine(
-  task: UiTaskListItem,
-  machines: readonly BoardMachine[],
-  onlineWithinSeconds: number | null,
-  now: number,
-): OfflineMachine | null {
-  if (task.status !== 'todo' || !isPinned(task) || onlineWithinSeconds === null) return null;
-  const machine = machines.find((candidate) => candidate.name === task.machine);
-  if (machine === undefined) return null;
-  const online =
-    machine.lastSeenAt !== null && now - machine.lastSeenAt <= onlineWithinSeconds * 1000;
-  return online ? null : { lastSeenAt: machine.lastSeenAt };
 }
 
 export interface InputShape {

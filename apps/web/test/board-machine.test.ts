@@ -2,7 +2,7 @@ import type { UiTaskListItem } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
 
 import type { BoardMachine } from '../src/routes/board/board-data.js';
-import { isPinned, offlineMachine } from '../src/routes/board/card-model.js';
+import { isPinned, offlineMachine } from '../src/components/machines/index.js';
 import { BoardWorld, FROZEN_NOW, minutes } from './board-world.js';
 
 const world = new BoardWorld();

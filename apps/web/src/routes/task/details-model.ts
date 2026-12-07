@@ -1,5 +1,6 @@
 import { EFFORTS, MODEL_ALIASES, PRIORITIES, type Effort, type Priority } from '@rumo/contract';
 
+import type { OfflineMachine } from '../../components/machines/index.js';
 import { optionLabel, type PillOption } from '../../components/pill-option.js';
 import type { Lane } from './catalog-model.js';
 import type { TaskPr } from './task-model.js';
@@ -54,12 +55,16 @@ export function laneOptions(
   ];
 }
 
-export function detailsSummary(task: {
-  readonly machine: string | null;
-  readonly model: string | null;
-  readonly effort: Effort | null;
-}): string {
-  const parts = [task.machine ?? ANY_MACHINE_TEXT];
+export function detailsSummary(
+  task: {
+    readonly machine: string | null;
+    readonly model: string | null;
+    readonly effort: Effort | null;
+  },
+  offline: OfflineMachine | null,
+): string {
+  const machine = task.machine ?? ANY_MACHINE_TEXT;
+  const parts = [offline === null ? machine : `${machine} offline`];
   if (task.model !== null) {
     parts.push(optionLabel(modelOptions(task.model), task.model));
   }
