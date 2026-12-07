@@ -44,7 +44,7 @@ async function titleLevel(page: Page): Promise<Type> {
 }
 
 test.describe('page headings', () => {
-  test('[web-121] page headings take the Title size', async ({ page }) => {
+  test('[web-128] page headings take the Title size', async ({ page }) => {
     const world = new PhoneWorld('none');
     await serve(page.context(), world);
     await page.goto('/');
