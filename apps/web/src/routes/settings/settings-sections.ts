@@ -4,6 +4,7 @@ import {
   Bell,
   Desktop,
   Devices,
+  FolderSimple,
   Info,
   LinkSimple,
   LockSimple,
@@ -15,7 +16,7 @@ import {
 
 export const SETTINGS_BASE = '/settings';
 
-export type SettingsGroup = 'Account' | 'Board rules' | 'Machines' | 'About';
+export type SettingsGroup = 'Account' | 'Projects' | 'Board rules' | 'Machines' | 'About';
 
 export interface SettingsSection {
   readonly path: string;
@@ -29,6 +30,7 @@ export interface SettingsSection {
 
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   'Account',
+  'Projects',
   'Board rules',
   'Machines',
   'About',
@@ -70,6 +72,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     scope: 'Follows your account. Each browser keeps its own permission.',
     scopeIcon: UserCircle,
     icon: Bell,
+  },
+  {
+    path: 'projects',
+    label: 'Projects',
+    group: 'Projects',
+    blurb: 'Rename, icon, archive, delete',
+    scope: 'Your account on this server. The project pill in the header picks from this list.',
+    scopeIcon: UserCircle,
+    icon: FolderSimple,
   },
   {
     path: 'links',

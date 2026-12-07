@@ -1,0 +1,244 @@
+import { Button } from '@mantine/core';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+import type { BadgeLook } from '../../components/badge-maps.js';
+import {
+  Archive,
+  ArrowUUpLeft,
+  Check,
+  FolderSimple,
+  PencilSimple,
+  Star,
+  Trash,
+} from '../../components/icons.js';
+import { LookBadge } from '../../components/LookBadge.js';
+import { SaveMark, type SaveMarks } from '../../components/save-marks.js';
+import { IconPicker } from '../../new-task/IconPicker.js';
+import '../../new-task/new-task.css';
+import { UNREADABLE_PROJECT_LABEL, type ProjectEntry } from '../../projects/index.js';
+
+const ICON = 'var(--rumo-icon-md)';
+
+const DEFAULT_LOOK: BadgeLook = {
+  label: 'Default',
+  icon: Star,
+  weight: 'bold',
+  color: 'var(--rumo-text)',
+  background: 'var(--rumo-surface-sunken)',
+};
+
+export const SEALED_ELSEWHERE = 'Sealed with another key';
+
+const openTasks = (count: number | undefined): string | null =>
+  count === undefined || count <= 0 ? null : `${count} open ${count === 1 ? 'task' : 'tasks'}`;
+
+const unreadable = (project: ProjectEntry): boolean =>
+  project.name === null && project.label === UNREADABLE_PROJECT_LABEL;
+
+function StaticGlyph(props: { readonly icon: string | null }): ReactNode {
+  return (
+    <span className="rumo-project-glyph" data-static="" aria-hidden="true">
+      {props.icon ?? <FolderSimple size="var(--rumo-icon-lg)" weight="bold" />}
+    </span>
+  );
+}
+
+export function ProjectRenameForm(props: {
+  readonly project: ProjectEntry;
+  readonly marks: SaveMarks;
+  readonly onSave: (name: string) => void;
+  readonly onCancel: () => void;
+}): ReactNode {
+  const { project, marks } = props;
+  const [value, setValue] = useState(project.name ?? '');
+  const field = useRef<HTMLInputElement>(null);
+  const trimmed = value.trim();
+  const sending = marks.saving === `name:${project.id}`;
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+  return (
+    <li className="rumo-project-row" data-renaming="">
+      <StaticGlyph icon={project.icon} />
+      <form
+        className="rumo-project-rename"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (trimmed !== '' && !sending) props.onSave(trimmed);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          event.stopPropagation();
+          props.onCancel();
+        }}
+      >
+        <div className="rumo-project-rename-field">
+          <label>
+            <span>Name</span>
+            <input
+              ref={field}
+              className="rumo-project-input"
+              value={value}
+              onChange={(event) => setValue(event.currentTarget.value)}
+            />
+          </label>
+          <SaveMark marks={marks} name={`name:${project.id}`} />
+        </div>
+        <div className="rumo-project-actions">
+          <Button type="button" variant="subtle" color="var(--rumo-text)" onClick={props.onCancel}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            size="compact-md"
+            leftSection={<Check size={ICON} weight="bold" aria-hidden="true" />}
+            disabled={trimmed === '' || sending}
+          >
+            Save name
+          </Button>
+        </div>
+      </form>
+    </li>
+  );
+}
+
+function RowError(props: { readonly children: ReactNode }): ReactNode {
+  return (
+    <p className="rumo-settings-error" role="alert">
+      {props.children}
+    </p>
+  );
+}
+
+export function ProjectRow(props: {
+  readonly project: ProjectEntry;
+  readonly count: number | undefined;
+  readonly marks: SaveMarks;
+  readonly checking: boolean;
+  readonly checkFailed: string | null;
+  readonly onIcon: (icon: string | null) => void;
+  readonly onRename: () => void;
+  readonly onArchive: () => void;
+  readonly onDelete: () => void;
+}): ReactNode {
+  const { project, marks } = props;
+  const { id, label } = project;
+  const named = project.name !== null;
+  const meta = [unreadable(project) ? SEALED_ELSEWHERE : null, openTasks(props.count)].filter(
+    (part): part is string => part !== null,
+  );
+  return (
+    <li className="rumo-project-row">
+      <span className="rumo-project-glyph">
+        <IconPicker
+          value={project.icon ?? ''}
+          name={label}
+          empty={<FolderSimple size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />}
+          onChange={(icon) => props.onIcon(icon === '' ? null : icon)}
+        />
+      </span>
+      <div className="rumo-settings-row-body">
+        <div className="rumo-settings-row-head">
+          <span className="rumo-settings-row-title">{label}</span>
+          {project.isDefault && named ? <LookBadge look={DEFAULT_LOOK} /> : null}
+          <SaveMark marks={marks} name={`name:${id}`} />
+          <SaveMark marks={marks} name={`icon:${id}`} />
+          <SaveMark marks={marks} name={`archive:${id}`} />
+        </div>
+        {meta.length === 0 ? null : (
+          <span className="rumo-settings-row-meta">
+            {meta.map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+          </span>
+        )}
+        {props.checkFailed === null ? null : <RowError>{props.checkFailed}</RowError>}
+      </div>
+      <div className="rumo-project-actions">
+        {project.isDefault ? null : (
+          <Button
+            variant="subtle"
+            color="var(--rumo-danger)"
+            size="compact-md"
+            leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+            aria-label={`Delete ${label}`}
+            loading={props.checking}
+            onClick={props.onDelete}
+          >
+            Delete
+          </Button>
+        )}
+        {project.isDefault ? null : (
+          <Button
+            variant="default"
+            size="compact-md"
+            leftSection={<Archive size={ICON} weight="bold" aria-hidden="true" />}
+            aria-label={`Archive ${label}`}
+            onClick={props.onArchive}
+          >
+            Archive
+          </Button>
+        )}
+        <Button
+          variant="default"
+          size="compact-md"
+          leftSection={<PencilSimple size={ICON} weight="bold" aria-hidden="true" />}
+          aria-label={`Rename ${label}`}
+          onClick={props.onRename}
+        >
+          Rename
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+export function ArchivedProjectRow(props: {
+  readonly project: ProjectEntry;
+  readonly marks: SaveMarks;
+  readonly checking: boolean;
+  readonly checkFailed: string | null;
+  readonly onUnarchive: () => void;
+  readonly onDelete: () => void;
+}): ReactNode {
+  const { project, marks } = props;
+  const { id, label } = project;
+  return (
+    <li className="rumo-project-row" data-archived="">
+      <StaticGlyph icon={project.icon} />
+      <div className="rumo-settings-row-body">
+        <div className="rumo-settings-row-head">
+          <span className="rumo-settings-row-title">{label}</span>
+          <SaveMark marks={marks} name={`archive:${id}`} />
+        </div>
+        <span className="rumo-settings-row-meta">
+          <span>Archived</span>
+        </span>
+        {props.checkFailed === null ? null : <RowError>{props.checkFailed}</RowError>}
+      </div>
+      <div className="rumo-project-actions">
+        <Button
+          variant="subtle"
+          color="var(--rumo-danger)"
+          size="compact-md"
+          leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+          aria-label={`Delete ${label}`}
+          loading={props.checking}
+          onClick={props.onDelete}
+        >
+          Delete
+        </Button>
+        <Button
+          variant="default"
+          size="compact-md"
+          leftSection={<ArrowUUpLeft size={ICON} weight="bold" aria-hidden="true" />}
+          aria-label={`Unarchive ${label}`}
+          onClick={props.onUnarchive}
+        >
+          Unarchive
+        </Button>
+      </div>
+    </li>
+  );
+}
