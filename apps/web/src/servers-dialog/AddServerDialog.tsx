@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
 import {
   useEffect,
   useRef,
@@ -8,10 +8,27 @@ import {
   type ReactNode,
 } from 'react';
 
+import { Plugs, Plus, WarningCircle } from '../components/icons.js';
 import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, useServers } from '../servers/index.js';
+import './servers-dialog.css';
 import { testAddress } from './test-address.js';
 
-type Notice = { readonly tone: 'problem' | 'result'; readonly text: string };
+const ICON = 'var(--rumo-icon-md)';
+
+type Notice =
+  | { readonly tone: 'problem'; readonly field: 'name' | 'address' | null; readonly text: string }
+  | { readonly tone: 'result'; readonly text: string };
+
+function ProblemText(props: { readonly text: string }): ReactNode {
+  return (
+    <>
+      <WarningCircle size={ICON} weight="fill" aria-hidden="true" />
+      {props.text}
+    </>
+  );
+}
+
+const PROBLEM_LINE = { role: 'alert', className: 'rumo-servers-problem' } as const;
 
 export function AddServerDialog(props: {
   readonly opened: boolean;
@@ -49,7 +66,7 @@ export function AddServerDialog(props: {
     event.preventDefault();
     if (adding) return;
     if (name.trim() === '') {
-      setNotice({ tone: 'problem', text: BLANK_NAME_MESSAGE });
+      setNotice({ tone: 'problem', field: 'name', text: BLANK_NAME_MESSAGE });
       nameField.current?.focus();
       return;
     }
@@ -68,7 +85,11 @@ export function AddServerDialog(props: {
           onClose();
           return;
         }
-        setNotice({ tone: 'problem', text: ADDRESS_PROBLEM_MESSAGES[added.problem] });
+        setNotice({
+          tone: 'problem',
+          field: 'address',
+          text: ADDRESS_PROBLEM_MESSAGES[added.problem],
+        });
         addressField.current?.focus();
       },
       (cause: unknown) => {
@@ -76,6 +97,7 @@ export function AddServerDialog(props: {
         setAdding(false);
         setNotice({
           tone: 'problem',
+          field: null,
           text:
             cause instanceof Error && cause.message !== ''
               ? cause.message
@@ -92,10 +114,19 @@ export function AddServerDialog(props: {
     void testAddress(address, transportContext).then((outcome) => {
       if (attempt !== generation.current) return;
       setTesting(false);
-      setNotice({ tone: outcome.kind === 'invalid' ? 'problem' : 'result', text: outcome.message });
-      if (outcome.kind === 'invalid') addressField.current?.focus();
+      if (outcome.kind === 'invalid') {
+        setNotice({ tone: 'problem', field: 'address', text: outcome.message });
+        addressField.current?.focus();
+      } else {
+        setNotice({ tone: 'result', text: outcome.message });
+      }
     });
   };
+
+  const problemOf = (field: 'name' | 'address'): ReactNode =>
+    notice?.tone === 'problem' && notice.field === field ? (
+      <ProblemText text={notice.text} />
+    ) : null;
 
   const pressedBackdrop = (event: MouseEvent): void => {
     backdropPress.current = event.target === event.currentTarget;
@@ -122,6 +153,8 @@ export function AddServerDialog(props: {
             label="Name"
             value={name}
             onChange={(event) => setName(event.currentTarget.value)}
+            error={problemOf('name')}
+            errorProps={PROBLEM_LINE}
             data-autofocus
             autoComplete="off"
           />
@@ -130,27 +163,40 @@ export function AddServerDialog(props: {
             label="Address"
             value={address}
             onChange={(event) => setAddress(event.currentTarget.value)}
+            error={problemOf('address')}
+            errorProps={PROBLEM_LINE}
             autoComplete="off"
             inputMode="url"
           />
-          {notice === null ? null : notice.tone === 'problem' ? (
-            <Alert color="red" role="alert">
-              {notice.text}
-            </Alert>
-          ) : (
+          {notice?.tone === 'problem' && notice.field === null ? (
+            <p {...PROBLEM_LINE}>
+              <ProblemText text={notice.text} />
+            </p>
+          ) : null}
+          {notice?.tone === 'result' ? (
             <Text role="status" size="sm">
               {notice.text}
             </Text>
-          )}
+          ) : null}
           <Group justify="flex-end">
-            <Button variant="default" onClick={close}>
+            <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
               Cancel
             </Button>
-            <Button variant="default" onClick={test} disabled={testing} aria-label="Test">
+            <Button
+              variant="default"
+              onClick={test}
+              disabled={testing}
+              aria-label="Test"
+              leftSection={<Plugs size={ICON} weight="bold" aria-hidden="true" />}
+            >
               {testing ? 'Testing…' : 'Test'}
             </Button>
-            <Button type="submit" loading={adding} aria-label="Add">
-              {adding ? 'Adding…' : 'Add'}
+            <Button
+              type="submit"
+              loading={adding}
+              leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
+            >
+              Add server
             </Button>
           </Group>
         </Stack>

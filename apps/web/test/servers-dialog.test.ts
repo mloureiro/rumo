@@ -46,6 +46,9 @@ const openAdd = async (user: UserEvent): Promise<HTMLElement> => {
   return screen.findByRole('dialog', { name: 'Add server' });
 };
 
+const addButton = (dialog: HTMLElement): HTMLElement =>
+  within(dialog).getByRole('button', { name: 'Add server' });
+
 const rowOf = (name: string): HTMLElement => {
   const list = screen.getByRole('list', { name: 'Servers' });
   const row = within(list)
@@ -63,22 +66,57 @@ const withSecond = async (): Promise<{ registry: ServerRegistry; id: string }> =
 };
 
 describe('adding a server', () => {
-  it('[web-087] a blank name and an address breaking the rule are refused with their messages and nothing is saved', async () => {
+  it('[web-087] a blank name and an address breaking the rule are refused under their own field and nothing is saved', async () => {
     const { user } = renderApp();
     await openServers(user);
     const dialog = await openAdd(user);
+    const nameField = within(dialog).getByLabelText('Name');
+    const addressField = within(dialog).getByLabelText('Address');
 
-    await user.type(within(dialog).getByLabelText('Address'), 'https://second.example');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Give the server a name.');
+    await user.type(addressField, 'https://second.example');
+    await user.click(addButton(dialog));
+    const nameProblem = await within(dialog).findByRole('alert');
+    expect(nameProblem).toHaveTextContent('Give the server a name.');
+    expect(nameField).toBeInvalid();
+    expect(nameField).toHaveAccessibleDescription('Give the server a name.');
+    expect(addressField).toBeValid();
+    expect(nameProblem.querySelector('svg')).not.toBeNull();
 
-    await user.type(within(dialog).getByLabelText('Name'), 'Second');
-    await user.clear(within(dialog).getByLabelText('Address'));
-    await user.type(within(dialog).getByLabelText('Address'), 'http://lan.example');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.type(nameField, 'Second');
+    await user.clear(addressField);
+    await user.type(addressField, 'http://lan.example');
+    await user.click(addButton(dialog));
+    await waitFor(() => expect(addressField).toBeInvalid());
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(ADDRESS_RULE);
+    expect(addressField).toHaveAccessibleDescription(ADDRESS_RULE);
+    expect(nameField).toBeValid();
 
+    expect(dialog.querySelector('.mantine-Alert-root')).toBeNull();
     expect(storedList()).toHaveLength(1);
+  });
+
+  it('[web-087] an add that fails with no field shows an alert describing neither field', async () => {
+    const inner = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
+    const registry: ServerRegistry = {
+      ...inner,
+      add: async () => {
+        throw new Error('');
+      },
+    };
+    const { user } = renderApp({ registry });
+    await openServers(user);
+    const dialog = await openAdd(user);
+    await user.type(within(dialog).getByLabelText('Name'), 'Second');
+    await user.type(within(dialog).getByLabelText('Address'), 'https://second.example');
+    await user.click(addButton(dialog));
+
+    const problem = await within(dialog).findByRole('alert');
+    expect(problem).toHaveTextContent('The server was not added.');
+    expect(within(dialog).getByLabelText('Name')).toHaveAccessibleDescription('');
+    expect(within(dialog).getByLabelText('Address')).toHaveAccessibleDescription('');
+    expect(within(dialog).getByLabelText('Name')).toBeValid();
+    expect(within(dialog).getByLabelText('Address')).toBeValid();
+    expect(dialog.querySelector('.mantine-Alert-root')).toBeNull();
   });
 
   it('[web-088] Test runs the handshake on the typed address, saves nothing and leaves Add available', async () => {
@@ -100,7 +138,7 @@ describe('adding a server', () => {
     expect(await within(dialog).findByRole('status')).toHaveTextContent('Up.');
     expect(seen).toContain('https://second.example/api/version');
     expect(storedList()).toHaveLength(1);
-    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeEnabled();
+    expect(addButton(dialog)).toBeEnabled();
   });
 
   it('[web-088] Test names the problem of a server that cannot be reached', async () => {
@@ -124,13 +162,13 @@ describe('adding a server', () => {
     let dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Name'), 'Second');
     await user.type(within(dialog).getByLabelText('Address'), 'not an address');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(addButton(dialog));
     await within(dialog).findByRole('alert');
     expect(within(dialog).getByLabelText('Address')).toHaveFocus();
 
     await user.clear(within(dialog).getByLabelText('Address'));
     await user.type(within(dialog).getByLabelText('Address'), 'https://second.example');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(addButton(dialog));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add server' })).toBeNull());
     expect(storedList().map((entry) => entry.name)).toEqual(['localhost', 'Second']);
 
@@ -153,7 +191,7 @@ describe('adding a server', () => {
     const dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Name'), 'Third');
     await user.type(within(dialog).getByLabelText('Address'), 'https://third.example');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(addButton(dialog));
 
     await waitFor(() => expect(screen.queryByText('Removed Second.')).toBeNull());
   });
@@ -176,7 +214,7 @@ describe('adding a server', () => {
     let dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Name'), 'Second');
     await user.type(within(dialog).getByLabelText('Address'), 'https://second.example');
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await user.click(addButton(dialog));
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add server' })).toBeNull());
 
@@ -217,6 +255,29 @@ describe('adding a server', () => {
     fireEvent.mouseUp(backdrop);
     fireEvent.click(backdrop);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add server' })).toBeNull());
+  });
+});
+
+describe("the two dialogs' buttons", () => {
+  it("[web-122] the Servers dialog's Add server is outlined with an icon and the form's Add server is its one filled button", async () => {
+    const { user } = renderApp();
+    const servers = await openServers(user);
+    const open = within(servers).getByRole('button', { name: 'Add server' });
+    expect(open).toHaveAttribute('data-variant', 'default');
+    expect(open.querySelector('svg')).not.toBeNull();
+
+    const form = await openAdd(user);
+    const cancel = within(form).getByRole('button', { name: 'Cancel' });
+    const test = within(form).getByRole('button', { name: 'Test' });
+    const add = addButton(form);
+    const filled = within(form)
+      .getAllByRole('button')
+      .filter((button) => !button.matches('.mantine-Modal-close'))
+      .filter((button) => [null, 'filled'].includes(button.getAttribute('data-variant')));
+    expect(filled).toEqual([add]);
+    expect(cancel.querySelector('svg')).toBeNull();
+    expect(test.querySelector('svg')).not.toBeNull();
+    expect(add.querySelector('svg')).not.toBeNull();
   });
 });
 
@@ -388,6 +449,27 @@ describe('the server list', () => {
       await gate;
     });
     await waitFor(() => expect(within(row).getByRole('status')).toHaveTextContent('Up.'));
+  });
+
+  it('[web-097] a message with Retry lists Dismiss before Retry, each with an icon', async () => {
+    const inner = (await withSecond()).registry;
+    const registry: ServerRegistry = {
+      ...inner,
+      remove: async () => {
+        throw new Error('storage is locked');
+      },
+    };
+    const { user } = renderApp({ registry });
+    await openServers(user);
+    const row = rowOf('Second');
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
+    await user.click(await within(row).findByRole('button', { name: /confirm/i }));
+
+    const text = await screen.findByText("Couldn't delete the stored data of Second.");
+    const message = text.closest('[role="status"]') as HTMLElement;
+    const buttons = within(message).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual(['Dismiss', 'Retry']);
+    for (const button of buttons) expect(button.querySelector('svg')).not.toBeNull();
   });
 
   it('[web-097] messages sit in one sticky panel at the top and every Dismiss has its own name', async () => {

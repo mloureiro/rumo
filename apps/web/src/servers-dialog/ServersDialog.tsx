@@ -1,9 +1,13 @@
 import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { ArrowsClockwise, Plus, X } from '../components/icons.js';
 import { useServers } from '../servers/index.js';
 import { AddServerDialog } from './AddServerDialog.js';
 import { ServerRow, type RowNotice } from './ServerRow.js';
+import './servers-dialog.css';
+
+const ICON = 'var(--rumo-icon-md)';
 
 function Notice(props: {
   readonly notice: RowNotice;
@@ -26,19 +30,25 @@ function Notice(props: {
       <Group justify="space-between" wrap="nowrap" gap="xs">
         <Text size="sm">{notice.text}</Text>
         <Group gap="xs" wrap="nowrap">
-          {notice.retry === undefined ? null : (
-            <Button size="compact-xs" variant="default" onClick={notice.retry}>
-              Retry
-            </Button>
-          )}
           <Button
             size="compact-xs"
             variant="subtle"
             aria-label={`Dismiss message ${index + 1}`}
+            leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
             onClick={props.onDismiss}
           >
             Dismiss
           </Button>
+          {notice.retry === undefined ? null : (
+            <Button
+              size="compact-xs"
+              variant="default"
+              leftSection={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={notice.retry}
+            >
+              Retry
+            </Button>
+          )}
         </Group>
       </Group>
     </Alert>
@@ -99,7 +109,13 @@ export function ServersDialog(props: {
             </Stack>
           )}
           <Group justify="flex-end">
-            <Button onClick={() => setAdding(true)}>Add server</Button>
+            <Button
+              variant="default"
+              leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={() => setAdding(true)}
+            >
+              Add server
+            </Button>
           </Group>
         </Stack>
       </Modal>

@@ -1,0 +1,13 @@
+.rumo-servers-problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rumo-space-1);
+  margin: 0;
+  color: var(--rumo-danger);
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-servers-problem svg {
+  flex: none;
+  margin-top: calc(var(--rumo-space-1) / 2);
+}
