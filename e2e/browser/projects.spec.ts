@@ -13,12 +13,20 @@ import { useBoard } from '../src/harness/playwright.js';
 import {
   PROJECT_MENU,
   chooseProject,
-  chooseProjectAction,
   closeProjectMenu,
   openProjectMenu,
   projectItemName,
   projectPill,
 } from '../src/steps/project-menu.js';
+import {
+  SETTINGS_PROJECTS,
+  changeProjectIconOnPage,
+  createProjectOnPage,
+  deleteProjectOnPage,
+  openSettingsProjects,
+  projectAction,
+  renameProjectOnPage,
+} from '../src/steps/settings-projects.js';
 import {
   addServer,
   cardOf,
@@ -38,16 +46,7 @@ const UI = {
   drawer: /^menu$/i,
   newProject: PROJECT_MENU.newProject,
   nameField: /^name$/i,
-  iconField: /^icon$/i,
   create: /^create( project)?$/i,
-  save: /^save$/i,
-  rename: /^rename$/i,
-  changeIcon: /^change icon$/i,
-  archive: /^archive$/i,
-  remove: /^delete$/i,
-  confirmRemove: /^delete( project)?$/i,
-  moveTasks: /move.*default/i,
-  deleteTasks: /delete.*tasks/i,
 } as const;
 
 const EVENT_QUIET_MS = 250;
@@ -348,7 +347,9 @@ test.describe('projects in the browser client', () => {
     await expect(cardOf(page, bravo.title)).toHaveCount(0);
   });
 
-  test('[web-083] a project is created from the client with its name sealed', async ({ page }) => {
+  test('[web-083] a project is created from the header dropdown with its name sealed', async ({
+    page,
+  }) => {
     const { world } = await seedProjects();
     const name = `Created ${suffix()}`;
     await openBoard(page, harness.board.url);
@@ -368,7 +369,22 @@ test.describe('projects in the browser client', () => {
     expect(stored?.name).not.toContain(name);
   });
 
-  test('[web-083] a project is renamed from the client with the new name sealed', async ({
+  test('[web-083] a project is created from Settings › Projects with its name sealed', async ({
+    page,
+  }) => {
+    const { world } = await seedProjects();
+    const name = `Paged ${suffix()}`;
+    await openBoard(page, harness.board.url);
+    await openSettingsProjects(page);
+    await createProjectOnPage(page, name);
+    await expect(projectAction(page, 'Rename', name)).toBeVisible();
+    await expect.poll(() => findProject(world, name)).toBeDefined();
+    const stored = await findProject(world, name);
+    expect(stored?.name).not.toBeNull();
+    expect(stored?.name).not.toContain(name);
+  });
+
+  test('[web-083] a project is renamed from Settings › Projects with the new name sealed', async ({
     page,
   }) => {
     const { world } = await seedProjects();
@@ -376,21 +392,16 @@ test.describe('projects in the browser client', () => {
     const after = `After ${suffix()}`;
     await createProject(world.user, world.key, before);
     await openBoard(page, harness.board.url);
-    await chooseProjectAction(page, before, UI.rename);
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel(UI.nameField).fill(after);
-    await dialog.getByRole('button', { name: UI.save }).click();
-    await expect(dialog).toBeHidden();
-    const menu = await openProjectMenu(page);
-    await expect(menu.getByRole('menuitem', { name: projectItemName(after) })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: projectItemName(before) })).toHaveCount(0);
-    await closeProjectMenu(page);
+    await openSettingsProjects(page);
+    await renameProjectOnPage(page, before, after);
+    await expect(projectAction(page, 'Rename', after)).toBeVisible();
+    await expect(projectAction(page, 'Rename', before)).toHaveCount(0);
     await expect.poll(() => findProject(world, after)).toBeDefined();
     expect(await findProject(world, before)).toBeUndefined();
     expect((await findProject(world, after))?.name).not.toContain(after);
   });
 
-  test('[web-083] a project gets a new icon from the client with the icon sealed', async ({
+  test('[web-083] a project gets a new icon from Settings › Projects with the icon sealed', async ({
     page,
   }) => {
     const { world } = await seedProjects();
@@ -398,10 +409,8 @@ test.describe('projects in the browser client', () => {
     const icon = '🚀';
     await createProject(world.user, world.key, name);
     await openBoard(page, harness.board.url);
-    await chooseProjectAction(page, name, UI.changeIcon);
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel(UI.iconField).fill(icon);
-    await dialog.getByRole('button', { name: UI.save }).click();
+    await openSettingsProjects(page);
+    await changeProjectIconOnPage(page, name, `Rocket ${icon}`);
     await expect.poll(async () => (await findProject(world, name))?.icon ?? null).not.toBeNull();
     const stored = await findProject(world, name);
     if (stored?.icon == null) throw new Error('the icon was not stored');
@@ -409,7 +418,7 @@ test.describe('projects in the browser client', () => {
     expect(await world.key.open(bindings.projectIcon(stored.id), stored.icon)).toBe(icon);
   });
 
-  test('[web-083] an archived project leaves the list for the Archived group and returns when restored', async ({
+  test('[web-083] an archived project leaves the dropdown and returns when unarchived', async ({
     page,
   }) => {
     const { world } = await seedProjects();
@@ -420,30 +429,40 @@ test.describe('projects in the browser client', () => {
       (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
     ).toBeVisible();
     await closeProjectMenu(page);
-    await chooseProjectAction(page, name, UI.archive);
+    await openSettingsProjects(page);
+    await projectAction(page, 'Archive', name).click();
     await expect
       .poll(async () => (await findProject(world, name))?.archivedAt ?? null)
       .not.toBeNull();
-    const menu = await openProjectMenu(page);
-    await expect(menu.getByRole('menuitem', { name: projectItemName(name) })).toHaveCount(0);
-    await menu.getByRole('menuitem', { name: `Unarchive ${name}` }).click();
+    await expect(projectAction(page, 'Unarchive', name)).toBeVisible();
+    await page
+      .getByRole('link', { name: /^board\b/i })
+      .first()
+      .click();
+    await expect(
+      (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
+    ).toHaveCount(0);
+    await closeProjectMenu(page);
+    await openSettingsProjects(page);
+    await projectAction(page, 'Unarchive', name).click();
     await expect.poll(async () => (await findProject(world, name))?.archivedAt ?? null).toBeNull();
+    await page
+      .getByRole('link', { name: /^board\b/i })
+      .first()
+      .click();
     await expect(
       (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
     ).toBeVisible();
   });
 
-  test('[web-083] an empty project is deleted from the client', async ({ page }) => {
+  test('[web-083] an empty project is deleted from Settings › Projects', async ({ page }) => {
     const { world } = await seedProjects();
     const name = `Doomed ${suffix()}`;
     await createProject(world.user, world.key, name);
     await openBoard(page, harness.board.url);
-    await chooseProjectAction(page, name, UI.remove);
-    await page.getByRole('dialog').getByRole('button', { name: UI.confirmRemove }).click();
-    await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(
-      (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
-    ).toHaveCount(0);
+    await openSettingsProjects(page);
+    await deleteProjectOnPage(page, name);
+    await expect(projectAction(page, 'Delete', name)).toHaveCount(0);
     await expect.poll(() => findProject(world, name)).toBeUndefined();
   });
 
@@ -456,13 +475,14 @@ test.describe('projects in the browser client', () => {
     const project = await createProject(world.user, world.key, name);
     const taskId = await addTask(board, world, `busy task ${suffix()}`, project);
     await openBoard(page, board.url);
-    await chooseProjectAction(page, name, UI.remove);
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('radio', { name: UI.moveTasks })).toBeVisible();
-    await expect(dialog.getByRole('radio', { name: UI.deleteTasks })).toBeVisible();
+    await openSettingsProjects(page);
+    await projectAction(page, 'Delete', name).click();
+    const dialog = page.getByRole('dialog', { name: `Delete ${name}?` });
+    await expect(dialog.getByRole('radio', { name: SETTINGS_PROJECTS.moveTasks })).toBeVisible();
+    await expect(dialog.getByRole('radio', { name: SETTINGS_PROJECTS.deleteTasks })).toBeVisible();
     expect(await findProject(world, name)).toBeDefined();
-    await dialog.getByRole('radio', { name: UI.moveTasks }).check();
-    await dialog.getByRole('button', { name: UI.confirmRemove }).click();
+    await dialog.getByRole('radio', { name: SETTINGS_PROJECTS.moveTasks }).check();
+    await dialog.getByRole('button', { name: SETTINGS_PROJECTS.deleteProject }).click();
     await expect.poll(() => findProject(world, name)).toBeUndefined();
     const { tasks } = await world.user.ok('client.tasks.list', {});
     expect(tasks.find((task) => task.id === taskId)?.projectId).toBe(world.defaultProject);
@@ -475,10 +495,8 @@ test.describe('projects in the browser client', () => {
     const project = await createProject(world.user, world.key, name);
     const taskId = await addTask(board, world, `wiped task ${suffix()}`, project);
     await openBoard(page, board.url);
-    await chooseProjectAction(page, name, UI.remove);
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('radio', { name: UI.deleteTasks }).check();
-    await dialog.getByRole('button', { name: UI.confirmRemove }).click();
+    await openSettingsProjects(page);
+    await deleteProjectOnPage(page, name, 'delete');
     await expect.poll(() => findProject(world, name)).toBeUndefined();
     const { tasks } = await world.user.ok('client.tasks.list', {});
     expect(tasks.map((task) => task.id)).not.toContain(taskId);
