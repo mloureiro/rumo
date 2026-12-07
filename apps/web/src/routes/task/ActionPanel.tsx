@@ -1,5 +1,5 @@
 import { Button, Menu } from '@mantine/core';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 
 import {
   Alarm,
@@ -8,6 +8,7 @@ import {
   ArrowUDownLeft,
   ArrowUUpLeft,
   ChatText,
+  Check,
   CheckCircle,
   Circle,
   CircleDashed,
@@ -21,6 +22,7 @@ import {
 } from '../../components/icons.js';
 import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
 import { ConfirmDialog, usePhone } from '../../components/index.js';
+import { SAVED_MS } from '../../components/save-marks.js';
 import { useDraft, useDraftStore } from '../../drafts/index.js';
 import { BoardAlert } from '../board/index.js';
 import { useNow } from '../board/clock.js';
@@ -38,7 +40,7 @@ import {
 } from './action-model.js';
 import type { Skill } from './catalog-model.js';
 import { answerDraftName } from './compose.js';
-import { PinnedPanel } from './PinnedPanel.js';
+import { PanelBody, PanelFoot, PinnedPanel } from './PinnedPanel.js';
 import { QuestionForm } from './QuestionForm.js';
 import { ReplyBox } from './ReplyBox.js';
 import { SendHint } from './submit-key.js';
@@ -158,6 +160,7 @@ export function ActionPanel(props: {
   const [message, setMessage] = useDraft(`reply:${task.id}`);
   const drafts = useDraftStore();
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
   const [replyFocused, setReplyFocused] = useState(false);
   const [handover, setHandover] = useState<{ text: string; focus: boolean } | null>(null);
   const question = openQuestionOf(view);
@@ -171,6 +174,13 @@ export function ActionPanel(props: {
   } else if (question === null && handover !== null) {
     setHandover(null);
   }
+
+  const questionOpen = question !== null;
+  useEffect(() => {
+    if (!sent || questionOpen) return undefined;
+    const timer = setTimeout(() => setSent(false), SAVED_MS);
+    return () => clearTimeout(timer);
+  }, [sent, questionOpen]);
 
   const run = async (call: () => Promise<boolean>, clear = false): Promise<void> => {
     setBusy(true);
@@ -186,23 +196,27 @@ export function ActionPanel(props: {
       <PinnedPanel label="Task actions">
         {question.questions === null ? (
           <>
-            <BoardAlert title="The question cannot be read">
-              The agent asked something this browser cannot read. Dismissing it drops the question
-              without an answer.
-            </BoardAlert>
-            <div className="rumo-task-actions">
-              <div className="rumo-task-actions-end">
-                <Button
-                  variant="filled"
-                  className="rumo-task-primary"
-                  disabled={busy}
-                  leftSection={glyph(X)}
-                  onClick={() => void run(() => actions.dismiss(question.noteId))}
-                >
-                  Dismiss
-                </Button>
+            <PanelBody>
+              <BoardAlert title="The question cannot be read">
+                The agent asked something this browser cannot read. Dismissing it drops the question
+                without an answer.
+              </BoardAlert>
+            </PanelBody>
+            <PanelFoot>
+              <div className="rumo-task-actions">
+                <div className="rumo-task-actions-end">
+                  <Button
+                    variant="filled"
+                    className="rumo-task-primary"
+                    disabled={busy}
+                    leftSection={glyph(X)}
+                    onClick={() => void run(() => actions.dismiss(question.noteId))}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
               </div>
-            </div>
+            </PanelFoot>
           </>
         ) : (
           <QuestionForm
@@ -216,9 +230,12 @@ export function ActionPanel(props: {
             draftName={answerDraftName(task.id, question.noteId)}
             onSubmit={(questions, answers, note) =>
               void run(async () => {
-                const sent = await actions.answer(question.noteId, questions, answers, note);
-                if (sent) drafts?.clear(answerDraftName(task.id, question.noteId));
-                return sent;
+                const delivered = await actions.answer(question.noteId, questions, answers, note);
+                if (delivered) {
+                  drafts?.clear(answerDraftName(task.id, question.noteId));
+                  setSent(true);
+                }
+                return delivered;
               })
             }
             onDismiss={() => void run(() => actions.dismiss(question.noteId))}
@@ -423,6 +440,13 @@ export function ActionPanel(props: {
     );
   };
 
+  const sentLine = sent ? (
+    <p className="rumo-task-sent" role="status">
+      <Check size={ICON} weight="bold" aria-hidden="true" />
+      Answer sent.
+    </p>
+  ) : null;
+
   const actionsRow = (
     <div className="rumo-task-actions">
       <div className="rumo-task-actions-start">
@@ -437,31 +461,39 @@ export function ActionPanel(props: {
   if (kind === 'closed') {
     return (
       <PinnedPanel label="Task actions">
-        <div className="rumo-task-actions" data-line="">
-          <div className="rumo-task-actions-start">{line()}</div>
-          <div className="rumo-task-actions-end">{layout.end.map(button)}</div>
-        </div>
-        <PanelFailure reason={actions.panelFailure} />
+        <PanelFoot>
+          {sentLine}
+          <div className="rumo-task-actions" data-line="">
+            <div className="rumo-task-actions-start">{line()}</div>
+            <div className="rumo-task-actions-end">{layout.end.map(button)}</div>
+          </div>
+          <PanelFailure reason={actions.panelFailure} />
+        </PanelFoot>
       </PinnedPanel>
     );
   }
 
   return (
     <PinnedPanel label="Task actions">
-      {line()}
-      <div onFocus={() => setReplyFocused(true)} onBlur={() => setReplyFocused(false)}>
-        <ReplyBox
-          value={message}
-          onChange={setMessage}
-          onSubmit={primary}
-          placeholder={PLACEHOLDERS[kind]}
-          suggestion={suggestion}
-          skills={skills}
-          minRows={kind === 'reply' ? 3 : 2}
-        />
-      </div>
-      {actionsRow}
-      <PanelFailure reason={actions.panelFailure} />
+      <PanelBody>
+        {line()}
+        <div onFocus={() => setReplyFocused(true)} onBlur={() => setReplyFocused(false)}>
+          <ReplyBox
+            value={message}
+            onChange={setMessage}
+            onSubmit={primary}
+            placeholder={PLACEHOLDERS[kind]}
+            suggestion={suggestion}
+            skills={skills}
+            minRows={kind === 'reply' ? 3 : 2}
+          />
+        </div>
+      </PanelBody>
+      <PanelFoot>
+        {sentLine}
+        {actionsRow}
+        <PanelFailure reason={actions.panelFailure} />
+      </PanelFoot>
     </PinnedPanel>
   );
 }

@@ -122,6 +122,22 @@ test.describe('questions with a running worker', () => {
     }
   });
 
+  test('[web-048] Submit answer is in view on load with a two-question form', async ({ page }) => {
+    const w = await world.get();
+    const task = await askingTask(w, 'in-view-marker-9', [COLOUR_QUESTION, SCOPE_QUESTION]);
+    try {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await openTask(page, w, task);
+      const form = questionForm(page);
+      await expect(form).toBeVisible();
+      await expect(form.getByRole('button', { name: NAMES.submitAnswer })).toBeInViewport({
+        ratio: 1,
+      });
+    } finally {
+      await releaseTask(w, task.id);
+    }
+  });
+
   test('[web-055] number keys pick the option at that position', async ({ page }) => {
     const w = await world.get();
     const task = await askingTask(w, 'number-keys-marker-5', [COLOUR_QUESTION]);

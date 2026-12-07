@@ -1,22 +1,24 @@
-import { Button, Checkbox, Kbd, Radio, Stack, Textarea } from '@mantine/core';
+import { Button, Checkbox, Kbd, Radio, Textarea } from '@mantine/core';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
-import { PaperPlaneRight, Plus, X } from '../../components/icons.js';
+import { Info, PaperPlaneRight, Plus, X } from '../../components/icons.js';
 import { usePhone } from '../../components/index.js';
 import { useDraftStore } from '../../drafts/index.js';
 import { BoardAlert } from '../board/index.js';
 import {
-  isAnswered,
+  missingAnswerText,
   restoreAnswerDraft,
   serializeAnswerDraft,
   toAnswers,
   togglePick,
   typeOther,
+  unansweredIndexes,
   type Answer,
   type Choice,
   type Question,
 } from './question-model.js';
 import { isSubmitKey } from '../../components/platform.js';
+import { PanelBody, PanelFoot } from './PinnedPanel.js';
 import { SendHint } from './submit-key.js';
 
 const ICON = 'var(--rumo-icon-md)';
@@ -52,29 +54,33 @@ function Changed(props: {
   readonly busy: boolean;
 }): ReactNode {
   return (
-    <Stack>
-      <BoardAlert title="The question changed">
-        The server now serves other questions under the one you were answering. An agent&apos;s
-        question is never edited, so the server may be misleading you. Your picks were dropped and
-        nothing was sent. Read the changed questions carefully before you answer, or leave the task
-        alone.
-      </BoardAlert>
-      <div className="rumo-task-actions">
-        <div className="rumo-task-actions-end">
-          <Button
-            variant="default"
-            leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={props.onDismiss}
-            disabled={props.busy}
-          >
-            Dismiss
-          </Button>
-          <Button variant="default" onClick={props.onShow}>
-            Show the changed questions
-          </Button>
+    <>
+      <PanelBody>
+        <BoardAlert title="The question changed">
+          The server now serves other questions under the one you were answering. An agent&apos;s
+          question is never edited, so the server may be misleading you. Your picks were dropped and
+          nothing was sent. Read the changed questions carefully before you answer, or leave the
+          task alone.
+        </BoardAlert>
+      </PanelBody>
+      <PanelFoot>
+        <div className="rumo-task-actions">
+          <div className="rumo-task-actions-end">
+            <Button
+              variant="default"
+              leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={props.onDismiss}
+              disabled={props.busy}
+            >
+              Dismiss
+            </Button>
+            <Button variant="default" onClick={props.onShow}>
+              Show the changed questions
+            </Button>
+          </div>
         </div>
-      </div>
-    </Stack>
+      </PanelFoot>
+    </>
   );
 }
 
@@ -92,9 +98,8 @@ function Fields(props: QuestionFormProps): ReactNode {
   const [noteOpen, setNoteOpen] = useState(false);
   const noteShown = noteOpen || note !== '';
   const noteField = useRef<HTMLTextAreaElement>(null);
-  const ready = choices.every(
-    (choice, index) => questions[index]?.multiSelect === true || isAnswered(choice),
-  );
+  const missing = unansweredIndexes(questions, choices);
+  const ready = missing.length === 0;
 
   useEffect(() => {
     if (noteOpen) noteField.current?.focus();
@@ -153,152 +158,162 @@ function Fields(props: QuestionFormProps): ReactNode {
   }, [questions]);
 
   return (
-    <Stack
-      component="form"
-      className="rumo-task-question"
+    <form
+      className="rumo-task-question rumo-task-panel-form"
       aria-label="Question"
-      gap="sm"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      {questions.map((question, index) => {
-        const choice = choices[index] ?? { picks: [], other: '' };
-        const Control = question.multiSelect ? Checkbox : Radio;
-        const titleId = `${formId}-${index}`;
-        return (
-          <div
-            key={index}
-            role="group"
-            aria-labelledby={titleId}
-            className="rumo-task-question-block"
-            onFocusCapture={() => setActive(index)}
-            onPointerDown={() => setActive(index)}
-          >
-            <div className="rumo-task-question-head">
-              <h2 id={titleId} className="rumo-task-question-title">
-                {question.question}
-              </h2>
-              {question.header === '' ? null : (
-                <span className="rumo-task-question-tag">{question.header}</span>
-              )}
-            </div>
-            <div className="rumo-task-options">
-              {question.options.map((option, at) => (
-                <Control
-                  key={option.label}
-                  name={`question-${index}`}
-                  classNames={{
-                    root: 'rumo-task-option-row',
-                    body: 'rumo-task-option-body',
-                    labelWrapper: 'rumo-task-option-wrapper',
-                    label: 'rumo-task-option-label',
-                  }}
-                  checked={choice.picks.includes(option.label)}
-                  onChange={() => pick(index, option.label)}
-                  onClick={
-                    !question.multiSelect && choice.picks.includes(option.label)
-                      ? () => pick(index, option.label)
-                      : undefined
-                  }
-                  label={
-                    <>
-                      <span className="rumo-task-option-main">
-                        <span className="rumo-task-option-name">
-                          {option.label}
-                          {option.recommended ? (
-                            <span className="rumo-task-recommended">Recommended</span>
-                          ) : null}
+      <PanelBody>
+        {questions.map((question, index) => {
+          const choice = choices[index] ?? { picks: [], other: '' };
+          const Control = question.multiSelect ? Checkbox : Radio;
+          const titleId = `${formId}-${index}`;
+          return (
+            <div
+              key={index}
+              role="group"
+              aria-labelledby={titleId}
+              className="rumo-task-question-block"
+              onFocusCapture={() => setActive(index)}
+              onPointerDown={() => setActive(index)}
+            >
+              <div className="rumo-task-question-head">
+                <h2 id={titleId} className="rumo-task-question-title">
+                  {question.question}
+                </h2>
+                {question.header === '' ? null : (
+                  <span className="rumo-task-question-tag">{question.header}</span>
+                )}
+              </div>
+              <div className="rumo-task-options">
+                {question.options.map((option, at) => (
+                  <Control
+                    key={option.label}
+                    name={`question-${index}`}
+                    classNames={{
+                      root: 'rumo-task-option-row',
+                      body: 'rumo-task-option-body',
+                      labelWrapper: 'rumo-task-option-wrapper',
+                      label: 'rumo-task-option-label',
+                    }}
+                    checked={choice.picks.includes(option.label)}
+                    onChange={() => pick(index, option.label)}
+                    onClick={
+                      !question.multiSelect && choice.picks.includes(option.label)
+                        ? () => pick(index, option.label)
+                        : undefined
+                    }
+                    label={
+                      <>
+                        <span className="rumo-task-option-main">
+                          <span className="rumo-task-option-name">
+                            {option.label}
+                            {option.recommended ? (
+                              <span className="rumo-task-recommended">Recommended</span>
+                            ) : null}
+                          </span>
+                          {option.description === null ? null : (
+                            <span className="rumo-task-option-description">
+                              {option.description}
+                            </span>
+                          )}
                         </span>
-                        {option.description === null ? null : (
-                          <span className="rumo-task-option-description">{option.description}</span>
-                        )}
-                      </span>
-                      {active === index && at < NUMBER_KEYS.length ? (
-                        <Kbd size="xs">{at + 1}</Kbd>
-                      ) : null}
-                    </>
-                  }
-                />
-              ))}
-              <div className="rumo-task-option-other">
-                <Textarea
-                  aria-label="Other"
-                  size="xs"
-                  autosize
-                  minRows={1}
-                  placeholder={
-                    question.multiSelect || choice.picks.length === 0
-                      ? 'Other…'
-                      : 'Other… (replaces your choice)'
-                  }
-                  value={choice.other}
-                  onChange={(event) => {
-                    const other = event.currentTarget.value;
-                    update(index, (current) => typeOther(question, current, other));
-                  }}
-                />
+                        {active === index && at < NUMBER_KEYS.length ? (
+                          <Kbd size="xs">{at + 1}</Kbd>
+                        ) : null}
+                      </>
+                    }
+                  />
+                ))}
+                <div className="rumo-task-option-other">
+                  <Textarea
+                    aria-label="Other"
+                    size="xs"
+                    autosize
+                    minRows={1}
+                    placeholder={
+                      question.multiSelect || choice.picks.length === 0
+                        ? 'Other…'
+                        : 'Other… (replaces your choice)'
+                    }
+                    value={choice.other}
+                    onChange={(event) => {
+                      const other = event.currentTarget.value;
+                      update(index, (current) => typeOther(question, current, other));
+                    }}
+                  />
+                </div>
               </div>
             </div>
+          );
+        })}
+        {noteShown ? (
+          <Textarea
+            ref={noteField}
+            aria-label="Note"
+            autosize
+            minRows={2}
+            maxRows={8}
+            placeholder="Anything else the agent should know (optional)"
+            value={note}
+            onChange={(event) => setNote(event.currentTarget.value)}
+          />
+        ) : null}
+      </PanelBody>
+      <PanelFoot>
+        <div className="rumo-task-actions" data-stack="">
+          <div className="rumo-task-actions-start">
+            <button
+              type="button"
+              className="rumo-task-text-action"
+              aria-expanded={noteShown}
+              onClick={() => {
+                if (note === '') setNoteOpen(!noteOpen);
+              }}
+            >
+              <Plus size={ICON} weight="bold" aria-hidden="true" />
+              Add a note for the agent
+            </button>
+            {phone ? null : (
+              <>
+                <span className="rumo-task-hint">Number keys pick an option.</span>
+                {ready ? <SendHint /> : null}
+              </>
+            )}
+            {ready ? null : (
+              <span className="rumo-task-hint" role="status">
+                <Info size={ICON} weight="bold" aria-hidden="true" />
+                {missingAnswerText(questions.length, missing)}
+              </span>
+            )}
           </div>
-        );
-      })}
-      {noteShown ? (
-        <Textarea
-          ref={noteField}
-          aria-label="Note"
-          autosize
-          minRows={2}
-          maxRows={8}
-          placeholder="Anything else the agent should know (optional)"
-          value={note}
-          onChange={(event) => setNote(event.currentTarget.value)}
-        />
-      ) : null}
-      <div className="rumo-task-actions" data-stack="">
-        <div className="rumo-task-actions-start">
-          <button
-            type="button"
-            className="rumo-task-text-action"
-            aria-expanded={noteShown}
-            onClick={() => {
-              if (note === '') setNoteOpen(!noteOpen);
-            }}
-          >
-            <Plus size={ICON} weight="bold" aria-hidden="true" />
-            Add a note for the agent
-          </button>
-          {phone ? null : (
-            <>
-              <span className="rumo-task-hint">Number keys pick an option.</span>
-              <SendHint />
-            </>
-          )}
+          <div className="rumo-task-actions-end">
+            <Button
+              type="button"
+              variant="subtle"
+              color="var(--rumo-text)"
+              leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={props.onDismiss}
+              disabled={busy}
+            >
+              Dismiss
+            </Button>
+            <Button
+              type="submit"
+              variant="filled"
+              className="rumo-task-primary"
+              leftSection={<PaperPlaneRight size={ICON} weight="bold" aria-hidden="true" />}
+              disabled={!ready || busy}
+            >
+              Submit answer
+            </Button>
+          </div>
         </div>
-        <div className="rumo-task-actions-end">
-          <Button
-            type="button"
-            variant="subtle"
-            color="var(--rumo-text)"
-            leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={props.onDismiss}
-            disabled={busy}
-          >
-            Dismiss
-          </Button>
-          <Button
-            type="submit"
-            variant="filled"
-            className="rumo-task-primary"
-            leftSection={<PaperPlaneRight size={ICON} weight="bold" aria-hidden="true" />}
-            disabled={!ready || busy}
-          >
-            Submit answer
-          </Button>
-        </div>
-      </div>
-    </Stack>
+      </PanelFoot>
+    </form>
   );
 }
 

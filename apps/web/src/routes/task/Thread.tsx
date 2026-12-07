@@ -133,8 +133,9 @@ function NoteView(props: {
   readonly entry: ThreadEntry;
   readonly now: number;
   readonly polish: PolishSupport | null;
+  readonly questionShownInForm: boolean;
 }): ReactNode {
-  const { entry, now, polish } = props;
+  const { entry, now, polish, questionShownInForm } = props;
   const { note } = entry;
   const kind = KIND_LABELS[note.kind];
   const delivery = deliveryLabel(entry);
@@ -168,7 +169,9 @@ function NoteView(props: {
       ) : (
         <Markdown>{entry.body}</Markdown>
       )}
-      {entry.questions === null ? null : <Questions source={entry.questions} />}
+      {entry.questions === null || questionShownInForm ? null : (
+        <Questions source={entry.questions} />
+      )}
       {entry.answers === null ? null : (
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
           {answersText(entry.answers)}
@@ -230,8 +233,9 @@ export function Thread(props: {
     readonly at: number | null;
   } | null;
   readonly polish?: PolishSupport | null;
+  readonly openQuestionNoteId?: string | null;
 }): ReactNode {
-  const { entries, now, prompt, polish = null } = props;
+  const { entries, now, prompt, polish = null, openQuestionNoteId = null } = props;
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   useEffect(() => {
@@ -260,7 +264,13 @@ export function Thread(props: {
           </Text>
         ) : null}
         {entries.map((entry) => (
-          <NoteView key={entry.note.id} entry={entry} now={now} polish={polish} />
+          <NoteView
+            key={entry.note.id}
+            entry={entry}
+            now={now}
+            polish={polish}
+            questionShownInForm={entry.note.id === openQuestionNoteId}
+          />
         ))}
         <div ref={end} />
       </Stack>
