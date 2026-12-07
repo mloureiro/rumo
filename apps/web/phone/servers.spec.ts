@@ -193,6 +193,30 @@ test.describe('several servers', () => {
     await expect(testButton).toHaveText('Test');
   });
 
+  test('[web-123] at 768 px a row is one line and every control of both dialogs is at least 44 px @desktop', async ({
+    page,
+  }) => {
+    await serve(page.context(), await worldWith('Task on A'));
+    await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+    await unlock(page);
+    await addServerB(page);
+
+    const dialog = page.getByRole('dialog', { name: 'Servers' });
+    const row = serverRow(page, 'Server B');
+    const name = await boxOf(row.getByText('Server B', { exact: true }));
+    const open = await boxOf(row.getByRole('button', { name: 'Open Server B' }));
+    expect(open.y).toBeLessThan(name.y + name.height);
+    expect(name.y).toBeLessThan(open.y + open.height);
+    await expectTouchTargets(dialog);
+
+    await dialog.getByRole('button', { name: 'Add server' }).click();
+    const add = page.getByRole('dialog', { name: 'Add server' });
+    await expect(add.getByLabel('Name')).toBeFocused();
+    await expectTouchTargets(add);
+  });
+
   test('[web-123] both dialogs fill the phone and a row keeps one action line of 44 px controls', async ({
     page,
   }) => {

@@ -129,13 +129,10 @@ export function ServerRow(props: {
     }
   };
 
-  const state = renaming !== null ? 'renaming' : armed ? 'asking' : 'rest';
-
   return (
     <li
       ref={row}
       className="rumo-servers-row"
-      data-state={state}
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null;
         if (
