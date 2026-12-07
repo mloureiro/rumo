@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 
 import { Trash } from '../components/icons.js';
 import type { ProjectEntry } from './fetch-projects.js';
+import { NewProjectDialog } from './NewProjectDialog.js';
 
 export type ProjectDialog =
   | { readonly kind: 'create' }
@@ -21,11 +22,9 @@ export interface ProjectDialogActions {
 function NameForm(props: {
   readonly initial: string;
   readonly submit: string;
-  readonly withIcon: boolean;
-  readonly onSubmit: (name: string, icon: string | null) => Promise<void>;
+  readonly onSubmit: (name: string) => Promise<void>;
 }): ReactNode {
   const [name, setName] = useState(props.initial);
-  const [icon, setIcon] = useState('');
   const [busy, setBusy] = useState(false);
   const ready = name.trim() !== '' && !busy;
   return (
@@ -35,7 +34,7 @@ function NameForm(props: {
         if (!ready) return;
         setBusy(true);
         void props
-          .onSubmit(name.trim(), icon.trim() === '' ? null : icon.trim())
+          .onSubmit(name.trim())
           .catch(() => undefined)
           .finally(() => setBusy(false));
       }}
@@ -47,13 +46,6 @@ function NameForm(props: {
           onChange={(event) => setName(event.currentTarget.value)}
           data-autofocus
         />
-        {props.withIcon ? (
-          <TextInput
-            label="Icon"
-            value={icon}
-            onChange={(event) => setIcon(event.currentTarget.value)}
-          />
-        ) : null}
         <Group justify="flex-end">
           <Button type="submit" disabled={!ready}>
             {props.submit}
@@ -160,7 +152,6 @@ function DeleteForm(props: {
 }
 
 const TITLES = {
-  create: 'New project',
   rename: 'Rename project',
   icon: 'Change icon',
   delete: 'Delete project',
@@ -176,43 +167,42 @@ export function ProjectDialogs(props: {
     await run;
     onClose();
   };
+  const other = dialog === null || dialog.kind === 'create' ? null : dialog;
   return (
-    <Modal
-      opened={dialog !== null}
-      onClose={onClose}
-      title={dialog === null ? '' : TITLES[dialog.kind]}
-      centered
-    >
-      {dialog?.kind === 'create' ? (
-        <NameForm
-          initial=""
-          submit="Create project"
-          withIcon
-          onSubmit={(name, icon) => finish(actions.create(name, icon))}
-        />
-      ) : null}
-      {dialog?.kind === 'rename' ? (
-        <NameForm
-          initial={dialog.project.name ?? ''}
-          submit="Save"
-          withIcon={false}
-          onSubmit={(name) => finish(actions.rename(dialog.project, name))}
-        />
-      ) : null}
-      {dialog?.kind === 'icon' ? (
-        <IconForm
-          initial={dialog.project.icon ?? ''}
-          onSubmit={(icon) => finish(actions.setIcon(dialog.project, icon))}
-        />
-      ) : null}
-      {dialog?.kind === 'delete' ? (
-        <DeleteForm
-          project={dialog.project}
-          hasTasks={dialog.hasTasks}
-          onSubmit={(then) => finish(actions.remove(dialog.project, then))}
-          onCancel={onClose}
-        />
-      ) : null}
-    </Modal>
+    <>
+      <NewProjectDialog
+        opened={dialog?.kind === 'create'}
+        onClose={onClose}
+        create={actions.create}
+      />
+      <Modal
+        opened={other !== null}
+        onClose={onClose}
+        title={other === null ? '' : TITLES[other.kind]}
+        centered
+      >
+        {other?.kind === 'rename' ? (
+          <NameForm
+            initial={other.project.name ?? ''}
+            submit="Save"
+            onSubmit={(name) => finish(actions.rename(other.project, name))}
+          />
+        ) : null}
+        {other?.kind === 'icon' ? (
+          <IconForm
+            initial={other.project.icon ?? ''}
+            onSubmit={(icon) => finish(actions.setIcon(other.project, icon))}
+          />
+        ) : null}
+        {other?.kind === 'delete' ? (
+          <DeleteForm
+            project={other.project}
+            hasTasks={other.hasTasks}
+            onSubmit={(then) => finish(actions.remove(other.project, then))}
+            onCancel={onClose}
+          />
+        ) : null}
+      </Modal>
+    </>
   );
 }

@@ -20,6 +20,7 @@ import { useToasts } from '../components/toasts.js';
 import { useTaskList } from '../routes/board/board-data.js';
 import { ServerScope, useServers, type ServerEntry } from '../servers/index.js';
 import type { ProjectEntry } from './fetch-projects.js';
+import { newProjectId } from './new-project-id.js';
 import { countByProject } from './project-counts.js';
 import { ProjectDialogs, type ProjectDialog } from './ProjectDialogs.js';
 import { useProjectFilter } from './project-filter.js';
@@ -29,8 +30,6 @@ import { useProjects } from './use-projects.js';
 export const ALL_PROJECTS_LABEL = 'All projects';
 
 const INERT_PATHS = [/^\/settings(\/|$)/, /^\/tasks\//];
-
-const newProjectId = (): string => crypto.randomUUID();
 
 interface Pending {
   readonly serverId: string;
@@ -289,8 +288,7 @@ function ServerDialogs(props: {
       dialog={pending?.serverId === server.id ? pending.dialog : null}
       onClose={onClose}
       actions={{
-        create: (name, icon) =>
-          guarded(() => data.actions.create({ id: newProjectId(), name, icon })),
+        create: (name, icon) => data.actions.create({ id: newProjectId(), name, icon }),
         rename: (project, name) => guarded(() => data.actions.rename(project.id, name)),
         setIcon: (project, icon) => guarded(() => data.actions.setIcon(project.id, icon)),
         remove: (project, then) => guarded(() => data.actions.remove(project.id, then)),

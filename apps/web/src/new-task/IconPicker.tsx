@@ -4,10 +4,19 @@ import { useState, type ReactNode } from 'react';
 import { ICONS, iconLabel } from '../components/icon-label.js';
 import { Smiley } from '../components/icons.js';
 
+function triggerLabel(value: string, name: string | undefined): string {
+  if (name !== undefined) {
+    return value === '' ? `Add an icon to ${name}` : `Change icon for ${name}`;
+  }
+  return value === '' ? 'Add a task icon' : `Task icon: ${iconLabel(value)}. Change icon`;
+}
+
 export function IconPicker(props: {
   readonly value: string;
   readonly onChange: (icon: string) => void;
   readonly recent?: readonly string[];
+  readonly name?: string;
+  readonly empty?: ReactNode;
 }): ReactNode {
   const [opened, setOpened] = useState(false);
   const choose = (icon: string): void => {
@@ -20,21 +29,17 @@ export function IconPicker(props: {
         <button
           type="button"
           className="rumo-new-task-icon"
-          aria-label={
-            props.value === ''
-              ? 'Add a task icon'
-              : `Task icon: ${iconLabel(props.value)}. Change icon`
-          }
+          aria-label={triggerLabel(props.value, props.name)}
           aria-haspopup="dialog"
           aria-expanded={opened}
           data-empty={props.value === '' ? '' : undefined}
           onClick={() => setOpened((current) => !current)}
         >
-          {props.value === '' ? (
-            <Smiley size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-          ) : (
-            props.value
-          )}
+          {props.value === ''
+            ? (props.empty ?? (
+                <Smiley size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
+              ))
+            : props.value}
         </button>
       </Popover.Target>
       <Popover.Dropdown>
