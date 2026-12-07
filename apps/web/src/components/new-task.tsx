@@ -90,18 +90,26 @@ export function NewTaskProvider(props: {
 }
 
 export function NewTaskButton(): ReactNode {
-  const { enabled, open } = useNewTask();
+  const { enabled, opened, open } = useNewTask();
   const compact = useCompactShell();
   if (!enabled) return null;
   if (compact) {
     return (
-      <ActionIcon size={44} aria-label="New task" onClick={() => open()}>
+      <ActionIcon
+        size={44}
+        variant={opened ? 'default' : 'filled'}
+        aria-label="New task"
+        aria-expanded={opened}
+        onClick={() => open()}
+      >
         <Plus size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
       </ActionIcon>
     );
   }
   return (
     <Button
+      variant={opened ? 'default' : 'filled'}
+      aria-expanded={opened}
       leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
       onClick={() => open()}
     >
