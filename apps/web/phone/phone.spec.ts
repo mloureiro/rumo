@@ -639,7 +639,30 @@ async function settingsWorld(): Promise<PhoneWorld> {
   return world;
 }
 
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        // A popup sits at opacity 0 for a frame before its transition is created, so an
+        // immediate animation check can pass while the popup is still unmeasurable.
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+            .filter((animation) => animation.playState === 'running').length,
+      ),
+    )
+    .toBe(0);
+}
+
 async function expectTouchSized(page: Page): Promise<void> {
+  await settled(page);
   await expect
     .poll(() =>
       page.evaluate(
@@ -673,7 +696,7 @@ for (const width of [375, 768]) {
       expect(await undersizedTargets(page)).toEqual([]);
       await row.getByRole('button', { name: 'Discard' }).click();
       await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
-      expect(await undersizedTargets(page)).toEqual([]);
+      await expectTouchSized(page);
     });
 
     test('[web-127] [web-138] New task with More options and its lists open meets the target', async ({
@@ -701,12 +724,10 @@ for (const width of [375, 768]) {
         .getByRole('button', { name: /^Project:/ })
         .click();
       await expect(page.getByRole('menuitem', { name: 'Alpha' })).toBeVisible();
-      await expect(page.locator('.rumo-project-menu')).toHaveCSS('opacity', '1');
       await expectTouchSized(page);
       await page.keyboard.press('Escape');
       await page.getByRole('combobox', { name: /^Runs on/ }).click();
       await expect(page.getByRole('option', { name: /\/work\/repo/ })).toBeVisible();
-      await expect(page.locator('.rumo-runs-on-menu')).toHaveCSS('opacity', '1');
       await expectTouchSized(page);
     });
 
@@ -811,6 +832,8 @@ for (const width of [375, 768]) {
       await expectTouchSized(page);
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Task actions menu' }).first().click();
+      await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+      await expectTouchSized(page);
       await page.getByRole('menuitem', { name: 'Rename' }).click();
       await expect(page.getByRole('textbox', { name: 'Title' })).toBeVisible();
       await expectTouchSized(page);
@@ -837,10 +860,11 @@ for (const width of [375, 768]) {
     test('[web-127] the Servers dialog and its menus meet the target', async ({ page }) => {
       await start(page, await seededWorld());
       await page.getByRole('button', { name: 'Account', exact: true }).click();
-      expect(await undersizedTargets(page)).toEqual([]);
+      await expect(page.getByRole('menuitem', { name: 'Servers…' })).toBeVisible();
+      await expectTouchSized(page);
       await page.getByRole('menuitem', { name: 'Servers…' }).click();
       await expect(page.getByRole('dialog', { name: 'Servers' })).toBeVisible();
-      expect(await undersizedTargets(page)).toEqual([]);
+      await expectTouchSized(page);
     });
 
     test('[web-127] Settings pages meet the target', async ({ page }) => {
