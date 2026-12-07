@@ -491,6 +491,129 @@ describe('Move to Todo', () => {
   });
 });
 
+describe('Undo', () => {
+  const noticeLine = (text: string): Promise<HTMLElement> =>
+    screen.findByText(
+      (_, element) => element?.tagName === 'LI' && element.textContent?.includes(text) === true,
+    );
+
+  it('[web-126] Discard leaves a notice in the row place and Undo reopens the proposal there', async () => {
+    await proposal('p1', 'First one');
+    await proposal('p2', 'Doomed');
+    await proposal('p3', 'Third one');
+    const { user } = openBacklog();
+
+    await user.click(
+      within(await rowOf('Doomed, not seen')).getByRole('button', { name: 'Discard' }),
+    );
+
+    const line = await noticeLine('Doomed discarded. It is in Closed.');
+    const titles = within(await proposedSection())
+      .getAllByRole('listitem')
+      .map((item) => item.textContent ?? '');
+    expect(titles[1]).toContain('Doomed discarded.');
+
+    await user.click(within(line).getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() =>
+      expect(world.commandsTo(setClosedClientTaskRoute)).toEqual([
+        { id: 'p2', closed: true },
+        { id: 'p2', closed: false },
+      ]),
+    );
+    expect(await rowOf('Doomed, not seen')).toBeVisible();
+    expect(screen.queryByText(/discarded\./)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('region', { name: /^Proposed by agents/ }))
+          .getAllByRole('listitem')
+          .map((item) => item.getAttribute('aria-label')),
+      ).toEqual(['First one, not seen', 'Doomed, not seen', 'Third one, not seen']),
+    );
+    const restored = await rowOf('Doomed, not seen');
+    await waitFor(() =>
+      expect(within(restored).getByRole('button', { name: 'Discard' })).toHaveFocus(),
+    );
+  });
+
+  it('[web-126] Move to Todo leaves a notice and Undo moves the task back between its old neighbours', async () => {
+    await parked('b1', 'Above');
+    await parked('b2', 'Middle');
+    await parked('b3', 'Below');
+    const { user } = openBacklog();
+
+    await user.click(within(await rowOf('Middle')).getByRole('button', { name: 'Move to Todo' }));
+
+    const line = await noticeLine('Middle moved to Todo.');
+    await user.click(within(line).getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() =>
+      expect(world.moves).toEqual([
+        { id: 'b2', status: 'todo' },
+        { id: 'b2', status: 'backlog', afterId: 'b1', beforeId: 'b3' },
+      ]),
+    );
+    expect(await rowOf('Middle')).toBeVisible();
+    expect(screen.queryByText(/moved to Todo\./)).not.toBeInTheDocument();
+  });
+
+  it('[web-126] a second row action replaces the notice', async () => {
+    await proposal('p1', 'Gone first');
+    await proposal('p2', 'Gone second');
+    const { user } = openBacklog();
+
+    await user.click(
+      within(await rowOf('Gone first, not seen')).getByRole('button', { name: 'Discard' }),
+    );
+    await noticeLine('Gone first discarded.');
+    await user.click(
+      within(await rowOf('Gone second, not seen')).getByRole('button', { name: 'Discard' }),
+    );
+
+    await noticeLine('Gone second discarded.');
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .some((item) => item.textContent?.includes('Gone first discarded') === true),
+    ).toBe(false);
+  });
+
+  it('[web-126] a failed Undo shows the error in the notice and keeps Undo', async () => {
+    await proposal('p1', 'Stuck');
+    const { user } = openBacklog();
+    await user.click(
+      within(await rowOf('Stuck, not seen')).getByRole('button', { name: 'Discard' }),
+    );
+    const line = await noticeLine('Stuck discarded.');
+
+    world.failCommand = setClosedClientTaskRoute.path;
+    await user.click(within(line).getByRole('button', { name: 'Undo' }));
+
+    expect(await within(line).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(within(line).getByRole('button', { name: 'Undo' })).toBeEnabled();
+  });
+
+  it('[web-126] Move to Todo from the Review dialog leaves the same notice', async () => {
+    await proposal('p1', 'Reviewed');
+    const { user } = openBacklog();
+    await user.click(
+      within(await rowOf('Reviewed, not seen')).getByRole('button', { name: 'Review…' }),
+    );
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move to Todo' }),
+    );
+
+    const line = await noticeLine('Reviewed moved to Todo.');
+    await user.click(within(line).getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(world.moves.at(-1)).toEqual({ id: 'p1', status: 'backlog' }));
+    const back = await within(await backlogSection()).findByRole('listitem', { name: /Reviewed/ });
+    await waitFor(() =>
+      expect(within(back).getByRole('button', { name: 'Move to Todo' })).toHaveFocus(),
+    );
+  });
+});
+
 describe('reorder', () => {
   const seedRows = async (): Promise<void> => {
     await parked('u1', 'Urgent task', { priority: 'urgent' });

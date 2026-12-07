@@ -505,3 +505,128 @@ test.describe('the running liveness pulse', () => {
       .toBe(true);
   });
 });
+
+const TARGET = 44;
+
+interface Undersized {
+  readonly target: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+async function undersizedTargets(page: Page): Promise<readonly Undersized[]> {
+  return page.evaluate((minimum) => {
+    const controls = document.querySelectorAll(
+      [
+        'button',
+        '[role=menuitem]',
+        '[role=option]',
+        '[role=switch]',
+        'input[type=checkbox]',
+        'input[type=radio]',
+      ].join(','),
+    );
+    const found: Undersized[] = [];
+    for (const control of controls) {
+      if (control.closest('[aria-hidden=true], [inert]') !== null) continue;
+      const row =
+        control instanceof HTMLInputElement || control.getAttribute('role') === 'switch'
+          ? (control.closest('label, [class*="-body"]') ?? control)
+          : control;
+      if (!row.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      const box = row.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      const iconOnly = (control.textContent ?? '').trim() === '' && row === control;
+      const short = box.height < minimum - 0.01;
+      const narrow = iconOnly && box.width < minimum - 0.01;
+      if (short || narrow) {
+        const name = control.getAttribute('aria-label') ?? (control.textContent ?? '').trim();
+        found.push({
+          target: `${control.tagName.toLowerCase()}.${control.className} "${name.slice(0, 40)}"`,
+          width: Math.round(box.width * 10) / 10,
+          height: Math.round(box.height * 10) / 10,
+        });
+      }
+    }
+    return found;
+  }, TARGET);
+}
+
+async function proposalWorld(): Promise<PhoneWorld> {
+  const world = await seededWorld();
+  await world.seed({
+    id: 'task-proposal',
+    title: 'Proposed work',
+    status: 'backlog',
+    prompt: 'Prompt of the proposed work',
+    overrides: { createdBy: 'agent', proposed: true },
+  });
+  await world.seed({ id: 'task-parked', title: 'Parked work', status: 'backlog' });
+  return world;
+}
+
+for (const width of [375, 768]) {
+  test.describe(`44 px targets at ${width}`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test('[web-127] the board, a reply and a question page meet the target', async ({ page }) => {
+      await start(page, await seededWorld());
+      expect(await undersizedTargets(page)).toEqual([]);
+      await openTask(page, 'Talk to me');
+      await expect(page.getByRole('textbox', { name: 'Reply' })).toBeVisible();
+      expect(await undersizedTargets(page)).toEqual([]);
+      await page.goBack();
+      await openTask(page, 'Ask me');
+      await expect(page.getByRole('form', { name: 'Question' })).toBeVisible();
+      expect(await undersizedTargets(page)).toEqual([]);
+    });
+
+    test('[web-127] Backlog and its Undo notice meet the target', async ({ page }) => {
+      await start(page, await proposalWorld(), '/backlog');
+      const row = page.getByRole('listitem', { name: /^Proposed work/ });
+      await expect(row).toBeVisible();
+      expect(await undersizedTargets(page)).toEqual([]);
+      await row.getByRole('button', { name: 'Discard' }).click();
+      await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+      expect(await undersizedTargets(page)).toEqual([]);
+    });
+
+    test('[web-127] New task with More options open meets the target', async ({ page }) => {
+      await start(page, await seededWorld());
+      await page.getByRole('button', { name: /^new task$/i }).click();
+      await page
+        .getByRole('button', { name: /more options/i })
+        .first()
+        .click();
+      expect(await undersizedTargets(page)).toEqual([]);
+    });
+
+    test('[web-127] the Servers dialog and its menus meet the target', async ({ page }) => {
+      await start(page, await seededWorld());
+      await page.getByRole('button', { name: 'Account', exact: true }).click();
+      expect(await undersizedTargets(page)).toEqual([]);
+      await page.getByRole('menuitem', { name: 'Servers…' }).click();
+      await expect(page.getByRole('dialog', { name: 'Servers' })).toBeVisible();
+      expect(await undersizedTargets(page)).toEqual([]);
+    });
+
+    test('[web-127] Settings pages meet the target', async ({ page }) => {
+      await start(page, await seededWorld(), '/settings/machines');
+      await expect(page.getByRole('heading', { level: 1, name: 'Machines' })).toBeVisible();
+      expect(await undersizedTargets(page)).toEqual([]);
+      await page.goto('/settings/notifications');
+      await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
+      expect(await undersizedTargets(page)).toEqual([]);
+    });
+  });
+}
+
+test.describe('targets at the desktop width', () => {
+  test('[web-127] a Mark done button keeps the control height @desktop', async ({ page }) => {
+    await start(page, await seededWorld());
+    await openTask(page, 'Talk to me');
+    const button = page.getByRole('button', { name: 'Mark done' });
+    await expect(button).toBeVisible();
+    expect((await button.boundingBox())?.height).toBe(36);
+  });
+});

@@ -27,6 +27,7 @@ import {
 const START_PROPOSAL = 'Start';
 const REVIEW_PROPOSAL = 'Review…';
 const DISCARD_PROPOSAL = 'Discard';
+const UNDO_DISCARD = 'Undo';
 
 interface Proposal {
   readonly id: string;
@@ -169,7 +170,9 @@ test.describe('proposals', () => {
     await expect(proposalRow(page, proposal.title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 
     await proposalRow(page, proposal.title).getByRole('button', { name: DISCARD_PROPOSAL }).click();
-    await expect(proposalRow(page, proposal.title)).toHaveCount(0, { timeout: UI_TIMEOUT_MS });
+    await expect(
+      proposalRow(page, proposal.title).getByRole('button', { name: DISCARD_PROPOSAL }),
+    ).toHaveCount(0, { timeout: UI_TIMEOUT_MS });
     await expect
       .poll(
         async () => (await account.user.ok('client.tasks.get', { id: proposal.id })).task.closed,
@@ -187,6 +190,38 @@ test.describe('proposals', () => {
     await expect(
       page.getByRole('list', { name: 'Closed tasks' }).getByRole('link', { name: proposal.title }),
     ).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  });
+
+  test('[web-126] Discard on the Backlog page leaves a notice and Undo brings the proposal back', async ({
+    page,
+  }) => {
+    test.setTimeout(RUN_TIMEOUT_MS * 2);
+    const account = await seedAccount(harness.board);
+    const proposal = await proposeFromRun(account, worker as Worker);
+    await openBacklog(page, account);
+    await expect(proposalRow(page, proposal.title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+
+    await proposalRow(page, proposal.title).getByRole('button', { name: DISCARD_PROPOSAL }).click();
+    const notice = proposalRow(page, proposal.title);
+    await expect(notice).toContainText('discarded. It is in Closed.', { timeout: UI_TIMEOUT_MS });
+    await expect
+      .poll(
+        async () => (await account.user.ok('client.tasks.get', { id: proposal.id })).task.closed,
+        { timeout: UI_TIMEOUT_MS },
+      )
+      .toBe(true);
+
+    await notice.getByRole('button', { name: UNDO_DISCARD }).click();
+    await expect(
+      proposalRow(page, proposal.title).getByRole('button', { name: REVIEW_PROPOSAL }),
+    ).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    await expect(page.getByText('discarded. It is in Closed.')).toHaveCount(0);
+    await expect
+      .poll(
+        async () => (await account.user.ok('client.tasks.get', { id: proposal.id })).task.closed,
+        { timeout: UI_TIMEOUT_MS },
+      )
+      .toBe(false);
   });
 
   test('[web-110] Review… marks a proposal seen and the Backlog count drops on a second page of the account', async ({

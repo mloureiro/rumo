@@ -234,10 +234,6 @@
   color: var(--rumo-text-muted);
 }
 
-.rumo-task-page[data-compact] .rumo-detail-pill {
-  height: var(--rumo-pill-h-coarse);
-}
-
 .rumo-task-details-body {
   display: flex;
   flex-direction: column;

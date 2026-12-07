@@ -4,7 +4,6 @@ import {
   listClientMachinesRoute,
   listClientTasksRoute,
   moveClientTaskRoute,
-  configureClientTaskRoute,
 } from '@rumo/contract';
 import { bindings, open, type Keys } from '@rumo/sealing';
 import {
@@ -321,10 +320,6 @@ export function usePromptOf(): (
 
 export interface BoardActions {
   move(source: BoardSource, move: MoveRequest & { startInput?: string }): Promise<unknown>;
-  configure(
-    source: BoardSource,
-    input: { id: string; icon?: string | null; labels?: string | null },
-  ): Promise<unknown>;
   done(source: BoardSource, id: string): Promise<unknown>;
 }
 
@@ -369,12 +364,6 @@ export function useBoardActions(): BoardActions {
     },
     onError: (_error, _input, context) => rollback(context),
   });
-  const configure = useMutation({
-    mutationFn: (input: {
-      source: BoardSource;
-      change: { id: string; icon?: string | null; labels?: string | null };
-    }) => callRoute(clientFor(input.source), configureClientTaskRoute, input.change),
-  });
   const done = useMutation({
     mutationFn: (input: { source: BoardSource; id: string }) =>
       callRoute(clientFor(input.source), doneClientTaskRoute, { id: input.id }),
@@ -391,7 +380,6 @@ export function useBoardActions(): BoardActions {
   });
   return {
     move: (source, request) => move.mutateAsync({ source, move: request }).catch(() => undefined),
-    configure: (source, change) => configure.mutateAsync({ source, change }).catch(() => undefined),
     done: (source, id) => done.mutateAsync({ source, id }).catch(() => undefined),
   };
 }
