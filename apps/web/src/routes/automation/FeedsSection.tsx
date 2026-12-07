@@ -138,7 +138,6 @@ function FeedRow(props: {
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item
-                className="rumo-feed-menu-item"
                 disabled={requests.includes(requestKey(toggleAction, feed.id))}
                 leftSection={
                   feed.paused ? (
@@ -152,7 +151,6 @@ function FeedRow(props: {
                 {feed.paused ? 'Resume' : 'Pause'}
               </Menu.Item>
               <Menu.Item
-                className="rumo-feed-menu-item"
                 disabled={requests.includes(requestKey('run', feed.id))}
                 leftSection={<Lightning size={ICON} weight="bold" aria-hidden="true" />}
                 onClick={() => props.onRequest('run')}

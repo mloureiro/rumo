@@ -15,7 +15,7 @@ async function start(page: Page, world: PhoneWorld, path: string): Promise<void>
 test.describe('the machine page at 768 px', () => {
   test.use({ viewport: { width: 768, height: 900 } });
 
-  test('[web-135] the CLI label sits beside its value and the page does not scroll sideways @desktop', async ({
+  test('[web-134] the CLI label sits beside its value and the page does not scroll sideways @desktop', async ({
     page,
   }) => {
     const world = new PhoneWorld();

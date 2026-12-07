@@ -45,40 +45,27 @@ async function heightOf(locator: ReturnType<Page['locator']>): Promise<number> {
   return box?.height ?? 0;
 }
 
-test.describe('a feed row below the desktop tier', () => {
-  test.describe('at 768 px', () => {
-    test.use({ viewport: { width: 768, height: 900 } });
+test.describe('a feed row at 768 px', () => {
+  test.use({ viewport: { width: 768, height: 900 } });
 
-    test('[web-134] the feed row controls are touch-sized and the page does not scroll sideways @desktop', async ({
-      page,
-    }) => {
-      await start(page, await worldWithFeed(), '/automation?machine=laptop');
-
-      expect(
-        await heightOf(page.getByRole('button', { name: 'Show runs of github-issues' })),
-      ).toBeGreaterThan(TOUCH_TARGET);
-      expect(
-        await heightOf(page.getByRole('button', { name: 'Pause', exact: true }).last()),
-      ).toBeGreaterThan(TOUCH_TARGET);
-      expect(await heightOf(page.getByRole('button', { name: 'Run now' }))).toBeGreaterThan(
-        TOUCH_TARGET,
-      );
-
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow).toBeLessThanOrEqual(0);
-    });
-  });
-
-  test('[web-134] the items of the feed actions menu are touch-sized', async ({ page }) => {
+  test('[web-133] the feed row controls are touch-sized and the page does not scroll sideways @desktop', async ({
+    page,
+  }) => {
     await start(page, await worldWithFeed(), '/automation?machine=laptop');
 
-    await page.getByRole('button', { name: 'Actions of github-issues' }).click();
-    const items = page.getByRole('menuitem');
-    await expect(items).toHaveCount(2);
-    for (const item of await items.all()) {
-      expect(await heightOf(item)).toBeGreaterThan(TOUCH_TARGET);
-    }
+    expect(
+      await heightOf(page.getByRole('button', { name: 'Show runs of github-issues' })),
+    ).toBeGreaterThan(TOUCH_TARGET);
+    expect(
+      await heightOf(page.getByRole('button', { name: 'Pause', exact: true }).last()),
+    ).toBeGreaterThan(TOUCH_TARGET);
+    expect(await heightOf(page.getByRole('button', { name: 'Run now' }))).toBeGreaterThan(
+      TOUCH_TARGET,
+    );
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 });

@@ -355,7 +355,7 @@ describe('Automation feeds', () => {
     expect(world.feedRequests).toHaveLength(1);
   });
 
-  it('[web-134] on a phone a feed row keeps its actions in a menu and leaves out the integration line', async () => {
+  it('[web-133] on a phone a feed row keeps its actions in a menu and leaves out the integration line', async () => {
     media.phone = true;
     const { user } = render('/automation');
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);

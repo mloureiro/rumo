@@ -360,7 +360,7 @@ describe('the machine page feeds', () => {
 });
 
 describe('the machine page on the middle tier', () => {
-  it('[web-134] a feed row shows its two buttons and the integration line, not a menu', async () => {
+  it('[web-133] a feed row shows its two buttons and the integration line, not a menu', async () => {
     media.width = 768;
     world.feedMachines[0] = {
       name: 'mac-mini',
@@ -387,7 +387,7 @@ describe('the machine page on the middle tier', () => {
     expect(row.queryByRole('button', { name: 'Actions of github-issues' })).not.toBeInTheDocument();
   });
 
-  it('[web-135] Status shows the last seen, the CLI with its version and when it was added, and the header leaves the CLI badge out', async () => {
+  it('[web-134] Status shows the last seen, the CLI with its version and when it was added, and the header leaves the CLI badge out', async () => {
     media.width = 768;
     render('/settings/machines/mac-mini');
 

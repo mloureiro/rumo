@@ -403,10 +403,6 @@
   outline-offset: var(--rumo-focus-ring-offset);
 }
 
-.rumo-feed-menu-item {
-  min-height: var(--rumo-touch-target);
-}
-
 .rumo-feed-name {
   font-family: var(--rumo-font-mono);
   font-size: var(--rumo-text-small);
@@ -598,7 +594,6 @@
 }
 
 @media (max-width: 74.99em) {
-  .rumo-feed-actions .mantine-Button-root,
   .rumo-feed-toggle {
     min-height: var(--rumo-touch-target);
   }
