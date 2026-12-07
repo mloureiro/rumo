@@ -1,16 +1,9 @@
-import {
-  archiveClientProjectRoute,
-  createClientProjectRoute,
-  deleteClientProjectRoute,
-  unarchiveClientProjectRoute,
-  updateClientProjectRoute,
-} from '@rumo/contract';
-import { bindings, open } from '@rumo/sealing';
+import { createClientProjectRoute } from '@rumo/contract';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { OWNER_KEYS, frozenClock } from './board-world.js';
+import { frozenClock } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
@@ -69,14 +62,6 @@ const openMenu = async (user: UserEvent): Promise<HTMLElement> => {
 const choose = async (user: UserEvent, name: string): Promise<void> => {
   const menu = await openMenu(user);
   await user.click(await within(menu).findByRole('menuitem', { name: named(name) }));
-};
-
-const actionsOf = async (user: UserEvent, name: string, action: string): Promise<void> => {
-  const menu = await openMenu(user);
-  await user.click(
-    await within(menu).findByRole('menuitem', { name: `Project actions for ${name}` }),
-  );
-  await user.click(await within(menu).findByRole('menuitem', { name: action }));
 };
 
 const writesTo = (path: string) => world.writes.filter((write) => write.path === path);
@@ -217,6 +202,26 @@ describe('project menu', () => {
     );
   });
 
+  it('[web-082] the dropdown is a picker: one item per live project, no row actions, no archived group', async () => {
+    world.rows.push({
+      id: PROJECT_CHARLIE,
+      name: 'Charlie',
+      icon: null,
+      isDefault: false,
+      archived: true,
+    });
+    const { user } = render();
+    await screen.findByText('Home chore');
+    const menu = await openMenu(user);
+    await within(menu).findByRole('menuitem', { name: named('Bravo') });
+    const names = within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.querySelector('[data-menu-item-label]')?.textContent);
+    expect(names).toEqual(['All projects', 'Default', 'Alpha', 'Bravo', 'New project…']);
+    expect(within(menu).queryByRole('menuitem', { name: /^Project actions for / })).toBeNull();
+    expect(within(menu).queryByText('Archived')).toBeNull();
+  });
+
   it('[web-082] the sidebar, the Menu drawer and the Project combobox are gone', async () => {
     media.phone = true;
     render();
@@ -279,22 +284,15 @@ describe('project menu', () => {
 });
 
 describe('project management', () => {
-  it('[web-083] a project is created with its name and icon sealed', async () => {
+  it('[web-083] a project is created from the dropdown and appears in it', async () => {
     const { user } = render();
     const menu = await openMenu(user);
     await user.click(await within(menu).findByRole('menuitem', { name: 'New project…' }));
     const dialog = await screen.findByRole('dialog', { name: 'New project' });
     await user.type(within(dialog).getByLabelText('Name'), 'Charlie');
-    await user.type(within(dialog).getByLabelText('Icon'), '🌱');
     await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(writesTo(createClientProjectRoute.path)).toHaveLength(1));
-    const sent = writesTo(createClientProjectRoute.path)[0]?.body ?? {};
-    const id = String(sent.id);
-    const keys = await OWNER_KEYS;
-    expect(String(sent.name)).not.toContain('Charlie');
-    expect(await open(keys, bindings.projectName(id), String(sent.name))).toBe('Charlie');
-    expect(await open(keys, bindings.projectIcon(id), String(sent.icon))).toBe('🌱');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(
       await within(await openMenu(user)).findByRole('menuitem', { name: named('Charlie') }),
@@ -309,162 +307,6 @@ describe('project management', () => {
     expect(within(dialog).getByRole('button', { name: 'Create project' })).toBeDisabled();
     await user.type(within(dialog).getByLabelText('Name'), '   ');
     expect(within(dialog).getByRole('button', { name: 'Create project' })).toBeDisabled();
-  });
-
-  it('[web-083] a project is renamed with the new name sealed', async () => {
-    const { user } = render();
-    await actionsOf(user, 'Bravo', 'Rename');
-    const dialog = await screen.findByRole('dialog', { name: 'Rename project' });
-    const field = within(dialog).getByLabelText('Name');
-    expect(field).toHaveValue('Bravo');
-    await user.clear(field);
-    await user.type(field, 'Delta');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(writesTo(updateClientProjectRoute.path)).toHaveLength(1));
-    const sent = writesTo(updateClientProjectRoute.path)[0]?.body ?? {};
-    expect(sent.id).toBe(PROJECT_BRAVO);
-    expect(
-      await open(await OWNER_KEYS, bindings.projectName(PROJECT_BRAVO), String(sent.name)),
-    ).toBe('Delta');
-    expect(
-      await within(await openMenu(user)).findByRole('menuitem', { name: named('Delta') }),
-    ).toBeInTheDocument();
-  });
-
-  it('[web-083] a project gets a new icon sealed and an empty icon removes it', async () => {
-    const { user } = render();
-    await actionsOf(user, 'Bravo', 'Change icon');
-    let dialog = await screen.findByRole('dialog', { name: 'Change icon' });
-    await user.type(within(dialog).getByLabelText('Icon'), '🔥');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(writesTo(updateClientProjectRoute.path)).toHaveLength(1));
-    const sent = writesTo(updateClientProjectRoute.path)[0]?.body ?? {};
-    expect(
-      await open(await OWNER_KEYS, bindings.projectIcon(PROJECT_BRAVO), String(sent.icon)),
-    ).toBe('🔥');
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await actionsOf(user, 'Bravo', 'Change icon');
-    dialog = await screen.findByRole('dialog', { name: 'Change icon' });
-    const field = within(dialog).getByLabelText('Icon');
-    expect(field).toHaveValue('🔥');
-    await user.clear(field);
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(writesTo(updateClientProjectRoute.path)).toHaveLength(2));
-    expect(writesTo(updateClientProjectRoute.path)[1]?.body).toEqual({
-      id: PROJECT_BRAVO,
-      icon: null,
-    });
-  });
-
-  it('[web-083] an archived project leaves the list for the Archived group and can be restored', async () => {
-    const { user } = render();
-    await actionsOf(user, 'Bravo', 'Archive');
-    await waitFor(() => expect(writesTo(archiveClientProjectRoute.path)).toHaveLength(1));
-    let menu = await openMenu(user);
-    await waitFor(() =>
-      expect(
-        within(menu).queryByRole('menuitem', { name: named('Bravo') }),
-      ).not.toBeInTheDocument(),
-    );
-    expect(within(menu).getByText('Archived')).toBeInTheDocument();
-
-    await user.click(await within(menu).findByRole('menuitem', { name: 'Unarchive Bravo' }));
-    await waitFor(() => expect(writesTo(unarchiveClientProjectRoute.path)).toHaveLength(1));
-    menu = await openMenu(user);
-    expect(await within(menu).findByRole('menuitem', { name: named('Bravo') })).toBeInTheDocument();
-    expect(within(menu).queryByText('Archived')).not.toBeInTheDocument();
-  });
-
-  it('[web-083] the default project can be renamed but not archived or deleted', async () => {
-    const { user } = render();
-    const menu = await openMenu(user);
-    await user.click(
-      await within(menu).findByRole('menuitem', { name: 'Project actions for Default' }),
-    );
-    expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Change icon' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Archive' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Delete' })).not.toBeInTheDocument();
-  });
-
-  it('[web-083] an empty project is deleted without asking about tasks', async () => {
-    world.tasks = world.tasks.filter((task) => task.projectId !== PROJECT_BRAVO);
-    const { user } = render();
-    await actionsOf(user, 'Bravo', 'Delete');
-    const dialog = await screen.findByRole('dialog', { name: 'Delete project' });
-    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Delete project' }));
-    await waitFor(() => expect(writesTo(deleteClientProjectRoute.path)).toHaveLength(1));
-    expect(writesTo(deleteClientProjectRoute.path)[0]?.body).toEqual({ id: PROJECT_BRAVO });
-    await waitFor(async () =>
-      expect(
-        within(await openMenu(user)).queryByRole('menuitem', { name: named('Bravo') }),
-      ).not.toBeInTheDocument(),
-    );
-  });
-
-  it('[web-083] deleting a project with tasks asks and moves them to the default project', async () => {
-    const { user } = render();
-    await actionsOf(user, 'Bravo', 'Delete');
-    const dialog = await screen.findByRole('dialog', { name: 'Delete project' });
-    expect(within(dialog).getByRole('radio', { name: /move.*default/i })).toBeChecked();
-    expect(within(dialog).getByRole('radio', { name: /delete.*tasks/i })).not.toBeChecked();
-    expect(writesTo(deleteClientProjectRoute.path)).toHaveLength(0);
-    await user.click(within(dialog).getByRole('button', { name: 'Delete project' }));
-    await waitFor(() => expect(writesTo(deleteClientProjectRoute.path)).toHaveLength(1));
-    expect(writesTo(deleteClientProjectRoute.path)[0]?.body).toEqual({
-      id: PROJECT_BRAVO,
-      then: 'move-to-default',
-    });
-    await waitFor(() =>
-      expect(world.tasks.find((task) => task.id === TASK_BRAVO)?.projectId).toBe(PROJECT_HOME_ID),
-    );
-  });
-
-  it('[web-083] Cancel closes the delete dialog without deleting', async () => {
-    const { user } = render();
-    await actionsOf(user, 'Bravo', 'Delete');
-    const dialog = await screen.findByRole('dialog', { name: 'Delete project' });
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(writesTo(deleteClientProjectRoute.path)).toHaveLength(0);
-  });
-
-  it('[web-083] deleting a project with tasks can delete the tasks too', async () => {
-    const { user } = render();
-    await actionsOf(user, 'Alpha', 'Delete');
-    const dialog = await screen.findByRole('dialog', { name: 'Delete project' });
-    await user.click(within(dialog).getByRole('radio', { name: /delete.*tasks/i }));
-    await user.click(within(dialog).getByRole('button', { name: 'Delete project' }));
-    await waitFor(() => expect(writesTo(deleteClientProjectRoute.path)).toHaveLength(1));
-    expect(writesTo(deleteClientProjectRoute.path)[0]?.body).toEqual({
-      id: PROJECT_ALPHA,
-      then: 'delete',
-    });
-    await waitFor(() => expect(world.tasks.map((task) => task.id)).not.toContain(TASK_ALPHA));
-  });
-
-  it('[web-083] a project with only directories asks what happens to them', async () => {
-    world.tasks = [];
-    world.directories = [{ id: DIRECTORY_REPO, path: '/work/repo', projectId: PROJECT_BRAVO }];
-    const { user } = render();
-    await actionsOf(user, 'Bravo', 'Delete');
-    const dialog = await screen.findByRole('dialog', { name: 'Delete project' });
-    expect(within(dialog).getByRole('radio', { name: /move.*default/i })).toBeInTheDocument();
-  });
-
-  it('[web-083] a refused change shows the server message and keeps the dialog open', async () => {
-    const { user } = render();
-    await actionsOf(user, 'Bravo', 'Rename');
-    const dialog = await screen.findByRole('dialog', { name: 'Rename project' });
-    world.rows = world.rows.filter((row) => row.id !== PROJECT_BRAVO);
-    await user.type(within(dialog).getByLabelText('Name'), '2');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('No such project.')).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Rename project' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 });
 
@@ -487,20 +329,6 @@ describe('default project', () => {
     await choose(user, 'Default');
     await waitFor(() => expect(screen.queryByText('Alpha chore')).not.toBeInTheDocument());
     expect(screen.getByText('Home chore')).toBeInTheDocument();
-  });
-
-  it('[web-106] renaming the unnamed project replaces Default', async () => {
-    const { user } = render();
-    await actionsOf(user, 'Default', 'Rename');
-    const dialog = await screen.findByRole('dialog', { name: 'Rename project' });
-    expect(within(dialog).getByLabelText('Name')).toHaveValue('');
-    await user.type(within(dialog).getByLabelText('Name'), 'Inbox');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    const menu = await openMenu(user);
-    expect(await within(menu).findByRole('menuitem', { name: named('Inbox') })).toBeInTheDocument();
-    expect(
-      within(menu).queryByRole('menuitem', { name: named('Default') }),
-    ).not.toBeInTheDocument();
   });
 });
 

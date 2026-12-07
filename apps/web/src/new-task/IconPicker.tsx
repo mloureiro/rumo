@@ -1,13 +1,31 @@
-import { Button, Group, Popover, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
+import {
+  Button,
+  Group,
+  Popover,
+  SimpleGrid,
+  Stack,
+  Text,
+  Tooltip,
+  UnstyledButton,
+} from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { ICONS, iconLabel } from '../components/icon-label.js';
 import { Smiley } from '../components/icons.js';
 
+function triggerLabel(value: string, name: string | undefined): string {
+  if (name !== undefined) {
+    return value === '' ? `Add an icon to ${name}` : `Change icon for ${name}`;
+  }
+  return value === '' ? 'Add a task icon' : `Task icon: ${iconLabel(value)}. Change icon`;
+}
+
 export function IconPicker(props: {
   readonly value: string;
   readonly onChange: (icon: string) => void;
   readonly recent?: readonly string[];
+  readonly name?: string;
+  readonly empty?: ReactNode;
 }): ReactNode {
   const [opened, setOpened] = useState(false);
   const choose = (icon: string): void => {
@@ -15,27 +33,35 @@ export function IconPicker(props: {
     setOpened(false);
   };
   return (
-    <Popover opened={opened} onChange={setOpened} withinPortal={false} position="bottom-start">
+    <Popover
+      opened={opened}
+      onChange={setOpened}
+      withinPortal={false}
+      position="bottom-start"
+      trapFocus
+      returnFocus
+    >
       <Popover.Target>
-        <button
-          type="button"
-          className="rumo-new-task-icon"
-          aria-label={
-            props.value === ''
-              ? 'Add a task icon'
-              : `Task icon: ${iconLabel(props.value)}. Change icon`
-          }
-          aria-haspopup="dialog"
-          aria-expanded={opened}
-          data-empty={props.value === '' ? '' : undefined}
-          onClick={() => setOpened((current) => !current)}
-        >
-          {props.value === '' ? (
-            <Smiley size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-          ) : (
-            props.value
-          )}
-        </button>
+        <Tooltip label="Change icon" disabled={props.name === undefined || opened}>
+          <button
+            type="button"
+            className="rumo-new-task-icon"
+            aria-label={triggerLabel(props.value, props.name)}
+            aria-haspopup="dialog"
+            aria-expanded={opened}
+            data-empty={props.value === '' ? '' : undefined}
+            onClick={() => setOpened((current) => !current)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setOpened(false);
+            }}
+          >
+            {props.value === ''
+              ? (props.empty ?? (
+                  <Smiley size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
+                ))
+              : props.value}
+          </button>
+        </Tooltip>
       </Popover.Target>
       <Popover.Dropdown>
         {props.recent === undefined || props.recent.length === 0 ? null : (

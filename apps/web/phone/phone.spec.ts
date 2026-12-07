@@ -145,11 +145,9 @@ test.describe('filled and danger buttons', () => {
       page,
     }) => {
       await page.emulateMedia({ colorScheme });
-      await start(page, await seededWorld());
-      await page.getByRole('button', { name: /^Project: / }).click();
-      await page.getByRole('menuitem', { name: 'Project actions for Alpha' }).click();
-      await page.getByRole('menuitem', { name: 'Delete' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Delete project' });
+      await start(page, await seededWorld(), '/settings/projects');
+      await page.getByRole('button', { name: 'Delete Alpha' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Delete Alpha?' });
       const found = await painted(
         dialog.getByRole('button', { name: 'Delete project' }),
         '--rumo-danger',

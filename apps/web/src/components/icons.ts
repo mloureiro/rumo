@@ -73,6 +73,7 @@ export { SlidersHorizontal } from '@phosphor-icons/react/dist/csr/SlidersHorizon
 export { Smiley } from '@phosphor-icons/react/dist/csr/Smiley';
 export { Sparkle } from '@phosphor-icons/react/dist/csr/Sparkle';
 export { SquaresFour } from '@phosphor-icons/react/dist/csr/SquaresFour';
+export { Star } from '@phosphor-icons/react/dist/csr/Star';
 export { Stop } from '@phosphor-icons/react/dist/csr/Stop';
 export { StopCircle } from '@phosphor-icons/react/dist/csr/StopCircle';
 export { Tag } from '@phosphor-icons/react/dist/csr/Tag';
