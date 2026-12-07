@@ -256,11 +256,18 @@ describe('Start', () => {
       Array.from(footer?.querySelectorAll('button') ?? []).map((button) => button.textContent),
     ).toEqual(['Cancel', 'Start']);
     expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveAttribute('type', 'button');
+    await user.type(dialog.getByRole('textbox', { name: 'Prompt' }), ' tweaked');
     await user.click(dialog.getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(world.moves).toHaveLength(0);
-    expect(await rowOf('Proposed work')).toBeVisible();
+    const row = await rowOf('Proposed work');
+    expect(row).toBeVisible();
+    await user.click(within(row).getByRole('button', { name: 'Start' }));
+    const reopened = within(await screen.findByRole('dialog'));
+    expect(reopened.getByRole('textbox', { name: 'Prompt' })).toHaveValue(
+      'Prompt of Proposed work tweaked',
+    );
   });
 
   it('[web-030] closing the prompt leaves the proposal in Backlog, already seen', async () => {
