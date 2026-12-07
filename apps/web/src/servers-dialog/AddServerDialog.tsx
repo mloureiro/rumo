@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { Plugs, Plus, WarningCircle } from '../components/icons.js';
+import { usePhone } from '../components/layout-tier.js';
 import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, useServers } from '../servers/index.js';
 import './servers-dialog.css';
 import { testAddress } from './test-address.js';
@@ -46,6 +47,7 @@ export function AddServerDialog(props: {
   const addressField = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const backdropPress = useRef(false);
+  const phone = usePhone();
 
   useEffect(() => {
     if (!opened) return;
@@ -142,6 +144,8 @@ export function AddServerDialog(props: {
       opened={opened}
       onClose={close}
       title="Add server"
+      fullScreen={phone}
+      className="rumo-servers-form"
       closeOnClickOutside={false}
       overlayProps={{ onMouseDown: pressedBackdrop, onClick: releasedBackdrop }}
       trapFocus

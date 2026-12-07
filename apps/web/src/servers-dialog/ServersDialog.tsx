@@ -2,6 +2,7 @@ import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { ArrowsClockwise, Plus, X } from '../components/icons.js';
+import { usePhone } from '../components/layout-tier.js';
 import { useServers } from '../servers/index.js';
 import { AddServerDialog } from './AddServerDialog.js';
 import { ServerRow, type RowNotice } from './ServerRow.js';
@@ -62,10 +63,19 @@ export function ServersDialog(props: {
   const { servers, select } = useServers();
   const [adding, setAdding] = useState(false);
   const [notices, setNotices] = useState<readonly RowNotice[]>([]);
+  const phone = usePhone();
 
   return (
     <>
-      <Modal opened={props.opened} onClose={props.onClose} title="Servers" closeOnEscape={!adding}>
+      <Modal
+        opened={props.opened}
+        onClose={props.onClose}
+        title="Servers"
+        size="lg"
+        fullScreen={phone}
+        className="rumo-servers-dialog"
+        closeOnEscape={!adding}
+      >
         <Stack gap="sm">
           {notices.length === 0 ? null : (
             <Stack

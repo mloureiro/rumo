@@ -1,4 +1,4 @@
-import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Text, TextInput } from '@mantine/core';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { ArrowSquareOut, Check, PencilSimple, Plugs, Trash } from '../components/icons.js';
@@ -32,7 +32,7 @@ export function ServerRow(props: {
     useServers();
   const view = connectionOf(server.id);
   const connecting = view.state === 'checking';
-  const row = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLLIElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const renameField = useRef<HTMLInputElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
@@ -129,15 +129,13 @@ export function ServerRow(props: {
     }
   };
 
+  const state = renaming !== null ? 'renaming' : armed ? 'asking' : 'rest';
+
   return (
-    <Group
-      component="li"
+    <li
       ref={row}
-      wrap="wrap"
-      justify="space-between"
-      align="flex-start"
-      gap="xs"
-      style={{ listStyle: 'none' }}
+      className="rumo-servers-row"
+      data-state={state}
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null;
         if (
@@ -149,13 +147,13 @@ export function ServerRow(props: {
           setArmed(false);
       }}
     >
-      <Stack gap={2} style={{ minWidth: 0, flex: '1 1 12rem' }}>
+      <div className="rumo-servers-entry">
         {renaming === null ? (
           <Text fw={600} size="sm" truncate>
             {server.name}
           </Text>
         ) : (
-          <Group gap="xs" wrap="nowrap" align="flex-start" onKeyDown={onRenameKey}>
+          <div onKeyDown={onRenameKey}>
             <TextInput
               ref={renameField}
               aria-label={`New name for ${server.name}`}
@@ -172,7 +170,7 @@ export function ServerRow(props: {
               autoFocus
               {...STOP_ESCAPE}
             />
-          </Group>
+          </div>
         )}
         <Text size="xs" c="dimmed" truncate title={server.url}>
           {server.url}
@@ -187,10 +185,10 @@ export function ServerRow(props: {
             {result}
           </Text>
         )}
-      </Stack>
-      <Group gap="xs" wrap="wrap">
+      </div>
+      <div className="rumo-servers-actions">
         {renaming !== null ? (
-          <>
+          <div className="rumo-servers-group">
             <Button
               size="compact-sm"
               variant="subtle"
@@ -209,9 +207,9 @@ export function ServerRow(props: {
             >
               Save
             </Button>
-          </>
+          </div>
         ) : armed ? (
-          <>
+          <div className="rumo-servers-group">
             <Button
               ref={cancelRemoveButton}
               size="compact-sm"
@@ -233,7 +231,7 @@ export function ServerRow(props: {
             >
               Remove
             </Button>
-          </>
+          </div>
         ) : (
           <>
             <Button
@@ -247,38 +245,45 @@ export function ServerRow(props: {
             >
               Remove
             </Button>
-            <Button
-              ref={renameButton}
-              size="compact-sm"
-              variant="default"
-              aria-label={`Rename ${server.name}`}
-              onClick={startRename}
-            >
-              <PencilSimple size={ICON} weight="bold" aria-hidden="true" />
-            </Button>
-            <Button
-              size="compact-sm"
-              variant="default"
-              disabled={testing}
-              leftSection={<Plugs size={ICON} weight="bold" aria-hidden="true" />}
-              aria-label={`Test ${server.name}`}
-              onClick={() => void test()}
-            >
-              {testing ? 'Testing…' : 'Test'}
-            </Button>
-            <Button
-              size="compact-sm"
-              variant="default"
-              disabled={connecting}
-              leftSection={<ArrowSquareOut size={ICON} weight="bold" aria-hidden="true" />}
-              aria-label={`Open ${server.name}`}
-              onClick={onOpen}
-            >
-              {connecting ? 'Connecting…' : 'Open'}
-            </Button>
+            <div className="rumo-servers-group">
+              <Button
+                ref={renameButton}
+                className="rumo-servers-rename"
+                size="compact-sm"
+                variant="default"
+                aria-label={`Rename ${server.name}`}
+                onClick={startRename}
+              >
+                <PencilSimple size={ICON} weight="bold" aria-hidden="true" />
+              </Button>
+              <Button
+                size="compact-sm"
+                variant="default"
+                disabled={testing}
+                leftSection={<Plugs size={ICON} weight="bold" aria-hidden="true" />}
+                aria-label={`Test ${server.name}`}
+                onClick={() => void test()}
+              >
+                <span className="rumo-servers-reserve" data-reserve="Testing…">
+                  <span>{testing ? 'Testing…' : 'Test'}</span>
+                </span>
+              </Button>
+              <Button
+                size="compact-sm"
+                variant="default"
+                disabled={connecting}
+                leftSection={<ArrowSquareOut size={ICON} weight="bold" aria-hidden="true" />}
+                aria-label={`Open ${server.name}`}
+                onClick={onOpen}
+              >
+                <span className="rumo-servers-reserve" data-reserve="Connecting…">
+                  <span>{connecting ? 'Connecting…' : 'Open'}</span>
+                </span>
+              </Button>
+            </div>
           </>
         )}
-      </Group>
-    </Group>
+      </div>
+    </li>
   );
 }

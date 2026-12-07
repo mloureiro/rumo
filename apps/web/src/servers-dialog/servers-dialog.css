@@ -11,3 +11,81 @@
   flex: none;
   margin-top: calc(var(--rumo-space-1) / 2);
 }
+
+.rumo-servers-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rumo-space-2);
+  list-style: none;
+}
+
+.rumo-servers-entry {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  gap: var(--rumo-space-1);
+  min-width: 0;
+}
+
+.rumo-servers-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--rumo-space-2);
+  margin-inline-start: auto;
+}
+
+.rumo-servers-group {
+  display: flex;
+  align-items: center;
+  gap: var(--rumo-space-2);
+}
+
+@media (min-width: 48em) {
+  .rumo-servers-reserve {
+    display: inline-grid;
+  }
+
+  .rumo-servers-reserve > span,
+  .rumo-servers-reserve::after {
+    grid-area: 1 / 1;
+  }
+
+  .rumo-servers-reserve::after {
+    content: attr(data-reserve);
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 47.99em) {
+  .rumo-servers-actions {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .rumo-servers-group {
+    flex-wrap: nowrap;
+    margin-inline-start: auto;
+  }
+}
+
+@media (max-width: 74.99em) {
+  .rumo-servers-dialog .mantine-Button-root,
+  .rumo-servers-dialog .mantine-Input-input,
+  .rumo-servers-dialog .mantine-Modal-close,
+  .rumo-servers-form .mantine-Button-root,
+  .rumo-servers-form .mantine-Input-input,
+  .rumo-servers-form .mantine-Modal-close {
+    min-height: var(--rumo-touch-target);
+  }
+
+  .rumo-servers-dialog .mantine-Modal-close,
+  .rumo-servers-form .mantine-Modal-close,
+  .rumo-servers-rename {
+    min-width: var(--rumo-touch-target);
+  }
+}
