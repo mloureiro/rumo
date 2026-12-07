@@ -15,6 +15,7 @@ import {
 import { frozenClock, isoAt, minutes } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
+import { media } from './setup.js';
 import { DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
 
 const LAPTOP_CODE = '77777777-7777-4777-8777-777777777777';
@@ -352,6 +353,21 @@ describe('Automation feeds', () => {
     expect(row.getByRole('button', { name: 'Run now' })).toHaveFocus();
     await user.click(row.getByRole('button', { name: 'Run now' }));
     expect(world.feedRequests).toHaveLength(1);
+  });
+
+  it('[web-134] on a phone a feed row keeps its actions in a menu and leaves out the integration line', async () => {
+    media.phone = true;
+    const { user } = render('/automation');
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+
+    expect(row.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+    expect(row.queryByText('tools:github › open-issues')).not.toBeInTheDocument();
+
+    await user.click(row.getByRole('button', { name: 'Actions of github-issues' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Pause' }));
+
+    await waitFor(() => expect(world.feedRequests).toHaveLength(1));
+    await waitFor(() => expect(row.getByRole('status')).toHaveTextContent('Request sent'));
   });
 
   it('[web-116] a feed request that does not reach the server says so on its row and raises no toast', async () => {
