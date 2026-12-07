@@ -101,7 +101,7 @@ describe('drafts in the task editors', () => {
     await user.click(screen.getByRole('button', { name: 'Start' }));
     dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByRole('textbox', { name: 'Prompt' })).toHaveValue('Proposed prompt tweaked');
-    await user.click(dialog.getByRole('button', { name: 'Move to Todo' }));
+    await user.click(dialog.getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(draftKeys()).toEqual([]));
   });
 });

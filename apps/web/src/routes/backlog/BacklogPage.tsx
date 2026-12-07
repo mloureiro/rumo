@@ -31,7 +31,7 @@ import { isUnseen, useMarkSeen } from './proposal-seen.js';
 interface FocusAfter {
   readonly uid: string;
   readonly section: 'proposal' | 'parked';
-  readonly action: 'discard' | 'review' | 'move';
+  readonly action: 'discard' | 'start' | 'move';
   readonly index: number;
   readonly outcome?: 'ok' | 'failed';
 }
@@ -185,7 +185,7 @@ function BacklogView(props: {
     [setNotice],
   );
 
-  const review = (card: BoardCard): void => {
+  const openStart = (card: BoardCard): void => {
     void run(card, async () => {
       const source = sourceOf(card);
       if (source === undefined) return SERVER_UNAVAILABLE;
@@ -215,7 +215,7 @@ function BacklogView(props: {
     if (pending === null) return;
     const { card, source, prompt } = pending;
     setPending(null);
-    leaving(card, 'proposal', 'review');
+    leaving(card, 'proposal', 'start');
     const back = placeOf(proposals, card);
     void run(card, async () => {
       try {
@@ -225,7 +225,7 @@ function BacklogView(props: {
           status: 'todo',
           startInput,
         });
-        if (failure === null) announce(card, 'moved', 'proposal', 'review', source, back);
+        if (failure === null) announce(card, 'moved', 'proposal', 'start', source, back);
         return failure;
       } catch (error) {
         return messageOf(error);
@@ -382,7 +382,7 @@ function BacklogView(props: {
         ? target.action
         : landed.section === 'parked'
           ? 'move'
-          : 'review';
+          : 'start';
     const rows = document.querySelectorAll<HTMLElement>(`li[data-kind='${landed.section}']`);
     rows[landed.at]?.querySelector<HTMLElement>(`[data-action='${action}']`)?.focus();
   }, [notice, proposals, parked]);
@@ -468,7 +468,7 @@ function BacklogView(props: {
                         where={whereOf(card)}
                         busy={working.has(cardUid(card))}
                         error={errors[cardUid(card)] ?? null}
-                        onReview={() => review(card)}
+                        onStart={() => openStart(card)}
                         onDiscard={() => discard(card)}
                       />
                     )),

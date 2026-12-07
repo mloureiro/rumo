@@ -25,7 +25,6 @@ import {
 } from '../src/steps/board.js';
 
 const START_PROPOSAL = 'Start';
-const REVIEW_PROPOSAL = 'Review…';
 const DISCARD_PROPOSAL = 'Discard';
 const UNDO_DISCARD = 'Undo';
 
@@ -65,10 +64,10 @@ async function startFromTaskPage(page: Page, account: Account, proposal: Proposa
   await page.getByRole('button', { name: START_PROPOSAL, exact: true }).click();
 }
 
-async function reviewFromBacklog(page: Page, account: Account, proposal: Proposal): Promise<void> {
+async function startFromBacklog(page: Page, account: Account, proposal: Proposal): Promise<void> {
   await openBacklog(page, account);
   await expect(proposalRow(page, proposal.title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-  await proposalRow(page, proposal.title).getByRole('button', { name: REVIEW_PROPOSAL }).click();
+  await proposalRow(page, proposal.title).getByRole('button', { name: START_PROPOSAL }).click();
 }
 
 test.describe('proposals', () => {
@@ -134,7 +133,7 @@ test.describe('proposals', () => {
     );
   });
 
-  test("[web-030] Review… on the Backlog page shows the editable prompt and the run receives the edit as the user's", async ({
+  test("[web-030] Start on the Backlog page shows the editable prompt and the run receives the edit as the user's", async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 2);
@@ -142,7 +141,7 @@ test.describe('proposals', () => {
     const proposal = await proposeFromRun(account, worker as Worker);
     const agentEnvelope = (await account.user.ok('client.tasks.get', { id: proposal.id })).task
       .input;
-    await reviewFromBacklog(page, account, proposal);
+    await startFromBacklog(page, account, proposal);
 
     const dialog = page.getByRole('dialog');
     const prompt = dialog.getByRole('textbox', { name: BOARD_NAMES.prompt });
@@ -213,7 +212,7 @@ test.describe('proposals', () => {
 
     await notice.getByRole('button', { name: UNDO_DISCARD }).click();
     await expect(
-      proposalRow(page, proposal.title).getByRole('button', { name: REVIEW_PROPOSAL }),
+      proposalRow(page, proposal.title).getByRole('button', { name: START_PROPOSAL }),
     ).toBeVisible({ timeout: UI_TIMEOUT_MS });
     await expect(page.getByText('discarded. It is in Closed.')).toHaveCount(0);
     await expect
@@ -224,7 +223,7 @@ test.describe('proposals', () => {
       .toBe(false);
   });
 
-  test('[web-110] Review… marks a proposal seen and the Backlog count drops on a second page of the account', async ({
+  test('[web-110] Start marks a proposal seen and the Backlog count drops on a second page of the account', async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 2);
@@ -238,7 +237,7 @@ test.describe('proposals', () => {
     await openBacklog(other, account);
     await expect.poll(() => backlogCount(other), { timeout: UI_TIMEOUT_MS }).toBe(unseen);
 
-    await proposalRow(page, proposal.title).getByRole('button', { name: REVIEW_PROPOSAL }).click();
+    await proposalRow(page, proposal.title).getByRole('button', { name: START_PROPOSAL }).click();
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: UI_TIMEOUT_MS });
 
     await expect.poll(() => backlogCount(page), { timeout: UI_TIMEOUT_MS }).toBe(unseen - 1);
