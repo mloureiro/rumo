@@ -50,12 +50,7 @@ export function TaskMenu(props: { readonly items: TaskMenuItems }): ReactNode {
       </Menu.Target>
       <Menu.Dropdown>
         {entries.map((entry) => (
-          <Menu.Item
-            key={entry.label}
-            className="rumo-task-menu-item"
-            leftSection={entry.icon}
-            onClick={entry.run}
-          >
+          <Menu.Item key={entry.label} leftSection={entry.icon} onClick={entry.run}>
             {entry.label}
           </Menu.Item>
         ))}

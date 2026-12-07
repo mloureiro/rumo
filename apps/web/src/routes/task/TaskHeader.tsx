@@ -78,12 +78,12 @@ export function TaskHeader(props: {
   readonly onEditPrompt: (() => void) | null;
   readonly onFork: (() => void) | null;
 }): ReactNode {
-  const { view, projectName, actions, marks, now, compact, onTranscript } = props;
+  const { view, projectName, actions, marks, now, compact, onTranscript, onEditPrompt, onFork } =
+    props;
   const { task } = view;
   const [renaming, setRenaming] = useState(false);
   const created = parseTime(task.createdAt);
   const ago = created === null ? null : agoText(created, now);
-  const { onEditPrompt, onFork } = props;
   const byline = compact
     ? [projectName, ago].filter((part): part is string => part !== null).join(', ')
     : `Created by ${CREATOR_LABELS[task.createdBy]}${ago === null ? '' : `, ${ago}`}`;

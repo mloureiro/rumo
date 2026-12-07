@@ -142,10 +142,6 @@
   height: var(--rumo-touch-target);
 }
 
-.rumo-task-menu-item {
-  min-height: var(--rumo-touch-target);
-}
-
 .rumo-task-meta {
   display: flex;
   flex-wrap: wrap;
