@@ -1,8 +1,9 @@
 import { Button } from '@mantine/core';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Archive, CloudSlash, HardDrives, Plus } from '../../components/icons.js';
 import { useSaveMarks } from '../../components/save-marks.js';
+import { useKeys } from '../../keys/index.js';
 import { usePage } from '../../pages/index.js';
 import {
   DEFAULT_PROJECT_LABEL,
@@ -23,9 +24,12 @@ export const PROJECTS_LEAD =
   'Archived projects leave the project pill and the New task form; their tasks stay where they are.';
 export const PROJECTS_FAILED = 'The projects could not be loaded.';
 export const PROJECTS_NOT_OFFERED = `${notOffered('projects')} Update the server to manage them here.`;
+export const unlockToManage = (server: string): string =>
+  `Unlock ${server} to manage its projects.`;
 export const CHECK_FAILED = 'The project could not be checked. Try again.';
 
 const ICON = 'var(--rumo-icon-md)';
+const NEW_PROJECT = 'new-project';
 
 const attempt = (run: () => Promise<void>) => async (): Promise<boolean> => {
   try {
@@ -40,8 +44,9 @@ function ProjectsBody(props: {
   readonly server: ServerEntry;
   readonly headingId: string;
   readonly data: ProjectsData;
+  readonly focusNew: () => void;
 }): ReactNode {
-  const { server, headingId, data } = props;
+  const { server, headingId, data, focusNew } = props;
   const { projects, actions } = data;
   const { tasks } = useTaskList();
   const marks = useSaveMarks();
@@ -49,7 +54,24 @@ function ProjectsBody(props: {
   const [deleting, setDeleting] = useState<DeleteRequest | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
   const [checkFailed, setCheckFailed] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  const scope = useRef<HTMLDivElement>(null);
+  const inFlight = useRef(new Set<string>());
   const counts = useMemo(() => countByProject(tasks.data), [tasks.data]);
+
+  useEffect(() => {
+    if (focus === null) return;
+    if (focus === NEW_PROJECT) {
+      focusNew();
+      setFocus(null);
+      return;
+    }
+    const holder = scope.current?.querySelector<HTMLElement>(`[data-focus="${focus}"]`);
+    const target = holder?.matches('button') ? holder : holder?.querySelector('button');
+    if (target === null || target === undefined) return;
+    target.focus();
+    setFocus(null);
+  });
 
   if (projects === undefined) {
     return data.failed ? (
@@ -84,14 +106,40 @@ function ProjectsBody(props: {
       outcome.saved = await attempt(() => actions.rename(project.id, name))();
       return outcome.saved;
     });
-    if (outcome.saved) setRenaming(null);
+    if (outcome.saved) {
+      setRenaming(null);
+      setFocus(`rename:${project.id}`);
+    }
   };
 
-  const apply = (key: string, run: () => Promise<void>): void =>
-    void marks.apply(key, attempt(run));
+  const cancelRename = (project: ProjectEntry): void => {
+    marks.clear(`name:${project.id}`);
+    setRenaming(null);
+    setFocus(`rename:${project.id}`);
+  };
+
+  const apply = (key: string, run: () => Promise<void>, onSaved?: () => void): void => {
+    if (inFlight.current.has(key)) return;
+    inFlight.current.add(key);
+    void marks
+      .apply(key, async () => {
+        const saved = await attempt(run)();
+        if (saved) onSaved?.();
+        return saved;
+      })
+      .finally(() => inFlight.current.delete(key));
+  };
+
+  const focusAfterDelete = (project: ProjectEntry): string => {
+    const list = project.archived ? archived : live;
+    const at = list.findIndex((candidate) => candidate.id === project.id);
+    const neighbour = list[at + 1] ?? list[at - 1];
+    if (neighbour === undefined) return NEW_PROJECT;
+    return `${project.archived ? 'delete' : 'glyph'}:${neighbour.id}`;
+  };
 
   return (
-    <>
+    <div ref={scope} className="rumo-projects-body">
       {live.length === 0 ? null : (
         <ul
           className="rumo-settings-rows rumo-project-list"
@@ -104,7 +152,7 @@ function ProjectsBody(props: {
                 project={project}
                 marks={marks}
                 onSave={(name) => void rename(project, name)}
-                onCancel={() => setRenaming(null)}
+                onCancel={() => cancelRename(project)}
               />
             ) : (
               <ProjectRow
@@ -114,11 +162,18 @@ function ProjectsBody(props: {
                 marks={marks}
                 checking={checking === project.id}
                 checkFailed={failureOf(project)}
+                archiving={marks.saving === `archive:${project.id}`}
                 onIcon={(icon) =>
                   apply(`icon:${project.id}`, () => actions.setIcon(project.id, icon))
                 }
                 onRename={() => setRenaming(project.id)}
-                onArchive={() => apply(`archive:${project.id}`, () => actions.archive(project.id))}
+                onArchive={() =>
+                  apply(
+                    `archive:${project.id}`,
+                    () => actions.archive(project.id),
+                    () => setFocus(`unarchive:${project.id}`),
+                  )
+                }
                 onDelete={() => void askDelete(project)}
               />
             ),
@@ -143,8 +198,13 @@ function ProjectsBody(props: {
                 marks={marks}
                 checking={checking === project.id}
                 checkFailed={failureOf(project)}
+                unarchiving={marks.saving === `archive:${project.id}`}
                 onUnarchive={() =>
-                  apply(`archive:${project.id}`, () => actions.unarchive(project.id))
+                  apply(
+                    `archive:${project.id}`,
+                    () => actions.unarchive(project.id),
+                    () => setFocus(`archive:${project.id}`),
+                  )
                 }
                 onDelete={() => void askDelete(project)}
               />
@@ -155,12 +215,15 @@ function ProjectsBody(props: {
       <ProjectDeleteDialog
         request={deleting}
         defaultLabel={defaultLabel}
-        remove={(then) =>
-          deleting === null ? Promise.resolve() : actions.remove(deleting.project.id, then)
-        }
+        remove={async (then) => {
+          if (deleting === null) return;
+          const { project } = deleting;
+          await actions.remove(project.id, then);
+          setFocus(focusAfterDelete(project));
+        }}
         onClose={() => setDeleting(null)}
       />
-    </>
+    </div>
   );
 }
 
@@ -170,13 +233,28 @@ function ServerProjects(props: {
 }): ReactNode {
   const { server, named } = props;
   const page = usePage();
+  const { state } = useKeys();
   const data = useProjects();
   const [creating, setCreating] = useState(false);
-  if (page === null) return null;
+  const newButton = useRef<HTMLButtonElement>(null);
   const headingId = `rumo-projects-${server.id}`;
+  if (page === null) {
+    return (
+      <section className="rumo-projects-server" aria-labelledby={headingId}>
+        <div className="rumo-settings-section-head">
+          <HardDrives size={ICON} weight="bold" aria-hidden="true" />
+          <h2 id={headingId}>{server.name}</h2>
+        </div>
+        {state.status === 'locked' ? (
+          <p className="rumo-settings-note">{unlockToManage(server.name)}</p>
+        ) : null}
+      </section>
+    );
+  }
   const add =
     data === null ? null : (
       <Button
+        ref={newButton}
         variant="default"
         color="var(--rumo-accent-text)"
         leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
@@ -206,7 +284,12 @@ function ServerProjects(props: {
         <Unavailable icon={CloudSlash}>{PROJECTS_NOT_OFFERED}</Unavailable>
       ) : (
         <>
-          <ProjectsBody server={server} headingId={headingId} data={data} />
+          <ProjectsBody
+            server={server}
+            headingId={headingId}
+            data={data}
+            focusNew={() => newButton.current?.focus()}
+          />
           <NewProjectDialog
             opened={creating}
             onClose={() => setCreating(false)}

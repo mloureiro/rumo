@@ -12,6 +12,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
+import type { KeyInspector } from '../src/keys/inspect.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
 import { rowOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
@@ -429,11 +430,159 @@ describe('Settings › Projects states', () => {
       clock: frozenClock,
     });
 
+    await screen.findByText('Remote only');
     const remote = await screen.findByRole('region', { name: 'Server B' });
-    expect(await within(remote).findByText('Remote only')).toBeInTheDocument();
     expect(within(remote).queryByText('Alpha')).not.toBeInTheDocument();
     expect(within(remote).getByRole('button', { name: 'New project' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'New project' })).toHaveLength(2);
+    expect(await screen.findByText('Alpha')).toBeInTheDocument();
+  });
+});
+
+describe('Settings › Projects keyboard and busy behaviour', () => {
+  it('[web-083] focus returns to Rename after a saved rename and after Escape', async () => {
+    const { user } = render();
+    await user.click(
+      await within(await rowOf('Bravo')).findByRole('button', { name: 'Rename Bravo' }),
+    );
+    await user.keyboard('{Escape}');
+    expect(await screen.findByRole('button', { name: 'Rename Bravo' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Rename Bravo' }));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), '2{Enter}');
+    expect(await screen.findByRole('button', { name: 'Rename Bravo2' })).toHaveFocus();
+  });
+
+  it('[web-083] a cancelled rename clears the not-saved mark', async () => {
+    const { user } = render();
+    await user.click(
+      await within(await rowOf('Bravo')).findByRole('button', { name: 'Rename Bravo' }),
+    );
+    world.rows = world.rows.filter((row) => row.id !== PROJECT_BRAVO);
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), '2{Enter}');
+    expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    expect(await screen.findByRole('button', { name: 'Rename Bravo' })).toBeInTheDocument();
+    expect(screen.queryByText('Not saved. Try again.')).not.toBeInTheDocument();
+  });
+
+  it('[web-083] archiving focuses the moved row Unarchive and unarchiving focuses its Archive', async () => {
+    const { user } = render();
+    await user.click(
+      await within(await rowOf('Bravo')).findByRole('button', { name: 'Archive Bravo' }),
+    );
+    expect(await screen.findByRole('button', { name: 'Unarchive Bravo' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Unarchive Bravo' }));
+    expect(await screen.findByRole('button', { name: 'Archive Bravo' })).toHaveFocus();
+  });
+
+  it('[web-083] deleting a project focuses the glyph of a neighbouring row', async () => {
+    const { user } = render();
+    await user.click(
+      await within(await rowOf('Bravo')).findByRole('button', { name: 'Delete Bravo' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Bravo?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete project' }));
+
+    await waitFor(() => expect(screen.queryByText('Bravo')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Change icon for Alpha' })).toHaveFocus(),
+    );
+  });
+
+  it('[web-083] deleting the last project of the page focuses New project', async () => {
+    world.rows = world.rows.filter((row) => row.id !== PROJECT_ALPHA && row.id !== PROJECT_HOME_ID);
+    world.tasks = [];
+    const { user } = render();
+    await user.click(
+      await within(await rowOf('Bravo')).findByRole('button', { name: 'Delete Bravo' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Bravo?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete project' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New project' })).toHaveFocus());
+  });
+
+  it('[web-083] Escape closes the icon picker and keeps focus on the glyph', async () => {
+    const { user } = render();
+    const glyph = await screen.findByRole('button', { name: 'Add an icon to Bravo' });
+    await user.click(glyph);
+    expect(await screen.findByRole('button', { name: 'No icon' })).toBeVisible();
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'No icon' })).toBeNull());
+    expect(glyph).toHaveFocus();
+  });
+
+  it('[web-083] the glyph carries a Change icon tooltip', async () => {
+    const { user } = render();
+    await user.hover(await screen.findByRole('button', { name: 'Add an icon to Bravo' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Change icon');
+  });
+
+  it('[web-083] a second press of Archive while it is in flight sends one request', async () => {
+    let sent = 0;
+    intercept((url) => {
+      if (url.pathname !== archiveClientProjectRoute.path) return null;
+      sent += 1;
+      return new Promise<Response>(() => undefined);
+    });
+    const { user } = render();
+    await user.dblClick(
+      await within(await rowOf('Bravo')).findByRole('button', { name: 'Archive Bravo' }),
+    );
+
+    expect(sent).toBe(1);
+  });
+
+  it('[web-083] a second press of Unarchive while it is in flight sends one request', async () => {
+    world.rows.push({
+      id: PROJECT_OLD,
+      name: 'Old API',
+      icon: null,
+      isDefault: false,
+      archived: true,
+    });
+    let sent = 0;
+    intercept((url) => {
+      if (url.pathname !== unarchiveClientProjectRoute.path) return null;
+      sent += 1;
+      return new Promise<Response>(() => undefined);
+    });
+    const { user } = render();
+    await user.dblClick(await screen.findByRole('button', { name: 'Unarchive Old API' }));
+
+    expect(sent).toBe(1);
+  });
+
+  it('[web-083] a viewed server that is locked keeps its heading and asks to unlock it', async () => {
+    const other = new ProjectsWorld({ session: 'not-required' });
+    other.features = ['projects'];
+    const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
+    const added = await registry.add({ name: 'Server B', address: B_ORIGIN });
+    if (!added.ok) throw new Error('the server was not added');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL, init?: RequestInit) =>
+        (new URL(String(input), PAGE_ORIGIN).origin === B_ORIGIN ? other : world).fetch(
+          input,
+          init,
+        ),
+      ),
+    );
+    const check: ConnectionCheck = async (server, transport) =>
+      (server.id === added.entry.id ? other : world).check(server, transport);
+    const inspectKeys: KeyInspector = async (input) =>
+      input.serverId === added.entry.id
+        ? { status: 'locked', owner: 'owner', keyId: 'key' }
+        : alreadyUnlocked(input);
+    renderApp({ path: '/settings/projects', registry, check, inspectKeys, clock: frozenClock });
+
+    await screen.findByText('Unlock Server B to manage its projects.');
+    const locked = await screen.findByRole('region', { name: 'Server B' });
+    expect(within(locked).queryByRole('button', { name: 'New project' })).not.toBeInTheDocument();
     expect(await screen.findByText('Alpha')).toBeInTheDocument();
   });
 });

@@ -1094,6 +1094,10 @@
   overflow: visible;
 }
 
+.rumo-projects-body {
+  display: contents;
+}
+
 .rumo-project-row {
   display: flex;
   align-items: center;
@@ -1152,29 +1156,36 @@
 }
 
 .rumo-project-rename {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--rumo-space-2) var(--rumo-space-4);
+  grid-template-columns: minmax(14rem, 1fr) auto;
+  grid-template-areas:
+    'label label'
+    'input actions'
+    'mark mark';
+  align-items: center;
+  gap: var(--rumo-space-1) var(--rumo-space-4);
   min-width: 0;
 }
 
-.rumo-project-rename-field {
-  display: flex;
-  flex: 1 1 14rem;
-  flex-direction: column;
-  gap: var(--rumo-space-1);
-  min-width: 0;
-}
-
-.rumo-project-rename-field label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rumo-space-1);
+.rumo-project-rename-label {
+  grid-area: label;
   color: var(--rumo-text-strong);
   font-size: var(--rumo-text-small);
   font-weight: 600;
+}
+
+.rumo-project-rename .rumo-project-input {
+  grid-area: input;
+}
+
+.rumo-project-rename-mark {
+  grid-area: mark;
+}
+
+.rumo-project-rename .rumo-project-actions {
+  grid-area: actions;
+  justify-self: end;
 }
 
 .rumo-project-input {
@@ -1217,6 +1228,12 @@
 
 .rumo-settings[data-compact] .rumo-project-rename {
   flex: 1 1 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'label'
+    'input'
+    'mark'
+    'actions';
 }
 
 .rumo-settings[data-compact] .rumo-project-rename .rumo-project-actions {

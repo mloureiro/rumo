@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import type { BadgeLook } from '../../components/badge-maps.js';
 import {
@@ -23,7 +23,7 @@ const DEFAULT_LOOK: BadgeLook = {
   label: 'Default',
   icon: Star,
   weight: 'bold',
-  color: 'var(--rumo-text)',
+  color: 'var(--rumo-text-muted)',
   background: 'var(--rumo-surface-sunken)',
 };
 
@@ -54,6 +54,7 @@ export function ProjectRenameForm(props: {
   const field = useRef<HTMLInputElement>(null);
   const trimmed = value.trim();
   const sending = marks.saving === `name:${project.id}`;
+  const fieldId = useId();
   useEffect(() => {
     field.current?.focus();
     field.current?.select();
@@ -73,25 +74,33 @@ export function ProjectRenameForm(props: {
           props.onCancel();
         }}
       >
-        <div className="rumo-project-rename-field">
-          <label>
-            <span>Name</span>
-            <input
-              ref={field}
-              className="rumo-project-input"
-              value={value}
-              onChange={(event) => setValue(event.currentTarget.value)}
-            />
-          </label>
+        <label className="rumo-project-rename-label" htmlFor={fieldId}>
+          Name
+        </label>
+        <input
+          id={fieldId}
+          ref={field}
+          className="rumo-project-input"
+          value={value}
+          onChange={(event) => setValue(event.currentTarget.value)}
+        />
+        <div className="rumo-project-rename-mark">
           <SaveMark marks={marks} name={`name:${project.id}`} />
         </div>
         <div className="rumo-project-actions">
-          <Button type="button" variant="subtle" color="var(--rumo-text)" onClick={props.onCancel}>
+          <Button
+            type="button"
+            variant="subtle"
+            color="var(--rumo-text)"
+            size="compact-sm"
+            onClick={props.onCancel}
+          >
             Cancel
           </Button>
           <Button
             type="submit"
-            size="compact-md"
+            variant="default"
+            size="compact-sm"
             leftSection={<Check size={ICON} weight="bold" aria-hidden="true" />}
             disabled={trimmed === '' || sending}
           >
@@ -117,6 +126,7 @@ export function ProjectRow(props: {
   readonly marks: SaveMarks;
   readonly checking: boolean;
   readonly checkFailed: string | null;
+  readonly archiving: boolean;
   readonly onIcon: (icon: string | null) => void;
   readonly onRename: () => void;
   readonly onArchive: () => void;
@@ -130,7 +140,7 @@ export function ProjectRow(props: {
   );
   return (
     <li className="rumo-project-row">
-      <span className="rumo-project-glyph">
+      <span className="rumo-project-glyph" data-focus={`glyph:${id}`}>
         <IconPicker
           value={project.icon ?? ''}
           name={label}
@@ -160,7 +170,7 @@ export function ProjectRow(props: {
           <Button
             variant="subtle"
             color="var(--rumo-danger)"
-            size="compact-md"
+            size="compact-sm"
             leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
             aria-label={`Delete ${label}`}
             loading={props.checking}
@@ -172,9 +182,11 @@ export function ProjectRow(props: {
         {project.isDefault ? null : (
           <Button
             variant="default"
-            size="compact-md"
+            size="compact-sm"
             leftSection={<Archive size={ICON} weight="bold" aria-hidden="true" />}
             aria-label={`Archive ${label}`}
+            loading={props.archiving}
+            data-focus={`archive:${id}`}
             onClick={props.onArchive}
           >
             Archive
@@ -182,9 +194,10 @@ export function ProjectRow(props: {
         )}
         <Button
           variant="default"
-          size="compact-md"
+          size="compact-sm"
           leftSection={<PencilSimple size={ICON} weight="bold" aria-hidden="true" />}
           aria-label={`Rename ${label}`}
+          data-focus={`rename:${id}`}
           onClick={props.onRename}
         >
           Rename
@@ -199,6 +212,7 @@ export function ArchivedProjectRow(props: {
   readonly marks: SaveMarks;
   readonly checking: boolean;
   readonly checkFailed: string | null;
+  readonly unarchiving: boolean;
   readonly onUnarchive: () => void;
   readonly onDelete: () => void;
 }): ReactNode {
@@ -221,19 +235,22 @@ export function ArchivedProjectRow(props: {
         <Button
           variant="subtle"
           color="var(--rumo-danger)"
-          size="compact-md"
+          size="compact-sm"
           leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
           aria-label={`Delete ${label}`}
           loading={props.checking}
+          data-focus={`delete:${id}`}
           onClick={props.onDelete}
         >
           Delete
         </Button>
         <Button
           variant="default"
-          size="compact-md"
+          size="compact-sm"
           leftSection={<ArrowUUpLeft size={ICON} weight="bold" aria-hidden="true" />}
           aria-label={`Unarchive ${label}`}
+          loading={props.unarchiving}
+          data-focus={`unarchive:${id}`}
           onClick={props.onUnarchive}
         >
           Unarchive

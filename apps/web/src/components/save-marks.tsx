@@ -14,6 +14,7 @@ export interface SaveMarks {
   readonly mark: Mark | null;
   readonly saving: string | null;
   apply(key: string, call: () => Promise<boolean | null>): Promise<void>;
+  clear(key: string): void;
 }
 
 export function useSaveMarks(): SaveMarks {
@@ -37,7 +38,11 @@ export function useSaveMarks(): SaveMarks {
     [],
   );
 
-  return { mark, saving, apply };
+  const clear = useCallback((key: string): void => {
+    setMark((current) => (current?.key === key ? null : current));
+  }, []);
+
+  return { mark, saving, apply, clear };
 }
 
 export function SaveMark(props: { readonly marks: SaveMarks; readonly name: string }): ReactNode {
