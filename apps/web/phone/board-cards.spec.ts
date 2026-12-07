@@ -70,7 +70,12 @@ test('[web-140] a heavy card keeps its time on the where line at the row end on 
 }) => {
   await openBoard(page);
   const row = card(page, 'Heavy card').locator('.rumo-card-meta');
-  await expect(row.locator('.rumo-card-where')).toContainText('Quarterly');
+  const name = row.locator('.rumo-card-name').first();
+  await expect(name).toHaveText(LONG_PROJECT);
+  const nameWidth = (await boxOf(name)).width;
+  const nameScrollWidth = await name.evaluate((element) => element.scrollWidth);
+  expect(nameWidth).toBeGreaterThan(0);
+  expect(nameWidth).toBeLessThan(nameScrollWidth);
   const where = await boxOf(row.locator('.rumo-card-where'));
   const when = await boxOf(row.locator('.rumo-card-when'));
   const rowBox = await boxOf(row);

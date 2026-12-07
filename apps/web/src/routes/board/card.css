@@ -159,7 +159,7 @@
   align-items: center;
   gap: var(--rumo-space-2);
   min-width: 0;
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 .rumo-card-where:empty {
@@ -167,9 +167,8 @@
 }
 
 .rumo-card-name {
-  /* Flex shrink is weighted by size: 1000 against the machine's 1 makes names give way first. */
   flex: 0 1000 auto;
-  min-width: 0;
+  min-width: 1.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
