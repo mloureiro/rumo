@@ -7,6 +7,7 @@ import {
   usePageTitle,
   useSaveMarks,
 } from '../../components/index.js';
+import { offlineMachine, useMachinePresence } from '../../components/machines/index.js';
 import { useMarkSeen } from '../backlog/proposal-seen.js';
 import { BoardAlert } from '../board/index.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
@@ -44,6 +45,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const now = useNow();
   const compact = useCompactShell();
   const marks = useSaveMarks();
+  const presence = useMachinePresence();
   const [transcript, setTranscript] = useState(false);
   const [forking, setForking] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -99,6 +101,15 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const live = LIVE_STATUSES.includes(view.task.status);
   const formQuestion = openQuestionOf(view);
   const created = parseTime(view.task.createdAt);
+  const offline = offlineMachine(
+    view.task,
+    (presence.machines ?? []).map(({ machine, lastSeenAt }) => ({
+      name: machine.name,
+      lastSeenAt,
+    })),
+    presence.onlineWithinSeconds,
+    now,
+  );
   const details = (
     <TaskDetails
       view={view}
@@ -109,6 +120,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       live={live}
       compact={compact}
       projectName={projectName}
+      offline={offline}
     />
   );
 
@@ -158,6 +170,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
         <ActionPanel
           view={view}
           actions={actions}
+          offline={offline}
           skills={data.skills}
           onStartProposal={() => setStarting(true)}
         />

@@ -22,22 +22,30 @@ const pr = (state: TaskPr['state']): TaskPr => ({
 
 describe('detailsSummary()', () => {
   it('names the machine, the model and the effort', () => {
-    expect(detailsSummary({ machine: 'laptop', model: 'opus', effort: 'high' })).toBe(
+    expect(detailsSummary({ machine: 'laptop', model: 'opus', effort: 'high' }, null)).toBe(
       'laptop, Opus, high effort',
     );
   });
 
   it('leaves out what is default and falls back to Any machine', () => {
-    expect(detailsSummary({ machine: null, model: null, effort: null })).toBe('Any machine');
-    expect(detailsSummary({ machine: 'laptop', model: null, effort: 'low' })).toBe(
+    expect(detailsSummary({ machine: null, model: null, effort: null }, null)).toBe('Any machine');
+    expect(detailsSummary({ machine: 'laptop', model: null, effort: 'low' }, null)).toBe(
       'laptop, low effort',
     );
   });
 
   it('shows a model outside the aliases by its value', () => {
-    expect(detailsSummary({ machine: null, model: 'claude-x', effort: null })).toBe(
+    expect(detailsSummary({ machine: null, model: 'claude-x', effort: null }, null)).toBe(
       'Any machine, claude-x',
     );
+  });
+});
+
+describe('detailsSummary() with an offline machine', () => {
+  it('writes offline after the machine and keeps the rest', () => {
+    expect(
+      detailsSummary({ machine: 'laptop', model: 'opus', effort: 'high' }, { lastSeenAt: 1_000 }),
+    ).toBe('laptop offline, Opus, high effort');
   });
 });
 

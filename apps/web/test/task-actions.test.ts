@@ -834,6 +834,69 @@ describe('action panel groups', () => {
     expect(await filledNames()).toEqual(['Comment']);
   });
 
+  describe('the queued line for a pinned task', () => {
+    const seedPinned = (overrides: Record<string, unknown>) =>
+      world.seed({
+        id: ID,
+        title: 'Queued',
+        status: 'todo',
+        overrides: { machine: 'laptop', directoryId: DIRECTORY_REPO, ...overrides },
+      });
+    const line = async () => (await panel()).querySelector('.rumo-task-line')?.textContent;
+
+    beforeEach(() => {
+      world.features = [...world.features, 'machine-presence'];
+      world.onlineWithinSeconds = 270;
+    });
+
+    it('[web-121] says the task waits for an offline machine and when it was last seen', async () => {
+      world.machines = [
+        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(10)) },
+      ];
+      await seedPinned({});
+      openTask();
+
+      await waitFor(async () =>
+        expect(await line()).toBe(
+          'Queued. laptop is offline, last seen 10 min ago. The task waits for it.',
+        ),
+      );
+    });
+
+    it('[web-121] names the machine that starts it when it is online', async () => {
+      world.machines = [
+        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
+      ];
+      await seedPinned({});
+      openTask();
+
+      await waitFor(async () => expect(await line()).toBe('Queued. laptop starts it.'));
+    });
+
+    it('[web-121] keeps the next free worker for an unpinned task', async () => {
+      world.machines = [
+        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
+      ];
+      await seedPinned({ machine: null, directoryId: null });
+      openTask();
+
+      await waitFor(async () =>
+        expect(await line()).toBe('Queued. The next free worker starts it.'),
+      );
+    });
+
+    it('[web-121] names the pinned machine without the presence feature', async () => {
+      world.features = world.features.filter((feature) => feature !== 'machine-presence');
+      world.machines = [
+        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(60)) },
+      ];
+      await seedPinned({});
+      openTask();
+
+      await waitFor(async () => expect(await line()).toBe('Queued. laptop starts it.'));
+    });
+  });
+
   it('[web-114] a closed task shows its line and a filled Reopen', async () => {
     await world.seed({ id: ID, title: 'Closed', status: 'done', overrides: { closed: true } });
     openTask();

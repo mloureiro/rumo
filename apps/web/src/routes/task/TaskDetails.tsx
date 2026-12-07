@@ -1,6 +1,7 @@
 import { Switch } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
+import type { OfflineMachine } from '../../components/machines/index.js';
 import { RunsOn, type RunsOnValue } from '../../components/runs-on/index.js';
 import {
   CaretRight,
@@ -12,6 +13,7 @@ import {
   SlidersHorizontal,
   Tag,
   Warning,
+  WifiSlash,
   X,
 } from '../../components/icons.js';
 import {
@@ -46,11 +48,12 @@ function Section(props: {
   readonly name: string;
   readonly icon: ReactNode;
   readonly summary: string;
+  readonly summaryIcon?: ReactNode;
   readonly count?: number;
   readonly compact: boolean;
   readonly children: ReactNode;
 }): ReactNode {
-  const { name, icon, summary, count, compact, children } = props;
+  const { name, icon, summary, summaryIcon, count, compact, children } = props;
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   if (!compact) {
@@ -76,7 +79,10 @@ function Section(props: {
       >
         {icon}
         <span className="rumo-task-disclosure-name">{name}</span>
-        <span className="rumo-task-disclosure-summary">{summary}</span>
+        <span className="rumo-task-disclosure-summary">
+          {summaryIcon}
+          {summary}
+        </span>
         <CaretRight
           className="rumo-task-disclosure-caret"
           size="var(--rumo-icon-md)"
@@ -218,8 +224,9 @@ export function TaskDetails(props: {
   readonly live: boolean;
   readonly compact: boolean;
   readonly projectName: string | null;
+  readonly offline: OfflineMachine | null;
 }): ReactNode {
-  const { view, data, actions, marks, taskId, live, compact, projectName } = props;
+  const { view, data, actions, marks, taskId, live, compact, projectName, offline } = props;
   const { task } = view;
   const phone = usePhone();
   const usage = useContextUsage(data, taskId, live);
@@ -359,7 +366,18 @@ export function TaskDetails(props: {
       <Section
         name="Details"
         icon={<SlidersHorizontal size={ICON} weight="bold" aria-hidden="true" />}
-        summary={detailsSummary(task)}
+        summary={detailsSummary(task, offline)}
+        summaryIcon={
+          offline === null ? null : (
+            <WifiSlash
+              className="rumo-task-offline"
+              size="var(--rumo-icon-sm)"
+              weight="bold"
+              role="img"
+              aria-label="offline"
+            />
+          )
+        }
         compact={compact}
       >
         <div className="rumo-task-rows" data-phone={phone ? '' : undefined}>

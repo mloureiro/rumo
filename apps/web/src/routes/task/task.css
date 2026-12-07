@@ -324,6 +324,12 @@
   overflow-wrap: anywhere;
 }
 
+.rumo-task-offline {
+  margin-inline-end: var(--rumo-space-1);
+  vertical-align: -0.125em;
+  color: var(--rumo-danger);
+}
+
 .rumo-task-disclosure-caret {
   flex: none;
   color: var(--rumo-text-muted);

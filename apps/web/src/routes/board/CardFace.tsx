@@ -14,12 +14,12 @@ import {
   WifiSlash,
 } from '../../components/icons.js';
 import { iconLabel } from '../../components/icon-label.js';
+import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
 import { priorityShown, prStatesOf, pulses, tagsOf, timeOf, type TagSpec } from './badges.js';
 import './card.css';
-import type { BoardCard, OfflineMachine } from './card-model.js';
+import type { BoardCard } from './card-model.js';
 import { COARSE_QUERY } from './slice-open.js';
-import { isPinned } from './card-model.js';
 import { ContextLine } from './ContextLine.js';
 import { agoText } from './format.js';
 import { useSyncedPulse } from './live-pulse.js';

@@ -22,6 +22,7 @@ import {
 } from '../../components/icons.js';
 import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
 import { ConfirmDialog, usePhone } from '../../components/index.js';
+import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { SAVED_MS } from '../../components/save-marks.js';
 import { useDraft, useDraftStore } from '../../drafts/index.js';
 import { BoardAlert } from '../board/index.js';
@@ -151,9 +152,10 @@ export function ActionPanel(props: {
   readonly view: TaskView;
   readonly actions: TaskActions;
   readonly skills: readonly Skill[];
+  readonly offline: OfflineMachine | null;
   readonly onStartProposal: () => void;
 }): ReactNode {
-  const { view, actions, skills } = props;
+  const { view, actions, skills, offline } = props;
   const { task } = view;
   const now = useNow(10_000);
   const phone = usePhone();
@@ -395,9 +397,13 @@ export function ActionPanel(props: {
           ) : (
             'Queued.'
           )}{' '}
-          {task.next === 'resume'
-            ? `The next run resumes the agent's session${task.machine === null ? '' : ` on ${task.machine}`}.`
-            : 'The next free worker starts it.'}
+          {offline !== null
+            ? `${task.machine} is offline, last seen ${offline.lastSeenAt === null ? 'never' : agoText(offline.lastSeenAt, now)}. The task waits for it.`
+            : task.next === 'resume'
+              ? `The next run resumes the agent's session${task.machine === null ? '' : ` on ${task.machine}`}.`
+              : isPinned(task)
+                ? `${task.machine} starts it.`
+                : 'The next free worker starts it.'}
         </p>
       );
     }
