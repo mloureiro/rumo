@@ -1,4 +1,3 @@
-import { PRIORITIES } from '@rumo/contract';
 import { Button, Modal, Textarea, TextInput } from '@mantine/core';
 import {
   useEffect,
@@ -10,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { ArrowDown, ArrowUp, Equals, Flame, Plus } from '../components/icons.js';
+import { Plus } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
 import { dialogPortal } from '../components/PageStart.js';
 import { isSubmitKey, submitKeys } from '../components/platform.js';
@@ -33,40 +32,11 @@ import {
   type NewTaskPreset,
 } from './new-task-model.js';
 import './new-task.css';
+import { PrioritySegments } from './PrioritySegments.js';
 import { ProjectPill } from './ProjectPill.js';
-import { Segments, type Segment } from './Segments.js';
 import { WhenFields } from './WhenFields.js';
 
 const DRAFT_NAME = 'new';
-
-const ICON = 'var(--rumo-icon-sm)';
-
-const PRIORITY_OPTIONS: Record<NewTaskForm['priority'], Segment<NewTaskForm['priority']>> = {
-  urgent: {
-    value: 'urgent',
-    label: 'Urgent',
-    tone: 'urgent',
-    icon: <Flame size={ICON} weight="fill" aria-hidden="true" />,
-  },
-  high: {
-    value: 'high',
-    label: 'High',
-    tone: 'high',
-    icon: <ArrowUp size={ICON} weight="bold" aria-hidden="true" />,
-  },
-  normal: {
-    value: 'normal',
-    label: 'Normal',
-    icon: <Equals size={ICON} weight="bold" aria-hidden="true" />,
-  },
-  low: {
-    value: 'low',
-    label: 'Low',
-    icon: <ArrowDown size={ICON} weight="bold" aria-hidden="true" />,
-  },
-};
-
-const PRIORITY_SEGMENTS = PRIORITIES.map((priority) => PRIORITY_OPTIONS[priority]);
 
 const DRAFT_NOTE = 'Unsent text is kept as a draft on this device.';
 
@@ -241,12 +211,7 @@ function Fields(props: {
             onChange={change}
           />
           <span className="rumo-quick-label">Priority</span>
-          <Segments
-            label="Priority"
-            value={form.priority}
-            options={PRIORITY_SEGMENTS}
-            onChange={(priority) => change({ priority })}
-          />
+          <PrioritySegments value={form.priority} onChange={(priority) => change({ priority })} />
           {options.projects.length > 0 ? (
             <>
               <span className="rumo-quick-label">Project</span>

@@ -86,3 +86,27 @@ test.describe('disabled filled buttons', () => {
     expect(found.opacity).toBe('0.5');
   });
 });
+
+test.describe('Edit schedule', () => {
+  test('[web-132] the Priority segments fill the dialog width on a phone', async ({ page }) => {
+    const world = new PhoneWorld();
+    await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+    await world.seedSchedule({ id: 'sched-1', title: 'Nightly build' });
+    await serve(page.context(), world);
+    await page.goto('/automation');
+    await expect(page.getByLabel(/passphrase/i)).toBeVisible();
+    await unlock(page);
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Edit schedule' });
+    const group = dialog.getByRole('radiogroup', { name: 'Priority' });
+    await expect(group).toBeVisible();
+
+    const groupBox = await group.boundingBox();
+    const titleBox = await dialog.getByLabel('Title').boundingBox();
+    expect(Math.abs((groupBox?.width ?? 0) - (titleBox?.width ?? -1))).toBeLessThanOrEqual(1);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+});

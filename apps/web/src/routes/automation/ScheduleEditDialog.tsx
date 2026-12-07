@@ -1,13 +1,11 @@
-import { PRIORITIES, type Priority } from '@rumo/contract';
+import type { Priority } from '@rumo/contract';
 import {
   Alert,
   Button,
-  Checkbox,
   Group,
   Input,
   Modal,
   NumberInput,
-  Select,
   Stack,
   Textarea,
   TextInput,
@@ -19,11 +17,11 @@ import { usePhone } from '../../components/index.js';
 import { RunsOn, type RunsOnValue } from '../../components/runs-on/index.js';
 import { useDraft } from '../../drafts/index.js';
 import { usePage } from '../../pages/index.js';
+import { AutoDoneSwitch, PrioritySegments } from '../../new-task/index.js';
 import { useProjects } from '../../projects/index.js';
 import { placeOf, type ScheduleEdit, type ScheduleView } from './schedule-model.js';
 
 const DIALOG = { content: 'rumo-auto-dialog', title: 'rumo-auto-dialog-title' };
-const titled = (text: string): string => `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
 const MS_PER_MINUTE = 60_000;
 
 function EditForm(props: {
@@ -104,13 +102,9 @@ function EditForm(props: {
           value={text}
           onChange={(event) => changePrompt(event.currentTarget.value)}
         />
-        <Select
-          label="Priority"
-          allowDeselect={false}
-          value={priority}
-          data={PRIORITIES.map((entry) => ({ value: entry, label: titled(entry) }))}
-          onChange={(value) => setPriority((value ?? 'normal') as Priority)}
-        />
+        <Input.Wrapper label="Priority">
+          <PrioritySegments value={priority} onChange={setPriority} />
+        </Input.Wrapper>
         {minutes === null ? null : (
           <NumberInput
             label="Repeat every (minutes)"
@@ -132,11 +126,7 @@ function EditForm(props: {
             />
           </Input.Wrapper>
         ) : null}
-        <Checkbox
-          label="Auto-done"
-          checked={autoDone}
-          onChange={(event) => setAutoDone(event.currentTarget.checked)}
-        />
+        <AutoDoneSwitch checked={autoDone} onChange={setAutoDone} />
         {error === null ? null : (
           <Alert color="var(--rumo-danger)" role="alert">
             {error}

@@ -120,6 +120,53 @@ describe('Automation page, schedules', () => {
     expect(await screen.findByText('Nightly build v2')).toBeInTheDocument();
   });
 
+  it('[web-132] picks the priority from the segments and sends it', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    const { user } = render('/automation');
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    const group = dialog.getByRole('radiogroup', { name: 'Priority' });
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((radio) => radio.parentElement?.textContent),
+    ).toEqual(['Urgent', 'High', 'Normal', 'Low']);
+    expect(within(group).getByRole('radio', { name: 'Normal' })).toBeChecked();
+    await user.click(within(group).getByRole('radio', { name: 'High' }));
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    await waitFor(() =>
+      expect(world.writes.some((write) => write.path === updateClientScheduleRoute.path)).toBe(
+        true,
+      ),
+    );
+    const sent = world.writes.find((write) => write.path === updateClientScheduleRoute.path)?.body;
+    expect(sent?.priority).toBe('high');
+  });
+
+  it('[web-132] turns auto-done on with the labelled switch and sends it', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    const { user } = render('/automation');
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    expect(dialog.getByText('Agent may mark it done')).toBeInTheDocument();
+    expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
+    const auto = dialog.getByRole('switch', { name: 'Auto-done' });
+    expect(auto).not.toBeChecked();
+    await user.click(auto);
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    await waitFor(() =>
+      expect(world.writes.some((write) => write.path === updateClientScheduleRoute.path)).toBe(
+        true,
+      ),
+    );
+    const sent = world.writes.find((write) => write.path === updateClientScheduleRoute.path)?.body;
+    expect(sent?.autoDone).toBe(true);
+  });
+
   it('[web-064] keeps unsaved schedule text across closing the editor and drops it after saving', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     const { user } = render('/automation');

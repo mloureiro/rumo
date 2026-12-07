@@ -1,5 +1,5 @@
 import { EFFORTS, MODEL_ALIASES } from '@rumo/contract';
-import { NativeSelect, Switch, TagsInput } from '@mantine/core';
+import { NativeSelect, TagsInput } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
 import { CaretDown, CaretRight, Cpu, SlidersHorizontal, Tag } from '../components/icons.js';
@@ -12,6 +12,7 @@ import {
   type FormProblems,
   type NewTaskForm,
 } from './new-task-model.js';
+import { AutoDoneSwitch } from './AutoDoneSwitch.js';
 import { AgentPicker, LanePicker } from './pickers.js';
 
 const ICON = 'var(--rumo-icon-md)';
@@ -96,17 +97,10 @@ export function MoreOptions(props: {
                 error={problems.lane}
                 onChange={(lane) => onChange({ lane })}
               />
-              <div className="rumo-switch-field">
-                <span className="rumo-field-label" id={`${panelId}-auto-done`}>
-                  Auto-done
-                </span>
-                <Switch
-                  aria-labelledby={`${panelId}-auto-done`}
-                  label="Agent may mark it done"
-                  checked={form.autoDone}
-                  onChange={(event) => onChange({ autoDone: event.currentTarget.checked })}
-                />
-              </div>
+              <AutoDoneSwitch
+                checked={form.autoDone}
+                onChange={(autoDone) => onChange({ autoDone })}
+              />
             </div>
           </fieldset>
           <fieldset>
