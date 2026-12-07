@@ -71,6 +71,35 @@ fn server_app_070_timestamps_are_utc_with_milliseconds() {
 }
 
 #[test]
+fn server_app_102_a_timestamp_parses_back_to_what_format_wrote_and_other_text_does_not() {
+    let leap_day = UNIX_EPOCH + Duration::new(1_709_210_096, 42_000_000);
+    for at in [
+        UNIX_EPOCH,
+        leap_day,
+        UNIX_EPOCH + Duration::from_secs(4_102_444_799),
+    ] {
+        assert_eq!(timestamp::parse(&timestamp::format(at)), Some(at));
+    }
+    assert_eq!(
+        timestamp::parse("2024-02-29T12:34:56Z"),
+        Some(UNIX_EPOCH + Duration::from_secs(1_709_210_096))
+    );
+    for text in [
+        "",
+        "yesterday",
+        "2024-02-29 12:34:56Z",
+        "2024-02-29T12:34:56",
+        "2024-13-01T00:00:00Z",
+        "2024-02-29T25:00:00Z",
+        "2024-02-29T12:34Z",
+        "2024-02-29T12:34:56.5Z",
+        "1960-01-01T00:00:00Z",
+    ] {
+        assert_eq!(timestamp::parse(text), None, "{text}");
+    }
+}
+
+#[test]
 fn server_app_071_a_log_rotates_when_the_next_line_would_pass_the_limit_and_keeps_one_generation() {
     let dir = tempfile::tempdir().unwrap();
     let log = LogFile::with_limit(dir.path().join("app.log"), 100);

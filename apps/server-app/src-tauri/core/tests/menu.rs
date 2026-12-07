@@ -1,6 +1,7 @@
 mod common;
 
 use std::fs;
+use std::time::{Duration, SystemTime};
 
 use rumo_server_core::activity::Busy;
 use rumo_server_core::backup_desk::BackupView;
@@ -8,6 +9,7 @@ use rumo_server_core::menu::{
     Failure, Inputs, ItemId, Menu, TITLE, confirmation, status_word, worker_failure,
 };
 use rumo_server_core::status::{GaveUp, Row, RowState, Status};
+use rumo_server_core::timestamp;
 use rumo_server_core::versions::Versions;
 use rumo_server_core::worker::NOT_CONNECTED;
 
@@ -34,6 +36,10 @@ fn unconnected() -> Status {
     )
 }
 
+fn now() -> SystemTime {
+    timestamp::parse("2026-12-07T12:00:00.000Z").unwrap()
+}
+
 fn versions() -> Versions {
     Versions {
         app: "1.2.3".to_string(),
@@ -55,6 +61,7 @@ fn build_remote(status: &Status, request_signature: bool, remote: bool, busy: &[
         remote,
         busy,
         failure: None,
+        now: now(),
     })
 }
 
@@ -70,6 +77,7 @@ fn with_failure(item: ItemId, reason: &str) -> Menu {
             item,
             reason: reason.to_string(),
         }),
+        now: now(),
     })
 }
 
@@ -125,7 +133,7 @@ fn server_app_011_the_items_follow_the_grouped_layout_and_the_failure_row_is_abs
             "Pair a device\u{2026}",
             "Restart worker",
             "Check worker",
-            "Disconnect worker",
+            "Disconnect worker\u{2026}",
             "Restart server",
             "Back up now",
             "Open logs folder",
@@ -247,6 +255,107 @@ fn server_app_100_only_disconnect_worker_asks_for_a_confirmation_with_its_text()
     ] {
         assert_eq!(confirmation(id), None, "{id:?}");
     }
+    assert_eq!(
+        build(&running(), false, &[])
+            .item(ItemId::DisconnectWorker)
+            .label,
+        "Disconnect worker\u{2026}"
+    );
+    assert_eq!(
+        with_failure(ItemId::DisconnectWorker, "the keychain is locked")
+            .item(ItemId::LastFailure)
+            .label,
+        "Disconnect worker failed: the keychain is locked"
+    );
+}
+
+#[test]
+fn server_app_102_the_last_backup_reads_as_an_age_rounded_half_up_like_the_board() {
+    let backup_at = |ago: Duration| {
+        let stamp = timestamp::format(now() - ago);
+        Menu::build(&Inputs {
+            status: &running(),
+            backup: &BackupView {
+                last_backup: Some(stamp),
+                ..BackupView::default()
+            },
+            versions: &versions(),
+            request_signature: false,
+            remote: false,
+            busy: &[],
+            failure: None,
+            now: now(),
+        })
+        .item(ItemId::LastBackup)
+        .label
+        .clone()
+    };
+    let seconds = Duration::from_secs;
+    for (ago, label) in [
+        (seconds(0), "just now"),
+        (seconds(59), "just now"),
+        (seconds(60), "1 min ago"),
+        (seconds(89), "1 min ago"),
+        (seconds(90), "2 min ago"),
+        (seconds(59 * 60), "59 min ago"),
+        (seconds(3600), "1 h ago"),
+        (seconds(5 * 3600 + 29 * 60), "5 h ago"),
+        (seconds(5 * 3600 + 30 * 60), "6 h ago"),
+        (seconds(24 * 3600), "1 d ago"),
+        (seconds(3 * 24 * 3600 + 11 * 3600), "3 d ago"),
+    ] {
+        assert_eq!(backup_at(ago), format!("Last backup: {label}"), "{ago:?}");
+    }
+}
+
+#[test]
+fn server_app_102_a_backup_stamp_in_the_future_reads_just_now() {
+    let menu = Menu::build(&Inputs {
+        status: &running(),
+        backup: &BackupView {
+            last_backup: Some(timestamp::format(now() + Duration::from_secs(3600))),
+            ..BackupView::default()
+        },
+        versions: &versions(),
+        request_signature: false,
+        remote: false,
+        busy: &[],
+        failure: None,
+        now: now(),
+    });
+    assert_eq!(menu.item(ItemId::LastBackup).label, "Last backup: just now");
+}
+
+#[test]
+fn server_app_102_a_backup_stamp_that_does_not_parse_keeps_the_absolute_form_or_reads_never() {
+    let label = |stamp: &str| {
+        Menu::build(&Inputs {
+            status: &running(),
+            backup: &BackupView {
+                last_backup: Some(stamp.to_string()),
+                ..BackupView::default()
+            },
+            versions: &versions(),
+            request_signature: false,
+            remote: false,
+            busy: &[],
+            failure: None,
+            now: now(),
+        })
+        .item(ItemId::LastBackup)
+        .label
+        .clone()
+    };
+    assert_eq!(
+        label("2026-11-26 09:41:12 local"),
+        "Last backup: 2026-11-26 09:41 UTC"
+    );
+    assert_eq!(label("yesterday"), "Last backup: never");
+    assert_eq!(
+        label("\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}"),
+        "Last backup: never"
+    );
+    assert_eq!(label("2026-11-26\u{e9}09:41"), "Last backup: never");
 }
 
 #[test]
@@ -506,6 +615,7 @@ fn server_app_011_the_status_rows_and_the_last_backup_row_read_from_the_state() 
             remote: false,
             busy: &[],
             failure: None,
+            now: now(),
         })
     };
     assert_eq!(
@@ -515,7 +625,7 @@ fn server_app_011_the_status_rows_and_the_last_backup_row_read_from_the_state() 
         })
         .item(ItemId::LastBackup)
         .label,
-        "Last backup: 2026-11-26 09:41 UTC"
+        "Last backup: 11 d ago"
     );
     assert_eq!(
         with_backup(BackupView {
@@ -606,6 +716,7 @@ fn server_app_096_attention_follows_a_failed_backup_alone_and_the_menu_carries_n
             remote: false,
             busy: &[],
             failure: None,
+            now: now(),
         })
     };
     let failed = backup(Some("the disk is full"));

@@ -1,13 +1,19 @@
+use std::time::SystemTime;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::activity::Busy;
 use crate::backup_desk::BackupView;
 use crate::status::{Row, RowState, Status};
+use crate::timestamp;
 use crate::versions::Versions;
 
 pub const TITLE: &str = "Rumo Server";
 const REASON_LIMIT: usize = 80;
+const MINUTE: u128 = 60_000;
+const HOUR: u128 = 60 * MINUTE;
+const DAY: u128 = 24 * HOUR;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -109,6 +115,7 @@ pub struct Inputs<'a> {
     pub remote: bool,
     pub busy: &'a [Busy],
     pub failure: Option<&'a Failure>,
+    pub now: SystemTime,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -170,7 +177,21 @@ pub fn worker_connected(status: &Status) -> bool {
     status.worker.state != RowState::Off
 }
 
-fn backup_label(backup: &BackupView) -> String {
+fn age_text(then: SystemTime, now: SystemTime) -> String {
+    let elapsed = now.duration_since(then).unwrap_or_default().as_millis();
+    let rounded = |unit: u128| (elapsed + unit / 2) / unit;
+    if elapsed < MINUTE {
+        "just now".to_string()
+    } else if elapsed < HOUR {
+        format!("{} min ago", rounded(MINUTE))
+    } else if elapsed < DAY {
+        format!("{} h ago", rounded(HOUR))
+    } else {
+        format!("{} d ago", rounded(DAY))
+    }
+}
+
+fn backup_label(backup: &BackupView, now: SystemTime) -> String {
     if backup.in_progress {
         return "Last backup: backing up\u{2026}".to_string();
     }
@@ -178,10 +199,14 @@ fn backup_label(backup: &BackupView) -> String {
         return format!("Last backup failed: {error}");
     }
     match backup.last_backup.as_deref() {
-        Some(iso) if iso.len() >= 16 => {
-            format!("Last backup: {} {} UTC", &iso[..10], &iso[11..16])
-        }
-        _ => "Last backup: never".to_string(),
+        Some(iso) => match timestamp::parse(iso) {
+            Some(then) => format!("Last backup: {}", age_text(then, now)),
+            None => match (iso.get(..10), iso.get(11..16)) {
+                (Some(date), Some(time)) => format!("Last backup: {date} {time} UTC"),
+                _ => "Last backup: never".to_string(),
+            },
+        },
+        None => "Last backup: never".to_string(),
     }
 }
 
@@ -232,14 +257,18 @@ impl Menu {
                 false,
             ),
             item(ItemId::WorkerStatus, &worker_label(&status.worker), false),
-            item(ItemId::LastBackup, &backup_label(inputs.backup), false),
+            item(
+                ItemId::LastBackup,
+                &backup_label(inputs.backup, inputs.now),
+                false,
+            ),
             item(ItemId::Versions, &inputs.versions.line(), false),
             item(ItemId::RestartServer, "Restart server", idle),
             item(ItemId::BackUpNow, "Back up now", api_running && idle),
             item(ItemId::RestartWorker, "Restart worker", connected && idle),
             item(
                 ItemId::DisconnectWorker,
-                "Disconnect worker",
+                "Disconnect worker\u{2026}",
                 connected && idle,
             ),
             item(ItemId::CheckWorker, "Check worker", connected && idle),

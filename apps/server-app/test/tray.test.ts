@@ -207,7 +207,7 @@ describe('tray menu, handover and pairing through the headless runner', () => {
       'restart-server': 'Restart server',
       'back-up-now': 'Back up now',
       'restart-worker': 'Restart worker',
-      'disconnect-worker': 'Disconnect worker',
+      'disconnect-worker': 'Disconnect worker…',
       'check-worker': 'Check worker',
       'open-logs': 'Open logs folder',
       'open-settings': 'Open settings file',
