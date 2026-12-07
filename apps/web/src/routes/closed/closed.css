@@ -101,17 +101,17 @@
   .rumo-closed-row {
     min-height: var(--rumo-touch-target);
   }
+
+  .rumo-closed-title > a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
 }
 
 .rumo-closed-row[data-phone='true'] {
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--rumo-space-1);
-}
-
-.rumo-closed-row[data-phone='true'] .rumo-closed-title > a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
 }
 
 .rumo-closed-row[data-phone='true'] .rumo-closed-meta {

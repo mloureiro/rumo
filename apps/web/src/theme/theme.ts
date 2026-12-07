@@ -40,6 +40,7 @@ export const theme = createTheme({
   fontFamilyMonospace: tokens.font.mono,
   headings: {
     fontFamily: tokens.font.sans,
+    textWrap: 'balance',
     sizes: {
       h1: {
         fontSize: rem(text.title.size),

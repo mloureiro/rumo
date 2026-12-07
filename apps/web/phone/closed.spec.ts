@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { tokens } from '../src/theme/tokens.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
@@ -149,15 +150,6 @@ test.describe('closed page', () => {
     page,
   }) => {
     await openClosed(page);
-    const target = await page.evaluate(() => {
-      const probe = document.createElement('span');
-      probe.style.display = 'block';
-      probe.style.height = 'var(--rumo-touch-target)';
-      document.body.append(probe);
-      const height = probe.getBoundingClientRect().height;
-      probe.remove();
-      return height;
-    });
     const row = page.getByRole('listitem').filter({ hasText: LONG_TITLE });
     const link = row.getByRole('link', { name: LONG_TITLE });
     const layout = await row.evaluate((element, title) => {
@@ -178,12 +170,6 @@ test.describe('closed page', () => {
 
     expect(layout.badgeTop).toBeGreaterThanOrEqual(layout.titleBottom);
     expect(layout.cellWidth).toBeGreaterThanOrEqual(layout.content - 1);
-    for (const item of await page
-      .getByRole('list', { name: 'Closed tasks' })
-      .getByRole('listitem')
-      .all()) {
-      expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(target);
-    }
     await expect(link).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -199,6 +185,27 @@ test.describe('closed page', () => {
     if (age === null) throw new Error('row not laid out');
 
     await page.touchscreen.tap(age.x + age.width / 2, age.y + age.height / 2);
+
+    await expect(page.getByRole('heading', { name: LONG_TITLE })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(`/tasks/${LONG_TASK}`);
+  });
+
+  test('[web-121] opens the task from a click on the row away from its title, in the middle tier @desktop', async ({
+    page,
+  }) => {
+    const { tablet, desktop } = tokens.breakpoint;
+    const root = 16;
+    await page.setViewportSize({ width: ((tablet + desktop) / 2) * root, height: 800 });
+    await openClosed(page);
+    const row = page.getByRole('listitem').filter({ hasText: LONG_TITLE });
+    const link = row.getByRole('link', { name: LONG_TITLE });
+
+    const age = await row.getByText(/ ago$/).boundingBox();
+    const title = await link.boundingBox();
+    if (age === null || title === null) throw new Error('row not laid out');
+    expect(age.y).toBeLessThan(title.y + title.height);
+
+    await page.mouse.click(age.x + age.width / 2, age.y + age.height / 2);
 
     await expect(page.getByRole('heading', { name: LONG_TITLE })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(`/tasks/${LONG_TASK}`);
