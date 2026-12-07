@@ -26,7 +26,6 @@ export const PROJECTS_FAILED = 'The projects could not be loaded.';
 export const PROJECTS_NOT_OFFERED = `${notOffered('projects')} Update the server to manage them here.`;
 export const unlockToManage = (server: string): string =>
   `Unlock ${server} to manage its projects.`;
-export const CHECK_FAILED = 'The project could not be checked. Try again.';
 
 const ICON = 'var(--rumo-icon-md)';
 const NEW_PROJECT = 'new-project';
@@ -53,7 +52,6 @@ function ProjectsBody(props: {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<DeleteRequest | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
-  const [checkFailed, setCheckFailed] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const scope = useRef<HTMLDivElement>(null);
   const inFlight = useRef(new Set<string>());
@@ -86,20 +84,19 @@ function ProjectsBody(props: {
   const archived = projects.filter((project) => project.archived);
   const defaultLabel =
     projects.find((project) => project.isDefault)?.label ?? DEFAULT_PROJECT_LABEL;
-  const failureOf = (project: ProjectEntry): string | null =>
-    checkFailed === project.id ? CHECK_FAILED : null;
 
   const askDelete = async (project: ProjectEntry): Promise<void> => {
     setChecking(project.id);
-    setCheckFailed(null);
-    try {
-      setDeleting({ project, hasTasks: await actions.inUse(project.id) });
-    } catch {
-      setCheckFailed(project.id);
-      setFocus(`delete:${project.id}`);
-    } finally {
-      setChecking(null);
-    }
+    await marks.apply(`check:${project.id}`, async () => {
+      try {
+        setDeleting({ project, hasTasks: await actions.inUse(project.id) });
+        return null;
+      } catch {
+        setFocus(`delete:${project.id}`);
+        return false;
+      }
+    });
+    setChecking(null);
   };
 
   const rename = async (project: ProjectEntry, name: string): Promise<void> => {
@@ -163,7 +160,6 @@ function ProjectsBody(props: {
                 count={counts.get(project.id)}
                 marks={marks}
                 checking={checking === project.id}
-                checkFailed={failureOf(project)}
                 archiving={marks.saving === `archive:${project.id}`}
                 onIcon={(icon) =>
                   apply(
@@ -205,7 +201,6 @@ function ProjectsBody(props: {
                 project={project}
                 marks={marks}
                 checking={checking === project.id}
-                checkFailed={failureOf(project)}
                 unarchiving={marks.saving === `archive:${project.id}`}
                 onUnarchive={() =>
                   apply(

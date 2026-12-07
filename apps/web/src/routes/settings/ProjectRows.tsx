@@ -28,6 +28,7 @@ const DEFAULT_LOOK: BadgeLook = {
 };
 
 export const SEALED_ELSEWHERE = 'Sealed with another key';
+const CHECK_FAILED = 'The project could not be checked. Try again.';
 
 const openTasks = (count: number | undefined): string | null =>
   count === undefined || count <= 0 ? null : `${count} open ${count === 1 ? 'task' : 'tasks'}`;
@@ -112,20 +113,11 @@ export function ProjectRenameForm(props: {
   );
 }
 
-function RowError(props: { readonly children: ReactNode }): ReactNode {
-  return (
-    <p className="rumo-settings-error" role="alert">
-      {props.children}
-    </p>
-  );
-}
-
 export function ProjectRow(props: {
   readonly project: ProjectEntry;
   readonly count: number | undefined;
   readonly marks: SaveMarks;
   readonly checking: boolean;
-  readonly checkFailed: string | null;
   readonly archiving: boolean;
   readonly onIcon: (icon: string | null) => void;
   readonly onRename: () => void;
@@ -155,6 +147,7 @@ export function ProjectRow(props: {
           <SaveMark marks={marks} name={`name:${id}`} />
           <SaveMark marks={marks} name={`icon:${id}`} />
           <SaveMark marks={marks} name={`archive:${id}`} />
+          <SaveMark marks={marks} name={`check:${id}`} failed={CHECK_FAILED} />
         </div>
         {meta.length === 0 ? null : (
           <span className="rumo-settings-row-meta">
@@ -163,7 +156,6 @@ export function ProjectRow(props: {
             ))}
           </span>
         )}
-        {props.checkFailed === null ? null : <RowError>{props.checkFailed}</RowError>}
       </div>
       <div className="rumo-project-actions">
         {project.isDefault ? null : (
@@ -212,7 +204,6 @@ export function ArchivedProjectRow(props: {
   readonly project: ProjectEntry;
   readonly marks: SaveMarks;
   readonly checking: boolean;
-  readonly checkFailed: string | null;
   readonly unarchiving: boolean;
   readonly onUnarchive: () => void;
   readonly onDelete: () => void;
@@ -226,11 +217,11 @@ export function ArchivedProjectRow(props: {
         <div className="rumo-settings-row-head">
           <span className="rumo-settings-row-title">{label}</span>
           <SaveMark marks={marks} name={`archive:${id}`} />
+          <SaveMark marks={marks} name={`check:${id}`} failed={CHECK_FAILED} />
         </div>
         <span className="rumo-settings-row-meta">
           <span>Archived</span>
         </span>
-        {props.checkFailed === null ? null : <RowError>{props.checkFailed}</RowError>}
       </div>
       <div className="rumo-project-actions">
         <Button

@@ -351,11 +351,19 @@ describe('Settings › Projects delete', () => {
       await within(await rowOf('Bravo')).findByRole('button', { name: 'Delete Bravo' }),
     );
 
-    expect(
-      await screen.findByText('The project could not be checked. Try again.'),
-    ).toBeInTheDocument();
+    const message = await within(await rowOf('Bravo')).findByText(
+      'The project could not be checked. Try again.',
+    );
+    expect(message.closest('.rumo-save-mark')).toHaveAttribute('data-state', 'failed');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(writesTo(deleteClientProjectRoute.path)).toHaveLength(0);
+
+    await user.click(within(await rowOf('Alpha')).getByRole('button', { name: 'Archive Alpha' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText('The project could not be checked. Try again.'),
+      ).not.toBeInTheDocument(),
+    );
   });
 });
 

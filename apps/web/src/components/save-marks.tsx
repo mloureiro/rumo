@@ -45,7 +45,11 @@ export function useSaveMarks(): SaveMarks {
   return { mark, saving, apply, clear };
 }
 
-export function SaveMark(props: { readonly marks: SaveMarks; readonly name: string }): ReactNode {
+export function SaveMark(props: {
+  readonly marks: SaveMarks;
+  readonly name: string;
+  readonly failed?: string;
+}): ReactNode {
   const { mark } = props.marks;
   if (mark === null || mark.key !== props.name) return null;
   return mark.state === 'saved' ? (
@@ -56,7 +60,7 @@ export function SaveMark(props: { readonly marks: SaveMarks; readonly name: stri
   ) : (
     <span className="rumo-save-mark" data-state="failed" role="alert">
       <Warning size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-      {NOT_SAVED}
+      {props.failed ?? NOT_SAVED}
     </span>
   );
 }
