@@ -14,6 +14,7 @@ interface Status {
   firstPasskeyOpen: boolean;
   firstPasskeyAdded: boolean;
   workerConnected: boolean;
+  workerFailure?: string | null;
   userName: string;
   port: number;
   settingsFile: string;
@@ -222,7 +223,144 @@ describe('[server-app-093] Set up page markup', () => {
   });
 });
 
-describe('Set up page state polling', () => {
+describe('[server-app-097] Set up page worker failure', () => {
+  it('flips the worker row between Failed and Done and keeps focus on Connect worker…', async () => {
+    const failing: Status = { ...FIRST_RUN, workerConnected: false, workerFailure: 'Refused — x' };
+    await open(failing);
+    const row = () => document.querySelector('.step[data-row="worker"]');
+    expect(row()?.querySelector('.state')?.textContent).toBe('Failed');
+    expect(row()?.querySelector('.desc')?.textContent).toBe('Refused — x.');
+    expect(row()?.querySelector('p.help')?.textContent).toContain('Worker in the menu-bar menu');
+    expect(row()?.querySelector('i.ph-x-circle')).not.toBeNull();
+
+    key('connect-worker')?.focus();
+    invoke = async () => ({ status: { ...FIRST_RUN, workerFailure: null } });
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(row()?.querySelector('.state')?.textContent).toBe('Done');
+    expect(row()?.querySelector('p.help')).toBeNull();
+    expect(document.activeElement).toBe(key('connect-worker'));
+  });
+});
+
+describe('[server-app-098] Set up page first read', () => {
+  const groupsHidden = () =>
+    [...document.querySelectorAll<HTMLElement>('#lead, .group')].map((node) => node.hidden);
+
+  it('shows no steps until the first read, then the steps without a banner', async () => {
+    mount(FIRST_RUN);
+    let answer: (view: unknown) => void = () => undefined;
+    const waiting = new Promise((resolve) => {
+      answer = resolve;
+    });
+    Object.assign(window, { __TAURI_INTERNALS__: { invoke: () => waiting } });
+    vi.resetModules();
+    await import('../frontend/setup.js');
+    await settle();
+    expect(groupsHidden()).toEqual([true, true, true]);
+
+    answer({ status: FIRST_RUN });
+    await settle();
+    expect(groupsHidden()).toEqual([false, false, false]);
+    expect(document.querySelector<HTMLElement>('#banner')?.hidden).toBe(true);
+  });
+
+  it('keeps the steps hidden and says why while the first read fails, then lifts the banner', async () => {
+    mount(FIRST_RUN);
+    let fail = true;
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        invoke: () =>
+          fail ? Promise.reject('connection refused') : Promise.resolve({ status: FIRST_RUN }),
+      },
+    });
+    vi.resetModules();
+    await import('../frontend/setup.js');
+    await settle();
+    const banner = document.querySelector<HTMLElement>('#banner');
+    expect(groupsHidden()).toEqual([true, true, true]);
+    expect(banner?.hidden).toBe(false);
+    expect(banner?.textContent).toBe(
+      'Could not read the server state. Connection refused. Trying again every 3 seconds.',
+    );
+
+    fail = false;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(groupsHidden()).toEqual([false, false, false]);
+    expect(banner?.hidden).toBe(true);
+  });
+});
+
+describe('[server-app-099] Set up page remote controls', () => {
+  it('holds both toggle labels, the reserved one hidden from assistive technology', async () => {
+    await open(FIRST_RUN);
+    const toggle = key('remote-toggle');
+    expect(toggle?.querySelector('.swap-shown')?.textContent).toBe('Set up remote access');
+    const reserved = toggle?.querySelector('.swap-alt');
+    expect(reserved?.textContent).toBe('Hide');
+    expect(reserved?.getAttribute('aria-hidden')).toBe('true');
+
+    toggle?.click();
+    expect(key('remote-toggle')?.querySelector('.swap-shown')?.textContent).toBe('Hide');
+    expect(key('remote-toggle')?.querySelector('.swap-alt')?.textContent).toBe(
+      'Set up remote access',
+    );
+  });
+
+  const enter = () =>
+    field().dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+
+  it('turns remote access on with the trimmed address when Enter is pressed in the field', async () => {
+    await open(FIRST_RUN);
+    const calls: unknown[] = [];
+    const real = invoke;
+    invoke = (command, args) => {
+      if (command === 'setup_remote') calls.push(args);
+      return real(command, args);
+    };
+    key('remote-toggle')?.click();
+    type(field(), `  ${BOARD}  `);
+    enter();
+    await settle();
+
+    expect(calls).toEqual([{ publicUrl: BOARD }]);
+    expect(key('remote-off')).not.toBeNull();
+  });
+
+  it('returns focus to the remote toggle when Enter saves the address', async () => {
+    await open(FIRST_RUN);
+    key('remote-toggle')?.click();
+    type(field(), BOARD);
+    field().focus();
+    enter();
+    await settle();
+
+    expect(document.activeElement).toBe(key('remote-toggle'));
+  });
+
+  it('shows the https message without a call when Enter is pressed on a bad address', async () => {
+    await open(FIRST_RUN);
+    const calls: string[] = [];
+    const real = invoke;
+    invoke = (command, args) => {
+      calls.push(command);
+      return real(command, args);
+    };
+    key('remote-toggle')?.click();
+    type(field(), 'board.example.net');
+    field()?.focus();
+    enter();
+    await settle();
+
+    expect(document.querySelector('#url-error')?.textContent).toContain('starting with https://');
+    expect(calls).not.toContain('setup_remote');
+    expect(document.activeElement).toBe(field());
+  });
+});
+
+describe('[server-app-098] Set up page state polling', () => {
   it('shows a failed state read in the banner and clears it on the next good read', async () => {
     await open(REMOTE_ON);
     const real = invoke;
@@ -231,12 +369,24 @@ describe('Set up page state polling', () => {
 
     const banner = document.querySelector<HTMLElement>('#banner');
     expect(banner?.hidden).toBe(false);
-    expect(banner?.textContent).toContain('Could not read the server state. Connection refused');
-
+    expect(banner?.textContent).toContain(
+      'Could not read the server state. Connection refused. Trying again every 3 seconds.',
+    );
+    expect(document.querySelector('.step[data-row="remote"]')).not.toBeNull();
     invoke = real;
     await vi.advanceTimersByTimeAsync(3000);
 
     expect(banner?.hidden).toBe(true);
     expect(banner?.textContent).toBe('');
+  });
+
+  it('does not add a full stop after a banner reason that ends in a question mark', async () => {
+    await open(REMOTE_ON);
+    invoke = () => Promise.reject('Is the server up?');
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(document.querySelector('#banner')?.textContent).toBe(
+      'Could not read the server state. Is the server up? Trying again every 3 seconds.',
+    );
   });
 });

@@ -1,16 +1,19 @@
-import { describeSetup } from './setup-view.js';
+import { describeSetup, withFullStop } from './setup-view.js';
 
 const invoke = window.__TAURI_INTERNALS__.invoke;
 const byId = (id) => document.getElementById(id);
 const COPIED_MS = 2000;
 const URL_HELP =
   'Use the full address, starting with https://, for example https://board.tail1234.ts.net.';
-const TONES = { todo: 'todo', done: 'done', off: 'muted', unavailable: 'muted' };
+const POLL_SECONDS = 3;
+const isHttpsAddress = (text) => /^https:\/\//i.test(text.trim());
+const TONES = { todo: 'todo', done: 'done', off: 'muted', unavailable: 'muted', failed: 'danger' };
 const STATE_ICONS = {
   todo: ['ph', 'circle'],
   done: ['ph-fill', 'check-circle'],
   off: ['ph', 'circle'],
   unavailable: ['ph', 'circle-dashed'],
+  failed: ['ph-fill', 'x-circle'],
 };
 
 let status;
@@ -59,7 +62,14 @@ function button(item, rowId) {
     return item.icon ? icon('ph-bold', item.icon) : null;
   })();
   if (copied) node.classList.add('copied');
-  node.append(...[glyph, copied ? 'Copied' : item.label].filter((part) => part !== null));
+  const shown = [glyph, copied ? 'Copied' : item.label].filter((part) => part !== null);
+  if (item.alt === undefined) {
+    node.append(...shown);
+    return node;
+  }
+  const reserved = h('span', 'swap-alt', icon('ph-bold', item.icon), item.alt);
+  reserved.setAttribute('aria-hidden', 'true');
+  node.append(h('span', 'swap', h('span', 'swap-shown', ...shown), reserved));
   return node;
 }
 
@@ -160,6 +170,7 @@ function stepRow(row) {
     heading,
     actions.length > 0 && !below ? h('div', 'act', ...actions) : null,
     h('p', 'desc', row.description),
+    row.help ? h('p', 'help', row.help) : null,
     below ? h('div', 'row-actions', ...actions) : null,
     message ? h('p', 'message danger', icon('ph-fill', 'warning'), h('span', '', message)) : null,
     row.detail?.kind === 'remote' ? remoteDetail(row.detail) : null,
@@ -172,7 +183,12 @@ function stepRow(row) {
 function bannerNode() {
   const body =
     ui.banner === ''
-      ? h('div', '', h('strong', '', 'Could not read the server state.'), ` ${ui.pollError}`)
+      ? h(
+          'div',
+          '',
+          h('strong', '', 'Could not read the server state.'),
+          ` ${withFullStop(ui.pollError)} Trying again every ${POLL_SECONDS} seconds.`,
+        )
       : h(
           'div',
           '',
@@ -206,6 +222,7 @@ function renderBanner() {
 function render() {
   renderBanner();
   if (status === undefined) return;
+  for (const node of [byId('lead'), ...document.querySelectorAll('.group')]) node.hidden = false;
   const model = describeSetup(status, ui);
   const snapshot = JSON.stringify({ model, ui, port: status.port });
   if (snapshot === lastSnapshot) return;
@@ -283,7 +300,7 @@ const ACTIONS = {
     render();
   },
   'remote-confirm': () => {
-    if (!/^https:\/\//i.test(ui.urlDraft.trim())) {
+    if (!isHttpsAddress(ui.urlDraft)) {
       ui.urlError = URL_HELP;
       render();
       return;
@@ -357,6 +374,15 @@ document.addEventListener('input', (event) => {
   }
 });
 
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing || event.target.id !== 'public-url') return;
+  event.preventDefault();
+  const confirm = document.querySelector('button[data-key="remote-confirm"]:not(:disabled)');
+  if (!confirm) return;
+  if (isHttpsAddress(ui.urlDraft)) confirm.focus();
+  confirm.click();
+});
+
 byId('close').addEventListener('click', () => invoke('close_self'));
 
 const refresh = () =>
@@ -373,4 +399,4 @@ const refresh = () =>
 refresh();
 setInterval(() => {
   if (document.activeElement?.id !== 'public-url') refresh();
-}, 3000);
+}, POLL_SECONDS * 1000);

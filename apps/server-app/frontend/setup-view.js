@@ -13,16 +13,36 @@ const REMOTE_LEAD = (url) => ({
 
 const action = (id, label, icon, rank) => ({ id, label, icon, rank });
 
+const WORKER_HELP =
+  'Restart or check it from Worker in the menu-bar menu. If the token was refused, reissue it from Settings, Machines on the board and connect again.';
+
+export const withFullStop = (text) => {
+  const trimmed = text.trimEnd();
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+};
+
 function workerRow(status) {
-  const done = status.workerConnected;
+  const failure =
+    typeof status.workerFailure === 'string' && status.workerFailure !== ''
+      ? status.workerFailure
+      : null;
+  const done = status.workerConnected && failure === null;
+  const failed = failure !== null;
+  const describe = () => {
+    if (failed) return withFullStop(failure);
+    if (done) return 'A worker is connected.';
+    return 'A worker runs the tasks on this Mac. The board gives its machine token and data key: Settings, Machines, Add machine.';
+  };
+  const stateOf = () => {
+    if (failed) return { state: 'failed', word: 'Failed' };
+    return done ? { state: 'done', word: 'Done' } : { state: 'todo', word: 'To do' };
+  };
   return {
     id: 'worker',
     name: 'Connect a worker',
-    state: done ? 'done' : 'todo',
-    word: done ? 'Done' : 'To do',
-    description: done
-      ? 'A worker is connected.'
-      : 'A worker runs the tasks on this Mac. The board gives its machine token and data key: Settings, Machines, Add machine.',
+    ...stateOf(),
+    description: describe(),
+    help: failed ? WORKER_HELP : null,
     actions: [
       action('open-board', 'Open board', 'arrow-square-out', 'secondary'),
       action(
@@ -44,7 +64,10 @@ function remoteRow(status, ui) {
     status.remote ? 'check' : 'power',
     'primary',
   );
-  const hide = action('remote-toggle', 'Hide', 'caret-up', 'quiet');
+  const hide = {
+    ...action('remote-toggle', 'Hide', 'caret-up', 'quiet'),
+    alt: status.remote ? 'Change address' : 'Set up remote access',
+  };
   const turnOff = action('remote-off', 'Turn off', 'power', 'danger');
   const description = (() => {
     if (status.remote) return `On at ${status.publicUrl}`;
@@ -55,9 +78,14 @@ function remoteRow(status, ui) {
   const actions = (() => {
     if (status.remote && open) return [turnOff, hide];
     if (status.remote)
-      return [turnOff, action('remote-toggle', 'Change address', 'pencil-simple', 'secondary')];
+      return [
+        turnOff,
+        { ...action('remote-toggle', 'Change address', 'pencil-simple', 'secondary'), alt: 'Hide' },
+      ];
     if (open) return [hide];
-    return [action('remote-toggle', 'Set up remote access', 'globe', 'secondary')];
+    return [
+      { ...action('remote-toggle', 'Set up remote access', 'globe', 'secondary'), alt: 'Hide' },
+    ];
   })();
   return {
     id: 'remote',
@@ -165,7 +193,7 @@ function demote(row) {
 }
 
 function activeStep(worker, remote, passkey) {
-  if (worker.state === 'todo') return 'worker';
+  if (worker.state === 'todo' || worker.state === 'failed') return 'worker';
   if (remote.detail !== null) return 'remote';
   if (passkey.state === 'todo') return 'passkey';
   return null;

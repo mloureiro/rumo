@@ -4,7 +4,9 @@ use std::fs;
 
 use rumo_server_core::activity::Busy;
 use rumo_server_core::backup_desk::BackupView;
-use rumo_server_core::menu::{Failure, Inputs, ItemId, Menu, TITLE};
+use rumo_server_core::menu::{
+    Failure, Inputs, ItemId, Menu, TITLE, confirmation, status_word, worker_failure,
+};
 use rumo_server_core::status::{GaveUp, Row, RowState, Status};
 use rumo_server_core::versions::Versions;
 use rumo_server_core::worker::NOT_CONNECTED;
@@ -163,9 +165,87 @@ fn server_app_011_a_worker_row_that_is_off_reads_not_connected_whatever_its_text
         );
         assert_eq!(
             build(&off, false, &[]).item(ItemId::WorkerStatus).label,
-            "Worker: not connected",
+            "Worker: Not connected",
             "{text}"
         );
+    }
+}
+
+#[test]
+fn server_app_011_a_status_word_is_running_not_connected_or_the_row_text_in_sentence_case() {
+    let word = |state, text| status_word(&Row::new(state, text));
+    assert_eq!(word(RowState::Running, "ok"), "Running");
+    assert_eq!(word(RowState::Running, "Running"), "Running");
+    assert_eq!(word(RowState::Off, NOT_CONNECTED), "Not connected");
+    assert_eq!(
+        word(RowState::Failed, "refused \u{2014} wrong token"),
+        "Refused \u{2014} wrong token"
+    );
+    assert_eq!(
+        word(RowState::GaveUp, "gave up after 3 crashes"),
+        "Gave up after 3 crashes"
+    );
+    assert_eq!(word(RowState::Starting, "\u{e9}tat"), "\u{c9}tat");
+    assert_eq!(word(RowState::Failed, "\u{df}x"), "SSx");
+    assert_eq!(word(RowState::Failed, ""), "");
+}
+
+#[test]
+fn server_app_097_worker_failure_is_the_status_word_only_while_the_worker_row_is_failing() {
+    let with = |state, text| {
+        status(
+            Row::new(RowState::Failed, "Blocked: the port is taken"),
+            Row::new(state, text),
+        )
+    };
+    for state in [
+        RowState::Off,
+        RowState::Running,
+        RowState::Starting,
+        RowState::Restarting,
+        RowState::Stopping,
+        RowState::Stopped,
+    ] {
+        assert_eq!(worker_failure(&with(state, "x")), None, "{state:?}");
+    }
+    assert_eq!(
+        worker_failure(&with(RowState::Failed, "refused \u{2014} wrong token")),
+        Some("Refused \u{2014} wrong token".to_string())
+    );
+    assert_eq!(
+        worker_failure(&with(RowState::GaveUp, "gave up after 3 crashes")),
+        Some("Gave up after 3 crashes".to_string())
+    );
+}
+
+#[test]
+fn server_app_100_only_disconnect_worker_asks_for_a_confirmation_with_its_text() {
+    let asked = confirmation(ItemId::DisconnectWorker).unwrap();
+    assert_eq!(asked.message, "Disconnect the worker?");
+    assert_eq!(
+        asked.detail,
+        "This Mac stops taking tasks. To connect it again, reissue its machine token from Settings, Machines on the board."
+    );
+    assert_eq!(asked.confirm, "Disconnect");
+    for id in [
+        ItemId::OpenBoard,
+        ItemId::ApiStatus,
+        ItemId::WorkerStatus,
+        ItemId::LastBackup,
+        ItemId::LastFailure,
+        ItemId::Versions,
+        ItemId::RestartServer,
+        ItemId::BackUpNow,
+        ItemId::RestartWorker,
+        ItemId::CheckWorker,
+        ItemId::OpenLogs,
+        ItemId::OpenSettings,
+        ItemId::ConnectWorker,
+        ItemId::PairDevice,
+        ItemId::SetUp,
+        ItemId::Quit,
+    ] {
+        assert_eq!(confirmation(id), None, "{id:?}");
     }
 }
 
@@ -339,7 +419,7 @@ fn server_app_015_the_first_failing_row_sets_attention_and_the_tooltip_and_recov
     );
     assert_eq!(
         build(&worker_only, false, &[]).tooltip,
-        "refused \u{2014} wrong token"
+        "Refused \u{2014} wrong token"
     );
 
     let gave_up = status(
@@ -413,7 +493,7 @@ fn server_app_011_the_status_rows_and_the_last_backup_row_read_from_the_state() 
     assert_eq!(menu.item(ItemId::ApiStatus).label, "API: Running");
     assert_eq!(
         menu.item(ItemId::WorkerStatus).label,
-        "Worker: not connected"
+        "Worker: Not connected"
     );
     assert_eq!(menu.item(ItemId::LastBackup).label, "Last backup: never");
 
@@ -459,7 +539,7 @@ fn server_app_011_the_status_rows_and_the_last_backup_row_read_from_the_state() 
         build(&running(), false, &[])
             .item(ItemId::WorkerStatus)
             .label,
-        "Worker: ok"
+        "Worker: Running"
     );
 }
 

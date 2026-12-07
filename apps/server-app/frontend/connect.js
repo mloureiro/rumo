@@ -23,6 +23,18 @@ const STATUS_ICONS = {
   connected: '',
 };
 
+function setRegion(on) {
+  if (on) {
+    statusText.tabIndex = 0;
+    statusText.setAttribute('role', 'region');
+    statusText.setAttribute('aria-label', 'Failure reason');
+  } else {
+    statusText.removeAttribute('tabindex');
+    statusText.removeAttribute('role');
+    statusText.removeAttribute('aria-label');
+  }
+}
+
 function renderStatus(shown) {
   status.className = ['failed', 'connecting'].includes(shown.phase)
     ? `status ${shown.phase}`
@@ -33,10 +45,15 @@ function renderStatus(shown) {
     if (shown.phase === 'connecting') return 'Connecting…';
     return shown.reason ?? '';
   })();
-  statusText.className = shown.phase === 'failed' ? 'reason' : '';
+  const failed = shown.phase === 'failed';
+  statusText.className = failed ? 'reason' : '';
+  setRegion(failed && statusText.scrollHeight > statusText.clientHeight);
   connectIcon.className =
     shown.phase === 'connecting' ? 'ph ph-circle-notch spin' : 'ph-bold ph-plugs-connected';
-  if (shown.phase === 'failed' && shownPhase !== 'failed') statusHead.focus();
+  if (failed && shownPhase !== 'failed') {
+    status.scrollIntoView({ block: 'end' });
+    statusHead.focus({ preventScroll: true });
+  }
 }
 
 function renderConnected(shown) {

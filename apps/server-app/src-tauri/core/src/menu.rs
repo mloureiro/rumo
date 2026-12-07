@@ -123,11 +123,47 @@ pub fn is_failing(row: &Row) -> bool {
     matches!(row.state, RowState::Failed | RowState::GaveUp)
 }
 
-pub fn failing_text(status: &Status) -> Option<&str> {
+pub fn status_word(row: &Row) -> String {
+    match row.state {
+        RowState::Running => "Running".to_string(),
+        RowState::Off => "Not connected".to_string(),
+        _ => {
+            let mut chars = row.text.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().chain(chars).collect(),
+                None => String::new(),
+            }
+        }
+    }
+}
+
+pub fn failing_text(status: &Status) -> Option<String> {
     [&status.api, &status.worker]
         .into_iter()
         .find(|row| is_failing(row))
-        .map(|row| row.text.as_str())
+        .map(status_word)
+}
+
+pub fn worker_failure(status: &Status) -> Option<String> {
+    is_failing(&status.worker).then(|| status_word(&status.worker))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Confirmation {
+    pub message: &'static str,
+    pub detail: &'static str,
+    pub confirm: &'static str,
+}
+
+pub fn confirmation(id: ItemId) -> Option<Confirmation> {
+    match id {
+        ItemId::DisconnectWorker => Some(Confirmation {
+            message: "Disconnect the worker?",
+            detail: "This Mac stops taking tasks. To connect it again, reissue its machine token from Settings, Machines on the board.",
+            confirm: "Disconnect",
+        }),
+        _ => None,
+    }
 }
 
 pub fn worker_connected(status: &Status) -> bool {
@@ -150,11 +186,7 @@ fn backup_label(backup: &BackupView) -> String {
 }
 
 fn worker_label(row: &Row) -> String {
-    if row.state == RowState::Off {
-        "Worker: not connected".to_string()
-    } else {
-        format!("Worker: {}", row.text)
-    }
+    format!("Worker: {}", status_word(row))
 }
 
 fn cut_reason(reason: &str) -> String {
@@ -196,7 +228,7 @@ impl Menu {
             item(ItemId::OpenBoard, "Open board", api_running),
             item(
                 ItemId::ApiStatus,
-                &format!("API: {}", status.api.text),
+                &format!("API: {}", status_word(&status.api)),
                 false,
             ),
             item(ItemId::WorkerStatus, &worker_label(&status.worker), false),
@@ -237,12 +269,12 @@ impl Menu {
         let mut items = Vec::new();
         collect(LAYOUT, &table, failure_row.as_ref(), &mut items);
         let failing = failing_text(status);
+        let attention =
+            failing.is_some() || inputs.failure.is_some() || inputs.backup.last_error.is_some();
         Menu {
             items,
-            attention: failing.is_some()
-                || inputs.failure.is_some()
-                || inputs.backup.last_error.is_some(),
-            tooltip: failing.unwrap_or(TITLE).to_string(),
+            attention,
+            tooltip: failing.unwrap_or_else(|| TITLE.to_string()),
             busy: inputs.busy.to_vec(),
         }
     }
