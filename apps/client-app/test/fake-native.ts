@@ -5,6 +5,7 @@ export interface Internals {
   transformCallback(callback: (message: unknown) => void): number;
   unregisterCallback(id: number): void;
   deliver(channel: unknown, index: number, message: unknown): void;
+  emit(event: string, payload?: unknown): void;
 }
 
 export function installInternals(
@@ -27,6 +28,13 @@ export function installInternals(
     deliver(channel, index, message) {
       const id = Number(String(JSON.parse(JSON.stringify(channel))).split(':')[1]);
       callbacks.get(id)?.({ index, message });
+    },
+    emit(event, payload) {
+      for (const [command, args] of internals.invoke.mock.calls) {
+        if (command === 'plugin:event|listen' && args?.event === event) {
+          callbacks.get(Number(args.handler))?.({ event, id: 0, payload });
+        }
+      }
     },
   };
   Object.defineProperty(window, '__TAURI_INTERNALS__', {

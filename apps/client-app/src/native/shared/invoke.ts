@@ -25,6 +25,11 @@ export interface Unreachable {
   readonly at: number;
 }
 
+export interface AddDraft {
+  readonly name: string;
+  readonly address: string;
+}
+
 export interface StoreFailure {
   readonly serverId: string;
   readonly message: string;

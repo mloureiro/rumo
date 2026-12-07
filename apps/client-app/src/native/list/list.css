@@ -266,7 +266,8 @@ code {
 
 .entry strong,
 .entry small,
-.entry .state {
+.entry .state > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -295,6 +296,17 @@ code {
 .entry .state i {
   flex: none;
   font-size: var(--rumo-icon-sm);
+}
+
+.label {
+  display: inline-grid;
+}
+
+.label::before {
+  content: attr(data-reserve);
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
 }
 
 .servers .actions {
@@ -481,6 +493,12 @@ input[aria-invalid='true'] {
   .list-area {
     flex: none;
     overflow: visible;
+  }
+
+  .add {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
   }
 
   .empty {

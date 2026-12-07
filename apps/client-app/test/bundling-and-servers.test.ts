@@ -392,6 +392,12 @@ const BETA = {
   url: 'https://b.example.test/',
 };
 
+const GAMMA = {
+  id: '3f2a9c1e-5b7d-4e08-8a6f-1c9d0e2b4a77',
+  name: 'Gamma',
+  url: 'https://g.example.test/',
+};
+
 type Entry = typeof ALPHA;
 
 async function seedNamespace(id: string): Promise<void> {
@@ -437,6 +443,7 @@ interface ListSetup {
   servers: Entry[];
   failures?: { name: string; text: string }[];
   handlers?: Record<string, (args: Record<string, unknown>) => unknown>;
+  draft?: { name: string; address: string };
   options?: Parameters<typeof mountList>[1];
 }
 
@@ -450,6 +457,7 @@ async function mountPage(setup: ListSetup): Promise<{
     if (command === 'list_servers') return setup.servers;
     if (command === 'take_open_failures') return setup.failures ?? [];
     if (command === 'list_is_complete') return true;
+    if (command === 'list_add_draft') return setup.draft;
     return undefined;
   });
   document.body.innerHTML = '<div id="root"></div>';
@@ -769,6 +777,184 @@ describe('server list rows and head', () => {
     expect(
       [...root.querySelectorAll('li button')].some((control) => control.hasAttribute('disabled')),
     ).toBe(false);
+  });
+
+  it("[client-app-054] Escape and Cancel in a rename put focus back on that row's Rename", async () => {
+    const { root } = await mountPage({ servers: [ALPHA, BETA] });
+    const second = root.querySelectorAll('li')[1] as HTMLElement;
+    press(second, 'Rename');
+    const input = second.querySelector('input') as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.activeElement).toBe(second.querySelector('.rename'));
+
+    press(second, 'Rename');
+    press(second, 'Cancel');
+    expect(document.activeElement).toBe(second.querySelector('.rename'));
+  });
+
+  it("[client-app-054] a rename that is saved or fails leaves focus on that row's Rename", async () => {
+    let failing = false;
+    const { root } = await mountPage({
+      servers: [ALPHA, BETA],
+      handlers: {
+        rename_server: () => {
+          if (failing) throw 'the name is taken';
+        },
+      },
+    });
+    const renameFirst = async (): Promise<void> => {
+      press(root.querySelector('li') as HTMLElement, 'Rename');
+      root.querySelector('form.inline')?.dispatchEvent(new Event('submit', { cancelable: true }));
+      await vi.waitFor(() => {
+        expect(root.querySelector('form.inline')).toBeNull();
+      });
+    };
+    await renameFirst();
+    expect(document.activeElement).toBe(root.querySelector('li .rename'));
+
+    (document.activeElement as HTMLElement).blur();
+    failing = true;
+    await renameFirst();
+    expect(document.activeElement).toBe(root.querySelector('li .rename'));
+    expect(alertsText(root)).toContain('the name is taken');
+  });
+
+  it('[client-app-054] removing a server moves focus to the Open now in its place, the previous one when it was last, else Name', async () => {
+    const listed = [ALPHA, BETA, GAMMA];
+    const { root } = await mountPage({
+      servers: listed,
+      handlers: {
+        list_servers: () => [...listed],
+        list_remove_server: (args) => {
+          listed.splice(
+            listed.findIndex((entry) => entry.id === args.serverId),
+            1,
+          );
+          return null;
+        },
+      },
+    });
+    const removeAt = async (index: number, expected: () => Element | null): Promise<void> => {
+      const before = root.querySelectorAll('li').length;
+      press(root.querySelectorAll('li')[index] as HTMLElement, 'Remove');
+      await vi.waitFor(() => {
+        expect(root.querySelectorAll('li')).toHaveLength(before - 1);
+      });
+      expect(document.activeElement).toBe(expected());
+    };
+
+    await removeAt(1, () => root.querySelector(`li[data-id="${GAMMA.id}"] .open`));
+    await removeAt(1, () => root.querySelector(`li[data-id="${ALPHA.id}"] .open`));
+    await removeAt(0, () => root.querySelector('#add-name'));
+  });
+
+  it("[client-app-054] a cancelled remove leaves focus on that row's Remove", async () => {
+    const { root } = await mountPage({
+      servers: [ALPHA, BETA],
+      handlers: { list_remove_server: () => null },
+    });
+    const second = root.querySelectorAll('li')[1] as HTMLElement;
+    press(second, 'Remove');
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(root.querySelectorAll('li')[1]?.querySelector('.remove'));
+    });
+    expect(root.querySelectorAll('li')).toHaveLength(2);
+  });
+
+  it('[client-app-054] a refresh keeps focus on the same control, and leaves a focus the user moved alone', async () => {
+    const { root, internals } = await mountPage({ servers: [ALPHA, BETA] });
+    const refreshed = async (): Promise<void> => {
+      const reads = argsOf(internals, 'list_servers').length;
+      internals.emit('servers-changed');
+      await vi.waitFor(() => {
+        expect(argsOf(internals, 'list_servers').length).toBeGreaterThan(reads);
+      });
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    const second = root.querySelectorAll('li')[1]?.querySelector<HTMLElement>('.rename');
+    second?.focus();
+    await refreshed();
+    expect(document.activeElement).not.toBe(second);
+    expect(document.activeElement).toBe(root.querySelectorAll('li')[1]?.querySelector('.rename'));
+
+    const name = root.querySelector<HTMLInputElement>('#add-name');
+    name?.focus();
+    await refreshed();
+    expect(document.activeElement).toBe(name);
+  });
+
+  it('[client-app-055] the add form is filled from the saved draft and saves every keystroke', async () => {
+    const { root, internals } = await mountPage({
+      servers: [ALPHA],
+      draft: { name: 'Draft', address: 'https://draft.example.test' },
+    });
+    const [name, address] = [...root.querySelectorAll<HTMLInputElement>('form.add input')];
+    expect(name?.value).toBe('Draft');
+    expect(address?.value).toBe('https://draft.example.test');
+
+    (name as HTMLInputElement).value = 'Draf';
+    name?.dispatchEvent(new Event('input', { bubbles: true }));
+    (address as HTMLInputElement).value = 'https://draft.example.test/x';
+    address?.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(argsOf(internals, 'list_save_add_draft')).toEqual([
+      { name: 'Draf', address: 'https://draft.example.test' },
+      { name: 'Draf', address: 'https://draft.example.test/x' },
+    ]);
+  });
+
+  it('[client-app-055] a draft that cannot be read leaves the fields empty, and a successful add clears the draft', async () => {
+    const failed = await mountPage({
+      servers: [],
+      handlers: {
+        list_add_draft: () => {
+          throw 'no draft';
+        },
+      },
+    });
+    const inputs = [...failed.root.querySelectorAll<HTMLInputElement>('form.add input')];
+    expect(inputs.map((input) => input.value)).toEqual(['', '']);
+
+    const { root, internals } = await mountPage({
+      servers: [ALPHA],
+      draft: { name: 'Remote', address: 'https://remote.example.test' },
+      handlers: { list_add_server: () => undefined },
+    });
+    root.querySelector('form.add')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => {
+      expect(argsOf(internals, 'list_save_add_draft')).toEqual([{ name: '', address: '' }]);
+    });
+    expect(
+      [...root.querySelectorAll<HTMLInputElement>('form.add input')].map((input) => input.value),
+    ).toEqual(['', '']);
+  });
+
+  it('gives the name, the address and the unreachable line their whole text as a tooltip', async () => {
+    const long = {
+      id: ALPHA.id,
+      name: 'A very long server name',
+      url: 'https://a-very-long-address.example.test/',
+    };
+    const { root } = await mountPage({
+      servers: [long],
+      handlers: { list_unreachable: () => [{ serverId: long.id, at: Date.now() / 1000 - 90 }] },
+    });
+    expect(root.querySelector('.entry strong')?.getAttribute('title')).toBe(long.name);
+    expect(root.querySelector('.entry small')?.getAttribute('title')).toBe(long.url);
+    const state = root.querySelector('.entry .state');
+    expect(state?.getAttribute('title')).toBe('Could not be reached, 1 min ago');
+    expect(state?.querySelector(':scope > span')?.textContent).toBe(
+      'Could not be reached, 1 min ago',
+    );
+  });
+
+  it('reserves the busy label on Open and Save without changing their text', async () => {
+    const { root } = await mountPage({ servers: [ALPHA] });
+    const reserved = (control: Element | null): string | null | undefined =>
+      control?.querySelector('.label')?.getAttribute('data-reserve');
+    expect(reserved(root.querySelector('.open'))).toBe('Opening…');
+    press(root, 'Rename');
+    expect(reserved(root.querySelector('form.inline button[type="submit"]'))).toBe('Saving…');
   });
 
   it('puts the blank-name and add errors under their field as its description', async () => {

@@ -109,7 +109,18 @@ describe('open menu page', () => {
   it('with every page open only New task is left', async () => {
     await mounted(view(['backlog', 'closed', 'automation', 'settings']));
     expect(labels()).toEqual(['New task']);
-    expect(menu()?.querySelector('.menu-sep')).toBeNull();
+    expect(menu()?.getAttribute('aria-label')).toBe('Open');
+    for (const part of ['.menu-head', '.menu-reason', '.menu-sep']) {
+      expect(menu()?.querySelector(part), part).toBeNull();
+    }
+  });
+
+  it('with every page open at the tab limit the menu is still New task alone', async () => {
+    await mounted(view(['backlog', 'closed', 'automation', 'settings'], true));
+    expect(labels()).toEqual(['New task']);
+    for (const part of ['.menu-head', '.menu-reason', '.menu-sep']) {
+      expect(menu()?.querySelector(part), part).toBeNull();
+    }
   });
 
   it('at the tab limit the page items are disabled with the reason and New task is not', async () => {

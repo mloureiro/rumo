@@ -46,12 +46,15 @@ function menuItem(label: string, glyph: string, disabled: boolean): HTMLButtonEl
 export function buildAddMenu(view: LayoutView, handlers: AddMenuHandlers): AddMenu {
   const present = new Set(view.panes.flatMap((pane) => pane.tabs.map((tab) => tab.kind)));
   const missing = PAGES.filter((page) => !present.has(page.kind));
-  const element = h(
-    'div',
-    { role: 'menu', 'aria-label': 'Open', class: view.full ? 'menu menu-full' : 'menu' },
-    h('div', { class: 'menu-head' }, 'Open in a new tab'),
-  );
-  if (view.full) {
+  const element = h('div', {
+    role: 'menu',
+    'aria-label': 'Open',
+    class: view.full ? 'menu menu-full' : 'menu',
+  });
+  if (missing.length > 0) {
+    element.append(h('div', { class: 'menu-head' }, 'Open in a new tab'));
+  }
+  if (view.full && missing.length > 0) {
     element.append(h('div', { class: 'menu-reason', id: REASON_ID }, icon('info'), FULL_REASON));
   }
   const items: HTMLButtonElement[] = [];

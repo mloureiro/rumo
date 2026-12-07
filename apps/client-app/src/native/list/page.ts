@@ -3,6 +3,7 @@ import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, serverNamespace } from '@
 
 import { h, icon } from '../shared/dom.js';
 import {
+  type AddDraft,
   command,
   type OpenFailure,
   type ServerEntry,
@@ -25,10 +26,18 @@ interface Purge {
   readonly purge: string;
 }
 
+type RowControl = 'open' | 'rename' | 'remove';
+
+type FocusRequest = { readonly row: string; readonly control: RowControl } | 'add-name';
+
 interface AlertOptions {
   readonly retry?: () => void;
   readonly tone?: 'warning';
 }
+
+const OPENING = 'Opening…';
+const SAVING = 'Saving…';
+const ROW_CONTROLS: readonly RowControl[] = ['open', 'rename', 'remove'];
 
 const NAMESPACE_DATABASE = /^rumo:([0-9a-f-]{36})$/;
 const NAMESPACE_KEY = /^ab:([0-9a-f-]{36}):/;
@@ -47,15 +56,23 @@ function addFormProblem(failure: unknown): string {
   return text === BLANK_NAME_ERROR ? BLANK_NAME_MESSAGE : text;
 }
 
-function button(label: string, glyph: string | undefined, ...classes: string[]): HTMLButtonElement {
+function label(text: string, reserve: string): HTMLElement {
+  return h('span', { class: 'label', 'data-reserve': reserve }, text);
+}
+
+function button(
+  label: string | HTMLElement,
+  glyph: string | undefined,
+  ...classes: string[]
+): HTMLButtonElement {
   const element = h('button', { type: 'button', class: ['btn', 'btn-sm', ...classes].join(' ') });
   if (glyph !== undefined) element.append(icon(glyph));
   element.append(label);
   return element;
 }
 
-function busyContent(button: HTMLButtonElement, label: string): void {
-  button.replaceChildren(icon('circle-notch', { spin: true }), label);
+function busyContent(button: HTMLButtonElement, text: string): void {
+  button.replaceChildren(icon('circle-notch', { spin: true }), label(text, text));
   button.setAttribute('aria-busy', 'true');
 }
 
@@ -175,13 +192,9 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
     entry?.querySelector('.state')?.remove();
     if (entry === null || at === undefined) return;
     const since = Math.max(0, Date.now() / 1000 - at);
+    const text = `Could not be reached, ${elapsedText(since)}`;
     entry.append(
-      h(
-        'span',
-        { class: 'state' },
-        icon('wifi-slash'),
-        `Could not be reached, ${elapsedText(since)}`,
-      ),
+      h('span', { class: 'state', title: text }, icon('wifi-slash'), h('span', {}, text)),
     );
   }
 
@@ -206,7 +219,7 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
     const problemId = `rename-problem-${entry.id}`;
     const cancel = h('button', { type: 'button', class: 'btn btn-sm btn-quiet' }, 'Cancel');
     const save = h('button', { type: 'submit', class: 'btn btn-sm' }, icon('check'));
-    save.append('Save');
+    save.append(label('Save', SAVING));
     cancel.addEventListener('click', done);
     const column = h('div', { class: 'field' }, name);
     const form = h('form', { class: 'inline' }, column, cancel, save);
@@ -233,12 +246,12 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
       name.disabled = true;
       cancel.disabled = true;
       save.disabled = true;
-      busyContent(save, 'Saving…');
+      busyContent(save, SAVING);
       void guarded(async () => {
         try {
           await command('rename_server', { serverId: entry.id, name: name.value });
         } finally {
-          await refresh();
+          await refresh({ row: entry.id, control: 'rename' });
         }
       });
     });
@@ -260,11 +273,11 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
     const open = item.querySelector<HTMLButtonElement>('.open');
     if (open === null) return;
     if (active) {
-      busyContent(open, 'Opening…');
+      busyContent(open, OPENING);
       return;
     }
     open.removeAttribute('aria-busy');
-    open.replaceChildren(icon('arrow-square-out'), 'Open');
+    open.replaceChildren(icon('arrow-square-out'), label('Open', OPENING));
   }
 
   async function openServer(serverId: string): Promise<void> {
@@ -285,15 +298,15 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
   }
 
   function row(entry: ServerEntry): HTMLElement {
-    const open = button('Open', 'arrow-square-out', 'open');
-    const rename = button('Rename', 'pencil-simple');
-    const remove = button('Remove', 'trash', 'btn-danger');
+    const open = button(label('Open', OPENING), 'arrow-square-out', 'open');
+    const rename = button('Rename', 'pencil-simple', 'rename');
+    const remove = button('Remove', 'trash', 'btn-danger', 'remove');
     const item = h('li', { 'data-id': entry.id });
     const summary = h(
       'span',
       { class: 'entry' },
-      h('strong', {}, entry.name),
-      h('small', {}, entry.url),
+      h('strong', { title: entry.name }, entry.name),
+      h('small', { title: entry.url }, entry.url),
     );
     const actions = h('span', { class: 'actions' }, remove, rename, open);
     const view = [h('span', { class: 'tile' }, icon('hard-drives')), summary, actions];
@@ -302,15 +315,24 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
       void openServer(entry.id);
     });
     rename.addEventListener('click', () => {
-      const form = renameForm(entry, () => item.replaceChildren(...view));
+      const form = renameForm(entry, () => {
+        item.replaceChildren(...view);
+        rename.focus();
+      });
       item.replaceChildren(h('span', { class: 'tile' }, icon('hard-drives')), form);
       form.querySelector('input')?.focus();
     });
     remove.addEventListener('click', () => {
+      const index = servers.findIndex((listed) => listed.id === entry.id);
       void guarded(async () => {
-        const outcome = await command<Purge | null>('list_remove_server', { serverId: entry.id });
-        await refresh();
-        if (outcome !== null) await purgeNamespace(entry);
+        let outcome: Purge | null | undefined;
+        try {
+          outcome = await command<Purge | null>('list_remove_server', { serverId: entry.id });
+        } finally {
+          const listed = await refresh();
+          focus(afterRemove(entry.id, index, listed));
+        }
+        if (outcome) await purgeNamespace(entry);
       });
     });
     syncUnreachable(item);
@@ -318,10 +340,37 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
     return item;
   }
 
-  async function refresh(): Promise<ServerEntry[]> {
+  function focusedRowControl(): FocusRequest | undefined {
+    const active = document.activeElement;
+    const item = active?.closest('li[data-id]');
+    const id = item?.getAttribute('data-id');
+    const control = ROW_CONTROLS.find((role) => active?.classList.contains(role));
+    return id === null || id === undefined || control === undefined
+      ? undefined
+      : { row: id, control };
+  }
+
+  function focus(request: FocusRequest): void {
+    if (request === 'add-name') {
+      form.querySelector('input')?.focus();
+      return;
+    }
+    rows.querySelector<HTMLElement>(`li[data-id="${request.row}"] .${request.control}`)?.focus();
+  }
+
+  function afterRemove(id: string, index: number, listed: readonly ServerEntry[]): FocusRequest {
+    if (listed.some((entry) => entry.id === id)) return { row: id, control: 'remove' };
+    const next = listed[index] ?? listed[index - 1];
+    return next === undefined ? 'add-name' : { row: next.id, control: 'open' };
+  }
+
+  async function refresh(request?: FocusRequest): Promise<ServerEntry[]> {
     servers = await command<ServerEntry[]>('list_servers');
     await loadUnreachable();
+    const kept = focusedRowControl();
     rows.replaceChildren(...servers.map(row));
+    const target = request ?? kept;
+    if (target !== undefined) focus(target);
     count.textContent = String(servers.length);
     count.hidden = servers.length === 0;
     all.hidden = servers.length === 0;
@@ -331,7 +380,7 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
 
   const addProblem = h('p', { role: 'alert', class: 'error-text problem', id: 'add-problem' });
 
-  function addForm(): HTMLFormElement {
+  function addForm(): { form: HTMLFormElement; restore: () => Promise<void> } {
     const name = h('input', { name: 'name' });
     const address = h('input', { name: 'address', placeholder: 'https://board.example.org' });
     const submit = h('button', { type: 'submit', class: 'btn btn-primary' }, icon('plus'));
@@ -359,6 +408,18 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
       target.focus();
       addProblem.scrollIntoView({ block: 'nearest' });
     };
+    const saveDraft = (): void => {
+      void command('list_save_add_draft', { name: name.value, address: address.value }).catch(
+        () => undefined,
+      );
+    };
+    form.addEventListener('input', saveDraft);
+    const restore = async (): Promise<void> => {
+      const draft = await command<AddDraft | undefined>('list_add_draft').catch(() => undefined);
+      if (draft === undefined || name.value !== '' || address.value !== '') return;
+      name.value = draft.name;
+      address.value = draft.address;
+    };
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       addProblem.replaceChildren();
@@ -375,16 +436,14 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
             address: address.value,
           });
           form.reset();
-          await refresh();
-          if (added !== undefined) {
-            rows.querySelector<HTMLElement>(`[data-id="${added.id}"] .open`)?.focus();
-          }
+          saveDraft();
+          await refresh(added === undefined ? undefined : { row: added.id, control: 'open' });
         } catch (failure) {
           show(addFormProblem(failure), address);
         }
       })();
     });
-    return form;
+    return { form, restore };
   }
 
   async function showQueuedFailures(): Promise<void> {
@@ -411,7 +470,7 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
   });
   all.hidden = true;
   count.hidden = true;
-  const form = addForm();
+  const { form, restore } = addForm();
   root.append(
     h('header', { class: 'head' }, h('h1', {}, 'Servers'), count, all),
     alerts,
@@ -436,6 +495,7 @@ export async function mountList(root: HTMLElement, options: ListOptions = {}): P
   await listen('servers-changed', () => {
     void guarded(refresh);
   });
+  await restore();
   await guarded(async () => {
     const listed = await refresh();
     if (listed.length === 0) form.querySelector('input')?.focus();
