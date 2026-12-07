@@ -22,7 +22,7 @@ export const SERVER_UI = {
   rowMenu: /actions|more|menu/i,
   remove: /^remove$/i,
   confirmRemove: /confirm/i,
-  serverFilter: /^server( filter)?$/i,
+  serverFilter: /^server(: .+)?$/i,
   allServers: /^all servers$/i,
   newTask: /^new task$/i,
   boardLink: /^board\b/i,

@@ -15,3 +15,22 @@
 .rumo-server-filter-section {
   flex: none;
 }
+
+.rumo-server-filter-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--rumo-touch-target);
+  height: var(--rumo-touch-target);
+  padding: 0;
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-full);
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text-strong);
+}
+
+.rumo-server-filter-icon:hover,
+.rumo-server-filter-icon[aria-expanded='true'] {
+  border-color: var(--rumo-border-strong);
+}

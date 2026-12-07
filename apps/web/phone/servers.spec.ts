@@ -70,7 +70,7 @@ test.describe('several servers', () => {
     await unlock(page);
     await expect(card(page, 'Task on B')).toBeVisible();
 
-    const filter = page.getByRole('combobox', { name: /^server( filter)?$/i });
+    const filter = page.getByRole('combobox', { name: /^server: /i });
     await filter.click();
     await page.getByRole('option', { name: 'Server B' }).click();
     await expect(card(page, 'Task on B')).toBeVisible();
@@ -120,5 +120,46 @@ test.describe('several servers', () => {
     await page.keyboard.press('Escape');
     await expect(card(page, 'Task on B')).toHaveCount(0);
     await expect(card(page, 'Task on A')).toBeVisible();
+  });
+
+  test('the header keeps one row at 375 with two servers, the server filter an icon and the project pill in full', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await serve(page.context(), await worldWith('Task on A'));
+    await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
+    await page.goto('/');
+    await unlock(page);
+    await addServerB(page);
+    await page.keyboard.press('Escape');
+    await unlock(page);
+    await expect(card(page, 'Task on B')).toBeVisible();
+
+    const filter = page.getByRole('combobox', { name: 'Server: All servers' });
+    const project = page.getByRole('button', { name: /^Project: / });
+    const account = page.getByRole('button', { name: 'Account', exact: true });
+    const newTask = page.getByRole('button', { name: /^new task$/i });
+    await expect(filter).toHaveText('');
+    const box = await filter.boundingBox();
+    expect(box?.width).toBe(44);
+    expect(box?.height).toBe(44);
+    const surface = (node: Element) => {
+      const style = getComputedStyle(node);
+      return [style.backgroundColor, style.borderTopColor, style.borderTopWidth];
+    };
+    expect(await filter.evaluate(surface)).toEqual(await project.evaluate(surface));
+
+    const label = project.locator('.rumo-project-pill-label');
+    expect(await label.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
+      0,
+    );
+    const tops = await Promise.all(
+      [filter, project, account, newTask].map(async (control) => (await control.boundingBox())?.y),
+    );
+    for (const top of tops) expect(Math.abs((top ?? 0) - (tops[0] ?? 0))).toBeLessThanOrEqual(8);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
   });
 });

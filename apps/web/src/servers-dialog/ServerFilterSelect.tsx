@@ -1,8 +1,8 @@
-import { Button, Combobox, useCombobox } from '@mantine/core';
+import { Button, Combobox, UnstyledButton, useCombobox } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
 
 import { CaretDown, HardDrives } from '../components/icons.js';
-import { useCompactShell } from '../components/layout-tier.js';
+import { useCompactShell, usePhone } from '../components/layout-tier.js';
 import { useServers } from '../servers/index.js';
 import './server-filter.css';
 
@@ -13,9 +13,20 @@ export function ServerFilterSelect(): ReactNode {
   const listId = useId();
   const { servers, selection, select } = useServers();
   const compact = useCompactShell();
+  const phone = usePhone();
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() });
   if (servers.length < 2) return null;
   const current = servers.find((server) => server.id === selection);
+  const label = current === undefined ? ALL_SERVERS_LABEL : current.name;
+  const targetProps = {
+    role: 'combobox',
+    'aria-label': `Server: ${label}`,
+    'aria-haspopup': 'listbox',
+    'aria-expanded': combobox.dropdownOpened,
+    'aria-controls': listId,
+    onClick: () => combobox.toggleDropdown(),
+  } as const;
+  const icon = <HardDrives size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />;
   return (
     <Combobox
       store={combobox}
@@ -27,27 +38,28 @@ export function ServerFilterSelect(): ReactNode {
       }}
     >
       <Combobox.Target withAriaAttributes={false}>
-        <Button
-          variant="default"
-          radius="xl"
-          h={compact ? 44 : 'var(--rumo-pill-h)'}
-          classNames={{
-            root: 'rumo-server-filter',
-            label: 'rumo-server-filter-label',
-            section: 'rumo-server-filter-section',
-          }}
-          px="sm"
-          leftSection={<HardDrives size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-          rightSection={<CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />}
-          role="combobox"
-          aria-label="Server"
-          aria-haspopup="listbox"
-          aria-expanded={combobox.dropdownOpened}
-          aria-controls={listId}
-          onClick={() => combobox.toggleDropdown()}
-        >
-          {current === undefined ? ALL_SERVERS_LABEL : current.name}
-        </Button>
+        {phone ? (
+          <UnstyledButton className="rumo-server-filter-icon" {...targetProps}>
+            {icon}
+          </UnstyledButton>
+        ) : (
+          <Button
+            variant="default"
+            radius="xl"
+            h={compact ? 44 : 'var(--rumo-pill-h)'}
+            classNames={{
+              root: 'rumo-server-filter',
+              label: 'rumo-server-filter-label',
+              section: 'rumo-server-filter-section',
+            }}
+            px="sm"
+            leftSection={icon}
+            rightSection={<CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />}
+            {...targetProps}
+          >
+            {label}
+          </Button>
+        )}
       </Combobox.Target>
       <Combobox.Dropdown>
         <Combobox.Options id={listId}>
