@@ -324,6 +324,12 @@
   overflow-wrap: anywhere;
 }
 
+.rumo-task-offline {
+  margin-inline-end: var(--rumo-space-1);
+  vertical-align: -0.125em;
+  color: var(--rumo-danger);
+}
+
 .rumo-task-disclosure-caret {
   flex: none;
   color: var(--rumo-text-muted);
@@ -634,6 +640,43 @@ span.rumo-task-pr-link {
   border-radius: var(--rumo-radius-lg);
   background: var(--rumo-surface-raised);
   box-shadow: var(--rumo-shadow-float);
+}
+
+.rumo-task-panel-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--rumo-space-2);
+  min-height: 0;
+}
+
+.rumo-task-panel-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--rumo-space-3);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rumo-task-panel-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--rumo-space-2);
+  padding-top: var(--rumo-space-2);
+  border-top: 1px solid var(--rumo-border-subtle);
+}
+
+.rumo-task-sent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rumo-space-1);
+  margin: 0;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+  line-height: var(--rumo-text-caption-line);
 }
 
 .rumo-task-line {

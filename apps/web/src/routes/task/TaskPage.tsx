@@ -7,6 +7,7 @@ import {
   usePageTitle,
   useSaveMarks,
 } from '../../components/index.js';
+import { offlineMachine, useMachinePresence } from '../../components/machines/index.js';
 import { useMarkSeen } from '../backlog/proposal-seen.js';
 import { BoardAlert } from '../board/index.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
@@ -14,7 +15,13 @@ import { useNow } from '../board/clock.js';
 import { parseTime } from '../board/format.js';
 import { ActionPanel } from './ActionPanel.js';
 import { useNeedsMeAttention } from './attention.js';
-import { canEditPrompt, canFork, polishState, type PolishRewrite } from './action-model.js';
+import {
+  canEditPrompt,
+  canFork,
+  openQuestionOf,
+  polishState,
+  type PolishRewrite,
+} from './action-model.js';
 import { useTaskActions, useTaskData, type TaskData } from './task-data.js';
 import { TaskDetails } from './TaskDetails.js';
 import { TaskHeader } from './TaskHeader.js';
@@ -38,6 +45,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const now = useNow();
   const compact = useCompactShell();
   const marks = useSaveMarks();
+  const presence = useMachinePresence();
   const [transcript, setTranscript] = useState(false);
   const [forking, setForking] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -91,7 +99,17 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     data.projects.find((project) => project.id === view.task.projectId)?.name ?? null;
   const hasTranscripts = data.features.includes('transcripts');
   const live = LIVE_STATUSES.includes(view.task.status);
+  const formQuestion = openQuestionOf(view);
   const created = parseTime(view.task.createdAt);
+  const offline = offlineMachine(
+    view.task,
+    (presence.machines ?? []).map(({ machine, lastSeenAt }) => ({
+      name: machine.name,
+      lastSeenAt,
+    })),
+    presence.onlineWithinSeconds,
+    now,
+  );
   const details = (
     <TaskDetails
       view={view}
@@ -102,6 +120,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       live={live}
       compact={compact}
       projectName={projectName}
+      offline={offline}
     />
   );
 
@@ -137,6 +156,9 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
               : { author: PROMPT_AUTHORS[view.task.createdBy], text: view.prompt, at: created }
           }
           polish={polish}
+          openQuestionNoteId={
+            formQuestion === null || formQuestion.questions === null ? null : formQuestion.noteId
+          }
         />
         {hasTranscripts ? (
           <TranscriptDrawer
@@ -150,6 +172,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
         <ActionPanel
           view={view}
           actions={actions}
+          offline={offline}
           skills={data.skills}
           onStartProposal={() => setStarting(true)}
         />

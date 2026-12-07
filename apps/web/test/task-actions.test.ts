@@ -19,6 +19,7 @@ import { bindings, open } from '@rumo/sealing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SAVED_MS } from '../src/components/save-marks.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
@@ -395,7 +396,7 @@ describe('link rules', () => {
 });
 
 describe('pinned panel', () => {
-  it('[web-048] is a region pinned to the bottom of the page with its own scroll', async () => {
+  it('[web-048] is a region pinned to the bottom of the page, its body the scroll area', async () => {
     await world.seed({ id: ID, title: 'Pinned', status: 'needs-me' });
     openTask();
 
@@ -403,8 +404,29 @@ describe('pinned panel', () => {
     expect(region.style.position).toBe('sticky');
     expect(region.style.bottom).toBe('0px');
     expect(region.style.maxHeight).toBe('50dvh');
-    expect(region.style.overflowY).toBe('auto');
+    expect(region.style.overflow).toBe('hidden');
+    expect(region.querySelector('[data-panel-body]')).not.toBeNull();
   });
+
+  it.each([
+    ['reply', { status: 'needs-me' }, 'Send & continue'],
+    ['todo', { status: 'todo' }, 'Comment'],
+    ['running', { status: 'running' }, 'Stop'],
+  ] as const)(
+    '[web-048] the %s state keeps its action row in the fixed foot, outside the scrolling body',
+    async (_state, seed, name) => {
+      await world.seed({ id: ID, title: 'Pinned', ...seed });
+      openTask();
+
+      const button = await panelButton(name);
+      const region = await panel();
+      const foot = region.querySelector('[data-panel-foot]');
+      const body = region.querySelector('[data-panel-body]');
+      expect(foot).toContainElement(button);
+      expect(body).not.toContainElement(button);
+      expect(body).toContainElement(within(region).getByRole('textbox', { name: 'Reply' }));
+    },
+  );
 
   it('[web-049] rises above the on-screen keyboard and stays within half of what is visible', async () => {
     const listeners = new Map<string, () => void>();
@@ -812,6 +834,69 @@ describe('action panel groups', () => {
     expect(await filledNames()).toEqual(['Comment']);
   });
 
+  describe('the queued line for a pinned task', () => {
+    const seedPinned = (overrides: Record<string, unknown>) =>
+      world.seed({
+        id: ID,
+        title: 'Queued',
+        status: 'todo',
+        overrides: { machine: 'laptop', directoryId: DIRECTORY_REPO, ...overrides },
+      });
+    const line = async () => (await panel()).querySelector('.rumo-task-line')?.textContent;
+
+    beforeEach(() => {
+      world.features = [...world.features, 'machine-presence'];
+      world.onlineWithinSeconds = 270;
+    });
+
+    it('[web-121] says the task waits for an offline machine and when it was last seen', async () => {
+      world.machines = [
+        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(10)) },
+      ];
+      await seedPinned({});
+      openTask();
+
+      await waitFor(async () =>
+        expect(await line()).toBe(
+          'Queued. laptop is offline, last seen 10 min ago. The task waits for it.',
+        ),
+      );
+    });
+
+    it('[web-121] names the machine that starts it when it is online', async () => {
+      world.machines = [
+        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
+      ];
+      await seedPinned({});
+      openTask();
+
+      await waitFor(async () => expect(await line()).toBe('Queued. laptop starts it.'));
+    });
+
+    it('[web-121] keeps the next free worker for an unpinned task', async () => {
+      world.machines = [
+        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
+      ];
+      await seedPinned({ machine: null, directoryId: null });
+      openTask();
+
+      await waitFor(async () =>
+        expect(await line()).toBe('Queued. The next free worker starts it.'),
+      );
+    });
+
+    it('[web-121] names the pinned machine without the presence feature', async () => {
+      world.features = world.features.filter((feature) => feature !== 'machine-presence');
+      world.machines = [
+        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(60)) },
+      ];
+      await seedPinned({});
+      openTask();
+
+      await waitFor(async () => expect(await line()).toBe('Queued. laptop starts it.'));
+    });
+  });
+
   it('[web-114] a closed task shows its line and a filled Reopen', async () => {
     await world.seed({ id: ID, title: 'Closed', status: 'done', overrides: { closed: true } });
     openTask();
@@ -1031,6 +1116,97 @@ describe('questions', () => {
     expect(within(question).getByRole('radio', { name: /Red/ })).not.toBeChecked();
     expect(within(question).getByRole('radio', { name: /Green/ })).not.toBeChecked();
     expect(screen.queryByRole('textbox', { name: 'Reply' })).not.toBeInTheDocument();
+  });
+
+  it('[web-048] the question form keeps Submit answer and Dismiss in the fixed foot of its form', async () => {
+    await seedQuestion([COLOUR, SCOPE]);
+    openTask();
+    const question = await form();
+
+    const foot = question.querySelector('[data-panel-foot]');
+    const body = question.querySelector('[data-panel-body]');
+    expect(foot).toContainElement(within(question).getByRole('button', { name: 'Submit answer' }));
+    expect(foot).toContainElement(within(question).getByRole('button', { name: 'Dismiss' }));
+    expect(body).toContainElement(within(question).getByRole('group', { name: SCOPE.question }));
+  });
+
+  it('[web-055] shows the options once, in the form, while the question is open', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Asking',
+      status: 'running',
+      overrides: { openQuestion: true },
+    });
+    await world.seedNotes(ID, [
+      {
+        id: 'q1',
+        author: 'agent',
+        kind: 'question',
+        body: '- **Colour**: Which colour should the badge use?\n  - Red: A warm colour\n  - Blue (recommended): A cool colour',
+        questions: [COLOUR],
+      },
+    ]);
+    openTask();
+    await form();
+
+    const thread = screen.getByRole('region', { name: 'Thread' });
+    expect(within(thread).queryByText(/A warm colour/)).not.toBeInTheDocument();
+    expect(within(thread).getByText('The question is below.')).toBeInTheDocument();
+    expect(within(await form()).getByText(/A warm colour/)).toBeInTheDocument();
+  });
+
+  it('[web-055] keeps Submit answer disabled and names the question without an answer', async () => {
+    await seedQuestion([COLOUR, SCOPE]);
+    const { user } = openTask();
+    const question = await form();
+    const submit = within(question).getByRole('button', { name: 'Submit answer' });
+
+    expect(submit).toBeDisabled();
+    expect(within(question).getByText('Question 2 has no answer')).toBeInTheDocument();
+    expect(within(question).queryByText('sends')).not.toBeInTheDocument();
+
+    await user.click(within(question).getByRole('radio', { name: /Blue/ }));
+    expect(within(question).getByText('2 questions have no answer')).toBeInTheDocument();
+
+    await user.click(within(question).getByRole('radio', { name: /Red/ }));
+    await user.click(within(question).getByRole('radio', { name: /Wide/ }));
+    expect(submit).toBeEnabled();
+    expect(within(question).queryByText(/no answer/)).not.toBeInTheDocument();
+    expect(within(question).getByText('sends')).toBeInTheDocument();
+  });
+
+  it('[web-055] a multiple choice question with nothing picked blocks Submit answer', async () => {
+    await seedQuestion([
+      {
+        header: 'Parts',
+        question: 'Which parts?',
+        multiSelect: true,
+        options: [{ label: 'Header' }, { label: 'Footer' }],
+      },
+    ]);
+    const { user } = openTask();
+    const question = await form();
+
+    expect(within(question).getByRole('button', { name: 'Submit answer' })).toBeDisabled();
+    expect(within(question).getByText('Pick an answer')).toBeInTheDocument();
+    await user.type(within(question).getByRole('textbox', { name: 'Other' }), 'Both');
+    expect(within(question).getByRole('button', { name: 'Submit answer' })).toBeEnabled();
+  });
+
+  it('[web-055] says Answer sent. in the next panel and drops it after the saved delay', async () => {
+    await seedQuestion();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { user } = openTask();
+    const question = await form();
+    await user.click(within(question).getByRole('button', { name: 'Submit answer' }));
+
+    const sent = await screen.findByText('Answer sent.');
+    const region = await panel();
+    expect(region.querySelector('[data-panel-foot]')).toContainElement(sent);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SAVED_MS + 100);
+    });
+    expect(screen.queryByText('Answer sent.')).not.toBeInTheDocument();
   });
 
   it('[web-055] number keys pick the option at that position', async () => {

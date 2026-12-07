@@ -461,6 +461,52 @@ describe('details', () => {
   });
 });
 
+describe('the compact Details row for a task pinned to an offline machine', () => {
+  const seedPinned = (machine: string): Promise<unknown> =>
+    world.seed({
+      id: ID,
+      title: 'Pinned',
+      status: 'todo',
+      overrides: {
+        machine,
+        directoryId: DIRECTORY_REPO,
+        model: 'opus',
+        effort: 'high',
+      },
+    });
+
+  beforeEach(() => {
+    world.features = [...world.features, 'machine-presence'];
+    world.onlineWithinSeconds = 270;
+    world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(10)) }];
+  });
+
+  it.each([
+    ['phone', 375],
+    ['tablet', 800],
+  ])('[web-121] marks the %s row with a red offline icon', async (_tier, width) => {
+    media.width = width;
+    await seedPinned('laptop');
+    openTask();
+
+    const row = await screen.findByRole('button', { name: /^Details/ });
+    await waitFor(() => expect(within(row).getByRole('img', { name: 'offline' })).toBeVisible());
+    expect(row).toHaveTextContent('laptop offline, Opus, high effort');
+  });
+
+  it('[web-121] shows no mark while the machine is online', async () => {
+    media.phone = true;
+    world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) }];
+    await seedPinned('laptop');
+    openTask();
+
+    const row = await screen.findByRole('button', { name: /^Details/ });
+    await waitFor(() => expect(world.machineQueries.length).toBeGreaterThan(0));
+    expect(within(row).queryByRole('img', { name: 'offline' })).toBeNull();
+    expect(row).toHaveTextContent('laptop, Opus, high effort');
+  });
+});
+
 describe('runs on', () => {
   beforeEach(() => {
     world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) }];

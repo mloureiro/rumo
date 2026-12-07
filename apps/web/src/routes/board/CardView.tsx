@@ -3,10 +3,11 @@ import { useMediaQuery } from '@mantine/hooks';
 import { memo, useCallback, useState, type ReactNode } from 'react';
 
 import { DotsThree, Smiley, Tag } from '../../components/icons.js';
+import type { OfflineMachine } from '../../components/machines/index.js';
 import { useServers } from '../../servers/index.js';
 import { CardEditDialog, type CardEdit, type CardEditValue } from './CardEditDialog.js';
 import { CardFace } from './CardFace.js';
-import { cardUid, type BoardCard, type OfflineMachine } from './card-model.js';
+import { cardUid, type BoardCard } from './card-model.js';
 import { canDragFrom, canDropOn } from './columns.js';
 import { useCardDrag } from './drag.js';
 import { COARSE_QUERY } from './slice-open.js';

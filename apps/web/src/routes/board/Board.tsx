@@ -4,18 +4,12 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Warning } from '../../components/icons.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
+import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
 import { useBoardActions, type BoardData } from './board-data.js';
 import { BoardEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
 import type { CardEditValue } from './CardEditDialog.js';
-import {
-  cardUid,
-  offlineMachine,
-  sealIcon,
-  sealLabels,
-  type BoardCard,
-  type OfflineMachine,
-} from './card-model.js';
+import { cardUid, sealIcon, sealLabels, type BoardCard } from './card-model.js';
 import { useNow } from './clock.js';
 import {
   BOARD_TRACKS,
