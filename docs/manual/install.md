@@ -98,7 +98,7 @@ a script; a command that changes the settings tells you to choose **Maintenance*
 
 Click **Open board**, open Settings › Machines › **Add machine**, and copy the machine token and the data key it shows
 once. Click **Connect worker…**, paste the two values and click **Connect**. The window shows `Connected as <machine>`; the
-Set up row reads Done and the tray row reaches `Worker: ok`. The detailed walk is `server-app.md`, "023: Connect worker…
+Set up row reads Done and the tray row reaches `Worker: Running`. The detailed walk is `server-app.md`, "023: Connect worker…
 window".
 
 A worker on another host uses the CLI from section 1:

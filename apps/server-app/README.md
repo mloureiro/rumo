@@ -74,12 +74,21 @@ The headless runner prints a `state` line whenever the rows change (`supervision
 The menu is built from one pure model (`core::menu`) and refreshed whenever the supervision rows, the backup, a failed
 action or the busy lock change. Items, in order: the API, worker and Last backup rows (plus a failed-action row, below),
 a separator, Open board, Connect worker…, Pair a device…, a separator, the Worker submenu (Restart worker, Check worker,
-a separator, Disconnect worker), the Maintenance submenu (Restart server, Back up now, a separator, Open logs folder,
+a separator, Disconnect worker…), the Maintenance submenu (Restart server, Back up now, a separator, Open logs folder,
 Open settings file), a separator, Set up…, a separator, the version line and Quit. Open board and Connect worker… are
-enabled only while the API runs; Restart worker, Check worker and Disconnect worker only once a worker is connected;
+enabled only while the API runs; Restart worker, Check worker and Disconnect worker… only once a worker is connected;
 Back up now only while the API runs; Pair a device… only while the API runs with `requestSignature` on. While an
 enrolment, a backup, Quit or another recovery action runs, every item except Open board, Connect worker…, Set up… and
 Quit is disabled, and a click that still arrives is refused and logged to `app.log` (`refused <action>: <reason>`).
+
+The Last backup row reads a relative time, rounded to the nearest unit with halves up: `just now` under a minute, then
+`N min ago`, `N h ago` and `N d ago`. A stamp that cannot be read keeps the absolute form. The tray rebuilds its labels
+once a minute so the age moves without an event, which means the row can lag the clock by up to a minute. `never`,
+`backing up…` and `Last backup failed: <reason>` read as written.
+
+Disconnect worker… asks first: a native alert, `Disconnect the worker?`, with the buttons Disconnect (marked
+destructive) and Cancel. Cancel runs nothing and leaves no failed-action row. Which item asks is decided in the core by
+`menu::confirmation`, and the shell shows the alert; the headless `disconnect-worker` does not ask.
 
 A row that is `failed` or gave up, or a failed backup, switches the tray to the attention icon (the same mark with a
 disc at the top right, no `!`); the tooltip reads the failing row's text. A tray action that was refused or failed adds
@@ -106,7 +115,7 @@ the window's inputs, the form model and, once promoted, the credential store. Th
 Every item is one `Action` of `core::actions`, run by `Console::dispatch`; the tray and the headless runner share it.
 The headless actions are `open-board`, `backup-now`, `restart-server`, `restart-worker`, `disconnect-worker`,
 `check-worker`, `connect-worker <token> <data-key>`, `open-logs`, `open-settings`, `pair-device`, `quit`, `state` and
-`menu` (prints `{"type":"menu","items":[{id,label,enabled}],"badge","tooltip","busy"}`). Open board prints the `open`
+`menu` (prints `{"type":"menu","items":[{id,label,enabled}],"layout","attention","tooltip","busy"}`). Open board prints the `open`
 commands it ran in `commands`. `RUMO_OPEN_PROGRAM=<absolute path>` (non-release builds or `RUMO_E2E=1`)
 replaces `/usr/bin/open`, so tests record the calls.
 
