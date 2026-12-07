@@ -44,7 +44,7 @@ async function titleLevel(page: Page): Promise<Type> {
 }
 
 test.describe('page headings', () => {
-  test('[web-120] page headings take the Title size', async ({ page }) => {
+  test('[web-121] page headings take the Title size', async ({ page }) => {
     const world = new PhoneWorld('none');
     await serve(page.context(), world);
     await page.goto('/');
@@ -146,7 +146,7 @@ test.describe('closed page', () => {
     expect(await colourOf(page.getByRole('link', { name: 'File the invoice' }))).toBe(strong);
   });
 
-  test('[web-121] puts the title on its own full-width line above project, time and status', async ({
+  test('[web-068] puts the title on its own full-width line above project, time and status', async ({
     page,
   }) => {
     await openClosed(page);
@@ -177,7 +177,7 @@ test.describe('closed page', () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
-  test('[web-121] opens the task on a tap on the row away from its title', async ({ page }) => {
+  test('[web-068] opens the task on a tap on the row away from its title', async ({ page }) => {
     await openClosed(page);
     const row = page.getByRole('listitem').filter({ hasText: LONG_TITLE });
 
@@ -190,7 +190,7 @@ test.describe('closed page', () => {
     expect(new URL(page.url()).pathname).toBe(`/tasks/${LONG_TASK}`);
   });
 
-  test('[web-121] opens the task from a click on the row away from its title, in the middle tier @desktop', async ({
+  test('[web-068] opens the task from a click on the row away from its title, in the middle tier @desktop', async ({
     page,
   }) => {
     const { tablet, desktop } = tokens.breakpoint;
