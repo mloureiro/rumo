@@ -38,7 +38,17 @@ export const theme = createTheme({
   primaryShade: { light: 6, dark: 5 },
   fontFamily: tokens.font.sans,
   fontFamilyMonospace: tokens.font.mono,
-  headings: { fontFamily: tokens.font.sans },
+  headings: {
+    fontFamily: tokens.font.sans,
+    textWrap: 'balance',
+    sizes: {
+      h1: {
+        fontSize: rem(text.title.size),
+        lineHeight: String(text.title.line),
+        fontWeight: '600',
+      },
+    },
+  },
   fontSizes: {
     xs: rem(text.caption.size),
     sm: rem(text.small.size),
