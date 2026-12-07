@@ -19,6 +19,10 @@ import { mantineColors, tokens } from './tokens.js';
 
 const CLOSE = { 'aria-label': 'Close dialog' };
 const STILL = { transitionProps: { duration: 0 } };
+const FLOAT = {
+  border: '1px solid var(--rumo-border-float)',
+  boxShadow: 'var(--rumo-shadow-float)',
+} as const;
 
 const variantColorResolver: VariantColorsResolver = (input) => {
   const colors = defaultVariantColorsResolver(input);
@@ -87,11 +91,14 @@ export const theme = createTheme({
         styles: { root: { '--paper-border-color': 'var(--rumo-border-subtle)' } },
       },
     }),
-    Menu: Menu.extend({ defaultProps: { radius: 'md' } }),
+    Menu: Menu.extend({ defaultProps: { radius: 'md' }, styles: { dropdown: FLOAT } }),
     Alert: Alert.extend({ styles: { message: { color: 'var(--rumo-text-strong)' } } }),
     Modal: Modal.extend({
       defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL },
-      styles: { title: { fontWeight: 600 } },
+      styles: (_theme, props) => ({
+        title: { fontWeight: 600 },
+        content: props.fullScreen ? {} : FLOAT,
+      }),
     }),
     Drawer: Drawer.extend({ defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL } }),
   },
