@@ -2,7 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PhoneWorld, serve, unlock } from './world.js';
 
-type Property = 'color' | 'backgroundColor' | 'borderTopColor' | 'boxShadow' | 'pointerEvents';
+type Property =
+  'color' | 'backgroundColor' | 'borderTopColor' | 'borderTopWidth' | 'boxShadow' | 'pointerEvents';
 
 async function tokenValue(page: Page, property: Property, value: string): Promise<string> {
   return page.evaluate(
@@ -87,25 +88,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.locator('header').getByRole('button', { name: 'New task' }).click();
       const dialog = page.getByRole('dialog', { name: 'New task' });
       await expect(dialog).toBeVisible();
-      expect(await computed(dialog, 'borderTopColor')).toBe(
-        await tokenValue(page, 'borderTopColor', 'var(--rumo-border-float)'),
-      );
       expect(await computed(dialog, 'boxShadow')).toBe(
-        await tokenValue(page, 'boxShadow', 'var(--rumo-shadow-float)'),
+        await tokenValue(
+          page,
+          'boxShadow',
+          '0 0 0 1px var(--rumo-border-float), var(--rumo-shadow-float)',
+        ),
       );
+      expect(await computed(dialog, 'borderTopWidth')).toBe('0px');
       expect(await computed(dialog, 'pointerEvents')).toBe('auto');
-    });
-
-    test('[web-139] the Waiting column is outlined in its own step @desktop', async ({ page }) => {
-      const world = new PhoneWorld();
-      world.machines = [{ name: 'laptop', clientStatus: 'current' }];
-      await world.seed({ id: 'task-wait', title: 'Wait for it', status: 'waiting' });
-      await start(page, world);
-      const column = page.getByRole('region', { name: /^Waiting\b/ });
-      await expect(column).toBeVisible();
-      expect(await computed(column, 'borderTopColor')).toBe(
-        await tokenValue(page, 'borderTopColor', 'var(--rumo-status-waiting-border)'),
-      );
     });
 
     test('[web-117] the Machines count is muted text with a triangle, not a pill @desktop', async ({
@@ -129,6 +120,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('[web-139] the Waiting column is outlined in its own step in dark @desktop', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const world = new PhoneWorld();
+  world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+  await world.seed({ id: 'task-wait', title: 'Wait for it', status: 'waiting' });
+  await start(page, world);
+  const column = page.getByRole('region', { name: /^Waiting\b/ });
+  await expect(column).toBeVisible();
+  expect(await computed(column, 'borderTopColor')).toBe(
+    await tokenValue(page, 'borderTopColor', 'var(--rumo-status-waiting-border)'),
+  );
+});
 
 test('[web-076] Copy for a bug report ends where the Versions table ends @desktop', async ({
   page,

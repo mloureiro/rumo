@@ -19,10 +19,8 @@ import { mantineColors, tokens } from './tokens.js';
 
 const CLOSE = { 'aria-label': 'Close dialog' };
 const STILL = { transitionProps: { duration: 0 } };
-const FLOAT = {
-  border: '1px solid var(--rumo-border-float)',
-  boxShadow: 'var(--rumo-shadow-float)',
-} as const;
+const FLOAT_EDGE = 'var(--rumo-border-float)';
+const FLOAT_SHADOW = 'var(--rumo-shadow-float)';
 
 const variantColorResolver: VariantColorsResolver = (input) => {
   const colors = defaultVariantColorsResolver(input);
@@ -91,14 +89,17 @@ export const theme = createTheme({
         styles: { root: { '--paper-border-color': 'var(--rumo-border-subtle)' } },
       },
     }),
-    Menu: Menu.extend({ defaultProps: { radius: 'md' }, styles: { dropdown: FLOAT } }),
+    Menu: Menu.extend({
+      defaultProps: { radius: 'md' },
+      styles: { dropdown: { borderColor: FLOAT_EDGE, boxShadow: FLOAT_SHADOW } },
+    }),
     Alert: Alert.extend({ styles: { message: { color: 'var(--rumo-text-strong)' } } }),
     Modal: Modal.extend({
       defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL },
-      styles: (_theme, props) => ({
+      styles: {
         title: { fontWeight: 600 },
-        content: props.fullScreen ? {} : FLOAT,
-      }),
+        content: { boxShadow: `0 0 0 1px ${FLOAT_EDGE}, ${FLOAT_SHADOW}` },
+      },
     }),
     Drawer: Drawer.extend({ defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL } }),
   },
