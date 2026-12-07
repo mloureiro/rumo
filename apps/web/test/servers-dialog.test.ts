@@ -81,7 +81,7 @@ describe('adding a server', () => {
     expect(storedList()).toHaveLength(1);
   });
 
-  it('[web-134] a problem shows under the field that caused it, linked to it, and the confirm is named Add server', async () => {
+  it('[web-136] a problem shows under the field that caused it, linked to it, and the confirm is named Add server', async () => {
     const { user } = renderApp();
     await openServers(user);
     const dialog = await openAdd(user);
@@ -281,7 +281,7 @@ describe('the server list', () => {
     expect(within(row).queryByLabelText(/address/i)).toBeNull();
   });
 
-  it('[web-133] a row reads Remove, Rename, Test, Open with no row menu, and Remove asks Cancel or Remove in the row until focus leaves it', async () => {
+  it('[web-135] a row reads Remove, Rename, Test, Open with no row menu, and Remove asks Cancel or Remove in the row until focus leaves it', async () => {
     const { registry } = await withSecond();
     const { user } = renderApp({ registry });
     await openServers(user);

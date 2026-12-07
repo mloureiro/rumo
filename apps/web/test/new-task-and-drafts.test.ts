@@ -172,7 +172,7 @@ afterEach(() => {
 
 describe('new task form', () => {
   it.each([1280, 768])(
-    '[web-135] the header New task is outlined and expanded while the dialog is open and filled again after, at %i px',
+    '[web-137] the header New task is outlined and expanded while the dialog is open and filled again after, at %i px',
     async (width) => {
       media.width = width;
       const { user } = render();
