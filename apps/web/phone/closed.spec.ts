@@ -1,6 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
+
+const LONG_TITLE =
+  'Renew the passport at the town hall and bring the old one, two photos and the receipt';
+const LONG_TASK = 'task-long';
 
 interface Type {
   readonly fontSize: string;
@@ -63,5 +68,139 @@ test.describe('page headings', () => {
       await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
       await expect.poll(() => headingType(page)).toEqual(title);
     }
+  });
+});
+
+async function closedWorld(): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  await world.seedProjects([
+    { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
+    { id: PROJECT_ALPHA, name: 'Alpha', icon: null, isDefault: false },
+  ]);
+  const closed = { closed: true };
+  await world.seed({
+    id: 'task-plants',
+    title: 'Water the plants',
+    status: 'done',
+    overrides: { ...closed, updatedAt: '2026-11-03T10:00:00.000Z' },
+  });
+  await world.seed({
+    id: LONG_TASK,
+    title: LONG_TITLE,
+    status: 'done',
+    overrides: { ...closed, projectId: PROJECT_ALPHA, updatedAt: '2026-11-02T10:00:00.000Z' },
+  });
+  await world.seed({
+    id: 'task-invoice',
+    title: 'File the invoice',
+    status: 'backlog',
+    overrides: { ...closed, updatedAt: '2026-11-01T10:00:00.000Z' },
+  });
+  return world;
+}
+
+async function openClosed(page: Page): Promise<void> {
+  await serve(page.context(), await closedWorld());
+  await page.goto('/closed');
+  await expect(page.getByLabel(/passphrase/i)).toBeVisible();
+  await unlock(page);
+  await expect(page.getByRole('list', { name: 'Closed tasks' })).toBeVisible();
+}
+
+async function tokenColour(page: Page, token: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const resolved = getComputedStyle(probe).color;
+    probe.remove();
+    return resolved;
+  }, token);
+}
+
+test.describe('closed page', () => {
+  test('[web-068] caps the list at the list-page width, under the heading @desktop', async ({
+    page,
+  }) => {
+    await openClosed(page);
+    const heading = await page.getByRole('heading', { level: 1, name: 'Closed' }).boundingBox();
+    const list = await page.getByRole('list', { name: 'Closed tasks' }).boundingBox();
+    const root = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).fontSize),
+    );
+
+    expect(list?.width).toBeLessThanOrEqual(60 * root);
+    expect(list?.x).toBeCloseTo(heading?.x ?? Number.NaN, 0);
+  });
+
+  test('[web-068] draws the heading and the titles in the strong text colour @desktop', async ({
+    page,
+  }) => {
+    await openClosed(page);
+    const strong = await tokenColour(page, '--rumo-text-strong');
+    const colourOf = (locator: Locator): Promise<string> =>
+      locator.evaluate((element) => getComputedStyle(element).color);
+
+    expect(await colourOf(page.getByRole('heading', { level: 1, name: 'Closed' }))).toBe(strong);
+    expect(await colourOf(page.getByRole('link', { name: 'File the invoice' }))).toBe(strong);
+  });
+
+  test('[web-121] puts the title on its own full-width line above project, time and status', async ({
+    page,
+  }) => {
+    await openClosed(page);
+    const target = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.display = 'block';
+      probe.style.height = 'var(--rumo-touch-target)';
+      document.body.append(probe);
+      const height = probe.getBoundingClientRect().height;
+      probe.remove();
+      return height;
+    });
+    const row = page.getByRole('listitem').filter({ hasText: LONG_TITLE });
+    const link = row.getByRole('link', { name: LONG_TITLE });
+    const layout = await row.evaluate((element, title) => {
+      const anchor = [...element.querySelectorAll('a')].find((a) => a.textContent === title);
+      const cell = anchor?.parentElement;
+      const badge = [...element.querySelectorAll('*')].find((node) => node.textContent === 'Done');
+      if (!anchor || !cell || !badge) throw new Error('row parts missing');
+      const style = getComputedStyle(element);
+      const content =
+        element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return {
+        titleBottom: anchor.getBoundingClientRect().bottom,
+        badgeTop: badge.getBoundingClientRect().top,
+        cellWidth: cell.getBoundingClientRect().width,
+        content,
+      };
+    }, LONG_TITLE);
+
+    expect(layout.badgeTop).toBeGreaterThanOrEqual(layout.titleBottom);
+    expect(layout.cellWidth).toBeGreaterThanOrEqual(layout.content - 1);
+    for (const item of await page
+      .getByRole('list', { name: 'Closed tasks' })
+      .getByRole('listitem')
+      .all()) {
+      expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(target);
+    }
+    await expect(link).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('[web-121] opens the task on a tap on the row away from its title', async ({ page }) => {
+    await openClosed(page);
+    const row = page.getByRole('listitem').filter({ hasText: LONG_TITLE });
+
+    const age = await row.getByText(/ ago$/).boundingBox();
+    if (age === null) throw new Error('row not laid out');
+
+    await page.touchscreen.tap(age.x + age.width / 2, age.y + age.height / 2);
+
+    await expect(page.getByRole('heading', { name: LONG_TITLE })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(`/tasks/${LONG_TASK}`);
   });
 });

@@ -1,16 +1,20 @@
 import { listClientTasksRoute } from '@rumo/contract';
-import { Alert, Anchor, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Alert, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { StatusBadge, usePageTitle } from '../../components/index.js';
+import { iconLabel } from '../../components/icon-label.js';
+import { usePhone } from '../../components/layout-tier.js';
 import { usePage } from '../../pages/index.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
+import { useProjects } from '../../projects/use-projects.js';
 import { useNow } from '../board/clock.js';
 import { leanList } from '../board/board-data.js';
 import { decryptCard, type BoardCard } from '../board/card-model.js';
 import { agoText, parseTime } from '../board/format.js';
+import './closed.css';
 
 export const NO_CLOSED = 'There are no closed tasks.';
 export const CLOSED_POLL_MS = 15_000;
@@ -24,6 +28,8 @@ export function ClosedPage(): ReactNode {
   const page = usePage();
   const { projectId } = useProjectFilter();
   const now = useNow();
+  const phone = usePhone();
+  const entries = useProjects()?.projects;
   const closed = useQuery({
     queryKey: [...(page?.base ?? []), 'closed', projectId ?? 'all'],
     enabled: page !== null,
@@ -41,46 +47,56 @@ export function ClosedPage(): ReactNode {
       return cards.sort(newestFirst);
     },
   });
+  const cards = closed.data ?? [];
+  const labels = projectId === null && entries !== undefined && entries.length > 1 ? entries : null;
   return (
-    <Stack>
-      <Title order={1}>Closed</Title>
+    <div className="rumo-closed">
+      <Title order={1} className="rumo-closed-heading">
+        Closed
+      </Title>
       {closed.isError ? (
         <Alert color="var(--rumo-danger)" role="alert">
           The closed tasks could not be loaded.
         </Alert>
       ) : null}
-      {closed.data?.length === 0 ? <Text c="dimmed">{NO_CLOSED}</Text> : null}
-      <Stack component="ul" gap="xs" p={0} m={0} aria-label="Closed tasks">
-        {(closed.data ?? []).map((card) => {
-          const at = parseTime(card.task.updatedAt);
-          return (
-            <Paper
-              component="li"
-              key={card.task.id}
-              withBorder
-              p="sm"
-              style={{ listStyle: 'none' }}
-            >
-              <Group justify="space-between" wrap="nowrap">
-                <Group gap="xs" wrap="nowrap" miw={0}>
-                  {card.icon === null ? null : <span aria-hidden="true">{card.icon}</span>}
-                  <Anchor component={Link} to={`/tasks/${card.task.id}`}>
-                    {card.title}
-                  </Anchor>
-                </Group>
-                <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-                  <StatusBadge status={card.task.status} />
-                  {at === null ? null : (
-                    <Text size="sm" c="dimmed">
-                      {agoText(at, now)}
-                    </Text>
+      {closed.data?.length === 0 ? <p className="rumo-closed-note">{NO_CLOSED}</p> : null}
+      {cards.length === 0 ? null : (
+        <ul className="rumo-closed-list" aria-label="Closed tasks">
+          {cards.map((card) => {
+            const at = parseTime(card.task.updatedAt);
+            const project = labels?.find((entry) => entry.id === card.task.projectId)?.label;
+            return (
+              <li
+                key={card.task.id}
+                className="rumo-closed-row"
+                data-phone={phone ? 'true' : undefined}
+              >
+                <div className="rumo-closed-title">
+                  {card.icon === null ? null : (
+                    <span
+                      className="rumo-closed-emoji"
+                      role="img"
+                      aria-label={iconLabel(card.icon)}
+                    >
+                      {card.icon}
+                    </span>
                   )}
-                </Group>
-              </Group>
-            </Paper>
-          );
-        })}
-      </Stack>
-    </Stack>
+                  <Link to={`/tasks/${card.task.id}`}>{card.title}</Link>
+                </div>
+                <div className="rumo-closed-meta">
+                  {project === undefined ? null : (
+                    <span className="rumo-closed-where">{project}</span>
+                  )}
+                  <span className="rumo-closed-status">
+                    <StatusBadge status={card.task.status} />
+                  </span>
+                  {at === null ? null : <span className="rumo-closed-age">{agoText(at, now)}</span>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }

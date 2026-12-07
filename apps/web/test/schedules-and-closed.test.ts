@@ -268,4 +268,46 @@ describe('closed page', () => {
     render('/closed');
     expect(await screen.findByText('There are no closed tasks.')).toBeInTheDocument();
   });
+
+  describe('project on the row', () => {
+    beforeEach(async () => {
+      await world.seedTask({
+        id: '77777777-7777-4777-8777-777777777774',
+        title: 'Tidy the shed',
+        status: 'done',
+        overrides: { closed: true },
+      });
+      await world.seedTask({
+        id: '77777777-7777-4777-8777-777777777775',
+        title: 'File the invoice',
+        status: 'done',
+        overrides: { closed: true, projectId: PROJECT_WORK },
+      });
+    });
+
+    it('[web-068] names the project on each row when All projects is chosen', async () => {
+      render('/closed');
+
+      expect(await rowOf('Tidy the shed')).toHaveTextContent('Home');
+      expect(await rowOf('File the invoice')).toHaveTextContent('Work');
+    });
+
+    it('[web-068] names no project once one is chosen in the header', async () => {
+      const { user } = render('/closed');
+      await rowOf('Tidy the shed');
+
+      await user.click(await screen.findByRole('button', { name: /^Project: / }));
+      await user.click(await screen.findByRole('menuitem', { name: /^Work( \d+ open tasks?)?$/ }));
+
+      await waitFor(() => expect(screen.queryByText('Tidy the shed')).not.toBeInTheDocument());
+      expect(await rowOf('File the invoice')).not.toHaveTextContent('Work');
+    });
+
+    it('[web-068] names no project when the server has only one', async () => {
+      world.projects = [{ id: '11111111-1111-4111-8111-111111111111', name: 'Home' }];
+      render('/closed');
+
+      expect(await rowOf('Tidy the shed')).not.toHaveTextContent('Home');
+    });
+  });
 });
