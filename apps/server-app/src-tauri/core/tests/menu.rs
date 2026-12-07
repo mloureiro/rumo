@@ -240,7 +240,7 @@ fn server_app_012_open_board_connect_and_backup_follow_the_api_and_worker_items_
 }
 
 #[test]
-fn server_app_013_every_busy_kind_leaves_only_open_board_connect_and_quit_enabled() {
+fn server_app_013_every_busy_kind_leaves_only_open_board_connect_set_up_and_quit_enabled() {
     for busy in [Busy::Enrolment, Busy::Backup, Busy::Recovery, Busy::Quit] {
         let menu = build(&running(), true, &[busy]);
         assert_eq!(
