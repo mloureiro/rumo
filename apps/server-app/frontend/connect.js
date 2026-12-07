@@ -76,12 +76,14 @@ function render(view) {
     input.disabled = !view.can_close;
   });
   const shown = connectPhase(view);
+  const previous = shownPhase;
   renderStatus(shown);
   renderConnected(shown);
   shownPhase = shown.phase;
   connect.disabled = !view.connect_enabled;
   connect.setAttribute('aria-busy', String(shown.phase === 'connecting'));
   close.disabled = !view.can_close;
+  if (shown.phase === 'connected' && previous !== 'connected') close.focus();
   if (view.can_close && polling !== undefined) {
     clearInterval(polling);
     polling = undefined;
@@ -102,4 +104,10 @@ byId('form').addEventListener('submit', async (event) => {
 
 close.addEventListener('click', () => invoke('close_self'));
 
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || event.isComposing || close.disabled) return;
+  void invoke('close_self');
+});
+
+byId('token').focus();
 invoke('enrol_state').then(render);

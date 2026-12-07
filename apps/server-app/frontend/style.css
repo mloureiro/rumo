@@ -64,6 +64,18 @@ h2 {
   overflow-y: auto;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .compact {
   gap: var(--rumo-space-3);
   padding-bottom: 0;
@@ -196,10 +208,7 @@ button.danger:disabled:not([aria-busy='true']) {
   background: transparent;
 }
 
-button.copy,
-.cmd button,
-.pair-row button,
-.help button {
+button.copy {
   min-height: var(--copy-h);
   padding: 0 var(--rumo-space-2) 0 var(--rumo-space-1);
   font-size: var(--rumo-text-small);
@@ -426,6 +435,7 @@ button:focus-visible,
   display: grid;
   grid-template-columns: 1fr auto;
   gap: var(--rumo-space-1);
+  align-items: center;
 }
 
 .secret {
@@ -479,6 +489,10 @@ label {
   gap: var(--rumo-space-2);
   align-items: flex-start;
   min-height: calc(var(--rumo-space-8) + var(--rumo-space-1));
+}
+
+.status.fit {
+  min-height: 0;
 }
 
 .status i {
