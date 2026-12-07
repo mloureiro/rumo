@@ -116,15 +116,14 @@ worker's state.`. Close is now the filled button and has the focus ring: press R
 6. Choose Worker, then Check worker. The check log, a `.log` file, opens in whatever app macOS has for that type
    (usually Console) and its last line reads `check: N problem(s)`. The worker row on the tray does not change: it
    shows the worker's state and never the check result.
-7. Choose Worker, then Disconnect worker…. An alert asks `Disconnect the worker?` with
-   `This Mac stops taking tasks. To connect it again, reissue its machine token from Settings, Machines on the board.`,
-   and the buttons Disconnect
-   (first, red) and Cancel. Before choosing the item, bring another app's window to the front: the message still comes
-   on top of every other window, although the app has no Dock icon. Return presses Disconnect, the first button, and
-   Escape presses Cancel. While the message is open, click the tray icon and record whether the menu still opens.
-   Choose Cancel (or press Escape): nothing changes and the worker stays connected. Choose
-   Worker, then Disconnect worker… again and choose Disconnect (or press Return). The row reads `Worker: Not connected`
-   and the two Keychain items are gone.
+7. Bring another app's window to the front, then choose Worker, then Disconnect worker…. An alert asks
+   `Disconnect the worker?` with `This Mac stops taking tasks. To connect it again, reissue its machine token from
+Settings, Machines on the board.`, and the buttons Disconnect (first, red) and Cancel. The alert comes on top of
+   every other window, although the app has no Dock icon. While it is open, click the tray icon and record whether
+   the menu still opens. Choose Cancel (or press Escape): nothing changes and the worker stays connected. Choose
+   Worker, then Disconnect worker… again, press Return and record which button it pressed. If the alert is still
+   open, click Disconnect. Once Disconnect has run, the row reads `Worker: Not connected` and the two Keychain items
+   are gone.
 
 Expected: the secrets are only ever shown as dots and counts, a refusal stores nothing, and the window cannot be closed
 mid-connection.

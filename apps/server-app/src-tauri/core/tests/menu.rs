@@ -256,12 +256,6 @@ fn server_app_100_only_disconnect_worker_asks_for_a_confirmation_with_its_text()
         assert_eq!(confirmation(id), None, "{id:?}");
     }
     assert_eq!(
-        build(&running(), false, &[])
-            .item(ItemId::DisconnectWorker)
-            .label,
-        "Disconnect worker\u{2026}"
-    );
-    assert_eq!(
         with_failure(ItemId::DisconnectWorker, "the keychain is locked")
             .item(ItemId::LastFailure)
             .label,

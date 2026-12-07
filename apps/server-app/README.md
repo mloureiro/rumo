@@ -87,9 +87,10 @@ once a minute so the age moves without an event, which means the row can lag the
 `backing up…` and `Last backup failed: <reason>` read as written.
 
 Disconnect worker… asks first: a native alert, `Disconnect the worker?`, with the buttons Disconnect (marked
-destructive) and Cancel. The app activates itself before showing the alert because it has no Dock icon, so the alert
-opens in front of the other windows. Cancel runs nothing and leaves no failed-action row. Which item asks is decided in the core by
-`menu::confirmation`, and the shell shows the alert; the headless `disconnect-worker` does not ask.
+destructive) and Cancel. The app has no Dock icon, so it activates itself before showing the alert: the alert of an
+app that is not active would open behind the other apps' windows. Cancel runs nothing and leaves no failed-action row.
+Which item asks is decided in the core by `menu::confirmation`, and the shell shows the alert; the headless
+`disconnect-worker` does not ask.
 
 A row that is `failed` or gave up, or a failed backup, switches the tray to the attention icon (the same mark with a
 disc at the top right, no `!`); the tooltip reads the failing row's text. A tray action that was refused or failed adds
