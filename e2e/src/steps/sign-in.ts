@@ -290,12 +290,9 @@ export async function signUpWithPasskey(
 }
 
 export async function selectServerInClient(page: Page, name: string): Promise<void> {
-  const pattern = new RegExp(escapeRegExp(name), 'i');
   await openServerList(page);
   await serverList(page)
-    .getByRole('button', { name: pattern })
-    .or(serverList(page).getByRole('link', { name: pattern }))
-    .first()
+    .getByRole('button', { name: new RegExp(`^open ${escapeRegExp(name)}$`, 'i') })
     .click();
 }
 
