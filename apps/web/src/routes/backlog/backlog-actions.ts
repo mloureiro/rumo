@@ -8,12 +8,14 @@ import type { ServerClient } from '../../transport/client.js';
 import { optimistic, tasksKey, type BoardSource } from '../board/board-data.js';
 import type { BoardCard } from '../board/card-model.js';
 import { applyMove, type MoveRequest } from '../board/columns.js';
+import type { Anchors } from './backlog-reorder.js';
 
 export const SERVER_UNAVAILABLE = 'The server is not available.';
 
 export interface BacklogActions {
   move(source: BoardSource, move: MoveRequest & { startInput?: string }): Promise<string | null>;
   close(source: BoardSource, id: string): Promise<string | null>;
+  reopen(source: BoardSource, card: BoardCard, anchors: Anchors): Promise<string | null>;
 }
 
 export function useBacklogActions(): BacklogActions {
@@ -54,6 +56,20 @@ export function useBacklogActions(): BacklogActions {
           source,
           (client) => callRoute(client, setClosedClientTaskRoute, { id, closed: true }),
           (cards) => cards.filter((card) => card.task.id !== id),
+        ),
+      reopen: (source, card, anchors) =>
+        apply(
+          source,
+          (client) =>
+            callRoute(client, setClosedClientTaskRoute, { id: card.task.id, closed: false }),
+          (cards) =>
+            cards.some((other) => other.task.id === card.task.id)
+              ? cards
+              : applyMove([...cards, card], {
+                  id: card.task.id,
+                  status: card.task.status,
+                  ...anchors,
+                }),
         ),
     }),
     [apply],

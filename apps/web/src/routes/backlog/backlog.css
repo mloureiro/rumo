@@ -451,3 +451,57 @@
     transition: color var(--rumo-duration-intent) var(--rumo-ease-standard);
   }
 }
+
+.rumo-backlog-row[data-kind='notice'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rumo-space-3);
+  padding-inline-start: calc(8px + var(--rumo-space-3));
+}
+
+.rumo-backlog-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--rumo-space-2);
+  min-width: 0;
+  color: var(--rumo-text);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+}
+
+.rumo-backlog-notice-icon {
+  flex: none;
+  color: var(--rumo-text-muted);
+}
+
+.rumo-backlog-notice-text {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--rumo-space-1);
+  min-width: 0;
+}
+
+.rumo-backlog-notice-rest {
+  white-space: nowrap;
+}
+
+.rumo-backlog-row[data-kind='notice'] > .mantine-Button-root {
+  flex: none;
+}
+
+.rumo-backlog-notice-text[data-failed='true'] {
+  color: var(--rumo-danger);
+}
+
+.rumo-backlog-notice-title {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumo-backlog-row[data-kind='notice']:has([data-failed='true']) .rumo-backlog-notice-icon {
+  color: var(--rumo-danger);
+}

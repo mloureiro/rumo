@@ -68,6 +68,21 @@ export function anchorsFor(rows: readonly ReorderRow[], from: number, to: number
   };
 }
 
+export function neighboursOf(rows: readonly ReorderRow[], uid: string): Anchors {
+  const moving = rows.find((row) => row.uid === uid);
+  if (moving === undefined) return {};
+  const peers = rows.filter(
+    (row) => row.serverId === moving.serverId && row.priority === moving.priority,
+  );
+  const at = peers.indexOf(moving);
+  const above = peers[at - 1];
+  const below = peers[at + 1];
+  return {
+    ...(above === undefined ? {} : { afterId: above.id }),
+    ...(below === undefined ? {} : { beforeId: below.id }),
+  };
+}
+
 const stepFrom = (rows: readonly ReorderRow[], from: number, at: number, step: 1 | -1): number => {
   const moving = rows[from];
   if (moving === undefined) return at;

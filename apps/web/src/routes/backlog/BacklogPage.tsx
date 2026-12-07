@@ -16,8 +16,14 @@ import {
   type OpenedPrompt,
 } from '../board/card-model.js';
 import { SERVER_UNAVAILABLE, useBacklogActions } from './backlog-actions.js';
-import { useBacklogReorder, type Anchors, type ReorderRow } from './backlog-reorder.js';
+import {
+  neighboursOf,
+  useBacklogReorder,
+  type Anchors,
+  type ReorderRow,
+} from './backlog-reorder.js';
 import './backlog.css';
+import { BacklogNotice, type NoticeKind } from './BacklogNotice.js';
 import { BacklogRow, BacklogRowFace, StaticHandle } from './BacklogRow.js';
 import { ProposalRow, type ProposalOrigin } from './ProposalRow.js';
 import { isUnseen, useMarkSeen } from './proposal-seen.js';
@@ -30,11 +36,31 @@ interface FocusAfter {
   readonly outcome?: 'ok' | 'failed';
 }
 
+interface Notice {
+  readonly title: string;
+  readonly kind: NoticeKind;
+  readonly section: FocusAfter['section'];
+  readonly index: number;
+  readonly returnTo: FocusAfter['action'];
+  readonly uid: string;
+  readonly undo: () => Promise<string | null>;
+  readonly error: string | null;
+  readonly busy: boolean;
+}
+
 interface Pending {
   readonly card: BoardCard;
   readonly source: BoardData;
   readonly prompt: OpenedPrompt;
 }
+
+const rowOf = (card: BoardCard): ReorderRow => ({
+  uid: cardUid(card),
+  id: card.task.id,
+  serverId: card.serverId,
+  priority: card.task.priority,
+  title: card.title,
+});
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'The request failed.';
@@ -94,6 +120,10 @@ function BacklogView(props: {
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const focusAfter = useRef<FocusAfter | null>(null);
   const [settled, setSettled] = useState(0);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const restoreFocus = useRef<{ uid: string; section: Notice['section']; action: string } | null>(
+    null,
+  );
 
   const cards = useMemo(() => sources.flatMap((source) => source.cards ?? []), [sources]);
   const proposals = useMemo(
@@ -139,6 +169,7 @@ function BacklogView(props: {
   const run = useCallback(
     async (card: BoardCard, task: () => Promise<string | null>): Promise<void> => {
       const uid = cardUid(card);
+      setNotice(null);
       setWorking((current) => new Set(current).add(uid));
       setErrors((current) =>
         Object.fromEntries(Object.entries(current).filter(([k]) => k !== uid)),
@@ -151,7 +182,7 @@ function BacklogView(props: {
       setWorking((current) => new Set([...current].filter((other) => other !== uid)));
       if (failure !== null) setErrors((current) => ({ ...current, [uid]: failure }));
     },
-    [],
+    [setNotice],
   );
 
   const review = (card: BoardCard): void => {
@@ -185,10 +216,17 @@ function BacklogView(props: {
     const { card, source, prompt } = pending;
     setPending(null);
     leaving(card, 'proposal', 'review');
+    const back = placeOf(proposals, card);
     void run(card, async () => {
       try {
         const startInput = await sealPromptAsUser(source.keys, card.task.id, prompt.shape, text);
-        return await actions.move(source, { id: card.task.id, status: 'todo', startInput });
+        const failure = await actions.move(source, {
+          id: card.task.id,
+          status: 'todo',
+          startInput,
+        });
+        if (failure === null) announce(card, 'moved', 'proposal', 'review', source, back);
+        return failure;
       } catch (error) {
         return messageOf(error);
       }
@@ -197,19 +235,78 @@ function BacklogView(props: {
 
   const discard = (card: BoardCard): void => {
     leaving(card, 'proposal', 'discard');
+    const back = placeOf(proposals, card);
     void run(card, async () => {
       const source = sourceOf(card);
-      return source === undefined ? SERVER_UNAVAILABLE : actions.close(source, card.task.id);
+      if (source === undefined) return SERVER_UNAVAILABLE;
+      const failure = await actions.close(source, card.task.id);
+      if (failure === null) announce(card, 'discarded', 'proposal', 'discard', source, back);
+      return failure;
     });
   };
 
   const moveToTodo = (card: BoardCard): void => {
     leaving(card, 'parked', 'move');
+    const back = placeOf(parked, card);
     void run(card, async () => {
       const source = sourceOf(card);
-      return source === undefined
-        ? SERVER_UNAVAILABLE
-        : actions.move(source, { id: card.task.id, status: 'todo' });
+      if (source === undefined) return SERVER_UNAVAILABLE;
+      const failure = await actions.move(source, { id: card.task.id, status: 'todo' });
+      if (failure === null) announce(card, 'moved', 'parked', 'move', source, back);
+      return failure;
+    });
+  };
+
+  const undo = async (): Promise<void> => {
+    if (notice === null) return;
+    const current = notice;
+    setNotice({ ...current, busy: true, error: null });
+    const failure = await current.undo();
+    if (failure === null) {
+      restoreFocus.current = {
+        uid: current.uid,
+        section: current.section,
+        action: current.returnTo,
+      };
+    }
+    setNotice((latest) =>
+      latest?.undo !== current.undo
+        ? latest
+        : failure === null
+          ? null
+          : { ...latest, busy: false, error: failure },
+    );
+  };
+
+  const placeOf = (
+    list: readonly BoardCard[],
+    card: BoardCard,
+  ): { readonly index: number; readonly anchors: Anchors } => ({
+    index: list.findIndex((candidate) => cardUid(candidate) === cardUid(card)),
+    anchors: neighboursOf(list.map(rowOf), cardUid(card)),
+  });
+
+  const announce = (
+    card: BoardCard,
+    kind: NoticeKind,
+    section: Notice['section'],
+    returnTo: FocusAfter['action'],
+    source: BoardData,
+    back: { readonly index: number; readonly anchors: Anchors },
+  ): void => {
+    setNotice({
+      title: card.title,
+      kind,
+      section,
+      index: back.index,
+      returnTo,
+      uid: cardUid(card),
+      undo: () =>
+        kind === 'discarded'
+          ? actions.reopen(source, card, back.anchors)
+          : actions.move(source, { id: card.task.id, status: 'backlog', ...back.anchors }),
+      error: null,
+      busy: false,
     });
   };
 
@@ -223,17 +320,7 @@ function BacklogView(props: {
     }
   };
 
-  const rows = useMemo<ReorderRow[]>(
-    () =>
-      parked.map((card) => ({
-        uid: cardUid(card),
-        id: card.task.id,
-        serverId: card.serverId,
-        priority: card.task.priority,
-        title: card.title,
-      })),
-    [parked],
-  );
+  const rows = useMemo<ReorderRow[]>(() => parked.map(rowOf), [parked]);
   const onMove = useCallback(
     (row: ReorderRow, anchors: Anchors): void => {
       const card = parked.find((candidate) => cardUid(candidate) === row.uid);
@@ -276,7 +363,34 @@ function BacklogView(props: {
     )?.focus();
   }, [proposals, parked, settled]);
 
-  const empty = !loading && proposals.length === 0 && parked.length === 0;
+  useEffect(() => {
+    const target = restoreFocus.current;
+    if (target === null || notice !== null) return;
+    const list = target.section === 'proposal' ? proposals : parked;
+    const at = list.findIndex((card) => cardUid(card) === target.uid);
+    if (at < 0) return;
+    restoreFocus.current = null;
+    const rows = document.querySelectorAll<HTMLElement>(`li[data-kind='${target.section}']`);
+    rows[at]?.querySelector<HTMLElement>(`[data-action='${target.action}']`)?.focus();
+  }, [notice, proposals, parked]);
+
+  const withNotice = (section: Notice['section'], items: ReactNode[]): ReactNode[] => {
+    if (notice === null || notice.section !== section) return items;
+    const line = (
+      <BacklogNotice
+        key="notice"
+        title={notice.title}
+        kind={notice.kind}
+        error={notice.error}
+        busy={notice.busy}
+        onUndo={() => void undo()}
+      />
+    );
+    const at = Math.min(Math.max(notice.index, 0), items.length);
+    return [...items.slice(0, at), line, ...items.slice(at)];
+  };
+
+  const empty = !loading && proposals.length === 0 && parked.length === 0 && notice === null;
 
   return (
     <>
@@ -294,7 +408,7 @@ function BacklogView(props: {
         </div>
       ) : (
         <>
-          {loading || proposals.length > 0 ? (
+          {loading || proposals.length > 0 || notice?.section === 'proposal' ? (
             <section
               className="rumo-backlog-section"
               aria-label={loading ? 'Proposed' : `Proposed by agents ${proposals.length}`}
@@ -328,21 +442,24 @@ function BacklogView(props: {
                     <RowPlaceholder />
                   </li>
                 ) : (
-                  proposals.map((card) => (
-                    <ProposalRow
-                      key={cardUid(card)}
-                      card={card}
-                      unseen={unseenOf(card)}
-                      phone={phone}
-                      now={now}
-                      origin={originOf(card)}
-                      where={whereOf(card)}
-                      busy={working.has(cardUid(card))}
-                      error={errors[cardUid(card)] ?? null}
-                      onReview={() => review(card)}
-                      onDiscard={() => discard(card)}
-                    />
-                  ))
+                  withNotice(
+                    'proposal',
+                    proposals.map((card) => (
+                      <ProposalRow
+                        key={cardUid(card)}
+                        card={card}
+                        unseen={unseenOf(card)}
+                        phone={phone}
+                        now={now}
+                        origin={originOf(card)}
+                        where={whereOf(card)}
+                        busy={working.has(cardUid(card))}
+                        error={errors[cardUid(card)] ?? null}
+                        onReview={() => review(card)}
+                        onDiscard={() => discard(card)}
+                      />
+                    )),
+                  )
                 )}
               </ul>
             </section>
@@ -370,7 +487,7 @@ function BacklogView(props: {
                   <RowPlaceholder />
                 </li>
               </ul>
-            ) : parked.length === 0 ? (
+            ) : parked.length === 0 && notice?.section !== 'parked' ? (
               <p className="rumo-backlog-note">
                 {scope === null ? 'Nothing parked.' : `Nothing parked in ${scope}.`} Park a task
                 here when it should not run yet: New task, When: Backlog.
@@ -378,22 +495,25 @@ function BacklogView(props: {
             ) : (
               <DndContext {...reorder.dndProps}>
                 <ul className="rumo-backlog-list">
-                  {parked.map((card) => (
-                    <BacklogRow
-                      key={cardUid(card)}
-                      card={card}
-                      phone={phone}
-                      now={now}
-                      where={whereOf(card)}
-                      busy={working.has(cardUid(card))}
-                      error={errors[cardUid(card)] ?? null}
-                      landing={reorder.landingOf(cardUid(card))}
-                      picked={reorder.pickedUid === cardUid(card)}
-                      onMoveToTodo={() => moveToTodo(card)}
-                      onKeyDown={reorder.onKeyDown(cardUid(card))}
-                      onBlur={reorder.onBlur(cardUid(card))}
-                    />
-                  ))}
+                  {withNotice(
+                    'parked',
+                    parked.map((card) => (
+                      <BacklogRow
+                        key={cardUid(card)}
+                        card={card}
+                        phone={phone}
+                        now={now}
+                        where={whereOf(card)}
+                        busy={working.has(cardUid(card))}
+                        error={errors[cardUid(card)] ?? null}
+                        landing={reorder.landingOf(cardUid(card))}
+                        picked={reorder.pickedUid === cardUid(card)}
+                        onMoveToTodo={() => moveToTodo(card)}
+                        onKeyDown={reorder.onKeyDown(cardUid(card))}
+                        onBlur={reorder.onBlur(cardUid(card))}
+                      />
+                    )),
+                  )}
                 </ul>
                 {createPortal(
                   <DragOverlay dropAnimation={null}>
