@@ -63,6 +63,7 @@
   --rumo-text-on-accent: #fcfcfc;
   --rumo-border-subtle: #dadee3;
   --rumo-border-strong: #81878d;
+  --rumo-border-float: #dadee3;
   --rumo-accent: #3d5abd;
   --rumo-accent-text: #3853b6;
   --rumo-accent-hover: #304aac;
@@ -83,6 +84,7 @@
   --rumo-status-todo-subtle: #e2f1fe;
   --rumo-status-waiting: #6c4494;
   --rumo-status-waiting-subtle: #f4ecff;
+  --rumo-status-waiting-border: #6c4494;
   --rumo-status-running: #136868;
   --rumo-status-running-subtle: #d8f5f5;
   --rumo-status-done: #206b38;
@@ -114,6 +116,7 @@
     --rumo-text-on-accent: #fcfcfc;
     --rumo-border-subtle: #2a2e34;
     --rumo-border-strong: #6c727a;
+    --rumo-border-float: #6c727a;
     --rumo-accent: #4f6dcc;
     --rumo-accent-text: #99b5fe;
     --rumo-accent-hover: #425ebb;
@@ -134,6 +137,7 @@
     --rumo-status-todo-subtle: #172836;
     --rumo-status-waiting: #c9aaee;
     --rumo-status-waiting-subtle: #2e233b;
+    --rumo-status-waiting-border: #8e70b0;
     --rumo-status-running: #79cbca;
     --rumo-status-running-subtle: #0e2c2c;
     --rumo-status-done: #8bcd99;
