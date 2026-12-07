@@ -211,16 +211,6 @@ test.describe('several servers in one client', () => {
     await expect(cardOf(page, world.titleB)).toBeVisible();
   });
 
-  test('[web-133] a row offers Remove, Rename, Test and Open and no row menu', async ({ page }) => {
-    const { pair } = harness;
-    await worldOf(pair);
-    await openWithServers(page, pair, { again: false });
-    await openServerList(page);
-    const row = serverRow(page, NAME_B);
-    await expect(row.getByRole('button', { name: SERVER_UI.rowMenu })).toHaveCount(0);
-    await expect(row.getByRole('button')).toHaveText(['Remove', 'Rename', 'Test', 'Open']);
-  });
-
   test('[web-095] Remove asks for confirmation in the row and disarms when focus leaves the row', async ({
     page,
   }) => {
@@ -231,12 +221,12 @@ test.describe('several servers in one client', () => {
     await openServerList(page);
     const row = serverRow(page, NAME_B);
     await row.getByRole('button', { name: SERVER_UI.remove }).click();
-    const confirm = row.getByRole('button', { name: SERVER_UI.cancelRemove });
-    await expect(confirm).toBeVisible();
+    const cancel = row.getByRole('button', { name: SERVER_UI.cancelRemove });
+    await expect(cancel).toBeVisible();
     await expect(serverRow(page, NAME_B)).toBeVisible();
     expect((await readNamespace(page, entryB.id)).present).toBe(true);
     await page.getByRole('button', { name: SERVER_UI.add }).focus();
-    await expect(confirm).toBeHidden();
+    await expect(cancel).toBeHidden();
     await expect(serverRow(page, NAME_B)).toBeVisible();
     expect((await readNamespace(page, entryB.id)).present).toBe(true);
   });

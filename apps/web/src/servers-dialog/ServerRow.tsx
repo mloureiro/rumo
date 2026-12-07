@@ -211,58 +211,56 @@ export function ServerRow(props: {
             </Button>
           </div>
         ) : (
-          <>
-            <div className="rumo-server-end">
-              <Button
-                size="compact-sm"
-                variant="subtle"
-                color="var(--rumo-danger)"
-                leftSection={ICON_TRASH}
-                aria-label={`Remove ${server.name}`}
-                onClick={() => setArmed(true)}
-              >
-                Remove
-              </Button>
-              <Button
-                ref={renameButton}
-                size="compact-sm"
-                variant="default"
-                leftSection={
-                  <PencilSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-                }
-                aria-label={`Rename ${server.name}`}
-                onClick={() => setRenaming(server.name)}
-              >
-                Rename
-              </Button>
-              <Button
-                size="compact-sm"
-                variant="default"
-                disabled={testing}
-                className="rumo-server-action"
-                leftSection={
-                  <PlugsConnected size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-                }
-                aria-label={`Test ${server.name}`}
-                onClick={() => void test()}
-              >
-                {testing ? 'Testing…' : 'Test'}
-              </Button>
-              <Button
-                size="compact-sm"
-                variant="default"
-                disabled={connecting}
-                className="rumo-server-action"
-                leftSection={
-                  <ArrowSquareOut size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-                }
-                aria-label={`Open ${server.name}`}
-                onClick={onOpen}
-              >
-                {connecting ? 'Connecting…' : 'Open'}
-              </Button>
-            </div>
-          </>
+          <div className="rumo-server-end">
+            <Button
+              size="compact-sm"
+              variant="subtle"
+              color="var(--rumo-danger)"
+              leftSection={ICON_TRASH}
+              aria-label={`Remove ${server.name}`}
+              onClick={() => setArmed(true)}
+            >
+              Remove
+            </Button>
+            <Button
+              ref={renameButton}
+              size="compact-sm"
+              variant="default"
+              leftSection={
+                <PencilSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              }
+              aria-label={`Rename ${server.name}`}
+              onClick={() => setRenaming(server.name)}
+            >
+              Rename
+            </Button>
+            <Button
+              size="compact-sm"
+              variant="default"
+              disabled={testing}
+              className="rumo-server-action"
+              leftSection={
+                <PlugsConnected size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              }
+              aria-label={`Test ${server.name}`}
+              onClick={() => void test()}
+            >
+              {testing ? 'Testing…' : 'Test'}
+            </Button>
+            <Button
+              size="compact-sm"
+              variant="default"
+              disabled={connecting}
+              className="rumo-server-action"
+              leftSection={
+                <ArrowSquareOut size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              }
+              aria-label={`Open ${server.name}`}
+              onClick={onOpen}
+            >
+              {connecting ? 'Connecting…' : 'Open'}
+            </Button>
+          </div>
         )}
       </div>
     </Group>

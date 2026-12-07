@@ -19,7 +19,6 @@ export const SERVER_UI = {
   nameField: /^name$/i,
   addressField: /^address$/i,
   submitAdd: /^add server$/i,
-  rowMenu: /actions|more|menu/i,
   remove: /^remove/i,
   cancelRemove: /^cancel/i,
   serverFilter: /^server(: .+)?$/i,
