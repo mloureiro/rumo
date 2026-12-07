@@ -903,6 +903,34 @@ describe('server list rows and head', () => {
     ]);
   });
 
+  it('[client-app-055] a draft that arrives after the user has typed does not overwrite what they typed', async () => {
+    let release: (draft: { name: string; address: string }) => void = () => undefined;
+    const pending = new Promise<{ name: string; address: string }>((resolve) => {
+      release = resolve;
+    });
+    installInternals((command) => {
+      if (command === 'list_servers') return [ALPHA];
+      if (command === 'take_open_failures') return [];
+      if (command === 'list_is_complete') return true;
+      if (command === 'list_add_draft') return pending;
+      return undefined;
+    });
+    document.body.innerHTML = '<div id="root"></div>';
+    const root = document.getElementById('root') as HTMLElement;
+    const mounted = mountList(root);
+    const name = await vi.waitFor(() => {
+      const field = root.querySelector<HTMLInputElement>('#add-name');
+      expect(field).not.toBeNull();
+      return field as HTMLInputElement;
+    });
+    name.value = 'Typed';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    release({ name: 'Draft', address: 'https://draft.example.test' });
+    await mounted;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('form.add input')];
+    expect(inputs.map((input) => input.value)).toEqual(['Typed', '']);
+  });
+
   it('[client-app-055] a draft that cannot be read leaves the fields empty, and a successful add clears the draft', async () => {
     const failed = await mountPage({
       servers: [],
