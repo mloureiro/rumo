@@ -158,6 +158,7 @@ impl Console {
             remote,
             busy: &self.activity.active(),
             failure: failure.as_ref(),
+            now: SystemTime::now(),
         })
     }
 

@@ -5,6 +5,7 @@ const byId = (id) => document.getElementById(id);
 const COPIED_MS = 2000;
 const URL_HELP =
   'Use the full address, starting with https://, for example https://board.tail1234.ts.net.';
+const COPY_FAILED = 'Could not copy. Select the text and press ⌘C.';
 const POLL_SECONDS = 3;
 const isHttpsAddress = (text) => /^https:\/\//i.test(text.trim());
 const TONES = { todo: 'todo', done: 'done', off: 'muted', unavailable: 'muted', failed: 'danger' };
@@ -51,7 +52,10 @@ function button(item, rowId) {
   node.type = 'button';
   node.dataset.key = item.id;
   node.dataset.row = rowId;
-  if (item.copies !== undefined) node.dataset.copy = item.copies;
+  if (item.copies !== undefined) {
+    node.dataset.copy = item.copies;
+    node.classList.add('copy');
+  }
   node.disabled = busy !== null && busy.row === rowId;
   if (pressed) node.setAttribute('aria-busy', 'true');
   const copied = ui.copied === item.id;
@@ -193,7 +197,7 @@ function bannerNode() {
           'div',
           '',
           h('strong', '', 'Remote access is saved, but the server did not restart.'),
-          ` ${ui.banner}. Choose Maintenance, then Restart server, in the menu-bar menu, then come back here.`,
+          ` ${ui.banner} Choose Maintenance, then Restart server, in the menu-bar menu, then come back here.`,
         );
   return h('div', 'banner', icon('ph-fill', 'warning'), body);
 }
@@ -239,7 +243,7 @@ function render() {
   const focused = (() => {
     if (active?.dataset?.key !== undefined)
       return { key: active.dataset.key, row: active.dataset.row };
-    return active === document.body ? pendingFocus : null;
+    return active === document.body || typing !== null ? pendingFocus : null;
   })();
   byId('lead').replaceChildren(
     model.lead.before,
@@ -263,10 +267,16 @@ function sentence(text) {
   return reason.charAt(0).toUpperCase() + reason.slice(1);
 }
 
+function announce(text) {
+  const live = byId('live');
+  if (live.textContent !== text) live.textContent = text;
+}
+
 function takeView(view) {
   status = view.status;
   const restart = view.restart;
-  if (restart !== undefined) ui.banner = restart.ok === false ? String(restart.message) : '';
+  if (restart !== undefined)
+    ui.banner = restart.ok === false ? withFullStop(sentence(restart.message)) : '';
 }
 
 async function run(command, args, row, id, after) {
@@ -275,6 +285,7 @@ async function run(command, args, row, id, after) {
   ui.banner = '';
   ui.busy = { row, id };
   pendingFocus = document.activeElement?.dataset?.key === id ? { key: id, row } : null;
+  announce('');
   render();
   try {
     const view = await invoke(command, args);
@@ -283,8 +294,10 @@ async function run(command, args, row, id, after) {
     if (after) after(view);
   } catch (error) {
     ui.busy = null;
-    if (id === 'remote-confirm') ui.urlError = sentence(error);
-    else ui.messages = { ...ui.messages, [row]: sentence(error) };
+    const text = sentence(error);
+    if (id === 'remote-confirm') ui.urlError = text;
+    else ui.messages = { ...ui.messages, [row]: text };
+    announce(text);
   }
   render();
   pendingFocus = null;
@@ -295,6 +308,7 @@ const ACTIONS = {
   'connect-worker': () => run('setup_connect_worker', {}, 'worker', 'connect-worker'),
   'remote-toggle': () => {
     ui.remoteOpen = !ui.remoteOpen;
+    if (ui.urlError) announce('');
     ui.urlError = '';
     ui.urlDraft = ui.remoteOpen && status.remote ? status.publicUrl : '';
     render();
@@ -302,6 +316,7 @@ const ACTIONS = {
   'remote-confirm': () => {
     if (!isHttpsAddress(ui.urlDraft)) {
       ui.urlError = URL_HELP;
+      announce(URL_HELP);
       render();
       return;
     }
@@ -345,8 +360,9 @@ async function copy(node) {
   const key = node.dataset.key;
   try {
     await navigator.clipboard.writeText(node.dataset.copy);
-  } catch (error) {
-    ui.messages = { ...ui.messages, [node.dataset.row]: sentence(error) };
+  } catch {
+    ui.messages = { ...ui.messages, [node.dataset.row]: COPY_FAILED };
+    announce(COPY_FAILED);
     render();
     return;
   }
@@ -370,6 +386,7 @@ document.addEventListener('input', (event) => {
   ui.urlDraft = event.target.value;
   if (ui.urlError) {
     ui.urlError = '';
+    announce('');
     render();
   }
 });
@@ -381,6 +398,17 @@ document.addEventListener('keydown', (event) => {
   if (!confirm) return;
   if (isHttpsAddress(ui.urlDraft)) confirm.focus();
   confirm.click();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || event.isComposing || ui.busy?.row === 'remote') return;
+  if (!ui.remoteOpen) {
+    void invoke('close_self');
+    return;
+  }
+  pendingFocus = { key: 'remote-toggle', row: 'remote' };
+  ACTIONS['remote-toggle']();
+  pendingFocus = null;
 });
 
 byId('close').addEventListener('click', () => invoke('close_self'));

@@ -390,3 +390,203 @@ describe('[server-app-098] Set up page state polling', () => {
     );
   });
 });
+
+const COPY_FAILED = 'Could not copy. Select the text and press ⌘C.';
+const keydown = (target: EventTarget, name: string, init: KeyboardEventInit = {}) =>
+  target.dispatchEvent(
+    new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }),
+  );
+const message = (row: string) =>
+  document.querySelector(`.step[data-row="${row}"] .message`)?.textContent;
+
+describe('[server-app-104] Set up page messages and Copy', () => {
+  it('shows a refused Copy as a sentence without the exception name', async () => {
+    await open(FIRST_RUN);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async () => {
+          throw Object.assign(new Error('Write permission denied.'), { name: 'NotAllowedError' });
+        },
+      },
+      configurable: true,
+    });
+    key('remote-toggle')?.click();
+    key('copy-tailscale')?.click();
+    await settle();
+
+    expect(message('remote')).toBe(COPY_FAILED);
+  });
+
+  it('writes the restart reason as a sentence with one full stop', async () => {
+    await open(FIRST_RUN);
+    const real = invoke;
+    invoke = async (command, args) => {
+      const view = (await real(command, args)) as object;
+      return command === 'setup_remote'
+        ? { ...view, restart: { ok: false, message: 'the API is busy.' } }
+        : view;
+    };
+    key('remote-toggle')?.click();
+    type(field(), BOARD);
+    key('remote-confirm')?.click();
+    await settle();
+
+    expect(document.querySelector('#banner')?.textContent).toBe(
+      'Remote access is saved, but the server did not restart. The API is busy. Choose Maintenance, then Restart server, in the menu-bar menu, then come back here.',
+    );
+  });
+
+  it('adds one full stop to a restart reason that has none', async () => {
+    await open(FIRST_RUN);
+    const real = invoke;
+    invoke = async (command, args) => {
+      const view = (await real(command, args)) as object;
+      return command === 'setup_remote'
+        ? { ...view, restart: { ok: false, message: 'timed out' } }
+        : view;
+    };
+    key('remote-toggle')?.click();
+    type(field(), BOARD);
+    key('remote-confirm')?.click();
+    await settle();
+
+    expect(document.querySelector('#banner')?.textContent).toContain(
+      'did not restart. Timed out. Choose Maintenance',
+    );
+  });
+
+  it('gives every button that copies the copy class', async () => {
+    await open(REMOTE_ON);
+    const copiers = () => [...document.querySelectorAll<HTMLElement>('button[data-copy]')];
+    key('passkey-create')?.click();
+    await settle();
+    key('remote-toggle')?.click();
+    expect(copiers().length).toBeGreaterThan(4);
+    expect(copiers().every((node) => node.classList.contains('copy'))).toBe(true);
+
+    key('passkey-done')?.click();
+    await settle();
+    expect(key('copy-phone')?.classList.contains('copy')).toBe(true);
+  });
+});
+
+describe('[server-app-103] Set up page keyboard and reading', () => {
+  it('closes the open detail on the first Escape and the window on the second', async () => {
+    await open(FIRST_RUN);
+    const real = invoke;
+    const commands: string[] = [];
+    invoke = (command, args) => {
+      commands.push(command);
+      return real(command, args);
+    };
+    key('remote-toggle')?.click();
+    field().focus();
+
+    keydown(field(), 'Escape');
+    expect(document.querySelector('#public-url')).toBeNull();
+    expect(document.activeElement).toBe(key('remote-toggle'));
+    expect(commands).not.toContain('close_self');
+
+    keydown(document, 'Escape');
+    expect(commands.filter((command) => command === 'close_self')).toHaveLength(1);
+  });
+
+  it('keeps the detail open and the window open on Escape while the remote command runs', async () => {
+    await open(FIRST_RUN);
+    const real = invoke;
+    const commands: string[] = [];
+    let release: () => void = () => undefined;
+    invoke = (command, args) => {
+      commands.push(command);
+      if (command !== 'setup_remote') return real(command, args);
+      return new Promise((resolve) => {
+        release = () => resolve(real(command, args));
+      });
+    };
+    key('remote-toggle')?.click();
+    field().focus();
+    type(field(), BOARD);
+    keydown(field(), 'Enter');
+
+    keydown(field(), 'Escape');
+
+    expect(document.querySelector('#public-url')).not.toBeNull();
+    expect(commands).not.toContain('close_self');
+    release();
+    await settle();
+  });
+
+  it('ignores Escape while an input method is composing', async () => {
+    await open(FIRST_RUN);
+    const commands: string[] = [];
+    const real = invoke;
+    invoke = (command, args) => {
+      commands.push(command);
+      return real(command, args);
+    };
+    key('remote-toggle')?.click();
+    field().focus();
+
+    keydown(field(), 'Escape', { isComposing: true });
+
+    expect(document.querySelector('#public-url')).not.toBeNull();
+    expect(commands).not.toContain('close_self');
+  });
+
+  it('writes a command error to the live region once and empties it when the error clears', async () => {
+    await open(REMOTE_ON);
+    const real = invoke;
+    invoke = (command, args) =>
+      command === 'setup_first_passkey'
+        ? Promise.reject('token service down')
+        : real(command, args);
+    key('passkey-create')?.click();
+    await settle();
+
+    const live = document.querySelector('#live') as HTMLElement;
+    expect(live.getAttribute('role')).toBe('alert');
+    expect(live.textContent).toBe('Token service down');
+
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver((batch) => records.push(...batch));
+    observer.observe(live, { childList: true, characterData: true, subtree: true });
+    key('remote-toggle')?.click();
+    key('copy-tailscale')?.click();
+    await settle();
+    await vi.advanceTimersByTimeAsync(2000);
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    expect(records).toEqual([]);
+
+    invoke = real;
+    key('passkey-create')?.click();
+    await settle();
+    expect(live.textContent).toBe('');
+  });
+
+  it('announces the address error once and empties the region when it clears', async () => {
+    await open(FIRST_RUN);
+    const live = document.querySelector('#live') as HTMLElement;
+    key('remote-toggle')?.click();
+    type(field(), 'board.example.net');
+    keydown(field(), 'Enter');
+
+    expect(live.textContent).toContain('starting with https://');
+
+    type(field(), BOARD);
+    expect(live.textContent).toBe('');
+  });
+
+  it('announces a failed Copy', async () => {
+    await open(FIRST_RUN);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+      configurable: true,
+    });
+    key('remote-toggle')?.click();
+    key('copy-tailscale')?.click();
+    await settle();
+
+    expect(document.querySelector('#live')?.textContent).toBe(COPY_FAILED);
+  });
+});

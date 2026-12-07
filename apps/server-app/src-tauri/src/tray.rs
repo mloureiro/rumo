@@ -21,6 +21,7 @@ use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, Wry};
 
 const TRAY_ID: &str = "main";
+const MINUTE: Duration = Duration::from_secs(60);
 const TRAY_ICON: &[u8] = include_bytes!("../icons/tray@2x.png");
 const TRAY_ALERT_ICON: &[u8] = include_bytes!("../icons/tray-alert@2x.png");
 
@@ -270,6 +271,7 @@ pub fn run(running: Running) {
         .setup(move |app| {
             hide_from_dock(app);
             let (changes, changed) = mpsc::channel::<()>();
+            let tick = changes.clone();
             let changes = Mutex::new(changes);
             let console = Console::start(
                 &running,
@@ -322,6 +324,14 @@ pub fn run(running: Running) {
                 while changed.recv().is_ok() {
                     while changed.try_recv().is_ok() {}
                     refresh(&handle, &console);
+                }
+            });
+            thread::spawn(move || {
+                loop {
+                    thread::sleep(MINUTE);
+                    if tick.send(()).is_err() {
+                        return;
+                    }
                 }
             });
             watch_signals(app.handle().clone());

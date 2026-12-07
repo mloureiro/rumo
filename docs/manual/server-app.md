@@ -45,11 +45,11 @@ Other preparation:
 1. Launch the app. No window opens and there is no Dock icon, only an icon in the menu bar.
 2. Click the icon. The items, top to bottom: the rows `API: …`, `Worker: Not connected`, `Last backup: never`; a
    separator; Open board, Connect worker…, Pair a device…; a separator; the submenus Worker (Restart worker, Check
-   worker, a separator, Disconnect worker) and Maintenance (Restart server, Back up now, a separator, Open logs folder,
+   worker, a separator, Disconnect worker…) and Maintenance (Restart server, Back up now, a separator, Open logs folder,
    Open settings file); a separator; Set up…; a separator; the version line and Quit. The rows and the version line are
    grey. Set up… is always enabled.
 3. Wait until the row reads `API: Running`. Open board and Connect worker… are enabled, and so are Back up now and
-   Restart server in the Maintenance submenu. Restart worker, Check worker and Disconnect worker in the Worker submenu
+   Restart server in the Maintenance submenu. Restart worker, Check worker and Disconnect worker… in the Worker submenu
    are grey. Pair a device… is grey while `requestSignature` is not `true` in `<root>/settings.json`, and while remote
    access is on.
 4. Read the version line: `server app <X> · API <Y> · CLI <Z>`. The three versions are the release's. After you
@@ -73,11 +73,17 @@ Other preparation:
    `http://127.0.0.1:<port>/`. No browser window opens.
 10. Quit the client app and rename it so that LaunchServices cannot find it, then click Open board. The default browser
     opens `http://127.0.0.1:<port>/` and the board loads.
+11. Choose Maintenance, then Back up now, and open the menu again once the backup is done. The row reads
+    `Last backup: just now`. Leave the menu closed for three minutes without choosing anything and open it again: the
+    row reads `Last backup: 2 min ago` or `Last backup: 3 min ago` (the age rounds to the nearest minute and the row is
+    rebuilt once a minute, so it can lag the clock by up to a minute), and it moved without any other action. Past an
+    hour the age is in hours and past a day in days, each rounded to the nearest. Then open the menu, keep it open
+    across a minute without choosing anything, and record whether the age changes while the menu stays open.
 
-Expected: the menu text, the order, the two submenus and the enablement are as listed, the attention icon follows a
-failing row, a failed action or a failed backup and clears when it recovers (a failed action also clears when the next
-action succeeds), the icon reads on light and dark menu bars, and Open board reaches the client app first and the
-browser second.
+Expected: the menu text, the order, the two submenus and the enablement are as listed, the backup age reads as in
+step 11 and moves by itself once a minute, the attention icon follows a failing row, a failed action or a failed backup
+and clears when it recovers (a failed action also clears when the next action succeeds), the icon reads on light and
+dark menu bars, and Open board reaches the client app first and the browser second.
 
 ## 023: Connect worker… window
 
@@ -87,29 +93,37 @@ Machines, Add machine. Paste the two values it shows here.`. The fields `Machine
    one per typed character, and a count on the label row at the right (empty at first, then `47 characters`). Under
    them: `Add machine shows it once. If it is lost, reissue it from Settings, Machines.` and `Shown on the same page
 as the token.`. The footer reads Close, then Connect, filled and with a plug icon, disabled while a field is empty.
-   The window shows no machine name.
+   The window shows no machine name. The focus ring starts in Machine token: type without clicking and the dots appear
+   there.
 2. Paste a wrong token and a wrong data key and click Connect. The status reads `Connecting…` with a turning circle,
-   Connect shows the same turning circle, the fields are locked and Close does nothing until the answer arrives.
+   Connect shows the same turning circle, the fields are locked and Close does nothing until the answer arrives. Press
+   Escape meanwhile: the window stays open.
 3. The answer is the failure: the headline `The worker could not connect` in red with a warning icon and, under it, the
    refusal's reason in a grey monospace block. Keyboard focus sits on the headline and the fields keep what you typed.
    A reason long enough to wrap past the window shows whole, with the block scrolled fully into view. Past 8 lines
    the block scrolls inside itself with a soft shadow at the edge that has more text, Tab reaches it (a focus ring)
    and the arrow keys scroll it.
    Nothing is stored: `Worker: Not connected` stays on the tray, and Keychain Access (search
-   `dev.mloureiro.rumo-server`) holds no `worker-token` or `worker-data-key` item.
+   `dev.mloureiro.rumo-server`) holds no `worker-token` or `worker-data-key` item. With VoiceOver on, the headline is
+   read together with the reason.
 4. Paste the real token and data key and click Connect. The form is replaced by a green check, the heading
    `Connected as <machine>` and the line `This Mac now takes tasks from the board. The menu-bar menu shows the
-worker's state.`. Close is now the filled button. Close the window. The tray row now reads `Worker: …` and Restart
-   worker, Check worker and Disconnect worker, all in the Worker submenu, are enabled.
+worker's state.`. Close is now the filled button and has the focus ring: press Return or Space to close, or press
+   Escape instead. The tray row now reads `Worker: …` and Restart worker, Check worker and Disconnect worker…, all in
+   the Worker submenu, are enabled.
 5. While a connect is running (for example with a slow worker host), open the tray menu. Only Open board, Connect
    worker…, Set up… and Quit are enabled.
-6. Choose Worker, then Check worker. The check log opens and the worker row shows `check: N problem(s)`.
-7. Choose Worker, then Disconnect worker. An alert asks `Disconnect the worker?` with
-   `This Mac stops taking tasks. To connect it again, reissue its machine token from Settings, Machines on the board.`,
-   and the buttons Disconnect
-   (first, red) and Cancel. Choose Cancel (or press Escape): nothing changes and the worker stays connected. Choose
-   Worker, then Disconnect worker again and choose Disconnect (or press Return). The row reads `Worker: Not connected`
-   and the two Keychain items are gone.
+6. Choose Worker, then Check worker. The check log, a `.log` file, opens in whatever app macOS has for that type
+   (usually Console) and its last line reads `check: N problem(s)`. The worker row on the tray does not change: it
+   shows the worker's state and never the check result.
+7. Bring another app's window to the front, then choose Worker, then Disconnect worker…. An alert asks
+   `Disconnect the worker?` with `This Mac stops taking tasks. To connect it again, reissue its machine token from
+Settings, Machines on the board.`, and the buttons Disconnect (first, red) and Cancel. The alert comes on top of
+   every other window, although the app has no Dock icon. While it is open, click the tray icon and record whether
+   the menu still opens. Choose Cancel (or press Escape): nothing changes and the worker stays connected. Choose
+   Worker, then Disconnect worker… again, press Return and record which button it pressed. If the alert is still
+   open, click Disconnect. Once Disconnect has run, the row reads `Worker: Not connected` and the two Keychain items
+   are gone.
 
 Expected: the secrets are only ever shown as dots and counts, a refusal stores nothing, and the window cannot be closed
 mid-connection.
@@ -121,19 +135,29 @@ Set `"requestSignature": true` in `<root>/settings.json`, quit and reopen the ap
 1. Click the tray icon. Pair a device… is enabled once the API row reads `Running`.
 2. Click it. A window of 420 by 330 shows the heading `Pair a device`, a code such as `ABCD-2345` in large type with a
    Copy button, the three steps (add this server, choose Pair, enter the code) and the line `Enter it on the device
-within 10 minutes (until <time>). It works once.`. Close is the filled button.
-3. Click Copy. The button reads Copied for about two seconds. Paste somewhere: the code is on the clipboard.
+within 10 minutes (until <time>). It works once.`. Close is the filled button. Press Escape: the window closes. Open it
+   again from the tray. Press ⌘W in it and record whether it closes: the app does not handle ⌘W itself, so note what
+   macOS does here and in Connect worker and Set up.
+3. Click Copy. The button reads Copied for about two seconds. Paste somewhere: the code is on the clipboard. If the
+   clipboard refuses the copy, the line under the code reads `Could not copy. Select the text and press ⌘C.`, with no
+   error name in it, and the code stays on screen to select by hand.
 4. In a browser on this Mac open `http://127.0.0.1:<port>/`. The board reports that it needs pairing. Enter the code.
    The board opens. Use the code again in a private window. It is refused: a code works once.
-5. Click Pair a device… again and wait 11 minutes. The new code is refused as expired.
-6. Open `<root>/logs/app.log`. It says `pairing code issued` and holds no code.
+5. Click Pair a device… again and leave the window open for 10 minutes without touching it. When the time shown in the
+   note passes, the code, the Copy button, the three steps and the note go away. The window shows a warning icon, `The
+code expired` in red and `Choose Pair a device… in the menu-bar menu for a new code.`, with no gap between the two
+   lines; Close stays filled. Try the expired code on a device: it is refused.
+6. Click Pair a device… for a new code, put the Mac to sleep with the window open and wake it after more than 10
+   minutes. When the window regains focus it shows `The code expired`.
+7. Open `<root>/logs/app.log`. It says `pairing code issued` and holds no code.
 
 Pairing is for devices that reach the board on this Mac without sign-in. With remote access on (next entry) the API
 runs with sign-in, Pair a device… is grey, and a device signs in through the browser hand-off instead. If the API
 refuses a code while the window is open, the window shows `No pairing code` in red, the reason in a monospace block and
 the three conditions pairing needs.
 
-Expected: only a paired device gets in, a code is single-use and short-lived, and no code is in any log.
+Expected: only a paired device gets in, a code is single-use and short-lived, a code that has run out is replaced on
+screen by the expired message, and no code is in any log.
 
 ## 089: Set up window, remote access and first passkey
 
@@ -159,7 +183,10 @@ Funnel or `cloudflared` installed on this Mac, and a phone that is not on this M
    refuses.
 5. Click Set up remote access. The row opens with the two tunnel commands (this app's port filled in), each with a Copy
    button, and the button becomes Hide. The button keeps its width between Set up remote access and Hide. Click Copy on
-   one: it reads Copied for about two seconds.
+   one: it reads Copied for about two seconds and the text is on the clipboard. If the clipboard refuses, the row's
+   message line reads `Could not copy. Select the text and press ⌘C.`. Every Copy button in the window has the same
+   height, in a command block and anywhere else. Press Escape: the row closes and the button reads Set up remote access
+   again, with the focus ring on it. Press Escape once more: the window closes. Open it again.
 6. Run one of them in a terminal: `tailscale funnel --bg <port>` (prints an `https://…ts.net` address) or
    `cloudflared tunnel --url http://127.0.0.1:<port>` (prints an `https://…trycloudflare.com` address).
 7. Type `board.example.net` in the field and click Turn on remote access, now filled. The message `Use the full address,
@@ -169,8 +196,8 @@ starting with https://, for example https://board.tail1234.ts.net.` appears unde
    `The board is reachable at <publicUrl>…`,
    Remote access reads On with Turn off (red text) first and Change address last, and First passkey is To do with a
    filled Create my first passkey. Click Change address, then Hide: Turn off stays where it was both times, and the
-   button keeps its width. If the restart fails, a banner at the top says so and names Maintenance, then Restart server,
-   in the tray.
+   button keeps its width. If the restart fails, a banner at the top says so, gives the reason starting with a capital
+   letter and ending in one full stop, and names Maintenance, then Restart server, in the tray.
 9. Click Create my first passkey. The row shows the name to sign up with and a one-time token, each with Copy, and the
    default browser opens `<publicUrl>/`. I added my passkey is filled and Create a new token is quiet.
 10. In Safari or Chrome at `<publicUrl>/`, sign up with that name and the token and add a passkey. The board opens with
@@ -195,8 +222,11 @@ The same steps run without the window, from a terminal, with the app's binary
 `setup remote --off`. Each changing command ends with the sentence to restart the server from the tray or to reopen
 the app; choose Maintenance, then Restart server, to apply.
 
+With VoiceOver on, type an address without `https://` in the Remote access detail and press Return. The error under
+the field is read out once when it appears, and not again at the next refresh of the window.
+
 Expected: remote access always means sign-in, the token works only for the board's own name and only while the step is
-open, nothing secret reaches a log, and every icon renders in the app's window.
+open, nothing secret reaches a log, every icon renders in the app's window, and Escape closes the innermost open thing.
 
 ## 060: Keychain prompt after an ad-hoc rebuild
 
@@ -206,7 +236,7 @@ New macOS user only. Connect a worker first (entry 023, step 4 of the Connect wi
    release asset), remove the quarantine flag and open it.
 2. macOS asks whether `Rumo Server` may use the Keychain item `dev.mloureiro.rumo-server`. Choose
    Always Allow (once per item, up to the token and the data key).
-3. The worker row reaches `Worker: ok` without enrolling again.
+3. The worker row reaches `Worker: Running` without enrolling again.
 
 Expected: the prompt appears after an ad-hoc rebuild, "Always Allow" ends it and the worker runs.
 
@@ -217,7 +247,7 @@ ad-hoc).
 
 1. Connect a worker and quit the app.
 2. Install the second build over the first, remove the quarantine flag and open it.
-3. No Keychain prompt appears and the worker row reaches `Worker: ok`.
+3. No Keychain prompt appears and the worker row reaches `Worker: Running`.
 
 Expected: a rebuild signed with the same identity reads the Keychain without a prompt.
 
@@ -260,7 +290,7 @@ Expected: the README states it.
 
 ## Restore from a backup
 
-1. Open the app, add a card to the board, choose Maintenance, then Back up now, and wait for `Last backup: <date>` to change.
+1. Open the app, add a card to the board, choose Maintenance, then Back up now, and wait for `Last backup: just now` to appear in the tray.
 2. Add a second card, then Quit.
 3. In a terminal: `mv "<data>" "<data>.aside"` then `cp -R "<backups>/manual-<stamp>" "<data>"`. `<data>` and `<backups>`
    are `dataDir` and `backupDir` of the settings (`<root>/data` and `<root>/backups` by default); `<stamp>` is the newest

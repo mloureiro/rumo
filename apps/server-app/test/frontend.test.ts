@@ -77,6 +77,17 @@ describe('[server-app-093] Set up window', () => {
   });
 });
 
+describe('[server-app-104] one Copy height', () => {
+  it('sets the compact height on every Copy button whatever holds it', () => {
+    expect(stylesheet).toMatch(/(?:^|\n)button\.copy\s*\{[^}]*min-height:\s*var\(--copy-h\)/);
+    expect(stylesheet).not.toMatch(/\.cmd button|\.pair-row button|\.help button/);
+  });
+
+  it('centres the secret box so its button keeps that height', () => {
+    expect(stylesheet).toMatch(/(?:^|\n)\.pair-row\s*\{[^}]*align-items:\s*center/);
+  });
+});
+
 describe('[server-app-094] Pair and Connect windows', () => {
   it.each(['connect.html', 'pair.html'])('%s has exactly one filled button', (page) => {
     const filled = read(join(frontend, page)).match(/class="primary"/g) ?? [];
