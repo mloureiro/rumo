@@ -530,12 +530,12 @@ async function undersizedTargets(page: Page): Promise<readonly Undersized[]> {
     );
     const found: Undersized[] = [];
     for (const control of controls) {
-      if (!control.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       if (control.closest('[aria-hidden=true], [inert]') !== null) continue;
       const row =
         control instanceof HTMLInputElement || control.getAttribute('role') === 'switch'
           ? (control.closest('label, [class*="-body"]') ?? control)
           : control;
+      if (!row.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       const box = row.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       const iconOnly = (control.textContent ?? '').trim() === '' && row === control;
