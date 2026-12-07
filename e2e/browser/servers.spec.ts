@@ -8,9 +8,11 @@ import { createTask } from '../src/fixtures/tasks.js';
 import {
   SERVER_UI,
   addServer,
+  cancelRemoveButtonOf,
   cardOf,
   chooseOption,
   closeServerList,
+  confirmRemoveButtonOf,
   holdsKeys,
   listDatabases,
   localKeysOutside,
@@ -20,6 +22,7 @@ import {
   plantLocal,
   prefixOf,
   readNamespace,
+  removeButtonOf,
   seedAccount,
   serverEntry,
   serverEntryAt,
@@ -211,18 +214,22 @@ test.describe('several servers in one client', () => {
     await expect(cardOf(page, world.titleB)).toBeVisible();
   });
 
-  test('[web-095] Remove sits behind the row menu', async ({ page }) => {
+  test("[web-095] Remove is a danger button at the start of the row's actions, in the row and not behind a menu", async ({
+    page,
+  }) => {
     const { pair } = harness;
     await worldOf(pair);
     await openWithServers(page, pair, { again: false });
     await openServerList(page);
     const row = serverRow(page, NAME_B);
-    await expect(row.getByRole('button', { name: SERVER_UI.remove })).toHaveCount(0);
-    await row.getByRole('button', { name: SERVER_UI.rowMenu }).click();
-    await expect(page.getByRole('menuitem', { name: SERVER_UI.remove })).toBeVisible();
+    await expect(row.getByRole('button', { name: SERVER_UI.rowMenu })).toHaveCount(0);
+    await expect(row.getByRole('button').first()).toHaveAccessibleName(`Remove ${NAME_B}`);
+    await removeButtonOf(row, NAME_B).click();
+    await expect(cancelRemoveButtonOf(row, NAME_B)).toBeVisible();
+    await expect(confirmRemoveButtonOf(row, NAME_B)).toBeVisible();
   });
 
-  test('[web-095] Remove asks for confirmation in the row and disarms when focus leaves the row', async ({
+  test('[web-095] Remove is confirmed in the row and disarms when focus leaves the row', async ({
     page,
   }) => {
     const { pair } = harness;
@@ -231,9 +238,8 @@ test.describe('several servers in one client', () => {
     if (entryB === null) throw new Error('the entry was not added');
     await openServerList(page);
     const row = serverRow(page, NAME_B);
-    await row.getByRole('button', { name: SERVER_UI.rowMenu }).click();
-    await page.getByRole('menuitem', { name: SERVER_UI.remove }).click();
-    const confirm = row.getByRole('button', { name: SERVER_UI.confirmRemove });
+    await removeButtonOf(row, NAME_B).click();
+    const confirm = confirmRemoveButtonOf(row, NAME_B);
     await expect(confirm).toBeVisible();
     await expect(serverRow(page, NAME_B)).toBeVisible();
     expect((await readNamespace(page, entryB.id)).present).toBe(true);
@@ -257,9 +263,8 @@ test.describe('several servers in one client', () => {
 
     await openServerList(page);
     const row = serverRow(page, NAME_B);
-    await row.getByRole('button', { name: SERVER_UI.rowMenu }).click();
-    await page.getByRole('menuitem', { name: SERVER_UI.remove }).click();
-    await row.getByRole('button', { name: SERVER_UI.confirmRemove }).click();
+    await removeButtonOf(row, NAME_B).click();
+    await confirmRemoveButtonOf(row, NAME_B).click();
     await expect(serverRow(page, NAME_B)).toHaveCount(0);
 
     const databases = await listDatabases(page);

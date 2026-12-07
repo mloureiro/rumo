@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_HOME_ID } from '../test/projects-world.js';
 import { PhoneWorld, serve, serveOther, unlock } from './world.js';
@@ -80,7 +80,7 @@ test.describe('several servers', () => {
     await expect(card(page, 'Task on A')).toBeVisible();
   });
 
-  test('[web-095] Remove sits behind the row menu, is confirmed in the row and deletes that namespace @desktop', async ({
+  test('[web-095] Remove is a button in the row, is confirmed in the row and deletes that namespace @desktop', async ({
     page,
   }) => {
     await serve(page.context(), await worldWith('Task on A'));
@@ -102,16 +102,13 @@ test.describe('several servers', () => {
       .getByRole('list', { name: /servers/i })
       .getByRole('listitem')
       .filter({ hasText: 'Server B' });
-    await expect(row.getByRole('button', { name: /^remove$/i })).toHaveCount(0);
-    await row.getByRole('button', { name: /actions|more|menu/i }).click();
-    await page.getByRole('menuitem', { name: /^remove$/i }).click();
-    const confirm = row.getByRole('button', { name: /confirm/i });
+    await row.getByRole('button', { name: 'Remove Server B' }).click();
+    const confirm = row.getByRole('button', { name: 'Confirm remove Server B' });
     await expect(confirm).toBeVisible();
     await page.getByRole('button', { name: /^add server$/i }).focus();
     await expect(confirm).toBeHidden();
-    await row.getByRole('button', { name: /actions|more|menu/i }).click();
-    await page.getByRole('menuitem', { name: /^remove$/i }).click();
-    await row.getByRole('button', { name: /confirm/i }).click();
+    await row.getByRole('button', { name: 'Remove Server B' }).click();
+    await row.getByRole('button', { name: 'Confirm remove Server B' }).click();
     await expect(row).toHaveCount(0);
     const databases = await page.evaluate(async () =>
       (await indexedDB.databases()).map((entry) => entry.name),
@@ -162,4 +159,153 @@ test.describe('several servers', () => {
     );
     expect(overflow).toBeLessThanOrEqual(1);
   });
+
+  test('[web-136] a row is one line and Remove stays put while Test runs @desktop', async ({
+    page,
+  }) => {
+    await serve(page.context(), await worldWith('Task on A'));
+    await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
+    await page.goto('/');
+    await unlock(page);
+    await addServerB(page);
+
+    const row = serverRow(page, 'Server B');
+    const name = await boxOf(row.getByText('Server B', { exact: true }));
+    const open = await boxOf(row.getByRole('button', { name: 'Open Server B' }));
+    expect(open.y).toBeLessThan(name.y + name.height);
+    expect(name.y).toBeLessThan(open.y + open.height);
+
+    const removeButton = row.getByRole('button', { name: 'Remove Server B' });
+    const before = (await boxOf(removeButton)).x;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(`${B_ORIGIN}/api/version`, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    const testButton = row.getByRole('button', { name: 'Test Server B' });
+    await testButton.click();
+    await expect(testButton).toHaveText('Testing…');
+    expect((await boxOf(removeButton)).x).toBeCloseTo(before, 1);
+    release();
+    await expect(testButton).toHaveText('Test');
+  });
+
+  test('[web-136] at 768 px a row is one line and every control of both dialogs is at least 44 px @desktop', async ({
+    page,
+  }) => {
+    await serve(page.context(), await worldWith('Task on A'));
+    await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+    await unlock(page);
+    await addServerB(page);
+
+    const dialog = page.getByRole('dialog', { name: 'Servers' });
+    const row = serverRow(page, 'Server B');
+    const name = await boxOf(row.getByText('Server B', { exact: true }));
+    const open = await boxOf(row.getByRole('button', { name: 'Open Server B' }));
+    expect(open.y).toBeLessThan(name.y + name.height);
+    expect(name.y).toBeLessThan(open.y + open.height);
+    await expectTouchTargets(dialog);
+
+    await dialog.getByRole('button', { name: 'Add server' }).click();
+    const add = page.getByRole('dialog', { name: 'Add server' });
+    await expect(add.getByLabel('Name')).toBeFocused();
+    await expectTouchTargets(add);
+  });
+
+  test('[web-136] both dialogs fill the phone and a row keeps one action line of 44 px controls', async ({
+    page,
+  }) => {
+    await serve(page.context(), await worldWith('Task on A'));
+    await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
+    await page.goto('/');
+    await unlock(page);
+    const viewport = page.viewportSize()?.width ?? 0;
+    await addServerB(page);
+    const dialog = page.getByRole('dialog', { name: 'Servers' });
+    expect((await boxOf(dialog)).width).toBeCloseTo(viewport, 0);
+    const row = serverRow(page, 'b.example');
+    const actions = [
+      await boxOf(row.getByRole('button', { name: 'Remove Server B' })),
+      await boxOf(row.getByRole('button', { name: 'Rename Server B' })),
+      await boxOf(row.getByRole('button', { name: 'Test Server B' })),
+      await boxOf(row.getByRole('button', { name: 'Open Server B' })),
+    ];
+    for (const [index, box] of actions.entries()) {
+      const next = actions[index + 1];
+      if (next === undefined) continue;
+      expect(next.x).toBeGreaterThan(box.x);
+      expect(Math.abs(next.y - box.y)).toBeLessThanOrEqual(2);
+    }
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    await expectTouchTargets(dialog);
+
+    await row.getByRole('button', { name: 'Rename Server B' }).click();
+    await expectTouchTargets(dialog);
+    await row.getByRole('button', { name: 'Cancel' }).click();
+    await row.getByRole('button', { name: 'Remove Server B' }).click();
+    await expectTouchTargets(dialog);
+    await row.getByRole('button', { name: 'Confirm remove Server B' }).click();
+    await expect(dialog.getByRole('button', { name: /^Dismiss message 1$/ })).toBeVisible();
+    await expectTouchTargets(dialog);
+
+    await dialog.getByRole('button', { name: 'Add server' }).click();
+    const add = page.getByRole('dialog', { name: 'Add server' });
+    await expect(add.getByLabel('Name')).toBeFocused();
+    expect((await boxOf(add)).width).toBeCloseTo(viewport, 0);
+    await expectTouchTargets(add);
+    await add.getByRole('button', { name: 'Add server', exact: true }).click();
+    await expect(add.getByRole('alert')).toBeVisible();
+    await expectTouchTargets(add);
+  });
 });
+
+function serverRow(page: Page, name: string) {
+  return page
+    .getByRole('list', { name: /servers/i })
+    .getByRole('listitem')
+    .filter({ hasText: name });
+}
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error('the element has no box');
+  return box;
+}
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+async function expectTouchTargets(dialog: Locator): Promise<void> {
+  const controls = await dialog.evaluate((element) =>
+    Array.from(element.querySelectorAll('button, input:not([type="hidden"])'))
+      .map((control) => ({
+        name: control.getAttribute('aria-label') ?? control.textContent ?? '',
+        rect: control.getBoundingClientRect(),
+      }))
+      .filter((control) => control.rect.width > 0 && control.rect.height > 0)
+      .map((control) => ({
+        name: control.name,
+        width: control.rect.width,
+        height: control.rect.height,
+      })),
+  );
+  expect(controls.length).toBeGreaterThan(0);
+  for (const control of controls) {
+    expect(control.height, `${control.name} height`).toBeGreaterThanOrEqual(43.5);
+    if (/^(Rename|Close)/.test(control.name))
+      expect(control.width, `${control.name} width`).toBeGreaterThanOrEqual(43.5);
+  }
+}
