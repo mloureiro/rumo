@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { open, seal } from '@rumo/sealing';
+import { seal } from '@rumo/sealing';
 import { bindings } from '@rumo/sealing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -362,49 +362,27 @@ describe('card', () => {
     expect(within(card).queryByText('Home')).not.toBeInTheDocument();
   });
 
-  it('[web-034] hovering a card on desktop offers to change its icon, sealed before it is sent', async () => {
-    await world.seed({ id: 't1', title: 'Pick an icon', status: 'todo' });
-    const { user } = openBoard();
+  it.each([
+    ['pointer', false],
+    ['coarse', true],
+  ])(
+    '[web-034] a card holds one focusable element and no icon or labels control on %s',
+    async (_kind, coarse) => {
+      media.coarse = coarse;
+      await world.seed({ id: 't1', title: 'Plain card', status: 'todo', labels: ['old'] });
+      openBoard();
 
-    const card = cardNamed(await findTitle('Pick an icon'));
-    const actions = within(card).getByRole('button', { name: 'Change icon' }).parentElement;
-    expect(actions).toHaveAttribute('data-shown', 'false');
-    await user.hover(card);
-    expect(actions).toHaveAttribute('data-shown', 'true');
-    await user.click(within(card).getByRole('button', { name: 'Change icon' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change icon' });
-    await user.type(within(dialog).getByLabelText('Icon'), '🔥');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(world.configures).toHaveLength(1));
-    const sent = world.configures[0] as { id: string; icon: string };
-    expect(sent.id).toBe('t1');
-    expect(sent.icon).not.toContain('🔥');
-    expect(await open(await OWNER_KEYS, bindings.icon({ task: 't1' }), sent.icon)).toBe('🔥');
-    expect(await within(cardNamed('Pick an icon')).findByRole('img', { name: /🔥/ })).toBeVisible();
-  });
-
-  it('[web-034] on touch the card offers a menu to change its labels', async () => {
-    media.coarse = true;
-    await world.seed({ id: 't1', title: 'Tag me', status: 'todo', labels: ['old'] });
-    const { user } = openBoard();
-
-    const card = cardNamed(await findTitle('Tag me'));
-    await user.click(within(card).getByRole('button', { name: 'Card actions' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Change labels' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change labels' });
-    const field = within(dialog).getByLabelText('Labels');
-    expect(field).toHaveValue('old');
-    await user.clear(field);
-    await user.type(field, 'alpha, beta');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(world.configures).toHaveLength(1));
-    const sent = world.configures[0] as { labels: string };
-    expect(await open(await OWNER_KEYS, bindings.labels({ task: 't1' }), sent.labels)).toBe(
-      JSON.stringify(['alpha', 'beta']),
-    );
-  });
+      const card = cardNamed(await findTitle('Plain card'));
+      const focusable = card.querySelectorAll(
+        'a[href], button, input, select, [tabindex]:not([tabindex="-1"])',
+      );
+      expect(focusable).toHaveLength(1);
+      expect(focusable[0]).toBe(within(card).getByRole('link', { name: 'Plain card' }));
+      for (const name of ['Change icon', 'Change labels', 'Card actions']) {
+        expect(within(card).queryByRole('button', { name })).not.toBeInTheDocument();
+      }
+    },
+  );
 });
 
 describe('pinned machine', () => {

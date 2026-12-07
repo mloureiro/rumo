@@ -8,7 +8,6 @@ import type { OfflineMachine } from '../../components/machines/index.js';
 import { StatusBadge } from '../../components/StatusBadge.js';
 import './board.css';
 import { CardView } from './CardView.js';
-import type { CardEditValue } from './CardEditDialog.js';
 import { cardUid, type BoardCard } from './card-model.js';
 import { COLUMN_LABELS, canDropOn } from './columns.js';
 import { useColumnDrop } from './drag.js';
@@ -22,7 +21,6 @@ export interface ColumnViewProps {
   readonly serverNameFor: (card: BoardCard) => string | null;
   readonly usageHoldFor: (card: BoardCard) => number | null;
   readonly offlineFor: (card: BoardCard) => OfflineMachine | null;
-  readonly onEdit: (card: BoardCard, value: CardEditValue) => void;
   readonly mergedCount?: number;
   readonly onMoveMerged?: () => void;
   readonly loading?: boolean;
@@ -61,8 +59,7 @@ function Heading(props: {
 }
 
 export function ColumnView(props: ColumnViewProps): ReactNode {
-  const { status, cards, now, projectNameFor, serverNameFor, usageHoldFor, offlineFor, onEdit } =
-    props;
+  const { status, cards, now, projectNameFor, serverNameFor, usageHoldFor, offlineFor } = props;
   const layout = props.layout ?? 'column';
   const loading = props.loading === true;
   const drop = useColumnDrop(status, canDropOn(status));
@@ -130,7 +127,6 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
                 serverName={serverNameFor(card)}
                 usageHoldUntil={usageHoldFor(card)}
                 offline={offlineFor(card)}
-                onEdit={onEdit}
               />
             ))
           )}
