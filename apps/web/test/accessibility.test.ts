@@ -123,11 +123,7 @@ describe('axe checks on every page', () => {
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     expect(await violations()).toEqual([]);
     await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    const menu = await screen.findByRole('menu');
-    expect(await violations(OPEN_MENU_RULES)).toEqual([]);
-    await user.click(
-      within(menu).getByRole('menuitem', { name: /^Project actions for /, hidden: false }),
-    );
+    await screen.findByRole('menu');
     expect(await violations(OPEN_MENU_RULES)).toEqual([]);
   }, 30_000);
 
@@ -190,6 +186,7 @@ describe('axe checks on every page', () => {
       () => screen.findByRole('switch', { name: 'Notify me when a task needs me' }),
     ],
     ['Account', () => screen.findByRole('button', { name: 'Delete account' })],
+    ['Projects', () => screen.findByRole('button', { name: 'Rename Home' })],
     ['Encryption', () => screen.findByLabelText('Current passphrase')],
     ['Devices', () => screen.findByText('Work phone')],
     ['Versions', () => screen.findByRole('table', { name: 'Versions' })],
@@ -213,6 +210,19 @@ describe('axe checks on every page', () => {
     await openSettings(user, 'Account');
     await user.click(await screen.findByRole('button', { name: 'Delete account' }));
     await screen.findByRole('dialog');
+    expect(await violations()).toEqual([]);
+  }, 30_000);
+
+  it('[web-080] the project rename form and delete confirmation have no violations', async () => {
+    world.projects.push({ id: '11111111-1111-4111-8111-111111111112', name: 'Side' });
+    const { user } = render('/settings');
+    await openSettings(user, 'Projects');
+    await user.click(await screen.findByRole('button', { name: 'Rename Home' }));
+    await screen.findByRole('textbox', { name: 'Name' });
+    expect(await violations()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete Side' }));
+    await screen.findByRole('dialog', { name: 'Delete Side?' });
     expect(await violations()).toEqual([]);
   }, 30_000);
 

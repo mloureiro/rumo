@@ -7,6 +7,7 @@ import { EncryptionPanel } from './EncryptionPanel.js';
 import { LinksPanel } from './LinksPanel.js';
 import { MachinesPanel } from './MachinesPanel.js';
 import { NotificationsPanel } from './NotificationsPanel.js';
+import { ProjectsPanel } from './ProjectsPanel.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
 import type { SettingsSection } from './settings-sections.js';
 import { TitlesPanel } from './TitlesPanel.js';
@@ -17,6 +18,7 @@ const PANELS: Readonly<Record<string, ComponentType>> = {
   encryption: EncryptionPanel,
   devices: DevicesPanel,
   notifications: NotificationsPanel,
+  projects: ProjectsPanel,
   links: LinksPanel,
   titles: TitlesPanel,
   agents: AgentsPanel,

@@ -30,6 +30,8 @@ export interface ProjectActions {
 export interface ProjectsData {
   readonly serverId: string;
   readonly projects: readonly ProjectEntry[] | undefined;
+  readonly failed: boolean;
+  retry(): void;
   readonly actions: ProjectActions;
 }
 
@@ -105,5 +107,11 @@ export function useProjects(): ProjectsData | null {
       await changed();
     },
   };
-  return { serverId: page.serverId, projects: list.data, actions };
+  return {
+    serverId: page.serverId,
+    projects: list.data,
+    failed: list.isError,
+    retry: () => void list.refetch(),
+    actions,
+  };
 }

@@ -59,7 +59,7 @@ describe('Settings routes', () => {
     });
   }
 
-  it('[web-117] lists the pages in four groups on a desktop', async () => {
+  it('[web-117] lists the pages in five groups on a desktop, Projects between Account and Board rules', async () => {
     render('/settings/account');
 
     await waitFor(async () => {
@@ -67,7 +67,7 @@ describe('Settings routes', () => {
       const groups = within(side)
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent);
-      expect(groups).toEqual(['Account', 'Board rules', 'Machines', 'About']);
+      expect(groups).toEqual(['Account', 'Projects', 'Board rules', 'Machines', 'About']);
       expect(within(side).getAllByRole('link')).toHaveLength(SETTINGS_SECTIONS.length);
     });
   });
@@ -98,6 +98,9 @@ describe('Settings routes', () => {
         const index = await sideList();
         expect(within(index).getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
         expect(within(index).getAllByRole('link')).toHaveLength(SETTINGS_SECTIONS.length);
+        expect(
+          within(index).getByRole('link', { name: /^Projects.*Rename, icon, archive, delete/ }),
+        ).toBeTruthy();
       });
       expect(location).toBe('/settings');
       view.unmount();
@@ -108,6 +111,10 @@ describe('Settings routes', () => {
     const devices = render('/settings?tab=devices');
     await waitFor(() => expect(location).toBe('/settings/devices'));
     devices.unmount();
+
+    const projects = render('/settings?tab=projects');
+    await waitFor(() => expect(location).toBe('/settings/projects'));
+    projects.unmount();
 
     const feeds = render('/settings?tab=feeds');
     await waitFor(() => expect(location).toBe('/automation'));

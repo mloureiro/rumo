@@ -27,19 +27,6 @@ export async function chooseProject(page: Page, name: string | RegExp): Promise<
   await expect(menu).toBeHidden();
 }
 
-export async function chooseProjectAction(
-  page: Page,
-  project: string,
-  action: RegExp,
-): Promise<void> {
-  const menu = await openProjectMenu(page);
-  await menu
-    .getByRole('menuitem', { name: new RegExp(`^project actions for ${escaped(project)}$`, 'i') })
-    .click();
-  await menu.getByRole('menuitem', { name: action }).click();
-  await expect(page.getByRole('menu')).toHaveCount(0);
-}
-
 export async function closeProjectMenu(page: Page): Promise<void> {
   await projectPill(page).click();
   await expect(page.getByRole('menu')).toHaveCount(0);

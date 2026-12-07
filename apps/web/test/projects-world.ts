@@ -26,6 +26,7 @@ export interface ProjectRow {
 
 export class ProjectsWorld extends PagesWorld {
   rows: ProjectRow[] = [];
+  projectLists = 0;
 
   async seedProjects(rows: readonly Omit<ProjectRow, 'archived'>[]): Promise<void> {
     this.rows = rows.map((row) => ({ ...row, archived: false }));
@@ -37,6 +38,7 @@ export class ProjectsWorld extends PagesWorld {
     body: Record<string, unknown> | null,
   ): Promise<Response> {
     if (method === 'GET' && path === listClientProjectsRoute.path) {
+      this.projectLists += 1;
       const keys = await OWNER_KEYS;
       return json(200, {
         projects: await Promise.all(
