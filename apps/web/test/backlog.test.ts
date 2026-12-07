@@ -530,6 +530,10 @@ describe('Undo', () => {
           .map((item) => item.getAttribute('aria-label')),
       ).toEqual(['First one, not seen', 'Doomed, not seen', 'Third one, not seen']),
     );
+    const restored = await rowOf('Doomed, not seen');
+    await waitFor(() =>
+      expect(within(restored).getByRole('button', { name: 'Discard' })).toHaveFocus(),
+    );
   });
 
   it('[web-125] Move to Todo leaves a notice and Undo moves the task back between its old neighbours', async () => {
@@ -603,7 +607,10 @@ describe('Undo', () => {
     await user.click(within(line).getByRole('button', { name: 'Undo' }));
 
     await waitFor(() => expect(world.moves.at(-1)).toEqual({ id: 'p1', status: 'backlog' }));
-    expect(await rowOf('Reviewed')).toBeVisible();
+    const back = await within(await backlogSection()).findByRole('listitem', { name: /Reviewed/ });
+    await waitFor(() =>
+      expect(within(back).getByRole('button', { name: 'Move to Todo' })).toHaveFocus(),
+    );
   });
 });
 

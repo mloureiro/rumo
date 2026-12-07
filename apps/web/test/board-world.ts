@@ -304,7 +304,11 @@ export class BoardWorld extends FakeBoard {
     const moving = this.tasks[index];
     if (moving === undefined)
       return json(404, { error: { code: 'not-found', message: 'no task' } });
-    if (typeof body.startInput === 'string') moving.input = body.startInput;
+    if (typeof body.startInput === 'string') {
+      moving.input = body.startInput;
+      moving.proposed = false;
+      moving.createdBy = 'user';
+    }
     moving.status = body.status as TaskStatus;
     this.tasks.splice(index, 1);
     const anchorId = (body.beforeId ?? body.afterId) as string | undefined;

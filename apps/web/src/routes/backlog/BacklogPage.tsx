@@ -366,12 +366,25 @@ function BacklogView(props: {
   useEffect(() => {
     const target = restoreFocus.current;
     if (target === null || notice !== null) return;
-    const list = target.section === 'proposal' ? proposals : parked;
-    const at = list.findIndex((card) => cardUid(card) === target.uid);
-    if (at < 0) return;
+    const isTarget = (card: BoardCard): boolean => cardUid(card) === target.uid;
+    const proposalAt = proposals.findIndex(isTarget);
+    const parkedAt = parked.findIndex(isTarget);
+    const landed =
+      proposalAt >= 0
+        ? { section: 'proposal', at: proposalAt }
+        : parkedAt >= 0
+          ? { section: 'parked', at: parkedAt }
+          : null;
+    if (landed === null) return;
     restoreFocus.current = null;
-    const rows = document.querySelectorAll<HTMLElement>(`li[data-kind='${target.section}']`);
-    rows[at]?.querySelector<HTMLElement>(`[data-action='${target.action}']`)?.focus();
+    const action =
+      landed.section === target.section
+        ? target.action
+        : landed.section === 'parked'
+          ? 'move'
+          : 'review';
+    const rows = document.querySelectorAll<HTMLElement>(`li[data-kind='${landed.section}']`);
+    rows[landed.at]?.querySelector<HTMLElement>(`[data-action='${action}']`)?.focus();
   }, [notice, proposals, parked]);
 
   const withNotice = (section: Notice['section'], items: ReactNode[]): ReactNode[] => {
