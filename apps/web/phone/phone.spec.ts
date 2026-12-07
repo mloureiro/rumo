@@ -431,3 +431,58 @@ test.describe('the middle tier at 768 px', () => {
     );
   });
 });
+
+test.describe('the running liveness pulse', () => {
+  async function runningWorld(): Promise<PhoneWorld> {
+    const world = new PhoneWorld();
+    const recently = (secondsAgo: number): string =>
+      new Date(Date.now() - secondsAgo * 1000).toISOString();
+    await world.seed({
+      id: 'run-1',
+      title: 'First runner',
+      status: 'running',
+      overrides: { lastActiveAt: recently(60) },
+    });
+    await world.seed({
+      id: 'run-2',
+      title: 'Second runner',
+      status: 'running',
+      overrides: { lastActiveAt: recently(120) },
+    });
+    return world;
+  }
+
+  const animationOf = (locator: Locator): Promise<string> =>
+    locator.evaluate((element) => getComputedStyle(element).animationName);
+
+  test('a running card pulses its time and holds still under reduced motion', async ({ page }) => {
+    await start(page, await runningWorld());
+    const text = page.locator('.rumo-card-when[data-pulse="true"] > .rumo-card-when-text').first();
+    await expect(text).toBeVisible();
+    expect(await animationOf(text)).toBe('rumo-live-pulse');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await animationOf(text)).toBe('none');
+  });
+
+  test('glyph and text pulse together and every running card shares one phase @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await start(page, await runningWorld());
+    const slots = page.locator('.rumo-card-when[data-pulse="true"]');
+    await expect(slots).toHaveCount(2);
+    for (const part of ['svg', '.rumo-card-when-text']) {
+      expect(await animationOf(slots.first().locator(`> ${part}`))).toBe('rumo-live-pulse');
+    }
+    const starts = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((animation) => (animation as CSSAnimation).animationName === 'rumo-live-pulse')
+        .map((animation) => animation.startTime),
+    );
+    expect(starts).toHaveLength(4);
+    expect(new Set(starts).size).toBe(1);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await animationOf(slots.first().locator('> svg'))).toBe('none');
+  });
+});

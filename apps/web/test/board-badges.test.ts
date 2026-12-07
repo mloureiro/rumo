@@ -5,6 +5,7 @@ import {
   isMergedOnly,
   priorityShown,
   prStatesOf,
+  pulses,
   tagsOf,
   timeOf,
 } from '../src/routes/board/badges.js';
@@ -199,6 +200,45 @@ describe('card time line', () => {
       needsMe: '3 min ago',
       doneNoDate: null,
     });
+  });
+});
+
+describe('running liveness pulse', () => {
+  const pulsesFor = async (overrides: Partial<UiTaskListItem>): Promise<boolean> =>
+    pulses(await cardOf(overrides), FROZEN_NOW);
+
+  it('[web-120] a running card pulses until its last activity is 20 minutes old', async () => {
+    const rendered = {
+      fresh: await pulsesFor({ status: 'running', lastActiveAt: isoAt(-minutes(1)) }),
+      justUnder: await pulsesFor({
+        status: 'running',
+        lastActiveAt: isoAt(-(minutes(20) - 1000)),
+      }),
+      exactlyQuiet: await pulsesFor({ status: 'running', lastActiveAt: isoAt(-minutes(20)) }),
+      silent: await pulsesFor({ status: 'running' }),
+      stopping: await pulsesFor({
+        status: 'running',
+        stopRequested: true,
+        lastActiveAt: isoAt(-minutes(1)),
+      }),
+    };
+    expect(rendered).toEqual({
+      fresh: true,
+      justUnder: true,
+      exactlyQuiet: false,
+      silent: true,
+      stopping: false,
+    });
+  });
+
+  it('[web-120] no other status pulses', async () => {
+    const lastActiveAt = isoAt(-minutes(1));
+    const shown = await Promise.all(
+      (['backlog', 'todo', 'waiting', 'needs-me', 'done'] as const).map((status) =>
+        pulsesFor({ status, lastActiveAt }),
+      ),
+    );
+    expect(shown).toEqual([false, false, false, false, false]);
   });
 });
 

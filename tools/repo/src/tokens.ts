@@ -37,6 +37,7 @@ export interface ResolvedTokens {
   shadow: Record<Theme, Record<string, string>>;
   duration: Record<string, number>;
   ease: Record<string, string>;
+  opacity: Record<string, number>;
   breakpoint: Record<string, number>;
   mantine: Record<MantineTuple, string[]>;
 }
@@ -163,6 +164,16 @@ function numberGroup(value: unknown, path: string): Record<string, number> {
       expectNumber(entry, `${path}.${name}`),
     ]),
   );
+}
+
+function opacityGroup(value: unknown, path: string): Record<string, number> {
+  const group = numberGroup(value, path);
+  for (const [name, opacity] of Object.entries(group)) {
+    if (opacity <= 0 || opacity > 1) {
+      throw new Error(`token ${path}.${name}: opacity must lie in (0, 1]`);
+    }
+  }
+  return group;
 }
 
 function stringGroup(value: unknown, path: string): Record<string, string> {
@@ -343,6 +354,7 @@ export function resolveTokens(source: unknown): ResolvedTokens {
     shadow: resolveShadows(root['shadow']),
     duration: numberGroup(motion['duration'], 'motion.duration'),
     ease: stringGroup(motion['ease'], 'motion.ease'),
+    opacity: opacityGroup(motion['opacity'], 'motion.opacity'),
     breakpoint: numberGroup(root['breakpoint'], 'breakpoint'),
     mantine: resolveMantine(root['mantine']),
   };
@@ -369,6 +381,7 @@ function sharedDeclarations(tokens: ResolvedTokens, platform: Platform): Declara
   for (const [name, value] of Object.entries(tokens.duration))
     add(`duration-${name}`, `${value}ms`);
   for (const [name, value] of Object.entries(tokens.ease)) add(`ease-${name}`, value);
+  for (const [name, value] of Object.entries(tokens.opacity)) add(`opacity-${name}`, String(value));
   for (const [name, value] of Object.entries(tokens.breakpoint)) add(`bp-${name}`, `${value}em`);
   return declarations;
 }
@@ -429,6 +442,7 @@ function webTs(tokens: ResolvedTokens): string {
     shadow: tokens.shadow,
     duration: tokens.duration,
     ease: tokens.ease,
+    opacity: tokens.opacity,
     breakpoint: tokens.breakpoint,
   };
   return [

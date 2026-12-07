@@ -303,6 +303,31 @@ describe('card', () => {
     expect(within(card).queryByText('Waiting for the build')).not.toBeInTheDocument();
   });
 
+  it('[web-120] only a live running card marks its time slot to pulse, with the text in its own element', async () => {
+    await world.seed({
+      id: 'r1',
+      title: 'Alive',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(3)) },
+    });
+    await world.seed({
+      id: 'r2',
+      title: 'Winding down',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(3)), stopRequested: true },
+    });
+    await world.seed({ id: 't1', title: 'Queued', status: 'todo' });
+    openBoard();
+
+    const slotOf = async (title: string): Promise<Element | null> =>
+      cardNamed(await findTitle(title)).querySelector('.rumo-card-when');
+    const alive = await slotOf('Alive');
+    expect(alive).toHaveAttribute('data-pulse', 'true');
+    expect(alive?.querySelector('.rumo-card-when-text')).toHaveTextContent('active 3 min ago');
+    expect(await slotOf('Winding down')).not.toHaveAttribute('data-pulse');
+    expect(await slotOf('Queued')).not.toHaveAttribute('data-pulse');
+  });
+
   it('[web-033] a Needs me card shows its last message and a question edge, and urgent and high badges come first', async () => {
     await world.seed({
       id: 'n1',

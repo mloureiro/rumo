@@ -98,6 +98,15 @@ export function timeOf(card: BoardCard, now: number): string | null {
   }
 }
 
+export const QUIET_AFTER_MS = 20 * 60_000;
+
+export function pulses(card: BoardCard, now: number): boolean {
+  const { task } = card;
+  if (task.status !== 'running' || task.stopRequested === true) return false;
+  const activeAt = parseTime(task.lastActiveAt);
+  return activeAt === null || now - activeAt < QUIET_AFTER_MS;
+}
+
 function ageOf(card: BoardCard, now: number): string | null {
   const at = parseTime(card.task.lastNote?.createdAt ?? card.task.lastActiveAt);
   return at === null ? null : agoText(at, now);

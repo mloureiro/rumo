@@ -16,7 +16,7 @@ a test fails when an output is stale, hand-edited, or when a colour pair drops b
 | `size`       | Pixels, by name (pill heights, board rail, focus ring)                                       |
 | `icon`       | `web` and `native`, each a map from step to pixels                                           |
 | `shadow`     | Name, then `light` and `dark` CSS shadow strings                                             |
-| `motion`     | `duration` in milliseconds and `ease` as CSS timing functions                                |
+| `motion`     | `duration` in milliseconds, `ease` as CSS timing functions, `opacity` as unitless values in (0, 1] |
 | `breakpoint` | `em` values                                                                                  |
 | `mantine`    | `rumo`, `gray`, `dark`: ten OKLCH steps each, lightness strictly decreasing                  |
 
