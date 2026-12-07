@@ -99,7 +99,7 @@ as the token.`. The footer reads Close, then Connect, filled and with a plug ico
 worker's state.`. Close is now the filled button. Close the window. The tray row now reads `Worker: …` and Restart
    worker, Check worker and Disconnect worker, all in the Worker submenu, are enabled.
 5. While a connect is running (for example with a slow worker host), open the tray menu. Only Open board, Connect
-   worker… and Quit are enabled.
+   worker…, Set up… and Quit are enabled.
 6. Choose Worker, then Check worker. The check log opens and the worker row shows `check: N problem(s)`.
 7. Choose Worker, then Disconnect worker. The row reads `Worker: not connected` and the two Keychain items are gone.
 

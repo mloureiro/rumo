@@ -253,7 +253,7 @@ describe('tray menu, handover and pairing through the headless runner', () => {
     await session.closed;
   });
 
-  it('[server-app-013] while a backup runs only Open board, Connect worker and Quit stay enabled and other clicks are refused and logged', async () => {
+  it('[server-app-013] while a backup runs only Open board, Connect worker, Set up and Quit stay enabled and other clicks are refused and logged', async () => {
     writeSettings(root, { port });
     mkdirSync(join(root, 'data/base'), { recursive: true });
     writeFileSync(join(root, 'data/PG_VERSION'), '17');
