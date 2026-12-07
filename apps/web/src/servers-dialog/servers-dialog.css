@@ -21,6 +21,10 @@
   }
 }
 
+.rumo-server-test {
+  min-width: 6.5rem;
+}
+
 .rumo-field-error {
   display: flex;
   align-items: flex-start;

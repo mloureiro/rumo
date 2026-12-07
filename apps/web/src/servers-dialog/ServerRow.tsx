@@ -238,7 +238,7 @@ export function ServerRow(props: {
               size="compact-sm"
               variant="default"
               disabled={testing}
-              className="rumo-server-action"
+              className="rumo-server-action rumo-server-test"
               leftSection={
                 <PlugsConnected size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
               }
