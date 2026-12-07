@@ -243,7 +243,7 @@ describe('Start', () => {
     );
   });
 
-  it("[web-128] the dialog's footer reads Cancel then Start and Cancel closes it without moving", async () => {
+  it("[web-129] the dialog's footer reads Cancel then Start and Cancel closes it without moving", async () => {
     await proposal('p1', 'Proposed work');
     const { user } = openBacklog();
     await user.click(
