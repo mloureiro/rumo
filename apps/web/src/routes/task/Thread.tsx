@@ -1,5 +1,5 @@
 import { Box, Button, Group, Stack, Text } from '@mantine/core';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Markdown } from '../../components/index.js';
 import { agoText, parseTime } from '../board/format.js';
@@ -197,7 +197,18 @@ function PromptEntry(props: {
   const { author, text, at, now, collapsible } = props;
   const [open, setOpen] = useState(false);
   const bodyId = useId();
+  const body = useRef<HTMLDivElement>(null);
+  const [cut, setCut] = useState(false);
   const collapsed = collapsible && !open;
+  useLayoutEffect(() => {
+    const element = body.current;
+    if (!collapsed || element === null) return undefined;
+    const measure = (): void => setCut(element.scrollHeight > element.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [collapsed, text]);
   return (
     <article className="rumo-task-note-entry" aria-label="Prompt" data-kind="prompt">
       <div className="rumo-task-entry-head">
@@ -207,13 +218,15 @@ function PromptEntry(props: {
         </span>
       </div>
       <div
+        ref={body}
         id={bodyId}
         className="rumo-task-prompt-body"
         data-collapsed={collapsed ? '' : undefined}
+        data-cut={collapsed && cut ? '' : undefined}
       >
         <Markdown>{text}</Markdown>
       </div>
-      {collapsible ? (
+      {collapsible && (cut || open) ? (
         <button
           type="button"
           className="rumo-task-text-action"

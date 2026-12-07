@@ -45,7 +45,7 @@ function PullRequestRow(props: { readonly pr: TaskPr; readonly onRemove: () => v
       <button
         type="button"
         className="rumo-task-icon-button"
-        aria-label={`Remove pull request ${pr.url ?? pr.label}`}
+        aria-label={`Remove pull request ${pr.label}`}
         onClick={props.onRemove}
       >
         <X size={ICON} weight="bold" aria-hidden="true" />

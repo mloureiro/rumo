@@ -141,6 +141,30 @@ describe('header actions', () => {
 
     expect(await screen.findByRole('button', { name: 'Transcript' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Task' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Task actions menu' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit prompt' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Fork' })).toBeNull();
+  });
+
+  it('[web-037] a desktop offers Edit prompt and Fork as buttons before Transcript where they apply', async () => {
+    world.features = [...world.features, 'forks'];
+    await world.seed({
+      id: ID,
+      title: 'Both',
+      status: 'todo',
+      overrides: { sessionId: SESSION },
+    });
+    openTask();
+
+    await screen.findByRole('heading', { name: 'Both' });
+    const names = ['Fork', 'Edit prompt', 'Transcript'];
+    const buttons = screen
+      .getAllByRole('button')
+      .map((button) => button.textContent ?? '')
+      .filter((text) => names.includes(text));
+    expect(buttons).toEqual(names);
+    expect(screen.queryByRole('button', { name: 'Task' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Task actions menu' })).toBeNull();
   });
 
   it('[web-038] priority is a pill beside the status with all four choices', async () => {
@@ -158,7 +182,17 @@ describe('header actions', () => {
 });
 
 describe('prompt in the thread', () => {
+  const measured = (scrollHeight: number, clientHeight: number): void => {
+    vi.spyOn(window.HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(scrollHeight);
+    vi.spyOn(window.HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(clientHeight);
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('[web-045] heads the thread, collapsed while other entries follow, and opens in full', async () => {
+    measured(120, 72);
     await world.seed({ id: ID, title: 'Prompted', status: 'needs-me', prompt: 'Do the thing' });
     await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'Done it' }]);
     const { user } = openTask();
@@ -173,6 +207,17 @@ describe('prompt in the thread', () => {
     await user.click(within(thread).getByRole('button', { name: 'Show full prompt' }));
     expect(within(entries[0]!).getByText('Do the thing').closest('[data-collapsed]')).toBeNull();
     expect(within(thread).getByRole('button', { name: 'Show less' })).toBeInTheDocument();
+  });
+
+  it('[web-045] offers no Show full prompt when the collapsed prompt is not cut', async () => {
+    measured(48, 48);
+    await world.seed({ id: ID, title: 'Short', status: 'needs-me', prompt: 'One line' });
+    await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'Done it' }]);
+    openTask();
+
+    const thread = await screen.findByRole('region', { name: 'Thread' });
+    expect(await within(thread).findByText('One line')).toBeInTheDocument();
+    expect(within(thread).queryByRole('button', { name: /^Show (full prompt|less)$/ })).toBeNull();
   });
 
   it('[web-045] names the agent as the author of a proposal prompt', async () => {
@@ -651,19 +696,17 @@ describe('pull requests', () => {
 
     await user.click(
       within(section).getByRole('button', {
-        name: 'Remove pull request https://example.test/pr/1',
+        name: 'Remove pull request Fix',
       }),
     );
 
-    await waitFor(() => expect(world.prRemovals).toEqual([{ id: ID, prId: 'pr1' }]));
+    await waitFor(() => expect(world.prRemovals).toEqual([{ id: ID, prId: 'pr2' }]));
     await waitFor(() =>
-      expect(
-        screen.queryByRole('link', { name: 'https://example.test/pr/1' }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole('link', { name: 'Fix' })).not.toBeInTheDocument(),
     );
   });
 
-  it('[web-040] a GitHub pull request reads repo#number and keeps its URL as the link and in Remove', async () => {
+  it('[web-040] a GitHub pull request reads repo#number and names its remove button after it', async () => {
     const url = 'https://github.com/acme/rumo/pull/191';
     await world.seed({
       id: ID,
@@ -679,7 +722,7 @@ describe('pull requests', () => {
       url,
     );
     expect(
-      within(section).getByRole('button', { name: `Remove pull request ${url}` }),
+      within(section).getByRole('button', { name: 'Remove pull request rumo#191' }),
     ).toBeInTheDocument();
   });
 
