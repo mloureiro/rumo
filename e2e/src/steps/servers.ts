@@ -114,6 +114,18 @@ export function serverRow(page: Page, name: string): Locator {
   return serverList(page).getByRole('listitem').filter({ hasText: name });
 }
 
+export function removeButtonOf(row: Locator, name: string): Locator {
+  return row.getByRole('button', { name: `Remove ${name}`, exact: true });
+}
+
+export function cancelRemoveButtonOf(row: Locator, name: string): Locator {
+  return row.getByRole('button', { name: `Cancel remove ${name}`, exact: true });
+}
+
+export function confirmRemoveButtonOf(row: Locator, name: string): Locator {
+  return row.getByRole('button', { name: `Confirm remove ${name}`, exact: true });
+}
+
 export async function openServerList(page: Page): Promise<void> {
   if (await serverList(page).isVisible()) return;
   await chooseAccountItem(page, SERVER_UI.openList);
