@@ -120,6 +120,97 @@ describe('Automation page, schedules', () => {
     expect(await screen.findByText('Nightly build v2')).toBeInTheDocument();
   });
 
+  it('[web-131] picks the priority from the segments and sends it', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    const { user } = render('/automation');
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    const group = dialog.getByRole('radiogroup', { name: 'Priority' });
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((radio) => radio.parentElement?.textContent),
+    ).toEqual(['Urgent', 'High', 'Normal', 'Low']);
+    expect(within(group).getByRole('radio', { name: 'Normal' })).toBeChecked();
+    await user.click(within(group).getByRole('radio', { name: 'High' }));
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    await waitFor(() =>
+      expect(world.writes.some((write) => write.path === updateClientScheduleRoute.path)).toBe(
+        true,
+      ),
+    );
+    const sent = world.writes.find((write) => write.path === updateClientScheduleRoute.path)?.body;
+    expect(sent?.priority).toBe('high');
+  });
+
+  it('[web-131] turns auto-done on with the labelled switch and sends it', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    const { user } = render('/automation');
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    expect(dialog.getByText('Agent may mark it done')).toBeInTheDocument();
+    expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
+    const auto = dialog.getByRole('switch', { name: 'Auto-done' });
+    expect(auto).not.toBeChecked();
+    await user.click(auto);
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    await waitFor(() =>
+      expect(world.writes.some((write) => write.path === updateClientScheduleRoute.path)).toBe(
+        true,
+      ),
+    );
+    const sent = world.writes.find((write) => write.path === updateClientScheduleRoute.path)?.body;
+    expect(sent?.autoDone).toBe(true);
+  });
+
+  it('[web-132] a save answered in the wrong shape shows the sentence and the hint in the dialog', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
+    world.failing.add('schedule-shape');
+    const { user } = render('/automation');
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    const dialogElement = await screen.findByRole('dialog');
+    const dialog = within(dialogElement);
+
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      "The server's answer could not be read. The schedule may have been saved: close this and check its row.",
+    );
+    expect(dialogElement.textContent).not.toContain('"code"');
+    expect(screen.getByRole('dialog', { name: 'Edit schedule' })).toBeInTheDocument();
+
+    await user.clear(dialog.getByLabelText('Title'));
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
+      'Give the schedule a title.',
+    );
+    expect(dialog.queryByRole('alert')).toBeNull();
+  });
+
+  it('[web-132] an empty title is reported under Title, nothing is written and typing clears it', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
+    const { user } = render('/automation');
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    await user.clear(dialog.getByLabelText('Title'));
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    const title = dialog.getByRole('textbox', { name: 'Title' });
+    expect(title).toBeInvalid();
+    expect(title).toHaveAccessibleDescription('Give the schedule a title.');
+    expect(world.writes).toHaveLength(0);
+
+    await user.type(title, 'N');
+    expect(title).toBeValid();
+    expect(dialog.queryByText('Give the schedule a title.')).toBeNull();
+  });
+
   it('[web-064] keeps unsaved schedule text across closing the editor and drops it after saving', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     const { user } = render('/automation');

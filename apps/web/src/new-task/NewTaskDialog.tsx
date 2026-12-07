@@ -1,4 +1,3 @@
-import { PRIORITIES } from '@rumo/contract';
 import { Button, Modal, Textarea, TextInput } from '@mantine/core';
 import {
   useEffect,
@@ -10,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { ArrowDown, ArrowUp, Equals, Flame, Plus } from '../components/icons.js';
+import { Plus } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
 import { dialogPortal } from '../components/PageStart.js';
 import { isSubmitKey, submitKeys } from '../components/platform.js';
@@ -21,6 +20,8 @@ import { useDraft, useLastDirectoryStore } from '../drafts/index.js';
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { newTaskId } from '../routes/task/compose.js';
+import { failureText } from './failure.js';
+import { FormFailure } from './FormFailure.js';
 import { IconPicker } from './IconPicker.js';
 import { MoreOptions } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
@@ -33,40 +34,13 @@ import {
   type NewTaskPreset,
 } from './new-task-model.js';
 import './new-task.css';
+import { PrioritySegments } from './PrioritySegments.js';
 import { ProjectPill } from './ProjectPill.js';
-import { Segments, type Segment } from './Segments.js';
 import { WhenFields } from './WhenFields.js';
 
 const DRAFT_NAME = 'new';
 
-const ICON = 'var(--rumo-icon-sm)';
-
-const PRIORITY_OPTIONS: Record<NewTaskForm['priority'], Segment<NewTaskForm['priority']>> = {
-  urgent: {
-    value: 'urgent',
-    label: 'Urgent',
-    tone: 'urgent',
-    icon: <Flame size={ICON} weight="fill" aria-hidden="true" />,
-  },
-  high: {
-    value: 'high',
-    label: 'High',
-    tone: 'high',
-    icon: <ArrowUp size={ICON} weight="bold" aria-hidden="true" />,
-  },
-  normal: {
-    value: 'normal',
-    label: 'Normal',
-    icon: <Equals size={ICON} weight="bold" aria-hidden="true" />,
-  },
-  low: {
-    value: 'low',
-    label: 'Low',
-    icon: <ArrowDown size={ICON} weight="bold" aria-hidden="true" />,
-  },
-};
-
-const PRIORITY_SEGMENTS = PRIORITIES.map((priority) => PRIORITY_OPTIONS[priority]);
+const UNREADABLE_HINT = 'The task may have been created: check the board before creating it again.';
 
 const DRAFT_NOTE = 'Unsent text is kept as a draft on this device.';
 
@@ -107,6 +81,7 @@ function Fields(props: {
   const lastDirectory = useLastDirectoryStore();
   const recentIcons = useRecentIcons();
   const [submitting, setSubmitting] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const [pending, setPending] = useState<NewTaskPreset | null>(preset);
   const form = useMemo(() => ({ ...restoreForm(raw), ...pending }), [raw, pending]);
   const remembered = useMemo(() => lastDirectory?.read() ?? null, [lastDirectory]);
@@ -138,6 +113,7 @@ function Fields(props: {
   const change = (next: Partial<NewTaskForm>): void => {
     const merged = { ...form, ...next };
     setPending(null);
+    setFailure(null);
     setRaw(isBlankForm(merged) ? '' : JSON.stringify(merged));
   };
 
@@ -149,6 +125,7 @@ function Fields(props: {
   const submit = async (): Promise<void> => {
     if (!canCreate) return;
     setSubmitting(true);
+    setFailure(null);
     try {
       const request = await buildCreate(
         options.keys,
@@ -164,7 +141,8 @@ function Fields(props: {
       if (place !== null) lastDirectory?.write(place);
       setRaw('');
       onCreated();
-    } catch {
+    } catch (cause) {
+      setFailure(failureText(cause, 'Create task', UNREADABLE_HINT));
       setSubmitting(false);
       return;
     }
@@ -241,12 +219,7 @@ function Fields(props: {
             onChange={change}
           />
           <span className="rumo-quick-label">Priority</span>
-          <Segments
-            label="Priority"
-            value={form.priority}
-            options={PRIORITY_SEGMENTS}
-            onChange={(priority) => change({ priority })}
-          />
+          <PrioritySegments value={form.priority} onChange={(priority) => change({ priority })} />
           {options.projects.length > 0 ? (
             <>
               <span className="rumo-quick-label">Project</span>
@@ -285,12 +258,14 @@ function Fields(props: {
         {phone ? (
           <>
             {create}
+            <FormFailure reason={failure} />
             <span className="rumo-new-task-note">{DRAFT_NOTE}</span>
           </>
         ) : (
           <>
             <CreateHint />
             {create}
+            <FormFailure reason={failure} />
           </>
         )}
       </div>

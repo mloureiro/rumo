@@ -198,6 +198,10 @@
   line-height: var(--rumo-text-title-line);
 }
 
+.rumo-auto-dialog .mantine-InputWrapper-label {
+  display: block;
+}
+
 .rumo-feed-actions [data-disabled] {
   background: var(--rumo-surface-sunken);
   border-color: var(--rumo-border-subtle);
@@ -637,15 +641,25 @@
     align-items: center;
   }
 
-  .rumo-auto-dialog .mantine-Input-input,
-  .rumo-auto-dialog .mantine-Select-input {
+  .rumo-auto-dialog .mantine-Input-input {
     min-height: var(--rumo-touch-target);
   }
 
-  .rumo-auto-dialog .mantine-Checkbox-root {
+  .rumo-auto-dialog .mantine-Switch-root {
     display: flex;
     align-items: center;
     min-height: var(--rumo-touch-target);
+  }
+
+  .rumo-auto-dialog .rumo-segments {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+  }
+
+  .rumo-auto-dialog .rumo-segment {
+    min-height: var(--rumo-touch-target);
+    padding: 0 var(--rumo-space-1);
   }
 
   .rumo-auto-dialog .mantine-Modal-close {

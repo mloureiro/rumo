@@ -1,5 +1,7 @@
 import { useId, type ReactNode } from 'react';
 
+import './new-task.css';
+
 export interface Segment<T extends string> {
   readonly value: T;
   readonly label: string;

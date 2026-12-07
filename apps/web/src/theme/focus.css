@@ -25,10 +25,20 @@
   box-shadow: none;
 }
 
-.mantine-Button-root:is(:disabled, [data-disabled]):not([data-variant='filled']) {
+.mantine-Button-root[data-variant]:is(:disabled, [data-disabled]):not([data-variant='filled']) {
   border: var(--button-bd);
   background: var(--button-bg);
   color: var(--rumo-text-muted);
+}
+
+.mantine-Button-root:is([data-variant='filled'], :not([data-variant])):is(
+    :disabled,
+    [data-disabled]
+  ):not([data-loading]) {
+  background: var(--button-bg, var(--mantine-primary-color-filled));
+  color: var(--button-color);
+  opacity: 0.5;
+  cursor: default;
 }
 
 .mantine-Button-root[data-variant='default']:is(:disabled, [data-disabled]) {

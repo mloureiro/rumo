@@ -1,13 +1,10 @@
-import { PRIORITIES, type Priority } from '@rumo/contract';
+import type { Priority } from '@rumo/contract';
 import {
-  Alert,
   Button,
-  Checkbox,
   Group,
   Input,
   Modal,
   NumberInput,
-  Select,
   Stack,
   Textarea,
   TextInput,
@@ -19,11 +16,17 @@ import { usePhone } from '../../components/index.js';
 import { RunsOn, type RunsOnValue } from '../../components/runs-on/index.js';
 import { useDraft } from '../../drafts/index.js';
 import { usePage } from '../../pages/index.js';
+import {
+  AutoDoneSwitch,
+  failureText,
+  FormFailure,
+  PrioritySegments,
+} from '../../new-task/index.js';
 import { useProjects } from '../../projects/index.js';
 import { placeOf, type ScheduleEdit, type ScheduleView } from './schedule-model.js';
 
 const DIALOG = { content: 'rumo-auto-dialog', title: 'rumo-auto-dialog-title' };
-const titled = (text: string): string => `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
+const UNREADABLE_HINT = 'The schedule may have been saved: close this and check its row.';
 const MS_PER_MINUTE = 60_000;
 
 function EditForm(props: {
@@ -50,25 +53,30 @@ function EditForm(props: {
     wire.everyMs === null ? null : Math.max(1, Math.round(wire.everyMs / MS_PER_MINUTE)),
   );
   const [error, setError] = useState<string | null>(null);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [promptError, setPromptError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const changeTitle = (next: string): void => {
     setTitle(next);
+    setTitleError(null);
     setTitleDraft(next === view.title ? '' : next);
   };
   const changePrompt = (next: string): void => {
     setText(next);
+    setPromptError(null);
     setPromptDraft(next === prompt ? '' : next);
   };
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    if (title.trim() === '' || text.trim() === '') {
-      setError('The title and the prompt cannot be empty.');
-      return;
-    }
-    setBusy(true);
     setError(null);
+    const missingTitle = title.trim() === '';
+    const missingPrompt = text.trim() === '';
+    setTitleError(missingTitle ? 'Give the schedule a title.' : null);
+    setPromptError(missingPrompt ? 'Write the prompt.' : null);
+    if (missingTitle || missingPrompt) return;
+    setBusy(true);
     onSave(view, {
       title: title.trim(),
       prompt: text,
@@ -82,9 +90,7 @@ function EditForm(props: {
         setPromptDraft('');
         onClose();
       })
-      .catch((cause: unknown) =>
-        setError(cause instanceof Error ? cause.message : 'The schedule could not be saved.'),
-      )
+      .catch((cause: unknown) => setError(failureText(cause, 'Save schedule', UNREADABLE_HINT)))
       .finally(() => setBusy(false));
   };
 
@@ -94,6 +100,7 @@ function EditForm(props: {
         <TextInput
           label="Title"
           value={title}
+          error={titleError}
           onChange={(event) => changeTitle(event.currentTarget.value)}
           data-autofocus
         />
@@ -102,15 +109,12 @@ function EditForm(props: {
           autosize
           minRows={4}
           value={text}
+          error={promptError}
           onChange={(event) => changePrompt(event.currentTarget.value)}
         />
-        <Select
-          label="Priority"
-          allowDeselect={false}
-          value={priority}
-          data={PRIORITIES.map((entry) => ({ value: entry, label: titled(entry) }))}
-          onChange={(value) => setPriority((value ?? 'normal') as Priority)}
-        />
+        <Input.Wrapper label="Priority">
+          <PrioritySegments value={priority} onChange={setPriority} />
+        </Input.Wrapper>
         {minutes === null ? null : (
           <NumberInput
             label="Repeat every (minutes)"
@@ -132,16 +136,8 @@ function EditForm(props: {
             />
           </Input.Wrapper>
         ) : null}
-        <Checkbox
-          label="Auto-done"
-          checked={autoDone}
-          onChange={(event) => setAutoDone(event.currentTarget.checked)}
-        />
-        {error === null ? null : (
-          <Alert color="var(--rumo-danger)" role="alert">
-            {error}
-          </Alert>
-        )}
+        <AutoDoneSwitch checked={autoDone} onChange={setAutoDone} />
+        <FormFailure reason={error} />
         <Group justify="flex-end">
           <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
             Cancel

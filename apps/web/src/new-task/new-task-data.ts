@@ -9,6 +9,7 @@ import { bindings, type Keys } from '@rumo/sealing';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 
+import { INLINE_ERROR } from '../app/query-client.js';
 import { callRoute } from '../auth/api.js';
 import { useKeys } from '../keys/index.js';
 import { useServers } from '../servers/index.js';
@@ -124,6 +125,7 @@ export function useNewTaskOptions(): NewTaskOptions | null {
       if (client === null) throw new Error('The server is not available.');
       await callRoute(client, createClientTaskRoute, request);
     },
+    meta: INLINE_ERROR,
     onSettled: () => queryClient.invalidateQueries({ queryKey: boardKey(scope, keyId) }),
   });
 

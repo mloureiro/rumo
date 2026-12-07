@@ -64,6 +64,40 @@
   background: var(--rumo-surface-raised);
 }
 
+.rumo-form-failure {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--rumo-space-1);
+  margin: 0;
+  color: var(--rumo-danger);
+  font-size: var(--rumo-text-small);
+  font-weight: 600;
+}
+
+.rumo-form-failure > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.rumo-new-task:not([data-phone]) .rumo-new-task-foot {
+  flex-wrap: wrap;
+}
+
+.rumo-new-task:not([data-phone]) .rumo-new-task-hint {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.rumo-new-task:not([data-phone]) .rumo-new-task-foot > .rumo-form-failure {
+  flex: 1 0 100%;
+}
+
+.rumo-new-task[data-phone] .rumo-new-task-foot > .rumo-form-failure {
+  justify-content: center;
+  text-align: center;
+}
+
 .rumo-new-task-hint,
 .rumo-new-task-note {
   display: inline-flex;
