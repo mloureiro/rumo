@@ -36,6 +36,13 @@ async function start(page: Page, world: PhoneWorld): Promise<void> {
   await expect(page.getByRole('main')).toBeVisible();
 }
 
+async function openSettings(page: Page): Promise<Locator> {
+  await page.getByRole('banner').first().getByRole('link', { name: 'Settings' }).click();
+  const nav = page.getByRole('navigation', { name: 'Settings' });
+  await expect(nav).toBeVisible();
+  return nav;
+}
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(colorScheme, () => {
     test.beforeEach(async ({ page }) => {
@@ -98,6 +105,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(column).toBeVisible();
       expect(await computed(column, 'borderTopColor')).toBe(
         await tokenValue(page, 'borderTopColor', 'var(--rumo-status-waiting-border)'),
+      );
+    });
+
+    test('[web-117] the Machines count is muted text with a triangle, not a pill @desktop', async ({
+      page,
+    }) => {
+      const world = new PhoneWorld();
+      world.machines = [{ name: 'old-box', clientStatus: 'outdated' }];
+      await start(page, world);
+      const nav = await openSettings(page);
+      await nav.getByRole('link', { name: /^Account\b/ }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
+      const link = nav.getByRole('link', { name: /^Machines\b/ });
+      const count = link.locator('span[aria-hidden="true"]').filter({ hasText: /^1$/ });
+      await expect(count).toBeVisible();
+      const muted = await tokenValue(page, 'color', 'var(--rumo-text-muted)');
+      expect(await computed(count, 'color')).toBe(muted);
+      expect(await computed(count.locator('svg'), 'color')).toBe(muted);
+      expect(await computed(count, 'backgroundColor')).toBe(
+        await tokenValue(page, 'backgroundColor', 'transparent'),
       );
     });
   });

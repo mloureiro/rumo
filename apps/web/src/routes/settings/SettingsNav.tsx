@@ -1,10 +1,10 @@
-import { VisuallyHidden } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 
 import { useGuardedClick } from '../../components/index.js';
-import { CaretRight, WarningCircle } from '../../components/icons.js';
+import { CaretRight } from '../../components/icons.js';
 import { useMachinePresence } from '../../components/machines/index.js';
+import { NavCount } from '../../components/NavCount.js';
 import { useServers } from '../../servers/index.js';
 import { PART_VERSION } from '../../version.js';
 import {
@@ -24,19 +24,6 @@ function useVersionsLine(): string {
   const view = active === null ? null : connectionOf(active.id);
   const server = view !== null && 'server' in view ? view.server.server.version : null;
   return server === null ? `Client ${PART_VERSION}` : `Client ${PART_VERSION}, server ${server}`;
-}
-
-function NeedAction(props: { readonly count: number }): ReactNode {
-  if (props.count <= 0) return null;
-  return (
-    <>
-      <span className="rumo-settings-count" aria-hidden="true">
-        <WarningCircle size="var(--rumo-icon-sm)" weight="fill" aria-hidden="true" />
-        {props.count}
-      </span>
-      <VisuallyHidden>{`, ${props.count} need attention`}</VisuallyHidden>
-    </>
-  );
 }
 
 function Row(props: {
@@ -67,7 +54,7 @@ function Row(props: {
             <span className="rumo-settings-row-label">{section.label}</span>
             {index ? <span className="rumo-settings-row-blurb">{blurb}</span> : null}
           </span>
-          {section.path === 'machines' ? <NeedAction count={attention} /> : null}
+          {section.path === 'machines' ? <NavCount kind="attention" count={attention} /> : null}
           {index ? (
             <CaretRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
           ) : null}

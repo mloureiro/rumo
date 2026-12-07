@@ -19,6 +19,18 @@
   background: var(--rumo-status-needs-me);
 }
 
+.rumo-nav-count[data-kind='attention'] {
+  flex: none;
+  gap: var(--rumo-space-1);
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  color: var(--rumo-text-muted);
+  background: none;
+  box-shadow: none;
+  font-weight: 600;
+}
+
 .rumo-nav-count[data-kind='proposals'] {
   padding: 0 6px 0 4px;
   color: var(--rumo-proposal);

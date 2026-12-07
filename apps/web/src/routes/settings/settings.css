@@ -145,25 +145,6 @@
   line-height: var(--rumo-text-caption-line);
 }
 
-.rumo-settings-count {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--rumo-space-1);
-  height: var(--rumo-badge-h);
-  padding: 0 var(--rumo-space-2);
-  border-radius: var(--rumo-radius-full);
-  background: var(--rumo-status-needs-me-subtle);
-  color: var(--rumo-text-strong);
-  font-size: var(--rumo-text-caption);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.rumo-settings-count > svg {
-  color: var(--rumo-status-needs-me-strong);
-}
-
 .rumo-settings-versions {
   margin: 0;
   padding: 0 var(--rumo-space-3);
