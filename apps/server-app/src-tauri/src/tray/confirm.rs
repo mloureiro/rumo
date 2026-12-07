@@ -1,0 +1,35 @@
+use rumo_server_core::menu::Confirmation;
+use tauri::AppHandle;
+
+#[cfg(target_os = "macos")]
+fn alert(confirmation: &Confirmation) -> bool {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn};
+    use objc2_foundation::NSString;
+
+    let Some(thread) = MainThreadMarker::new() else {
+        return false;
+    };
+    let alert = NSAlert::new(thread);
+    alert.setMessageText(&NSString::from_str(confirmation.message));
+    alert.setInformativeText(&NSString::from_str(confirmation.detail));
+    let confirm = alert.addButtonWithTitle(&NSString::from_str(confirmation.confirm));
+    confirm.setHasDestructiveAction(true);
+    alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+    alert.runModal() == NSAlertFirstButtonReturn
+}
+
+#[cfg(target_os = "macos")]
+pub fn ask(app: &AppHandle, confirmation: &Confirmation) -> bool {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let confirmation = *confirmation;
+    let scheduled = app.run_on_main_thread(move || {
+        let _ = sender.send(alert(&confirmation));
+    });
+    scheduled.is_ok() && receiver.recv().unwrap_or(false)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn ask(_: &AppHandle, _: &Confirmation) -> bool {
+    true
+}

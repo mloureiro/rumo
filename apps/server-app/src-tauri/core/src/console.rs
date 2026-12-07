@@ -180,6 +180,10 @@ impl Console {
         &self.setup
     }
 
+    pub fn worker_failure(&self) -> Option<String> {
+        crate::menu::worker_failure(&self.status())
+    }
+
     pub fn setup_status(&self) -> Result<SetupStatus, String> {
         self.setup.status(worker_connected(&self.status()))
     }

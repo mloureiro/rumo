@@ -202,7 +202,7 @@ describe('tray menu, handover and pairing through the headless runner', () => {
     const labels = Object.fromEntries(menu.items.map((item) => [item.id, item.label]));
     expect(labels).toMatchObject({
       'open-board': 'Open board',
-      'worker-status': 'Worker: not connected',
+      'worker-status': 'Worker: Not connected',
       'last-backup': 'Last backup: never',
       'restart-server': 'Restart server',
       'back-up-now': 'Back up now',

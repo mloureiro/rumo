@@ -1,3 +1,4 @@
+mod confirm;
 mod windows;
 
 use std::sync::mpsc;
@@ -9,7 +10,7 @@ use rumo_server_core::actions::Action;
 use rumo_server_core::app::Running;
 use rumo_server_core::console::{Console, Event};
 use rumo_server_core::handover::SystemRunner;
-use rumo_server_core::menu::{Entry, ItemId, LAYOUT, Menu, TITLE};
+use rumo_server_core::menu::{self, Entry, ItemId, LAYOUT, Menu, TITLE};
 use rumo_server_core::opener::SystemOpener;
 use rumo_server_core::signals;
 use tauri::image::Image;
@@ -220,6 +221,11 @@ fn clicked(app: &AppHandle, console: &Arc<Console>, id: ItemId) {
             let app = app.clone();
             let console = Arc::clone(console);
             thread::spawn(move || {
+                if let Some(confirmation) = menu::confirmation(other)
+                    && !confirm::ask(&app, &confirmation)
+                {
+                    return;
+                }
                 if let Some(reply) = console.dispatch(action) {
                     windows::show_reply(&app, &reply);
                 }

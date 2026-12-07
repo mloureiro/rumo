@@ -157,7 +157,11 @@ pub fn show_setup(app: &AppHandle) {
 }
 
 fn setup_view(console: &Console, extra: Value) -> Result<Value, String> {
-    let mut view = json!({ "status": console.setup_status()? });
+    let mut status = serde_json::to_value(console.setup_status()?).map_err(|e| e.to_string())?;
+    if let Some(status) = status.as_object_mut() {
+        status.insert("workerFailure".to_string(), json!(console.worker_failure()));
+    }
+    let mut view = json!({ "status": status });
     if let (Some(view), Value::Object(extra)) = (view.as_object_mut(), extra) {
         view.extend(extra);
     }
