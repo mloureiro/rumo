@@ -4,12 +4,15 @@ use tauri::AppHandle;
 #[cfg(target_os = "macos")]
 fn alert(confirmation: &Confirmation) -> bool {
     use objc2::MainThreadMarker;
-    use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn};
+    use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSApplication};
     use objc2_foundation::NSString;
 
     let Some(thread) = MainThreadMarker::new() else {
         return false;
     };
+    // An accessory app has no Dock icon, so the alert would open behind other windows.
+    #[allow(deprecated)]
+    NSApplication::sharedApplication(thread).activateIgnoringOtherApps(true);
     let alert = NSAlert::new(thread);
     alert.setMessageText(&NSString::from_str(confirmation.message));
     alert.setInformativeText(&NSString::from_str(confirmation.detail));
