@@ -9,7 +9,7 @@ import type { ServerClient } from '../src/transport/client.js';
 const HINT = 'Check first.';
 
 describe('an answer of the wrong shape', () => {
-  it('[web-133] rejects with the fixed sentence and none of the validation detail', async () => {
+  it('[web-132] rejects with the fixed sentence and none of the validation detail', async () => {
     const client = {
       request: async () =>
         new Response(JSON.stringify({ id: 'x' }), {
@@ -30,7 +30,7 @@ describe('an answer of the wrong shape', () => {
     expect(message).not.toContain('task');
   });
 
-  it('[web-133] rejects with the same fixed sentence when a 200 answer is not JSON', async () => {
+  it('[web-132] rejects with the same fixed sentence when a 200 answer is not JSON', async () => {
     const client = {
       request: async () => new Response('<html>Bad gateway</html>', { status: 200 }),
     } as unknown as ServerClient;
@@ -72,7 +72,7 @@ describe('failureText', () => {
       'Create task failed.',
     ],
     ['a sentence naming the action for a non-error value', 'boom', 'Create task failed.'],
-  ])('[web-133] gives %s', (_name, cause, text) => {
+  ])('[web-132] gives %s', (_name, cause, text) => {
     expect(failureText(cause, 'Create task', HINT)).toBe(text);
   });
 });

@@ -120,7 +120,7 @@ describe('Automation page, schedules', () => {
     expect(await screen.findByText('Nightly build v2')).toBeInTheDocument();
   });
 
-  it('[web-132] picks the priority from the segments and sends it', async () => {
+  it('[web-131] picks the priority from the segments and sends it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
     await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
@@ -145,7 +145,7 @@ describe('Automation page, schedules', () => {
     expect(sent?.priority).toBe('high');
   });
 
-  it('[web-132] turns auto-done on with the labelled switch and sends it', async () => {
+  it('[web-131] turns auto-done on with the labelled switch and sends it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
     await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
@@ -167,7 +167,7 @@ describe('Automation page, schedules', () => {
     expect(sent?.autoDone).toBe(true);
   });
 
-  it('[web-133] a save answered in the wrong shape shows the sentence and the hint in the dialog', async () => {
+  it('[web-132] a save answered in the wrong shape shows the sentence and the hint in the dialog', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     world.failing.add('schedule-shape');
     const { user } = render('/automation');
@@ -192,7 +192,7 @@ describe('Automation page, schedules', () => {
     expect(dialog.queryByRole('alert')).toBeNull();
   });
 
-  it('[web-133] an empty title is reported under Title, nothing is written and typing clears it', async () => {
+  it('[web-132] an empty title is reported under Title, nothing is written and typing clears it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     const { user } = render('/automation');
     await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));

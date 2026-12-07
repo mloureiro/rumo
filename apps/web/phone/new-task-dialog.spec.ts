@@ -55,7 +55,7 @@ async function resolved(page: Page, token: string): Promise<string> {
 
 test.describe('disabled filled buttons', () => {
   for (const colorScheme of ['light', 'dark'] as const) {
-    test(`[web-131] Create task and Send & continue share one disabled look, ${colorScheme} @desktop`, async ({
+    test(`[web-130] Create task and Send & continue share one disabled look, ${colorScheme} @desktop`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme });
@@ -78,7 +78,7 @@ test.describe('disabled filled buttons', () => {
 });
 
 test.describe('Edit schedule', () => {
-  test('[web-132] the Priority segments fill the dialog width on a phone', async ({ page }) => {
+  test('[web-131] the Priority segments fill the dialog width on a phone', async ({ page }) => {
     const world = new PhoneWorld();
     await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
     await world.seedSchedule({ id: 'sched-1', title: 'Nightly build' });
