@@ -300,6 +300,7 @@ code {
 
 .label {
   display: inline-grid;
+  justify-items: start;
 }
 
 .label::before {
