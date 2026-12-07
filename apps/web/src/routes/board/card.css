@@ -8,6 +8,7 @@
   background: var(--rumo-surface-raised);
   border: 1px solid var(--rumo-border-subtle);
   border-radius: var(--rumo-radius-md);
+  container: rumo-card / inline-size;
 }
 
 .rumo-card[data-status='backlog'] {
@@ -144,7 +145,7 @@
 
 .rumo-card-meta {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   column-gap: var(--rumo-space-2);
   min-height: 18px;
@@ -153,13 +154,21 @@
 }
 
 .rumo-card-where {
-  display: inline-flex;
+  display: flex;
+  flex: 1 1 0;
   align-items: center;
   gap: var(--rumo-space-2);
   min-width: 0;
+  overflow: hidden;
+}
+
+.rumo-card-where:empty {
+  display: none;
 }
 
 .rumo-card-name {
+  /* Flex shrink is weighted by size: 1000 against the machine's 1 makes names give way first. */
+  flex: 0 1000 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -168,10 +177,25 @@
 
 .rumo-card-machine {
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 4px;
   min-width: 0;
   white-space: nowrap;
+}
+
+.rumo-card-machine > svg {
+  flex: none;
+}
+
+.rumo-card-machine > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rumo-card-machine[data-offline='true']:focus-visible {
+  outline-offset: -2px;
 }
 
 .rumo-card-machine[data-offline='true'] {
@@ -184,6 +208,7 @@
 
 .rumo-card-prs {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 3px;
 }
@@ -207,6 +232,7 @@
 
 .rumo-card-when {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   margin-inline-start: auto;
@@ -240,6 +266,16 @@
 @keyframes rumo-live-pulse {
   50% {
     opacity: var(--pulse-floor);
+  }
+}
+
+@container rumo-card (max-width: 18.75rem) {
+  .rumo-card-meta {
+    flex-wrap: wrap;
+  }
+
+  .rumo-card-where {
+    flex-basis: 100%;
   }
 }
 
