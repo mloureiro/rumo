@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Combobox, useCombobox } from '@mantine/core';
+import { Button, Combobox, UnstyledButton, useCombobox } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
 
 import { CaretDown, HardDrives } from '../components/icons.js';
@@ -39,15 +39,9 @@ export function ServerFilterSelect(): ReactNode {
     >
       <Combobox.Target withAriaAttributes={false}>
         {phone ? (
-          <ActionIcon
-            variant="default"
-            radius="xl"
-            size="var(--rumo-touch-target)"
-            classNames={{ root: 'rumo-server-filter-icon' }}
-            {...targetProps}
-          >
+          <UnstyledButton className="rumo-server-filter-icon" {...targetProps}>
             {icon}
-          </ActionIcon>
+          </UnstyledButton>
         ) : (
           <Button
             variant="default"

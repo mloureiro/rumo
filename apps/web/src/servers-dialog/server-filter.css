@@ -17,16 +17,20 @@
 }
 
 .rumo-server-filter-icon {
-  --ai-bg: var(--rumo-surface-sunken);
-  --ai-hover: var(--rumo-surface-sunken);
-  --ai-bd: 1px solid var(--rumo-border-subtle);
-  --ai-color: var(--rumo-text-strong);
+  display: inline-flex;
   flex: none;
-  min-width: var(--rumo-touch-target);
+  align-items: center;
+  justify-content: center;
+  width: var(--rumo-touch-target);
+  height: var(--rumo-touch-target);
   padding: 0;
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-full);
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text-strong);
 }
 
-.rumo-server-filter-icon:hover:not(:disabled),
+.rumo-server-filter-icon:hover,
 .rumo-server-filter-icon[aria-expanded='true'] {
-  --ai-bd: 1px solid var(--rumo-border-strong);
+  border-color: var(--rumo-border-strong);
 }

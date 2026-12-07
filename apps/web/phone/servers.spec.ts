@@ -143,6 +143,11 @@ test.describe('several servers', () => {
     const box = await filter.boundingBox();
     expect(box?.width).toBe(44);
     expect(box?.height).toBe(44);
+    const surface = (node: Element) => {
+      const style = getComputedStyle(node);
+      return [style.backgroundColor, style.borderTopColor, style.borderTopWidth];
+    };
+    expect(await filter.evaluate(surface)).toEqual(await project.evaluate(surface));
 
     const label = project.locator('.rumo-project-pill-label');
     expect(await label.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
