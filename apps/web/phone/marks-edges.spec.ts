@@ -129,3 +129,20 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('[web-076] Copy for a bug report ends where the Versions table ends @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await start(page, new PhoneWorld());
+  const nav = await openSettings(page);
+  await nav.getByRole('link', { name: /^Versions\b/ }).click();
+  const button = page.getByRole('button', { name: 'Copy for a bug report' });
+  const table = page
+    .getByRole('table', { name: 'Versions' })
+    .locator('xpath=ancestor::div[contains(@class, "mantine-Paper-root")]');
+  await expect(button).toBeVisible();
+  const right = async (locator: Locator): Promise<number> =>
+    locator.evaluate((element) => element.getBoundingClientRect().right);
+  expect(Math.abs((await right(button)) - (await right(table)))).toBeLessThanOrEqual(1);
+});

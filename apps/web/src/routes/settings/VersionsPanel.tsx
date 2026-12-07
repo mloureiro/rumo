@@ -1,5 +1,5 @@
 import { CONTRACT } from '@rumo/contract';
-import { Button, Paper, Table } from '@mantine/core';
+import { Box, Button, Paper, Table } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { BUILD_COMMIT } from '../../build-info.js';
@@ -54,7 +54,7 @@ export function VersionsPanel(): ReactNode {
     );
   };
   return (
-    <div className="rumo-settings-block">
+    <Box className="rumo-settings-block" maw="44rem">
       <div className="rumo-settings-lead">
         <p>Copy them into a bug report.</p>
         <Button
@@ -73,7 +73,7 @@ export function VersionsPanel(): ReactNode {
         <SettingsNotice tone="danger">The browser did not allow copying.</SettingsNotice>
       ) : null}
       {server === null ? <Unavailable icon={CloudSlash}>{NO_SERVER_VERSION}</Unavailable> : null}
-      <Paper withBorder maw="44rem">
+      <Paper withBorder>
         <Table aria-label="Versions">
           <Table.Thead>
             <Table.Tr>
@@ -99,6 +99,6 @@ export function VersionsPanel(): ReactNode {
           </Table.Tbody>
         </Table>
       </Paper>
-    </div>
+    </Box>
   );
 }
