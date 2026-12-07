@@ -1,7 +1,7 @@
 import { Tooltip, VisuallyHidden } from '@mantine/core';
 import type { PrState } from '@rumo/contract';
 import { useMediaQuery } from '@mantine/hooks';
-import { useId, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { useId, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
@@ -15,13 +15,14 @@ import {
 } from '../../components/icons.js';
 import { iconLabel } from '../../components/icon-label.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
-import { priorityShown, prStatesOf, tagsOf, timeOf, type TagSpec } from './badges.js';
+import { priorityShown, prStatesOf, pulses, tagsOf, timeOf, type TagSpec } from './badges.js';
 import './card.css';
 import type { BoardCard, OfflineMachine } from './card-model.js';
 import { COARSE_QUERY } from './slice-open.js';
 import { isPinned } from './card-model.js';
 import { ContextLine } from './ContextLine.js';
 import { agoText } from './format.js';
+import { useSyncedPulse } from './live-pulse.js';
 
 const PR_ICONS = { open: GitPullRequest, merged: GitMerge, closed: Prohibit } as const;
 const PR_NAMES = { open: 'PR open', merged: 'PR merged', closed: 'PR closed' } as const;
@@ -149,6 +150,9 @@ export function CardFace(props: CardFaceProps): ReactNode {
   const look = STATUS_LOOKS[task.status];
   const Glyph = look.icon;
   const preview = task.status === 'needs-me' ? card.note : null;
+  const pulsing = pulses(card, now);
+  const whenRef = useRef<HTMLSpanElement>(null);
+  useSyncedPulse(whenRef, pulsing);
 
   return (
     <article
@@ -201,15 +205,17 @@ export function CardFace(props: CardFaceProps): ReactNode {
         </span>
         {time === null ? null : (
           <span
+            ref={whenRef}
             className="rumo-card-when"
             data-live={task.status === 'running' ? 'true' : undefined}
+            data-pulse={pulsing ? 'true' : undefined}
           >
             <Glyph
               size="var(--rumo-icon-sm)"
               weight={look.weight === 'bold' ? 'regular' : look.weight}
               aria-hidden="true"
             />
-            {time}
+            <span className="rumo-card-when-text">{time}</span>
           </span>
         )}
       </div>

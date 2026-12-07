@@ -70,7 +70,11 @@ function validSource(colour: Record<Theme, Record<string, unknown>>): Record<str
     size: { 'pill-h': 28 },
     icon: { web: { sm: 14 }, native: { sm: 13 } },
     shadow: { float: { light: '0 0 1px black', dark: '0 0 2px black' } },
-    motion: { duration: { fast: 120 }, ease: { standard: 'ease' } },
+    motion: {
+      duration: { fast: 120 },
+      ease: { standard: 'ease' },
+      opacity: { 'pulse-text': 0.84 },
+    },
     breakpoint: { tablet: 48 },
     mantine: { rumo: ramp(268), gray: ramp(255), dark: ramp(255) },
   };
@@ -129,6 +133,19 @@ describe('resolveTokens', () => {
   it('[repo-010] names a group that is not part of the grammar', () => {
     const source = { ...validSource({ light: { a: swatch }, dark: { a: swatch } }), zindex: {} };
     expect(() => resolveTokens(source)).toThrow(/token group "zindex": unknown group/);
+  });
+
+  it('[repo-010] emits the motion opacities as unitless properties', () => {
+    const source = validSource({ light: { page: swatch }, dark: { page: swatch } });
+    expect(resolveTokens(source).opacity).toEqual({ 'pulse-text': 0.84 });
+  });
+
+  it.each([0, 1.2])('[repo-010] refuses a motion opacity of %s', (value) => {
+    const source = validSource({ light: { page: swatch }, dark: { page: swatch } });
+    source['motion'] = { duration: {}, ease: {}, opacity: { 'pulse-text': value } };
+    expect(() => resolveTokens(source)).toThrow(
+      /token motion\.opacity\.pulse-text: opacity must lie in \(0, 1\]/,
+    );
   });
 
   it('[repo-010] names the Mantine step whose lightness does not decrease', () => {
@@ -269,4 +286,28 @@ describe('contrast floors', () => {
       );
     }
   });
+});
+
+describe('pulse text floor', () => {
+  const blend = (foreground: string, background: string, alpha: number): string =>
+    '#' +
+    [1, 3, 5]
+      .map((start) => {
+        const fg = parseInt(foreground.slice(start, start + 2), 16);
+        const bg = parseInt(background.slice(start, start + 2), 16);
+        return Math.round(fg * alpha + bg * (1 - alpha))
+          .toString(16)
+          .padStart(2, '0');
+      })
+      .join('');
+
+  it.each(['light', 'dark'] as const)(
+    '[repo-010] status-running at the faintest pulse meets 4.5 on raised in %s',
+    (theme) => {
+      const colours = resolved.colour[theme];
+      const alpha = resolved.opacity['pulse-text']!;
+      const faint = blend(colours['status-running']!, colours['surface-raised']!, alpha);
+      expect(contrast(faint, colours['surface-raised']!)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });

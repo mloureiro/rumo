@@ -1,10 +1,9 @@
 import type { UiTask } from '@rumo/contract';
 
+import { QUIET_AFTER_MS } from '../board/badges.js';
 import { parseTime } from '../board/format.js';
 import { parseQuestions, type Question } from './question-model.js';
 import type { TaskView, ThreadEntry } from './task-model.js';
-
-export const TAKE_BACK_AFTER_MS = 20 * 60_000;
 
 export type PanelKind = 'closed' | 'running' | 'backlog' | 'todo' | 'reply';
 
@@ -133,7 +132,7 @@ export function canFork(view: TaskView, features: readonly string[]): boolean {
 
 export function canTakeBack(task: UiTask, now: number): boolean {
   const last = parseTime(task.lastActiveAt);
-  return task.status === 'running' && last !== null && now - last >= TAKE_BACK_AFTER_MS;
+  return task.status === 'running' && last !== null && now - last >= QUIET_AFTER_MS;
 }
 
 export function openQuestionOf(view: TaskView): OpenQuestion | null {

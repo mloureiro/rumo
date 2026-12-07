@@ -259,6 +259,26 @@
   font-weight: 600;
 }
 
+.rumo-card-when[data-pulse='true'] > svg {
+  --pulse-floor: var(--rumo-opacity-pulse-glyph);
+}
+
+.rumo-card-when[data-pulse='true'] > .rumo-card-when-text {
+  --pulse-floor: var(--rumo-opacity-pulse-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rumo-card-when[data-pulse='true'] > :is(svg, .rumo-card-when-text) {
+    animation: rumo-live-pulse var(--rumo-duration-pulse) var(--rumo-ease-pulse) infinite;
+  }
+}
+
+@keyframes rumo-live-pulse {
+  50% {
+    opacity: var(--pulse-floor);
+  }
+}
+
 @media (max-width: 47.99em) {
   .rumo-col[data-layout='section'] .rumo-card {
     gap: 6px;

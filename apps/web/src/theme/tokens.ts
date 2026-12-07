@@ -127,8 +127,9 @@ export const tokens = {
     light: { float: '0 8px 24px rgb(0 0 0 / 0.16), 0 1px 2px rgb(0 0 0 / 0.08)' },
     dark: { float: '0 8px 24px rgb(0 0 0 / 0.48), 0 1px 2px rgb(0 0 0 / 0.32)' },
   },
-  duration: { intent: 80, fast: 120, base: 200, spin: 900, saved: 3000 },
-  ease: { standard: 'cubic-bezier(0.2, 0, 0, 1)' },
+  duration: { intent: 80, fast: 120, base: 200, spin: 900, saved: 3000, pulse: 2000 },
+  ease: { standard: 'cubic-bezier(0.2, 0, 0, 1)', pulse: 'cubic-bezier(0.45, 0, 0.55, 1)' },
+  opacity: { 'pulse-text': 0.84, 'pulse-glyph': 0.35 },
   breakpoint: { tablet: 48, desktop: 75 },
 } as const;
 export const mantineColors = {

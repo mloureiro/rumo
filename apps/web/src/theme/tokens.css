@@ -44,7 +44,11 @@
   --rumo-duration-base: 200ms;
   --rumo-duration-spin: 900ms;
   --rumo-duration-saved: 3000ms;
+  --rumo-duration-pulse: 2000ms;
   --rumo-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --rumo-ease-pulse: cubic-bezier(0.45, 0, 0.55, 1);
+  --rumo-opacity-pulse-text: 0.84;
+  --rumo-opacity-pulse-glyph: 0.35;
   --rumo-bp-tablet: 48em;
   --rumo-bp-desktop: 75em;
 }
