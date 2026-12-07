@@ -50,7 +50,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
     });
 
-    test('[web-137] a quiet button is drawn in the accent text and hovers on the raised accent tint @desktop', async ({
+    test('[web-122] a quiet button is drawn in the accent text and hovers on the raised accent tint @desktop', async ({
       page,
     }) => {
       await serve(page.context(), new PhoneWorld());
@@ -66,7 +66,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect.poll(() => computed(button, 'backgroundColor')).toBe(hover);
     });
 
-    test('[web-138] a menu carries the float edge and the float shadow @desktop', async ({
+    test('[web-123] a menu carries the float edge and the float shadow @desktop', async ({
       page,
     }) => {
       await start(page, new PhoneWorld());
@@ -81,7 +81,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       );
     });
 
-    test('[web-138] the New task dialog carries the float edge and the float shadow @desktop', async ({
+    test('[web-123] the New task dialog carries the float edge and the float shadow @desktop', async ({
       page,
     }) => {
       await start(page, new PhoneWorld());
@@ -121,7 +121,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
-test('[web-139] the Waiting column is outlined in its own step in dark @desktop', async ({
+test('[web-124] the Waiting column is outlined in its own step in dark @desktop', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
