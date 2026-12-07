@@ -104,8 +104,9 @@ worker's state.`. Close is now the filled button. Close the window. The tray row
 5. While a connect is running (for example with a slow worker host), open the tray menu. Only Open board, Connect
    worker…, Set up… and Quit are enabled.
 6. Choose Worker, then Check worker. The check log opens and the worker row shows `check: N problem(s)`.
-7. Choose Worker, then Disconnect worker. An alert asks `Disconnect the worker?` with `This Mac stops taking tasks. To
-connect it again, reissue its machine token from Settings, Machines on the board.`, and the buttons Disconnect
+7. Choose Worker, then Disconnect worker. An alert asks `Disconnect the worker?` with
+   `This Mac stops taking tasks. To connect it again, reissue its machine token from Settings, Machines on the board.`,
+   and the buttons Disconnect
    (first, red) and Cancel. Choose Cancel (or press Escape): nothing changes and the worker stays connected. Choose
    Worker, then Disconnect worker again and choose Disconnect (or press Return). The row reads `Worker: Not connected`
    and the two Keychain items are gone.
@@ -163,11 +164,13 @@ Funnel or `cloudflared` installed on this Mac, and a phone that is not on this M
    `cloudflared tunnel --url http://127.0.0.1:<port>` (prints an `https://…trycloudflare.com` address).
 7. Type `board.example.net` in the field and click Turn on remote access, now filled. The message `Use the full address,
 starting with https://, for example https://board.tail1234.ts.net.` appears under the field and nowhere else.
-8. Paste the https address and press Return in the field (or click Turn on remote access). The API restarts; `<root>/settings.json` now holds
-   `publicUrl` and every other key as before. The lead now reads `The board is reachable at <publicUrl>…`, Remote
-   access reads On with Turn off (red text) first and Change address last, and First passkey is To do with a filled
-   Create my first passkey. Click Change address, then Hide: Turn off stays where it was both times, and the button
-   keeps its width. If the restart fails, a banner at the top says so and names Maintenance, then Restart server, in the tray.
+8. Paste the https address and press Return in the field (or click Turn on remote access). The API restarts;
+   `<root>/settings.json` now holds `publicUrl` and every other key as before. The lead now reads
+   `The board is reachable at <publicUrl>…`,
+   Remote access reads On with Turn off (red text) first and Change address last, and First passkey is To do with a
+   filled Create my first passkey. Click Change address, then Hide: Turn off stays where it was both times, and the
+   button keeps its width. If the restart fails, a banner at the top says so and names Maintenance, then Restart server,
+   in the tray.
 9. Click Create my first passkey. The row shows the name to sign up with and a one-time token, each with Copy, and the
    default browser opens `<publicUrl>/`. I added my passkey is filled and Create a new token is quiet.
 10. In Safari or Chrome at `<publicUrl>/`, sign up with that name and the token and add a passkey. The board opens with

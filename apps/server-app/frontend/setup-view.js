@@ -16,7 +16,10 @@ const action = (id, label, icon, rank) => ({ id, label, icon, rank });
 const WORKER_HELP =
   'Restart or check it from Worker in the menu-bar menu. If the token was refused, reissue it from Settings, Machines on the board and connect again.';
 
-const withFullStop = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
+export const withFullStop = (text) => {
+  const trimmed = text.trimEnd();
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+};
 
 function workerRow(status) {
   const failure =

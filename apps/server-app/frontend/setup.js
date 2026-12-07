@@ -1,4 +1,4 @@
-import { describeSetup } from './setup-view.js';
+import { describeSetup, withFullStop } from './setup-view.js';
 
 const invoke = window.__TAURI_INTERNALS__.invoke;
 const byId = (id) => document.getElementById(id);
@@ -6,6 +6,7 @@ const COPIED_MS = 2000;
 const URL_HELP =
   'Use the full address, starting with https://, for example https://board.tail1234.ts.net.';
 const POLL_SECONDS = 3;
+const isHttpsAddress = (text) => /^https:\/\//i.test(text.trim());
 const TONES = { todo: 'todo', done: 'done', off: 'muted', unavailable: 'muted', failed: 'danger' };
 const STATE_ICONS = {
   todo: ['ph', 'circle'],
@@ -179,8 +180,6 @@ function stepRow(row) {
   return node;
 }
 
-const closed = (text) => `${text.replace(/[.\s]+$/, '')}.`;
-
 function bannerNode() {
   const body =
     ui.banner === ''
@@ -188,7 +187,7 @@ function bannerNode() {
           'div',
           '',
           h('strong', '', 'Could not read the server state.'),
-          ` ${closed(ui.pollError)} Trying again every ${POLL_SECONDS} seconds.`,
+          ` ${withFullStop(ui.pollError)} Trying again every ${POLL_SECONDS} seconds.`,
         )
       : h(
           'div',
@@ -301,7 +300,7 @@ const ACTIONS = {
     render();
   },
   'remote-confirm': () => {
-    if (!/^https:\/\//i.test(ui.urlDraft.trim())) {
+    if (!isHttpsAddress(ui.urlDraft)) {
       ui.urlError = URL_HELP;
       render();
       return;
@@ -380,7 +379,7 @@ document.addEventListener('keydown', (event) => {
   event.preventDefault();
   const confirm = document.querySelector('button[data-key="remote-confirm"]:not(:disabled)');
   if (!confirm) return;
-  confirm.focus();
+  if (isHttpsAddress(ui.urlDraft)) confirm.focus();
   confirm.click();
 });
 

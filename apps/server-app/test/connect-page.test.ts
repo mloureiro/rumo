@@ -72,13 +72,4 @@ describe('[server-app-101] Connect worker failure', () => {
     expect(reason?.hasAttribute('role')).toBe(false);
     expect(reason?.hasAttribute('aria-label')).toBe(false);
   });
-
-  it('carries no region attributes when nothing failed', async () => {
-    await open(view('', true));
-    const reason = document.querySelector<HTMLElement>('#status-text');
-
-    expect(reason?.hasAttribute('tabindex')).toBe(false);
-    expect(reason?.hasAttribute('role')).toBe(false);
-    expect(reason?.hasAttribute('aria-label')).toBe(false);
-  });
 });

@@ -350,11 +350,13 @@ describe('[server-app-099] Set up page remote controls', () => {
     };
     key('remote-toggle')?.click();
     type(field(), 'board.example.net');
+    field()?.focus();
     enter();
     await settle();
 
     expect(document.querySelector('#url-error')?.textContent).toContain('starting with https://');
     expect(calls).not.toContain('setup_remote');
+    expect(document.activeElement).toBe(field());
   });
 });
 
@@ -376,5 +378,15 @@ describe('[server-app-098] Set up page state polling', () => {
 
     expect(banner?.hidden).toBe(true);
     expect(banner?.textContent).toBe('');
+  });
+
+  it('does not add a full stop after a banner reason that ends in a question mark', async () => {
+    await open(REMOTE_ON);
+    invoke = () => Promise.reject('Is the server up?');
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(document.querySelector('#banner')?.textContent).toBe(
+      'Could not read the server state. Is the server up? Trying again every 3 seconds.',
+    );
   });
 });
