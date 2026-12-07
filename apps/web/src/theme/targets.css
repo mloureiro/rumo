@@ -1,0 +1,35 @@
+@media (max-width: 74.99em) {
+  .mantine-Button-root,
+  .mantine-ActionIcon-root,
+  .mantine-CloseButton-root {
+    min-height: var(--rumo-touch-target);
+  }
+
+  .mantine-ActionIcon-root,
+  .mantine-CloseButton-root {
+    min-width: var(--rumo-touch-target);
+  }
+
+  .mantine-Menu-item,
+  .mantine-Combobox-option {
+    min-height: var(--rumo-touch-target);
+  }
+
+  .mantine-Checkbox-body,
+  .mantine-Radio-body,
+  .mantine-Switch-body {
+    align-items: center;
+    min-height: var(--rumo-touch-target);
+  }
+
+  .rumo-detail-pill,
+  .rumo-project-pill,
+  .rumo-runs-on-pill {
+    min-height: var(--rumo-touch-target);
+  }
+
+  .rumo-new-task-icon {
+    min-width: var(--rumo-touch-target);
+    min-height: var(--rumo-touch-target);
+  }
+}

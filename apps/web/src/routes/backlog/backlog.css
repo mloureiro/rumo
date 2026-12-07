@@ -505,3 +505,12 @@
 .rumo-backlog-row[data-kind='notice']:has([data-failed='true']) .rumo-backlog-notice-icon {
   color: var(--rumo-danger);
 }
+
+@media (max-width: 74.99em) {
+  .rumo-backlog-row:not([data-phone='true']) .rumo-backlog-handle {
+    width: var(--rumo-touch-target);
+    height: var(--rumo-touch-target);
+    margin-inline: -10px;
+    margin-block: -6px;
+  }
+}
