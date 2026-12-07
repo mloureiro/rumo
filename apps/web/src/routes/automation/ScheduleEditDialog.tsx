@@ -70,13 +70,13 @@ function EditForm(props: {
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+    setError(null);
     const missingTitle = title.trim() === '';
     const missingPrompt = text.trim() === '';
     setTitleError(missingTitle ? 'Give the schedule a title.' : null);
     setPromptError(missingPrompt ? 'Write the prompt.' : null);
     if (missingTitle || missingPrompt) return;
     setBusy(true);
-    setError(null);
     onSave(view, {
       title: title.trim(),
       prompt: text,

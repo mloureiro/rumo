@@ -25,7 +25,7 @@ export async function callRoute<R extends AnyRoute>(
           body: JSON.stringify(input),
         });
   if (!response.ok) throw await readApiError(response);
-  const answer = route.response.safeParse(await response.json());
+  const answer = route.response.safeParse(await response.json().catch(() => undefined));
   if (!answer.success) throw new UnreadableAnswerError();
   return answer.data as RouteResponse<R>;
 }

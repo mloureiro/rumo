@@ -29,6 +29,19 @@ describe('an answer of the wrong shape', () => {
     expect(message).not.toMatch(/[{[]/);
     expect(message).not.toContain('task');
   });
+
+  it('[web-133] rejects with the same fixed sentence when a 200 answer is not JSON', async () => {
+    const client = {
+      request: async () => new Response('<html>Bad gateway</html>', { status: 200 }),
+    } as unknown as ServerClient;
+
+    const failure = await callRoute(client, createClientTaskRoute, {} as never).then(
+      () => null,
+      (cause: unknown) => cause,
+    );
+
+    expect(failure).toBeInstanceOf(UnreadableAnswerError);
+  });
 });
 
 describe('failureText', () => {

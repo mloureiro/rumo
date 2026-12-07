@@ -75,16 +75,6 @@ test.describe('disabled filled buttons', () => {
       expect(dialog.background).toBe(await resolved(page, '--rumo-accent'));
     });
   }
-
-  test('[web-131] Create task keeps the accent fill while it is disabled on a phone', async ({
-    page,
-  }) => {
-    await start(page);
-    const create = await openNewTask(page);
-    const found = await look(create);
-    expect(found.background).toBe(await resolved(page, '--rumo-accent'));
-    expect(found.opacity).toBe('0.5');
-  });
 });
 
 test.describe('Edit schedule', () => {

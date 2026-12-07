@@ -182,6 +182,14 @@ describe('Automation page, schedules', () => {
     );
     expect(dialogElement.textContent).not.toContain('"code"');
     expect(screen.getByRole('dialog', { name: 'Edit schedule' })).toBeInTheDocument();
+
+    await user.clear(dialog.getByLabelText('Title'));
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    expect(dialog.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
+      'Give the schedule a title.',
+    );
+    expect(dialog.queryByRole('alert')).toBeNull();
   });
 
   it('[web-133] an empty title is reported under Title, nothing is written and typing clears it', async () => {
