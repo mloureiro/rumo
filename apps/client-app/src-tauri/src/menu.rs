@@ -1,16 +1,21 @@
 use crate::alerts;
 use crate::server_tabs::dispatch;
-use crate::windows::{LIST_LABEL, focused_server};
+use crate::windows::{LIST_LABEL, focused_server, show_list};
+#[cfg(target_os = "macos")]
+use objc2::MainThreadMarker;
+#[cfg(target_os = "macos")]
+use objc2_app_kit::NSApplication;
 use rumo_client_core::keybindings::Keybindings;
+use rumo_client_core::opening::{MENU_SHOW_SERVERS, is_show_servers};
 use rumo_client_core::shortcuts::{
     Action, MENU_CLOSE_PANE, MENU_CLOSE_TAB, MENU_FOCUS_NEXT_PANE, MENU_MOVE_TAB, MENU_NEXT_TAB,
     MENU_PREVIOUS_TAB, MENU_SPLIT_TAB, from_menu_id, menu_select_id,
 };
-use rumo_client_core::zoom::{
-    self, MENU_ZOOM_IN, MENU_ZOOM_IN_SHIFTED, MENU_ZOOM_OUT, MENU_ZOOM_RESET,
-};
+use rumo_client_core::zoom::{self, VIEW_MENU};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager};
+
+const VIEW_MENU_TITLE: &str = "View";
 
 pub fn install(app: &AppHandle, keys: &Keybindings) -> tauri::Result<()> {
     let application = Submenu::with_items(
@@ -55,7 +60,11 @@ pub fn install(app: &AppHandle, keys: &Keybindings) -> tauri::Result<()> {
         app,
         "Window",
         true,
-        &[&PredefinedMenuItem::minimize(app, None)?],
+        &[
+            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, MENU_SHOW_SERVERS, "Servers", true, None::<&str>)?,
+        ],
     )?;
     let tabs = tabs_menu(app, keys)?;
     let view = view_menu(app)?;
@@ -63,33 +72,49 @@ pub fn install(app: &AppHandle, keys: &Keybindings) -> tauri::Result<()> {
         app,
         &[&application, &file, &edit, &view, &tabs, &window],
     )?)?;
+    #[cfg(target_os = "macos")]
+    hide_duplicate_entries();
     Ok(())
 }
 
 fn view_menu(app: &AppHandle) -> tauri::Result<Submenu<tauri::Wry>> {
-    Submenu::with_items(
-        app,
-        "View",
-        true,
-        &[
-            &MenuItem::with_id(app, MENU_ZOOM_IN, "Zoom In", true, Some("CmdOrCtrl+="))?,
-            &MenuItem::with_id(
-                app,
-                MENU_ZOOM_IN_SHIFTED,
-                "Zoom In",
-                true,
-                Some("CmdOrCtrl+Shift+="),
-            )?,
-            &MenuItem::with_id(app, MENU_ZOOM_OUT, "Zoom Out", true, Some("CmdOrCtrl+-"))?,
-            &MenuItem::with_id(
-                app,
-                MENU_ZOOM_RESET,
-                "Actual Size",
-                true,
-                Some("CmdOrCtrl+0"),
-            )?,
-        ],
-    )
+    let view = Submenu::new(app, VIEW_MENU_TITLE, true)?;
+    for entry in VIEW_MENU {
+        view.append(&MenuItem::with_id(
+            app,
+            entry.id,
+            entry.title,
+            true,
+            Some(entry.accelerator),
+        )?)?;
+    }
+    Ok(view)
+}
+
+#[cfg(target_os = "macos")]
+fn hide_duplicate_entries() {
+    let Some(thread) = MainThreadMarker::new() else {
+        return;
+    };
+    let Some(main_menu) = NSApplication::sharedApplication(thread).mainMenu() else {
+        return;
+    };
+    let view = (0..main_menu.numberOfItems())
+        .filter_map(|index| main_menu.itemAtIndex(index))
+        .filter_map(|item| item.submenu())
+        .find(|submenu| submenu.title().to_string() == VIEW_MENU_TITLE);
+    let Some(view) = view else {
+        return;
+    };
+    for (index, entry) in VIEW_MENU.iter().enumerate() {
+        let item = isize::try_from(index)
+            .ok()
+            .and_then(|index| view.itemAtIndex(index));
+        if let (true, Some(item)) = (entry.hidden_duplicate, item) {
+            item.setHidden(true);
+            item.setAllowsKeyEquivalentWhenHidden(true);
+        }
+    }
 }
 
 fn tabs_menu(app: &AppHandle, keys: &Keybindings) -> tauri::Result<Submenu<tauri::Wry>> {
@@ -116,6 +141,10 @@ fn tabs_menu(app: &AppHandle, keys: &Keybindings) -> tauri::Result<Submenu<tauri
 pub fn handle(app: &AppHandle, id: &str) {
     if let Some(step) = zoom::from_menu_id(id) {
         alerts::zoom(app, step);
+        return;
+    }
+    if is_show_servers(id) {
+        let _ = show_list(app);
         return;
     }
     let Some(action) = from_menu_id(id) else {

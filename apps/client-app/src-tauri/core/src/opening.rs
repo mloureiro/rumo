@@ -3,6 +3,12 @@ use crate::ids::ServerId;
 use crate::ports::Http;
 use crate::servers::ServerEntry;
 
+pub const MENU_SHOW_SERVERS: &str = "show-servers";
+
+pub fn is_show_servers(id: &str) -> bool {
+    id == MENU_SHOW_SERVERS
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowAction {
     Open,
