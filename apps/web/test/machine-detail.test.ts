@@ -1,6 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { createElement, type ComponentType, type ReactNode } from 'react';
-import { MemoryRouter, useLocation } from 'react-router';
+import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock, isoAt, minutes } from './board-world.js';
@@ -15,19 +14,18 @@ const LAPTOP_CODE = '33333333-3333-4333-8333-333333333335';
 const NIGHTLY = '66666666-6666-4666-8666-666666666661';
 
 let world: PagesWorld;
-let location = '';
+let router: DataRouter;
 
-const Probe = (): ReactNode => {
-  const { pathname } = useLocation();
-  location = pathname;
-  return null;
+const location = (): string => {
+  const { pathname, search } = router.state.location;
+  return `${pathname}${search}`;
 };
 
 const render = (path: string) => {
   vi.stubGlobal('fetch', world.fetch);
-  const router: ComponentType<{ children?: ReactNode }> = ({ children }) =>
-    createElement(MemoryRouter, { initialEntries: [path] }, children, createElement(Probe));
-  return renderApp({ router, check: world.check, clock: frozenClock });
+  const view = renderApp({ path, check: world.check, clock: frozenClock });
+  router = view.router;
+  return view;
 };
 
 const feedsOf = (...names: string[]): string =>
@@ -42,7 +40,6 @@ const feedsOf = (...names: string[]): string =>
 
 beforeEach(async () => {
   world = new PagesWorld({ session: 'not-required' });
-  location = '';
   world.features = [
     'schedules',
     'projects',
@@ -240,7 +237,7 @@ describe('the machine page feeds and schedules', () => {
 
     await user.click(list.getByRole('button', { name: /Nightly audit/ }));
     expect(await screen.findByRole('dialog', { name: 'Edit schedule' })).toBeInTheDocument();
-    expect(location).toBe('/settings/machines/mac-mini');
+    expect(location()).toBe('/settings/machines/mac-mini');
   });
 });
 
@@ -252,7 +249,7 @@ describe('the machine page actions', () => {
     expect(world.revoked).toEqual([]);
     await user.click(dialog.getByRole('button', { name: 'Revoke machine' }));
 
-    await waitFor(() => expect(location).toBe('/settings/machines'));
+    await waitFor(() => expect(location()).toBe('/settings/machines'));
     expect(world.revoked).toEqual(['laptop']);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -268,7 +265,7 @@ describe('the machine page actions', () => {
       'laptop could not be revoked. The server did not answer.',
     );
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    expect(location).toBe('/settings/machines/laptop');
+    expect(location()).toBe('/settings/machines/laptop');
   });
 
   it('[web-105] a grant the server refuses says it is still off and shows no toast', async () => {

@@ -1,12 +1,11 @@
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ComponentType, ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, type DataRouter } from 'react-router';
 
 import { deriveKeys, type KdfParams } from '@rumo/sealing';
 import { vi } from 'vitest';
 
-import { App } from '../src/app/index.js';
+import { App, appRoutes } from '../src/app/index.js';
 import type { KeyInspector } from '../src/keys/index.js';
 import type { BrowserEnvironment, SessionChannel } from '../src/session/index.js';
 import {
@@ -40,7 +39,7 @@ export interface RenderOptions {
   readonly inspectKeys?: KeyInspector | 'real';
   readonly kdf?: KdfParams;
   readonly clock?: () => number;
-  readonly router?: ComponentType<{ children?: ReactNode }>;
+  readonly router?: DataRouter;
 }
 
 export const alreadyUnlocked: KeyInspector = async () => ({
@@ -56,15 +55,13 @@ export const testEnvironment = () => ({
 
 export function renderApp(options: RenderOptions = {}) {
   const path = options.path ?? '/';
-  const Router = ({ children }: { children?: ReactNode }): ReactNode => (
-    <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
-  );
+  const router = options.router ?? createMemoryRouter(appRoutes, { initialEntries: [path] });
   const registry = options.registry ?? createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
   const context = options.context ?? { pageOrigin: PAGE_ORIGIN, bridge: null };
   const user = userEvent.setup();
   const view = render(
     <App
-      router={options.router ?? Router}
+      router={router}
       registry={registry}
       context={context}
       {...(options.check === 'real' ? {} : { check: options.check ?? upCheck })}
@@ -78,5 +75,5 @@ export function renderApp(options: RenderOptions = {}) {
       mantineEnv="test"
     />,
   );
-  return { user, ...view };
+  return { user, router, ...view };
 }

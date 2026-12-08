@@ -2,7 +2,7 @@ import { listClientDirectoriesRoute, listClientMachinesRoute } from '@rumo/contr
 import { bindings, seal } from '@rumo/sealing';
 import { screen, waitFor, within } from '@testing-library/react';
 import { createElement, useState, type ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RunsOn, type RunsOnValue } from '../src/components/runs-on/index.js';
@@ -83,9 +83,9 @@ const mount = (
       createElement('output', { 'data-testid': 'value' }, JSON.stringify(value)),
     );
   };
-  const Router = (): ReactNode => createElement(MemoryRouter, null, createElement(Host));
+  const router = createMemoryRouter([{ path: '*', element: createElement(Host) }]);
   vi.stubGlobal('fetch', world.fetch);
-  return renderApp({ check: world.check, clock: frozenClock, router: Router });
+  return renderApp({ check: world.check, clock: frozenClock, router });
 };
 
 const pill = () => screen.findByRole('combobox', { name: /^Runs on/ });
