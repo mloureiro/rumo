@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import type { DataRouter } from 'react-router';
+import { act } from 'react';
+import { createMemoryRouter, type DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { appRoutes } from '../src/app/index.js';
 import { SETTINGS_SECTIONS } from '../src/routes/settings/settings-sections.js';
 import { frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
@@ -16,9 +18,21 @@ const location = (): string => {
   return `${pathname}${search}`;
 };
 
-const render = (path: string) => {
+const render = (path: string, history?: { entries: string[]; index: number }) => {
   vi.stubGlobal('fetch', world.fetch);
-  const view = renderApp({ path, check: world.check, clock: frozenClock });
+  const view = renderApp({
+    path,
+    check: world.check,
+    clock: frozenClock,
+    ...(history === undefined
+      ? {}
+      : {
+          router: createMemoryRouter(appRoutes, {
+            initialEntries: history.entries,
+            initialIndex: history.index,
+          }),
+        }),
+  });
   router = view.router;
   return view;
 };
@@ -183,6 +197,63 @@ describe('Settings on a phone', () => {
       }),
     );
     await waitFor(() => expect(location()).toBe('/settings'));
+  });
+
+  it('[web-072] browser back asks while rule edits are unsaved, keeps the page on Cancel and leaves on Discard changes', async () => {
+    const { user } = render('/settings/links', {
+      entries: ['/settings', '/settings/links'],
+      index: 1,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Add rule' }));
+    await user.click(await screen.findByLabelText('Pattern 1'));
+    await user.paste('A-(\\d+)');
+
+    const askAgain = async () => {
+      act(() => {
+        void router.navigate(-1);
+      });
+      return within(await screen.findByRole('dialog', { name: 'Discard changes?' }));
+    };
+    const guard = await askAgain();
+    expect(guard.getByText('Your edits to Links are not saved.')).toBeInTheDocument();
+    await user.click(guard.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(location()).toBe('/settings/links');
+    expect(screen.getByLabelText('Pattern 1')).toHaveValue('A-(\\d+)');
+
+    await user.click(
+      (await askAgain()).getByRole('button', {
+        name: 'Discard changes',
+      }),
+    );
+    await waitFor(() => expect(location()).toBe('/settings'));
+  });
+
+  it('[web-072] browser back with no edits leaves without asking', async () => {
+    render('/settings/links', { entries: ['/settings', '/settings/links'], index: 1 });
+    await screen.findByRole('button', { name: 'Add rule' });
+
+    act(() => {
+      void router.navigate(-1);
+    });
+
+    await waitFor(() => expect(location()).toBe('/settings'));
+    expect(screen.queryByRole('dialog', { name: 'Discard changes?' })).toBeNull();
+  });
+
+  it('[web-072] a header link asks while rule edits are unsaved', async () => {
+    media.width = 1280;
+    const { user } = render('/settings/links');
+    await user.click(await screen.findByRole('button', { name: 'Add rule' }));
+    await user.click(await screen.findByLabelText('Pattern 1'));
+    await user.paste('A-(\\d+)');
+
+    await user.click(
+      within(screen.getAllByRole('banner')[0] as HTMLElement).getByRole('link', { name: /^Board/ }),
+    );
+
+    await screen.findByRole('dialog', { name: 'Discard changes?' });
+    expect(location()).toBe('/settings/links');
   });
 
   it('[web-072] a reload or a closed tab is warned about only while rule edits are unsaved', async () => {
