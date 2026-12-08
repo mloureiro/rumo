@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 
-import { useGuardedClick } from '../../components/index.js';
 import { CaretRight } from '../../components/icons.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { NavCount } from '../../components/NavCount.js';
@@ -33,16 +32,11 @@ function Row(props: {
   readonly attention: number;
 }): ReactNode {
   const { section, index, versions, attention } = props;
-  const guarded = useGuardedClick();
   const Glyph = section.icon;
   const to = settingsHref(section);
   const blurb = section.path === 'versions' ? versions : section.blurb;
   return (
-    <NavLink
-      to={to}
-      className={index ? 'rumo-settings-row' : 'rumo-settings-link'}
-      onClick={guarded(to)}
-    >
+    <NavLink to={to} className={index ? 'rumo-settings-row' : 'rumo-settings-link'}>
       {({ isActive }) => (
         <>
           <Glyph

@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { createElement, type ComponentType, type ReactNode } from 'react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { act } from 'react';
+import { createMemoryRouter, type DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { appRoutes } from '../src/app/index.js';
 import { SETTINGS_SECTIONS } from '../src/routes/settings/settings-sections.js';
 import { frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
@@ -10,19 +11,30 @@ import { renderApp } from './render.js';
 import { media } from './setup.js';
 
 let world: PagesWorld;
-let location = '';
+let router: DataRouter;
 
-const Probe = (): ReactNode => {
-  const { pathname, search } = useLocation();
-  location = `${pathname}${search}`;
-  return null;
+const location = (): string => {
+  const { pathname, search } = router.state.location;
+  return `${pathname}${search}`;
 };
 
-const render = (path: string) => {
+const render = (path: string, history?: { entries: string[]; index: number }) => {
   vi.stubGlobal('fetch', world.fetch);
-  const router: ComponentType<{ children?: ReactNode }> = ({ children }) =>
-    createElement(MemoryRouter, { initialEntries: [path] }, children, createElement(Probe));
-  return renderApp({ router, check: world.check, clock: frozenClock });
+  const view = renderApp({
+    path,
+    check: world.check,
+    clock: frozenClock,
+    ...(history === undefined
+      ? {}
+      : {
+          router: createMemoryRouter(appRoutes, {
+            initialEntries: history.entries,
+            initialIndex: history.index,
+          }),
+        }),
+  });
+  router = view.router;
+  return view;
 };
 
 const sideList = () => screen.findByRole('navigation', { name: 'Settings' });
@@ -85,7 +97,7 @@ describe('Settings routes', () => {
   it('[web-117] /settings lands on Machines on a desktop', async () => {
     render('/settings');
 
-    await waitFor(() => expect(location).toBe('/settings/machines'));
+    await waitFor(() => expect(location()).toBe('/settings/machines'));
     await settled(() => screen.queryByRole('heading', { level: 1, name: 'Machines' }));
   });
 
@@ -102,26 +114,26 @@ describe('Settings routes', () => {
           within(index).getByRole('link', { name: /^Projects.*Rename, icon, archive, delete/ }),
         ).toBeTruthy();
       });
-      expect(location).toBe('/settings');
+      expect(location()).toBe('/settings');
       view.unmount();
     }
   });
 
   it('[web-117] ?tab= keeps older links working and feeds lead to Automation', async () => {
     const devices = render('/settings?tab=devices');
-    await waitFor(() => expect(location).toBe('/settings/devices'));
+    await waitFor(() => expect(location()).toBe('/settings/devices'));
     devices.unmount();
 
     const projects = render('/settings?tab=projects');
-    await waitFor(() => expect(location).toBe('/settings/projects'));
+    await waitFor(() => expect(location()).toBe('/settings/projects'));
     projects.unmount();
 
     const feeds = render('/settings?tab=feeds');
-    await waitFor(() => expect(location).toBe('/automation'));
+    await waitFor(() => expect(location()).toBe('/automation'));
     feeds.unmount();
 
     render('/settings/feeds');
-    await waitFor(() => expect(location).toBe('/automation'));
+    await waitFor(() => expect(location()).toBe('/automation'));
   });
 
   it('[web-117] an unknown settings address says so beside the side list', async () => {
@@ -151,7 +163,7 @@ describe('Settings on a phone', () => {
     await waitFor(async () => {
       const header = screen.getByRole('heading', { level: 1, name: 'Devices' }).closest('header');
       await user.click(within(header as HTMLElement).getByRole('link', { name: 'Settings' }));
-      expect(location).toBe('/settings');
+      expect(location()).toBe('/settings');
     });
     await settled(() => screen.queryByRole('navigation', { name: 'Settings' }));
     await waitFor(() =>
@@ -175,7 +187,7 @@ describe('Settings on a phone', () => {
     const guard = within(await screen.findByRole('dialog', { name: 'Discard changes?' }));
     expect(guard.getByText('Your edits to Links are not saved.')).toBeInTheDocument();
     await user.click(guard.getByRole('button', { name: 'Cancel' }));
-    expect(location).toBe('/settings/links');
+    expect(location()).toBe('/settings/links');
     expect(screen.getByLabelText('Pattern 1')).toHaveValue('A-(\\d+)');
 
     await user.click(back());
@@ -184,7 +196,64 @@ describe('Settings on a phone', () => {
         name: 'Discard changes',
       }),
     );
-    await waitFor(() => expect(location).toBe('/settings'));
+    await waitFor(() => expect(location()).toBe('/settings'));
+  });
+
+  it('[web-072] browser back asks while rule edits are unsaved, keeps the page on Cancel and leaves on Discard changes', async () => {
+    const { user } = render('/settings/links', {
+      entries: ['/settings', '/settings/links'],
+      index: 1,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Add rule' }));
+    await user.click(await screen.findByLabelText('Pattern 1'));
+    await user.paste('A-(\\d+)');
+
+    const askAgain = async () => {
+      act(() => {
+        void router.navigate(-1);
+      });
+      return within(await screen.findByRole('dialog', { name: 'Discard changes?' }));
+    };
+    const guard = await askAgain();
+    expect(guard.getByText('Your edits to Links are not saved.')).toBeInTheDocument();
+    await user.click(guard.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(location()).toBe('/settings/links');
+    expect(screen.getByLabelText('Pattern 1')).toHaveValue('A-(\\d+)');
+
+    await user.click(
+      (await askAgain()).getByRole('button', {
+        name: 'Discard changes',
+      }),
+    );
+    await waitFor(() => expect(location()).toBe('/settings'));
+  });
+
+  it('[web-072] browser back with no edits leaves without asking', async () => {
+    render('/settings/links', { entries: ['/settings', '/settings/links'], index: 1 });
+    await screen.findByRole('button', { name: 'Add rule' });
+
+    act(() => {
+      void router.navigate(-1);
+    });
+
+    await waitFor(() => expect(location()).toBe('/settings'));
+    expect(screen.queryByRole('dialog', { name: 'Discard changes?' })).toBeNull();
+  });
+
+  it('[web-072] a header link asks while rule edits are unsaved', async () => {
+    media.width = 1280;
+    const { user } = render('/settings/links');
+    await user.click(await screen.findByRole('button', { name: 'Add rule' }));
+    await user.click(await screen.findByLabelText('Pattern 1'));
+    await user.paste('A-(\\d+)');
+
+    await user.click(
+      within(screen.getAllByRole('banner')[0] as HTMLElement).getByRole('link', { name: /^Board/ }),
+    );
+
+    await screen.findByRole('dialog', { name: 'Discard changes?' });
+    expect(location()).toBe('/settings/links');
   });
 
   it('[web-072] a reload or a closed tab is warned about only while rule edits are unsaved', async () => {

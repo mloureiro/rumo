@@ -1,6 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { createElement, type ComponentType, type ReactNode } from 'react';
-import { MemoryRouter, useLocation } from 'react-router';
+import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { countParts, runWhen, taskLines } from '../src/routes/automation/automation-model.js';
@@ -62,19 +61,18 @@ const feed = (name: string, extra: Record<string, unknown>) => ({
 });
 
 let world: PagesWorld;
-let location = '';
+let router: DataRouter;
 
-const Probe = (): ReactNode => {
-  const { pathname, search } = useLocation();
-  location = `${pathname}${search}`;
-  return null;
+const location = (): string => {
+  const { pathname, search } = router.state.location;
+  return `${pathname}${search}`;
 };
 
 const render = (path: string) => {
   vi.stubGlobal('fetch', world.fetch);
-  const router: ComponentType<{ children?: ReactNode }> = ({ children }) =>
-    createElement(MemoryRouter, { initialEntries: [path] }, children, createElement(Probe));
-  return renderApp({ router, check: world.check, clock: frozenClock });
+  const view = renderApp({ path, check: world.check, clock: frozenClock });
+  router = view.router;
+  return view;
 };
 
 const publish = (name: string, text: string): void => {
@@ -83,7 +81,6 @@ const publish = (name: string, text: string): void => {
 
 beforeEach(async () => {
   world = new PagesWorld({ session: 'not-required' });
-  location = '';
   world.features = ['schedules', 'projects', 'feeds', 'directories', 'machine-presence'];
   world.onlineWithinSeconds = 270;
   world.projects = [
@@ -191,12 +188,12 @@ describe('Automation machine filter', () => {
     await screen.findByText('Nightly audit');
 
     await chooseMachine(user, /^laptop/);
-    await waitFor(() => expect(location).toBe('/automation?from=link&machine=laptop'));
+    await waitFor(() => expect(location()).toBe('/automation?from=link&machine=laptop'));
     expect(await screen.findByText('linear-inbox')).toBeInTheDocument();
     expect(screen.queryByText('github-issues')).not.toBeInTheDocument();
 
     await chooseMachine(user, 'All machines');
-    await waitFor(() => expect(location).toBe('/automation?from=link'));
+    await waitFor(() => expect(location()).toBe('/automation?from=link'));
     expect(await screen.findByText('github-issues')).toBeInTheDocument();
   });
 
@@ -227,14 +224,14 @@ describe('Automation machine filter', () => {
     expect(screen.queryByText('github-issues')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Show all machines' }));
-    await waitFor(() => expect(location).toBe('/automation'));
+    await waitFor(() => expect(location()).toBe('/automation'));
     expect(await screen.findByText('github-issues')).toBeInTheDocument();
   });
 
   it('[web-067] /schedules lands on /automation and keeps its query', async () => {
     render('/schedules?machine=laptop');
 
-    await waitFor(() => expect(location).toBe('/automation?machine=laptop'));
+    await waitFor(() => expect(location()).toBe('/automation?machine=laptop'));
     expect(await screen.findByRole('heading', { name: 'Automation', level: 1 })).toBeVisible();
   });
 });

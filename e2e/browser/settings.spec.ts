@@ -413,6 +413,41 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
   });
 });
 
+test.describe('[web-072] Settings › Links', () => {
+  const harness = useLoginBoard({
+    parts: ['api', 'web', 'cli'],
+    features: ['settings-document', 'link-rules'],
+  });
+
+  test('[web-072] browser back asks before unsaved rule edits are lost, Cancel stays and Discard changes leaves', async ({
+    browser,
+  }) => {
+    const user = await signedInUser(harness.board);
+    const key = await unlockedKey(harness.board, user);
+    const { page } = await openSignedIn(browser, harness.board, user, key);
+    await openSettings(page, SETTINGS_PAGES.links);
+    await expect(page).toHaveURL(/\/settings\/links$/);
+    await page.getByRole('button', { name: 'Add rule' }).click();
+    await page.getByLabel('Pattern 1').fill('A-(\\d+)');
+
+    const dialog = page.getByRole('dialog', { name: 'Discard changes?' });
+    await page.goBack();
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/links$/);
+
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/\/settings\/links$/);
+    await expect(page.getByLabel('Pattern 1')).toHaveValue('A-(\\d+)');
+
+    await page.goBack();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(page).not.toHaveURL(/\/settings\/links$/);
+    await expect(dialog).toBeHidden();
+  });
+});
+
 test.describe('[web-075] Settings › Account', () => {
   const harness = useLoginBoard({
     parts: ['api', 'web', 'cli'],

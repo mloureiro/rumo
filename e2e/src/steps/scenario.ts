@@ -35,6 +35,7 @@ export const NAMES = {
 export const SETTINGS_PAGES = {
   machines: /^machines\b/i,
   notifications: /^notifications$/i,
+  links: /^links\b/i,
   account: /^account$/i,
 } as const;
 
