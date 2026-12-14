@@ -195,6 +195,32 @@ const cases: Case[] = [
   { name: 'client.projects.unarchive', request: { id: uuid }, response: {} },
   { name: 'client.projects.delete', request: { id: uuid }, response: {} },
   {
+    name: 'client.epics.list',
+    request: {},
+    response: {
+      epics: [
+        {
+          id: uuid,
+          projectId: other,
+          name: sealed,
+          icon: null,
+          closedAt: null,
+          createdAt: time,
+          updatedAt: time,
+        },
+      ],
+    },
+  },
+  {
+    name: 'client.epics.create',
+    request: { id: uuid, taskId: 'task-1', name: sealed, icon: null },
+    response: {},
+  },
+  { name: 'client.epics.update', request: { id: uuid, icon: null }, response: {} },
+  { name: 'client.epics.close', request: { id: uuid }, response: {} },
+  { name: 'client.epics.reopen', request: { id: uuid }, response: {} },
+  { name: 'client.epics.delete', request: { id: uuid }, response: {} },
+  {
     name: 'client.directories.list',
     request: {},
     response: {
@@ -343,7 +369,7 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
   });
 
   it('[contract-003] account tables include the project, directory and legacy tables', () => {
-    for (const table of ['project', 'directory', 'legacy_dirs', 'setting', 'device']) {
+    for (const table of ['project', 'epic', 'directory', 'legacy_dirs', 'setting', 'device']) {
       expect(ACCOUNT_TABLES).toContain(table);
     }
     const { request } = route('client.account.export');
@@ -432,6 +458,16 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(create, { id: uuid, name: 'plain', icon: null }).success).toBe(false);
     expect(parse(create, { id: uuid, name: sealed, icon: sealed, position: 3 }).success).toBe(true);
     expect(parse(create, { id: uuid, name: sealed, icon: null, position: -1 }).success).toBe(false);
+  });
+
+  it('[contract-016] epic update needs one setting and epic create takes sealed values', () => {
+    const update = route('client.epics.update').request;
+    expect(parse(update, { id: uuid }).success).toBe(false);
+    const create = route('client.epics.create').request;
+    expect(parse(create, { id: uuid, taskId: 'task-1', name: 'plain', icon: null }).success).toBe(
+      false,
+    );
+    expect(parse(create, { id: uuid, taskId: 'task-1', name: sealed }).success).toBe(false);
   });
 
   it('[contract-003] passkey names are 1 to 200 characters', () => {

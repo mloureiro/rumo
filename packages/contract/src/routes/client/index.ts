@@ -3,6 +3,7 @@ export * from './attention.js';
 export * from './devices.js';
 export * from './directories.js';
 export * from './documents.js';
+export * from './epics.js';
 export * from './events.js';
 export * from './feeds.js';
 export * from './keys.js';

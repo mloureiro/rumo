@@ -75,6 +75,7 @@ export const ACCOUNT_TABLES = [
   'transcript_run',
   'transcript_event',
   'project',
+  'epic',
   'directory',
   'legacy_dirs',
   'setting',

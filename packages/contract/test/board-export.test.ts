@@ -122,6 +122,15 @@ const rows: Record<ExportTable, unknown> = {
     createdAt: time,
     updatedAt: time,
   },
+  epic: {
+    id: other,
+    projectId: uuid,
+    name: sealed,
+    icon: null,
+    closedAt: null,
+    createdAt: time,
+    updatedAt: time,
+  },
   directory: {
     id: other,
     machineName: 'laptop',
@@ -218,7 +227,7 @@ const set = (row: unknown, patch: Record<string, unknown>) => ({ ...(row as obje
 
 describe('BoardExport', () => {
   it('[contract-013] a header and one record per table parse; a record with plaintext in a sealed column fails', () => {
-    expect(EXPORT_TABLES).toHaveLength(14);
+    expect(EXPORT_TABLES).toHaveLength(15);
     expect(boardExportHeader.safeParse(header).success).toBe(true);
     expect(parseBoardExportLine(JSON.stringify(header), 0)).toEqual(header);
     for (const table of EXPORT_TABLES) {
@@ -233,6 +242,7 @@ describe('BoardExport', () => {
       ['task', 'legacyDirectory'],
       ['task', 'legacyHomeWorkdir'],
       ['project', 'name'],
+      ['epic', 'name'],
       ['directory', 'path'],
       ['legacy_dirs', 'document'],
       ['task_pr', 'pr'],
