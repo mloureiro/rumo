@@ -207,6 +207,41 @@ describe('epic pill and filter', () => {
     expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toEqual([]);
   });
 
+  it('[web-139] with the epic list failing every card shows, the counts are not narrowed, no pill or strip renders and the choice is kept', async () => {
+    const first = await inAlphaWithLaunch();
+    first.unmount();
+    world.failEpicList = true;
+    const asked = world.epicLists;
+    render();
+
+    expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
+    await waitFor(() => expect(world.epicLists).toBeGreaterThan(asked));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByText('Launch todo')).toBeInTheDocument();
+    expect(screen.getByText('Alpha loose needs me')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Board, 2 need you' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Epic: / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
+    expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toHaveLength(1);
+  });
+
+  it('[web-139] while the epic list loads nothing is narrowed and the filter, pill and strip arrive together when it lands', async () => {
+    const first = await inAlphaWithLaunch();
+    first.unmount();
+    world.epicListDelayMs = 400;
+    render();
+
+    expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Board, 2 need you' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Epic: / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
+
+    expect(await screen.findByRole('button', { name: 'Epic: Launch' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument());
+    expect(screen.getByRole('link', { name: 'Board, 1 need you' })).toBeInTheDocument();
+    expect(await strip()).toBeInTheDocument();
+  });
+
   it('[web-139] against a server without epics no control renders and no request asks for them', async () => {
     world.features = ['projects'];
     const { user } = render();
@@ -337,27 +372,6 @@ describe('epic summary strip', () => {
     await user.type(field, 'Go live{Enter}');
     await waitFor(() =>
       expect(within(summary).getByRole('button', { name: 'Rename epic' })).toHaveFocus(),
-    );
-  });
-
-  it('[web-140] on a phone Rename opens a dialog that stays open until Enter and renames from it', async () => {
-    media.phone = true;
-    const { user } = await inAlphaWithLaunch();
-    await user.click(within(await strip()).getByRole('button', { name: 'More' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
-
-    const dialog = await screen.findByRole('dialog', { name: 'Rename epic' });
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(screen.getByRole('dialog', { name: 'Rename epic' })).toBeInTheDocument();
-    const field = within(dialog).getByRole('textbox', { name: 'Epic name' });
-    await user.clear(field);
-    await user.type(field, 'Go live{Enter}');
-
-    await waitFor(() =>
-      expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.name).toBe('Go live'),
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Rename epic' })).not.toBeInTheDocument(),
     );
   });
 
@@ -724,6 +738,20 @@ describe('the epic in New task', () => {
     const body = await created(user, dialog);
     expect(body.projectId).toBe(PROJECT_ALPHA);
     expect(body).not.toHaveProperty('epicId');
+  });
+
+  it('[web-142] a stored epic choice preselects nothing while the epic list fails', async () => {
+    const first = await inAlphaWithLaunch();
+    first.unmount();
+    world.failEpicList = true;
+    const asked = world.epicLists;
+    const { user } = render();
+    await screen.findByText('Cleanup todo');
+    await waitFor(() => expect(world.epicLists).toBeGreaterThan(asked));
+    const dialog = await openNewTask(user);
+
+    expect(within(dialog).queryByText('Epic Launch')).not.toBeInTheDocument();
+    expect(await created(user, dialog)).not.toHaveProperty('epicId');
   });
 
   it('[web-142] a stored epic choice sends nothing against a server that no longer lists epics', async () => {

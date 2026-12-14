@@ -44,6 +44,8 @@ export class ProjectsWorld extends PagesWorld {
   epicRows: EpicRow[] = [];
   failEpicWrites = false;
   epicListDelayMs = 0;
+  failEpicList = false;
+  epicLists = 0;
   projectLists = 0;
 
   async seedProjects(rows: readonly Omit<ProjectRow, 'archived'>[]): Promise<void> {
@@ -51,9 +53,13 @@ export class ProjectsWorld extends PagesWorld {
   }
 
   private async epicList(): Promise<Response> {
+    this.epicLists += 1;
     const keys = await OWNER_KEYS;
     if (this.epicListDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, this.epicListDelayMs));
+    }
+    if (this.failEpicList) {
+      return json(500, { error: { code: 'internal', message: 'The server failed.' } });
     }
     return json(200, {
       epics: await Promise.all(

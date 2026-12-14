@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { useProjectFilter } from '../projects/project-filter.js';
 import { useServers } from '../servers/index.js';
 import { epicFilterStore, type EpicChoice } from '../storage/index.js';
+import { useEpics } from './use-epics.js';
 
 export interface EpicFilterValue {
   readonly epicId: string | null;
@@ -34,8 +35,12 @@ export const useEpicFilter = (): EpicFilterValue => {
   if (registry === null) throw new Error('useEpicFilter needs an EpicFilterProvider');
   const serverId = useServers().active?.id ?? null;
   const { projectId } = useProjectFilter();
+  const epics = useEpics()?.epics;
   const stored = serverId === null ? null : registry.of(serverId);
-  const epicId = stored !== null && stored.projectId === projectId ? stored.epicId : null;
+  const epicId =
+    stored !== null && epics !== undefined && choiceStands(stored, epics, projectId)
+      ? stored.epicId
+      : null;
   const choose = useCallback(
     (next: string | null) => {
       if (serverId === null) return;
