@@ -52,6 +52,14 @@ export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, stri
     project_id: ID,
     created_at: TIME,
   },
+  epic: {
+    owner: OWNER,
+    id: ID,
+    project_id: ID,
+    closed_at: TIME,
+    created_at: TIME,
+    updated_at: TIME,
+  },
   document: {
     owner: OWNER,
     kind: STATE,
@@ -194,6 +202,7 @@ export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, stri
     occurrence_finished_at: TIME,
     proposed: FLAG,
     proposal_seen_at: TIME,
+    epic_id: ID,
     created_at: TIME,
     updated_at: TIME,
   },

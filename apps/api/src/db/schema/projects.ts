@@ -43,6 +43,32 @@ export const project = pgTable(
   ],
 ).enableRLS();
 
+export const epic = pgTable(
+  'epic',
+  {
+    owner: owner(),
+    id: uuid('id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    name: text('name').notNull(),
+    icon: text('icon'),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.id] }),
+    unique('epic_owner_id_project_unique').on(t.owner, t.id, t.projectId),
+    foreignKey({
+      name: 'epic_project_fk',
+      columns: [t.owner, t.projectId],
+      foreignColumns: [project.owner, project.id],
+    }).onDelete('no action'),
+    index('epic_project_idx').on(t.owner, t.projectId),
+    ...sealedChecks('epic'),
+    tenantPolicy(),
+  ],
+).enableRLS();
+
 export const directory = pgTable(
   'directory',
   {

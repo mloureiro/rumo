@@ -38,6 +38,7 @@ export const SEALED_COLUMNS = {
   },
   legacy_dirs: { document: 'machine.dirs' },
   project: { name: 'project.name', icon: 'project.icon' },
+  epic: { name: 'epic.name', icon: 'epic.icon' },
   directory: { path: 'directory.path', repo: 'directory.repo' },
   note: {
     preview: 'note.preview',

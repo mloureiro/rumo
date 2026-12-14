@@ -1,0 +1,51 @@
+import type { ServerContext } from '../context.js';
+import type { HandlerTable } from '../http/handler.js';
+import {
+  closeEpic,
+  createEpicFromTask,
+  deleteEpic,
+  listEpics,
+  reopenEpic,
+  toWireEpic,
+  updateEpic,
+} from '../modules/epics/index.js';
+import { announceChange, announceTaskChange } from '../modules/events/index.js';
+import type { ScopedDatabase } from '../modules/database/index.js';
+
+export const epicHandlers = (context: ServerContext): HandlerTable => {
+  const { database, events } = context.services;
+  const change =
+    (announce: typeof announceChange) =>
+    async (
+      owner: string,
+      work: (tx: ScopedDatabase) => Promise<string>,
+    ): Promise<Record<string, never>> => {
+      const projectId = await database.withOwner(owner, work);
+      await announce(events, owner, projectId);
+      return {};
+    };
+  const epicChange = change(announceChange);
+  const membershipChange = change(announceTaskChange);
+
+  return {
+    'client.epics.list': ({ principal }) =>
+      database.withOwner(principal.owner, async (tx) => ({
+        epics: (await listEpics(tx)).map(toWireEpic),
+      })),
+
+    'client.epics.create': ({ input, principal }) =>
+      membershipChange(principal.owner, (tx) => createEpicFromTask(tx, input)),
+
+    'client.epics.update': ({ input, principal }) =>
+      epicChange(principal.owner, (tx) => updateEpic(tx, input)),
+
+    'client.epics.close': ({ input, principal }) =>
+      epicChange(principal.owner, (tx) => closeEpic(tx, input.id)),
+
+    'client.epics.reopen': ({ input, principal }) =>
+      epicChange(principal.owner, (tx) => reopenEpic(tx, input.id)),
+
+    'client.epics.delete': ({ input, principal }) =>
+      membershipChange(principal.owner, (tx) => deleteEpic(tx, input.id)),
+  };
+};

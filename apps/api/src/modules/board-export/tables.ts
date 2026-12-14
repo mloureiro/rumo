@@ -103,6 +103,13 @@ export const TABLE_SPECS: readonly TableSpec[] = [
     same('id', 'name', 'icon', 'position', 'isDefault', 'archivedAt', 'createdAt', 'updatedAt'),
   ),
   spec(
+    'epic',
+    'epic',
+    schema.epic,
+    ['id'],
+    same('id', 'projectId', 'name', 'icon', 'closedAt', 'createdAt', 'updatedAt'),
+  ),
+  spec(
     'directory',
     'directory',
     schema.directory,
@@ -169,6 +176,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
       'occurrenceFinishedAt',
       'proposed',
       'proposalSeenAt',
+      'epicId',
       'createdAt',
       'updatedAt',
     ),

@@ -1,6 +1,7 @@
 import type { HandlerSet } from '../http/handler.js';
 import { eventsHandlers } from '../modules/events/index.js';
 import { machineApiHandlers } from '../modules/machine/index.js';
+import { epicHandlers } from './epics.js';
 import { passkeyHandlers } from './passkeys.js';
 import { projectsSettingsHandlers } from './projects-settings/index.js';
 import { accountDataHandlers } from './account-data.js';
@@ -19,6 +20,7 @@ export const HANDLER_SETS: readonly HandlerSet[] = [
   redirectSignInHandlers,
   passkeyHandlers,
   projectsSettingsHandlers,
+  epicHandlers,
   eventsHandlers(),
   taskHandlers,
   taskActionHandlers,
