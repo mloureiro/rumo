@@ -13,6 +13,7 @@ import {
   uiTaskMarkProposalsSeen,
   uiTaskMove,
   uiTaskRemovePr,
+  uiTaskSetEpic,
   uiTaskSetNotBefore,
   uiTaskSetPriority,
   uiTaskSetProject,
@@ -43,6 +44,7 @@ export const listClientTasksRoute = clientQuery('tasks/list', {
       project: projectId.optional(),
       withoutInput: queryBoolean.optional(),
       withProposalSeen: queryBoolean.optional(),
+      withEpic: queryBoolean.optional(),
     })
     .strict(),
   response: z.object({ tasks: z.array(uiTaskListItem) }).strict(),
@@ -50,7 +52,7 @@ export const listClientTasksRoute = clientQuery('tasks/list', {
 });
 
 export const getClientTaskRoute = clientQuery('tasks/get', {
-  request: idOnly,
+  request: z.object({ ...taskRef, withEpic: queryBoolean.optional() }).strict(),
   response: uiTaskDetail,
   errors: ['not-found'],
 });
@@ -187,6 +189,13 @@ export const setProjectClientTaskRoute = clientCommand('tasks/set-project', {
   errors: guardedWrite,
 });
 
+export const setEpicClientTaskRoute = clientCommand('tasks/set-epic', {
+  request: uiTaskSetEpic,
+  response: uiTask,
+  errors: write,
+  feature: 'epics',
+});
+
 export const clientTaskRoutes = [
   listClientTasksRoute,
   getClientTaskRoute,
@@ -212,4 +221,5 @@ export const clientTaskRoutes = [
   moveClientTaskRoute,
   setProjectClientTaskRoute,
   markProposalsSeenClientTaskRoute,
+  setEpicClientTaskRoute,
 ] as const;

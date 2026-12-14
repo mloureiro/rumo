@@ -2,7 +2,7 @@
 
 ## 1.5.0
 
-The `epics` feature marks a server that stores epics: a named group of tasks inside one project, with a sealed name and icon, closed and reopened by hand. `epics/list`, `epics/create`, `epics/update`, `epics/close`, `epics/reopen` and `epics/delete` are client routes behind the feature. `epics/create` makes an epic out of an existing task and puts the task and every follow-up under it in the epic. `BoardExport` gains the `epic` table and an optional `epicId` on task rows, so an export from a 1.4 server still imports. No existing payload changes. The contract level stays 1.
+The `epics` feature marks a server that stores epics: a named group of tasks inside one project, with a sealed name and icon, closed and reopened by hand. `epics/list`, `epics/create`, `epics/update`, `epics/close`, `epics/reopen` and `epics/delete` are client routes behind the feature. `epics/create` makes an epic out of an existing task and puts the task and every follow-up under it in the epic. `BoardExport` gains the `epic` table and an optional `epicId` on task rows, so an export from a 1.4 server still imports. `tasks/set-epic` puts a task in an epic of its own project or takes it out, and a closed epic is a valid target. `tasks/list` items and `tasks/get` carry `epicId`, an epic id or null, only when the request sets `withEpic`, and `tasks/create` takes an optional `epicId`; a client sets either only when the server advertises `epics`, because an older server refuses the unknown field. Without the flag every answer is the 1.4 shape. The contract level stays 1.
 
 ## 1.4.0
 

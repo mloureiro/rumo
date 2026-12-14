@@ -49,8 +49,11 @@ import {
   type Vocabulary,
 } from '../modules/tasks/index.js';
 import { contractOf } from './request-contract.js';
+import { setTaskEpic } from '../modules/epics/index.js';
 import { announceTaskChange } from '../modules/events/index.js';
 import { taskWriter } from './task-writer.js';
+
+const isTrue = (value: unknown): boolean => value === true || value === 'true';
 
 const dateOf = (value: string | null | undefined): Date | null | undefined =>
   value == null ? (value as null | undefined) : new Date(value);
@@ -240,7 +243,7 @@ export const createTaskActionHandlers =
 
       'client.tasks.get': ({ input, principal, request }) =>
         database.withOwner(principal.owner, async (tx) => {
-          const detail = await taskDetail(tx, input.id);
+          const detail = await taskDetail(tx, input.id, { withEpic: isTrue(input.withEpic) });
           requireKnown(vocabulary, contractOf(request), [
             detail.task,
             ...(detail.parent === null ? [] : [detail.parent]),
@@ -304,6 +307,11 @@ export const createTaskActionHandlers =
           const { id, ...target } = input;
           return uiOne(tx, request, await setTaskProject(tx, id, target));
         }),
+
+      'client.tasks.set-epic': ({ input, principal, request }) =>
+        write(principal.owner, async (tx) =>
+          uiOne(tx, request, await setTaskEpic(tx, input.id, input.epicId)),
+        ),
 
       'client.tasks.set-priority': ({ input, principal, request }) =>
         write(principal.owner, async (tx) =>

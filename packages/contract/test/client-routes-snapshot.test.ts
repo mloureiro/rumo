@@ -80,6 +80,7 @@ describe('client route table', () => {
         "POST /api/client/tasks/rerun",
         "POST /api/client/tasks/send",
         "POST /api/client/tasks/set-closed",
+        "POST /api/client/tasks/set-epic",
         "POST /api/client/tasks/set-not-before",
         "POST /api/client/tasks/set-priority",
         "POST /api/client/tasks/set-project",

@@ -114,7 +114,7 @@ export const presentUiTasks = async (
 export const presentListItems = async (
   tx: ScopedDatabase,
   rows: readonly TaskRow[],
-  options: { withProposalSeen?: boolean } = {},
+  options: { withProposalSeen?: boolean; withEpic?: boolean } = {},
 ): Promise<UiTaskListItem[]> => {
   const tasks = await presentUiTasks(tx, rows);
   if (rows.length === 0) return [];
@@ -137,6 +137,7 @@ export const presentListItems = async (
   const byTask = new Map(latest.map((row) => [row.taskId, row]));
   const contexts = await contextsOf(tx, rows);
   const seenAt = new Map(rows.map((row) => [row.id, row.proposalSeenAt?.toISOString() ?? null]));
+  const epicIds = new Map(rows.map((row) => [row.id, row.epicId]));
   return tasks.map((entry) => {
     const last = byTask.get(entry.id);
     return {
@@ -144,6 +145,7 @@ export const presentListItems = async (
       ...(options.withProposalSeen === true
         ? { proposalSeenAt: seenAt.get(entry.id) ?? null }
         : {}),
+      ...(options.withEpic === true ? { epicId: epicIds.get(entry.id) ?? null } : {}),
       lastNote:
         last === undefined
           ? null

@@ -7,7 +7,11 @@ import { toThreadNote } from './notes.js';
 import { presentUiTasks } from './present.js';
 import { getTask } from './queries.js';
 
-export const taskDetail = async (tx: ScopedDatabase, id: string): Promise<UiTaskDetail> => {
+export const taskDetail = async (
+  tx: ScopedDatabase,
+  id: string,
+  options: { withEpic?: boolean } = {},
+): Promise<UiTaskDetail> => {
   const current = await getTask(tx, id);
   const followUps = await tx
     .select()
@@ -31,5 +35,6 @@ export const taskDetail = async (tx: ScopedDatabase, id: string): Promise<UiTask
     thread: thread.map(toThreadNote),
     followUps: shown.slice(firstFollowUp),
     parent: parent === undefined ? null : shown[1]!,
+    ...(options.withEpic === true ? { epicId: current.epicId } : {}),
   };
 };
