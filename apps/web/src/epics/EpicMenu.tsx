@@ -2,12 +2,13 @@ import { Menu, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
-import { Archive, CaretDown, Stack, WarningCircle } from '../components/icons.js';
+import { Archive, CaretDown, WarningCircle } from '../components/icons.js';
 import { useCompactShell } from '../components/layout-tier.js';
 import { useTaskList } from '../routes/board/board-data.js';
 import '../projects/project-menu.css';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { needsMeByEpic } from './epic-counts.js';
+import { EpicGlyph } from './EpicGlyph.js';
 import { useEpicFilter } from './epic-filter.js';
 import './epic-menu.css';
 import type { EpicEntry } from './fetch-epics.js';
@@ -17,18 +18,6 @@ export const ALL_EPICS_LABEL = 'All epics';
 export const INERT_TITLE = 'Epics apply to Board, Backlog and Closed';
 
 const INERT_PATHS = [/^\/settings(\/|$)/, /^\/tasks\//, /^\/automation(\/|$)/];
-
-function Glyph(props: { readonly epic: EpicEntry | null }): ReactNode {
-  const { epic } = props;
-  if (epic?.icon !== undefined && epic.icon !== null) {
-    return (
-      <span className="rumo-project-emoji" aria-hidden="true">
-        {epic.icon}
-      </span>
-    );
-  }
-  return <Stack size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />;
-}
 
 function NeedsMe(props: { readonly value: number | undefined }): ReactNode {
   if (props.value === undefined || props.value <= 0) return null;
@@ -53,7 +42,7 @@ function EpicItem(props: {
   return (
     <Menu.Item
       className="rumo-project-item rumo-epic-item"
-      leftSection={<Glyph epic={epic} />}
+      leftSection={<EpicGlyph epic={epic} />}
       rightSection={epic.closed ? null : <NeedsMe value={props.needsMe} />}
       aria-current={current ? 'true' : undefined}
       data-current={current ? 'true' : undefined}
@@ -96,7 +85,7 @@ export function EpicMenu(): ReactNode {
           title={inert ? INERT_TITLE : undefined}
           disabled={inert}
         >
-          <Glyph epic={current ?? null} />
+          <EpicGlyph epic={current} />
           <span className="rumo-project-pill-label">{label}</span>
           <CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
         </UnstyledButton>
@@ -104,7 +93,7 @@ export function EpicMenu(): ReactNode {
       <Menu.Dropdown className="rumo-project-menu" data-compact={compact ? 'true' : undefined}>
         <Menu.Item
           className="rumo-project-item"
-          leftSection={<Glyph epic={null} />}
+          leftSection={<EpicGlyph epic={undefined} />}
           aria-current={current === undefined ? 'true' : undefined}
           data-current={current === undefined ? 'true' : undefined}
           onClick={picked(null)}
