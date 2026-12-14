@@ -401,6 +401,12 @@ const FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
 
 const epicRow = (): Promise<HTMLElement> => screen.findByRole('combobox', { name: /^Epic: / });
 
+const readyEpicRow = async (name: string): Promise<HTMLElement> => {
+  const pill = await screen.findByRole('combobox', { name });
+  await waitFor(() => expect(pill).toBeEnabled());
+  return pill;
+};
+
 describe('the epic row on the task page', () => {
   it('[web-141] sits right after Project, lists No epic and the project open epics and sets the epic on pick', async () => {
     await world.seed({
@@ -412,7 +418,7 @@ describe('the epic row on the task page', () => {
     const { user } = render(`/tasks/${TASK_OPEN}`);
 
     const project = await screen.findByRole('combobox', { name: 'Project: Alpha' });
-    const row = await screen.findByRole('combobox', { name: 'Epic: No epic' });
+    const row = await readyEpicRow('Epic: No epic');
     expect(project.compareDocumentPosition(row) & FOLLOWING).toBeTruthy();
     expect(row.compareDocumentPosition(screen.getByRole('combobox', { name: /^Model: / }))).toBe(
       FOLLOWING,
@@ -477,7 +483,7 @@ describe('the epic row on the task page', () => {
       overrides: inAlpha(null),
     });
     const { user } = render(`/tasks/${TASK_OPEN}`);
-    await user.click(await screen.findByRole('combobox', { name: 'Epic: No epic' }));
+    await user.click(await readyEpicRow('Epic: No epic'));
     await user.click(await screen.findByRole('option', { name: /^Make this task an epic/ }));
 
     expect(await screen.findByRole('combobox', { name: 'Epic: Orchestrate rollout' })).toBe(
@@ -495,6 +501,47 @@ describe('the epic row on the task page', () => {
     expect(world.epicRows.at(-1)?.id).toBe(id);
   });
 
+  it('[web-141] Make this task an epic never reads Unknown epic while the epic list is slower than the task', async () => {
+    await world.seed({
+      id: TASK_OPEN,
+      title: 'Orchestrate rollout',
+      status: 'todo',
+      overrides: inAlpha(null),
+    });
+    const { user } = render(`/tasks/${TASK_OPEN}`);
+    await user.click(await readyEpicRow('Epic: No epic'));
+    const options = await screen.findByRole('option', { name: /^Make this task an epic/ });
+
+    const seen: string[] = [];
+    const watch = new MutationObserver(() => {
+      const label = screen.queryByRole('combobox', { name: /^Epic: / })?.getAttribute('aria-label');
+      if (label !== null && label !== undefined && seen.at(-1) !== label) seen.push(label);
+    });
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true });
+    world.epicListDelayMs = 300;
+    await user.click(options);
+
+    await screen.findByRole('combobox', { name: 'Epic: Orchestrate rollout' });
+    await screen.findByText('Saved');
+    watch.disconnect();
+    expect(seen).toEqual(['Epic: No epic', 'Epic: Orchestrate rollout']);
+  });
+
+  it('[web-141] on a direct load the row is there from the first render with its pill disabled until the epic list arrives', async () => {
+    world.epicListDelayMs = 300;
+    await world.seed({
+      id: TASK_OPEN,
+      title: 'Orchestrate',
+      status: 'todo',
+      overrides: inAlpha(null),
+    });
+    render(`/tasks/${TASK_OPEN}`);
+
+    const loading = await screen.findByRole('combobox', { name: 'Epic: No epic' });
+    expect(loading).toBeDisabled();
+    await waitFor(() => expect(loading).toBeEnabled());
+  });
+
   it('[web-141] a refused set or create keeps the old value and says so beside the row', async () => {
     await world.seed({
       id: TASK_OPEN,
@@ -503,7 +550,7 @@ describe('the epic row on the task page', () => {
       overrides: inAlpha(null),
     });
     const { user } = render(`/tasks/${TASK_OPEN}`);
-    await user.click(await screen.findByRole('combobox', { name: 'Epic: No epic' }));
+    await user.click(await readyEpicRow('Epic: No epic'));
     world.failCommand = setEpicClientTaskRoute.path;
     await user.click(await screen.findByRole('option', { name: 'Launch' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try again.');
@@ -569,6 +616,44 @@ describe('the epic in New task', () => {
     expect(within(dialog).getByRole('combobox', { name: 'Epic: Launch' })).toBeInTheDocument();
 
     expect((await created(user, dialog)).epicId).toBe(EPIC_LAUNCH);
+  });
+
+  it('[web-142] preselects a closed epic chosen in the header, marks it closed and stops offering it once another is picked', async () => {
+    const { user } = await inAlphaWithLaunch();
+    await user.click(await epicPill());
+    const menu = await screen.findByRole('menu');
+    await user.click(within(menu).getByRole('menuitem', { name: 'Closed · 1' }));
+    await user.click(await within(menu).findByRole('menuitem', { name: 'Retired' }));
+    await screen.findByRole('button', { name: 'Epic: Retired' });
+
+    const dialog = await openNewTask(user);
+    expect(within(dialog).getByText('Epic Retired')).toBeInTheDocument();
+    await openMore(user, dialog);
+    await user.click(within(dialog).getByRole('combobox', { name: 'Epic: Retired · closed' }));
+    expect(await screen.findByRole('option', { name: 'Retired · closed' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.click(screen.getByRole('option', { name: 'Cleanup' }));
+    await within(dialog).findByRole('combobox', { name: 'Epic: Cleanup' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Epic: Cleanup' }));
+    await screen.findByRole('option', { name: 'Launch' });
+    expect(screen.queryByRole('option', { name: /Retired/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Cleanup' }));
+
+    expect((await created(user, dialog)).epicId).toBe(EPIC_CLEANUP);
+  });
+
+  it('[web-142] sends the closed epic chosen in the header', async () => {
+    const { user } = await inAlphaWithLaunch();
+    await user.click(await epicPill());
+    const menu = await screen.findByRole('menu');
+    await user.click(within(menu).getByRole('menuitem', { name: 'Closed · 1' }));
+    await user.click(await within(menu).findByRole('menuitem', { name: 'Retired' }));
+    await screen.findByRole('button', { name: 'Epic: Retired' });
+
+    const dialog = await openNewTask(user);
+    expect((await created(user, dialog)).epicId).toBe(EPIC_RETIRED);
   });
 
   it('[web-142] sends no epic after No epic is picked', async () => {

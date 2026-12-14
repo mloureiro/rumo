@@ -43,6 +43,7 @@ export class ProjectsWorld extends PagesWorld {
   rows: ProjectRow[] = [];
   epicRows: EpicRow[] = [];
   failEpicWrites = false;
+  epicListDelayMs = 0;
   projectLists = 0;
 
   async seedProjects(rows: readonly Omit<ProjectRow, 'archived'>[]): Promise<void> {
@@ -51,6 +52,9 @@ export class ProjectsWorld extends PagesWorld {
 
   private async epicList(): Promise<Response> {
     const keys = await OWNER_KEYS;
+    if (this.epicListDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, this.epicListDelayMs));
+    }
     return json(200, {
       epics: await Promise.all(
         this.epicRows.map(async (row, position) => ({

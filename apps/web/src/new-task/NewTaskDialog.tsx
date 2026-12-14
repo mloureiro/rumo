@@ -17,11 +17,10 @@ import { RunsOn, type RunsOnValue } from '../components/runs-on/index.js';
 import { useRunsOnData } from '../components/runs-on/runs-on-data.js';
 import { directoryOf } from '../components/runs-on/runs-on-model.js';
 import { useDraft, useLastDirectoryStore } from '../drafts/index.js';
-import { useEpicFilter, useEpics } from '../epics/index.js';
+import { epicOptions, useEpicFilter, useEpics } from '../epics/index.js';
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { newTaskId } from '../routes/task/compose.js';
-import { epicOptions } from '../routes/task/details-model.js';
 import { failureText } from './failure.js';
 import { FormFailure } from './FormFailure.js';
 import { IconPicker } from './IconPicker.js';
@@ -94,11 +93,11 @@ function Fields(props: {
   const { epicId: filteredEpic } = useEpicFilter();
   const [epicPick, setEpicPick] = useState<string | null>(null);
   const epicList = epics?.epics ?? [];
-  const epicChoices = epicOptions(epicList, projectId, null);
   const epicId =
     epics === null || form.when === 'repeating'
       ? ''
       : chosenEpic(epicList, projectId, epicPick, filteredEpic);
+  const epicChoices = epicOptions(epicList, projectId, epicId === '' ? null : epicId);
   const epicChoice: EpicChoice | null =
     epics === null || form.when === 'repeating' || epicChoices.length < 2
       ? null

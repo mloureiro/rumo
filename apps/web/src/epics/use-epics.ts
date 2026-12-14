@@ -59,6 +59,7 @@ export function useEpics(): EpicsData | null {
         name: await seal(keys, bindings.epicName(id), name),
         icon: icon === null ? null : await seal(keys, bindings.epicIcon(id), icon),
       });
+      await list.refetch();
       await changed();
     },
     rename: async (id, name) => {

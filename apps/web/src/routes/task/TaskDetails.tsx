@@ -25,7 +25,7 @@ import {
   type PillOption,
   type SaveMarks,
 } from '../../components/index.js';
-import { EpicGlyph } from '../../epics/index.js';
+import { EpicGlyph, epicOptions, loadingEpicOptions } from '../../epics/index.js';
 import { EPICS_FEATURE } from '../board/board-data.js';
 import { PullRequestList, WatchList } from './Attachments.js';
 import { ContextBar, useContextUsage } from './ContextBar.js';
@@ -34,7 +34,6 @@ import {
   contextSummary,
   detailsSummary,
   effortOptions,
-  epicOptions,
   isEffort,
   labelsSummary,
   laneOptions,
@@ -247,7 +246,10 @@ export function TaskDetails(props: {
   ) {
     projectOptions.unshift({ value: task.projectId, label: 'Unknown project' });
   }
-  const epicList = data.features.includes(EPICS_FEATURE) ? data.epics : undefined;
+  const epicsOffered =
+    data.features.includes(EPICS_FEATURE) && !(data.epics === undefined && data.epicsFailed);
+  const epicList = data.epics ?? [];
+  const epicsLoading = data.epics === undefined;
   const lanes = laneOptions(data.lanesByMachine, task.machine, task.requestedLane);
   const running = task.status === 'running';
   const runsOnValue: RunsOnValue =
@@ -293,12 +295,17 @@ export function TaskDetails(props: {
           />
         </Row>
       )}
-      {epicList === undefined ? null : (
+      {!epicsOffered ? null : (
         <Row label="Epic" marks={marks} name="epic">
           <DetailPill
             label="Epic"
             value={view.epicId ?? DEFAULT_VALUE}
-            options={epicOptions(epicList, task.projectId, view.epicId)}
+            options={
+              epicsLoading
+                ? loadingEpicOptions(view.epicId)
+                : epicOptions(epicList, task.projectId, view.epicId)
+            }
+            disabled={epicsLoading}
             saving={saving('epic')}
             icon={(value) => <EpicGlyph epic={epicList.find((epic) => epic.id === value)} />}
             action={{
