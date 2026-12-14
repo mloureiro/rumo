@@ -1,0 +1,107 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { bindings } from '@rumo/sealing';
+
+import { useBoard } from '../src/harness/playwright.js';
+import { chooseProject } from '../src/steps/project-menu.js';
+import {
+  UI_TIMEOUT_MS,
+  card,
+  cardIn,
+  openBoard,
+  openTaskPage,
+  seedAccount,
+  uniqueTitle,
+  type Account,
+} from '../src/steps/board.js';
+import { detailPill } from '../src/steps/task-page.js';
+
+type Start = 'backlog' | 'todo' | 'needs-me';
+
+const WHEN = { backlog: 'backlog', todo: 'now', 'needs-me': 'hold' } as const;
+
+async function createProject(account: Account, name: string): Promise<string> {
+  const id = randomUUID();
+  await account.user.ok('client.projects.create', {
+    id,
+    name: await account.key.seal(bindings.projectName(id), name),
+    icon: null,
+  });
+  return id;
+}
+
+async function addTask(
+  account: Account,
+  title: string,
+  project: string,
+  status: Start,
+  parentId?: string,
+): Promise<string> {
+  const id = `t-${randomBytes(6).toString('hex')}`;
+  await account.user.ok('client.tasks.create', {
+    id,
+    title: await account.key.seal(bindings.title({ task: id }), title),
+    input: await account.key.seal(bindings.input({ origin: { task: id }, creator: 'user' }), title),
+    when: WHEN[status],
+    projectId: project,
+    ...(parentId === undefined ? {} : { parentId }),
+  });
+  return id;
+}
+
+function strip(page: Page): Locator {
+  return page.getByRole('region', { name: 'Epic summary' });
+}
+
+function count(page: Page, status: string): Locator {
+  return strip(page).locator(`li[data-status="${status}"] .rumo-epic-number`);
+}
+
+test.describe('epics', () => {
+  const harness = useBoard({
+    parts: ['api', 'web'],
+    features: ['projects', 'epics'],
+    auth: 'no-login',
+  });
+
+  test('[web-139] [web-140] [web-141] [api-129] making a task with follow-ups an epic from its page, then choosing it, filters the board to its tree and the strip counts its cards', async ({
+    page,
+  }) => {
+    const account = await seedAccount(harness.board);
+    const projectName = uniqueTitle('epic project');
+    const project = await createProject(account, projectName);
+    const rootTitle = uniqueTitle('orchestrator');
+    const childTitle = uniqueTitle('follow-up');
+    const grandchildTitle = uniqueTitle('grand follow-up');
+    const outsiderTitle = uniqueTitle('outsider');
+    const root = await addTask(account, rootTitle, project, 'todo');
+    const child = await addTask(account, childTitle, project, 'backlog', root);
+    await addTask(account, grandchildTitle, project, 'needs-me', child);
+    await addTask(account, outsiderTitle, project, 'todo');
+
+    await openTaskPage(page, account, root);
+    await expect(page.getByRole('heading', { name: rootTitle })).toBeVisible({
+      timeout: UI_TIMEOUT_MS,
+    });
+    await detailPill(page, 'Epic').click();
+    await page.getByRole('option', { name: /make this task an epic/i }).click();
+    await expect(detailPill(page, 'Epic')).toContainText(rootTitle, { timeout: UI_TIMEOUT_MS });
+
+    await openBoard(page, account);
+    await chooseProject(page, projectName);
+    await expect(card(page, outsiderTitle)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    await page.getByRole('button', { name: /^epic: /i }).click();
+    await page.getByRole('menuitem', { name: new RegExp(rootTitle) }).click();
+
+    await expect(strip(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    await expect(cardIn(page, 'todo', rootTitle)).toBeVisible();
+    await expect(cardIn(page, 'needs-me', grandchildTitle)).toBeVisible();
+    await expect(card(page, outsiderTitle)).toHaveCount(0);
+    await expect(page.getByRole('article')).toHaveCount(2);
+    await expect(count(page, 'todo')).toHaveText('1');
+    await expect(count(page, 'needs-me')).toHaveText('1');
+    await expect(count(page, 'backlog')).toHaveText('1');
+    await expect(strip(page).locator('li[data-status]')).toHaveCount(3);
+  });
+});
