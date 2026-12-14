@@ -1,8 +1,13 @@
 import {
   archiveClientProjectRoute,
+  closeClientEpicRoute,
   createClientProjectRoute,
+  deleteClientEpicRoute,
   deleteClientProjectRoute,
+  listClientEpicsRoute,
   listClientProjectsRoute,
+  reopenClientEpicRoute,
+  updateClientEpicRoute,
   unarchiveClientProjectRoute,
   updateClientProjectRoute,
 } from '@rumo/contract';
@@ -24,12 +29,60 @@ export interface ProjectRow {
   archived: boolean;
 }
 
+export interface EpicRow {
+  id: string;
+  projectId: string;
+  name: string;
+  icon: string | null;
+  closed: boolean;
+}
+
 export class ProjectsWorld extends PagesWorld {
   rows: ProjectRow[] = [];
+  epicRows: EpicRow[] = [];
   projectLists = 0;
 
   async seedProjects(rows: readonly Omit<ProjectRow, 'archived'>[]): Promise<void> {
     this.rows = rows.map((row) => ({ ...row, archived: false }));
+  }
+
+  private async epicList(): Promise<Response> {
+    const keys = await OWNER_KEYS;
+    return json(200, {
+      epics: await Promise.all(
+        this.epicRows.map(async (row, position) => ({
+          id: row.id,
+          projectId: row.projectId,
+          name: await seal(keys, bindings.epicName(row.id), row.name),
+          icon: row.icon === null ? null : await seal(keys, bindings.epicIcon(row.id), row.icon),
+          closedAt: row.closed ? isoAt(-hours(1)) : null,
+          createdAt: isoAt(-hours(100 - position)),
+          updatedAt: isoAt(-hours(100 - position)),
+        })),
+      ),
+    });
+  }
+
+  private async epicWrite(path: string, request: Record<string, unknown>): Promise<Response> {
+    this.writes.push({ path, body: request });
+    const keys = await OWNER_KEYS;
+    const row = this.epicRows.find((candidate) => candidate.id === request.id);
+    if (row === undefined) {
+      return json(404, { error: { code: 'not-found', message: 'No such epic.' } });
+    }
+    if (path === updateClientEpicRoute.path) {
+      if (typeof request.name === 'string') {
+        row.name = (await opened(keys, bindings.epicName(row.id), request.name)) ?? row.name;
+      }
+      if ('icon' in request) row.icon = await opened(keys, bindings.epicIcon(row.id), request.icon);
+    }
+    if (path === closeClientEpicRoute.path) row.closed = true;
+    if (path === reopenClientEpicRoute.path) row.closed = false;
+    if (path === deleteClientEpicRoute.path) {
+      this.epicRows = this.epicRows.filter((candidate) => candidate.id !== row.id);
+      for (const task of this.tasks) if (task.epicId === row.id) task.epicId = null;
+    }
+    return json(200, {});
   }
 
   protected override async answer(
@@ -56,6 +109,16 @@ export class ProjectsWorld extends PagesWorld {
           })),
         ),
       });
+    }
+    if (method === 'GET' && path === listClientEpicsRoute.path) return this.epicList();
+    const epicWrites: readonly string[] = [
+      updateClientEpicRoute.path,
+      closeClientEpicRoute.path,
+      reopenClientEpicRoute.path,
+      deleteClientEpicRoute.path,
+    ];
+    if (method === 'POST' && epicWrites.includes(path)) {
+      return this.epicWrite(path, body ?? {});
     }
     const request = body ?? {};
     const keys = await OWNER_KEYS;

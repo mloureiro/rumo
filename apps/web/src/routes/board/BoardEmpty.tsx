@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import { ArrowRight, FunnelSimpleX, Plugs, Plus } from '../../components/icons.js';
 import { useNewTask, usePhone } from '../../components/index.js';
+import { useEpicFilter } from '../../epics/epic-filter.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
 import './board.css';
 
@@ -78,6 +79,27 @@ export function BoardEmpty(props: { readonly workerless: boolean }): ReactNode {
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+export function BoardEpicEmpty(): ReactNode {
+  const { choose } = useEpicFilter();
+  return (
+    <div className="rumo-board-empty">
+      <h2>No open tasks in this epic</h2>
+      <p>Tasks of other epics are still on the board.</p>
+      <div className="rumo-board-empty-actions">
+        <Button
+          variant="default"
+          leftSection={
+            <FunnelSimpleX size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+          }
+          onClick={() => choose(null)}
+        >
+          Show all epics
+        </Button>
+      </div>
     </div>
   );
 }

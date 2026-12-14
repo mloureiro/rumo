@@ -1,17 +1,18 @@
 import { listClientTasksRoute } from '@rumo/contract';
 import { Alert, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { StatusBadge, usePageTitle } from '../../components/index.js';
 import { iconLabel } from '../../components/icon-label.js';
 import { usePhone } from '../../components/layout-tier.js';
+import { useEpicFilter } from '../../epics/epic-filter.js';
 import { usePage } from '../../pages/index.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
 import { useProjects } from '../../projects/use-projects.js';
 import { useNow } from '../board/clock.js';
-import { leanList } from '../board/board-data.js';
+import { EPICS_FEATURE, leanList, withEpic } from '../board/board-data.js';
 import { decryptCard, type BoardCard } from '../board/card-model.js';
 import { agoText, parseTime } from '../board/format.js';
 import './closed.css';
@@ -27,6 +28,7 @@ export function ClosedPage(): ReactNode {
 
   const page = usePage();
   const { projectId } = useProjectFilter();
+  const { epicId } = useEpicFilter();
   const now = useNow();
   const phone = usePhone();
   const entries = useProjects()?.projects;
@@ -38,6 +40,7 @@ export function ClosedPage(): ReactNode {
       if (page === null) return [];
       const answer = await page.call(listClientTasksRoute, {
         ...leanList(page.features),
+        ...withEpic(page.features),
         closed: 'true',
         ...(projectId === null || !page.features.includes('projects')
           ? {}
@@ -47,7 +50,14 @@ export function ClosedPage(): ReactNode {
       return cards.sort(newestFirst);
     },
   });
-  const cards = closed.data ?? [];
+  const filtering = epicId !== null && page?.features.includes(EPICS_FEATURE) === true;
+  const cards = useMemo(
+    () =>
+      filtering
+        ? (closed.data ?? []).filter((card) => card.task.epicId === epicId)
+        : (closed.data ?? []),
+    [closed.data, epicId, filtering],
+  );
   const labels = projectId === null && entries !== undefined && entries.length > 1 ? entries : null;
   return (
     <div className="rumo-closed">
@@ -59,7 +69,9 @@ export function ClosedPage(): ReactNode {
           The closed tasks could not be loaded.
         </Alert>
       ) : null}
-      {closed.data?.length === 0 ? <p className="rumo-closed-note">{NO_CLOSED}</p> : null}
+      {closed.data !== undefined && cards.length === 0 ? (
+        <p className="rumo-closed-note">{NO_CLOSED}</p>
+      ) : null}
       {cards.length === 0 ? null : (
         <ul className="rumo-closed-list" aria-label="Closed tasks">
           {cards.map((card) => {
