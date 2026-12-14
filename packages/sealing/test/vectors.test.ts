@@ -106,6 +106,8 @@ describe('golden vectors', () => {
         'input',
         'projectName',
         'projectIcon',
+        'epicName',
+        'epicIcon',
         'directoryPath',
         'directoryRepo',
         'settings',

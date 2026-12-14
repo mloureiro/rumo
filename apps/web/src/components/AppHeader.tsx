@@ -2,6 +2,7 @@ import { ActionIcon, Group } from '@mantine/core';
 import { Fragment, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 
+import { EpicMenu } from '../epics/index.js';
 import { ProjectMenu } from '../projects/index.js';
 import { ServerFilterSelect } from '../servers-dialog/index.js';
 import { AccountMenu } from './AccountMenu.js';
@@ -111,6 +112,7 @@ export function AppHeader(): ReactNode {
           <ProductMark compact />
           <ServerFilterSelect />
           <ProjectMenu />
+          <EpicMenu />
         </Group>
       ) : (
         <Group gap="md" wrap="nowrap" align="stretch" style={{ alignSelf: 'stretch' }}>
@@ -118,6 +120,7 @@ export function AppHeader(): ReactNode {
             <ProductMark />
             <ServerFilterSelect />
             <ProjectMenu />
+            <EpicMenu />
           </Group>
           <span className="rumo-nav-separator" aria-hidden="true" />
           <Group component="nav" aria-label="Main" gap={0} wrap="nowrap" align="stretch">

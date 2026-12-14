@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { useEpicFilter } from '../epics/epic-filter.js';
 import { useProjectFilter } from '../projects/project-filter.js';
-import { PROPOSAL_SEEN_FEATURE, useTaskListOwner } from '../routes/board/board-data.js';
+import {
+  EPICS_FEATURE,
+  PROPOSAL_SEEN_FEATURE,
+  useTaskListOwner,
+} from '../routes/board/board-data.js';
 import { ServerScope, useServers } from '../servers/index.js';
 import { NavCountsContext, NO_COUNTS, countNav, type NavCounts } from './nav-counts.js';
 
@@ -11,11 +16,13 @@ function Counter(props: { readonly serverId: string; readonly report: Report }):
   const { serverId, report } = props;
   const { tasks, features } = useTaskListOwner();
   const { projectId } = useProjectFilter();
+  const { epicId } = useEpicFilter();
   const filter = features.includes('projects') ? projectId : null;
+  const epicFilter = features.includes(EPICS_FEATURE) ? epicId : null;
   const seenKnown = features.includes(PROPOSAL_SEEN_FEATURE);
   const { needsMe, proposals } = useMemo(
-    () => countNav(tasks.data, filter, seenKnown),
-    [tasks.data, filter, seenKnown],
+    () => countNav(tasks.data, filter, seenKnown, epicFilter),
+    [tasks.data, filter, seenKnown, epicFilter],
   );
   useEffect(() => {
     report(serverId, { needsMe, proposals });

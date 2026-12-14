@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+Two bindings for the sealed name and icon of an epic: `epicName` and `epicIcon` seal under the fields `epic.name` and `epic.icon` with the context `epic:<epicId>`. Existing bindings and sealed values are unchanged.
+
 ## 1.0.1
 
 Unwrapping refuses a slot set without a passphrase slot. `signingKeyId` refuses text that is not a P-256 public key. SPEC

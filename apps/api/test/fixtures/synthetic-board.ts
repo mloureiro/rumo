@@ -16,6 +16,7 @@ const LATER = '2026-03-02T11:30:00.000Z';
 
 export const PROJECT_DEFAULT = '6f1d3d6e-8f4a-4b1b-9f3a-000000000001';
 export const PROJECT_SIDE = '6f1d3d6e-8f4a-4b1b-9f3a-000000000002';
+export const EPIC_ID = '8b1d3d6e-8f4a-4b1b-9f3a-000000000001';
 export const DIRECTORY_NATIVE = '7a1d3d6e-8f4a-4b1b-9f3a-000000000001';
 export const WATCH_STOPS = Array.from({ length: 256 }, (_, index) =>
   index.toString(16).padStart(16, '0'),
@@ -193,6 +194,15 @@ export const syntheticRecords = (options: SyntheticOptions): BoardExportRecord[]
       createdAt: AT,
       updatedAt: AT,
     }),
+    record('epic', {
+      id: EPIC_ID,
+      projectId: PROJECT_DEFAULT,
+      name: envelope('epic-name'),
+      icon: envelope('epic-icon'),
+      closedAt: LATER,
+      createdAt: AT,
+      updatedAt: LATER,
+    }),
     record('directory', {
       id: DIRECTORY_NATIVE,
       machineName: machines[0] as string,
@@ -210,6 +220,7 @@ export const syntheticRecords = (options: SyntheticOptions): BoardExportRecord[]
       machine: machines[0] as string,
       legacyDirectory: envelope('legacy-child'),
       openQuestionNoteId: 'n-question',
+      epicId: EPIC_ID,
     }),
     task('t-unassigned', {
       legacyDirectory: envelope('legacy-unassigned'),

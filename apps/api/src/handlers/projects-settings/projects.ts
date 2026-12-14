@@ -2,7 +2,7 @@ import { MAX_PROJECT_POSITION, type WireProject } from '@rumo/contract';
 import { and, asc, count, eq, max, sql } from 'drizzle-orm';
 
 import type { ServerContext } from '../../context.js';
-import { directory, project, schedule, task } from '../../db/schema/index.js';
+import { directory, epic, project, schedule, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { HandlerTable } from '../../http/handler.js';
 import type { ScopedDatabase } from '../../modules/database/index.js';
@@ -154,7 +154,7 @@ export const projectHandlers = (context: ServerContext): HandlerTable => {
               await step.update(directory).set(moved).where(eq(directory.projectId, target.id));
               await step
                 .update(task)
-                .set({ ...moved, updatedAt: sql`now()` })
+                .set({ ...moved, epicId: null, updatedAt: sql`now()` })
                 .where(eq(task.projectId, target.id));
               await step.update(schedule).set(moved).where(eq(schedule.projectId, target.id));
             }
@@ -163,6 +163,7 @@ export const projectHandlers = (context: ServerContext): HandlerTable => {
               await step.delete(schedule).where(eq(schedule.projectId, target.id));
               await step.delete(directory).where(eq(directory.projectId, target.id));
             }
+            await step.delete(epic).where(eq(epic.projectId, target.id));
             await step.delete(project).where(eq(project.id, target.id));
           });
         } catch (error) {

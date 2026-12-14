@@ -53,6 +53,7 @@ export interface NewTask {
   createdBy?: TaskCreator | undefined;
   machine?: string | undefined;
   projectId?: string | undefined;
+  epicId?: string | undefined;
   directoryId?: string | null | undefined;
   legacyDirectory?: string | undefined;
   agent?: string | undefined;

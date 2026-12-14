@@ -1,7 +1,7 @@
 import { boardExportRecord, type AccountTable, type BoardExportRecord } from '@rumo/contract';
 import { and, asc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 
-import { appUser, directory, note, project, schedule, task } from '../../db/schema/index.js';
+import { appUser, directory, epic, note, project, schedule, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { parentsFirst, toExportRow, toInsertValues, type Json } from './rows.js';
@@ -116,7 +116,7 @@ const validated = (spec: TableSpec, owner: string, row: unknown): Json | null =>
 const exists = async (
   tx: ScopedDatabase,
   condition: SQL,
-  table: typeof note | typeof task | typeof directory,
+  table: typeof note | typeof task | typeof directory | typeof epic,
 ) =>
   (
     await tx
@@ -145,12 +145,13 @@ const referencedBy = (rows: readonly Json[], key: string): string[] => [
 ];
 
 const projectInUse = async (tx: ScopedDatabase, owner: string, id: string): Promise<boolean> => {
-  const [tasks, schedules, directories] = await Promise.all([
+  const [tasks, schedules, directories, epics] = await Promise.all([
     tx.$count(task, and(eq(task.owner, owner), eq(task.projectId, id))),
     tx.$count(schedule, and(eq(schedule.owner, owner), eq(schedule.projectId, id))),
     tx.$count(directory, and(eq(directory.owner, owner), eq(directory.projectId, id))),
+    tx.$count(epic, and(eq(epic.owner, owner), eq(epic.projectId, id))),
   ]);
-  return tasks + schedules + directories > 0;
+  return tasks + schedules + directories + epics > 0;
 };
 
 const makeRoomForDefault = async (
@@ -220,6 +221,17 @@ const directoryExists = (tx: ScopedDatabase, owner: string, row: Json): Promise<
     directory,
   );
 
+const epicExists = (tx: ScopedDatabase, owner: string, row: Json): Promise<boolean> =>
+  exists(
+    tx,
+    and(
+      eq(epic.owner, owner),
+      eq(epic.id, String(row.epicId)),
+      eq(epic.projectId, String(row.projectId)),
+    ) as SQL,
+    epic,
+  );
+
 const insertOne = async (
   tx: ScopedDatabase,
   spec: TableSpec,
@@ -230,6 +242,12 @@ const insertOne = async (
     (spec.exported === 'task' || spec.exported === 'schedule') &&
     typeof row.directoryId === 'string' &&
     !(await directoryExists(tx, owner, row))
+  )
+    return 'orphaned';
+  if (
+    spec.exported === 'task' &&
+    typeof row.epicId === 'string' &&
+    !(await epicExists(tx, owner, row))
   )
     return 'orphaned';
   const columns = columnsOf(spec);

@@ -165,6 +165,7 @@ export const setTaskProject = async (
     set: {
       ...placement(machine, target.directoryId),
       projectId: target.projectId,
+      ...(target.projectId === current.projectId ? {} : { epicId: null }),
       position: await edgePosition(tx, target.projectId, current.status, 'bottom'),
     },
   });

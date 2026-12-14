@@ -23,6 +23,7 @@ import { joinEventStream } from './event-stream.js';
 import { decryptCard, openPrompt, type BoardCard, type OpenedPrompt } from './card-model.js';
 import { CONTEXT_FEATURE } from './context-model.js';
 import { applyMove, type MoveRequest } from './columns.js';
+import { useEpicFilter } from '../../epics/epic-filter.js';
 import { fetchProjectNames } from '../../projects/fetch-projects.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
 import { parseTime } from './format.js';
@@ -37,11 +38,17 @@ export const leanList = (features: readonly string[]): { withoutInput?: 'true' }
 
 export const PROPOSAL_SEEN_FEATURE = 'proposal-seen';
 
+export const EPICS_FEATURE = 'epics';
+
+export const withEpic = (features: readonly string[]): { withEpic?: 'true' } =>
+  features.includes(EPICS_FEATURE) ? { withEpic: 'true' } : {};
+
 export const listRequest = (
   features: readonly string[],
-): { withoutInput?: 'true'; withProposalSeen?: 'true' } => ({
+): { withoutInput?: 'true'; withProposalSeen?: 'true'; withEpic?: 'true' } => ({
   ...leanList(features),
   ...(features.includes(PROPOSAL_SEEN_FEATURE) ? { withProposalSeen: 'true' as const } : {}),
+  ...withEpic(features),
 });
 
 export const MACHINE_PRESENCE_FEATURE = 'machine-presence';
@@ -99,6 +106,7 @@ export interface BoardData {
   readonly failure: string | null;
   readonly stream: StreamState;
   readonly projectFilter: BoardProjectFilter | null;
+  readonly epicFilter: boolean;
   readonly workerless: boolean;
 }
 
@@ -201,6 +209,7 @@ export function useBoardData(): BoardData | null {
   const { scope, keys, keyId, features, enabled, stream, clientRef, tasks } = useTaskList();
   const serverId = active?.id ?? null;
   const { projectId: filter } = useProjectFilter();
+  const { epicId } = useEpicFilter();
   const withProjects = features.includes('projects');
   const presence = features.includes(MACHINE_PRESENCE_FEATURE);
 
@@ -252,11 +261,16 @@ export function useBoardData(): BoardData | null {
   });
 
   const filtering = filter !== null && withProjects;
-  const cards = useMemo(
+  const inProject = useMemo(
     () => (filtering ? tasks.data?.filter((card) => card.task.projectId === filter) : tasks.data),
     [tasks.data, filter, filtering],
   );
-  const hidden = filtering ? (tasks.data?.length ?? 0) - (cards?.length ?? 0) : 0;
+  const epicFiltering = epicId !== null && features.includes(EPICS_FEATURE);
+  const cards = useMemo(
+    () => (epicFiltering ? inProject?.filter((card) => card.task.epicId === epicId) : inProject),
+    [inProject, epicId, epicFiltering],
+  );
+  const hidden = filtering ? (tasks.data?.length ?? 0) - (inProject?.length ?? 0) : 0;
   const filterName = filter === null ? null : (projects.data?.get(filter) ?? null);
 
   return useMemo(
@@ -275,6 +289,7 @@ export function useBoardData(): BoardData | null {
             failure: tasks.error instanceof Error ? tasks.error.message : null,
             stream,
             projectFilter: filtering ? { name: filterName, hidden } : null,
+            epicFilter: epicFiltering,
             workerless: machines.data !== undefined && machines.data.machines.length === 0,
           },
     [
@@ -289,6 +304,7 @@ export function useBoardData(): BoardData | null {
       withProjects,
       stream,
       filtering,
+      epicFiltering,
       filterName,
       hidden,
     ],

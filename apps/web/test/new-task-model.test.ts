@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { isApplePlatform } from '../src/components/platform.js';
 import {
   buildCreate,
+  chosenEpic,
   emptyForm,
   moreOptionsOpen,
   moreOptionsSummary,
@@ -46,6 +47,36 @@ describe('More options', () => {
     }
     expect(moreOptionsOpen(form(), { lane: 'bad' })).toBe(true);
     expect(moreOptionsOpen(form(), { agent: 'bad' })).toBe(true);
+  });
+});
+
+describe('chosenEpic()', () => {
+  const epics = [
+    { id: 'e1', projectId: 'p1', label: 'Launch', closed: false },
+    { id: 'e2', projectId: 'p1', label: 'Retired', closed: true },
+    { id: 'e3', projectId: 'p2', label: 'Elsewhere', closed: false },
+  ];
+
+  it.each([
+    ['follows the header choice while nothing was picked', null, 'e1', 'p1', 'e1'],
+    ['takes what was picked over the header choice', 'e1', null, 'p1', 'e1'],
+    ['stays empty after No epic was picked', '', 'e1', 'p1', ''],
+    ['follows a closed header choice', null, 'e2', 'p1', 'e2'],
+    ['keeps a closed epic that was picked while it was the current value', 'e2', 'e2', 'p1', 'e2'],
+    ['stays empty after No epic was picked over a closed header choice', '', 'e2', 'p1', ''],
+    ["ignores a header choice of another project than the dialog's", null, 'e3', 'p1', ''],
+    ['ignores a pick that no longer exists', 'gone', null, 'p1', ''],
+    ['is empty when nothing is chosen anywhere', null, null, 'p1', ''],
+  ])('[web-142] %s', (_name, picked, filtered, projectId, expected) => {
+    expect(chosenEpic(epics, projectId, picked, filtered)).toBe(expected);
+  });
+
+  it('[web-142] names the epic first in the collapsed summary', () => {
+    expect(moreOptionsSummary(form({ model: 'opus' }), 'Launch')).toBe('Epic Launch · Opus');
+    expect(moreOptionsSummary(form(), 'Launch')).toBe('Epic Launch');
+    expect(moreOptionsSummary(form(), null)).toBe(
+      'Model, effort, agent, lane and auto-done at their defaults',
+    );
   });
 });
 

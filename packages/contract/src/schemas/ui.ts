@@ -4,6 +4,7 @@ import { NOTE_AUTHORS, NOTE_KINDS, WIRE_NOTE_AUTHORS } from '../enums.js';
 import { maxEnvelopeLength, sealedField } from '../limits.js';
 import {
   directoryId,
+  epicId,
   isoTime,
   laneName,
   machineName,
@@ -68,6 +69,7 @@ export const uiTaskListItem = uiTask
       .nullable(),
     context: uiRunContext.nullable(),
     proposalSeenAt: isoTime.nullable().optional(),
+    epicId: epicId.nullable().optional(),
   })
   .strict();
 
@@ -98,6 +100,7 @@ export const uiTaskDetail = z
     thread: z.array(uiThreadNote),
     followUps: z.array(uiTask),
     parent: uiTask.nullable(),
+    epicId: epicId.nullable().optional(),
   })
   .strict();
 
@@ -147,6 +150,7 @@ export const uiTaskCreate = z
     autoDone: z.boolean().optional(),
     parentId: taskId.optional(),
     projectId: projectId.optional(),
+    epicId: epicId.optional(),
     when: createWhen.optional(),
     place: place.optional(),
     agent: sealedField('agent').optional(),
@@ -207,6 +211,8 @@ export const uiTaskMove = z
 export const uiTaskSetProject = z
   .object({ id: taskId, projectId, directoryId: directoryId.nullable() })
   .strict();
+
+export const uiTaskSetEpic = z.object({ id: taskId, epicId: epicId.nullable() }).strict();
 
 export const MAX_SEEN_IDS = 200;
 export const uiTaskMarkProposalsSeen = z

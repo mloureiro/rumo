@@ -23,7 +23,7 @@ import {
 
 const CREATE_STATUS = { now: 'todo', backlog: 'backlog', hold: 'needs-me' } as const;
 
-const isTrue = (value: unknown): boolean => value === true || value === 'true';
+export const isTrue = (value: unknown): boolean => value === true || value === 'true';
 
 const dateOf = (value: string | null | undefined): Date | null | undefined =>
   value == null ? (value as null | undefined) : new Date(value);
@@ -109,7 +109,10 @@ export const createTaskHandlers =
                   projectId: input.project,
                   withoutInput: isTrue(input.withoutInput),
                 }),
-                { withProposalSeen: isTrue(input.withProposalSeen) },
+                {
+                  withProposalSeen: isTrue(input.withProposalSeen),
+                  withEpic: isTrue(input.withEpic),
+                },
               ),
             ),
             isTrue(input.withoutInput),
@@ -117,7 +120,7 @@ export const createTaskHandlers =
         })),
 
       'client.tasks.create': ({ input, principal }) => {
-        const { when = 'now', place, lane, projectId, ...fields } = input;
+        const { when = 'now', place, lane, projectId, epicId, ...fields } = input;
         if (isRepeating(when)) {
           if (!scheduling)
             throw new ApiError('not-enabled', 'scheduling is switched off on this server');
@@ -132,6 +135,7 @@ export const createTaskHandlers =
             ...fields,
             ...(lane === undefined ? {} : { lane }),
             ...(projectId === undefined ? {} : { projectId }),
+            ...(epicId === undefined ? {} : { epicId }),
             ...(place === undefined
               ? {}
               : { machine: place.machine, directoryId: place.directoryId }),

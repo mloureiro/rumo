@@ -1,8 +1,10 @@
 import { EFFORTS, MODEL_ALIASES } from '@rumo/contract';
-import { NativeSelect, TagsInput } from '@mantine/core';
+import { Input, NativeSelect, TagsInput } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
+import { DetailPill, type PillOption } from '../components/index.js';
 import { CaretDown, CaretRight, Cpu, SlidersHorizontal, Tag } from '../components/icons.js';
+import { EpicGlyph, type EpicEntry } from '../epics/index.js';
 import type { NewTaskOptions } from './new-task-data.js';
 import {
   moreOptionsOpen,
@@ -17,14 +19,23 @@ import { AgentPicker, LanePicker } from './pickers.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
+export interface EpicChoice {
+  readonly label: string | null;
+  readonly value: string;
+  readonly choices: readonly PillOption[];
+  readonly entries: readonly EpicEntry[];
+  readonly onPick: (epicId: string) => void;
+}
+
 export function MoreOptions(props: {
   readonly form: NewTaskForm;
   readonly problems: FormProblems;
   readonly options: NewTaskOptions;
   readonly pinnedMachine: string | null;
+  readonly epic: EpicChoice | null;
   readonly onChange: (change: Partial<NewTaskForm>) => void;
 }): ReactNode {
-  const { form, problems, options, pinnedMachine, onChange } = props;
+  const { form, problems, options, pinnedMachine, epic, onChange } = props;
   const [chosen, setChosen] = useState(() => moreOptionsOpen(form, problems));
   const panelId = useId();
   const forced = problems.lane !== undefined || problems.agent !== undefined;
@@ -53,7 +64,9 @@ export function MoreOptions(props: {
               {label}
             </span>
           ))}
-          <span className="rumo-more-text">{moreOptionsSummary(form)}</span>
+          <span className="rumo-more-text">
+            {moreOptionsSummary(form, epic === null ? null : epic.label)}
+          </span>
         </div>
       )}
       {open ? (
@@ -108,6 +121,21 @@ export function MoreOptions(props: {
               <Tag size={ICON} weight="bold" aria-hidden="true" />
               Organise
             </legend>
+            {epic === null ? null : (
+              <Input.Wrapper className="rumo-more-epic" label="Epic">
+                <div>
+                  <DetailPill
+                    label="Epic"
+                    value={epic.value}
+                    options={epic.choices}
+                    icon={(value) => (
+                      <EpicGlyph epic={epic.entries.find((entry) => entry.id === value)} />
+                    )}
+                    onPick={epic.onPick}
+                  />
+                </div>
+              </Input.Wrapper>
+            )}
             <TagsInput
               label="Labels"
               placeholder={labels.length === 0 ? 'Add a label, Enter to keep it' : undefined}

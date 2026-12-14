@@ -25,6 +25,8 @@ export const FIELDS = [
   'tr.output',
   'project.name',
   'project.icon',
+  'epic.name',
+  'epic.icon',
   'directory.path',
   'directory.repo',
   'settings',
@@ -155,6 +157,14 @@ export const bindings = {
   projectIcon: (projectId: string): Binding => ({
     field: 'project.icon',
     context: `project:${segment('project id', projectId)}`,
+  }),
+  epicName: (epicId: string): Binding => ({
+    field: 'epic.name',
+    context: `epic:${segment('epic id', epicId)}`,
+  }),
+  epicIcon: (epicId: string): Binding => ({
+    field: 'epic.icon',
+    context: `epic:${segment('epic id', epicId)}`,
   }),
   directoryPath: (directoryId: string): Binding => ({
     field: 'directory.path',

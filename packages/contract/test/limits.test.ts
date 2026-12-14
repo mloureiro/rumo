@@ -34,6 +34,11 @@ describe('limits', () => {
     expect(Object.keys(SEALED_LIMITS).sort()).toEqual([...SEALED_FIELDS].sort());
   });
 
+  it('[contract-006] an epic name may be as long as a task title and an epic icon as long as a project icon', () => {
+    expect(SEALED_LIMITS['epic.name']).toBe(SEALED_LIMITS.title);
+    expect(SEALED_LIMITS['epic.icon']).toBe(SEALED_LIMITS['project.icon']);
+  });
+
   it('[contract-006] blind index, wrapped key and key id strings are fixed-shape', () => {
     expect(blindIndexString.safeParse(`abh1.${'A'.repeat(43)}`).success).toBe(true);
     expect(blindIndexString.safeParse(`abh1.${'A'.repeat(42)}`).success).toBe(false);

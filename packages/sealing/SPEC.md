@@ -82,7 +82,8 @@ an unreadable value is never replaced by a looser reading. The fields:
 `title`, `input`, `workdir`, `agent`, `icon`, `labels`, `pr`, `watches`, `machine.dirs`, `machine.catalog`,
 `machine.usage`, `machine.feeds`, `agents.shared`, `links`, `titles`, `note.body`, `note.preview`,
 `note.suggestion`, `note.questions`, `note.answers`, `tr.data`, `tr.output` (the 22 of the reference board), and
-five new ones: `project.name`, `project.icon`, `directory.path`, `directory.repo`, `settings`.
+seven new ones: `project.name`, `project.icon`, `epic.name`, `epic.icon`, `directory.path`, `directory.repo`,
+`settings`.
 
 Context formats, one builder each. In the vectors (`bindings.json`) the arguments of a builder are named as below.
 A row is `{ kind: 'task', id, createdBy, scheduleId, agent, forkOf }` or `{ kind: 'schedule', id, agent }`; `agent`,
@@ -110,6 +111,8 @@ schedule's creator is `user`.
 | `transcript`        | field (`tr.data`, `tr.output`), taskId, runId, seq                                   | that field       | `<taskId>:<runId>:<seq>` (seq in decimal)                                                                                                      |
 | `projectName`       | projectId                                                                            | `project.name`   | `project:<projectId>`                                                                                                                          |
 | `projectIcon`       | projectId                                                                            | `project.icon`   | `project:<projectId>`                                                                                                                          |
+| `epicName`          | epicId                                                                               | `epic.name`      | `epic:<epicId>`                                                                                                                                |
+| `epicIcon`          | epicId                                                                               | `epic.icon`      | `epic:<epicId>`                                                                                                                                |
 | `directoryPath`     | directoryId                                                                          | `directory.path` | `directory:<directoryId>`                                                                                                                      |
 | `directoryRepo`     | directoryId                                                                          | `directory.repo` | `directory:<directoryId>`                                                                                                                      |
 | `settings`          | version                                                                              | `settings`       | `settings:v<version>`                                                                                                                          |
@@ -118,7 +121,7 @@ schedule's creator is `user`.
   before the agent: a server that drops or swaps the agent or the fork parent leaves a prompt that opens under no
   binding, so the task never runs.
 - The optional directory segment binds a task's prompt to its directory. Without a directory id the context is
-  byte-identical to the one the reference board produces. The vectors mark the directory forms and the five new
+  byte-identical to the one the reference board produces. The vectors mark the directory forms and the seven new
   builders with `"new": true`: their contexts come from this specification, not from the reference board.
 - Migrated values keep today's bindings: a migrated legacy directory keeps `workdir`, a migrated machine directory
   document keeps `machine.dirs`.

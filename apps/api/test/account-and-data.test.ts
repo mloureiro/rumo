@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,6 +27,7 @@ import { bootOn, CLIENT_HEADERS } from './fixtures/board.js';
 import {
   countsOf,
   envelope,
+  EPIC_ID,
   exportFile,
   PROJECT_DEFAULT,
   syntheticRecords,
@@ -36,6 +38,7 @@ import { tokenHashOf } from './fixtures/tokens.js';
 
 const IMPORT_ORDER: readonly AccountTable[] = [
   'project',
+  'epic',
   'machine',
   'directory',
   'task',
@@ -150,6 +153,14 @@ describe.each(TARGETS)('board import on $name', (target) => {
           openQuestionNoteId: 'n-question',
           directoryId: null,
           legacyDirectory: envelope('legacy-child'),
+          epicId: EPIC_ID,
+        });
+        const [epic] = await tx.select().from(schema.epic);
+        expect(epic).toMatchObject({
+          id: EPIC_ID,
+          projectId: PROJECT_DEFAULT,
+          name: envelope('epic-name'),
+          closedAt: new Date('2026-03-02T11:30:00.000Z'),
         });
         const schedules = await tx.select().from(schema.schedule);
         expect(schedules.find((row) => row.id === 's-after')?.afterScheduleId).toBe('s-base');
@@ -428,6 +439,19 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         );
       expect(await seenOn(source.database)).toBe('2026-03-01T10:00:00.000Z');
       expect(await seenOn(destination.database)).toBe('2026-03-01T10:00:00.000Z');
+      const epicOf = async (database: Database) =>
+        database.withOwner(
+          owner,
+          async (tx) =>
+            (
+              await tx
+                .select({ epicId: schema.task.epicId })
+                .from(schema.task)
+                .where(eq(schema.task.id, 't-child'))
+            )[0]?.epicId,
+        );
+      expect(await epicOf(source.database)).toBe(EPIC_ID);
+      expect(await epicOf(destination.database)).toBe(EPIC_ID);
       const projects = await destination.database.withOwner(owner, (tx) =>
         tx.select().from(schema.project),
       );
@@ -477,6 +501,18 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         ],
       });
       expect(answer.body).toEqual({ inserted: 1, existing: 0, invalid: 1, orphaned: 1 });
+
+      const tasks = (await exportAll(sourceApp, 'task')) as Record<string, unknown>[];
+      const inEpic = tasks.find((row) => row.id === 't-child');
+      const epicRows = await call(destinationApp, '/api/client/account/import', {
+        keyId: '0123456789abcdef',
+        table: 'task',
+        rows: [
+          { ...inEpic, id: 't-epic-missing', epicId: randomUUID() },
+          { ...inEpic, id: 't-epic-elsewhere', projectId: randomUUID() },
+        ],
+      });
+      expect(epicRows.body).toEqual({ inserted: 0, existing: 0, invalid: 0, orphaned: 2 });
     });
 
     it('[api-099] a session device cannot be imported', async () => {

@@ -17,6 +17,7 @@ import {
   rerunClientTaskRoute,
   sendClientTaskRoute,
   setClosedClientTaskRoute,
+  setEpicClientTaskRoute,
   setNotBeforeClientTaskRoute,
   setPriorityClientTaskRoute,
   setProjectClientTaskRoute,
@@ -95,7 +96,8 @@ const COMMANDS: readonly string[] = [
 const taskOnly = (task: UiTaskListItem) =>
   Object.fromEntries(
     Object.entries(task).filter(
-      ([key]) => key !== 'lastNote' && key !== 'context' && key !== 'proposalSeenAt',
+      ([key]) =>
+        key !== 'lastNote' && key !== 'context' && key !== 'proposalSeenAt' && key !== 'epicId',
     ),
   );
 
@@ -113,6 +115,7 @@ export class TaskWorld extends BoardWorld {
   readonly requests: string[] = [];
   readonly priorities: Record<string, unknown>[] = [];
   readonly projectChanges: Record<string, unknown>[] = [];
+  readonly epicChanges: Record<string, unknown>[] = [];
   readonly prRemovals: Record<string, unknown>[] = [];
   readonly watchStopped: Record<string, unknown>[] = [];
   readonly commands: Command[] = [];
@@ -247,6 +250,7 @@ export class TaskWorld extends BoardWorld {
         thread: this.threads.get(task.id) ?? [],
         followUps: [],
         parent: this.parentTask(task.id),
+        ...(query.get('withEpic') === 'true' ? { epicId: task.epicId ?? null } : {}),
       });
     }
     if (method === 'GET' && path === getClientLinksRoute.path) {
@@ -379,6 +383,11 @@ export class TaskWorld extends BoardWorld {
       if (path === setProjectClientTaskRoute.path && task !== undefined) {
         this.projectChanges.push(body ?? {});
         task.projectId = String(body?.projectId);
+        return json(200, taskOnly(task));
+      }
+      if (path === setEpicClientTaskRoute.path && task !== undefined) {
+        this.epicChanges.push(body ?? {});
+        task.epicId = (body?.epicId as string | null) ?? null;
         return json(200, taskOnly(task));
       }
       if (path === removePrClientTaskRoute.path && task !== undefined) {

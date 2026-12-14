@@ -376,8 +376,22 @@ export const MORE_OPTIONS_DEFAULTS = 'Model, effort, agent, lane and auto-done a
 
 type MoreOptionsFields = Pick<NewTaskForm, 'model' | 'effort' | 'agent' | 'lane' | 'autoDone'>;
 
-export function moreOptionsSummary(form: MoreOptionsFields): string {
+export function chosenEpic(
+  epics: readonly { readonly id: string; readonly projectId: string }[],
+  projectId: string,
+  picked: string | null,
+  filtered: string | null,
+): string {
+  const current = picked ?? filtered;
+  return current !== null &&
+    epics.some((epic) => epic.id === current && epic.projectId === projectId)
+    ? current
+    : '';
+}
+
+export function moreOptionsSummary(form: MoreOptionsFields, epic: string | null = null): string {
   const parts = [
+    epic === null ? null : `Epic ${epic}`,
     form.model === ''
       ? null
       : (MODEL_ALIASES.find((model) => model.value === form.model)?.label ?? form.model),

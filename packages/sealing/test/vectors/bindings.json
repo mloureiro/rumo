@@ -1116,6 +1116,24 @@
       "new": true
     },
     {
+      "builder": "epicName",
+      "args": {
+        "epicId": "epc_0001"
+      },
+      "field": "epic.name",
+      "context": "epic:epc_0001",
+      "new": true
+    },
+    {
+      "builder": "epicIcon",
+      "args": {
+        "epicId": "epc_0001"
+      },
+      "field": "epic.icon",
+      "context": "epic:epc_0001",
+      "new": true
+    },
+    {
       "builder": "directoryPath",
       "args": {
         "directoryId": "dir_0001"

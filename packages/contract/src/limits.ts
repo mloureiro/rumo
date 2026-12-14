@@ -25,6 +25,8 @@ export const SEALED_FIELDS = [
   'tr.output',
   'project.name',
   'project.icon',
+  'epic.name',
+  'epic.icon',
   'directory.path',
   'directory.repo',
   'settings',
@@ -32,8 +34,10 @@ export const SEALED_FIELDS = [
 
 export type SealedField = (typeof SEALED_FIELDS)[number];
 
+const TITLE_LIMIT = 4 * 300;
+
 export const SEALED_LIMITS: Record<SealedField, number> = {
-  title: 4 * 300,
+  title: TITLE_LIMIT,
   input: 4 * 200_000,
   workdir: 4096,
   agent: 256,
@@ -57,6 +61,8 @@ export const SEALED_LIMITS: Record<SealedField, number> = {
   'tr.output': 4 * 256 * 1024 + 4096,
   'project.name': 4 * 100,
   'project.icon': 128,
+  'epic.name': TITLE_LIMIT,
+  'epic.icon': 128,
   'directory.path': 4096,
   'directory.repo': 1024,
   settings: 256 * 1024,

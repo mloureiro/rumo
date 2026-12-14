@@ -79,6 +79,7 @@ function build(builder: string, args: Args): Binding {
   if (['sharedAgents', 'links', 'titles', 'settings'].includes(builder)) return fn(args['version']);
   if (builder === 'pr' || builder === 'watches') return fn(args['taskId']);
   if (builder === 'projectName' || builder === 'projectIcon') return fn(args['projectId']);
+  if (builder === 'epicName' || builder === 'epicIcon') return fn(args['epicId']);
   if (builder === 'directoryPath' || builder === 'directoryRepo') return fn(args['directoryId']);
   return fn(args);
 }

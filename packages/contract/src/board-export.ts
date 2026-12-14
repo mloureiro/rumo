@@ -22,6 +22,7 @@ import {
 } from './limits.js';
 import {
   directoryId,
+  epicId,
   isoTime,
   modelName,
   noteId,
@@ -53,6 +54,7 @@ export const EXPORT_TABLES = [
   'passkey',
   'machine',
   'project',
+  'epic',
   'directory',
   'legacy_dirs',
   'task',
@@ -159,6 +161,18 @@ const projectRow = z
   })
   .strict();
 
+const epicRow = z
+  .object({
+    id: epicId,
+    projectId,
+    name: sealedField('epic.name'),
+    icon: nullable(sealedField('epic.icon')),
+    closedAt: nullable(exportTime),
+    createdAt: exportTime,
+    updatedAt: exportTime,
+  })
+  .strict();
+
 const directoryRow = z
   .object({
     id: directoryId,
@@ -220,6 +234,7 @@ const taskRow = z
     occurrenceFinishedAt: nullable(exportTime),
     proposed: z.boolean(),
     proposalSeenAt: nullable(exportTime).optional(),
+    epicId: nullable(epicId).optional(),
     createdAt: exportTime,
     updatedAt: exportTime,
   })
@@ -395,6 +410,7 @@ export const boardExportRecord = z.discriminatedUnion('table', [
   record('passkey', passkeyRow),
   record('machine', machineRow),
   record('project', projectRow),
+  record('epic', epicRow),
   record('directory', directoryRow),
   record('legacy_dirs', legacyDirsRow),
   record('task', taskRow),

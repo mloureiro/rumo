@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 
-import { directory, project, task } from '../../db/schema/index.js';
+import { directory, epic, project, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { edgePosition } from './positions.js';
@@ -40,6 +40,22 @@ const resolveMachine = async (
   return row.machineId;
 };
 
+const resolveEpic = async (
+  tx: ScopedDatabase,
+  projectId: string,
+  draft: NewTask,
+  parent: TaskRow | undefined,
+): Promise<string | null> => {
+  if (draft.epicId === undefined)
+    return parent !== undefined && parent.projectId === projectId ? parent.epicId : null;
+  const [row] = await tx
+    .select({ id: epic.id })
+    .from(epic)
+    .where(and(eq(epic.id, draft.epicId), eq(epic.projectId, projectId)));
+  if (!row) throw new ApiError('conflict', 'no such epic in the project');
+  return row.id;
+};
+
 export const createTask = async (
   tx: ScopedDatabase,
   draft: NewTask,
@@ -51,6 +67,7 @@ export const createTask = async (
   if (draft.notBefore !== undefined && status !== 'todo')
     throw new ApiError('bad-request', 'only a task in todo can have a start time');
   const projectId = await resolveProject(tx, draft.projectId, extras.scheduleId !== undefined);
+  const epicId = await resolveEpic(tx, projectId, draft, parent);
   const placed = await resolveMachine(tx, projectId, draft);
   const machine = proposed ? null : placed;
   const [row] = await tx
@@ -68,6 +85,7 @@ export const createTask = async (
       position: await edgePosition(tx, projectId, status, extras.place ?? 'bottom'),
       machine,
       projectId,
+      epicId,
       directoryId: draft.directoryId ?? null,
       legacyDirectory: draft.legacyDirectory ?? null,
       legacyHomeWorkdir: draft.legacyDirectory ?? null,

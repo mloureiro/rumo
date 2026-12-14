@@ -235,6 +235,7 @@ const cases: Case[] = [
     request: { id: task, projectId: uuid, directoryId: null },
     response: uiTask,
   },
+  { name: 'client.tasks.set-epic', request: { id: task, epicId: uuid }, response: uiTask },
   { name: 'client.schedules.list', request: {}, response: { schedules: [wireSchedule] } },
   {
     name: 'client.schedules.set-paused',
@@ -399,6 +400,35 @@ describe('client routes: tasks, schedules, transcript, me, revision, events', ()
       expect(parse(list.response, { tasks: [{ ...item, proposalSeenAt }] }).success).toBe(true);
     }
     expect(parse(list.response, { tasks: [item] }).success).toBe(true);
+  });
+
+  it('[contract-017] epicId is optional on the list item, the detail and the create request, and tasks/set-epic sits behind the epics feature', () => {
+    const item = { ...uiTask, lastNote: null, context: null };
+    const detail = route('client.tasks.get');
+    expect(parse(route('client.tasks.list').request, { withEpic: 'true' }).success).toBe(true);
+    expect(parse(route('client.tasks.list').request, { withEpic: 'maybe' }).success).toBe(false);
+    expect(parse(detail.request, { id: task, withEpic: 'true' }).success).toBe(true);
+    for (const epicId of [uuid, null]) {
+      expect(
+        parse(route('client.tasks.list').response, { tasks: [{ ...item, epicId }] }).success,
+      ).toBe(true);
+    }
+    expect(parse(route('client.tasks.list').response, { tasks: [item] }).success).toBe(true);
+    expect(
+      parse(route('client.tasks.create').request, {
+        id: task,
+        title: sealed,
+        input: sealed,
+        epicId: uuid,
+      }).success,
+    ).toBe(true);
+
+    const setEpic = route('client.tasks.set-epic');
+    expect(setEpic.feature).toBe('epics');
+    expect(parse(setEpic.request, { id: task, epicId: uuid }).success).toBe(true);
+    expect(parse(setEpic.request, { id: task, epicId: null }).success).toBe(true);
+    expect(parse(setEpic.request, { id: task }).success).toBe(false);
+    expect(setEpic.errors).toEqual(expect.arrayContaining(['not-found', 'conflict']));
   });
 
   it('[contract-003] tasks/mark-proposals-seen takes one to MAX_SEEN_IDS task ids and carries the proposal-seen feature', () => {

@@ -17,16 +17,18 @@ import { RunsOn, type RunsOnValue } from '../components/runs-on/index.js';
 import { useRunsOnData } from '../components/runs-on/runs-on-data.js';
 import { directoryOf } from '../components/runs-on/runs-on-model.js';
 import { useDraft, useLastDirectoryStore } from '../drafts/index.js';
+import { epicOptions, useEpicFilter, useEpics } from '../epics/index.js';
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { newTaskId } from '../routes/task/compose.js';
 import { failureText } from './failure.js';
 import { FormFailure } from './FormFailure.js';
 import { IconPicker } from './IconPicker.js';
-import { MoreOptions } from './MoreOptions.js';
+import { MoreOptions, type EpicChoice } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
 import {
   buildCreate,
+  chosenEpic,
   formProblems,
   isBlankForm,
   restoreForm,
@@ -87,6 +89,27 @@ function Fields(props: {
   const remembered = useMemo(() => lastDirectory?.read() ?? null, [lastDirectory]);
   const { projectId: filtered } = useProjectFilter();
   const projectId = chosenProject(options.projects, form.projectId, filtered);
+  const epics = useEpics();
+  const { epicId: filteredEpic } = useEpicFilter();
+  const [epicPick, setEpicPick] = useState<string | null>(null);
+  const epicList = epics?.epics ?? [];
+  const epicId =
+    epics === null || form.when === 'repeating'
+      ? ''
+      : chosenEpic(epicList, projectId, epicPick, filteredEpic);
+  const epicChoices = epicOptions(epicList, projectId, epicId === '' ? null : epicId, {
+    alsoOffer: filteredEpic,
+  });
+  const epicChoice: EpicChoice | null =
+    epics === null || form.when === 'repeating' || epicChoices.length < 2
+      ? null
+      : {
+          label: epicList.find((epic) => epic.id === epicId)?.label ?? null,
+          value: epicId,
+          choices: epicChoices,
+          entries: epicList,
+          onPick: setEpicPick,
+        };
   const projectLabel =
     options.projects.find((project) => project.id === projectId)?.label ?? 'This project';
   const runsOn = useRunsOnData(projectId);
@@ -137,7 +160,7 @@ function Fields(props: {
         },
         newTaskId(),
       );
-      await options.create(request);
+      await options.create(epicId === '' ? request : { ...request, epicId });
       if (place !== null) lastDirectory?.write(place);
       setRaw('');
       onCreated();
@@ -227,7 +250,10 @@ function Fields(props: {
                 <ProjectPill
                   projects={options.projects}
                   value={projectId}
-                  onChange={(next) => change({ projectId: next, directoryId: null, machine: '' })}
+                  onChange={(next) => {
+                    setEpicPick('');
+                    change({ projectId: next, directoryId: null, machine: '' });
+                  }}
                 />
               </div>
             </>
@@ -251,6 +277,7 @@ function Fields(props: {
           problems={problems}
           options={options}
           pinnedMachine={place?.machine ?? null}
+          epic={epicChoice}
           onChange={change}
         />
       </div>

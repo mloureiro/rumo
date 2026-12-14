@@ -23,6 +23,7 @@ import {
   Toasts,
   panelFor,
 } from '../components/index.js';
+import { EpicFilterGuard, EpicFilterProvider } from '../epics/index.js';
 import { ProjectFilterGuard, ProjectFilterProvider } from '../projects/index.js';
 import { useServers } from '../servers/index.js';
 import { useEnvironment } from '../session/index.js';
@@ -60,33 +61,36 @@ export function Shell(): ReactNode {
   const bottomBar = useBottomBar();
   return (
     <ProjectFilterProvider>
-      <NewTaskProvider key={epoch} enabled={canCompose}>
-        <NavCountsProvider>
-          <LeaveGuardProvider>
-            <DrilledHeaderProvider>
-              <PageStart />
-              <ProjectFilterGuard />
-              <AppHeader />
-              <ConnectionBanners />
-              <Box
-                component="main"
-                style={{
-                  minWidth: 0,
-                  padding: 'var(--mantine-spacing-md)',
-                  paddingBottom: bottomBar
-                    ? `calc(${BOTTOM_BAR_HEIGHT} + var(--mantine-spacing-md) + env(safe-area-inset-bottom))`
-                    : 'var(--mantine-spacing-md)',
-                }}
-              >
-                <Content />
-              </Box>
-              <PhoneNav />
-              <NeedsMeNotifier />
-              <Toasts />
-            </DrilledHeaderProvider>
-          </LeaveGuardProvider>
-        </NavCountsProvider>
-      </NewTaskProvider>
+      <EpicFilterProvider>
+        <NewTaskProvider key={epoch} enabled={canCompose}>
+          <NavCountsProvider>
+            <LeaveGuardProvider>
+              <DrilledHeaderProvider>
+                <PageStart />
+                <ProjectFilterGuard />
+                <EpicFilterGuard />
+                <AppHeader />
+                <ConnectionBanners />
+                <Box
+                  component="main"
+                  style={{
+                    minWidth: 0,
+                    padding: 'var(--mantine-spacing-md)',
+                    paddingBottom: bottomBar
+                      ? `calc(${BOTTOM_BAR_HEIGHT} + var(--mantine-spacing-md) + env(safe-area-inset-bottom))`
+                      : 'var(--mantine-spacing-md)',
+                  }}
+                >
+                  <Content />
+                </Box>
+                <PhoneNav />
+                <NeedsMeNotifier />
+                <Toasts />
+              </DrilledHeaderProvider>
+            </LeaveGuardProvider>
+          </NavCountsProvider>
+        </NewTaskProvider>
+      </EpicFilterProvider>
     </ProjectFilterProvider>
   );
 }

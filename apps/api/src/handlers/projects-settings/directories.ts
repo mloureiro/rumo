@@ -80,7 +80,7 @@ export const directoryHandlers = (context: ServerContext): HandlerTable => {
           .where(eq(directory.id, moving.id));
         await tx
           .update(task)
-          .set({ projectId: input.projectId })
+          .set({ projectId: input.projectId, epicId: null })
           .where(eq(task.directoryId, moving.id));
         await tx
           .update(schedule)

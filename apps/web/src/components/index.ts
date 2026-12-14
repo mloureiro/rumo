@@ -37,7 +37,7 @@ export { StatusBadge } from './StatusBadge.js';
 export { ConfirmDialog } from './ConfirmDialog.js';
 export { DetailPill } from './DetailPill.js';
 export { optionLabel } from './pill-option.js';
-export type { PillOption } from './pill-option.js';
+export type { PillAction, PillOption } from './pill-option.js';
 export { NOT_SAVED, SAVED_MS, SaveMark, useSaveMarks } from './save-marks.js';
 export type { SaveMarks } from './save-marks.js';
 export { DrilledHeaderProvider, useDrilledHeader, useSetDrilledHeader } from './drilled-header.js';

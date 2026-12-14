@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+The `epics` feature marks a server that stores epics: a named group of tasks inside one project, with a sealed name and icon, closed and reopened by hand. `epics/list`, `epics/create`, `epics/update`, `epics/close`, `epics/reopen` and `epics/delete` are client routes behind the feature. `epics/create` makes an epic out of an existing task and puts the task and every follow-up under it in the epic. `BoardExport` gains the `epic` table and an optional `epicId` on task rows, so an export from a 1.4 server still imports. `tasks/set-epic` puts a task in an epic of its own project or takes it out, and a closed epic is a valid target. `tasks/list` items and `tasks/get` carry `epicId`, an epic id or null, only when the request sets `withEpic`, and `tasks/create` takes an optional `epicId`; a client sets either only when the server advertises `epics`, because an older server refuses the unknown field. Without the flag every answer is the 1.4 shape. The contract level stays 1.
+
 ## 1.4.0
 
 The `proposal-seen` feature marks a server that stores when the user first saw an agent's proposal. `tasks/list` items carry `proposalSeenAt`, an ISO time or null, only when the request sets `withProposalSeen`. Without the flag the answer is the 1.3 shape, so a 1.3 client, whose strict list item schema has no such key, keeps parsing a 1.4 server's list. A client sets `withProposalSeen` only when the server advertises the feature, because a 1.3 server refuses the unknown field. `tasks/mark-proposals-seen` takes up to `MAX_SEEN_IDS` task ids and sets the seen time of the proposals among them that have none. `BoardExport` task rows accept an optional `proposalSeenAt`. The contract level stays 1.

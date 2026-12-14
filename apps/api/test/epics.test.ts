@@ -1,0 +1,213 @@
+import { randomUUID } from 'node:crypto';
+
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { maxEnvelopeLength } from '@rumo/contract';
+
+import * as schema from '../src/db/schema/index.js';
+import {
+  OWNER,
+  call,
+  envelope,
+  errorCode,
+  seedTask,
+  startBoard,
+  uniqueName,
+  type MachineBoard,
+} from './machine-support.js';
+
+let board: MachineBoard;
+
+beforeAll(async () => {
+  board = await startBoard();
+});
+
+afterAll(async () => {
+  await board.close();
+});
+
+const seedRoot = async (): Promise<string> => {
+  const id = uniqueName('seed');
+  await seedTask(board, { id });
+  return id;
+};
+
+const epicOf = async (taskId: string): Promise<string | null | undefined> =>
+  board.database.withOwner(OWNER, async (tx) => {
+    const [row] = await tx
+      .select({ epicId: schema.task.epicId })
+      .from(schema.task)
+      .where(eq(schema.task.id, taskId));
+    return row?.epicId;
+  });
+
+const makeEpic = async (taskId: string, extra: { id?: string; name?: string } = {}) => {
+  const id = extra.id ?? randomUUID();
+  const reply = await call(board, 'client.epics.create', {
+    id,
+    taskId,
+    name: extra.name ?? envelope(),
+    icon: null,
+  });
+  return { id, reply };
+};
+
+const listed = async () => (await call(board, 'client.epics.list', {})).body.epics;
+
+describe('epics', () => {
+  it('[api-129] making a task an epic puts it and every follow-up under it in the epic, leaves another project out and moves one already in an epic', async () => {
+    const side = randomUUID();
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.insert(schema.project).values({ id: side, position: 1 }),
+    );
+    const earlier = await makeEpic(await seedRoot());
+    const root = uniqueName('root');
+    const child = uniqueName('child');
+    const grandchild = uniqueName('grandchild');
+    const elsewhere = uniqueName('elsewhere');
+    const bystander = uniqueName('bystander');
+    await seedTask(board, { id: root });
+    await seedTask(board, { id: child, parentId: root });
+    await seedTask(board, { id: grandchild, parentId: child });
+    await seedTask(board, { id: elsewhere, parentId: child, projectId: side });
+    await seedTask(board, { id: bystander });
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.update(schema.task).set({ epicId: earlier.id }).where(eq(schema.task.id, grandchild)),
+    );
+
+    const created = await makeEpic(root);
+
+    expect(created.reply.status).toBe(200);
+    expect(created.reply.body).toEqual({});
+    expect(await epicOf(root)).toBe(created.id);
+    expect(await epicOf(child)).toBe(created.id);
+    expect(await epicOf(grandchild)).toBe(created.id);
+    expect(await epicOf(elsewhere)).toBeNull();
+    expect(await epicOf(bystander)).toBeNull();
+    const stored = (await listed()).find((entry) => entry.id === created.id);
+    expect(stored).toMatchObject({ projectId: board.projectId, closedAt: null, icon: null });
+  });
+
+  it('[api-129] an epic id that is taken is a conflict and an unknown task is not-found', async () => {
+    const root = uniqueName('root');
+    await seedTask(board, { id: root });
+    const first = await makeEpic(root);
+    const taken = await makeEpic(root, { id: first.id });
+    expect(taken.reply.status).toBe(409);
+    expect(errorCode(taken.reply)).toBe('conflict');
+    const unknown = await makeEpic('no-such-task');
+    expect(unknown.reply.status).toBe(404);
+    expect(errorCode(unknown.reply)).toBe('not-found');
+  });
+
+  it('[api-129] list returns the open and the closed epics of the owner and none of another account', async () => {
+    const open = await makeEpic(await seedRoot());
+    const closed = await makeEpic(await seedRoot());
+    await call(board, 'client.epics.close', { id: closed.id });
+
+    const other = 'other-owner';
+    const theirs = randomUUID();
+    await board.database.withOwner(other, async (tx) => {
+      const project = randomUUID();
+      await tx.insert(schema.appUser).values({ username: other });
+      await tx.insert(schema.project).values({ id: project, isDefault: true, position: 0 });
+      await tx.insert(schema.epic).values({ id: theirs, projectId: project, name: envelope() });
+    });
+
+    const ids = (await listed()).map((entry) => entry.id);
+    expect(ids).toContain(open.id);
+    expect(ids).toContain(closed.id);
+    expect(ids).not.toContain(theirs);
+    expect((await call(board, 'client.epics.close', { id: theirs })).status).toBe(404);
+  });
+
+  it('[api-129] a task whose sealed title is as long as a title may be becomes an epic under that name', async () => {
+    const longest = envelope(maxEnvelopeLength('title') - 5);
+    const root = uniqueName('long');
+    await seedTask(board, { id: root, title: longest });
+    const { id, reply } = await makeEpic(root, { name: longest });
+    expect(reply.status).toBe(200);
+    expect((await listed()).find((entry) => entry.id === id)?.name).toBe(longest);
+    const tooLong = await makeEpic(await seedRoot(), {
+      name: envelope(maxEnvelopeLength('title')),
+    });
+    expect(tooLong.reply.status).toBe(400);
+  });
+
+  it('[api-129] rename changes the sealed name and icon, and close and reopen are idempotent and keep the tasks in the epic', async () => {
+    const root = uniqueName('root');
+    await seedTask(board, { id: root });
+    const { id } = await makeEpic(root);
+
+    const renamed = await call(board, 'client.epics.update', {
+      id,
+      name: envelope(41),
+      icon: envelope(42),
+    });
+    expect(renamed.status).toBe(200);
+    expect((await listed()).find((entry) => entry.id === id)).toMatchObject({
+      name: envelope(41),
+      icon: envelope(42),
+    });
+
+    await call(board, 'client.epics.close', { id });
+    const closedAt = (await listed()).find((entry) => entry.id === id)?.closedAt;
+    expect(closedAt).toEqual(expect.any(String));
+    await call(board, 'client.epics.close', { id });
+    expect((await listed()).find((entry) => entry.id === id)?.closedAt).toBe(closedAt);
+    expect(await epicOf(root)).toBe(id);
+
+    await call(board, 'client.epics.reopen', { id });
+    await call(board, 'client.epics.reopen', { id });
+    expect((await listed()).find((entry) => entry.id === id)?.closedAt).toBeNull();
+    expect(await epicOf(root)).toBe(id);
+  });
+
+  it('[api-129] delete keeps the tasks and clears their epic, and an unknown epic is not-found', async () => {
+    const root = uniqueName('root');
+    const child = uniqueName('child');
+    await seedTask(board, { id: root });
+    await seedTask(board, { id: child, parentId: root });
+    const { id } = await makeEpic(root);
+
+    const deleted = await call(board, 'client.epics.delete', { id });
+    expect(deleted.status).toBe(200);
+    expect((await listed()).map((entry) => entry.id)).not.toContain(id);
+    expect(await epicOf(root)).toBeNull();
+    expect(await epicOf(child)).toBeNull();
+    const again = await call(board, 'client.epics.delete', { id });
+    expect(errorCode(again)).toBe('not-found');
+  });
+
+  it('[api-129] the database refuses a task in an epic of another project', async () => {
+    const side = randomUUID();
+    const root = uniqueName('root');
+    await seedTask(board, { id: root });
+    const { id } = await makeEpic(root);
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.insert(schema.project).values({ id: side, position: 2 }),
+    );
+    await expect(
+      board.database.withOwner(OWNER, (tx) =>
+        tx.update(schema.task).set({ projectId: side }).where(eq(schema.task.id, root)),
+      ),
+    ).rejects.toThrow();
+    expect(await epicOf(root)).toBe(id);
+  });
+
+  it('[api-129] creating, closing and deleting an epic announces a change', async () => {
+    const heard: unknown[] = [];
+    await board.events.subscribe(OWNER, (message) => heard.push(message));
+    const root = uniqueName('root');
+    await seedTask(board, { id: root });
+    const { id } = await makeEpic(root);
+    const afterCreate = heard.length;
+    await call(board, 'client.epics.close', { id });
+    const afterClose = heard.length;
+    await call(board, 'client.epics.delete', { id });
+    expect(afterCreate).toBeGreaterThan(0);
+    expect(afterClose).toBeGreaterThan(afterCreate);
+    expect(heard.length).toBeGreaterThan(afterClose);
+  });
+});

@@ -4,6 +4,7 @@ export * from './common.js';
 export * from './device.js';
 export * from './directory.js';
 export * from './document.js';
+export * from './epic.js';
 export * from './ids.js';
 export * from './machine.js';
 export * from './note.js';

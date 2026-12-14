@@ -319,6 +319,7 @@ const seedParents = async (opened: OpenedTarget, projectId: string) => {
     machine: () => ({ id: next(), tokenHash: String(counter).padStart(64, '1') }),
     legacy_dirs: () => ({ machineId: `legacy-${(legacyCounter += 1)}`, document: envelope() }),
     project: () => ({ id: randomUUID(), position: 1 }),
+    epic: () => ({ id: randomUUID(), projectId, name: envelope() }),
     directory: () => ({ id: randomUUID(), machineId, projectId, path: envelope() }),
     note: () => ({ id: next(), taskId, author: 'agent', kind: 'comment', body: envelope() }),
     transcript_event: () => ({
@@ -338,6 +339,7 @@ const seedParents = async (opened: OpenedTarget, projectId: string) => {
     machine: schema.machine,
     legacy_dirs: schema.legacyDirs,
     project: schema.project,
+    epic: schema.epic,
     directory: schema.directory,
     note: schema.note,
     transcript_event: schema.transcriptEvent,

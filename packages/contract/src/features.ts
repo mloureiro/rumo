@@ -24,6 +24,7 @@ export const FEATURE_LABELS = {
   'lean-task-list': 'task lists without prompts',
   'machine-presence': 'machine presence',
   'proposal-seen': 'proposal seen state',
+  epics: 'epics',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

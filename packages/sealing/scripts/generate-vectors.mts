@@ -289,11 +289,14 @@ async function generate(root: string, outDir: string): Promise<void> {
   const added: [string, string, string, string][] = [
     ['projectName', 'project.name', 'project:', 'projectId'],
     ['projectIcon', 'project.icon', 'project:', 'projectId'],
+    ['epicName', 'epic.name', 'epic:', 'epicId'],
+    ['epicIcon', 'epic.icon', 'epic:', 'epicId'],
     ['directoryPath', 'directory.path', 'directory:', 'directoryId'],
     ['directoryRepo', 'directory.repo', 'directory:', 'directoryId'],
   ];
   for (const [builder, field, prefix, argName] of added) {
-    const id = argName === 'projectId' ? 'prj_0001' : 'dir_0001';
+    const id =
+      { projectId: 'prj_0001', epicId: 'epc_0001', directoryId: 'dir_0001' }[argName] ?? '';
     addBinding(builder, { [argName]: id }, { field, context: `${prefix}${id}` }, { new: true });
   }
   for (const version of [1, 4])

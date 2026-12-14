@@ -470,6 +470,34 @@ describe.each(TARGETS)('projects, directories, keys and settings on $name', (tar
         });
       });
 
+      it('[api-116] moving a directory with its tasks takes a task out of its epic', async () => {
+        const to = await makeProject(alice);
+        const id = await makeDirectory(OWNER, defaults.alice, 'epic-machine');
+        const epicId = randomUUID();
+        const taskId = `t-${randomUUID()}`;
+        await opened.database.withOwner(OWNER, async (tx) => {
+          await tx
+            .insert(schema.epic)
+            .values({ id: epicId, projectId: defaults.alice, name: envelope() });
+          await tx.insert(schema.task).values({
+            ...taskValues(defaults.alice, taskId),
+            directoryId: id,
+            epicId,
+          });
+        });
+        const moved = await call(alice, 'directories/move', {
+          id,
+          projectId: to,
+          withUsers: true,
+        });
+        expect(moved.status).toBe(200);
+        const after = await opened.database.withOwner(OWNER, (tx) => tx.select().from(schema.task));
+        expect(after.find((row) => row.id === taskId)).toMatchObject({
+          projectId: to,
+          epicId: null,
+        });
+      });
+
       it('[api-116] a running task refuses the move even with withUsers', async () => {
         const to = await makeProject(alice);
         const id = await makeDirectory(OWNER, defaults.alice, 'running-machine');

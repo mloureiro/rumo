@@ -155,6 +155,18 @@ describe('sealing core', () => {
     ).toThrow(SealingError);
   });
 
+  it('[sealing-008] an epic name and icon open only under their own epic and field', async () => {
+    const keys = await deriveKeys(generateDataKey(), 'someone');
+    const envelope = await seal(keys, bindings.epicName('epc_1'), 'Rumo UI redesign');
+    await expect(open(keys, bindings.epicName('epc_1'), envelope)).resolves.toBe(
+      'Rumo UI redesign',
+    );
+    await expect(open(keys, bindings.epicName('epc_2'), envelope)).rejects.toThrow(SealingError);
+    await expect(open(keys, bindings.epicIcon('epc_1'), envelope)).rejects.toThrow(SealingError);
+    await expect(open(keys, bindings.projectName('epc_1'), envelope)).rejects.toThrow(SealingError);
+    expect(() => bindings.epicName('a:b')).toThrow(SealingError);
+  });
+
   it('[sealing-006] derived keys are non-extractable and Keys holds no byte arrays', async () => {
     const keys = await deriveKeys(generateDataKey(), 'owner');
     for (const key of [keys.content, keys.transcript, keys.index]) {

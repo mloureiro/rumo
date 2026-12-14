@@ -462,6 +462,10 @@
   color: var(--rumo-text-muted);
 }
 
+.rumo-more-epic {
+  margin-bottom: var(--rumo-space-3);
+}
+
 .rumo-more-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

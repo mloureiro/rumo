@@ -6,7 +6,7 @@ import { Warning } from '../../components/icons.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
 import { useBoardActions, type BoardData } from './board-data.js';
-import { BoardEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
+import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
 import { cardUid, type BoardCard } from './card-model.js';
 import { useNow } from './clock.js';
@@ -176,6 +176,7 @@ export function Board(props: {
     (sum, source) => sum + (source.projectFilter?.hidden ?? 0),
     0,
   );
+  const epicFiltered = sources.some((source) => source.epicFilter);
   const workerless = sources.some((source) => source.workerless);
 
   const desktop = tier === 'desktop';
@@ -273,7 +274,9 @@ export function Board(props: {
         <CliBanner key={source.serverId} data={source} />
       ))}
       {emptyBoard ? (
-        filter !== null && hiddenByFilter > 0 ? (
+        epicFiltered ? (
+          <BoardEpicEmpty />
+        ) : filter !== null && hiddenByFilter > 0 ? (
           <BoardFilteredEmpty projectName={filter.name} hidden={hiddenByFilter} />
         ) : (
           <BoardEmpty workerless={workerless} />
