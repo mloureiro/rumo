@@ -4,9 +4,10 @@ import { useId, type ReactNode } from 'react';
 import './confirm-and-pills.css';
 import { CaretDown, Check, CircleNotch } from './icons.js';
 import { usePhone } from './layout-tier.js';
-import { optionLabel, type PillOption } from './pill-option.js';
+import { optionLabel, type PillAction, type PillOption } from './pill-option.js';
 
 const ICON = 'var(--rumo-icon-md)';
+const ACTION_VALUE = 'pill-action';
 
 export function DetailPill(props: {
   readonly label: string;
@@ -17,8 +18,19 @@ export function DetailPill(props: {
   readonly saving?: boolean;
   readonly icon?: (value: string) => ReactNode;
   readonly tone?: (value: string) => string | undefined;
+  readonly action?: PillAction;
 }): ReactNode {
-  const { label, value, options, onPick, disabled = false, saving = false, icon, tone } = props;
+  const {
+    label,
+    value,
+    options,
+    onPick,
+    disabled = false,
+    saving = false,
+    icon,
+    tone,
+    action,
+  } = props;
   const phone = usePhone();
   const listId = useId();
   const combobox = useCombobox({
@@ -33,7 +45,8 @@ export function DetailPill(props: {
       position="bottom-start"
       onOptionSubmit={(next) => {
         combobox.closeDropdown();
-        if (next !== value) onPick(next);
+        if (action !== undefined && next === ACTION_VALUE) action.onPick();
+        else if (next !== value) onPick(next);
       }}
     >
       <Combobox.Target withAriaAttributes={false}>
@@ -90,6 +103,20 @@ export function DetailPill(props: {
               ) : null}
             </Combobox.Option>
           ))}
+          {action === undefined ? null : (
+            <Combobox.Option
+              value={ACTION_VALUE}
+              className="rumo-detail-pill-option rumo-detail-pill-action"
+            >
+              {action.icon}
+              <span className="rumo-detail-pill-option-text">
+                {action.label}
+                {action.hint === undefined ? null : (
+                  <span className="rumo-detail-pill-hint">{action.hint}</span>
+                )}
+              </span>
+            </Combobox.Option>
+          )}
         </Combobox.Options>
       </Combobox.Dropdown>
     </Combobox>

@@ -141,6 +141,34 @@
   color: var(--rumo-accent-text);
 }
 
+.rumo-detail-pill-option > svg {
+  flex: none;
+}
+
+.rumo-detail-pill-emoji {
+  flex: none;
+  min-width: calc(var(--rumo-icon-md) + var(--rumo-space-1));
+  font-size: var(--rumo-icon-md);
+  line-height: 1;
+  text-align: center;
+}
+
+.rumo-detail-pill-action {
+  border-top: 1px solid var(--rumo-border-subtle);
+}
+
+.rumo-detail-pill-action .rumo-detail-pill-option-text {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--rumo-space-1);
+  white-space: normal;
+}
+
+.rumo-detail-pill-hint {
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+}
+
 .rumo-save-mark {
   display: inline-flex;
   align-items: center;

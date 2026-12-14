@@ -41,6 +41,7 @@ export interface TaskView {
   readonly task: UiTask;
   readonly title: string;
   readonly icon: string | null;
+  readonly epicId: string | null;
   readonly labels: readonly string[];
   readonly prompt: string | null;
   readonly promptShape: InputShape | null;
@@ -225,6 +226,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
     task,
     title: title ?? UNREADABLE_TITLE,
     icon: icon === null || icon === '' ? null : icon,
+    epicId: detail.epicId ?? null,
     labels: parseLabels(labels),
     prompt: prompt?.text ?? null,
     promptShape: prompt?.shape ?? null,

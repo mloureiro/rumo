@@ -37,9 +37,11 @@ import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
-import { POLL_MS, boardKey, featuresOf, useStreamState } from '../board/board-data.js';
+import { POLL_MS, boardKey, featuresOf, useStreamState, withEpic } from '../board/board-data.js';
 import { fetchProjectNames } from '../../projects/fetch-projects.js';
+import { useEpics, type EpicActions, type EpicEntry } from '../../epics/index.js';
 import {
+  UNREADABLE_TITLE,
   attempt,
   attemptTaskField,
   sealIcon,
@@ -70,6 +72,7 @@ export interface TaskData {
   readonly notFound: boolean;
   readonly failure: string | null;
   readonly projects: readonly ProjectOption[];
+  readonly epics: readonly EpicEntry[] | undefined;
   readonly directories: readonly DirectoryOption[];
   readonly skills: readonly Skill[];
   readonly lanesByMachine: ReadonlyMap<string, readonly Lane[]>;
@@ -88,6 +91,8 @@ export interface TaskActions {
     place?: { machine: string; directoryId: string } | null;
   }): Promise<boolean>;
   setProject(projectId: string): Promise<boolean>;
+  setEpic(epicId: string | null): Promise<boolean>;
+  makeEpic(): Promise<boolean>;
   setLabels(labels: readonly string[]): Promise<boolean>;
   setIcon(icon: string | null): Promise<boolean>;
   removePr(prId: string): Promise<unknown>;
@@ -150,9 +155,14 @@ export function useTaskData(id: string): TaskData | null {
     queryFn: async (): Promise<TaskView> => {
       const client = clientRef.current;
       if (client === null || keys === null) throw new Error('The server is not available.');
-      return decryptTask(keys, await callRoute(client, getClientTaskRoute, { id }));
+      return decryptTask(
+        keys,
+        await callRoute(client, getClientTaskRoute, { id, ...withEpic(features) }),
+      );
     },
   });
+
+  const epics = useEpics();
 
   const projects = useQuery({
     queryKey: [...boardKey(scope, keyId), 'projects'],
@@ -246,6 +256,7 @@ export function useTaskData(id: string): TaskData | null {
     notFound: missing,
     failure: detail.isError && !missing ? detail.error.message : null,
     projects: projectOptions,
+    epics: epics?.epics,
     directories: directories.data ?? [],
     skills,
     lanesByMachine,
@@ -299,6 +310,14 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
     if (view === undefined) throw new Error('The task is not loaded.');
     return view;
   };
+  const epics = useEpics();
+  const writeEpic = (call: (actions: EpicActions) => Promise<void>): Promise<boolean> =>
+    epics === null
+      ? Promise.resolve(false)
+      : call(epics.actions).then(
+          () => true,
+          () => false,
+        );
 
   return {
     panelFailure: !panel.isError
@@ -321,6 +340,13 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
       apply((client) =>
         callRoute(client, setProjectClientTaskRoute, { id, projectId, directoryId: null }),
       ),
+    setEpic: (epicId) => writeEpic((actions) => actions.setTaskEpic(id, epicId)),
+    makeEpic: () =>
+      writeEpic(async (actions) => {
+        const { title, icon } = taskOf();
+        if (title === UNREADABLE_TITLE) throw new Error('The title of this task cannot be read.');
+        await actions.create({ id: crypto.randomUUID(), taskId: id, name: title, icon });
+      }),
     setLabels: (labels) =>
       apply(async (client) =>
         callRoute(client, configureClientTaskRoute, {

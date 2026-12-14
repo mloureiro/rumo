@@ -1,6 +1,7 @@
 import { EFFORTS, MODEL_ALIASES, PRIORITIES, type Effort, type Priority } from '@rumo/contract';
 
 import type { OfflineMachine } from '../../components/machines/index.js';
+import type { EpicEntry } from '../../epics/fetch-epics.js';
 import { optionLabel, type PillOption } from '../../components/pill-option.js';
 import type { Lane } from './catalog-model.js';
 import type { TaskPr } from './task-model.js';
@@ -53,6 +54,26 @@ export function laneOptions(
     { value: DEFAULT_VALUE, label: ANY_LANE },
     ...listed.map((name) => ({ value: name, label: name })),
   ];
+}
+
+export const NO_EPIC_LABEL = 'No epic';
+
+export function epicOptions(
+  epics: readonly Pick<EpicEntry, 'id' | 'projectId' | 'label' | 'closed'>[],
+  projectId: string,
+  current: string | null,
+): readonly PillOption[] {
+  const inProject = epics.filter((epic) => epic.projectId === projectId);
+  const listed: PillOption[] = inProject
+    .filter((epic) => !epic.closed || epic.id === current)
+    .map((epic) => ({
+      value: epic.id,
+      label: epic.closed ? `${epic.label} · closed` : epic.label,
+    }));
+  if (current !== null && !inProject.some((epic) => epic.id === current)) {
+    listed.push({ value: current, label: 'Unknown epic' });
+  }
+  return [{ value: DEFAULT_VALUE, label: NO_EPIC_LABEL }, ...listed];
 }
 
 export function detailsSummary(

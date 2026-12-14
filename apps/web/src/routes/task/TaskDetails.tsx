@@ -11,6 +11,7 @@ import {
   GitPullRequest,
   Plus,
   SlidersHorizontal,
+  StackPlus,
   Tag,
   Warning,
   WifiSlash,
@@ -24,6 +25,8 @@ import {
   type PillOption,
   type SaveMarks,
 } from '../../components/index.js';
+import { EpicGlyph } from '../../epics/index.js';
+import { EPICS_FEATURE } from '../board/board-data.js';
 import { PullRequestList, WatchList } from './Attachments.js';
 import { ContextBar, useContextUsage } from './ContextBar.js';
 import {
@@ -31,6 +34,7 @@ import {
   contextSummary,
   detailsSummary,
   effortOptions,
+  epicOptions,
   isEffort,
   labelsSummary,
   laneOptions,
@@ -243,6 +247,7 @@ export function TaskDetails(props: {
   ) {
     projectOptions.unshift({ value: task.projectId, label: 'Unknown project' });
   }
+  const epicList = data.features.includes(EPICS_FEATURE) ? data.epics : undefined;
   const lanes = laneOptions(data.lanesByMachine, task.machine, task.requestedLane);
   const running = task.status === 'running';
   const runsOnValue: RunsOnValue =
@@ -285,6 +290,28 @@ export function TaskDetails(props: {
             saving={saving('project')}
             icon={() => <FolderSimple size={ICON} weight="bold" aria-hidden="true" />}
             onPick={(value) => void marks.apply('project', () => actions.setProject(value))}
+          />
+        </Row>
+      )}
+      {epicList === undefined ? null : (
+        <Row label="Epic" marks={marks} name="epic">
+          <DetailPill
+            label="Epic"
+            value={view.epicId ?? DEFAULT_VALUE}
+            options={epicOptions(epicList, task.projectId, view.epicId)}
+            saving={saving('epic')}
+            icon={(value) => <EpicGlyph epic={epicList.find((epic) => epic.id === value)} />}
+            action={{
+              label: 'Make this task an epic',
+              hint: 'Named after this task. Its follow-ups join it.',
+              icon: <StackPlus size={ICON} weight="bold" aria-hidden="true" />,
+              onPick: () => void marks.apply('epic', () => actions.makeEpic()),
+            }}
+            onPick={(value) =>
+              void marks.apply('epic', () =>
+                actions.setEpic(value === DEFAULT_VALUE ? null : value),
+              )
+            }
           />
         </Row>
       )}

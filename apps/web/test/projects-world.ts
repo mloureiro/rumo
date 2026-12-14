@@ -1,7 +1,9 @@
 import {
   archiveClientProjectRoute,
   closeClientEpicRoute,
+  createClientEpicRoute,
   createClientProjectRoute,
+  createClientTaskRoute,
   deleteClientEpicRoute,
   deleteClientProjectRoute,
   listClientEpicsRoute,
@@ -70,6 +72,22 @@ export class ProjectsWorld extends PagesWorld {
       return json(500, { error: { code: 'internal', message: 'The server failed.' } });
     }
     const keys = await OWNER_KEYS;
+    if (path === createClientEpicRoute.path) {
+      const id = String(request.id);
+      const task = this.tasks.find((candidate) => candidate.id === request.taskId);
+      if (task === undefined) {
+        return json(404, { error: { code: 'not-found', message: 'No such task.' } });
+      }
+      this.epicRows.push({
+        id,
+        projectId: task.projectId,
+        name: (await opened(keys, bindings.epicName(id), request.name)) ?? '',
+        icon: await opened(keys, bindings.epicIcon(id), request.icon),
+        closed: false,
+      });
+      task.epicId = id;
+      return json(200, {});
+    }
     const row = this.epicRows.find((candidate) => candidate.id === request.id);
     if (row === undefined) {
       return json(404, { error: { code: 'not-found', message: 'No such epic.' } });
@@ -115,7 +133,12 @@ export class ProjectsWorld extends PagesWorld {
       });
     }
     if (method === 'GET' && path === listClientEpicsRoute.path) return this.epicList();
+    if (method === 'POST' && path === createClientTaskRoute.path) {
+      this.writes.push({ path, body: body ?? {} });
+      return json(200, { task: null });
+    }
     const epicWrites: readonly string[] = [
+      createClientEpicRoute.path,
       updateClientEpicRoute.path,
       closeClientEpicRoute.path,
       reopenClientEpicRoute.path,
@@ -124,6 +147,14 @@ export class ProjectsWorld extends PagesWorld {
     if (method === 'POST' && epicWrites.includes(path)) {
       return this.epicWrite(path, body ?? {});
     }
+    const projectWrites: readonly string[] = [
+      createClientProjectRoute.path,
+      updateClientProjectRoute.path,
+      archiveClientProjectRoute.path,
+      unarchiveClientProjectRoute.path,
+      deleteClientProjectRoute.path,
+    ];
+    if (!projectWrites.includes(path)) return super.answer(method, path, body);
     const request = body ?? {};
     const keys = await OWNER_KEYS;
     const row = this.rows.find((candidate) => candidate.id === request.id);

@@ -4,6 +4,7 @@ export type { EpicFilterValue } from './epic-filter.js';
 export { STRIP_ORDER, countByStatus, needsMeByEpic } from './epic-counts.js';
 export { UNREADABLE_EPIC_LABEL, fetchEpicEntries } from './fetch-epics.js';
 export type { EpicEntry } from './fetch-epics.js';
+export { EpicGlyph } from './EpicGlyph.js';
 export { EpicMenu } from './EpicMenu.js';
 export { EpicStrip } from './EpicStrip.js';
 export { useEpics } from './use-epics.js';

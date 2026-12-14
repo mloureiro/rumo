@@ -1,4 +1,12 @@
-import { closeClientEpicRoute, deleteClientEpicRoute, updateClientEpicRoute } from '@rumo/contract';
+import {
+  closeClientEpicRoute,
+  createClientEpicRoute,
+  createClientTaskRoute,
+  deleteClientEpicRoute,
+  getClientTaskRoute,
+  setEpicClientTaskRoute,
+  updateClientEpicRoute,
+} from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
@@ -384,5 +392,227 @@ describe('epic summary strip', () => {
     await waitFor(() =>
       expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.icon).toBeNull(),
     );
+  });
+});
+
+const TASK_OPEN = '99999999-9999-4999-8999-999999999991';
+const TASK_RETIRED = '99999999-9999-4999-8999-999999999992';
+const FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
+
+const epicRow = (): Promise<HTMLElement> => screen.findByRole('combobox', { name: /^Epic: / });
+
+describe('the epic row on the task page', () => {
+  it('[web-141] sits right after Project, lists No epic and the project open epics and sets the epic on pick', async () => {
+    await world.seed({
+      id: TASK_OPEN,
+      title: 'Orchestrate',
+      status: 'todo',
+      overrides: inAlpha(null),
+    });
+    const { user } = render(`/tasks/${TASK_OPEN}`);
+
+    const project = await screen.findByRole('combobox', { name: 'Project: Alpha' });
+    const row = await screen.findByRole('combobox', { name: 'Epic: No epic' });
+    expect(project.compareDocumentPosition(row) & FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(screen.getByRole('combobox', { name: /^Model: / }))).toBe(
+      FOLLOWING,
+    );
+    expect(
+      world.requests.some(
+        (request) => request.includes(getClientTaskRoute.path) && request.includes('withEpic=true'),
+      ),
+    ).toBe(true);
+
+    await user.click(row);
+    const options = within(await screen.findByRole('listbox', { name: 'Epic' })).getAllByRole(
+      'option',
+    );
+    expect(options.slice(0, 3).map((option) => option.textContent)).toEqual([
+      'No epic',
+      'Cleanup',
+      '🚀Launch',
+    ]);
+    expect(options).toHaveLength(4);
+    expect(options[3]).toHaveTextContent(/^Make this task an epic/);
+
+    await user.click(options[2] as HTMLElement);
+    expect(await screen.findByRole('combobox', { name: 'Epic: Launch' })).toBeInTheDocument();
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(world.epicChanges).toEqual([{ id: TASK_OPEN, epicId: EPIC_LAUNCH }]);
+
+    await user.click(screen.getByRole('combobox', { name: 'Epic: Launch' }));
+    await user.click(await screen.findByRole('option', { name: 'No epic' }));
+    await screen.findByRole('combobox', { name: 'Epic: No epic' });
+    expect(world.epicChanges.at(-1)).toEqual({ id: TASK_OPEN, epicId: null });
+  });
+
+  it('[web-141] offers a closed epic only while it is the current value', async () => {
+    await world.seed({
+      id: TASK_RETIRED,
+      title: 'Retired work',
+      status: 'todo',
+      overrides: inAlpha(EPIC_RETIRED),
+    });
+    const { user } = render(`/tasks/${TASK_RETIRED}`);
+
+    await user.click(await screen.findByRole('combobox', { name: 'Epic: Retired · closed' }));
+    expect(await screen.findByRole('option', { name: 'Retired · closed' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await user.click(screen.getByRole('option', { name: 'Cleanup' }));
+    await screen.findByRole('combobox', { name: 'Epic: Cleanup' });
+
+    await user.click(screen.getByRole('combobox', { name: 'Epic: Cleanup' }));
+    await screen.findByRole('option', { name: 'Launch' });
+    expect(screen.queryByRole('option', { name: /Retired/ })).not.toBeInTheDocument();
+  });
+
+  it('[web-141] Make this task an epic sends the task id with its title and icon sealed under the new epic id', async () => {
+    await world.seed({
+      id: TASK_OPEN,
+      title: 'Orchestrate rollout',
+      icon: '🧭',
+      status: 'todo',
+      overrides: inAlpha(null),
+    });
+    const { user } = render(`/tasks/${TASK_OPEN}`);
+    await user.click(await screen.findByRole('combobox', { name: 'Epic: No epic' }));
+    await user.click(await screen.findByRole('option', { name: /^Make this task an epic/ }));
+
+    expect(await screen.findByRole('combobox', { name: 'Epic: Orchestrate rollout' })).toBe(
+      await epicRow(),
+    );
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    const write = world.writes.find((entry) => entry.path === createClientEpicRoute.path);
+    const id = String(write?.body.id);
+    expect(write?.body.taskId).toBe(TASK_OPEN);
+    const keys = await OWNER_KEYS;
+    expect(await open(keys, bindings.epicName(id), String(write?.body.name))).toBe(
+      'Orchestrate rollout',
+    );
+    expect(await open(keys, bindings.epicIcon(id), String(write?.body.icon))).toBe('🧭');
+    expect(world.epicRows.at(-1)?.id).toBe(id);
+  });
+
+  it('[web-141] a refused set or create keeps the old value and says so beside the row', async () => {
+    await world.seed({
+      id: TASK_OPEN,
+      title: 'Orchestrate',
+      status: 'todo',
+      overrides: inAlpha(null),
+    });
+    const { user } = render(`/tasks/${TASK_OPEN}`);
+    await user.click(await screen.findByRole('combobox', { name: 'Epic: No epic' }));
+    world.failCommand = setEpicClientTaskRoute.path;
+    await user.click(await screen.findByRole('option', { name: 'Launch' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try again.');
+    expect(screen.getByRole('combobox', { name: 'Epic: No epic' })).toBeInTheDocument();
+
+    world.failEpicWrites = true;
+    await user.click(screen.getByRole('combobox', { name: 'Epic: No epic' }));
+    await user.click(await screen.findByRole('option', { name: /^Make this task an epic/ }));
+    await waitFor(() =>
+      expect(world.writes.some((entry) => entry.path === createClientEpicRoute.path)).toBe(true),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try again.');
+    expect(screen.getByRole('combobox', { name: 'Epic: No epic' })).toBeInTheDocument();
+    expect(world.epicRows).toHaveLength(3);
+  });
+
+  it('[web-141] against a server without epics the row is absent and no request asks for it', async () => {
+    world.features = ['projects'];
+    await world.seed({
+      id: TASK_OPEN,
+      title: 'Orchestrate',
+      status: 'todo',
+      overrides: inAlpha(null),
+    });
+    render(`/tasks/${TASK_OPEN}`);
+
+    await screen.findByRole('combobox', { name: 'Project: Alpha' });
+    await screen.findByRole('combobox', { name: /^Model: / });
+    expect(screen.queryByRole('combobox', { name: /^Epic: / })).not.toBeInTheDocument();
+    expect(world.requests.some((request) => request.includes('withEpic'))).toBe(false);
+  });
+});
+
+describe('the epic in New task', () => {
+  const openNewTask = async (user: UserEvent): Promise<HTMLElement> => {
+    await user.click(await screen.findByRole('button', { name: 'New task' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New task' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Prompt' }), 'Ship the rollout');
+    return dialog;
+  };
+
+  const openMore = async (user: UserEvent, dialog: HTMLElement): Promise<void> => {
+    await user.click(within(dialog).getByRole('button', { name: 'More options' }));
+  };
+
+  const created = async (
+    user: UserEvent,
+    dialog: HTMLElement,
+  ): Promise<Record<string, unknown>> => {
+    await user.click(within(dialog).getByRole('button', { name: 'Create task' }));
+    await waitFor(() =>
+      expect(world.writes.some((entry) => entry.path === createClientTaskRoute.path)).toBe(true),
+    );
+    return world.writes.find((entry) => entry.path === createClientTaskRoute.path)?.body ?? {};
+  };
+
+  it('[web-142] preselects the epic chosen in the header, names it in the collapsed summary and sends its id', async () => {
+    const { user } = await inAlphaWithLaunch();
+    const dialog = await openNewTask(user);
+
+    expect(within(dialog).getByText('Epic Launch')).toBeInTheDocument();
+    await openMore(user, dialog);
+    expect(within(dialog).getByRole('combobox', { name: 'Epic: Launch' })).toBeInTheDocument();
+
+    expect((await created(user, dialog)).epicId).toBe(EPIC_LAUNCH);
+  });
+
+  it('[web-142] sends no epic after No epic is picked', async () => {
+    const { user } = await inAlphaWithLaunch();
+    const dialog = await openNewTask(user);
+    await openMore(user, dialog);
+    await user.click(within(dialog).getByRole('combobox', { name: 'Epic: Launch' }));
+    await user.click(await screen.findByRole('option', { name: 'No epic' }));
+    await within(dialog).findByRole('combobox', { name: 'Epic: No epic' });
+
+    expect(await created(user, dialog)).not.toHaveProperty('epicId');
+  });
+
+  it('[web-142] changing the project in the dialog drops the epic and it does not come back', async () => {
+    const { user } = await inAlphaWithLaunch();
+    const dialog = await openNewTask(user);
+    await openMore(user, dialog);
+
+    await user.click(within(dialog).getByRole('button', { name: /^Project: / }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Bravo' }));
+    await waitFor(() =>
+      expect(within(dialog).queryByRole('combobox', { name: /^Epic: / })).not.toBeInTheDocument(),
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: /^Project: / }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Alpha' }));
+    expect(
+      await within(dialog).findByRole('combobox', { name: 'Epic: No epic' }),
+    ).toBeInTheDocument();
+
+    const body = await created(user, dialog);
+    expect(body.projectId).toBe(PROJECT_ALPHA);
+    expect(body).not.toHaveProperty('epicId');
+  });
+
+  it('[web-142] a stored epic choice sends nothing against a server that no longer lists epics', async () => {
+    const first = await inAlphaWithLaunch();
+    first.unmount();
+    world.features = ['projects'];
+    const { user } = render();
+    const dialog = await openNewTask(user);
+    await openMore(user, dialog);
+
+    expect(within(dialog).queryByRole('combobox', { name: /^Epic: / })).not.toBeInTheDocument();
+    expect(await created(user, dialog)).not.toHaveProperty('epicId');
   });
 });
