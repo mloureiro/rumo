@@ -23,7 +23,7 @@ import {
 
 const CREATE_STATUS = { now: 'todo', backlog: 'backlog', hold: 'needs-me' } as const;
 
-const isTrue = (value: unknown): boolean => value === true || value === 'true';
+export const isTrue = (value: unknown): boolean => value === true || value === 'true';
 
 const dateOf = (value: string | null | undefined): Date | null | undefined =>
   value == null ? (value as null | undefined) : new Date(value);

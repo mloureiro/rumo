@@ -52,8 +52,7 @@ import { contractOf } from './request-contract.js';
 import { setTaskEpic } from '../modules/epics/index.js';
 import { announceTaskChange } from '../modules/events/index.js';
 import { taskWriter } from './task-writer.js';
-
-const isTrue = (value: unknown): boolean => value === true || value === 'true';
+import { isTrue } from './tasks.js';
 
 const dateOf = (value: string | null | undefined): Date | null | undefined =>
   value == null ? (value as null | undefined) : new Date(value);
