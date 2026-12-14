@@ -9,7 +9,7 @@ CREATE TABLE "epic" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "epic_owner_id_pk" PRIMARY KEY("owner","id"),
 	CONSTRAINT "epic_owner_id_project_unique" UNIQUE("owner","id","project_id"),
-	CONSTRAINT "epic_name_sealed" CHECK ("name" ~ '^abe1[.][A-Za-z0-9_-]{38,}$' and char_length("name") <= 576),
+	CONSTRAINT "epic_name_sealed" CHECK ("name" ~ '^abe1[.][A-Za-z0-9_-]{38,}$' and char_length("name") <= 1643),
 	CONSTRAINT "epic_icon_sealed" CHECK ("icon" ~ '^abe1[.][A-Za-z0-9_-]{38,}$' and char_length("icon") <= 213)
 );
 --> statement-breakpoint

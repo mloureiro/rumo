@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { maxEnvelopeLength } from '@rumo/contract';
+
 import * as schema from '../src/db/schema/index.js';
 import {
   OWNER,
@@ -118,6 +120,19 @@ describe('epics', () => {
     expect(ids).toContain(closed.id);
     expect(ids).not.toContain(theirs);
     expect((await call(board, 'client.epics.close', { id: theirs })).status).toBe(404);
+  });
+
+  it('[api-129] a task whose sealed title is as long as a title may be becomes an epic under that name', async () => {
+    const longest = envelope(maxEnvelopeLength('title') - 5);
+    const root = uniqueName('long');
+    await seedTask(board, { id: root, title: longest });
+    const { id, reply } = await makeEpic(root, { name: longest });
+    expect(reply.status).toBe(200);
+    expect((await listed()).find((entry) => entry.id === id)?.name).toBe(longest);
+    const tooLong = await makeEpic(await seedRoot(), {
+      name: envelope(maxEnvelopeLength('title')),
+    });
+    expect(tooLong.reply.status).toBe(400);
   });
 
   it('[api-129] rename changes the sealed name and icon, and close and reopen are idempotent and keep the tasks in the epic', async () => {

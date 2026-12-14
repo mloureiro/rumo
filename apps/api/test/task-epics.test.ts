@@ -124,6 +124,20 @@ describe('a task and its epic', () => {
     expect(errorCode(unknown)).toBe('conflict');
   });
 
+  it('[api-130] creating a repeating task with an epicId makes the schedule and its occurrence without the epic', async () => {
+    const epic = await makeEpic();
+    const id = uniqueName('repeating');
+    const created = await call(
+      board,
+      'client.tasks.create',
+      draft(id, { when: { every: 60_000 }, epicId: epic }),
+    );
+    expect(created.status).toBe(200);
+    const occurrence = (created.body as { task: { id: string } | null }).task;
+    expect(occurrence).not.toBeNull();
+    expect(await epicOf(occurrence!.id)).toBeNull();
+  });
+
   it('[api-130] set-epic sets, clears and accepts a closed epic, and refuses another project’s epic', async () => {
     const side = await makeProject();
     const open = await makeEpic();

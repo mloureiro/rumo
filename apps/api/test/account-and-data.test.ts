@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -500,6 +501,18 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         ],
       });
       expect(answer.body).toEqual({ inserted: 1, existing: 0, invalid: 1, orphaned: 1 });
+
+      const tasks = (await exportAll(sourceApp, 'task')) as Record<string, unknown>[];
+      const inEpic = tasks.find((row) => row.id === 't-child');
+      const epicRows = await call(destinationApp, '/api/client/account/import', {
+        keyId: '0123456789abcdef',
+        table: 'task',
+        rows: [
+          { ...inEpic, id: 't-epic-missing', epicId: randomUUID() },
+          { ...inEpic, id: 't-epic-elsewhere', projectId: randomUUID() },
+        ],
+      });
+      expect(epicRows.body).toEqual({ inserted: 0, existing: 0, invalid: 0, orphaned: 2 });
     });
 
     it('[api-099] a session device cannot be imported', async () => {

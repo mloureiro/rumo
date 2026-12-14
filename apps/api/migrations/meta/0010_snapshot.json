@@ -725,7 +725,7 @@
       "checkConstraints": {
         "epic_name_sealed": {
           "name": "epic_name_sealed",
-          "value": "\"name\" ~ '^abe1[.][A-Za-z0-9_-]{38,}$' and char_length(\"name\") <= 576"
+          "value": "\"name\" ~ '^abe1[.][A-Za-z0-9_-]{38,}$' and char_length(\"name\") <= 1643"
         },
         "epic_icon_sealed": {
           "name": "epic_icon_sealed",
