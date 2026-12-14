@@ -1,5 +1,5 @@
 import { ActionIcon, Button, Menu, Modal, SimpleGrid, UnstyledButton } from '@mantine/core';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../components/badge-maps.js';
@@ -90,7 +90,7 @@ function IconSheet(props: {
   readonly onPick: (icon: string | null) => void;
 }): ReactNode {
   return (
-    <Modal opened={props.opened} onClose={props.onClose} title="Change icon">
+    <Modal opened={props.opened} onClose={props.onClose} title="Change icon" returnFocus={false}>
       <SimpleGrid cols={6} spacing={4}>
         {ICONS.map((icon) => (
           <UnstyledButton
@@ -123,7 +123,7 @@ function RenameSheet(props: {
   readonly onCommit: (name: string, byKey: boolean) => Promise<boolean>;
 }): ReactNode {
   return (
-    <Modal opened={props.opened} onClose={props.onClose} title="Rename epic">
+    <Modal opened={props.opened} onClose={props.onClose} title="Rename epic" returnFocus={false}>
       {props.opened ? (
         <EpicNameField
           name={props.epic.label}
@@ -144,6 +144,8 @@ function RenameSheet(props: {
 function Actions(props: {
   readonly epic: EpicEntry;
   readonly phone: boolean;
+  readonly moreRef: RefObject<HTMLButtonElement | null>;
+  readonly toggleRef: RefObject<HTMLButtonElement | null>;
   readonly busy: Doing | null;
   readonly onRename: () => void;
   readonly onIcon: () => void;
@@ -160,9 +162,15 @@ function Actions(props: {
   return (
     <div className="rumo-epic-actions" role="group" aria-label="Epic actions">
       {phone ? (
-        <Menu position="bottom-end" withinPortal returnFocus={false}>
+        <Menu position="bottom-end" withinPortal>
           <Menu.Target>
-            <ActionIcon variant="default" size="lg" aria-label="More" className="rumo-epic-more">
+            <ActionIcon
+              ref={props.moreRef}
+              variant="default"
+              size="lg"
+              aria-label="More"
+              className="rumo-epic-more"
+            >
               <DotsThree size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
             </ActionIcon>
           </Menu.Target>
@@ -203,6 +211,7 @@ function Actions(props: {
             Delete epic
           </Button>
           <Button
+            ref={props.toggleRef}
             variant="default"
             size="compact-sm"
             leftSection={toggleIcon}
@@ -277,8 +286,26 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
 
   const failure = failed === null || failed === 'delete' ? null : FAILURES[failed];
   const sheetFailure = phone && renaming && failed === 'name' ? failure : null;
-  const headFailure = !phone && failed === 'icon' ? failure : null;
-  const lineFailure = sheetFailure === null && headFailure === null ? failure : null;
+  const lineFailure = sheetFailure === null ? failure : null;
+  const lineEdge = failed === 'close' || failed === 'reopen' ? 'end' : 'start';
+
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const sheetOpen = renaming || picking;
+  const sheetWasOpen = useRef(false);
+  useEffect(() => {
+    if (phone && sheetWasOpen.current && !sheetOpen) moreButton.current?.focus();
+    sheetWasOpen.current = sheetOpen;
+  }, [phone, sheetOpen]);
+
+  const settled = busy === null && !(phone && confirming);
+  const wasSettled = useRef(true);
+  useEffect(() => {
+    const returned = settled && !wasSettled.current;
+    wasSettled.current = settled;
+    if (!returned || document.activeElement !== document.body) return;
+    (phone ? moreButton : toggleButton).current?.focus();
+  }, [phone, settled]);
 
   return (
     <section className="rumo-epic-strip" aria-label="Epic summary" data-tier={tier}>
@@ -319,11 +346,6 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
                 <ClosedMark />
               )
             ) : null}
-            {headFailure === null ? null : (
-              <p className="rumo-epic-error" role="alert" title={headFailure}>
-                {headFailure}
-              </p>
-            )}
           </div>
         )}
         {phone && epic.closed ? <ClosedMark /> : null}
@@ -331,6 +353,8 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
         <Actions
           epic={epic}
           phone={phone}
+          moreRef={moreButton}
+          toggleRef={toggleButton}
           busy={busy}
           onRename={() => setRenaming(true)}
           onIcon={() => setPicking(true)}
@@ -342,7 +366,7 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
         />
       </div>
       {lineFailure === null ? null : (
-        <p className="rumo-epic-error" data-line="" role="alert">
+        <p className="rumo-epic-error" data-line={lineEdge} role="alert">
           {lineFailure}
         </p>
       )}

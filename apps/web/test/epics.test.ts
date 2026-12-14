@@ -353,6 +353,28 @@ describe('epic summary strip', () => {
     );
   });
 
+  it('[web-140] on a phone focus returns to More when the rename or icon dialog closes', async () => {
+    media.phone = true;
+    const { user } = await inAlphaWithLaunch();
+    const more = within(await strip()).getByRole('button', { name: 'More' });
+
+    await user.click(more);
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    await screen.findByRole('dialog', { name: 'Rename epic' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(more).toHaveFocus());
+
+    await user.click(more);
+    await user.click(await screen.findByRole('menuitem', { name: 'Change icon' }));
+    await user.click(await screen.findByRole('button', { name: 'No icon' }));
+    await waitFor(() => expect(more).toHaveFocus());
+
+    await user.click(more);
+    await screen.findByRole('menu');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(more).toHaveFocus());
+  });
+
   it('[web-140] changes the icon from the same picker the task icon uses', async () => {
     const { user } = await inAlphaWithLaunch();
     const summary = await strip();

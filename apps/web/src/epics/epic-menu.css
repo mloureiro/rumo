@@ -3,7 +3,7 @@
 }
 
 .rumo-epic-pill[data-compact] {
-  min-width: 56px;
+  min-width: calc(var(--rumo-space-12) + var(--rumo-space-2));
 }
 
 .rumo-epic-item {

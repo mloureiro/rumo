@@ -182,17 +182,16 @@ a.rumo-epic-count-body:hover {
   font-size: var(--rumo-text-caption);
 }
 
-.rumo-epic-head .rumo-epic-error {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .rumo-epic-error[data-line] {
   margin-top: var(--rumo-space-2);
+}
+
+.rumo-epic-error[data-line='end'] {
   text-align: end;
+}
+
+.rumo-epic-error[data-line='start'] {
+  text-align: start;
 }
 
 .rumo-epic-closed-mark {
@@ -223,7 +222,7 @@ a.rumo-epic-count-body:hover {
 }
 
 .rumo-epic-strip[data-tier='phone'] .rumo-epic-count-body {
-  gap: 2px;
+  gap: var(--rumo-space-1);
   padding: 0 var(--rumo-space-1);
 }
 
