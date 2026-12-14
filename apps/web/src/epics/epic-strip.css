@@ -228,7 +228,9 @@ a.rumo-epic-count-body:hover {
 
 @media (max-width: 74.99em) {
   a.rumo-epic-count-body {
+    min-width: var(--rumo-touch-target);
     min-height: var(--rumo-touch-target);
+    justify-content: center;
   }
 
   .rumo-epic-icon-button {

@@ -78,6 +78,9 @@ test.describe('epic header and strip', () => {
     const box = await more.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44);
     expect(box?.height).toBeGreaterThanOrEqual(44);
+    const backlog = await counts.getByRole('link').boundingBox();
+    expect(backlog?.width).toBeGreaterThanOrEqual(44);
+    expect(backlog?.height).toBeGreaterThanOrEqual(44);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
