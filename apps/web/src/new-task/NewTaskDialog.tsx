@@ -97,7 +97,9 @@ function Fields(props: {
     epics === null || form.when === 'repeating'
       ? ''
       : chosenEpic(epicList, projectId, epicPick, filteredEpic);
-  const epicChoices = epicOptions(epicList, projectId, epicId === '' ? null : epicId);
+  const epicChoices = epicOptions(epicList, projectId, epicId === '' ? null : epicId, {
+    alsoOffer: filteredEpic,
+  });
   const epicChoice: EpicChoice | null =
     epics === null || form.when === 'repeating' || epicChoices.length < 2
       ? null

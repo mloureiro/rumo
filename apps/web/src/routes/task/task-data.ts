@@ -74,6 +74,7 @@ export interface TaskData {
   readonly projects: readonly ProjectOption[];
   readonly epics: readonly EpicEntry[] | undefined;
   readonly epicsFailed: boolean;
+  readonly epicsFetching: boolean;
   readonly directories: readonly DirectoryOption[];
   readonly skills: readonly Skill[];
   readonly lanesByMachine: ReadonlyMap<string, readonly Lane[]>;
@@ -259,6 +260,7 @@ export function useTaskData(id: string): TaskData | null {
     projects: projectOptions,
     epics: epics?.epics,
     epicsFailed: epics?.failed === true,
+    epicsFetching: epics?.fetching === true,
     directories: directories.data ?? [],
     skills,
     lanesByMachine,

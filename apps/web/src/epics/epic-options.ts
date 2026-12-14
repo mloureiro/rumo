@@ -9,16 +9,18 @@ export function epicOptions(
   epics: readonly Pick<EpicEntry, 'id' | 'projectId' | 'label' | 'closed'>[],
   projectId: string,
   current: string | null,
+  extras: { readonly alsoOffer?: string | null; readonly pending?: boolean } = {},
 ): readonly PillOption[] {
+  const { alsoOffer = null, pending = false } = extras;
   const inProject = epics.filter((epic) => epic.projectId === projectId);
   const listed: PillOption[] = inProject
-    .filter((epic) => !epic.closed || epic.id === current)
+    .filter((epic) => !epic.closed || epic.id === current || epic.id === alsoOffer)
     .map((epic) => ({
       value: epic.id,
       label: epic.closed ? `${epic.label} · closed` : epic.label,
     }));
   if (current !== null && !inProject.some((epic) => epic.id === current)) {
-    listed.push({ value: current, label: 'Unknown epic' });
+    listed.push({ value: current, label: pending ? LOADING_EPIC_LABEL : 'Unknown epic' });
   }
   return [{ value: NO_EPIC_VALUE, label: NO_EPIC_LABEL }, ...listed];
 }

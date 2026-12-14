@@ -33,4 +33,16 @@ describe('epicOptions()', () => {
     expect(labels('gone')).toEqual(['No epic', 'Launch', 'Unknown epic']);
     expect(labels(null, 'p3')).toEqual(['No epic']);
   });
+
+  it('[web-141] reads Loading epics, never Unknown epic, for a missing id while the list is pending', () => {
+    expect(
+      epicOptions(epics, 'p1', 'gone', { pending: true }).map((option) => option.label),
+    ).toEqual(['No epic', 'Launch', 'Loading epics']);
+  });
+
+  it('[web-142] also offers a closed epic that is not the current value when asked to', () => {
+    expect(
+      epicOptions(epics, 'p1', null, { alsoOffer: 'e2' }).map((option) => option.label),
+    ).toEqual(['No epic', 'Launch', 'Retired · closed']);
+  });
 });

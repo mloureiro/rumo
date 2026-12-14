@@ -28,6 +28,7 @@ export interface EpicsData {
   readonly serverId: string;
   readonly epics: readonly EpicEntry[] | undefined;
   readonly failed: boolean;
+  readonly fetching: boolean;
   retry(): void;
   readonly actions: EpicActions;
 }
@@ -97,6 +98,7 @@ export function useEpics(): EpicsData | null {
     serverId: page.serverId,
     epics: list.data,
     failed: list.isError,
+    fetching: list.isFetching,
     retry: () => void list.refetch(),
     actions,
   };

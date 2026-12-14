@@ -303,7 +303,9 @@ export function TaskDetails(props: {
             options={
               epicsLoading
                 ? loadingEpicOptions(view.epicId)
-                : epicOptions(epicList, task.projectId, view.epicId)
+                : epicOptions(epicList, task.projectId, view.epicId, {
+                    pending: data.epicsFetching || saving('epic'),
+                  })
             }
             disabled={epicsLoading}
             saving={saving('epic')}

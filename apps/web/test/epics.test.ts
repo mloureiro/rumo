@@ -518,13 +518,18 @@ describe('the epic row on the task page', () => {
       if (label !== null && label !== undefined && seen.at(-1) !== label) seen.push(label);
     });
     watch.observe(document.body, { subtree: true, childList: true, attributes: true });
-    world.epicListDelayMs = 300;
+    world.epicListDelayMs = 600;
     await user.click(options);
+    await waitFor(() =>
+      expect(world.writes.some((entry) => entry.path === createClientEpicRoute.path)).toBe(true),
+    );
+    world.push('changed');
 
     await screen.findByRole('combobox', { name: 'Epic: Orchestrate rollout' });
     await screen.findByText('Saved');
     watch.disconnect();
-    expect(seen).toEqual(['Epic: No epic', 'Epic: Orchestrate rollout']);
+    expect(seen).not.toContain('Epic: Unknown epic');
+    expect(seen.at(-1)).toBe('Epic: Orchestrate rollout');
   });
 
   it('[web-141] on a direct load the row is there from the first render with its pill disabled until the epic list arrives', async () => {
@@ -618,7 +623,7 @@ describe('the epic in New task', () => {
     expect((await created(user, dialog)).epicId).toBe(EPIC_LAUNCH);
   });
 
-  it('[web-142] preselects a closed epic chosen in the header, marks it closed and stops offering it once another is picked', async () => {
+  it('[web-142] preselects a closed epic chosen in the header, marks it closed and keeps offering it after another is picked', async () => {
     const { user } = await inAlphaWithLaunch();
     await user.click(await epicPill());
     const menu = await screen.findByRole('menu');
@@ -638,10 +643,42 @@ describe('the epic in New task', () => {
     await within(dialog).findByRole('combobox', { name: 'Epic: Cleanup' });
     await user.click(within(dialog).getByRole('combobox', { name: 'Epic: Cleanup' }));
     await screen.findByRole('option', { name: 'Launch' });
-    expect(screen.queryByRole('option', { name: /Retired/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Retired · closed' })).toBeInTheDocument();
     await user.click(screen.getByRole('option', { name: 'Cleanup' }));
 
     expect((await created(user, dialog)).epicId).toBe(EPIC_CLEANUP);
+  });
+
+  it('[web-142] in a project whose only epic is closed the pill stays after No epic, keeps focus and lets the owner go back to it', async () => {
+    const SHELVED = '55555555-5555-4555-8555-555555555559';
+    world.epicRows.push({
+      id: SHELVED,
+      projectId: PROJECT_BRAVO,
+      name: 'Shelved',
+      icon: null,
+      closed: true,
+    });
+    const { user } = render();
+    await screen.findByRole('button', { name: /^Project: / });
+    await chooseProject(user, 'Bravo');
+    await user.click(await epicPill());
+    const menu = await screen.findByRole('menu');
+    await user.click(await within(menu).findByRole('menuitem', { name: /^Closed/ }));
+    await user.click(await within(menu).findByRole('menuitem', { name: 'Shelved' }));
+    await screen.findByRole('button', { name: 'Epic: Shelved' });
+
+    const dialog = await openNewTask(user);
+    await openMore(user, dialog);
+    await user.click(within(dialog).getByRole('combobox', { name: 'Epic: Shelved · closed' }));
+    await user.click(await screen.findByRole('option', { name: 'No epic' }));
+
+    const pill = await within(dialog).findByRole('combobox', { name: 'Epic: No epic' });
+    expect(pill).toHaveFocus();
+    await user.click(pill);
+    await user.click(await screen.findByRole('option', { name: 'Shelved · closed' }));
+    await within(dialog).findByRole('combobox', { name: 'Epic: Shelved · closed' });
+
+    expect((await created(user, dialog)).epicId).toBe(SHELVED);
   });
 
   it('[web-142] sends the closed epic chosen in the header', async () => {
