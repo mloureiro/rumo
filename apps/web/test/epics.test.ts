@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OWNER_KEYS, frozenClock, type SeedTask } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
+import { media } from './setup.js';
 
 const EPIC_LAUNCH = '55555555-5555-4555-8555-555555555551';
 const EPIC_CLEANUP = '55555555-5555-4555-8555-555555555552';
@@ -295,6 +296,61 @@ describe('epic summary strip', () => {
     expect(
       await open(await OWNER_KEYS, bindings.epicName(EPIC_LAUNCH), String(write?.body.name)),
     ).toBe('Go live');
+  });
+
+  it('[web-140] a failed rename keeps the input open with what was typed and the error beside it', async () => {
+    const { user } = await inAlphaWithLaunch();
+    const summary = await strip();
+    world.failEpicWrites = true;
+
+    await user.click(within(summary).getByRole('button', { name: 'Rename epic' }));
+    const field = within(summary).getByRole('textbox', { name: 'Epic name' });
+    await user.clear(field);
+    await user.type(field, 'Go live{Enter}');
+
+    expect(await within(summary).findByRole('alert')).toHaveTextContent(
+      'The epic could not be renamed. Try again.',
+    );
+    expect(within(summary).getByRole('textbox', { name: 'Epic name' })).toHaveValue('Go live');
+    expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.name).toBe('Launch');
+  });
+
+  it('[web-140] focus returns to the Rename button after Enter and after Escape', async () => {
+    const { user } = await inAlphaWithLaunch();
+    const summary = await strip();
+
+    await user.click(within(summary).getByRole('button', { name: 'Rename epic' }));
+    await user.type(within(summary).getByRole('textbox', { name: 'Epic name' }), 'X{Escape}');
+    expect(within(summary).getByRole('button', { name: 'Rename epic' })).toHaveFocus();
+
+    await user.click(within(summary).getByRole('button', { name: 'Rename epic' }));
+    const field = within(summary).getByRole('textbox', { name: 'Epic name' });
+    await user.clear(field);
+    await user.type(field, 'Go live{Enter}');
+    await waitFor(() =>
+      expect(within(summary).getByRole('button', { name: 'Rename epic' })).toHaveFocus(),
+    );
+  });
+
+  it('[web-140] on a phone Rename opens a dialog that stays open until Enter and renames from it', async () => {
+    media.phone = true;
+    const { user } = await inAlphaWithLaunch();
+    await user.click(within(await strip()).getByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Rename epic' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.getByRole('dialog', { name: 'Rename epic' })).toBeInTheDocument();
+    const field = within(dialog).getByRole('textbox', { name: 'Epic name' });
+    await user.clear(field);
+    await user.type(field, 'Go live{Enter}');
+
+    await waitFor(() =>
+      expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.name).toBe('Go live'),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Rename epic' })).not.toBeInTheDocument(),
+    );
   });
 
   it('[web-140] changes the icon from the same picker the task icon uses', async () => {

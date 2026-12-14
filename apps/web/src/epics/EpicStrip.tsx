@@ -1,5 +1,5 @@
 import { ActionIcon, Button, Menu, Modal, SimpleGrid, UnstyledButton } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../components/badge-maps.js';
@@ -39,11 +39,19 @@ const FAILURES: Readonly<Record<Doing, string>> = {
   delete: 'The epic could not be deleted. Try again.',
 };
 
+function ClosedMark(): ReactNode {
+  return (
+    <span className="rumo-epic-closed-mark" role="img" aria-label="Closed">
+      <Archive size={ICON} weight="bold" aria-hidden="true" />
+    </span>
+  );
+}
+
 function Counts(props: { readonly epicId: string; readonly named: boolean }): ReactNode {
   const { tasks } = useTaskList();
   if (tasks.data === undefined) return <div className="rumo-epic-counts" aria-busy="true" />;
   const counts = countByStatus(tasks.data, props.epicId);
-  if (counts.size === 0) return <p className="rumo-epic-empty">No open tasks</p>;
+  if (counts.size === 0) return null;
   return (
     <ul className="rumo-epic-counts" aria-label="Tasks by status">
       {[...counts].map(([status, count]) => {
@@ -110,20 +118,25 @@ function IconSheet(props: {
 function RenameSheet(props: {
   readonly opened: boolean;
   readonly epic: EpicEntry;
-  readonly busy: boolean;
+  readonly failure: string | null;
   readonly onClose: () => void;
-  readonly onCommit: (name: string) => void;
+  readonly onCommit: (name: string, byKey: boolean) => Promise<boolean>;
 }): ReactNode {
   return (
     <Modal opened={props.opened} onClose={props.onClose} title="Rename epic">
       {props.opened ? (
         <EpicNameField
           name={props.epic.label}
-          busy={props.busy}
+          commitOnBlur={false}
           onCommit={props.onCommit}
           onCancel={props.onClose}
         />
       ) : null}
+      {props.failure === null ? null : (
+        <p className="rumo-epic-error" role="alert">
+          {props.failure}
+        </p>
+      )}
     </Modal>
   );
 }
@@ -132,7 +145,6 @@ function Actions(props: {
   readonly epic: EpicEntry;
   readonly phone: boolean;
   readonly busy: Doing | null;
-  readonly failure: string | null;
   readonly onRename: () => void;
   readonly onIcon: () => void;
   readonly onDelete: () => void;
@@ -147,13 +159,8 @@ function Actions(props: {
   );
   return (
     <div className="rumo-epic-actions" role="group" aria-label="Epic actions">
-      {props.failure === null ? null : (
-        <p className="rumo-epic-error" role="alert">
-          {props.failure}
-        </p>
-      )}
       {phone ? (
-        <Menu position="bottom-end" withinPortal>
+        <Menu position="bottom-end" withinPortal returnFocus={false}>
           <Menu.Target>
             <ActionIcon variant="default" size="lg" aria-label="More" className="rumo-epic-more">
               <DotsThree size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
@@ -235,9 +242,22 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
     }
   };
 
-  const rename = async (name: string): Promise<void> => {
-    await run('name', () => actions.rename(epic.id, name));
+  const renameButton = useRef<HTMLButtonElement>(null);
+  const focusBack = useRef(false);
+  useEffect(() => {
+    if (renaming || !focusBack.current) return;
+    focusBack.current = false;
+    renameButton.current?.focus();
+  }, [renaming]);
+
+  const stopRenaming = (byKey: boolean): void => {
+    focusBack.current = byKey && !phone;
     setRenaming(false);
+  };
+  const rename = async (name: string, byKey: boolean): Promise<boolean> => {
+    const done = await run('name', () => actions.rename(epic.id, name));
+    if (done) stopRenaming(byKey);
+    return done;
   };
   const setIcon = async (icon: string | null): Promise<void> => {
     setPicking(false);
@@ -255,70 +275,85 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
     choose(null);
   };
 
-  const nameFailure = failed === 'name' || failed === 'icon' ? FAILURES[failed] : null;
-  const actionFailure = failed === 'close' || failed === 'reopen' ? FAILURES[failed] : null;
+  const failure = failed === null || failed === 'delete' ? null : FAILURES[failed];
+  const sheetFailure = phone && renaming && failed === 'name' ? failure : null;
+  const headFailure = !phone && failed === 'icon' ? failure : null;
+  const lineFailure = sheetFailure === null && headFailure === null ? failure : null;
 
   return (
     <section className="rumo-epic-strip" aria-label="Epic summary" data-tier={tier}>
-      {phone ? null : (
-        <div className="rumo-epic-head">
-          <IconPicker
-            value={epic.icon ?? ''}
-            name={epic.label}
-            empty={<Stack size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />}
-            onChange={(icon) => void setIcon(icon === '' ? null : icon)}
-          />
-          {renaming ? (
-            <EpicNameField
+      <div className="rumo-epic-row">
+        {phone ? null : (
+          <div className="rumo-epic-head">
+            <IconPicker
+              value={epic.icon ?? ''}
               name={epic.label}
-              busy={busy === 'name'}
-              onCommit={(name) => void rename(name)}
-              onCancel={() => setRenaming(false)}
+              empty={<Stack size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />}
+              onChange={(icon) => void setIcon(icon === '' ? null : icon)}
             />
-          ) : (
-            <>
-              <h2 className="rumo-epic-name">{epic.label}</h2>
-              <button
-                type="button"
-                className="rumo-epic-icon-button"
-                aria-label="Rename epic"
-                onClick={() => setRenaming(true)}
-              >
-                <PencilSimple size={ICON} weight="bold" aria-hidden="true" />
-              </button>
-            </>
-          )}
-          {epic.closed ? <LookBadge look={STATUS_LOOKS.closed} /> : null}
-          {nameFailure === null ? null : (
-            <p className="rumo-epic-error" role="alert">
-              {nameFailure}
-            </p>
-          )}
-        </div>
+            {renaming ? (
+              <EpicNameField
+                name={epic.label}
+                commitOnBlur
+                onCommit={rename}
+                onCancel={stopRenaming}
+              />
+            ) : (
+              <>
+                <h2 className="rumo-epic-name">{epic.label}</h2>
+                <button
+                  ref={renameButton}
+                  type="button"
+                  className="rumo-epic-icon-button"
+                  aria-label="Rename epic"
+                  onClick={() => setRenaming(true)}
+                >
+                  <PencilSimple size={ICON} weight="bold" aria-hidden="true" />
+                </button>
+              </>
+            )}
+            {epic.closed && !renaming ? (
+              tier === 'desktop' ? (
+                <LookBadge look={STATUS_LOOKS.closed} />
+              ) : (
+                <ClosedMark />
+              )
+            ) : null}
+            {headFailure === null ? null : (
+              <p className="rumo-epic-error" role="alert" title={headFailure}>
+                {headFailure}
+              </p>
+            )}
+          </div>
+        )}
+        {phone && epic.closed ? <ClosedMark /> : null}
+        <Counts epicId={epic.id} named={tier === 'desktop'} />
+        <Actions
+          epic={epic}
+          phone={phone}
+          busy={busy}
+          onRename={() => setRenaming(true)}
+          onIcon={() => setPicking(true)}
+          onDelete={() => {
+            setFailed(null);
+            setConfirming(true);
+          }}
+          onToggle={toggle}
+        />
+      </div>
+      {lineFailure === null ? null : (
+        <p className="rumo-epic-error" data-line="" role="alert">
+          {lineFailure}
+        </p>
       )}
-      {phone && epic.closed ? <LookBadge look={STATUS_LOOKS.closed} /> : null}
-      <Counts epicId={epic.id} named={tier === 'desktop'} />
-      <Actions
-        epic={epic}
-        phone={phone}
-        busy={busy}
-        failure={phone && nameFailure !== null ? nameFailure : actionFailure}
-        onRename={() => setRenaming(true)}
-        onIcon={() => setPicking(true)}
-        onDelete={() => {
-          setFailed(null);
-          setConfirming(true);
-        }}
-        onToggle={toggle}
-      />
       {phone ? (
         <>
           <RenameSheet
             opened={renaming}
             epic={epic}
-            busy={busy === 'name'}
-            onClose={() => setRenaming(false)}
-            onCommit={(name) => void rename(name)}
+            failure={sheetFailure}
+            onClose={() => stopRenaming(false)}
+            onCommit={rename}
           />
           <IconSheet
             opened={picking}

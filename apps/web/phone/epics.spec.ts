@@ -21,12 +21,15 @@ async function seededWorld(): Promise<PhoneWorld> {
     status: 'needs-me',
     overrides: { projectId: PROJECT_ALPHA, epicId: EPIC },
   });
-  await world.seed({
-    id: 'e2',
-    title: 'Todo in the epic',
-    status: 'todo',
-    overrides: { projectId: PROJECT_ALPHA, epicId: EPIC },
-  });
+  const statuses = ['todo', 'running', 'waiting', 'backlog', 'done'] as const;
+  for (const status of statuses) {
+    await world.seed({
+      id: `s-${status}`,
+      title: `In the epic: ${status}`,
+      status,
+      overrides: { projectId: PROJECT_ALPHA, epicId: EPIC },
+    });
+  }
   return world;
 }
 
@@ -62,6 +65,15 @@ test.describe('epic header and strip', () => {
 
     const strip = page.getByRole('region', { name: 'Epic summary' });
     await expect(strip).toBeVisible();
+    const counts = strip.getByRole('list', { name: 'Tasks by status' }).getByRole('listitem');
+    await expect(counts).toHaveCount(6);
+    const rows = await counts.evaluateAll((items) =>
+      items.map((item) => {
+        const box = item.getBoundingClientRect();
+        return Math.round(box.top + box.height / 2);
+      }),
+    );
+    expect(new Set(rows).size).toBe(1);
     const more = strip.getByRole('button', { name: 'More' });
     const box = await more.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -70,5 +82,31 @@ test.describe('epic header and strip', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('[web-140] More, Rename opens a dialog that stays open and renames on Enter', async ({
+    page,
+  }) => {
+    const world = await seededWorld();
+    await serve(page.context(), world);
+    await page.goto('/');
+    await unlock(page);
+    await expect(page.getByRole('main')).toBeVisible();
+    await chooseEpicOf(page);
+
+    await page
+      .getByRole('region', { name: 'Epic summary' })
+      .getByRole('button', { name: 'More' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Rename epic' });
+    await page.waitForTimeout(400);
+    await expect(dialog).toBeVisible();
+    const field = dialog.getByRole('textbox', { name: 'Epic name' });
+    await expect(field).toBeFocused();
+    await field.fill('Go live');
+    await field.press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Epic: Go live' })).toBeVisible();
   });
 });

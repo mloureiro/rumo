@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 export function EpicNameField(props: {
   readonly name: string;
-  readonly busy: boolean;
-  readonly onCommit: (name: string) => void;
-  readonly onCancel: () => void;
+  readonly commitOnBlur: boolean;
+  readonly onCommit: (name: string, byKey: boolean) => Promise<boolean>;
+  readonly onCancel: (byKey: boolean) => void;
 }): ReactNode {
   const [value, setValue] = useState(props.name);
   const field = useRef<HTMLInputElement>(null);
@@ -13,35 +13,43 @@ export function EpicNameField(props: {
     field.current?.focus();
     field.current?.select();
   }, []);
-  const commit = (): void => {
+  const commit = async (byKey: boolean): Promise<void> => {
     if (settled.current) return;
-    settled.current = true;
     const trimmed = value.trim();
-    if (trimmed === '' || trimmed === props.name) props.onCancel();
-    else props.onCommit(trimmed);
+    if (trimmed === '' || trimmed === props.name) {
+      settled.current = true;
+      props.onCancel(byKey);
+      return;
+    }
+    settled.current = true;
+    const done = await props.onCommit(trimmed, byKey);
+    if (!done) {
+      settled.current = false;
+      field.current?.focus();
+    }
   };
   return (
     <form
       className="rumo-epic-rename"
       onSubmit={(event) => {
         event.preventDefault();
-        commit();
+        void commit(true);
       }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
         settled.current = true;
-        props.onCancel();
+        props.onCancel(true);
       }}
     >
       <input
         ref={field}
         className="rumo-epic-input"
         aria-label="Epic name"
+        data-autofocus
         value={value}
-        disabled={props.busy}
         onChange={(event) => setValue(event.currentTarget.value)}
-        onBlur={commit}
+        onBlur={props.commitOnBlur ? () => void commit(false) : undefined}
       />
     </form>
   );

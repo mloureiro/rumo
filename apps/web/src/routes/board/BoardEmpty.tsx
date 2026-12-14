@@ -88,7 +88,7 @@ export function BoardEpicEmpty(): ReactNode {
   return (
     <div className="rumo-board-empty">
       <h2>No open tasks in this epic</h2>
-      <p>Tasks of other epics are still on the board.</p>
+      <p>Other tasks of this project are still on the board.</p>
       <div className="rumo-board-empty-actions">
         <Button
           variant="default"

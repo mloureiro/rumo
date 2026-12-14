@@ -1,9 +1,9 @@
 .rumo-epic-pill {
-  flex: 0 4 auto;
+  flex: 0 40 auto;
 }
 
 .rumo-epic-pill[data-compact] {
-  min-width: 96px;
+  min-width: 56px;
 }
 
 .rumo-epic-item {
@@ -45,6 +45,12 @@
 @media (prefers-reduced-motion: reduce) {
   .rumo-epic-disclosure {
     transition: none;
+  }
+}
+
+@media (max-width: 47.99em) {
+  .rumo-epic-pill[data-compact]:not([data-chosen]) .rumo-project-pill-label {
+    display: none;
   }
 }
 

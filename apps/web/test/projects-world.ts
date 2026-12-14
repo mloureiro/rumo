@@ -40,6 +40,7 @@ export interface EpicRow {
 export class ProjectsWorld extends PagesWorld {
   rows: ProjectRow[] = [];
   epicRows: EpicRow[] = [];
+  failEpicWrites = false;
   projectLists = 0;
 
   async seedProjects(rows: readonly Omit<ProjectRow, 'archived'>[]): Promise<void> {
@@ -65,6 +66,9 @@ export class ProjectsWorld extends PagesWorld {
 
   private async epicWrite(path: string, request: Record<string, unknown>): Promise<Response> {
     this.writes.push({ path, body: request });
+    if (this.failEpicWrites) {
+      return json(500, { error: { code: 'internal', message: 'The server failed.' } });
+    }
     const keys = await OWNER_KEYS;
     const row = this.epicRows.find((candidate) => candidate.id === request.id);
     if (row === undefined) {
