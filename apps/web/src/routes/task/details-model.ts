@@ -62,6 +62,7 @@ export function detailsSummary(
     readonly effort: Effort | null;
   },
   offline: OfflineMachine | null,
+  waitingFor = 0,
 ): string {
   const machine = task.machine ?? ANY_MACHINE_TEXT;
   const parts = [offline === null ? machine : `${machine} offline`];
@@ -69,6 +70,7 @@ export function detailsSummary(
     parts.push(optionLabel(modelOptions(task.model), task.model));
   }
   if (task.effort !== null) parts.push(`${task.effort} effort`);
+  if (waitingFor > 0) parts.push(`waits for ${waitingFor}`);
   return parts.join(', ');
 }
 

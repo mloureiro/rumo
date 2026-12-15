@@ -19,6 +19,7 @@ import {
   setNotBeforeClientTaskRoute,
   setPriorityClientTaskRoute,
   setProjectClientTaskRoute,
+  setWaitsForClientTaskRoute,
   startAnywayClientTaskRoute,
   stopClientTaskRoute,
   stopWatchClientTaskRoute,
@@ -89,6 +90,8 @@ export interface TaskData {
   readonly linkRules: readonly LinkRule[];
 }
 
+export type WaitsOutcome = 'saved' | 'refused' | 'failed';
+
 export interface TaskActions {
   readonly panelFailure: string | null;
   rename(title: string): Promise<unknown>;
@@ -103,6 +106,7 @@ export interface TaskActions {
   setProject(projectId: string): Promise<boolean>;
   setEpic(epicId: string | null): Promise<boolean>;
   makeEpic(): Promise<boolean>;
+  setWaitsFor(waitsFor: readonly string[]): Promise<WaitsOutcome>;
   setLabels(labels: readonly string[]): Promise<boolean>;
   setIcon(icon: string | null): Promise<boolean>;
   removePr(prId: string): Promise<unknown>;
@@ -364,6 +368,16 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         if (title === UNREADABLE_TITLE) throw new Error('The title of this task cannot be read.');
         await actions.create({ id: crypto.randomUUID(), taskId: id, name: title, icon });
       }),
+    setWaitsFor: (waitsFor) =>
+      setting
+        .mutateAsync((client) =>
+          callRoute(client, setWaitsForClientTaskRoute, { id, waitsFor: [...waitsFor] }),
+        )
+        .then(
+          (): WaitsOutcome => 'saved',
+          (error: unknown): WaitsOutcome =>
+            error instanceof ApiError && error.code === 'conflict' ? 'refused' : 'failed',
+        ),
     setLabels: (labels) =>
       apply(async (client) =>
         callRoute(client, configureClientTaskRoute, {

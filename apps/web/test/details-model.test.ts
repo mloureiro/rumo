@@ -49,6 +49,17 @@ describe('detailsSummary() with an offline machine', () => {
   });
 });
 
+describe('detailsSummary() with tasks waited for', () => {
+  it('[web-146] ends with how many tasks it waits for and says nothing at zero', () => {
+    const task = { machine: 'laptop', model: 'opus', effort: 'high' } as const;
+    expect(detailsSummary(task, null, 2)).toBe('laptop, Opus, high effort, waits for 2');
+    expect(detailsSummary(task, { lastSeenAt: 1_000 }, 1)).toBe(
+      'laptop offline, Opus, high effort, waits for 1',
+    );
+    expect(detailsSummary(task, null, 0)).toBe('laptop, Opus, high effort');
+  });
+});
+
 describe('pullRequestSummary()', () => {
   it('counts only the states present, in the order open, merged, closed', () => {
     expect(pullRequestSummary([pr('closed'), pr('open'), pr('open'), pr('merged')])).toBe(

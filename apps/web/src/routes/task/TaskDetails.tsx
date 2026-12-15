@@ -26,7 +26,8 @@ import {
   type SaveMarks,
 } from '../../components/index.js';
 import { EpicGlyph, epicOptions, loadingEpicOptions } from '../../epics/index.js';
-import { EPICS_FEATURE } from '../board/board-data.js';
+import { WaitsForControl } from '../../components/task-picker/index.js';
+import { DEPENDENCIES_FEATURE, EPICS_FEATURE } from '../board/board-data.js';
 import { PullRequestList, WatchList } from './Attachments.js';
 import { ContextBar, useContextUsage } from './ContextBar.js';
 import {
@@ -106,6 +107,7 @@ function Row(props: {
   readonly name: string;
   readonly children: ReactNode;
   readonly note?: ReactNode;
+  readonly failed?: string;
 }): ReactNode {
   return (
     <div className="rumo-task-row" data-wide={props.label === undefined ? '' : undefined}>
@@ -115,7 +117,11 @@ function Row(props: {
       <div className="rumo-task-row-value">
         <div className="rumo-task-row-control">
           {props.children}
-          <SaveMark marks={props.marks} name={props.name} />
+          <SaveMark
+            marks={props.marks}
+            name={props.name}
+            {...(props.failed === undefined ? {} : { failed: props.failed })}
+          />
         </div>
         {props.note}
       </div>
@@ -277,6 +283,18 @@ export function TaskDetails(props: {
     place(next);
   };
 
+  const [waitsRefusal, setWaitsRefusal] = useState<string | null>(null);
+  const waitsOffered = data.features.includes(DEPENDENCIES_FEATURE);
+  const changeWaits = (ids: readonly string[], refusal: string | null): void => {
+    setWaitsRefusal(null);
+    void marks.apply('waits', async () => {
+      const outcome = await actions.setWaitsFor(ids);
+      if (outcome === 'refused') setWaitsRefusal(refusal);
+      return outcome === 'saved';
+    });
+  };
+  const waitsFor = view.dependencies.map(({ id, title }) => ({ id, title }));
+
   const saving = (name: string): boolean => marks.saving === name;
   const configure = (name: string, change: Parameters<TaskActions['configure']>[0]): void =>
     void marks.apply(name, () => actions.configure(change));
@@ -319,6 +337,38 @@ export function TaskDetails(props: {
             onPick={(value) =>
               void marks.apply('epic', () =>
                 actions.setEpic(value === DEFAULT_VALUE ? null : value),
+              )
+            }
+          />
+        </Row>
+      )}
+      {!waitsOffered ? null : (
+        <Row
+          label="Waits for"
+          marks={marks}
+          name="waits"
+          {...(waitsRefusal === null ? {} : { failed: waitsRefusal })}
+        >
+          <WaitsForControl
+            chips={waitsFor}
+            busy={saving('waits')}
+            scope={{
+              taskId: task.id,
+              projectId: task.projectId,
+              projectLabel: projectName ?? 'this project',
+              epicId: view.epicId,
+              epicLabel: epicList.find((epic) => epic.id === view.epicId)?.label ?? null,
+            }}
+            onAdd={(id, title) =>
+              changeWaits(
+                [...waitsFor.map((entry) => entry.id), id],
+                `${title} already waits for this task.`,
+              )
+            }
+            onRemove={(id) =>
+              changeWaits(
+                waitsFor.map((entry) => entry.id).filter((entry) => entry !== id),
+                null,
               )
             }
           />
@@ -402,7 +452,11 @@ export function TaskDetails(props: {
       <Section
         name="Details"
         icon={<SlidersHorizontal size={ICON} weight="bold" aria-hidden="true" />}
-        summary={detailsSummary(task, offline)}
+        summary={detailsSummary(
+          task,
+          offline,
+          waitsOffered ? view.dependencies.filter((dependency) => !dependency.met).length : 0,
+        )}
         summaryIcon={
           offline === null ? null : (
             <WifiSlash

@@ -442,6 +442,14 @@
   min-width: 0;
 }
 
+.rumo-task-row-control > .rumo-waits {
+  flex: 1 1 100%;
+}
+
+.rumo-task-rows[data-phone] .rumo-task-row-control > .rumo-waits {
+  padding-block: var(--rumo-space-2);
+}
+
 .rumo-task-note {
   margin: 0;
   color: var(--rumo-text-muted);
