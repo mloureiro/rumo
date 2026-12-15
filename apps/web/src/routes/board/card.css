@@ -315,3 +315,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.rumo-tag-more {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,3 +1,17 @@
+.rumo-start-actions > button {
+  flex: none;
+}
+
+@media (max-width: 47.99em) {
+  .rumo-start-actions > button {
+    --button-padding-x: var(--rumo-space-3);
+  }
+
+  .rumo-start-actions > button[type='submit'] {
+    flex: 1 0 auto;
+  }
+}
+
 .rumo-start-note {
   display: flex;
   align-items: flex-start;

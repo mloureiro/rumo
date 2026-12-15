@@ -22,6 +22,7 @@ export interface TagSpec {
   readonly kind: TagKind;
   readonly label: string;
   readonly title?: string;
+  readonly more?: number;
 }
 
 export interface TagContext {
@@ -45,8 +46,9 @@ export function waitsTagOf(card: BoardCard): TagSpec | null {
   if (first === undefined || (status !== 'todo' && status !== 'backlog')) return null;
   return {
     kind: 'waits',
-    label: `Waits for ${nameOf(first)}${rest.length === 0 ? '' : ` +${rest.length}`}`,
+    label: `Waits for ${nameOf(first)}`,
     title: `Waits for ${card.blockers.map(describeBlocker).join(', ')}`,
+    ...(rest.length === 0 ? {} : { more: rest.length }),
   };
 }
 

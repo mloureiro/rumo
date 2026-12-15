@@ -20,6 +20,7 @@ export function Tag(props: { readonly tag: TagSpec }): ReactNode {
         <HourglassSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
       ) : null}
       <span className="rumo-tag-text">{tag.label}</span>
+      {tag.more === undefined ? null : <span className="rumo-tag-more">+{tag.more}</span>}
     </span>
   );
 }

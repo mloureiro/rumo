@@ -41,7 +41,9 @@ const blocker = (
 ): Blocker => ({ id, title, status: title === null ? null : status });
 
 const tagsText = (card: BoardCard, usageHoldUntil: number | null = null): string[] =>
-  tagsOf(card, { now: FROZEN_NOW, usageHoldUntil }).map((tag) => `${tag.kind}: ${tag.label}`);
+  tagsOf(card, { now: FROZEN_NOW, usageHoldUntil }).map(
+    (tag) => `${tag.kind}: ${tag.label}${tag.more === undefined ? '' : ` +${tag.more}`}`,
+  );
 
 describe('card priority', () => {
   it('[web-036] only urgent and high show a priority badge', async () => {

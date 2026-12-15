@@ -103,7 +103,7 @@ function StartForm(props: {
           }}
           data-autofocus
         />
-        <Group justify="flex-end">
+        <Group className="rumo-start-actions" justify="flex-end" wrap="nowrap" gap="xs">
           <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
             Cancel
           </Button>

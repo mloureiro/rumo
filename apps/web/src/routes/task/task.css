@@ -184,24 +184,21 @@
   line-height: var(--rumo-text-small-line);
 }
 
-.rumo-task-waits-label {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--rumo-space-1);
-  color: var(--rumo-text-muted);
-}
-
-.rumo-task-waits-list {
+.rumo-task-waits-what {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.rumo-task-waits-entry {
+.rumo-task-waits-label {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--rumo-space-1);
+  color: var(--rumo-text-muted);
+  vertical-align: middle;
+}
+
+.rumo-task-waits-entry .mantine-Badge-root {
+  display: inline-flex;
   vertical-align: middle;
 }
 

@@ -27,20 +27,18 @@ export function WaitsLine(props: {
   const waiting = dependencies.some((dependency) => !dependency.met) && note !== undefined;
   return (
     <div className="rumo-task-waits" role="group" aria-label="Waits for">
-      <span className="rumo-task-waits-label">
-        <HourglassSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-        Waits for{' '}
-      </span>
-      <span className="rumo-task-waits-list">
+      <span className="rumo-task-waits-what">
+        <span className="rumo-task-waits-label">
+          <HourglassSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+          Waits for
+        </span>{' '}
         {dependencies.map((dependency, index) => (
-          <span key={dependency.id}>
-            {index === 0 ? '' : ', '}
-            <span className="rumo-task-waits-entry">
-              <Anchor component={Link} to={`/tasks/${dependency.id}`}>
-                {dependency.title}
-              </Anchor>
-              <StatusBadge status={dependency.status} />
-            </span>
+          <span key={dependency.id} className="rumo-task-waits-entry">
+            <Anchor component={Link} to={`/tasks/${dependency.id}`}>
+              {dependency.title}
+            </Anchor>{' '}
+            <StatusBadge status={dependency.status} />
+            {index === dependencies.length - 1 ? '' : ', '}
           </span>
         ))}
       </span>

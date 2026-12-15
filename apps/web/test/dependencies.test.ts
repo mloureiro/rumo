@@ -197,7 +197,9 @@ describe('the mark on the board', () => {
   it('[web-143] moving a blocked card is allowed and no control on the row is disabled', async () => {
     render('/backlog');
     const row = await screen.findByRole('listitem', { name: 'Launch parked and waiting' });
-    expect(within(row).getByText('Waits for Cleanup chore +1')).toBeInTheDocument();
+    expect(within(row).getByText('Waits for Cleanup chore').closest('.rumo-tag')).toHaveTextContent(
+      'Waits for Cleanup chore+1',
+    );
     expect(within(row).getByRole('button', { name: 'Move to Todo' })).toBeEnabled();
     expect(within(row).getByRole('button', { name: /^Reorder/ })).toBeEnabled();
   });
@@ -361,7 +363,7 @@ describe('the task page', () => {
     ]);
     expect(links[0]).toHaveAttribute('href', '/tasks/open1');
     expect(line).toHaveTextContent(
-      'Waits for Migrate the exportRunning, Abandoned workClosed, Cut the releaseDoneStarts by itself when done.Start anyway',
+      'Waits for Migrate the export Running, Abandoned work Closed, Cut the release DoneStarts by itself when done.Start anyway',
     );
   });
 
