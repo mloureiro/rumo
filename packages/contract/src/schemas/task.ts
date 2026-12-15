@@ -29,6 +29,9 @@ import { noteText } from './note.js';
 
 export const MAX_TASK_PRS = 20;
 export const MAX_TASK_WATCHES = 32;
+export const MAX_TASK_DEPENDENCIES = 20;
+
+export const taskDependencies = z.array(taskId).max(MAX_TASK_DEPENDENCIES);
 
 export const taskStatus = z.enum(TASK_STATUSES);
 export const priority = z.enum(PRIORITIES);
@@ -117,6 +120,7 @@ export const taskDraft = z
     labels: sealedField('labels').optional(),
     head: blindIndexString.optional(),
     notBefore: isoTime.optional(),
+    waitsFor: taskDependencies.optional(),
   })
   .strict();
 

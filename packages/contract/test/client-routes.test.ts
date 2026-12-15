@@ -236,6 +236,8 @@ const cases: Case[] = [
     response: uiTask,
   },
   { name: 'client.tasks.set-epic', request: { id: task, epicId: uuid }, response: uiTask },
+  { name: 'client.tasks.set-waits-for', request: { id: task, waitsFor: [task] }, response: uiTask },
+  { name: 'client.tasks.start-anyway', request: { id: task }, response: uiTask },
   { name: 'client.schedules.list', request: {}, response: { schedules: [wireSchedule] } },
   {
     name: 'client.schedules.set-paused',
@@ -429,6 +431,48 @@ describe('client routes: tasks, schedules, transcript, me, revision, events', ()
     expect(parse(setEpic.request, { id: task, epicId: null }).success).toBe(true);
     expect(parse(setEpic.request, { id: task }).success).toBe(false);
     expect(setEpic.errors).toEqual(expect.arrayContaining(['not-found', 'conflict']));
+  });
+
+  it('[contract-018] waitsFor is optional on the list item, the detail, the create request and the machine draft, bounded to twenty, and its two commands sit behind the dependencies feature', () => {
+    const item = { ...uiTask, lastNote: null, context: null };
+    const ids = (count: number) => Array.from({ length: count }, (_, index) => `t${index}`);
+    expect(parse(route('client.tasks.list').request, { withWaitsFor: 'true' }).success).toBe(true);
+    expect(parse(route('client.tasks.list').request, { withWaitsFor: 'maybe' }).success).toBe(
+      false,
+    );
+    expect(
+      parse(route('client.tasks.get').request, { id: task, withWaitsFor: 'true' }).success,
+    ).toBe(true);
+    const listed = route('client.tasks.list').response;
+    expect(parse(listed, { tasks: [item] }).success).toBe(true);
+    expect(parse(listed, { tasks: [{ ...item, waitsFor: ids(20) }] }).success).toBe(true);
+    expect(parse(listed, { tasks: [{ ...item, waitsFor: ids(21) }] }).success).toBe(false);
+    const detail = { task: uiTask, thread: [], followUps: [], parent: null };
+    expect(parse(route('client.tasks.get').response, detail).success).toBe(true);
+    expect(
+      parse(route('client.tasks.get').response, { ...detail, waitsFor: [uiTask] }).success,
+    ).toBe(true);
+    const created = { id: task, title: sealed, input: sealed };
+    const create = route('client.tasks.create').request;
+    expect(parse(create, { ...created, waitsFor: ids(20) }).success).toBe(true);
+    expect(parse(create, { ...created, waitsFor: ids(21) }).success).toBe(false);
+    const added = route('machine.add-task').request;
+    expect(parse(added, { ...created, waitsFor: ids(20) }).success).toBe(true);
+    expect(parse(added, { ...created, waitsFor: ids(21) }).success).toBe(false);
+
+    const setWaitsFor = route('client.tasks.set-waits-for');
+    expect(setWaitsFor.feature).toBe('dependencies');
+    expect(parse(setWaitsFor.request, { id: task, waitsFor: [] }).success).toBe(true);
+    expect(parse(setWaitsFor.request, { id: task, waitsFor: ids(21) }).success).toBe(false);
+    expect(parse(setWaitsFor.request, { id: task }).success).toBe(false);
+    expect(setWaitsFor.errors).toEqual(expect.arrayContaining(['not-found', 'conflict']));
+    const startAnyway = route('client.tasks.start-anyway');
+    expect(startAnyway.feature).toBe('dependencies');
+    expect(parse(startAnyway.request, { id: task, startInput: sealed }).success).toBe(true);
+    expect(parse(startAnyway.request, { id: task, startInput: 'plain' }).success).toBe(false);
+    expect(startAnyway.errors).toEqual(
+      expect.arrayContaining(['not-found', 'conflict', 'forbidden']),
+    );
   });
 
   it('[contract-003] tasks/mark-proposals-seen takes one to MAX_SEEN_IDS task ids and carries the proposal-seen feature', () => {

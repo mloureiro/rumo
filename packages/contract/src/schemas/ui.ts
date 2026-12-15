@@ -31,7 +31,14 @@ import {
   timezone,
   wireSchedule,
 } from './schedule.js';
-import { effort, priority, taskStatus, wireTask } from './task.js';
+import {
+  MAX_TASK_DEPENDENCIES,
+  effort,
+  priority,
+  taskDependencies,
+  taskStatus,
+  wireTask,
+} from './task.js';
 import { MAX_SEQ, wireTranscriptEvent, wireTranscriptRun } from './transcript.js';
 
 export const uiNoteInput = noteText;
@@ -70,6 +77,7 @@ export const uiTaskListItem = uiTask
     context: uiRunContext.nullable(),
     proposalSeenAt: isoTime.nullable().optional(),
     epicId: epicId.nullable().optional(),
+    waitsFor: taskDependencies.optional(),
   })
   .strict();
 
@@ -101,6 +109,7 @@ export const uiTaskDetail = z
     followUps: z.array(uiTask),
     parent: uiTask.nullable(),
     epicId: epicId.nullable().optional(),
+    waitsFor: z.array(uiTask).max(MAX_TASK_DEPENDENCIES).optional(),
   })
   .strict();
 
@@ -151,6 +160,7 @@ export const uiTaskCreate = z
     parentId: taskId.optional(),
     projectId: projectId.optional(),
     epicId: epicId.optional(),
+    waitsFor: taskDependencies.optional(),
     when: createWhen.optional(),
     place: place.optional(),
     agent: sealedField('agent').optional(),
@@ -213,6 +223,12 @@ export const uiTaskSetProject = z
   .strict();
 
 export const uiTaskSetEpic = z.object({ id: taskId, epicId: epicId.nullable() }).strict();
+
+export const uiTaskSetWaitsFor = z.object({ id: taskId, waitsFor: taskDependencies }).strict();
+
+export const uiTaskStartAnyway = z
+  .object({ id: taskId, startInput: sealedField('input').optional() })
+  .strict();
 
 export const MAX_SEEN_IDS = 200;
 export const uiTaskMarkProposalsSeen = z

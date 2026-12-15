@@ -25,6 +25,7 @@ export const FEATURE_LABELS = {
   'machine-presence': 'machine presence',
   'proposal-seen': 'proposal seen state',
   epics: 'epics',
+  dependencies: 'task dependencies',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;
