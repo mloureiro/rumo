@@ -15,7 +15,7 @@ import { useKeys } from '../keys/index.js';
 import { useServers } from '../servers/index.js';
 import type { ServerClient } from '../transport/client.js';
 import { fetchProjectEntries } from '../projects/fetch-projects.js';
-import { boardKey, featuresOf } from '../routes/board/board-data.js';
+import { DEPENDENCIES_FEATURE, boardKey, featuresOf } from '../routes/board/board-data.js';
 import { attempt } from '../routes/board/card-model.js';
 import { parseSharedAgents } from '../routes/settings/agents-model.js';
 import { lanesOf, type Lane } from '../routes/task/catalog-model.js';
@@ -35,6 +35,7 @@ export interface NewTaskOptions {
   readonly agents: readonly string[] | undefined;
   readonly schedules: readonly Option[];
   readonly directoriesEnabled: boolean;
+  readonly dependenciesEnabled: boolean;
   readonly create: (request: UiTaskCreate) => Promise<void>;
   readonly creating: boolean;
   readonly serverId: string;
@@ -138,6 +139,7 @@ export function useNewTaskOptions(): NewTaskOptions | null {
     agents: agents.data,
     schedules: schedules.data ?? [],
     directoriesEnabled: features.includes('directories'),
+    dependenciesEnabled: features.includes(DEPENDENCIES_FEATURE),
     create: mutation.mutateAsync,
     creating: mutation.isPending,
   };

@@ -389,9 +389,14 @@ export function chosenEpic(
     : '';
 }
 
-export function moreOptionsSummary(form: MoreOptionsFields, epic: string | null = null): string {
+export function moreOptionsSummary(
+  form: MoreOptionsFields,
+  epic: string | null = null,
+  waitsFor = 0,
+): string {
   const parts = [
     epic === null ? null : `Epic ${epic}`,
+    waitsFor > 0 ? `waits for ${waitsFor}` : null,
     form.model === ''
       ? null
       : (MODEL_ALIASES.find((model) => model.value === form.model)?.label ?? form.model),
