@@ -271,11 +271,13 @@ export class PagesWorld extends TaskWorld {
         }
         case listClientTasksRoute.path: {
           this.taskLists.push(this.current.pathWithQuery);
-          const closed = query.get('closed') === 'true';
+          const closedIncluded = query.get('closed') === 'true';
           const project = query.get('project');
           return json(200, {
             tasks: this.tasks.filter(
-              (task) => task.closed === closed && (project === null || task.projectId === project),
+              (task) =>
+                (closedIncluded || !task.closed) &&
+                (project === null || task.projectId === project),
             ),
           });
         }
