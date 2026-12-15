@@ -208,6 +208,11 @@ export function registerTaskCommands(program: Command, withContext: WithContext)
       .requiredOption('--title <title>', "the task's title")
       .requiredOption('--file <path>', 'the prompt, a regular file in /tmp')
       .option('--parent <task>', `the task this follows from (${TASK_ARGUMENT})`)
+      .option(
+        '--waits-for <task>',
+        `a task this one waits for before it can start; repeatable, at most 20 (${TASK_ARGUMENT})`,
+        collect,
+      )
       .option('--priority <priority>', 'urgent, high, normal or low (default normal)')
       .option('--lane <name>', 'the lane the task asks for once you start it')
       .option('--icon <emoji>', 'one emoji shown at the left of the title')

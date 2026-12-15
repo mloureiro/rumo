@@ -44,7 +44,9 @@ export function formatTasks(found: readonly OpenTask[], only: string | undefined
           task.wire.notBefore === null
             ? undefined
             : `starts ${localTime(new Date(task.wire.notBefore))}`,
-          task.wire.held === true ? 'waits for a free slot of its schedule' : undefined,
+          task.wire.held === true
+            ? 'waits for another task or for a free slot of its schedule'
+            : undefined,
           task.wire.wakeAt === null
             ? undefined
             : `${task.wire.waitCheck ? 'checks, gives up' : 'wakes'} ${localTime(new Date(task.wire.wakeAt))}`,

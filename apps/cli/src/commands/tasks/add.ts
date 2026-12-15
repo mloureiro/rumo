@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs';
 
-import { addTaskRoute, taskId, type TaskDraft } from '@rumo/contract';
+import { MAX_TASK_DEPENDENCIES, addTaskRoute, taskId, type TaskDraft } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 
 import { UsageError } from '../../errors.js';
@@ -28,6 +28,7 @@ export interface AddOptions {
   readonly title: string;
   readonly file: string;
   readonly parent?: string;
+  readonly waitsFor?: readonly string[];
   readonly priority?: string;
   readonly lane?: string;
   readonly icon?: string;
@@ -110,6 +111,10 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
   const labels = options.label === undefined ? undefined : checkedLabels(options.label);
   const requestedProject =
     options.project === undefined ? undefined : checkedProject(options.project);
+  const waitsForInputs = options.waitsFor ?? [];
+  if (waitsForInputs.length > MAX_TASK_DEPENDENCIES) {
+    throw new UsageError(`--waits-for takes at most ${MAX_TASK_DEPENDENCIES} tasks`);
+  }
   checkedSize('title', title, 'the title');
   const prompt = readNoteFile(options.file, ctx.rt.platform);
   if (prompt === '') throw new UsageError('the prompt file is empty');
@@ -117,8 +122,15 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
 
   const s = await session(ctx);
   if (requestedProject !== undefined) s.require('projects');
+  if (waitsForInputs.length > 0) s.require('dependencies');
   const parent =
     options.parent === undefined ? undefined : await fetchParent(ctx, s, options.parent);
+  const waitsFor: string[] = [];
+  for (const input of waitsForInputs) {
+    const id = await resolveTask(ctx, s, input);
+    await fetchTask(s, id);
+    waitsFor.push(id);
+  }
   const { directoryId, projectId: project } = await place(ctx, s, {
     here: options.here === true,
     explicitProject: requestedProject,
@@ -145,6 +157,7 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
     createdBy: 'agent',
     machine: s.machine,
     ...(parent === undefined ? {} : { parentId: parent.id }),
+    ...(waitsFor.length === 0 ? {} : { waitsFor }),
     ...(priority === undefined ? {} : { priority }),
     ...(lane === undefined ? {} : { lane }),
     ...(project === undefined ? {} : { projectId: project }),
