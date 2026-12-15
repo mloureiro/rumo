@@ -62,7 +62,8 @@
 }
 
 .rumo-waits-chip button[aria-disabled='true'] {
-  cursor: default;
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .rumo-waits-add {
@@ -91,7 +92,9 @@
 }
 
 .rumo-waits-add[aria-disabled='true'] {
-  cursor: default;
+  border-color: var(--rumo-border-subtle);
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .rumo-waits-note {
@@ -99,6 +102,14 @@
   color: var(--rumo-text-muted);
   font-size: var(--rumo-text-caption);
   line-height: var(--rumo-text-caption-line);
+}
+
+@media (max-width: 47.99em) {
+  .rumo-waits-chips > li {
+    display: flex;
+    align-items: center;
+    min-height: var(--rumo-touch-target);
+  }
 }
 
 @media (max-width: 74.99em) {

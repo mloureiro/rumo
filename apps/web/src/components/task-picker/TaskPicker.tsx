@@ -75,6 +75,12 @@ function Panel(props: {
         placeholder="Search tasks"
         aria-label="Search tasks"
         onChange={(event) => setQuery(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Tab') return;
+          combobox.targetRef.current?.focus();
+          combobox.closeDropdown();
+          if (event.shiftKey) event.preventDefault();
+        }}
       />
       <Combobox.Options id={listId} aria-label="Tasks" className="rumo-task-picker-list">
         {groups.map((group) => (
@@ -122,7 +128,9 @@ export function TaskPicker(props: {
   const inert = busy || disabledReason !== null;
   const phone = usePhone();
   const listId = useId();
+  const [opening, setOpening] = useState(0);
   const combobox = useCombobox({
+    onDropdownOpen: () => setOpening((count) => count + 1),
     onDropdownClose: () => {
       const searching = combobox.searchRef.current === document.activeElement;
       combobox.resetSelectedOption();
@@ -160,7 +168,7 @@ export function TaskPicker(props: {
         </button>
       </Combobox.Target>
       <Combobox.Dropdown className="rumo-task-picker-menu">
-        <Panel scope={scope} combobox={combobox} listId={listId} />
+        <Panel key={opening} scope={scope} combobox={combobox} listId={listId} />
       </Combobox.Dropdown>
     </Combobox>
   );

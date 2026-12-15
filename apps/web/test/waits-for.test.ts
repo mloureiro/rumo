@@ -216,6 +216,68 @@ describe('the Waits for row on the task page', () => {
     expect(world.waitsForChanges).toHaveLength(1);
   });
 
+  it('[web-147] every opening starts with an empty search, the full list and the first entry highlighted', async () => {
+    const { user } = render('/tasks/t1');
+    await rowOf();
+    await user.click(await addButton());
+    await searchField();
+    await user.keyboard('migra');
+    await waitFor(() => expect(optionNames()).toEqual(['Write the migration']));
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(world.waitsForChanges).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+
+    await user.click(await addButton());
+    const afterPick = await searchField();
+    expect(afterPick).toHaveValue('');
+    await waitFor(() =>
+      expect(optionNames()).toEqual(['Design the schema', 'Tidy the fixtures', 'Loose chore']),
+    );
+    expect(screen.getAllByRole('option')[0]).toHaveAttribute('data-combobox-selected', 'true');
+    await user.keyboard('tid{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+
+    await user.click(await addButton());
+    expect(await searchField()).toHaveValue('');
+    await waitFor(() =>
+      expect(optionNames()).toEqual(['Design the schema', 'Tidy the fixtures', 'Loose chore']),
+    );
+    expect(screen.getAllByRole('option')[0]).toHaveAttribute('data-combobox-selected', 'true');
+  });
+
+  it('[web-147] reopens on an empty search after a refused cycle', async () => {
+    world.dependencies.set('a1', ['t1']);
+    const { user } = render('/tasks/t1');
+    await rowOf();
+    await user.click(await addButton());
+    await searchField();
+    await user.keyboard('migra{Enter}');
+    await screen.findByRole('alert');
+
+    await user.click(await addButton());
+    expect(await searchField()).toHaveValue('');
+    await waitFor(() => expect(optionNames()).toContain('Write the migration'));
+  });
+
+  it('[web-147] Tab from the search closes the picker and moves on past Add, Shift+Tab lands on Add', async () => {
+    const { user } = render('/tasks/t1');
+    await rowOf();
+    const add = await addButton();
+    await user.click(add);
+    await searchField();
+    await user.keyboard('{Tab}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    expect(add).not.toHaveFocus();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.getAttribute('aria-label')).not.toBe('Tasks');
+
+    await user.click(add);
+    await searchField();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    expect(add).toHaveFocus();
+  });
+
   it('[web-147] says so when nothing matches the query', async () => {
     const { user } = render('/tasks/t1');
     await rowOf();

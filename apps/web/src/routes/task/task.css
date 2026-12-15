@@ -417,6 +417,17 @@
   align-items: center;
 }
 
+.rumo-task-rows[data-phone] .rumo-task-row[data-wraps] {
+  align-items: start;
+}
+
+.rumo-task-rows[data-phone] .rumo-task-row[data-wraps] .rumo-task-row-label {
+  display: flex;
+  align-items: center;
+  height: var(--rumo-touch-target);
+  margin-top: var(--rumo-space-2);
+}
+
 .rumo-task-row-label {
   padding-top: var(--rumo-space-1);
   color: var(--rumo-text-muted);

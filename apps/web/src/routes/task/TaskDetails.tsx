@@ -108,9 +108,14 @@ function Row(props: {
   readonly children: ReactNode;
   readonly note?: ReactNode;
   readonly failed?: string;
+  readonly wraps?: boolean;
 }): ReactNode {
   return (
-    <div className="rumo-task-row" data-wide={props.label === undefined ? '' : undefined}>
+    <div
+      className="rumo-task-row"
+      data-wide={props.label === undefined ? '' : undefined}
+      data-wraps={props.wraps === true ? '' : undefined}
+    >
       {props.label === undefined ? null : (
         <span className="rumo-task-row-label">{props.label}</span>
       )}
@@ -347,6 +352,7 @@ export function TaskDetails(props: {
           label="Waits for"
           marks={marks}
           name="waits"
+          wraps
           {...(waitsRefusal === null ? {} : { failed: waitsRefusal })}
         >
           <WaitsForControl
