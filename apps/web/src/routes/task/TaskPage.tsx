@@ -59,6 +59,14 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const markSeen = useMarkSeen();
   const marked = useRef(false);
   const proposal = view?.task.proposed === true && view.task.status === 'backlog';
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const restoreFocus = useRef(false);
+  const unmetCount = view === undefined ? 0 : unmetOf(view).length;
+  useEffect(() => {
+    if (!restoreFocus.current || unmetCount > 0 || view?.task.status === 'backlog') return;
+    restoreFocus.current = false;
+    if (document.activeElement === document.body) titleRef.current?.focus();
+  }, [unmetCount, view?.task.status]);
   useEffect(() => {
     if (!proposal || marked.current) return;
     marked.current = true;
@@ -113,7 +121,10 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   );
   const startAnyway = async (text?: string): Promise<void> => {
     setStartFailed(false);
-    setStartFailed(!(await actions.startAnyway(text)));
+    restoreFocus.current = true;
+    const started = await actions.startAnyway(text);
+    if (!started) restoreFocus.current = false;
+    setStartFailed(!started);
   };
   const details = (
     <TaskDetails
@@ -134,6 +145,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       <div className="rumo-task-main">
         <TaskHeader
           view={view}
+          titleRef={titleRef}
           projectName={projectName}
           actions={actions}
           marks={marks}

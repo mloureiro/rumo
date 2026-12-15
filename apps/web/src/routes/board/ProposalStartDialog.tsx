@@ -107,26 +107,31 @@ function StartForm(props: {
           <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
             Cancel
           </Button>
-          {props.blockers.length === 0 || onStartAnyway === undefined ? null : (
+          <div
+            className="rumo-start-confirm"
+            data-blocked={props.blockers.length > 0 && onStartAnyway !== undefined}
+          >
+            {props.blockers.length === 0 || onStartAnyway === undefined ? null : (
+              <Button
+                variant="default"
+                disabled={empty}
+                leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+                onClick={() => {
+                  setDraft('');
+                  onStartAnyway(text);
+                }}
+              >
+                Start anyway
+              </Button>
+            )}
             <Button
-              variant="default"
+              type="submit"
               disabled={empty}
               leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-              onClick={() => {
-                setDraft('');
-                onStartAnyway(text);
-              }}
             >
-              Start anyway
+              Start
             </Button>
-          )}
-          <Button
-            type="submit"
-            disabled={empty}
-            leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-          >
-            Start
-          </Button>
+          </div>
         </Group>
       </Stack>
     </form>

@@ -197,6 +197,26 @@
   vertical-align: middle;
 }
 
+.rumo-task-waits-entry {
+  display: inline-flex;
+  align-items: flex-end;
+  align-items: last baseline;
+  gap: var(--rumo-space-1);
+  max-width: 100%;
+}
+
+.rumo-task-waits-entry > a {
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.rumo-task-waits-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  white-space: nowrap;
+}
+
 .rumo-task-waits-entry .mantine-Badge-root {
   display: inline-flex;
   vertical-align: middle;

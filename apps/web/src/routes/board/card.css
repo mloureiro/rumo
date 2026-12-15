@@ -316,6 +316,7 @@
   text-overflow: ellipsis;
 }
 
+.rumo-tag > svg,
 .rumo-tag-more {
   flex: none;
   font-variant-numeric: tabular-nums;

@@ -385,6 +385,18 @@ describe('the task page', () => {
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Waits for' })).toBeNull());
   });
 
+  it('[web-145] focus moves to the title when a keyboard Start anyway removes the button', async () => {
+    const { user } = render('/tasks/w1');
+    const line = await screen.findByRole('group', { name: 'Waits for' });
+    within(line).getByRole('button', { name: 'Start anyway' }).focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Waits for' })).toBeNull());
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'The waiting task' })).toHaveFocus(),
+    );
+  });
+
   it('[web-145] a refusal shows beside the button and the line stays', async () => {
     const { user } = render('/tasks/w1');
     const line = await screen.findByRole('group', { name: 'Waits for' });
@@ -422,6 +434,23 @@ describe('the task page', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('button', { name: 'Start anyway' })).toBeVisible();
     expect(world.startedAnyway).toEqual([]);
+  });
+
+  it('[web-145] the composer of a blocked Todo task says it waits where it said queued', async () => {
+    const { container } = render('/tasks/w1');
+    await screen.findByRole('group', { name: 'Waits for' });
+
+    const sentence = container.querySelector('.rumo-task-line')?.textContent;
+    expect(sentence).toBe('Waits for another task. It starts by itself when that task is done.');
+  });
+
+  it('[web-145] the composer of a Todo task whose dependencies are all met keeps the queued sentence', async () => {
+    await world.seed({ id: 'w3', title: 'Ready to go', status: 'todo' });
+    world.dependencies.set('w3', ['met1']);
+    const { container } = render('/tasks/w3');
+    await screen.findByRole('group', { name: 'Waits for' });
+
+    expect(container.querySelector('.rumo-task-line')?.textContent).toMatch(/^Queued\. /);
   });
 
   it('[web-143] asks for the dependencies of the task only when the server lists them', async () => {

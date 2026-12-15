@@ -1,5 +1,5 @@
 import { Anchor, Button } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 
 import { DetailPill, SaveMark, StatusBadge, type SaveMarks } from '../../components/index.js';
@@ -80,9 +80,11 @@ export function TaskHeader(props: {
   readonly onFork: (() => void) | null;
   readonly startFailed: boolean;
   readonly onStartAnyway: () => Promise<void> | void;
+  readonly titleRef: RefObject<HTMLHeadingElement | null>;
 }): ReactNode {
   const {
     view,
+    titleRef,
     projectName,
     actions,
     marks,
@@ -146,7 +148,9 @@ export function TaskHeader(props: {
             onChange={(icon) => void marks.apply('icon', () => actions.setIcon(icon))}
           />
           <div className="rumo-task-title-text">
-            <h1 className="rumo-task-title">{view.title}</h1>
+            <h1 className="rumo-task-title" ref={titleRef} tabIndex={-1}>
+              {view.title}
+            </h1>
             {compact ? null : (
               <button
                 type="button"

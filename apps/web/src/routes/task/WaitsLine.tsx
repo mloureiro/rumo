@@ -1,6 +1,6 @@
 import { Anchor, Button } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { StatusBadge } from '../../components/index.js';
@@ -33,13 +33,18 @@ export function WaitsLine(props: {
           Waits for
         </span>{' '}
         {dependencies.map((dependency, index) => (
-          <span key={dependency.id} className="rumo-task-waits-entry">
-            <Anchor component={Link} to={`/tasks/${dependency.id}`}>
-              {dependency.title}
-            </Anchor>{' '}
-            <StatusBadge status={dependency.status} />
-            {index === dependencies.length - 1 ? '' : ', '}
-          </span>
+          <Fragment key={dependency.id}>
+            <span className="rumo-task-waits-entry">
+              <Anchor component={Link} to={`/tasks/${dependency.id}`}>
+                {dependency.title}
+              </Anchor>{' '}
+              <span className="rumo-task-waits-status">
+                <StatusBadge status={dependency.status} />
+                {index === dependencies.length - 1 ? '' : ','}
+              </span>
+            </span>
+            {index === dependencies.length - 1 ? '' : ' '}
+          </Fragment>
         ))}
       </span>
       {waiting ? <span className="rumo-task-waits-note">{note}</span> : null}
