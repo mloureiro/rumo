@@ -183,6 +183,13 @@ export const TABLE_SPECS: readonly TableSpec[] = [
     { parent: 'parentId' },
   ),
   spec(
+    'task_dependency',
+    'task_dependency',
+    schema.taskDependency,
+    ['taskId', 'blockerId'],
+    same('taskId', 'blockerId', 'createdAt'),
+  ),
+  spec(
     'task_pr',
     'task_pr',
     schema.taskPr,

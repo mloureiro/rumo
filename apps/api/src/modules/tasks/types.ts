@@ -61,6 +61,7 @@ export interface NewTask {
   labels?: string | undefined;
   head?: string | undefined;
   notBefore?: Date | undefined;
+  waitsFor?: readonly string[] | undefined;
 }
 
 export interface NewTaskExtras {

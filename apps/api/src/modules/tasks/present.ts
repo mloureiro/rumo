@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 
 import { note, taskPr, transcriptEvent, transcriptRun } from '../../db/schema/index.js';
 import type { ScopedDatabase } from '../database/index.js';
+import { unmetOf } from '../dependencies/queries.js';
 import type { TaskRow } from './types.js';
 import { toUiTask, toWireTask } from './wire.js';
 
@@ -100,7 +101,14 @@ export const presentWireTasks = async (
   rows: readonly TaskRow[],
 ): Promise<WireTask[]> => {
   const prs = await prsOf(tx, rows);
-  return rows.map((row) => toWireTask(row, prs.get(row.id)));
+  const blocked = await unmetOf(
+    tx,
+    rows.filter((row) => row.status === 'todo').map((row) => row.id),
+  );
+  return rows.map((row) => ({
+    ...toWireTask(row, prs.get(row.id)),
+    ...(blocked.has(row.id) ? { held: true as const } : {}),
+  }));
 };
 
 export const presentUiTasks = async (
@@ -114,10 +122,17 @@ export const presentUiTasks = async (
 export const presentListItems = async (
   tx: ScopedDatabase,
   rows: readonly TaskRow[],
-  options: { withProposalSeen?: boolean; withEpic?: boolean } = {},
+  options: { withProposalSeen?: boolean; withEpic?: boolean; withWaitsFor?: boolean } = {},
 ): Promise<UiTaskListItem[]> => {
   const tasks = await presentUiTasks(tx, rows);
   if (rows.length === 0) return [];
+  const unmet =
+    options.withWaitsFor === true
+      ? await unmetOf(
+          tx,
+          rows.map((row) => row.id),
+        )
+      : new Map<string, string[]>();
   const latest = await tx
     .selectDistinctOn([note.taskId], {
       taskId: note.taskId,
@@ -146,6 +161,7 @@ export const presentListItems = async (
         ? { proposalSeenAt: seenAt.get(entry.id) ?? null }
         : {}),
       ...(options.withEpic === true ? { epicId: epicIds.get(entry.id) ?? null } : {}),
+      ...(options.withWaitsFor === true ? { waitsFor: unmet.get(entry.id) ?? [] } : {}),
       lastNote:
         last === undefined
           ? null

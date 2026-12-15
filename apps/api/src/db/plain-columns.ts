@@ -206,6 +206,12 @@ export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, stri
     created_at: TIME,
     updated_at: TIME,
   },
+  task_dependency: {
+    owner: OWNER,
+    task_id: ID,
+    blocker_id: ID,
+    created_at: TIME,
+  },
   task_pr: {
     owner: OWNER,
     id: ID,

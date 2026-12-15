@@ -112,6 +112,7 @@ export const createTaskHandlers =
                 {
                   withProposalSeen: isTrue(input.withProposalSeen),
                   withEpic: isTrue(input.withEpic),
+                  withWaitsFor: isTrue(input.withWaitsFor),
                 },
               ),
             ),
