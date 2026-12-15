@@ -186,9 +186,10 @@ test.describe('proposals', () => {
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: /^closed/i })
       .click();
-    await expect(
-      page.getByRole('list', { name: 'Closed tasks' }).getByRole('link', { name: proposal.title }),
-    ).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    await expect(page.getByRole('list', { name: 'Closed tasks' }).getByRole('link')).toHaveText(
+      [proposal.title],
+      { timeout: UI_TIMEOUT_MS },
+    );
   });
 
   test('[web-126] Discard on the Backlog page leaves a notice and Undo brings the proposal back', async ({

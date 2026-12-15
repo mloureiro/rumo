@@ -46,7 +46,9 @@ export function ClosedPage(): ReactNode {
           ? {}
           : { project: projectId }),
       });
-      const cards = await Promise.all(answer.tasks.map((task) => decryptCard(page.keys, task)));
+      const cards = await Promise.all(
+        answer.tasks.filter((task) => task.closed).map((task) => decryptCard(page.keys, task)),
+      );
       return cards.sort(newestFirst);
     },
   });

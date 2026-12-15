@@ -229,12 +229,12 @@ export class BoardWorld extends FakeBoard {
         else delete copy.waitsFor;
         return copy;
       };
-      const closedOnly =
+      const closedIncluded =
         new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get('closed') ===
         'true';
       return this.listStatus === 200
         ? json(200, {
-            tasks: this.tasks.filter((task) => task.closed === closedOnly).map(shaped),
+            tasks: this.tasks.filter((task) => closedIncluded || !task.closed).map(shaped),
           })
         : json(this.listStatus, { error: { code: 'unavailable', message: 'down' } });
     }
