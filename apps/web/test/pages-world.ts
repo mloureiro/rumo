@@ -273,10 +273,14 @@ export class PagesWorld extends TaskWorld {
           this.taskLists.push(this.current.pathWithQuery);
           const closed = query.get('closed') === 'true';
           const project = query.get('project');
+          const withWaits = query.get('withWaitsFor') === 'true';
           return json(200, {
-            tasks: this.tasks.filter(
-              (task) => task.closed === closed && (project === null || task.projectId === project),
-            ),
+            tasks: this.tasks
+              .filter(
+                (task) =>
+                  task.closed === closed && (project === null || task.projectId === project),
+              )
+              .map((task) => (withWaits ? { ...task, waitsFor: this.unmetOf(task.id) } : task)),
           });
         }
         case clientAttentionRoute.path:

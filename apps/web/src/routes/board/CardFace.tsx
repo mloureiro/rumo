@@ -5,19 +5,13 @@ import { useId, useRef, useState, type HTMLAttributes, type ReactNode, type Ref 
 import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
-import {
-  Desktop,
-  GitMerge,
-  GitPullRequest,
-  Prohibit,
-  Question,
-  WifiSlash,
-} from '../../components/icons.js';
+import { Desktop, GitMerge, GitPullRequest, Prohibit, WifiSlash } from '../../components/icons.js';
 import { iconLabel } from '../../components/icon-label.js';
 import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
-import { priorityShown, prStatesOf, pulses, tagsOf, timeOf, type TagSpec } from './badges.js';
+import { priorityShown, prStatesOf, pulses, tagsOf, timeOf } from './badges.js';
 import './card.css';
+import { Tag } from './Tag.js';
 import type { BoardCard } from './card-model.js';
 import { COARSE_QUERY } from './slice-open.js';
 import { ContextLine } from './ContextLine.js';
@@ -39,23 +33,6 @@ export interface CardFaceProps {
   readonly dragging?: boolean;
   readonly lifted?: boolean;
   readonly onOpen?: () => void;
-}
-
-function Tag(props: { readonly tag: TagSpec }): ReactNode {
-  const { tag } = props;
-  return (
-    <span
-      className="rumo-tag"
-      data-kind={tag.kind}
-      data-quiet={tag.kind === 'label' || tag.kind === 'question' ? undefined : 'true'}
-      title={tag.title ?? tag.label}
-    >
-      {tag.kind === 'question' ? (
-        <Question size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-      ) : null}
-      <span className="rumo-tag-text">{tag.label}</span>
-    </span>
-  );
 }
 
 function PrIcon(props: { readonly state: PrState }): ReactNode {

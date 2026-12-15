@@ -1,12 +1,14 @@
 import type { PrState, UiTask, UiTaskDetail, UiThreadNote } from '@rumo/contract';
 import { bindings, type Keys } from '@rumo/sealing';
 
+import type { BadgeStatus } from '../../components/badge-maps.js';
 import {
   attempt,
   attemptTaskField,
   openPrompt,
   parseLabels,
   UNREADABLE_TITLE,
+  type Blocker,
   type InputShape,
   type OpenedPrompt,
 } from '../board/card-model.js';
@@ -37,6 +39,18 @@ export interface RelatedTask {
   readonly title: string;
 }
 
+export interface Dependency {
+  readonly id: string;
+  readonly title: string;
+  readonly status: BadgeStatus;
+  readonly met: boolean;
+}
+
+export const unmetOf = (view: Pick<TaskView, 'dependencies'>): Blocker[] =>
+  view.dependencies
+    .filter((dependency) => !dependency.met)
+    .map(({ id, title, status }) => ({ id, title, status }));
+
 export interface TaskView {
   readonly task: UiTask;
   readonly title: string;
@@ -53,6 +67,7 @@ export interface TaskView {
   readonly thread: readonly ThreadEntry[];
   readonly followUps: readonly RelatedTask[];
   readonly parent: RelatedTask | null;
+  readonly dependencies: readonly Dependency[];
   readonly alerts: readonly string[];
 }
 
@@ -136,6 +151,12 @@ async function relatedOf(keys: Keys, task: UiTask): Promise<RelatedTask> {
   return { id: task.id, title: title ?? UNREADABLE_TITLE };
 }
 
+async function dependencyOf(keys: Keys, task: UiTask): Promise<Dependency> {
+  const { title } = await relatedOf(keys, task);
+  const met = task.status === 'done';
+  return { id: task.id, title, status: !met && task.closed ? 'closed' : task.status, met };
+}
+
 async function entryOf(keys: Keys, taskId: string, note: UiThreadNote): Promise<ThreadEntry> {
   if (note.author === 'server') {
     return { note, body: note.body, questions: null, answers: null, suggestion: null };
@@ -171,6 +192,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
     followUps,
     parent,
     parentPrompt,
+    dependencies,
   ] = await Promise.all([
     attemptTaskField(keys, 'title', task, task.title),
     attemptTaskField(keys, 'icon', task, task.icon),
@@ -183,6 +205,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
     Promise.all(detail.followUps.map((followUp) => relatedOf(keys, followUp))),
     detail.parent === null ? Promise.resolve(null) : relatedOf(keys, detail.parent),
     detail.parent === null ? Promise.resolve(null) : openPrompt(keys, detail.parent),
+    Promise.all((detail.waitsFor ?? []).map((blocker) => dependencyOf(keys, blocker))),
   ]);
 
   const alerts: string[] = [];
@@ -238,6 +261,10 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
     thread,
     followUps,
     parent,
+    dependencies: [
+      ...dependencies.filter((dependency) => !dependency.met),
+      ...dependencies.filter((dependency) => dependency.met),
+    ],
     alerts,
   };
 }

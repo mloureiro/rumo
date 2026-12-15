@@ -3,13 +3,13 @@ import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../components/badge-maps.js';
 import { ConfirmDialog } from '../components/ConfirmDialog.js';
-import { Archive, PencilSimple, Stack, Trash } from '../components/icons.js';
+import { Archive, HourglassSimple, PencilSimple, Stack, Trash } from '../components/icons.js';
 import { useLayoutTier } from '../components/layout-tier.js';
 import { LookBadge } from '../components/LookBadge.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
 import { useTaskList } from '../routes/board/board-data.js';
-import { countByStatus } from './epic-counts.js';
+import { countBlocked, countByStatus } from './epic-counts.js';
 import { useEpicFilter } from './epic-filter.js';
 import { EpicNameField } from './EpicNameField.js';
 import './epic-strip.css';
@@ -41,6 +41,7 @@ function Counts(props: { readonly epicId: string; readonly named: boolean }): Re
   if (tasks.data === undefined) return <div className="rumo-epic-counts" aria-busy="true" />;
   const counts = countByStatus(tasks.data, props.epicId);
   if (counts.size === 0) return null;
+  const blocked = countBlocked(tasks.data, props.epicId);
   return (
     <ul className="rumo-epic-counts" aria-label="Tasks by status">
       {[...counts].map(([status, count]) => {
@@ -69,6 +70,15 @@ function Counts(props: { readonly epicId: string; readonly named: boolean }): Re
           </li>
         );
       })}
+      {blocked === 0 ? null : (
+        <li className="rumo-epic-count" data-kind="blocked">
+          <span className="rumo-epic-count-body">
+            <HourglassSimple size={ICON} weight="bold" aria-hidden="true" />
+            {props.named ? <span>Blocked</span> : <span className="rumo-epic-sr">Blocked</span>}
+            <span className="rumo-epic-number">{blocked}</span>
+          </span>
+        </li>
+      )}
     </ul>
   );
 }

@@ -110,7 +110,7 @@ function BacklogView(props: {
   const { sources, several } = props;
   const now = useNow();
   const phone = usePhone();
-  const { connectionOf } = useServers();
+  const { active, connectionOf, select } = useServers();
   const { enabled, open } = useNewTask();
   const promptOf = usePromptOf();
   const markSeen = useMarkSeen();
@@ -211,7 +211,7 @@ function BacklogView(props: {
     };
   };
 
-  const start = (text: string): void => {
+  const start = (text: string, anyway = false): void => {
     if (pending === null) return;
     const { card, source, prompt } = pending;
     setPending(null);
@@ -220,11 +220,9 @@ function BacklogView(props: {
     void run(card, async () => {
       try {
         const startInput = await sealPromptAsUser(source.keys, card.task.id, prompt.shape, text);
-        const failure = await actions.move(source, {
-          id: card.task.id,
-          status: 'todo',
-          startInput,
-        });
+        const failure = anyway
+          ? await actions.startAnyway(source, card.task.id, startInput)
+          : await actions.move(source, { id: card.task.id, status: 'todo', startInput });
         if (failure === null) announce(card, 'moved', 'proposal', 'start', source, back);
         return failure;
       } catch (error) {
@@ -560,10 +558,20 @@ function BacklogView(props: {
         proposal={
           pending === null
             ? null
-            : { id: pending.card.task.id, title: pending.card.title, text: pending.prompt.text }
+            : {
+                id: pending.card.task.id,
+                title: pending.card.title,
+                text: pending.prompt.text,
+                blockers: pending.card.blockers,
+              }
         }
         onClose={() => setPending(null)}
-        onStart={start}
+        onStart={(text) => start(text)}
+        onStartAnyway={(text) => start(text, true)}
+        onOpenTask={() => {
+          const serverId = pending?.card.serverId;
+          if (serverId !== undefined && serverId !== active?.id) select(serverId);
+        }}
       />
     </>
   );

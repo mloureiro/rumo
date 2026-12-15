@@ -174,6 +174,46 @@
   font-size: var(--rumo-text-small);
 }
 
+.rumo-task-waits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rumo-space-1) var(--rumo-space-2);
+  color: var(--rumo-text);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+}
+
+.rumo-task-waits-label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--rumo-space-1);
+  color: var(--rumo-text-muted);
+}
+
+.rumo-task-waits-list {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rumo-task-waits-entry {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rumo-space-1);
+  vertical-align: middle;
+}
+
+.rumo-task-waits-note {
+  color: var(--rumo-text-muted);
+}
+
+.rumo-task-waits-error {
+  flex-basis: 100%;
+  color: var(--rumo-danger);
+}
+
 .rumo-task-rename {
   display: flex;
   flex-wrap: wrap;

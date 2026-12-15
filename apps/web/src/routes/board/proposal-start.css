@@ -1,0 +1,30 @@
+.rumo-start-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rumo-space-2);
+  padding: var(--rumo-space-3);
+  color: var(--rumo-text);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+  background: var(--rumo-surface-sunken);
+  border-radius: var(--rumo-radius-md);
+}
+
+.rumo-start-note > svg {
+  flex: none;
+  margin-block-start: calc((1lh - var(--rumo-icon-md)) / 2);
+  color: var(--rumo-text-muted);
+}
+
+.rumo-start-note p {
+  margin: 0;
+}
+
+.rumo-start-note ul {
+  margin: var(--rumo-space-1) 0 0;
+  padding-inline-start: var(--rumo-space-4);
+}
+
+.rumo-start-note li {
+  overflow-wrap: anywhere;
+}

@@ -45,6 +45,7 @@ export { GitFork } from '@phosphor-icons/react/dist/csr/GitFork';
 export { GitMerge } from '@phosphor-icons/react/dist/csr/GitMerge';
 export { GitPullRequest } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 export { HardDrives } from '@phosphor-icons/react/dist/csr/HardDrives';
+export { HourglassSimple } from '@phosphor-icons/react/dist/csr/HourglassSimple';
 export { Info } from '@phosphor-icons/react/dist/csr/Info';
 export { Kanban } from '@phosphor-icons/react/dist/csr/Kanban';
 export { Lightning } from '@phosphor-icons/react/dist/csr/Lightning';

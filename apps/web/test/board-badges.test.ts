@@ -9,7 +9,7 @@ import {
   tagsOf,
   timeOf,
 } from '../src/routes/board/badges.js';
-import type { BoardCard } from '../src/routes/board/card-model.js';
+import type { Blocker, BoardCard } from '../src/routes/board/card-model.js';
 import { agoText, inText, spanText } from '../src/routes/board/format.js';
 import { applyMove, groupByStatus, moveFor } from '../src/routes/board/columns.js';
 import { BoardWorld, FROZEN_NOW, hours, isoAt, minutes } from './board-world.js';
@@ -29,9 +29,16 @@ const cardOf = async (
     note: null,
     watches: 0,
     context: null,
+    blockers: [],
     ...extra,
   };
 };
+
+const blocker = (
+  id: string,
+  title: string | null,
+  status: Blocker['status'] = 'todo',
+): Blocker => ({ id, title, status: title === null ? null : status });
 
 const tagsText = (card: BoardCard, usageHoldUntil: number | null = null): string[] =>
   tagsOf(card, { now: FROZEN_NOW, usageHoldUntil }).map((tag) => `${tag.kind}: ${tag.label}`);
@@ -159,9 +166,97 @@ describe('card tags under a frozen clock', () => {
   });
 });
 
+describe('the mark of a task that waits for another', () => {
+  const waitsTag = async (
+    status: UiTaskListItem['status'],
+    blockers: readonly Blocker[],
+  ): Promise<string[]> =>
+    tagsText(await cardOf({ status, waitsFor: blockers.map((one) => one.id) }, { blockers }));
+
+  it.each([
+    ['one task', 'todo', [blocker('a', 'Ship the API')], ['waits: Waits for Ship the API']],
+    [
+      'three tasks, the first by the order added and a count of the rest',
+      'todo',
+      [blocker('a', 'Ship the API'), blocker('b', 'Write the docs'), blocker('c', 'Cut a release')],
+      ['waits: Waits for Ship the API +2'],
+    ],
+    [
+      'a task that is not in the loaded list',
+      'todo',
+      [blocker('a', null)],
+      ['waits: Waits for a closed task'],
+    ],
+    [
+      'a missing task first, then one that is listed',
+      'backlog',
+      [blocker('a', null), blocker('b', 'Write the docs')],
+      ['waits: Waits for a closed task +1'],
+    ],
+    [
+      'a card in Backlog',
+      'backlog',
+      [blocker('a', 'Ship the API')],
+      ['waits: Waits for Ship the API'],
+    ],
+    ['a card in Running with a stale list', 'running', [blocker('a', 'Ship the API')], []],
+    ['a card in Needs me with a stale list', 'needs-me', [blocker('a', 'Ship the API')], []],
+    ['no unmet dependency', 'todo', [], []],
+  ] as const)('[web-143] %s', async (_name, status, blockers, expected) => {
+    expect(await waitsTag(status, blockers)).toEqual(expected);
+  });
+
+  it('[web-143] the tag title names every task waited for with its status', async () => {
+    const card = await cardOf(
+      { status: 'todo' },
+      {
+        blockers: [
+          blocker('a', 'Ship the API', 'running'),
+          blocker('b', null),
+          blocker('c', 'Write the docs', 'backlog'),
+        ],
+      },
+    );
+    const tag = tagsOf(card, { now: FROZEN_NOW, usageHoldUntil: null }).find(
+      (candidate) => candidate.kind === 'waits',
+    );
+    expect(tag?.title).toBe(
+      'Waits for Ship the API (Running), a closed task, Write the docs (Backlog)',
+    );
+  });
+
+  it('[web-143] sits after the slot tag and leaves the slot tag as it was', async () => {
+    const card = await cardOf(
+      { status: 'todo', held: true },
+      { blockers: [blocker('a', 'Ship the API')] },
+    );
+    expect(tagsText(card)).toEqual(['slot: Waits for a slot', 'waits: Waits for Ship the API']);
+  });
+});
+
 describe('card time line', () => {
-  const timeOfCard = async (overrides: Partial<UiTaskListItem>): Promise<string | null> =>
-    timeOf(await cardOf(overrides), FROZEN_NOW);
+  const timeOfCard = async (
+    overrides: Partial<UiTaskListItem>,
+    extra: Partial<Omit<BoardCard, 'task'>> = {},
+  ): Promise<string | null> => timeOf(await cardOf(overrides, extra), FROZEN_NOW);
+
+  it('[web-143] a blocked Todo card reads waits where an unblocked one reads queued, and a start time wins', async () => {
+    const blockers = [blocker('a', 'Ship the API')];
+    expect({
+      blocked: await timeOfCard({ status: 'todo' }, { blockers }),
+      unblocked: await timeOfCard({ status: 'todo' }),
+      blockedAndDelayed: await timeOfCard(
+        { status: 'todo', notBefore: isoAt(hours(2)) },
+        { blockers },
+      ),
+      blockedAndWoken: await timeOfCard({ status: 'todo', woken: true }, { blockers }),
+    }).toEqual({
+      blocked: 'waits',
+      unblocked: 'queued',
+      blockedAndDelayed: 'starts in 2 h',
+      blockedAndWoken: 'waits',
+    });
+  });
 
   it('[web-036] says what the task is doing or waiting for, by column', async () => {
     const lastNote = (minutesAgo: number): UiTaskListItem['lastNote'] => ({

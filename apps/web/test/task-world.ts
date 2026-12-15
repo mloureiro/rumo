@@ -251,6 +251,14 @@ export class TaskWorld extends BoardWorld {
         followUps: [],
         parent: this.parentTask(task.id),
         ...(query.get('withEpic') === 'true' ? { epicId: task.epicId ?? null } : {}),
+        ...(query.get('withWaitsFor') === 'true'
+          ? {
+              waitsFor: (this.dependencies.get(task.id) ?? []).flatMap((blockerId) => {
+                const blocker = this.tasks.find((candidate) => candidate.id === blockerId);
+                return blocker === undefined ? [] : [taskOnly(blocker)];
+              }),
+            }
+          : {}),
       });
     }
     if (method === 'GET' && path === getClientLinksRoute.path) {

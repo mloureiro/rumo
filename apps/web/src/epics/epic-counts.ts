@@ -1,7 +1,20 @@
 import type { TaskStatus } from '@rumo/contract';
 
 interface Counted {
-  readonly task: { readonly status: TaskStatus; readonly epicId?: string | null | undefined };
+  readonly task: {
+    readonly status: TaskStatus;
+    readonly epicId?: string | null | undefined;
+    readonly waitsFor?: readonly string[] | undefined;
+  };
+}
+
+export function countBlocked(cards: readonly Counted[] | undefined, epicId: string): number {
+  return (cards ?? []).filter(
+    ({ task }) =>
+      task.epicId === epicId &&
+      (task.status === 'backlog' || task.status === 'todo') &&
+      (task.waitsFor?.length ?? 0) > 0,
+  ).length;
 }
 
 export const STRIP_ORDER: readonly TaskStatus[] = [

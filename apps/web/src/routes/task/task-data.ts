@@ -19,6 +19,7 @@ import {
   setNotBeforeClientTaskRoute,
   setPriorityClientTaskRoute,
   setProjectClientTaskRoute,
+  startAnywayClientTaskRoute,
   stopClientTaskRoute,
   stopWatchClientTaskRoute,
   takeBackClientTaskRoute,
@@ -37,7 +38,14 @@ import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
-import { POLL_MS, boardKey, featuresOf, useStreamState, withEpic } from '../board/board-data.js';
+import {
+  POLL_MS,
+  boardKey,
+  featuresOf,
+  useStreamState,
+  withEpic,
+  withWaitsFor,
+} from '../board/board-data.js';
 import { fetchProjectNames } from '../../projects/fetch-projects.js';
 import { useEpics, type EpicActions, type EpicEntry } from '../../epics/index.js';
 import {
@@ -107,6 +115,7 @@ export interface TaskActions {
   rerun(): Promise<boolean>;
   setClosed(closed: boolean): Promise<boolean>;
   move(status: 'backlog' | 'todo', startText?: string): Promise<boolean>;
+  startAnyway(startText?: string): Promise<boolean>;
   wakeNow(): Promise<boolean>;
   runNow(): Promise<boolean>;
   answer(
@@ -159,7 +168,11 @@ export function useTaskData(id: string): TaskData | null {
       if (client === null || keys === null) throw new Error('The server is not available.');
       return decryptTask(
         keys,
-        await callRoute(client, getClientTaskRoute, { id, ...withEpic(features) }),
+        await callRoute(client, getClientTaskRoute, {
+          id,
+          ...withEpic(features),
+          ...withWaitsFor(features),
+        }),
       );
     },
   });
@@ -405,6 +418,18 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         return callRoute(client, moveClientTaskRoute, {
           id,
           status,
+          ...(startInput === undefined ? {} : { startInput }),
+        });
+      }),
+    startAnyway: (startText) =>
+      apply(async (client) => {
+        const shape = taskOf().promptShape;
+        const startInput =
+          startText === undefined || shape === null
+            ? undefined
+            : await sealPromptAsUser(keys, id, shape, startText);
+        return callRoute(client, startAnywayClientTaskRoute, {
+          id,
           ...(startInput === undefined ? {} : { startInput }),
         });
       }),

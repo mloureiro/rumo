@@ -154,6 +154,16 @@ a.rumo-epic-count-body:hover {
   color: inherit;
 }
 
+.rumo-epic-count[data-kind='blocked'] {
+  padding-inline-start: var(--rumo-space-2);
+  margin-inline-start: var(--rumo-space-1);
+  border-inline-start: 1px solid var(--rumo-border-subtle);
+}
+
+.rumo-epic-count[data-kind='blocked'] .rumo-epic-count-body {
+  color: var(--rumo-text-muted);
+}
+
 .rumo-epic-number {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
