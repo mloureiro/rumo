@@ -1,4 +1,8 @@
-import { moveClientTaskRoute, setClosedClientTaskRoute } from '@rumo/contract';
+import {
+  moveClientTaskRoute,
+  setClosedClientTaskRoute,
+  startAnywayClientTaskRoute,
+} from '@rumo/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
@@ -14,6 +18,7 @@ export const SERVER_UNAVAILABLE = 'The server is not available.';
 
 export interface BacklogActions {
   move(source: BoardSource, move: MoveRequest & { startInput?: string }): Promise<string | null>;
+  startAnyway(source: BoardSource, id: string, startInput?: string): Promise<string | null>;
   close(source: BoardSource, id: string): Promise<string | null>;
   reopen(source: BoardSource, card: BoardCard, anchors: Anchors): Promise<string | null>;
 }
@@ -50,6 +55,21 @@ export function useBacklogActions(): BacklogActions {
           source,
           (client) => callRoute(client, moveClientTaskRoute, move),
           (cards) => applyMove(cards, move),
+        ),
+      startAnyway: (source, id, startInput) =>
+        apply(
+          source,
+          (client) =>
+            callRoute(client, startAnywayClientTaskRoute, {
+              id,
+              ...(startInput === undefined ? {} : { startInput }),
+            }),
+          (cards) =>
+            applyMove(cards, { id, status: 'todo' }).map((card) =>
+              card.task.id === id
+                ? { ...card, task: { ...card.task, waitsFor: [] }, blockers: [] }
+                : card,
+            ),
         ),
       close: (source, id) =>
         apply(

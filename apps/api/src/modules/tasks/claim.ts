@@ -4,6 +4,7 @@ import { systemClock } from '../../clock.js';
 import { schedule, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
+import { unmetOf } from '../dependencies/queries.js';
 import { lockTask } from './queries.js';
 import { transitionTask } from './transition.js';
 import type { TaskOptions, TaskRow } from './types.js';
@@ -44,6 +45,7 @@ const refusal = async (
     return 'an agent proposed this task; the user has to start it first';
   if (current.notBefore !== null && current.notBefore.getTime() > now.getTime())
     return 'the task is not due yet';
+  if ((await unmetOf(tx, [current.id])).has(current.id)) return 'the task waits for another task';
   const pinnedElsewhere =
     current.machine !== null &&
     current.machine !== machine &&

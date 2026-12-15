@@ -2,7 +2,12 @@ import type { TaskStatus } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
 
 import { choiceStands } from '../src/epics/epic-filter.js';
-import { STRIP_ORDER, countByStatus, needsMeByEpic } from '../src/epics/epic-counts.js';
+import {
+  STRIP_ORDER,
+  countBlocked,
+  countByStatus,
+  needsMeByEpic,
+} from '../src/epics/epic-counts.js';
 
 const card = (status: TaskStatus, epicId?: string | null) => ({
   task: { status, ...(epicId === undefined ? {} : { epicId }) },
@@ -49,6 +54,32 @@ describe('epic counts', () => {
       ['e2', 1],
     ]);
     expect(needsMeByEpic(undefined).size).toBe(0);
+  });
+});
+
+describe('epic blocked count', () => {
+  const blockedCard = (status: TaskStatus, epicId: string, waitsFor?: readonly string[]) => ({
+    task: { status, epicId, ...(waitsFor === undefined ? {} : { waitsFor }) },
+  });
+
+  it('[web-144] counts the epic tasks in Backlog or Todo with an unmet dependency, and no others', () => {
+    const cards = [
+      blockedCard('todo', 'e1', ['x']),
+      blockedCard('backlog', 'e1', ['x', 'y']),
+      blockedCard('todo', 'e1', []),
+      blockedCard('todo', 'e1'),
+      blockedCard('running', 'e1', ['x']),
+      blockedCard('needs-me', 'e1', ['x']),
+      blockedCard('done', 'e1', ['x']),
+      blockedCard('todo', 'e2', ['x']),
+    ];
+    expect(countBlocked(cards, 'e1')).toBe(2);
+  });
+
+  it('[web-144] is zero for an epic with nothing blocked, an empty list and a list not loaded yet', () => {
+    expect(countBlocked([blockedCard('todo', 'e1', [])], 'e1')).toBe(0);
+    expect(countBlocked([], 'e1')).toBe(0);
+    expect(countBlocked(undefined, 'e1')).toBe(0);
   });
 });
 

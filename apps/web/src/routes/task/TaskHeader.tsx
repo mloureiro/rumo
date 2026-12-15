@@ -1,5 +1,5 @@
 import { Anchor, Button } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 
 import { DetailPill, SaveMark, StatusBadge, type SaveMarks } from '../../components/index.js';
@@ -22,6 +22,7 @@ import { priorityOptions, isPriority } from './details-model.js';
 import type { TaskActions } from './task-data.js';
 import { TaskMenu } from './TaskMenu.js';
 import type { TaskView } from './task-model.js';
+import { WaitsLine } from './WaitsLine.js';
 
 const CREATOR_LABELS = { user: 'you', agent: 'an agent', intake: 'intake' } as const;
 const PRIORITY_ICONS = {
@@ -77,9 +78,24 @@ export function TaskHeader(props: {
   readonly onTranscript: (() => void) | null;
   readonly onEditPrompt: (() => void) | null;
   readonly onFork: (() => void) | null;
+  readonly startFailed: boolean;
+  readonly onStartAnyway: () => Promise<void> | void;
+  readonly titleRef: RefObject<HTMLHeadingElement | null>;
 }): ReactNode {
-  const { view, projectName, actions, marks, now, compact, onTranscript, onEditPrompt, onFork } =
-    props;
+  const {
+    view,
+    titleRef,
+    projectName,
+    actions,
+    marks,
+    now,
+    compact,
+    onTranscript,
+    onEditPrompt,
+    onFork,
+    startFailed,
+    onStartAnyway,
+  } = props;
   const { task } = view;
   const [renaming, setRenaming] = useState(false);
   const created = parseTime(task.createdAt);
@@ -132,7 +148,9 @@ export function TaskHeader(props: {
             onChange={(icon) => void marks.apply('icon', () => actions.setIcon(icon))}
           />
           <div className="rumo-task-title-text">
-            <h1 className="rumo-task-title">{view.title}</h1>
+            <h1 className="rumo-task-title" ref={titleRef} tabIndex={-1}>
+              {view.title}
+            </h1>
             {compact ? null : (
               <button
                 type="button"
@@ -226,6 +244,12 @@ export function TaskHeader(props: {
           </Anchor>
         </p>
       )}
+      <WaitsLine
+        dependencies={view.dependencies}
+        status={task.status}
+        failed={startFailed}
+        onStartAnyway={onStartAnyway}
+      />
       {view.followUps.length === 0 ? null : (
         <p className="rumo-task-related">
           Follow-ups:{' '}

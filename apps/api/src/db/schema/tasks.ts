@@ -109,6 +109,34 @@ export const task = pgTable(
   ],
 ).enableRLS();
 
+export const taskDependency = pgTable(
+  'task_dependency',
+  {
+    owner: owner(),
+    taskId: text('task_id').notNull(),
+    blockerId: text('blocker_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.taskId, t.blockerId] }),
+    check('task_dependency_not_self', sql`${t.taskId} <> ${t.blockerId}`),
+    foreignKey({
+      name: 'task_dependency_task_fk',
+      columns: [t.owner, t.taskId],
+      foreignColumns: [task.owner, task.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'task_dependency_blocker_fk',
+      columns: [t.owner, t.blockerId],
+      foreignColumns: [task.owner, task.id],
+    }).onDelete('cascade'),
+    index('task_dependency_blocker_idx').on(t.owner, t.blockerId),
+    tenantPolicy(),
+  ],
+).enableRLS();
+
 export const taskPr = pgTable(
   'task_pr',
   {

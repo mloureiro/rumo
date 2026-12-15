@@ -232,6 +232,7 @@ export const syntheticRecords = (options: SyntheticOptions): BoardExportRecord[]
       machine: machines[1] ?? machines[0] ?? null,
       legacyDirectory: envelope('legacy-beta'),
     }),
+    record('task_dependency', { taskId: 't-child', blockerId: 't-parent', createdAt: AT }),
     record('task_pr', {
       id: 'pr-1',
       taskId: 't-parent',

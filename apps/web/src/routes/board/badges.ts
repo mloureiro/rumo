@@ -1,8 +1,8 @@
 import type { Priority, PrState } from '@rumo/contract';
 
-import { PRIORITY_LOOKS } from '../../components/badge-maps.js';
+import { PRIORITY_LOOKS, STATUS_LOOKS } from '../../components/badge-maps.js';
 import { agoText, inText, parseTime } from './format.js';
-import type { BoardCard } from './card-model.js';
+import type { Blocker, BoardCard } from './card-model.js';
 
 export type TagKind =
   | 'label'
@@ -12,6 +12,7 @@ export type TagKind =
   | 'watches'
   | 'usage-hold'
   | 'slot'
+  | 'waits'
   | 'repeat'
   | 'pause'
   | 'lane'
@@ -21,6 +22,7 @@ export interface TagSpec {
   readonly kind: TagKind;
   readonly label: string;
   readonly title?: string;
+  readonly more?: number;
 }
 
 export interface TagContext {
@@ -30,6 +32,25 @@ export interface TagContext {
 
 export const priorityShown = (card: BoardCard): Priority | null =>
   PRIORITY_LOOKS[card.task.priority] === undefined ? null : card.task.priority;
+
+const nameOf = (blocker: Blocker): string => blocker.title ?? 'a closed task';
+
+const describeBlocker = (blocker: Blocker): string =>
+  blocker.status === null
+    ? nameOf(blocker)
+    : `${nameOf(blocker)} (${STATUS_LOOKS[blocker.status].label})`;
+
+export function waitsTagOf(card: BoardCard): TagSpec | null {
+  const { status } = card.task;
+  const [first, ...rest] = card.blockers;
+  if (first === undefined || (status !== 'todo' && status !== 'backlog')) return null;
+  return {
+    kind: 'waits',
+    label: `Waits for ${nameOf(first)}`,
+    title: `Waits for ${card.blockers.map(describeBlocker).join(', ')}`,
+    ...(rest.length === 0 ? {} : { more: rest.length }),
+  };
+}
 
 export function tagsOf(card: BoardCard, context: TagContext): TagSpec[] {
   const { task } = card;
@@ -62,6 +83,8 @@ export function tagsOf(card: BoardCard, context: TagContext): TagSpec[] {
       title: 'Its schedule runs at its limit of cards at once',
     });
   }
+  const waits = waitsTagOf(card);
+  if (waits !== null) tags.push(waits);
   if (task.scheduleId !== null) tags.push({ kind: 'repeat', label: 'Repeat' });
   if (task.status === 'todo' && task.paused) tags.push({ kind: 'pause', label: 'Paused' });
   if ((task.status === 'todo' || task.status === 'backlog') && task.requestedLane !== null) {
@@ -85,6 +108,7 @@ export function timeOf(card: BoardCard, now: number): string | null {
       const startsAt = parseTime(task.notBefore);
       const startsIn = startsAt === null ? null : inText(startsAt, now);
       if (startsIn !== null) return `starts ${startsIn}`;
+      if (card.blockers.length > 0) return 'waits';
       return task.woken ? 'Woken' : 'queued';
     }
     case 'waiting': {

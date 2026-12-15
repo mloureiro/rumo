@@ -141,6 +141,7 @@ const rows: Record<ExportTable, unknown> = {
   },
   legacy_dirs: { machineName: 'Old Laptop (2019)', document: sealed },
   task,
+  task_dependency: { taskId: 'task-2', blockerId: 'task-1', createdAt: time },
   task_pr: { id: 'pr-1', taskId: 'task-1', pr: sealed, state: 'open', createdAt: time },
   note: {
     id: '_note',
@@ -227,7 +228,7 @@ const set = (row: unknown, patch: Record<string, unknown>) => ({ ...(row as obje
 
 describe('BoardExport', () => {
   it('[contract-013] a header and one record per table parse; a record with plaintext in a sealed column fails', () => {
-    expect(EXPORT_TABLES).toHaveLength(15);
+    expect(EXPORT_TABLES).toHaveLength(16);
     expect(boardExportHeader.safeParse(header).success).toBe(true);
     expect(parseBoardExportLine(JSON.stringify(header), 0)).toEqual(header);
     for (const table of EXPORT_TABLES) {

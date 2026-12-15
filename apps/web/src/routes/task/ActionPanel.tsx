@@ -46,7 +46,7 @@ import { QuestionForm } from './QuestionForm.js';
 import { ReplyBox } from './ReplyBox.js';
 import { SendHint } from './submit-key.js';
 import type { TaskActions } from './task-data.js';
-import type { TaskView } from './task-model.js';
+import { unmetOf, type TaskView } from './task-model.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -250,6 +250,7 @@ export function ActionPanel(props: {
 
   const notBefore = parseTime(task.notBefore);
   const delayedUntil = kind === 'todo' && notBefore !== null && notBefore > now ? notBefore : null;
+  const waitsForTask = unmetOf(view).length > 0;
   const stoppable = !proposal && kind === 'todo' && task.next === 'resume';
   const quiet = canTakeBack(task, now);
   const suggestion = kind === 'reply' ? currentSuggestion(view) : null;
@@ -382,6 +383,13 @@ export function ActionPanel(props: {
     if (kind === 'backlog') {
       return (
         <p className="rumo-task-line">Parked. No worker takes it until you move it to Todo.</p>
+      );
+    }
+    if (kind === 'todo' && waitsForTask && delayedUntil === null && !task.paused) {
+      return (
+        <p className="rumo-task-line">
+          Waits for another task. It starts by itself when that task is done.
+        </p>
       );
     }
     if (kind === 'todo') {

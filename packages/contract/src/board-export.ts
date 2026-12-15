@@ -58,6 +58,7 @@ export const EXPORT_TABLES = [
   'directory',
   'legacy_dirs',
   'task',
+  'task_dependency',
   'task_pr',
   'note',
   'schedule',
@@ -240,6 +241,14 @@ const taskRow = z
   })
   .strict();
 
+const taskDependencyRow = z
+  .object({
+    taskId,
+    blockerId: taskId,
+    createdAt: exportTime,
+  })
+  .strict();
+
 const taskPrRow = z
   .object({
     id: taskId,
@@ -414,6 +423,7 @@ export const boardExportRecord = z.discriminatedUnion('table', [
   record('directory', directoryRow),
   record('legacy_dirs', legacyDirsRow),
   record('task', taskRow),
+  record('task_dependency', taskDependencyRow),
   record('task_pr', taskPrRow),
   record('note', noteRow),
   record('schedule', scheduleRow),

@@ -49,6 +49,7 @@ import {
   type Vocabulary,
 } from '../modules/tasks/index.js';
 import { contractOf } from './request-contract.js';
+import { setWaitsFor, startAnyway } from '../modules/dependencies/index.js';
 import { setTaskEpic } from '../modules/epics/index.js';
 import { announceTaskChange } from '../modules/events/index.js';
 import { taskWriter } from './task-writer.js';
@@ -242,11 +243,15 @@ export const createTaskActionHandlers =
 
       'client.tasks.get': ({ input, principal, request }) =>
         database.withOwner(principal.owner, async (tx) => {
-          const detail = await taskDetail(tx, input.id, { withEpic: isTrue(input.withEpic) });
+          const detail = await taskDetail(tx, input.id, {
+            withEpic: isTrue(input.withEpic),
+            withWaitsFor: isTrue(input.withWaitsFor),
+          });
           requireKnown(vocabulary, contractOf(request), [
             detail.task,
             ...(detail.parent === null ? [] : [detail.parent]),
             ...detail.followUps,
+            ...(detail.waitsFor ?? []),
             ...detail.thread,
           ]);
           return detail;
@@ -310,6 +315,24 @@ export const createTaskActionHandlers =
       'client.tasks.set-epic': ({ input, principal, request }) =>
         write(principal.owner, async (tx) =>
           uiOne(tx, request, await setTaskEpic(tx, input.id, input.epicId)),
+        ),
+
+      'client.tasks.set-waits-for': ({ input, principal, request }) =>
+        write(principal.owner, async (tx) => {
+          await setWaitsFor(tx, input.id, input.waitsFor);
+          return uiOne(tx, request, await getTask(tx, input.id));
+        }),
+
+      'client.tasks.start-anyway': ({ input, principal, request }) =>
+        write(principal.owner, async (tx) =>
+          uiOne(
+            tx,
+            request,
+            await startAnyway(tx, input, principal.owner, {
+              scheduling: context.config.scheduling,
+              clock: context.clock,
+            }),
+          ),
         ),
 
       'client.tasks.set-priority': ({ input, principal, request }) =>

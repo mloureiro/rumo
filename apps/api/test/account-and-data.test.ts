@@ -42,6 +42,7 @@ const IMPORT_ORDER: readonly AccountTable[] = [
   'machine',
   'directory',
   'task',
+  'task_dependency',
   'schedule',
   'note',
   'task_pr',
@@ -162,6 +163,8 @@ describe.each(TARGETS)('board import on $name', (target) => {
           name: envelope('epic-name'),
           closedAt: new Date('2026-03-02T11:30:00.000Z'),
         });
+        const [dependency] = await tx.select().from(schema.taskDependency);
+        expect(dependency).toMatchObject({ taskId: 't-child', blockerId: 't-parent' });
         const schedules = await tx.select().from(schema.schedule);
         expect(schedules.find((row) => row.id === 's-after')?.afterScheduleId).toBe('s-base');
         const dirs = await tx.select().from(schema.legacyDirs);
@@ -513,6 +516,17 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         ],
       });
       expect(epicRows.body).toEqual({ inserted: 0, existing: 0, invalid: 0, orphaned: 2 });
+
+      const [edge] = (await exportAll(sourceApp, 'task_dependency')) as Record<string, unknown>[];
+      const dependencyRows = await call(destinationApp, '/api/client/account/import', {
+        keyId: '0123456789abcdef',
+        table: 'task_dependency',
+        rows: [
+          { ...edge, blockerId: 'nowhere' },
+          { ...edge, taskId: 't-parent', blockerId: 't-parent' },
+        ],
+      });
+      expect(dependencyRows.body).toEqual({ inserted: 0, existing: 0, invalid: 1, orphaned: 1 });
     });
 
     it('[api-099] a session device cannot be imported', async () => {

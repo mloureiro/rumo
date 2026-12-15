@@ -20,7 +20,13 @@ import { useKeys } from '../../keys/index.js';
 import { useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
 import { joinEventStream } from './event-stream.js';
-import { decryptCard, openPrompt, type BoardCard, type OpenedPrompt } from './card-model.js';
+import {
+  decryptCard,
+  openPrompt,
+  resolveBlockers,
+  type BoardCard,
+  type OpenedPrompt,
+} from './card-model.js';
 import { CONTEXT_FEATURE } from './context-model.js';
 import { applyMove, type MoveRequest } from './columns.js';
 import { useEpicFilter } from '../../epics/epic-filter.js';
@@ -43,12 +49,23 @@ export const EPICS_FEATURE = 'epics';
 export const withEpic = (features: readonly string[]): { withEpic?: 'true' } =>
   features.includes(EPICS_FEATURE) ? { withEpic: 'true' } : {};
 
+export const DEPENDENCIES_FEATURE = 'dependencies';
+
+export const withWaitsFor = (features: readonly string[]): { withWaitsFor?: 'true' } =>
+  features.includes(DEPENDENCIES_FEATURE) ? { withWaitsFor: 'true' } : {};
+
 export const listRequest = (
   features: readonly string[],
-): { withoutInput?: 'true'; withProposalSeen?: 'true'; withEpic?: 'true' } => ({
+): {
+  withoutInput?: 'true';
+  withProposalSeen?: 'true';
+  withEpic?: 'true';
+  withWaitsFor?: 'true';
+} => ({
   ...leanList(features),
   ...(features.includes(PROPOSAL_SEEN_FEATURE) ? { withProposalSeen: 'true' as const } : {}),
   ...withEpic(features),
+  ...withWaitsFor(features),
 });
 
 export const MACHINE_PRESENCE_FEATURE = 'machine-presence';
@@ -186,12 +203,13 @@ export function useTaskListOwnedIf(owner: boolean): TaskList {
       if (client === null || keys === null) return [];
       const answer = await callRoute(client, listClientTasksRoute, listRequest(features));
       const withContext = features.includes(CONTEXT_FEATURE);
-      return Promise.all(
+      const cards = await Promise.all(
         answer.tasks.map(async (task) => ({
           ...(await decryptCard(keys, task, withContext)),
           serverId: scope,
         })),
       );
+      return resolveBlockers(cards);
     },
   });
   return { scope, keys, keyId, features, enabled, stream, clientRef, tasks };

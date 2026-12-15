@@ -21,6 +21,7 @@ import {
   setNotBeforeClientTaskRoute,
   setPriorityClientTaskRoute,
   setProjectClientTaskRoute,
+  setWaitsForClientTaskRoute,
   stopClientTaskRoute,
   stopWatchClientTaskRoute,
   takeBackClientTaskRoute,
@@ -116,6 +117,7 @@ export class TaskWorld extends BoardWorld {
   readonly priorities: Record<string, unknown>[] = [];
   readonly projectChanges: Record<string, unknown>[] = [];
   readonly epicChanges: Record<string, unknown>[] = [];
+  readonly waitsForChanges: Record<string, unknown>[] = [];
   readonly prRemovals: Record<string, unknown>[] = [];
   readonly watchStopped: Record<string, unknown>[] = [];
   readonly commands: Command[] = [];
@@ -140,6 +142,18 @@ export class TaskWorld extends BoardWorld {
     const found = this.tasks.find((task) => task.id === id);
     if (found === undefined) throw new Error(`no task ${id}`);
     return found;
+  }
+
+  private waitsInACircle(taskId: string, wanted: readonly string[]): boolean {
+    const seen = new Set<string>();
+    const walk = (ids: readonly string[]): boolean =>
+      ids.some((id) => {
+        if (id === taskId) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return walk(this.dependencies.get(id) ?? []);
+      });
+    return walk(wanted);
   }
 
   async seedNotes(taskId: string, notes: readonly SeedNote[]): Promise<void> {
@@ -251,6 +265,14 @@ export class TaskWorld extends BoardWorld {
         followUps: [],
         parent: this.parentTask(task.id),
         ...(query.get('withEpic') === 'true' ? { epicId: task.epicId ?? null } : {}),
+        ...(query.get('withWaitsFor') === 'true'
+          ? {
+              waitsFor: (this.dependencies.get(task.id) ?? []).flatMap((blockerId) => {
+                const blocker = this.tasks.find((candidate) => candidate.id === blockerId);
+                return blocker === undefined ? [] : [taskOnly(blocker)];
+              }),
+            }
+          : {}),
       });
     }
     if (method === 'GET' && path === getClientLinksRoute.path) {
@@ -388,6 +410,20 @@ export class TaskWorld extends BoardWorld {
       if (path === setEpicClientTaskRoute.path && task !== undefined) {
         this.epicChanges.push(body ?? {});
         task.epicId = (body?.epicId as string | null) ?? null;
+        return json(200, taskOnly(task));
+      }
+      if (path === setWaitsForClientTaskRoute.path && task !== undefined) {
+        const wanted = (body?.waitsFor as string[] | undefined) ?? [];
+        if (this.waitsInACircle(task.id, wanted)) {
+          return json(409, {
+            error: {
+              code: 'conflict',
+              message: 'those tasks would wait for each other in a circle',
+            },
+          });
+        }
+        this.waitsForChanges.push(body ?? {});
+        this.dependencies.set(task.id, [...wanted]);
         return json(200, taskOnly(task));
       }
       if (path === removePrClientTaskRoute.path && task !== undefined) {

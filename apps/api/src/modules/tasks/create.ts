@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { directory, epic, project, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
+import { setWaitsFor } from '../dependencies/set-waits-for.js';
 import { edgePosition } from './positions.js';
 import { getTask } from './queries.js';
 import type { NewTask, NewTaskExtras, TaskRow } from './types.js';
@@ -103,7 +104,11 @@ export const createTask = async (
     })
     .onConflictDoNothing()
     .returning();
-  if (row) return { task: row, created: true };
+  if (row) {
+    if (draft.waitsFor !== undefined && draft.waitsFor.length > 0)
+      await setWaitsFor(tx, row.id, draft.waitsFor);
+    return { task: row, created: true };
+  }
   const [existing] =
     draft.dedupeKey === undefined
       ? []

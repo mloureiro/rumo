@@ -65,6 +65,7 @@ export type DeviceKind = (typeof DEVICE_KINDS)[number];
 
 export const ACCOUNT_TABLES = [
   'task',
+  'task_dependency',
   'schedule',
   'note',
   'task_pr',

@@ -27,7 +27,7 @@ import { TaskDetails } from './TaskDetails.js';
 import { TaskHeader } from './TaskHeader.js';
 import { EditPromptDialog, ForkDialog, PolishDialog } from './PromptDialogs.js';
 import { Thread, type PolishSupport } from './Thread.js';
-import type { ThreadEntry } from './task-model.js';
+import { unmetOf, type ThreadEntry } from './task-model.js';
 import { TranscriptDrawer } from './TranscriptDrawer.js';
 import './task.css';
 
@@ -50,6 +50,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const [forking, setForking] = useState(false);
   const [editing, setEditing] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
   const [polishing, setPolishing] = useState<{ rewrite: PolishRewrite; noteId: string } | null>(
     null,
   );
@@ -58,6 +59,14 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const markSeen = useMarkSeen();
   const marked = useRef(false);
   const proposal = view?.task.proposed === true && view.task.status === 'backlog';
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const restoreFocus = useRef(false);
+  const unmetCount = view === undefined ? 0 : unmetOf(view).length;
+  useEffect(() => {
+    if (!restoreFocus.current || unmetCount > 0 || view?.task.status === 'backlog') return;
+    restoreFocus.current = false;
+    if (document.activeElement === document.body) titleRef.current?.focus();
+  }, [unmetCount, view?.task.status]);
   useEffect(() => {
     if (!proposal || marked.current) return;
     marked.current = true;
@@ -110,6 +119,13 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     presence.onlineWithinSeconds,
     now,
   );
+  const startAnyway = async (text?: string): Promise<void> => {
+    setStartFailed(false);
+    restoreFocus.current = true;
+    const started = await actions.startAnyway(text);
+    if (!started) restoreFocus.current = false;
+    setStartFailed(!started);
+  };
   const details = (
     <TaskDetails
       view={view}
@@ -129,6 +145,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       <div className="rumo-task-main">
         <TaskHeader
           view={view}
+          titleRef={titleRef}
           projectName={projectName}
           actions={actions}
           marks={marks}
@@ -137,6 +154,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           onTranscript={hasTranscripts ? () => setTranscript(true) : null}
           onEditPrompt={canEditPrompt(view) ? () => setEditing(true) : null}
           onFork={canFork(view, data.features) ? () => setForking(true) : null}
+          startFailed={startFailed}
+          onStartAnyway={() => (proposal ? setStarting(true) : startAnyway())}
         />
         {data.failure === null ? null : (
           <BoardAlert>
@@ -206,11 +225,19 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
         }
       />
       <ProposalStartDialog
-        proposal={starting ? { id, title: view.title, text: view.prompt ?? '' } : null}
+        proposal={
+          starting
+            ? { id, title: view.title, text: view.prompt ?? '', blockers: unmetOf(view) }
+            : null
+        }
         onClose={() => setStarting(false)}
         onStart={(text) => {
           setStarting(false);
           void actions.move('todo', text);
+        }}
+        onStartAnyway={(text) => {
+          setStarting(false);
+          void startAnyway(text);
         }}
       />
     </div>

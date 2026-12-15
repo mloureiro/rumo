@@ -6,6 +6,7 @@ import {
   listClientTasksRoute,
   markProposalsSeenClientTaskRoute,
   moveClientTaskRoute,
+  startAnywayClientTaskRoute,
   clientEventsRoute,
   type TaskStatus,
   type UiTaskListItem,
@@ -110,6 +111,8 @@ export class BoardWorld extends FakeBoard {
   readonly configures: Record<string, unknown>[] = [];
   readonly doneIds: string[] = [];
   readonly seenCalls: string[][] = [];
+  readonly dependencies = new Map<string, string[]>();
+  readonly startedAnyway: Record<string, unknown>[] = [];
   readonly listQueries: string[] = [];
   readonly machineQueries: string[] = [];
   private streams: ReadableStreamDefaultController<Uint8Array>[] = [];
@@ -169,6 +172,13 @@ export class BoardWorld extends FakeBoard {
     return task;
   }
 
+  unmetOf(taskId: string): string[] {
+    return (this.dependencies.get(taskId) ?? []).filter((blockerId) => {
+      const blocker = this.tasks.find((candidate) => candidate.id === blockerId);
+      return blocker !== undefined && blocker.status !== 'done';
+    });
+  }
+
   idsIn(status: TaskStatus): string[] {
     return this.tasks.filter((task) => task.status === status).map((task) => task.id);
   }
@@ -208,10 +218,15 @@ export class BoardWorld extends FakeBoard {
         new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get(
           'withProposalSeen',
         ) === 'true';
+      const withWaits =
+        new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get('withWaitsFor') ===
+        'true';
       const shaped = (task: UiTaskListItem): UiTaskListItem => {
         const copy = { ...task };
         if (lean) delete copy.input;
         if (!withSeen) delete copy.proposalSeenAt;
+        if (withWaits) copy.waitsFor = this.unmetOf(task.id);
+        else delete copy.waitsFor;
         return copy;
       };
       const closedIncluded =
@@ -259,6 +274,28 @@ export class BoardWorld extends FakeBoard {
         }
       }
       return json(200, {});
+    }
+    if (method === 'POST' && path === startAnywayClientTaskRoute.path) {
+      this.startedAnyway.push(body ?? {});
+      const task = this.tasks.find((candidate) => candidate.id === body?.id);
+      if (task === undefined)
+        return json(404, { error: { code: 'not-found', message: 'no task' } });
+      if (task.status !== 'backlog' && task.status !== 'todo') {
+        return json(409, { error: { code: 'conflict', message: 'The task already started.' } });
+      }
+      if (task.proposed && typeof body?.startInput !== 'string') {
+        return json(400, {
+          error: { code: 'bad-request', message: 'A proposal needs its prompt.' },
+        });
+      }
+      this.dependencies.delete(task.id);
+      if (typeof body?.startInput === 'string') {
+        task.input = body.startInput;
+        task.proposed = false;
+        task.createdBy = 'user';
+      }
+      task.status = 'todo';
+      return json(200, wireOf(task));
     }
     if (method === 'POST' && path === configureClientTaskRoute.path) {
       this.configures.push(body ?? {});

@@ -1,35 +1,24 @@
-import { ActionIcon, Button, Menu, Modal, SimpleGrid, UnstyledButton } from '@mantine/core';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../components/badge-maps.js';
 import { ConfirmDialog } from '../components/ConfirmDialog.js';
-import { ICONS, iconLabel } from '../components/icon-label.js';
-import {
-  Archive,
-  ArrowUUpLeft,
-  DotsThree,
-  PencilSimple,
-  Smiley,
-  Stack,
-  Trash,
-} from '../components/icons.js';
-import { DANGER_MENU_ITEM } from '../components/danger-menu-item.js';
+import { Archive, HourglassSimple, PencilSimple, Stack, Trash } from '../components/icons.js';
 import { useLayoutTier } from '../components/layout-tier.js';
 import { LookBadge } from '../components/LookBadge.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
 import { useTaskList } from '../routes/board/board-data.js';
-import { countByStatus } from './epic-counts.js';
+import { countBlocked, countByStatus } from './epic-counts.js';
 import { useEpicFilter } from './epic-filter.js';
 import { EpicNameField } from './EpicNameField.js';
 import './epic-strip.css';
 import type { EpicEntry } from './fetch-epics.js';
+import { StripActions, type Doing } from './EpicStripActions.js';
+import { IconSheet, RenameSheet } from './EpicStripSheets.js';
 import { useEpics, type EpicActions } from './use-epics.js';
 
 const ICON = 'var(--rumo-icon-md)';
-
-type Doing = 'name' | 'icon' | 'close' | 'reopen' | 'delete';
 
 const FAILURES: Readonly<Record<Doing, string>> = {
   name: 'The epic could not be renamed. Try again.',
@@ -52,6 +41,7 @@ function Counts(props: { readonly epicId: string; readonly named: boolean }): Re
   if (tasks.data === undefined) return <div className="rumo-epic-counts" aria-busy="true" />;
   const counts = countByStatus(tasks.data, props.epicId);
   if (counts.size === 0) return null;
+  const blocked = countBlocked(tasks.data, props.epicId);
   return (
     <ul className="rumo-epic-counts" aria-label="Tasks by status">
       {[...counts].map(([status, count]) => {
@@ -80,149 +70,16 @@ function Counts(props: { readonly epicId: string; readonly named: boolean }): Re
           </li>
         );
       })}
+      {blocked === 0 ? null : (
+        <li className="rumo-epic-count" data-kind="blocked">
+          <span className="rumo-epic-count-body">
+            <HourglassSimple size={ICON} weight="bold" aria-hidden="true" />
+            {props.named ? <span>Blocked</span> : <span className="rumo-epic-sr">Blocked</span>}
+            <span className="rumo-epic-number">{blocked}</span>
+          </span>
+        </li>
+      )}
     </ul>
-  );
-}
-
-function IconSheet(props: {
-  readonly opened: boolean;
-  readonly onClose: () => void;
-  readonly onPick: (icon: string | null) => void;
-}): ReactNode {
-  return (
-    <Modal opened={props.opened} onClose={props.onClose} title="Change icon" returnFocus={false}>
-      <SimpleGrid cols={6} spacing={4}>
-        {ICONS.map((icon) => (
-          <UnstyledButton
-            key={icon}
-            className="rumo-icon-tile"
-            aria-label={iconLabel(icon)}
-            onClick={() => props.onPick(icon)}
-            fz="xl"
-            ta="center"
-            p={4}
-          >
-            {icon}
-          </UnstyledButton>
-        ))}
-      </SimpleGrid>
-      <div className="rumo-epic-sheet-actions">
-        <Button variant="subtle" onClick={() => props.onPick(null)}>
-          No icon
-        </Button>
-      </div>
-    </Modal>
-  );
-}
-
-function RenameSheet(props: {
-  readonly opened: boolean;
-  readonly epic: EpicEntry;
-  readonly failure: string | null;
-  readonly onClose: () => void;
-  readonly onCommit: (name: string, byKey: boolean) => Promise<boolean>;
-}): ReactNode {
-  return (
-    <Modal opened={props.opened} onClose={props.onClose} title="Rename epic" returnFocus={false}>
-      {props.opened ? (
-        <EpicNameField
-          name={props.epic.label}
-          commitOnBlur={false}
-          onCommit={props.onCommit}
-          onCancel={props.onClose}
-        />
-      ) : null}
-      {props.failure === null ? null : (
-        <p className="rumo-epic-error" role="alert">
-          {props.failure}
-        </p>
-      )}
-    </Modal>
-  );
-}
-
-function Actions(props: {
-  readonly epic: EpicEntry;
-  readonly phone: boolean;
-  readonly moreRef: RefObject<HTMLButtonElement | null>;
-  readonly toggleRef: RefObject<HTMLButtonElement | null>;
-  readonly busy: Doing | null;
-  readonly onRename: () => void;
-  readonly onIcon: () => void;
-  readonly onDelete: () => void;
-  readonly onToggle: () => void;
-}): ReactNode {
-  const { epic, phone, busy } = props;
-  const toggleLabel = epic.closed ? 'Reopen' : 'Close epic';
-  const toggleIcon = epic.closed ? (
-    <ArrowUUpLeft size={ICON} weight="bold" aria-hidden="true" />
-  ) : (
-    <Archive size={ICON} weight="bold" aria-hidden="true" />
-  );
-  return (
-    <div className="rumo-epic-actions" role="group" aria-label="Epic actions">
-      {phone ? (
-        <Menu position="bottom-end" withinPortal>
-          <Menu.Target>
-            <ActionIcon
-              ref={props.moreRef}
-              variant="default"
-              size="lg"
-              aria-label="More"
-              className="rumo-epic-more"
-            >
-              <DotsThree size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-            </ActionIcon>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item
-              leftSection={<PencilSimple size={ICON} weight="bold" aria-hidden="true" />}
-              onClick={props.onRename}
-            >
-              Rename
-            </Menu.Item>
-            <Menu.Item
-              leftSection={<Smiley size={ICON} weight="bold" aria-hidden="true" />}
-              onClick={props.onIcon}
-            >
-              Change icon
-            </Menu.Item>
-            <Menu.Item
-              {...DANGER_MENU_ITEM}
-              leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
-              onClick={props.onDelete}
-            >
-              Delete epic
-            </Menu.Item>
-            <Menu.Item leftSection={toggleIcon} onClick={props.onToggle}>
-              {toggleLabel}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
-      ) : (
-        <>
-          <Button
-            variant="subtle"
-            color="var(--rumo-danger)"
-            size="compact-sm"
-            leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={props.onDelete}
-          >
-            Delete epic
-          </Button>
-          <Button
-            ref={props.toggleRef}
-            variant="default"
-            size="compact-sm"
-            leftSection={toggleIcon}
-            loading={busy === 'close' || busy === 'reopen'}
-            onClick={props.onToggle}
-          >
-            {toggleLabel}
-          </Button>
-        </>
-      )}
-    </div>
   );
 }
 
@@ -350,7 +207,7 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
         )}
         {phone && epic.closed ? <ClosedMark /> : null}
         <Counts epicId={epic.id} named={tier === 'desktop'} />
-        <Actions
+        <StripActions
           epic={epic}
           phone={phone}
           moreRef={moreButton}

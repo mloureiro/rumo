@@ -17,6 +17,8 @@ import {
   uiTaskSetNotBefore,
   uiTaskSetPriority,
   uiTaskSetProject,
+  uiTaskSetWaitsFor,
+  uiTaskStartAnyway,
   uiTaskStopWatch,
 } from '../../schemas/ui.js';
 import { promptEdit } from '../../schemas/task.js';
@@ -45,6 +47,7 @@ export const listClientTasksRoute = clientQuery('tasks/list', {
       withoutInput: queryBoolean.optional(),
       withProposalSeen: queryBoolean.optional(),
       withEpic: queryBoolean.optional(),
+      withWaitsFor: queryBoolean.optional(),
     })
     .strict(),
   response: z.object({ tasks: z.array(uiTaskListItem) }).strict(),
@@ -52,7 +55,13 @@ export const listClientTasksRoute = clientQuery('tasks/list', {
 });
 
 export const getClientTaskRoute = clientQuery('tasks/get', {
-  request: z.object({ ...taskRef, withEpic: queryBoolean.optional() }).strict(),
+  request: z
+    .object({
+      ...taskRef,
+      withEpic: queryBoolean.optional(),
+      withWaitsFor: queryBoolean.optional(),
+    })
+    .strict(),
   response: uiTaskDetail,
   errors: ['not-found'],
 });
@@ -196,6 +205,20 @@ export const setEpicClientTaskRoute = clientCommand('tasks/set-epic', {
   feature: 'epics',
 });
 
+export const setWaitsForClientTaskRoute = clientCommand('tasks/set-waits-for', {
+  request: uiTaskSetWaitsFor,
+  response: uiTask,
+  errors: write,
+  feature: 'dependencies',
+});
+
+export const startAnywayClientTaskRoute = clientCommand('tasks/start-anyway', {
+  request: uiTaskStartAnyway,
+  response: uiTask,
+  errors: guardedWrite,
+  feature: 'dependencies',
+});
+
 export const clientTaskRoutes = [
   listClientTasksRoute,
   getClientTaskRoute,
@@ -222,4 +245,6 @@ export const clientTaskRoutes = [
   setProjectClientTaskRoute,
   markProposalsSeenClientTaskRoute,
   setEpicClientTaskRoute,
+  setWaitsForClientTaskRoute,
+  startAnywayClientTaskRoute,
 ] as const;

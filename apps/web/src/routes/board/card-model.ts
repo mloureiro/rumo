@@ -1,9 +1,16 @@
 import type { UiTask, UiTaskListItem } from '@rumo/contract';
 import { bindings, open, seal, type Binding, type Keys, type Origin } from '@rumo/sealing';
 
+import type { BadgeStatus } from '../../components/badge-maps.js';
 import { readContext, type ContextUsage } from './context-model.js';
 
 export const UNREADABLE_TITLE = 'Unreadable task';
+
+export interface Blocker {
+  readonly id: string;
+  readonly title: string | null;
+  readonly status: BadgeStatus | null;
+}
 
 export interface BoardCard {
   readonly serverId?: string;
@@ -14,6 +21,24 @@ export interface BoardCard {
   readonly note: string | null;
   readonly watches: number;
   readonly context: ContextUsage | null;
+  readonly blockers: readonly Blocker[];
+}
+
+export function resolveBlockers(cards: readonly BoardCard[]): BoardCard[] {
+  const known = new Map(cards.map((card) => [card.task.id, card]));
+  return cards.map((card) => {
+    const unmet = card.task.waitsFor ?? [];
+    if (unmet.length === 0) return card;
+    return {
+      ...card,
+      blockers: unmet.map((id): Blocker => {
+        const blocker = known.get(id);
+        return blocker === undefined
+          ? { id, title: null, status: null }
+          : { id, title: blocker.title, status: blocker.task.status };
+      }),
+    };
+  });
 }
 
 export interface InputShape {
@@ -128,6 +153,7 @@ export async function decryptCard(
     note,
     watches: countWatches(watches),
     context,
+    blockers: [],
   };
 }
 

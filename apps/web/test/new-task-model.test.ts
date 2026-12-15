@@ -78,6 +78,16 @@ describe('chosenEpic()', () => {
       'Model, effort, agent, lane and auto-done at their defaults',
     );
   });
+
+  it('[web-148] names the tasks waited for after the epic and leaves them out at zero', () => {
+    expect(moreOptionsSummary(form({ model: 'opus' }), 'Launch', 2)).toBe(
+      'Epic Launch · waits for 2 · Opus',
+    );
+    expect(moreOptionsSummary(form(), null, 1)).toBe('waits for 1');
+    expect(moreOptionsSummary(form(), null, 0)).toBe(
+      'Model, effort, agent, lane and auto-done at their defaults',
+    );
+  });
 });
 
 describe('create request', () => {

@@ -4,9 +4,10 @@ import { Link } from 'react-router';
 import { iconLabel } from '../../components/icon-label.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
 import { useServers } from '../../servers/index.js';
-import { priorityShown } from '../board/badges.js';
+import { priorityShown, waitsTagOf } from '../board/badges.js';
 import type { BoardCard } from '../board/card-model.js';
 import { agoText, parseTime, spanText } from '../board/format.js';
+import { Tag } from '../board/Tag.js';
 
 export function useOpenOnServer(card: BoardCard): () => void {
   const { active, select } = useServers();
@@ -30,6 +31,7 @@ export function RowTitle(props: {
 }): ReactNode {
   const { card, unseen, dot, badgeFirst } = props;
   const priority = priorityShown(card);
+  const waits = waitsTagOf(card);
   const onOpen = useOpenOnServer(card);
   const badge = priority === null ? null : <PriorityBadge priority={priority} />;
   return (
@@ -51,6 +53,7 @@ export function RowTitle(props: {
         </Link>
       </span>
       {badgeFirst ? null : badge}
+      {waits === null ? null : <Tag tag={waits} />}
     </div>
   );
 }

@@ -24,7 +24,8 @@ import { newTaskId } from '../routes/task/compose.js';
 import { failureText } from './failure.js';
 import { FormFailure } from './FormFailure.js';
 import { IconPicker } from './IconPicker.js';
-import { MoreOptions, type EpicChoice } from './MoreOptions.js';
+import type { WaitsChip } from '../components/task-picker/index.js';
+import { MoreOptions, type EpicChoice, type WaitsChoice } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
 import {
   buildCreate,
@@ -112,6 +113,27 @@ function Fields(props: {
         };
   const projectLabel =
     options.projects.find((project) => project.id === projectId)?.label ?? 'This project';
+  const [pickState, setPickState] = useState<{
+    readonly projectId: string;
+    readonly chips: readonly WaitsChip[];
+  }>({ projectId: '', chips: [] });
+  const picked = pickState.projectId === projectId ? pickState.chips : [];
+  const waitsChoice: WaitsChoice | null =
+    options.dependenciesEnabled && form.when !== 'repeating'
+      ? {
+          chips: picked,
+          scope: {
+            taskId: null,
+            projectId,
+            projectLabel,
+            epicId: epicId === '' ? null : epicId,
+            epicLabel: epicList.find((epic) => epic.id === epicId)?.label ?? null,
+          },
+          onAdd: (id, title) => setPickState({ projectId, chips: [...picked, { id, title }] }),
+          onRemove: (id) =>
+            setPickState({ projectId, chips: picked.filter((chip) => chip.id !== id) }),
+        }
+      : null;
   const runsOn = useRunsOnData(projectId);
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
@@ -160,7 +182,13 @@ function Fields(props: {
         },
         newTaskId(),
       );
-      await options.create(epicId === '' ? request : { ...request, epicId });
+      await options.create({
+        ...request,
+        ...(epicId === '' ? {} : { epicId }),
+        ...(waitsChoice === null || picked.length === 0
+          ? {}
+          : { waitsFor: picked.map((chip) => chip.id) }),
+      });
       if (place !== null) lastDirectory?.write(place);
       setRaw('');
       onCreated();
@@ -278,6 +306,7 @@ function Fields(props: {
           options={options}
           pinnedMachine={place?.machine ?? null}
           epic={epicChoice}
+          waits={waitsChoice}
           onChange={change}
         />
       </div>

@@ -668,6 +668,84 @@ describe('rumo add', () => {
     const children = [...stub.tasks.values()].filter((task) => task.id !== 'parentAA');
     expect(children.map((task) => task.projectId).sort()).toEqual([projectA, projectB].sort());
   });
+
+  describe('--waits-for', () => {
+    async function withBlockers() {
+      const made = await rig();
+      await made.stub.addTask({ id: 'blockAAA', status: 'todo' });
+      await made.stub.addTask({ id: 'blockBBB', status: 'todo' });
+      return made;
+    }
+
+    it('[cli-088] sends a draft whose waitsFor holds every resolved task', async () => {
+      const { stub, cli } = await withBlockers();
+      expect(
+        await cli.run(
+          'add',
+          '--title',
+          't',
+          '--file',
+          tmpFile('b'),
+          '--waits-for',
+          'blockAAA',
+          '--waits-for',
+          'blockBBB',
+        ),
+      ).toBe(0);
+      expect(stub.bodies('add-task').at(-1)?.waitsFor).toEqual(['blockAAA', 'blockBBB']);
+    });
+
+    it('[cli-088] sends no waitsFor key when no task is named', async () => {
+      const { stub, cli } = await withBlockers();
+      expect(await cli.run('add', '--title', 't', '--file', tmpFile('b'))).toBe(0);
+      expect(stub.bodies('add-task').at(-1)).not.toHaveProperty('waitsFor');
+    });
+
+    it('[cli-088] stops before sending when a value does not resolve to a task', async () => {
+      const { stub, cli } = await withBlockers();
+      expect(
+        await cli.run(
+          'add',
+          '--title',
+          't',
+          '--file',
+          tmpFile('b'),
+          '--waits-for',
+          'blockAAA',
+          '--waits-for',
+          'nothere1',
+        ),
+      ).toBe(1);
+      expect(stub.commands()).not.toContain('add-task');
+    });
+
+    it('[cli-088] refuses more than twenty tasks with a usage error and sends nothing', async () => {
+      const { stub, cli } = await withBlockers();
+      const many = Array.from({ length: 21 }, () => ['--waits-for', 'blockAAA']).flat();
+      expect(await cli.run('add', '--title', 't', '--file', tmpFile('b'), ...many)).toBe(2);
+      expect(stub.commands()).not.toContain('add-task');
+    });
+
+    it('[cli-088] stops with the feature message against a server without dependencies', async () => {
+      const old = await rig({ board: { features: ['projects'] } });
+      await old.stub.addTask({ id: 'blockAAA', status: 'todo' });
+      expect(
+        await old.cli.run('add', '--title', 't', '--file', tmpFile('b'), '--waits-for', 'blockAAA'),
+      ).toBe(1);
+      expect(old.cli.stderr()).toContain('lacks the feature "dependencies"');
+      expect(old.stub.commands()).not.toContain('add-task');
+    });
+  });
+});
+
+describe('rumo tasks for a held task', () => {
+  it('[cli-089] says a held task waits for another task or for a free slot of its schedule', async () => {
+    const { stub, cli } = await rig();
+    await stub.addTask({ id: 'taskAAAA', title: 'alpha', status: 'todo' });
+    stub.patch('taskAAAA', { held: true });
+    expect(await cli.run('tasks')).toBe(0);
+    expect(cli.stdout()).toContain('(waits for another task or for a free slot of its schedule)');
+  });
 });
 
 describe('rumo polish', () => {

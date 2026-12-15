@@ -3,6 +3,11 @@ import { Input, NativeSelect, TagsInput } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
 import { DetailPill, type PillOption } from '../components/index.js';
+import {
+  WaitsForControl,
+  type PickerScope,
+  type WaitsChip,
+} from '../components/task-picker/index.js';
 import { CaretDown, CaretRight, Cpu, SlidersHorizontal, Tag } from '../components/icons.js';
 import { EpicGlyph, type EpicEntry } from '../epics/index.js';
 import type { NewTaskOptions } from './new-task-data.js';
@@ -27,15 +32,23 @@ export interface EpicChoice {
   readonly onPick: (epicId: string) => void;
 }
 
+export interface WaitsChoice {
+  readonly chips: readonly WaitsChip[];
+  readonly scope: Omit<PickerScope, 'picked'>;
+  readonly onAdd: (taskId: string, title: string) => void;
+  readonly onRemove: (taskId: string) => void;
+}
+
 export function MoreOptions(props: {
   readonly form: NewTaskForm;
   readonly problems: FormProblems;
   readonly options: NewTaskOptions;
   readonly pinnedMachine: string | null;
   readonly epic: EpicChoice | null;
+  readonly waits: WaitsChoice | null;
   readonly onChange: (change: Partial<NewTaskForm>) => void;
 }): ReactNode {
-  const { form, problems, options, pinnedMachine, epic, onChange } = props;
+  const { form, problems, options, pinnedMachine, epic, waits, onChange } = props;
   const [chosen, setChosen] = useState(() => moreOptionsOpen(form, problems));
   const panelId = useId();
   const forced = problems.lane !== undefined || problems.agent !== undefined;
@@ -65,7 +78,11 @@ export function MoreOptions(props: {
             </span>
           ))}
           <span className="rumo-more-text">
-            {moreOptionsSummary(form, epic === null ? null : epic.label)}
+            {moreOptionsSummary(
+              form,
+              epic === null ? null : epic.label,
+              waits === null ? 0 : waits.chips.length,
+            )}
           </span>
         </div>
       )}
@@ -134,6 +151,17 @@ export function MoreOptions(props: {
                     onPick={epic.onPick}
                   />
                 </div>
+              </Input.Wrapper>
+            )}
+            {waits === null ? null : (
+              <Input.Wrapper className="rumo-more-epic" label="Waits for">
+                <WaitsForControl
+                  chips={waits.chips}
+                  scope={waits.scope}
+                  busy={false}
+                  onAdd={waits.onAdd}
+                  onRemove={waits.onRemove}
+                />
               </Input.Wrapper>
             )}
             <TagsInput
