@@ -180,8 +180,12 @@ describe('epic pill and filter', () => {
     expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument();
 
     await user.click(within(main).getByRole('link', { name: 'Closed' }));
-    expect(await screen.findByText('Launch closed task')).toBeInTheDocument();
-    expect(screen.queryByText('Alpha loose closed')).not.toBeInTheDocument();
+    const closed = await screen.findByRole('list', { name: 'Closed tasks' });
+    expect(
+      within(closed)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Launch closed task']);
     expect(await screen.findByRole('button', { name: 'Epic: Launch' })).toBeInTheDocument();
   });
 
