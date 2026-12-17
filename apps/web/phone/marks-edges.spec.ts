@@ -166,7 +166,39 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await row.getByRole('button', { name: 'Start' }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('textbox', { name: 'Prompt' }).fill('');
-      await expectDisabled(dialog.getByRole('button', { name: 'Start anyway' }));
+      const startAnyway = dialog.getByRole('button', { name: 'Start anyway' });
+      await expectDisabled(startAnyway);
+      expect(await computed(startAnyway, 'borderTopColor')).toBe(
+        await tokenValue(page, 'borderTopColor', 'var(--rumo-border-subtle)'),
+      );
+    });
+
+    test('[web-151] a disabled danger menu item draws in the disabled text colour and a live one stays danger @desktop', async ({
+      page,
+    }) => {
+      const world = await controlsWorld();
+      await world.seed({ id: 'ask', title: 'Needs an answer', status: 'needs-me' });
+      await serve(page.context(), world);
+      await openAt(page, '/tasks/ask');
+      const danger = await tokenValue(page, 'color', 'var(--rumo-danger)');
+      const disabled = await tokenValue(page, 'color', 'var(--rumo-text-disabled)');
+      await page.getByRole('button', { name: 'More' }).click();
+      const close = page.getByRole('menuitem', { name: 'Close' });
+      await expect(close).toBeEnabled();
+      expect(await computed(close, 'color')).toBe(danger);
+      await page.keyboard.press('Escape');
+
+      let release: () => void = () => undefined;
+      world.holdWrites = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.getByRole('textbox', { name: 'Reply' }).fill('Go on');
+      await page.getByRole('button', { name: 'Send & continue' }).click();
+      await page.getByRole('button', { name: 'More' }).click();
+      await expect(close).toBeDisabled();
+      expect(await computed(close, 'color')).toBe(disabled);
+      expect(await computed(close, 'opacity')).toBe('1');
+      release();
     });
 
     test('[web-150] the highlighted entry of a pill menu, Runs on and the task picker carries the focus bar @desktop', async ({
