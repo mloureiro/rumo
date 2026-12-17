@@ -275,10 +275,6 @@
   height: var(--rumo-touch-target);
 }
 
-.rumo-task-input:disabled {
-  color: var(--rumo-text-muted);
-}
-
 .rumo-task-details-body {
   display: flex;
   flex-direction: column;
@@ -533,11 +529,6 @@ span.rumo-task-pr-link {
   font-size: var(--rumo-text-small);
   font-weight: 600;
   cursor: pointer;
-}
-
-.rumo-task-text-action:disabled {
-  color: var(--rumo-text-muted);
-  cursor: default;
 }
 
 .rumo-task-labels {
@@ -1042,16 +1033,6 @@ p.rumo-task-line {
 .rumo-task-switch .mantine-Switch-input:not(:checked, :disabled) + .mantine-Switch-track {
   --switch-bg: var(--rumo-border-strong);
   --switch-thumb-bg: var(--rumo-surface-raised);
-}
-
-.rumo-task-actions .mantine-Button-root[data-disabled]:not(.rumo-task-primary) {
-  border-color: var(--rumo-border-subtle);
-  background: transparent;
-  color: var(--rumo-text-muted);
-}
-
-.rumo-task-actions .mantine-Button-root[data-variant='subtle'][data-disabled] {
-  border-color: transparent;
 }
 
 .rumo-detail-pill-option svg[data-priority='urgent'] {

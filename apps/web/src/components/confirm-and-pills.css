@@ -23,12 +23,6 @@
   border-color: var(--rumo-border-strong);
 }
 
-.rumo-detail-pill:disabled,
-.rumo-detail-pill[aria-disabled='true'] {
-  color: var(--rumo-text-muted);
-  cursor: default;
-}
-
 .rumo-detail-pill[data-tone='urgent'] {
   border-color: var(--rumo-priority-urgent);
   background: var(--rumo-priority-urgent);
@@ -120,10 +114,6 @@
   border-radius: 0;
   color: var(--rumo-text-strong);
   font-size: var(--rumo-text-small);
-}
-
-.rumo-detail-pill-option[data-combobox-selected] {
-  background: var(--rumo-surface-sunken);
 }
 
 .rumo-detail-pill-option[aria-selected='true'] {

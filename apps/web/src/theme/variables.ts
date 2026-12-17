@@ -11,6 +11,7 @@ const ROLES = {
   '--mantine-color-default-color': 'var(--rumo-text)',
   '--mantine-color-default-border': 'var(--rumo-border-strong)',
   '--mantine-color-anchor': 'var(--rumo-accent-text)',
+  '--mantine-color-disabled-color': 'var(--rumo-text-disabled)',
   '--mantine-color-error': 'var(--rumo-danger)',
   '--mantine-primary-color-filled': 'var(--rumo-accent)',
   '--mantine-primary-color-filled-hover': 'var(--rumo-accent-hover)',

@@ -60,6 +60,7 @@
   --rumo-text-strong: #161b22;
   --rumo-text: #282e36;
   --rumo-text-muted: #585e67;
+  --rumo-text-disabled: #81878d;
   --rumo-text-on-accent: #fcfcfc;
   --rumo-border-subtle: #dadee3;
   --rumo-border-strong: #81878d;
@@ -113,6 +114,7 @@
     --rumo-text-strong: #f0f2f4;
     --rumo-text: #dbdee2;
     --rumo-text-muted: #9fa5ad;
+    --rumo-text-disabled: #6c727a;
     --rumo-text-on-accent: #fcfcfc;
     --rumo-border-subtle: #2a2e34;
     --rumo-border-strong: #6c727a;

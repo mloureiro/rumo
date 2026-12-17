@@ -233,10 +233,6 @@ button.rumo-col-head {
   border-color: var(--rumo-accent);
 }
 
-.rumo-empty-box-add:disabled {
-  cursor: default;
-}
-
 .rumo-board-empty {
   display: flex;
   flex-direction: column;
