@@ -1,9 +1,16 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { DIRECTORY_REPO } from '../test/task-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
 type Property =
-  'color' | 'backgroundColor' | 'borderTopColor' | 'borderTopWidth' | 'boxShadow' | 'pointerEvents';
+  | 'color'
+  | 'backgroundColor'
+  | 'borderTopColor'
+  | 'borderTopWidth'
+  | 'boxShadow'
+  | 'pointerEvents'
+  | 'opacity';
 
 async function tokenValue(page: Page, property: Property, value: string): Promise<string> {
   return page.evaluate(
@@ -35,6 +42,44 @@ async function start(page: Page, world: PhoneWorld): Promise<void> {
   await expect(page.getByLabel(/passphrase/i)).toBeVisible();
   await unlock(page);
   await expect(page.getByRole('main')).toBeVisible();
+}
+
+async function controlsWorld(): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  world.machines = [{ name: 'laptop', clientStatus: 'current', checksIn: true }];
+  world.onlineWithinSeconds = 270;
+  world.directories = [{ id: DIRECTORY_REPO, path: '/work/repo', machine: 'laptop' }];
+  world.catalogs = [{ name: 'laptop', catalog: JSON.stringify({ lanes: [{ name: 'fast' }] }) }];
+  const blockers = Array.from({ length: 20 }, (_, index) => `blocker-${index + 1}`);
+  for (const id of blockers) await world.seed({ id, title: `Blocker ${id}`, status: 'todo' });
+  await world.seed({ id: 'full', title: 'Waits for twenty', status: 'todo' });
+  world.dependencies.set('full', blockers);
+  await world.seed({ id: 'busy', title: 'Busy task', status: 'running' });
+  await world.seed({ id: 'plain', title: 'Plain task', status: 'todo' });
+  await world.seed({
+    id: 'proposal',
+    title: 'Blocked proposal',
+    status: 'backlog',
+    prompt: 'Do the proposal',
+    overrides: { createdBy: 'agent', proposed: true },
+  });
+  world.dependencies.set('proposal', ['blocker-1']);
+  return world;
+}
+
+async function openAt(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.getByLabel(/passphrase/i)).toBeVisible();
+  await unlock(page);
+  await expect(page.getByRole('main')).toBeVisible();
+}
+
+async function moveTo(page: Page, path: string): Promise<void> {
+  await page.evaluate((target) => {
+    history.pushState(null, '', target);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
 }
 
 async function openSettings(page: Page): Promise<Locator> {
@@ -97,6 +142,95 @@ for (const colorScheme of ['light', 'dark'] as const) {
       );
       expect(await computed(dialog, 'borderTopWidth')).toBe('0px');
       expect(await computed(dialog, 'pointerEvents')).toBe('auto');
+    });
+
+    test('[web-149] a control that cannot be used draws its label in the disabled text colour at full opacity @desktop', async ({
+      page,
+    }) => {
+      await serve(page.context(), await controlsWorld());
+      const expectDisabled = async (control: Locator): Promise<void> => {
+        await expect(control).toBeVisible();
+        const disabled = await tokenValue(page, 'color', 'var(--rumo-text-disabled)');
+        expect(await computed(control, 'color')).toBe(disabled);
+        expect(await computed(control, 'opacity')).toBe('1');
+      };
+
+      await openAt(page, '/tasks/full');
+      await expectDisabled(page.getByRole('button', { name: 'Add task to wait for' }));
+
+      await moveTo(page, '/tasks/busy');
+      await expectDisabled(page.getByRole('combobox', { name: /^Lane:/ }));
+
+      await moveTo(page, '/backlog');
+      const row = page.getByRole('listitem', { name: /^Blocked proposal/ });
+      await row.getByRole('button', { name: 'Start' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox', { name: 'Prompt' }).fill('');
+      const startAnyway = dialog.getByRole('button', { name: 'Start anyway' });
+      await expectDisabled(startAnyway);
+      expect(await computed(startAnyway, 'borderTopColor')).toBe(
+        await tokenValue(page, 'borderTopColor', 'var(--rumo-border-subtle)'),
+      );
+    });
+
+    test('[web-151] a disabled danger menu item draws in the disabled text colour and a live one stays danger @desktop', async ({
+      page,
+    }) => {
+      const world = await controlsWorld();
+      await world.seed({ id: 'ask', title: 'Needs an answer', status: 'needs-me' });
+      await serve(page.context(), world);
+      await openAt(page, '/tasks/ask');
+      const danger = await tokenValue(page, 'color', 'var(--rumo-danger)');
+      const disabled = await tokenValue(page, 'color', 'var(--rumo-text-disabled)');
+      await page.getByRole('button', { name: 'More' }).click();
+      const close = page.getByRole('menuitem', { name: 'Close' });
+      await expect(close).toBeEnabled();
+      expect(await computed(close, 'color')).toBe(danger);
+      await page.keyboard.press('Escape');
+
+      let release: () => void = () => undefined;
+      world.holdWrites = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.getByRole('textbox', { name: 'Reply' }).fill('Go on');
+      await page.getByRole('button', { name: 'Send & continue' }).click();
+      await page.getByRole('button', { name: 'More' }).click();
+      await expect(close).toBeDisabled();
+      expect(await computed(close, 'color')).toBe(disabled);
+      expect(await computed(close, 'opacity')).toBe('1');
+      release();
+    });
+
+    test('[web-150] the highlighted entry of a pill menu, Runs on and the task picker carries the focus bar @desktop', async ({
+      page,
+    }) => {
+      await serve(page.context(), await controlsWorld());
+      await openAt(page, '/tasks/plain');
+      const bar = await tokenValue(page, 'boxShadow', 'inset 3px 0 0 var(--rumo-focus-ring)');
+      const menus = [
+        {
+          opener: page.getByRole('combobox', { name: /^Model:/ }),
+          option: '.rumo-detail-pill-option',
+        },
+        {
+          opener: page.getByRole('combobox', { name: /^Runs on/ }),
+          option: '.rumo-runs-on-option',
+        },
+        {
+          opener: page.getByRole('button', { name: 'Add task to wait for' }),
+          option: '.rumo-task-picker-option',
+        },
+      ];
+      for (const { opener, option } of menus) {
+        await opener.click();
+        await expect(opener).toHaveAttribute('aria-expanded', 'true');
+        await opener.press('ArrowDown');
+        const highlighted = page.locator(`${option}[data-combobox-selected]`);
+        await expect(highlighted).toHaveCount(1);
+        expect(await computed(highlighted, 'boxShadow')).toBe(bar);
+        await page.keyboard.press('Escape');
+        await expect(opener).toHaveAttribute('aria-expanded', 'false');
+      }
     });
 
     test('[web-117] the Machines count is muted text with a triangle, not a pill @desktop', async ({

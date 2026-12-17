@@ -405,13 +405,15 @@ export function ActionPanel(props: {
           ) : (
             'Queued.'
           )}{' '}
-          {offline !== null
-            ? `${task.machine} is offline, last seen ${offline.lastSeenAt === null ? 'never' : agoText(offline.lastSeenAt, now)}. The task waits for it.`
-            : task.next === 'resume'
-              ? `The next run resumes the agent's session${task.machine === null ? '' : ` on ${task.machine}`}.`
-              : isPinned(task)
-                ? `${task.machine} starts it.`
-                : 'The next free worker starts it.'}
+          {waitsForTask
+            ? 'It also waits for another task.'
+            : offline !== null
+              ? `${task.machine} is offline, last seen ${offline.lastSeenAt === null ? 'never' : agoText(offline.lastSeenAt, now)}. The task waits for it.`
+              : task.next === 'resume'
+                ? `The next run resumes the agent's session${task.machine === null ? '' : ` on ${task.machine}`}.`
+                : isPinned(task)
+                  ? `${task.machine} starts it.`
+                  : 'The next free worker starts it.'}
         </p>
       );
     }

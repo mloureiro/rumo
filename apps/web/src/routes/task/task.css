@@ -17,6 +17,11 @@
   min-width: 0;
 }
 
+.rumo-task-main
+  :is(a[href], button, input, select, textarea, [tabindex]):not([data-pinned-panel] *) {
+  scroll-margin-bottom: calc(var(--panel-covered, 0px) + var(--rumo-space-2));
+}
+
 .rumo-task-aside {
   position: sticky;
   top: calc(var(--rumo-header-h) + var(--rumo-space-4));
@@ -275,10 +280,6 @@
   height: var(--rumo-touch-target);
 }
 
-.rumo-task-input:disabled {
-  color: var(--rumo-text-muted);
-}
-
 .rumo-task-details-body {
   display: flex;
   flex-direction: column;
@@ -414,18 +415,10 @@
 
 .rumo-task-rows[data-phone] .rumo-task-row {
   min-height: var(--rumo-touch-target);
-  align-items: center;
 }
 
-.rumo-task-rows[data-phone] .rumo-task-row[data-wraps] {
-  align-items: start;
-}
-
-.rumo-task-rows[data-phone] .rumo-task-row[data-wraps] .rumo-task-row-label {
-  display: flex;
-  align-items: center;
-  height: var(--rumo-touch-target);
-  margin-top: var(--rumo-space-2);
+.rumo-task-rows[data-phone] .rumo-task-row:has(.rumo-chip-list) {
+  padding-block: var(--rumo-space-2);
 }
 
 .rumo-task-row-label {
@@ -434,7 +427,10 @@
   font-size: var(--rumo-text-small);
 }
 
-.rumo-task-rows[data-phone] .rumo-task-row-label {
+.rumo-task-page[data-compact] .rumo-task-row-label {
+  display: flex;
+  align-items: center;
+  min-height: var(--rumo-touch-target);
   padding-top: 0;
 }
 
@@ -455,10 +451,6 @@
 
 .rumo-task-row-control > .rumo-waits {
   flex: 1 1 100%;
-}
-
-.rumo-task-rows[data-phone] .rumo-task-row-control > .rumo-waits {
-  padding-block: var(--rumo-space-2);
 }
 
 .rumo-task-note {
@@ -535,79 +527,10 @@ span.rumo-task-pr-link {
   cursor: pointer;
 }
 
-.rumo-task-text-action:disabled {
-  color: var(--rumo-text-muted);
-  cursor: default;
-}
-
 .rumo-task-labels {
   display: flex;
   flex-direction: column;
   gap: var(--rumo-space-2);
-}
-
-.rumo-task-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--rumo-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.rumo-task-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rumo-space-1);
-  height: var(--rumo-pill-h);
-  padding: 0 var(--rumo-space-1) 0 var(--rumo-space-3);
-  border: 1px solid var(--rumo-border-subtle);
-  border-radius: var(--rumo-radius-full);
-  background: var(--rumo-surface-sunken);
-  color: var(--rumo-text-strong);
-  font-size: var(--rumo-text-small);
-}
-
-.rumo-task-chip button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  width: var(--rumo-badge-h);
-  height: var(--rumo-badge-h);
-  border: 0;
-  border-radius: var(--rumo-radius-full);
-  background: transparent;
-  color: var(--rumo-text-muted);
-  cursor: pointer;
-}
-
-.rumo-task-chip button:hover {
-  color: var(--rumo-text-strong);
-}
-
-.rumo-task-add {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rumo-space-1);
-  min-height: var(--rumo-pill-h);
-  padding: 0 var(--rumo-space-2);
-  border: 1px dashed var(--rumo-border-strong);
-  border-radius: var(--rumo-radius-full);
-  background: transparent;
-  color: var(--rumo-text-muted);
-  font: inherit;
-  font-size: var(--rumo-text-small);
-  cursor: pointer;
-}
-
-.rumo-task-page[data-compact] .rumo-task-chip {
-  min-height: var(--rumo-pill-h-coarse);
-}
-
-.rumo-task-page[data-compact] .rumo-task-add {
-  min-height: var(--rumo-touch-target);
 }
 
 .rumo-task-context {
@@ -1044,16 +967,6 @@ p.rumo-task-line {
   --switch-thumb-bg: var(--rumo-surface-raised);
 }
 
-.rumo-task-actions .mantine-Button-root[data-disabled]:not(.rumo-task-primary) {
-  border-color: var(--rumo-border-subtle);
-  background: transparent;
-  color: var(--rumo-text-muted);
-}
-
-.rumo-task-actions .mantine-Button-root[data-variant='subtle'][data-disabled] {
-  border-color: transparent;
-}
-
 .rumo-detail-pill-option svg[data-priority='urgent'] {
   color: var(--rumo-priority-urgent);
 }
@@ -1079,13 +992,6 @@ p.rumo-task-line {
   display: inline-flex;
   align-items: center;
   min-height: var(--rumo-touch-target);
-}
-
-.rumo-task-page[data-compact] .rumo-task-chip button::after {
-  position: absolute;
-  inset-block: calc((var(--rumo-badge-h) - var(--rumo-touch-target)) / 2);
-  inset-inline: calc((var(--rumo-badge-h) - var(--rumo-touch-target)) / 2);
-  content: '';
 }
 
 @media (max-width: 74.99em) {

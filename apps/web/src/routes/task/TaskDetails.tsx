@@ -1,6 +1,7 @@
 import { Switch } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
+import '../../components/chips.css';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { RunsOn, type RunsOnValue } from '../../components/runs-on/index.js';
 import {
@@ -108,14 +109,9 @@ function Row(props: {
   readonly children: ReactNode;
   readonly note?: ReactNode;
   readonly failed?: string;
-  readonly wraps?: boolean;
 }): ReactNode {
   return (
-    <div
-      className="rumo-task-row"
-      data-wide={props.label === undefined ? '' : undefined}
-      data-wraps={props.wraps === true ? '' : undefined}
-    >
+    <div className="rumo-task-row" data-wide={props.label === undefined ? '' : undefined}>
       {props.label === undefined ? null : (
         <span className="rumo-task-row-label">{props.label}</span>
       )}
@@ -181,12 +177,15 @@ function LabelsEditor(props: {
   };
   return (
     <div className="rumo-task-labels">
-      <ul className="rumo-task-chips">
+      <ul className="rumo-chip-list">
         {labels.map((label) => (
-          <li key={label} className="rumo-task-chip">
-            <span>{label}</span>
+          <li key={label} className="rumo-chip">
+            <span className="rumo-chip-text" title={label}>
+              {label}
+            </span>
             <button
               type="button"
+              className="rumo-chip-remove"
               aria-label={`Remove label ${label}`}
               onClick={() =>
                 void marks.apply('labels', () =>
@@ -217,7 +216,7 @@ function LabelsEditor(props: {
               }}
             />
           ) : (
-            <button type="button" className="rumo-task-add" onClick={() => setAdding(true)}>
+            <button type="button" className="rumo-chip-add" onClick={() => setAdding(true)}>
               <Plus size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
               Add
             </button>
@@ -352,7 +351,6 @@ export function TaskDetails(props: {
           label="Waits for"
           marks={marks}
           name="waits"
-          wraps
           {...(waitsRefusal === null ? {} : { failed: waitsRefusal })}
         >
           <WaitsForControl

@@ -26,11 +26,6 @@
   border-color: var(--rumo-border-strong);
 }
 
-.rumo-project-pill:disabled {
-  color: var(--rumo-text-muted);
-  cursor: default;
-}
-
 .rumo-project-pill > svg:last-child {
   flex: none;
   color: var(--rumo-text-muted);

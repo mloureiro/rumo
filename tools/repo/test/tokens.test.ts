@@ -274,6 +274,10 @@ const PAIRS: Pair[] = [
   ['accent-text', 'accent-subtle-raised', 4.5, 'Quiet button label on its hover ground'],
   ['text-muted', 'accent-subtle', 4.5, 'Muted text on a selected row'],
   ['status-waiting-border', 'surface-page', 3, 'Waiting column border on the page'],
+  ['text-disabled', 'surface-page', 3, 'Disabled label on the page'],
+  ['text-disabled', 'surface-raised', 3, 'Disabled label on raised'],
+  ['text-disabled', 'surface-sunken', 3, 'Disabled pill label on sunken'],
+  ['focus-ring', 'accent-subtle-raised', 3, 'Highlight bar on the current value of a menu'],
 ];
 
 const FLOAT_EDGE_PAIRS: Pair[] = [
@@ -314,6 +318,20 @@ describe('contrast floors', () => {
       contrast(colours['status-needs-me-strong']!, page) / 2,
     );
   });
+});
+
+describe('disabled text', () => {
+  it.each(['light', 'dark'] as const)(
+    '[repo-012] in %s, the disabled text is less contrasted than the muted text on raised',
+    (theme) => {
+      const colours = resolved.colour[theme];
+      const raised = colours['surface-raised']!;
+      expect(colours['text-disabled'], `text-disabled in ${theme}`).toBeDefined();
+      expect(contrast(colours['text-disabled']!, raised)).toBeLessThan(
+        contrast(colours['text-muted']!, raised),
+      );
+    },
+  );
 });
 
 describe('pulse text floor', () => {

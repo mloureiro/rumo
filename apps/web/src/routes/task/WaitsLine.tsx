@@ -35,7 +35,7 @@ export function WaitsLine(props: {
         {dependencies.map((dependency, index) => (
           <Fragment key={dependency.id}>
             <span className="rumo-task-waits-entry">
-              <Anchor component={Link} to={`/tasks/${dependency.id}`}>
+              <Anchor inherit component={Link} to={`/tasks/${dependency.id}`}>
                 {dependency.title}
               </Anchor>{' '}
               <span className="rumo-task-waits-status">

@@ -202,13 +202,6 @@
   display: block;
 }
 
-.rumo-feed-actions [data-disabled] {
-  background: var(--rumo-surface-sunken);
-  border-color: var(--rumo-border-subtle);
-  color: var(--rumo-text-muted);
-  cursor: not-allowed;
-}
-
 .rumo-auto-caption,
 .rumo-auto-note {
   margin: 0;

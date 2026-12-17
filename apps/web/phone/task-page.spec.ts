@@ -1,5 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { bindings, seal } from '@rumo/sealing';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { OWNER_KEYS } from '../test/board-world.js';
+import { DIRECTORY_REPO } from '../test/task-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
 const paragraphs = (count: number): string =>
@@ -27,6 +30,50 @@ async function openPlain(
   await unlock(page);
   await expect(page.getByRole('heading', { name: 'Plain task' })).toBeVisible();
 }
+
+async function dependencyWorld(): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  world.machines = [{ name: 'laptop', clientStatus: 'current', checksIn: true }];
+  world.onlineWithinSeconds = 270;
+  world.directories = [{ id: DIRECTORY_REPO, path: '/work/repo', machine: 'laptop' }];
+  const blockers = Array.from({ length: 20 }, (_, index) => `blocker-${index + 1}`);
+  for (const id of blockers) {
+    await world.seed({
+      id,
+      title: `${id}: review the pull request that moves every task title`,
+      status: 'todo',
+    });
+  }
+  await world.seed({ id: 'one', title: 'Waits for one', status: 'todo' });
+  world.dependencies.set('one', blockers.slice(0, 1));
+  await world.seed({ id: 'four', title: 'Waits for four', status: 'todo' });
+  world.dependencies.set('four', blockers.slice(0, 4));
+  await world.seed({ id: 'three', title: 'Waits for three', status: 'todo' });
+  world.dependencies.set('three', blockers.slice(0, 3));
+  world.parentOf.set('three', 'blocker-5');
+  const legacy = await world.seed({ id: 'legacy', title: 'Runs on a legacy path', status: 'todo' });
+  legacy.legacyDirectory = await seal(
+    await OWNER_KEYS,
+    bindings.workdir({ task: 'legacy' }),
+    '/old/place/that/is/long/enough/to/take/two/lines/in/a/narrow/column',
+  );
+  await world.seed({ id: 'full', title: 'Waits for twenty', status: 'needs-me' });
+  await world.seedNotes('full', [{ id: 'n1', author: 'agent', body: paragraphs(12) }]);
+  world.dependencies.set('full', blockers);
+  return world;
+}
+
+async function openDetails(page: Page, path: string): Promise<void> {
+  await serve(page.context(), await dependencyWorld());
+  await page.goto(path);
+  await unlock(page);
+  await page.getByRole('button', { name: /^Details/ }).click();
+}
+
+const centre = async (locator: Locator): Promise<number> => {
+  const box = await locator.boundingBox();
+  return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+};
 
 test.describe('the task page header and prompt', () => {
   test('[web-045] a one-line prompt followed by a note shows no Show full prompt', async ({
@@ -62,5 +109,86 @@ test.describe('the task page header and prompt', () => {
     const crumb = await page.getByRole('navigation', { name: 'Breadcrumb' }).boundingBox();
     const slot = await add.boundingBox();
     expect(Math.abs((slot?.x ?? 99) - (crumb?.x ?? 0))).toBeLessThanOrEqual(8);
+  });
+
+  test('[web-156] the Follow-up of and Waits for links take the size of their line', async ({
+    page,
+  }) => {
+    await serve(page.context(), await dependencyWorld());
+    await page.goto('/tasks/three');
+    await unlock(page);
+    const sizes = async (link: Locator, line: string): Promise<[string, string]> => {
+      await expect(link).toBeVisible();
+      return link.evaluate((element, selector) => {
+        const own = getComputedStyle(element).fontSize;
+        const host = element.closest(selector);
+        return [own, host === null ? '' : getComputedStyle(host).fontSize];
+      }, line);
+    };
+    const parent = page.locator('.rumo-task-related a');
+    const [parentOwn, parentLine] = await sizes(parent, '.rumo-task-related');
+    expect(parentOwn).toBe(parentLine);
+    const waits = page.locator('.rumo-task-waits-entry a').first();
+    const [waitsOwn, waitsLine] = await sizes(waits, '.rumo-task-waits');
+    expect(waitsOwn).toBe(waitsLine);
+  });
+});
+
+test.describe('the Details rows below the desktop tier', () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test('[web-153] a label is level with the first line of its value, whatever hangs below it', async ({
+    page,
+  }) => {
+    await openDetails(page, '/tasks/legacy');
+    const runsOn = page.locator('.rumo-task-row-label', { hasText: /^Runs on$/ });
+    const pill = page.getByRole('combobox', { name: /^Runs on/ });
+    await expect(pill).toBeVisible();
+    await expect(page.locator('.rumo-task-note.rumo-task-path')).toBeVisible();
+    expect(Math.abs((await centre(runsOn)) - (await centre(pill)))).toBeLessThanOrEqual(1);
+
+    await page.goto('/tasks/four');
+    await page.getByRole('button', { name: /^Details/ }).click();
+    const waits = page.locator('.rumo-task-row-label', { hasText: /^Waits for$/ });
+    const first = page
+      .getByRole('group', { name: 'Waits for tasks' })
+      .getByRole('listitem')
+      .first();
+    await expect(first).toBeVisible();
+    expect(Math.abs((await centre(waits)) - (await centre(first)))).toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe('a focused control and the pinned composer', () => {
+  test.use({ viewport: { width: 375, height: 700 } });
+
+  test('[web-155] a focused Add stays above the composer and the reply box moves nothing', async ({
+    page,
+  }) => {
+    await openDetails(page, '/tasks/full');
+    const add = page.getByRole('button', { name: 'Add task to wait for' });
+    const panel = page.locator('[data-pinned-panel]');
+    await expect(add).toBeAttached();
+    const covered = (await panel.boundingBox())?.y ?? 0;
+    const below = ((await add.boundingBox())?.y ?? 0) + 44 - (covered + 20);
+    await page.evaluate((distance) => window.scrollBy(0, distance), below);
+    const hidden = await add.boundingBox();
+    expect(hidden?.y ?? 0).toBeLessThan(covered);
+    expect((hidden?.y ?? 0) + (hidden?.height ?? 0)).toBeGreaterThan(covered);
+
+    await add.focus();
+    await expect(add).toBeFocused();
+    await expect
+      .poll(async () => {
+        const box = await add.boundingBox();
+        const top = (await panel.boundingBox())?.y ?? 0;
+        return (box?.y ?? 0) + (box?.height ?? 0) <= top;
+      })
+      .toBe(true);
+
+    const scrolled = await page.evaluate(() => window.scrollY);
+    await page.getByRole('textbox', { name: 'Reply' }).focus();
+    await expect(page.getByRole('textbox', { name: 'Reply' })).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
   });
 });
