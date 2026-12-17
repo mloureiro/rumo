@@ -3,6 +3,7 @@ import { Alert, Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
+import { featuresOf } from '../routes/board/board-data.js';
 import { useServers } from '../servers/index.js';
 import { KeyProblem, WRONG_PASSPHRASE } from './actions.js';
 import {
@@ -18,7 +19,7 @@ export function ImportExport(props: {
   readonly owner: string;
   readonly onBack: () => void;
 }): ReactNode {
-  const { active, clientOf } = useServers();
+  const { active, clientOf, connectionOf } = useServers();
   const { adopt } = useKeys();
   const [file, setFile] = useState<File | null>(null);
   const [passphrase, setPassphrase] = useState('');
@@ -28,11 +29,15 @@ export function ImportExport(props: {
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     const client = active === null ? null : clientOf(active.id);
-    if (client === null || file === null) return;
+    if (active === null || client === null || file === null) return;
     setBusy(true);
     setError(null);
     try {
-      const exported: AccountExport = parseAccountExport(await file.text(), props.owner);
+      const exported: AccountExport = parseAccountExport(
+        await file.text(),
+        props.owner,
+        featuresOf(connectionOf(active.id)),
+      );
       const keys = await unlockKeys(props.owner, exported.setup, {
         kind: 'passphrase',
         passphrase,

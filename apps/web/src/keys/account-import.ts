@@ -12,6 +12,7 @@ import type { KeySetup } from '@rumo/sealing';
 import { callRoute } from '../auth/api.js';
 import type { ServerClient } from '../transport/client.js';
 import { KeyProblem } from './actions.js';
+import { notHeldSentence, unofferedFeatures } from './account-tables.js';
 
 export interface AccountExport {
   readonly setup: KeySetup;
@@ -25,11 +26,13 @@ export interface ImportTotals {
   readonly orphaned: number;
 }
 
-const IMPORT_ORDER: readonly AccountTable[] = [
+export const IMPORT_ORDER: readonly AccountTable[] = [
   'project',
-  'directory',
+  'epic',
   'machine',
+  'directory',
   'task',
+  'task_dependency',
   'schedule',
   'note',
   'task_pr',
@@ -69,7 +72,11 @@ const rowOf = (record: BoardExportRecord): Record<string, unknown> => {
 
 export const NOT_AN_EXPORT = 'This file is not an account export.';
 
-export const parseAccountExport = (text: string, owner: string): AccountExport => {
+export const parseAccountExport = (
+  text: string,
+  owner: string,
+  features: readonly string[],
+): AccountExport => {
   const lines = text.split('\n').filter((line) => line.trim() !== '');
   if (lines.length === 0) throw new KeyProblem(NOT_AN_EXPORT);
   const records: BoardExportRecord[] = [];
@@ -91,6 +98,13 @@ export const parseAccountExport = (text: string, owner: string): AccountExport =
   };
   if (keyId === null || keySlots === null)
     throw new KeyProblem('This export holds no encryption key.');
+  const held = new Set<AccountTable>();
+  for (const record of own) {
+    const table = accountTableOf(record);
+    if (table !== null) held.add(table);
+  }
+  const missing = unofferedFeatures(held, features);
+  if (missing.length > 0) throw new KeyProblem(notHeldSentence(missing));
   return { setup: { keyId, slots: keySlots }, records: own };
 };
 

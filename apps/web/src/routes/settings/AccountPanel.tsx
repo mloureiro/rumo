@@ -69,7 +69,7 @@ function DataSection(): ReactNode {
     const client = clientOf(active.id);
     if (chosen === null || client === null) return;
     run('import', async () => {
-      const exported = parseAccountExport(await chosen.text(), page.keys.owner);
+      const exported = parseAccountExport(await chosen.text(), page.keys.owner, page.features);
       if (exported.setup.keyId !== page.keys.keyId) throw new KeyProblem(OTHER_KEY);
       const totals = await importExportedRows(client, exported);
       return `Imported ${totals.inserted} rows. ${totals.existing} were already here and ${totals.invalid + totals.orphaned} were skipped.`;
