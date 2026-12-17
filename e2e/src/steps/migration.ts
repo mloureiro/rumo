@@ -176,9 +176,11 @@ export async function accountCounts(user: BoardUser): Promise<Record<string, num
 
 export const IMPORT_ORDER: readonly AccountTable[] = [
   'project',
-  'directory',
+  'epic',
   'machine',
+  'directory',
   'task',
+  'task_dependency',
   'schedule',
   'note',
   'task_pr',

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { BOARD_EXPORT_FORMAT, parseBoardExportLine } from '@rumo/contract';
@@ -15,6 +15,7 @@ import { withVirtualAuthenticator } from '../src/fixtures/browser.js';
 import { TEST_KDF, dataKeyBytes, unlockedKey, type UnlockedKey } from '../src/fixtures/keys.js';
 import { enrolledMachine, type EnrolledMachine } from '../src/fixtures/machines.js';
 import { createTask } from '../src/fixtures/tasks.js';
+import { createWorkerTask, enrolWorker, type Worker } from '../src/steps/worker.js';
 import { signedInUser, type BoardUser } from '../src/fixtures/users.js';
 import {
   NAMES,
@@ -451,7 +452,16 @@ test.describe('[web-072] Settings › Links', () => {
 test.describe('[web-075] Settings › Account', () => {
   const harness = useLoginBoard({
     parts: ['api', 'web', 'cli'],
-    features: ['feeds', 'settings-document', 'attention', 'board-export'],
+    features: [
+      'feeds',
+      'settings-document',
+      'attention',
+      'board-export',
+      'epics',
+      'dependencies',
+      'projects',
+      'directories',
+    ],
     passkeys: true,
   });
 
@@ -462,6 +472,10 @@ test.describe('[web-075] Settings › Account', () => {
     readonly key: UnlockedKey;
     readonly taskIds: readonly string[];
     readonly titles: readonly string[];
+    readonly epicId: string;
+    readonly directoryId: string;
+    readonly machine: string;
+    readonly worker: Worker;
   }
 
   let account: Account | null = null;
@@ -474,21 +488,55 @@ test.describe('[web-075] Settings › Account', () => {
     fresh = null;
   });
 
+  test.afterAll(async () => {
+    await account?.worker.dispose();
+  });
+
   const prepare = async (): Promise<Account> => {
     if (account !== null) return account;
     const user = await signedInUser(harness.board);
     const key = await unlockedKey(harness.board, user);
     const titles = [unique('first'), unique('second')];
-    const taskIds: string[] = [];
-    for (const title of titles) {
-      const task = await createTask(harness.board, user, key, {
-        prompt: `prompt of ${title}`,
-        title,
-        status: 'backlog',
-      });
-      taskIds.push(task.id);
-    }
-    account = { user, key, taskIds, titles };
+    const machine = unique('import-machine');
+    const worker = await enrolWorker(harness.board, user, key, { name: machine });
+    const projectId = randomUUID();
+    await user.ok('client.projects.create', {
+      id: projectId,
+      name: await key.seal(bindings.projectName(projectId), unique('project')),
+      icon: null,
+    });
+    await user.ok('client.directories.move', { id: worker.directoryId, projectId });
+    const placed = await createWorkerTask(user, key, {
+      prompt: `prompt of ${titles[0]}`,
+      title: titles[0] as string,
+      projectId,
+      place: { machine, directoryId: worker.directoryId },
+      when: 'backlog',
+    });
+    const waiting = await createWorkerTask(user, key, {
+      prompt: `prompt of ${titles[1]}`,
+      title: titles[1] as string,
+      projectId,
+      when: 'backlog',
+    });
+    const epicId = randomUUID();
+    await user.ok('client.epics.create', {
+      id: epicId,
+      taskId: placed.id,
+      name: await key.seal(bindings.epicName(epicId), unique('epic')),
+      icon: null,
+    });
+    await user.ok('client.tasks.set-waits-for', { id: waiting.id, waitsFor: [placed.id] });
+    account = {
+      user,
+      key,
+      taskIds: [placed.id, waiting.id],
+      titles,
+      epicId,
+      directoryId: worker.directoryId,
+      machine,
+      worker,
+    };
     return account;
   };
 
@@ -569,7 +617,7 @@ test.describe('[web-075] Settings › Account', () => {
   test('[web-075] importing the exported file into a fresh account restores its tasks', async ({
     browser,
   }) => {
-    const { key, taskIds, titles } = await prepare();
+    const { key, taskIds, titles, epicId, directoryId, machine } = await prepare();
     expect(exported).not.toBeNull();
     expect(fresh).not.toBeNull();
     const user = fresh as BoardUser;
@@ -594,6 +642,7 @@ test.describe('[web-075] Settings › Account', () => {
       .click();
     await (await chooser).setFiles(exported as string);
 
+    await expect(page.getByText(/and 0 were skipped/)).toBeVisible();
     await expect
       .poll(async () => (await user.ok('client.tasks.list', {})).tasks.map((task) => task.id))
       .toEqual(expect.arrayContaining([...taskIds]));
@@ -603,5 +652,26 @@ test.describe('[web-075] Settings › Account', () => {
       expect(task).toBeDefined();
       expect(await key.open(bindings.title({ task: id }), task?.title ?? '')).toBe(titles[index]);
     }
+
+    const [placedId, waitingId] = taskIds as [string, string];
+    expect((await user.ok('client.epics.list', {})).epics.map((entry) => entry.id)).toContain(
+      epicId,
+    );
+    const placed = await user.ok('client.tasks.get', {
+      id: placedId,
+      withEpic: 'true',
+      withWaitsFor: 'true',
+    });
+    expect(placed.epicId).toBe(epicId);
+    expect(placed.task.directoryId).toBe(directoryId);
+    const waiting = await user.ok('client.tasks.get', {
+      id: waitingId,
+      withEpic: 'true',
+      withWaitsFor: 'true',
+    });
+    expect(waiting.waitsFor?.map((entry) => entry.id)).toEqual([placedId]);
+    expect(
+      (await user.ok('client.directories.list', { machine })).directories.map((entry) => entry.id),
+    ).toContain(directoryId);
   });
 });
