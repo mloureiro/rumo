@@ -53,6 +53,11 @@ export const GOLDEN = {
 
 export const PAIR_CODE = 'ABCD-2345';
 
+const TABLE_NEEDS: Readonly<Record<string, string>> = {
+  epic: 'epics',
+  task_dependency: 'dependencies',
+};
+
 export interface KeyBoardOptions {
   readonly setup?: KeySetup | null;
   readonly owner?: string;
@@ -195,7 +200,11 @@ export class KeyBoard extends FakeBoard {
         this.devices = this.devices.filter((device) => device.keyId !== body?.keyId);
         this.bound.delete(this.signingIds.get(String(body?.keyId)) ?? '');
         return json(200, {});
-      case 'POST /api/client/account/import':
+      case 'POST /api/client/account/import': {
+        const needed = TABLE_NEEDS[String(body?.table)];
+        if (needed !== undefined && !this.features.includes(needed)) {
+          return json(400, { error: { code: 'bad-request', message: 'table: Invalid option' } });
+        }
         this.imported.push({
           table: String(body?.table),
           rows: (body?.rows as unknown[]) ?? [],
@@ -207,6 +216,7 @@ export class KeyBoard extends FakeBoard {
           invalid: 0,
           orphaned: 0,
         });
+      }
       default:
         return super.answer(method, path, body);
     }

@@ -1,5 +1,4 @@
 import {
-  ACCOUNT_TABLES,
   BOARD_EXPORT_FORMAT,
   BOARD_EXPORT_VERSION,
   exportClientAccountRoute,
@@ -7,6 +6,7 @@ import {
   type AccountTable,
 } from '@rumo/contract';
 
+import { offeredTables } from '../../keys/account-tables.js';
 import type { Page } from '../../pages/index.js';
 
 const DOCUMENT_KINDS: Partial<Record<AccountTable, 'agents' | 'links' | 'titles' | 'settings'>> = {
@@ -51,7 +51,7 @@ export async function buildAccountExport(
       },
     },
   ];
-  for (const table of ACCOUNT_TABLES) {
+  for (const table of offeredTables(page.features)) {
     let cursor: string | undefined;
     do {
       const answer = await page.call(exportClientAccountRoute, {

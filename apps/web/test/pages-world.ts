@@ -84,6 +84,14 @@ const DOCUMENT_ROUTES = {
 const feedId = (index: number): string => index.toString(16).padStart(16, '0');
 export const FEED_ID = feedId(1);
 
+const TABLE_NEEDS: Readonly<Record<string, string>> = {
+  epic: 'epics',
+  task_dependency: 'dependencies',
+};
+
+const refusedTable = (): Response =>
+  json(400, { error: { code: 'bad-request', message: 'table: Invalid option' } });
+
 export class PagesWorld extends TaskWorld {
   schedules: WireSchedule[] = [];
   readonly writes: { path: string; body: Record<string, unknown> }[] = [];
@@ -355,6 +363,8 @@ export class PagesWorld extends TaskWorld {
           });
         case exportClientAccountRoute.path: {
           const table = query.get('table') ?? '';
+          const needed = TABLE_NEEDS[table];
+          if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
           const cursor = query.get('cursor');
           this.exportPages.set(table, [...(this.exportPages.get(table) ?? []), cursor ?? '']);
           const rows = this.exportRows[table] ?? [];
@@ -470,6 +480,8 @@ export class PagesWorld extends TaskWorld {
           this.passkeys = this.passkeys.filter((passkey) => passkey.id !== body?.id);
           return json(200, {});
         case importClientAccountRoute.path: {
+          const needed = TABLE_NEEDS[String(body?.table)];
+          if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
           const rows = (body?.rows as unknown[]) ?? [];
           this.imports.push({ table: String(body?.table), rows, keyId: String(body?.keyId) });
           return json(200, { inserted: rows.length, existing: 0, invalid: 0, orphaned: 0 });
