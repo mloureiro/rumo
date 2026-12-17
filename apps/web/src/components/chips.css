@@ -1,0 +1,96 @@
+.rumo-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rumo-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rumo-chip-list > li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rumo-chip {
+  gap: var(--rumo-space-1);
+  height: var(--rumo-pill-h);
+  padding: 0 var(--rumo-space-1) 0 var(--rumo-space-3);
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-full);
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumo-chip-remove {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--rumo-badge-h);
+  height: var(--rumo-badge-h);
+  border: 0;
+  border-radius: var(--rumo-radius-full);
+  background: transparent;
+  color: var(--rumo-text-muted);
+  cursor: pointer;
+}
+
+.rumo-chip-remove:hover {
+  color: var(--rumo-text-strong);
+}
+
+.rumo-chip-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rumo-space-1);
+  min-height: var(--rumo-pill-h);
+  padding: 0 var(--rumo-space-2);
+  border: 1px dashed var(--rumo-border-strong);
+  border-radius: var(--rumo-radius-full);
+  background: transparent;
+  color: var(--rumo-text-muted);
+  font: inherit;
+  font-size: var(--rumo-text-small);
+  cursor: pointer;
+}
+
+.rumo-chip-add > svg {
+  flex: none;
+}
+
+.rumo-chip-add:hover:not([aria-disabled='true']),
+.rumo-chip-add[aria-expanded='true'] {
+  border-style: solid;
+  color: var(--rumo-text-strong);
+}
+
+@media (max-width: 74.99em) {
+  .rumo-chip {
+    height: var(--rumo-touch-target);
+  }
+
+  .rumo-chip-remove::after {
+    position: absolute;
+    inset-block: calc((var(--rumo-badge-h) - var(--rumo-touch-target)) / 2);
+    inset-inline: calc((var(--rumo-badge-h) - var(--rumo-touch-target)) / 2);
+    content: '';
+  }
+
+  .rumo-chip-add {
+    min-height: var(--rumo-touch-target);
+  }
+}

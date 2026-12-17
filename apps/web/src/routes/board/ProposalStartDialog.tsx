@@ -22,7 +22,7 @@ function BlockerLink(props: {
   const { blocker } = props;
   if (blocker.title === null) return <>a closed task</>;
   return (
-    <Anchor component={Link} to={`/tasks/${blocker.id}`} onClick={props.onOpen}>
+    <Anchor inherit component={Link} to={`/tasks/${blocker.id}`} onClick={props.onOpen}>
       {blocker.title}
     </Anchor>
   );

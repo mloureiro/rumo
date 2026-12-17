@@ -1,5 +1,7 @@
 import { Paper } from '@mantine/core';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+const COVERED = '--panel-covered';
 
 interface Inset {
   readonly bottom: number;
@@ -38,8 +40,23 @@ export function PinnedPanel(props: {
   readonly children: ReactNode;
 }): ReactNode {
   const { bottom, height } = useViewportInset();
+  const panelRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const panel = panelRef.current;
+    const page = panel?.closest<HTMLElement>('.rumo-task-page') ?? null;
+    if (panel === null || page === null) return;
+    const publish = (): void => page.style.setProperty(COVERED, `${panel.offsetHeight + bottom}px`);
+    const observer = new ResizeObserver(publish);
+    observer.observe(panel);
+    publish();
+    return () => {
+      observer.disconnect();
+      page.style.removeProperty(COVERED);
+    };
+  }, [bottom]);
   return (
     <Paper
+      ref={panelRef}
       component="section"
       aria-label={props.label}
       withBorder

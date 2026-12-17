@@ -239,7 +239,7 @@ export function TaskHeader(props: {
       {view.parent === null ? null : (
         <p className="rumo-task-related">
           Follow-up of{' '}
-          <Anchor component={Link} to={`/tasks/${view.parent.id}`}>
+          <Anchor inherit component={Link} to={`/tasks/${view.parent.id}`}>
             {view.parent.title}
           </Anchor>
         </p>
@@ -256,7 +256,7 @@ export function TaskHeader(props: {
           {view.followUps.map((followUp, index) => (
             <span key={followUp.id}>
               {index === 0 ? '' : ', '}
-              <Anchor component={Link} to={`/tasks/${followUp.id}`}>
+              <Anchor inherit component={Link} to={`/tasks/${followUp.id}`}>
                 {followUp.title}
               </Anchor>
             </span>

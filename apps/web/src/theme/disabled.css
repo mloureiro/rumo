@@ -22,8 +22,8 @@
     .rumo-detail-pill,
     .rumo-project-pill,
     .rumo-runs-on-pill,
-    .rumo-waits-add,
-    .rumo-waits-chip button,
+    .rumo-chip-add,
+    .rumo-chip-remove,
     .rumo-task-input,
     .rumo-task-text-action,
     .rumo-empty-box-add
@@ -39,8 +39,8 @@
     .rumo-detail-pill,
     .rumo-project-pill,
     .rumo-runs-on-pill,
-    .rumo-waits-add,
-    .rumo-waits-chip button,
+    .rumo-chip-add,
+    .rumo-chip-remove,
     .rumo-task-text-action
   ):is(:disabled, [aria-disabled='true']):not([data-tone])
   svg {

@@ -150,7 +150,7 @@ export function TaskPicker(props: {
       <Combobox.Target withAriaAttributes={false} withKeyboardNavigation={!inert}>
         <button
           type="button"
-          className="rumo-waits-add"
+          className="rumo-chip-add"
           aria-label="Add task to wait for"
           aria-haspopup="listbox"
           aria-expanded={combobox.dropdownOpened}

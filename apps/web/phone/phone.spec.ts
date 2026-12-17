@@ -71,6 +71,21 @@ async function seededWorld(): Promise<PhoneWorld> {
   return world;
 }
 
+async function chipsWorld(): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  await world.seed({ id: 'blocker', title: 'The blocker', status: 'todo' });
+  await world.seed({ id: 'chips', title: 'Chips', status: 'todo', labels: ['alpha'] });
+  world.dependencies.set('chips', ['blocker']);
+  return world;
+}
+
+const chipControls = (page: Page): Locator[] => [
+  page.getByRole('button', { name: 'Remove label alpha' }).locator('..'),
+  page.getByRole('button', { name: 'Stop waiting for The blocker' }).locator('..'),
+  page.getByRole('button', { name: 'Add', exact: true }),
+  page.getByRole('button', { name: 'Add task to wait for' }),
+];
+
 const bar = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
 
 async function chooseProject(page: Page, name: string): Promise<void> {
@@ -761,6 +776,18 @@ for (const width of [375, 768]) {
       await expectTouchSized(page);
     });
 
+    test('[web-154] a Labels chip, a Waits for chip and both Add buttons are 44 px tall', async ({
+      page,
+    }) => {
+      await start(page, await chipsWorld(), '/tasks/chips');
+      await page.getByRole('button', { name: /^Details/ }).click();
+      await page.getByRole('button', { name: /^Labels/ }).click();
+      for (const control of chipControls(page)) {
+        await expect(control).toBeVisible();
+        expect((await control.boundingBox())?.height).toBe(44);
+      }
+    });
+
     test('[web-127] a detail pill with its options open meets the target', async ({ page }) => {
       await start(page, await seededWorld());
       await openTask(page, 'Talk to me');
@@ -879,6 +906,16 @@ for (const width of [375, 768]) {
 }
 
 test.describe('targets at the desktop width', () => {
+  test('[web-154] a Labels chip, a Waits for chip and both Add buttons keep the pill height @desktop', async ({
+    page,
+  }) => {
+    await start(page, await chipsWorld(), '/tasks/chips');
+    for (const control of chipControls(page)) {
+      await expect(control).toBeVisible();
+      expect((await control.boundingBox())?.height).toBe(28);
+    }
+  });
+
   test('[web-127] a Mark done button keeps the control height @desktop', async ({ page }) => {
     await start(page, await seededWorld());
     await openTask(page, 'Talk to me');

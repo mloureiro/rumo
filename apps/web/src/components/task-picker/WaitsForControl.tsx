@@ -1,6 +1,7 @@
 import { MAX_TASK_DEPENDENCIES } from '@rumo/contract';
 import { useId, useRef, type ReactNode } from 'react';
 
+import '../chips.css';
 import { X } from '../icons.js';
 import type { PickerScope } from './picker-model.js';
 import { TaskPicker } from './TaskPicker.js';
@@ -27,20 +28,21 @@ export function WaitsForControl(props: {
 
   const remove = (taskId: string): void => {
     if (busy) return;
-    rootRef.current?.querySelector<HTMLElement>('.rumo-waits-add')?.focus();
+    rootRef.current?.querySelector<HTMLElement>('.rumo-chip-add')?.focus();
     onRemove(taskId);
   };
 
   return (
     <div ref={rootRef} className="rumo-waits" role="group" aria-label="Waits for tasks">
-      <ul className="rumo-waits-chips">
+      <ul className="rumo-chip-list">
         {chips.map((chip) => (
-          <li key={chip.id} className="rumo-waits-chip" data-busy={busy ? '' : undefined}>
-            <span className="rumo-waits-chip-title" data-chip-title="" title={chip.title}>
+          <li key={chip.id} className="rumo-chip" data-busy={busy ? '' : undefined}>
+            <span className="rumo-chip-text" data-chip-title="" title={chip.title}>
               {chip.title}
             </span>
             <button
               type="button"
+              className="rumo-chip-remove"
               aria-label={`Stop waiting for ${chip.title}`}
               aria-disabled={busy ? true : undefined}
               onClick={() => remove(chip.id)}
