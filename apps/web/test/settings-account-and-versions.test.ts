@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BUILD_COMMIT } from '../src/build-info.js';
 import { PART_VERSION } from '../src/version.js';
+import { accountRecord, type AccountRowTable } from './account-rows.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
 import { openSettings, rowOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
@@ -163,9 +164,36 @@ describe('Settings › Account export and import', () => {
       version: 1,
     });
     expect(world.exportPages.get('task')).toEqual(['', 'page-2']);
+    expect([...world.exportPages.keys()]).not.toContain('epic');
+    expect([...world.exportPages.keys()]).not.toContain('task_dependency');
   });
 
-  const exportFile = async (keyId: string): Promise<File> => {
+  it('[web-075] exports the epics and task dependencies of a server that offers them', async () => {
+    world.features = ['board-export', 'epics', 'dependencies'];
+    await world.seedKeySetup();
+    world.exportRows.epic = [{ id: 'epic-1' }];
+    world.exportRows.task_dependency = [{ taskId: 'two', blockerId: 'one' }];
+    const saved = capture();
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await user.click(await screen.findByRole('button', { name: 'Export' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('The export was saved.');
+    const records = (await saved.blobs[0]!.text())
+      .split('\n')
+      .filter((line) => line !== '')
+      .slice(1)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    const rowsOf = (table: string) =>
+      records.filter((record) => record.table === table).map((record) => record.row);
+    expect(rowsOf('epic')).toEqual([{ id: 'epic-1' }]);
+    expect(rowsOf('task_dependency')).toEqual([{ taskId: 'two', blockerId: 'one' }]);
+  });
+
+  const exportFile = async (
+    keyId: string,
+    extra: readonly AccountRowTable[] = [],
+  ): Promise<File> => {
     const setup = await world.seedKeySetup();
     const lines = [
       {
@@ -198,6 +226,7 @@ describe('Settings › Account export and import', () => {
           updatedAt: '2026-11-25T10:00:00.000Z',
         },
       },
+      ...extra.map((table) => accountRecord(table)),
     ];
     return new File([lines.map((line) => JSON.stringify(line)).join('\n')], 'export.ndjson');
   };
@@ -213,6 +242,46 @@ describe('Settings › Account export and import', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Imported 1 rows.');
     expect(world.imports).toHaveLength(1);
     expect(world.imports[0]).toMatchObject({ table: 'project', keyId: keys.keyId });
+  });
+
+  it('[web-075] imports the tables of a file in the order the server accepts', async () => {
+    world.features = ['board-export', 'epics', 'dependencies'];
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId, [
+      'task_dependency',
+      'task',
+      'directory',
+      'machine',
+      'epic',
+    ]);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Imported 6 rows.');
+    expect(world.imports.map((entry) => entry.table)).toEqual([
+      'project',
+      'epic',
+      'machine',
+      'directory',
+      'task',
+      'task_dependency',
+    ]);
+  });
+
+  it('[web-075] refuses a file holding epics on a server without them and imports nothing', async () => {
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId, ['epic']);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file holds epics, which this server does not offer. Update the server, then import the file again.',
+    );
+    expect(world.imports).toEqual([]);
   });
 
   it('[web-075] refuses an export made with another key and imports nothing', async () => {

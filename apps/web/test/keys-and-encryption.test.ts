@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DATA_KEYS_NAME, writeStoredKeys } from '../src/keys/stored-keys.js';
 import { serverNamespace } from '../src/storage/index.js';
+import { accountRecord, type AccountRowTable } from './account-rows.js';
 import { fixedRegistry } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
 import { openSettings as openSettingsPage } from './page-helpers.js';
@@ -466,7 +467,11 @@ describe('account export at setup', () => {
   const PROJECT = '5b2c7a52-6f0d-4c1e-9f2c-2f0f6a3f3a11';
   const SEALED = 'abe1.Ymn-iyFdLkBxtDTNPwhDo0fxh9VYZBLxTKJTpjBOPAoAr7WEe3rDpTCh_YHhOweRNW1WNw';
 
-  const exportText = (owner: string = GOLDEN.owner, withKey = true): string =>
+  const exportText = (
+    owner: string = GOLDEN.owner,
+    withKey = true,
+    extra: readonly AccountRowTable[] = [],
+  ): string =>
     [
       {
         format: 'rumo-export',
@@ -498,6 +503,7 @@ describe('account export at setup', () => {
           updatedAt: NOW,
         },
       },
+      ...extra.map((table) => accountRecord(table, owner)),
     ]
       .map((line) => JSON.stringify(line))
       .join('\n');
@@ -537,6 +543,18 @@ describe('account export at setup', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/^Wrong passphrase\.$/);
     expect(board.setup).toBeNull();
     expect(board.imported).toEqual([]);
+  });
+
+  it('[web-023] an export holding epics is refused before the key is stored on a server without them', async () => {
+    const board = new KeyBoard({ setup: null });
+    const { user } = open(board);
+    await chooseExport(user, exportText(GOLDEN.owner, true, ['epic']));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file holds epics, which this server does not offer. Update the server, then import the file again.',
+    );
+    expect(board.setup).toBeNull();
+    expect(board.imported).toEqual([]);
+    expect(board.calls.some((call) => call.path.endsWith('/keys/setup'))).toBe(false);
   });
 
   it('[web-023] an export of another account is refused', async () => {
