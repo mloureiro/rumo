@@ -106,6 +106,7 @@ export class BoardWorld extends FakeBoard {
   onlineWithinSeconds: number | undefined;
   listStatus = 200;
   eventsStatus = 200;
+  refusedMoves: string | null = null;
   eventStreamsOpened = 0;
   readonly moves: Record<string, unknown>[] = [];
   readonly configures: Record<string, unknown>[] = [];
@@ -263,6 +264,13 @@ export class BoardWorld extends FakeBoard {
     }
     if (method === 'GET' && path === listClientProjectsRoute.path) {
       return this.projectsAnswer();
+    }
+    if (
+      this.refusedMoves !== null &&
+      method === 'POST' &&
+      (path === moveClientTaskRoute.path || path === doneClientTaskRoute.path)
+    ) {
+      return json(409, { error: { code: 'conflict', message: this.refusedMoves } });
     }
     if (method === 'POST' && path === moveClientTaskRoute.path) return this.move(body ?? {});
     if (method === 'POST' && path === markProposalsSeenClientTaskRoute.path) {

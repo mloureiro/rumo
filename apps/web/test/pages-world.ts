@@ -124,6 +124,8 @@ export class PagesWorld extends TaskWorld {
     | 'machines'
     | 'document-write'
     | 'schedule-shape'
+    | 'schedule-pause'
+    | 'schedule-remove'
   >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
@@ -391,6 +393,9 @@ export class PagesWorld extends TaskWorld {
       switch (path) {
         case setPausedClientScheduleRoute.path: {
           this.writes.push({ path, body: body ?? {} });
+          if (this.failing.has('schedule-pause')) {
+            return json(409, { error: { code: 'conflict', message: 'The schedule changed.' } });
+          }
           const found = this.schedules.find((s) => s.id === body?.id);
           if (found === undefined) {
             return json(404, { error: { code: 'not-found', message: 'no' } });
@@ -400,6 +405,9 @@ export class PagesWorld extends TaskWorld {
         }
         case removeClientScheduleRoute.path:
           this.writes.push({ path, body: body ?? {} });
+          if (this.failing.has('schedule-remove')) {
+            return json(409, { error: { code: 'conflict', message: 'The schedule is running.' } });
+          }
           this.schedules = this.schedules.filter((s) => s.id !== body?.id);
           return json(200, {});
         case updateClientScheduleRoute.path: {

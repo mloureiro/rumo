@@ -32,9 +32,9 @@ import { bindings, seal, type Keys } from '@rumo/sealing';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 
-import { INLINE_ERROR } from '../../app/query-client.js';
+import { INLINE_ERROR, INLINE_ERROR_AND_TOAST } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
-import { parseLinkRules, type LinkRule } from '../../components/index.js';
+import { failureReason, parseLinkRules, type LinkRule } from '../../components/index.js';
 import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
@@ -89,7 +89,7 @@ export type WaitsOutcome = 'saved' | 'refused' | 'failed';
 
 export interface TaskActions {
   readonly panelFailure: string | null;
-  rename(title: string): Promise<unknown>;
+  rename(title: string): Promise<string | null>;
   setPriority(priority: Priority): Promise<boolean>;
   configure(change: {
     model?: string | null;
@@ -104,8 +104,8 @@ export interface TaskActions {
   setWaitsFor(waitsFor: readonly string[]): Promise<WaitsOutcome>;
   setLabels(labels: readonly string[]): Promise<boolean>;
   setIcon(icon: string | null): Promise<boolean>;
-  removePr(prId: string): Promise<unknown>;
-  stopWatch(watchId: string): Promise<unknown>;
+  removePr(prId: string): Promise<string | null>;
+  stopWatch(watchId: string): Promise<string | null>;
   reply(text: string, resume: boolean): Promise<boolean>;
   send(text: string): Promise<boolean>;
   stop(text?: string): Promise<boolean>;
@@ -124,9 +124,9 @@ export interface TaskActions {
     note: string,
   ): Promise<boolean>;
   dismiss(noteId: string): Promise<boolean>;
-  fork(input: { title: string; text: string }): Promise<boolean>;
-  editPrompt(input: { title: string; text: string }): Promise<boolean>;
-  applyPolish(input: { polishId: string; title: string; text: string }): Promise<boolean>;
+  fork(input: { title: string; text: string }): Promise<string | null>;
+  editPrompt(input: { title: string; text: string }): Promise<string | null>;
+  applyPolish(input: { polishId: string; title: string; text: string }): Promise<string | null>;
 }
 
 export const PANEL_UNREACHED = 'The request did not reach the server.';
@@ -293,6 +293,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
   const run = useMutation({
     mutationFn: (call: (client: ServerClient) => Promise<unknown>) => call(clientFor()),
     onSettled: refresh,
+    meta: INLINE_ERROR_AND_TOAST,
   });
   const setting = useMutation({
     mutationFn: (call: (client: ServerClient) => Promise<unknown>) => call(clientFor()),
@@ -304,12 +305,10 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
     onSettled: refresh,
     meta: INLINE_ERROR,
   });
-  const send = (call: (client: ServerClient) => Promise<unknown>) =>
-    run.mutateAsync(call).catch(() => undefined);
-  const act = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
+  const send = (call: (client: ServerClient) => Promise<unknown>): Promise<string | null> =>
     run.mutateAsync(call).then(
-      () => true,
-      () => false,
+      () => null,
+      (error: unknown) => failureReason(error),
     );
   const command = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
     panel.mutateAsync(call).then(
@@ -461,7 +460,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         callRoute(client, dismissQuestionClientTaskRoute, { id, questionNoteId: noteId }),
       ),
     fork: ({ title, text }) =>
-      act(async (client) => {
+      send(async (client) => {
         const parent = taskOf();
         const shape = parent.promptShape;
         if (shape === null) throw new Error('The prompt of this task cannot be read.');
@@ -479,7 +478,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         });
       }),
     editPrompt: ({ title, text }) =>
-      act(async (client) => {
+      send(async (client) => {
         const current = taskOf();
         const shape = current.promptShape;
         if (shape === null || current.prompt === null) {
@@ -503,7 +502,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         });
       }),
     applyPolish: ({ polishId, title, text }) =>
-      act(async (client) => {
+      send(async (client) => {
         const current = taskOf();
         const parent = current.parentTask;
         const old = current.parentPrompt;

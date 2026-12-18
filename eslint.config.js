@@ -6,8 +6,9 @@ const WEB_STORAGE_NAMES = ['localStorage', 'sessionStorage', 'indexedDB'];
 
 const NO_MANTINE_ALERT = {
   name: '@mantine/core',
-  importNames: ['Alert'],
-  message: 'Every message box is the shared Notice (apps/web/src/components/Notice.tsx).',
+  importNames: ['Alert', 'Notification'],
+  message:
+    'Every message box and every toast is the shared Notice (apps/web/src/components/Notice.tsx).',
 };
 
 export default tseslint.config(

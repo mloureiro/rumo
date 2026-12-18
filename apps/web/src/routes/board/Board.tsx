@@ -3,6 +3,7 @@ import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Warning } from '../../components/icons.js';
+import { DismissButton, Notice } from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
 import { useBoardActions, type BoardData } from './board-data.js';
@@ -35,6 +36,12 @@ import { BoardDnd } from './drag.js';
 import { isMergedOnly } from './badges.js';
 import { useSliceOpen } from './slice-open.js';
 import { useSliceShift } from './slice-shift.js';
+
+interface MoveFailure {
+  readonly title: string;
+  readonly reason: string;
+  readonly toDone: boolean;
+}
 
 export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
@@ -74,6 +81,7 @@ export function Board(props: {
   const tier = useLayoutTier();
   const [dragging, setDragging] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
+  const [moveFailure, setMoveFailure] = useState<MoveFailure | null>(null);
   const columns = useColumnStates();
   const slices = useSliceOpen(dragging);
   const tracksRef = useRef<HTMLDivElement>(null);
@@ -137,7 +145,8 @@ export function Board(props: {
         ...(beforeId === undefined ? {} : { beforeId }),
         ...(afterId === undefined ? {} : { afterId }),
       };
-      await actions.move(source, move);
+      const reason = await actions.move(source, move);
+      setMoveFailure(reason === null ? null : { title: card.title, reason, toDone: false });
     },
     [cards, groups, sourceOf, actions],
   );
@@ -146,7 +155,13 @@ export function Board(props: {
   const moveMerged = async (): Promise<void> => {
     for (const card of merged) {
       const source = sourceOf(card);
-      if (source !== undefined) await actions.done(source, card.task.id);
+      if (source === undefined) continue;
+      const reason = await actions.done(source, card.task.id);
+      if (reason !== null) {
+        setMoveFailure({ title: card.title, reason, toDone: true });
+        return;
+      }
+      setMoveFailure(null);
     }
   };
 
@@ -267,6 +282,11 @@ export function Board(props: {
 
   return (
     <Stack gap="sm">
+      {moveFailure === null ? null : (
+        <Notice tone="danger" action={<DismissButton onDismiss={() => setMoveFailure(null)} />}>
+          {`Couldn't move ${moveFailure.title}${moveFailure.toDone ? ' to Done' : ''}. ${moveFailure.reason}`}
+        </Notice>
+      )}
       {sources.some((source) => source.refreshFailed) ? (
         <BoardAlert>{REFRESH_WARNING}</BoardAlert>
       ) : null}

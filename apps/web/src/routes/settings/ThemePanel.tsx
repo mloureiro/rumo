@@ -6,6 +6,7 @@ import {
   useColourSchemeChoice,
   COLOUR_SCHEME_CHOICES,
 } from '../../components/colour-scheme-choice.js';
+import { INLINE_ERROR } from '../../app/query-client.js';
 import { Check, CircleNotch, Palette, Swatches } from '../../components/icons.js';
 import { SaveMark } from '../../components/index.js';
 import { Segments } from '../../new-task/index.js';
@@ -90,7 +91,7 @@ function ThemeOption(props: {
 }
 
 function ThemeSection(): ReactNode {
-  const data = useSettings({ inlineError: true });
+  const data = useSettings({ errorShown: INLINE_ERROR });
   const { marks, shown, ready, slow, pick } = useThemePick(data);
   const scheme: Scheme = useComputedColorScheme('light');
   const group = useId();

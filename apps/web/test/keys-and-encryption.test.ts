@@ -7,7 +7,7 @@ import {
   unwrapSlot,
   wrapSlot,
 } from '@rumo/sealing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DATA_KEYS_NAME, writeStoredKeys } from '../src/keys/stored-keys.js';
@@ -15,7 +15,7 @@ import { serverNamespace } from '../src/storage/index.js';
 import { accountRecord, taskRecord, type AccountRowTable } from './account-rows.js';
 import { fixedRegistry } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
-import { openSettings as openSettingsPage } from './page-helpers.js';
+import { chooseFromAccountMenu, openSettings as openSettingsPage } from './page-helpers.js';
 import { renderApp } from './render.js';
 
 const HOME = { id: 'srv-1', name: 'Local', url: 'http://localhost/' };
@@ -84,6 +84,36 @@ describe('unlocking', () => {
     await expect(
       openEnvelope(stored, bindings.title({ task: GOLDEN.title.task }), GOLDEN.title.envelope),
     ).resolves.toBe(GOLDEN.title.plaintext);
+  });
+});
+
+describe('a failed Lock', () => {
+  it('[web-230] leaves the menu open with the reason under the item and a toast that leaves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const remove = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+      throw new Error('The stored keys could not be removed.');
+    });
+    try {
+      const { user } = open(new KeyBoard());
+      await unlock(user);
+      await screen.findByRole('heading', { name: 'Board' });
+      await chooseFromAccountMenu(user, 'Lock');
+
+      const menu = await screen.findByRole('menu');
+      expect(await within(menu).findByRole('alert')).toHaveTextContent(
+        'The stored keys could not be removed.',
+      );
+      expect(screen.getAllByText('The stored keys could not be removed.')).toHaveLength(2);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(6000);
+      });
+      expect(screen.getAllByText('The stored keys could not be removed.')).toHaveLength(1);
+      expect(within(screen.getByRole('menu')).getByRole('alert')).toBeInTheDocument();
+    } finally {
+      remove.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
 

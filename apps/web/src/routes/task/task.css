@@ -250,6 +250,13 @@
   margin-inline-start: auto;
 }
 
+.rumo-task-rename-error {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--rumo-danger);
+  font-size: var(--rumo-text-small);
+}
+
 .rumo-task-rename-field {
   display: flex;
   flex: 1 1 240px;

@@ -1,7 +1,11 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { bindings, open, seal } from '@rumo/sealing';
-import { setPriorityClientTaskRoute } from '@rumo/contract';
+import {
+  configureClientTaskRoute,
+  removePrClientTaskRoute,
+  setPriorityClientTaskRoute,
+} from '@rumo/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TRANSCRIPT_POLL_MS } from '../src/routes/task/TranscriptDrawer.js';
@@ -105,6 +109,34 @@ describe('header and breadcrumb', () => {
     expect(sent?.id).toBe(ID);
     expect(await open(await OWNER_KEYS, bindings.title({ task: ID }), String(sent?.title))).toBe(
       'New name',
+    );
+  });
+
+  it('[web-230] a refused rename keeps the form open with the reason as the title field error, and its toast leaves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await world.seed({ id: ID, title: 'Old name', status: 'todo' });
+    world.failCommand = configureClientTaskRoute.path;
+    const { user } = openTask();
+    await screen.findByRole('heading', { name: 'Old name' });
+
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    const field = screen.getByRole('textbox', { name: 'Title' });
+    await user.clear(field);
+    await user.type(field, 'New name');
+    await user.click(screen.getByRole('button', { name: 'Save title' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
+        'The task changed.',
+      ),
+    );
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('New name');
+    expect(screen.getByRole('alert')).toHaveTextContent('The task changed.');
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
+      'The task changed.',
     );
   });
 
@@ -704,6 +736,29 @@ describe('pull requests', () => {
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: 'Fix' })).not.toBeInTheDocument(),
     );
+  });
+
+  it('[web-230] a pull request that could not be removed shows the reason under its row', async () => {
+    await world.seed({
+      id: ID,
+      title: 'With a PR',
+      status: 'needs-me',
+      overrides: {
+        prs: [{ id: 'pr1', pr: await prOf(ID, 'https://example.test/pr/1'), state: 'open' }],
+      },
+    });
+    world.failCommand = removePrClientTaskRoute.path;
+    const { user } = openTask();
+
+    const section = await screen.findByRole('region', { name: 'Pull requests' });
+    await user.click(
+      await within(section).findByRole('button', {
+        name: 'Remove pull request https://example.test/pr/1',
+      }),
+    );
+
+    expect(await within(section).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(within(section).getByRole('link', { name: 'https://example.test/pr/1' })).toBeVisible();
   });
 
   it('[web-040] a GitHub pull request reads repo#number and names its remove button after it', async () => {

@@ -87,7 +87,13 @@ export function Shell(): ReactNode {
                 <PhoneNav />
                 <NeedsMeNotifier />
                 <ThemeApplier />
-                <Toasts />
+                <Toasts
+                  {...(bottomBar
+                    ? {
+                        bottom: `calc(${BOTTOM_BAR_HEIGHT} + var(--mantine-spacing-md) + env(safe-area-inset-bottom))`,
+                      }
+                    : {})}
+                />
               </DrilledHeaderProvider>
             </LeaveGuardProvider>
           </NavCountsProvider>

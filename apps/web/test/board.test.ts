@@ -534,6 +534,34 @@ describe('needs me', () => {
     expect(screen.queryByRole('button', { name: /Move merged to Done/ })).not.toBeInTheDocument();
   });
 
+  it('[web-230] a refused Move merged to Done puts the card back and names it in a notice that Dismiss removes, and its toast leaves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const merged = { id: 'pr', pr: await sealPr(), state: 'merged' as const };
+    await world.seed({
+      id: 'n1',
+      title: 'Merged one',
+      status: 'needs-me',
+      overrides: { prs: [merged] },
+    });
+    world.refusedMoves = 'The task changed.';
+    const { user } = openBoard();
+    await findTitle('Merged one');
+    await user.click(screen.getByRole('button', { name: 'Move merged to Done (1)' }));
+
+    const notice = await screen.findByText(/move Merged one to Done\./);
+    const box = notice.closest('[data-tone="danger"]') as HTMLElement;
+    expect(box).toHaveAttribute('role', 'alert');
+    expect(box).toHaveTextContent("Couldn't move Merged one to Done. The task changed.");
+    expect(cardsIn(columnNamed(COLUMN.needsMe))).toEqual(['Merged one']);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+    await user.click(within(box).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('[web-031] hides the button when no card has merged PRs', async () => {
     await world.seed({ id: 'n1', title: 'Plain', status: 'needs-me' });
     openBoard();

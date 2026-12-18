@@ -14,7 +14,14 @@ import {
   Trash,
   WifiSlash,
 } from '../../components/icons.js';
-import { Notice, PriorityBadge, StatusBadge, useNewTask } from '../../components/index.js';
+import {
+  FormFailure,
+  Notice,
+  PriorityBadge,
+  StatusBadge,
+  failureReason,
+  useNewTask,
+} from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import { directoryOf, useRunsOnData } from '../../components/runs-on/index.js';
 import { notOffered } from '../../servers/index.js';
@@ -66,6 +73,7 @@ function ScheduleRow(props: {
   readonly showMachine: boolean;
   readonly info: PresentMachine | undefined;
   readonly path: string | null;
+  readonly failure: string | null;
   readonly onPause: () => void;
   readonly onEdit: () => void;
   readonly onDelete: () => void;
@@ -129,6 +137,7 @@ function ScheduleRow(props: {
           {wire.paused ? 'Resume' : 'Pause'}
         </Button>
       </div>
+      <FormFailure reason={props.failure} />
     </li>
   );
 }
@@ -172,8 +181,20 @@ export function SchedulesSection(props: {
   const { data, groups, machine, project, machines, now } = props;
   const [editing, setEditing] = useState<ScheduleView | null>(null);
   const [deleting, setDeleting] = useState<ScheduleView | null>(null);
+  const [pauseFailure, setPauseFailure] = useState<{
+    readonly id: string;
+    readonly reason: string;
+  } | null>(null);
   const { enabled, open } = useNewTask();
   const places = useRunsOnData('');
+  const pause = (view: ScheduleView): void => {
+    setPauseFailure(null);
+    void data
+      ?.setPaused(view.wire.id, !view.wire.paused)
+      .catch((error: unknown) =>
+        setPauseFailure({ id: view.wire.id, reason: failureReason(error) }),
+      );
+  };
   const shown = groups.reduce((sum, group) => sum + group.schedules.length, 0);
   const loading = data !== null && data.offered && !data.failed && data.schedules === undefined;
   const infoOf = (name: string | null): PresentMachine | undefined =>
@@ -235,7 +256,8 @@ export function SchedulesSection(props: {
                     showMachine={group.kind === 'all'}
                     info={infoOf(view.wire.machine)}
                     path={directoryOf(places.groups, placeOf(view.wire))?.directory.path ?? null}
-                    onPause={() => void data?.setPaused(view.wire.id, !view.wire.paused)}
+                    failure={pauseFailure?.id === view.wire.id ? pauseFailure.reason : null}
+                    onPause={() => pause(view)}
                     onEdit={() => setEditing(view)}
                     onDelete={() => setDeleting(view)}
                   />

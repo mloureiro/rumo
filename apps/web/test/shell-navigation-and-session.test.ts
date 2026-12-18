@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '../src/app/index.js';
-import { INLINE_ERROR } from '../src/app/query-client.js';
+import { INLINE_ERROR, INLINE_ERROR_AND_TOAST } from '../src/app/query-client.js';
 import { KeysProvider, useKeys, type KeyInspector, type KeysState } from '../src/keys/index.js';
 import { DATA_KEYS_NAME } from '../src/keys/stored-keys.js';
 import { ServersProvider } from '../src/servers/index.js';
@@ -367,6 +367,40 @@ describe('sign-out and other tabs', () => {
     expect(fake.callsTo('/api/auth/logout')).toHaveLength(0);
   });
 
+  it('[web-230] a failed sign-out leaves the menu open with the reason under the item and a toast that leaves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const fake = new FakeBoard({ session: 'valid' });
+      const bridge = {
+        ...nativeBridge(fake),
+        signOut: () => Promise.reject(new Error('The server did not answer.')),
+      };
+      vi.stubGlobal('fetch', fake.fetch);
+      const { user } = renderApp({
+        check: fake.check,
+        registry: fixedRegistry([otherServer]),
+        context: { pageOrigin: 'tauri://localhost', bridge },
+        sessionChannel: null,
+      });
+      await chooseFromAccountMenu(user, 'Sign out');
+      const menu = await screen.findByRole('menu');
+      expect(await within(menu).findByRole('alert')).toHaveTextContent(
+        'The server did not answer.',
+      );
+      expect(screen.getAllByText('The server did not answer.')).toHaveLength(2);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(6000);
+      });
+      expect(screen.getAllByText('The server did not answer.')).toHaveLength(1);
+      expect(within(screen.getByRole('menu')).getByRole('alert')).toHaveTextContent(
+        'The server did not answer.',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('[web-008] a sign-out in another tab resets this tab to the sign-in page', async () => {
     const { fake, tabs } = signedIn();
     await screen.findByRole('button', { name: 'New task' });
@@ -417,7 +451,10 @@ describe('write feedback', () => {
 
   it('[web-009] a failed write shows an error toast', async () => {
     const hub = createToastHub();
-    const client = createQueryClient({ onError: (error) => hub.push(String(error)) });
+    const push = vi.spyOn(hub, 'push');
+    const client = createQueryClient({
+      onError: (error, life) => hub.push(String(error), life),
+    });
     render(
       createElement(
         MantineProvider,
@@ -426,7 +463,30 @@ describe('write feedback', () => {
       ),
     );
     await run(client, () => Promise.reject(new Error('The task was not saved.')));
-    expect(await screen.findByRole('alert')).toHaveTextContent('The task was not saved.');
+    const toast = await screen.findByRole('alert');
+    expect(toast).toHaveTextContent('The task was not saved.');
+    expect(toast).toHaveAttribute('data-tone', 'danger');
+    expect(push).toHaveBeenCalledWith('Error: The task was not saved.', 'lasting');
+  });
+
+  it('[web-235] an unmarked failure gets a lasting toast, one marked inline-and-toast a brief one and one marked inline none', async () => {
+    const onError = vi.fn();
+    const client = createQueryClient({ onError });
+    const fail = (meta?: Record<string, unknown>) =>
+      new MutationObserver(client, {
+        mutationFn: () => Promise.reject(new Error('refused')),
+        ...(meta === undefined ? {} : { meta }),
+      })
+        .mutate()
+        .catch(() => undefined);
+
+    await fail();
+    expect(onError).toHaveBeenLastCalledWith(expect.any(Error), 'lasting');
+    await fail(INLINE_ERROR_AND_TOAST);
+    expect(onError).toHaveBeenLastCalledWith(expect.any(Error), 'brief');
+    onError.mockClear();
+    await fail(INLINE_ERROR);
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it('[web-009] a write marked inline reports nothing to the feedback', async () => {

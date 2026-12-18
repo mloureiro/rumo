@@ -243,6 +243,28 @@ describe('fork', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('[web-230] a refused Fork keeps the dialog open with the reason beside Fork', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Parent',
+      status: 'done',
+      overrides: { sessionId: SESSION, directoryId: DIRECTORY_REPO, machine: 'laptop' },
+    });
+    world.failCommand = forkClientTaskRoute.path;
+    const { user } = openTask();
+    await chooseTaskMenuItem(user, 'Fork');
+    const dialog = await screen.findByRole('dialog', { name: 'Fork' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Instructions' }), 'Second pass');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Follow-up title');
+    await user.click(within(dialog).getByRole('button', { name: 'Fork' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(screen.getByRole('dialog', { name: 'Fork' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: 'Instructions' })).toHaveValue(
+      'Second pass',
+    );
+  });
+
   it('[web-043] a task without a session or a server without forks offers no Fork', async () => {
     await world.seed({ id: ID, title: 'Fresh', status: 'done' });
     const { user } = openTask();

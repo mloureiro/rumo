@@ -1,7 +1,7 @@
-import { Button, Group, Modal, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { Button, Modal, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
-import { Markdown } from '../../components/index.js';
+import { FormFailure, Markdown } from '../../components/index.js';
 import { useDraft } from '../../drafts/index.js';
 import type { PolishRewrite } from './action-model.js';
 
@@ -17,7 +17,7 @@ function PromptForm(props: {
   readonly textLabel: string;
   readonly submitLabel: string;
   readonly textFirst?: boolean;
-  readonly onSubmit: (value: PromptValue) => Promise<boolean>;
+  readonly onSubmit: (value: PromptValue) => Promise<string | null>;
   readonly onDone: () => void;
 }): ReactNode {
   const [titleDraft, setTitleDraft] = useDraft(`${props.draftKey}:title`, props.initial.title);
@@ -25,13 +25,16 @@ function PromptForm(props: {
   const [title, setTitle] = useState(titleDraft === '' ? props.initial.title : titleDraft);
   const [text, setText] = useState(textDraft === '' ? props.initial.text : textDraft);
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const ready = title.trim() !== '' && text.trim() !== '';
   const changeTitle = (next: string): void => {
     setTitle(next);
+    setFailure(null);
     setTitleDraft(next === props.initial.title ? '' : next);
   };
   const changeText = (next: string): void => {
     setText(next);
+    setFailure(null);
     setTextDraft(next === props.initial.text ? '' : next);
   };
   const titleField = (
@@ -60,9 +63,13 @@ function PromptForm(props: {
         event.preventDefault();
         if (!ready || busy) return;
         setBusy(true);
-        void props.onSubmit({ title: title.trim(), text }).then((ok) => {
+        setFailure(null);
+        void props.onSubmit({ title: title.trim(), text }).then((reason) => {
           setBusy(false);
-          if (!ok) return;
+          if (reason !== null) {
+            setFailure(reason);
+            return;
+          }
           setTitleDraft('');
           setTextDraft('');
           props.onDone();
@@ -71,11 +78,12 @@ function PromptForm(props: {
     >
       <Stack>
         {props.textFirst === true ? [textField, titleField] : [titleField, textField]}
-        <Group justify="flex-end">
+        <div className="rumo-failure-foot">
+          <FormFailure reason={failure} />
           <Button type="submit" disabled={!ready || busy}>
             {props.submitLabel}
           </Button>
-        </Group>
+        </div>
       </Stack>
     </form>
   );
@@ -85,7 +93,7 @@ export function ForkDialog(props: {
   readonly taskId: string;
   readonly opened: boolean;
   readonly onClose: () => void;
-  readonly onFork: (value: PromptValue) => Promise<boolean>;
+  readonly onFork: (value: PromptValue) => Promise<string | null>;
 }): ReactNode {
   return (
     <Modal opened={props.opened} onClose={props.onClose} title="Fork" centered size="lg">
@@ -108,7 +116,7 @@ export function EditPromptDialog(props: {
   readonly opened: boolean;
   readonly initial: PromptValue;
   readonly onClose: () => void;
-  readonly onSave: (value: PromptValue) => Promise<boolean>;
+  readonly onSave: (value: PromptValue) => Promise<string | null>;
 }): ReactNode {
   return (
     <Modal opened={props.opened} onClose={props.onClose} title="Edit prompt" centered size="lg">
@@ -129,14 +137,19 @@ export function PolishDialog(props: {
   readonly rewrite: PolishRewrite | null;
   readonly parentTitle: string;
   readonly onClose: () => void;
-  readonly onApply: (rewrite: PolishRewrite) => Promise<boolean>;
+  readonly onApply: (rewrite: PolishRewrite) => Promise<string | null>;
 }): ReactNode {
   const { rewrite } = props;
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const close = (): void => {
+    setFailure(null);
+    props.onClose();
+  };
   return (
     <Modal
       opened={rewrite !== null}
-      onClose={props.onClose}
+      onClose={close}
       title="Apply the polished prompt?"
       centered
       size="lg"
@@ -149,23 +162,26 @@ export function PolishDialog(props: {
           </Text>
           <Text fw={600}>{rewrite.title}</Text>
           <Markdown>{rewrite.prompt}</Markdown>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={props.onClose}>
+          <div className="rumo-failure-foot">
+            <FormFailure reason={failure} />
+            <Button variant="default" onClick={close}>
               Cancel
             </Button>
             <Button
               disabled={busy}
               onClick={() => {
                 setBusy(true);
-                void props.onApply(rewrite).then((ok) => {
+                setFailure(null);
+                void props.onApply(rewrite).then((reason) => {
                   setBusy(false);
-                  if (ok) props.onClose();
+                  if (reason === null) close();
+                  else setFailure(reason);
                 });
               }}
             >
               Apply prompt
             </Button>
-          </Group>
+          </div>
         </Stack>
       )}
     </Modal>

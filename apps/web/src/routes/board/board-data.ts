@@ -8,7 +8,9 @@ import { bindings, open, type Keys } from '@rumo/sealing';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
+import { INLINE_ERROR_AND_TOAST } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
+import { failureReason } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
 import { openPrompt, type BoardCard, type OpenedPrompt } from '../../tasks/card-model.js';
@@ -210,8 +212,8 @@ export function usePromptOf(): (
 }
 
 export interface BoardActions {
-  move(source: BoardSource, move: MoveRequest & { startInput?: string }): Promise<unknown>;
-  done(source: BoardSource, id: string): Promise<unknown>;
+  move(source: BoardSource, move: MoveRequest & { startInput?: string }): Promise<string | null>;
+  done(source: BoardSource, id: string): Promise<string | null>;
 }
 
 export const optimistic = async (
@@ -244,6 +246,7 @@ export function useBoardActions(): BoardActions {
   };
 
   const move = useMutation({
+    meta: INLINE_ERROR_AND_TOAST,
     mutationFn: (input: { source: BoardSource; move: MoveRequest & { startInput?: string } }) =>
       callRoute(clientFor(input.source), moveClientTaskRoute, input.move),
     onMutate: async (input): Promise<Rollback> => {
@@ -256,6 +259,7 @@ export function useBoardActions(): BoardActions {
     onError: (_error, _input, context) => rollback(context),
   });
   const done = useMutation({
+    meta: INLINE_ERROR_AND_TOAST,
     mutationFn: (input: { source: BoardSource; id: string }) =>
       callRoute(clientFor(input.source), doneClientTaskRoute, { id: input.id }),
     onMutate: async (input): Promise<Rollback> => {
@@ -270,7 +274,15 @@ export function useBoardActions(): BoardActions {
     onError: (_error, _input, context) => rollback(context),
   });
   return {
-    move: (source, request) => move.mutateAsync({ source, move: request }).catch(() => undefined),
-    done: (source, id) => done.mutateAsync({ source, id }).catch(() => undefined),
+    move: (source, request) =>
+      move.mutateAsync({ source, move: request }).then(
+        () => null,
+        (error: unknown) => failureReason(error),
+      ),
+    done: (source, id) =>
+      done.mutateAsync({ source, id }).then(
+        () => null,
+        (error: unknown) => failureReason(error),
+      ),
   };
 }

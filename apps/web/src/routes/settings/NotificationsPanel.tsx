@@ -1,6 +1,7 @@
 import { Switch } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { INLINE_ERROR_AND_TOAST } from '../../app/query-client.js';
 import { currentBridge } from '../../bridge/index.js';
 import { BellSlash, CheckCircle, Info } from '../../components/icons.js';
 import { Notice, useNotificationPermission, type Permission } from '../../components/index.js';
@@ -55,7 +56,7 @@ function PermissionLine(props: {
 }
 
 export function NotificationsPanel(): ReactNode {
-  const data = useSettings();
+  const data = useSettings({ errorShown: INLINE_ERROR_AND_TOAST });
   const [permission, setPermission] = useNotificationPermission();
   const [error, setError] = useState<string | null>(null);
   const [requested, setRequested] = useState<boolean | null>(null);

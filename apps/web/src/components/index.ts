@@ -25,11 +25,21 @@ export { PageStart, dialogPortal } from './PageStart.js';
 export { NewTaskButton, NewTaskProvider, useNewTask } from './new-task.js';
 export { APP_TITLE, pageTitle, usePageTitle } from './page-title.js';
 export { ServerStatePanel, panelFor } from './ServerStatePanel.js';
+export { DismissButton } from './DismissButton.js';
+export { FormFailure } from './FormFailure.js';
+export { CHANGE_FAILED, failureReason } from './failure-reason.js';
 export { Notice } from './Notice.js';
 export type { NoticeTone } from './Notice.js';
 export { ErrorBoundaryPanel } from './ErrorBoundaryPanel.js';
-export { ToastProvider, Toasts, createToastHub, useToastHub, useToasts } from './toasts.js';
-export type { Toast, ToastHub } from './toasts.js';
+export {
+  BRIEF_TOAST_MS,
+  ToastProvider,
+  Toasts,
+  createToastHub,
+  useToastHub,
+  useToasts,
+} from './toasts.js';
+export type { Toast, ToastHub, ToastLife } from './toasts.js';
 export { LinkRulesProvider, Markdown } from './Markdown.js';
 export { linkTargets, parseLinkRules } from './link-rules.js';
 export type { LinkRule, LinkTarget } from './link-rules.js';

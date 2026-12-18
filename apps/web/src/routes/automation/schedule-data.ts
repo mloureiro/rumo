@@ -6,7 +6,7 @@ import {
 } from '@rumo/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { INLINE_ERROR } from '../../app/query-client.js';
+import { INLINE_ERROR, INLINE_ERROR_AND_TOAST } from '../../app/query-client.js';
 import { usePage } from '../../pages/index.js';
 import {
   decryptSchedule,
@@ -48,11 +48,13 @@ export function useSchedules(project: string | null): SchedulesData | null {
     mutationFn: (input: { id: string; paused: boolean }) =>
       (page as NonNullable<typeof page>).call(setPausedClientScheduleRoute, input),
     onSettled: settled,
+    meta: INLINE_ERROR_AND_TOAST,
   });
   const remove = useMutation({
     mutationFn: (id: string) =>
       (page as NonNullable<typeof page>).call(removeClientScheduleRoute, { id }),
     onSettled: settled,
+    meta: INLINE_ERROR_AND_TOAST,
   });
   const update = useMutation({
     mutationFn: async (input: { view: ScheduleView; edit: ScheduleEdit }) => {

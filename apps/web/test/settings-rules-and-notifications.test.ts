@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock } from './board-world.js';
@@ -24,6 +24,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -311,6 +312,22 @@ describe('Settings › Notifications', () => {
     expect(Object.keys(localStorage).some((key) => /notif/i.test(key))).toBe(false);
   });
 
+  it('[web-235] a failed switch shows its notice and a toast that leaves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    grant('default');
+    world.failing.add('document-write');
+    const { user } = render();
+    await openSettings(user, 'Notifications');
+    const box = await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
+    await waitFor(() => expect(box).toBeEnabled());
+
+    await user.click(box);
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
   it('[web-073] the Permissions API outranks a Notification.permission that disagrees with it', async () => {
     grant('denied');
     vi.stubGlobal('navigator', {
@@ -514,6 +531,24 @@ describe('recent icons', () => {
       expect(world.settingsValue().icons).toEqual({ recent: ['🚀', '🧪', '🔥'] }),
     );
     expect(Object.keys(localStorage).join('\n')).not.toMatch(/recent/i);
+  });
+
+  it('[web-235] a recent icon that could not be remembered shows a toast that stays until dismissed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await world.setDocument('settings', JSON.stringify({ icons: { recent: ['🔥'] } }), 1);
+    const { user } = render('/');
+    const dialog = await openIcons(user);
+    await dialog.findByRole('group', { name: 'Recent icons' });
+    world.failing.add('document-write');
+    await user.click(dialog.getAllByRole('button', { name: /🧪/ })[0] as HTMLElement);
+
+    const toast = await screen.findByRole('alert');
+    expect(toast).toHaveAttribute('data-tone', 'danger');
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(screen.getByRole('alert')).toBe(toast);
+
+    await user.click(within(toast).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('[web-074] keeps at most 24 recent icons', async () => {

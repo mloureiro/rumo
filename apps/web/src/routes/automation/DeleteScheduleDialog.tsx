@@ -1,7 +1,8 @@
-import { Button, Group, Modal, Stack, Text } from '@mantine/core';
+import { Button, Modal, Stack, Text } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { Trash } from '../../components/icons.js';
+import { FormFailure, failureReason } from '../../components/index.js';
 import type { ScheduleView } from './schedule-model.js';
 
 export function DeleteScheduleDialog(props: {
@@ -11,25 +12,32 @@ export function DeleteScheduleDialog(props: {
 }): ReactNode {
   const { view, onClose, onDelete } = props;
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const close = (): void => {
+    setFailure(null);
+    onClose();
+  };
   const confirm = (): void => {
     if (view === null) return;
     setBusy(true);
+    setFailure(null);
     onDelete(view)
-      .then(onClose, () => undefined)
+      .then(close, (error: unknown) => setFailure(failureReason(error)))
       .finally(() => setBusy(false));
   };
   return (
     <Modal
       opened={view !== null}
-      onClose={onClose}
+      onClose={close}
       title="Delete schedule"
       centered
       classNames={{ content: 'rumo-auto-dialog', title: 'rumo-auto-dialog-title' }}
     >
       <Stack>
         <Text>{view?.title} will stop creating tasks. Tasks it already created stay.</Text>
-        <Group justify="flex-end">
-          <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
+        <div className="rumo-failure-foot">
+          <FormFailure reason={failure} />
+          <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
             Cancel
           </Button>
           <Button
@@ -41,7 +49,7 @@ export function DeleteScheduleDialog(props: {
           >
             Delete
           </Button>
-        </Group>
+        </div>
       </Stack>
     </Modal>
   );

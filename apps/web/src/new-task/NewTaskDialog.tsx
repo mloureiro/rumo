@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { FormFailure } from '../components/FormFailure.js';
 import { Plus } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
 import { dialogPortal } from '../components/PageStart.js';
@@ -26,7 +27,6 @@ import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { newTaskId } from '../tasks/new-task-id.js';
 import { failureText } from './failure.js';
-import { FormFailure } from './FormFailure.js';
 import { IconPicker } from './IconPicker.js';
 import type { WaitsChip } from '../components/index.js';
 import { MoreOptions, type EpicChoice, type WaitsChoice } from './MoreOptions.js';

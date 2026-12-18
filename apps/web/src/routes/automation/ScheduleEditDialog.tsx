@@ -12,7 +12,7 @@ import {
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { Check } from '../../components/icons.js';
-import { usePhone } from '../../components/index.js';
+import { FormFailure, usePhone } from '../../components/index.js';
 import {
   placeBlock,
   RunsOn,
@@ -21,12 +21,7 @@ import {
 } from '../../components/runs-on/index.js';
 import { useDraft } from '../../drafts/index.js';
 import { usePage } from '../../pages/index.js';
-import {
-  AutoDoneSwitch,
-  failureText,
-  FormFailure,
-  PrioritySegments,
-} from '../../new-task/index.js';
+import { AutoDoneSwitch, failureText, PrioritySegments } from '../../new-task/index.js';
 import { useProjects } from '../../projects/index.js';
 import { placeOf, type ScheduleEdit, type ScheduleView } from './schedule-model.js';
 
