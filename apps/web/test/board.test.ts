@@ -790,6 +790,16 @@ describe('opening a card', () => {
     await waitFor(() => expect(location(router)).toBe('/tasks/r1'));
   });
 
+  it('[web-029] a Ctrl-click on the card body does not replace the board', async () => {
+    await world.seed({ id: 't1', title: 'Queued', status: 'todo' });
+    const { router } = openBoard();
+    await findTitle('Queued');
+
+    fireEvent.click(body('Queued'), { ctrlKey: true });
+
+    expect(location(router)).toBe('/');
+  });
+
   it('[web-029] a drag moves the card and the click that follows the drop opens nothing', async () => {
     await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
     const { router } = openBoard();

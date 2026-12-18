@@ -143,6 +143,8 @@ export function CardFace(props: CardFaceProps): ReactNode {
   const { onOpen } = props;
   const open = (event: MouseEvent<HTMLElement>): void => {
     if (onOpen === undefined || event.defaultPrevented) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
     const inner = event.target instanceof Element ? event.target.closest(INTERACTIVE) : null;
     if (inner !== null && inner !== event.currentTarget && event.currentTarget.contains(inner)) {
       return;
