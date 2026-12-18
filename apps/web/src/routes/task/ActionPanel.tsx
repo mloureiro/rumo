@@ -39,7 +39,7 @@ import {
   untilText,
   type PanelActionId,
 } from './action-model.js';
-import type { Skill } from './catalog-model.js';
+import type { Skill } from '../../tasks/catalog-model.js';
 import { answerDraftName } from './compose.js';
 import { PanelBody, PanelFoot, PinnedPanel } from './PinnedPanel.js';
 import { QuestionForm } from './QuestionForm.js';

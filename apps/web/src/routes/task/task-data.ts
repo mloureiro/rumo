@@ -51,7 +51,7 @@ import {
   sealLabels,
   sealPromptAsUser,
 } from '../../tasks/card-model.js';
-import { lanesOf, skillsOf, type Lane, type Skill } from './catalog-model.js';
+import { lanesOf, skillsOf, type Lane, type Skill } from '../../tasks/catalog-model.js';
 import { newTaskId, sealAnswers, sealNote } from './compose.js';
 import type { Answer, Question } from './question-model.js';
 import { formatAnswers } from './question-model.js';

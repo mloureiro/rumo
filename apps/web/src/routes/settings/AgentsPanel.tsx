@@ -6,7 +6,7 @@ import { Fragment, type ReactNode } from 'react';
 import { Robot } from '../../components/icons.js';
 import { usePage } from '../../pages/index.js';
 import { notOffered } from '../../servers/index.js';
-import { parseSharedAgents, type SharedAgent } from './agents-model.js';
+import { parseSharedAgents, type SharedAgent } from '../../tasks/agents-model.js';
 import { LoadFailed, SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
 
 export const NO_SHARED_AGENTS = 'No shared agents have been pushed yet.';
