@@ -456,17 +456,18 @@ describe('the task page', () => {
   });
 
   it.each([
-    ['delayed', { notBefore: isoAt(minutes(90)) }],
-    ['paused', { paused: true }],
+    ['delayed', { notBefore: isoAt(minutes(90)) }, /^Delayed until /],
+    ['paused', { paused: true }, /^Paused to free its slot\. /],
   ])(
-    '[web-152] the composer line of a %s Todo task with an unmet dependency ends by saying it also waits',
-    async (_state, overrides) => {
+    '[web-152] the composer line of a %s Todo task with an unmet dependency keeps its opening and ends by saying it also waits',
+    async (_state, overrides, opening) => {
       await world.seed({ id: 'late', title: 'Late and blocked', status: 'todo', overrides });
       world.dependencies.set('late', ['open1']);
       const { container } = render('/tasks/late');
       await screen.findByRole('group', { name: 'Waits for' });
 
       const sentence = container.querySelector('.rumo-task-line')?.textContent;
+      expect(sentence).toMatch(opening);
       expect(sentence).toMatch(/ It also waits for another task\.$/);
       expect(sentence).not.toMatch(/free worker|starts it/);
     },
