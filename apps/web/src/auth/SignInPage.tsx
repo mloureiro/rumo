@@ -6,13 +6,14 @@ import {
   authPasskeyLoginRoute,
   authSamlStartRoute,
 } from '@rumo/contract';
-import { Alert, Button, Stack, Text, Title } from '@mantine/core';
+import { Button, Stack, Text, Title } from '@mantine/core';
 import type { Icon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
 import { ArrowSquareOut, Fingerprint, ShieldCheck, UserPlus } from '../components/icons.js';
+import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useServers, type ServerEntry } from '../servers/index.js';
 import { useEnvironment } from '../session/environment.js';
@@ -146,11 +147,7 @@ export function SignInPage(props: SignInPageProps): ReactNode {
       <Title order={1}>{signedOut ? 'Signed out' : 'Sign in'}</Title>
       {signedOut ? <Text>Your session ended. Sign in to continue.</Text> : null}
       {intro}
-      {error === null ? null : (
-        <Alert color="red" role="alert">
-          {error}
-        </Alert>
-      )}
+      {error === null ? null : <Notice tone="danger">{error}</Notice>}
       {config.isError ? <Text c="dimmed">The sign-in methods could not be loaded.</Text> : null}
       {offered?.passkeys === true && (sameOrigin || viaHandoff) ? (
         <>

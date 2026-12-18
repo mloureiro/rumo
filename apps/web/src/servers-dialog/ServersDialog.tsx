@@ -1,8 +1,9 @@
-import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { ArrowsClockwise, Plus, X } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
+import { Notice } from '../components/Notice.js';
 import { useServers } from '../servers/index.js';
 import { AddServerDialog } from './AddServerDialog.js';
 import { ServerRow, type RowNotice } from './ServerRow.js';
@@ -10,7 +11,7 @@ import './servers-dialog.css';
 
 const ICON = 'var(--rumo-icon-md)';
 
-function Notice(props: {
+function DialogNotice(props: {
   readonly notice: RowNotice;
   readonly index: number;
   readonly onDismiss: () => void;
@@ -21,38 +22,36 @@ function Notice(props: {
     element.current?.scrollIntoView?.({ block: 'nearest' });
   }, []);
   return (
-    <Alert
-      ref={element}
-      role="status"
-      variant="default"
-      p="xs"
-      style={{ '--alert-bg': 'var(--rumo-surface-sunken)', '--alert-bd': '1px solid transparent' }}
-    >
-      <Group justify="space-between" wrap="nowrap" gap="xs">
-        <Text size="sm">{notice.text}</Text>
-        <Group gap="xs" wrap="nowrap">
-          <Button
-            size="compact-xs"
-            variant="subtle"
-            aria-label={`Dismiss message ${index + 1}`}
-            leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={props.onDismiss}
-          >
-            Dismiss
-          </Button>
-          {notice.retry === undefined ? null : (
+    <div ref={element}>
+      <Notice
+        tone={notice.tone}
+        action={
+          <Group gap="xs" wrap="nowrap">
             <Button
               size="compact-xs"
-              variant="default"
-              leftSection={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
-              onClick={notice.retry}
+              variant="subtle"
+              aria-label={`Dismiss message ${index + 1}`}
+              leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={props.onDismiss}
             >
-              Retry
+              Dismiss
             </Button>
-          )}
-        </Group>
-      </Group>
-    </Alert>
+            {notice.retry === undefined ? null : (
+              <Button
+                size="compact-xs"
+                variant="default"
+                leftSection={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
+                onClick={notice.retry}
+              >
+                Retry
+              </Button>
+            )}
+          </Group>
+        }
+      >
+        {notice.text}
+      </Notice>
+    </div>
   );
 }
 
@@ -88,7 +87,7 @@ export function ServersDialog(props: {
               }}
             >
               {notices.map((notice, index) => (
-                <Notice
+                <DialogNotice
                   key={`${index}:${notice.text}`}
                   notice={notice}
                   index={index}

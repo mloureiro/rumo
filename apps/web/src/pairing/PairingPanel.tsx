@@ -1,9 +1,10 @@
 import { publicPairRoute } from '@rumo/contract';
-import { Alert, Button, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { callRoute } from '../auth/api.js';
 import { messageOf } from '../auth/messages.js';
+import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useServers, type ServerEntry } from '../servers/index.js';
 import { ApiError } from '../session/index.js';
@@ -61,11 +62,7 @@ export function PairingPanel({ server }: { readonly server: ServerEntry }): Reac
           onChange={(event) => setCode(event.currentTarget.value)}
           autoComplete="off"
         />
-        {error === null ? null : (
-          <Alert color="red" role="alert">
-            {error}
-          </Alert>
-        )}
+        {error === null ? null : <Notice tone="danger">{error}</Notice>}
         <Button type="submit" loading={busy} disabled={code.trim() === ''}>
           Pair
         </Button>

@@ -1,9 +1,9 @@
-import { Alert, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
 import { ArrowsClockwise, CheckCircle, Plus } from '../../components/icons.js';
-import { usePhone } from '../../components/index.js';
+import { Notice, usePhone } from '../../components/index.js';
 import { KeyProblem, unlockWithPassphrase } from '../../keys/actions.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { PassphraseField } from '../../keys/PassphraseField.js';
@@ -122,11 +122,7 @@ function Form(props: {
             autoComplete="current-password"
           />
         ) : null}
-        {error === null ? null : (
-          <Alert color="red" role="alert">
-            {error}
-          </Alert>
-        )}
+        {error === null ? null : <Notice tone="danger">{error}</Notice>}
       </Stack>
       <Group justify="flex-end" className={sheet ? 'rumo-sheet-footer' : undefined}>
         {sheet ? null : (

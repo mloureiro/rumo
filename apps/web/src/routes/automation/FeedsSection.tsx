@@ -1,5 +1,5 @@
 import type { FeedAction } from '@rumo/contract';
-import { ActionIcon, Alert, Button, Menu } from '@mantine/core';
+import { ActionIcon, Button, Menu } from '@mantine/core';
 import { useId, useState, type MouseEvent, type ReactNode } from 'react';
 
 import {
@@ -17,7 +17,7 @@ import {
   WarningCircle,
   WifiSlash,
 } from '../../components/icons.js';
-import { StatusBadge, usePhone } from '../../components/index.js';
+import { Notice, StatusBadge, usePhone } from '../../components/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { notOffered } from '../../servers/index.js';
 import { agoText, spanText } from '../../time/format.js';
@@ -288,11 +288,7 @@ export function FeedList(props: {
   const groups = data.machines === undefined ? [] : feedGroups(data.machines, machine);
   return (
     <>
-      {data.failed ? (
-        <Alert color="var(--rumo-danger)" role="alert">
-          The feeds could not be loaded.
-        </Alert>
-      ) : null}
+      {data.failed ? <Notice tone="danger">The feeds could not be loaded.</Notice> : null}
       {data.machines === undefined && !data.failed ? (
         <div className="rumo-auto-skeleton" aria-hidden="true" />
       ) : null}

@@ -1,8 +1,8 @@
-import { Alert, Button, Modal } from '@mantine/core';
+import { Button, Modal } from '@mantine/core';
 import { Fragment, useState, type ReactNode } from 'react';
 
 import { ArrowRight, FolderOpen, FolderSimple } from '../../components/icons.js';
-import { DetailPill, SaveMark, useSaveMarks } from '../../components/index.js';
+import { DetailPill, Notice, SaveMark, useSaveMarks } from '../../components/index.js';
 import type { ProjectEntry } from '../../projects/index.js';
 import { notOffered } from '../../servers/index.js';
 import {
@@ -97,11 +97,7 @@ export function MachineDirectoriesSection(props: {
           and one of these folders; the folder’s project decides which board shows it.
         </p>
       ) : null}
-      {failed ? (
-        <Alert color="var(--rumo-danger)" role="alert">
-          {DIRECTORIES_FAILED}
-        </Alert>
-      ) : null}
+      {failed ? <Notice tone="danger">{DIRECTORIES_FAILED}</Notice> : null}
       {offered && directories === undefined && !failed ? (
         <div className="rumo-settings-skeleton" aria-hidden="true" />
       ) : null}

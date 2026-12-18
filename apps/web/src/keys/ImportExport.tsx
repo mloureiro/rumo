@@ -4,7 +4,7 @@ import type { Keys } from '@rumo/sealing';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
-import { Check, Kanban } from '../components/icons.js';
+import { CaretLeft, Check, Kanban, UploadSimple } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { featuresOf, useServers } from '../servers/index.js';
 import { AccountKeyTaken, KeyProblem, WRONG_PASSPHRASE } from './actions.js';
@@ -130,11 +130,16 @@ export function ImportExport(props: {
           type="submit"
           loading={busy}
           disabled={file === null || passphrase === '' || opening}
+          leftSection={<UploadSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
         >
           Import
         </Button>
         {restored === null ? (
-          <Button variant="subtle" onClick={props.onBack}>
+          <Button
+            variant="subtle"
+            leftSection={<CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            onClick={props.onBack}
+          >
             Back
           </Button>
         ) : (

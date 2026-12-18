@@ -1,7 +1,8 @@
 import { authPasskeySignupOptionsRoute, authPasskeySignupRoute } from '@rumo/contract';
-import { Alert, Button, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
+import { Button, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+import { Notice } from '../components/Notice.js';
 import type { ServerClient } from '../transport/client.js';
 import { callRoute } from './api.js';
 import { messageOf } from './messages.js';
@@ -71,11 +72,7 @@ export function SignUpForm(props: {
             Creating an account needs a passkey, which this browser does not provide.
           </Text>
         )}
-        {error === null ? null : (
-          <Alert color="red" role="alert">
-            {error}
-          </Alert>
-        )}
+        {error === null ? null : <Notice tone="danger">{error}</Notice>}
         <Button type="submit" disabled={!available} loading={busy}>
           Create account
         </Button>
