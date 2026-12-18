@@ -13,6 +13,7 @@ import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OWNER_KEYS, frozenClock, type SeedTask } from './board-world.js';
+import { inPlace, toastOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
@@ -576,7 +577,8 @@ describe('the epic row on the task page', () => {
     await user.click(await readyEpicRow('Epic: No epic'));
     world.failCommand = setEpicClientTaskRoute.path;
     await user.click(await screen.findByRole('option', { name: 'Launch' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try again.');
+    expect(await inPlace('Not saved. Try again.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('Not saved. Try again.');
     expect(screen.getByRole('combobox', { name: 'Epic: No epic' })).toBeInTheDocument();
 
     world.failEpicWrites = true;
@@ -585,7 +587,8 @@ describe('the epic row on the task page', () => {
     await waitFor(() =>
       expect(world.writes.some((entry) => entry.path === createClientEpicRoute.path)).toBe(true),
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Try again.');
+    expect(await inPlace('Not saved. Try again.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('Not saved. Try again.');
     expect(screen.getByRole('combobox', { name: 'Epic: No epic' })).toBeInTheDocument();
     expect(world.epicRows).toHaveLength(3);
   });

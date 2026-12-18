@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
 import type { KeyInspector } from '../src/keys/inspect.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
-import { rowOf } from './page-helpers.js';
+import { inPlace, rowOf, toastOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
 import { DIRECTORY_REPO } from './task-world.js';
@@ -160,7 +160,8 @@ describe('Settings › Projects', () => {
     await user.type(screen.getByRole('textbox', { name: 'Name' }), '2');
     await user.click(screen.getByRole('button', { name: 'Save name' }));
 
-    expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument();
+    expect(await inPlace('Not saved. Try again.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('Not saved. Try again.');
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Bravo2');
     expect(screen.getByRole('button', { name: 'Save name' })).toBeEnabled();
   });
@@ -219,7 +220,7 @@ describe('Settings › Projects', () => {
     const row = await rowOf('Bravo');
     world.rows = world.rows.filter((candidate) => candidate.id !== PROJECT_BRAVO);
     await user.click(within(row).getByRole('button', { name: 'Archive Bravo' }));
-    expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument();
+    expect(await inPlace('Not saved. Try again.')).toBeInTheDocument();
     expect(
       within(await rowOf('Bravo')).getByRole('button', { name: 'Archive Bravo' }),
     ).toBeEnabled();
@@ -355,13 +356,14 @@ describe('Settings › Projects delete', () => {
       'The project could not be checked. Try again.',
     );
     expect(message.closest('.rumo-save-mark')).toHaveAttribute('data-state', 'failed');
+    expect(toastOf()).toHaveTextContent('The project could not be checked. Try again.');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(writesTo(deleteClientProjectRoute.path)).toHaveLength(0);
 
     await user.click(within(await rowOf('Alpha')).getByRole('button', { name: 'Archive Alpha' }));
     await waitFor(() =>
       expect(
-        screen.queryByText('The project could not be checked. Try again.'),
+        within(screen.getByRole('main')).queryByText('The project could not be checked. Try again.'),
       ).not.toBeInTheDocument(),
     );
   });
@@ -468,11 +470,12 @@ describe('Settings › Projects keyboard and busy behaviour', () => {
     );
     world.rows = world.rows.filter((row) => row.id !== PROJECT_BRAVO);
     await user.type(screen.getByRole('textbox', { name: 'Name' }), '2{Enter}');
-    expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument();
+    expect(await inPlace('Not saved. Try again.')).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     expect(await screen.findByRole('button', { name: 'Rename Bravo' })).toBeInTheDocument();
-    expect(screen.queryByText('Not saved. Try again.')).not.toBeInTheDocument();
+    expect(screen.queryAllByText('Not saved. Try again.')).toHaveLength(1);
+    expect(toastOf()).toHaveTextContent('Not saved. Try again.');
   });
 
   it('[web-083] archiving focuses the moved row Unarchive and unarchiving focuses its Archive', async () => {
@@ -618,7 +621,7 @@ describe('Settings › Projects keyboard and busy behaviour', () => {
     const { user } = render();
     await user.click(await screen.findByRole('button', { name: 'Delete Bravo' }));
 
-    await screen.findByText('The project could not be checked. Try again.');
+    await inPlace('The project could not be checked. Try again.');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Delete Bravo' })).toHaveFocus());
   });
 
@@ -627,7 +630,7 @@ describe('Settings › Projects keyboard and busy behaviour', () => {
     const button = await screen.findByRole('button', { name: 'Archive Bravo' });
     world.rows = world.rows.filter((row) => row.id !== PROJECT_BRAVO);
     await user.click(button);
-    await screen.findByText('Not saved. Try again.');
+    await inPlace('Not saved. Try again.');
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Archive Bravo' })).toHaveFocus(),
     );
@@ -646,7 +649,7 @@ describe('Settings › Projects keyboard and busy behaviour', () => {
     world.rows = world.rows.filter((row) => row.id !== PROJECT_OLD);
     await user.click(button);
 
-    await screen.findByText('Not saved. Try again.');
+    await inPlace('Not saved. Try again.');
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Unarchive Old API' })).toHaveFocus(),
     );

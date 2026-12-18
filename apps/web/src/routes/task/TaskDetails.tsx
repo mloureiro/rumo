@@ -329,13 +329,11 @@ export function TaskDetails(props: {
               label: 'Make this task an epic',
               hint: 'Named after this task. Its follow-ups join it.',
               icon: <StackPlus size={ICON} weight="bold" aria-hidden="true" />,
-              onPick: () => void marks.apply('epic', () => actions.makeEpic(), { toast: false }),
+              onPick: () => void marks.apply('epic', () => actions.makeEpic()),
             }}
             onPick={(value) =>
-              void marks.apply(
-                'epic',
-                () => actions.setEpic(value === DEFAULT_VALUE ? null : value),
-                { toast: false },
+              void marks.apply('epic', () =>
+                actions.setEpic(value === DEFAULT_VALUE ? null : value),
               )
             }
           />
