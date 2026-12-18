@@ -622,6 +622,22 @@ describe('account export at setup', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Import' })).toHaveFocus());
     });
 
+    it('[web-023] a retry whose key request loses the connection says the import stopped, not that nothing was imported', async () => {
+      const { board, text } = stoppedBoard();
+      const { user } = open(board);
+      await chooseExport(user, text);
+      await screen.findByText(new RegExp(`^${RESTORED}`));
+      board.failingImports.clear();
+      board.failingSetup = 'connection-lost';
+      await user.click(screen.getByRole('button', { name: 'Import' }));
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        'The import stopped before it finished. The connection to the server was lost. The rows already imported are kept. Import the same file again to add the rest.',
+      );
+      expect(alert).not.toHaveTextContent('Nothing was imported');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Import' })).toHaveFocus());
+    });
+
     it('[web-023] importing the same file again after it stopped adds the rest and opens the board', async () => {
       const { board, text } = stoppedBoard();
       const { user } = open(board);

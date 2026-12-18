@@ -9,6 +9,7 @@ import { Notice } from '../components/Notice.js';
 import { featuresOf, useServers } from '../servers/index.js';
 import { AccountKeyTaken, KeyProblem, WRONG_PASSPHRASE } from './actions.js';
 import {
+  ImportNotStarted,
   ImportStopped,
   importExportedRows,
   parseAccountExport,
@@ -106,7 +107,11 @@ export function ImportExport(props: {
         throw new KeyProblem(WRONG_PASSPHRASE);
       });
       step = 'store';
-      await storeExportedSetup(client, exported);
+      await storeExportedSetup(client, exported).catch((cause: unknown) => {
+        throw restored !== null && cause instanceof ImportNotStarted
+          ? new ImportStopped(cause.cause)
+          : cause;
+      });
       stored = keys;
       step = 'rows';
       const totals = await importExportedRows(client, exported);
