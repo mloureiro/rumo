@@ -31,24 +31,21 @@ function AddDialog(props: {
 }): ReactNode {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const { failure, report, clear } = useFailure();
-  const [cancelled, setCancelled] = useState(false);
-  const error = failure?.sentence ?? (cancelled ? PASSKEY_CANCELLED : null);
+  const { failure, report, note, clear } = useFailure();
+  const error = failure?.sentence ?? null;
   const close = (): void => {
     clear();
-    setCancelled(false);
     props.onClose();
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     setBusy(true);
     clear();
-    setCancelled(false);
     props.data
       .add(name.trim())
       .then((result) => {
         if (result === 'cancelled') {
-          setCancelled(true);
+          note(PASSKEY_CANCELLED);
           return;
         }
         setName('');

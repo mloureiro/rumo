@@ -13,6 +13,9 @@ import {
   type Page,
 } from '../../pages/index.js';
 
+export const CONFLICT_TEXT =
+  'These rules were changed somewhere else since you opened them. Discard your edits to see the current rules.';
+
 export interface RulesLoad {
   readonly page: Page | null;
   readonly offered: boolean;
@@ -93,6 +96,7 @@ export function useRulesEditor<Rule>(
 
   const change = (next: readonly Rule[]): void => {
     setRules(next);
+    if (conflict) clear();
     setConflict(false);
     const text = codec.serialize(next);
     setDraft(text === codec.serialize(saved) ? '' : text);
@@ -108,8 +112,10 @@ export function useRulesEditor<Rule>(
       await queryClient.invalidateQueries({ queryKey: [...load.page.base, 'rules', name] });
       onSaved?.();
     } catch (cause) {
-      if (isVersionConflict(cause)) setConflict(true);
-      else report(`The ${noun} could not be saved.`);
+      if (isVersionConflict(cause)) {
+        setConflict(true);
+        report(CONFLICT_TEXT);
+      } else report(`The ${noun} could not be saved.`);
     } finally {
       setSaving(false);
     }

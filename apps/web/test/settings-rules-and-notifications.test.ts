@@ -5,6 +5,7 @@ import { frozenClock } from './board-world.js';
 import { inPlace, openSettings, toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
+import { CONFLICT_TEXT } from '../src/routes/settings/use-rules-document.js';
 
 let world: PagesWorld;
 
@@ -108,7 +109,10 @@ describe('Settings › Links', () => {
     await user.paste('https://x.test/$1');
     await user.click(screen.getByRole('button', { name: 'Save rules' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/changed somewhere else/);
+    const notice = await inPlace(CONFLICT_TEXT);
+    expect(toastOf()).toHaveTextContent(CONFLICT_TEXT);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(notice.closest('.rumo-toasts')).toBeNull();
     expect(world.documentWrites).toEqual([]);
     expect(screen.getByLabelText('Pattern 2')).toHaveValue('X-(\\d+)');
 

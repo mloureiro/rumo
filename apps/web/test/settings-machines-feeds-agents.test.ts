@@ -123,7 +123,7 @@ describe('Settings › Machines', () => {
     expect(screen.getAllByRole('alert')).toEqual([toastOf()]);
   });
 
-  it('[web-069] a wrong passphrase issues nothing', async () => {
+  it('[web-230] a wrong passphrase issues nothing and shows its line with no toast', async () => {
     await world.seedKeySetup();
     const { user } = render();
     await openSettings(user, 'Machines');
@@ -134,6 +134,7 @@ describe('Settings › Machines', () => {
     await user.click(dialog.getByRole('button', { name: 'Add machine' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent('Wrong passphrase.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(world.issued).toEqual([]);
   });
 

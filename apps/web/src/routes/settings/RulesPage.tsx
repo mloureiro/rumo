@@ -20,8 +20,6 @@ import {
 } from './use-rules-document.js';
 import { LoadFailed, Unavailable } from './settings-parts.js';
 
-export const CONFLICT_TEXT =
-  'These rules were changed somewhere else since you opened them. Discard your edits to see the current rules.';
 export const SAVE_FAILED_TEXT = 'The rules could not be saved.';
 
 const ICON = 'var(--rumo-icon-md)';
@@ -80,7 +78,6 @@ function RulesFooter<Rule>(props: {
   const [asking, setAsking] = useState(false);
   return (
     <div className="rumo-rules-footer">
-      {editor.conflict ? <Notice tone="danger">{CONFLICT_TEXT}</Notice> : null}
       {editor.error === null ? null : <Notice tone="danger">{editor.error}</Notice>}
       {saved && !editor.dirty ? (
         <Notice tone="ok">Saved. Version {version} applies everywhere you use Rumo.</Notice>

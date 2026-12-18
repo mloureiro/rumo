@@ -118,4 +118,15 @@ describe('toasts', () => {
     expect(result.current.failure).toBeNull();
     expect(hub.snapshot()).toHaveLength(1);
   });
+
+  it('[web-235] a noted failure holds its sentence for the place and raises no toast', () => {
+    const hub = createToastHub();
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(ToastProvider, { hub, children });
+    const { result } = renderHook(() => useFailure<string>(), { wrapper });
+
+    act(() => result.current.note('Wrong passphrase.', 'passphrase'));
+    expect(result.current.failure).toEqual({ key: 'passphrase', sentence: 'Wrong passphrase.' });
+    expect(hub.snapshot()).toEqual([]);
+  });
 });

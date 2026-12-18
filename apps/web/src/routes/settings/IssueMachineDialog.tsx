@@ -63,7 +63,7 @@ function Form(props: {
   const { state, dataKey } = useKeys();
   const [name, setName] = useState(request.kind === 'reissue' ? request.name : '');
   const [passphrase, setPassphrase] = useState('');
-  const { failure, report, clear } = useFailure();
+  const { failure, report, note, clear } = useFailure();
   const error = failure?.sentence ?? null;
   const [busy, setBusy] = useState(false);
   const remembered = dataKey();
@@ -88,9 +88,10 @@ function Form(props: {
       };
     };
     work()
-      .then(onShown, (cause: unknown) =>
-        report(cause instanceof KeyProblem ? cause.message : messageOf(cause)),
-      )
+      .then(onShown, (cause: unknown) => {
+        if (cause instanceof KeyProblem) note(cause.message);
+        else report(messageOf(cause));
+      })
       .finally(() => setBusy(false));
   };
 

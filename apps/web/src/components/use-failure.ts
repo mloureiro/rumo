@@ -10,6 +10,7 @@ export interface Failure<K> {
 export interface FailureState<K> {
   readonly failure: Failure<K> | null;
   report(sentence: string, key: K): void;
+  note(sentence: string, key: K): void;
   clear(): void;
 }
 
@@ -23,6 +24,7 @@ export function useFailure<K = void>(): FailureState<K> {
     },
     [toasts],
   );
+  const note = useCallback((sentence: string, key: K): void => setFailure({ key, sentence }), []);
   const clear = useCallback((): void => setFailure(null), []);
-  return { failure, report, clear };
+  return { failure, report, note, clear };
 }
