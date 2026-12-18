@@ -5,6 +5,7 @@ import { Markdown } from '../../components/index.js';
 import { agoText, parseTime } from '../../time/format.js';
 import type { PolishRewrite, PolishState } from './action-model.js';
 import { alignNewest, keepNewestAligned } from './scroll-newest.js';
+import { ServerEventText } from './ServerEventText.js';
 import { describeValue, type ThreadEntry } from './task-model.js';
 
 export interface PolishSupport {
@@ -165,9 +166,7 @@ function NoteView(props: {
           This note could not be read.
         </Text>
       ) : event ? (
-        <Text size="sm" c="dimmed">
-          {entry.body}
-        </Text>
+        <ServerEventText body={entry.body} />
       ) : note.kind === 'polish' && polish !== null ? (
         <PolishBody entry={entry} polish={polish} />
       ) : (
