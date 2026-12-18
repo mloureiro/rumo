@@ -12,7 +12,7 @@ import type { KeySetup } from '@rumo/sealing';
 import { callRoute } from '../auth/api.js';
 import type { ServerClient } from '../transport/client.js';
 import { KeyProblem } from './actions.js';
-import { notHeldSentence, unofferedFeatures } from './account-tables.js';
+import { notHeldSentence, unofferedFeatures, withoutUnknownNullKeys } from './account-tables.js';
 
 export interface AccountExport {
   readonly setup: KeySetup;
@@ -25,6 +25,11 @@ export interface ImportTotals {
   readonly invalid: number;
   readonly orphaned: number;
 }
+
+export const skippedOf = (totals: ImportTotals): number => totals.invalid + totals.orphaned;
+
+export const totalsSentence = (totals: ImportTotals): string =>
+  `Imported ${totals.inserted} rows. ${totals.existing} were already here and ${skippedOf(totals)} were skipped.`;
 
 export const IMPORT_ORDER: readonly AccountTable[] = [
   'project',
@@ -103,9 +108,9 @@ export const parseAccountExport = (
     const table = accountTableOf(record);
     if (table !== null) held.add(table);
   }
-  const missing = unofferedFeatures(held, features);
+  const missing = unofferedFeatures(held, own, features);
   if (missing.length > 0) throw new KeyProblem(notHeldSentence(missing));
-  return { setup: { keyId, slots: keySlots }, records: own };
+  return { setup: { keyId, slots: keySlots }, records: withoutUnknownNullKeys(own, features) };
 };
 
 export const storeExportedSetup = async (
@@ -123,20 +128,38 @@ export const importExportedRows = async (
   const byTable = new Map<AccountTable, Record<string, unknown>[]>();
   for (const record of exported.records) {
     const table = accountTableOf(record);
-    if (table !== null) byTable.set(table, [...(byTable.get(table) ?? []), rowOf(record)]);
+    if (table === null) continue;
+    const row = rowOf(record);
+    const rows = byTable.get(table);
+    if (rows === undefined) byTable.set(table, [row]);
+    else rows.push(row);
   }
-  for (const table of IMPORT_ORDER) {
-    const rows = byTable.get(table) ?? [];
+  const send = async (table: AccountTable, rows: readonly Record<string, unknown>[]) => {
+    const counts = { inserted: 0, existing: 0, invalid: 0, orphaned: 0 };
     for (let start = 0; start < rows.length; start += MAX_ACCOUNT_IMPORT_ROWS) {
       const result = await callRoute(client, importClientAccountRoute, {
         keyId: exported.setup.keyId,
         table,
         rows: rows.slice(start, start + MAX_ACCOUNT_IMPORT_ROWS),
       });
-      total.inserted += result.inserted;
-      total.existing += result.existing;
-      total.invalid += result.invalid;
-      total.orphaned += result.orphaned;
+      counts.inserted += result.inserted;
+      counts.existing += result.existing;
+      counts.invalid += result.invalid;
+      counts.orphaned += result.orphaned;
+    }
+    return counts;
+  };
+  for (const table of IMPORT_ORDER) {
+    const counts = await send(table, byTable.get(table) ?? []);
+    total.inserted += counts.inserted;
+    total.existing += counts.existing;
+    total.invalid += counts.invalid;
+    total.orphaned += counts.orphaned;
+    if (table === 'note') {
+      await send(
+        'task',
+        (byTable.get('task') ?? []).filter((row) => typeof row.openQuestionNoteId === 'string'),
+      );
     }
   }
   return total;

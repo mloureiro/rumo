@@ -3,6 +3,7 @@ import {
   FEATURES,
   FEATURE_LABELS,
   type AccountTable,
+  type BoardExportRecord,
   type Feature,
 } from '@rumo/contract';
 
@@ -26,6 +27,40 @@ const TABLE_FEATURE: Readonly<Record<AccountTable, Feature | null>> = {
   device: null,
 };
 
+type ExportTable = BoardExportRecord['table'];
+type RowOf<T extends ExportTable> = Extract<BoardExportRecord, { table: T }>['row'];
+type OptionalKeysOf<R> = R extends unknown
+  ? { [K in keyof R]-?: Partial<Pick<R, K>> extends Pick<R, K> ? K : never }[keyof R]
+  : never;
+type RowKeyFeatures = {
+  readonly [T in ExportTable]: { readonly [K in OptionalKeysOf<RowOf<T>>]-?: Feature };
+};
+
+const ROW_KEY_FEATURE: RowKeyFeatures = {
+  user: {},
+  passkey: {},
+  machine: {},
+  project: {},
+  epic: {},
+  directory: {},
+  legacy_dirs: {},
+  task: { epicId: 'epics', proposalSeenAt: 'proposal-seen' },
+  task_dependency: {},
+  task_pr: {},
+  note: {},
+  schedule: {},
+  transcript_run: {},
+  transcript_event: {},
+  document: {},
+  device: {},
+};
+
+const keyFeaturesOf = (record: BoardExportRecord): Readonly<Record<string, Feature>> =>
+  ROW_KEY_FEATURE[record.table];
+
+const rowValues = (record: BoardExportRecord): Readonly<Record<string, unknown>> =>
+  record.row as Record<string, unknown>;
+
 const isOffered = (table: AccountTable, features: readonly string[]): boolean => {
   const needed = TABLE_FEATURE[table];
   return needed === null || features.includes(needed);
@@ -34,14 +69,46 @@ const isOffered = (table: AccountTable, features: readonly string[]): boolean =>
 export const offeredTables = (features: readonly string[]): readonly AccountTable[] =>
   ACCOUNT_TABLES.filter((table) => isOffered(table, features));
 
+const valuedKeyFeatures = (records: readonly BoardExportRecord[]): ReadonlySet<Feature> =>
+  new Set(
+    records.flatMap((record) =>
+      Object.entries(keyFeaturesOf(record))
+        .filter(([key]) => {
+          const value = rowValues(record)[key];
+          return value !== undefined && value !== null;
+        })
+        .map(([, feature]) => feature),
+    ),
+  );
+
 export const unofferedFeatures = (
   tables: ReadonlySet<AccountTable>,
+  records: readonly BoardExportRecord[],
   features: readonly string[],
-): readonly Feature[] =>
-  FEATURES.filter(
+): readonly Feature[] => {
+  const valued = valuedKeyFeatures(records);
+  return FEATURES.filter(
     (feature) =>
-      !features.includes(feature) && [...tables].some((table) => TABLE_FEATURE[table] === feature),
+      !features.includes(feature) &&
+      (valued.has(feature) || [...tables].some((table) => TABLE_FEATURE[table] === feature)),
   );
+};
+
+export const withoutUnknownNullKeys = (
+  records: readonly BoardExportRecord[],
+  features: readonly string[],
+): readonly BoardExportRecord[] =>
+  records.map((record) => {
+    const row = rowValues(record);
+    const unknown = Object.entries(keyFeaturesOf(record))
+      .filter(([key, feature]) => !features.includes(feature) && row[key] === null)
+      .map(([key]) => key);
+    if (unknown.length === 0) return record;
+    return {
+      ...record,
+      row: Object.fromEntries(Object.entries(row).filter(([key]) => !unknown.includes(key))),
+    } as BoardExportRecord;
+  });
 
 export const notHeldSentence = (missing: readonly Feature[]): string =>
   `This file holds ${missing.map((feature) => FEATURE_LABELS[feature]).join(' and ')}, which this server does not offer. Update the server, then import the file again.`;

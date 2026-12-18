@@ -3,44 +3,10 @@ import type { Icon } from '@phosphor-icons/react';
 import type { FormEvent, ReactNode } from 'react';
 
 import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
-import {
-  ArrowsClockwise,
-  CheckCircle,
-  DotsThree,
-  Info,
-  WarningCircle,
-} from '../../components/icons.js';
-import { useCompactShell, usePhone } from '../../components/index.js';
+import { ArrowsClockwise, DotsThree, Info } from '../../components/icons.js';
+import { Notice, useCompactShell, usePhone } from '../../components/index.js';
 
 const ICON = 'var(--rumo-icon-md)';
-
-export type NoticeTone = 'danger' | 'ok' | 'warn' | 'info';
-
-const NOTICE_ICON: Readonly<Record<NoticeTone, Icon>> = {
-  danger: WarningCircle,
-  warn: WarningCircle,
-  ok: CheckCircle,
-  info: Info,
-};
-
-export function SettingsNotice(props: {
-  readonly tone: NoticeTone;
-  readonly children: ReactNode;
-  readonly action?: ReactNode;
-}): ReactNode {
-  const Glyph = NOTICE_ICON[props.tone];
-  return (
-    <div
-      className="rumo-settings-alert"
-      data-tone={props.tone}
-      role={props.tone === 'danger' ? 'alert' : 'status'}
-    >
-      <Glyph size={ICON} weight="fill" aria-hidden="true" />
-      <div className="rumo-settings-alert-text">{props.children}</div>
-      {props.action}
-    </div>
-  );
-}
 
 export function RetryButton(props: { readonly onClick: () => void }): ReactNode {
   return (
@@ -60,9 +26,9 @@ export function LoadFailed(props: {
   readonly onRetry: () => void;
 }): ReactNode {
   return (
-    <SettingsNotice tone="danger" action={<RetryButton onClick={props.onRetry} />}>
+    <Notice tone="danger" action={<RetryButton onClick={props.onRetry} />}>
       {props.children}
-    </SettingsNotice>
+    </Notice>
   );
 }
 

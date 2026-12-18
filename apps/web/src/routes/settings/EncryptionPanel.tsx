@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
 import { LockKey, LockSimple } from '../../components/icons.js';
+import { Notice } from '../../components/index.js';
 import {
   KeyProblem,
   PASSPHRASES_DIFFER,
@@ -13,7 +14,7 @@ import {
 import { useKeys } from '../../keys/KeysProvider.js';
 import { PassphraseField } from '../../keys/PassphraseField.js';
 import { useServers } from '../../servers/index.js';
-import { SettingsNotice, Unavailable } from './settings-parts.js';
+import { Unavailable } from './settings-parts.js';
 
 export const PASSPHRASE_CHANGED = 'Passphrase changed. Your recovery key still works.';
 
@@ -78,10 +79,8 @@ export function EncryptionPanel(): ReactNode {
         next time they open this server. Key id <code>{state.keys.keyId.slice(0, 8)}</code>.
       </p>
       <div className="rumo-settings-form-card">
-        {done ? <SettingsNotice tone="ok">{PASSPHRASE_CHANGED}</SettingsNotice> : null}
-        {error?.field === 'form' ? (
-          <SettingsNotice tone="danger">{error.text}</SettingsNotice>
-        ) : null}
+        {done ? <Notice tone="ok">{PASSPHRASE_CHANGED}</Notice> : null}
+        {error?.field === 'form' ? <Notice tone="danger">{error.text}</Notice> : null}
         <PassphraseField
           label="Current passphrase"
           value={current}

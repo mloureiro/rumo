@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DATA_KEYS_NAME, writeStoredKeys } from '../src/keys/stored-keys.js';
 import { serverNamespace } from '../src/storage/index.js';
-import { accountRecord, type AccountRowTable } from './account-rows.js';
+import { accountRecord, taskRecord, type AccountRowTable } from './account-rows.js';
 import { fixedRegistry } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
 import { openSettings as openSettingsPage } from './page-helpers.js';
@@ -470,7 +470,7 @@ describe('account export at setup', () => {
   const exportText = (
     owner: string = GOLDEN.owner,
     withKey = true,
-    extra: readonly AccountRowTable[] = [],
+    extra: readonly (AccountRowTable | object)[] = [],
   ): string =>
     [
       {
@@ -503,7 +503,7 @@ describe('account export at setup', () => {
           updatedAt: NOW,
         },
       },
-      ...extra.map((table) => accountRecord(table, owner)),
+      ...extra.map((entry) => (typeof entry === 'string' ? accountRecord(entry, owner) : entry)),
     ]
       .map((line) => JSON.stringify(line))
       .join('\n');
@@ -536,6 +536,27 @@ describe('account export at setup', () => {
     expect(stored.keyId).toBe(GOLDEN.keyId);
   });
 
+  it('[web-023] an import that skipped rows shows its totals and opens the board only on Done', async () => {
+    const board = new KeyBoard({ setup: null });
+    board.skipping.add('project');
+    const { user } = open(board);
+    await chooseExport(user, exportText());
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('Imported 0 rows. 0 were already here and 1 were skipped.');
+    expect(notice).toHaveAttribute('data-tone', 'warn');
+    expect(
+      screen.getByText(/Your key is restored\. Skipped rows are ones this server did not accept\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Board' })).toBeNull();
+    expect(screen.queryByLabelText('Account export file')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+    const stored = (await storedKeys()) as { keyId: string };
+    expect(stored.keyId).toBe(GOLDEN.keyId);
+  });
+
   it('[web-023] a wrong passphrase for the export sets nothing up', async () => {
     const board = new KeyBoard({ setup: null });
     const { user } = open(board);
@@ -551,6 +572,30 @@ describe('account export at setup', () => {
     await chooseExport(user, exportText(GOLDEN.owner, true, ['epic']));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This file holds epics, which this server does not offer. Update the server, then import the file again.',
+    );
+    expect(board.setup).toBeNull();
+    expect(board.imported).toEqual([]);
+    expect(board.calls.some((call) => call.path.endsWith('/keys/setup'))).toBe(false);
+  });
+
+  it('[web-023] an export whose task holds proposal seen state is refused before the key is stored on a server without it', async () => {
+    const board = new KeyBoard({ setup: null });
+    const { user } = open(board);
+    await chooseExport(
+      user,
+      exportText(GOLDEN.owner, true, [
+        taskRecord(
+          'task-a',
+          {
+            epicId: null,
+            proposalSeenAt: '2026-11-25T11:00:00.000Z',
+          },
+          GOLDEN.owner,
+        ),
+      ]),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file holds proposal seen state, which this server does not offer. Update the server, then import the file again.',
     );
     expect(board.setup).toBeNull();
     expect(board.imported).toEqual([]);

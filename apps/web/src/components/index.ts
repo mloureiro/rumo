@@ -24,6 +24,8 @@ export { PageStart, dialogPortal } from './PageStart.js';
 export { NewTaskButton, NewTaskProvider, useNewTask } from './new-task.js';
 export { APP_TITLE, pageTitle, usePageTitle } from './page-title.js';
 export { ServerStatePanel, panelFor } from './ServerStatePanel.js';
+export { Notice } from './Notice.js';
+export type { NoticeTone } from './Notice.js';
 export { ErrorBoundaryPanel } from './ErrorBoundaryPanel.js';
 export { ToastProvider, Toasts, createToastHub, useToastHub, useToasts } from './toasts.js';
 export type { Toast, ToastHub } from './toasts.js';

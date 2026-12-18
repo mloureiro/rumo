@@ -1,18 +1,55 @@
 import { unlockKeys } from '@rumo/sealing';
-import { Alert, Button, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
+import type { Keys } from '@rumo/sealing';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
+import { Check } from '../components/icons.js';
+import { Notice } from '../components/Notice.js';
 import { featuresOf, useServers } from '../servers/index.js';
 import { KeyProblem, WRONG_PASSPHRASE } from './actions.js';
 import {
   importExportedRows,
   parseAccountExport,
+  skippedOf,
   storeExportedSetup,
+  totalsSentence,
   type AccountExport,
+  type ImportTotals,
 } from './account-import.js';
 import { useKeys } from './KeysProvider.js';
 import { PassphraseField } from './PassphraseField.js';
+
+interface Skipped {
+  readonly keys: Keys;
+  readonly totals: ImportTotals;
+}
+
+function SkippedResult(props: { readonly result: Skipped }): ReactNode {
+  const { adopt } = useKeys();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Stack role="region" aria-label="Import an account export" maw={480} mx="auto" p="md" gap="sm">
+      <Title order={1}>Import an account export</Title>
+      <Notice tone="warn">{totalsSentence(props.result.totals)}</Notice>
+      <Text>
+        Your key is restored. Skipped rows are ones this server did not accept. Importing the same
+        file again in Settings, under Account, adds only what is missing.
+      </Text>
+      <Button
+        autoFocus
+        loading={busy}
+        leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+        onClick={() => {
+          setBusy(true);
+          void adopt(props.result.keys).finally(() => setBusy(false));
+        }}
+      >
+        Done
+      </Button>
+    </Stack>
+  );
+}
 
 export function ImportExport(props: {
   readonly owner: string;
@@ -24,6 +61,7 @@ export function ImportExport(props: {
   const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [skipped, setSkipped] = useState<Skipped | null>(null);
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -44,14 +82,17 @@ export function ImportExport(props: {
         throw new KeyProblem(WRONG_PASSPHRASE);
       });
       await storeExportedSetup(client, exported);
-      await importExportedRows(client, exported);
-      await adopt(keys);
+      const totals = await importExportedRows(client, exported);
+      if (skippedOf(totals) > 0) setSkipped({ keys, totals });
+      else await adopt(keys);
     } catch (cause) {
       setError(cause instanceof KeyProblem ? cause.message : messageOf(cause));
     } finally {
       setBusy(false);
     }
   };
+
+  if (skipped !== null) return <SkippedResult result={skipped} />;
 
   return (
     <form onSubmit={(event) => void submit(event)} aria-label="Import an account export">
@@ -72,11 +113,7 @@ export function ImportExport(props: {
           onChange={setPassphrase}
           autoComplete="current-password"
         />
-        {error === null ? null : (
-          <Alert color="red" role="alert">
-            {error}
-          </Alert>
-        )}
+        {error === null ? null : <Notice tone="danger">{error}</Notice>}
         <Button type="submit" loading={busy} disabled={file === null || passphrase === ''}>
           Import
         </Button>

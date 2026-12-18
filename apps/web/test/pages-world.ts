@@ -89,6 +89,10 @@ const TABLE_NEEDS: Readonly<Record<string, string>> = {
   task_dependency: 'dependencies',
 };
 
+const ROW_KEY_NEEDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  task: { epicId: 'epics', proposalSeenAt: 'proposal-seen' },
+};
+
 const refusedTable = (): Response =>
   json(400, { error: { code: 'bad-request', message: 'table: Invalid option' } });
 
@@ -129,6 +133,7 @@ export class PagesWorld extends TaskWorld {
   readonly taskLists: string[] = [];
   attentionPolls = 0;
   readonly imports: { table: string; rows: unknown[]; keyId: string }[] = [];
+  readonly skipping = new Set<string>();
   deleted: string | null = null;
   keySetup: KeySetup | null = null;
   readonly owner = 'owner';
@@ -482,9 +487,20 @@ export class PagesWorld extends TaskWorld {
         case importClientAccountRoute.path: {
           const needed = TABLE_NEEDS[String(body?.table)];
           if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
-          const rows = (body?.rows as unknown[]) ?? [];
+          const sent = (body?.rows as Record<string, unknown>[]) ?? [];
+          const keyNeeds = Object.entries(ROW_KEY_NEEDS[String(body?.table)] ?? {});
+          const rows = sent.filter(
+            (row) =>
+              !this.skipping.has(String(body?.table)) &&
+              keyNeeds.every(([key, feature]) => !(key in row) || this.features.includes(feature)),
+          );
           this.imports.push({ table: String(body?.table), rows, keyId: String(body?.keyId) });
-          return json(200, { inserted: rows.length, existing: 0, invalid: 0, orphaned: 0 });
+          return json(200, {
+            inserted: rows.length,
+            existing: 0,
+            invalid: sent.length - rows.length,
+            orphaned: 0,
+          });
         }
         case deleteClientAccountRoute.path:
           if (body?.username !== this.owner) {

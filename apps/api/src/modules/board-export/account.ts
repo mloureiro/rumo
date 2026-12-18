@@ -1,5 +1,5 @@
 import { boardExportRecord, type AccountTable, type BoardExportRecord } from '@rumo/contract';
-import { and, asc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, exists as rowExists, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 
 import { appUser, directory, epic, note, project, schedule, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
@@ -232,6 +232,33 @@ const epicExists = (tx: ScopedDatabase, owner: string, row: Json): Promise<boole
     epic,
   );
 
+const restoreOpenQuestion = async (tx: ScopedDatabase, owner: string, row: Json): Promise<void> => {
+  if (typeof row.openQuestionNoteId !== 'string' || typeof row.updatedAt !== 'string') return;
+  const questionNote = tx
+    .select({ one: sql<number>`1` })
+    .from(note)
+    .where(
+      and(
+        eq(note.owner, owner),
+        eq(note.id, row.openQuestionNoteId),
+        eq(note.taskId, String(row.id)),
+        eq(note.kind, 'question'),
+      ),
+    );
+  await tx
+    .update(task)
+    .set({ openQuestionNoteId: row.openQuestionNoteId })
+    .where(
+      and(
+        eq(task.owner, owner),
+        eq(task.id, String(row.id)),
+        isNull(task.openQuestionNoteId),
+        eq(task.updatedAt, new Date(row.updatedAt)),
+        rowExists(questionNote),
+      ),
+    );
+};
+
 const insertOne = async (
   tx: ScopedDatabase,
   spec: TableSpec,
@@ -262,7 +289,9 @@ const insertOne = async (
         .onConflictDoNothing({ target })
         .returning({ key: columns[spec.key[0]!]! }),
     );
-    return written.length === 1 ? 'inserted' : 'existing';
+    if (written.length === 1) return 'inserted';
+    if (spec.exported === 'task') await restoreOpenQuestion(tx, owner, row);
+    return 'existing';
   } catch (error) {
     const code = unwrapCode(error);
     if (code === FOREIGN_KEY_VIOLATION) return 'orphaned';

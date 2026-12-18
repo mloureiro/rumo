@@ -3,10 +3,10 @@ import { useState, type ReactNode } from 'react';
 
 import { currentBridge } from '../../bridge/index.js';
 import { BellSlash, CheckCircle, Info } from '../../components/icons.js';
-import { useNotificationPermission, type Permission } from '../../components/index.js';
+import { Notice, useNotificationPermission, type Permission } from '../../components/index.js';
 import { NOTIFICATIONS_SETTING, settingAt, useSettings } from '../../pages/index.js';
 import { notOffered } from '../../servers/index.js';
-import { SettingsNotice, Unavailable } from './settings-parts.js';
+import { Unavailable } from './settings-parts.js';
 
 export const NO_SETTINGS = notOffered('settings-document');
 export const NOTIFICATIONS_LEAD =
@@ -40,9 +40,9 @@ function PermissionLine(props: {
   if (text === null) return null;
   if (permission === 'denied') {
     return (
-      <SettingsNotice tone="warn">
+      <Notice tone="warn">
         {text} <span className="rumo-settings-aside">They stay on for your other devices.</span>
-      </SettingsNotice>
+      </Notice>
     );
   }
   if (permission === 'unsupported') return <Unavailable icon={BellSlash}>{text}</Unavailable>;
@@ -95,7 +95,7 @@ export function NotificationsPanel(): ReactNode {
           The setting follows you to your other devices. Each browser keeps its own permission.
         </p>
         <PermissionLine native={native} permission={permission} />
-        {error === null ? null : <SettingsNotice tone="danger">{error}</SettingsNotice>}
+        {error === null ? null : <Notice tone="danger">{error}</Notice>}
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
 import { PasskeyCancelled } from '../../auth/webauthn.js';
-import { ConfirmDialog } from '../../components/index.js';
+import { ConfirmDialog, Notice } from '../../components/index.js';
 import { Fingerprint, Plus, Trash } from '../../components/icons.js';
 import { useNow } from '../../time/clock.js';
 import { usageMeta } from './account-model.js';
@@ -12,7 +12,6 @@ import {
   FormModal,
   LoadFailed,
   RowAction,
-  SettingsNotice,
   SettingsRow,
   SettingsRows,
   SettingsSection,
@@ -67,7 +66,7 @@ function AddDialog(props: {
             onChange={(event) => setName(event.currentTarget.value)}
             data-autofocus
           />
-          {error === null ? null : <SettingsNotice tone="danger">{error}</SettingsNotice>}
+          {error === null ? null : <Notice tone="danger">{error}</Notice>}
           <Text size="sm" c="dimmed">
             Your browser asks for your fingerprint, face or security key next.
           </Text>

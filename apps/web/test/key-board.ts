@@ -58,6 +58,10 @@ const TABLE_NEEDS: Readonly<Record<string, string>> = {
   task_dependency: 'dependencies',
 };
 
+const ROW_KEY_NEEDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  task: { epicId: 'epics', proposalSeenAt: 'proposal-seen' },
+};
+
 export interface KeyBoardOptions {
   readonly setup?: KeySetup | null;
   readonly owner?: string;
@@ -81,6 +85,7 @@ export class KeyBoard extends FakeBoard {
   readonly bound = new Map<string, string>();
   readonly signingIds = new Map<string, string>();
   readonly imported: { table: string; rows: unknown[]; keyId: string }[] = [];
+  readonly skipping = new Set<string>();
   readonly signatureFailures: string[] = [];
   private nextDevice = 1;
 
@@ -205,15 +210,22 @@ export class KeyBoard extends FakeBoard {
         if (needed !== undefined && !this.features.includes(needed)) {
           return json(400, { error: { code: 'bad-request', message: 'table: Invalid option' } });
         }
+        const sent = (body?.rows as Record<string, unknown>[]) ?? [];
+        const keyNeeds = Object.entries(ROW_KEY_NEEDS[String(body?.table)] ?? {});
+        const rows = sent.filter(
+          (row) =>
+            !this.skipping.has(String(body?.table)) &&
+            keyNeeds.every(([key, feature]) => !(key in row) || this.features.includes(feature)),
+        );
         this.imported.push({
           table: String(body?.table),
-          rows: (body?.rows as unknown[]) ?? [],
+          rows,
           keyId: String(body?.keyId),
         });
         return json(200, {
-          inserted: ((body?.rows as unknown[]) ?? []).length,
+          inserted: rows.length,
           existing: 0,
-          invalid: 0,
+          invalid: sent.length - rows.length,
           orphaned: 0,
         });
       }

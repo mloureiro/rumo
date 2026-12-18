@@ -1,7 +1,8 @@
-import { Alert, Button, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
+import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useServers } from '../servers/index.js';
 import {
@@ -59,11 +60,7 @@ function PassphraseForm(props: {
           autoComplete="current-password"
           autoFocus
         />
-        {error === null ? null : (
-          <Alert color="red" role="alert">
-            {error}
-          </Alert>
-        )}
+        {error === null ? null : <Notice tone="danger">{error}</Notice>}
         <Button type="submit" loading={busy}>
           Unlock
         </Button>
@@ -117,11 +114,7 @@ function RecoveryForm(props: { readonly owner: string; readonly onBack: () => vo
           onChange={setConfirmation}
           autoComplete="new-password"
         />
-        {error === null ? null : (
-          <Alert color="red" role="alert">
-            {error}
-          </Alert>
-        )}
+        {error === null ? null : <Notice tone="danger">{error}</Notice>}
         <Button type="submit" loading={busy}>
           Set passphrase and open
         </Button>
