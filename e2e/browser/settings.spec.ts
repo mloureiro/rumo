@@ -320,6 +320,37 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
     });
   });
 
+  test.describe('Theme', () => {
+    const THEME_SETTING = 'appearance.theme';
+    const option = (page: Page, name: RegExp) => page.getByRole('radio', { name });
+    const themeOf = (page: Page) =>
+      page.locator('html').evaluate((root) => root.getAttribute('data-rumo-theme'));
+
+    test('[web-181] a picked theme repaints at once, survives a reload and applies in a second browser after unlock', async ({
+      browser,
+    }) => {
+      const { user, key } = await prepare();
+      const { page } = await openSignedIn(browser, harness.board, user, key);
+      await openSettings(page, SETTINGS_PAGES.theme);
+      await expect(option(page, /^Aubergine/)).toBeChecked();
+
+      await option(page, /^Evergreen/).check();
+      await expect.poll(() => themeOf(page)).toBe('n3');
+      await expect(option(page, /^Evergreen/)).toBeChecked();
+      await expect
+        .poll(async () => settingValue(await readSettings(user, key), THEME_SETTING))
+        .toBe('n3');
+
+      await page.reload();
+      await expect.poll(() => themeOf(page)).toBe('n3');
+
+      const second = await openSignedIn(browser, harness.board, user, key);
+      await expect.poll(() => themeOf(second.page)).toBe('n3');
+      await openSettings(second.page, SETTINGS_PAGES.theme);
+      await expect(option(second.page, /^Evergreen/)).toBeChecked();
+    });
+  });
+
   test.describe('Notifications', () => {
     const toggle = (page: Page) => page.getByRole('switch', { name: NAMES.notifications });
 

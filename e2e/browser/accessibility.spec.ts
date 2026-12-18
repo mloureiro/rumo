@@ -274,6 +274,20 @@ const PAGES: readonly PageUnderTest[] = [
       });
     },
   },
+  {
+    name: 'settings-theme',
+    open: async (page, world) => {
+      await openBoard(page, world);
+      await navigate(page, NAMES.settings);
+      await page
+        .getByRole('navigation', { name: 'Settings' })
+        .getByRole('link', { name: /^theme\b/i })
+        .click();
+      await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible({
+        timeout: UI_TIMEOUT_MS,
+      });
+    },
+  },
 ];
 
 async function openBoardWithTask(page: Page, world: JourneyWorld, title: string): Promise<void> {

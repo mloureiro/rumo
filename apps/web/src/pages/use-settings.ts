@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { INLINE_ERROR } from '../app/query-client.js';
 import { isVersionConflict, loadDocument, saveDocument } from './documents.js';
 import { usePage } from './use-page.js';
 
@@ -57,7 +58,7 @@ export interface SettingsData {
   set(path: string, value: unknown): Promise<void>;
 }
 
-export function useSettings(): SettingsData | null {
+export function useSettings(options?: { readonly inlineError?: boolean }): SettingsData | null {
   const page = usePage();
   const queryClient = useQueryClient();
   const offered = page?.features.includes('settings-document') === true;
@@ -74,6 +75,7 @@ export function useSettings(): SettingsData | null {
   });
 
   const mutation = useMutation({
+    ...(options?.inlineError === true ? { meta: INLINE_ERROR } : {}),
     mutationFn: async (change: { path: string; value: unknown }): Promise<SettingsValue> => {
       const current = page as NonNullable<typeof page>;
       for (let attempt = 1; ; attempt += 1) {
