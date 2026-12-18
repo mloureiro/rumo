@@ -25,6 +25,12 @@
   background: var(--rumo-surface-sunken);
   color: var(--rumo-text-strong);
   font-size: var(--rumo-text-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rumo-chip svg {
+  color: var(--rumo-text-muted);
 }
 
 .rumo-chip-text {

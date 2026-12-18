@@ -398,7 +398,7 @@
   line-height: var(--rumo-text-caption-line);
 }
 
-.rumo-chip {
+.rumo-more-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -413,7 +413,7 @@
   white-space: nowrap;
 }
 
-.rumo-chip svg {
+.rumo-more-chip svg {
   color: var(--rumo-text-muted);
 }
 

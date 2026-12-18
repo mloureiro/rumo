@@ -73,7 +73,7 @@ export function MoreOptions(props: {
       {open ? null : (
         <div className="rumo-more-summary">
           {labels.map((label) => (
-            <span key={label} className="rumo-chip">
+            <span key={label} className="rumo-more-chip">
               <Tag size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
               {label}
             </span>
