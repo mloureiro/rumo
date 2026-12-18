@@ -127,7 +127,12 @@ export const taskRecord = (
   row: { ...task(id, EPIC_ID), ...overrides },
 });
 
-export const noteRecord = (id: string, taskId: string, owner = 'owner') => ({
+export const noteRecord = (
+  id: string,
+  taskId: string,
+  owner = 'owner',
+  questionNoteId: string | null = null,
+) => ({
   owner,
   table: 'note',
   row: {
@@ -140,11 +145,48 @@ export const noteRecord = (id: string, taskId: string, owner = 'owner') => ({
     suggestion: null,
     questions: null,
     answers: null,
-    questionNoteId: null,
+    questionNoteId,
     by: null,
     viaMachine: null,
     queued: false,
     deliveredAt: null,
+    createdAt: AT,
+  },
+});
+
+export const scheduleRecord = (id: string, afterScheduleId: string | null, owner = 'owner') => ({
+  owner,
+  table: 'schedule',
+  row: {
+    id,
+    title: SEALED,
+    input: SEALED,
+    priority: 'normal',
+    model: null,
+    effort: null,
+    requestedLane: null,
+    autoDone: false,
+    machine: null,
+    projectId: PROJECT_ID,
+    directoryId: null,
+    legacyDirectory: null,
+    agent: null,
+    icon: null,
+    labels: null,
+    everyMs: afterScheduleId === null ? 3_600_000 : null,
+    cron: null,
+    moreCrons: [],
+    timezone: null,
+    afterScheduleId,
+    afterDelayMs: afterScheduleId === null ? null : 0,
+    maxConcurrent: null,
+    anchorAt: AT,
+    lastOccurrenceAt: null,
+    remaining: null,
+    until: null,
+    pausedAt: null,
+    endedAt: null,
+    occurrenceTaskId: null,
     createdAt: AT,
   },
 });

@@ -334,6 +334,38 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         tx.update(schema.task).set({ openQuestionNoteId: question }).where(eq(schema.task.id, id)),
       );
 
+    interface Answer {
+      status: number;
+      body: Record<string, unknown>;
+    }
+    interface Moved {
+      tables: { table: AccountTable; sent: number; answer: Answer }[];
+      pointing: { sent: number; answer: Answer };
+    }
+    let moved: Moved;
+
+    const moveAccount = async (): Promise<Moved> => {
+      const tables: Moved['tables'] = [];
+      for (const table of IMPORT_ORDER) {
+        const rows = await exportAll(sourceApp, table);
+        if (rows.length === 0) continue;
+        const answer = await call(destinationApp, '/api/client/account/import', {
+          keyId: '0123456789abcdef',
+          table,
+          rows,
+        });
+        tables.push({ table, sent: rows.length, answer });
+      }
+      const taskRows = (await exportAll(sourceApp, 'task')) as Record<string, unknown>[];
+      const asking = taskRows.filter((row) => typeof row.openQuestionNoteId === 'string');
+      const answer = await call(destinationApp, '/api/client/account/import', {
+        keyId: '0123456789abcdef',
+        table: 'task',
+        rows: asking,
+      });
+      return { tables, pointing: { sent: asking.length, answer } };
+    };
+
     beforeAll(async () => {
       source = await target.open();
       destination = await target.open();
@@ -352,6 +384,7 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       });
       sourceApp = await bootOn(source.database, owner);
       destinationApp = await bootOn(destination.database, owner);
+      moved = await moveAccount();
     });
 
     afterAll(async () => {
@@ -385,10 +418,15 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
     });
 
     it('[api-099] export follows its cursor across pages and refuses a cursor from another table', async () => {
+      const bulkIds = Array.from(
+        { length: 450 },
+        (_, index) => `bulk-${String(index).padStart(4, '0')}`,
+      );
+      const before = (await exportAll(sourceApp, 'task')).length;
       await source.database.withOwner(owner, async (tx) => {
         await tx.insert(schema.task).values(
-          Array.from({ length: 450 }, (_, index) => ({
-            id: `bulk-${String(index).padStart(4, '0')}`,
+          bulkIds.map((id, index) => ({
+            id,
             title: envelope('bulk'),
             input: envelope('bulk'),
             position: index,
@@ -396,18 +434,24 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
           })),
         );
       });
-      const rows = (await exportAll(sourceApp, 'task')) as { id: string }[];
-      const ids = rows.map((row) => row.id);
-      expect(ids).toHaveLength(454);
-      expect(new Set(ids).size).toBe(454);
-      expect(ids).toEqual([...ids].sort());
-      const first = await call(sourceApp, '/api/client/account/export?table=task');
-      const cursor = first.body.next as string;
-      const wrong = await call(
-        sourceApp,
-        `/api/client/account/export?${new URLSearchParams({ table: 'transcript_event', cursor }).toString()}`,
-      );
-      expect(wrong.status).toBe(400);
+      try {
+        const rows = (await exportAll(sourceApp, 'task')) as { id: string }[];
+        const ids = rows.map((row) => row.id);
+        expect(ids).toHaveLength(before + 450);
+        expect(new Set(ids).size).toBe(before + 450);
+        expect(ids).toEqual([...ids].sort());
+        const first = await call(sourceApp, '/api/client/account/export?table=task');
+        const cursor = first.body.next as string;
+        const wrong = await call(
+          sourceApp,
+          `/api/client/account/export?${new URLSearchParams({ table: 'transcript_event', cursor }).toString()}`,
+        );
+        expect(wrong.status).toBe(400);
+      } finally {
+        await source.database.withOwner(owner, (tx) =>
+          tx.delete(schema.task).where(inArray(schema.task.id, bulkIds)),
+        );
+      }
     });
 
     it('[api-099] import accepts rows only under the key id the account holds', async () => {
@@ -426,31 +470,15 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
     });
 
     it('[api-100] moving every table keeps owner, key id, ids and a usable machine token on the other server', async () => {
-      for (const table of IMPORT_ORDER) {
-        const rows = await exportAll(sourceApp, table);
-        if (rows.length === 0) continue;
-        const result = await call(destinationApp, '/api/client/account/import', {
-          keyId: '0123456789abcdef',
-          table,
-          rows,
-        });
-        expect(result.status, table).toBe(200);
-        expect(result.body, table).toMatchObject({ invalid: 0, orphaned: 0 });
-        expect(Number(result.body.inserted) + Number(result.body.existing), table).toBe(
-          rows.length,
-        );
+      for (const { table, sent, answer } of moved.tables) {
+        expect(answer.status, table).toBe(200);
+        expect(answer.body, table).toMatchObject({ invalid: 0, orphaned: 0 });
+        expect(Number(answer.body.inserted) + Number(answer.body.existing), table).toBe(sent);
       }
-      const taskRows = (await exportAll(sourceApp, 'task')) as Record<string, unknown>[];
-      const asking = taskRows.filter((row) => typeof row.openQuestionNoteId === 'string');
-      expect(asking.length).toBeGreaterThan(0);
-      const second = await call(destinationApp, '/api/client/account/import', {
-        keyId: '0123456789abcdef',
-        table: 'task',
-        rows: asking,
-      });
-      expect(second.body).toEqual({
+      expect(moved.pointing.sent).toBeGreaterThan(0);
+      expect(moved.pointing.answer.body).toEqual({
         inserted: 0,
-        existing: asking.length,
+        existing: moved.pointing.sent,
         invalid: 0,
         orphaned: 0,
       });
@@ -463,10 +491,10 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         await taskIds(source.database, owner),
       );
 
-      const moved = await destination.database.withSystem((system) =>
+      const machine = await destination.database.withSystem((system) =>
         system.lookupMachine(tokenHashOf('mover', 0)),
       );
-      expect(moved).toMatchObject({ owner, machineId: 'alpha', actsAsOwner: true });
+      expect(machine).toMatchObject({ owner, machineId: 'alpha', actsAsOwner: true });
       const seenOn = async (database: Database) =>
         database.withOwner(owner, async (tx) =>
           (
@@ -581,15 +609,22 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
 
     it('[api-099] rows that break the format or point at a missing parent are counted, not inserted', async () => {
       const [good] = (await exportAll(sourceApp, 'task_pr')) as Record<string, unknown>[];
-      const answer = await call(destinationApp, '/api/client/account/import', {
-        keyId: '0123456789abcdef',
-        table: 'task_pr',
-        rows: [
-          { ...good, id: 'pr-orphan', taskId: 'nowhere' },
-          { ...good, id: 'pr-invalid', pr: 'not sealed' },
-          { ...good, id: 'pr-fine' },
-        ],
-      });
+      let answer: Answer;
+      try {
+        answer = await call(destinationApp, '/api/client/account/import', {
+          keyId: '0123456789abcdef',
+          table: 'task_pr',
+          rows: [
+            { ...good, id: 'pr-orphan', taskId: 'nowhere' },
+            { ...good, id: 'pr-invalid', pr: 'not sealed' },
+            { ...good, id: 'pr-fine' },
+          ],
+        });
+      } finally {
+        await destination.database.withOwner(owner, (tx) =>
+          tx.delete(schema.taskPr).where(eq(schema.taskPr.id, 'pr-fine')),
+        );
+      }
       expect(answer.body).toEqual({ inserted: 1, existing: 0, invalid: 1, orphaned: 1 });
 
       const tasks = (await exportAll(sourceApp, 'task')) as Record<string, unknown>[];

@@ -26,9 +26,16 @@ export const WRONG_PASSPHRASE = 'Wrong passphrase.';
 export const WRONG_RECOVERY_KEY = 'Wrong recovery key.';
 export const PASSPHRASES_DIFFER = 'The passphrases do not match.';
 export const NO_KEY_ON_SERVER = 'This account has no encryption key yet.';
+export const ALREADY_SET_UP = 'Encryption is already set up for this account. Unlock it instead.';
 
 export class KeyProblem extends Error {
   override readonly name = 'KeyProblem';
+}
+
+export class AccountKeyTaken extends KeyProblem {
+  constructor() {
+    super(ALREADY_SET_UP);
+  }
 }
 
 export const passphraseCheck = (passphrase: string, confirmation: string): string | null => {

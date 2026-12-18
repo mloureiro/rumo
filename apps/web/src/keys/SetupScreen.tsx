@@ -7,12 +7,10 @@ import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useServers } from '../servers/index.js';
 import { ApiError } from '../session/index.js';
-import { createAccountKey, passphraseCheck } from './actions.js';
+import { ALREADY_SET_UP, createAccountKey, passphraseCheck } from './actions.js';
 import { ImportExport } from './ImportExport.js';
 import { useKeys } from './KeysProvider.js';
 import { PassphraseField } from './PassphraseField.js';
-
-export const ALREADY_SET_UP = 'Encryption is already set up for this account. Unlock it instead.';
 
 interface Created {
   readonly keys: Keys;
