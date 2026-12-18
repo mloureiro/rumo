@@ -75,11 +75,8 @@ export default tseslint.config(
     },
   },
   {
-    files: [
-      'apps/web/src/components/**/*.{ts,tsx}',
-      'apps/web/src/tasks/**/*.{ts,tsx}',
-      'apps/web/src/time/**/*.{ts,tsx}',
-    ],
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/routes/**', 'apps/web/src/app/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -89,7 +86,7 @@ export default tseslint.config(
             {
               group: ['**/routes/**'],
               message:
-                'components, tasks and time are used by routes and never import one. Move what this module needs out of routes.',
+                'Only app and routes import a route. Move what this module needs out of routes.',
             },
           ],
         },

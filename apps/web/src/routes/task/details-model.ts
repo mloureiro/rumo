@@ -2,7 +2,7 @@ import { EFFORTS, MODEL_ALIASES, PRIORITIES, type Effort, type Priority } from '
 
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { optionLabel, type PillOption } from '../../components/pill-option.js';
-import type { Lane } from './catalog-model.js';
+import type { Lane } from '../../tasks/catalog-model.js';
 import type { TaskPr } from './task-model.js';
 
 export const DEFAULT_VALUE = '';

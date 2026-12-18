@@ -8,7 +8,7 @@ import {
   pullRequestSummary,
   trimLabel,
 } from '../src/routes/task/details-model.js';
-import type { Lane } from '../src/routes/task/catalog-model.js';
+import type { Lane } from '../src/tasks/catalog-model.js';
 import type { TaskPr } from '../src/routes/task/task-model.js';
 
 const lane = (name: string): Lane => ({ name, default: false });

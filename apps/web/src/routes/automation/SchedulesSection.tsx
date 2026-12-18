@@ -14,10 +14,9 @@ import {
   Trash,
   WifiSlash,
 } from '../../components/icons.js';
-import { directoryOf } from '../../components/runs-on/runs-on-model.js';
-import { useRunsOnData } from '../../components/runs-on/runs-on-data.js';
 import { Notice, PriorityBadge, StatusBadge, useNewTask } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
+import { directoryOf, useRunsOnData } from '../../components/runs-on/index.js';
 import { notOffered } from '../../servers/index.js';
 import { inText, parseTime } from '../../time/format.js';
 import type { ScheduleGroup } from './automation-model.js';

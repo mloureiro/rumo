@@ -125,7 +125,7 @@ describe('a task that waits for another', () => {
     expect(await heldIds()).not.toContain(blocked);
   });
 
-  it('[api-133] setting what a task waits for refuses itself, more than twenty, a cycle and an unknown task, and a replacement drops the old set', async () => {
+  it('[api-133] setting what a task waits for accepts twenty tasks and a repeated value, refuses itself, more than twenty, a cycle and an unknown task, and a replacement drops the old set', async () => {
     const a = await seed();
     const b = await seed();
     const c = await seed();

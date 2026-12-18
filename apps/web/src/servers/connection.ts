@@ -16,6 +16,8 @@ export type ConnectionFailure =
 export type ConnectionState =
   { readonly state: 'up'; readonly server: ServerVersion } | ConnectionFailure;
 
+export type ConnectionView = ConnectionState | { readonly state: 'checking' };
+
 export type ConnectionStateName = ConnectionState['state'];
 
 export interface CheckOptions {

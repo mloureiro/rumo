@@ -13,14 +13,17 @@ import { Plus } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
 import { dialogPortal } from '../components/PageStart.js';
 import { isSubmitKey, submitKeys } from '../components/platform.js';
-import { RunsOn, type RunsOnValue } from '../components/runs-on/index.js';
-import { useRunsOnData } from '../components/runs-on/runs-on-data.js';
-import { directoryOf } from '../components/runs-on/runs-on-model.js';
+import {
+  directoryOf,
+  RunsOn,
+  useRunsOnData,
+  type RunsOnValue,
+} from '../components/runs-on/index.js';
 import { useDraft, useLastDirectoryStore } from '../drafts/index.js';
 import { epicOptions, useEpicFilter, useEpics } from '../epics/index.js';
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
-import { newTaskId } from '../routes/task/compose.js';
+import { newTaskId } from '../tasks/new-task-id.js';
 import { failureText } from './failure.js';
 import { FormFailure } from './FormFailure.js';
 import { IconPicker } from './IconPicker.js';
