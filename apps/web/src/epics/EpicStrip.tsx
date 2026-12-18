@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../components/badge-maps.js';
 import { ConfirmDialog } from '../components/ConfirmDialog.js';
+import { useFailure } from '../components/use-failure.js';
 import { Archive, HourglassSimple, PencilSimple, Stack, Trash } from '../components/icons.js';
 import { useLayoutTier } from '../components/layout-tier.js';
 import { LookBadge } from '../components/LookBadge.js';
@@ -92,16 +93,17 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<Doing | null>(null);
-  const [failed, setFailed] = useState<Doing | null>(null);
+  const { failure: reported, report, clear } = useFailure<Doing>();
+  const failed = reported?.key ?? null;
 
   const run = async (doing: Doing, call: () => Promise<void>): Promise<boolean> => {
     setBusy(doing);
-    setFailed(null);
+    clear();
     try {
       await call();
       return true;
     } catch {
-      setFailed(doing);
+      report(FAILURES[doing], doing);
       return false;
     } finally {
       setBusy(null);
@@ -216,7 +218,7 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
           onRename={() => setRenaming(true)}
           onIcon={() => setPicking(true)}
           onDelete={() => {
-            setFailed(null);
+            clear();
             setConfirming(true);
           }}
           onToggle={toggle}

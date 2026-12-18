@@ -1,6 +1,8 @@
 import { Button, Group, Modal, Stack, TextInput } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { failureReason, useFailure } from '../components/index.js';
+
 function CreateForm(props: {
   readonly create: (name: string, icon: string | null) => Promise<void>;
   readonly onClose: () => void;
@@ -8,7 +10,7 @@ function CreateForm(props: {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
   const ready = name.trim() !== '' && !busy;
   return (
     <form
@@ -16,16 +18,12 @@ function CreateForm(props: {
         event.preventDefault();
         if (!ready) return;
         setBusy(true);
-        setError(null);
+        clear();
         void props
           .create(name.trim(), icon.trim() === '' ? null : icon.trim())
           .then(props.onClose)
-          .catch((failure: unknown) => {
-            setError(
-              failure instanceof Error && failure.message !== ''
-                ? failure.message
-                : 'The project could not be created.',
-            );
+          .catch((error: unknown) => {
+            report(failureReason(error, 'The project could not be created.'));
             setBusy(false);
           });
       }}
@@ -34,7 +32,7 @@ function CreateForm(props: {
         <TextInput
           label="Name"
           value={name}
-          error={error}
+          error={failure?.sentence ?? null}
           onChange={(event) => setName(event.currentTarget.value)}
           data-autofocus
         />

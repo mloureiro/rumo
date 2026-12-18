@@ -112,6 +112,19 @@ describe('Settings › Projects', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('[web-230] a refused create keeps the dialog open with the message under Name and in a toast', async () => {
+    intercept((url) => (url.pathname === createClientProjectRoute.path ? failing() : null));
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'New project' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New project' });
+    await user.type(within(dialog).getByLabelText('Name'), 'Charlie');
+    await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
+
+    expect(await within(dialog).findByText('boom')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('boom');
+    expect(screen.getByRole('dialog', { name: 'New project' })).toBeInTheDocument();
+  });
+
   it('[web-083] a project is renamed in place with the new name sealed and a Saved mark', async () => {
     const { user } = render();
     await user.click(
@@ -337,6 +350,7 @@ describe('Settings › Projects delete', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete project' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('No such project.');
+    expect(toastOf()).toHaveTextContent('No such project.');
     expect(screen.getByRole('dialog', { name: 'Delete Bravo?' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Delete project' })).toBeEnabled();
   });
