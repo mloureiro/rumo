@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BUILD_COMMIT } from '../src/build-info.js';
 import { PART_VERSION } from '../src/version.js';
-import { accountRecord, type AccountRowTable } from './account-rows.js';
+import {
+  EPIC_ID,
+  accountRecord,
+  noteRecord,
+  taskRecord,
+  type AccountRowTable,
+} from './account-rows.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
 import { openSettings, rowOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
@@ -192,7 +198,7 @@ describe('Settings › Account export and import', () => {
 
   const exportFile = async (
     keyId: string,
-    extra: readonly AccountRowTable[] = [],
+    extra: readonly (AccountRowTable | object)[] = [],
   ): Promise<File> => {
     const setup = await world.seedKeySetup();
     const lines = [
@@ -226,7 +232,7 @@ describe('Settings › Account export and import', () => {
           updatedAt: '2026-11-25T10:00:00.000Z',
         },
       },
-      ...extra.map((table) => accountRecord(table)),
+      ...extra.map((entry) => (typeof entry === 'string' ? accountRecord(entry) : entry)),
     ];
     return new File([lines.map((line) => JSON.stringify(line)).join('\n')], 'export.ndjson');
   };
@@ -267,6 +273,81 @@ describe('Settings › Account export and import', () => {
       'directory',
       'task',
       'task_dependency',
+    ]);
+  });
+
+  it('[web-075] sends a task with no epic to a server without epics, without the epic key', async () => {
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId, [taskRecord('task-a', { epicId: null })]);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Imported 2 rows. 0 were already here and 0 were skipped.',
+    );
+    const sent = world.imports.find((entry) => entry.table === 'task')?.rows[0];
+    expect(sent).toMatchObject({ id: 'task-a' });
+    expect(sent).not.toHaveProperty('epicId');
+  });
+
+  it('[web-075] refuses a task with a proposal seen time on a server without proposal seen state', async () => {
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId, [
+      taskRecord('task-a', { epicId: null, proposalSeenAt: '2026-11-25T11:00:00.000Z' }),
+    ]);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file holds proposal seen state, which this server does not offer. Update the server, then import the file again.',
+    );
+    expect(world.imports).toEqual([]);
+  });
+
+  it('[web-075] sends the rows of a task as the file has them to a server that offers its keys', async () => {
+    world.features = ['board-export', 'epics', 'proposal-seen'];
+    const keys = await OWNER_KEYS;
+    const seen = '2026-11-25T11:00:00.000Z';
+    const file = await exportFile(keys.keyId, [
+      taskRecord('task-a', { proposalSeenAt: seen }),
+      taskRecord('task-b', { epicId: null, proposalSeenAt: null }),
+    ]);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    expect(await screen.findByRole('status')).toHaveTextContent('and 0 were skipped.');
+    const rows = world.imports.find((entry) => entry.table === 'task')?.rows;
+    expect(rows).toEqual([
+      expect.objectContaining({ id: 'task-a', epicId: EPIC_ID, proposalSeenAt: seen }),
+      expect.objectContaining({ id: 'task-b', epicId: null, proposalSeenAt: null }),
+    ]);
+  });
+
+  it('[web-075] sends a task naming an open question again right after the notes', async () => {
+    world.features = ['board-export', 'epics'];
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId, [
+      taskRecord('t-plain'),
+      taskRecord('t-child', { openQuestionNoteId: 'n-question' }),
+      noteRecord('n-question', 't-child'),
+    ]);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Imported 4 rows. 0 were already here and 0 were skipped.',
+    );
+    expect(world.imports.map((entry) => entry.table)).toEqual(['project', 'task', 'note', 'task']);
+    expect(world.imports[3]?.rows).toEqual([
+      expect.objectContaining({ id: 't-child', openQuestionNoteId: 'n-question' }),
     ]);
   });
 

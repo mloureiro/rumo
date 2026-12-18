@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DATA_KEYS_NAME, writeStoredKeys } from '../src/keys/stored-keys.js';
 import { serverNamespace } from '../src/storage/index.js';
-import { accountRecord, type AccountRowTable } from './account-rows.js';
+import { accountRecord, taskRecord, type AccountRowTable } from './account-rows.js';
 import { fixedRegistry } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
 import { openSettings as openSettingsPage } from './page-helpers.js';
@@ -470,7 +470,7 @@ describe('account export at setup', () => {
   const exportText = (
     owner: string = GOLDEN.owner,
     withKey = true,
-    extra: readonly AccountRowTable[] = [],
+    extra: readonly (AccountRowTable | object)[] = [],
   ): string =>
     [
       {
@@ -503,7 +503,7 @@ describe('account export at setup', () => {
           updatedAt: NOW,
         },
       },
-      ...extra.map((table) => accountRecord(table, owner)),
+      ...extra.map((entry) => (typeof entry === 'string' ? accountRecord(entry, owner) : entry)),
     ]
       .map((line) => JSON.stringify(line))
       .join('\n');
@@ -551,6 +551,30 @@ describe('account export at setup', () => {
     await chooseExport(user, exportText(GOLDEN.owner, true, ['epic']));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This file holds epics, which this server does not offer. Update the server, then import the file again.',
+    );
+    expect(board.setup).toBeNull();
+    expect(board.imported).toEqual([]);
+    expect(board.calls.some((call) => call.path.endsWith('/keys/setup'))).toBe(false);
+  });
+
+  it('[web-023] an export whose task holds proposal seen state is refused before the key is stored on a server without it', async () => {
+    const board = new KeyBoard({ setup: null });
+    const { user } = open(board);
+    await chooseExport(
+      user,
+      exportText(GOLDEN.owner, true, [
+        taskRecord(
+          'task-a',
+          {
+            epicId: null,
+            proposalSeenAt: '2026-11-25T11:00:00.000Z',
+          },
+          GOLDEN.owner,
+        ),
+      ]),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file holds proposal seen state, which this server does not offer. Update the server, then import the file again.',
     );
     expect(board.setup).toBeNull();
     expect(board.imported).toEqual([]);

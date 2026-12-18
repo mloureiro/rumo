@@ -117,6 +117,38 @@ const ROWS: Readonly<Record<AccountRowTable, Record<string, unknown>>> = {
   task_dependency: dependency,
 };
 
+export const taskRecord = (
+  id: string,
+  overrides: Readonly<Record<string, unknown>> = {},
+  owner = 'owner',
+) => ({
+  owner,
+  table: 'task',
+  row: { ...task(id, EPIC_ID), ...overrides },
+});
+
+export const noteRecord = (id: string, taskId: string, owner = 'owner') => ({
+  owner,
+  table: 'note',
+  row: {
+    id,
+    taskId,
+    author: 'agent',
+    kind: 'question',
+    body: SEALED,
+    preview: null,
+    suggestion: null,
+    questions: null,
+    answers: null,
+    questionNoteId: null,
+    by: null,
+    viaMachine: null,
+    queued: false,
+    deliveredAt: null,
+    createdAt: AT,
+  },
+});
+
 export const accountRecord = (table: AccountRowTable, owner = 'owner') => ({
   owner,
   table,
