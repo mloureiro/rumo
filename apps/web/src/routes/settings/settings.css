@@ -1142,11 +1142,17 @@
 
 .rumo-settings[data-compact] .rumo-project-actions {
   flex-basis: 100%;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--rumo-space-1);
 }
 
 .rumo-settings[data-compact] .rumo-project-actions .mantine-Button-root {
+  height: var(--rumo-touch-target);
+}
+
+.rumo-settings[data-compact] .rumo-project-actions .mantine-ActionIcon-root {
+  width: var(--rumo-touch-target);
   height: var(--rumo-touch-target);
 }
 
@@ -1255,13 +1261,13 @@ a.rumo-settings-row-title:hover {
   display: flex;
   flex-direction: column;
   gap: var(--rumo-space-3);
-  max-width: 44rem;
+  max-width: 56rem;
 }
 
 .rumo-dir-form-fields {
   display: grid;
-  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto;
+  align-items: end;
   gap: var(--rumo-space-3);
 }
 
@@ -1276,8 +1282,11 @@ a.rumo-settings-row-title:hover {
 
 .rumo-settings[data-compact] .rumo-dir-form-fields {
   grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
 }
 
-.rumo-settings[data-compact] .rumo-dir-form-actions .mantine-Button-root {
-  width: 100%;
+@media (max-width: 47.99em) {
+  .rumo-dir-form-actions .mantine-Button-root {
+    width: 100%;
+  }
 }

@@ -61,33 +61,35 @@ function RequestRow(props: {
         <MachineCell machine={request.machine} offline={offline} />
       </td>
       <td className="rumo-dir-path rumo-dir-pending-path">{request.path}</td>
-      <td colSpan={2} className="rumo-dir-status">
-        {request.state === 'pending' ? (
-          <span className="rumo-dir-status-text">
-            <Hourglass size={ICON} weight="regular" aria-hidden="true" />
-            <span>
-              {offline
-                ? `Waiting for ${request.machine}, which is offline.`
-                : `Waiting for ${request.machine}…`}
+      <td colSpan={2}>
+        <div className="rumo-dir-status">
+          {request.state === 'pending' ? (
+            <span className="rumo-dir-status-text">
+              <Hourglass size={ICON} weight="regular" aria-hidden="true" />
+              <span>
+                {offline
+                  ? `Waiting for ${request.machine}, which is offline.`
+                  : `Waiting for ${request.machine}…`}
+              </span>
             </span>
-          </span>
-        ) : (
-          <>
-            <span className="rumo-dir-status-text" data-refused="">
-              <Warning size={ICON} weight="bold" aria-hidden="true" />
-              <span>{refusalSentence(request.machine, request.reason)}</span>
-            </span>
-            <Button
-              variant="default"
-              size="compact-sm"
-              leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
-              aria-label={`Dismiss ${request.path}`}
-              onClick={() => props.onDismiss(request.id)}
-            >
-              Dismiss
-            </Button>
-          </>
-        )}
+          ) : (
+            <>
+              <span className="rumo-dir-status-text" data-refused="">
+                <Warning size={ICON} weight="bold" aria-hidden="true" />
+                <span>{refusalSentence(request.machine, request.reason)}</span>
+              </span>
+              <Button
+                variant="default"
+                size="compact-sm"
+                leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
+                aria-label={`Dismiss ${request.path}`}
+                onClick={() => props.onDismiss(request.id)}
+              >
+                Dismiss
+              </Button>
+            </>
+          )}
+        </div>
       </td>
     </tr>
   );

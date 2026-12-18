@@ -1,5 +1,5 @@
 import { Button, NativeSelect, TextInput } from '@mantine/core';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { Plus } from '../../components/icons.js';
@@ -36,6 +36,7 @@ export function AddDirectoryForm(props: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const folder = useRef<HTMLInputElement>(null);
+  const problemId = useId();
 
   if (machines.length === 0) {
     return (
@@ -91,30 +92,36 @@ export function AddDirectoryForm(props: {
           placeholder="/Users/you/code/app"
           classNames={{ input: 'rumo-dir-form-path' }}
           value={path}
-          error={invalid ? FOLDER_ERROR : null}
+          error={invalid}
+          aria-describedby={invalid ? problemId : undefined}
           onChange={(event) => {
             setPath(event.currentTarget.value);
             setError(null);
           }}
         />
+        <div className="rumo-dir-form-actions">
+          <Button
+            type="submit"
+            variant="default"
+            color="var(--rumo-accent-text)"
+            disabled={!ready}
+            loading={busy}
+            leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          >
+            Add directory
+          </Button>
+        </div>
       </div>
+      {invalid ? (
+        <p id={problemId} className="rumo-settings-error">
+          {FOLDER_ERROR}
+        </p>
+      ) : null}
       {error === null ? null : (
         <p className="rumo-settings-error" role="alert">
           {error}
         </p>
       )}
-      <div className="rumo-dir-form-actions">
-        <Button
-          type="submit"
-          variant="default"
-          color="var(--rumo-accent-text)"
-          disabled={!ready}
-          loading={busy}
-          leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-        >
-          Add directory
-        </Button>
-      </div>
     </form>
   );
 }
