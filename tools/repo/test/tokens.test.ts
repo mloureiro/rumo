@@ -382,14 +382,14 @@ describe('contrast floors', () => {
     },
   );
 
-  it('[repo-011] in dark, the Waiting border is at most half as contrasted as the Needs me border', () => {
+  it('[repo-011] in dark, the Waiting border is at most half as contrasted as the Needs me fill', () => {
     for (const { id, scheme, colours } of everyScheme) {
       if (scheme === 'dark') {
         const page = colours['surface-page']!;
         expect(
           contrast(colours['status-waiting-border']!, page),
           `Waiting border, ${id} dark`,
-        ).toBeLessThanOrEqual(contrast(colours['status-needs-me-border']!, page) / 2);
+        ).toBeLessThanOrEqual(contrast(colours['status-needs-me']!, page) / 2);
       }
     }
   });

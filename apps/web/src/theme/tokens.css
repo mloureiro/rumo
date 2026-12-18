@@ -86,7 +86,7 @@
   --rumo-status-waiting: #58519e;
   --rumo-status-waiting-subtle: #eaebff;
   --rumo-status-waiting-border: #58519e;
-  --rumo-status-running: #006c68;
+  --rumo-status-running: #006662;
   --rumo-status-running-subtle: #dbf3f0;
   --rumo-status-done: #246e3a;
   --rumo-status-done-subtle: #dff3e2;
@@ -169,7 +169,7 @@
   --rumo-status-todo-subtle: #273347;
   --rumo-status-waiting: #b7b6f4;
   --rumo-status-waiting-subtle: #302f4a;
-  --rumo-status-waiting-border: #b7b6f4;
+  --rumo-status-waiting-border: #69679f;
   --rumo-status-running: #8cccc7;
   --rumo-status-running-subtle: #1b3937;
   --rumo-status-done: #99cda3;
@@ -254,7 +254,7 @@
   --rumo-status-waiting: #6e4993;
   --rumo-status-waiting-subtle: #f2e8ff;
   --rumo-status-waiting-border: #6e4993;
-  --rumo-status-running: #006d64;
+  --rumo-status-running: #00665e;
   --rumo-status-running-subtle: #dbf3ef;
   --rumo-status-done: #346d26;
   --rumo-status-done-subtle: #e1f3de;
@@ -337,7 +337,7 @@
   --rumo-status-todo-subtle: #243037;
   --rumo-status-waiting: #cab0eb;
   --rumo-status-waiting-subtle: #332741;
-  --rumo-status-waiting-border: #cab0eb;
+  --rumo-status-waiting-border: #7a6197;
   --rumo-status-running: #8eccc3;
   --rumo-status-running-subtle: #163430;
   --rumo-status-done: #a0cc97;
@@ -422,7 +422,7 @@
   --rumo-status-waiting: #694b96;
   --rumo-status-waiting-subtle: #f0e9ff;
   --rumo-status-waiting-border: #694b96;
-  --rumo-status-running: #006b74;
+  --rumo-status-running: #00646d;
   --rumo-status-running-subtle: #daf2f5;
   --rumo-status-done: #006789;
   --rumo-status-done-subtle: #dbf1fc;
@@ -505,7 +505,7 @@
   --rumo-status-todo-subtle: #202f3f;
   --rumo-status-waiting: #c6b2ee;
   --rumo-status-waiting-subtle: #312842;
-  --rumo-status-waiting-border: #c6b2ee;
+  --rumo-status-waiting-border: #76639a;
   --rumo-status-running: #8bcad2;
   --rumo-status-running-subtle: #153336;
   --rumo-status-done: #8dc7e3;
@@ -564,7 +564,7 @@
   --rumo-text-strong: #101116;
   --rumo-text: #1d1f24;
   --rumo-text-muted: #505259;
-  --rumo-text-disabled: #2c2e33;
+  --rumo-text-disabled: #7b7d83;
   --rumo-text-on-accent: #fdfcf8;
   --rumo-border-subtle: #a19e96;
   --rumo-border-strong: #2c2e33;
@@ -590,7 +590,7 @@
   --rumo-status-waiting: #6b46a0;
   --rumo-status-waiting-subtle: #f0e9ff;
   --rumo-status-waiting-border: #6b46a0;
-  --rumo-status-running: #006c68;
+  --rumo-status-running: #006662;
   --rumo-status-running-subtle: #d9f3f1;
   --rumo-status-done: #067132;
   --rumo-status-done-subtle: #ddf4e0;
@@ -648,7 +648,7 @@
   --rumo-text-strong: #f8f5ee;
   --rumo-text: #e8e4dc;
   --rumo-text-muted: #b4b1a9;
-  --rumo-text-disabled: #c7c4bc;
+  --rumo-text-disabled: #73716c;
   --rumo-text-on-accent: #fdfcf8;
   --rumo-border-subtle: #5a5853;
   --rumo-border-strong: #c7c4bc;
@@ -673,7 +673,7 @@
   --rumo-status-todo-subtle: #162f39;
   --rumo-status-waiting: #c7aff5;
   --rumo-status-waiting-subtle: #302443;
-  --rumo-status-waiting-border: #c7aff5;
+  --rumo-status-waiting-border: #7860a0;
   --rumo-status-running: #86cdc8;
   --rumo-status-running-subtle: #0f3230;
   --rumo-status-done: #92cf9e;
@@ -758,7 +758,7 @@
   --rumo-status-waiting: #176490;
   --rumo-status-waiting-subtle: #ddf0fe;
   --rumo-status-waiting-border: #176490;
-  --rumo-status-running: #026e5b;
+  --rumo-status-running: #006755;
   --rumo-status-running-subtle: #dcf3ec;
   --rumo-status-done: #286f2f;
   --rumo-status-done-subtle: #e0f3df;
@@ -841,7 +841,7 @@
   --rumo-status-todo-subtle: #1b3538;
   --rumo-status-waiting: #93c5e8;
   --rumo-status-waiting-subtle: #1d3343;
-  --rumo-status-waiting-border: #93c5e8;
+  --rumo-status-waiting-border: #467494;
   --rumo-status-running: #91ccbb;
   --rumo-status-running-subtle: #1b362f;
   --rumo-status-done: #9bcd9c;
@@ -1009,7 +1009,7 @@
   --rumo-status-todo-subtle: #172836;
   --rumo-status-waiting: #c9aaee;
   --rumo-status-waiting-subtle: #2e233b;
-  --rumo-status-waiting-border: #8e70b0;
+  --rumo-status-waiting-border: #795c9a;
   --rumo-status-running: #79cbca;
   --rumo-status-running-subtle: #0e2c2c;
   --rumo-status-done: #8bcd99;
@@ -1177,7 +1177,7 @@
   --rumo-status-todo-subtle: #172836;
   --rumo-status-waiting: #c9aaee;
   --rumo-status-waiting-subtle: #2e233b;
-  --rumo-status-waiting-border: #8e70b0;
+  --rumo-status-waiting-border: #795c9a;
   --rumo-status-running: #79cbca;
   --rumo-status-running-subtle: #0e2c2c;
   --rumo-status-done: #8bcd99;
@@ -1345,7 +1345,7 @@
   --rumo-status-todo-subtle: #1d2638;
   --rumo-status-waiting: #c9aaee;
   --rumo-status-waiting-subtle: #2e233b;
-  --rumo-status-waiting-border: #8e70b0;
+  --rumo-status-waiting-border: #795c9a;
   --rumo-status-running: #84c5e4;
   --rumo-status-running-subtle: #132a34;
   --rumo-status-done: #8bcd99;
@@ -1513,7 +1513,7 @@
   --rumo-status-todo-subtle: #172836;
   --rumo-status-waiting: #c9aaee;
   --rumo-status-waiting-subtle: #2e233b;
-  --rumo-status-waiting-border: #8e70b0;
+  --rumo-status-waiting-border: #795c9a;
   --rumo-status-running: #79cbca;
   --rumo-status-running-subtle: #0e2c2c;
   --rumo-status-done: #8bcd99;
@@ -1598,7 +1598,7 @@
   --rumo-status-waiting: #6c4c8f;
   --rumo-status-waiting-subtle: #f4ecff;
   --rumo-status-waiting-border: #6c4c8f;
-  --rumo-status-running: #256666;
+  --rumo-status-running: #226363;
   --rumo-status-running-subtle: #d8f5f5;
   --rumo-status-done: #31693f;
   --rumo-status-done-subtle: #e1f5e4;
@@ -1681,7 +1681,7 @@
   --rumo-status-todo-subtle: #263541;
   --rumo-status-waiting: #cbafed;
   --rumo-status-waiting-subtle: #3a3046;
-  --rumo-status-waiting-border: #9378b2;
+  --rumo-status-waiting-border: #81679f;
   --rumo-status-running: #87cccc;
   --rumo-status-running-subtle: #203838;
   --rumo-status-done: #94cf9f;
