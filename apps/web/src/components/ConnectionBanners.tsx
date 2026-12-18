@@ -12,7 +12,7 @@ export function ConnectionBanners(): ReactNode {
   return down.map((server) => (
     <Notice key={server.id} tone="warn">
       {servers.length > 1 ? (
-        <Text span fw={600}>
+        <Text span inherit fw={600}>
           {server.name}{' '}
         </Text>
       ) : null}
