@@ -17,6 +17,7 @@ import {
   knownMachine,
   noLoginEnv,
 } from './helpers.js';
+import { seedDirectoryFor } from './fixtures/runnable.js';
 import { envelope, seedUser } from './integration/support.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 
@@ -58,6 +59,7 @@ describe('task action routes on pglite', () => {
   beforeAll(async () => {
     opened = await pglite.open();
     ({ projectId } = await seedUser(opened.database, 'owner'));
+    await opened.database.withOwner('owner', (tx) => seedDirectoryFor(tx, 'machine-1', projectId));
     app = await createServer(
       loadConfig(noLoginEnv()),
       {
@@ -323,12 +325,15 @@ describe('task action routes on pglite', () => {
   it('[api-072] a client forks a task that has a session on a machine', async () => {
     const { id, run } = await startRun();
     await machine('update-task', { id, run, sessionId: randomUUID() });
+    const { task: parentTask } = (
+      await app.inject({ url: `/api/client/tasks/get?id=${id}`, headers: CONTRACT_HEADERS })
+    ).json();
     const fork = {
       id: 'fork-route-1',
       parentId: id,
       title: sealed(41),
       input: sealed(42),
-      directoryId: null,
+      directoryId: parentTask.directoryId,
     };
     const forked = await client('tasks/fork', fork);
     expect(forked.statusCode).toBe(200);

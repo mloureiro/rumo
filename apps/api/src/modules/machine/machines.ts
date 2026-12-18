@@ -13,6 +13,7 @@ import { clearMachineKey } from '../../auth/index.js';
 import { appUser, machine } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
+import { clearMachineRequests } from '../directory-requests/index.js';
 import { hasLegacyDirs } from '../machine-directories/index.js';
 
 export type MachineDocument = 'catalog' | 'usage' | 'feeds';
@@ -73,6 +74,7 @@ export const revokeMachine = async (tx: ScopedDatabase, name: string): Promise<b
     })
     .where(eq(machine.id, name))
     .returning({ id: machine.id });
+  await clearMachineRequests(tx, name);
   return revoked.length > 0;
 };
 

@@ -15,13 +15,8 @@ import {
   setPaused,
   updateSchedule,
 } from '../src/modules/scheduling/index.js';
-import {
-  claimTask,
-  createTask,
-  getTask,
-  moveTask,
-  updateTask,
-} from '../src/modules/tasks/index.js';
+import { createTask, getTask, moveTask, updateTask } from '../src/modules/tasks/index.js';
+import { claimTask } from './fixtures/runnable.js';
 import { envelope, seedUser } from './integration/support.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 

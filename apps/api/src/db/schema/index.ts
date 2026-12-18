@@ -2,7 +2,7 @@ export * from './enums.js';
 export { appUser } from './user.js';
 export { authFlow, clientKey, passkey, requestNonce, session } from './identity.js';
 export { legacyDirs, machine } from './machines.js';
-export { directory, epic, project } from './projects.js';
+export { directory, directoryRequest, epic, project } from './projects.js';
 export { note, task, taskDependency, taskPr } from './tasks.js';
 export { schedule } from './schedules.js';
 export { transcriptEvent, transcriptRun } from './transcripts.js';

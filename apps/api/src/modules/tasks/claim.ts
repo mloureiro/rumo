@@ -1,13 +1,14 @@
-import { and, count, eq, inArray, ne } from 'drizzle-orm';
+import { NO_DIRECTORY_IN_PROJECT } from '@rumo/contract';
+import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
 
 import { systemClock } from '../../clock.js';
-import { schedule, task } from '../../db/schema/index.js';
+import { directory, schedule, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { unmetOf } from '../dependencies/queries.js';
 import { lockTask } from './queries.js';
 import { transitionTask } from './transition.js';
-import type { TaskOptions, TaskRow } from './types.js';
+import type { TaskOptions, TaskRow, TaskValues } from './types.js';
 
 export const isScheduleFull = async (
   tx: ScopedDatabase,
@@ -58,6 +59,30 @@ const refusal = async (
   return undefined;
 };
 
+const pickDirectory = async (
+  tx: ScopedDatabase,
+  projectId: string,
+  machine: string,
+): Promise<string> => {
+  const held = await tx
+    .select({ id: directory.id, lastUsedAt: directory.lastUsedAt })
+    .from(directory)
+    .where(and(eq(directory.projectId, projectId), eq(directory.machineId, machine)))
+    .orderBy(
+      sql`${directory.lastUsedAt} desc nulls last`,
+      asc(directory.createdAt),
+      asc(directory.id),
+    );
+  const [first] = held;
+  if (first !== undefined && (held.length === 1 || first.lastUsedAt !== null)) return first.id;
+  throw new ApiError('conflict', NO_DIRECTORY_IN_PROJECT);
+};
+
+const needsDirectory = (current: TaskRow): boolean =>
+  current.directoryId === null &&
+  current.legacyDirectory === null &&
+  !(current.next === 'resume' && current.sessionId !== null);
+
 export const claimTask = async (
   tx: ScopedDatabase,
   id: string,
@@ -65,7 +90,14 @@ export const claimTask = async (
   options: TaskOptions = {},
 ): Promise<TaskRow> => {
   const current = await lockTask(tx, id);
-  const refused = await refusal(tx, current, machine, (options.clock ?? systemClock).now());
+  const now = (options.clock ?? systemClock).now();
+  const refused = await refusal(tx, current, machine, now);
   if (refused !== undefined) throw new ApiError('conflict', refused);
-  return transitionTask(tx, current, { to: 'running', by: 'machine', set: { machine } }, options);
+  const set: TaskValues = { machine };
+  if (needsDirectory(current))
+    set.directoryId = await pickDirectory(tx, current.projectId, machine);
+  const used = set.directoryId ?? current.directoryId;
+  if (used !== null && used !== undefined)
+    await tx.update(directory).set({ lastUsedAt: now }).where(eq(directory.id, used));
+  return transitionTask(tx, current, { to: 'running', by: 'machine', set }, options);
 };

@@ -22,6 +22,7 @@ import {
   type EventMessage,
 } from '../src/modules/events/index.js';
 import { createOpenStreams } from '../src/streams.js';
+import { seedDirectoryFor } from './fixtures/runnable.js';
 import { SESSION_TOKEN, loginEnv, noLoginEnv } from './helpers.js';
 
 export const OWNER = 'owner';
@@ -130,6 +131,9 @@ export const issue = async (board: MachineBoard, name: string): Promise<string> 
   if (reply.status !== 200) throw new Error(`issue failed: ${JSON.stringify(reply.body)}`);
   return reply.body.token;
 };
+
+export const giveDirectory = (board: MachineBoard, machineName: string): Promise<string> =>
+  board.database.withOwner(OWNER, (tx) => seedDirectoryFor(tx, machineName, board.projectId));
 
 export const seedTask = async (
   board: MachineBoard,

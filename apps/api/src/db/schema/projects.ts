@@ -78,6 +78,7 @@ export const directory = pgTable(
     projectId: uuid('project_id').notNull(),
     path: text('path').notNull(),
     repo: text('repo'),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -96,6 +97,43 @@ export const directory = pgTable(
     index('directory_machine_idx').on(t.owner, t.machineId),
     index('directory_project_idx').on(t.owner, t.projectId),
     ...sealedChecks('directory'),
+    tenantPolicy(),
+  ],
+).enableRLS();
+
+export const directoryRequest = pgTable(
+  'directory_request',
+  {
+    owner: owner(),
+    id: uuid('id').notNull(),
+    machineId: text('machine_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    path: text('path').notNull(),
+    state: text('state').notNull(),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.id] }),
+    check('directory_request_state', sql`${t.state} in ('pending', 'refused')`),
+    check(
+      'directory_request_reason',
+      sql`${t.reason} is null or ${t.reason} in ('not-found', 'not-a-directory', 'already-listed', 'too-many')`,
+    ),
+    foreignKey({
+      name: 'directory_request_machine_fk',
+      columns: [t.owner, t.machineId],
+      foreignColumns: [machine.owner, machine.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'directory_request_project_fk',
+      columns: [t.owner, t.projectId],
+      foreignColumns: [project.owner, project.id],
+    }).onDelete('cascade'),
+    index('directory_request_machine_idx').on(t.owner, t.machineId, t.state),
+    ...sealedChecks('directory_request'),
     tenantPolicy(),
   ],
 ).enableRLS();

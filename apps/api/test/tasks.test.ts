@@ -8,7 +8,6 @@ import { fixedClock } from '../src/clock.js';
 import { directory, machine, note, schedule, task } from '../src/db/schema/index.js';
 import type { ScopedDatabase } from '../src/modules/database/index.js';
 import {
-  claimTask,
   createTask,
   getTask,
   listTasks,
@@ -16,6 +15,7 @@ import {
   updateTask,
   type NewTask,
 } from '../src/modules/tasks/index.js';
+import { claimTask } from './fixtures/runnable.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 import { blind, envelope, seedUser, uniqueBlind } from './integration/support.js';
 

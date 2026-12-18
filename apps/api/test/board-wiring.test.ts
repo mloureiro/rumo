@@ -10,6 +10,7 @@ import {
   errorCode,
   issue,
   listen,
+  giveDirectory,
   seedTask,
   startBoard,
   uniqueName,
@@ -114,7 +115,9 @@ describe('board wiring', () => {
     const machines = await Promise.all(
       Array.from({ length: 4 }, async () => {
         const name = uniqueName('worker');
-        return { name, token: await issue(board, name) };
+        const token = await issue(board, name);
+        await giveDirectory(board, name);
+        return { name, token };
       }),
     );
     const ids = Array.from({ length: 3 }, () => uniqueName('claimable'));

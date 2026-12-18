@@ -5,6 +5,7 @@ import { directory, machine, project, schedule, task } from '../../db/schema/ind
 import { ApiError } from '../../errors.js';
 import { announceTaskChange } from '../../modules/events/index.js';
 import type { HandlerTable } from '../../http/handler.js';
+import { isTrue } from '../tasks.js';
 
 export const directoryHandlers = (context: ServerContext): HandlerTable => {
   const { database, events } = context.services;
@@ -42,6 +43,9 @@ export const directoryHandlers = (context: ServerContext): HandlerTable => {
             path: row.path,
             repo: row.repo,
             projectId: row.projectId,
+            ...(isTrue(input.withLastUsed)
+              ? { lastUsedAt: row.lastUsedAt?.toISOString() ?? null }
+              : {}),
           })),
         };
       }),

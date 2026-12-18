@@ -85,6 +85,13 @@
       "when": 1797322462242,
       "tag": "0011_task_dependencies",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797591557717,
+      "tag": "0012_project_directories",
+      "breakpoints": true
     }
   ]
 }
