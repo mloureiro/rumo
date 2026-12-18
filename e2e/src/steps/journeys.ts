@@ -23,7 +23,7 @@ import {
   type LoginBoard,
   type LoginBoardOptions,
 } from '../fixtures/login-board.js';
-import { enrolledMachine, type EnrolledMachine } from '../fixtures/machines.js';
+import { enrolledMachine, shutdownWorkers, type EnrolledMachine } from '../fixtures/machines.js';
 import { createTask, type CreatedTask, type TaskInput } from '../fixtures/tasks.js';
 import { noLoginUser, type BoardUser } from '../fixtures/users.js';
 import type { Board } from '../harness/board.js';
@@ -221,10 +221,7 @@ export function useWorld(
     const world = await pending;
     if (world === null) return;
     await world.stopListener();
-    const shutdown = await world.machine.cli(['internal', 'shutdown', '--grace', '5']);
-    if (shutdown.code !== 0) {
-      throw new Error(`rumo internal shutdown exited ${shutdown.code}\n${shutdown.stderr}`);
-    }
+    await shutdownWorkers(world.machine);
   });
   return {
     get: () => {
