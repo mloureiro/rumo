@@ -5,9 +5,7 @@
   cursor: default;
 }
 
-.mantine-Button-root[data-variant='default']:is(:disabled, [data-disabled]):not(
-    [data-variant='filled']
-  ) {
+.mantine-Button-root.mantine-Button-root[data-variant='default']:is(:disabled, [data-disabled]) {
   border-color: var(--rumo-border-subtle);
 }
 
