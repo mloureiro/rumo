@@ -941,6 +941,22 @@ describe('thread', () => {
     expect(within(thread).getByText('Answer')).toBeInTheDocument();
   });
 
+  it('[web-045] shows a server move and a priority change with status names and badges', async () => {
+    await world.seed({ id: ID, title: 'Events', status: 'todo' });
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'server', kind: 'event', body: 'Moved from needs-me to todo.' },
+      { id: 'n2', author: 'server', kind: 'event', body: 'Priority normal → urgent.' },
+    ]);
+    openTask();
+
+    const thread = await screen.findByRole('region', { name: 'Thread' });
+    const [move, priority] = await within(thread).findAllByRole('article', { name: 'Server note' });
+    expect(move).toHaveTextContent('Moved from Needs me to Todo.');
+    expect(move?.querySelectorAll('.mantine-Badge-root')).toHaveLength(2);
+    expect(priority).toHaveTextContent('Priority Normal → Urgent.');
+    expect(priority?.querySelectorAll('.mantine-Badge-root')).toHaveLength(1);
+  });
+
   it('[web-045] markdown from notes cannot inject markup or scripts', async () => {
     await world.seed({ id: ID, title: 'Hostile', status: 'needs-me' });
     await world.seedNotes(ID, [

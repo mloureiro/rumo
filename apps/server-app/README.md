@@ -14,10 +14,15 @@ pnpm --filter @rumo/server-app bundle        # signed-ad-hoc .app
 
 Spike outcome (Tauri `=2.12.6`, Rust 1.100, Darwin 27.2).
 
-- **No Dock icon, no window.** `Info.plist` sets `LSUIElement` for the bundle and the setup hook calls
-  `set_activation_policy(Accessory)`, so a plain `cargo run` binary is a UI element too. Checked with
-  `lsappinfo list`: the process reports `type="UIElement"`. `app.windows` is empty in `tauri.conf.json`; with no
-  window the event loop stays up until the tray's Quit calls `app.exit(0)`.
+- **No Dock icon until a window opens.** `Info.plist` sets `LSUIElement` for the bundle and the setup hook calls
+  `follow_windows`, which sets `Accessory`, so a plain `cargo run` binary is a UI element too (`lsappinfo list`
+  reports `type="UIElement"`). While one of the app's own windows (Set up, Connect worker, Pair a device) is open the
+  policy is `Regular`: Dock icon and Cmd+Tab entry. Closing the last one returns it to `Accessory`. The board opens in
+  the system browser and the confirmation alerts are not windows, so neither switches the policy. `app.windows` is
+  empty in `tauri.conf.json`; with no window the event loop stays up until the tray's Quit calls `app.exit(0)`.
+- **Cmd+Q does not quit.** A `Regular` app gets Tauri's default menu, whose Quit item calls `terminate:` and exits
+  without `RunEvent::ExitRequested`, which would stop the API. The app sets its own menu (Hide, Edit, Close Window)
+  with no Quit; the server quits only from the tray.
 - **Headless in the same binary.** `main` parses the arguments first. `--headless` calls the core runner and returns
   before any `tauri::Builder` exists, so AppKit is never initialised: the process never appears in `lsappinfo`. The
   binary still links AppKit and WebKit, so it only runs on macOS; the Linux jobs build and test `core` only

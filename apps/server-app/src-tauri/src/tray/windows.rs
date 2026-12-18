@@ -13,6 +13,44 @@ const PAIR_LABEL: &str = "pair-device";
 const SETUP_LABEL: &str = "set-up";
 const WRONG_WINDOW: &str = "this window cannot run that command";
 
+#[cfg(any(target_os = "macos", test))]
+fn any_window_open<'a>(labels: impl IntoIterator<Item = &'a str>, closing: Option<&str>) -> bool {
+    labels.into_iter().any(|label| Some(label) != closing)
+}
+
+#[cfg(target_os = "macos")]
+pub fn follow_windows(app: &AppHandle, closing: Option<&str>) {
+    use tauri::ActivationPolicy;
+
+    let windows = app.webview_windows();
+    let open = any_window_open(windows.keys().map(String::as_str), closing);
+    let policy = if open {
+        ActivationPolicy::Regular
+    } else {
+        ActivationPolicy::Accessory
+    };
+    let _ = app.set_activation_policy(policy);
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn follow_windows(_: &AppHandle, _: Option<&str>) {}
+
+#[cfg(target_os = "macos")]
+fn activate(app: &AppHandle) {
+    let _ = app.run_on_main_thread(|| {
+        use objc2::MainThreadMarker;
+        use objc2_app_kit::NSApplication;
+
+        if let Some(thread) = MainThreadMarker::new() {
+            #[allow(deprecated)]
+            NSApplication::sharedApplication(thread).activateIgnoringOtherApps(true);
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn activate(_: &AppHandle) {}
+
 #[derive(Default)]
 pub struct PairShown(Mutex<Option<Value>>);
 
@@ -42,7 +80,16 @@ fn open(
         .center()
         .focused(true)
         .build()?;
+    follow_windows(app, None);
+    activate(app);
     window.set_focus()?;
+    let handle = app.clone();
+    let label = label.to_string();
+    window.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Destroyed) {
+            follow_windows(&handle, Some(&label));
+        }
+    });
     Ok(Some(window))
 }
 
@@ -255,5 +302,33 @@ pub fn setup_connect_worker(
         Ok(())
     } else {
         Err("Connect worker needs the API running".to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::any_window_open;
+
+    #[test]
+    fn no_window_is_closed() {
+        assert!(!any_window_open([], None));
+    }
+
+    #[test]
+    fn a_window_other_than_the_closing_one_keeps_it_open() {
+        assert!(any_window_open(
+            ["set-up", "pair-device"],
+            Some("pair-device")
+        ));
+    }
+
+    #[test]
+    fn the_closing_window_alone_does_not_count() {
+        assert!(!any_window_open(["set-up"], Some("set-up")));
+    }
+
+    #[test]
+    fn a_window_counts_when_nothing_is_closing() {
+        assert!(any_window_open(["set-up"], None));
     }
 }
