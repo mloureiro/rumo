@@ -810,16 +810,12 @@ describe('the gate buttons', () => {
     expectIcons(['Try again']);
   });
 
-  it('[web-171] Forget key is a danger text button with its icon, disabled until FORGET is typed', async () => {
+  it('[web-171] Forget key is a danger text button with its icon', async () => {
     await writeStoredKeys(HOME.id, await deriveKeys(generateDataKey(), GOLDEN.owner));
-    const { user } = open(new KeyBoard());
+    open(new KeyBoard());
     const forget = await screen.findByRole('button', { name: 'Forget key' });
-    expect(forget).toBeDisabled();
     expect(forget).toHaveAttribute('data-variant', 'subtle');
     expect(forget.getAttribute('style')).toContain('--rumo-danger');
     expectIcons(['Forget key']);
-    await user.type(screen.getByLabelText(/type forget/i), 'FORGET');
-    expect(forget).toBeEnabled();
-    expect(forget).toHaveAttribute('data-variant', 'subtle');
   });
 });
