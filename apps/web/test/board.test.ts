@@ -779,6 +779,7 @@ describe('opening a card', () => {
     await world.seed({ id: 'r1', title: 'Busy', status: 'running' });
     const { user, router } = openBoard();
     await findTitle('Queued');
+    columnNamed(COLUMN.todo).setAttribute('tabindex', '0');
 
     await user.click(body('Queued'));
     await waitFor(() => expect(location(router)).toBe('/tasks/t1'));

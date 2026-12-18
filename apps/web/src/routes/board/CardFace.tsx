@@ -144,7 +144,9 @@ export function CardFace(props: CardFaceProps): ReactNode {
   const open = (event: MouseEvent<HTMLElement>): void => {
     if (onOpen === undefined || event.defaultPrevented) return;
     const inner = event.target instanceof Element ? event.target.closest(INTERACTIVE) : null;
-    if (inner !== null && inner !== event.currentTarget) return;
+    if (inner !== null && inner !== event.currentTarget && event.currentTarget.contains(inner)) {
+      return;
+    }
     onOpen();
     void navigate(`/tasks/${task.id}`);
   };
