@@ -9,6 +9,7 @@ import {
   LinkSimple,
   LockSimple,
   Robot,
+  Swatches,
   TextAa,
   User,
   UserCircle,
@@ -72,6 +73,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     scope: 'Follows your account. Each browser keeps its own permission.',
     scopeIcon: UserCircle,
     icon: Bell,
+  },
+  {
+    path: 'theme',
+    label: 'Theme',
+    group: 'Account',
+    blurb: 'Colours, light and dark',
+    scope:
+      'The theme follows your account to every device. Light, dark or system is kept by each device.',
+    scopeIcon: UserCircle,
+    icon: Swatches,
   },
   {
     path: 'projects',

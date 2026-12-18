@@ -557,7 +557,7 @@ span.rumo-task-pr-link {
   top: -2px;
   bottom: -2px;
   width: 2px;
-  background: var(--rumo-status-needs-me-strong);
+  background: var(--rumo-warning);
 }
 
 .rumo-task-context-text {

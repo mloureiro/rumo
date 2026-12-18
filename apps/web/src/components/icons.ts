@@ -79,6 +79,7 @@ export { StackPlus } from '@phosphor-icons/react/dist/csr/StackPlus';
 export { Star } from '@phosphor-icons/react/dist/csr/Star';
 export { Stop } from '@phosphor-icons/react/dist/csr/Stop';
 export { StopCircle } from '@phosphor-icons/react/dist/csr/StopCircle';
+export { Swatches } from '@phosphor-icons/react/dist/csr/Swatches';
 export { Tag } from '@phosphor-icons/react/dist/csr/Tag';
 export { TextAa } from '@phosphor-icons/react/dist/csr/TextAa';
 export { Trash } from '@phosphor-icons/react/dist/csr/Trash';

@@ -51,7 +51,7 @@ button.rumo-runs-on-pill[aria-expanded='true'] {
 }
 
 .rumo-runs-on-pill [data-offline] {
-  color: var(--rumo-status-needs-me-strong);
+  color: var(--rumo-warning);
 }
 
 .rumo-runs-on-machine {
@@ -106,7 +106,7 @@ button.rumo-runs-on-pill[aria-expanded='true'] {
 }
 
 .rumo-runs-on-line[data-tone='warning'] {
-  color: var(--rumo-status-needs-me-strong);
+  color: var(--rumo-warning);
 }
 
 .rumo-runs-on-line strong {
@@ -242,7 +242,7 @@ button.rumo-runs-on-pill[aria-expanded='true'] {
 }
 
 .rumo-runs-on-group-state[data-state='offline'] {
-  color: var(--rumo-status-needs-me-strong);
+  color: var(--rumo-warning);
 }
 
 .rumo-runs-on-dot {

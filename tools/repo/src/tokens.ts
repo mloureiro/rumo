@@ -11,13 +11,11 @@ export const SERVER_APP_TOKENS_CSS = 'apps/server-app/frontend/tokens.css';
 export const CLIENT_APP_TOKENS_CSS = 'apps/client-app/src/native/shared/tokens.css';
 export const PHOSPHOR_DIR = 'apps/server-app/frontend/vendor/phosphor';
 
-export const THEMES = ['light', 'dark'] as const;
+export const SCHEMES = ['light', 'dark'] as const;
 export const PLATFORMS = ['web', 'native'] as const;
-export const MANTINE_TUPLES = ['rumo', 'gray', 'dark'] as const;
 
-export type Theme = (typeof THEMES)[number];
+export type Scheme = (typeof SCHEMES)[number];
 export type Platform = (typeof PLATFORMS)[number];
-export type MantineTuple = (typeof MANTINE_TUPLES)[number];
 export type Oklch = readonly [number, number, number];
 export type OutputFile = string | Buffer;
 
@@ -26,24 +24,36 @@ export interface TextStep {
   line: number;
 }
 
+export interface ResolvedTheme {
+  id: string;
+  name: string;
+  colour: Record<Scheme, Record<string, string>>;
+  mantine: {
+    rumo: Record<Scheme, string[]>;
+    gray: string[];
+    dark: string[];
+  };
+}
+
 export interface ResolvedTokens {
-  colour: Record<Theme, Record<string, string>>;
+  defaultTheme: string;
+  themes: ResolvedTheme[];
   font: Record<string, string>;
   text: Record<Platform, Record<string, TextStep>>;
   space: Record<string, number>;
   radius: Record<string, number>;
   size: Record<string, number>;
   icon: Record<Platform, Record<string, number>>;
-  shadow: Record<Theme, Record<string, string>>;
+  shadow: Record<Scheme, Record<string, string>>;
   duration: Record<string, number>;
   ease: Record<string, string>;
   opacity: Record<string, number>;
   breakpoint: Record<string, number>;
-  mantine: Record<MantineTuple, string[]>;
 }
 
 const GROUPS = [
-  'colour',
+  'defaultTheme',
+  'themes',
   'font',
   'text',
   'space',
@@ -53,7 +63,6 @@ const GROUPS = [
   'shadow',
   'motion',
   'breakpoint',
-  'mantine',
 ];
 
 const GENERATED_NOTE = 'Generated from assets/tokens/tokens.json by pnpm tokens; do not edit.';
@@ -198,7 +207,10 @@ function perPlatform<T>(
   return { web: platform('web'), native: platform('native') };
 }
 
-export function resolveColourTheme(theme: Record<string, unknown>): Record<string, string> {
+function colourResolver(theme: Record<string, unknown>): {
+  hexOf: (name: string) => string;
+  oklchOf: (name: string) => Oklch;
+} {
   const hexes = new Map<string, string>();
   const stack: string[] = [];
 
@@ -262,57 +274,147 @@ export function resolveColourTheme(theme: Record<string, unknown>): Record<strin
     }
   };
 
+  return { hexOf: (name) => hexOf(name), oklchOf: (name) => oklchOf(name) };
+}
+
+export function resolveColourTheme(theme: Record<string, unknown>): Record<string, string> {
+  const { hexOf } = colourResolver(theme);
   return Object.fromEntries(Object.keys(theme).map((name) => [name, hexOf(name)]));
 }
 
-function resolveColours(value: unknown): Record<Theme, Record<string, string>> {
-  const colour = expectRecord(value, 'colour');
-  const raw = {
-    light: expectRecord(colour['light'], 'colour.light'),
-    dark: expectRecord(colour['dark'], 'colour.dark'),
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const round3 = (n: number): number => Math.round(n * 1000) / 1000;
+const triple = (l: number, c: number, h: number): Oklch => [round3(l), round3(c), Math.round(h)];
+
+const ACCENT_PROFILE = [0.1, 0.25, 0.5, 0.7, 0.88, 0.95, 1, 0.94, 0.82, 0.7];
+const ACCENT_ANCHOR: Record<Scheme, number> = { light: 6, dark: 5 };
+
+function accentRamp([L, C, H]: Oklch, anchor: number): Oklch[] {
+  const anchorProfile = ACCENT_PROFILE[anchor]!;
+  return ACCENT_PROFILE.map((profile, index) => {
+    if (index === anchor) return triple(L, C, H);
+    const lightness =
+      index < anchor
+        ? lerp(0.97, L, index / anchor)
+        : lerp(L, 0.24, (index - anchor) / (ACCENT_PROFILE.length - 1 - anchor));
+    return triple(lightness, (C * profile) / anchorProfile, H);
+  });
+}
+
+function between(a: Oklch, b: Oklch, share: number, lightness: number): Oklch {
+  return triple(lightness, lerp(a[1], b[1], share), lerp(a[2], b[2], share));
+}
+
+function grayRamp(role: (name: string) => Oklch): Oklch[] {
+  const subtle = role('border-subtle');
+  const strong = role('border-strong');
+  const muted = role('text-muted');
+  const text = role('text');
+  return [
+    role('surface-page'),
+    role('surface-sunken'),
+    subtle,
+    between(subtle, strong, 0.4, 0.8),
+    between(subtle, strong, 0.7, 0.7),
+    strong,
+    muted,
+    between(muted, text, 0.5, 0.38),
+    text,
+    role('text-strong'),
+  ].map(([l, c, h]) => triple(l, c, h));
+}
+
+function darkRamp(role: (name: string) => Oklch): Oklch[] {
+  const text = role('text');
+  const muted = role('text-muted');
+  const strong = role('border-strong');
+  const subtle = role('border-subtle');
+  const raised = role('surface-raised');
+  const sunken = role('surface-sunken');
+  return [
+    text,
+    muted,
+    between(muted, strong, 0.5, (muted[0] + strong[0]) / 2),
+    strong,
+    subtle,
+    between(subtle, raised, 0.5, (subtle[0] + raised[0]) / 2),
+    raised,
+    role('surface-page'),
+    sunken,
+    [Math.max(0.1, sunken[0] - 0.03), sunken[1], sunken[2]],
+  ].map(([l, c, h]) => triple(l, c, h));
+}
+
+const hexes = (steps: Oklch[]): string[] => steps.map(oklchToHex);
+
+function resolveRamps(raw: Record<Scheme, Record<string, unknown>>): ResolvedTheme['mantine'] {
+  const light = colourResolver(raw.light);
+  const dark = colourResolver(raw.dark);
+  return {
+    rumo: {
+      light: hexes(accentRamp(light.oklchOf('accent'), ACCENT_ANCHOR.light)),
+      dark: hexes(accentRamp(dark.oklchOf('accent'), ACCENT_ANCHOR.dark)),
+    },
+    gray: hexes(grayRamp(light.oklchOf)),
+    dark: hexes(darkRamp(dark.oklchOf)),
   };
-  for (const theme of THEMES) {
-    const other = theme === 'light' ? 'dark' : 'light';
-    for (const name of Object.keys(raw[theme])) {
-      if (!Object.hasOwn(raw[other], name)) {
-        throw new Error(`token "${name}": present in ${theme}, missing in ${other}`);
+}
+
+function assertSameRoles(
+  raw: { id: string; schemes: Record<Scheme, Record<string, unknown>> }[],
+): void {
+  const owner = new Map<string, string>();
+  for (const { id, schemes } of raw) {
+    for (const scheme of SCHEMES) {
+      for (const name of Object.keys(schemes[scheme])) {
+        if (!owner.has(name)) owner.set(name, `${id} ${scheme}`);
       }
     }
   }
-  return { light: resolveColourTheme(raw.light), dark: resolveColourTheme(raw.dark) };
-}
-
-function resolveMantine(value: unknown): Record<MantineTuple, string[]> {
-  const record = expectRecord(value, 'mantine');
-  const tuple = (name: MantineTuple): string[] => {
-    const steps = record[name];
-    if (!Array.isArray(steps) || steps.length !== 10) {
-      throw new Error(`token mantine.${name}: expected ten OKLCH steps`);
+  for (const { id, schemes } of raw) {
+    for (const scheme of SCHEMES) {
+      for (const [name, where] of owner) {
+        if (!Object.hasOwn(schemes[scheme], name)) {
+          throw new Error(`token "${name}": present in ${where}, missing in ${id} ${scheme}`);
+        }
+      }
     }
-    let previous = Infinity;
-    return steps.map((step: unknown, index) => {
-      if (!isOklch(step)) {
-        throw new Error(`token mantine.${name}[${index}]: value of unknown shape`);
-      }
-      if (step[0] >= previous) {
-        throw new Error(`token mantine.${name}[${index}]: lightness must decrease along the tuple`);
-      }
-      previous = step[0];
-      return oklchToHex(step);
-    });
-  };
-  return { rumo: tuple('rumo'), gray: tuple('gray'), dark: tuple('dark') };
+  }
 }
 
-function resolveShadows(value: unknown): Record<Theme, Record<string, string>> {
-  const shadow: Record<Theme, Record<string, string>> = { light: {}, dark: {} };
+function resolveThemes(value: unknown, defaultTheme: string): ResolvedTheme[] {
+  const entries = Object.entries(expectRecord(value, 'themes')).map(([id, entry]) => {
+    const record = expectRecord(entry, `themes.${id}`);
+    return {
+      id,
+      name: expectString(record['name'], `themes.${id}.name`),
+      schemes: {
+        light: expectRecord(record['light'], `themes.${id}.light`),
+        dark: expectRecord(record['dark'], `themes.${id}.dark`),
+      },
+    };
+  });
+  if (!entries.some(({ id }) => id === defaultTheme)) {
+    throw new Error(`token defaultTheme: "${defaultTheme}" names no theme`);
+  }
+  assertSameRoles(entries);
+  return entries.map(({ id, name, schemes }) => ({
+    id,
+    name,
+    colour: { light: resolveColourTheme(schemes.light), dark: resolveColourTheme(schemes.dark) },
+    mantine: resolveRamps(schemes),
+  }));
+}
+
+function resolveShadows(value: unknown): Record<Scheme, Record<string, string>> {
+  const shadow: Record<Scheme, Record<string, string>> = { light: {}, dark: {} };
   for (const [name, entry] of Object.entries(expectRecord(value, 'shadow'))) {
     const record = expectRecord(entry, `shadow.${name}`);
-    for (const theme of THEMES) {
-      if (!Object.hasOwn(record, theme)) {
-        throw new Error(`token "shadow.${name}": missing in ${theme}`);
+    for (const scheme of SCHEMES) {
+      if (!Object.hasOwn(record, scheme)) {
+        throw new Error(`token "shadow.${name}": missing in ${scheme}`);
       }
-      shadow[theme][name] = expectString(record[theme], `shadow.${name}.${theme}`);
+      shadow[scheme][name] = expectString(record[scheme], `shadow.${name}.${scheme}`);
     }
   }
   return shadow;
@@ -342,9 +444,11 @@ export function resolveTokens(source: unknown): ResolvedTokens {
     if (!Object.hasOwn(root, group)) throw new Error(`token group "${group}": missing`);
   }
   const motion = expectRecord(root['motion'], 'motion');
+  const defaultTheme = expectString(root['defaultTheme'], 'defaultTheme');
 
   return {
-    colour: resolveColours(root['colour']),
+    defaultTheme,
+    themes: resolveThemes(root['themes'], defaultTheme),
     font: stringGroup(root['font'], 'font'),
     text: perPlatform(root['text'], 'text', readTextStep),
     space: numberGroup(root['space'], 'space'),
@@ -356,7 +460,6 @@ export function resolveTokens(source: unknown): ResolvedTokens {
     ease: stringGroup(motion['ease'], 'motion.ease'),
     opacity: opacityGroup(motion['opacity'], 'motion.opacity'),
     breakpoint: numberGroup(root['breakpoint'], 'breakpoint'),
-    mantine: resolveMantine(root['mantine']),
   };
 }
 
@@ -386,14 +489,29 @@ function sharedDeclarations(tokens: ResolvedTokens, platform: Platform): Declara
   return declarations;
 }
 
-function themeDeclarations(tokens: ResolvedTokens, theme: Theme): Declaration[] {
+function themeDeclarations(
+  tokens: ResolvedTokens,
+  theme: ResolvedTheme,
+  scheme: Scheme,
+): Declaration[] {
   return [
-    ...Object.entries(tokens.colour[theme]),
-    ...Object.entries(tokens.shadow[theme]).map(([name, value]): Declaration => [
+    ...Object.entries(theme.colour[scheme]),
+    ...Object.entries(tokens.shadow[scheme]).map(([name, value]): Declaration => [
       `shadow-${name}`,
       value,
     ]),
   ];
+}
+
+function rampDeclarations(theme: ResolvedTheme, scheme: Scheme): Declaration[] {
+  const ramps: [string, string[]][] = [
+    ['rumo', theme.mantine.rumo[scheme]],
+    ['gray', theme.mantine.gray],
+    ['dark', theme.mantine.dark],
+  ];
+  return ramps.flatMap(([name, steps]) =>
+    steps.map((hex, index): Declaration => [`--mantine-color-${name}-${index}`, hex]),
+  );
 }
 
 function assertUnique(declarations: Declaration[]): void {
@@ -404,35 +522,83 @@ function assertUnique(declarations: Declaration[]): void {
   }
 }
 
+const cssName = (name: string): string => (name.startsWith('--') ? name : `--rumo-${name}`);
+
 const block = (selector: string, declarations: Declaration[]): string =>
-  `${selector} {\n${declarations.map(([name, value]) => `--rumo-${name}: ${value};`).join('\n')}\n}\n`;
+  `${selector} {\n${declarations.map(([name, value]) => `${cssName(name)}: ${value};`).join('\n')}\n}\n`;
+
+function defaultTheme(tokens: ResolvedTokens): ResolvedTheme {
+  const found = tokens.themes.find(({ id }) => id === tokens.defaultTheme);
+  if (found === undefined)
+    throw new Error(`token defaultTheme: "${tokens.defaultTheme}" names no theme`);
+  return found;
+}
 
 function webCss(tokens: ResolvedTokens): string {
   const shared = sharedDeclarations(tokens, 'web');
-  for (const theme of THEMES) assertUnique([...shared, ...themeDeclarations(tokens, theme)]);
-  return [
-    `/* ${GENERATED_NOTE} */\n`,
-    block(':root', shared),
-    ...THEMES.map((theme) =>
-      block(`:root[data-mantine-color-scheme='${theme}']`, themeDeclarations(tokens, theme)),
-    ),
-  ].join('\n');
+  const blocks = tokens.themes.flatMap((theme) =>
+    SCHEMES.map((scheme) => {
+      const declarations = [
+        ...themeDeclarations(tokens, theme, scheme),
+        ...rampDeclarations(theme, scheme),
+      ];
+      assertUnique([...shared, ...declarations]);
+      const themeSelector =
+        theme.id === tokens.defaultTheme ? '' : `[data-rumo-theme='${theme.id}']`;
+      return block(`:root${themeSelector}[data-mantine-color-scheme='${scheme}']`, declarations);
+    }),
+  );
+  return [`/* ${GENERATED_NOTE} */\n`, block(':root', shared), ...blocks].join('\n');
 }
 
 function nativeCss(tokens: ResolvedTokens): string {
   const shared = sharedDeclarations(tokens, 'native');
-  for (const theme of THEMES) assertUnique([...shared, ...themeDeclarations(tokens, theme)]);
+  const theme = defaultTheme(tokens);
+  for (const scheme of SCHEMES)
+    assertUnique([...shared, ...themeDeclarations(tokens, theme, scheme)]);
   return [
     `/* ${GENERATED_NOTE} */\n`,
-    block(':root', [...shared, ...themeDeclarations(tokens, 'light')]),
-    `@media (prefers-color-scheme: dark) {\n${block(':root', themeDeclarations(tokens, 'dark'))}}\n`,
+    block(':root', [...shared, ...themeDeclarations(tokens, theme, 'light')]),
+    `@media (prefers-color-scheme: dark) {\n${block(':root', themeDeclarations(tokens, theme, 'dark'))}}\n`,
   ].join('\n');
 }
 
+const DOT_ROLES = [
+  'surface-page',
+  'text-strong',
+  'accent',
+  'status-needs-me',
+  'status-done',
+] as const;
+
+export interface ThemeChoice {
+  id: string;
+  name: string;
+  dots: Record<Scheme, string[]>;
+  paint: Record<Scheme, { page: string; border: string; ink: string }>;
+}
+
+export function themeChoices(tokens: ResolvedTokens): ThemeChoice[] {
+  const paint = (theme: ResolvedTheme, scheme: Scheme): ThemeChoice['paint'][Scheme] => ({
+    page: theme.colour[scheme]['surface-page']!,
+    border: theme.colour[scheme]['border-strong']!,
+    ink: theme.colour[scheme]['text-strong']!,
+  });
+  const dots = (theme: ResolvedTheme, scheme: Scheme): string[] =>
+    DOT_ROLES.map((role) => theme.colour[scheme][role]!);
+  return tokens.themes.map((theme) => ({
+    id: theme.id,
+    name: theme.name,
+    dots: { light: dots(theme, 'light'), dark: dots(theme, 'dark') },
+    paint: { light: paint(theme, 'light'), dark: paint(theme, 'dark') },
+  }));
+}
+
 function webTs(tokens: ResolvedTokens): string {
+  const theme = defaultTheme(tokens);
   const values = {
-    light: tokens.colour.light,
-    dark: tokens.colour.dark,
+    light: theme.colour.light,
+    dark: theme.colour.dark,
     font: tokens.font,
     text: tokens.text.web,
     space: tokens.space,
@@ -445,10 +611,17 @@ function webTs(tokens: ResolvedTokens): string {
     opacity: tokens.opacity,
     breakpoint: tokens.breakpoint,
   };
+  const mantineColors = {
+    rumo: theme.mantine.rumo.light,
+    gray: theme.mantine.gray,
+    dark: theme.mantine.dark,
+  };
   return [
     `// ${GENERATED_NOTE}`,
     `export const tokens = ${JSON.stringify(values)} as const;`,
-    `export const mantineColors = ${JSON.stringify(tokens.mantine)} as const;`,
+    `export const mantineColors = ${JSON.stringify(mantineColors)} as const;`,
+    `export const DEFAULT_THEME = ${JSON.stringify(tokens.defaultTheme)};`,
+    `export const THEMES = ${JSON.stringify(themeChoices(tokens))} as const;`,
   ].join('\n');
 }
 
