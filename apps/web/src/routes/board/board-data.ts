@@ -8,7 +8,7 @@ import { bindings, open, type Keys } from '@rumo/sealing';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
-import { INLINE_ERROR_AND_TOAST } from '../../app/query-client.js';
+import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
 import { failureReason } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
@@ -246,7 +246,7 @@ export function useBoardActions(): BoardActions {
   };
 
   const move = useMutation({
-    meta: INLINE_ERROR_AND_TOAST,
+    meta: INLINE_ERROR,
     mutationFn: (input: { source: BoardSource; move: MoveRequest & { startInput?: string } }) =>
       callRoute(clientFor(input.source), moveClientTaskRoute, input.move),
     onMutate: async (input): Promise<Rollback> => {
@@ -259,7 +259,7 @@ export function useBoardActions(): BoardActions {
     onError: (_error, _input, context) => rollback(context),
   });
   const done = useMutation({
-    meta: INLINE_ERROR_AND_TOAST,
+    meta: INLINE_ERROR,
     mutationFn: (input: { source: BoardSource; id: string }) =>
       callRoute(clientFor(input.source), doneClientTaskRoute, { id: input.id }),
     onMutate: async (input): Promise<Rollback> => {

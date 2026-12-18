@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock } from './board-world.js';
 import { PASSPHRASE, PagesWorld, REISSUED_TOKEN, TOKEN } from './pages-world.js';
-import { openMachine, openSettings, rowOf } from './page-helpers.js';
+import { openMachine, openSettings, rowOf, toastOf } from './page-helpers.js';
 import { NAME_INVALID } from '../src/routes/settings/IssueMachineDialog.js';
 import { renderApp } from './render.js';
 
@@ -102,7 +102,7 @@ describe('Settings › Machines', () => {
     expect(submit).toBeEnabled();
   });
 
-  it('[web-069] a refused issue shows the alert in the dialog with no toast and clears it on edit', async () => {
+  it('[web-069] a refused issue shows the alert in the dialog with a brief toast and clears the line on edit', async () => {
     await world.seedKeySetup();
     world.failing.add('issue');
     const { user } = render();
@@ -114,10 +114,12 @@ describe('Settings › Machines', () => {
     await user.click(dialog.getByRole('button', { name: 'Add machine' }));
 
     await dialog.findByRole('alert');
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    expect(toastOf()).toHaveTextContent('no answer');
 
     await user.type(dialog.getByLabelText('Name'), '2');
     expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toEqual([toastOf()]);
   });
 
   it('[web-069] a wrong passphrase issues nothing', async () => {

@@ -158,8 +158,9 @@ describe('the Waits for row on the task page', () => {
     await screen.findByRole('group', { name: 'Waits for' });
     await pick(user, /^Write the migration/);
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Write the migration already waits for this task.');
+    expect(
+      await screen.findByText('Write the migration already waits for this task.'),
+    ).toBeInTheDocument();
     expect(await chipTitles()).toEqual(['Design the schema']);
     expect(world.waitsForChanges).toEqual([]);
     expect(world.dependencies.get('t1')).toEqual(['a2']);
@@ -246,7 +247,7 @@ describe('the Waits for row on the task page', () => {
     await user.click(await addButton());
     await searchField();
     await user.keyboard('migra{Enter}');
-    await screen.findByRole('alert');
+    await screen.findAllByRole('alert');
 
     await user.click(await addButton());
     expect(await searchField()).toHaveValue('');

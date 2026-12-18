@@ -6,21 +6,16 @@ export interface WriteFeedback {
   onError(error: unknown, life: ToastLife): void;
 }
 
-export const INLINE_ERROR = { errorShown: 'inline' } as const;
-export const INLINE_ERROR_AND_TOAST = { errorShown: 'inline-and-toast' } as const;
+export const INLINE_ERROR = { inlineError: true } as const;
 
-const toastLifeOf = (errorShown: unknown): ToastLife | null => {
-  if (errorShown === INLINE_ERROR.errorShown) return null;
-  if (errorShown === INLINE_ERROR_AND_TOAST.errorShown) return 'brief';
-  return 'lasting';
-};
+const toastLifeOf = (inlineError: unknown): ToastLife =>
+  inlineError === true ? 'brief' : 'lasting';
 
 export const createQueryClient = (feedback?: WriteFeedback): QueryClient => {
   const client: QueryClient = new QueryClient({
     mutationCache: new MutationCache({
       onError: (error, _variables, _onMutateResult, mutation) => {
-        const life = toastLifeOf(mutation.meta?.errorShown);
-        if (life !== null) feedback?.onError(error, life);
+        feedback?.onError(error, toastLifeOf(mutation.meta?.inlineError));
       },
       onSuccess: () => void client.invalidateQueries(),
     }),

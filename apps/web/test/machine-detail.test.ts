@@ -3,6 +3,7 @@ import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock, isoAt, minutes } from './board-world.js';
+import { toastOf } from './page-helpers.js';
 import { PASSPHRASE, PagesWorld } from './pages-world.js';
 import { media } from './setup.js';
 import { NAME_HELP, PASSPHRASE_HELP } from '../src/routes/settings/IssueMachineDialog.js';
@@ -192,9 +193,10 @@ describe('the machine page directories', () => {
     await user.click(await screen.findByRole('combobox', { name: 'Project of /work/rumo: Home' }));
     await user.click(await screen.findByRole('option', { name: 'Work' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'A task in this folder is running. Move it when the task ends.',
-    );
+    expect(
+      await screen.findByText('A task in this folder is running. Move it when the task ends.'),
+    ).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('running');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
@@ -268,16 +270,17 @@ describe('the machine page actions', () => {
     expect(location()).toBe('/settings/machines/laptop');
   });
 
-  it('[web-105] a grant the server refuses says it is still off and shows no toast', async () => {
+  it('[web-105] a grant the server refuses says it is still off and raises a brief toast', async () => {
     world.failing.add('grant');
     const { user } = render('/settings/machines/mac-mini');
     await user.click(await screen.findByRole('switch', { name: 'mac-mini may act as me' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The grant could not be changed. It is still off.',
-    );
+    expect(
+      await screen.findByText('The grant could not be changed. It is still off.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'mac-mini may act as me' })).not.toBeChecked();
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(toastOf()).toHaveTextContent('no answer');
   });
 });
 

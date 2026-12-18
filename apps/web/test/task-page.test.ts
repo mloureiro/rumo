@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TRANSCRIPT_POLL_MS } from '../src/routes/task/TranscriptDrawer.js';
 import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
+import { toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
 import {
@@ -384,7 +385,8 @@ describe('details', () => {
     await pick(user, 'Priority', 'Urgent');
 
     expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument();
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(toastOf()).toHaveTextContent('The task changed.');
     expect(screen.queryByText('Saved')).toBeNull();
     expect(await pill('Priority')).toHaveAccessibleName('Priority: Normal');
   });

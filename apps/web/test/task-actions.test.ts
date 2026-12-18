@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAVED_MS } from '../src/components/save-marks.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { renderApp } from './render.js';
+import { toastOf } from './page-helpers.js';
 import { media } from './setup.js';
 import { chooseTaskMenuItem, taskMenuItems } from './task-menu.js';
 import { DIRECTORY_REPO, SESSION, TaskWorld } from './task-world.js';
@@ -560,7 +561,8 @@ describe('actions on a running task', () => {
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
       'The task changed. Try again.',
     );
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(toastOf()).toHaveTextContent('The task changed.');
     expect(box).toHaveValue('will be refused');
 
     world.failCommand = null;

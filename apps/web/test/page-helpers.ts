@@ -14,6 +14,14 @@ export const openSettings = async (user: UserEvent, page: string): Promise<void>
   });
 };
 
+export const toastOf = (): HTMLElement => {
+  const toast = screen
+    .getAllByRole('alert')
+    .find((alert) => within(alert).queryByRole('button', { name: 'Dismiss' }) !== null);
+  if (toast === undefined) throw new Error('no toast on screen');
+  return toast;
+};
+
 export const rowOf = async (text: string): Promise<HTMLElement> => {
   const row = (await screen.findByText(text)).closest('li');
   if (row === null) throw new Error(`no row for ${text}`);

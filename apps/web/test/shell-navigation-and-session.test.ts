@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '../src/app/index.js';
-import { INLINE_ERROR, INLINE_ERROR_AND_TOAST } from '../src/app/query-client.js';
+import { INLINE_ERROR } from '../src/app/query-client.js';
 import { KeysProvider, useKeys, type KeyInspector, type KeysState } from '../src/keys/index.js';
 import { DATA_KEYS_NAME } from '../src/keys/stored-keys.js';
 import { ServersProvider } from '../src/servers/index.js';
@@ -469,7 +469,7 @@ describe('write feedback', () => {
     expect(push).toHaveBeenCalledWith('Error: The task was not saved.', 'lasting');
   });
 
-  it('[web-235] an unmarked failure gets a lasting toast, one marked inline-and-toast a brief one and one marked inline none', async () => {
+  it('[web-235] an unmarked failure gets a lasting toast and one marked inline a brief one', async () => {
     const onError = vi.fn();
     const client = createQueryClient({ onError });
     const fail = (meta?: Record<string, unknown>) =>
@@ -482,14 +482,11 @@ describe('write feedback', () => {
 
     await fail();
     expect(onError).toHaveBeenLastCalledWith(expect.any(Error), 'lasting');
-    await fail(INLINE_ERROR_AND_TOAST);
-    expect(onError).toHaveBeenLastCalledWith(expect.any(Error), 'brief');
-    onError.mockClear();
     await fail(INLINE_ERROR);
-    expect(onError).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenLastCalledWith(expect.any(Error), 'brief');
   });
 
-  it('[web-009] a write marked inline reports nothing to the feedback', async () => {
+  it('[web-009] a write marked inline reports its failure to the feedback as brief', async () => {
     const onError = vi.fn();
     const client = createQueryClient({ onError });
     await new MutationObserver(client, {
@@ -498,10 +495,8 @@ describe('write feedback', () => {
     })
       .mutate()
       .catch(() => undefined);
-    expect(onError).not.toHaveBeenCalled();
-
-    await run(client, () => Promise.reject(new Error('refused')));
     expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenLastCalledWith(expect.any(Error), 'brief');
   });
 
   it('[web-009] a successful write refreshes every active view', async () => {

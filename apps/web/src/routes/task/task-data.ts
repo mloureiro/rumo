@@ -32,7 +32,7 @@ import { bindings, seal, type Keys } from '@rumo/sealing';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 
-import { INLINE_ERROR, INLINE_ERROR_AND_TOAST } from '../../app/query-client.js';
+import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
 import { failureReason, parseLinkRules, type LinkRule } from '../../components/index.js';
 import { useKeys } from '../../keys/index.js';
@@ -293,7 +293,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
   const run = useMutation({
     mutationFn: (call: (client: ServerClient) => Promise<unknown>) => call(clientFor()),
     onSettled: refresh,
-    meta: INLINE_ERROR_AND_TOAST,
+    meta: INLINE_ERROR,
   });
   const setting = useMutation({
     mutationFn: (call: (client: ServerClient) => Promise<unknown>) => call(clientFor()),

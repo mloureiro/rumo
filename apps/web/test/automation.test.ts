@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { toastOf } from './page-helpers.js';
 import { countParts, runWhen, taskLines } from '../src/routes/automation/automation-model.js';
 import {
   HISTORY_ERROR_MAX,
@@ -367,7 +368,7 @@ describe('Automation feeds', () => {
     await waitFor(() => expect(row.getByRole('status')).toHaveTextContent('Request sent'));
   });
 
-  it('[web-116] a feed request that does not reach the server says so on its row and raises no toast', async () => {
+  it('[web-116] a feed request that does not reach the server says so on its row and raises a brief toast', async () => {
     world.failing.add('feed-request');
     const { user } = render('/automation');
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
@@ -377,7 +378,8 @@ describe('Automation feeds', () => {
     expect(await row.findByRole('alert')).toHaveTextContent(
       'Pause did not reach the server. Try again.',
     );
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(toastOf()).toHaveTextContent('no answer');
   });
 
   it('[web-116] a failed run shows its error and the row says when it failed', async () => {
