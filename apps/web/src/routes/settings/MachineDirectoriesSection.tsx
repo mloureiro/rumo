@@ -1,9 +1,10 @@
 import { Button, Modal } from '@mantine/core';
 import { Fragment, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { ArrowRight, FolderOpen, FolderSimple } from '../../components/icons.js';
 import { DetailPill, Notice, SaveMark, useSaveMarks } from '../../components/index.js';
-import type { ProjectEntry } from '../../projects/index.js';
+import { PROJECTS_BASE, type ProjectEntry } from '../../projects/index.js';
 import { notOffered } from '../../servers/index.js';
 import {
   useMachineDirectories,
@@ -13,7 +14,8 @@ import {
 
 export const NO_DIRECTORIES = 'This machine reports no directories yet.';
 export const NO_DIRECTORIES_WHY =
-  "No task can be pinned to it and no feed can run on it until it lists a folder. Directories come from the machine's config.yaml.";
+  'No task can be pinned to it and no feed can run on it until it lists a folder.';
+export const NO_DIRECTORIES_ADD = 'Add one from its project in Settings › Projects.';
 export const DIRECTORIES_FAILED = 'The directories could not be loaded.';
 export const RUNNING_IN_FOLDER = 'A task in this folder is running. Move it when the task ends.';
 
@@ -104,7 +106,9 @@ export function MachineDirectoriesSection(props: {
       {directories?.length === 0 ? (
         <div className="rumo-settings-empty">
           <p>{NO_DIRECTORIES}</p>
-          <p className="rumo-settings-note">{NO_DIRECTORIES_WHY}</p>
+          <p className="rumo-settings-note">
+            {NO_DIRECTORIES_WHY} <Link to={PROJECTS_BASE}>{NO_DIRECTORIES_ADD}</Link>
+          </p>
         </div>
       ) : null}
       {directories === undefined || directories.length === 0 ? null : (

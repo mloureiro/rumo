@@ -6,6 +6,7 @@ import {
 } from '@rumo/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { INLINE_ERROR } from '../../app/query-client.js';
 import { usePage } from '../../pages/index.js';
 import {
   decryptSchedule,
@@ -62,6 +63,7 @@ export function useSchedules(project: string | null): SchedulesData | null {
       );
     },
     onSettled: settled,
+    meta: INLINE_ERROR,
   });
 
   if (page === null) return null;

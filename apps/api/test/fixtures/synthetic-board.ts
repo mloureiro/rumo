@@ -209,6 +209,7 @@ export const syntheticRecords = (options: SyntheticOptions): BoardExportRecord[]
       projectId: PROJECT_SIDE,
       path: envelope('dir-native'),
       repo: null,
+      lastUsedAt: LATER,
       createdAt: AT,
     }),
     ...machines.map((name) =>

@@ -98,7 +98,7 @@ export async function place(
     return { directoryId: base.id, projectId: project };
   }
   const inProject = rows.filter((row) => row.projectId === project);
-  const pick = inProject.find((row) => row.isDefault) ?? inProject[0];
+  const pick = inProject[0];
   return { directoryId: pick?.id ?? null, projectId: project };
 }
 

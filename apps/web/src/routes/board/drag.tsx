@@ -20,7 +20,7 @@ export const TOUCH_HOLD_MS = 250;
 export const TOUCH_TOLERANCE_PX = 8;
 export const MOUSE_DISTANCE_PX = 6;
 
-const CLICK_AFTER_DROP_MS = 100;
+const CLICK_AFTER_DROP_CAP_MS = 1000;
 let releaseSwallow: (() => void) | null = null;
 
 function swallowNextClick(): void {
@@ -29,12 +29,16 @@ function swallowNextClick(): void {
     if (!(event.target instanceof Element) || event.target.closest('article') === null) return;
     event.preventDefault();
     event.stopPropagation();
+    releaseSwallow?.();
   };
+  const release = (): void => releaseSwallow?.();
   window.addEventListener('click', swallow, true);
-  const timer = setTimeout(() => releaseSwallow?.(), CLICK_AFTER_DROP_MS);
+  window.addEventListener('pointerdown', release, true);
+  const timer = setTimeout(release, CLICK_AFTER_DROP_CAP_MS);
   releaseSwallow = () => {
     clearTimeout(timer);
     window.removeEventListener('click', swallow, true);
+    window.removeEventListener('pointerdown', release, true);
     releaseSwallow = null;
   };
 }

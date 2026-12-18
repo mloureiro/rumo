@@ -719,10 +719,6 @@
   color: var(--rumo-warning);
 }
 
-.rumo-token-footer {
-  margin-top: var(--rumo-space-4);
-}
-
 .rumo-token-title {
   display: inline-flex;
   align-items: center;
@@ -811,6 +807,7 @@
   justify-content: space-between;
 }
 
+.rumo-token-footer,
 .rumo-form-footer {
   margin-top: var(--rumo-space-4);
 }
@@ -1140,13 +1137,25 @@
   padding-top: var(--rumo-space-3);
 }
 
-.rumo-settings[data-compact] .rumo-project-actions {
-  flex-basis: 100%;
+.rumo-settings[data-compact] .rumo-project-row:not([data-renaming]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.rumo-settings[data-compact] .rumo-project-row:not([data-renaming]) > .rumo-project-actions {
+  grid-column: 1 / -1;
+  grid-row: 2;
   justify-content: flex-end;
   gap: var(--rumo-space-1);
 }
 
 .rumo-settings[data-compact] .rumo-project-actions .mantine-Button-root {
+  height: var(--rumo-touch-target);
+}
+
+.rumo-settings[data-compact] .rumo-project-row .mantine-ActionIcon-root {
+  width: var(--rumo-touch-target);
   height: var(--rumo-touch-target);
 }
 
@@ -1172,4 +1181,154 @@
 
 .rumo-settings[data-compact] .rumo-project-input {
   height: var(--rumo-touch-target);
+}
+
+a.rumo-settings-row-title {
+  text-decoration: none;
+}
+
+a.rumo-settings-row-title:hover {
+  text-decoration: underline;
+}
+
+.rumo-dir-machine,
+.rumo-dir-status-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rumo-space-2);
+}
+
+.rumo-dir-machine > svg,
+.rumo-dir-status-text > svg {
+  flex: none;
+  color: var(--rumo-text-muted);
+}
+
+.rumo-dir-status-text[data-refused] {
+  color: var(--rumo-danger);
+  font-weight: 600;
+}
+
+.rumo-dir-status-text[data-refused] > svg {
+  color: var(--rumo-danger);
+}
+
+.rumo-dir-status-text:not([data-refused]) {
+  color: var(--rumo-text-muted);
+}
+
+.rumo-dir-pending-path {
+  color: var(--rumo-text-muted);
+}
+
+.rumo-dir-used {
+  color: var(--rumo-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rumo-dir-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rumo-space-2);
+}
+
+.rumo-project-dir-table th:nth-child(1) {
+  width: 22%;
+}
+
+.rumo-project-dir-table th:nth-child(2) {
+  width: 36%;
+}
+
+.rumo-project-dir-table th:nth-child(3) {
+  width: 24%;
+}
+
+.rumo-settings[data-compact] .rumo-project-dir-table {
+  table-layout: auto;
+}
+
+.rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-repo,
+.rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-used {
+  display: inline-block;
+  padding-block: 0;
+  font-size: var(--rumo-text-caption);
+}
+
+.rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-repo {
+  padding-inline-end: 0;
+}
+
+.rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-repo[data-empty] {
+  display: none;
+}
+
+.rumo-settings[data-compact]
+  .rumo-project-dir-table
+  td.rumo-dir-repo:not([data-empty])
+  + td.rumo-dir-used {
+  padding-inline-start: 0;
+}
+
+.rumo-settings[data-compact]
+  .rumo-project-dir-table
+  td.rumo-dir-repo:not([data-empty])
+  + td.rumo-dir-used::before {
+  content: ' · ';
+  white-space: pre;
+}
+
+.rumo-dir-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rumo-space-3);
+  max-width: 56rem;
+}
+
+.rumo-dir-form-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--rumo-space-3);
+}
+
+.rumo-dir-form-problem {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.rumo-dir-status > .mantine-Button-root {
+  margin-inline-start: auto;
+}
+
+.rumo-dir-status-text code {
+  font-family: var(--rumo-font-mono);
+  font-size: var(--rumo-text-caption);
+}
+
+.rumo-dir-form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rumo-dir-form .rumo-dir-form-path {
+  font-family: var(--rumo-font-mono);
+}
+
+.rumo-settings[data-compact] .rumo-dir-form-fields {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.rumo-settings[data-compact] .rumo-dir-form-problem {
+  grid-column: auto;
+  grid-row: auto;
+}
+
+@media (max-width: 47.99em) {
+  .rumo-dir-form-actions .mantine-Button-root {
+    width: 100%;
+  }
 }

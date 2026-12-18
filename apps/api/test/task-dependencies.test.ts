@@ -10,6 +10,7 @@ import {
   call,
   envelope,
   errorCode,
+  giveDirectory,
   issue,
   seedTask,
   startBoard,
@@ -50,7 +51,9 @@ const waitsOf = async (id: string): Promise<string[]> =>
 
 const worker = async () => {
   const name = uniqueName('worker');
-  return { name, token: await issue(board, name) };
+  const token = await issue(board, name);
+  await giveDirectory(board, name);
+  return { name, token };
 };
 
 const draft = (id: string, extra: Record<string, unknown> = {}) => ({

@@ -11,7 +11,6 @@ export const TOP_KEYS = [
   'credentials',
   'project',
   'lanes',
-  'defaultCwd',
   'pauseAfterMinutes',
   'inactivityMinutes',
   'maxRunHours',
@@ -24,9 +23,9 @@ export const TOP_KEYS = [
 ] as const;
 
 export const AUTO_UPDATES = ['incompatible', 'always', 'never'] as const;
-export const LANE_KEYS = ['slots', 'cwd', 'default', 'skills'] as const;
+export const LANE_KEYS = ['slots', 'default', 'skills'] as const;
 export const USAGE_LIMIT_KEYS = ['fiveHour', 'sevenDay', 'priority'] as const;
-export const DIR_KEYS = ['id', 'path', 'repo', 'default', 'label', 'lane', 'ciIgnore'] as const;
+export const DIR_KEYS = ['id', 'path', 'repo', 'label', 'lane', 'ciIgnore'] as const;
 export const MAX_DIRS = 200;
 
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -60,12 +59,9 @@ function lanesProblem(value: unknown): string | null {
     for (const key of Object.keys(lane)) {
       if (!(LANE_KEYS as readonly string[]).includes(key)) return unknownKey(where, key, LANE_KEYS);
     }
-    const { slots, cwd, default: isDefault, skills } = lane;
+    const { slots, default: isDefault, skills } = lane;
     if (slots !== undefined && !(Number.isInteger(slots) && (slots as number) >= 1)) {
       return `${where}.slots must be a whole number of at least 1`;
-    }
-    if (cwd !== undefined && !(typeof cwd === 'string' && path.isAbsolute(cwd))) {
-      return `${where}.cwd must be an absolute path`;
     }
     if (isDefault !== undefined && typeof isDefault !== 'boolean') {
       return `${where}.default must be true or false`;
@@ -102,7 +98,7 @@ function dirProblem(entry: unknown, index: number): string | null {
   for (const key of Object.keys(entry)) {
     if (!(DIR_KEYS as readonly string[]).includes(key)) return unknownKey(where, key, DIR_KEYS);
   }
-  const { id, path: directory, repo, default: isDefault, label, ciIgnore } = entry;
+  const { id, path: directory, repo, label, ciIgnore } = entry;
   if (typeof id !== 'string' || !directoryId.safeParse(id).success)
     return `${where}.id must be a directory id`;
   if (typeof directory !== 'string' || !path.isAbsolute(directory)) {
@@ -111,7 +107,6 @@ function dirProblem(entry: unknown, index: number): string | null {
   if (repo !== undefined && !(typeof repo === 'string' && REPO.test(repo))) {
     return `${where}.repo must be owner/name`;
   }
-  if (isDefault !== undefined && isDefault !== true) return `${where}.default must be true`;
   if (label !== undefined && !(typeof label === 'string' && LABEL.test(label))) {
     return `${where}.label must be 1 to 64 letters, digits, spaces and . _ -`;
   }
@@ -139,18 +134,16 @@ function dirsProblem(value: unknown): string | null {
   if (value.length > MAX_DIRS) return `dirs lists more than ${MAX_DIRS} directories`;
   const seenPaths = new Set<string>();
   const seenIds = new Set<string>();
-  let defaults = 0;
   for (const [index, entry] of value.entries()) {
     const problem = dirProblem(entry, index);
     if (problem !== null) return problem;
-    const { id, path: directory, default: isDefault } = entry as Record<string, unknown>;
+    const { id, path: directory } = entry as Record<string, unknown>;
     if (seenIds.has(id as string)) return `dirs lists the id ${String(id)} twice`;
     if (seenPaths.has(directory as string)) return `dirs lists ${String(directory)} twice`;
     seenIds.add(id as string);
     seenPaths.add(directory as string);
-    if (isDefault === true) defaults += 1;
   }
-  return defaults > 1 ? 'more than one directory is the default; one has it' : null;
+  return null;
 }
 
 function reposProblem(value: unknown): string | null {
@@ -175,10 +168,6 @@ const CHECKS: Record<(typeof TOP_KEYS)[number], Check> = {
       ? null
       : 'project must be a project id',
   lanes: lanesProblem,
-  defaultCwd: (value) =>
-    typeof value === 'string' && path.isAbsolute(value)
-      ? null
-      : 'defaultCwd must be an absolute path',
   pauseAfterMinutes: (value) =>
     positive(value) ? null : 'pauseAfterMinutes must be a positive number',
   inactivityMinutes: (value) =>

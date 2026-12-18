@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { statSync } from 'node:fs';
 import path from 'node:path';
 
 import { listSchedulesRoute, listTasksRoute } from '@rumo/contract';
@@ -10,9 +9,11 @@ import { readConfigObject } from '../../config/file.js';
 import { CI_PATTERN, LABEL, MAX_CI_IGNORE, MAX_DIRS, isRepoName } from '../../config/schema.js';
 import {
   convertLegacyDirectories,
+  isDirectory,
   machineDirectories,
   normalizePath,
   readLocalDirectories,
+  repoOf,
   reportLegacy,
   writeDirectories,
   type LocalDirectory,
@@ -29,41 +30,15 @@ export interface DirsOptions {
   readonly force?: boolean;
 }
 
-export const DIR_SETTING_KEYS = ['label', 'repo', 'default', 'lane', 'ciIgnore'] as const;
+export const DIR_SETTING_KEYS = ['label', 'repo', 'lane', 'ciIgnore'] as const;
 type DirSettingKey = (typeof DIR_SETTING_KEYS)[number];
-
-const GITHUB_REMOTE = /github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;
 
 function resolveTarget(ctx: Context, given: string | undefined): string {
   return normalizePath(path.resolve(ctx.rt.cwd(), given ?? '.'));
 }
 
-function isDirectory(target: string): boolean {
-  try {
-    return statSync(target).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
-async function repoOf(ctx: Context, directory: string): Promise<string | null> {
-  try {
-    const result = await ctx.rt.exec('git', ['remote', 'get-url', 'origin'], {
-      cwd: directory,
-      timeoutMs: 5000,
-      maxBytes: 4096,
-    });
-    if (result.code !== 0) return null;
-    const match = GITHUB_REMOTE.exec(result.stdout.trim());
-    return match === null ? null : `${match[1]}/${match[2]}`;
-  } catch {
-    return null;
-  }
-}
-
 function describe(entry: LocalDirectory): string {
   const parts = [
-    entry.isDefault ? 'default' : undefined,
     entry.repo === null ? undefined : `repo ${entry.repo}`,
     entry.label === null ? undefined : `label ${plain(entry.label)}`,
     entry.lane === null ? undefined : `lane ${entry.lane}`,
@@ -118,13 +93,8 @@ async function apply(
 
 function configPaths(ctx: Context): string[] {
   const config = readConfigObject(ctx.dirs.config);
-  const lanes = isRecord(config.lanes) ? Object.values(config.lanes) : [];
   const repos = isRecord(config.repos) ? Object.values(config.repos) : [];
-  return [
-    config.defaultCwd,
-    ...lanes.map((lane) => (isRecord(lane) ? lane.cwd : undefined)),
-    ...repos,
-  ]
+  return [...repos]
     .filter((value): value is string => typeof value === 'string' && path.isAbsolute(value))
     .map(normalizePath)
     .filter((candidate, index, all) => all.indexOf(candidate) === index && isDirectory(candidate));
@@ -160,7 +130,6 @@ async function runAdd(
       id: randomUUID(),
       path: target,
       repo: options.repo === false ? null : await repoOf(ctx, target),
-      isDefault: false,
       label: null,
       lane: null,
       ciIgnore: [] as string[],
@@ -251,10 +220,6 @@ function checkedSetting(ctx: Context, key: DirSettingKey, value: string): Partia
     case 'repo':
       if (!isRepoName(value)) throw new UsageError('repo is owner/name');
       return { repo: value };
-    case 'default':
-      if (value !== 'true')
-        throw new UsageError('default can only be set to true; use unset to clear it');
-      return { isDefault: true };
     case 'lane': {
       const lanes = readConfigObject(ctx.dirs.config).lanes;
       if (!isRecord(lanes) || !(value in lanes)) {
@@ -284,7 +249,6 @@ function checkedSetting(ctx: Context, key: DirSettingKey, value: string): Partia
 const CLEARED: Record<DirSettingKey, Partial<LocalDirectory>> = {
   label: { label: null },
   repo: { repo: null },
-  default: { isDefault: false },
   lane: { lane: null },
   ciIgnore: { ciIgnore: [] },
 };
@@ -306,12 +270,9 @@ async function runSetting(
   await apply(ctx, s, {
     push: key === 'repo',
     change: (current) =>
-      current.map((candidate) => {
-        if (candidate.id === entry.id) return { ...candidate, ...change };
-        return key === 'default' && value !== undefined
-          ? { ...candidate, isDefault: false }
-          : candidate;
-      }),
+      current.map((candidate) =>
+        candidate.id === entry.id ? { ...candidate, ...change } : candidate,
+      ),
   });
   ctx.out(
     value === undefined

@@ -165,10 +165,25 @@ describe.each(TARGETS)('board import on $name', (target) => {
         });
         const [dependency] = await tx.select().from(schema.taskDependency);
         expect(dependency).toMatchObject({ taskId: 't-child', blockerId: 't-parent' });
+        const [used] = await tx.select().from(schema.directory);
+        expect(used?.lastUsedAt).toEqual(new Date('2026-03-02T11:30:00.000Z'));
         const schedules = await tx.select().from(schema.schedule);
         expect(schedules.find((row) => row.id === 's-after')?.afterScheduleId).toBe('s-base');
         const dirs = await tx.select().from(schema.legacyDirs);
         expect(dirs.map((row) => row.machineId).sort()).toEqual(['alpha', 'beta']);
+      });
+    });
+
+    it('[api-123] a file written before directories remembered their last use imports them with none', async () => {
+      const owner = 'hana-import';
+      const older = syntheticRecords({ owner }).map((entry) => {
+        if (entry.table !== 'directory') return entry;
+        return { ...entry, row: { ...entry.row, lastUsedAt: undefined } };
+      });
+      await importFrom(database, older);
+      await database.withOwner(owner, async (tx) => {
+        const [stored] = await tx.select().from(schema.directory);
+        expect(stored?.lastUsedAt).toBeNull();
       });
     });
 
@@ -413,6 +428,10 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
           ).toBe(true);
         }
       }
+      const [exportedDirectory] = (await exportAll(sourceApp, 'directory')) as {
+        lastUsedAt: string;
+      }[];
+      expect(exportedDirectory?.lastUsedAt).toBe('2026-03-02T11:30:00.000Z');
       const tasks = (await exportAll(sourceApp, 'task')) as { id: string; title: string }[];
       expect(tasks.find((row) => row.id === 't-parent')?.title).toBe(envelope('title-t-parent'));
     });

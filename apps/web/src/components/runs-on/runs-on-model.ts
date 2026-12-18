@@ -11,6 +11,7 @@ export interface RunsOnMachine {
 export interface RunsOnDirectory {
   readonly id: string;
   readonly path: string;
+  readonly lastUsedAt?: string | null;
 }
 
 export type MachineDirectories =
@@ -98,7 +99,36 @@ export type Consequence =
       readonly lastSeenAt: number | null;
     }
   | { readonly kind: 'no-machine' }
-  | { readonly kind: 'machines-failed' };
+  | { readonly kind: 'machines-failed' }
+  | { readonly kind: 'no-directory' }
+  | { readonly kind: 'any-untakeable' };
+
+export type PlaceBlock = 'no-directory' | 'any-untakeable';
+
+export const hasDirectory = (groups: readonly RunsOnGroup[]): boolean => groups.length > 0;
+
+export const anyMachineCanTake = (groups: readonly RunsOnGroup[]): boolean =>
+  groups.some(
+    (group) =>
+      group.listing.status !== 'ready' ||
+      group.listing.directories.length === 1 ||
+      group.listing.directories.some((directory) => directory.lastUsedAt != null),
+  );
+
+export function placeBlock(
+  facts: {
+    readonly state: RunsOnState;
+    readonly loaded: boolean;
+    readonly hasDirectory: boolean;
+    readonly anyMachineCanTake: boolean;
+  },
+  value: RunsOnValue,
+): PlaceBlock | null {
+  if (facts.state !== 'ready' || !facts.loaded) return null;
+  if (!facts.hasDirectory) return 'no-directory';
+  if (value === null && !facts.anyMachineCanTake) return 'any-untakeable';
+  return null;
+}
 
 export type RunsOnState = 'unsupported' | 'loading' | 'no-machine' | 'ready' | 'machines-failed';
 
@@ -107,9 +137,11 @@ export function consequenceOf(
   value: RunsOnValue,
   groups: readonly RunsOnGroup[],
   unlistedPath?: string,
+  block: PlaceBlock | null = null,
 ): Consequence {
   if (state === 'no-machine') return { kind: 'no-machine' };
   if (state === 'machines-failed') return { kind: 'machines-failed' };
+  if (block !== null) return { kind: block };
   const found = directoryOf(groups, value);
   if (found === null && value !== null && unlistedPath !== undefined) {
     const group = groups.find((candidate) => candidate.machine === value.machine);

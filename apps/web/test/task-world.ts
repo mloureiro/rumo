@@ -112,7 +112,9 @@ export class TaskWorld extends BoardWorld {
     projectId?: string;
     machine?: string;
     repo?: string;
+    lastUsedAt?: string | null;
   }[] = [];
+  readonly directoryQueries: URLSearchParams[] = [];
   readonly requests: string[] = [];
   readonly priorities: Record<string, unknown>[] = [];
   readonly projectChanges: Record<string, unknown>[] = [];
@@ -307,6 +309,8 @@ export class TaskWorld extends BoardWorld {
     if (method === 'GET' && path === listClientDirectoriesRoute.path) {
       const keys = await OWNER_KEYS;
       const project = query.get('project');
+      const withLastUsed = query.get('withLastUsed') === 'true';
+      this.directoryQueries.push(query);
       return json(200, {
         directories: await Promise.all(
           this.directories
@@ -325,6 +329,7 @@ export class TaskWorld extends BoardWorld {
                   ? null
                   : await seal(keys, bindings.directoryRepo(directory.id), directory.repo),
               projectId: directory.projectId ?? PROJECT_HOME,
+              ...(withLastUsed ? { lastUsedAt: directory.lastUsedAt ?? null } : {}),
             })),
         ),
       });

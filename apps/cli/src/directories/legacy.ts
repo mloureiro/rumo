@@ -89,7 +89,6 @@ export async function convertLegacyDirectories(
       id,
       path: documented,
       repo: null,
-      isDefault: false,
       label: null,
       lane: null,
       ciIgnore: [],

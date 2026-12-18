@@ -303,6 +303,40 @@ describe('schedule form, Runs on', () => {
     ).toBeInTheDocument();
   });
 
+  it('disables Save schedule while the project has no directory and links to its page', async () => {
+    world.directories = [];
+    const { user } = render('/automation');
+    const form = await openForm(user);
+
+    await form.findByText(/has no directory yet\./);
+
+    expect(form.getByRole('button', { name: 'Save schedule' })).toBeDisabled();
+    expect(form.getByRole('link', { name: 'Add a directory' })).toHaveAttribute(
+      'href',
+      '/settings/projects/11111111-1111-4111-8111-111111111111',
+    );
+  });
+
+  it('disables Save schedule for Any machine nobody can pick a folder for, until one is picked', async () => {
+    world.features = ['schedules', 'projects', 'directories', 'project-directories'];
+    world.directories = [
+      { id: DIRECTORY_REPO, path: '~/workspace/rumo', machine: 'mac-mini' },
+      { id: LAPTOP_CODE, path: '~/workspace/docs', machine: 'mac-mini' },
+    ];
+    world.schedules[0]!.machine = null;
+    world.schedules[0]!.directoryId = null;
+    const { user } = render('/automation');
+    const form = await openForm(user);
+
+    await form.findByText(/No machine can pick a folder for Any machine yet\./);
+    expect(form.getByRole('button', { name: 'Save schedule' })).toBeDisabled();
+
+    await user.click(form.getByRole('combobox', { name: /^Runs on/ }));
+    await user.click(await screen.findByRole('option', { name: '~/workspace/docs' }));
+
+    await waitFor(() => expect(form.getByRole('button', { name: 'Save schedule' })).toBeEnabled());
+  });
+
   it('[web-067] saving leaves a place the lists no longer show exactly as it was', async () => {
     world.schedules[0]!.machine = 'retired';
     world.schedules[0]!.directoryId = '88888888-8888-4888-8888-888888888888';

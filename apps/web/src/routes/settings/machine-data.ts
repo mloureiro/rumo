@@ -28,6 +28,7 @@ export function useMachineActions(): MachineActions | null {
       (await (page as NonNullable<typeof page>).call(issueClientMachineRoute, { name })).token,
     onSettled: settled,
     gcTime: 0,
+    meta: INLINE_ERROR,
   });
   const revoke = useMutation({
     mutationFn: (name: string) =>

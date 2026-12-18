@@ -114,7 +114,10 @@ export const TABLE_SPECS: readonly TableSpec[] = [
     'directory',
     schema.directory,
     ['id'],
-    [['machineName', 'machineId'], ...same('id', 'projectId', 'path', 'repo', 'createdAt')],
+    [
+      ['machineName', 'machineId'],
+      ...same('id', 'projectId', 'path', 'repo', 'lastUsedAt', 'createdAt'),
+    ],
   ),
   spec(
     'legacy_dirs',

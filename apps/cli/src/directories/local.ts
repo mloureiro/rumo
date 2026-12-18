@@ -10,7 +10,6 @@ export interface LocalDirectory {
   readonly id: string;
   readonly path: string;
   readonly repo: string | null;
-  readonly isDefault: boolean;
   readonly label: string | null;
   readonly lane: string | null;
   readonly ciIgnore: readonly string[];
@@ -29,22 +28,13 @@ export function normalizePath(target: string): string {
 
 function entryOf(value: unknown): LocalDirectory | null {
   if (value === null || typeof value !== 'object') return null;
-  const {
-    id,
-    path: directory,
-    repo,
-    default: isDefault,
-    label,
-    lane,
-    ciIgnore,
-  } = value as Record<string, unknown>;
+  const { id, path: directory, repo, label, lane, ciIgnore } = value as Record<string, unknown>;
   if (typeof directory !== 'string' || !path.isAbsolute(directory)) return null;
   if (typeof id !== 'string' || !directoryId.safeParse(id).success) return null;
   return {
     id,
     path: directory,
     repo: typeof repo === 'string' ? repo : null,
-    isDefault: isDefault === true,
     label: typeof label === 'string' ? label : null,
     lane: typeof lane === 'string' ? lane : null,
     ciIgnore: Array.isArray(ciIgnore)

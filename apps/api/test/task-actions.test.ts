@@ -11,7 +11,6 @@ import {
   addTaskPr,
   answerQuestion,
   askTask,
-  claimTask,
   configureTask,
   createTask,
   dismissQuestion,
@@ -40,6 +39,7 @@ import {
   wakeTask,
   type NewTask,
 } from '../src/modules/tasks/index.js';
+import { claimTask } from './fixtures/runnable.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 import { envelope, seedUser } from './integration/support.js';
 

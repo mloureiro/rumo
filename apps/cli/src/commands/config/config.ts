@@ -28,7 +28,6 @@ const REDIRECTED: Record<string, string> = {
 
 const SETTABLE_TOP = [
   'machine',
-  'defaultCwd',
   'pauseAfterMinutes',
   'inactivityMinutes',
   'maxRunHours',

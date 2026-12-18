@@ -19,6 +19,7 @@ import { tmpDir } from './support/files.js';
 const rig = useRig();
 const PROCESS = { RUMO_WORKER_SPAWN: 'process' } as const;
 const TASK = 'taskAAAA';
+const DIR = '11111111-1111-4111-8111-111111111111';
 const SESSION = '33333333-3333-4333-8333-333333333333';
 
 const FAKE_CLAUDE = `
@@ -96,7 +97,7 @@ async function setup(
   writeFileSync(script, FAKE_CLAUDE);
   const rigged = await rig({
     env: { ...PROCESS, FAKE_LOG: log, ...options.env },
-    config: `machine: test-machine\ndefaultCwd: ${home}\n${options.config ?? ''}`,
+    config: `machine: test-machine\ndirs:\n  - id: ${DIR}\n    path: ${home}\n${options.config ?? ''}`,
   });
   const base = buildContext(rigged.cli.test.rt, {});
   const context = { ...base, rt: { ...base.rt, env: { ...base.rt.env, FAKE_RUN: base.dirs.run } } };
@@ -104,6 +105,7 @@ async function setup(
     id: TASK,
     status: 'running',
     machine: 'test-machine',
+    directoryId: DIR,
     input: prompt,
     ...(options.agent === undefined ? {} : { agent: options.agent }),
     ...(options.forkOf === undefined ? {} : { forkOf: options.forkOf }),
@@ -347,7 +349,7 @@ describe('the transcript of a run', () => {
     const rigged = await rig({
       env: { ...PROCESS },
       board: { features: ['run-inbox'] },
-      config: `machine: test-machine\ndefaultCwd: ${home}\n`,
+      config: `machine: test-machine\ndirs:\n  - id: ${DIR}\n    path: ${home}\n`,
     });
     const script = path.join(home, 'claude.cjs');
     writeFileSync(script, FAKE_CLAUDE);
@@ -357,6 +359,7 @@ describe('the transcript of a run', () => {
       id: TASK,
       status: 'running',
       machine: 'test-machine',
+      directoryId: DIR,
       input: '#usage',
     });
     rigged.stub.patch(TASK, { run: 'runAAAAAAAAAAAAAA' });
@@ -394,7 +397,9 @@ describe('what the worker passes to the agent', () => {
       path.join(restricted.context.dirs.config, 'config.yaml'),
       [
         'machine: test-machine',
-        `defaultCwd: ${restricted.home}`,
+        'dirs:',
+        `  - id: ${DIR}`,
+        `    path: ${restricted.home}`,
         'agents:',
         '  careful:',
         '    description: careful agent',

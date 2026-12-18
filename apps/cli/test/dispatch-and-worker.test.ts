@@ -40,6 +40,8 @@ import type { ApiStub } from './support/api-stub.js';
 import { useRig, type Rig } from './support/harness.js';
 import { tmpDir } from './support/files.js';
 
+const DIR = '11111111-1111-4111-8111-111111111111';
+
 const rig = useRig();
 const PROCESS = { RUMO_WORKER_SPAWN: 'process' } as const;
 
@@ -967,7 +969,7 @@ rl.on('close', () => process.exit(0));
     writeFileSync(script, FAKE_CLAUDE);
     const rigged = await rig({
       env: { ...PROCESS, FAKE_LOG: log },
-      config: `machine: test-machine\ndefaultCwd: ${home}\n${config}`,
+      config: `machine: test-machine\ndirs:\n  - id: ${DIR}\n    path: ${home}\n${config}`,
     });
     const ctx = contextOf(rigged);
     const rt = {
@@ -979,6 +981,7 @@ rl.on('close', () => process.exit(0));
       id: 'taskAAAA',
       status: 'running',
       machine: 'test-machine',
+      directoryId: DIR,
       input: prompt,
     });
     rigged.stub.patch('taskAAAA', { autoDone: true });

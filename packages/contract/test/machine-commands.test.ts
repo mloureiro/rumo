@@ -172,6 +172,16 @@ const cases: Case[] = [
     },
     response: { inserted: 1, assigned: 1 },
   },
+  {
+    command: 'directory-requests',
+    request: {},
+    response: { requests: [{ id: uuid, projectId: uuid, path: sealed }] },
+  },
+  {
+    command: 'answer-directory-request',
+    request: { id: uuid, outcome: 'refused', reason: 'not-found' },
+    response: {},
+  },
   { command: 'list-projects', request: {}, response: { projects: [] } },
   {
     command: 'add-schedule',
@@ -301,17 +311,19 @@ const KEPT_AND_NEW = [
   'wake',
   'add-schedule',
   'apply-title-rule',
+  'directory-requests',
+  'answer-directory-request',
 ];
 
 describe('machine commands: handshake, documents, directories, schedules, user-authored, transcript, events', () => {
   it('[contract-003] the machine command list is exactly:', () => {
     const names = machineRoutes.map((entry) => entry.name.slice('machine.'.length));
     const rest = names.filter((name) => name !== 'transcript' && name !== 'events');
-    expect(rest).toHaveLength(57);
+    expect(rest).toHaveLength(59);
     expect([...rest].sort()).toEqual([...KEPT_AND_NEW].sort());
     expect(names).toContain('transcript');
     expect(names).toContain('events');
-    expect(machineRoutes).toHaveLength(59);
+    expect(machineRoutes).toHaveLength(61);
   });
 
   it('[contract-003] every machine command has request, response and errors', () => {
@@ -448,6 +460,19 @@ describe('machine commands: handshake, documents, directories, schedules, user-a
     expect(parse(response, { inserted: 0, assigned: 0 }).success).toBe(true);
     expect(route('get-legacy-dirs').feature).toBe('legacy-dirs');
     expect(route('convert-legacy-dirs').feature).toBe('legacy-dirs');
+  });
+
+  it('[contract-003] directory requests are answered added, or refused with a fixed reason', () => {
+    const { request } = route('answer-directory-request');
+    expect(parse(request, { id: uuid, outcome: 'added' }).success).toBe(true);
+    expect(parse(request, { id: uuid, outcome: 'refused', reason: 'too-many' }).success).toBe(true);
+    expect(parse(request, { id: uuid, outcome: 'refused', reason: 'No such folder' }).success).toBe(
+      false,
+    );
+    expect(parse(request, { id: uuid, outcome: 'refused' }).success).toBe(false);
+    expect(parse(request, { id: uuid, outcome: 'added', reason: 'not-found' }).success).toBe(false);
+    expect(route('directory-requests').feature).toBe('project-directories');
+    expect(route('answer-directory-request').feature).toBe('project-directories');
   });
 
   it('[contract-003] the project list is a feature-marked machine route returning wire projects', () => {

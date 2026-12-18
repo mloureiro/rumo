@@ -1,8 +1,16 @@
 import { Tooltip, VisuallyHidden } from '@mantine/core';
 import type { PrState } from '@rumo/contract';
 import { useMediaQuery } from '@mantine/hooks';
-import { useId, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
-import { Link } from 'react-router';
+import {
+  useId,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { Link, useNavigate } from 'react-router';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import { Desktop, GitMerge, GitPullRequest, Prohibit, WifiSlash } from '../../components/icons.js';
@@ -17,6 +25,8 @@ import { COARSE_QUERY } from './slice-open.js';
 import { ContextLine } from './ContextLine.js';
 import { agoText } from '../../time/format.js';
 import { useSyncedPulse } from './live-pulse.js';
+
+const INTERACTIVE = 'a, button, input, select, textarea, [tabindex]';
 
 const PR_ICONS = { open: GitPullRequest, merged: GitMerge, closed: Prohibit } as const;
 const PR_NAMES = { open: 'PR open', merged: 'PR merged', closed: 'PR closed' } as const;
@@ -129,6 +139,19 @@ export function CardFace(props: CardFaceProps): ReactNode {
   const pulsing = pulses(card, now);
   const whenRef = useRef<HTMLSpanElement>(null);
   useSyncedPulse(whenRef, pulsing);
+  const navigate = useNavigate();
+  const { onOpen } = props;
+  const open = (event: MouseEvent<HTMLElement>): void => {
+    if (onOpen === undefined || event.defaultPrevented) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    const inner = event.target instanceof Element ? event.target.closest(INTERACTIVE) : null;
+    if (inner !== null && inner !== event.currentTarget && event.currentTarget.contains(inner)) {
+      return;
+    }
+    onOpen();
+    void navigate(`/tasks/${task.id}`);
+  };
 
   return (
     <article
@@ -138,6 +161,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
       data-open-question={task.openQuestion ? 'true' : undefined}
       data-dragging={props.dragging === true ? 'true' : undefined}
       data-lifted={props.lifted === true ? 'true' : undefined}
+      onClick={open}
       {...props.articleProps}
     >
       {priority === null ? null : (

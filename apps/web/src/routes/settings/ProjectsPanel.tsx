@@ -16,6 +16,7 @@ import {
 import { countByProject } from '../../projects/project-counts.js';
 import { notOffered, ServerScope, useServers, type ServerEntry } from '../../servers/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
+import { useProjectDirectoryCounts } from './project-detail-data.js';
 import { ProjectDeleteDialog, type DeleteRequest } from './ProjectDeleteDialog.js';
 import { ArchivedProjectRow, ProjectRenameForm, ProjectRow } from './ProjectRows.js';
 import { LoadFailed, Unavailable } from './settings-parts.js';
@@ -57,6 +58,9 @@ function ProjectsBody(props: {
   const inFlight = useRef(new Set<string>());
   const removed = useRef(false);
   const counts = useMemo(() => countByProject(tasks.data), [tasks.data]);
+  const directoryCounts = useProjectDirectoryCounts();
+  const directoriesOf = (id: string): number | undefined =>
+    directoryCounts === undefined ? undefined : (directoryCounts.get(id) ?? 0);
 
   useEffect(() => {
     if (focus === null) return;
@@ -158,6 +162,7 @@ function ProjectsBody(props: {
                 key={project.id}
                 project={project}
                 count={counts.get(project.id)}
+                directories={directoriesOf(project.id)}
                 marks={marks}
                 checking={checking === project.id}
                 archiving={marks.saving === `archive:${project.id}`}
@@ -202,6 +207,7 @@ function ProjectsBody(props: {
                 marks={marks}
                 checking={checking === project.id}
                 unarchiving={marks.saving === `archive:${project.id}`}
+                directories={directoriesOf(project.id)}
                 onUnarchive={() =>
                   apply(
                     `archive:${project.id}`,

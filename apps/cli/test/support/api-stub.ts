@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type http from 'node:http';
 
 import {
+  NO_DIRECTORY_IN_PROJECT,
   machineRoutes,
   type AnyRoute,
   type WireDirectory,
@@ -101,7 +102,16 @@ export interface ApiStub {
   setGrant(granted: boolean): void;
   setMachines(machines: readonly { name: string; lastSeenAt: string | null }[]): void;
   forbid(command: string): void;
+  failOnce(command: string): void;
   holdTask(id: string): void;
+  refuseClaimsWithoutDirectory(): void;
+  addDirectoryRequest(request: {
+    id: string;
+    projectId: string;
+    path: string;
+    sealedAs?: string;
+  }): Promise<void>;
+  readonly directoryAnswers: Record<string, unknown>[];
   addRun(taskId: string, run: StubRun): void;
   sendToRun(taskId: string, text: string): Promise<void>;
   requestStop(taskId: string): void;
@@ -153,6 +163,9 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
   let granted = true;
   let peers: readonly { name: string; lastSeenAt: string | null }[] = [];
   const held = new Set<string>();
+  let claimsNeedDirectory = false;
+  const directoryRequests = new Map<string, { id: string; projectId: string; path: string }>();
+  const directoryAnswers: Record<string, unknown>[] = [];
   const bodiesOf = new Map<string, Record<string, unknown>[]>();
   let feedRequests: readonly string[] = [];
   let advertisedCli: string | null = null;
@@ -160,6 +173,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
   let catalogIndex: string | null = null;
   let runCounter = 0;
   const forbidden = new Set<string>();
+  const failingOnce = new Set<string>();
   const runs = new Map<string, StubRun[]>();
   const stopRequests = new Set<string>();
   const transcriptUploads = new Map<string, TranscriptUpload[]>();
@@ -621,8 +635,19 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
       schedules.delete(body.id as string);
       return {};
     },
+    'directory-requests': () => ({ requests: [...directoryRequests.values()] }),
+    'answer-directory-request': (body) => {
+      const id = body.id as string;
+      if (!directoryRequests.has(id)) throw new Refusal(404, 'not-found', `no request ${id}`);
+      directoryRequests.delete(id);
+      directoryAnswers.push(body);
+      return {};
+    },
     'claim-task': (body) => {
       const task = taskOf(body.id as string);
+      if (claimsNeedDirectory && task.directoryId === null) {
+        throw new Refusal(409, 'conflict', NO_DIRECTORY_IN_PROJECT);
+      }
       if (task.status !== 'todo') throw new Refusal(409, 'conflict', `the task is ${task.status}`);
       if (task.createdBy === 'agent') throw new Refusal(409, 'conflict', 'an agent proposed this');
       if (task.notBefore !== null && Date.parse(task.notBefore) > Date.now()) {
@@ -1053,6 +1078,9 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
         ...(bodiesOf.get(commandOf(route)) ?? []),
         parsed.data as Record<string, unknown>,
       ]);
+      if (failingOnce.delete(commandOf(route))) {
+        return { status: 500, body: { error: { code: 'internal', message: 'try again' } } };
+      }
       if (forbidden.has(commandOf(route))) {
         return { status: 403, body: { error: { code: 'forbidden', message: 'not for you' } } };
       }
@@ -1108,9 +1136,23 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     setMachines: (machines) => {
       peers = machines;
     },
+    failOnce: (command) => {
+      failingOnce.add(command);
+    },
     forbid: (command) => {
       forbidden.add(command);
     },
+    refuseClaimsWithoutDirectory: () => {
+      claimsNeedDirectory = true;
+    },
+    addDirectoryRequest: async (request) => {
+      directoryRequests.set(request.id, {
+        id: request.id,
+        projectId: request.projectId,
+        path: await sealed(bindings.directoryPath(request.sealedAs ?? request.id), request.path),
+      });
+    },
+    directoryAnswers,
     holdTask: (id) => {
       held.add(id);
     },

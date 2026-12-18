@@ -15,6 +15,7 @@ import { dialogPortal } from '../components/PageStart.js';
 import { isSubmitKey, submitKeys } from '../components/platform.js';
 import {
   directoryOf,
+  placeBlock,
   RunsOn,
   useRunsOnData,
   type RunsOnValue,
@@ -152,7 +153,11 @@ function Fields(props: {
         : null;
   const place = directoryOf(runsOn.groups, candidate) === null ? null : candidate;
   const problems = formProblems(form);
-  const canCreate = form.prompt.trim() !== '' && Object.keys(problems).length === 0 && !submitting;
+  const canCreate =
+    form.prompt.trim() !== '' &&
+    Object.keys(problems).length === 0 &&
+    !submitting &&
+    placeBlock(runsOn, place) === null;
 
   useEffect(() => {
     setPending(preset);
@@ -299,6 +304,7 @@ function Fields(props: {
                 projectId={projectId}
                 projectLabel={projectLabel}
                 onChange={choosePlace}
+                onLeave={onCreated}
               />
             </>
           ) : null}

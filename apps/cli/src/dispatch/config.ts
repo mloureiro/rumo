@@ -8,7 +8,6 @@ export interface Lane {
   readonly name: string;
   readonly slots: number;
   readonly default: boolean;
-  readonly cwd?: string;
 }
 
 export interface UsageLimits {
@@ -20,7 +19,6 @@ export interface UsageLimits {
 export interface DispatchConfig {
   readonly machine: string | null;
   readonly lanes: readonly Lane[];
-  readonly defaultCwd: string | null;
   readonly pauseAfterMinutes: number;
   readonly inactivityMinutes: number;
   readonly maxRunHours: number;
@@ -48,7 +46,6 @@ function lanesOf(raw: unknown): readonly Lane[] {
     name,
     slots: Math.max(1, Math.floor(positive(entry.slots, 1))),
     default: name === marked,
-    ...(typeof entry.cwd === 'string' ? { cwd: entry.cwd } : {}),
   }));
 }
 
@@ -69,7 +66,6 @@ export function loadDispatchConfig(configDir: string): DispatchConfig {
   return {
     machine: typeof raw.machine === 'string' ? raw.machine : null,
     lanes: lanesOf(raw.lanes),
-    defaultCwd: typeof raw.defaultCwd === 'string' ? raw.defaultCwd : null,
     pauseAfterMinutes: positive(raw.pauseAfterMinutes, DEFAULT_PAUSE_AFTER_MINUTES),
     inactivityMinutes: positive(raw.inactivityMinutes, DEFAULT_INACTIVITY_MINUTES),
     maxRunHours: positive(raw.maxRunHours, DEFAULT_MAX_RUN_HOURS),

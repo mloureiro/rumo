@@ -13,7 +13,12 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { Check } from '../../components/icons.js';
 import { usePhone } from '../../components/index.js';
-import { RunsOn, type RunsOnValue } from '../../components/runs-on/index.js';
+import {
+  placeBlock,
+  RunsOn,
+  useRunsOnData,
+  type RunsOnValue,
+} from '../../components/runs-on/index.js';
 import { useDraft } from '../../drafts/index.js';
 import { usePage } from '../../pages/index.js';
 import {
@@ -56,6 +61,8 @@ function EditForm(props: {
   const [titleError, setTitleError] = useState<string | null>(null);
   const [promptError, setPromptError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const runsOn = useRunsOnData(wire.projectId);
+  const blocked = placeBlock(runsOn, place) !== null;
 
   const changeTitle = (next: string): void => {
     setTitle(next);
@@ -132,6 +139,7 @@ function EditForm(props: {
               projectId={wire.projectId}
               projectLabel={projectLabel}
               onChange={setPlace}
+              onLeave={onClose}
               keepUnlisted={{ path: null }}
             />
           </Input.Wrapper>
@@ -145,6 +153,7 @@ function EditForm(props: {
           <Button
             type="submit"
             loading={busy}
+            disabled={blocked}
             leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
           >
             Save schedule

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -177,6 +178,14 @@ describe.skipIf(!hasBun)('[api-019] the single executable', () => {
     expect(await added.json()).toMatchObject({ created: true, task: { id: 'machine-task' } });
     await clientStream.until((text) => text.includes('event: changed'));
 
+    const listedDirectory = await fetch(`${live.url}/api/machine/set-dirs`, {
+      method: 'POST',
+      headers: machine,
+      body: JSON.stringify({
+        directories: [{ id: randomUUID(), path: envelope(), repo: null }],
+      }),
+    });
+    expect(listedDirectory.status).toBe(200);
     const claimed = await fetch(`${live.url}/api/machine/claim-task`, {
       method: 'POST',
       headers: machine,

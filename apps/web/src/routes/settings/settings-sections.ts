@@ -14,6 +14,7 @@ import {
   User,
   UserCircle,
 } from '../../components/icons.js';
+import { PROJECTS_BASE } from '../../projects/index.js';
 
 export const SETTINGS_BASE = '/settings';
 
@@ -168,6 +169,7 @@ const nameOf = (segment: string): string => {
 export const drilledAt = (
   pathname: string,
   machines?: readonly string[],
+  projects?: readonly { readonly id: string; readonly label: string }[],
 ): {
   readonly back: { readonly to: string; readonly label: string };
   readonly title: string;
@@ -177,6 +179,13 @@ export const drilledAt = (
     const shown = nameOf(name);
     if (machines === undefined || machines.includes(shown)) {
       return { back: { to: MACHINES_BASE, label: 'Machines' }, title: shown };
+    }
+  }
+  if (segment === 'projects' && name !== undefined) {
+    const shown = nameOf(name);
+    const project = projects?.find((entry) => entry.id === shown);
+    if (project !== undefined) {
+      return { back: { to: PROJECTS_BASE, label: 'Projects' }, title: project.label };
     }
   }
   const section = sectionAt(pathname);

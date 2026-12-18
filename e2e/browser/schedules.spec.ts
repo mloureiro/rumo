@@ -13,6 +13,7 @@ import { useBoard } from '../src/harness/playwright.js';
 import { createTask } from '../src/fixtures/tasks.js';
 import { startWorker, unlockIfAsked } from '../src/steps/board.js';
 import { chooseProject } from '../src/steps/project-menu.js';
+import { registerDirectory } from '../src/steps/directories.js';
 import { NAMES } from '../src/steps/scenario.js';
 
 type UiSchedule = RouteOutput<'client.schedules.list'>['schedules'][number];
@@ -46,6 +47,7 @@ test.describe('Automation page, schedules', () => {
     const user = await noLoginUser(board);
     const key = await unlockedKey(board, user);
     const machine = await enrolledMachine(board, user, { key, name: 'schedules', init: false });
+    await registerDirectory(machine, key);
     const secondProject = randomUUID();
     await user.ok('client.projects.create', {
       id: secondProject,

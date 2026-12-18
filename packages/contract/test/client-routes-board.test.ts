@@ -343,6 +343,31 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(move.errors).toContain('conflict');
   });
 
+  it('[contract-003] project directories sit behind their feature and the list adds lastUsedAt only as an optional key', () => {
+    const list = route('client.directories.list');
+    const entry = { id: uuid, path: sealed, repo: null, projectId: other };
+    expect(parse(list.request, { withLastUsed: 'true' }).success).toBe(true);
+    expect(parse(list.response, { directories: [entry] }).success).toBe(true);
+    expect(parse(list.response, { directories: [{ ...entry, lastUsedAt: null }] }).success).toBe(
+      true,
+    );
+    expect(
+      parse(list.response, { directories: [{ ...entry, lastUsedAt: 'yesterday' }] }).success,
+    ).toBe(false);
+    expect(list.feature).toBe('directories');
+    for (const name of [
+      'client.directories.request-add',
+      'client.directories.requests',
+      'client.directories.dismiss-request',
+    ]) {
+      expect(route(name).feature, name).toBe('project-directories');
+    }
+    const add = route('client.directories.request-add');
+    const body = { id: uuid, machine: 'laptop', projectId: other, path: sealed };
+    expect(parse(add.request, body).success).toBe(true);
+    expect(parse(add.request, { ...body, path: '/plain/folder' }).success).toBe(false);
+  });
+
   it('[contract-003] attention answers ids, project and time only', () => {
     const { response } = route('client.attention');
     const shape = (response as z.ZodObject).shape.tasks as z.ZodArray<z.ZodObject>;

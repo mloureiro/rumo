@@ -12,7 +12,7 @@ import {
   unofferedFeatures,
   withoutUnknownNullKeys,
 } from '../src/keys/account-tables.js';
-import { EPIC_ID, taskRecord } from './account-rows.js';
+import { DIRECTORY_ID, EPIC_ID, accountRecord, taskRecord } from './account-rows.js';
 
 const SEEN = '2026-11-25T11:00:00.000Z';
 
@@ -74,6 +74,30 @@ describe('account tables', () => {
       'epicId',
       EPIC_ID,
     );
+  });
+
+  const directoryRow = (overrides: Record<string, unknown>) => {
+    const record = accountRecord('directory');
+    return parseBoardExportLine(
+      JSON.stringify({ ...record, row: { ...record.row, id: DIRECTORY_ID, ...overrides } }),
+      1,
+    ) as BoardExportRecord;
+  };
+
+  it('requires project directories for a directory row that carries a last use', () => {
+    const rows = [directoryRow({ lastUsedAt: SEEN })];
+    const directories = new Set<AccountTable>(['directory']);
+
+    expect(unofferedFeatures(directories, rows, [])).toEqual(['project-directories']);
+    expect(unofferedFeatures(directories, rows, ['project-directories'])).toEqual([]);
+  });
+
+  it('drops a null last use for a server without project directories and keeps a set one', () => {
+    const [fitted] = withoutUnknownNullKeys([directoryRow({ lastUsedAt: null })], []);
+    const [kept] = withoutUnknownNullKeys([directoryRow({ lastUsedAt: SEEN })], []);
+
+    expect(fitted?.row).not.toHaveProperty('lastUsedAt');
+    expect(kept?.row).toHaveProperty('lastUsedAt', SEEN);
   });
 
   it('[web-075] imports every account table but device, each once', () => {

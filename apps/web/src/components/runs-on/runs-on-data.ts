@@ -12,8 +12,11 @@ import { featuresOf, useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
 import { useMachinePresence } from '../machines/index.js';
 import {
+  anyMachineCanTake,
   groupsOf,
+  hasDirectory,
   type MachineDirectories,
+  type RunsOnDirectory,
   type RunsOnGroup,
   type RunsOnState,
 } from './runs-on-model.js';
@@ -23,6 +26,8 @@ export interface RunsOnData {
   readonly groups: readonly RunsOnGroup[];
   readonly loaded: boolean;
   readonly now: number;
+  readonly hasDirectory: boolean;
+  readonly anyMachineCanTake: boolean;
 }
 
 const UNREADABLE_DIRECTORY = 'Unreadable directory';
@@ -41,6 +46,7 @@ export function useRunsOnData(projectId: string): RunsOnData {
   const known = connection !== null && 'server' in connection;
   const features = connection === null ? [] : featuresOf(connection);
   const supported = features.includes('directories');
+  const withLastUsed = features.includes('project-directories');
   const enabled = keys !== null && clientRef.current !== null && supported;
   const base = [...boardKey(scope, keyId), 'runs-on'] as const;
 
@@ -53,14 +59,15 @@ export function useRunsOnData(projectId: string): RunsOnData {
   const names = machines?.map((machine) => machine.name) ?? [];
   const listings = useQueries({
     queries: names.map((machine) => ({
-      queryKey: [...base, 'directories', machine, projectId],
+      queryKey: [...base, 'directories', machine, projectId, withLastUsed],
       enabled,
-      queryFn: async (): Promise<readonly { id: string; path: string }[]> => {
+      queryFn: async (): Promise<readonly RunsOnDirectory[]> => {
         const client = clientRef.current;
         if (client === null || keys === null) return [];
         const answer = await callRoute(client, listClientDirectoriesRoute, {
           machine,
           ...(projectId === '' ? {} : { project: projectId }),
+          ...(withLastUsed ? { withLastUsed: 'true' as const } : {}),
         });
         return Promise.all(
           answer.directories.map(async (directory) => ({
@@ -68,6 +75,7 @@ export function useRunsOnData(projectId: string): RunsOnData {
             path:
               (await attempt(keys, bindings.directoryPath(directory.id), directory.path)) ??
               UNREADABLE_DIRECTORY,
+            ...(directory.lastUsedAt === undefined ? {} : { lastUsedAt: directory.lastUsedAt }),
           })),
         );
       },
@@ -88,15 +96,20 @@ export function useRunsOnData(projectId: string): RunsOnData {
   });
   const groups = groupsOf(machines ?? [], byMachine, presence.onlineWithinSeconds, now);
 
-  if (!known || keys === null) return { state: 'loading', groups: [], loaded: false, now };
-  if (!supported) return { state: 'unsupported', groups: [], loaded: true, now };
-  if (presence.failed) return { state: 'machines-failed', groups: [], loaded: false, now };
-  if (machines === undefined) return { state: 'loading', groups: [], loaded: false, now };
-  if (machines.length === 0) return { state: 'no-machine', groups: [], loaded: true, now };
+  const open = { hasDirectory: true, anyMachineCanTake: true };
+  if (!known || keys === null) return { state: 'loading', groups: [], loaded: false, now, ...open };
+  if (!supported) return { state: 'unsupported', groups: [], loaded: true, now, ...open };
+  if (presence.failed) {
+    return { state: 'machines-failed', groups: [], loaded: false, now, ...open };
+  }
+  if (machines === undefined) return { state: 'loading', groups: [], loaded: false, now, ...open };
+  if (machines.length === 0) return { state: 'no-machine', groups: [], loaded: true, now, ...open };
   return {
     state: 'ready',
     groups,
     loaded: listings.every((listing) => !listing.isPending),
     now,
+    hasDirectory: hasDirectory(groups),
+    anyMachineCanTake: withLastUsed ? anyMachineCanTake(groups) : true,
   };
 }

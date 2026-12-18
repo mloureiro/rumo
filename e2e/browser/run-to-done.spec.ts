@@ -76,7 +76,6 @@ test.describe('server-app layout run to Done', () => {
     const directory = worker.tmp.path('work');
     mkdirSync(directory, { recursive: true });
     expect((await worker.cli(['dirs', 'add', directory])).code).toBe(0);
-    expect((await worker.cli(['dirs', 'set', 'default', 'true', directory])).code).toBe(0);
     const listener = worker.start(['internal', 'listen']);
     try {
       await openBoard(page, account);

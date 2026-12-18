@@ -194,6 +194,7 @@ const CASES: Record<Command, CommandCase> = {
     subject: finishedSubject,
     invoke: async (machine, fixture, subject) => {
       const id = newTaskId();
+      const parent = await fixture.user.ok('client.tasks.get', { id: subject.taskId });
       return machine.call('machine.fork', {
         id,
         parentId: subject.taskId,
@@ -202,7 +203,7 @@ const CASES: Record<Command, CommandCase> = {
           bindings.input({ origin: { task: id }, creator: 'user', forkOf: subject.taskId }),
           'continue from here',
         ),
-        directoryId: null,
+        directoryId: parent.task.directoryId,
       });
     },
     verify: async (_fixture, subject, result) => {

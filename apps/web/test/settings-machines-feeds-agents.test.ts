@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frozenClock } from './board-world.js';
 import { PASSPHRASE, PagesWorld, REISSUED_TOKEN, TOKEN } from './pages-world.js';
 import { openMachine, openSettings, rowOf } from './page-helpers.js';
+import { NAME_INVALID } from '../src/routes/settings/IssueMachineDialog.js';
 import { renderApp } from './render.js';
 
 let world: PagesWorld;
@@ -77,6 +78,46 @@ describe('Settings › Machines', () => {
     await user.click(screen.getByRole('button', { name: 'Add machine' }));
     expect(screen.getByRole('dialog')).not.toHaveTextContent(TOKEN);
     expect(screen.getByRole('dialog')).not.toHaveTextContent(dataKey);
+  });
+
+  it('[web-069] a name with spaces shows the field error and keeps Add machine disabled until it is fixed', async () => {
+    await world.seedKeySetup();
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    await user.click(await screen.findByRole('button', { name: 'Add machine' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const submit = dialog.getByRole('button', { name: 'Add machine' });
+    await user.type(dialog.getByLabelText('Passphrase'), PASSPHRASE);
+    expect(dialog.queryByText(NAME_INVALID)).not.toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    await user.type(dialog.getByLabelText('Name'), 'Nex MBP M5');
+    expect(dialog.getByText(NAME_INVALID)).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+
+    await user.clear(dialog.getByLabelText('Name'));
+    expect(dialog.queryByText(NAME_INVALID)).not.toBeInTheDocument();
+    await user.type(dialog.getByLabelText('Name'), 'nex');
+    expect(dialog.queryByText(NAME_INVALID)).not.toBeInTheDocument();
+    expect(submit).toBeEnabled();
+  });
+
+  it('[web-069] a refused issue shows the alert in the dialog with no toast and clears it on edit', async () => {
+    await world.seedKeySetup();
+    world.failing.add('issue');
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    await user.click(await screen.findByRole('button', { name: 'Add machine' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Name'), 'nex');
+    await user.type(dialog.getByLabelText('Passphrase'), PASSPHRASE);
+    await user.click(dialog.getByRole('button', { name: 'Add machine' }));
+
+    await dialog.findByRole('alert');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+    await user.type(dialog.getByLabelText('Name'), '2');
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('[web-069] a wrong passphrase issues nothing', async () => {

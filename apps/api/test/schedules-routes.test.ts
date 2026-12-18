@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { machine, task } from '../src/db/schema/index.js';
+import { machine, project, task } from '../src/db/schema/index.js';
 import { HANDLER_SETS } from '../src/handlers/index.js';
 import { loadConfig, type Env } from '../src/modules/index.js';
 import { createServer } from '../src/server.js';
@@ -14,6 +14,7 @@ import {
   MACHINE_TOKEN,
   noLoginEnv,
 } from './helpers.js';
+import { seedDirectoryFor } from './fixtures/runnable.js';
 import { envelope, seedUser } from './integration/support.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 
@@ -161,6 +162,10 @@ describe('schedule and feed routes on pglite', () => {
       startAt: new Date(Date.now() - 30 * MINUTE).toISOString(),
     });
     const occurrenceId = added.json().task.id as string;
+    await opened.database.withOwner(on.owner, async (tx) => {
+      const [home] = await tx.select({ id: project.id }).from(project);
+      await seedDirectoryFor(tx, 'machine-1', home!.id);
+    });
 
     const off = await board({ SCHEDULING: 'off' }, on.owner);
     for (const [side, command] of [

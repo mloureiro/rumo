@@ -26,6 +26,7 @@ export const FEATURE_LABELS = {
   'proposal-seen': 'proposal seen state',
   epics: 'epics',
   dependencies: 'task dependencies',
+  'project-directories': 'project directories',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

@@ -3,6 +3,7 @@ import { Command, CommanderError } from 'commander';
 import { CliError, EXIT } from '../errors.js';
 import type { Runtime } from '../runtime.js';
 import { buildContext, type Context, type GlobalOptions } from './context.js';
+import { dropDefaultDirectory } from '../update/drop-default-directory.js';
 import { showUpdateHint } from '../update/hint.js';
 import { registerAgents } from './agents/index.js';
 import { registerConfig } from './config/index.js';
@@ -70,6 +71,16 @@ export function buildProgram(rt: Runtime): Command {
   registerPlugins(program, withContext);
   registerSelfUpdate(program, withContext);
   registerCompletion(program, withContext);
+
+  program.hook('preAction', (_root, action) => {
+    const ctx = withContext(action);
+    if (ctx.dryRun || ctx.inRun) return;
+    try {
+      dropDefaultDirectory(ctx.dirs);
+    } catch (error) {
+      if (!(error instanceof CliError)) throw error;
+    }
+  });
 
   program.hook('postAction', (_root, action) => {
     let top = action;

@@ -8,6 +8,7 @@ export {
   SettingsIndex,
   SettingsLayout,
   MachineDetailPage,
+  ProjectDetailPage,
   SettingsPanelRoute,
 } from './settings/index.js';
 export { TaskLink, TaskPage } from './task/index.js';

@@ -14,6 +14,7 @@ import {
   knownMachine,
   noLoginEnv,
 } from './helpers.js';
+import { seedDirectoryFor } from './fixtures/runnable.js';
 import { envelope, seedUser } from './integration/support.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 
@@ -39,7 +40,10 @@ describe('task routes read the server clock', () => {
 
   beforeAll(async () => {
     opened = await pglite.open();
-    await seedUser(opened.database, 'owner');
+    const { projectId: homeProject } = await seedUser(opened.database, 'owner');
+    await opened.database.withOwner('owner', (tx) =>
+      seedDirectoryFor(tx, 'machine-1', homeProject),
+    );
     app = await createServer(
       loadConfig(noLoginEnv()),
       {
