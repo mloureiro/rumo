@@ -5,7 +5,6 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
   type ReactNode,
 } from 'react';
 
@@ -93,15 +92,11 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
   );
 }
 
-export function Toasts(props: { readonly bottom?: string }): ReactNode {
+export function Toasts(): ReactNode {
   const hub = useToasts();
   const toasts = useSyncExternalStore(hub.subscribe, hub.snapshot);
-  const style =
-    props.bottom === undefined
-      ? undefined
-      : ({ '--rumo-toasts-bottom': props.bottom } as CSSProperties);
   return (
-    <div className="rumo-toasts" style={style}>
+    <div className="rumo-toasts">
       {toasts.map((toast) => (
         <ToastNotice key={toast.id} toast={toast} hub={hub} />
       ))}
