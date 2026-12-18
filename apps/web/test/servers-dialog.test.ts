@@ -466,10 +466,48 @@ describe('the server list', () => {
     await user.click(await within(row).findByRole('button', { name: /confirm/i }));
 
     const text = await screen.findByText("Couldn't delete the stored data of Second.");
-    const message = text.closest('[role="status"]') as HTMLElement;
+    const message = text.closest('[role="alert"]') as HTMLElement;
     const buttons = within(message).getAllByRole('button');
     expect(buttons.map((button) => button.textContent)).toEqual(['Dismiss', 'Retry']);
     for (const button of buttons) expect(button.querySelector('svg')).not.toBeNull();
+  });
+
+  it('[web-170] a removal shows as an ok status notice with Dismiss', async () => {
+    const { registry } = await withSecond();
+    const { user } = renderApp({ registry });
+    await openServers(user);
+    const row = rowOf('Second');
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
+    await user.click(await within(row).findByRole('button', { name: /confirm/i }));
+
+    const text = await screen.findByText('Removed Second.');
+    const message = text.closest('[role="status"]') as HTMLElement;
+    expect(message).toHaveAttribute('data-tone', 'ok');
+    expect(
+      within(message)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Dismiss']);
+  });
+
+  it('[web-170] a failed deletion shows as a danger alert notice', async () => {
+    const inner = (await withSecond()).registry;
+    const registry: ServerRegistry = {
+      ...inner,
+      remove: async () => {
+        throw new Error('storage is locked');
+      },
+    };
+    const { user } = renderApp({ registry });
+    await openServers(user);
+    const row = rowOf('Second');
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
+    await user.click(await within(row).findByRole('button', { name: /confirm/i }));
+
+    const text = await screen.findByText("Couldn't delete the stored data of Second.");
+    const message = text.closest('[data-tone]') as HTMLElement;
+    expect(message).toHaveAttribute('data-tone', 'danger');
+    expect(message).toHaveAttribute('role', 'alert');
   });
 
   it('[web-097] messages sit in one sticky panel at the top and every Dismiss has its own name', async () => {

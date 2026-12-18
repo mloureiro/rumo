@@ -1,7 +1,8 @@
-import { Alert, Text } from '@mantine/core';
+import { Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 
 import { useServers } from '../servers/index.js';
+import { Notice } from './Notice.js';
 
 const DOWN_STATES = new Set(['unreachable', 'timeout', 'server-error']);
 
@@ -9,18 +10,13 @@ export function ConnectionBanners(): ReactNode {
   const { servers, connectionOf } = useServers();
   const down = servers.filter((server) => DOWN_STATES.has(connectionOf(server.id).state));
   return down.map((server) => (
-    <Alert
-      key={server.id}
-      role="status"
-      variant="default"
-      style={{ '--alert-bg': 'var(--rumo-warning-subtle)', '--alert-bd': '1px solid transparent' }}
-    >
+    <Notice key={server.id} tone="warn">
       {servers.length > 1 ? (
-        <Text span fw={600}>
+        <Text span inherit fw={600}>
           {server.name}{' '}
         </Text>
       ) : null}
       Not answering, retrying
-    </Alert>
+    </Notice>
   ));
 }

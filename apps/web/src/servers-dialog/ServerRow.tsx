@@ -18,6 +18,7 @@ const ICON = 'var(--rumo-icon-md)';
 const STOP_ESCAPE = { 'data-mantine-stop-propagation': 'true' } as const;
 
 export interface RowNotice {
+  readonly tone: 'ok' | 'danger';
   readonly text: string;
   readonly retry?: () => void;
 }
@@ -117,10 +118,11 @@ export function ServerRow(props: {
     setRemoving(true);
     try {
       const removed = await removeServer(server.id);
-      if (removed) onNotice({ text: `Removed ${server.name}.` });
+      if (removed) onNotice({ tone: 'ok', text: `Removed ${server.name}.` });
     } catch {
       setArmed(false);
       onNotice({
+        tone: 'danger',
         text: `Couldn't delete the stored data of ${server.name}.`,
         retry: () => void remove(),
       });

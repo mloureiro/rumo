@@ -1,4 +1,4 @@
-import { Alert, Button } from '@mantine/core';
+import { Button } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import {
@@ -14,7 +14,7 @@ import {
   Trash,
   WifiSlash,
 } from '../../components/icons.js';
-import { PriorityBadge, StatusBadge, useNewTask } from '../../components/index.js';
+import { Notice, PriorityBadge, StatusBadge, useNewTask } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import { directoryOf, useRunsOnData } from '../../components/runs-on/index.js';
 import { notOffered } from '../../servers/index.js';
@@ -205,9 +205,7 @@ export function SchedulesSection(props: {
         <p className="rumo-auto-note">{SCHEDULES_UNAVAILABLE}</p>
       ) : null}
       {data?.failed === true ? (
-        <Alert color="var(--rumo-danger)" role="alert">
-          The schedules could not be loaded.
-        </Alert>
+        <Notice tone="danger">The schedules could not be loaded.</Notice>
       ) : null}
       {data?.schedules !== undefined && shown === 0 ? (
         <p className="rumo-auto-note">{NO_SCHEDULES}</p>

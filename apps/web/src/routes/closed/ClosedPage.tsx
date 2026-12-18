@@ -1,10 +1,10 @@
 import { listClientTasksRoute } from '@rumo/contract';
-import { Alert, Title } from '@mantine/core';
+import { Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { StatusBadge, usePageTitle } from '../../components/index.js';
+import { Notice, StatusBadge, usePageTitle } from '../../components/index.js';
 import { iconLabel } from '../../components/icon-label.js';
 import { usePhone } from '../../components/layout-tier.js';
 import { useEpicFilter } from '../../epics/epic-filter.js';
@@ -66,11 +66,7 @@ export function ClosedPage(): ReactNode {
       <Title order={1} className="rumo-closed-heading">
         Closed
       </Title>
-      {closed.isError ? (
-        <Alert color="var(--rumo-danger)" role="alert">
-          The closed tasks could not be loaded.
-        </Alert>
-      ) : null}
+      {closed.isError ? <Notice tone="danger">The closed tasks could not be loaded.</Notice> : null}
       {closed.data !== undefined && cards.length === 0 ? (
         <p className="rumo-closed-note">{NO_CLOSED}</p>
       ) : null}

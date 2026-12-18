@@ -1,6 +1,7 @@
 import { Button, Loader, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { ArrowsClockwise } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { useServers } from '../servers/index.js';
 import { ForgetScreen } from './ForgetScreen.js';
@@ -31,7 +32,14 @@ export function KeyGate({ children }: { readonly children: ReactNode }): ReactNo
       return (
         <Stack maw={480} mx="auto" p="md">
           <Notice tone="danger">{state.message}</Notice>
-          <Button onClick={reinspect}>Try again</Button>
+          <Button
+            leftSection={
+              <ArrowsClockwise size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            }
+            onClick={reinspect}
+          >
+            Try again
+          </Button>
         </Stack>
       );
     case 'idle':

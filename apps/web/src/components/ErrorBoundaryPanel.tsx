@@ -1,5 +1,7 @@
-import { Alert, Button, Stack } from '@mantine/core';
+import { Button, Stack } from '@mantine/core';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+
+import { Notice } from './Notice.js';
 
 interface Props {
   readonly onReload: () => void;
@@ -31,9 +33,10 @@ export class ErrorBoundaryPanel extends Component<Props, State> {
     if (!this.state.failed) return this.props.children;
     return (
       <Stack p="md" maw={520}>
-        <Alert color="red" title="Something went wrong">
+        <Notice tone="danger">
+          <div className="rumo-notice-title">Something went wrong</div>
           This page stopped working. Reloading usually fixes it.
-        </Alert>
+        </Notice>
         <Button onClick={this.props.onReload}>Reload</Button>
       </Stack>
     );

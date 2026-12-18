@@ -1,8 +1,8 @@
-import { Alert } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { CaretRight } from '../../components/icons.js';
+import { Notice } from '../../components/index.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { PROJECTS_BASE, useProjects } from '../../projects/index.js';
 import { useServers } from '../../servers/index.js';
@@ -33,9 +33,7 @@ export function ProjectDetailPage(): ReactNode {
     return (
       <SettingsPageFrame section={PROJECTS} title="Projects" scope={null}>
         {projects?.failed === true ? (
-          <Alert color="var(--rumo-danger)" role="alert">
-            The projects could not be loaded.
-          </Alert>
+          <Notice tone="danger">The projects could not be loaded.</Notice>
         ) : null}
         {projects !== null && projects.projects === undefined && !projects.failed ? (
           <div className="rumo-settings-skeleton" aria-hidden="true" />

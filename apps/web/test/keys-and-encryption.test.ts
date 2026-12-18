@@ -7,7 +7,7 @@ import {
   unwrapSlot,
   wrapSlot,
 } from '@rumo/sealing';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DATA_KEYS_NAME, writeStoredKeys } from '../src/keys/stored-keys.js';
@@ -275,6 +275,18 @@ describe('stored key does not match the server', () => {
 
     expect(await screen.findByLabelText('Passphrase')).toBeInTheDocument();
     expect(await storedKeys()).toBeUndefined();
+  });
+
+  it('[web-170] the warning is a status notice in the warning tone with its two sentences', async () => {
+    await storeKeyFor(GOLDEN.owner);
+    open(new KeyBoard());
+    const region = await screen.findByRole('region', { name: /stored key does not match/i });
+    const notice = within(region).getByRole('status');
+    expect(notice).toHaveAttribute('data-tone', 'warn');
+    expect(notice).toHaveTextContent(
+      'The key saved on this device does not belong to the account this server now answers with. Nothing can be read until the saved key is forgotten.',
+    );
+    expect(within(region).queryByRole('alert')).toBeNull();
   });
 
   it('[web-022] a key of another owner is blocked the same way', async () => {
@@ -741,5 +753,69 @@ describe('account export at setup', () => {
     await chooseExport(user, exportText(GOLDEN.owner, false));
     expect(await screen.findByRole('alert')).toHaveTextContent(/no encryption key/i);
     expect(board.setup).toBeNull();
+  });
+});
+
+describe('the gate buttons', () => {
+  const expectIcons = (names: readonly string[]) => {
+    for (const name of names) {
+      const icon = screen.getByRole('button', { name }).querySelector('svg');
+      expect(icon, name).not.toBeNull();
+      expect(icon, name).toHaveAttribute('aria-hidden', 'true');
+    }
+  };
+
+  it('[web-171] Enter your passphrase: Unlock and Use a recovery key instead hold an icon', async () => {
+    open(new KeyBoard());
+    await screen.findByLabelText('Passphrase');
+    expectIcons(['Unlock', 'Use a recovery key instead']);
+  });
+
+  it('[web-171] Use your recovery key: Set passphrase and open and Back hold an icon', async () => {
+    const { user } = open(new KeyBoard());
+    await user.click(await screen.findByRole('button', { name: /recovery key instead/i }));
+    expectIcons(['Set passphrase and open', 'Back']);
+  });
+
+  it('[web-171] Set up encryption: Continue and Import an account export instead hold an icon', async () => {
+    open(new KeyBoard({ setup: null }));
+    await screen.findByRole('heading', { name: 'Set up encryption' });
+    expectIcons(['Continue', 'Import an account export instead']);
+  });
+
+  it('[web-171] Your recovery key: Done holds an icon', async () => {
+    const { user } = open(new KeyBoard({ setup: null }));
+    await user.type(await screen.findByLabelText('Passphrase'), 'first passphrase here');
+    await user.type(screen.getByLabelText('Confirm passphrase'), 'first passphrase here');
+    await user.click(screen.getByRole('checkbox', { name: /first time/i }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { name: 'Your recovery key' });
+    expectIcons(['Done']);
+  });
+
+  it('[web-171] Import an account export: Import and Back hold an icon', async () => {
+    const { user } = open(new KeyBoard({ setup: null }));
+    await user.click(await screen.findByRole('button', { name: /import an account export/i }));
+    await screen.findByLabelText('Account export file');
+    expectIcons(['Import', 'Back']);
+  });
+
+  it('[web-171] the load error: Try again holds an icon', async () => {
+    open(new KeyBoard(), {
+      inspectKeys: async () => {
+        throw new Error('The key could not be checked.');
+      },
+    });
+    await screen.findByText('The key could not be checked.');
+    expectIcons(['Try again']);
+  });
+
+  it('[web-171] Forget key is a danger text button with its icon', async () => {
+    await writeStoredKeys(HOME.id, await deriveKeys(generateDataKey(), GOLDEN.owner));
+    open(new KeyBoard());
+    const forget = await screen.findByRole('button', { name: 'Forget key' });
+    expect(forget).toHaveAttribute('data-variant', 'subtle');
+    expect(forget.getAttribute('style')).toContain('--rumo-danger');
+    expectIcons(['Forget key']);
   });
 });
