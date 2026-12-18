@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
 import { ArrowsClockwise, CheckCircle, Plus } from '../../components/icons.js';
-import { Notice, usePhone } from '../../components/index.js';
+import { Notice, useFailure, usePhone } from '../../components/index.js';
 import { KeyProblem, unlockWithPassphrase } from '../../keys/actions.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { PassphraseField } from '../../keys/PassphraseField.js';
@@ -63,7 +63,8 @@ function Form(props: {
   const { state, dataKey } = useKeys();
   const [name, setName] = useState(request.kind === 'reissue' ? request.name : '');
   const [passphrase, setPassphrase] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
+  const error = failure?.sentence ?? null;
   const [busy, setBusy] = useState(false);
   const remembered = dataKey();
   const nameValid = request.kind === 'reissue' || machineName.safeParse(name.trim()).success;
@@ -74,7 +75,7 @@ function Form(props: {
     const client = active === null ? null : clientOf(active.id);
     if (client === null || state.status !== 'unlocked') return;
     setBusy(true);
-    setError(null);
+    clear();
     const work = async (): Promise<Shown> => {
       const text =
         remembered ?? (await unlockWithPassphrase(client, state.keys.owner, passphrase)).dataKey;
@@ -88,7 +89,7 @@ function Form(props: {
     };
     work()
       .then(onShown, (cause: unknown) =>
-        setError(cause instanceof KeyProblem ? cause.message : messageOf(cause)),
+        report(cause instanceof KeyProblem ? cause.message : messageOf(cause)),
       )
       .finally(() => setBusy(false));
   };
@@ -117,7 +118,7 @@ function Form(props: {
             error={nameError}
             onChange={(event) => {
               setName(event.currentTarget.value);
-              setError(null);
+              clear();
             }}
             data-autofocus
           />
@@ -129,7 +130,7 @@ function Form(props: {
             value={passphrase}
             onChange={(value) => {
               setPassphrase(value);
-              setError(null);
+              clear();
             }}
             autoComplete="current-password"
           />

@@ -4,29 +4,25 @@ import { useState, type ReactNode } from 'react';
 import { failureReason } from '../components/failure-reason.js';
 import { FormFailure } from '../components/FormFailure.js';
 import { LockSimple } from '../components/icons.js';
-import { useToasts } from '../components/toasts.js';
+import { useFailure } from '../components/use-failure.js';
 import { useKeys } from './KeysProvider.js';
 
 export function LockMenuItem(props: { readonly onDone: () => void }): ReactNode {
   const { lock } = useKeys();
-  const toasts = useToasts();
+  const { failure, report, clear } = useFailure();
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
   return (
     <>
       <Menu.Item
         closeMenuOnClick={false}
         leftSection={<LockSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-        disabled={busy}
+        {...(busy ? { 'aria-disabled': true, 'data-disabled': true } : {})}
         onClick={() => {
+          if (busy) return;
           setBusy(true);
-          setFailure(null);
+          clear();
           lock()
-            .then(props.onDone, (error: unknown) => {
-              const reason = failureReason(error, 'Locking failed.');
-              setFailure(reason);
-              toasts.push(reason, 'brief');
-            })
+            .then(props.onDone, (error: unknown) => report(failureReason(error, 'Locking failed.')))
             .finally(() => setBusy(false));
         }}
       >
@@ -34,7 +30,7 @@ export function LockMenuItem(props: { readonly onDone: () => void }): ReactNode 
       </Menu.Item>
       {failure === null ? null : (
         <div className="rumo-menu-failure rumo-failure-start">
-          <FormFailure reason={failure} />
+          <FormFailure reason={failure.sentence} />
         </div>
       )}
     </>

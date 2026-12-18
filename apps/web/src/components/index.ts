@@ -40,6 +40,8 @@ export {
   useToasts,
 } from './toasts.js';
 export type { Toast, ToastHub, ToastLife } from './toasts.js';
+export { useFailure } from './use-failure.js';
+export type { Failure, FailureState } from './use-failure.js';
 export { LinkRulesProvider, Markdown } from './Markdown.js';
 export { linkTargets, parseLinkRules } from './link-rules.js';
 export type { LinkRule, LinkTarget } from './link-rules.js';

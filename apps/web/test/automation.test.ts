@@ -379,7 +379,7 @@ describe('Automation feeds', () => {
       'Pause did not reach the server. Try again.',
     );
     expect(screen.getAllByRole('alert')).toHaveLength(2);
-    expect(toastOf()).toHaveTextContent('no answer');
+    expect(toastOf()).toHaveTextContent('Pause did not reach the server. Try again.');
   });
 
   it('[web-116] a failed run shows its error and the row says when it failed', async () => {

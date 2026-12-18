@@ -1,6 +1,6 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
-import { FormFailure } from '../../components/index.js';
+import { FormFailure, useFailure, type Failure } from '../../components/index.js';
 import { GitMerge, GitPullRequest, Prohibit, Stop, X } from '../../components/icons.js';
 import type { TaskActions } from './task-data.js';
 import type { TaskPr, TaskWatch } from './task-model.js';
@@ -55,15 +55,10 @@ function PullRequestRow(props: { readonly pr: TaskPr; readonly onRemove: () => v
   );
 }
 
-interface RowFailure {
-  readonly id: string;
-  readonly reason: string;
-}
-
-const failureAfter = (failure: RowFailure | null, id: string | null): ReactNode =>
-  failure !== null && failure.id === id ? (
+const failureAfter = (failure: Failure<string> | null, id: string | null): ReactNode =>
+  failure !== null && failure.key === id ? (
     <li className="rumo-failure-start">
-      <FormFailure reason={failure.reason} />
+      <FormFailure reason={failure.sentence} />
     </li>
   ) : null;
 
@@ -71,12 +66,12 @@ export function PullRequestList(props: {
   readonly prs: readonly TaskPr[];
   readonly actions: TaskActions;
 }): ReactNode {
-  const [failure, setFailure] = useState<RowFailure | null>(null);
+  const { failure, report, clear } = useFailure<string>();
   const remove = (id: string): void => {
-    setFailure(null);
-    void props.actions
-      .removePr(id)
-      .then((reason) => setFailure(reason === null ? null : { id, reason }));
+    clear();
+    void props.actions.removePr(id).then((reason) => {
+      if (reason !== null) report(reason, id);
+    });
   };
   return (
     <ul className="rumo-task-list">
@@ -94,12 +89,12 @@ export function WatchList(props: {
   readonly watches: readonly TaskWatch[];
   readonly actions: TaskActions;
 }): ReactNode {
-  const [failure, setFailure] = useState<RowFailure | null>(null);
+  const { failure, report, clear } = useFailure<string>();
   const stop = (id: string): void => {
-    setFailure(null);
-    void props.actions
-      .stopWatch(id)
-      .then((reason) => setFailure(reason === null ? null : { id, reason }));
+    clear();
+    void props.actions.stopWatch(id).then((reason) => {
+      if (reason !== null) report(reason, id);
+    });
   };
   return (
     <ul className="rumo-task-list">

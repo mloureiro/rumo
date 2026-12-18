@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
 import { ArrowsClockwise, Prohibit } from '../../components/icons.js';
-import { ConfirmDialog, Notice } from '../../components/index.js';
+import { ConfirmDialog, Notice, useFailure } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { useServers } from '../../servers/index.js';
 import { loadSigningKey, removeSigningKey } from '../../signing/index.js';
@@ -47,6 +47,7 @@ export function DevicesPanel(): ReactNode {
     enabled: serverId !== null && offered,
   });
 
+  const { failure, report, clear } = useFailure();
   const revoke = useMutation({
     mutationFn: async (device: UiDevice) => {
       const client = clientOf(serverId as string);
@@ -67,9 +68,10 @@ export function DevicesPanel(): ReactNode {
   const list = devices.data?.devices;
   const self = revoking !== null && revoking.keyId === own.data;
   const closeDialog = (): void => {
-    revoke.reset();
+    clear();
     setRevoking(null);
   };
+  const failed = failure !== null;
   return (
     <div className="rumo-settings-block">
       <p className="rumo-settings-note">{DEVICES_LEAD}</p>
@@ -113,9 +115,9 @@ export function DevicesPanel(): ReactNode {
         opened={revoking !== null}
         title={self ? 'Revoke this device?' : `Revoke ${revoking?.label ?? 'device'}?`}
         onClose={closeDialog}
-        confirmLabel={revoke.isError ? 'Try again' : 'Revoke device'}
+        confirmLabel={failed ? 'Try again' : 'Revoke device'}
         confirmIcon={
-          revoke.isError ? (
+          failed ? (
             <ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />
           ) : (
             <Prohibit size={ICON} weight="bold" aria-hidden="true" />
@@ -129,10 +131,14 @@ export function DevicesPanel(): ReactNode {
             </Notice>
           ) : undefined
         }
-        error={
-          revoke.isError ? 'The device could not be revoked. The server did not answer.' : undefined
-        }
-        onConfirm={() => revoking !== null && revoke.mutate(revoking)}
+        error={failure?.sentence}
+        onConfirm={() => {
+          if (revoking === null) return;
+          clear();
+          revoke
+            .mutateAsync(revoking)
+            .catch(() => report('The device could not be revoked. The server did not answer.'));
+        }}
       >
         {revoking?.label} will be refused until it is paired or signed in again.
       </ConfirmDialog>

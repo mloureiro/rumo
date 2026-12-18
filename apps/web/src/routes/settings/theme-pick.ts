@@ -13,6 +13,7 @@ import {
 
 export const THEME_MARK = 'theme';
 export const SLOW_SAVE_MS = 1_000;
+export const THEME_NOT_SAVED = 'Not saved. Your saved theme is back.';
 
 export interface ThemePick {
   readonly marks: SaveMarks;
@@ -23,7 +24,7 @@ export interface ThemePick {
 }
 
 export function useThemePick(data: SettingsData | null): ThemePick {
-  const marks = useSaveMarks();
+  const marks = useSaveMarks({ toast: true });
   const pending = usePendingTheme();
   const [slow, setSlow] = useState(false);
   const latest = useRef(data);
@@ -72,7 +73,7 @@ export function useThemePick(data: SettingsData | null): ThemePick {
     wanted.current = id;
     if (writing.current) return;
     writing.current = true;
-    void marks.apply(THEME_MARK, write);
+    void marks.apply(THEME_MARK, write, { failed: THEME_NOT_SAVED });
   };
 
   return {

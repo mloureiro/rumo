@@ -20,6 +20,7 @@ import {
   PriorityBadge,
   StatusBadge,
   failureReason,
+  useFailure,
   useNewTask,
 } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
@@ -181,19 +182,14 @@ export function SchedulesSection(props: {
   const { data, groups, machine, project, machines, now } = props;
   const [editing, setEditing] = useState<ScheduleView | null>(null);
   const [deleting, setDeleting] = useState<ScheduleView | null>(null);
-  const [pauseFailure, setPauseFailure] = useState<{
-    readonly id: string;
-    readonly reason: string;
-  } | null>(null);
+  const { failure: pauseFailure, report, clear } = useFailure<string>();
   const { enabled, open } = useNewTask();
   const places = useRunsOnData('');
   const pause = (view: ScheduleView): void => {
-    setPauseFailure(null);
+    clear();
     void data
       ?.setPaused(view.wire.id, !view.wire.paused)
-      .catch((error: unknown) =>
-        setPauseFailure({ id: view.wire.id, reason: failureReason(error) }),
-      );
+      .catch((error: unknown) => report(failureReason(error), view.wire.id));
   };
   const shown = groups.reduce((sum, group) => sum + group.schedules.length, 0);
   const loading = data !== null && data.offered && !data.failed && data.schedules === undefined;
@@ -256,7 +252,7 @@ export function SchedulesSection(props: {
                     showMachine={group.kind === 'all'}
                     info={infoOf(view.wire.machine)}
                     path={directoryOf(places.groups, placeOf(view.wire))?.directory.path ?? null}
-                    failure={pauseFailure?.id === view.wire.id ? pauseFailure.reason : null}
+                    failure={pauseFailure?.key === view.wire.id ? pauseFailure.sentence : null}
                     onPause={() => pause(view)}
                     onEdit={() => setEditing(view)}
                     onDelete={() => setDeleting(view)}

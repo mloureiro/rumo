@@ -265,6 +265,7 @@ describe('new task form', () => {
     );
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     expect(toastOf()).not.toBe(line);
+    expect(toastOf()).toHaveTextContent(line.textContent ?? '');
     expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
     expect(promptOf(dialog)).toHaveValue('Fix the badge');
 

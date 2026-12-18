@@ -1,10 +1,10 @@
 import { MantineProvider } from '@mantine/core';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ToastProvider, Toasts, createToastHub } from '../src/components/index.js';
+import { ToastProvider, Toasts, createToastHub, useFailure } from '../src/components/index.js';
 
 const BRIEF_MS = 6000;
 
@@ -97,5 +97,25 @@ describe('toasts', () => {
       expect.stringContaining('stays'),
       expect.stringContaining('another lasting'),
     ]);
+  });
+
+  it('[web-235] a reported failure holds its sentence for the place and raises the same sentence as a brief toast, and clearing leaves the toast', () => {
+    const hub = createToastHub();
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(ToastProvider, { hub, children });
+    const { result } = renderHook(() => useFailure<string>(), { wrapper });
+
+    act(() => result.current.report('Pause did not reach the server.', 'feed-1'));
+    expect(result.current.failure).toEqual({
+      key: 'feed-1',
+      sentence: 'Pause did not reach the server.',
+    });
+    expect(hub.snapshot()).toEqual([
+      expect.objectContaining({ message: 'Pause did not reach the server.', life: 'brief' }),
+    ]);
+
+    act(() => result.current.clear());
+    expect(result.current.failure).toBeNull();
+    expect(hub.snapshot()).toHaveLength(1);
   });
 });

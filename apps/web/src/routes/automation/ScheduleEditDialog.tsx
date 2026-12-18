@@ -12,7 +12,7 @@ import {
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { Check } from '../../components/icons.js';
-import { FormFailure, usePhone } from '../../components/index.js';
+import { FormFailure, useFailure, usePhone } from '../../components/index.js';
 import {
   placeBlock,
   RunsOn,
@@ -52,7 +52,7 @@ function EditForm(props: {
   const [minutes, setMinutes] = useState<number | null>(
     wire.everyMs === null ? null : Math.max(1, Math.round(wire.everyMs / MS_PER_MINUTE)),
   );
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
   const [titleError, setTitleError] = useState<string | null>(null);
   const [promptError, setPromptError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,7 +72,7 @@ function EditForm(props: {
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    setError(null);
+    clear();
     const missingTitle = title.trim() === '';
     const missingPrompt = text.trim() === '';
     setTitleError(missingTitle ? 'Give the schedule a title.' : null);
@@ -92,7 +92,7 @@ function EditForm(props: {
         setPromptDraft('');
         onClose();
       })
-      .catch((cause: unknown) => setError(failureText(cause, 'Save schedule', UNREADABLE_HINT)))
+      .catch((cause: unknown) => report(failureText(cause, 'Save schedule', UNREADABLE_HINT)))
       .finally(() => setBusy(false));
   };
 
@@ -140,7 +140,7 @@ function EditForm(props: {
           </Input.Wrapper>
         ) : null}
         <AutoDoneSwitch checked={autoDone} onChange={setAutoDone} />
-        <FormFailure reason={error} />
+        <FormFailure reason={failure?.sentence ?? null} />
         <Group justify="flex-end">
           <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
             Cancel

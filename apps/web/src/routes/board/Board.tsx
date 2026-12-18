@@ -3,7 +3,7 @@ import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Warning } from '../../components/icons.js';
-import { DismissButton, Notice } from '../../components/index.js';
+import { DismissButton, Notice, useFailure } from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
 import { useBoardActions, type BoardData } from './board-data.js';
@@ -37,11 +37,8 @@ import { isMergedOnly } from './badges.js';
 import { useSliceOpen } from './slice-open.js';
 import { useSliceShift } from './slice-shift.js';
 
-interface MoveFailure {
-  readonly title: string;
-  readonly reason: string;
-  readonly toDone: boolean;
-}
+const moveSentence = (title: string, reason: string, toDone: boolean): string =>
+  `Couldn't move ${title}${toDone ? ' to Done' : ''}. ${reason}`;
 
 export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
@@ -81,7 +78,7 @@ export function Board(props: {
   const tier = useLayoutTier();
   const [dragging, setDragging] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
-  const [moveFailure, setMoveFailure] = useState<MoveFailure | null>(null);
+  const { failure: moveFailure, report, clear } = useFailure();
   const columns = useColumnStates();
   const slices = useSliceOpen(dragging);
   const tracksRef = useRef<HTMLDivElement>(null);
@@ -146,9 +143,10 @@ export function Board(props: {
         ...(afterId === undefined ? {} : { afterId }),
       };
       const reason = await actions.move(source, move);
-      setMoveFailure(reason === null ? null : { title: card.title, reason, toDone: false });
+      if (reason === null) clear();
+      else report(moveSentence(card.title, reason, false));
     },
-    [cards, groups, sourceOf, actions],
+    [cards, groups, sourceOf, actions, report, clear],
   );
 
   const merged = groups['needs-me'].filter(isMergedOnly);
@@ -158,10 +156,10 @@ export function Board(props: {
       if (source === undefined) continue;
       const reason = await actions.done(source, card.task.id);
       if (reason !== null) {
-        setMoveFailure({ title: card.title, reason, toDone: true });
+        report(moveSentence(card.title, reason, true));
         return;
       }
-      setMoveFailure(null);
+      clear();
     }
   };
 
@@ -283,8 +281,8 @@ export function Board(props: {
   return (
     <Stack gap="sm">
       {moveFailure === null ? null : (
-        <Notice tone="danger" action={<DismissButton onDismiss={() => setMoveFailure(null)} />}>
-          {`Couldn't move ${moveFailure.title}${moveFailure.toDone ? ' to Done' : ''}. ${moveFailure.reason}`}
+        <Notice tone="danger" action={<DismissButton onDismiss={clear} />}>
+          {moveFailure.sentence}
         </Notice>
       )}
       {sources.some((source) => source.refreshFailed) ? (

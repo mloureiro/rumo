@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { THEME_ATTRIBUTE } from '../src/theme/index.js';
 import { frozenClock } from './board-world.js';
-import { openSettings, toastOf } from './page-helpers.js';
+import { inPlace, openSettings, toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 
@@ -77,8 +77,8 @@ describe('Settings › Theme', () => {
     world.failing.add('document-write');
 
     await user.click(await radio(/^Evergreen/));
-    expect(await screen.findByText('Not saved. Your saved theme is back.')).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent('raw server words');
+    expect(await inPlace('Not saved. Your saved theme is back.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('Not saved. Your saved theme is back.');
     expect(attribute()).toBe('p3');
     expect(await radio(/^Ember/)).toBeChecked();
     expect(await radio(/^Evergreen/)).not.toBeChecked();

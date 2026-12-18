@@ -2,7 +2,13 @@ import { Anchor, Button } from '@mantine/core';
 import { useId, useState, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 
-import { DetailPill, SaveMark, StatusBadge, type SaveMarks } from '../../components/index.js';
+import {
+  DetailPill,
+  SaveMark,
+  StatusBadge,
+  useFailure,
+  type SaveMarks,
+} from '../../components/index.js';
 import {
   ArrowDown,
   ArrowUp,
@@ -39,7 +45,7 @@ function RenameForm(props: {
   readonly onCancel: () => void;
 }): ReactNode {
   const [value, setValue] = useState(props.title);
-  const [failure, setFailure] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
   const [busy, setBusy] = useState(false);
   const errorId = useId();
   const trimmed = value.trim();
@@ -50,11 +56,11 @@ function RenameForm(props: {
         event.preventDefault();
         if (trimmed === '' || busy) return;
         setBusy(true);
-        setFailure(null);
+        clear();
         void props.onSave(trimmed).then((reason) => {
           setBusy(false);
           if (reason === null) props.onDone();
-          else setFailure(reason);
+          else report(reason);
         });
       }}
     >
@@ -67,7 +73,7 @@ function RenameForm(props: {
           aria-describedby={failure === null ? undefined : errorId}
           onChange={(event) => {
             setValue(event.currentTarget.value);
-            setFailure(null);
+            clear();
           }}
           data-autofocus
         />
@@ -76,13 +82,13 @@ function RenameForm(props: {
         <Button type="button" variant="subtle" color="var(--rumo-text)" onClick={props.onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={trimmed === '' || busy}>
+        <Button type="submit" disabled={trimmed === ''} aria-disabled={busy || undefined}>
           Save title
         </Button>
       </div>
       {failure === null ? null : (
         <p id={errorId} className="rumo-task-rename-error">
-          {failure}
+          {failure.sentence}
         </p>
       )}
     </form>

@@ -77,6 +77,20 @@ export default tseslint.config(
   },
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/components/use-failure.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.property.name='push'][arguments.1.value='brief']",
+          message:
+            "A brief toast is raised only through useFailure's report, so the line and the toast say the same sentence.",
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
     ignores: ['apps/web/src/routes/**', 'apps/web/src/app/**'],
     rules: {
       'no-restricted-imports': [

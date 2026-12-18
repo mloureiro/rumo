@@ -7,14 +7,13 @@ import { DANGER_MENU_ITEM } from './danger-menu-item.js';
 import { failureReason } from './failure-reason.js';
 import { FormFailure } from './FormFailure.js';
 import { SignOut } from './icons.js';
-import { useToasts } from './toasts.js';
+import { useFailure } from './use-failure.js';
 
 export function SignOutMenuItem(props: { readonly onDone: () => void }): ReactNode {
   const { active } = useServers();
   const session = useSession();
-  const toasts = useToasts();
+  const { failure, report, clear } = useFailure();
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
   if (active === null) return null;
   return (
     <>
@@ -22,17 +21,16 @@ export function SignOutMenuItem(props: { readonly onDone: () => void }): ReactNo
         {...DANGER_MENU_ITEM}
         closeMenuOnClick={false}
         leftSection={<SignOut size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-        disabled={busy}
+        {...(busy ? { 'aria-disabled': true, 'data-disabled': true } : {})}
         onClick={() => {
+          if (busy) return;
           setBusy(true);
-          setFailure(null);
+          clear();
           session
             .signOut(active.id)
-            .then(props.onDone, (error: unknown) => {
-              const reason = failureReason(error, 'Signing out failed.');
-              setFailure(reason);
-              toasts.push(reason, 'brief');
-            })
+            .then(props.onDone, (error: unknown) =>
+              report(failureReason(error, 'Signing out failed.')),
+            )
             .finally(() => setBusy(false));
         }}
       >
@@ -40,7 +38,7 @@ export function SignOutMenuItem(props: { readonly onDone: () => void }): ReactNo
       </Menu.Item>
       {failure === null ? null : (
         <div className="rumo-menu-failure rumo-failure-start">
-          <FormFailure reason={failure} />
+          <FormFailure reason={failure.sentence} />
         </div>
       )}
     </>

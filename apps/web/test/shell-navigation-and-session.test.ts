@@ -469,7 +469,7 @@ describe('write feedback', () => {
     expect(push).toHaveBeenCalledWith('Error: The task was not saved.', 'lasting');
   });
 
-  it('[web-235] an unmarked failure gets a lasting toast and one marked inline a brief one', async () => {
+  it('[web-235] an unmarked failure gets a lasting toast and one marked inline none from the client', async () => {
     const onError = vi.fn();
     const client = createQueryClient({ onError });
     const fail = (meta?: Record<string, unknown>) =>
@@ -481,22 +481,10 @@ describe('write feedback', () => {
         .catch(() => undefined);
 
     await fail();
+    expect(onError).toHaveBeenCalledTimes(1);
     expect(onError).toHaveBeenLastCalledWith(expect.any(Error), 'lasting');
     await fail(INLINE_ERROR);
-    expect(onError).toHaveBeenLastCalledWith(expect.any(Error), 'brief');
-  });
-
-  it('[web-009] a write marked inline reports its failure to the feedback as brief', async () => {
-    const onError = vi.fn();
-    const client = createQueryClient({ onError });
-    await new MutationObserver(client, {
-      mutationFn: () => Promise.reject(new Error('refused')),
-      meta: INLINE_ERROR,
-    })
-      .mutate()
-      .catch(() => undefined);
     expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError).toHaveBeenLastCalledWith(expect.any(Error), 'brief');
   });
 
   it('[web-009] a successful write refreshes every active view', async () => {

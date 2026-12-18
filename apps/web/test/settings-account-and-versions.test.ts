@@ -13,7 +13,7 @@ import {
   type AccountRowTable,
 } from './account-rows.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
-import { openSettings, rowOf } from './page-helpers.js';
+import { openSettings, rowOf, toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp, serverVersion } from './render.js';
 
@@ -112,7 +112,26 @@ describe('Settings › Account passkeys', () => {
       'Laptop key could not be removed. The server did not answer.',
     );
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(
+      'Laptop key could not be removed. The server did not answer.',
+    );
     expect(world.passkeys).toHaveLength(1);
+  });
+
+  it('[web-075] a passkey prompt the owner closes says it was cancelled and raises no toast', async () => {
+    const create = stubPasskeys();
+    create.mockResolvedValueOnce(null as never);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await user.click(await screen.findByRole('button', { name: 'Add passkey' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Name'), 'Phone key');
+    await user.click(dialog.getByRole('button', { name: 'Add passkey' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'The passkey request was cancelled.',
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
   it('[web-075] says so when the browser cannot register a passkey', async () => {

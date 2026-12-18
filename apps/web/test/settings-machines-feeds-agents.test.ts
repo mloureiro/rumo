@@ -113,9 +113,10 @@ describe('Settings › Machines', () => {
     await user.type(dialog.getByLabelText('Passphrase'), PASSPHRASE);
     await user.click(dialog.getByRole('button', { name: 'Add machine' }));
 
-    await dialog.findByRole('alert');
+    const line = await dialog.findByRole('alert');
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
-    expect(toastOf()).toHaveTextContent('no answer');
+    expect(toastOf()).toHaveTextContent(line.textContent ?? '');
+    expect(line.textContent).not.toBe('');
 
     await user.type(dialog.getByLabelText('Name'), '2');
     expect(dialog.queryByRole('alert')).not.toBeInTheDocument();

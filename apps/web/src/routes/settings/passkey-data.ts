@@ -7,8 +7,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
-import { createPasskey, webAuthnAvailable } from '../../auth/webauthn.js';
+import { createPasskey, PasskeyCancelled, webAuthnAvailable } from '../../auth/webauthn.js';
 import { usePage } from '../../pages/index.js';
+
+export type AddResult = 'added' | 'cancelled';
 
 export interface PasskeysData {
   readonly passkeys: readonly {
@@ -21,7 +23,7 @@ export interface PasskeysData {
   readonly failed: boolean;
   readonly available: boolean;
   reload(): void;
-  add(name: string): Promise<unknown>;
+  add(name: string): Promise<AddResult>;
   remove(id: string): Promise<unknown>;
 }
 
@@ -37,11 +39,17 @@ export function usePasskeys(): PasskeysData | null {
   });
   const settled = (): Promise<void> => queryClient.invalidateQueries({ queryKey: key });
   const add = useMutation({
-    mutationFn: async (name: string) => {
+    mutationFn: async (name: string): Promise<AddResult> => {
       const current = page as NonNullable<typeof page>;
       const { options, flow } = await current.call(registerOptionsClientPasskeyRoute, {});
-      const response = await createPasskey(options);
-      return current.call(registerClientPasskeyRoute, { flow, response, name });
+      try {
+        const response = await createPasskey(options);
+        await current.call(registerClientPasskeyRoute, { flow, response, name });
+        return 'added';
+      } catch (error) {
+        if (error instanceof PasskeyCancelled) return 'cancelled';
+        throw error;
+      }
     },
     onSettled: settled,
     meta: INLINE_ERROR,

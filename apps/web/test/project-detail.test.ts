@@ -253,7 +253,7 @@ describe('Settings › Projects › project', () => {
 
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
     expect(screen.getAllByRole('alert')[0]).toHaveTextContent(DISMISS_FAILED);
-    expect(toastOf()).toHaveTextContent('no answer');
+    expect(toastOf()).toHaveTextContent(DISMISS_FAILED);
     expect(screen.getByRole('button', { name: 'Dismiss /typo' })).toBeInTheDocument();
   });
 
@@ -321,8 +321,10 @@ describe('Settings › Projects › project', () => {
       await user.click(addButton());
 
       await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
-      expect(screen.getAllByRole('alert')[0]).toHaveTextContent(text);
-      expect(toastOf()).toHaveTextContent('refused');
+      expect(
+        within(screen.getByRole('form', { name: 'Add directory' })).getByRole('alert'),
+      ).toHaveTextContent(text);
+      expect(toastOf()).toHaveTextContent(text);
       expect(await folder()).toHaveValue('/work/new');
 
       await user.type(await folder(), 'x');

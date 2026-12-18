@@ -104,6 +104,10 @@ describe('a failed Lock', () => {
         'The stored keys could not be removed.',
       );
       expect(screen.getAllByText('The stored keys could not be removed.')).toHaveLength(2);
+      expect(within(menu).getByRole('menuitem', { name: 'Lock' })).not.toBeDisabled();
+      expect(within(menu).getByRole('menuitem', { name: 'Lock' })).not.toHaveAttribute(
+        'aria-disabled',
+      );
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(6000);

@@ -3,7 +3,12 @@ import { useState, type ReactNode } from 'react';
 
 import { currentBridge } from '../../bridge/index.js';
 import { BellSlash, CheckCircle, Info } from '../../components/icons.js';
-import { Notice, useNotificationPermission, type Permission } from '../../components/index.js';
+import {
+  Notice,
+  useFailure,
+  useNotificationPermission,
+  type Permission,
+} from '../../components/index.js';
 import { NOTIFICATIONS_SETTING, settingAt, useSettings } from '../../pages/index.js';
 import { notOffered } from '../../servers/index.js';
 import { Unavailable } from './settings-parts.js';
@@ -57,7 +62,8 @@ function PermissionLine(props: {
 export function NotificationsPanel(): ReactNode {
   const data = useSettings({ inlineError: true });
   const [permission, setPermission] = useNotificationPermission();
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
+  const error = failure?.sentence ?? null;
   const [requested, setRequested] = useState<boolean | null>(null);
   if (data === null) return null;
   if (!data.offered) return <Unavailable>{NO_SETTINGS}</Unavailable>;
@@ -66,7 +72,7 @@ export function NotificationsPanel(): ReactNode {
   const native = currentBridge() !== null;
 
   const change = (next: boolean): void => {
-    setError(null);
+    clear();
     setRequested(next);
     const ask =
       next && !native && permission === 'default' && typeof Notification !== 'undefined'
@@ -75,7 +81,7 @@ export function NotificationsPanel(): ReactNode {
     void ask
       .then(() => data.set(NOTIFICATIONS_SETTING, next))
       .catch((cause: unknown) =>
-        setError(cause instanceof Error ? cause.message : NOTIFICATIONS_SAVE_FAILED),
+        report(cause instanceof Error ? cause.message : NOTIFICATIONS_SAVE_FAILED),
       )
       .finally(() => setRequested(null));
   };

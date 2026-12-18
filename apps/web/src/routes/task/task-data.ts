@@ -34,7 +34,12 @@ import { useMemo, useRef } from 'react';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
-import { failureReason, parseLinkRules, type LinkRule } from '../../components/index.js';
+import {
+  failureReason,
+  parseLinkRules,
+  useFailure,
+  type LinkRule,
+} from '../../components/index.js';
 import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
@@ -310,11 +315,19 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
       () => null,
       (error: unknown) => failureReason(error),
     );
-  const command = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
-    panel.mutateAsync(call).then(
+  const panelFailure = useFailure();
+  const command = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> => {
+    panelFailure.clear();
+    return panel.mutateAsync(call).then(
       () => true,
-      () => false,
+      (error: unknown) => {
+        panelFailure.report(
+          `${error instanceof ApiError ? error.message : PANEL_UNREACHED} Try again.`,
+        );
+        return false;
+      },
     );
+  };
   const apply = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
     setting.mutateAsync(call).then(
       () => true,
@@ -335,11 +348,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         );
 
   return {
-    panelFailure: !panel.isError
-      ? null
-      : panel.error instanceof ApiError
-        ? panel.error.message
-        : PANEL_UNREACHED,
+    panelFailure: panelFailure.failure?.sentence ?? null,
     rename: async (title) =>
       send(async (client) =>
         callRoute(client, configureClientTaskRoute, {

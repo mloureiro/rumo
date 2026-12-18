@@ -1,7 +1,7 @@
 import { Button, Modal, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
-import { FormFailure, Markdown } from '../../components/index.js';
+import { FormFailure, Markdown, useFailure } from '../../components/index.js';
 import { useDraft } from '../../drafts/index.js';
 import type { PolishRewrite } from './action-model.js';
 
@@ -25,16 +25,16 @@ function PromptForm(props: {
   const [title, setTitle] = useState(titleDraft === '' ? props.initial.title : titleDraft);
   const [text, setText] = useState(textDraft === '' ? props.initial.text : textDraft);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
   const ready = title.trim() !== '' && text.trim() !== '';
   const changeTitle = (next: string): void => {
     setTitle(next);
-    setFailure(null);
+    clear();
     setTitleDraft(next === props.initial.title ? '' : next);
   };
   const changeText = (next: string): void => {
     setText(next);
-    setFailure(null);
+    clear();
     setTextDraft(next === props.initial.text ? '' : next);
   };
   const titleField = (
@@ -63,11 +63,11 @@ function PromptForm(props: {
         event.preventDefault();
         if (!ready || busy) return;
         setBusy(true);
-        setFailure(null);
+        clear();
         void props.onSubmit({ title: title.trim(), text }).then((reason) => {
           setBusy(false);
           if (reason !== null) {
-            setFailure(reason);
+            report(reason);
             return;
           }
           setTitleDraft('');
@@ -79,10 +79,12 @@ function PromptForm(props: {
       <Stack>
         {props.textFirst === true ? [textField, titleField] : [titleField, textField]}
         <div className="rumo-failure-foot">
-          <FormFailure reason={failure} />
-          <Button type="submit" disabled={!ready || busy}>
-            {props.submitLabel}
-          </Button>
+          <FormFailure reason={failure?.sentence ?? null} />
+          <div className="rumo-failure-actions">
+            <Button type="submit" disabled={!ready} aria-disabled={busy || undefined}>
+              {props.submitLabel}
+            </Button>
+          </div>
         </div>
       </Stack>
     </form>
@@ -141,9 +143,9 @@ export function PolishDialog(props: {
 }): ReactNode {
   const { rewrite } = props;
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
   const close = (): void => {
-    setFailure(null);
+    clear();
     props.onClose();
   };
   return (
@@ -163,24 +165,27 @@ export function PolishDialog(props: {
           <Text fw={600}>{rewrite.title}</Text>
           <Markdown>{rewrite.prompt}</Markdown>
           <div className="rumo-failure-foot">
-            <FormFailure reason={failure} />
-            <Button variant="default" onClick={close}>
-              Cancel
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={() => {
-                setBusy(true);
-                setFailure(null);
-                void props.onApply(rewrite).then((reason) => {
-                  setBusy(false);
-                  if (reason === null) close();
-                  else setFailure(reason);
-                });
-              }}
-            >
-              Apply prompt
-            </Button>
+            <FormFailure reason={failure?.sentence ?? null} />
+            <div className="rumo-failure-actions">
+              <Button variant="default" onClick={close}>
+                Cancel
+              </Button>
+              <Button
+                aria-disabled={busy || undefined}
+                onClick={() => {
+                  if (busy) return;
+                  setBusy(true);
+                  clear();
+                  void props.onApply(rewrite).then((reason) => {
+                    setBusy(false);
+                    if (reason === null) close();
+                    else report(reason);
+                  });
+                }}
+              >
+                Apply prompt
+              </Button>
+            </div>
           </div>
         </Stack>
       )}

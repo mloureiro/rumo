@@ -108,7 +108,6 @@ function Row(props: {
   readonly name: string;
   readonly children: ReactNode;
   readonly note?: ReactNode;
-  readonly failed?: string;
 }): ReactNode {
   return (
     <div className="rumo-task-row" data-wide={props.label === undefined ? '' : undefined}>
@@ -118,11 +117,7 @@ function Row(props: {
       <div className="rumo-task-row-value">
         <div className="rumo-task-row-control">
           {props.children}
-          <SaveMark
-            marks={props.marks}
-            name={props.name}
-            {...(props.failed === undefined ? {} : { failed: props.failed })}
-          />
+          <SaveMark marks={props.marks} name={props.name} />
         </div>
         {props.note}
       </div>
@@ -287,13 +282,11 @@ export function TaskDetails(props: {
     place(next);
   };
 
-  const [waitsRefusal, setWaitsRefusal] = useState<string | null>(null);
   const waitsOffered = data.features.includes(DEPENDENCIES_FEATURE);
   const changeWaits = (ids: readonly string[], refusal: string | null): void => {
-    setWaitsRefusal(null);
     void marks.apply('waits', async () => {
       const outcome = await actions.setWaitsFor(ids);
-      if (outcome === 'refused') setWaitsRefusal(refusal);
+      if (outcome === 'refused' && refusal !== null) return { failed: refusal };
       return outcome === 'saved';
     });
   };
@@ -336,23 +329,20 @@ export function TaskDetails(props: {
               label: 'Make this task an epic',
               hint: 'Named after this task. Its follow-ups join it.',
               icon: <StackPlus size={ICON} weight="bold" aria-hidden="true" />,
-              onPick: () => void marks.apply('epic', () => actions.makeEpic()),
+              onPick: () => void marks.apply('epic', () => actions.makeEpic(), { toast: false }),
             }}
             onPick={(value) =>
-              void marks.apply('epic', () =>
-                actions.setEpic(value === DEFAULT_VALUE ? null : value),
+              void marks.apply(
+                'epic',
+                () => actions.setEpic(value === DEFAULT_VALUE ? null : value),
+                { toast: false },
               )
             }
           />
         </Row>
       )}
       {!waitsOffered ? null : (
-        <Row
-          label="Waits for"
-          marks={marks}
-          name="waits"
-          {...(waitsRefusal === null ? {} : { failed: waitsRefusal })}
-        >
+        <Row label="Waits for" marks={marks} name="waits">
           <WaitsForControl
             chips={waitsFor}
             busy={saving('waits')}

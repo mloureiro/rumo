@@ -35,7 +35,7 @@ const DEFAULT_LOOK: BadgeLook = {
 
 export const NO_DIRECTORY = 'No directory yet';
 export const SEALED_ELSEWHERE = 'Sealed with another key';
-const CHECK_FAILED = 'The project could not be checked. Try again.';
+export const CHECK_FAILED = 'The project could not be checked. Try again.';
 
 const openTasks = (count: number | undefined): string | null =>
   count === undefined || count <= 0 ? null : `${count} open ${count === 1 ? 'task' : 'tasks'}`;
@@ -181,7 +181,7 @@ export function ProjectRow(props: {
           <SaveMark marks={marks} name={`name:${id}`} />
           <SaveMark marks={marks} name={`icon:${id}`} />
           <SaveMark marks={marks} name={`archive:${id}`} />
-          <SaveMark marks={marks} name={`check:${id}`} failed={CHECK_FAILED} />
+          <SaveMark marks={marks} name={`check:${id}`} />
         </div>
         {meta.length === 0 ? null : (
           <span className="rumo-settings-row-meta">
@@ -255,7 +255,7 @@ export function ArchivedProjectRow(props: {
             {label}
           </Link>
           <SaveMark marks={marks} name={`archive:${id}`} />
-          <SaveMark marks={marks} name={`check:${id}`} failed={CHECK_FAILED} />
+          <SaveMark marks={marks} name={`check:${id}`} />
         </div>
         <span className="rumo-settings-row-meta">
           <span>Archived</span>

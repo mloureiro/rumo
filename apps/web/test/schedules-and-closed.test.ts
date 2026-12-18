@@ -8,6 +8,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OWNER_KEYS, frozenClock } from './board-world.js';
+import { toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { DIRECTORY_REPO, PROJECT_WORK } from './task-world.js';
@@ -113,6 +114,8 @@ describe('Automation page, schedules', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The schedule is running.');
+    expect(toastOf()).toHaveTextContent('The schedule is running.');
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toHaveFocus();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));

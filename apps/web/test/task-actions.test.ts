@@ -259,7 +259,10 @@ describe('fork', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Follow-up title');
     await user.click(within(dialog).getByRole('button', { name: 'Fork' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The task changed.');
+    const line = await within(dialog).findByRole('alert');
+    expect(line).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(within(dialog).getByRole('button', { name: 'Fork' })).toHaveFocus();
     expect(screen.getByRole('dialog', { name: 'Fork' })).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: 'Instructions' })).toHaveValue(
       'Second pass',
@@ -562,7 +565,7 @@ describe('actions on a running task', () => {
       'The task changed. Try again.',
     );
     expect(screen.getAllByRole('alert')).toHaveLength(2);
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent('The task changed. Try again.');
     expect(box).toHaveValue('will be refused');
 
     world.failCommand = null;

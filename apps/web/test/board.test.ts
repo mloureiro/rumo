@@ -15,6 +15,7 @@ import {
   minutes,
 } from './board-world.js';
 import { cardNamed, cardsIn, columnNamed, dragCard, installBoardLayout } from './board-drag.js';
+import { inPlace, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { TaskWorld } from './task-world.js';
 
@@ -548,12 +549,13 @@ describe('needs me', () => {
     await findTitle('Merged one');
     await user.click(screen.getByRole('button', { name: 'Move merged to Done (1)' }));
 
-    const notice = await screen.findByText(/move Merged one to Done\./);
+    const notice = await inPlace(/move Merged one to Done\./);
     const box = notice.closest('[data-tone="danger"]') as HTMLElement;
     expect(box).toHaveAttribute('role', 'alert');
     expect(box).toHaveTextContent("Couldn't move Merged one to Done. The task changed.");
     expect(cardsIn(columnNamed(COLUMN.needsMe))).toEqual(['Merged one']);
     expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(toastOf()).toHaveTextContent("Couldn't move Merged one to Done. The task changed.");
 
     await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
     expect(screen.getAllByRole('alert')).toHaveLength(1);

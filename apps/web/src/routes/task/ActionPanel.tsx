@@ -73,7 +73,7 @@ function PanelFailure(props: { readonly reason: string | null }): ReactNode {
   return props.reason === null ? null : (
     <p className="rumo-task-failure" role="alert">
       <WarningCircle size={ICON} weight="fill" aria-hidden="true" />
-      <span>{props.reason} Try again.</span>
+      <span>{props.reason}</span>
     </p>
   );
 }

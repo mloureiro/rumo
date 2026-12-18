@@ -14,6 +14,7 @@ import { Plus } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
 import { dialogPortal } from '../components/PageStart.js';
 import { isSubmitKey, submitKeys } from '../components/platform.js';
+import { useFailure } from '../components/use-failure.js';
 import {
   directoryOf,
   placeBlock,
@@ -88,7 +89,7 @@ function Fields(props: {
   const lastDirectory = useLastDirectoryStore();
   const recentIcons = useRecentIcons();
   const [submitting, setSubmitting] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
   const [pending, setPending] = useState<NewTaskPreset | null>(preset);
   const form = useMemo(() => ({ ...restoreForm(raw), ...pending }), [raw, pending]);
   const remembered = useMemo(() => lastDirectory?.read() ?? null, [lastDirectory]);
@@ -166,7 +167,7 @@ function Fields(props: {
   const change = (next: Partial<NewTaskForm>): void => {
     const merged = { ...form, ...next };
     setPending(null);
-    setFailure(null);
+    clear();
     setRaw(isBlankForm(merged) ? '' : JSON.stringify(merged));
   };
 
@@ -178,7 +179,7 @@ function Fields(props: {
   const submit = async (): Promise<void> => {
     if (!canCreate) return;
     setSubmitting(true);
-    setFailure(null);
+    clear();
     try {
       const request = await buildCreate(
         options.keys,
@@ -201,7 +202,7 @@ function Fields(props: {
       setRaw('');
       onCreated();
     } catch (cause) {
-      setFailure(failureText(cause, 'Create task', UNREADABLE_HINT));
+      report(failureText(cause, 'Create task', UNREADABLE_HINT));
       setSubmitting(false);
       return;
     }
@@ -323,14 +324,14 @@ function Fields(props: {
         {phone ? (
           <>
             {create}
-            <FormFailure reason={failure} />
+            <FormFailure reason={failure?.sentence ?? null} />
             <span className="rumo-new-task-note">{DRAFT_NOTE}</span>
           </>
         ) : (
           <>
             <CreateHint />
             {create}
-            <FormFailure reason={failure} />
+            <FormFailure reason={failure?.sentence ?? null} />
           </>
         )}
       </div>

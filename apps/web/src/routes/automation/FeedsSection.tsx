@@ -22,7 +22,7 @@ import { useMachinePresence, type PresentMachine } from '../../components/machin
 import { notOffered } from '../../servers/index.js';
 import { agoText, spanText } from '../../time/format.js';
 import { feedCount, feedGroups, lastRunSummary } from './automation-model.js';
-import type { FeedsData } from './feed-data.js';
+import { ACTION_LABEL, type FeedsData } from './feed-data.js';
 import './automation.css';
 import { requestKey, type Feed, type MachineFeeds } from './feed-model.js';
 import { FeedRuns } from './FeedRuns.js';
@@ -35,12 +35,6 @@ export const unreadableOn = (machine: string): string =>
 export const PROJECT_NOTE = 'Feeds are not filtered by project.';
 
 const ICON = 'var(--rumo-icon-md)';
-
-const ACTION_LABEL: Readonly<Record<FeedAction, string>> = {
-  run: 'Run now',
-  pause: 'Pause',
-  resume: 'Resume',
-};
 
 const isFeedAction = (value: string | undefined): value is FeedAction =>
   value === 'run' || value === 'pause' || value === 'resume';
@@ -57,7 +51,7 @@ function FeedRow(props: {
   readonly feed: Feed;
   readonly machine: string;
   readonly requests: readonly string[];
-  readonly failed: FeedAction | null;
+  readonly failed: string | null;
   readonly onMachinePage: boolean;
   readonly open: boolean;
   readonly now: number;
@@ -189,7 +183,7 @@ function FeedRow(props: {
       {props.failed === null ? null : (
         <p className="rumo-feed-error" role="alert">
           <WarningCircle size={ICON} weight="fill" aria-hidden="true" />
-          {ACTION_LABEL[props.failed]} did not reach the server. Try again.
+          {props.failed}
         </p>
       )}
       {open ? <FeedRuns id={regionId} feed={feed} machine={machine} now={now} /> : null}
@@ -250,8 +244,9 @@ function MachineGroup(props: {
               requests={group.requests}
               onMachinePage={!head}
               failed={
-                data.failedRequest?.machine === group.name && data.failedRequest.id === feed.id
-                  ? data.failedRequest.action
+                data.failedRequest?.key.machine === group.name &&
+                data.failedRequest.key.id === feed.id
+                  ? data.failedRequest.sentence
                   : null
               }
               open={opened.has(feed.id)}

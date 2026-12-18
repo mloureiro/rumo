@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TRANSCRIPT_POLL_MS } from '../src/routes/task/TranscriptDrawer.js';
 import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
-import { toastOf } from './page-helpers.js';
+import { inPlace, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
 import {
@@ -133,6 +133,7 @@ describe('header and breadcrumb', () => {
     );
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('New name');
     expect(screen.getByRole('alert')).toHaveTextContent('The task changed.');
+    expect(screen.getByRole('button', { name: 'Save title' })).toHaveFocus();
 
     await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
     expect(screen.queryByRole('alert')).toBeNull();
@@ -384,9 +385,9 @@ describe('details', () => {
 
     await pick(user, 'Priority', 'Urgent');
 
-    expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument();
+    expect(await inPlace('Not saved. Try again.')).toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(2);
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent('Not saved. Try again.');
     expect(screen.queryByText('Saved')).toBeNull();
     expect(await pill('Priority')).toHaveAccessibleName('Priority: Normal');
   });
