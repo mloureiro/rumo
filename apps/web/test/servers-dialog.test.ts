@@ -533,7 +533,9 @@ describe('the server list', () => {
     const removed = await screen.findByText('Removed Second.');
     expect(removed.closest('[data-tone]')).toHaveAttribute('data-tone', 'ok');
     expect(screen.queryByText("Couldn't delete the stored data of Second.")).toBeNull();
-    expect(screen.getAllByRole('button', { name: /^Dismiss message/ })).toHaveLength(1);
+    const dismiss = screen.getByRole('button', { name: 'Dismiss message 1' });
+    expect(screen.getAllByRole('button', { name: /^Dismiss message/ })).toEqual([dismiss]);
+    expect(dismiss).toHaveFocus();
   });
 
   it('[web-097] messages sit in one sticky panel at the top and every Dismiss has its own name', async () => {

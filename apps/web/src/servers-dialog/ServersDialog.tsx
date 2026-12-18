@@ -32,8 +32,14 @@ function DialogNotice(props: {
 }): ReactNode {
   const { notice, index } = props;
   const element = useRef<HTMLDivElement>(null);
+  const dismiss = useRef<HTMLButtonElement>(null);
+  const hadRetry = useRef(notice.retry !== undefined);
   useEffect(() => {
     element.current?.scrollIntoView?.({ block: 'nearest' });
+    const lostRetry = hadRetry.current && notice.retry === undefined;
+    hadRetry.current = notice.retry !== undefined;
+    const focus = document.activeElement;
+    if (lostRetry && (focus === null || focus === document.body)) dismiss.current?.focus();
   }, [notice]);
   return (
     <div ref={element}>
@@ -42,6 +48,7 @@ function DialogNotice(props: {
         action={
           <Group gap="xs" wrap="nowrap">
             <Button
+              ref={dismiss}
               size="compact-xs"
               variant="subtle"
               aria-label={`Dismiss message ${index + 1}`}
