@@ -806,8 +806,8 @@ describe('opening a card', () => {
     await findTitle('Mover');
 
     await dragCard(cardNamed('Mover'), columnNamed(COLUMN.done));
-    await waitFor(() => expect(world.moves).toHaveLength(1));
     fireEvent.click(body('Mover'));
+    await waitFor(() => expect(world.moves).toHaveLength(1));
 
     expect(location(router)).toBe('/');
   });
