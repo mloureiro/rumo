@@ -7,7 +7,7 @@ import {
   unwrapSlot,
   wrapSlot,
 } from '@rumo/sealing';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DATA_KEYS_NAME, writeStoredKeys } from '../src/keys/stored-keys.js';
@@ -93,8 +93,7 @@ describe('unlocking', () => {
 });
 
 describe('a failed Lock', () => {
-  it('[web-230] leaves the menu open with the reason under the item and a toast that leaves by itself', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  it('[web-230] leaves the menu open with the reason under the item and raises no toast', async () => {
     const remove = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
       throw new Error('The stored keys could not be removed.');
     });
@@ -108,20 +107,13 @@ describe('a failed Lock', () => {
       expect(await within(menu).findByRole('alert')).toHaveTextContent(
         'The stored keys could not be removed.',
       );
-      expect(screen.getAllByText('The stored keys could not be removed.')).toHaveLength(2);
+      expect(screen.getAllByText('The stored keys could not be removed.')).toHaveLength(1);
       expect(within(menu).getByRole('menuitem', { name: 'Lock' })).not.toBeDisabled();
       expect(within(menu).getByRole('menuitem', { name: 'Lock' })).not.toHaveAttribute(
         'aria-disabled',
       );
-
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(6000);
-      });
-      expect(screen.getAllByText('The stored keys could not be removed.')).toHaveLength(1);
-      expect(within(screen.getByRole('menu')).getByRole('alert')).toBeInTheDocument();
     } finally {
       remove.mockRestore();
-      vi.useRealTimers();
     }
   });
 });

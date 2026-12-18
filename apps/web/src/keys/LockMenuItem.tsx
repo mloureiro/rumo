@@ -9,7 +9,7 @@ import { useKeys } from './KeysProvider.js';
 
 export function LockMenuItem(props: { readonly onDone: () => void }): ReactNode {
   const { lock } = useKeys();
-  const { failure, report, clear } = useFailure();
+  const { failure, note, clear } = useFailure();
   const [busy, setBusy] = useState(false);
   return (
     <>
@@ -22,7 +22,7 @@ export function LockMenuItem(props: { readonly onDone: () => void }): ReactNode 
           setBusy(true);
           clear();
           lock()
-            .then(props.onDone, (error: unknown) => report(failureReason(error, 'Locking failed.')))
+            .then(props.onDone, (error: unknown) => note(failureReason(error, 'Locking failed.')))
             .finally(() => setBusy(false));
         }}
       >
