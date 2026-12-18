@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
+
 import { bindings } from '@rumo/sealing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { call, machineToken } from '../src/client/contract-client.js';
+import { craftedQuestionNote, craftedTask } from '../src/fixtures/crafted-rows.js';
 import { unlockedKey, type UnlockedKey } from '../src/fixtures/keys.js';
 import { startLoginBoard, type LoginBoard } from '../src/fixtures/login-board.js';
 import { enrolledMachine, type EnrolledMachine } from '../src/fixtures/machines.js';
@@ -12,8 +15,9 @@ import { featureSkipReason, partSkipReason, unservedSkipReason } from '../src/ha
 import {
   accountRows,
   IMPORT_ORDER,
-  importAccountTable,
+  importAccount,
   skipVitest,
+  type RowsByTable,
 } from '../src/steps/migration.js';
 
 interface Moved {
@@ -62,13 +66,15 @@ describe('moving an account between two servers', () => {
       const keys = await userA.ok('client.keys.get', {});
       if (keys.setup === null) throw new Error('the source account holds no key setup');
       await userB.ok('client.keys.setup', keys.setup);
-      for (const table of IMPORT_ORDER) {
-        const rows = await accountRows(userA, table);
-        if (rows.length === 0) continue;
-        const result = await importAccountTable(userB, key.keyId, table, rows);
+      const rowsByTable: RowsByTable = {};
+      for (const table of IMPORT_ORDER) rowsByTable[table] = await accountRows(userA, table);
+      const counts = await importAccount(userB, key.keyId, rowsByTable);
+      for (const [table, result] of Object.entries(counts)) {
         expect(result.invalid, table).toBe(0);
         expect(result.orphaned, table).toBe(0);
-        expect(result.inserted + result.existing, table).toBe(rows.length);
+        expect(result.inserted + result.existing, table).toBe(
+          rowsByTable[table as keyof RowsByTable]?.length,
+        );
       }
       moved = { a, b, userA, userB, key, tasks, machine };
     } catch (error) {
@@ -134,5 +140,99 @@ describe('moving an account between two servers', () => {
     const listed = await machine.cli(['tasks', '--all', '--json']);
     expect(listed.code, `${listed.stdout}${listed.stderr}`).toBe(0);
     for (const task of tasks) expect(listed.stdout).toContain(task.id);
+  });
+});
+
+describe('importing crafted rows into a fresh account', () => {
+  let board: LoginBoard | null = null;
+  let user: BoardUser | null = null;
+  let key: UnlockedKey | null = null;
+  let projectId = '';
+  let reason: string | null = null;
+
+  beforeAll(async () => {
+    const missing = missingParts(['api']);
+    if (missing.length > 0) {
+      reason = partSkipReason(missing);
+      return;
+    }
+    board = await startLoginBoard({ label: 'move-crafted', features: ['board-export'] });
+    if (board.missingFeatures.length > 0) {
+      reason = featureSkipReason(board.missingFeatures);
+      return;
+    }
+    try {
+      user = await signedInUser(board);
+      key = await unlockedKey(board, user);
+      projectId = randomUUID();
+      const now = '2026-01-01T00:00:00.000Z';
+      const counts = await importAccount(user, key.keyId, {
+        project: [
+          {
+            id: projectId,
+            name: null,
+            icon: null,
+            position: 1,
+            isDefault: false,
+            archivedAt: null,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+      });
+      expect(counts.project?.inserted).toBe(1);
+    } catch (error) {
+      reason = unservedSkipReason(error);
+      if (reason === null) throw error;
+    }
+  }, SETUP_TIMEOUT_MS);
+
+  afterAll(async () => {
+    await board?.stop();
+  });
+
+  beforeEach((context) => {
+    if (reason !== null) skipVitest(context, reason);
+  });
+
+  it('[api-100] a child task whose parent comes 1,000 rows later in the file is imported under its parent', async () => {
+    const owner = user as BoardUser;
+    const sealed = key as UnlockedKey;
+    const parentId = 'parent-last';
+    const childId = 'child-first';
+    const fillers = await Promise.all(
+      Array.from({ length: 999 }, (_, index) =>
+        craftedTask(sealed, { id: `filler-${index}`, projectId }),
+      ),
+    );
+    const rows = [
+      await craftedTask(sealed, { id: childId, projectId, parentId }),
+      ...fillers,
+      await craftedTask(sealed, { id: parentId, projectId }),
+    ];
+    expect(rows).toHaveLength(1001);
+
+    const counts = await importAccount(owner, sealed.keyId, { task: rows });
+
+    expect(counts.task).toEqual({ inserted: 1001, existing: 0, invalid: 0, orphaned: 0 });
+    const stored = await accountRows(owner, 'task');
+    expect(stored.find((row) => row.id === childId)?.parentId).toBe(parentId);
+  });
+
+  it("[api-100] a task's open question survives the move", async () => {
+    const owner = user as BoardUser;
+    const sealed = key as UnlockedKey;
+    const taskId = 'asks-a-question';
+    const noteId = 'the-question';
+
+    const counts = await importAccount(owner, sealed.keyId, {
+      task: [await craftedTask(sealed, { id: taskId, projectId, openQuestionNoteId: noteId })],
+      note: [await craftedQuestionNote(sealed, { id: noteId, taskId })],
+    });
+
+    expect(counts.task).toMatchObject({ invalid: 0, orphaned: 0 });
+    expect(counts.note).toMatchObject({ inserted: 1, invalid: 0, orphaned: 0 });
+    const stored = await accountRows(owner, 'task');
+    expect(stored.find((row) => row.id === taskId)?.openQuestionNoteId).toBe(noteId);
   });
 });

@@ -11,12 +11,18 @@ import {
 import type { KeySetup } from '@rumo/sealing';
 
 import { callRoute } from '../auth/api.js';
-import { messageOf } from '../auth/messages.js';
 import { ApiError } from '../session/index.js';
 import type { ServerClient } from '../transport/client.js';
 import { AccountKeyTaken, KeyProblem } from './actions.js';
 import { orderBySelfReference } from './account-order.js';
 import { notHeldSentence, unofferedFeatures, withoutUnknownNullKeys } from './account-tables.js';
+import {
+  failureOf,
+  notStartedSentence,
+  stoppedSentence,
+  type ImportFailure,
+} from './import-failure.js';
+import type { ImportProgress, ImportStage, ImportTable } from './import-progress.js';
 
 export interface AccountExport {
   readonly setup: KeySetup;
@@ -35,7 +41,7 @@ export const skippedOf = (totals: ImportTotals): number => totals.invalid + tota
 export const totalsSentence = (totals: ImportTotals): string =>
   `Imported ${totals.inserted} rows. ${totals.existing} were already here and ${skippedOf(totals)} were skipped.`;
 
-export const IMPORT_ORDER: readonly AccountTable[] = [
+export const IMPORT_ORDER: readonly ImportTable[] = [
   'project',
   'epic',
   'machine',
@@ -117,10 +123,27 @@ export const parseAccountExport = (
   return { setup: { keyId, slots: keySlots }, records: withoutUnknownNullKeys(own, features) };
 };
 
-export const storeExportedSetup = async (
-  client: ServerClient,
-  exported: AccountExport,
-): Promise<void> => {
+export class ImportNotStarted extends KeyProblem {
+  readonly failure: ImportFailure;
+
+  constructor(cause: unknown) {
+    const failure = failureOf(cause);
+    super(notStartedSentence(failure), { cause });
+    this.failure = failure;
+  }
+}
+
+export class ImportStopped extends KeyProblem {
+  readonly failure: ImportFailure;
+
+  constructor(cause: unknown) {
+    const failure = failureOf(cause);
+    super(stoppedSentence(failure), { cause });
+    this.failure = failure;
+  }
+}
+
+const storeSetup = async (client: ServerClient, exported: AccountExport): Promise<void> => {
   try {
     await callRoute(client, setupClientKeysRoute, exported.setup);
   } catch (cause) {
@@ -130,21 +153,15 @@ export const storeExportedSetup = async (
   }
 };
 
-export class ImportStopped extends Error {
-  override readonly name = 'ImportStopped';
-
-  constructor(cause: unknown) {
-    const reason = messageOf(cause);
-    super(
-      `The import stopped before it finished. ${reason.endsWith('.') ? reason : `${reason}.`} The rows already imported are kept. Import the same file again to add the rest.`,
-      { cause },
-    );
-  }
-}
+export const storeExportedSetup = (client: ServerClient, exported: AccountExport): Promise<void> =>
+  storeSetup(client, exported).catch((cause: unknown) => {
+    throw cause instanceof AccountKeyTaken ? cause : new ImportNotStarted(cause);
+  });
 
 export const importExportedRows = async (
   client: ServerClient,
   exported: AccountExport,
+  onProgress?: (progress: ImportProgress) => void,
 ): Promise<ImportTotals> => {
   const total = { inserted: 0, existing: 0, invalid: 0, orphaned: 0 };
   const byTable = new Map<AccountTable, Record<string, unknown>[]>();
@@ -156,16 +173,26 @@ export const importExportedRows = async (
     if (rows === undefined) byTable.set(table, [row]);
     else rows.push(row);
   }
-  const send = async (table: AccountTable, rows: readonly Record<string, unknown>[]) => {
+  const rowCount = [...byTable.values()].reduce((sum, rows) => sum + rows.length, 0);
+  let sent = 0;
+  const send = async (
+    stage: ImportStage,
+    table: ImportTable,
+    rows: readonly Record<string, unknown>[],
+  ) => {
+    const firstPass = stage !== 'open-questions';
     const counts = { inserted: 0, existing: 0, invalid: 0, orphaned: 0 };
     for (let start = 0; start < rows.length; start += MAX_ACCOUNT_IMPORT_ROWS) {
+      onProgress?.({ stage, sent, total: rowCount });
+      const batch = rows.slice(start, start + MAX_ACCOUNT_IMPORT_ROWS);
       const result = await callRoute(client, importClientAccountRoute, {
         keyId: exported.setup.keyId,
         table,
-        rows: rows.slice(start, start + MAX_ACCOUNT_IMPORT_ROWS),
+        rows: batch,
       }).catch((cause: unknown) => {
         throw new ImportStopped(cause);
       });
+      if (firstPass) sent += batch.length;
       counts.inserted += result.inserted;
       counts.existing += result.existing;
       counts.invalid += result.invalid;
@@ -174,13 +201,14 @@ export const importExportedRows = async (
     return counts;
   };
   for (const table of IMPORT_ORDER) {
-    const counts = await send(table, orderBySelfReference(table, byTable.get(table) ?? []));
+    const counts = await send(table, table, orderBySelfReference(table, byTable.get(table) ?? []));
     total.inserted += counts.inserted;
     total.existing += counts.existing;
     total.invalid += counts.invalid;
     total.orphaned += counts.orphaned;
     if (table === 'note') {
       await send(
+        'open-questions',
         'task',
         (byTable.get('task') ?? []).filter((row) => typeof row.openQuestionNoteId === 'string'),
       );

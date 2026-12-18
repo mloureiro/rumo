@@ -687,7 +687,6 @@ describe.each(TARGETS)('account summary and delete on $name', (target) => {
     const owner = 'leaver';
     let opened: OpenedTarget;
     let app: FastifyInstance;
-    const events = createMemoryEvents();
 
     const post = async (url: string, payload: unknown) => {
       const answer = await app.inject({
@@ -705,7 +704,7 @@ describe.each(TARGETS)('account summary and delete on $name', (target) => {
         ...syntheticRecords({ owner }),
         ...syntheticRecords({ owner: 'bystander' }),
       ]);
-      app = await bootOn(opened.database, owner, undefined, events);
+      app = await bootOn(opened.database, owner);
     });
 
     afterAll(async () => {
@@ -738,6 +737,39 @@ describe.each(TARGETS)('account summary and delete on $name', (target) => {
       const answer = await post('/api/client/account/delete', { username: 'someone-else' });
       expect(answer.status).toBe(403);
       expect(await holds(opened.database, owner)).toBe(true);
+    });
+  });
+});
+
+describe.each(TARGETS)('account delete on $name', (target) => {
+  describe.skipIf(!target.enabled)('', () => {
+    const owner = 'leaver';
+    let opened: OpenedTarget;
+    let app: FastifyInstance;
+    const events = createMemoryEvents();
+
+    const post = async (url: string, payload: unknown) => {
+      const answer = await app.inject({
+        method: 'POST',
+        url,
+        headers: CLIENT_HEADERS,
+        payload: JSON.stringify(payload),
+      });
+      return { status: answer.statusCode, body: answer.json() as Record<string, unknown> };
+    };
+
+    beforeAll(async () => {
+      opened = await target.open();
+      await importFrom(opened.database, [
+        ...syntheticRecords({ owner }),
+        ...syntheticRecords({ owner: 'bystander' }),
+      ]);
+      app = await bootOn(opened.database, owner, undefined, events);
+    });
+
+    afterAll(async () => {
+      await app.close();
+      await opened.cleanup();
     });
 
     it('[api-099] delete removes every row of the owner and none of another owner', async () => {

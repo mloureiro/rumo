@@ -8,7 +8,7 @@ import {
   type KeySetup,
 } from '@rumo/sealing';
 
-import { FakeBoard, json, type FakeSession } from './fake-board.js';
+import { FakeBoard, failedWith, json, type ChosenFailure, type FakeSession } from './fake-board.js';
 import { versionDocument } from './versions.js';
 
 export const TEST_KDF: KdfParams = { m: 8192, t: 1, p: 1 };
@@ -88,6 +88,8 @@ export class KeyBoard extends FakeBoard {
   readonly skipping = new Set<string>();
   readonly failingImports = new Set<string>();
   readonly heldImports = new Map<string, Promise<void>>();
+  readonly chosenImportFailures = new Map<string, ChosenFailure>();
+  failingSetup: ChosenFailure | null = null;
   readonly signatureFailures: string[] = [];
   private nextDevice = 1;
 
@@ -179,6 +181,7 @@ export class KeyBoard extends FakeBoard {
       case 'GET /api/client/keys/get':
         return json(200, { setup: this.setup });
       case 'POST /api/client/keys/setup':
+        if (this.failingSetup !== null) return failedWith(this.failingSetup);
         if (this.setup !== null)
           return json(409, { error: { code: 'conflict', message: 'Already set up.' } });
         this.setup = body as unknown as KeySetup;
@@ -209,6 +212,8 @@ export class KeyBoard extends FakeBoard {
         return json(200, {});
       case 'POST /api/client/account/import': {
         await this.heldImports.get(String(body?.table));
+        const chosen = this.chosenImportFailures.get(String(body?.table));
+        if (chosen !== undefined) return failedWith(chosen);
         if (this.failingImports.has(String(body?.table))) {
           return json(500, { error: { code: 'internal', message: 'no answer' } });
         }
