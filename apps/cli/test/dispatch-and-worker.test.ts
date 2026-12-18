@@ -256,7 +256,7 @@ describe('dispatch tick', () => {
     expect(call?.args.slice(-3)).toEqual(['internal', 'worker', 'taskAAAA']);
     expect(call?.options.env.RUMO_TASK).toBeUndefined();
     expect(ticksSeen(stub)).toBe(1);
-    expect((await noteTexts(stub, 'taskAAAA'))[0]).toMatch(/^rumo: started /);
+    expect((await noteTexts(stub, 'taskAAAA'))[0]).toBe('Started in the general lane.');
     expect(cli.stdout()).toContain('STARTED taskAAAA');
   });
 
@@ -317,6 +317,7 @@ describe('dispatch tick', () => {
     expect(record('deepAAAA')).toMatchObject({ lane: 'deep', borrowed: false });
     expect(record('deepBBBB')).toMatchObject({ lane: 'quick', borrowed: true });
     expect(cli.stdout()).toContain('STARTED deepBBBB lane=quick borrowed');
+    expect((await noteTexts(stub, 'deepBBBB'))[0]).toBe('Started in the quick lane, borrowed.');
   });
 
   it('[cli-067] a lane that does not exist here sends the task to the default lane', async () => {
