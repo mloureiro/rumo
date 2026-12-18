@@ -57,6 +57,13 @@ export const STATUS_LOOKS: Readonly<Record<BadgeStatus, BadgeLook>> = {
   ended: quiet('backlog', 'Ended', StopCircle),
 };
 
+export const PRIORITY_LABELS: Readonly<Record<Priority, string>> = {
+  urgent: 'Urgent',
+  high: 'High',
+  normal: 'Normal',
+  low: 'Low',
+};
+
 export const PRIORITY_LOOKS: Readonly<Partial<Record<Priority, BadgeLook>>> = {
   urgent: {
     label: 'Urgent',

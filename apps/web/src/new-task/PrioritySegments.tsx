@@ -1,6 +1,7 @@
 import { PRIORITIES, type Priority } from '@rumo/contract';
 import type { ReactNode } from 'react';
 
+import { PRIORITY_LABELS } from '../components/badge-maps.js';
 import { ArrowDown, ArrowUp, Equals, Flame } from '../components/icons.js';
 import { Segments, type Segment } from './Segments.js';
 
@@ -9,24 +10,24 @@ const ICON = 'var(--rumo-icon-sm)';
 const PRIORITY_OPTIONS: Record<Priority, Segment<Priority>> = {
   urgent: {
     value: 'urgent',
-    label: 'Urgent',
+    label: PRIORITY_LABELS.urgent,
     tone: 'urgent',
     icon: <Flame size={ICON} weight="fill" aria-hidden="true" />,
   },
   high: {
     value: 'high',
-    label: 'High',
+    label: PRIORITY_LABELS.high,
     tone: 'high',
     icon: <ArrowUp size={ICON} weight="bold" aria-hidden="true" />,
   },
   normal: {
     value: 'normal',
-    label: 'Normal',
+    label: PRIORITY_LABELS.normal,
     icon: <Equals size={ICON} weight="bold" aria-hidden="true" />,
   },
   low: {
     value: 'low',
-    label: 'Low',
+    label: PRIORITY_LABELS.low,
     icon: <ArrowDown size={ICON} weight="bold" aria-hidden="true" />,
   },
 };

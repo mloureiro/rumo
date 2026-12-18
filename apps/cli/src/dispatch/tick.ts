@@ -283,7 +283,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     log(
       `STARTED ${task.id} lane=${next.lane}${next.borrowed ? ' borrowed' : ''}${missing === undefined ? '' : `, lane ${missing} -> ${ownOf(task).name} (no such lane here)`}`,
     );
-    const text = `rumo: started ${env.now().toISOString()} (${s.machine}, ${next.lane} lane${next.borrowed ? ', borrowed' : ''})`;
+    const text = `Started in the ${next.lane} lane${next.borrowed ? ', borrowed' : ''}.`;
     const note = await sealedNote(s.keys, task.id, 'system', 'comment', text);
     await s
       .command(addNoteRoute, {
