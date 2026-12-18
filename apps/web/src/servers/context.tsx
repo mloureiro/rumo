@@ -12,12 +12,10 @@ import {
 import { serverNamespace } from '../storage/index.js';
 import { createServerClient, type ServerClient } from '../transport/client.js';
 import type { Transport } from '../transport/types.js';
-import { checkConnection, type ConnectionState } from './connection.js';
+import { checkConnection, type ConnectionState, type ConnectionView } from './connection.js';
 import { featuresOf } from './features.js';
 import type { AddResult, ServerEntry, ServerRegistry } from './registry.js';
 import { hasBoundKey, transportFor, type TransportContext } from './transport-for.js';
-
-export type ConnectionView = ConnectionState | { readonly state: 'checking' };
 
 export type ConnectionCheck = (
   server: ServerEntry,

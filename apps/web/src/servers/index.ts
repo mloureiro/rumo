@@ -9,6 +9,7 @@ export type {
   ConnectionFailure,
   ConnectionState,
   ConnectionStateName,
+  ConnectionView,
 } from './connection.js';
 export {
   DOWN_INTERVAL_MS,
@@ -19,7 +20,6 @@ export {
 } from './context.js';
 export type {
   ConnectionCheck,
-  ConnectionView,
   ServersProviderProps,
   ServersValue,
 } from './context.js';
