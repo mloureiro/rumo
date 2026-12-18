@@ -557,6 +557,80 @@ describe('account export at setup', () => {
     expect(stored.keyId).toBe(GOLDEN.keyId);
   });
 
+  describe('an import that stops after the key is stored', () => {
+    const STOPPED =
+      'The import stopped before it finished. no answer. The rows already imported are kept. Import the same file again to add the rest.';
+    const RESTORED = 'Your key is restored on this server.';
+
+    const stoppedBoard = () => {
+      const board = new KeyBoard({ setup: null });
+      board.failingImports.add('task');
+      const extra = [taskRecord('task-a', { epicId: null }, GOLDEN.owner)];
+      return { board, text: exportText(GOLDEN.owner, true, extra) };
+    };
+
+    it('[web-023] an import that stops after the key is stored keeps the form and offers the board', async () => {
+      const { board, text } = stoppedBoard();
+      const { user } = open(board);
+      await chooseExport(user, text);
+      expect(await screen.findByRole('alert')).toHaveTextContent(STOPPED);
+      expect(screen.getByText(new RegExp(`^${RESTORED}`))).toHaveTextContent(
+        'Your key is restored on this server. You can also open the board now and import the same file later in Settings, under Account.',
+      );
+      expect(screen.getByLabelText('Account export file')).toBeInTheDocument();
+      expect(screen.getByLabelText('Passphrase of the export')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Open the board' })).toBeInTheDocument();
+      expect(board.setup?.keyId).toBe(GOLDEN.keyId);
+      expect(await storedKeys()).toBeUndefined();
+    });
+
+    it('[web-023] importing the same file again after it stopped adds the rest and opens the board', async () => {
+      const { board, text } = stoppedBoard();
+      const { user } = open(board);
+      await chooseExport(user, text);
+      await screen.findByText(new RegExp(`^${RESTORED}`));
+      board.failingImports.clear();
+      const texts: string[] = [];
+      const watch = new MutationObserver(() => {
+        texts.push(document.body.textContent ?? '');
+      });
+      watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+      await user.click(screen.getByRole('button', { name: 'Import' }));
+      expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+      watch.disconnect();
+      expect(texts.some((entry) => entry.includes('already set up'))).toBe(false);
+      expect(board.imported.map((entry) => entry.table)).toContain('task');
+      const stored = (await storedKeys()) as { keyId: string };
+      expect(stored.keyId).toBe(GOLDEN.keyId);
+    });
+
+    it('[web-023] opening the board after an import stopped adopts the restored key', async () => {
+      const { board, text } = stoppedBoard();
+      const { user } = open(board);
+      await chooseExport(user, text);
+      await user.click(await screen.findByRole('button', { name: 'Open the board' }));
+      expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+      const stored = (await storedKeys()) as { keyId: string };
+      expect(stored.keyId).toBe(GOLDEN.keyId);
+    });
+
+    it('[web-023] an account that already holds another key imports nothing and asks for its passphrase', async () => {
+      const board = new KeyBoard({ setup: null });
+      const { user } = open(board);
+      await user.click(await screen.findByRole('button', { name: /import an account export/i }));
+      await user.upload(
+        screen.getByLabelText('Account export file'),
+        new File([exportText()], 'account.ndjson', { type: 'application/x-ndjson' }),
+      );
+      await user.type(screen.getByLabelText('Passphrase of the export'), GOLDEN.passphrase);
+      board.setup = { ...GOLDEN.setup, keyId: 'ffffffffffffffff' };
+      await user.click(screen.getByRole('button', { name: 'Import' }));
+      expect(await screen.findByRole('heading', { name: 'Enter your passphrase' })).toBeVisible();
+      expect(board.imported).toEqual([]);
+    });
+  });
+
   it('[web-023] a wrong passphrase for the export sets nothing up', async () => {
     const board = new KeyBoard({ setup: null });
     const { user } = open(board);

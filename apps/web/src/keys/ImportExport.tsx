@@ -4,10 +4,10 @@ import type { Keys } from '@rumo/sealing';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
-import { Check } from '../components/icons.js';
+import { Check, Kanban } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { featuresOf, useServers } from '../servers/index.js';
-import { KeyProblem, WRONG_PASSPHRASE } from './actions.js';
+import { AccountKeyTaken, KeyProblem, WRONG_PASSPHRASE } from './actions.js';
 import {
   importExportedRows,
   parseAccountExport,
@@ -56,12 +56,14 @@ export function ImportExport(props: {
   readonly onBack: () => void;
 }): ReactNode {
   const { active, clientOf, connectionOf } = useServers();
-  const { adopt } = useKeys();
+  const { adopt, reinspect } = useKeys();
   const [file, setFile] = useState<File | null>(null);
   const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [skipped, setSkipped] = useState<Skipped | null>(null);
+  const [restored, setRestored] = useState<Keys | null>(null);
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -82,11 +84,13 @@ export function ImportExport(props: {
         throw new KeyProblem(WRONG_PASSPHRASE);
       });
       await storeExportedSetup(client, exported);
+      setRestored(keys);
       const totals = await importExportedRows(client, exported);
       if (skippedOf(totals) > 0) setSkipped({ keys, totals });
       else await adopt(keys);
     } catch (cause) {
       setError(cause instanceof KeyProblem ? cause.message : messageOf(cause));
+      if (cause instanceof AccountKeyTaken) reinspect();
     } finally {
       setBusy(false);
     }
@@ -114,12 +118,32 @@ export function ImportExport(props: {
           autoComplete="current-password"
         />
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
+        {restored === null ? null : (
+          <Text>
+            Your key is restored on this server. You can also open the board now and import the same
+            file later in Settings, under Account.
+          </Text>
+        )}
         <Button type="submit" loading={busy} disabled={file === null || passphrase === ''}>
           Import
         </Button>
-        <Button variant="subtle" onClick={props.onBack}>
-          Back
-        </Button>
+        {restored === null ? (
+          <Button variant="subtle" onClick={props.onBack}>
+            Back
+          </Button>
+        ) : (
+          <Button
+            variant="subtle"
+            loading={opening}
+            leftSection={<Kanban size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            onClick={() => {
+              setOpening(true);
+              void adopt(restored).finally(() => setOpening(false));
+            }}
+          >
+            Open the board
+          </Button>
+        )}
       </Stack>
     </form>
   );

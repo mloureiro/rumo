@@ -134,6 +134,7 @@ export class PagesWorld extends TaskWorld {
   attentionPolls = 0;
   readonly imports: { table: string; rows: unknown[]; keyId: string }[] = [];
   readonly skipping = new Set<string>();
+  readonly failingImports = new Set<string>();
   readonly importedTasks = new Set<string>();
   deleted: string | null = null;
   keySetup: KeySetup | null = null;
@@ -486,6 +487,9 @@ export class PagesWorld extends TaskWorld {
           this.passkeys = this.passkeys.filter((passkey) => passkey.id !== body?.id);
           return json(200, {});
         case importClientAccountRoute.path: {
+          if (this.failingImports.has(String(body?.table))) {
+            return json(500, { error: { code: 'internal', message: 'no answer' } });
+          }
           const needed = TABLE_NEEDS[String(body?.table)];
           if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
           const sent = (body?.rows as Record<string, unknown>[]) ?? [];

@@ -1,6 +1,7 @@
 import {
   BoardExportError,
   MAX_ACCOUNT_IMPORT_ROWS,
+  getClientKeysRoute,
   importClientAccountRoute,
   parseBoardExportLine,
   setupClientKeysRoute,
@@ -10,8 +11,10 @@ import {
 import type { KeySetup } from '@rumo/sealing';
 
 import { callRoute } from '../auth/api.js';
+import { messageOf } from '../auth/messages.js';
+import { ApiError } from '../session/index.js';
 import type { ServerClient } from '../transport/client.js';
-import { KeyProblem } from './actions.js';
+import { AccountKeyTaken, KeyProblem } from './actions.js';
 import { orderBySelfReference } from './account-order.js';
 import { notHeldSentence, unofferedFeatures, withoutUnknownNullKeys } from './account-tables.js';
 
@@ -118,8 +121,26 @@ export const storeExportedSetup = async (
   client: ServerClient,
   exported: AccountExport,
 ): Promise<void> => {
-  await callRoute(client, setupClientKeysRoute, exported.setup);
+  try {
+    await callRoute(client, setupClientKeysRoute, exported.setup);
+  } catch (cause) {
+    if (!(cause instanceof ApiError && cause.status === 409)) throw cause;
+    const { setup } = await callRoute(client, getClientKeysRoute, {});
+    if (setup?.keyId !== exported.setup.keyId) throw new AccountKeyTaken();
+  }
 };
+
+export class ImportStopped extends Error {
+  override readonly name = 'ImportStopped';
+
+  constructor(cause: unknown) {
+    const reason = messageOf(cause);
+    super(
+      `The import stopped before it finished. ${reason.endsWith('.') ? reason : `${reason}.`} The rows already imported are kept. Import the same file again to add the rest.`,
+      { cause },
+    );
+  }
+}
 
 export const importExportedRows = async (
   client: ServerClient,
@@ -142,6 +163,8 @@ export const importExportedRows = async (
         keyId: exported.setup.keyId,
         table,
         rows: rows.slice(start, start + MAX_ACCOUNT_IMPORT_ROWS),
+      }).catch((cause: unknown) => {
+        throw new ImportStopped(cause);
       });
       counts.inserted += result.inserted;
       counts.existing += result.existing;

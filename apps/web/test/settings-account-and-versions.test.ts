@@ -267,6 +267,21 @@ describe('Settings › Account export and import', () => {
     expect(notice).toHaveAttribute('data-tone', 'warn');
   });
 
+  it('[web-075] says an import stopped when its second request fails', async () => {
+    world.failingImports.add('task');
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId, [taskRecord('task-a', { epicId: null })]);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The import stopped before it finished. no answer. The rows already imported are kept. Import the same file again to add the rest.',
+    );
+    expect(world.imports.map((entry) => entry.table)).toEqual(['project']);
+  });
+
   it('[web-075] imports the tables of a file in the order the server accepts', async () => {
     world.features = ['board-export', 'epics', 'dependencies'];
     const keys = await OWNER_KEYS;
