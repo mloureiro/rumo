@@ -24,7 +24,7 @@ import { newTaskId } from '../routes/task/compose.js';
 import { failureText } from './failure.js';
 import { FormFailure } from './FormFailure.js';
 import { IconPicker } from './IconPicker.js';
-import type { WaitsChip } from '../components/task-picker/index.js';
+import type { WaitsChip } from '../components/index.js';
 import { MoreOptions, type EpicChoice, type WaitsChoice } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
 import {

@@ -2,12 +2,13 @@ import { EFFORTS, MODEL_ALIASES } from '@rumo/contract';
 import { Input, NativeSelect, TagsInput } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
-import { DetailPill, type PillOption } from '../components/index.js';
 import {
+  DetailPill,
   WaitsForControl,
   type PickerScope,
+  type PillOption,
   type WaitsChip,
-} from '../components/task-picker/index.js';
+} from '../components/index.js';
 import { CaretDown, CaretRight, Cpu, SlidersHorizontal, Tag } from '../components/icons.js';
 import { EpicGlyph, type EpicEntry } from '../epics/index.js';
 import type { NewTaskOptions } from './new-task-data.js';
