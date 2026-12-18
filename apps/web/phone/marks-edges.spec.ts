@@ -144,7 +144,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await computed(dialog, 'pointerEvents')).toBe('auto');
     });
 
-    test('[web-149] a control that cannot be used draws its label in the disabled text colour at full opacity @desktop', async ({
+    test('[web-149] a control that cannot be used draws its label and icon in the disabled text colour at full opacity @desktop', async ({
       page,
     }) => {
       await serve(page.context(), await controlsWorld());
@@ -159,7 +159,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectDisabled(page.getByRole('button', { name: 'Add task to wait for' }));
 
       await moveTo(page, '/tasks/busy');
-      await expectDisabled(page.getByRole('combobox', { name: /^Lane:/ }));
+      const lane = page.getByRole('combobox', { name: /^Lane:/ });
+      await expectDisabled(lane);
+      expect(await computed(lane.locator('svg.rumo-detail-pill-caret'), 'color')).toBe(
+        await tokenValue(page, 'color', 'var(--rumo-text-disabled)'),
+      );
 
       await moveTo(page, '/backlog');
       const row = page.getByRole('listitem', { name: /^Blocked proposal/ });
