@@ -363,7 +363,9 @@ describe('Settings › Projects delete', () => {
     await user.click(within(await rowOf('Alpha')).getByRole('button', { name: 'Archive Alpha' }));
     await waitFor(() =>
       expect(
-        within(screen.getByRole('main')).queryByText('The project could not be checked. Try again.'),
+        within(screen.getByRole('main')).queryByText(
+          'The project could not be checked. Try again.',
+        ),
       ).not.toBeInTheDocument(),
     );
   });
