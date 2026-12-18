@@ -36,7 +36,7 @@ export function WaitsForControl(props: {
     <div ref={rootRef} className="rumo-waits" role="group" aria-label="Waits for tasks">
       <ul className="rumo-chip-list">
         {chips.map((chip) => (
-          <li key={chip.id} className="rumo-chip" data-busy={busy ? '' : undefined}>
+          <li key={chip.id} className="rumo-chip">
             <span className="rumo-chip-text" data-chip-title="" title={chip.title}>
               {chip.title}
             </span>

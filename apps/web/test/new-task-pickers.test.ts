@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { agentOptions, laneOptions } from '../src/new-task/new-task-model.js';
 import { AgentPicker, LanePicker } from '../src/new-task/pickers.js';
-import { lanesOf, type Lane } from '../src/routes/task/catalog-model.js';
+import { lanesOf, type Lane } from '../src/tasks/catalog-model.js';
 
 const lanes = (...entries: [string, boolean][]): readonly Lane[] =>
   entries.map(([name, isDefault]) => ({ name, default: isDefault }));

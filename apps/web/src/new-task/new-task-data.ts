@@ -17,8 +17,8 @@ import type { ServerClient } from '../transport/client.js';
 import { fetchProjectEntries } from '../projects/fetch-projects.js';
 import { DEPENDENCIES_FEATURE, boardKey } from '../tasks/task-list.js';
 import { attempt } from '../tasks/card-model.js';
-import { parseSharedAgents } from '../routes/settings/agents-model.js';
-import { lanesOf, type Lane } from '../routes/task/catalog-model.js';
+import { parseSharedAgents } from '../tasks/agents-model.js';
+import { lanesOf, type Lane } from '../tasks/catalog-model.js';
 
 export interface Option {
   readonly id: string;

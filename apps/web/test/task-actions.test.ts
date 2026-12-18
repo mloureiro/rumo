@@ -895,6 +895,28 @@ describe('action panel groups', () => {
 
       await waitFor(async () => expect(await line()).toBe('Queued. laptop starts it.'));
     });
+
+    it.each([
+      {
+        machine: null,
+        directoryId: null,
+        text: "Paused to free its slot. The next run resumes the agent's session.",
+      },
+      {
+        machine: 'laptop',
+        directoryId: DIRECTORY_REPO,
+        text: "Paused to free its slot. The next run resumes the agent's session on laptop.",
+      },
+    ])(
+      '[web-190] says a paused task that waits for nothing resumes the agent session ($machine)',
+      async ({ machine, directoryId, text }) => {
+        world.features = world.features.filter((feature) => feature !== 'machine-presence');
+        await seedPinned({ paused: true, next: 'resume', machine, directoryId });
+        openTask();
+
+        await waitFor(async () => expect(await line()).toBe(text));
+      },
+    );
   });
 
   it('[web-114] a closed task shows its line and a filled Reopen', async () => {

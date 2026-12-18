@@ -2,7 +2,7 @@ import { Select, TextInput } from '@mantine/core';
 import type { ReactNode } from 'react';
 
 import { Warning } from '../components/icons.js';
-import type { Lane } from '../routes/task/catalog-model.js';
+import type { Lane } from '../tasks/catalog-model.js';
 import { agentOptions, laneOptions, type ChoiceOption } from './new-task-model.js';
 
 interface ChoiceProps {
