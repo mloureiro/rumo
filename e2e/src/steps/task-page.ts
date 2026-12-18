@@ -138,13 +138,12 @@ export function useWorld(harness: PlaywrightBoardHandle, options: WorldOptions):
     const pending = created;
     created = null;
     const world = await pending?.catch(() => null);
+    if (world === null || world === undefined) return;
     try {
-      if (world !== null && world !== undefined) {
-        await world.stopListener();
-        await shutdownWorkers(world.machine);
-      }
+      await world.stopListener();
+      await shutdownWorkers(world.machine);
     } finally {
-      if (world !== null && world !== undefined) killStubTree(world.stubLog);
+      killStubTree(world.stubLog);
     }
   });
   return {
