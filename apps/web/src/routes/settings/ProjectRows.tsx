@@ -1,10 +1,12 @@
-import { Button } from '@mantine/core';
+import { ActionIcon, Button } from '@mantine/core';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import type { BadgeLook } from '../../components/badge-maps.js';
 import {
   Archive,
   ArrowUUpLeft,
+  CaretRight,
   Check,
   FolderSimple,
   PencilSimple,
@@ -15,7 +17,11 @@ import { LookBadge } from '../../components/LookBadge.js';
 import { SaveMark, type SaveMarks } from '../../components/save-marks.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
 import '../../new-task/new-task.css';
-import { UNREADABLE_PROJECT_LABEL, type ProjectEntry } from '../../projects/index.js';
+import {
+  UNREADABLE_PROJECT_LABEL,
+  projectPageHref,
+  type ProjectEntry,
+} from '../../projects/index.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -27,14 +33,37 @@ const DEFAULT_LOOK: BadgeLook = {
   background: 'var(--rumo-surface-sunken)',
 };
 
+export const NO_DIRECTORY = 'No directory yet';
 export const SEALED_ELSEWHERE = 'Sealed with another key';
 const CHECK_FAILED = 'The project could not be checked. Try again.';
 
 const openTasks = (count: number | undefined): string | null =>
   count === undefined || count <= 0 ? null : `${count} open ${count === 1 ? 'task' : 'tasks'}`;
 
+export const directoryCount = (count: number | undefined): string | null =>
+  count === undefined
+    ? null
+    : count === 0
+      ? NO_DIRECTORY
+      : `${count} ${count === 1 ? 'directory' : 'directories'}`;
+
 const unreadable = (project: ProjectEntry): boolean =>
   project.name === null && project.label === UNREADABLE_PROJECT_LABEL;
+
+function OpenProject(props: { readonly project: ProjectEntry }): ReactNode {
+  const { id, label } = props.project;
+  return (
+    <ActionIcon
+      component={Link}
+      to={projectPageHref(id)}
+      variant="default"
+      size="lg"
+      aria-label={`Open ${label}`}
+    >
+      <CaretRight size={ICON} weight="bold" aria-hidden="true" />
+    </ActionIcon>
+  );
+}
 
 function StaticGlyph(props: { readonly icon: string | null }): ReactNode {
   return (
@@ -116,6 +145,7 @@ export function ProjectRenameForm(props: {
 export function ProjectRow(props: {
   readonly project: ProjectEntry;
   readonly count: number | undefined;
+  readonly directories: number | undefined;
   readonly marks: SaveMarks;
   readonly checking: boolean;
   readonly archiving: boolean;
@@ -127,9 +157,11 @@ export function ProjectRow(props: {
   const { project, marks } = props;
   const { id, label } = project;
   const named = project.name !== null;
-  const meta = [unreadable(project) ? SEALED_ELSEWHERE : null, openTasks(props.count)].filter(
-    (part): part is string => part !== null,
-  );
+  const meta = [
+    unreadable(project) ? SEALED_ELSEWHERE : null,
+    openTasks(props.count),
+    directoryCount(props.directories),
+  ].filter((part): part is string => part !== null);
   return (
     <li className="rumo-project-row">
       <span className="rumo-project-glyph" data-focus={`glyph:${id}`}>
@@ -142,7 +174,9 @@ export function ProjectRow(props: {
       </span>
       <div className="rumo-settings-row-body">
         <div className="rumo-settings-row-head">
-          <span className="rumo-settings-row-title">{label}</span>
+          <Link className="rumo-settings-row-title" to={projectPageHref(id)}>
+            {label}
+          </Link>
           {project.isDefault && named ? <LookBadge look={DEFAULT_LOOK} /> : null}
           <SaveMark marks={marks} name={`name:${id}`} />
           <SaveMark marks={marks} name={`icon:${id}`} />
@@ -195,6 +229,7 @@ export function ProjectRow(props: {
         >
           Rename
         </Button>
+        <OpenProject project={project} />
       </div>
     </li>
   );
@@ -205,6 +240,7 @@ export function ArchivedProjectRow(props: {
   readonly marks: SaveMarks;
   readonly checking: boolean;
   readonly unarchiving: boolean;
+  readonly directories: number | undefined;
   readonly onUnarchive: () => void;
   readonly onDelete: () => void;
 }): ReactNode {
@@ -215,12 +251,17 @@ export function ArchivedProjectRow(props: {
       <StaticGlyph icon={project.icon} />
       <div className="rumo-settings-row-body">
         <div className="rumo-settings-row-head">
-          <span className="rumo-settings-row-title">{label}</span>
+          <Link className="rumo-settings-row-title" to={projectPageHref(id)}>
+            {label}
+          </Link>
           <SaveMark marks={marks} name={`archive:${id}`} />
           <SaveMark marks={marks} name={`check:${id}`} failed={CHECK_FAILED} />
         </div>
         <span className="rumo-settings-row-meta">
           <span>Archived</span>
+          {directoryCount(props.directories) === null ? null : (
+            <span>{directoryCount(props.directories)}</span>
+          )}
         </span>
       </div>
       <div className="rumo-project-actions">
@@ -247,6 +288,7 @@ export function ArchivedProjectRow(props: {
         >
           Unarchive
         </Button>
+        <OpenProject project={project} />
       </div>
     </li>
   );

@@ -1173,3 +1173,111 @@
 .rumo-settings[data-compact] .rumo-project-input {
   height: var(--rumo-touch-target);
 }
+
+a.rumo-settings-row-title {
+  text-decoration: none;
+}
+
+a.rumo-settings-row-title:hover {
+  text-decoration: underline;
+}
+
+.rumo-dir-machine,
+.rumo-dir-status-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rumo-space-2);
+}
+
+.rumo-dir-machine > svg,
+.rumo-dir-status-text > svg {
+  flex: none;
+  color: var(--rumo-text-muted);
+}
+
+.rumo-dir-status-text[data-refused] {
+  color: var(--rumo-danger);
+  font-weight: 600;
+}
+
+.rumo-dir-status-text[data-refused] > svg {
+  color: var(--rumo-danger);
+}
+
+.rumo-dir-status-text:not([data-refused]) {
+  color: var(--rumo-text-muted);
+}
+
+.rumo-dir-pending-path {
+  color: var(--rumo-text-muted);
+}
+
+.rumo-dir-used {
+  color: var(--rumo-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rumo-dir-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rumo-space-2);
+}
+
+.rumo-project-dir-table th:nth-child(1) {
+  width: 22%;
+}
+
+.rumo-project-dir-table th:nth-child(2) {
+  width: 36%;
+}
+
+.rumo-project-dir-table th:nth-child(3) {
+  width: 24%;
+}
+
+.rumo-settings[data-compact] .rumo-project-dir-table {
+  table-layout: auto;
+}
+
+.rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-repo {
+  display: block;
+}
+
+.rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-repo,
+.rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-used {
+  padding-block: 0;
+  font-size: var(--rumo-text-caption);
+}
+
+.rumo-dir-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rumo-space-3);
+  max-width: 44rem;
+}
+
+.rumo-dir-form-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--rumo-space-3);
+}
+
+.rumo-dir-form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rumo-dir-form .rumo-dir-form-path {
+  font-family: var(--rumo-font-mono);
+}
+
+.rumo-settings[data-compact] .rumo-dir-form-fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rumo-settings[data-compact] .rumo-dir-form-actions .mantine-Button-root {
+  width: 100%;
+}

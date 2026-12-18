@@ -2,13 +2,25 @@ import { Combobox, useCombobox } from '@mantine/core';
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { projectPageHref } from '../../projects/index.js';
 import { agoText } from '../../time/format.js';
-import { CaretDown, Check, Desktop, Info, Plugs, Shuffle, Warning, WifiSlash } from '../icons.js';
+import {
+  CaretDown,
+  Check,
+  Desktop,
+  FolderSimple,
+  Info,
+  Plugs,
+  Shuffle,
+  Warning,
+  WifiSlash,
+} from '../icons.js';
 import { usePhone } from '../layout-tier.js';
 import { useRunsOnData } from './runs-on-data.js';
 import {
   consequenceOf,
   directoryOf,
+  placeBlock,
   resolveRunsOn,
   splitPath,
   typeaheadMatch,
@@ -25,14 +37,17 @@ const TYPEAHEAD_RESET_MS = 800;
 const ICON = 'var(--rumo-icon-md)';
 
 export const ANY_MACHINE = 'Any machine';
-export const ANY_DESCRIPTION = 'The first free machine takes it, with no working directory';
+export const ANY_DESCRIPTION = 'The first free machine with a folder in this project takes it.';
 export const NO_MACHINE_LINE =
   'No machine is connected yet, so there is nothing to choose. The task waits in Todo until one connects.';
 export const MACHINES_FAILED_LINE =
   'Machines could not be loaded, so the task can only run on any machine.';
 export const LOADING_DIRECTORIES = 'Loading directories…';
 export const DIRECTORIES_FAILED = 'Its directories could not be loaded.';
-export const SETTINGS_LINK = 'Add a directory in Settings › Machines';
+export const SETTINGS_LINK = 'Add a directory in Settings › Projects';
+export const ADD_DIRECTORY = 'Add a directory';
+export const ANY_UNTAKEABLE_LINE =
+  'No machine can pick a folder for Any machine yet. Pick a directory for this task.';
 
 const lastSeen = (lastSeenAt: number | null, now: number): string =>
   lastSeenAt === null ? 'never' : agoText(lastSeenAt, now);
@@ -42,6 +57,9 @@ function Line(props: {
   readonly consequence: Consequence;
   readonly now: number;
   readonly prose: boolean;
+  readonly projectId: string;
+  readonly projectLabel: string;
+  readonly onLeave: (() => void) | undefined;
 }): ReactNode {
   const { id, consequence, now, prose } = props;
   switch (consequence.kind) {
@@ -86,7 +104,31 @@ function Line(props: {
       return (
         <p id={id} className="rumo-runs-on-line" data-tone="info">
           <Info size={ICON} weight="bold" aria-hidden="true" />
-          <span>The first free machine takes it and runs it with no working directory.</span>
+          <span>The first free machine with a folder in this project takes it.</span>
+        </p>
+      );
+    case 'no-directory':
+      return (
+        <p id={id} className="rumo-runs-on-line" data-tone="info">
+          <FolderSimple size={ICON} weight="bold" aria-hidden="true" />
+          <span>
+            {props.projectLabel} has no directory yet.{' '}
+            <Link
+              to={projectPageHref(props.projectId)}
+              className="rumo-runs-on-link"
+              onClick={props.onLeave}
+            >
+              {ADD_DIRECTORY}
+            </Link>{' '}
+            to run its tasks.
+          </span>
+        </p>
+      );
+    case 'any-untakeable':
+      return (
+        <p id={id} className="rumo-runs-on-line" data-tone="warning">
+          <Warning size={ICON} weight="bold" aria-hidden="true" />
+          <span>{ANY_UNTAKEABLE_LINE}</span>
         </p>
       );
   }
@@ -120,8 +162,9 @@ export function RunsOn(props: {
   readonly projectLabel: string;
   readonly onChange: (value: RunsOnValue) => void;
   readonly keepUnlisted?: { readonly path: string | null };
+  readonly onLeave?: () => void;
 }): ReactNode {
-  const { value, projectId, projectLabel, onChange, keepUnlisted } = props;
+  const { value, projectId, projectLabel, onChange, keepUnlisted, onLeave } = props;
   const data = useRunsOnData(projectId);
   const phone = usePhone();
   const listId = useId();
@@ -149,7 +192,8 @@ export function RunsOn(props: {
   const unlisted = keepUnlisted !== undefined && value !== null && found === null ? value : null;
   const unlistedPath =
     unlisted === null ? undefined : (keepUnlisted?.path ?? `a directory outside ${projectLabel}`);
-  const consequence = consequenceOf(data.state, value, data.groups, unlistedPath);
+  const block = placeBlock(data, found === null && unlisted === null ? null : value);
+  const consequence = consequenceOf(data.state, value, data.groups, unlistedPath, block);
   const offline = consequence.kind === 'pinned-offline';
   const interactive = data.state === 'ready';
   const readyGroups = data.groups.filter((group) => group.listing.status === 'ready');
@@ -319,7 +363,11 @@ export function RunsOn(props: {
                 <div className="rumo-runs-on-rule" />
                 <p className="rumo-runs-on-note">
                   {projectLabel} has no directory on any machine, so it cannot be pinned to one.{' '}
-                  <Link to="/settings/machines" className="rumo-runs-on-link">
+                  <Link
+                    to={projectPageHref(projectId)}
+                    className="rumo-runs-on-link"
+                    onClick={onLeave}
+                  >
                     {SETTINGS_LINK}
                   </Link>
                 </p>
@@ -328,7 +376,15 @@ export function RunsOn(props: {
           </Combobox.Dropdown>
         </Combobox>
       )}
-      <Line id={lineId} consequence={consequence} now={data.now} prose={outside} />
+      <Line
+        id={lineId}
+        consequence={consequence}
+        now={data.now}
+        prose={outside}
+        projectId={projectId}
+        projectLabel={projectLabel}
+        onLeave={onLeave}
+      />
     </div>
   );
 }

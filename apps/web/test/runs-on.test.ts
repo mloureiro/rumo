@@ -21,7 +21,7 @@ interface Directory {
 class RunsOnWorld extends TaskWorld {
   readonly byMachine = new Map<string, readonly Directory[]>();
   readonly failing = new Set<string>();
-  readonly directoryQueries: URLSearchParams[] = [];
+  readonly used = new Set<string>();
   failMachines = false;
 
   protected override async answer(
@@ -35,6 +35,7 @@ class RunsOnWorld extends TaskWorld {
     if (method === 'GET' && path === listClientDirectoriesRoute.path) {
       const query = new URL(this.current.pathWithQuery, 'http://localhost').searchParams;
       this.directoryQueries.push(query);
+      const withLastUsed = query.get('withLastUsed') === 'true';
       const machine = query.get('machine') ?? '';
       if (this.failing.has(machine)) {
         return json(500, { error: { code: 'unavailable', message: 'down' } });
@@ -47,6 +48,9 @@ class RunsOnWorld extends TaskWorld {
             path: await seal(keys, bindings.directoryPath(directory.id), directory.path),
             repo: null,
             projectId: PROJECT_WORK,
+            ...(withLastUsed
+              ? { lastUsedAt: this.used.has(directory.id) ? isoAt(-hours(1)) : null }
+              : {}),
           })),
         ),
       });
@@ -179,7 +183,7 @@ describe('Runs on', () => {
     await waitFor(() => expect(trigger).toBeEnabled());
     expect(trigger).toHaveAccessibleName('Runs on: Any machine');
     expect(describedBy(trigger)).toBe(
-      'The first free machine takes it and runs it with no working directory.',
+      'The first free machine with a folder in this project takes it.',
     );
 
     await user.click(trigger);
@@ -267,7 +271,7 @@ describe('Runs on', () => {
     expect(within(list).getByText('mac-mini')).toBeInTheDocument();
   });
 
-  it('[web-111] says the project cannot be pinned and links to Settings when no machine has a directory', async () => {
+  it('[web-111] says the project cannot be pinned and links to its page when no machine has a directory', async () => {
     world.byMachine.clear();
     const { user } = mount();
 
@@ -277,8 +281,75 @@ describe('Runs on', () => {
     const note = screen.getByText(/Work has no directory on any machine/);
     expect(note).toHaveTextContent('so it cannot be pinned to one.');
     expect(
-      within(note).getByRole('link', { name: 'Add a directory in Settings › Machines' }),
-    ).toHaveAttribute('href', '/settings/machines');
+      within(note).getByRole('link', { name: 'Add a directory in Settings › Projects' }),
+    ).toHaveAttribute('href', `/settings/projects/${PROJECT_WORK}`);
+  });
+
+  it('shows the no-directory line with a link to the project page when no machine lists one', async () => {
+    world.byMachine.clear();
+    mount();
+
+    const trigger = await pill();
+
+    await waitFor(() =>
+      expect(describedBy(trigger)).toBe(
+        'Work has no directory yet. Add a directory to run its tasks.',
+      ),
+    );
+    expect(screen.getByRole('link', { name: 'Add a directory' })).toHaveAttribute(
+      'href',
+      `/settings/projects/${PROJECT_WORK}`,
+    );
+  });
+
+  describe('when a server picks the folder for Any machine', () => {
+    beforeEach(() => {
+      world.features = ['projects', 'directories', 'project-directories', 'machine-presence'];
+      world.byMachine.set('laptop', [
+        { id: LAPTOP_CODE, path: '~/code/rumo' },
+        { id: DIRECTORY_DOCS, path: '~/code/docs' },
+      ]);
+    });
+
+    it('asks for last use and warns that no machine can pick a folder when each has several unused', async () => {
+      mount();
+
+      const trigger = await pill();
+
+      await waitFor(() =>
+        expect(describedBy(trigger)).toBe(
+          'No machine can pick a folder for Any machine yet. Pick a directory for this task.',
+        ),
+      );
+      expect(world.directoryQueries.every((query) => query.get('withLastUsed') === 'true')).toBe(
+        true,
+      );
+    });
+
+    it('stops warning once a directory is picked', async () => {
+      const { user } = mount();
+      const list = await openList(user);
+      await waitFor(() =>
+        expect(within(list).getByRole('option', { name: '~/code/rumo' })).toBeInTheDocument(),
+      );
+
+      await user.click(within(list).getByRole('option', { name: '~/code/rumo' }));
+
+      expect(describedBy(await pill())).toBe('Only laptop runs it, in ~/code/rumo.');
+    });
+
+    it('does not ask for last use or warn on a server without project directories', async () => {
+      world.features = ['projects', 'directories', 'machine-presence'];
+      mount();
+
+      const trigger = await pill();
+
+      await waitFor(() => expect(world.directoryQueries.length).toBeGreaterThan(0));
+      expect(world.directoryQueries.every((query) => !query.has('withLastUsed'))).toBe(true);
+      expect(describedBy(trigger)).toBe(
+        'The first free machine with a folder in this project takes it.',
+      );
+    });
   });
 
   it('[web-111] one machine failing to list its directories keeps its group and the others working', async () => {

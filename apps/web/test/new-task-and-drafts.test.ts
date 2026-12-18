@@ -632,6 +632,84 @@ describe('last directory', () => {
     expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: Any machine');
   });
 
+  describe('when the project cannot run a task', () => {
+    const HOME = '11111111-1111-4111-8111-111111111111';
+
+    it('disables Create task with the no-directory line, and its link closes the dialog on the project page', async () => {
+      world.directories = [];
+      const { user, router } = render();
+      const dialog = await openForm(user);
+      await user.type(promptOf(dialog), 'go');
+
+      expect(createButton(dialog)).toBeDisabled();
+      expect(within(dialog).getByText(/Home has no directory yet\./)).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('link', { name: 'Add a directory' }));
+
+      expect(router.state.location.pathname).toBe(`/settings/projects/${HOME}`);
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
+    });
+
+    it('keeps the typed prompt as a draft after following the link', async () => {
+      world.directories = [];
+      const { user } = render();
+      const dialog = await openForm(user);
+      await user.type(promptOf(dialog), 'keep me');
+      await user.click(within(dialog).getByRole('link', { name: 'Add a directory' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
+
+      await user.click(await screen.findByRole('button', { name: 'New task' }));
+
+      expect(await screen.findByRole('textbox', { name: 'Prompt' })).toHaveValue('keep me');
+    });
+
+    describe('on a server that picks the folder at claim', () => {
+      beforeEach(() => {
+        world.features = [...world.features, 'project-directories'];
+        world.directories = [
+          { id: DIRECTORY_REPO, path: '/work/repo', machine: 'laptop' },
+          { id: DIRECTORY_DOCS, path: '/work/docs', machine: 'laptop' },
+        ];
+      });
+
+      it('blocks Any machine until a directory is picked', async () => {
+        const { user } = render();
+        const dialog = await openForm(user);
+        await user.type(promptOf(dialog), 'go');
+
+        await waitFor(() =>
+          expect(
+            within(dialog).getByText(
+              'No machine can pick a folder for Any machine yet. Pick a directory for this task.',
+            ),
+          ).toBeInTheDocument(),
+        );
+        expect(createButton(dialog)).toBeDisabled();
+
+        await pinTo(user, dialog, '/work/docs');
+
+        await waitFor(() => expect(createButton(dialog)).toBeEnabled());
+      });
+
+      it('allows Any machine when a directory was used', async () => {
+        world.directories = [
+          {
+            id: DIRECTORY_REPO,
+            path: '/work/repo',
+            machine: 'laptop',
+            lastUsedAt: isoAt(-hours(2)),
+          },
+          { id: DIRECTORY_DOCS, path: '/work/docs', machine: 'laptop' },
+        ];
+        const { user } = render();
+        const dialog = await openForm(user);
+        await user.type(promptOf(dialog), 'go');
+
+        await waitFor(() => expect(world.directoryQueries.length).toBeGreaterThan(0));
+        await waitFor(() => expect(createButton(dialog)).toBeEnabled());
+      });
+    });
+  });
+
   it('[web-063] Any machine chosen on purpose is not overridden by the remembered place', async () => {
     const first = render();
     await create(first.user);

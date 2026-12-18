@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  anyMachineCanTake,
   consequenceOf,
+  hasDirectory,
+  placeBlock,
   groupsOf,
   isOnline,
   resolveRunsOn,
@@ -139,5 +142,112 @@ describe('splitPath', () => {
     expect(splitPath('~/workspace/rumo')).toEqual({ head: '~/workspace', tail: '/rumo' });
     expect(splitPath('/work/repo/')).toEqual({ head: '/work', tail: '/repo/' });
     expect(splitPath('rumo')).toEqual({ head: '', tail: 'rumo' });
+  });
+});
+
+describe('directory facts', () => {
+  const group = (machine: string, listing: MachineDirectories): RunsOnGroup => ({
+    machine,
+    lastSeenAt: NOW,
+    online: true,
+    listing,
+  });
+  const used = (...paths: string[]): MachineDirectories => ({
+    status: 'ready',
+    directories: paths.map((path, index) => ({
+      id: `${path}#${index}`,
+      path,
+      lastUsedAt: index === 0 ? '2026-12-18T10:00:00.000Z' : null,
+    })),
+  });
+
+  it.each([
+    ['no group', [], false, false],
+    ['one machine with one directory', [group('a', ready('/x'))], true, true],
+    ['one machine with several used', [group('a', used('/x', '/y'))], true, true],
+    ['one machine with several unused', [group('a', ready('/x', '/y'))], true, false],
+    [
+      'two machines, each with several unused',
+      [group('a', ready('/x', '/y')), group('b', ready('/x', '/y'))],
+      true,
+      false,
+    ],
+    [
+      'two machines, one with a single directory',
+      [group('a', ready('/x', '/y')), group('b', ready('/z'))],
+      true,
+      true,
+    ],
+    [
+      'a machine still loading next to one with several unused',
+      [group('a', ready('/x', '/y')), group('b', { status: 'loading' })],
+      true,
+      true,
+    ],
+    [
+      'a machine that failed next to one with several unused',
+      [group('a', ready('/x', '/y')), group('b', { status: 'failed' })],
+      true,
+      true,
+    ],
+  ] as const)('%s: hasDirectory %s, anyMachineCanTake %s', (_, groups, has, takes) => {
+    expect(hasDirectory(groups)).toBe(has);
+    expect(anyMachineCanTake(groups)).toBe(takes);
+  });
+});
+
+describe('placeBlock', () => {
+  const facts = {
+    state: 'ready',
+    loaded: true,
+    hasDirectory: true,
+    anyMachineCanTake: true,
+  } as const;
+  const pinned = { machine: 'a', directoryId: 'd' };
+
+  it.each([
+    ['a project with no directory', { ...facts, hasDirectory: false }, pinned, 'no-directory'],
+    [
+      'a project with no directory on Any machine',
+      { ...facts, hasDirectory: false },
+      null,
+      'no-directory',
+    ],
+    ['Any machine nobody can take', { ...facts, anyMachineCanTake: false }, null, 'any-untakeable'],
+    [
+      'a pinned place where Any machine is untakeable',
+      { ...facts, anyMachineCanTake: false },
+      pinned,
+      null,
+    ],
+    ['Any machine with a machine that can take it', facts, null, null],
+    ['lists still loading', { ...facts, loaded: false, hasDirectory: false }, null, null],
+    ['no machine connected', { ...facts, state: 'no-machine', hasDirectory: false }, null, null],
+    [
+      'machines failed to load',
+      { ...facts, state: 'machines-failed', hasDirectory: false },
+      null,
+      null,
+    ],
+    [
+      'directories not offered',
+      { ...facts, state: 'unsupported', hasDirectory: false },
+      null,
+      null,
+    ],
+  ] as const)('%s blocks as %s', (_, given, value, expected) => {
+    expect(placeBlock(given, value)).toBe(expected);
+  });
+
+  it('puts the block ahead of the pinned and Any consequences', () => {
+    expect(consequenceOf('ready', null, [], undefined, 'no-directory')).toEqual({
+      kind: 'no-directory',
+    });
+    expect(consequenceOf('ready', null, [], undefined, 'any-untakeable')).toEqual({
+      kind: 'any-untakeable',
+    });
+    expect(consequenceOf('no-machine', null, [], undefined, 'no-directory')).toEqual({
+      kind: 'no-machine',
+    });
   });
 });

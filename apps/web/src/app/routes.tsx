@@ -12,6 +12,7 @@ import {
   SettingsIndex,
   SettingsLayout,
   MachineDetailPage,
+  ProjectDetailPage,
   SettingsPanelRoute,
   TaskLink,
   TaskPage,
@@ -47,6 +48,7 @@ export const appRoutes = createRoutesFromElements(
           />
         ))}
         <Route path="machines/:name" element={<MachineDetailPage />} />
+        <Route path="projects/:id" element={<ProjectDetailPage />} />
         <Route path="feeds" element={<Navigate to="/automation" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
