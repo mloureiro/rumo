@@ -1,0 +1,155 @@
+import { configureClientTaskRoute, createClientTaskRoute } from '@rumo/contract';
+import { bindings, seal } from '@rumo/sealing';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { OWNER_KEYS } from '../test/board-world.js';
+import { PROJECT_HOME_ID } from '../test/projects-world.js';
+import { DIRECTORY_REPO } from '../test/task-world.js';
+import { PhoneWorld, serve, unlock } from './world.js';
+
+const GAP = 16;
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error('no layout');
+  return box;
+}
+
+const overlap = (a: Box, b: Box): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+const toastOf = (page: Page): Locator => page.locator('.rumo-toasts [data-tone="danger"]');
+
+async function start(page: Page, world: PhoneWorld, path = '/'): Promise<void> {
+  await serve(page.context(), world);
+  await page.goto(path);
+  await expect(page.getByLabel(/passphrase/i)).toBeVisible();
+  await unlock(page);
+  await expect(page.getByRole('main')).toBeVisible();
+}
+
+async function baseWorld(): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  world.machines = [{ name: 'laptop', clientStatus: 'current', checksIn: true }];
+  world.onlineWithinSeconds = 270;
+  world.directories = [{ id: DIRECTORY_REPO, path: '/work/repo', machine: 'laptop' }];
+  return world;
+}
+
+for (const tag of ['', ' @desktop']) {
+  test.describe(`where the toast sits below 75em${tag}`, () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test(`[web-235] on the board the toast sits 16 px above the bottom bar and clear of the failure notice${tag}`, async ({
+      page,
+    }) => {
+      const world = await baseWorld();
+      const sealed = await seal(
+        await OWNER_KEYS,
+        bindings.pr('merged'),
+        'https://example.test/pr/1',
+      );
+      await world.seed({
+        id: 'merged',
+        title: 'Merged one',
+        status: 'needs-me',
+        overrides: { prs: [{ id: 'pr', pr: sealed, state: 'merged' }] },
+      });
+      world.refusedMoves = 'The task changed.';
+      await start(page, world);
+      await page.getByRole('button', { name: 'Move merged to Done (1)' }).click();
+
+      const notice = page.getByRole('main').getByRole('alert');
+      await expect(notice).toContainText('The task changed.');
+      await expect(toastOf(page)).toContainText('The task changed.');
+      const toast = await boxOf(toastOf(page));
+      const bar = await boxOf(page.locator('.rumo-phone-nav'));
+      expect(Math.abs(bar.y - (toast.y + toast.height) - GAP)).toBeLessThanOrEqual(1);
+      expect(overlap(toast, await boxOf(notice))).toBe(false);
+    });
+
+    test(`[web-235] on the task page the toast sits 16 px under the header${tag}`, async ({
+      page,
+    }) => {
+      const world = await baseWorld();
+      await world.seed({ id: 'plain', title: 'Plain task', status: 'todo' });
+      world.failCommand = configureClientTaskRoute.path;
+      await start(page, world, '/tasks/plain');
+      await page.getByRole('button', { name: /^Details/ }).click();
+      await page.getByRole('switch', { name: 'Agent may mark it done' }).focus();
+      await page.keyboard.press('Space');
+
+      await expect(toastOf(page)).toContainText('Not saved. Try again.');
+      const toast = await boxOf(toastOf(page));
+      const header = await boxOf(page.locator('header.rumo-header'));
+      expect(Math.abs(toast.y - (header.height + GAP))).toBeLessThanOrEqual(1);
+    });
+
+    test(`[web-230] the task page switch keeps focus after a failed save${tag}`, async ({
+      page,
+    }) => {
+      const world = await baseWorld();
+      await world.seed({ id: 'plain', title: 'Plain task', status: 'todo' });
+      world.failCommand = configureClientTaskRoute.path;
+      await start(page, world, '/tasks/plain');
+      await page.getByRole('button', { name: /^Details/ }).click();
+      const autoDone = page.getByRole('switch', { name: 'Agent may mark it done' });
+      await autoDone.focus();
+      await page.keyboard.press('Space');
+
+      await expect(toastOf(page)).toContainText('Not saved. Try again.');
+      await expect(autoDone).toBeFocused();
+    });
+
+    test(`[web-235] with New task open the toast sits at the top, clear of the failure line and Create task${tag}`, async ({
+      page,
+    }) => {
+      await start(page, await baseWorld());
+      await page.context().route(
+        (url) => url.pathname === createClientTaskRoute.path,
+        (route) =>
+          route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: { code: 'conflict', message: 'The task changed.' } }),
+          }),
+      );
+      await page.locator('header').getByRole('button', { name: 'New task' }).click();
+      const dialog = page.getByRole('dialog', { name: 'New task' });
+      await dialog.getByRole('textbox', { name: 'Prompt' }).fill('Fix the badge');
+      const create = dialog.getByRole('button', { name: 'Create task' });
+      await create.click();
+
+      const line = dialog.getByRole('alert');
+      await expect(line).toContainText('The task changed.');
+      await expect(toastOf(page)).toContainText('The task changed.');
+      const toast = await boxOf(toastOf(page));
+      const header = await boxOf(page.locator('header.rumo-header'));
+      expect(Math.abs(toast.y - (header.height + GAP))).toBeLessThanOrEqual(1);
+      expect(overlap(toast, await boxOf(line))).toBe(false);
+      expect(overlap(toast, await boxOf(create))).toBe(false);
+    });
+
+    test(`[web-230] the machine grant switch keeps focus after a failed save${tag}`, async ({
+      page,
+    }) => {
+      const world = await baseWorld();
+      world.failing.add('grant');
+      await start(page, world, '/settings/machines/laptop');
+      const grant = page.getByRole('switch', { name: 'laptop may act as me' });
+      await grant.focus();
+      await page.keyboard.press('Space');
+
+      await expect(toastOf(page)).toContainText('The grant could not be changed.');
+      await expect(grant).toBeFocused();
+    });
+  });
+}
