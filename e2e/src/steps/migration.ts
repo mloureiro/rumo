@@ -194,13 +194,58 @@ export const IMPORT_ORDER: readonly AccountTable[] = [
   'device',
 ];
 
-export async function importAccountTable(
+export interface ImportCounts {
+  inserted: number;
+  existing: number;
+  invalid: number;
+  orphaned: number;
+}
+
+export type RowsByTable = Partial<Record<AccountTable, readonly Record<string, unknown>[]>>;
+
+const SELF_REFERENCE_KEYS: Partial<Record<AccountTable, string>> = {
+  task: 'parentId',
+  schedule: 'afterScheduleId',
+  note: 'questionNoteId',
+};
+
+function parentFirst(
+  table: AccountTable,
+  rows: readonly Record<string, unknown>[],
+): readonly Record<string, unknown>[] {
+  const key = SELF_REFERENCE_KEYS[table];
+  if (key === undefined) return rows;
+  const indexOfId = new Map<unknown, number>();
+  rows.forEach((row, index) => indexOfId.set(row.id, index));
+  const placed = new Array<boolean>(rows.length).fill(false);
+  const ordered: Record<string, unknown>[] = [];
+  const parentOf = (index: number): number | undefined => {
+    const named = rows[index]?.[key];
+    return typeof named === 'string' ? indexOfId.get(named) : undefined;
+  };
+  rows.forEach((_, start) => {
+    const chain: number[] = [];
+    let current: number | undefined = start;
+    while (current !== undefined && !placed[current]) {
+      placed[current] = true;
+      chain.push(current);
+      current = parentOf(current);
+    }
+    for (let at = chain.length - 1; at >= 0; at -= 1) {
+      const row = rows[chain[at] as number];
+      if (row !== undefined) ordered.push(row);
+    }
+  });
+  return ordered;
+}
+
+async function sendRows(
   user: BoardUser,
   keyId: string,
   table: AccountTable,
   rows: readonly Record<string, unknown>[],
-): Promise<{ inserted: number; existing: number; invalid: number; orphaned: number }> {
-  const total = { inserted: 0, existing: 0, invalid: 0, orphaned: 0 };
+): Promise<ImportCounts> {
+  const total: ImportCounts = { inserted: 0, existing: 0, invalid: 0, orphaned: 0 };
   for (let start = 0; start < rows.length; start += MAX_ACCOUNT_IMPORT_ROWS) {
     const result = await user.ok('client.account.import', {
       keyId,
@@ -213,6 +258,26 @@ export async function importAccountTable(
     total.orphaned += result.orphaned;
   }
   return total;
+}
+
+export async function importAccount(
+  user: BoardUser,
+  keyId: string,
+  rowsByTable: RowsByTable,
+): Promise<Partial<Record<AccountTable, ImportCounts>>> {
+  const counts: Partial<Record<AccountTable, ImportCounts>> = {};
+  for (const table of IMPORT_ORDER) {
+    const rows = rowsByTable[table] ?? [];
+    if (rows.length === 0) continue;
+    counts[table] = await sendRows(user, keyId, table, parentFirst(table, rows));
+    if (table === 'note') {
+      const questioned = (rowsByTable.task ?? []).filter(
+        (row) => typeof row.openQuestionNoteId === 'string',
+      );
+      if (questioned.length > 0) await sendRows(user, keyId, 'task', questioned);
+    }
+  }
+  return counts;
 }
 
 function migrateEnv(
