@@ -68,9 +68,9 @@ button {
   margin-left: auto;
   padding: 0 10px 0 8px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--rumo-status-needs-me-strong) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rumo-warning) 45%, transparent);
   border-radius: var(--rumo-radius-full);
-  background: var(--rumo-status-needs-me-subtle);
+  background: var(--rumo-warning-subtle);
   color: var(--rumo-text-strong);
   font-size: var(--rumo-text-small);
   font-weight: 500;
@@ -79,7 +79,7 @@ button {
 
 .banner i {
   flex: none;
-  color: var(--rumo-status-needs-me-strong);
+  color: var(--rumo-warning);
   font-size: var(--rumo-icon-md);
 }
 

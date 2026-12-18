@@ -37,7 +37,7 @@
 }
 
 .rumo-notice[data-tone='warn'] > svg {
-  color: var(--rumo-status-needs-me-strong);
+  color: var(--rumo-warning);
 }
 
 .rumo-notice[data-tone='ok'] {

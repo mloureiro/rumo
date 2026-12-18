@@ -70,7 +70,7 @@
 .rumo-auto-state[data-offline],
 .rumo-auto-group [data-offline],
 .rumo-auto-machine[data-offline] {
-  color: var(--rumo-status-needs-me-strong);
+  color: var(--rumo-warning);
   font-weight: 600;
 }
 

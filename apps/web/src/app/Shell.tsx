@@ -19,6 +19,7 @@ import {
   PhoneNav,
   ServerStatePanel,
   NeedsMeNotifier,
+  ThemeApplier,
   PageStart,
   Toasts,
   panelFor,
@@ -85,6 +86,7 @@ export function Shell(): ReactNode {
                 </Box>
                 <PhoneNav />
                 <NeedsMeNotifier />
+                <ThemeApplier />
                 <Toasts />
               </DrilledHeaderProvider>
             </LeaveGuardProvider>

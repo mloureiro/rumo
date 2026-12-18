@@ -708,7 +708,7 @@
   gap: var(--rumo-space-2);
   padding: var(--rumo-space-3);
   border-radius: var(--rumo-radius-md);
-  background: var(--rumo-status-needs-me-subtle);
+  background: var(--rumo-warning-subtle);
   color: var(--rumo-text-strong);
   font-size: var(--rumo-text-small);
 }
@@ -716,7 +716,7 @@
 .rumo-token-warn > svg {
   flex: none;
   margin-top: 2px;
-  color: var(--rumo-status-needs-me-strong);
+  color: var(--rumo-warning);
 }
 
 .rumo-token-footer {

@@ -9,8 +9,9 @@ import {
   resolveColourTheme,
   resolveTokens,
   staleFiles,
+  themeChoices,
+  SCHEMES,
   type OutputFile,
-  type Theme,
 } from '../src/tokens.js';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
@@ -54,12 +55,13 @@ describe('generated token files', () => {
   });
 });
 
-const ramp = (hue: number): number[][] =>
-  Array.from({ length: 10 }, (_, i) => [0.95 - i * 0.08, 0.01, hue]);
-
-function validSource(colour: Record<Theme, Record<string, unknown>>): Record<string, unknown> {
+function validSource(
+  light: Record<string, unknown>,
+  dark: Record<string, unknown>,
+): Record<string, unknown> {
   return {
-    colour,
+    defaultTheme: 'a',
+    themes: { a: { name: 'A', light, dark } },
     font: { sans: 'sans-serif' },
     text: {
       web: { body: { size: 16, line: 1.5 } },
@@ -76,84 +78,89 @@ function validSource(colour: Record<Theme, Record<string, unknown>>): Record<str
       opacity: { 'pulse-text': 0.84 },
     },
     breakpoint: { tablet: 48 },
-    mantine: { rumo: ramp(268), gray: ramp(255), dark: ramp(255) },
   };
 }
 
 const swatch = [0.5, 0.1, 200];
+const roles = {
+  accent: swatch,
+  'surface-page': swatch,
+  'surface-sunken': swatch,
+  'surface-raised': swatch,
+  'border-subtle': swatch,
+  'border-strong': swatch,
+  'text-muted': swatch,
+  text: swatch,
+  'text-strong': swatch,
+};
 
 describe('resolveTokens', () => {
   it('[repo-010] accepts a minimal source', () => {
-    const tokens = resolveTokens(validSource({ light: { page: swatch }, dark: { page: swatch } }));
-    expect(tokens.colour.light['page']).toMatch(/^#[0-9a-f]{6}$/);
+    const tokens = resolveTokens(validSource(roles, roles));
+    expect(tokens.themes[0]?.colour.light['accent']).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   it('[repo-010] names the token when an alias points at an unknown token', () => {
-    const source = validSource({
-      light: { page: swatch, link: 'nowhere' },
-      dark: { page: swatch, link: 'page' },
-    });
+    const source = validSource({ ...roles, link: 'nowhere' }, { ...roles, link: 'accent' });
     expect(() => resolveTokens(source)).toThrow(/token "link".*unknown token "nowhere"/);
   });
 
   it('[repo-010] names the token when aliases form a cycle', () => {
-    const source = validSource({
-      light: { first: 'second', second: 'first' },
-      dark: { first: swatch, second: swatch },
-    });
+    const source = validSource(
+      { first: 'second', second: 'first' },
+      { first: swatch, second: swatch },
+    );
     expect(() => resolveTokens(source)).toThrow(/token "first": cycle first -> second -> first/);
   });
 
   it('[repo-010] names the token when a rule refers to itself', () => {
-    const source = validSource({
-      light: { hover: { shift: ['hover', -0.05] } },
-      dark: { hover: swatch },
-    });
+    const source = validSource({ hover: { shift: ['hover', -0.05] } }, { hover: swatch });
     expect(() => resolveTokens(source)).toThrow(/token "hover": cycle/);
   });
 
-  it('[repo-010] names the token present in one theme and missing in the other', () => {
-    const source = validSource({
-      light: { page: swatch, accent: swatch },
-      dark: { page: swatch },
-    });
+  it('[repo-010] names the token present in one scheme and missing in the other', () => {
+    const source = validSource({ ...roles, extra: swatch }, roles);
     expect(() => resolveTokens(source)).toThrow(
-      /token "accent": present in light, missing in dark/,
+      /token "extra": present in a light, missing in a dark/,
     );
   });
 
+  it('[repo-010] names the token one theme lacks and another has', () => {
+    const source = validSource(roles, roles);
+    source['themes'] = {
+      a: { name: 'A', light: roles, dark: roles },
+      b: { name: 'B', light: { ...roles, extra: swatch }, dark: { ...roles, extra: swatch } },
+    };
+    expect(() => resolveTokens(source)).toThrow(
+      /token "extra": present in b light, missing in a light/,
+    );
+  });
+
+  it('[repo-010] refuses a default theme that names no theme', () => {
+    const source = { ...validSource(roles, roles), defaultTheme: 'zz' };
+    expect(() => resolveTokens(source)).toThrow(/defaultTheme: "zz" names no theme/);
+  });
+
   it('[repo-010] names the token whose value has an unknown shape', () => {
-    const source = validSource({
-      light: { page: 'rgb(0 0 0)'.length, accent: swatch },
-      dark: { page: swatch, accent: swatch },
-    });
-    expect(() => resolveTokens(source)).toThrow(/token "page": value of unknown shape/);
+    const source = validSource({ ...roles, 'surface-page': 'rgb(0 0 0)'.length }, roles);
+    expect(() => resolveTokens(source)).toThrow(/token "surface-page": value of unknown shape/);
   });
 
   it('[repo-010] names a group that is not part of the grammar', () => {
-    const source = { ...validSource({ light: { a: swatch }, dark: { a: swatch } }), zindex: {} };
+    const source = { ...validSource(roles, roles), zindex: {} };
     expect(() => resolveTokens(source)).toThrow(/token group "zindex": unknown group/);
   });
 
   it('[repo-010] emits the motion opacities as unitless properties', () => {
-    const source = validSource({ light: { page: swatch }, dark: { page: swatch } });
-    expect(resolveTokens(source).opacity).toEqual({ 'pulse-text': 0.84 });
+    expect(resolveTokens(validSource(roles, roles)).opacity).toEqual({ 'pulse-text': 0.84 });
   });
 
   it.each([0, 1.2])('[repo-010] refuses a motion opacity of %s', (value) => {
-    const source = validSource({ light: { page: swatch }, dark: { page: swatch } });
+    const source = validSource(roles, roles);
     source['motion'] = { duration: {}, ease: {}, opacity: { 'pulse-text': value } };
     expect(() => resolveTokens(source)).toThrow(
       /token motion\.opacity\.pulse-text: opacity must lie in \(0, 1\]/,
     );
-  });
-
-  it('[repo-010] names the Mantine step whose lightness does not decrease', () => {
-    const source = validSource({ light: { a: swatch }, dark: { a: swatch } });
-    const steps = ramp(268);
-    steps[4] = [0.99, 0.01, 268];
-    source['mantine'] = { rumo: steps, gray: ramp(255), dark: ramp(255) };
-    expect(() => resolveTokens(source)).toThrow(/token mantine\.rumo\[4\]/);
   });
 });
 
@@ -177,12 +184,68 @@ describe('colour rules', () => {
     });
   });
 
-  it('[repo-010] anchors the Mantine tuples on the accent and the page', () => {
-    const { rumo, gray, dark } = resolved.mantine;
-    expect(rumo[6]).toBe(resolved.colour.light['accent']);
-    expect(rumo[5]).toBe(resolved.colour.dark['accent']);
-    expect(gray[0]).toBe(resolved.colour.light['surface-page']);
-    expect(dark[7]).toBe(resolved.colour.dark['surface-page']);
+  it.each(resolved.themes.map(({ id }) => id))(
+    '[repo-010] %s: the derived Mantine tuples anchor on the accent and the surfaces',
+    (id) => {
+      const theme = resolved.themes.find((entry) => entry.id === id)!;
+      const { rumo, gray, dark } = theme.mantine;
+      expect(rumo.light[6]).toBe(theme.colour.light['accent']);
+      expect(rumo.dark[5]).toBe(theme.colour.dark['accent']);
+      expect(gray[0]).toBe(theme.colour.light['surface-page']);
+      expect(gray[9]).toBe(theme.colour.light['text-strong']);
+      expect(dark[7]).toBe(theme.colour.dark['surface-page']);
+      expect(dark[0]).toBe(theme.colour.dark['text']);
+    },
+  );
+});
+
+describe('themes', () => {
+  it('[repo-010] lists the ten themes with Aubergine as the default', () => {
+    expect(resolved.themes.map(({ id }) => id)).toEqual([
+      'n2',
+      'n1',
+      'n3',
+      'n4',
+      'n6',
+      'p0',
+      'p1',
+      'p2',
+      'p3',
+      'p5',
+    ]);
+    expect(resolved.defaultTheme).toBe('n2');
+  });
+
+  it('[repo-010] the web CSS scopes every theme but the default under its own attribute', () => {
+    const css = String(outputs.get('apps/web/src/theme/tokens.css'));
+    for (const { id } of resolved.themes) {
+      const scoped = css.includes(`[data-rumo-theme='${id}']`);
+      expect(scoped, `theme ${id}`).toBe(id !== resolved.defaultTheme);
+    }
+  });
+
+  it.each(['apps/server-app/frontend/tokens.css', 'apps/client-app/src/native/shared/tokens.css'])(
+    '[repo-010] %s carries the default theme only',
+    (path) => {
+      expect(String(outputs.get(path))).not.toContain('data-rumo-theme');
+    },
+  );
+
+  it('[repo-010] each theme offers five dots, in the order of the Theme page, and its paint colours', () => {
+    const [aubergine] = themeChoices(resolved);
+    const light = resolved.themes[0]!.colour.light;
+    expect(aubergine?.dots.light).toEqual([
+      light['surface-page'],
+      light['text-strong'],
+      light['accent'],
+      light['status-needs-me'],
+      light['status-done'],
+    ]);
+    expect(aubergine?.paint.light).toEqual({
+      page: light['surface-page'],
+      border: light['border-strong'],
+      ink: light['text-strong'],
+    });
   });
 });
 
@@ -233,6 +296,7 @@ const PAIRS: Pair[] = [
   ['danger', 'surface-page', 4.5, 'Destructive text button on page'],
   ['danger', 'surface-raised', 4.5, 'Destructive text button, inline error'],
   ['danger', 'danger-subtle', 4.5, 'Error banner text'],
+  ['text-strong', 'danger-subtle', 4.5, 'Alert message'],
   ['success', 'surface-raised', 4.5, 'Success text'],
   ['success', 'success-subtle', 4.5, 'Success banner text'],
   ['warning', 'surface-raised', 4.5, 'Warning text'],
@@ -259,13 +323,13 @@ const PAIRS: Pair[] = [
   ['text-on-needs-me', 'status-needs-me', 4.5, 'Needs me badge label'],
   ['status-needs-me-strong', 'status-needs-me-subtle', 4.5, 'Needs me text on its tint'],
   ['status-needs-me-strong', 'surface-raised', 4.5, 'Needs me time on a card'],
-  ['status-needs-me-strong', 'surface-page', 3, 'Needs me column border on the page'],
   ['text-strong', 'status-needs-me-subtle', 4.5, 'Text in the Needs me column'],
   ['text-on-priority-urgent', 'priority-urgent', 4.5, 'Urgent badge label'],
   ['priority-urgent', 'surface-raised', 3, 'Urgent fill against raised'],
   ['priority-urgent', 'status-needs-me-subtle', 3, 'Urgent fill against the Needs me tint'],
   ['priority-high', 'priority-high-subtle', 4.5, 'High badge label on its tint'],
   ['priority-high', 'surface-raised', 4.5, 'High badge on raised'],
+  ['pr-open', 'surface-raised', 3, 'Open pull request on raised'],
   ['pr-merged', 'surface-raised', 4.5, 'Merged pull request on raised'],
   ['pr-merged', 'surface-sunken', 4.5, 'Merged pull request on sunken'],
   ['proposal', 'proposal-subtle', 4.5, 'Proposals count on its tint'],
@@ -286,52 +350,61 @@ const FLOAT_EDGE_PAIRS: Pair[] = [
   ['border-float', 'surface-sunken', 3, 'Menu edge against a column'],
 ];
 
+const everyScheme = resolved.themes.flatMap((theme) =>
+  SCHEMES.map((scheme) => ({ id: theme.id, scheme, colours: theme.colour[scheme] })),
+);
+
 describe('contrast floors', () => {
   it.each(PAIRS)('[repo-010] %s on %s meets %s (%s)', (foreground, background, floor) => {
-    for (const theme of ['light', 'dark'] as const) {
-      const colours = resolved.colour[theme];
+    for (const { id, scheme, colours } of everyScheme) {
       const fg = colours[foreground];
       const bg = colours[background];
-      expect(fg, `${foreground} in ${theme}`).toBeDefined();
-      expect(bg, `${background} in ${theme}`).toBeDefined();
-      expect(contrast(fg!, bg!), `${foreground} on ${background}, ${theme}`).toBeGreaterThanOrEqual(
-        floor,
-      );
+      expect(fg, `${foreground} in ${id} ${scheme}`).toBeDefined();
+      expect(bg, `${background} in ${id} ${scheme}`).toBeDefined();
+      expect(
+        contrast(fg!, bg!),
+        `${foreground} on ${background}, ${id} ${scheme}`,
+      ).toBeGreaterThanOrEqual(floor);
     }
   });
 
   it.each(FLOAT_EDGE_PAIRS)(
     '[repo-010] dark: %s on %s meets %s (%s)',
     (foreground, background, floor) => {
-      const colours = resolved.colour.dark;
-      expect(
-        contrast(colours[foreground]!, colours[background]!),
-        `${foreground} on ${background}, dark`,
-      ).toBeGreaterThanOrEqual(floor);
+      for (const { id, scheme, colours } of everyScheme) {
+        if (scheme === 'dark') {
+          expect(
+            contrast(colours[foreground]!, colours[background]!),
+            `${foreground} on ${background}, ${id} dark`,
+          ).toBeGreaterThanOrEqual(floor);
+        }
+      }
     },
   );
 
-  it('[repo-011] in dark, the Waiting border is at most half as contrasted as the Needs me border', () => {
-    const colours = resolved.colour.dark;
-    const page = colours['surface-page']!;
-    expect(contrast(colours['status-waiting-border']!, page)).toBeLessThanOrEqual(
-      contrast(colours['status-needs-me-strong']!, page) / 2,
-    );
+  it('[repo-011] in dark, the Waiting border is at most half as contrasted as the Needs me fill', () => {
+    for (const { id, scheme, colours } of everyScheme) {
+      if (scheme === 'dark') {
+        const page = colours['surface-page']!;
+        expect(
+          contrast(colours['status-waiting-border']!, page),
+          `Waiting border, ${id} dark`,
+        ).toBeLessThanOrEqual(contrast(colours['status-needs-me']!, page) / 2);
+      }
+    }
   });
 });
 
 describe('disabled text', () => {
-  it.each(['light', 'dark'] as const)(
-    '[repo-012] in %s, the disabled text is less contrasted than the muted text on raised',
-    (theme) => {
-      const colours = resolved.colour[theme];
+  it('[repo-012] the disabled text is less contrasted than the muted text on raised', () => {
+    for (const { id, scheme, colours } of everyScheme) {
       const raised = colours['surface-raised']!;
-      expect(colours['text-disabled'], `text-disabled in ${theme}`).toBeDefined();
-      expect(contrast(colours['text-disabled']!, raised)).toBeLessThan(
+      expect(colours['text-disabled'], `text-disabled in ${id} ${scheme}`).toBeDefined();
+      expect(contrast(colours['text-disabled']!, raised), `${id} ${scheme}`).toBeLessThan(
         contrast(colours['text-muted']!, raised),
       );
-    },
-  );
+    }
+  });
 });
 
 describe('pulse text floor', () => {
@@ -347,13 +420,13 @@ describe('pulse text floor', () => {
       })
       .join('');
 
-  it.each(['light', 'dark'] as const)(
-    '[repo-010] status-running at the faintest pulse meets 4.5 on raised in %s',
-    (theme) => {
-      const colours = resolved.colour[theme];
-      const alpha = resolved.opacity['pulse-text']!;
+  it('[repo-010] status-running at the faintest pulse meets 4.5 on raised', () => {
+    const alpha = resolved.opacity['pulse-text']!;
+    for (const { id, scheme, colours } of everyScheme) {
       const faint = blend(colours['status-running']!, colours['surface-raised']!, alpha);
-      expect(contrast(faint, colours['surface-raised']!)).toBeGreaterThanOrEqual(4.5);
-    },
-  );
+      expect(contrast(faint, colours['surface-raised']!), `${id} ${scheme}`).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
+  });
 });

@@ -1,19 +1,11 @@
-import { Group, Menu, useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
+import { Group, Menu } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { COLOUR_SCHEME_CHOICES, useColourSchemeChoice } from './colour-scheme-choice.js';
 import { Check, Palette } from './icons.js';
 
-const CHOICES: readonly { value: MantineColorScheme; label: string }[] = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'auto', label: 'System' },
-];
-
-const isChoice = (value: string): value is MantineColorScheme =>
-  CHOICES.some((choice) => choice.value === value);
-
 export function ColorSchemeItems(): ReactNode {
-  const { colorScheme, setColorScheme } = useMantineColorScheme();
+  const scheme = useColourSchemeChoice();
   return (
     <>
       <Menu.Label>
@@ -22,13 +14,8 @@ export function ColorSchemeItems(): ReactNode {
           Colour scheme
         </Group>
       </Menu.Label>
-      <Menu.RadioGroup
-        value={colorScheme}
-        onChange={(value) => {
-          if (isChoice(value)) setColorScheme(value);
-        }}
-      >
-        {CHOICES.map((choice) => (
+      <Menu.RadioGroup value={scheme.value} onChange={scheme.set}>
+        {COLOUR_SCHEME_CHOICES.map((choice) => (
           <Menu.RadioItem
             key={choice.value}
             value={choice.value}

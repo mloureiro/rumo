@@ -209,12 +209,12 @@ code {
 }
 
 .alert.warning {
-  border-color: color-mix(in srgb, var(--rumo-status-needs-me-strong) 40%, transparent);
-  background: var(--rumo-status-needs-me-subtle);
+  border-color: color-mix(in srgb, var(--rumo-warning) 40%, transparent);
+  background: var(--rumo-warning-subtle);
 }
 
 .alert.warning > i {
-  color: var(--rumo-status-needs-me-strong);
+  color: var(--rumo-warning);
 }
 
 .list-area {

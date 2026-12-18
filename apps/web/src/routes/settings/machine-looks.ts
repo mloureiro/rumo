@@ -17,7 +17,7 @@ export const PRESENCE_LOOKS: Readonly<Record<PresenceWord, BadgeLook>> = {
 
 const needsAction = {
   color: 'var(--rumo-text-strong)',
-  background: 'var(--rumo-status-needs-me-subtle)',
+  background: 'var(--rumo-warning-subtle)',
 } as const;
 
 export const CLI_LOOKS: Readonly<Record<MachineState, BadgeLook>> = {
