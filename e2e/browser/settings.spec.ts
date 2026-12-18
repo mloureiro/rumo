@@ -15,7 +15,13 @@ import { withVirtualAuthenticator } from '../src/fixtures/browser.js';
 import { TEST_KDF, dataKeyBytes, unlockedKey, type UnlockedKey } from '../src/fixtures/keys.js';
 import { enrolledMachine, type EnrolledMachine } from '../src/fixtures/machines.js';
 import { createTask } from '../src/fixtures/tasks.js';
-import { createWorkerTask, enrolWorker, type Worker } from '../src/steps/worker.js';
+import { COLOUR_QUESTION, askPrompt, questionForm, unlockIfAsked } from '../src/steps/task-page.js';
+import {
+  createWorkerTask,
+  enrolWorker,
+  type Worker,
+  type WorkerTask,
+} from '../src/steps/worker.js';
 import { signedInUser, type BoardUser } from '../src/fixtures/users.js';
 import {
   NAMES,
@@ -465,13 +471,14 @@ test.describe('[web-075] Settings › Account', () => {
     passkeys: true,
   });
 
-  test.describe.configure({ mode: 'serial' });
+  test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
   interface Account {
     readonly user: BoardUser;
     readonly key: UnlockedKey;
     readonly taskIds: readonly string[];
     readonly titles: readonly string[];
+    readonly asking: WorkerTask;
     readonly epicId: string;
     readonly directoryId: string;
     readonly machine: string;
@@ -527,11 +534,26 @@ test.describe('[web-075] Settings › Account', () => {
       icon: null,
     });
     await user.ok('client.tasks.set-waits-for', { id: waiting.id, waitsFor: [placed.id] });
+    const asking = await createWorkerTask(user, key, {
+      prompt: askPrompt([COLOUR_QUESTION]),
+      title: unique('asking'),
+      projectId,
+      place: { machine, directoryId: worker.directoryId },
+      when: 'now',
+    });
+    const listener = worker.listen();
+    await expect
+      .poll(async () => (await user.ok('client.tasks.get', { id: asking.id })).task.openQuestion, {
+        timeout: 60_000,
+      })
+      .toBe(true);
+    await listener.stop();
     account = {
       user,
       key,
       taskIds: [placed.id, waiting.id],
       titles,
+      asking,
       epicId,
       directoryId: worker.directoryId,
       machine,
@@ -617,7 +639,7 @@ test.describe('[web-075] Settings › Account', () => {
   test('[web-075] importing the exported file into a fresh account restores its tasks', async ({
     browser,
   }) => {
-    const { key, taskIds, titles, epicId, directoryId, machine } = await prepare();
+    const { key, taskIds, titles, asking, epicId, directoryId, machine } = await prepare();
     expect(exported).not.toBeNull();
     expect(fresh).not.toBeNull();
     const user = fresh as BoardUser;
@@ -673,5 +695,13 @@ test.describe('[web-075] Settings › Account', () => {
     expect(
       (await user.ok('client.directories.list', { machine })).directories.map((entry) => entry.id),
     ).toContain(directoryId);
+
+    expect((await user.ok('client.tasks.get', { id: asking.id })).task.openQuestion).toBe(true);
+    await page.goto(harness.board.url);
+    await unlockIfAsked(page, key.passphrase);
+    await page.getByRole('link', { name: asking.title }).first().click();
+    const form = questionForm(page);
+    await expect(form).toBeVisible();
+    await expect(form.getByRole('radio', { name: /Blue/ })).toBeChecked();
   });
 });
