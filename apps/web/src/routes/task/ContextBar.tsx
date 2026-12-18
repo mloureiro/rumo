@@ -4,14 +4,14 @@ import type { ReactNode } from 'react';
 
 import { callRoute } from '../../auth/api.js';
 import { useServers } from '../../servers/index.js';
-import { boardKey } from '../board/board-data.js';
+import { boardKey } from '../../tasks/task-list.js';
 import {
   AUTO_COMPACT_PERCENT,
   CONTEXT_FEATURE,
   readContext,
   tokensText,
   type ContextUsage,
-} from '../board/context-model.js';
+} from '../../tasks/context-model.js';
 import type { TaskData } from './task-data.js';
 
 export const CONTEXT_POLL_MS = 3_000;

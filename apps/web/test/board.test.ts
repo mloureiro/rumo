@@ -3,7 +3,7 @@ import { seal } from '@rumo/sealing';
 import { bindings } from '@rumo/sealing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { POLL_MS } from '../src/routes/board/board-data.js';
+import { POLL_MS } from '../src/tasks/task-list.js';
 import { media } from './setup.js';
 import {
   BoardWorld,

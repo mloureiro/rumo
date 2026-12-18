@@ -5,10 +5,10 @@ import { useRef } from 'react';
 
 import { callRoute } from '../../auth/api.js';
 import { useKeys } from '../../keys/index.js';
-import { boardKey, featuresOf } from '../../routes/board/board-data.js';
-import { attempt } from '../../routes/board/card-model.js';
-import { useNow } from '../../routes/board/clock.js';
-import { useServers } from '../../servers/index.js';
+import { boardKey } from '../../tasks/task-list.js';
+import { attempt } from '../../tasks/card-model.js';
+import { useNow } from '../../time/clock.js';
+import { featuresOf, useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
 import { useMachinePresence } from '../machines/index.js';
 import {

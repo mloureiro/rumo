@@ -4,9 +4,9 @@ import { useCallback, useRef } from 'react';
 
 import { callRoute } from '../auth/api.js';
 import { useKeys } from '../keys/index.js';
-import { useServers } from '../servers/index.js';
+import { featuresOf, useServers } from '../servers/index.js';
 import type { ServerClient } from '../transport/client.js';
-import { boardKey, featuresOf } from '../routes/board/board-data.js';
+import { boardKey } from '../tasks/task-list.js';
 
 export interface Page {
   readonly serverId: string;

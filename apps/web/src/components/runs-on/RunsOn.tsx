@@ -2,7 +2,7 @@ import { Combobox, useCombobox } from '@mantine/core';
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { agoText } from '../../routes/board/format.js';
+import { agoText } from '../../time/format.js';
 import { CaretDown, Check, Desktop, Info, Plugs, Shuffle, Warning, WifiSlash } from '../icons.js';
 import { usePhone } from '../layout-tier.js';
 import { useRunsOnData } from './runs-on-data.js';

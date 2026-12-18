@@ -1,4 +1,4 @@
-import type { BoardCard } from '../routes/board/card-model.js';
+import type { BoardCard } from '../tasks/card-model.js';
 
 export function countByProject(
   cards: readonly BoardCard[] | undefined,

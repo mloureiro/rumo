@@ -3,7 +3,7 @@ import { bindings, seal } from '@rumo/sealing';
 import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { readContext } from '../src/routes/board/context-model.js';
+import { readContext } from '../src/tasks/context-model.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
 import { json } from './fake-board.js';
 import { renderApp } from './render.js';

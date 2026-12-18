@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BoardCard } from '../src/routes/board/card-model.js';
+import type { BoardCard } from '../src/tasks/card-model.js';
 import { moveFor } from '../src/routes/board/columns.js';
 
 const card = (id: string): BoardCard =>

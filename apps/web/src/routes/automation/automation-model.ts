@@ -1,4 +1,4 @@
-import { agoText, parseTime } from '../board/format.js';
+import { agoText, parseTime } from '../../time/format.js';
 import type { Feed, FeedOutcome, FeedRunView, FeedTaskRef, MachineFeeds } from './feed-model.js';
 import type { ScheduleView } from './schedule-model.js';
 

@@ -1,7 +1,7 @@
 import type { UiTask } from '@rumo/contract';
 
 import { QUIET_AFTER_MS } from '../board/badges.js';
-import { parseTime } from '../board/format.js';
+import { parseTime } from '../../time/format.js';
 import { parseQuestions, type Question } from './question-model.js';
 import type { TaskView, ThreadEntry } from './task-model.js';
 

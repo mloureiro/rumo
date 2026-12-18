@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { markSeen } from '../src/routes/backlog/proposal-seen.js';
-import { LEAN_LIST_FEATURE } from '../src/routes/board/board-data.js';
+import { LEAN_LIST_FEATURE } from '../src/tasks/task-list.js';
 import type { ServerClient } from '../src/transport/client.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { dragCard } from './board-drag.js';

@@ -9,8 +9,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { listRequest } from '../src/routes/board/board-data.js';
-import { resolveBlockers, type BoardCard } from '../src/routes/board/card-model.js';
+import { listRequest } from '../src/tasks/task-list.js';
+import { resolveBlockers, type BoardCard } from '../src/tasks/card-model.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';

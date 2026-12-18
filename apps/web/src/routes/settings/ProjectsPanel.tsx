@@ -15,7 +15,7 @@ import {
 } from '../../projects/index.js';
 import { countByProject } from '../../projects/project-counts.js';
 import { notOffered, ServerScope, useServers, type ServerEntry } from '../../servers/index.js';
-import { useTaskList } from '../board/board-data.js';
+import { useTaskList } from '../../tasks/task-list.js';
 import { ProjectDeleteDialog, type DeleteRequest } from './ProjectDeleteDialog.js';
 import { ArchivedProjectRow, ProjectRenameForm, ProjectRow } from './ProjectRows.js';
 import { LoadFailed, Unavailable } from './settings-parts.js';

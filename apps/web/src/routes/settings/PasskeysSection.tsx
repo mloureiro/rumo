@@ -5,7 +5,7 @@ import { messageOf } from '../../auth/messages.js';
 import { PasskeyCancelled } from '../../auth/webauthn.js';
 import { ConfirmDialog } from '../../components/index.js';
 import { Fingerprint, Plus, Trash } from '../../components/icons.js';
-import { useNow } from '../board/clock.js';
+import { useNow } from '../../time/clock.js';
 import { usageMeta } from './account-model.js';
 import { usePasskeys, type PasskeysData } from './passkey-data.js';
 import {

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { BoardCard } from '../routes/board/card-model.js';
+import type { BoardCard } from '../tasks/card-model.js';
 
 export interface NavCounts {
   readonly needsMe: number;

@@ -4,7 +4,7 @@ import { useLocation } from 'react-router';
 
 import { CaretDown, FolderSimple, Plus, SquaresFour } from '../components/icons.js';
 import { useCompactShell } from '../components/layout-tier.js';
-import { useTaskListOwnedIf } from '../routes/board/board-data.js';
+import { useTaskListOwnedIf } from '../tasks/task-list.js';
 import { ServerScope, useServers, type ServerEntry } from '../servers/index.js';
 import type { ProjectEntry } from './fetch-projects.js';
 import { newProjectId } from './new-project-id.js';

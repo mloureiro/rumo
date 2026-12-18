@@ -3,8 +3,7 @@ import { Alert, Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
-import { featuresOf } from '../routes/board/board-data.js';
-import { useServers } from '../servers/index.js';
+import { featuresOf, useServers } from '../servers/index.js';
 import { KeyProblem, WRONG_PASSPHRASE } from './actions.js';
 import {
   importExportedRows,

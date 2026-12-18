@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import { HourglassSimple, Play } from '../../components/icons.js';
 import { useDraft } from '../../drafts/index.js';
-import type { Blocker } from './card-model.js';
+import type { Blocker } from '../../tasks/card-model.js';
 import './proposal-start.css';
 
 export interface ProposalStart {

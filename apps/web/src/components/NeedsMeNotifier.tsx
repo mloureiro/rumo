@@ -6,8 +6,8 @@ import { currentBridge } from '../bridge/index.js';
 import { useNotificationPermission } from './notification-permission.js';
 import { NOTIFICATIONS_SETTING, settingAt, usePage, useSettings } from '../pages/index.js';
 import { useEnvironment } from '../session/index.js';
-import { attemptTaskField } from '../routes/board/card-model.js';
-import { useEventStream } from '../routes/board/board-data.js';
+import { attemptTaskField } from '../tasks/card-model.js';
+import { useEventStream } from '../tasks/use-event-stream.js';
 import { useServers } from '../servers/index.js';
 
 export const ATTENTION_POLL_MS = 3_000;

@@ -11,8 +11,8 @@ import { offlineMachine, useMachinePresence } from '../../components/machines/in
 import { useMarkSeen } from '../backlog/proposal-seen.js';
 import { BoardAlert } from '../board/index.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
-import { useNow } from '../board/clock.js';
-import { parseTime } from '../board/format.js';
+import { useNow } from '../../time/clock.js';
+import { parseTime } from '../../time/format.js';
 import { ActionPanel } from './ActionPanel.js';
 import { useNeedsMeAttention } from './attention.js';
 import {

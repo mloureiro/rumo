@@ -6,7 +6,7 @@ import { INLINE_ERROR } from '../../app/query-client.js';
 import type { UiMachine } from '../../components/machines/index.js';
 import { usePage, type Page } from '../../pages/index.js';
 import { useSchedules, type ScheduleView, type SchedulesData } from '../automation/index.js';
-import { attempt } from '../board/card-model.js';
+import { attempt } from '../../tasks/card-model.js';
 import { usageLines } from './machine-model.js';
 import { ApiError } from '../../session/index.js';
 

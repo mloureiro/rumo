@@ -11,7 +11,7 @@ import {
   moreOptionsSummary,
   type NewTaskForm,
 } from '../src/new-task/new-task-model.js';
-import { attemptTaskField, openPrompt } from '../src/routes/board/card-model.js';
+import { attemptTaskField, openPrompt } from '../src/tasks/card-model.js';
 import { decryptSchedule } from '../src/routes/automation/schedule-model.js';
 import { OWNER_KEYS } from './board-world.js';
 

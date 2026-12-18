@@ -2,11 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 
 import { useEpicFilter } from '../epics/epic-filter.js';
 import { useProjectFilter } from '../projects/project-filter.js';
-import {
-  EPICS_FEATURE,
-  PROPOSAL_SEEN_FEATURE,
-  useTaskListOwner,
-} from '../routes/board/board-data.js';
+import { EPICS_FEATURE, PROPOSAL_SEEN_FEATURE, useTaskListOwner } from '../tasks/task-list.js';
 import { ServerScope, useServers } from '../servers/index.js';
 import { NavCountsContext, NO_COUNTS, countNav, type NavCounts } from './nav-counts.js';
 

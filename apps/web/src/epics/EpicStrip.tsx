@@ -8,7 +8,7 @@ import { useLayoutTier } from '../components/layout-tier.js';
 import { LookBadge } from '../components/LookBadge.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
-import { useTaskList } from '../routes/board/board-data.js';
+import { useTaskList } from '../tasks/task-list.js';
 import { countBlocked, countByStatus } from './epic-counts.js';
 import { useEpicFilter } from './epic-filter.js';
 import { EpicNameField } from './EpicNameField.js';

@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { useServers } from '../../servers/index.js';
 import { loadSigningKey, removeSigningKey } from '../../signing/index.js';
-import { useNow } from '../board/clock.js';
+import { useNow } from '../../time/clock.js';
 import { DEVICE_KIND_LOOKS, THIS_DEVICE_LOOK, usageMeta } from './account-model.js';
 import {
   LoadFailed,

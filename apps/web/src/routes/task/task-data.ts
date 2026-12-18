@@ -37,16 +37,10 @@ import { callRoute } from '../../auth/api.js';
 import { parseLinkRules, type LinkRule } from '../../components/index.js';
 import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
-import { useServers } from '../../servers/index.js';
+import { featuresOf, useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
-import {
-  POLL_MS,
-  boardKey,
-  featuresOf,
-  useStreamState,
-  withEpic,
-  withWaitsFor,
-} from '../board/board-data.js';
+import { POLL_MS, boardKey, withEpic, withWaitsFor } from '../../tasks/task-list.js';
+import { useStreamState } from '../../tasks/use-event-stream.js';
 import { fetchProjectNames } from '../../projects/fetch-projects.js';
 import { useEpics, type EpicActions, type EpicEntry } from '../../epics/index.js';
 import {
@@ -56,7 +50,7 @@ import {
   sealIcon,
   sealLabels,
   sealPromptAsUser,
-} from '../board/card-model.js';
+} from '../../tasks/card-model.js';
 import { lanesOf, skillsOf, type Lane, type Skill } from './catalog-model.js';
 import { newTaskId, sealAnswers, sealNote } from './compose.js';
 import type { Answer, Question } from './question-model.js';

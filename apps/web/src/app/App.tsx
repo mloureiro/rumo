@@ -7,7 +7,7 @@ import { RouterProvider, type DataRouter } from 'react-router';
 import { currentBridge } from '../bridge/index.js';
 import { ToastProvider, useToastHub } from '../components/index.js';
 import { KeysProvider, type KeyInspector } from '../keys/index.js';
-import { ClockProvider, type Clock } from '../routes/board/clock.js';
+import { ClockProvider, type Clock } from '../time/clock.js';
 import {
   ServersProvider,
   createBrowserRegistry,

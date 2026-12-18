@@ -14,7 +14,7 @@ import {
 } from '@rumo/contract';
 import { bindings, seal, type Keys, type Origin } from '@rumo/sealing';
 
-import { inputBinding, serializeLabels } from '../routes/board/card-model.js';
+import { inputBinding, serializeLabels } from '../tasks/card-model.js';
 import type { Lane } from '../routes/task/catalog-model.js';
 
 export const WHEN_KINDS = ['now', 'later', 'repeating', 'backlog'] as const;

@@ -1,7 +1,7 @@
 import { Box } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import { tokensText, type ContextUsage } from './context-model.js';
+import { tokensText, type ContextUsage } from '../../tasks/context-model.js';
 
 export function ContextLine(props: { readonly usage: ContextUsage }): ReactNode {
   const { usage } = props;

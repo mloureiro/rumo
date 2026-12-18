@@ -4,7 +4,7 @@ import { useLocation } from 'react-router';
 
 import { Archive, CaretDown, WarningCircle } from '../components/icons.js';
 import { useCompactShell } from '../components/layout-tier.js';
-import { useTaskList } from '../routes/board/board-data.js';
+import { useTaskList } from '../tasks/task-list.js';
 import '../projects/project-menu.css';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { needsMeByEpic } from './epic-counts.js';
