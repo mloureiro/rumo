@@ -296,6 +296,31 @@ describe('Settings › Account export and import', () => {
     );
   });
 
+  it('[web-075] shows which table is being imported and a bar while a request is held, and neither after it ends', async () => {
+    let release: () => void = () => undefined;
+    world.heldImports.set(
+      'task',
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId, [taskRecord('task-a', { epicId: null })]);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    expect(
+      await screen.findByText('Importing tasks: 1 of 2 rows', {}, { timeout: 3000 }),
+    ).toHaveAttribute('role', 'status');
+    expect(screen.getByRole('progressbar', { name: 'Import progress' })).toBeInTheDocument();
+    release();
+    expect(await screen.findByText(/^Imported 2 rows\./)).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByText(/^Importing /)).toBeNull();
+  });
+
   it('[web-075] focus is on Import after an import fails', async () => {
     world.failingImports.add('task');
     const keys = await OWNER_KEYS;

@@ -1,0 +1,19 @@
+.rumo-import-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rumo-space-2);
+  width: 100%;
+}
+
+.rumo-import-progress-line {
+  margin: 0;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rumo-import-progress-bar {
+  background-color: var(--rumo-surface-sunken);
+}

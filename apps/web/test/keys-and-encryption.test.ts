@@ -669,6 +669,29 @@ describe('account export at setup', () => {
       return release;
     };
 
+    it('[web-023] a held import shows its table and a bar after a second, then the second task pass', async () => {
+      const board = new KeyBoard({ setup: null });
+      const releaseTasks = hold(board, 'task');
+      const { user } = open(board);
+      await chooseExport(
+        user,
+        exportText(GOLDEN.owner, true, [
+          taskRecord('task-a', { epicId: null, openQuestionNoteId: 'note-a' }, GOLDEN.owner),
+        ]),
+      );
+      expect(
+        await screen.findByText('Importing tasks: 1 of 2 rows', {}, { timeout: 3000 }),
+      ).toHaveAttribute('role', 'status');
+      expect(screen.getByRole('progressbar', { name: 'Import progress' })).toBeInTheDocument();
+      releaseTasks();
+      const releasePass = hold(board, 'task');
+      expect(
+        await screen.findByText('Restoring open questions: 2 of 2 rows', {}, { timeout: 3000 }),
+      ).toBeInTheDocument();
+      releasePass();
+      expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+    });
+
     it('[web-023] a first import still running keeps Back and shows neither the restored line nor Open the board', async () => {
       const board = new KeyBoard({ setup: null });
       const release = hold(board, 'task');

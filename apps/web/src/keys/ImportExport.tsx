@@ -19,6 +19,8 @@ import {
   type AccountExport,
   type ImportTotals,
 } from './account-import.js';
+import type { ImportProgress as Progressed } from './import-progress.js';
+import { ImportProgress } from './ImportProgress.js';
 import { useKeys } from './KeysProvider.js';
 import { PassphraseField } from './PassphraseField.js';
 
@@ -84,6 +86,7 @@ export function ImportExport(props: {
   const [opening, setOpening] = useState(false);
   const [skipped, setSkipped] = useState<Skipped | null>(null);
   const [restored, setRestored] = useState<Keys | null>(null);
+  const [progress, setProgress] = useState<Progressed | null>(null);
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -114,7 +117,7 @@ export function ImportExport(props: {
       });
       stored = keys;
       step = 'rows';
-      const totals = await importExportedRows(client, exported);
+      const totals = await importExportedRows(client, exported, setProgress);
       if (skippedOf(totals) > 0) setSkipped({ keys, totals });
       else await adopt(keys);
     } catch (cause) {
@@ -123,6 +126,7 @@ export function ImportExport(props: {
       if (cause instanceof AccountKeyTaken) reinspect();
       setFocusTarget(targetAfter(step, cause));
     } finally {
+      setProgress(null);
       setBusy(false);
     }
   };
@@ -199,6 +203,7 @@ export function ImportExport(props: {
             Open the board
           </Button>
         )}
+        <ImportProgress progress={progress} />
       </Stack>
     </form>
   );
