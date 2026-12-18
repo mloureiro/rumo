@@ -333,6 +333,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       const { page } = await openSignedIn(browser, harness.board, user, key);
       await openSettings(page, SETTINGS_PAGES.theme);
       await expect(option(page, /^Aubergine/)).toBeChecked();
+      expect(await themeOf(page)).toBeNull();
 
       await option(page, /^Evergreen/).check();
       await expect.poll(() => themeOf(page)).toBe('n3');
