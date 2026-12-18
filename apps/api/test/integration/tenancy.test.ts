@@ -119,6 +119,32 @@ describe.each(TARGETS)('tenancy on $name', (target) => {
       ).toHaveLength(1);
     });
 
+    it('[api-044] another owner reads no task dependency and cannot write one under the first owner', async () => {
+      await opened.database.withOwner('alice', async (tx) => {
+        await tx.insert(schema.task).values(taskValues(alice.projectId, 't-waiting'));
+        await tx.insert(schema.task).values(taskValues(alice.projectId, 't-blocker'));
+        await tx
+          .insert(schema.taskDependency)
+          .values({ taskId: 't-waiting', blockerId: 't-blocker' });
+      });
+      expect(
+        await opened.database.withOwner('alice', (tx) => tx.select().from(schema.taskDependency)),
+      ).toHaveLength(1);
+
+      expect(
+        await opened.database.withOwner('bob', (tx) => tx.select().from(schema.taskDependency)),
+      ).toEqual([]);
+
+      const forged = await databaseError(
+        opened.database.withOwner('bob', (tx) =>
+          tx
+            .insert(schema.taskDependency)
+            .values({ owner: 'alice', taskId: 't-blocker', blockerId: 't-waiting' }),
+        ),
+      );
+      expect(forged.code).toBe(RLS_VIOLATION);
+    });
+
     it('[api-045] a cross-row reference carries the owner, so a row cannot point at another user', async () => {
       const references = await catalog(
         opened.database,
