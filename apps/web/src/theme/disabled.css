@@ -9,6 +9,15 @@
   border-color: var(--rumo-border-subtle);
 }
 
+:root .mantine-Switch-input[aria-disabled='true'] + .mantine-Switch-track {
+  --switch-bg: var(--switch-disabled-color);
+  --switch-cursor: default;
+}
+
+:root .mantine-Switch-input[aria-disabled='true'] + .mantine-Switch-track .mantine-Switch-thumb {
+  --switch-thumb-bg: var(--switch-thumb-bg-disabled);
+}
+
 .mantine-Menu-item:is(:disabled, [data-disabled]) {
   color: var(--rumo-text-disabled);
   opacity: 1;

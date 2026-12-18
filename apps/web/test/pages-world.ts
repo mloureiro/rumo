@@ -462,6 +462,7 @@ export class PagesWorld extends TaskWorld {
           return json(200, {});
         }
         case setGrantClientMachineRoute.path:
+          if (this.holdWrites !== null) await this.holdWrites;
           if (this.failing.has('grant'))
             return json(500, { error: { code: 'internal', message: 'no answer' } });
           if (body?.grant === true) this.grants.add(String(body.name));

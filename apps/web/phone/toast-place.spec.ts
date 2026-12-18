@@ -27,6 +27,29 @@ const overlap = (a: Box, b: Box): boolean =>
 
 const toastOf = (page: Page): Locator => page.locator('.rumo-toasts [data-tone="danger"]');
 
+async function switchLook(input: Locator): Promise<readonly string[]> {
+  return input.evaluate((element) => {
+    const track = element.nextElementSibling;
+    const thumb = track?.querySelector('.mantine-Switch-thumb');
+    if (!(track instanceof HTMLElement) || !(thumb instanceof HTMLElement)) {
+      throw new Error('no switch track');
+    }
+    return [
+      getComputedStyle(track).backgroundColor,
+      getComputedStyle(thumb).backgroundColor,
+      getComputedStyle(track).cursor,
+    ];
+  });
+}
+
+function hold(world: PhoneWorld): () => void {
+  let release: () => void = () => undefined;
+  world.holdWrites = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return release;
+}
+
 async function start(page: Page, world: PhoneWorld, path = '/'): Promise<void> {
   await serve(page.context(), world);
   await page.goto(path);
@@ -150,6 +173,44 @@ for (const tag of ['', ' @desktop']) {
 
       await expect(toastOf(page)).toContainText('The grant could not be changed.');
       await expect(grant).toBeFocused();
+    });
+
+    test(`[web-230] the machine grant switch shows the disabled look and keeps focus while it saves${tag}`, async ({
+      page,
+    }) => {
+      const world = await baseWorld();
+      await start(page, world, '/settings/machines/laptop');
+      const grant = page.getByRole('switch', { name: 'laptop may act as me' });
+      await grant.focus();
+      const idle = await switchLook(grant);
+      const release = hold(world);
+      await page.keyboard.press('Space');
+
+      await expect(grant).toHaveAttribute('aria-disabled', 'true');
+      await expect(grant).toBeFocused();
+      expect(await switchLook(grant)).not.toEqual(idle);
+      release();
+      await expect(grant).not.toHaveAttribute('aria-disabled', 'true');
+    });
+
+    test(`[web-230] the task page switch shows the disabled look and keeps focus while it saves${tag}`, async ({
+      page,
+    }) => {
+      const world = await baseWorld();
+      await world.seed({ id: 'plain', title: 'Plain task', status: 'todo' });
+      await start(page, world, '/tasks/plain');
+      await page.getByRole('button', { name: /^Details/ }).click();
+      const autoDone = page.getByRole('switch', { name: 'Agent may mark it done' });
+      await autoDone.focus();
+      const idle = await switchLook(autoDone);
+      const release = hold(world);
+      await page.keyboard.press('Space');
+
+      await expect(autoDone).toHaveAttribute('aria-disabled', 'true');
+      await expect(autoDone).toBeFocused();
+      expect(await switchLook(autoDone)).not.toEqual(idle);
+      release();
+      await expect(autoDone).not.toHaveAttribute('aria-disabled', 'true');
     });
   });
 }

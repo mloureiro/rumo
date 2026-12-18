@@ -969,7 +969,9 @@ p.rumo-task-line {
   padding: var(--rumo-space-2) var(--rumo-space-3);
 }
 
-.rumo-task-switch .mantine-Switch-input:not(:checked, :disabled) + .mantine-Switch-track {
+.rumo-task-switch
+  .mantine-Switch-input:not(:checked, :disabled, [aria-disabled='true'])
+  + .mantine-Switch-track {
   --switch-bg: var(--rumo-border-strong);
   --switch-thumb-bg: var(--rumo-surface-raised);
 }
