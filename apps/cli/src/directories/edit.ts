@@ -6,7 +6,6 @@ function plain(entry: LocalDirectory): Record<string, unknown> {
     id: entry.id,
     path: entry.path,
     ...(entry.repo === null ? {} : { repo: entry.repo }),
-    ...(entry.isDefault ? { default: true } : {}),
     ...(entry.label === null ? {} : { label: entry.label }),
     ...(entry.lane === null ? {} : { lane: entry.lane }),
     ...(entry.ciIgnore.length === 0 ? {} : { ciIgnore: [...entry.ciIgnore] }),

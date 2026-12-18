@@ -110,7 +110,10 @@ as the token.`. The footer reads Close, then Connect, filled and with a plug ico
    `Connected as <machine>` and the line `This Mac now takes tasks from the board. The menu-bar menu shows the
 worker's state.`. Close is now the filled button and has the focus ring: press Return or Space to close, or press
    Escape instead. The tray row now reads `Worker: …` and Restart worker, Check worker and Disconnect worker…, all in
-   the Worker submenu, are enabled.
+   the Worker submenu, are enabled. The worker has no default folder: tasks run only in a directory of their
+   project. Open Settings, Projects, Default on the board, click Add directory, pick this Mac and type a folder; the
+   worker adds it on its next tick and the row shows its repository. Until then a new card in that project stays in
+   Todo.
 5. While a connect is running (for example with a slow worker host), open the tray menu. Only Open board, Connect
    worker…, Set up… and Quit are enabled.
 6. Choose Worker, then Check worker. The check log, a `.log` file, opens in whatever app macOS has for that type

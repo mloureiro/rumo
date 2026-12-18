@@ -33,11 +33,11 @@ async function openedRows(stub: ApiStub): Promise<{ path: string; repo: string |
 
 describe('rumo config', () => {
   it('[cli-040] shows, gets, sets and unsets keys, keeping the key order and the comments', async () => {
-    const { cli } = await rig({ config: '# mine\nmachine: test-machine\ndefaultCwd: /srv/work\n' });
+    const { cli } = await rig({ config: '# mine\nmachine: test-machine\ninactivityMinutes: 20\n' });
     expect(await cli.run('config', 'set', 'maxRunHours', '4')).toBe(0);
     expect(await cli.run('config', 'set', 'autoUpdate', 'never')).toBe(0);
     const text = readFileSync(cli.test.path('config', 'config.yaml'), 'utf8');
-    expect(text.startsWith('# mine\nmachine: test-machine\ndefaultCwd: /srv/work\n')).toBe(true);
+    expect(text.startsWith('# mine\nmachine: test-machine\ninactivityMinutes: 20\n')).toBe(true);
     expect(configOf(cli)).toMatchObject({ maxRunHours: 4, autoUpdate: 'never' });
 
     cli.reset();
@@ -45,7 +45,7 @@ describe('rumo config', () => {
     expect(cli.stdout()).toBe('4\n');
     cli.reset();
     expect(await cli.run('config', 'show', '--json')).toBe(0);
-    expect(JSON.parse(cli.stdout())).toMatchObject({ defaultCwd: '/srv/work' });
+    expect(JSON.parse(cli.stdout())).toMatchObject({ inactivityMinutes: 20 });
     cli.reset();
     expect(await cli.run('config', 'path')).toBe(0);
     expect(cli.stdout()).toBe(`${cli.test.path('config', 'config.yaml')}\n`);
@@ -65,8 +65,8 @@ describe('rumo config', () => {
       repos: { 'acme/web.app': '/srv/web' },
     });
     cli.reset();
-    expect(await cli.run('config', 'set', 'defaltCwd', '/x')).toBe(2);
-    expect(cli.stderr()).toContain('did you mean "defaultCwd"?');
+    expect(await cli.run('config', 'set', 'maxRunHour', '4')).toBe(2);
+    expect(cli.stderr()).toContain('did you mean "maxRunHours"?');
     cli.reset();
     expect(await cli.run('config', 'set', 'lanes.main.slot', '3')).toBe(2);
     expect(cli.stderr()).toContain('did you mean "slots"?');
@@ -75,8 +75,8 @@ describe('rumo config', () => {
   it('[cli-040] validates the whole file before writing and leaves the file alone when it would break', async () => {
     const { cli } = await rig();
     const before = readFileSync(cli.test.path('config', 'config.yaml'), 'utf8');
-    expect(await cli.run('config', 'set', 'defaultCwd', 'relative/path')).toBe(1);
-    expect(cli.stderr()).toContain('defaultCwd must be an absolute path');
+    expect(await cli.run('config', 'set', 'maxRunHours', 'soon')).toBe(1);
+    expect(cli.stderr()).toContain('maxRunHours must be a positive number');
     expect(await cli.run('config', 'set', 'autoUpdate', 'sometimes')).toBe(1);
     expect(
       await cli.run('config', 'set', 'lanes', '{"a":{"default":true},"b":{"default":true}}'),
@@ -87,11 +87,11 @@ describe('rumo config', () => {
   it('[cli-040] keeps an unknown top-level key, warns about it and still writes', async () => {
     const { cli } = await rig();
     const file = cli.test.path('config', 'config.yaml');
-    writeFileSync(file, `${readFileSync(file, 'utf8')}defaltCwd: /old\n`);
+    writeFileSync(file, `${readFileSync(file, 'utf8')}maxRunHour: 1\n`);
     expect(await cli.run('config', 'set', 'maxRunHours', '2')).toBe(0);
-    expect(cli.stderr()).toContain('warning: the config has no key "defaltCwd"');
-    expect(cli.stderr()).toContain('did you mean "defaultCwd"?');
-    expect(configOf(cli)).toMatchObject({ maxRunHours: 2, defaltCwd: '/old' });
+    expect(cli.stderr()).toContain('warning: the config has no key "maxRunHour"');
+    expect(cli.stderr()).toContain('did you mean "maxRunHours"?');
+    expect(configOf(cli)).toMatchObject({ maxRunHours: 2, maxRunHour: 1 });
   });
 
   it('[cli-040] refuses the keys below dirs and the ones other commands own', async () => {
@@ -181,7 +181,7 @@ describe('rumo dirs', () => {
     expect(cli.stdout()).toContain('repo acme/widgets');
     const local = readLocalDirectories(cli.test.path('config'));
     expect(local.entries).toHaveLength(1);
-    expect(local.entries[0]).toMatchObject({ path: work, repo: 'acme/widgets', isDefault: false });
+    expect(local.entries[0]).toMatchObject({ path: work, repo: 'acme/widgets' });
     expect(await openedRows(stub)).toEqual([{ path: work, repo: 'acme/widgets' }]);
     expect(stub.commands()).toContain('set-dirs');
   });
@@ -199,14 +199,13 @@ describe('rumo dirs', () => {
     expect(await openedRows(stub)).toEqual([{ path: work, repo: null }]);
   });
 
-  it('[cli-038] writes the shape the other commands read: id, path, repo and default', async () => {
+  it('[cli-038] writes the shape the other commands read: id, path and repo', async () => {
     const work = tmpDir();
     const { cli } = await rig({ cwd: work });
     await cli.run('dirs', 'add', '--no-repo');
-    await cli.run('dirs', 'set', 'default', 'true');
     await cli.run('dirs', 'set', 'repo', 'acme/web');
     expect(configOf(cli).dirs).toEqual([
-      { id: expect.stringMatching(/^[0-9a-f-]{36}$/), path: work, repo: 'acme/web', default: true },
+      { id: expect.stringMatching(/^[0-9a-f-]{36}$/), path: work, repo: 'acme/web' },
     ]);
   });
 
@@ -229,7 +228,7 @@ describe('rumo dirs', () => {
     expect([...stub.directories.values()].map((row) => row.projectId)).toEqual([PROJECT]);
   });
 
-  it('[cli-038] sets and unsets label, lane and ciIgnore, and moving the default clears the old one', async () => {
+  it('[cli-038] sets and unsets label, lane and ciIgnore, and ciIgnore', async () => {
     const first = tmpDir();
     const second = tmpDir();
     const { cli } = await rig({
@@ -237,22 +236,18 @@ describe('rumo dirs', () => {
     });
     await cli.run('dirs', 'add', '--no-repo', first);
     await cli.run('dirs', 'add', '--no-repo', second);
-    expect(await cli.run('dirs', 'set', 'default', 'true', first)).toBe(0);
-    expect(await cli.run('dirs', 'set', 'default', 'true', second)).toBe(0);
     expect(await cli.run('dirs', 'set', 'label', 'The web app', second)).toBe(0);
     expect(await cli.run('dirs', 'set', 'lane', 'main', second)).toBe(0);
     expect(await cli.run('dirs', 'set', 'ciIgnore', 'lint*, docs', second)).toBe(0);
     const entries = readLocalDirectories(cli.test.path('config')).entries;
-    expect(entries.map((entry) => entry.isDefault)).toEqual([false, true]);
     expect(entries[1]).toMatchObject({
       label: 'The web app',
       lane: 'main',
       ciIgnore: ['lint*', 'docs'],
     });
     expect(await cli.run('dirs', 'unset', 'ciIgnore', second)).toBe(0);
-    expect(await cli.run('dirs', 'unset', 'default', second)).toBe(0);
     const after = readLocalDirectories(cli.test.path('config')).entries[1];
-    expect(after).toMatchObject({ isDefault: false, ciIgnore: [] });
+    expect(after).toMatchObject({ ciIgnore: [] });
   });
 
   it('[cli-038] refuses settings that are not valid and paths that are not listed', async () => {
@@ -260,7 +255,8 @@ describe('rumo dirs', () => {
     const { cli } = await rig({ cwd: work });
     await cli.run('dirs', 'add', '--no-repo');
     for (const args of [
-      ['set', 'default', 'false'],
+      ['set', 'default', 'true'],
+      ['unset', 'default'],
       ['set', 'repo', 'not-a-repo'],
       ['set', 'lane', 'ghost'],
       ['set', 'label', ''],
@@ -277,10 +273,9 @@ describe('rumo dirs', () => {
     expect(await cli.run('dirs')).toBe(0);
     expect(cli.stdout()).toContain('workers may run anywhere');
     await cli.run('dirs', 'add', '--no-repo');
-    await cli.run('dirs', 'set', 'default', 'true');
     cli.reset();
     expect(await cli.run('dirs', 'list')).toBe(0);
-    expect(cli.stdout()).toBe(`${work}  (default)\n`);
+    expect(cli.stdout()).toBe(`${work}\n`);
   });
 
   it('[cli-038] rm refuses while open work uses the directory unless --force, and the board may refuse too', async () => {
@@ -309,7 +304,7 @@ describe('rumo dirs', () => {
     const web = tmpDir();
     const lane = tmpDir();
     const { stub, cli } = await rig({
-      config: `machine: test-machine\ndefaultCwd: ${web}\nlanes:\n  main:\n    default: true\n    cwd: ${lane}\nrepos:\n  acme/gone: ${path.join(web, 'gone')}\n`,
+      config: `machine: test-machine\nrepos:\n  acme/web: ${web}\n  acme/lane: ${lane}\n  acme/gone: ${path.join(web, 'gone')}\n`,
     });
     expect(await cli.run('dirs', 'add', '--from-config', '--no-repo')).toBe(0);
     expect((await openedRows(stub)).map((row) => row.path).sort()).toEqual([lane, web].sort());

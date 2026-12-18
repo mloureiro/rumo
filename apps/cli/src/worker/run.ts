@@ -104,18 +104,12 @@ export function boardFirst(self: readonly string[], current: string | undefined)
     .join(path.delimiter);
 }
 
-function workingDirectory(ctx: Context, task: OpenTask, lane: string | undefined): string {
-  const local = readLocalDirectories(ctx.dirs.config);
-  const config = loadDispatchConfig(ctx.dirs.config);
-  const chosen =
-    local.entries.find((entry) => entry.id === task.wire.directoryId)?.path ??
-    config.lanes.find((entry) => entry.name === lane)?.cwd ??
-    config.defaultCwd ??
-    local.entries.find((entry) => entry.isDefault)?.path;
+export function workingDirectory(ctx: Context, task: OpenTask): string {
+  const chosen = readLocalDirectories(ctx.dirs.config).entries.find(
+    (entry) => entry.id === task.wire.directoryId,
+  )?.path;
   if (chosen === undefined) {
-    throw new CliError(
-      'no directory to run in: the task has none on this machine and no default directory is set',
-    );
+    throw new CliError("no directory to run in: the task's directory is not on this machine");
   }
   return chosen;
 }
@@ -206,7 +200,7 @@ export async function runWorker(
   let agent: { name: string; definition: ReturnType<typeof localAgents>[string] } | undefined;
   try {
     if (prompt === null) throw new CliError('the prompt cannot be decrypted with this data key');
-    cwd = workingDirectory(ctx, opened, lane);
+    cwd = workingDirectory(ctx, opened);
     if (opened.agent !== null) {
       const definition = localAgents(ctx.dirs.config)[opened.agent];
       if (definition === undefined) {

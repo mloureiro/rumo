@@ -101,13 +101,19 @@ once. Click **Connect worker…**, paste the two values and click **Connect**. T
 Set up row reads Done and the tray row reaches `Worker: Running`. The detailed walk is `server-app.md`, "023: Connect worker…
 window".
 
+A task runs in a folder of its project, so give the project one before creating a card. Open Settings › Projects ›
+Default, click **Add directory**, pick the machine and type the project's folder on it. The worker applies the request
+on its next tick (within a minute) and the row then shows the folder's repository. There is no default directory on a
+machine: a project with one folder on a machine runs there, with several it runs in the one used last, and a project
+with several and none used yet does not run until a task is pinned to one.
+
 A worker on another host uses the CLI from section 1:
 
 ```bash
 rumo init --url <public-url> --token-file <token file> --data-key-file <data key file>
 ```
 
-Create a card in the browser and check that it reaches Done.
+After adding the project's directory, create a card in the browser and check that it reaches Done.
 
 ### 4.2 Remote access (optional, off by default)
 

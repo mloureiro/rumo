@@ -4,6 +4,7 @@ import path from 'node:path';
 import { CliError } from '../errors.js';
 import { writeAtomic } from '../profile/files.js';
 import type { ProfileDirs } from '../profile/paths.js';
+import { dropDefaultDirectory } from './drop-default-directory.js';
 import { compareVersions } from './release-source.js';
 
 export const MIGRATION_FILE = 'migration.json';
@@ -16,7 +17,15 @@ export interface MigrationStep {
   run(dirs: ProfileDirs): void | Promise<void>;
 }
 
-export const MIGRATIONS: readonly MigrationStep[] = [];
+export const MIGRATIONS: readonly MigrationStep[] = [
+  {
+    id: 'drop-default-directory',
+    since: '0.1.0',
+    title: 'remove the default directory (default, defaultCwd and the lane cwd)',
+    kind: 'config',
+    run: dropDefaultDirectory,
+  },
+];
 
 export interface PendingMigration {
   readonly from: string;

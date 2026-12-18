@@ -49,7 +49,7 @@ export interface SettingsOptions {
   readonly json?: boolean;
 }
 
-const DEFAULT_DIRECTORY = 'the default directory of the machine that takes it';
+const DEFAULT_DIRECTORY = "the task's project directory on the machine that takes it";
 
 function isSettingKey(value: string | undefined): value is SettingKey {
   return (SETTING_KEYS as readonly string[]).includes(value ?? '');
@@ -265,7 +265,7 @@ async function directoryChange(
   if (requested === null) {
     return {
       config: { place: null },
-      done: `${id} has no directory of its own now: any machine may take it, in its default directory`,
+      done: `${id} has no directory of its own now: any machine with a directory in its project may take it`,
       ...(wire.directoryId === null
         ? { already: `${id} already has no directory of its own` }
         : {}),
@@ -303,8 +303,7 @@ async function projectChange(
     return { config: {}, done: '', already: `${id} is already in that project` };
   const { rows } = await syncDirectories(s, { configDir: ctx.dirs.config, say: ctx.err });
   const inProject = rows.filter((row) => row.projectId === project);
-  const pick =
-    inProject.find((row) => row.isDefault) ?? (inProject.length === 1 ? inProject[0] : undefined);
+  const pick = inProject.length === 1 ? inProject[0] : undefined;
   if (pick === undefined) {
     throw new UsageError(
       inProject.length === 0

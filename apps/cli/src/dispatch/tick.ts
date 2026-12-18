@@ -1,4 +1,5 @@
 import {
+  NO_DIRECTORY_IN_PROJECT,
   PRIORITIES,
   addNoteRoute,
   claimTaskRoute,
@@ -11,6 +12,7 @@ import { openTask } from '../commands/tasks/open.js';
 import { sealedNote } from '../commands/tasks/notes.js';
 import { applyBoardAgents } from '../agents/shared.js';
 import { applyFeedRequests } from '../feeds/requests.js';
+import { applyDirectoryRequests } from '../directories/requests.js';
 import { readLocalDirectories } from '../directories/local.js';
 import { ApiError } from '../transport/errors.js';
 import { withoutInputs } from '../transport/session.js';
@@ -74,6 +76,13 @@ function judge(env: TickEnv, task: OpenTask, active: ReadonlySet<string>): Verdi
   }
   const elsewhere = pinnedElsewhere(wire, env.s.machine);
   if (elsewhere !== undefined) return { kind: 'skip', why: elsewhere };
+  if (
+    wire.directoryId === null &&
+    wire.legacyDirectory === null &&
+    !env.s.supports('project-directories')
+  ) {
+    return { kind: 'skip', why: 'the server is too old to pick a directory' };
+  }
   if (wire.notBefore !== null && Date.parse(wire.notBefore) > env.now().getTime()) {
     return { kind: 'skip' };
   }
@@ -94,11 +103,21 @@ function order(tasks: readonly OpenTask[]): OpenTask[] {
     .map(({ task }) => task);
 }
 
-async function attemptClaim(env: TickEnv, task: OpenTask): Promise<OpenTask['wire'] | null> {
+async function attemptClaim(
+  env: TickEnv,
+  task: OpenTask,
+): Promise<OpenTask['wire'] | 'no-directory' | null> {
   try {
     const claimed = await env.s.command(claimTaskRoute, { id: task.id, machine: env.s.machine });
     return claimed ?? task.wire;
   } catch (error) {
+    if (
+      error instanceof ApiError &&
+      error.status === 409 &&
+      error.message.startsWith(NO_DIRECTORY_IN_PROJECT)
+    ) {
+      return 'no-directory';
+    }
     if (error instanceof ApiError && [403, 404, 409].includes(error.status)) return null;
     throw error;
   }
@@ -234,6 +253,10 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
       continue;
     }
     const claimed = await attemptClaim(env, task);
+    if (claimed === 'no-directory') {
+      log(`SKIP ${task.id} ${NO_DIRECTORY_IN_PROJECT}`);
+      continue;
+    }
     if (claimed === null) {
       log(`LOST ${task.id} claimed elsewhere`);
       continue;
@@ -372,6 +395,11 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     if (await sendCatalog(s, ctx.rt, paths, config.lanes)) log('CATALOG sent');
   } catch (error) {
     log(`WARN sending the catalog failed: ${message(error)}`);
+  }
+  try {
+    await applyDirectoryRequests(ctx, s, log);
+  } catch (error) {
+    log(`WARN directory requests not applied: ${message(error)}`);
   }
   try {
     await applyFeedRequests(ctx, s, log);
