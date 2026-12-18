@@ -89,7 +89,7 @@ export function AddDirectoryForm(props: {
           ref={folder}
           label="Folder"
           description={FOLDER_HELP}
-          placeholder="/Users/you/code/app"
+          placeholder="/code/app"
           classNames={{ input: 'rumo-dir-form-path' }}
           value={path}
           error={invalid}
@@ -99,6 +99,11 @@ export function AddDirectoryForm(props: {
             setError(null);
           }}
         />
+        {invalid ? (
+          <p id={problemId} className="rumo-settings-error rumo-dir-form-problem">
+            {FOLDER_ERROR}
+          </p>
+        ) : null}
         <div className="rumo-dir-form-actions">
           <Button
             type="submit"
@@ -112,11 +117,6 @@ export function AddDirectoryForm(props: {
           </Button>
         </div>
       </div>
-      {invalid ? (
-        <p id={problemId} className="rumo-settings-error">
-          {FOLDER_ERROR}
-        </p>
-      ) : null}
       {error === null ? null : (
         <p className="rumo-settings-error" role="alert">
           {error}

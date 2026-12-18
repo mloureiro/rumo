@@ -229,8 +229,8 @@ export function ProjectRow(props: {
         >
           Rename
         </Button>
-        <OpenProject project={project} />
       </div>
+      <OpenProject project={project} />
     </li>
   );
 }
@@ -288,8 +288,8 @@ export function ArchivedProjectRow(props: {
         >
           Unarchive
         </Button>
-        <OpenProject project={project} />
       </div>
+      <OpenProject project={project} />
     </li>
   );
 }

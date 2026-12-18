@@ -16,12 +16,16 @@ import {
 export const PROJECT_DIRECTORIES_FAILED = 'The directories could not be loaded.';
 export const noDirectoryYet = (project: string): string =>
   `No directory yet. Tasks of ${project} wait until a machine has one.`;
-export const cannotAdd = (server: string): string =>
-  `${server} cannot add directories from the board. Update the server, or run rumo dirs add on the machine.`;
+export const cannotAdd = (server: string): ReactNode => (
+  <>
+    {server} cannot add directories from the board. Update the server, or run{' '}
+    <code>rumo dirs add</code> on the machine.
+  </>
+);
 
 const ICON = 'var(--rumo-icon-md)';
 
-export const refusalSentence = (machine: string, reason: DirectoryRefusal | null): string => {
+export const refusalSentence = (machine: string, reason: DirectoryRefusal | null): ReactNode => {
   switch (reason) {
     case 'not-found':
       return `No such folder on ${machine}.`;
@@ -30,7 +34,11 @@ export const refusalSentence = (machine: string, reason: DirectoryRefusal | null
     case 'already-listed':
       return `${machine} already lists that folder.`;
     case 'too-many':
-      return `${machine} lists the most directories it can. Remove one with rumo dirs rm.`;
+      return (
+        <>
+          {machine} lists the most directories it can. Remove one with <code>rumo dirs rm</code>.
+        </>
+      );
     case null:
       return `${machine} refused that folder.`;
   }
@@ -109,7 +117,7 @@ function DirectoryRow(props: {
         <MachineCell machine={directory.machine} offline={props.offline} />
       </td>
       <td className="rumo-dir-path">{directory.path}</td>
-      <td className="rumo-dir-repo">
+      <td className="rumo-dir-repo" data-empty={directory.repo === null ? '' : undefined}>
         {directory.repo ?? <span aria-label="No repository">—</span>}
       </td>
       {props.showLastUsed ? (

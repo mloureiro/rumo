@@ -176,7 +176,7 @@ describe('Settings › Projects › project', () => {
     world.directories = [];
     const { user } = render();
 
-    await user.type(await folder(), '/Users/me/app');
+    await user.type(await folder(), '/code/mine');
     expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveValue('mac-mini');
     await user.click(addButton());
 
@@ -185,9 +185,9 @@ describe('Settings › Projects › project', () => {
     expect(sent).toMatchObject({ machine: 'mac-mini', projectId: PROJECT_WORK });
     expect(
       await open(await OWNER_KEYS, bindings.directoryPath(String(sent.id)), String(sent.path)),
-    ).toBe('/Users/me/app');
+    ).toBe('/code/mine');
     expect(await screen.findByText('Waiting for mac-mini…')).toBeInTheDocument();
-    expect(screen.getByText('/Users/me/app')).toBeInTheDocument();
+    expect(screen.getByText('/code/mine')).toBeInTheDocument();
     await waitFor(() => expect(folder()).resolves.toHaveValue(''));
     expect(await folder()).toHaveFocus();
   });
@@ -223,10 +223,13 @@ describe('Settings › Projects › project', () => {
     });
     const { user } = render();
 
-    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    const sentenceOf = (_: string, element: Element | null) =>
+      element?.parentElement?.hasAttribute('data-refused') === true &&
+      element.textContent === sentence;
+    expect(await screen.findByText(sentenceOf)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Dismiss /typo' }));
 
-    await waitFor(() => expect(screen.queryByText(sentence)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(sentenceOf)).toBeNull());
     expect(world.dismissed).toEqual([REFUSED]);
   });
 
@@ -270,6 +273,7 @@ describe('Settings › Projects › project', () => {
     render();
 
     expect(await screen.findByText(/cannot add directories from the board/)).toBeInTheDocument();
+    expect(screen.getByText('rumo dirs add').tagName).toBe('CODE');
     expect(await screen.findByText('/work/rumo')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add directory' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Last used' })).toBeNull();
