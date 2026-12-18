@@ -215,10 +215,16 @@ export function useWorld(
   options: WorldOptions,
 ): { get(): Promise<JourneyWorld> } {
   let created: Promise<JourneyWorld> | null = null;
-  test.afterAll(async () => {
+  harness.beforeStop(async () => {
     const pending = created;
     created = null;
-    await (await pending)?.stopListener();
+    const world = await pending;
+    if (world === null) return;
+    await world.stopListener();
+    const shutdown = await world.machine.cli(['internal', 'shutdown', '--grace', '5']);
+    if (shutdown.code !== 0) {
+      throw new Error(`rumo internal shutdown exited ${shutdown.code}\n${shutdown.stderr}`);
+    }
   });
   return {
     get: () => {
