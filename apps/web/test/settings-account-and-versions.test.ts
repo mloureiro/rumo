@@ -245,9 +245,25 @@ describe('Settings › Account export and import', () => {
     await screen.findByRole('button', { name: 'Import' });
     await user.upload(screen.getByLabelText('Import file'), file);
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Imported 1 rows.');
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('Imported 1 rows.');
+    expect(notice).toHaveAttribute('data-tone', 'ok');
     expect(world.imports).toHaveLength(1);
     expect(world.imports[0]).toMatchObject({ table: 'project', keyId: keys.keyId });
+  });
+
+  it('[web-075] shows the totals of an import that skipped rows as a warning', async () => {
+    world.skipping.add('project');
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('Imported 0 rows. 0 were already here and 1 were skipped.');
+    expect(notice).toHaveAttribute('data-tone', 'warn');
   });
 
   it('[web-075] imports the tables of a file in the order the server accepts', async () => {

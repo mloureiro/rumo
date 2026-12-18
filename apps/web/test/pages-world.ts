@@ -133,6 +133,7 @@ export class PagesWorld extends TaskWorld {
   readonly taskLists: string[] = [];
   attentionPolls = 0;
   readonly imports: { table: string; rows: unknown[]; keyId: string }[] = [];
+  readonly skipping = new Set<string>();
   deleted: string | null = null;
   keySetup: KeySetup | null = null;
   readonly owner = 'owner';
@@ -488,8 +489,10 @@ export class PagesWorld extends TaskWorld {
           if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
           const sent = (body?.rows as Record<string, unknown>[]) ?? [];
           const keyNeeds = Object.entries(ROW_KEY_NEEDS[String(body?.table)] ?? {});
-          const rows = sent.filter((row) =>
-            keyNeeds.every(([key, feature]) => !(key in row) || this.features.includes(feature)),
+          const rows = sent.filter(
+            (row) =>
+              !this.skipping.has(String(body?.table)) &&
+              keyNeeds.every(([key, feature]) => !(key in row) || this.features.includes(feature)),
           );
           this.imports.push({ table: String(body?.table), rows, keyId: String(body?.keyId) });
           return json(200, {

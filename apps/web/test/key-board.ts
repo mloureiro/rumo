@@ -85,6 +85,7 @@ export class KeyBoard extends FakeBoard {
   readonly bound = new Map<string, string>();
   readonly signingIds = new Map<string, string>();
   readonly imported: { table: string; rows: unknown[]; keyId: string }[] = [];
+  readonly skipping = new Set<string>();
   readonly signatureFailures: string[] = [];
   private nextDevice = 1;
 
@@ -211,8 +212,10 @@ export class KeyBoard extends FakeBoard {
         }
         const sent = (body?.rows as Record<string, unknown>[]) ?? [];
         const keyNeeds = Object.entries(ROW_KEY_NEEDS[String(body?.table)] ?? {});
-        const rows = sent.filter((row) =>
-          keyNeeds.every(([key, feature]) => !(key in row) || this.features.includes(feature)),
+        const rows = sent.filter(
+          (row) =>
+            !this.skipping.has(String(body?.table)) &&
+            keyNeeds.every(([key, feature]) => !(key in row) || this.features.includes(feature)),
         );
         this.imported.push({
           table: String(body?.table),

@@ -1,6 +1,7 @@
-import { Alert, Button, Loader, Stack } from '@mantine/core';
+import { Button, Loader, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { Notice } from '../components/Notice.js';
 import { useServers } from '../servers/index.js';
 import { ForgetScreen } from './ForgetScreen.js';
 import { useKeys } from './KeysProvider.js';
@@ -29,9 +30,7 @@ export function KeyGate({ children }: { readonly children: ReactNode }): ReactNo
     case 'failed':
       return (
         <Stack maw={480} mx="auto" p="md">
-          <Alert color="red" role="alert">
-            {state.message}
-          </Alert>
+          <Notice tone="danger">{state.message}</Notice>
           <Button onClick={reinspect}>Try again</Button>
         </Stack>
       );

@@ -8,7 +8,7 @@ import {
   Plus,
   Trash,
 } from '../../components/icons.js';
-import { ConfirmDialog } from '../../components/index.js';
+import { ConfirmDialog, Notice } from '../../components/index.js';
 import type { DocumentName, LoadedDocument } from '../../pages/index.js';
 import {
   isReadable,
@@ -18,7 +18,7 @@ import {
   type RulesEditor,
   type RulesLoad,
 } from './use-rules-document.js';
-import { LoadFailed, SettingsNotice, Unavailable } from './settings-parts.js';
+import { LoadFailed, Unavailable } from './settings-parts.js';
 
 export const CONFLICT_TEXT =
   'These rules were changed somewhere else since you opened them. Discard your edits to see the current rules.';
@@ -80,12 +80,10 @@ function RulesFooter<Rule>(props: {
   const [asking, setAsking] = useState(false);
   return (
     <div className="rumo-rules-footer">
-      {editor.conflict ? <SettingsNotice tone="danger">{CONFLICT_TEXT}</SettingsNotice> : null}
-      {editor.error === null ? null : <SettingsNotice tone="danger">{editor.error}</SettingsNotice>}
+      {editor.conflict ? <Notice tone="danger">{CONFLICT_TEXT}</Notice> : null}
+      {editor.error === null ? null : <Notice tone="danger">{editor.error}</Notice>}
       {saved && !editor.dirty ? (
-        <SettingsNotice tone="ok">
-          Saved. Version {version} applies everywhere you use Rumo.
-        </SettingsNotice>
+        <Notice tone="ok">Saved. Version {version} applies everywhere you use Rumo.</Notice>
       ) : null}
       <div className="rumo-settings-actions" data-split="">
         <div className="rumo-rules-start">

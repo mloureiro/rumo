@@ -4,9 +4,10 @@ import { useState, type ReactNode } from 'react';
 
 import { BUILD_COMMIT } from '../../build-info.js';
 import { CloudSlash, Copy } from '../../components/icons.js';
+import { Notice } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { PART_VERSION } from '../../version.js';
-import { SettingsNotice, Unavailable } from './settings-parts.js';
+import { Unavailable } from './settings-parts.js';
 
 export const UNKNOWN_COMMIT = 'not reported';
 export const NO_SERVER_VERSION =
@@ -66,11 +67,9 @@ export function VersionsPanel(): ReactNode {
           Copy for a bug report
         </Button>
       </div>
-      {copy === 'copied' ? (
-        <SettingsNotice tone="ok">Copied. Paste it into the bug report.</SettingsNotice>
-      ) : null}
+      {copy === 'copied' ? <Notice tone="ok">Copied. Paste it into the bug report.</Notice> : null}
       {copy === 'refused' ? (
-        <SettingsNotice tone="danger">The browser did not allow copying.</SettingsNotice>
+        <Notice tone="danger">The browser did not allow copying.</Notice>
       ) : null}
       {server === null ? <Unavailable icon={CloudSlash}>{NO_SERVER_VERSION}</Unavailable> : null}
       <Paper withBorder>

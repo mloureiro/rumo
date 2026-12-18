@@ -536,6 +536,27 @@ describe('account export at setup', () => {
     expect(stored.keyId).toBe(GOLDEN.keyId);
   });
 
+  it('[web-023] an import that skipped rows shows its totals and opens the board only on Done', async () => {
+    const board = new KeyBoard({ setup: null });
+    board.skipping.add('project');
+    const { user } = open(board);
+    await chooseExport(user, exportText());
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('Imported 0 rows. 0 were already here and 1 were skipped.');
+    expect(notice).toHaveAttribute('data-tone', 'warn');
+    expect(
+      screen.getByText(/Your key is restored\. Skipped rows are ones this server did not accept\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Board' })).toBeNull();
+    expect(screen.queryByLabelText('Account export file')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+    const stored = (await storedKeys()) as { keyId: string };
+    expect(stored.keyId).toBe(GOLDEN.keyId);
+  });
+
   it('[web-023] a wrong passphrase for the export sets nothing up', async () => {
     const board = new KeyBoard({ setup: null });
     const { user } = open(board);

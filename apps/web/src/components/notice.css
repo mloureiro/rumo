@@ -1,0 +1,49 @@
+.rumo-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rumo-space-2);
+  padding: var(--rumo-space-3);
+  border-radius: var(--rumo-radius-md);
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+}
+
+.rumo-notice > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.rumo-notice-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.rumo-notice[data-tone='danger'] {
+  background: var(--rumo-danger-subtle);
+}
+
+.rumo-notice[data-tone='danger'] > svg {
+  color: var(--rumo-danger);
+}
+
+.rumo-notice[data-tone='warn'] {
+  background: var(--rumo-warning-subtle);
+}
+
+.rumo-notice[data-tone='warn'] > svg {
+  color: var(--rumo-status-needs-me-strong);
+}
+
+.rumo-notice[data-tone='ok'] {
+  background: var(--rumo-success-subtle);
+}
+
+.rumo-notice[data-tone='ok'] > svg {
+  color: var(--rumo-success);
+}
+
+.rumo-notice[data-tone='info'] {
+  background: var(--rumo-info-subtle);
+}

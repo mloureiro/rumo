@@ -1,8 +1,9 @@
-import { Alert, Button, Checkbox, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Checkbox, Stack, Text, TextInput, Title } from '@mantine/core';
 import type { Keys } from '@rumo/sealing';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
+import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useServers } from '../servers/index.js';
 import { ApiError } from '../session/index.js';
@@ -112,11 +113,7 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
           checked={firstTime}
           onChange={(event) => setFirstTime(event.currentTarget.checked)}
         />
-        {error === null ? null : (
-          <Alert color="red" role="alert">
-            {error}
-          </Alert>
-        )}
+        {error === null ? null : <Notice tone="danger">{error}</Notice>}
         <Button type="submit" loading={busy} disabled={!firstTime}>
           Continue
         </Button>

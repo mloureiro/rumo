@@ -6,22 +6,22 @@ import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } fr
 import { messageOf } from '../../auth/messages.js';
 import { downloadText } from '../../components/download.js';
 import { Database, DownloadSimple, Trash, UploadSimple } from '../../components/icons.js';
+import { Notice } from '../../components/index.js';
 import { useClock } from '../../time/clock.js';
 import { KeyProblem } from '../../keys/actions.js';
-import { importExportedRows, parseAccountExport } from '../../keys/account-import.js';
+import {
+  importExportedRows,
+  parseAccountExport,
+  skippedOf,
+  totalsSentence,
+} from '../../keys/account-import.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { usePage } from '../../pages/index.js';
 import { notOffered, useServers } from '../../servers/index.js';
 import { EXPORT_FILE, EXPORT_MEDIA_TYPE, buildAccountExport } from './account-export.js';
 import { deletionSummary } from './account-model.js';
 import { PasskeysSection } from './PasskeysSection.js';
-import {
-  DangerButton,
-  FormModal,
-  SettingsNotice,
-  SettingsSection,
-  Unavailable,
-} from './settings-parts.js';
+import { DangerButton, FormModal, SettingsSection, Unavailable } from './settings-parts.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -33,14 +33,17 @@ function DataSection(): ReactNode {
   const clock = useClock();
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (page === null || active === null) return null;
   const offered = page.features.includes('board-export');
   const view = connectionOf(active.id);
   const serverVersion = 'server' in view ? view.server.server.version : 'unknown';
 
-  const run = (kind: 'export' | 'import', work: () => Promise<string>): void => {
+  const run = (
+    kind: 'export' | 'import',
+    work: () => Promise<{ tone: 'ok' | 'warn'; text: string }>,
+  ): void => {
     setBusy(kind);
     setMessage(null);
     setError(null);
@@ -60,7 +63,7 @@ function DataSection(): ReactNode {
         new Date(clock()),
       );
       downloadText(EXPORT_FILE, text, EXPORT_MEDIA_TYPE);
-      return 'The export was saved. It holds your data sealed with your key.';
+      return { tone: 'ok', text: 'The export was saved. It holds your data sealed with your key.' };
     });
 
   const importAccount = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -72,7 +75,7 @@ function DataSection(): ReactNode {
       const exported = parseAccountExport(await chosen.text(), page.keys.owner, page.features);
       if (exported.setup.keyId !== page.keys.keyId) throw new KeyProblem(OTHER_KEY);
       const totals = await importExportedRows(client, exported);
-      return `Imported ${totals.inserted} rows. ${totals.existing} were already here and ${totals.invalid + totals.orphaned} were skipped.`;
+      return { tone: skippedOf(totals) > 0 ? 'warn' : 'ok', text: totalsSentence(totals) };
     });
   };
 
@@ -89,8 +92,8 @@ function DataSection(): ReactNode {
     >
       {offered ? (
         <>
-          {message === null ? null : <SettingsNotice tone="ok">{message}</SettingsNotice>}
-          {error === null ? null : <SettingsNotice tone="danger">{error}</SettingsNotice>}
+          {message === null ? null : <Notice tone={message.tone}>{message.text}</Notice>}
+          {error === null ? null : <Notice tone="danger">{error}</Notice>}
           <div className="rumo-settings-actions">
             <Button
               variant="default"
@@ -187,7 +190,7 @@ function DeleteDialog(props: {
             onChange={(event) => setTyped(event.currentTarget.value)}
             data-autofocus
           />
-          {error === null ? null : <SettingsNotice tone="danger">{error}</SettingsNotice>}
+          {error === null ? null : <Notice tone="danger">{error}</Notice>}
         </>
       }
       footer={

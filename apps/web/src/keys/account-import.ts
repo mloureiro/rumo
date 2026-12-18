@@ -26,6 +26,11 @@ export interface ImportTotals {
   readonly orphaned: number;
 }
 
+export const skippedOf = (totals: ImportTotals): number => totals.invalid + totals.orphaned;
+
+export const totalsSentence = (totals: ImportTotals): string =>
+  `Imported ${totals.inserted} rows. ${totals.existing} were already here and ${skippedOf(totals)} were skipped.`;
+
 export const IMPORT_ORDER: readonly AccountTable[] = [
   'project',
   'epic',
