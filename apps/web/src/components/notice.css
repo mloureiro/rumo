@@ -20,6 +20,11 @@
   min-width: 0;
 }
 
+.rumo-notice a {
+  color: var(--rumo-accent-text);
+  font-weight: 600;
+}
+
 .rumo-notice-title {
   font-weight: 600;
 }
