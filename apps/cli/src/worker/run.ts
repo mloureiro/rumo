@@ -23,7 +23,6 @@ import type { Context } from '../commands/context.js';
 import { openNote, openTask, type OpenTask } from '../commands/tasks/open.js';
 import { sealedNote } from '../commands/tasks/notes.js';
 import { loadDispatchConfig, defaultLane } from '../dispatch/config.js';
-import { fenced, readLogTail } from '../dispatch/log-tail.js';
 import { requireWorkerPlatform } from '../dispatch/run.js';
 import { createRunRecords } from '../dispatch/run-record.js';
 import { selfCommand, workerLogFile } from '../dispatch/spawn.js';
@@ -37,6 +36,7 @@ import { WatchStore } from '../watch/store.js';
 import { eventText } from '../watch/wake.js';
 import { openChannel, type AgentChannel } from './agent-process.js';
 import { autoTitle, smallModelTitleWriter, type TitleWriter } from './auto-title.js';
+import { failureNote } from './failure-note.js';
 import { claudeArguments, type AgentsFile } from './invocation.js';
 import {
   LANE_PAUSE_NOTICE,
@@ -587,14 +587,15 @@ export async function runWorker(
       await report('fail', `The agent could not be started: ${(spawnError as Error).message}`);
       outcome = 1;
     } else if (result === null || (result as StreamLine).is_error === true) {
-      const reason =
-        result === null
-          ? `claude ended without a result (exit ${code ?? 'killed'})`
-          : String((result as StreamLine).result ?? 'the agent reported an error');
-      const tail = readLogTail(logFile);
       await report(
         'fail',
-        `${reason}\n\nEnd of the log:\n${fenced(tail === '' ? '(empty)' : tail)}`,
+        failureNote({
+          machine: s.machine,
+          logPath: logFile,
+          homedir: ctx.rt.homedir,
+          result: result === null ? null : { text: String((result as StreamLine).result ?? '') },
+          exitCode: code,
+        }),
       );
       outcome = 1;
     } else {
