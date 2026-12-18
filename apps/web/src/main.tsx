@@ -7,6 +7,9 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
 
 import { App, appRoutes } from './app/index.js';
+import { paintFromMirror } from './theme/index.js';
+
+paintFromMirror();
 
 const router = createBrowserRouter(appRoutes);
 
