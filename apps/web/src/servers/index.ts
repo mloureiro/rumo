@@ -18,11 +18,7 @@ export {
   ServersProvider,
   useServers,
 } from './context.js';
-export type {
-  ConnectionCheck,
-  ServersProviderProps,
-  ServersValue,
-} from './context.js';
+export type { ConnectionCheck, ServersProviderProps, ServersValue } from './context.js';
 export { featuresOf } from './features.js';
 export { describeConnection, reachesHttpFromHttps } from './messages.js';
 export {
