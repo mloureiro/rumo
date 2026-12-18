@@ -18,6 +18,7 @@ import {
   freePort,
   isAlive,
   launch,
+  pidIn,
   prepareResources,
   type Resources,
   type Session,
@@ -62,13 +63,8 @@ describe('supervision through the headless runner', () => {
   });
 
   function apiPids(): number[] {
-    try {
-      const pid = Number(readFileSync(join(root, 'run/api.pid'), 'utf8').split('\n')[0]);
-      return pid > 0 ? [pid] : [];
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-      throw error;
-    }
+    const pid = pidIn(join(root, 'run/api.pid'));
+    return pid === undefined ? [] : [pid];
   }
 
   const apiPid = (): number | undefined => apiPids()[0];
@@ -188,9 +184,10 @@ describe('supervision through the headless runner', () => {
       resources.configure(`grandchild_pid_file=${join(scratch, 'grandchild.pid')}`);
       const session = start();
       await running(session);
-      await until(() => existsSync(join(scratch, 'grandchild.pid')), 'the grandchild');
+      const grandchildFile = join(scratch, 'grandchild.pid');
+      await until(() => pidIn(grandchildFile) !== undefined, 'the grandchild');
       const api = apiPid() as number;
-      const grandchild = Number(readFileSync(join(scratch, 'grandchild.pid'), 'utf8'));
+      const grandchild = pidIn(grandchildFile) as number;
 
       session.child.kill(signal);
 

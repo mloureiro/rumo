@@ -17,6 +17,7 @@ import { backupNames, backupNow } from './backup-support.js';
 import {
   binary,
   freePort,
+  killRecorded,
   launch,
   type Session,
   SKIP_REASON,
@@ -57,14 +58,7 @@ describe('restore walk on a real PGlite folder', () => {
 
   afterEach(() => {
     for (const session of sessions.splice(0)) session.child.kill('SIGKILL');
-    const pidFile = join(root, 'run/api.pid');
-    if (existsSync(pidFile)) {
-      try {
-        process.kill(Number(readFileSync(pidFile, 'utf8').split('\n')[0]), 'SIGKILL');
-      } catch {
-        // already gone
-      }
-    }
+    killRecorded(join(root, 'run/api.pid'));
     rmSync(scratch, { recursive: true, force: true });
   });
 

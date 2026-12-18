@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { type Session, until } from './support.js';
@@ -97,5 +97,10 @@ export async function backupNow(session: Session): Promise<Record<string, unknow
 }
 
 export function backupNames(dir: string): string[] {
-  return existsSync(dir) ? readdirSync(dir).sort() : [];
+  try {
+    return readdirSync(dir).sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
 }

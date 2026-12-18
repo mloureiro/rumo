@@ -22,6 +22,7 @@ import {
   FAST_TIMINGS,
   freePort,
   isAlive,
+  killRecorded,
   launch,
   prepareResources,
   type Resources,
@@ -65,14 +66,7 @@ describe('backup and pre-upgrade backup through the headless runner', () => {
   afterEach(async () => {
     for (const session of sessions.splice(0)) session.child.kill('SIGKILL');
     for (const fake of fakes.splice(0)) await fake.close();
-    const pidFile = join(root, 'run/api.pid');
-    if (existsSync(pidFile)) {
-      try {
-        process.kill(Number(readFileSync(pidFile, 'utf8').split('\n')[0]), 'SIGKILL');
-      } catch {
-        // already gone
-      }
-    }
+    killRecorded(join(root, 'run/api.pid'));
     if (existsSync(join(scratch, 'locked'))) chmodSync(join(scratch, 'locked'), 0o700);
     rmSync(scratch, { recursive: true, force: true });
   });
