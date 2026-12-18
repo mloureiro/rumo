@@ -96,8 +96,9 @@ function StatusBlock(props: {
               <Switch
                 aria-label={`${machine.name} may act as me`}
                 checked={machine.grant}
-                disabled={marks.saving === 'grant'}
+                aria-disabled={marks.saving === 'grant' ? true : undefined}
                 onChange={(event) => {
+                  if (marks.saving === 'grant') return;
                   const next = event.currentTarget.checked;
                   void marks.apply(
                     'grant',

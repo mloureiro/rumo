@@ -1,6 +1,6 @@
 .rumo-toasts {
   position: fixed;
-  top: calc(var(--rumo-header-h) + var(--rumo-space-4));
+  top: calc(var(--rumo-header-height, var(--rumo-header-h)) + var(--rumo-space-4));
   left: 50%;
   z-index: 1000;
   display: flex;
@@ -9,6 +9,16 @@
   width: min(360px, 100% - 32px);
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+.rumo-toasts[data-bottom-bar] {
+  top: auto;
+  bottom: calc(64px + env(safe-area-inset-bottom) + var(--rumo-space-4));
+}
+
+:root:has([role='dialog'][aria-modal='true']) .rumo-toasts[data-bottom-bar] {
+  top: calc(var(--rumo-header-height, var(--rumo-header-h)) + var(--rumo-space-4));
+  bottom: auto;
 }
 
 @media (min-width: 75em) {

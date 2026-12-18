@@ -92,11 +92,14 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
   );
 }
 
-export function Toasts(): ReactNode {
+export function Toasts(props: { readonly aboveBottomBar?: boolean }): ReactNode {
   const hub = useToasts();
   const toasts = useSyncExternalStore(hub.subscribe, hub.snapshot);
   return (
-    <div className="rumo-toasts">
+    <div
+      className="rumo-toasts"
+      {...(props.aboveBottomBar === true ? { 'data-bottom-bar': '' } : {})}
+    >
       {toasts.map((toast) => (
         <ToastNotice key={toast.id} toast={toast} hub={hub} />
       ))}

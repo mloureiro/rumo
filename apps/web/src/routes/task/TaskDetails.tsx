@@ -432,8 +432,11 @@ export function TaskDetails(props: {
           className="rumo-task-switch"
           label="Agent may mark it done"
           checked={task.autoDone}
-          disabled={saving('autoDone')}
-          onChange={(event) => configure('autoDone', { autoDone: event.currentTarget.checked })}
+          aria-disabled={saving('autoDone') ? true : undefined}
+          onChange={(event) => {
+            if (saving('autoDone')) return;
+            configure('autoDone', { autoDone: event.currentTarget.checked });
+          }}
         />
       </Row>
     </>
