@@ -62,4 +62,25 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: [
+      'apps/web/src/components/**/*.{ts,tsx}',
+      'apps/web/src/tasks/**/*.{ts,tsx}',
+      'apps/web/src/time/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/routes/**'],
+              message:
+                'components, tasks and time are used by routes and never import one. Move what this module needs out of routes.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );
