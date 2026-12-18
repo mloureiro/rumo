@@ -1,4 +1,8 @@
-import { configureClientTaskRoute, createClientTaskRoute } from '@rumo/contract';
+import {
+  configureClientTaskRoute,
+  createClientTaskRoute,
+  getClientSettingsRoute,
+} from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -41,6 +45,24 @@ async function switchLook(input: Locator): Promise<readonly string[]> {
     ];
   });
 }
+
+const trackFill = (input: Locator): Promise<string> =>
+  input.evaluate(async (element) => {
+    const track = element.nextElementSibling;
+    if (!(track instanceof HTMLElement)) throw new Error('no switch track');
+    await Promise.all(track.getAnimations().map((animation) => animation.finished));
+    return getComputedStyle(track).backgroundColor;
+  });
+
+const raisedSurface = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--rumo-surface-raised)';
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  });
 
 function hold(world: PhoneWorld): () => void {
   let release: () => void = () => undefined;
@@ -211,6 +233,52 @@ for (const tag of ['', ' @desktop']) {
       expect(await switchLook(autoDone)).not.toEqual(idle);
       release();
       await expect(autoDone).not.toHaveAttribute('aria-disabled', 'true');
+    });
+
+    test(`[web-230] in a dark theme a saving switch that is on keeps a track apart from the raised surface${tag}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      const world = await baseWorld();
+      await start(page, world, '/settings/machines/laptop');
+      const grant = page.getByRole('switch', { name: 'laptop may act as me' });
+      await grant.focus();
+      await page.keyboard.press('Space');
+      await expect(grant).toBeChecked();
+      await expect(grant).not.toHaveAttribute('aria-disabled', 'true');
+      const release = hold(world);
+      await grant.click({ force: true });
+      await page.mouse.move(0, 0);
+
+      await expect(grant).toHaveAttribute('aria-disabled', 'true');
+      await expect(grant).toBeChecked();
+      expect(await trackFill(grant)).not.toBe(await raisedSurface(page));
+      release();
+    });
+
+    test(`[web-230] in a dark theme the Notifications switch keeps a track apart from the raised surface while settings load${tag}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      const world = await baseWorld();
+      await serve(page.context(), world);
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.context().route(
+        (url) => url.pathname === getClientSettingsRoute.path,
+        async (route) => {
+          await gate;
+          await route.fallback();
+        },
+      );
+      await page.goto('/settings/notifications');
+      await unlock(page);
+      const notify = page.getByRole('switch', { name: 'Notify me when a task needs me' });
+      await expect(notify).toBeDisabled();
+      expect(await trackFill(notify)).not.toBe(await raisedSurface(page));
+      release();
     });
   });
 }

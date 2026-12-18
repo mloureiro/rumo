@@ -9,6 +9,10 @@
   border-color: var(--rumo-border-subtle);
 }
 
+.mantine-Switch-root {
+  --switch-disabled-color: var(--rumo-border-subtle);
+}
+
 :root .mantine-Switch-input[aria-disabled='true'] + .mantine-Switch-track {
   --switch-bg: var(--switch-disabled-color);
   --switch-cursor: default;
