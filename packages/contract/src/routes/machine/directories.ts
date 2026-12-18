@@ -4,9 +4,12 @@ import { sealedField } from '../../limits.js';
 import {
   directoryAssignment,
   directoryList,
+  directoryRequestAnswer,
   legacyDirectoryUse,
+  machineDirectoryRequest,
   wireDirectory,
 } from '../../schemas/directory.js';
+import { emptyResult } from '../../schemas/common.js';
 import { machineCommand } from '../route.js';
 
 export const setDirsRoute = machineCommand('set-dirs', {
@@ -36,8 +39,23 @@ export const convertLegacyDirsRoute = machineCommand('convert-legacy-dirs', {
   feature: 'legacy-dirs',
 });
 
+export const directoryRequestsRoute = machineCommand('directory-requests', {
+  request: z.object({}).strict(),
+  response: z.object({ requests: z.array(machineDirectoryRequest) }).strict(),
+  feature: 'project-directories',
+});
+
+export const answerDirectoryRequestRoute = machineCommand('answer-directory-request', {
+  request: directoryRequestAnswer,
+  response: emptyResult,
+  errors: ['not-found'],
+  feature: 'project-directories',
+});
+
 export const machineDirectoryRoutes = [
   setDirsRoute,
   getLegacyDirsRoute,
   convertLegacyDirsRoute,
+  directoryRequestsRoute,
+  answerDirectoryRequestRoute,
 ] as const;

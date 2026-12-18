@@ -181,6 +181,7 @@ const directoryRow = z
     projectId,
     path: sealedField('directory.path'),
     repo: nullable(sealedField('directory.repo')),
+    lastUsedAt: nullable(exportTime).optional(),
     createdAt: exportTime,
   })
   .strict();

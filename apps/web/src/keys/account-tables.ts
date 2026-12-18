@@ -42,7 +42,7 @@ const ROW_KEY_FEATURE: RowKeyFeatures = {
   machine: {},
   project: {},
   epic: {},
-  directory: {},
+  directory: { lastUsedAt: 'project-directories' },
   legacy_dirs: {},
   task: { epicId: 'epics', proposalSeenAt: 'proposal-seen' },
   task_dependency: {},
