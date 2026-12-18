@@ -547,6 +547,23 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       }
     });
 
+    it("[api-099] a task sent again naming another task's question keeps its open question empty", async () => {
+      const rows = (await exportAll(sourceApp, 'task')) as Record<string, unknown>[];
+      const parent = rows.find((row) => row.id === 't-parent')!;
+      expect(await questionOf(destination.database, 't-parent')).toBeNull();
+      try {
+        const answer = await call(destinationApp, '/api/client/account/import', {
+          keyId: '0123456789abcdef',
+          table: 'task',
+          rows: [{ ...parent, openQuestionNoteId: 'n-question' }],
+        });
+        expect(answer.body).toEqual({ inserted: 0, existing: 1, invalid: 0, orphaned: 0 });
+        expect(await questionOf(destination.database, 't-parent')).toBeNull();
+      } finally {
+        await setQuestion(destination.database, 't-parent', null);
+      }
+    });
+
     it('[api-099] an import announces a task change to the owner', async () => {
       const events = createMemoryEvents();
       const app = await bootOn(destination.database, owner, undefined, events);
