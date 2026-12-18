@@ -3,12 +3,12 @@ import path from 'node:path';
 
 import type { TaskStatus } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { UNLOCK_NAMES } from '../fixtures/browser.js';
 import { unlockedShell } from './account-menu.js';
 import { DEFAULT_PASSPHRASE, unlockedKey, type UnlockedKey } from '../fixtures/keys.js';
-import { enrolledMachine, type EnrolledMachine } from '../fixtures/machines.js';
+import { enrolledMachine, shutdownWorkers, type EnrolledMachine } from '../fixtures/machines.js';
 import { createTask, type CreatedTask, type TaskInput } from '../fixtures/tasks.js';
 import { noLoginUser, type BoardUser } from '../fixtures/users.js';
 import type { Board } from '../harness/board.js';
@@ -134,14 +134,16 @@ export interface WorldHolder {
 
 export function useWorld(harness: PlaywrightBoardHandle, options: WorldOptions): WorldHolder {
   let created: Promise<TaskWorld> | null = null;
-  test.afterAll(async () => {
+  harness.beforeStop(async () => {
     const pending = created;
     created = null;
     const world = await pending?.catch(() => null);
+    if (world === null || world === undefined) return;
     try {
-      await world?.stopListener();
+      await world.stopListener();
+      await shutdownWorkers(world.machine);
     } finally {
-      if (world !== null && world !== undefined) killStubTree(world.stubLog);
+      killStubTree(world.stubLog);
     }
   });
   return {

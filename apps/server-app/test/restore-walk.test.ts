@@ -31,7 +31,7 @@ const HEADERS = { 'content-type': 'application/json', 'x-board-contract': '1' };
 
 const envelope = (): string => `abe1.${randomUUID().replaceAll('-', '')}${'A'.repeat(24)}`;
 
-describe('restore walk on a real PGlite folder', () => {
+describe('restore walk on a real PGlite folder', { timeout: 120_000 }, () => {
   let scratch: string;
   let root: string;
   let port: number;

@@ -27,6 +27,7 @@ jobs:
       sealing_runtimes: ${{ steps.plan.outputs.sealing_runtimes }}
       binary_smoke: ${{ steps.plan.outputs.binary_smoke }}
       mobile: ${{ steps.plan.outputs.mobile }}
+      web_phone: ${{ steps.plan.outputs.web_phone }}
       client_app: ${{ steps.plan.outputs.client_app }}
       server_app: ${{ steps.plan.outputs.server_app }}
       install_alone: ${{ steps.plan.outputs.install_alone }}
@@ -138,6 +139,33 @@ jobs:
       - run: pnpm --filter @rumo/mobile exec playwright install --with-deps chromium
       - run: pnpm --filter @rumo/mobile run bundle
       - run: pnpm --filter @rumo/mobile run phone
+
+  web-phone:
+    name: web (phone)
+    needs: changes
+    if: needs.changes.outputs.web_phone == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: playwright
+        run: echo "version=$(pnpm --filter @rumo/web exec playwright --version | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm --filter @rumo/web exec playwright install --with-deps chromium webkit
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm --filter @rumo/web exec playwright install-deps chromium webkit
+      - run: pnpm --filter "@rumo/web^..." run build
+      - run: pnpm --filter @rumo/web run phone
 
   client-app-macos:
     name: client-app (macOS)

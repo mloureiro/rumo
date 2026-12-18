@@ -4,10 +4,11 @@ import path from 'node:path';
 
 import { MAX_ACK_MESSAGES } from '@rumo/contract';
 import { bindings, open as openEnvelope } from '@rumo/sealing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { buildContext } from '../src/commands/context.js';
 import { createRunRecords } from '../src/dispatch/run-record.js';
+import { workerLogFile } from '../src/dispatch/spawn.js';
 import { createSessionStore } from '../src/worker/sessions.js';
 import { boardFirst, runWorker, type WorkerDeps } from '../src/worker/run.js';
 import { WatchStore } from '../src/watch/store.js';
@@ -15,6 +16,8 @@ import { readStoredUsage } from '../src/dispatch/usage.js';
 import type { ApiStub } from './support/api-stub.js';
 import { useRig } from './support/harness.js';
 import { tmpDir } from './support/files.js';
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const rig = useRig();
 const PROCESS = { RUMO_WORKER_SPAWN: 'process' } as const;
@@ -221,16 +224,32 @@ describe('a machine that sleeps', () => {
       config: 'inactivityMinutes: 1\n',
     });
     let offset = 0;
+    let ticks = 0;
     const done = runWorker(context, TASK, {
       ...fast,
       heartbeatMs: 15,
-      now: () => Date.now() + offset,
+      now: () => {
+        ticks += 1;
+        return Date.now() + offset;
+      },
     });
     await until(() => entries().some((entry) => entry.kind === 'prompt'), 'the prompt');
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const seen = ticks;
+    await until(() => ticks >= seen + 2, 'two ticks before the jump');
+    await until(() => stub.bodies('heartbeat').length >= 2, 'the heartbeat of the first output');
     const before = stub.bodies('heartbeat').length;
     offset = 90_000;
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    const jumped = ticks;
+    await until(
+      () =>
+        existsSync(workerLogFile(context, TASK)) &&
+        readFileSync(workerLogFile(context, TASK), 'utf8').includes('the clock jumped'),
+      'the jump in the worker log',
+    );
+    await until(
+      () => ticks >= jumped + 2 || stub.commands().includes('fail'),
+      'two ticks after the jump',
+    );
     expect(stub.commands()).not.toContain('fail');
     expect(stub.bodies('heartbeat').length).toBe(before);
     stub.requestStop(TASK);

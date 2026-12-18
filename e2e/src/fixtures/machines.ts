@@ -69,6 +69,13 @@ export interface EnrolledMachine {
 
 let machineCounter = 0;
 
+export async function shutdownWorkers(machine: EnrolledMachine): Promise<void> {
+  const shutdown = await machine.cli(['internal', 'shutdown', '--grace', '5']);
+  if (shutdown.code !== 0) {
+    throw new Error(`rumo internal shutdown exited ${shutdown.code}\n${shutdown.stderr}`);
+  }
+}
+
 export function machineTmp(parent: Tmp, name: string): Tmp {
   const root = parent.path('machines', name);
   const home = path.join(root, 'home');

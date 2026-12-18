@@ -1,6 +1,6 @@
 {
   "marketplace": "claude-plugin",
-  "_comment": "Per-project Vera registry for rumo: one pnpm monorepo (API, CLI, browser client, server app, client app, Android wrapper, migration tool, shared contract and sealing packages, e2e) that replaces the agent-board fork, agent-board-client and agent-board-local-server. It carries the registry the rumo clone held by hand on 2026-11-30 (repo, delivery, models, checks, worktree, roles) and adds the design brief, pj-rumo:ui-design, to the roles that design, build or review UI, plus the designer role. The plugin has no domain skill yet: the product's rules live in the repository's AGENTS.md and its wiki. The pj-agent-board skills describe the old repositories and are not loaded here. The models block records the model per role (Opus 5.5 for architect, QA, review and research; Sonnet 5.5 for dev and E2E). No `branch` block: default feat/{id}/{desc}.",
+  "_comment": "Per-project Vera registry for rumo: one pnpm monorepo (API, CLI, browser client, server app, client app, Android wrapper, migration tool, shared contract and sealing packages, e2e) that replaces the agent-board fork, agent-board-client and agent-board-local-server. It carries the registry the rumo clone held by hand on 2026-11-30 (repo, delivery, models, checks, worktree, roles) and adds the design brief, pj-rumo:ui-design, to the roles that design, build or review UI, plus the designer role. The plugin has no domain skill yet: the product's rules live in the repository's AGENTS.md and its wiki. The pj-agent-board skills describe the old repositories and are not loaded here. The models block records the model per role (Opus 5.5 for architect, QA, review and research; Sonnet 5.5 for dev and E2E). The testTitles block lists the ten parts of requirements/catalogue/: every test title starts with its catalogue row id, such as [web-143], and `pnpm catalogue:check --check-column` fails without it. No `branch` block: default feat/{id}/{desc}.",
   "repo": {
     "match": ["mloureiro/rumo(\\.git)?$"]
   },
@@ -26,6 +26,20 @@
   "worktree": {
     "link": ["wiki"],
     "setup": ["pnpm install"]
+  },
+  "testTitles": {
+    "idPrefixes": [
+      "api",
+      "cli",
+      "client-app",
+      "contract",
+      "migrate",
+      "mobile",
+      "repo",
+      "sealing",
+      "server-app",
+      "web"
+    ]
   },
   "roles": {
     "architect": [

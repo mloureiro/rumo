@@ -289,7 +289,12 @@ export async function startApp(options: StartOptions = {}): Promise<RealApp> {
     },
     dispose: () => {
       child.kill('SIGKILL');
-      for (const pidFile of ['api.pid', 'worker-listen.pid', 'worker-watch.pid'])
+      for (const pidFile of [
+        'api.pid',
+        'worker-listen.pid',
+        'worker-watch.pid',
+        'worker-dispatch.pid',
+      ])
         killRecorded(join(root, 'run', pidFile));
       for (const leftover of mentioning(scratch)) {
         try {

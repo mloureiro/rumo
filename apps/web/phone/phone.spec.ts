@@ -275,6 +275,9 @@ test.describe('phone journeys', () => {
 
   test('[web-098] the new task journey completes at the phone viewport', async ({ page }) => {
     const world = await seededWorld();
+    world.directories = [
+      { id: DIRECTORY_REPO, path: '/work/repo', projectId: PROJECT_HOME_ID, machine: 'laptop' },
+    ];
     await start(page, world);
     await page.getByRole('button', { name: /^new task$/i }).click();
     await page.getByLabel(/^prompt$/i).fill('prompt of the phone task');
