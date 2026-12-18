@@ -30,6 +30,15 @@ export const CONFIG_ALL = {
 export const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
+export type ChosenFailure = { readonly status: number; readonly code: string } | 'connection-lost';
+
+export const failedWith = (failure: ChosenFailure): Response => {
+  if (failure === 'connection-lost') throw new TypeError('Failed to fetch');
+  return json(failure.status, {
+    error: { code: failure.code, message: 'a phrase meant for logs' },
+  });
+};
+
 export class FakeBoard {
   session: FakeSession;
   config: Record<string, unknown>;

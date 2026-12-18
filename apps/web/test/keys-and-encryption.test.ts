@@ -571,7 +571,7 @@ describe('account export at setup', () => {
 
   describe('an import that stops after the key is stored', () => {
     const STOPPED =
-      'The import stopped before it finished. no answer. The rows already imported are kept. Import the same file again to add the rest.';
+      'The import stopped before it finished. The server could not finish the request. The rows already imported are kept. Import the same file again to add the rest.';
     const RESTORED = 'Your key is restored on this server.';
 
     const stoppedBoard = () => {
@@ -595,6 +595,47 @@ describe('account export at setup', () => {
       expect(screen.getByRole('button', { name: 'Open the board' })).toBeInTheDocument();
       expect(board.setup?.keyId).toBe(GOLDEN.keyId);
       expect(await storedKeys()).toBeUndefined();
+    });
+
+    it('[web-023] a refusal no retry can fix says so and focuses Open the board', async () => {
+      const { board, text } = stoppedBoard();
+      board.failingImports.clear();
+      board.chosenImportFailures.set('task', { status: 403, code: 'forbidden' });
+      const { user } = open(board);
+      await chooseExport(user, text);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The import stopped before it finished. This server holds another encryption key for your account. The rows already imported are kept. Importing the same file again stops at the same place.',
+      );
+      const openBoard = screen.getByRole('button', { name: 'Open the board' });
+      await waitFor(() => expect(openBoard).toHaveFocus());
+    });
+
+    it('[web-023] a lost connection while sending rows says so and focuses Import', async () => {
+      const { board, text } = stoppedBoard();
+      board.failingImports.clear();
+      board.chosenImportFailures.set('task', 'connection-lost');
+      const { user } = open(board);
+      await chooseExport(user, text);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The import stopped before it finished. The connection to the server was lost. The rows already imported are kept. Import the same file again to add the rest.',
+      );
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Import' })).toHaveFocus());
+    });
+
+    it('[web-023] a retry whose key request loses the connection says the import stopped, not that nothing was imported', async () => {
+      const { board, text } = stoppedBoard();
+      const { user } = open(board);
+      await chooseExport(user, text);
+      await screen.findByText(new RegExp(`^${RESTORED}`));
+      board.failingImports.clear();
+      board.failingSetup = 'connection-lost';
+      await user.click(screen.getByRole('button', { name: 'Import' }));
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        'The import stopped before it finished. The connection to the server was lost. The rows already imported are kept. Import the same file again to add the rest.',
+      );
+      expect(alert).not.toHaveTextContent('Nothing was imported');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Import' })).toHaveFocus());
     });
 
     it('[web-023] importing the same file again after it stopped adds the rest and opens the board', async () => {
@@ -627,6 +668,29 @@ describe('account export at setup', () => {
       );
       return release;
     };
+
+    it('[web-023] a held import shows its table and a bar after a second, then the second task pass', async () => {
+      const board = new KeyBoard({ setup: null });
+      const releaseTasks = hold(board, 'task');
+      const { user } = open(board);
+      await chooseExport(
+        user,
+        exportText(GOLDEN.owner, true, [
+          taskRecord('task-a', { epicId: null, openQuestionNoteId: 'note-a' }, GOLDEN.owner),
+        ]),
+      );
+      expect(
+        await screen.findByText('Importing tasks: 1 of 2 rows', {}, { timeout: 3000 }),
+      ).toHaveAttribute('role', 'status');
+      expect(screen.getByRole('progressbar', { name: 'Import progress' })).toBeInTheDocument();
+      releaseTasks();
+      const releasePass = hold(board, 'task');
+      expect(
+        await screen.findByText('Restoring open questions: 2 of 2 rows', {}, { timeout: 3000 }),
+      ).toBeInTheDocument();
+      releasePass();
+      expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+    });
 
     it('[web-023] a first import still running keeps Back and shows neither the restored line nor Open the board', async () => {
       const board = new KeyBoard({ setup: null });
@@ -693,6 +757,30 @@ describe('account export at setup', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/^Wrong passphrase\.$/);
     expect(board.setup).toBeNull();
     expect(board.imported).toEqual([]);
+    await waitFor(() => expect(screen.getByLabelText('Passphrase of the export')).toHaveFocus());
+  });
+
+  it('[web-023] a file that is not an export focuses the file field', async () => {
+    const board = new KeyBoard({ setup: null });
+    const { user } = open(board);
+    await chooseExport(user, 'not an export');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file is not an account export.',
+    );
+    await waitFor(() => expect(screen.getByLabelText('Account export file')).toHaveFocus());
+  });
+
+  it('[web-023] a lost connection before the key is stored says nothing was imported', async () => {
+    const board = new KeyBoard({ setup: null });
+    board.failingSetup = 'connection-lost';
+    const { user } = open(board);
+    await chooseExport(user, exportText());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The import could not start. The connection to the server was lost. Nothing was imported. Import the file again.',
+    );
+    expect(board.setup).toBeNull();
+    expect(board.imported).toEqual([]);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Import' })).toHaveFocus());
   });
 
   it('[web-023] an export holding epics is refused before the key is stored on a server without them', async () => {

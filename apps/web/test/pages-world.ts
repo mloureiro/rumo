@@ -35,7 +35,7 @@ import {
 import { bindings, createKeySetup, open, seal, type KeySetup } from '@rumo/sealing';
 
 import { OWNER_KEYS, hours, isoAt } from './board-world.js';
-import { json } from './fake-board.js';
+import { failedWith, json, type ChosenFailure } from './fake-board.js';
 import { TEST_KDF } from './key-board.js';
 import { PROJECT_HOME, TaskWorld } from './task-world.js';
 
@@ -136,6 +136,8 @@ export class PagesWorld extends TaskWorld {
   readonly imports: { table: string; rows: unknown[]; keyId: string }[] = [];
   readonly skipping = new Set<string>();
   readonly failingImports = new Set<string>();
+  readonly chosenImportFailures = new Map<string, ChosenFailure>();
+  readonly heldImports = new Map<string, Promise<void>>();
   readonly importedTasks = new Set<string>();
   deleted: string | null = null;
   keySetup: KeySetup | null = null;
@@ -490,6 +492,9 @@ export class PagesWorld extends TaskWorld {
           this.passkeys = this.passkeys.filter((passkey) => passkey.id !== body?.id);
           return json(200, {});
         case importClientAccountRoute.path: {
+          await this.heldImports.get(String(body?.table));
+          const chosen = this.chosenImportFailures.get(String(body?.table));
+          if (chosen !== undefined) return failedWith(chosen);
           if (this.failingImports.has(String(body?.table))) {
             return json(500, { error: { code: 'internal', message: 'no answer' } });
           }
