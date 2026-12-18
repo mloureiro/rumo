@@ -22,7 +22,7 @@ function PriorityMark(props: { readonly priority: Priority }): ReactNode {
 export function ServerEventText(props: { readonly body: string }): ReactNode {
   const event = parseServerEvent(props.body);
   return (
-    <Text size="sm" c="dimmed">
+    <Text component="div" size="sm" c="dimmed">
       {event === null ? (
         props.body
       ) : event.type === 'moved' ? (
