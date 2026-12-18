@@ -25,6 +25,8 @@ export { PageStart, dialogPortal } from './PageStart.js';
 export { NewTaskButton, NewTaskProvider, useNewTask } from './new-task.js';
 export { APP_TITLE, pageTitle, usePageTitle } from './page-title.js';
 export { ServerStatePanel, panelFor } from './ServerStatePanel.js';
+export { useCopy } from './use-copy.js';
+export type { CopyState } from './use-copy.js';
 export { Notice } from './Notice.js';
 export type { NoticeTone } from './Notice.js';
 export { ErrorBoundaryPanel } from './ErrorBoundaryPanel.js';
