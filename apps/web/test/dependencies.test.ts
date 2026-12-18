@@ -453,6 +453,17 @@ describe('the task page', () => {
     expect(container.querySelector('.rumo-task-line')?.textContent).toMatch(/^Queued\. /);
   });
 
+  it('[web-145] a Todo task whose dependencies are all done lists them with no Start anyway and no note', async () => {
+    await world.seed({ id: 'w4', title: 'Nothing left to wait for', status: 'todo' });
+    world.dependencies.set('w4', ['met1']);
+    render('/tasks/w4');
+
+    const line = await screen.findByRole('group', { name: 'Waits for' });
+    expect(within(line).getByRole('link', { name: 'Cut the release' })).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Start anyway' })).not.toBeInTheDocument();
+    expect(line).not.toHaveTextContent('Starts by itself');
+  });
+
   it.each([
     ['delayed', { notBefore: isoAt(minutes(90)) }],
     ['paused', { paused: true }],
