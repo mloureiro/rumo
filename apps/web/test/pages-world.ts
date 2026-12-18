@@ -126,6 +126,7 @@ export class PagesWorld extends TaskWorld {
     | 'schedule-shape'
     | 'schedule-pause'
     | 'schedule-remove'
+    | 'account-delete'
   >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
@@ -532,6 +533,11 @@ export class PagesWorld extends TaskWorld {
           });
         }
         case deleteClientAccountRoute.path:
+          if (this.failing.has('account-delete')) {
+            return json(500, {
+              error: { code: 'internal', message: 'The account could not be reached.' },
+            });
+          }
           if (body?.username !== this.owner) {
             return json(403, { error: { code: 'forbidden', message: 'Wrong username.' } });
           }

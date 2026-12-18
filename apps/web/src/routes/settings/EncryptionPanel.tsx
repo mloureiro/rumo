@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
 import { LockKey, LockSimple } from '../../components/icons.js';
-import { Notice } from '../../components/index.js';
+import { Notice, useFailure } from '../../components/index.js';
 import {
   KeyProblem,
   PASSPHRASES_DIFFER,
@@ -18,7 +18,7 @@ import { Unavailable } from './settings-parts.js';
 
 export const PASSPHRASE_CHANGED = 'Passphrase changed. Your recovery key still works.';
 
-type Field = 'current' | 'next' | 'confirmation' | 'form';
+type Field = 'current' | 'next' | 'confirmation';
 
 const fieldOf = (message: string): Field | null => {
   if (message === WRONG_PASSPHRASE) return 'current';
@@ -33,6 +33,7 @@ export function EncryptionPanel(): ReactNode {
   const [next, setNext] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<{ readonly field: Field; readonly text: string } | null>(null);
+  const { failure, report, clear } = useFailure();
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -47,6 +48,7 @@ export function EncryptionPanel(): ReactNode {
     if (client === null) return;
     const problem = passphraseCheck(next, confirmation);
     setDone(false);
+    clear();
     if (problem !== null) {
       setError({ field: fieldOf(problem) ?? 'next', text: problem });
       return;
@@ -61,7 +63,9 @@ export function EncryptionPanel(): ReactNode {
       setDone(true);
     } catch (cause) {
       const text = cause instanceof KeyProblem ? cause.message : messageOf(cause);
-      setError({ field: fieldOf(text) ?? 'form', text });
+      const field = fieldOf(text);
+      if (field === null) report(text);
+      else setError({ field, text });
     } finally {
       setBusy(false);
     }
@@ -80,7 +84,7 @@ export function EncryptionPanel(): ReactNode {
       </p>
       <div className="rumo-settings-form-card">
         {done ? <Notice tone="ok">{PASSPHRASE_CHANGED}</Notice> : null}
-        {error?.field === 'form' ? <Notice tone="danger">{error.text}</Notice> : null}
+        {failure === null ? null : <Notice tone="danger">{failure.sentence}</Notice>}
         <PassphraseField
           label="Current passphrase"
           value={current}

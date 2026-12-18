@@ -577,6 +577,20 @@ describe('Settings › Account deletion', () => {
     await waitFor(() => expect(world.deleted).toBe('owner'));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
+
+  it('[web-230] a refused deletion keeps the dialog open with the message in its notice and in a toast', async () => {
+    world.failing.add('account-delete');
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await user.click(await screen.findByRole('button', { name: 'Delete account' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Type your username'), 'owner');
+    await user.click(dialog.getByRole('button', { name: 'Delete account' }));
+
+    expect(await dialog.findByText('The account could not be reached.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('The account could not be reached.');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
 });
 
 describe('Settings › Versions', () => {

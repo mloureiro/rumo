@@ -15,7 +15,12 @@ import { serverNamespace } from '../src/storage/index.js';
 import { accountRecord, taskRecord, type AccountRowTable } from './account-rows.js';
 import { fixedRegistry } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
-import { chooseFromAccountMenu, openSettings as openSettingsPage } from './page-helpers.js';
+import {
+  chooseFromAccountMenu,
+  inPlace,
+  openSettings as openSettingsPage,
+  toastOf,
+} from './page-helpers.js';
 import { renderApp } from './render.js';
 
 const HOME = { id: 'srv-1', name: 'Local', url: 'http://localhost/' };
@@ -486,7 +491,19 @@ describe('Settings › Encryption', () => {
     await fillChange(user, GOLDEN.passphrase, NEXT, `${NEXT}!`);
     expect(await screen.findByRole('alert')).toHaveTextContent(/match/i);
     expect(screen.getByLabelText('Confirm new passphrase')).toBeInvalid();
+    expect(() => toastOf()).toThrow('no toast on screen');
     expect(board.calls.some((call) => call.path.endsWith('/keys/replace-slots'))).toBe(false);
+  });
+
+  it('[web-230] a refused change says so in the form notice and in a toast', async () => {
+    const board = new KeyBoard();
+    board.failingReplace = { status: 500, code: 'internal' };
+    const { user } = await openSettings(board);
+    await fillChange(user, GOLDEN.passphrase, NEXT);
+
+    expect(await inPlace('a phrase meant for logs')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('a phrase meant for logs');
+    expect(screen.getByLabelText('Current passphrase')).toBeValid();
   });
 
   it('[web-024] a context opened later takes only the new passphrase', async () => {

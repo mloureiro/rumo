@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock } from './board-world.js';
-import { openSettings } from './page-helpers.js';
+import { inPlace, openSettings, toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 
@@ -143,9 +143,8 @@ describe('Settings › Links', () => {
     await user.click(screen.getByLabelText('URL 2'));
     await user.paste('https://x.test/$1');
     await user.click(screen.getByRole('button', { name: 'Save rules' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /^The link rules could not be saved\.$/,
-    );
+    expect(await inPlace('The link rules could not be saved.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('The link rules could not be saved.');
   });
 
   it('[web-072] shows no save line until a version is stored or an edit is made', async () => {
@@ -242,6 +241,20 @@ describe('Settings › Titles', () => {
     await user.clear(screen.getByLabelText('Try it'));
     await user.paste('feature: dark mode');
     expect(await screen.findByText('No rule matches this title.')).toBeInTheDocument();
+  });
+
+  it('[web-230] a failed save says the title rules could not be saved, in the notice and in a toast', async () => {
+    await world.setDocument('titles', JSON.stringify({ version: 1, rules: [RULE] }), 2);
+    world.failing.add('document-write');
+    const { user } = render();
+    await openSettings(user, 'Titles');
+    await screen.findByLabelText('Pattern 1');
+    await user.clear(screen.getByLabelText('Labels 1'));
+    await user.paste('bug, urgent');
+    await user.click(screen.getByRole('button', { name: 'Save rules' }));
+
+    expect(await inPlace('The title rules could not be saved.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('The title rules could not be saved.');
   });
 
   it('[web-072] saves an edited rule and refuses a rule that sets nothing', async () => {
