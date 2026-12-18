@@ -103,11 +103,9 @@ export async function createWorld(board: Board, options: WorldOptions): Promise<
   });
   const workdir = machine.tmp.path('workdir');
   mkdirSync(workdir, { recursive: true });
-  const configured = await machine.cli(['config', 'set', 'defaultCwd', workdir]);
-  if (configured.code !== 0) {
-    throw new Error(
-      `rumo config set exited ${configured.code}\n${configured.stdout}${configured.stderr}`,
-    );
+  const added = await machine.cli(['dirs', 'add', workdir]);
+  if (added.code !== 0) {
+    throw new Error(`rumo dirs add exited ${added.code}\n${added.stdout}${added.stderr}`);
   }
   writeSkills(machine.tmp.home, options.skills ?? []);
   let listener: RunningCli | null = null;

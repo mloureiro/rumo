@@ -89,7 +89,7 @@ export async function startFixture(
     actsAsOwner: true,
   });
   const plain = await enrolledMachine(board, user, { key, name: `${prefix}-plain` });
-  await expectOk(runner.cli(['config', 'set', 'defaultCwd', workdir]), 'config set defaultCwd');
+  await expectOk(runner.cli(['dirs', 'add', workdir]), 'rumo dirs add');
   const listener = options.worker ? runner.start(['internal', 'listen']) : null;
   return { board, user, key, runner, operator, plain, workdir, stubLog, listener, taskIds: [] };
 }

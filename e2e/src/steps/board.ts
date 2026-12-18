@@ -314,12 +314,6 @@ export async function startWorker(
   if (added.code !== 0) {
     throw new Error(`rumo dirs add exited ${added.code}\n${added.stdout}${added.stderr}`);
   }
-  const configured = await machine.cli(['config', 'set', 'defaultCwd', directory]);
-  if (configured.code !== 0) {
-    throw new Error(
-      `rumo config set exited ${configured.code}\n${configured.stdout}${configured.stderr}`,
-    );
-  }
   const listener = options.listen === false ? null : machine.start(['internal', 'listen']);
   return {
     machine,

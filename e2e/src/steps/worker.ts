@@ -175,7 +175,6 @@ export interface WorkerOptions {
   readonly name?: string;
   readonly url?: string;
   readonly actsAsOwner?: boolean;
-  readonly defaultDirectory?: boolean;
 }
 
 let workerCounter = 0;
@@ -197,17 +196,14 @@ export async function enrolWorker(
   });
   const tracked: RunningCli[] = [];
 
-  const makeDirectory = async (label: string, asDefault: boolean) => {
+  const makeDirectory = async (label: string) => {
     const path = machine.tmp.path('work', label);
     mkdirSync(path, { recursive: true });
     requireOk(await machine.cli(['dirs', 'add', path]), `rumo dirs add ${label}`);
-    if (asDefault) {
-      requireOk(await machine.cli(['dirs', 'set', 'default', 'true', path]), 'rumo dirs set');
-    }
     return { path, id: await directoryIdOf(user, key, name, path) };
   };
 
-  const first = await makeDirectory('main', options.defaultDirectory !== false);
+  const first = await makeDirectory('main');
   const entries = (): StubEntry[] => readStubLog(stubLog);
 
   return {
@@ -226,7 +222,7 @@ export async function enrolWorker(
       tracked.push(cli);
       return cli;
     },
-    addDirectory: (label) => makeDirectory(label, false),
+    addDirectory: (label) => makeDirectory(label),
     dispose: async () => {
       try {
         killStubTree(stubLog);

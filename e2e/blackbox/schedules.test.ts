@@ -10,6 +10,7 @@ import { enrolledMachine, type EnrolledMachine } from '../src/fixtures/machines.
 import { noLoginUser, type BoardUser } from '../src/fixtures/users.js';
 import { setClockOffset } from '../src/harness/clock.js';
 import { useBoard } from '../src/harness/vitest.js';
+import { registerDirectory } from '../src/steps/directories.js';
 import { eventually, runIn } from '../src/steps/polling.js';
 
 type WireTask = RouteOutput<'machine.list-tasks'>['tasks'][number];
@@ -275,6 +276,7 @@ describe('[api-077] an after schedule', () => {
       name: randomId('after'),
       init: false,
     });
+    await registerDirectory(machine, key);
     const upstream = randomId('up');
     const downstream = randomId('down');
     const added = await machine.ok(

@@ -189,12 +189,6 @@ export async function createWorld(board: Board, options: WorldOptions): Promise<
   const registration = { env: machine.env, cwd: directory };
   const added = await runProcess(partPath('cli'), ['dirs', 'add', '--no-repo'], registration);
   if (added.code !== 0) throw new Error(`rumo dirs add exited ${added.code}\n${added.stderr}`);
-  const marked = await runProcess(
-    partPath('cli'),
-    ['dirs', 'set', 'default', 'true', directory],
-    registration,
-  );
-  if (marked.code !== 0) throw new Error(`rumo dirs set exited ${marked.code}\n${marked.stderr}`);
   let listener: ReturnType<EnrolledMachine['start']> | null = null;
   const world: JourneyWorld = {
     board,

@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+
 import type { TaskStatus } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
 import { expect, test } from '@playwright/test';
@@ -450,13 +452,18 @@ test.describe('task page Runs on with a session', () => {
     const current = async () => (await account.user.ok('client.tasks.get', { id })).task;
     await waitForAccountStatus(account, id, 'needs-me');
     await expect.poll(async () => (await current()).sessionId).not.toBeNull();
+    const claimedInto = (await current()).directoryId;
+    expect(claimedInto).not.toBeNull();
+    const other = started.machine.tmp.path('work-other');
+    mkdirSync(other, { recursive: true });
+    expect((await started.machine.cli(['dirs', 'add', other])).code).toBe(0);
     await openTaskPage(page, account, id);
 
     const pick = async () => {
       await page.getByRole('combobox', { name: /^Runs on:/ }).click();
       await page
         .getByRole('group', { name: started.machine.name })
-        .getByRole('option', { name: started.directory })
+        .getByRole('option', { name: other })
         .click();
     };
     const dialog = page.getByRole('dialog', { name: 'Change where it runs' });
@@ -465,11 +472,11 @@ test.describe('task page Runs on with a session', () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
-    expect((await current()).directoryId).toBeNull();
+    expect((await current()).directoryId).toBe(claimedInto);
 
     await pick();
     await dialog.getByRole('button', { name: 'Drop session and change' }).click();
-    await expect.poll(async () => (await current()).directoryId).not.toBeNull();
+    await expect.poll(async () => (await current()).directoryId).not.toBe(claimedInto);
     expect((await current()).machine).toBe(started.machine.name);
   });
 });
