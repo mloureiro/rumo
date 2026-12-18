@@ -25,14 +25,6 @@ const MINUTE: Duration = Duration::from_secs(60);
 const TRAY_ICON: &[u8] = include_bytes!("../icons/tray@2x.png");
 const TRAY_ALERT_ICON: &[u8] = include_bytes!("../icons/tray-alert@2x.png");
 
-#[cfg(target_os = "macos")]
-fn hide_from_dock(app: &mut tauri::App) {
-    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-}
-
-#[cfg(not(target_os = "macos"))]
-fn hide_from_dock(_: &mut tauri::App) {}
-
 struct Items(Vec<(ItemId, MenuItem<Wry>)>);
 
 struct Root {
@@ -160,6 +152,41 @@ fn submenu(
     builder.build()
 }
 
+// The default macOS menu binds Cmd+Q to NSApplication terminate:, which exits the process without
+// RunEvent::ExitRequested and would stop the API; this menu has no Quit and keeps clipboard shortcuts.
+#[cfg(target_os = "macos")]
+fn with_app_menu(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
+    use tauri::menu::PredefinedMenuItem;
+
+    builder.menu(|handle| {
+        let app = SubmenuBuilder::new(handle, TITLE)
+            .item(&PredefinedMenuItem::hide(handle, None)?)
+            .build()?;
+        let edit = SubmenuBuilder::new(handle, "Edit")
+            .item(&PredefinedMenuItem::undo(handle, None)?)
+            .item(&PredefinedMenuItem::redo(handle, None)?)
+            .separator()
+            .item(&PredefinedMenuItem::cut(handle, None)?)
+            .item(&PredefinedMenuItem::copy(handle, None)?)
+            .item(&PredefinedMenuItem::paste(handle, None)?)
+            .item(&PredefinedMenuItem::select_all(handle, None)?)
+            .build()?;
+        let window = SubmenuBuilder::new(handle, "Window")
+            .item(&PredefinedMenuItem::close_window(handle, None)?)
+            .build()?;
+        MenuBuilder::new(handle)
+            .item(&app)
+            .item(&edit)
+            .item(&window)
+            .build()
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn with_app_menu(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
+    builder
+}
+
 fn build_native_menu(
     app: &tauri::App,
     items: &[(ItemId, MenuItem<Wry>)],
@@ -254,7 +281,7 @@ fn watch_signals(handle: AppHandle) {
 
 pub fn run(running: Running) {
     signals::install();
-    let result = tauri::Builder::default()
+    let result = with_app_menu(tauri::Builder::default())
         .invoke_handler(tauri::generate_handler![
             windows::enrol_state,
             windows::enrol_set,
@@ -269,7 +296,7 @@ pub fn run(running: Running) {
             windows::close_self
         ])
         .setup(move |app| {
-            hide_from_dock(app);
+            windows::follow_windows(app.handle(), None);
             let (changes, changed) = mpsc::channel::<()>();
             let tick = changes.clone();
             let changes = Mutex::new(changes);
