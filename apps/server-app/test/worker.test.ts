@@ -19,8 +19,10 @@ import {
   FAST_TIMINGS,
   freePort,
   isAlive,
+  killRecorded,
   launch,
   prepareResources,
+  readIfPresent,
   type Event,
   type Resources,
   type Session,
@@ -63,16 +65,8 @@ describe('worker and enrolment through the headless runner', () => {
 
   afterEach(() => {
     for (const session of sessions.splice(0)) session.child.kill('SIGKILL');
-    for (const pidFile of ['run/api.pid', 'run/worker-listen.pid', 'run/worker-watch.pid']) {
-      const file = join(root, pidFile);
-      if (existsSync(file)) {
-        try {
-          process.kill(Number(readFileSync(file, 'utf8').split('\n')[0]), 'SIGKILL');
-        } catch {
-          // already gone
-        }
-      }
-    }
+    for (const pidFile of ['run/api.pid', 'run/worker-listen.pid', 'run/worker-watch.pid'])
+      killRecorded(join(root, pidFile));
     rmSync(scratch, { recursive: true, force: true });
   });
 
@@ -130,16 +124,12 @@ describe('worker and enrolment through the headless runner', () => {
     return found as Event;
   }
 
-  const stubLog = (): string[] => {
-    const file = join(root, 'worker/stub.log');
-    return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
-  };
+  const stubLog = (): string[] =>
+    (readIfPresent(join(root, 'worker/stub.log')) ?? '').split('\n').filter(Boolean);
   const count = (prefix: string): number =>
     stubLog().filter((line) => line.startsWith(prefix)).length;
-  const credentials = (): Record<string, Record<string, string>> => {
-    const file = join(scratch, 'credentials.json');
-    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-  };
+  const credentials = (): Record<string, Record<string, string>> =>
+    JSON.parse(readIfPresent(join(scratch, 'credentials.json')) ?? '{}');
   const stored = (): Record<string, string> => Object.values(credentials())[0] ?? {};
 
   async function connected(): Promise<Session> {

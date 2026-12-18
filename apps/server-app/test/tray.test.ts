@@ -1,12 +1,4 @@
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -16,8 +8,10 @@ import {
   type Event,
   FAST_TIMINGS,
   freePort,
+  killRecorded,
   launch,
   prepareResources,
+  readIfPresent,
   type Resources,
   type Session,
   SKIP_REASON,
@@ -105,14 +99,7 @@ describe('tray menu, handover and pairing through the headless runner', () => {
   afterEach(async () => {
     for (const session of sessions.splice(0)) session.child.kill('SIGKILL');
     for (const fake of fakes.splice(0)) await fake.close();
-    const pidFile = join(root, 'run/api.pid');
-    if (existsSync(pidFile)) {
-      try {
-        process.kill(Number(readFileSync(pidFile, 'utf8').split('\n')[0]), 'SIGKILL');
-      } catch {
-        // already gone
-      }
-    }
+    killRecorded(join(root, 'run/api.pid'));
     rmSync(scratch, { recursive: true, force: true });
   });
 
@@ -183,12 +170,10 @@ describe('tray menu, handover and pairing through the headless runner', () => {
     return {
       program,
       calls: () =>
-        existsSync(record)
-          ? readFileSync(record, 'utf8')
-              .split('\n')
-              .filter((line) => line !== '')
-              .map((line) => line.split(' '))
-          : [],
+        (readIfPresent(record) ?? '')
+          .split('\n')
+          .filter((line) => line !== '')
+          .map((line) => line.split(' ')),
     };
   }
 
@@ -467,10 +452,8 @@ describe('tray menu, handover and pairing through the headless runner', () => {
     session.send('quit');
     await session.closed;
     expect(appLog()).toContain('pairing code issued');
-    for (const name of ['app.log', 'api.log']) {
-      const file = join(root, 'logs', name);
-      if (existsSync(file)) expect(readFileSync(file, 'utf8')).not.toContain('WXYZ-2345');
-    }
+    for (const name of ['app.log', 'api.log'])
+      expect(readIfPresent(join(root, 'logs', name)) ?? '').not.toContain('WXYZ-2345');
   });
 
   it('[server-app-090] Pair a device is refused with a clear message while the request signature is off', async () => {
