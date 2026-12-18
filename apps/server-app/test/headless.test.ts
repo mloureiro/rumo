@@ -3,7 +3,16 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { binary, environment, launch, SKIP_REASON, type Session, until } from './support.js';
+import {
+  binary,
+  environment,
+  freePort,
+  launch,
+  SKIP_REASON,
+  type Session,
+  until,
+  writeSettings,
+} from './support.js';
 
 describe('headless runner', () => {
   let scratch: string;
@@ -28,7 +37,10 @@ describe('headless runner', () => {
   }
 
   it('[server-app-022] prints a JSON state line for state and ends with quit', async () => {
-    const session = start();
+    const port = await freePort();
+    writeSettings(root, { port });
+    const session = launch(root, { RUMO_SERVER_RESOURCES: join(scratch, 'no-resources') });
+    sessions.push(session);
     session.send('state');
     await until(() => session.events.length === 1, 'the state line');
     session.send('quit');
@@ -40,7 +52,7 @@ describe('headless runner', () => {
       pid: session.child.pid,
       root,
       defaultRoot: false,
-      settings: { status: 'loaded', port: 4785, startAtLogin: true },
+      settings: { status: 'loaded', port, startAtLogin: true },
     });
   });
 

@@ -953,8 +953,10 @@ describe('thread', () => {
     const [move, priority] = await within(thread).findAllByRole('article', { name: 'Server note' });
     expect(move).toHaveTextContent('Moved from Needs me to Todo.');
     expect(move?.querySelectorAll('.mantine-Badge-root')).toHaveLength(2);
+    expect(move?.querySelector('p .mantine-Badge-root')).toBeNull();
     expect(priority).toHaveTextContent('Priority Normal → Urgent.');
     expect(priority?.querySelectorAll('.mantine-Badge-root')).toHaveLength(1);
+    expect(priority?.querySelector('p .mantine-Badge-root')).toBeNull();
   });
 
   it('[web-045] markdown from notes cannot inject markup or scripts', async () => {
