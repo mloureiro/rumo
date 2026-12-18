@@ -78,11 +78,6 @@ const pickDirectory = async (
   throw new ApiError('conflict', NO_DIRECTORY_IN_PROJECT);
 };
 
-const needsDirectory = (current: TaskRow): boolean =>
-  current.directoryId === null &&
-  current.legacyDirectory === null &&
-  !(current.next === 'resume' && current.sessionId !== null);
-
 export const claimTask = async (
   tx: ScopedDatabase,
   id: string,
@@ -94,7 +89,7 @@ export const claimTask = async (
   const refused = await refusal(tx, current, machine, now);
   if (refused !== undefined) throw new ApiError('conflict', refused);
   const set: TaskValues = { machine };
-  if (needsDirectory(current))
+  if (current.directoryId === null)
     set.directoryId = await pickDirectory(tx, current.projectId, machine);
   const used = set.directoryId ?? current.directoryId;
   if (used !== null && used !== undefined)

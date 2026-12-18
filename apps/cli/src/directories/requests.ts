@@ -55,12 +55,12 @@ async function add(ctx: Context, s: Session, request: Request, target: string): 
     ciIgnore: [],
   };
   const next = [...local.entries, entry];
+  writeDirectories(ctx.dirs.config, next);
   await machineDirectories(
     s,
     { ...local, configured: true, entries: next },
     new Map([[request.id, request.projectId]]),
   );
-  writeDirectories(ctx.dirs.config, next);
   return { kind: 'added' };
 }
 

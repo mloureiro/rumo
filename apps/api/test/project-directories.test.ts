@@ -131,15 +131,16 @@ describe('a claim picks the folder from the task project', () => {
     expect(await usedAt(pinned)).not.toBeNull();
   });
 
-  it('claims a legacy-directory task and a resumed task without picking a directory', async () => {
+  it('picks the directory for a legacy-directory task and for a resumed task', async () => {
     const who = await worker();
+    const only = await seedDirectory(who.name);
     const legacy = await seed({ legacyDirectory: envelope() });
     const resumed = await seed({ next: 'resume', sessionId: randomUUID() });
 
-    expect((await claim(legacy, who)).body).toMatchObject({ status: 'running', directoryId: null });
+    expect((await claim(legacy, who)).body).toMatchObject({ status: 'running', directoryId: only });
     expect((await claim(resumed, who)).body).toMatchObject({
       status: 'running',
-      directoryId: null,
+      directoryId: only,
     });
   });
 });

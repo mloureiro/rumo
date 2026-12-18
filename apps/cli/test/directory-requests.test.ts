@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 import { MAX_DIRS } from '../src/config/schema.js';
 import { readLocalDirectories } from '../src/directories/index.js';
 import { dropDefaultDirectory } from '../src/update/drop-default-directory.js';
-import { MIGRATIONS } from '../src/update/migrations.js';
 import { tmpDir } from './support/files.js';
 import { useRig } from './support/harness.js';
 
@@ -40,6 +39,22 @@ describe('directory requests from the board', () => {
     const commands = stub.commands();
     expect(commands.indexOf('set-dirs')).toBeGreaterThan(-1);
     expect(commands.indexOf('set-dirs')).toBeLessThan(commands.indexOf('answer-directory-request'));
+  });
+
+  it('[cli-038] keeps the folder in the config when the publish fails and answers added on the next tick', async () => {
+    const work = tmpDir();
+    const { stub, cli } = await rig();
+    await stub.addDirectoryRequest({ id: REQUEST, projectId: PROJECT, path: work });
+    stub.failOnce('set-dirs');
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(readLocalDirectories(cli.test.path('config')).entries).toHaveLength(1);
+    expect(stub.directoryAnswers).toEqual([]);
+    expect(stub.directories.size).toBe(0);
+
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(readLocalDirectories(cli.test.path('config')).entries).toHaveLength(1);
+    expect(stub.directories.get(REQUEST)?.projectId).toBe(PROJECT);
+    expect(stub.directoryAnswers).toEqual([{ id: REQUEST, outcome: 'added' }]);
   });
 
   it('[cli-038] answers a retried request added without listing the folder twice', async () => {
@@ -145,7 +160,7 @@ describe('claims without a directory', () => {
   });
 });
 
-describe('the config migration that drops the default directory', () => {
+describe('dropping the default directory from the config of the default directory', () => {
   const dirsOf = (config: string) => ({
     profile: 'default',
     config,
@@ -153,7 +168,6 @@ describe('the config migration that drops the default directory', () => {
     run: path.join(config, 'run'),
   });
   const run = (config: string) => {
-    expect(MIGRATIONS.map((step) => step.id)).toContain('drop-default-directory');
     dropDefaultDirectory(dirsOf(config));
     return parse(readFileSync(path.join(config, 'config.yaml'), 'utf8')) as Record<string, unknown>;
   };
@@ -207,6 +221,32 @@ describe('the config migration that drops the default directory', () => {
 });
 
 describe('the config no longer takes a default directory', () => {
+  it('[cli-040] cleans a profile that still carries the keys before any command writes the config', async () => {
+    const work = tmpDir();
+    const { cli } = await rig({
+      config: [
+        'machine: test-machine',
+        'defaultCwd: /srv/work',
+        'lanes:',
+        '  main:',
+        '    cwd: /srv/lane',
+        '    default: true',
+        'dirs:',
+        `  - id: ${PINNED}`,
+        `    path: ${work}`,
+        '    default: true',
+        '',
+      ].join('\n'),
+    });
+    expect(await cli.run('config', 'set', 'maxRunHours', '4')).toBe(0);
+    expect(parse(configText(cli))).toEqual({
+      machine: 'test-machine',
+      maxRunHours: 4,
+      lanes: { main: { default: true } },
+      dirs: [{ id: PINNED, path: work }],
+    });
+  });
+
   it('[cli-040] rejects defaultCwd, a lane cwd and a directory default as unknown', async () => {
     const { cli } = await rig();
     expect(await cli.run('config', 'set', 'defaultCwd', '/srv/work')).toBe(2);
