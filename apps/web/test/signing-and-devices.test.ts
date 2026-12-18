@@ -332,6 +332,7 @@ describe('signing key at sign-in', () => {
     await user.click(await screen.findByRole('button', { name: 'Sign in with your browser' }));
     await screen.findByText('ABCD-2345');
     board.approve();
+    await waitFor(() => expect(spy.mock.calls.some((call) => call[1] === 2000)).toBe(true));
     const poll = spy.mock.calls.findLast((call) => call[1] === 2000)?.[0] as () => void;
     await act(async () => poll());
     await screen.findByRole('heading', { name: 'Board' });
