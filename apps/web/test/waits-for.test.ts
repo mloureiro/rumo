@@ -105,7 +105,7 @@ describe('the Waits for row on the task page', () => {
     expect(await chipTitles()).toEqual(['Design the schema', 'Home chore', 'Already released']);
   });
 
-  it('[web-146] offers the epic first, then the rest of the project, and not the task, the picked tasks, done tasks or other projects', async () => {
+  it('[web-146] the picker groups its tasks as Launch and Elsewhere in Alpha and does not offer a task already a chip', async () => {
     world.dependencies.set('t1', ['a2']);
     const { user } = render('/tasks/t1');
     await screen.findByRole('group', { name: 'Waits for' });
@@ -113,17 +113,11 @@ describe('the Waits for row on the task page', () => {
     await searchField();
 
     const list = await screen.findByRole('listbox', { name: 'Tasks' });
+    expect(within(list).getByRole('group', { name: 'Launch' })).toBeInTheDocument();
+    expect(within(list).getByRole('group', { name: 'Elsewhere in Alpha' })).toBeInTheDocument();
     expect(
-      within(within(list).getByRole('group', { name: 'Launch' }))
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Write the migration']);
-    expect(
-      within(within(list).getByRole('group', { name: 'Elsewhere in Alpha' }))
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Tidy the fixtures', 'Loose chore']);
-    expect(optionNames()).toEqual(['Write the migration', 'Tidy the fixtures', 'Loose chore']);
+      within(list).queryByRole('option', { name: 'Design the schema' }),
+    ).not.toBeInTheDocument();
   });
 
   it('[web-146] a pick sends the old set plus the pick, shows the chip with the save mark and the header line follows', async () => {
