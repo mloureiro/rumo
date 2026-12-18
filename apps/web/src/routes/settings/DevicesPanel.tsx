@@ -5,13 +5,13 @@ import { useState, type ReactNode } from 'react';
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
 import { ArrowsClockwise, Prohibit } from '../../components/icons.js';
-import { ConfirmDialog, Notice, useFailure } from '../../components/index.js';
+import { ConfirmDialog, LoadFailed, Notice, useFailure } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { useServers } from '../../servers/index.js';
 import { loadSigningKey, removeSigningKey } from '../../signing/index.js';
 import { useNow } from '../../time/clock.js';
 import { DEVICE_KIND_LOOKS, THIS_DEVICE_LOOK, usageMeta } from './account-model.js';
-import { LoadFailed, RowAction, SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
+import { RowAction, SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
 
 export const DEVICES_FEATURE = 'devices';
 export const NO_DEVICES = 'This server does not manage devices.';

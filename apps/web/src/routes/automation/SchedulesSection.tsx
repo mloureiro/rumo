@@ -16,7 +16,7 @@ import {
 } from '../../components/icons.js';
 import {
   FormFailure,
-  Notice,
+  LoadFailed,
   PriorityBadge,
   StatusBadge,
   failureReason,
@@ -222,7 +222,7 @@ export function SchedulesSection(props: {
         <p className="rumo-auto-note">{SCHEDULES_UNAVAILABLE}</p>
       ) : null}
       {data?.failed === true ? (
-        <Notice tone="danger">The schedules could not be loaded.</Notice>
+        <LoadFailed onRetry={data.retry}>The schedules could not be loaded.</LoadFailed>
       ) : null}
       {data?.schedules !== undefined && shown === 0 ? (
         <p className="rumo-auto-note">{NO_SCHEDULES}</p>

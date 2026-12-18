@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowsClockwise, CaretRight, Info, Prohibit, Pulse } from '../../components/icons.js';
 import {
   ConfirmDialog,
-  Notice,
+  LoadFailed,
   SaveMark,
   useFailure,
   usePhone,
@@ -20,7 +20,11 @@ import { IssueMachineDialog } from './IssueMachineDialog.js';
 import { MachineDirectoriesSection } from './MachineDirectoriesSection.js';
 import { MachineFeedsSection, MachineSchedulesSection } from './MachineWorkSections.js';
 import { useMachineActions } from './machine-data.js';
-import { useMachineDirectories, useMachineUsage } from './machine-detail-data.js';
+import {
+  useMachineDirectories,
+  useMachineUsage,
+  useReloadPresence,
+} from './machine-detail-data.js';
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
 import { addedOn, presenceWord } from './machine-model.js';
 import { MACHINES_BASE, SETTINGS_SECTIONS } from './settings-sections.js';
@@ -211,6 +215,7 @@ export function MachineDetailPage(): ReactNode {
   const presence = useMachinePresence();
   const projects = useProjects()?.projects;
   const directories = useMachineDirectories(name);
+  const reloadPresence = useReloadPresence();
   const now = useNow();
   const [reissuing, setReissuing] = useState(false);
   const phone = usePhone();
@@ -221,7 +226,9 @@ export function MachineDetailPage(): ReactNode {
   if (present === undefined) {
     return (
       <SettingsPageFrame section={MACHINES} title="Machines" scope={null}>
-        {presence.failed ? <Notice tone="danger">The machines could not be loaded.</Notice> : null}
+        {presence.failed ? (
+          <LoadFailed onRetry={reloadPresence}>The machines could not be loaded.</LoadFailed>
+        ) : null}
         {presence.machines === undefined && !presence.failed ? (
           <div className="rumo-settings-skeleton" aria-hidden="true" />
         ) : null}

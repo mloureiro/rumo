@@ -1,9 +1,9 @@
 import { listClientDirectoriesRoute, moveClientDirectoryRoute } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
-import { useMutation, useQueries, useQuery } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
-import type { UiMachine } from '../../components/machines/index.js';
+import { machinePresenceKey, type UiMachine } from '../../components/machines/index.js';
 import { usePage, type Page } from '../../pages/index.js';
 import { useSchedules, type ScheduleView, type SchedulesData } from '../automation/index.js';
 import { attempt } from '../../tasks/card-model.js';
@@ -43,6 +43,7 @@ export interface MachineDirectories {
   readonly offered: boolean;
   readonly directories: readonly MachineDirectory[] | undefined;
   readonly failed: boolean;
+  retry(): void;
 }
 
 export function useMachineDirectories(machine: string): MachineDirectories {
@@ -52,6 +53,18 @@ export function useMachineDirectories(machine: string): MachineDirectories {
     offered: page?.features.includes('directories') === true,
     directories: listing.data,
     failed: listing.isError,
+    retry: () => void listing.refetch(),
+  };
+}
+
+export function useReloadPresence(): () => void {
+  const page = usePage();
+  const queryClient = useQueryClient();
+  return () => {
+    if (page === null) return;
+    void queryClient.invalidateQueries({
+      queryKey: machinePresenceKey(page.serverId, page.keys.keyId),
+    });
   };
 }
 

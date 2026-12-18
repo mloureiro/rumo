@@ -2,14 +2,13 @@ import { Button, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
-import { ConfirmDialog, Notice, useFailure } from '../../components/index.js';
+import { ConfirmDialog, LoadFailed, Notice, useFailure } from '../../components/index.js';
 import { Fingerprint, Plus, Trash } from '../../components/icons.js';
 import { useNow } from '../../time/clock.js';
 import { usageMeta } from './account-model.js';
 import { usePasskeys, type PasskeysData } from './passkey-data.js';
 import {
   FormModal,
-  LoadFailed,
   RowAction,
   SettingsRow,
   SettingsRows,

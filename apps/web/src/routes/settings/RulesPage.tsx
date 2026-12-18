@@ -8,7 +8,7 @@ import {
   Plus,
   Trash,
 } from '../../components/icons.js';
-import { ConfirmDialog, Notice } from '../../components/index.js';
+import { ConfirmDialog, LoadFailed, Notice } from '../../components/index.js';
 import type { DocumentName, LoadedDocument } from '../../pages/index.js';
 import {
   isReadable,
@@ -18,7 +18,7 @@ import {
   type RulesEditor,
   type RulesLoad,
 } from './use-rules-document.js';
-import { LoadFailed, Unavailable } from './settings-parts.js';
+import { Unavailable } from './settings-parts.js';
 
 export const SAVE_FAILED_TEXT = 'The rules could not be saved.';
 

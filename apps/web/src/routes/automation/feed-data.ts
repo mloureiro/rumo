@@ -33,6 +33,7 @@ export interface FeedsData {
   readonly failed: boolean;
   readonly failedRequest: { readonly key: FailedRequest; readonly sentence: string } | null;
   readonly offered: boolean;
+  retry(): void;
   request(machine: string, action: FeedAction, id: string): void;
 }
 
@@ -65,6 +66,7 @@ export function useFeeds(): FeedsData | null {
     failed: list.isError,
     failedRequest: failure,
     offered,
+    retry: () => void list.refetch(),
     request: (machine, action, id) => {
       clear();
       request

@@ -28,6 +28,7 @@ export { ServerStatePanel, panelFor } from './ServerStatePanel.js';
 export { DismissButton } from './DismissButton.js';
 export { FormFailure } from './FormFailure.js';
 export { CHANGE_FAILED, failureReason } from './failure-reason.js';
+export { LoadFailed, RetryButton } from './LoadFailed.js';
 export { Notice } from './Notice.js';
 export type { NoticeTone } from './Notice.js';
 export { ErrorBoundaryPanel } from './ErrorBoundaryPanel.js';
