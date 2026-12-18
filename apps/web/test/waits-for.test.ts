@@ -116,7 +116,7 @@ describe('the Waits for row on the task page', () => {
     expect(within(list).getByRole('group', { name: 'Launch' })).toBeInTheDocument();
     expect(within(list).getByRole('group', { name: 'Elsewhere in Alpha' })).toBeInTheDocument();
     expect(
-      within(list).queryByRole('option', { name: 'Design the schema' }),
+      within(list).queryByRole('option', { name: /^Design the schema/ }),
     ).not.toBeInTheDocument();
   });
 
