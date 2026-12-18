@@ -62,8 +62,13 @@ describe('supervision through the headless runner', () => {
   });
 
   function apiPids(): number[] {
-    const file = join(root, 'run/api.pid');
-    return existsSync(file) ? [Number(readFileSync(file, 'utf8').split('\n')[0])] : [];
+    try {
+      const pid = Number(readFileSync(join(root, 'run/api.pid'), 'utf8').split('\n')[0]);
+      return pid > 0 ? [pid] : [];
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
+    }
   }
 
   const apiPid = (): number | undefined => apiPids()[0];
