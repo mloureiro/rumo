@@ -188,8 +188,8 @@ export const THEMES = [
       dark: ['#240624', '#f6eff7', '#e18fde', '#cef034', '#99cda3'],
     },
     paint: {
-      light: { page: '#f8ebfa', border: '#e0cce5', ink: '#2a172e' },
-      dark: { page: '#240624', border: '#4b244a', ink: '#f6eff7' },
+      light: { page: '#f8ebfa', border: '#8d6d94', ink: '#2a172e' },
+      dark: { page: '#240624', border: '#997097', ink: '#f6eff7' },
     },
   },
   {
@@ -200,8 +200,8 @@ export const THEMES = [
       dark: ['#241302', '#f3eee4', '#ed7940', '#71a3ff', '#a0cc97'],
     },
     paint: {
-      light: { page: '#faf1e4', border: '#e6d6c6', ink: '#301c13' },
-      dark: { page: '#241302', border: '#49331c', ink: '#f3eee4' },
+      light: { page: '#faf1e4', border: '#947a6a', ink: '#301c13' },
+      dark: { page: '#241302', border: '#9b7956', ink: '#f3eee4' },
     },
   },
   {
@@ -212,8 +212,8 @@ export const THEMES = [
       dark: ['#001b0c', '#e8f1e9', '#41ce90', '#fd923e', '#8dc7e3'],
     },
     paint: {
-      light: { page: '#edf6ef', border: '#ceded1', ink: '#09251a' },
-      dark: { page: '#001b0c', border: '#193e2a', ink: '#e8f1e9' },
+      light: { page: '#edf6ef', border: '#6d8877', ink: '#09251a' },
+      dark: { page: '#001b0c', border: '#5a8e70', ink: '#e8f1e9' },
     },
   },
   {
@@ -224,8 +224,8 @@ export const THEMES = [
       dark: ['#0e0f12', '#f8f5ee', '#2e5de3', '#ffce2c', '#92cf9e'],
     },
     paint: {
-      light: { page: '#f8f5ec', border: '#a19e96', ink: '#101116' },
-      dark: { page: '#0e0f12', border: '#5a5853', ink: '#f8f5ee' },
+      light: { page: '#f8f5ec', border: '#2c2e33', ink: '#101116' },
+      dark: { page: '#0e0f12', border: '#c7c4bc', ink: '#f8f5ee' },
     },
   },
   {
@@ -236,8 +236,8 @@ export const THEMES = [
       dark: ['#120b2e', '#faf0e8', '#fd923e', '#fbd530', '#9bcd9c'],
     },
     paint: {
-      light: { page: '#feefe6', border: '#ead4c8', ink: '#231933' },
-      dark: { page: '#120b2e', border: '#322b57', ink: '#faf0e8' },
+      light: { page: '#feefe6', border: '#90778d', ink: '#231933' },
+      dark: { page: '#120b2e', border: '#7e79ab', ink: '#faf0e8' },
     },
   },
   {
@@ -248,8 +248,8 @@ export const THEMES = [
       dark: ['#0c1325', '#f0f2f4', '#4f6dcc', '#f5ae4b', '#8bcd99'],
     },
     paint: {
-      light: { page: '#f5f7f9', border: '#dadee3', ink: '#161b22' },
-      dark: { page: '#0c1325', border: '#2a334b', ink: '#f0f2f4' },
+      light: { page: '#f5f7f9', border: '#81878d', ink: '#161b22' },
+      dark: { page: '#0c1325', border: '#717fa4', ink: '#f0f2f4' },
     },
   },
   {
@@ -260,8 +260,8 @@ export const THEMES = [
       dark: ['#1a1a12', '#f3f1ee', '#4f6dcc', '#f5ae4b', '#8bcd99'],
     },
     paint: {
-      light: { page: '#f9f7f4', border: '#e3dfda', ink: '#1f1915' },
-      dark: { page: '#1a1a12', border: '#3b3b31', ink: '#f3f1ee' },
+      light: { page: '#f9f7f4', border: '#8b857f', ink: '#1f1915' },
+      dark: { page: '#1a1a12', border: '#82826d', ink: '#f3f1ee' },
     },
   },
   {
@@ -272,8 +272,8 @@ export const THEMES = [
       dark: ['#001b1e', '#f4f1ed', '#49b8b8', '#f5ae4b', '#8bcd99'],
     },
     paint: {
-      light: { page: '#f8f5ef', border: '#e0dcd4', ink: '#211c16' },
-      dark: { page: '#001b1e', border: '#1a3d41', ink: '#f4f1ed' },
+      light: { page: '#f8f5ef', border: '#8b857c', ink: '#211c16' },
+      dark: { page: '#001b1e', border: '#558a90', ink: '#f4f1ed' },
     },
   },
   {
@@ -284,8 +284,8 @@ export const THEMES = [
       dark: ['#220b05', '#f3f1ef', '#ee8545', '#f0c551', '#8bcd99'],
     },
     paint: {
-      light: { page: '#faf6f4', border: '#e3ddd8', ink: '#201915' },
-      dark: { page: '#220b05', border: '#482a21', ink: '#f3f1ef' },
+      light: { page: '#faf6f4', border: '#8d847e', ink: '#201915' },
+      dark: { page: '#220b05', border: '#a37365', ink: '#f3f1ef' },
     },
   },
   {
@@ -296,8 +296,8 @@ export const THEMES = [
       dark: ['#2a2115', '#ebe7e2', '#7aa1d3', '#f5ae4b', '#94cf9f'],
     },
     paint: {
-      light: { page: '#f7f3eb', border: '#e5e1d9', ink: '#352c25' },
-      dark: { page: '#2a2115', border: '#4f4333', ink: '#ebe7e2' },
+      light: { page: '#f7f3eb', border: '#8d867d', ink: '#352c25' },
+      dark: { page: '#2a2115', border: '#907d63', ink: '#ebe7e2' },
     },
   },
 ] as const;

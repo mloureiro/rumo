@@ -243,7 +243,7 @@ describe('themes', () => {
     ]);
     expect(aubergine?.paint.light).toEqual({
       page: light['surface-page'],
-      border: light['border-subtle'],
+      border: light['border-strong'],
       ink: light['text-strong'],
     });
   });

@@ -581,7 +581,7 @@ export interface ThemeChoice {
 export function themeChoices(tokens: ResolvedTokens): ThemeChoice[] {
   const paint = (theme: ResolvedTheme, scheme: Scheme): ThemeChoice['paint'][Scheme] => ({
     page: theme.colour[scheme]['surface-page']!,
-    border: theme.colour[scheme]['border-subtle']!,
+    border: theme.colour[scheme]['border-strong']!,
     ink: theme.colour[scheme]['text-strong']!,
   });
   const dots = (theme: ResolvedTheme, scheme: Scheme): string[] =>

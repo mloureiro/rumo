@@ -95,7 +95,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--theme-ink) 45%, transparent);
+  box-shadow: 0 0 0 1px var(--theme-border);
 }
 
 .rumo-theme-slot {
