@@ -1,7 +1,13 @@
 import type { Feature } from '@rumo/contract';
 import { test } from '@playwright/test';
 
-import { createBoard, resolveDatabaseKind, type Board, type BoardDeclaration } from './board.js';
+import {
+  createBoard,
+  probeBoard,
+  resolveDatabaseKind,
+  type Board,
+  type BoardDeclaration,
+} from './board.js';
 import { missingParts } from './paths.js';
 import { featureSkipReason, partSkipReason, recordSkip } from './skip.js';
 
@@ -35,6 +41,15 @@ export function useBoard(declaration: BoardDeclaration): PlaywrightBoardHandle {
   test.afterAll(async () => {
     await board?.stop();
     board = null;
+  });
+
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first hook argument
+  test.afterEach(async ({}, testInfo) => {
+    if (board === null || testInfo.status === testInfo.expectedStatus) return;
+    await testInfo.attach('board-probe', {
+      body: await probeBoard(board.url),
+      contentType: 'text/plain',
+    });
   });
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first hook argument

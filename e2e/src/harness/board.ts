@@ -62,6 +62,24 @@ async function readServerFeatures(url: string): Promise<string[]> {
     : [];
 }
 
+const PROBE_TIMEOUT_MS = 5_000;
+
+function failureReason(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  return error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message;
+}
+
+export async function probeBoard(url: string, timeoutMs = PROBE_TIMEOUT_MS): Promise<string> {
+  const started = Date.now();
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    await response.arrayBuffer();
+    return `GET ${url} from Node answered ${response.status} after ${Date.now() - started} ms`;
+  } catch (error) {
+    return `GET ${url} from Node failed after ${Date.now() - started} ms: ${failureReason(error)}`;
+  }
+}
+
 export async function createBoard(options: BoardOptions): Promise<Board> {
   if (!options.parts.includes('api')) {
     throw new Error('a board needs the api part');
