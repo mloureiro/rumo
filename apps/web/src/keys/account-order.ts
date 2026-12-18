@@ -5,7 +5,7 @@ type RowOf<Table extends BoardExportRecord['table']> = Extract<
   { table: Table }
 >['row'];
 
-export const SELF_REFERENCE_KEYS = {
+const SELF_REFERENCE_KEYS = {
   task: 'parentId',
   schedule: 'afterScheduleId',
   note: 'questionNoteId',

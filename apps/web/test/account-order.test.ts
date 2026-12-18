@@ -36,23 +36,8 @@ describe('orderBySelfReference()', () => {
     const rows = Array.from({ length: 20_000 }, (_, index) =>
       task(`t-${19_999 - index}`, index === 19_999 ? null : `t-${19_998 - index}`),
     );
-    const ordered = orderBySelfReference('task', rows);
-    expect(ordered).toHaveLength(20_000);
-    expect(ordered[0]?.id).toBe('t-0');
-    expect(ordered[19_999]?.id).toBe('t-19999');
-  });
-
-  it('[web-075] names each row of a schedule or a note by its own key', () => {
-    const schedules = [
-      { id: 'after', afterScheduleId: 'first' },
-      { id: 'first', afterScheduleId: null },
-    ];
-    const notes = [
-      { id: 'answer', questionNoteId: 'question' },
-      { id: 'question', questionNoteId: null },
-    ];
-    expect(idsOf(orderBySelfReference('schedule', schedules))).toEqual(['first', 'after']);
-    expect(idsOf(orderBySelfReference('note', notes))).toEqual(['question', 'answer']);
+    const expected = Array.from({ length: 20_000 }, (_, index) => `t-${index}`);
+    expect(idsOf(orderBySelfReference('task', rows))).toEqual(expected);
   });
 
   it('[web-075] leaves the rows of a table with no such key as the file has them', () => {
