@@ -42,6 +42,8 @@ A retired row needs no test.
 
 ## Counts
 
+The catalogue as it stood when the architecture closed on 2026-11-24. `pnpm catalogue:check` prints the live counts: active rows, rows whose test is found, planned only, manual and retired.
+
 | Part | Rows |
 |---|---|
 | api | 125 |
