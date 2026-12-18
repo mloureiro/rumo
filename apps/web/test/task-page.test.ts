@@ -142,6 +142,15 @@ describe('header and breadcrumb', () => {
     );
   });
 
+  it('[web-231] a task not found is a danger alert notice whose title sits on its own line', async () => {
+    openTask('missing');
+
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveAttribute('data-tone', 'danger');
+    expect(within(notice).getByText('Task not found')).toHaveClass('rumo-notice-title');
+    expect(notice).toHaveTextContent('This task does not exist or was removed.');
+  });
+
   it('[web-037] a task that does not exist shows a message', async () => {
     openTask('missing');
 

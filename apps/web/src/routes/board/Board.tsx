@@ -2,7 +2,6 @@ import { Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { Warning } from '../../components/icons.js';
 import { DismissButton, Notice, useFailure } from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
@@ -44,16 +43,15 @@ export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
 
 export function BoardAlert(props: {
+  readonly tone: 'warn' | 'danger';
   readonly title?: string;
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <div className="rumo-board-notice rumo-board-alert" role="alert">
-      <Warning size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-      <div>
-        {props.title === undefined ? null : <strong>{props.title}</strong>} {props.children}
-      </div>
-    </div>
+    <Notice tone={props.tone}>
+      {props.title === undefined ? null : <div className="rumo-notice-title">{props.title}</div>}
+      {props.children}
+    </Notice>
   );
 }
 
@@ -61,7 +59,7 @@ export function CliBanner(props: { readonly data: BoardData }): ReactNode {
   const names = props.data.machines.filter((machine) => machine.incompatible).map((m) => m.name);
   if (names.length === 0) return null;
   return (
-    <BoardAlert title="CLI no longer accepted">
+    <BoardAlert tone="warn" title="CLI no longer accepted">
       The CLI on {names.join(', ')} is no longer accepted by this server. Update it on{' '}
       {names.length === 1 ? 'that machine' : 'those machines'} so it can take tasks again.
     </BoardAlert>
@@ -286,7 +284,7 @@ export function Board(props: {
         </Notice>
       )}
       {sources.some((source) => source.refreshFailed) ? (
-        <BoardAlert>{REFRESH_WARNING}</BoardAlert>
+        <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
       ) : null}
       {sources.map((source) => (
         <CliBanner key={source.serverId} data={source} />

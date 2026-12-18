@@ -199,7 +199,7 @@ export function ActionPanel(props: {
         {question.questions === null ? (
           <>
             <PanelBody>
-              <BoardAlert title="The question cannot be read">
+              <BoardAlert tone="danger" title="The question cannot be read">
                 The agent asked something this browser cannot read. Dismissing it drops the question
                 without an answer.
               </BoardAlert>

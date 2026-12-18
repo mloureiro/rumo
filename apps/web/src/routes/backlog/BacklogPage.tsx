@@ -418,7 +418,7 @@ function BacklogView(props: {
   return (
     <>
       {sources.some((source) => source.refreshFailed) ? (
-        <BoardAlert>{REFRESH_WARNING}</BoardAlert>
+        <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
       ) : null}
       {empty ? (
         <div className="rumo-backlog-empty">

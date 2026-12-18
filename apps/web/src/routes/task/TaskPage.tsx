@@ -96,13 +96,17 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   );
 
   if (data.notFound) {
-    return <BoardAlert title="Task not found">This task does not exist or was removed.</BoardAlert>;
+    return (
+      <BoardAlert tone="danger" title="Task not found">
+        This task does not exist or was removed.
+      </BoardAlert>
+    );
   }
   if (view === undefined) {
     return data.failure === null ? (
       <p className="rumo-task-loading">Loading the task…</p>
     ) : (
-      <BoardAlert>Could not load the task. {data.failure}</BoardAlert>
+      <BoardAlert tone="danger">Could not load the task. {data.failure}</BoardAlert>
     );
   }
 
@@ -162,12 +166,14 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           onStartAnyway={() => (proposal ? setStarting(true) : startAnyway())}
         />
         {data.failure === null ? null : (
-          <BoardAlert>
+          <BoardAlert tone="warn">
             Could not refresh the task. Showing the last version received; retrying.
           </BoardAlert>
         )}
         {view.alerts.map((alert) => (
-          <BoardAlert key={alert}>{alert}</BoardAlert>
+          <BoardAlert key={alert} tone="danger">
+            {alert}
+          </BoardAlert>
         ))}
         {compact ? details : null}
         <Thread

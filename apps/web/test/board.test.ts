@@ -573,6 +573,16 @@ describe('needs me', () => {
   });
 });
 
+const statusNotice = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>('[role="status"][data-tone]');
+
+const findStatusNotice = (): Promise<HTMLElement> =>
+  waitFor(() => {
+    const notice = statusNotice();
+    if (notice === null) throw new Error('no status notice');
+    return notice;
+  });
+
 describe('CLI banner', () => {
   it('[web-032] names each machine whose CLI is no longer accepted', async () => {
     world.machines = [
@@ -582,7 +592,7 @@ describe('CLI banner', () => {
     ];
     openBoard();
 
-    const banner = await screen.findByRole('alert');
+    const banner = await findStatusNotice();
     expect(banner).toHaveTextContent('old-laptop');
     expect(banner).toHaveTextContent('no longer accepted');
     expect(banner).not.toHaveTextContent('fine-box');
@@ -620,12 +630,26 @@ describe('live updates', () => {
     await world.seed({ id: 's1', title: 'Stale card', status: 'todo' });
     openBoard();
     await findTitle('Stale card');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(statusNotice()).toBeNull();
 
     world.listStatus = 503;
     await act(async () => world.push('changed'));
 
-    const warning = await screen.findByRole('alert');
+    const warning = await findStatusNotice();
+    expect(warning).toHaveTextContent(/could not refresh/i);
+    expect(screen.getByRole('link', { name: 'Stale card' })).toBeInTheDocument();
+  });
+
+  it('[web-231] a failed refresh is a warning status notice and the cards stay', async () => {
+    await world.seed({ id: 's1', title: 'Stale card', status: 'todo' });
+    openBoard();
+    await findTitle('Stale card');
+
+    world.listStatus = 503;
+    await act(async () => world.push('changed'));
+
+    const warning = await findStatusNotice();
+    expect(warning).toHaveAttribute('data-tone', 'warn');
     expect(warning).toHaveTextContent(/could not refresh/i);
     expect(screen.getByRole('link', { name: 'Stale card' })).toBeInTheDocument();
   });
@@ -636,12 +660,12 @@ describe('live updates', () => {
     await findTitle('Stale card');
     world.listStatus = 503;
     await act(async () => world.push('changed'));
-    await screen.findByRole('alert');
+    await findStatusNotice();
 
     world.listStatus = 200;
     await act(async () => world.push('changed'));
 
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    await waitFor(() => expect(statusNotice()).toBeNull());
   });
 });
 
