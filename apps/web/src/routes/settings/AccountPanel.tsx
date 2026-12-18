@@ -1,7 +1,14 @@
 import { deleteClientAccountRoute, summaryClientAccountRoute } from '@rumo/contract';
 import { Button, Text, TextInput } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 
 import { messageOf } from '../../auth/messages.js';
 import { downloadText } from '../../components/download.js';
@@ -35,6 +42,13 @@ function DataSection(): ReactNode {
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const importButton = useRef<HTMLButtonElement>(null);
+  const [importEnded, setImportEnded] = useState(false);
+  useEffect(() => {
+    if (!importEnded || busy !== null) return;
+    importButton.current?.focus();
+    setImportEnded(false);
+  }, [importEnded, busy]);
   if (page === null || active === null) return null;
   const offered = page.features.includes('board-export');
   const view = connectionOf(active.id);
@@ -51,7 +65,10 @@ function DataSection(): ReactNode {
       .then(setMessage, (cause: unknown) =>
         setError(cause instanceof KeyProblem ? cause.message : messageOf(cause)),
       )
-      .finally(() => setBusy(null));
+      .finally(() => {
+        setBusy(null);
+        setImportEnded(kind === 'import');
+      });
   };
 
   const exportAccount = (): void =>
@@ -96,6 +113,7 @@ function DataSection(): ReactNode {
           {error === null ? null : <Notice tone="danger">{error}</Notice>}
           <div className="rumo-settings-actions">
             <Button
+              ref={importButton}
               variant="default"
               loading={busy === 'import'}
               leftSection={<UploadSimple size={ICON} weight="bold" aria-hidden="true" />}

@@ -11,12 +11,17 @@ import {
 import type { KeySetup } from '@rumo/sealing';
 
 import { callRoute } from '../auth/api.js';
-import { messageOf } from '../auth/messages.js';
 import { ApiError } from '../session/index.js';
 import type { ServerClient } from '../transport/client.js';
 import { AccountKeyTaken, KeyProblem } from './actions.js';
 import { orderBySelfReference } from './account-order.js';
 import { notHeldSentence, unofferedFeatures, withoutUnknownNullKeys } from './account-tables.js';
+import {
+  failureOf,
+  notStartedSentence,
+  stoppedSentence,
+  type ImportFailure,
+} from './import-failure.js';
 
 export interface AccountExport {
   readonly setup: KeySetup;
@@ -117,10 +122,27 @@ export const parseAccountExport = (
   return { setup: { keyId, slots: keySlots }, records: withoutUnknownNullKeys(own, features) };
 };
 
-export const storeExportedSetup = async (
-  client: ServerClient,
-  exported: AccountExport,
-): Promise<void> => {
+export class ImportNotStarted extends KeyProblem {
+  readonly failure: ImportFailure;
+
+  constructor(cause: unknown) {
+    const failure = failureOf(cause);
+    super(notStartedSentence(failure), { cause });
+    this.failure = failure;
+  }
+}
+
+export class ImportStopped extends KeyProblem {
+  readonly failure: ImportFailure;
+
+  constructor(cause: unknown) {
+    const failure = failureOf(cause);
+    super(stoppedSentence(failure), { cause });
+    this.failure = failure;
+  }
+}
+
+const storeSetup = async (client: ServerClient, exported: AccountExport): Promise<void> => {
   try {
     await callRoute(client, setupClientKeysRoute, exported.setup);
   } catch (cause) {
@@ -130,17 +152,10 @@ export const storeExportedSetup = async (
   }
 };
 
-export class ImportStopped extends Error {
-  override readonly name = 'ImportStopped';
-
-  constructor(cause: unknown) {
-    const reason = messageOf(cause);
-    super(
-      `The import stopped before it finished. ${reason.endsWith('.') ? reason : `${reason}.`} The rows already imported are kept. Import the same file again to add the rest.`,
-      { cause },
-    );
-  }
-}
+export const storeExportedSetup = (client: ServerClient, exported: AccountExport): Promise<void> =>
+  storeSetup(client, exported).catch((cause: unknown) => {
+    throw cause instanceof AccountKeyTaken ? cause : new ImportNotStarted(cause);
+  });
 
 export const importExportedRows = async (
   client: ServerClient,

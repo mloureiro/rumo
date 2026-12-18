@@ -1,7 +1,7 @@
 import { unlockKeys } from '@rumo/sealing';
 import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import type { Keys } from '@rumo/sealing';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
 import { CaretLeft, Check, Kanban, UploadSimple } from '../components/icons.js';
@@ -9,6 +9,7 @@ import { Notice } from '../components/Notice.js';
 import { featuresOf, useServers } from '../servers/index.js';
 import { AccountKeyTaken, KeyProblem, WRONG_PASSPHRASE } from './actions.js';
 import {
+  ImportStopped,
   importExportedRows,
   parseAccountExport,
   skippedOf,
@@ -51,12 +52,30 @@ function SkippedResult(props: { readonly result: Skipped }): ReactNode {
   );
 }
 
+type Step = 'read' | 'unlock' | 'store' | 'rows';
+type FocusTarget = 'file' | 'passphrase' | 'board' | 'import';
+
+const targetAfter = (step: Step, cause: unknown): FocusTarget => {
+  if (step === 'read') return 'file';
+  if (step === 'unlock') return 'passphrase';
+  if (
+    cause instanceof ImportStopped &&
+    (cause.failure.next === 'none' || cause.failure.next === 'update')
+  )
+    return 'board';
+  return 'import';
+};
+
 export function ImportExport(props: {
   readonly owner: string;
   readonly onBack: () => void;
 }): ReactNode {
   const { active, clientOf, connectionOf } = useServers();
   const { adopt, reinspect } = useKeys();
+  const form = useRef<HTMLFormElement>(null);
+  const importButton = useRef<HTMLButtonElement>(null);
+  const boardButton = useRef<HTMLButtonElement>(null);
+  const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -72,20 +91,24 @@ export function ImportExport(props: {
     setBusy(true);
     setError(null);
     let stored = restored;
+    let step: Step = 'read';
     try {
       const exported: AccountExport = parseAccountExport(
         await file.text(),
         props.owner,
         featuresOf(connectionOf(active.id)),
       );
+      step = 'unlock';
       const keys = await unlockKeys(props.owner, exported.setup, {
         kind: 'passphrase',
         passphrase,
       }).catch(() => {
         throw new KeyProblem(WRONG_PASSPHRASE);
       });
+      step = 'store';
       await storeExportedSetup(client, exported);
       stored = keys;
+      step = 'rows';
       const totals = await importExportedRows(client, exported);
       if (skippedOf(totals) > 0) setSkipped({ keys, totals });
       else await adopt(keys);
@@ -93,15 +116,28 @@ export function ImportExport(props: {
       setError(cause instanceof KeyProblem ? cause.message : messageOf(cause));
       if (stored !== null) setRestored(stored);
       if (cause instanceof AccountKeyTaken) reinspect();
+      setFocusTarget(targetAfter(step, cause));
     } finally {
       setBusy(false);
     }
   };
 
+  useEffect(() => {
+    if (busy || focusTarget === null) return;
+    const target = {
+      file: () => form.current?.querySelector<HTMLInputElement>('input[type="file"]'),
+      passphrase: () => form.current?.querySelector<HTMLInputElement>('input[type="password"]'),
+      board: () => boardButton.current,
+      import: () => importButton.current,
+    }[focusTarget]();
+    target?.focus();
+    setFocusTarget(null);
+  }, [busy, focusTarget]);
+
   if (skipped !== null) return <SkippedResult result={skipped} />;
 
   return (
-    <form onSubmit={(event) => void submit(event)} aria-label="Import an account export">
+    <form ref={form} onSubmit={(event) => void submit(event)} aria-label="Import an account export">
       <Stack maw={480} mx="auto" p="md" gap="sm">
         <Title order={1}>Import an account export</Title>
         <Text>
@@ -127,6 +163,7 @@ export function ImportExport(props: {
           </Text>
         )}
         <Button
+          ref={importButton}
           type="submit"
           loading={busy}
           disabled={file === null || passphrase === '' || opening}
@@ -144,6 +181,7 @@ export function ImportExport(props: {
           </Button>
         ) : (
           <Button
+            ref={boardButton}
             variant="subtle"
             loading={opening}
             disabled={busy}
