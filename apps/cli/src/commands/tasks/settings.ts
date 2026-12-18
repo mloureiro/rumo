@@ -443,12 +443,12 @@ export async function runTaskSettings(
       if (rest.length === 0) {
         throw new UsageError(
           key === 'icon'
-            ? 'rumo task set icon takes one emoji'
+            ? 'rumo task set icon takes an emoji or ph:<name>'
             : 'rumo task set labels takes one or more labels; unset labels removes them',
         );
       }
       if (key === 'icon' && rest.length > 1)
-        throw new UsageError('rumo task set icon takes one emoji');
+        throw new UsageError('rumo task set icon takes an emoji or ph:<name>');
     }
     change = await sealedChange(s, task, key, action === 'unset' ? [] : rest);
   } else {

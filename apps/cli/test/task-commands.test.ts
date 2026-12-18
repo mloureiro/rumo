@@ -638,6 +638,21 @@ describe('rumo add', () => {
     expect(JSON.parse(cli.stdout())).toEqual({ id: wire.id, url: `${stub.url}/t/${wire.id}` });
   });
 
+  it('[cli-090] add --icon and set icon take a Phosphor icon and refuse a malformed one', async () => {
+    const { stub, cli } = await withDirectories();
+    expect(
+      await cli.run('add', '--title', 't', '--file', tmpFile('b'), '--icon', 'ph:git-branch'),
+    ).toBe(0);
+    const { wire } = await proposed(stub);
+    expect(await stub.open(bindings.icon({ task: wire.id }), wire.icon ?? '')).toBe(
+      'ph:git-branch',
+    );
+    expect(await cli.run('add', '--title', 't', '--file', tmpFile('b'), '--icon', 'ph:Bad')).toBe(
+      2,
+    );
+    expect(cli.stderr()).toContain('give one emoji or ph:<name>');
+  });
+
   it('[cli-024] refuses a bad priority, lane, icon, label and an empty prompt', async () => {
     const { cli } = await withDirectories();
     const file = tmpFile('b');
@@ -852,6 +867,16 @@ describe('rumo task set and unset', () => {
     await cli.run('--dry-run', 'task', 'taskAAAA', 'set', 'priority', 'low');
     expect(cli.stdout()).toContain('DRY configure-task');
     expect(stub.tasks.get('taskAAAA')?.priority).toBe('normal');
+  });
+
+  it('[cli-090] set icon takes ph:<name> and refuses a malformed one', async () => {
+    const { stub, cli } = await settled();
+    expect(await cli.run('task', 'taskAAAA', 'set', 'icon', 'ph:git-branch')).toBe(0);
+    const task = stub.tasks.get('taskAAAA');
+    expect(await stub.open(bindings.icon({ task: 'taskAAAA' }), task?.icon ?? '')).toBe(
+      'ph:git-branch',
+    );
+    expect(await cli.run('task', 'taskAAAA', 'set', 'icon', 'ph:Bad')).toBe(2);
   });
 
   it('[cli-026] sets and unsets the icon and the labels sealed under the task', async () => {

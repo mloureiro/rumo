@@ -482,6 +482,16 @@ describe('rumo schedules', () => {
     ).toBe('a new prompt');
   });
 
+  it('[cli-090] edit --icon takes ph:<name> and refuses a malformed one', async () => {
+    const { stub, cli, first } = await seeded();
+    expect(await cli.run('schedules', 'edit', first, '--icon', 'ph:Bad')).toBe(2);
+    expect(await cli.run('schedules', 'edit', first, '--icon', 'ph:git-branch')).toBe(0);
+    const wire = stub.schedules.get(first);
+    expect(await stub.open(bindings.icon({ schedule: first }), wire?.icon ?? '')).toBe(
+      'ph:git-branch',
+    );
+  });
+
   it('[cli-037] edit changes the settings it is given and keeps the others', async () => {
     const { stub, cli, first, work } = await seeded();
     expect(

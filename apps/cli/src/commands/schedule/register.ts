@@ -26,7 +26,7 @@ export function registerSchedule(program: Command, withContext: WithContext): vo
         `a model alias such as ${MODEL_ALIASES.map((alias) => alias.value).join(', ')}, or a full name`,
       )
       .option('--effort <level>', `${EFFORTS.join(', ')}`)
-      .option('--icon <emoji>', 'one emoji shown at the left of the title')
+      .option('--icon <icon>', 'an emoji or ph:<name>, shown at the left of the title')
       .option('--label <label>', 'a label; repeatable', collect)
       .option('--lane <name>', 'the lane of the machine that runs the task')
       .option('--auto-done', 'let the agent move the task to Done itself')
@@ -72,7 +72,7 @@ export function registerSchedule(program: Command, withContext: WithContext): vo
       .option('--priority <priority>', 'edit: the priority')
       .option('--model <model>', 'edit: a model, or default')
       .option('--effort <level>', 'edit: an effort level, or default')
-      .option('--icon <emoji>', 'edit: an emoji, or none')
+      .option('--icon <icon>', 'edit: an emoji or ph:<name>, or none')
       .option('--label <label>', 'edit: a label, repeatable; none removes them', collect)
       .option('--lane <name>', 'edit: a lane, or default')
       .option('--auto-done <on|off>', 'edit: let the agent move the task to Done')

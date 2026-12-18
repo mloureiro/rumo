@@ -98,10 +98,14 @@ describe('rules', () => {
     expect(prUrlIn(`Find out X\n${url}`)).toBeUndefined();
   });
 
-  it('accepts one emoji only and checks labels', () => {
+  it('[cli-090] accepts one emoji or ph:<name> only, and checks labels', () => {
     expect(checkedIcon('🚀')).toBe('🚀');
     expect(checkedIcon('👨‍👩‍👧')).toBe('👨‍👩‍👧');
     for (const bad of ['', 'a', '🚀🚀', 'x🚀']) expect(() => checkedIcon(bad)).toThrow(UsageError);
+    expect(checkedIcon('ph:git-branch')).toBe('ph:git-branch');
+    for (const bad of ['ph:', 'ph:Bad', 'ph:a_b']) {
+      expect(() => checkedIcon(bad)).toThrow('give one emoji or ph:<name>');
+    }
     expect(checkedLabels([' bug ', 'Bug', 'needs review', ''])).toEqual(['bug', 'needs review']);
     expect(() => checkedLabels(['-bad'])).toThrow(UsageError);
     expect(() => checkedLabels(Array.from({ length: 17 }, (_, index) => `l${index}`))).toThrow(

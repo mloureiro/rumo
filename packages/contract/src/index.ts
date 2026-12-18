@@ -8,6 +8,7 @@ export * from './events.js';
 export * from './features.js';
 export * from './handover/index.js';
 export * from './headers.js';
+export * from './icon.js';
 export * from './limits.js';
 export * from './routes/index.js';
 export * from './schemas/index.js';
