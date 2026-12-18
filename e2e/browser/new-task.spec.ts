@@ -270,16 +270,21 @@ test.describe('new task Runs on', () => {
     test.setTimeout(RUN_TIMEOUT_MS + 60_000);
     const account = await seedAccount(harness.board);
     const title = uniqueTitle('any machine');
+    const created = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' && request.url().endsWith('/api/client/tasks/create'),
+    );
 
     const id = await createFromDialog(page, account, title, async (current) => {
       await pickRunsOn(current, (worker as Worker).machine.name, (worker as Worker).directory);
       await pickAnyMachine(current);
     });
 
-    const task = (await account.user.ok('client.tasks.get', { id })).task;
-    expect(task.machine).toBeNull();
-    expect(task.directoryId).toBeNull();
+    expect((await created).postDataJSON()).not.toHaveProperty('place');
     await waitForStatus(account, id, 'needs-me');
+    const task = (await account.user.ok('client.tasks.get', { id })).task;
+    expect(task.machine).toBe((worker as Worker).machine.name);
+    expect(task.directoryId).not.toBeNull();
   });
 });
 
