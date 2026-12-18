@@ -317,6 +317,23 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       return rows;
     };
 
+    const questionOf = (database: Database, id: string): Promise<string | null | undefined> =>
+      database.withOwner(
+        owner,
+        async (tx) =>
+          (
+            await tx
+              .select({ question: schema.task.openQuestionNoteId })
+              .from(schema.task)
+              .where(eq(schema.task.id, id))
+          )[0]?.question,
+      );
+
+    const setQuestion = (database: Database, id: string, question: string | null) =>
+      database.withOwner(owner, (tx) =>
+        tx.update(schema.task).set({ openQuestionNoteId: question }).where(eq(schema.task.id, id)),
+      );
+
     beforeAll(async () => {
       source = await target.open();
       destination = await target.open();
@@ -423,6 +440,25 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
           rows.length,
         );
       }
+      const taskRows = (await exportAll(sourceApp, 'task')) as Record<string, unknown>[];
+      const asking = taskRows.filter((row) => typeof row.openQuestionNoteId === 'string');
+      expect(asking.length).toBeGreaterThan(0);
+      const second = await call(destinationApp, '/api/client/account/import', {
+        keyId: '0123456789abcdef',
+        table: 'task',
+        rows: asking,
+      });
+      expect(second.body).toEqual({
+        inserted: 0,
+        existing: asking.length,
+        invalid: 0,
+        orphaned: 0,
+      });
+      expect(await questionOf(destination.database, 't-child')).toBe(
+        await questionOf(source.database, 't-child'),
+      );
+      expect(await questionOf(destination.database, 't-child')).toBe('n-question');
+
       expect(await taskIds(destination.database, owner)).toEqual(
         await taskIds(source.database, owner),
       );
@@ -475,6 +511,40 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         rows,
       });
       expect(again.body).toEqual({ inserted: 0, existing: rows.length, invalid: 0, orphaned: 0 });
+    });
+
+    it('[api-099] a task sent again with another updatedAt keeps its open question empty', async () => {
+      const rows = (await exportAll(sourceApp, 'task')) as Record<string, unknown>[];
+      const child = rows.find((row) => row.id === 't-child')!;
+      await setQuestion(destination.database, 't-child', null);
+      try {
+        const answer = await call(destinationApp, '/api/client/account/import', {
+          keyId: '0123456789abcdef',
+          table: 'task',
+          rows: [{ ...child, updatedAt: '2026-01-01T00:00:00.000Z' }],
+        });
+        expect(answer.body).toEqual({ inserted: 0, existing: 1, invalid: 0, orphaned: 0 });
+        expect(await questionOf(destination.database, 't-child')).toBeNull();
+      } finally {
+        await setQuestion(destination.database, 't-child', 'n-question');
+      }
+    });
+
+    it('[api-099] a task sent again naming a note that is not its question keeps its open question empty', async () => {
+      const rows = (await exportAll(sourceApp, 'task')) as Record<string, unknown>[];
+      const child = rows.find((row) => row.id === 't-child')!;
+      await setQuestion(destination.database, 't-child', null);
+      try {
+        const answer = await call(destinationApp, '/api/client/account/import', {
+          keyId: '0123456789abcdef',
+          table: 'task',
+          rows: [{ ...child, openQuestionNoteId: 'n-answer' }],
+        });
+        expect(answer.body).toEqual({ inserted: 0, existing: 1, invalid: 0, orphaned: 0 });
+        expect(await questionOf(destination.database, 't-child')).toBeNull();
+      } finally {
+        await setQuestion(destination.database, 't-child', 'n-question');
+      }
     });
 
     it('[api-099] an import announces a task change to the owner', async () => {
