@@ -2,6 +2,7 @@ import { authPasskeySignupOptionsRoute, authPasskeySignupRoute } from '@rumo/con
 import { Button, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+import { UserPlus } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import type { ServerClient } from '../transport/client.js';
 import { callRoute } from './api.js';
@@ -73,7 +74,12 @@ export function SignUpForm(props: {
           </Text>
         )}
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
-        <Button type="submit" disabled={!available} loading={busy}>
+        <Button
+          type="submit"
+          disabled={!available}
+          loading={busy}
+          leftSection={<UserPlus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+        >
           Create account
         </Button>
       </Stack>

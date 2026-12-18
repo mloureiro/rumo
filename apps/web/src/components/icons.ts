@@ -50,6 +50,7 @@ export { HourglassSimple } from '@phosphor-icons/react/dist/csr/HourglassSimple'
 export { Info } from '@phosphor-icons/react/dist/csr/Info';
 export { Kanban } from '@phosphor-icons/react/dist/csr/Kanban';
 export { Lightning } from '@phosphor-icons/react/dist/csr/Lightning';
+export { Link } from '@phosphor-icons/react/dist/csr/Link';
 export { LinkSimple } from '@phosphor-icons/react/dist/csr/LinkSimple';
 export { LockSimple } from '@phosphor-icons/react/dist/csr/LockSimple';
 export { NotePencil } from '@phosphor-icons/react/dist/csr/NotePencil';

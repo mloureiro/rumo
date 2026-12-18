@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { ShieldCheck } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { ServerStatePanel, panelFor } from '../components/ServerStatePanel.js';
 import { usePageTitle } from '../components/page-title.js';
@@ -92,7 +93,13 @@ export function ApprovePage(): ReactNode {
           )}
           {described.isError ? <Notice tone="danger">{messageOf(described.error)}</Notice> : null}
           {failure === null ? null : <Notice tone="danger">{failure}</Notice>}
-          <Button disabled={shownCode === null} onClick={() => void approve()}>
+          <Button
+            disabled={shownCode === null}
+            leftSection={
+              <ShieldCheck size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            }
+            onClick={() => void approve()}
+          >
             Approve
           </Button>
         </>
