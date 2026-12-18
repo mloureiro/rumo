@@ -21,6 +21,16 @@ describe('error boundary', () => {
     expect(environment.reload).toHaveBeenCalledOnce();
   });
 
+  it("[web-170] a crashed page's panel is one danger notice holding its title and its sentence", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderApp();
+    const panel = await screen.findByRole('alert');
+    expect(panel).toHaveAttribute('data-tone', 'danger');
+    expect(panel).toHaveTextContent('Something went wrong');
+    expect(panel).toHaveTextContent('This page stopped working. Reloading usually fixes it.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
   it('[web-010] navigating to another page clears the panel', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { user } = renderApp();

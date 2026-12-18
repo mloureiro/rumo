@@ -4,6 +4,12 @@ import boundaries from './tools/repo/eslint/index.js';
 
 const WEB_STORAGE_NAMES = ['localStorage', 'sessionStorage', 'indexedDB'];
 
+const NO_MANTINE_ALERT = {
+  name: '@mantine/core',
+  importNames: ['Alert'],
+  message: 'Every message box is the shared Notice (apps/web/src/components/Notice.tsx).',
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -63,6 +69,12 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [NO_MANTINE_ALERT] }],
+    },
+  },
+  {
     files: [
       'apps/web/src/components/**/*.{ts,tsx}',
       'apps/web/src/tasks/**/*.{ts,tsx}',
@@ -72,6 +84,7 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: [NO_MANTINE_ALERT],
           patterns: [
             {
               group: ['**/routes/**'],

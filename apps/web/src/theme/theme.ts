@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   Drawer,
   Menu,
@@ -103,7 +102,6 @@ export const theme = createTheme({
       defaultProps: { radius: 'md' },
       styles: { dropdown: { borderColor: FLOAT_EDGE, boxShadow: FLOAT_SHADOW } },
     }),
-    Alert: Alert.extend({ styles: { message: { color: 'var(--rumo-text-strong)' } } }),
     Modal: Modal.extend({
       defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL },
       styles: {

@@ -1,6 +1,7 @@
-import { Alert, Button, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useKeys } from './KeysProvider.js';
 import type { KeysState } from './inspect.js';
@@ -19,10 +20,10 @@ export function ForgetScreen(props: {
   return (
     <Stack role="region" aria-label="Stored key does not match" maw={480} mx="auto" p="md" gap="sm">
       <Title order={1}>This device holds {differsBy}</Title>
-      <Alert color="yellow">
+      <Notice tone="warn">
         The key saved on this device does not belong to the account this server now answers with.
         Nothing can be read until the saved key is forgotten.
-      </Alert>
+      </Notice>
       <Text>Type {FORGET_WORD} to remove the saved key from this device and continue.</Text>
       <TextInput
         label="Type FORGET to confirm"

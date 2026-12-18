@@ -20,6 +20,10 @@
   min-width: 0;
 }
 
+.rumo-notice-title {
+  font-weight: 600;
+}
+
 .rumo-notice[data-tone='danger'] {
   background: var(--rumo-danger-subtle);
 }

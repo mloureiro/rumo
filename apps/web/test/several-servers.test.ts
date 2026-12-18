@@ -165,6 +165,13 @@ describe('connection check states', () => {
     renderApp({ check: checkReturning(down) });
     expect(await screen.findByText('Not answering, retrying')).toBeInTheDocument();
   });
+
+  it('[web-170] the not-answering banner is a status notice in the warning tone', async () => {
+    renderApp({ check: checkReturning({ state: 'unreachable' }) });
+    const banner = (await screen.findByText('Not answering, retrying')).closest('[data-tone]');
+    expect(banner).toHaveAttribute('data-tone', 'warn');
+    expect(banner).toHaveAttribute('role', 'status');
+  });
 });
 
 describe('connection check retries', () => {

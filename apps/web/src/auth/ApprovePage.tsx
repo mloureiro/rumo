@@ -1,9 +1,10 @@
 import { authHandoffApproveRoute, authHandoffDescribeRoute } from '@rumo/contract';
-import { Alert, Button, Code, Stack, Text, Title } from '@mantine/core';
+import { Button, Code, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { Notice } from '../components/Notice.js';
 import { ServerStatePanel, panelFor } from '../components/ServerStatePanel.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useServers } from '../servers/index.js';
@@ -44,9 +45,7 @@ export function ApprovePage(): ReactNode {
     return (
       <Stack p="md" maw={420} mx="auto">
         <Title order={1}>Approve sign-in</Title>
-        <Alert color="red" role="alert">
-          This link has no code. Start the sign-in again.
-        </Alert>
+        <Notice tone="danger">This link has no code. Start the sign-in again.</Notice>
       </Stack>
     );
   }
@@ -91,16 +90,8 @@ export function ApprovePage(): ReactNode {
               {shownCode}
             </Code>
           )}
-          {described.isError ? (
-            <Alert color="red" role="alert">
-              {messageOf(described.error)}
-            </Alert>
-          ) : null}
-          {failure === null ? null : (
-            <Alert color="red" role="alert">
-              {failure}
-            </Alert>
-          )}
+          {described.isError ? <Notice tone="danger">{messageOf(described.error)}</Notice> : null}
+          {failure === null ? null : <Notice tone="danger">{failure}</Notice>}
           <Button disabled={shownCode === null} onClick={() => void approve()}>
             Approve
           </Button>

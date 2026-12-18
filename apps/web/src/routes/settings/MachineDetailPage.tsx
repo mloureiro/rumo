@@ -1,10 +1,10 @@
 import type { MachineState } from '@rumo/contract';
-import { Alert, Button, Switch } from '@mantine/core';
+import { Button, Switch } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { ArrowsClockwise, CaretRight, Info, Prohibit, Pulse } from '../../components/icons.js';
-import { ConfirmDialog, SaveMark, usePhone, useSaveMarks } from '../../components/index.js';
+import { ConfirmDialog, Notice, SaveMark, usePhone, useSaveMarks } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
@@ -208,11 +208,7 @@ export function MachineDetailPage(): ReactNode {
   if (present === undefined) {
     return (
       <SettingsPageFrame section={MACHINES} title="Machines" scope={null}>
-        {presence.failed ? (
-          <Alert color="var(--rumo-danger)" role="alert">
-            The machines could not be loaded.
-          </Alert>
-        ) : null}
+        {presence.failed ? <Notice tone="danger">The machines could not be loaded.</Notice> : null}
         {presence.machines === undefined && !presence.failed ? (
           <div className="rumo-settings-skeleton" aria-hidden="true" />
         ) : null}

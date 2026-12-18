@@ -7,7 +7,7 @@ import {
   unwrapSlot,
   wrapSlot,
 } from '@rumo/sealing';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DATA_KEYS_NAME, writeStoredKeys } from '../src/keys/stored-keys.js';
@@ -275,6 +275,18 @@ describe('stored key does not match the server', () => {
 
     expect(await screen.findByLabelText('Passphrase')).toBeInTheDocument();
     expect(await storedKeys()).toBeUndefined();
+  });
+
+  it('[web-170] the warning is a status notice in the warning tone with its two sentences', async () => {
+    await storeKeyFor(GOLDEN.owner);
+    open(new KeyBoard());
+    const region = await screen.findByRole('region', { name: /stored key does not match/i });
+    const notice = within(region).getByRole('status');
+    expect(notice).toHaveAttribute('data-tone', 'warn');
+    expect(notice).toHaveTextContent(
+      'The key saved on this device does not belong to the account this server now answers with. Nothing can be read until the saved key is forgotten.',
+    );
+    expect(within(region).queryByRole('alert')).toBeNull();
   });
 
   it('[web-022] a key of another owner is blocked the same way', async () => {
