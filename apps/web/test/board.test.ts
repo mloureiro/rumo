@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { seal } from '@rumo/sealing';
 import { bindings } from '@rumo/sealing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -428,6 +428,20 @@ describe('pinned machine', () => {
     expect(within(cardNamed('Any machine')).queryByRole('img', { name: 'offline' })).toBeNull();
   });
 
+  it('[web-029] a click on the offline chip does not open the task', async () => {
+    world.features = [...world.features, 'machine-presence'];
+    world.onlineWithinSeconds = 270;
+    await seedPinned();
+    const { user, router } = openBoard();
+    const mark = await within(cardNamed(await findTitle('Needs the laptop'))).findByRole('img', {
+      name: 'offline',
+    });
+
+    await user.click(mark);
+
+    expect(router.state.location.pathname).toBe('/');
+  });
+
   it('[web-033] a pinned card shows its machine with no mark when the server has no machine presence', async () => {
     await seedPinned();
     openBoard();
@@ -747,6 +761,44 @@ describe('width states', () => {
     expect(track).toHaveAttribute('data-open', 'true');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(track).not.toHaveAttribute('data-open'));
+  });
+});
+
+describe('opening a card', () => {
+  const body = (title: string): HTMLElement => {
+    const meta = cardNamed(title).querySelector<HTMLElement>('.rumo-card-meta');
+    if (meta === null) throw new Error(`no body for ${title}`);
+    return meta;
+  };
+
+  const location = (router: { state: { location: { pathname: string } } }): string =>
+    router.state.location.pathname;
+
+  it('[web-029] a click on the card body opens the task, in a drag-ready column and in Running', async () => {
+    await world.seed({ id: 't1', title: 'Queued', status: 'todo' });
+    await world.seed({ id: 'r1', title: 'Busy', status: 'running' });
+    const { user, router } = openBoard();
+    await findTitle('Queued');
+
+    await user.click(body('Queued'));
+    await waitFor(() => expect(location(router)).toBe('/tasks/t1'));
+    await act(() => router.navigate('/'));
+    await findTitle('Busy');
+
+    await user.click(body('Busy'));
+    await waitFor(() => expect(location(router)).toBe('/tasks/r1'));
+  });
+
+  it('[web-029] a drag moves the card and the click that follows the drop opens nothing', async () => {
+    await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
+    const { router } = openBoard();
+    await findTitle('Mover');
+
+    await dragCard(cardNamed('Mover'), columnNamed(COLUMN.done));
+    await waitFor(() => expect(world.moves).toHaveLength(1));
+    fireEvent.click(body('Mover'));
+
+    expect(location(router)).toBe('/');
   });
 });
 

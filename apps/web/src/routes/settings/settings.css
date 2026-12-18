@@ -719,10 +719,6 @@
   color: var(--rumo-warning);
 }
 
-.rumo-token-footer {
-  margin-top: var(--rumo-space-4);
-}
-
 .rumo-token-title {
   display: inline-flex;
   align-items: center;
@@ -811,6 +807,7 @@
   justify-content: space-between;
 }
 
+.rumo-token-footer,
 .rumo-form-footer {
   margin-top: var(--rumo-space-4);
 }
@@ -1294,7 +1291,6 @@ a.rumo-settings-row-title:hover {
   display: grid;
   grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto;
   align-items: end;
-  row-gap: var(--rumo-space-1);
   gap: var(--rumo-space-3);
 }
 

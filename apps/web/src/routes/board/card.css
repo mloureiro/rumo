@@ -9,6 +9,7 @@
   border: 1px solid var(--rumo-border-subtle);
   border-radius: var(--rumo-radius-md);
   container: rumo-card / inline-size;
+  cursor: pointer;
 }
 
 .rumo-card[data-status='backlog'] {

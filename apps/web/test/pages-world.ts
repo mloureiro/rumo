@@ -115,6 +115,7 @@ export class PagesWorld extends TaskWorld {
   readonly directoryUse = new Map<string, 'tasks' | 'running'>();
   failing = new Set<
     | 'revoke'
+    | 'issue'
     | 'grant'
     | 'feed-request'
     | 'passkeys'
@@ -418,6 +419,8 @@ export class PagesWorld extends TaskWorld {
           return json(200, { schedule: found, pending: 'updated' });
         }
         case issueClientMachineRoute.path: {
+          if (this.failing.has('issue'))
+            return json(500, { error: { code: 'internal', message: 'no answer' } });
           const name = String(body?.name);
           const known = this.machines.some((machine) => machine.name === name);
           if (!known) this.machines.push({ name, clientStatus: 'unknown' });

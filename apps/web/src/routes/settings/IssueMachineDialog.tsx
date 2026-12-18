@@ -1,4 +1,5 @@
 import { Alert, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { machineName } from '@rumo/contract';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
@@ -18,6 +19,8 @@ type Shown = IssuedToken;
 
 export const NAME_HELP =
   "Letters, digits, dots, dashes and underscores, up to 64. Use the name in the machine's config.";
+export const NAME_INVALID =
+  'Use only letters, digits, dots, dashes and underscores, without spaces.';
 export const PASSPHRASE_HELP = 'Needed once to hand the machine your data key.';
 
 const ICON = 'var(--rumo-icon-md)';
@@ -63,6 +66,8 @@ function Form(props: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const remembered = dataKey();
+  const nameValid = request.kind === 'reissue' || machineName.safeParse(name.trim()).success;
+  const nameError = !nameValid && name.trim() !== '' ? NAME_INVALID : null;
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
@@ -109,7 +114,11 @@ function Form(props: {
             label="Name"
             description={NAME_HELP}
             value={name}
-            onChange={(event) => setName(event.currentTarget.value)}
+            error={nameError}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+              setError(null);
+            }}
             data-autofocus
           />
         )}
@@ -118,7 +127,10 @@ function Form(props: {
             label="Passphrase"
             description={PASSPHRASE_HELP}
             value={passphrase}
-            onChange={setPassphrase}
+            onChange={(value) => {
+              setPassphrase(value);
+              setError(null);
+            }}
             autoComplete="current-password"
           />
         ) : null}
@@ -128,7 +140,7 @@ function Form(props: {
           </Alert>
         )}
       </Stack>
-      <Group justify="flex-end" className={sheet ? 'rumo-sheet-footer' : undefined}>
+      <Group justify="flex-end" className={sheet ? 'rumo-sheet-footer' : 'rumo-form-footer'}>
         {sheet ? null : (
           <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
             Cancel
@@ -137,7 +149,7 @@ function Form(props: {
         <Button
           type="submit"
           loading={busy}
-          disabled={name.trim() === '' || (remembered === null && passphrase === '')}
+          disabled={!nameValid || (remembered === null && passphrase === '')}
           leftSection={
             reissue ? (
               <ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />
