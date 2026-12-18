@@ -23,7 +23,7 @@ import {
   type LoginBoard,
   type LoginBoardOptions,
 } from '../fixtures/login-board.js';
-import { enrolledMachine, type EnrolledMachine } from '../fixtures/machines.js';
+import { enrolledMachine, shutdownWorkers, type EnrolledMachine } from '../fixtures/machines.js';
 import { createTask, type CreatedTask, type TaskInput } from '../fixtures/tasks.js';
 import { noLoginUser, type BoardUser } from '../fixtures/users.js';
 import type { Board } from '../harness/board.js';
@@ -215,10 +215,13 @@ export function useWorld(
   options: WorldOptions,
 ): { get(): Promise<JourneyWorld> } {
   let created: Promise<JourneyWorld> | null = null;
-  test.afterAll(async () => {
+  harness.beforeStop(async () => {
     const pending = created;
     created = null;
-    await (await pending)?.stopListener();
+    const world = await pending;
+    if (world === null) return;
+    await world.stopListener();
+    await shutdownWorkers(world.machine);
   });
   return {
     get: () => {

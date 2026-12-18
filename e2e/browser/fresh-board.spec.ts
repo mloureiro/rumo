@@ -57,6 +57,9 @@ test.describe('a fresh board runs its first task', () => {
 
     const tick = await machine.cli(['internal', 'dispatch'], { timeoutMs: 60_000 });
     expect(tick.code, `${tick.stdout}${tick.stderr}`).toBe(0);
+    await expect(page.getByText(/^waiting for fresh-machine/i)).toBeHidden({
+      timeout: UI_TIMEOUT_MS,
+    });
     await expect(page.getByRole('cell', { name: folder, exact: true })).toBeVisible({
       timeout: UI_TIMEOUT_MS,
     });

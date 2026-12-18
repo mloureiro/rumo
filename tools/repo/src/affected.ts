@@ -11,6 +11,7 @@ export interface Plan {
   readonly sealingRuntimes: boolean;
   readonly binarySmoke: boolean;
   readonly mobile: boolean;
+  readonly webPhone: boolean;
   readonly clientApp: boolean;
   readonly serverApp: boolean;
   readonly installAlone: readonly string[];
@@ -74,6 +75,7 @@ const FULL: Plan = {
   sealingRuntimes: true,
   binarySmoke: true,
   mobile: true,
+  webPhone: true,
   clientApp: true,
   serverApp: true,
   installAlone: INSTALL_ALONE,
@@ -87,6 +89,7 @@ const MAIN: Plan = {
   sealingRuntimes: false,
   binarySmoke: false,
   mobile: false,
+  webPhone: false,
   clientApp: false,
   serverApp: false,
   installAlone: [],
@@ -116,6 +119,7 @@ export function plan(mode: Mode, files: readonly string[]): Plan {
     sealingRuntimes: false,
     binarySmoke: has('cli'),
     mobile: has('mobile', 'web'),
+    webPhone: has('web'),
     clientApp: has('client-app', 'web'),
     serverApp: has('server-app', 'api', 'cli', 'web'),
     installAlone: INSTALL_ALONE.filter((name) => installAlone.has(name)),
@@ -154,6 +158,7 @@ function main(): number {
     `sealing_runtimes=${result.sealingRuntimes}`,
     `binary_smoke=${result.binarySmoke}`,
     `mobile=${result.mobile}`,
+    `web_phone=${result.webPhone}`,
     `client_app=${result.clientApp}`,
     `server_app=${result.serverApp}`,
     `install_alone=${JSON.stringify(result.installAlone)}`,

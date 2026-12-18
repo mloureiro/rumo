@@ -65,7 +65,12 @@ describe('worker and enrolment through the headless runner', () => {
 
   afterEach(() => {
     for (const session of sessions.splice(0)) session.child.kill('SIGKILL');
-    for (const pidFile of ['run/api.pid', 'run/worker-listen.pid', 'run/worker-watch.pid'])
+    for (const pidFile of [
+      'run/api.pid',
+      'run/worker-listen.pid',
+      'run/worker-watch.pid',
+      'run/worker-dispatch.pid',
+    ])
       killRecorded(join(root, pidFile));
     rmSync(scratch, { recursive: true, force: true });
   });

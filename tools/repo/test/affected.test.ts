@@ -38,7 +38,12 @@ describe('plan', () => {
     const result = plan('main', []);
     expect(result.e2eBlackbox).toBe(true);
     expect(result.e2eBrowser).toBe(false);
+    expect(result.webPhone).toBe(false);
     expect(result.installAlone).toEqual([]);
+  });
+
+  it('runs the phone suite on every full plan', () => {
+    expect(plan('full', []).webPhone).toBe(true);
   });
 
   it('runs everything when a shared package or the lockfile changes', () => {
@@ -50,6 +55,7 @@ describe('plan', () => {
       const result = plan('branch', [file]);
       expect(result.e2eBrowser).toBe(true);
       expect(result.sealingRuntimes).toBe(true);
+      expect(result.webPhone).toBe(true);
       expect(result.installAlone).toEqual(INSTALL_ALONE);
     }
   });
@@ -61,6 +67,7 @@ describe('plan', () => {
     expect(result.clientApp).toBe(true);
     expect(result.serverApp).toBe(false);
     expect(result.mobile).toBe(false);
+    expect(result.webPhone).toBe(false);
     expect(result.installAlone).toEqual(['client-app']);
   });
 
@@ -69,6 +76,7 @@ describe('plan', () => {
     expect(result.e2eBlackbox).toBe(false);
     expect(result.serverApp).toBe(true);
     expect(result.clientApp).toBe(false);
+    expect(result.webPhone).toBe(false);
     expect(result.installAlone).toEqual(['server-app']);
   });
 
@@ -84,6 +92,7 @@ describe('plan', () => {
     expect(result.e2eBrowser).toBe(true);
     expect(result.mobile).toBe(true);
     expect(result.clientApp).toBe(true);
+    expect(result.webPhone).toBe(true);
     expect(result.installAlone).toEqual(['web', 'server-app', 'client-app', 'mobile']);
   });
 
@@ -92,6 +101,7 @@ describe('plan', () => {
     expect(result.e2eBrowser).toBe(true);
     expect(result.binarySmoke).toBe(true);
     expect(result.apiExecutable).toBe(false);
+    expect(result.webPhone).toBe(false);
     expect(result.installAlone).toEqual(['cli', 'server-app']);
   });
 
@@ -99,6 +109,7 @@ describe('plan', () => {
     const result = plan('branch', ['apps/migrate/src/a.ts']);
     expect(result.e2eBlackbox).toBe(true);
     expect(result.compat).toBe(false);
+    expect(result.webPhone).toBe(false);
     expect(result.installAlone).toEqual(['migrate']);
   });
 

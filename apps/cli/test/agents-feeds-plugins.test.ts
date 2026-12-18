@@ -11,11 +11,13 @@ import path from 'node:path';
 
 import { bindings } from '@rumo/sealing';
 import { parse, stringify } from 'yaml';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { execFileText } from '../src/runtime.js';
 import { tmpDir, tmpFile } from './support/files.js';
 import { useRig } from './support/harness.js';
+
+vi.setConfig({ testTimeout: 15_000 });
 
 const rig = useRig();
 

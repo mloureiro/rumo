@@ -14,6 +14,8 @@ import { featureSkipReason, partSkipReason, recordSkip } from './skip.js';
 export interface PlaywrightBoardHandle {
   readonly board: Board;
   needs(features: readonly Feature[]): void;
+  /** Playwright runs afterAll hooks in declaration order, so a teardown that needs the board must register here. */
+  beforeStop(teardown: () => Promise<void>): void;
 }
 
 const START_TIMEOUT_MS = 120_000;
@@ -22,6 +24,7 @@ const POSTGRES_PROJECT = 'chromium-desktop';
 export function useBoard(declaration: BoardDeclaration): PlaywrightBoardHandle {
   let board: Board | null = null;
   let reason: string | null = null;
+  const teardowns: (() => Promise<void>)[] = [];
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first hook argument
   test.beforeAll(async ({}, testInfo) => {
@@ -39,8 +42,17 @@ export function useBoard(declaration: BoardDeclaration): PlaywrightBoardHandle {
   });
 
   test.afterAll(async () => {
+    const failures: unknown[] = [];
+    for (const teardown of teardowns.splice(0).reverse()) {
+      try {
+        await teardown();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
     await board?.stop();
     board = null;
+    if (failures.length > 0) throw failures[0];
   });
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first hook argument
@@ -68,6 +80,9 @@ export function useBoard(declaration: BoardDeclaration): PlaywrightBoardHandle {
     get board() {
       if (board === null) throw new Error('the board is not started');
       return board;
+    },
+    beforeStop(teardown) {
+      teardowns.push(teardown);
     },
     needs(features) {
       const missing = (board as Board | null)?.missing(features) ?? [];

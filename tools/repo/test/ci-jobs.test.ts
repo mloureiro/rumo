@@ -41,4 +41,11 @@ describe('CI jobs', () => {
   it('[repo-006] the server app tests run in its macOS job', () => {
     expect(jobBlock('server-app-macos')).toContain('run: pnpm --filter @rumo/server-app test');
   });
+
+  it('[repo-006] the web phone suite runs in its own job on Chromium and WebKit', () => {
+    const job = jobBlock('web-phone');
+    expect(job).toContain('needs.changes.outputs.web_phone');
+    expect(job).toContain('run: pnpm --filter @rumo/web run phone');
+    expect(job).toMatch(/playwright install[^\n]* chromium webkit/);
+  });
 });
