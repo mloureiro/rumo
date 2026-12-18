@@ -134,6 +134,7 @@ export class PagesWorld extends TaskWorld {
   attentionPolls = 0;
   readonly imports: { table: string; rows: unknown[]; keyId: string }[] = [];
   readonly skipping = new Set<string>();
+  readonly importedTasks = new Set<string>();
   deleted: string | null = null;
   keySetup: KeySetup | null = null;
   readonly owner = 'owner';
@@ -489,17 +490,25 @@ export class PagesWorld extends TaskWorld {
           if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
           const sent = (body?.rows as Record<string, unknown>[]) ?? [];
           const keyNeeds = Object.entries(ROW_KEY_NEEDS[String(body?.table)] ?? {});
-          const rows = sent.filter(
+          const accepted = sent.filter(
             (row) =>
               !this.skipping.has(String(body?.table)) &&
               keyNeeds.every(([key, feature]) => !(key in row) || this.features.includes(feature)),
           );
+          const sameRequest = new Set(accepted.map((row) => row.id));
+          const isOrphan = (row: Record<string, unknown>): boolean =>
+            body?.table === 'task' &&
+            typeof row.parentId === 'string' &&
+            !this.importedTasks.has(row.parentId) &&
+            !sameRequest.has(row.parentId);
+          const rows = accepted.filter((row) => !isOrphan(row));
+          if (body?.table === 'task') rows.forEach((row) => this.importedTasks.add(String(row.id)));
           this.imports.push({ table: String(body?.table), rows, keyId: String(body?.keyId) });
           return json(200, {
             inserted: rows.length,
             existing: 0,
-            invalid: sent.length - rows.length,
-            orphaned: 0,
+            invalid: sent.length - accepted.length,
+            orphaned: accepted.length - rows.length,
           });
         }
         case deleteClientAccountRoute.path:

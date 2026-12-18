@@ -8,6 +8,7 @@ import {
   EPIC_ID,
   accountRecord,
   noteRecord,
+  scheduleRecord,
   taskRecord,
   type AccountRowTable,
 } from './account-rows.js';
@@ -365,6 +366,51 @@ describe('Settings › Account export and import', () => {
     expect(world.imports[3]?.rows).toEqual([
       expect.objectContaining({ id: 't-child', openQuestionNoteId: 'n-question' }),
     ]);
+  });
+
+  it('[web-075] sends a task after its parent when the parent would fall in a later request', async () => {
+    const keys = await OWNER_KEYS;
+    const ids = Array.from({ length: 1001 }, (_, index) => `t-${index}`);
+    const file = await exportFile(
+      keys.keyId,
+      ids.map((id, index) =>
+        taskRecord(id, { epicId: null, parentId: index === 0 ? 't-1000' : null }),
+      ),
+    );
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Imported 1002 rows. 0 were already here and 0 were skipped.',
+    );
+    const first = world.imports.find((entry) => entry.table === 'task');
+    expect(first?.rows).toHaveLength(1000);
+    expect(first?.rows.map((row) => (row as { id: string }).id)).toContain('t-1000');
+  });
+
+  it('[web-075] sends a followed schedule and a question note before the rows that name them', async () => {
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId, [
+      taskRecord('t-1', { epicId: null }),
+      scheduleRecord('s-following', 's-followed'),
+      scheduleRecord('s-followed', null),
+      noteRecord('n-answer', 't-1', 'owner', 'n-question'),
+      noteRecord('n-question', 't-1'),
+    ]);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    expect(await screen.findByRole('status')).toHaveTextContent('and 0 were skipped.');
+    const idsOf = (table: string) =>
+      world.imports
+        .filter((entry) => entry.table === table)
+        .flatMap((entry) => entry.rows.map((row) => (row as { id: string }).id));
+    expect(idsOf('schedule')).toEqual(['s-followed', 's-following']);
+    expect(idsOf('note')).toEqual(['n-question', 'n-answer']);
   });
 
   it('[web-075] refuses a file holding epics on a server without them and imports nothing', async () => {

@@ -12,6 +12,7 @@ import type { KeySetup } from '@rumo/sealing';
 import { callRoute } from '../auth/api.js';
 import type { ServerClient } from '../transport/client.js';
 import { KeyProblem } from './actions.js';
+import { orderBySelfReference } from './account-order.js';
 import { notHeldSentence, unofferedFeatures, withoutUnknownNullKeys } from './account-tables.js';
 
 export interface AccountExport {
@@ -150,7 +151,7 @@ export const importExportedRows = async (
     return counts;
   };
   for (const table of IMPORT_ORDER) {
-    const counts = await send(table, byTable.get(table) ?? []);
+    const counts = await send(table, orderBySelfReference(table, byTable.get(table) ?? []));
     total.inserted += counts.inserted;
     total.existing += counts.existing;
     total.invalid += counts.invalid;
