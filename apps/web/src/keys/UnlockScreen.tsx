@@ -2,6 +2,7 @@ import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
+import { CaretLeft, Key, LockKey, LockSimpleOpen } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useServers } from '../servers/index.js';
@@ -61,10 +62,20 @@ function PassphraseForm(props: {
           autoFocus
         />
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
-        <Button type="submit" loading={busy}>
+        <Button
+          type="submit"
+          loading={busy}
+          leftSection={
+            <LockSimpleOpen size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+          }
+        >
           Unlock
         </Button>
-        <Button variant="subtle" onClick={props.onRecovery}>
+        <Button
+          variant="subtle"
+          leftSection={<Key size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          onClick={props.onRecovery}
+        >
           Use a recovery key instead
         </Button>
       </Stack>
@@ -115,10 +126,18 @@ function RecoveryForm(props: { readonly owner: string; readonly onBack: () => vo
           autoComplete="new-password"
         />
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
-        <Button type="submit" loading={busy}>
+        <Button
+          type="submit"
+          loading={busy}
+          leftSection={<LockKey size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+        >
           Set passphrase and open
         </Button>
-        <Button variant="subtle" onClick={props.onBack}>
+        <Button
+          variant="subtle"
+          leftSection={<CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          onClick={props.onBack}
+        >
           Back
         </Button>
       </Stack>

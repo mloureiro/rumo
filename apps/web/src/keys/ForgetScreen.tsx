@@ -1,6 +1,7 @@
 import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { Trash } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useKeys } from './KeysProvider.js';
@@ -32,9 +33,11 @@ export function ForgetScreen(props: {
         autoComplete="off"
       />
       <Button
-        color="red"
+        variant="subtle"
+        color="var(--rumo-danger)"
         disabled={typed !== FORGET_WORD}
         loading={busy}
+        leftSection={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
         onClick={() => {
           setBusy(true);
           void forget().finally(() => setBusy(false));

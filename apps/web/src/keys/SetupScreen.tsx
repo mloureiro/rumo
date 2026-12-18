@@ -3,6 +3,7 @@ import type { Keys } from '@rumo/sealing';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
+import { ArrowRight, Check, UploadSimple } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useServers } from '../servers/index.js';
@@ -37,6 +38,7 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
       <Button
         disabled={!stored}
         loading={busy}
+        leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
         onClick={() => {
           setBusy(true);
           void adopt(props.created.keys).finally(() => setBusy(false));
@@ -112,10 +114,19 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
           onChange={(event) => setFirstTime(event.currentTarget.checked)}
         />
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
-        <Button type="submit" loading={busy} disabled={!firstTime}>
+        <Button
+          type="submit"
+          loading={busy}
+          disabled={!firstTime}
+          leftSection={<ArrowRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+        >
           Continue
         </Button>
-        <Button variant="subtle" onClick={() => setImporting(true)}>
+        <Button
+          variant="subtle"
+          leftSection={<UploadSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          onClick={() => setImporting(true)}
+        >
           Import an account export instead
         </Button>
       </Stack>
