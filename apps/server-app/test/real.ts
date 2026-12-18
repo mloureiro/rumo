@@ -20,7 +20,7 @@ import {
   binary,
   environment,
   freePort,
-  isAlive,
+  killRecorded,
   until,
   writeSettings,
   type Event,
@@ -289,12 +289,8 @@ export async function startApp(options: StartOptions = {}): Promise<RealApp> {
     },
     dispose: () => {
       child.kill('SIGKILL');
-      for (const pidFile of ['api.pid', 'worker-listen.pid', 'worker-watch.pid']) {
-        const file = join(root, 'run', pidFile);
-        if (!existsSync(file)) continue;
-        const pid = Number(readFileSync(file, 'utf8').split('\n')[0]);
-        if (isAlive(pid)) process.kill(pid, 'SIGKILL');
-      }
+      for (const pidFile of ['api.pid', 'worker-listen.pid', 'worker-watch.pid'])
+        killRecorded(join(root, 'run', pidFile));
       for (const leftover of mentioning(scratch)) {
         try {
           process.kill(leftover.pid, 'SIGKILL');
