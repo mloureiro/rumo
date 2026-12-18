@@ -55,8 +55,11 @@ export function useMarkSeen(): (source: BoardSource, ids: readonly string[]) => 
             : card,
         ),
       );
-      await markSeen(client, ids).catch(() => undefined);
-      await queryClient.invalidateQueries({ queryKey: key });
+      try {
+        await markSeen(client, ids);
+      } finally {
+        await queryClient.invalidateQueries({ queryKey: key });
+      }
     },
     [clientOf, known, queryClient],
   );

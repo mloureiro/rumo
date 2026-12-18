@@ -72,7 +72,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   useEffect(() => {
     if (!proposal || marked.current) return;
     marked.current = true;
-    void markSeen(data, [id]);
+    markSeen(data, [id]).catch(() => undefined);
   }, [proposal, markSeen, data, id]);
 
   useEffect(() => {

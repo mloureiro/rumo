@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createPortal } from 'react-dom';
 
 import { Checks, Plus, Sparkle, Tray } from '../../components/icons.js';
-import { usePageTitle, useNewTask, usePhone } from '../../components/index.js';
+import { usePageTitle, useFailure, useNewTask, usePhone } from '../../components/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
 import { usePromptOf, type BoardData } from '../board/board-data.js';
 import { useNow } from '../../time/clock.js';
@@ -45,9 +45,12 @@ interface Notice {
   readonly returnTo: FocusAfter['action'];
   readonly uid: string;
   readonly undo: () => Promise<string | null>;
-  readonly error: string | null;
   readonly busy: boolean;
 }
+
+const NOTICE_KEY = 'notice';
+const SEEN_KEY = 'seen';
+const MARK_SEEN_FAILED = "Couldn't mark the proposals as seen.";
 
 interface Pending {
   readonly card: BoardCard;
@@ -118,7 +121,9 @@ function BacklogView(props: {
   const actions = useBacklogActions();
   const [pending, setPending] = useState<Pending | null>(null);
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
-  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const { failure, report, clear } = useFailure<string>();
+  const failureOf = (key: string): string | null =>
+    failure?.key === key ? failure.sentence : null;
   const focusAfter = useRef<FocusAfter | null>(null);
   const [settled, setSettled] = useState(0);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -172,18 +177,19 @@ function BacklogView(props: {
       const uid = cardUid(card);
       setNotice(null);
       setWorking((current) => new Set(current).add(uid));
-      setErrors((current) =>
-        Object.fromEntries(Object.entries(current).filter(([k]) => k !== uid)),
-      );
-      const failure = await task();
+      clear();
+      const sentence = await task();
       if (focusAfter.current?.uid === uid) {
-        focusAfter.current = { ...focusAfter.current, outcome: failure === null ? 'ok' : 'failed' };
+        focusAfter.current = {
+          ...focusAfter.current,
+          outcome: sentence === null ? 'ok' : 'failed',
+        };
         setSettled((count) => count + 1);
       }
       setWorking((current) => new Set([...current].filter((other) => other !== uid)));
-      if (failure !== null) setErrors((current) => ({ ...current, [uid]: failure }));
+      if (sentence !== null) report(sentence, uid);
     },
-    [setNotice],
+    [clear, report],
   );
 
   const openStart = (card: BoardCard): void => {
@@ -192,7 +198,7 @@ function BacklogView(props: {
       if (source === undefined) return SERVER_UNAVAILABLE;
       const prompt = await promptOf(source, card).catch(() => null);
       if (prompt === null) return 'The prompt could not be opened.';
-      void markSeen(source, [card.task.id]);
+      markSeen(source, [card.task.id]).catch(() => undefined);
       setPending({ card, source, prompt });
       return null;
     });
@@ -259,21 +265,23 @@ function BacklogView(props: {
   const undo = async (): Promise<void> => {
     if (notice === null) return;
     const current = notice;
-    setNotice({ ...current, busy: true, error: null });
-    const failure = await current.undo();
-    if (failure === null) {
+    clear();
+    setNotice({ ...current, busy: true });
+    const sentence = await current.undo();
+    if (sentence === null) {
       restoreFocus.current = {
         uid: current.uid,
         section: current.section,
         action: current.returnTo,
       };
     }
+    if (sentence !== null) report(sentence, NOTICE_KEY);
     setNotice((latest) =>
       latest?.undo !== current.undo
         ? latest
-        : failure === null
+        : sentence === null
           ? null
-          : { ...latest, busy: false, error: failure },
+          : { ...latest, busy: false },
     );
   };
 
@@ -304,19 +312,22 @@ function BacklogView(props: {
         kind === 'discarded'
           ? actions.reopen(source, card, back.anchors)
           : actions.move(source, { id: card.task.id, status: 'backlog', ...back.anchors }),
-      error: null,
       busy: false,
     });
   };
 
   const markAllSeen = (): void => {
     document.querySelector<HTMLElement>("[data-heading='proposal']")?.focus();
-    for (const source of sources) {
-      const ids = unseen
-        .filter((card) => sourceOf(card)?.serverId === source.serverId)
-        .map((card) => card.task.id);
-      void markSeen(source, ids);
-    }
+    clear();
+    const marking = sources.map((source) =>
+      markSeen(
+        source,
+        unseen
+          .filter((card) => sourceOf(card)?.serverId === source.serverId)
+          .map((card) => card.task.id),
+      ),
+    );
+    Promise.all(marking).catch(() => report(MARK_SEEN_FAILED, SEEN_KEY));
   };
 
   const rows = useMemo<ReorderRow[]>(() => parked.map(rowOf), [parked]);
@@ -393,7 +404,7 @@ function BacklogView(props: {
         key="notice"
         title={notice.title}
         kind={notice.kind}
-        error={notice.error}
+        error={failureOf(NOTICE_KEY)}
         busy={notice.busy}
         onUndo={() => void undo()}
       />
@@ -448,6 +459,11 @@ function BacklogView(props: {
                   </>
                 )}
               </SectionHead>
+              {failureOf(SEEN_KEY) === null ? null : (
+                <p className="rumo-backlog-error" role="alert">
+                  {failureOf(SEEN_KEY)}
+                </p>
+              )}
               <ul className="rumo-backlog-list">
                 {loading ? (
                   <li>
@@ -466,7 +482,7 @@ function BacklogView(props: {
                         origin={originOf(card)}
                         where={whereOf(card)}
                         busy={working.has(cardUid(card))}
-                        error={errors[cardUid(card)] ?? null}
+                        error={failureOf(cardUid(card))}
                         onStart={() => openStart(card)}
                         onDiscard={() => discard(card)}
                       />
@@ -517,7 +533,7 @@ function BacklogView(props: {
                         now={now}
                         where={whereOf(card)}
                         busy={working.has(cardUid(card))}
-                        error={errors[cardUid(card)] ?? null}
+                        error={failureOf(cardUid(card))}
                         landing={reorder.landingOf(cardUid(card))}
                         picked={reorder.pickedUid === cardUid(card)}
                         onMoveToTodo={() => moveToTodo(card)}
