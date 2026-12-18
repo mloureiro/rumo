@@ -159,6 +159,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectDisabled(page.getByRole('button', { name: 'Add task to wait for' }));
 
       await moveTo(page, '/tasks/busy');
+      await expect(page.getByRole('heading', { name: 'Busy task' })).toBeVisible();
       const lane = page.getByRole('combobox', { name: /^Lane:/ });
       await expectDisabled(lane);
       expect(await computed(lane.locator('svg.rumo-detail-pill-caret'), 'color')).toBe(
