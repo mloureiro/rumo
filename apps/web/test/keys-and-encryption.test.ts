@@ -605,6 +605,49 @@ describe('account export at setup', () => {
       expect(stored.keyId).toBe(GOLDEN.keyId);
     });
 
+    const hold = (board: KeyBoard, table: string): (() => void) => {
+      let release: () => void = () => undefined;
+      board.heldImports.set(
+        table,
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      );
+      return release;
+    };
+
+    it('[web-023] a first import still running keeps Back and shows neither the restored line nor Open the board', async () => {
+      const board = new KeyBoard({ setup: null });
+      const release = hold(board, 'task');
+      const { user } = open(board);
+      await chooseExport(
+        user,
+        exportText(GOLDEN.owner, true, [taskRecord('task-a', { epicId: null }, GOLDEN.owner)]),
+      );
+      await waitFor(() => expect(board.setup?.keyId).toBe(GOLDEN.keyId));
+      expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+      expect(screen.queryByText(new RegExp(`^${RESTORED}`))).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Open the board' })).toBeNull();
+      release();
+      expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+    });
+
+    it('[web-023] a retry still running keeps the restored line, no Back and a disabled Open the board', async () => {
+      const { board, text } = stoppedBoard();
+      const { user } = open(board);
+      await chooseExport(user, text);
+      await screen.findByText(new RegExp(`^${RESTORED}`));
+      board.failingImports.clear();
+      const release = hold(board, 'task');
+      await user.click(screen.getByRole('button', { name: 'Import' }));
+      await waitFor(() => expect(board.imported.map((entry) => entry.table)).toContain('project'));
+      expect(screen.getByText(new RegExp(`^${RESTORED}`))).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Open the board' })).toBeDisabled();
+      release();
+      expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+    });
+
     it('[web-023] opening the board after an import stopped adopts the restored key', async () => {
       const { board, text } = stoppedBoard();
       const { user } = open(board);

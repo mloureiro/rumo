@@ -71,6 +71,7 @@ export function ImportExport(props: {
     if (active === null || client === null || file === null) return;
     setBusy(true);
     setError(null);
+    let stored = restored;
     try {
       const exported: AccountExport = parseAccountExport(
         await file.text(),
@@ -84,12 +85,13 @@ export function ImportExport(props: {
         throw new KeyProblem(WRONG_PASSPHRASE);
       });
       await storeExportedSetup(client, exported);
-      setRestored(keys);
+      stored = keys;
       const totals = await importExportedRows(client, exported);
       if (skippedOf(totals) > 0) setSkipped({ keys, totals });
       else await adopt(keys);
     } catch (cause) {
       setError(cause instanceof KeyProblem ? cause.message : messageOf(cause));
+      if (stored !== null) setRestored(stored);
       if (cause instanceof AccountKeyTaken) reinspect();
     } finally {
       setBusy(false);
@@ -124,7 +126,11 @@ export function ImportExport(props: {
             file later in Settings, under Account.
           </Text>
         )}
-        <Button type="submit" loading={busy} disabled={file === null || passphrase === ''}>
+        <Button
+          type="submit"
+          loading={busy}
+          disabled={file === null || passphrase === '' || opening}
+        >
           Import
         </Button>
         {restored === null ? (
@@ -135,6 +141,7 @@ export function ImportExport(props: {
           <Button
             variant="subtle"
             loading={opening}
+            disabled={busy}
             leftSection={<Kanban size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
             onClick={() => {
               setOpening(true);

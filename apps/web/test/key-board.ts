@@ -87,6 +87,7 @@ export class KeyBoard extends FakeBoard {
   readonly imported: { table: string; rows: unknown[]; keyId: string }[] = [];
   readonly skipping = new Set<string>();
   readonly failingImports = new Set<string>();
+  readonly heldImports = new Map<string, Promise<void>>();
   readonly signatureFailures: string[] = [];
   private nextDevice = 1;
 
@@ -207,6 +208,7 @@ export class KeyBoard extends FakeBoard {
         this.bound.delete(this.signingIds.get(String(body?.keyId)) ?? '');
         return json(200, {});
       case 'POST /api/client/account/import': {
+        await this.heldImports.get(String(body?.table));
         if (this.failingImports.has(String(body?.table))) {
           return json(500, { error: { code: 'internal', message: 'no answer' } });
         }
