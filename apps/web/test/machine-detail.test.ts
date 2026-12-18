@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frozenClock, isoAt, minutes } from './board-world.js';
 import { PASSPHRASE, PagesWorld } from './pages-world.js';
 import { media } from './setup.js';
-import { NAME_HELP, PASSPHRASE_HELP } from '../src/routes/settings/IssueMachineDialog.js';
+import { NAME_HELP, PASSPHRASE_HELP } from '../src/routes/settings/IssueMachineForm.js';
 import { renderApp } from './render.js';
 import { DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
 
@@ -433,7 +433,7 @@ describe('the machine page on a phone', () => {
     expect(await sheet.findByText('build-1 is added')).toBeInTheDocument();
     expect(sheet.getByText('Copy both now.')).toBeInTheDocument();
     expect(sheet.getByText('rumo init --url http://localhost')).toBeInTheDocument();
-    expect(sheet.getByText('Then, on build-1')).toBeInTheDocument();
+    expect(sheet.getByText('On another computer')).toBeInTheDocument();
     for (const name of ['Copy token', 'Copy data key', 'Copy command', 'Copy both']) {
       expect(sheet.getByRole('button', { name })).toBeInTheDocument();
     }

@@ -103,7 +103,7 @@ export type Consequence =
   | { readonly kind: 'no-directory' }
   | { readonly kind: 'any-untakeable' };
 
-export type PlaceBlock = 'no-directory' | 'any-untakeable';
+export type PlaceBlock = 'no-machine' | 'no-directory' | 'any-untakeable';
 
 export const hasDirectory = (groups: readonly RunsOnGroup[]): boolean => groups.length > 0;
 
@@ -124,6 +124,7 @@ export function placeBlock(
   },
   value: RunsOnValue,
 ): PlaceBlock | null {
+  if (facts.state === 'no-machine') return 'no-machine';
   if (facts.state !== 'ready' || !facts.loaded) return null;
   if (!facts.hasDirectory) return 'no-directory';
   if (value === null && !facts.anyMachineCanTake) return 'any-untakeable';

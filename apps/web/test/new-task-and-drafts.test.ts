@@ -649,6 +649,21 @@ describe('last directory', () => {
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
     });
 
+    it('[web-262] disables Create task with no machine at all, and its link closes the dialog on the set-up', async () => {
+      world.machines = [];
+      const { user, router } = render();
+      await user.click(await screen.findByRole('button', { name: 'New task' }));
+      const dialog = await screen.findByRole('dialog', { name: 'New task' });
+      await user.type(promptOf(dialog), 'go');
+
+      expect(await within(dialog).findByText(/No machine is connected yet\./)).toBeInTheDocument();
+      expect(createButton(dialog)).toBeDisabled();
+      await user.click(within(dialog).getByRole('link', { name: 'Add a machine' }));
+
+      expect(router.state.location.pathname).toBe('/setup');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
+    });
+
     it('keeps the typed prompt as a draft after following the link', async () => {
       world.directories = [];
       const { user } = render();

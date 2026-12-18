@@ -7,12 +7,8 @@ import { Notice } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import { agoText, parseTime } from '../../time/format.js';
 import { AddDirectoryForm } from './AddDirectoryForm.js';
-import {
-  type AddOutcome,
-  type ProjectDirectory,
-  type ProjectDirectoryData,
-  type ProjectRequest,
-} from './project-detail-data.js';
+import type { ProjectRequest } from '../../projects/project-requests.js';
+import type { AddOutcome, ProjectDirectory, ProjectDirectoryData } from './project-detail-data.js';
 
 export const PROJECT_DIRECTORIES_FAILED = 'The directories could not be loaded.';
 export const DISMISS_FAILED = 'The request could not be dismissed. It is still listed.';

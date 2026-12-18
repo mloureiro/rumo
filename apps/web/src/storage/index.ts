@@ -16,5 +16,7 @@ export {
   serverPrefix,
 } from './names.js';
 export type { SecretStore } from './secrets.js';
+export { setupSkipStore } from './setup-skip.js';
+export type { SetupSkipStore } from './setup-skip.js';
 export { readServerList, writeServerList } from './server-list.js';
 export type { StoredServer } from './server-list.js';

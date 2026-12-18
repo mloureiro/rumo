@@ -56,8 +56,14 @@ export function TokenFields(props: { readonly issued: IssuedToken }): ReactNode 
       </div>
       <CodeBox label="Token" value={issued.token} copyLabel="Copy token" />
       <CodeBox label="Data key" value={issued.dataKey} copyLabel="Copy data key" />
+      <div className="rumo-token-field">
+        <span className="rumo-token-label">On the Mac that runs the server</span>
+        <span className="rumo-token-help">
+          Open the menu-bar menu, choose Connect worker…, paste both and press Connect.
+        </span>
+      </div>
       <CodeBox
-        label={`Then, on ${issued.name}`}
+        label="On another computer"
         value={`rumo init --url ${issued.url}`}
         copyLabel="Copy command"
         help="It asks for the token and the data key. Keep the data key as secret as your passphrase."

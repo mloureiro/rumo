@@ -9,6 +9,7 @@ import { useBoardActions, type BoardData } from './board-data.js';
 import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
+import { SetupPointer, useSetupState } from '../../setup/index.js';
 import { useNow } from '../../time/clock.js';
 import {
   BOARD_TRACKS,
@@ -177,7 +178,7 @@ export function Board(props: {
     0,
   );
   const epicFiltered = sources.some((source) => source.epicFilter);
-  const workerless = sources.some((source) => source.workerless);
+  const setup = useSetupState();
 
   const desktop = tier === 'desktop';
   const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
@@ -273,13 +274,14 @@ export function Board(props: {
       {sources.map((source) => (
         <CliBanner key={source.serverId} data={source} />
       ))}
+      {setup === null || setup.next === null || several ? null : <SetupPointer next={setup.next} />}
       {emptyBoard ? (
         epicFiltered ? (
           <BoardEpicEmpty />
         ) : filter !== null && hiddenByFilter > 0 ? (
           <BoardFilteredEmpty projectName={filter.name} hidden={hiddenByFilter} />
         ) : (
-          <BoardEmpty workerless={workerless} />
+          <BoardEmpty />
         )
       ) : (
         <BoardDnd

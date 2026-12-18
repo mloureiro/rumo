@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frozenClock } from './board-world.js';
 import { PASSPHRASE, PagesWorld, REISSUED_TOKEN, TOKEN } from './pages-world.js';
 import { openMachine, openSettings, rowOf } from './page-helpers.js';
-import { NAME_INVALID } from '../src/routes/settings/IssueMachineDialog.js';
+import { NAME_INVALID } from '../src/routes/settings/IssueMachineForm.js';
 import { renderApp } from './render.js';
 
 let world: PagesWorld;
@@ -78,6 +78,23 @@ describe('Settings › Machines', () => {
     await user.click(screen.getByRole('button', { name: 'Add machine' }));
     expect(screen.getByRole('dialog')).not.toHaveTextContent(TOKEN);
     expect(screen.getByRole('dialog')).not.toHaveTextContent(dataKey);
+  });
+
+  it('[web-266] the token screen sends the Mac that runs the server to Connect worker before the rumo init line', async () => {
+    await world.seedKeySetup();
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    await user.click(await screen.findByRole('button', { name: 'Add machine' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Name'), 'build-1');
+    await user.type(dialog.getByLabelText('Passphrase'), PASSPHRASE);
+    await user.click(dialog.getByRole('button', { name: 'Add machine' }));
+
+    const server = await dialog.findByText('On the Mac that runs the server');
+    const another = dialog.getByText('On another computer');
+    expect(server.parentElement).toHaveTextContent('choose Connect worker…, paste both');
+    expect(server.compareDocumentPosition(another) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(another.parentElement).toHaveTextContent('rumo init --url');
   });
 
   it('[web-069] a name with spaces shows the field error and keeps Add machine disabled until it is fixed', async () => {

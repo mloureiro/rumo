@@ -3,7 +3,7 @@ import type { TaskStatus } from '@rumo/contract';
 import type { ReactNode } from 'react';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
-import { ArrowRight, FunnelSimpleX, Plugs, Plus } from '../../components/icons.js';
+import { ArrowRight, FunnelSimpleX, Plus } from '../../components/icons.js';
 import { useNewTask, usePhone } from '../../components/index.js';
 import { useEpicFilter } from '../../epics/epic-filter.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
@@ -41,7 +41,7 @@ function Flow(): ReactNode {
   );
 }
 
-export function BoardEmpty(props: { readonly workerless: boolean }): ReactNode {
+export function BoardEmpty(): ReactNode {
   const { enabled, open } = useNewTask();
   const phone = usePhone();
   return (
@@ -68,17 +68,6 @@ export function BoardEmpty(props: { readonly workerless: boolean }): ReactNode {
         </div>
       ) : null}
       {phone ? null : <Flow />}
-      {props.workerless ? (
-        <div className="rumo-board-notice" role="status">
-          <Plugs size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-          <div>
-            <strong>No worker is connected.</strong> Tasks wait in Todo until one is.{' '}
-            {phone
-              ? 'On the Mac that runs the server, choose Connect worker… in the menu-bar menu.'
-              : 'On the Mac that runs the server, open the menu-bar menu and choose Connect worker…'}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

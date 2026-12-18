@@ -13,7 +13,8 @@ import {
 import { usePage } from '../../pages/index.js';
 import { useFeeds, useSchedules } from '../automation/index.js';
 import { useNow } from '../../time/clock.js';
-import { IssueMachineDialog, type IssueRequest } from './IssueMachineDialog.js';
+import { IssueMachineDialog } from './IssueMachineDialog.js';
+import type { IssueRequest } from './IssueMachineForm.js';
 import { useDirectoryCounts } from './machine-detail-data.js';
 import { useMachineActions } from './machine-data.js';
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
