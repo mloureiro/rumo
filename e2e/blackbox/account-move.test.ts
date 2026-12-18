@@ -1,9 +1,9 @@
+import { randomUUID } from 'node:crypto';
+
 import { bindings } from '@rumo/sealing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { call, machineToken } from '../src/client/contract-client.js';
-import { randomUUID } from 'node:crypto';
-
 import { craftedQuestionNote, craftedTask } from '../src/fixtures/crafted-rows.js';
 import { unlockedKey, type UnlockedKey } from '../src/fixtures/keys.js';
 import { startLoginBoard, type LoginBoard } from '../src/fixtures/login-board.js';

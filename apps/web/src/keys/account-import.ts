@@ -179,8 +179,8 @@ export const importExportedRows = async (
     stage: ImportStage,
     table: ImportTable,
     rows: readonly Record<string, unknown>[],
-    firstPass: boolean,
   ) => {
+    const firstPass = stage !== 'open-questions';
     const counts = { inserted: 0, existing: 0, invalid: 0, orphaned: 0 };
     for (let start = 0; start < rows.length; start += MAX_ACCOUNT_IMPORT_ROWS) {
       onProgress?.({ stage, sent, total: rowCount });
@@ -201,12 +201,7 @@ export const importExportedRows = async (
     return counts;
   };
   for (const table of IMPORT_ORDER) {
-    const counts = await send(
-      table,
-      table,
-      orderBySelfReference(table, byTable.get(table) ?? []),
-      true,
-    );
+    const counts = await send(table, table, orderBySelfReference(table, byTable.get(table) ?? []));
     total.inserted += counts.inserted;
     total.existing += counts.existing;
     total.invalid += counts.invalid;
@@ -216,7 +211,6 @@ export const importExportedRows = async (
         'open-questions',
         'task',
         (byTable.get('task') ?? []).filter((row) => typeof row.openQuestionNoteId === 'string'),
-        false,
       );
     }
   }

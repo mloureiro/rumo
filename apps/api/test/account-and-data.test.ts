@@ -700,7 +700,10 @@ describe.each(TARGETS)('account summary and delete on $name', (target) => {
 
     beforeAll(async () => {
       opened = await target.open();
-      await importFrom(opened.database, syntheticRecords({ owner }));
+      await importFrom(opened.database, [
+        ...syntheticRecords({ owner }),
+        ...syntheticRecords({ owner: 'bystander' }),
+      ]);
       app = await bootOn(opened.database, owner);
     });
 
