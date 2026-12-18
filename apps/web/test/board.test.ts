@@ -774,6 +774,11 @@ describe('opening a card', () => {
   const location = (router: { state: { location: { pathname: string } } }): string =>
     router.state.location.pathname;
 
+  const settled = (ms = 20): Promise<void> =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+
   it('[web-029] a click on the card body opens the task, in a drag-ready column and in Running', async () => {
     await world.seed({ id: 't1', title: 'Queued', status: 'todo' });
     await world.seed({ id: 'r1', title: 'Busy', status: 'running' });
@@ -796,6 +801,7 @@ describe('opening a card', () => {
     await findTitle('Queued');
 
     fireEvent.click(body('Queued'), { ctrlKey: true });
+    await settled();
 
     expect(location(router)).toBe('/');
   });
@@ -806,8 +812,10 @@ describe('opening a card', () => {
     await findTitle('Mover');
 
     await dragCard(cardNamed('Mover'), columnNamed(COLUMN.done));
+    await settled(80);
     fireEvent.click(body('Mover'));
     await waitFor(() => expect(world.moves).toHaveLength(1));
+    await settled();
 
     expect(location(router)).toBe('/');
   });
