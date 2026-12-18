@@ -4,9 +4,10 @@ import { useSaveMarks, type SaveMarks } from '../../components/index.js';
 import { settingAt, type SettingsData } from '../../pages/index.js';
 import {
   THEME_SETTING,
-  applyTheme,
   readMirror,
   resolveTheme,
+  setPendingTheme,
+  usePendingTheme,
   type ThemeId,
 } from '../../theme/index.js';
 
@@ -23,7 +24,7 @@ export interface ThemePick {
 
 export function useThemePick(data: SettingsData | null): ThemePick {
   const marks = useSaveMarks();
-  const [picked, setPicked] = useState<ThemeId | null>(null);
+  const pending = usePendingTheme();
   const [slow, setSlow] = useState(false);
   const latest = useRef(data);
   const wanted = useRef<ThemeId | null>(null);
@@ -33,7 +34,9 @@ export function useThemePick(data: SettingsData | null): ThemePick {
   latest.current = data;
   const account =
     data?.settings === undefined ? null : resolveTheme(settingAt(data.settings, THEME_SETTING));
-  if (!writing.current) saved.current = account;
+  useEffect(() => {
+    if (!writing.current) saved.current = account;
+  }, [account]);
 
   const saving = marks.saving === THEME_MARK;
   useEffect(() => {
@@ -55,18 +58,17 @@ export function useThemePick(data: SettingsData | null): ThemePick {
       }
       return true;
     } catch {
-      if (saved.current !== null) applyTheme(saved.current);
       return false;
     } finally {
       writing.current = false;
-      setPicked(null);
+      setPendingTheme(null);
     }
   };
 
   const pick = (id: ThemeId): void => {
     if (account === null) return;
-    setPicked(id);
-    applyTheme(id);
+    if (!writing.current) saved.current = account;
+    setPendingTheme(id);
     wanted.current = id;
     if (writing.current) return;
     writing.current = true;
@@ -75,7 +77,7 @@ export function useThemePick(data: SettingsData | null): ThemePick {
 
   return {
     marks,
-    shown: picked ?? account ?? readMirror(),
+    shown: pending ?? account ?? readMirror(),
     ready: account !== null,
     slow,
     pick,

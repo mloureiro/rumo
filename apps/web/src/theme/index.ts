@@ -1,4 +1,5 @@
 export { COLOR_SCHEME_KEY, deviceColorSchemeManager } from './color-scheme.js';
+export { setPendingTheme, usePendingTheme } from './pending-theme.js';
 export { theme } from './theme.js';
 export {
   THEME_ATTRIBUTE,

@@ -85,6 +85,42 @@ describe('Settings › Theme', () => {
     expect(world.settingsValue()).toEqual({ appearance: { theme: 'p3' } });
   });
 
+  it('[web-180] keeps painting the last pick while an earlier write lands', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = false;
+    vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit) => {
+      const write = init?.method !== undefined && init.method !== 'GET';
+      if (write && String(input).includes('settings') && !held) {
+        held = true;
+        await gate;
+      }
+      return world.fetch(input, init);
+    });
+    const { user } = renderApp({ path: '/settings', check: world.check, clock: frozenClock });
+    await openSettings(user, 'Theme');
+    await waitFor(async () => expect(await radio(/^Aubergine/)).toBeEnabled());
+
+    await user.click(await radio(/^Evergreen/));
+    await waitFor(() => expect(held).toBe(true));
+    await user.click(await radio(/^Kiln/));
+    expect(attribute()).toBe('n1');
+
+    const seen: (string | null)[] = [];
+    const watch = new MutationObserver(() => seen.push(attribute()));
+    watch.observe(document.documentElement, { attributes: true });
+    release();
+    await waitFor(() =>
+      expect(world.settingsValue()).toMatchObject({ appearance: { theme: 'n1' } }),
+    );
+    await screen.findByText('Saved');
+    watch.disconnect();
+    expect(seen).not.toContain('n3');
+    expect(attribute()).toBe('n1');
+  });
+
   it('[web-180] writes only the last of several picks made in a burst', async () => {
     const { user } = render();
     await openSettings(user, 'Theme');

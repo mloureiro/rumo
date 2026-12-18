@@ -1,4 +1,4 @@
-import { settingAt, type SettingsValue } from '../pages/use-settings.js';
+import { settingAt, type SettingsValue } from '../pages/index.js';
 import { deviceStore } from '../storage/index.js';
 import { DEFAULT_THEME, THEMES } from './tokens.js';
 
@@ -11,8 +11,7 @@ export type ThemeId = (typeof THEMES)[number]['id'];
 const isThemeId = (value: unknown): value is ThemeId =>
   THEMES.some((choice) => choice.id === value);
 
-export const resolveTheme = (value: unknown): ThemeId =>
-  isThemeId(value) ? value : (DEFAULT_THEME as ThemeId);
+export const resolveTheme = (value: unknown): ThemeId => (isThemeId(value) ? value : DEFAULT_THEME);
 
 export const readMirror = (): ThemeId => resolveTheme(deviceStore().get(THEME_MIRROR_KEY));
 
