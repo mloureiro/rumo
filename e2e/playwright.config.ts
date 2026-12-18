@@ -12,6 +12,8 @@ import {
 
 const reportFile = process.env.E2E_REPORT;
 const PREFIX = 'browser/';
+const NAVIGATION_TIMEOUT_MS = 30_000;
+const TRACE_ON_FAILURE = { mode: 'retain-on-failure', screenshots: false } as const;
 const expected = skipsListed(process.env)
   ? loadExpectedRed(path.join(import.meta.dirname, 'expected-red.json'))
   : null;
@@ -28,7 +30,7 @@ export default defineConfig({
   fullyParallel: false,
   outputDir: process.env.E2E_OUTPUT_DIR ?? path.join(os.tmpdir(), 'rumo-e2e-results'),
   reporter: reportFile ? [['json', { outputFile: reportFile }], ['list']] : [['list']],
-  use: { screenshot: 'only-on-failure' },
+  use: { screenshot: 'only-on-failure', navigationTimeout: NAVIGATION_TIMEOUT_MS },
   projects: [
     {
       name: 'chromium-desktop',
@@ -37,7 +39,7 @@ export default defineConfig({
     },
     {
       name: 'webkit-desktop',
-      use: { ...devices['Desktop Safari'] },
+      use: { ...devices['Desktop Safari'], trace: TRACE_ON_FAILURE },
       grepInvert: invert('webkit-desktop', /@chromium|@phone-only/),
     },
     {
@@ -48,7 +50,7 @@ export default defineConfig({
     },
     {
       name: 'webkit-phone',
-      use: { ...devices['iPhone 14'] },
+      use: { ...devices['iPhone 14'], trace: TRACE_ON_FAILURE },
       grep: /@phone/,
       grepInvert: invert('webkit-phone', /@chromium/),
     },
