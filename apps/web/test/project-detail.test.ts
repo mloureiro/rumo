@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
 import { json } from './fake-board.js';
 import { rowOf } from './page-helpers.js';
+import { DISMISS_FAILED } from '../src/routes/settings/ProjectDirectoriesSection.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
@@ -36,6 +37,7 @@ class ProjectWorld extends PagesWorld {
   readonly added: Record<string, unknown>[] = [];
   readonly dismissed: string[] = [];
   addFails: { status: number; code: string } | null = null;
+  dismissFails = false;
 
   protected override async answer(
     method: string,
@@ -80,6 +82,8 @@ class ProjectWorld extends PagesWorld {
       return json(200, {});
     }
     if (method === 'POST' && path === dismissRequestClientDirectoryRoute.path) {
+      if (this.dismissFails)
+        return json(500, { error: { code: 'internal', message: 'no answer' } });
       this.requestRows.splice(
         this.requestRows.findIndex((row) => row.id === body?.id),
         1,
@@ -231,6 +235,25 @@ describe('Settings › Projects › project', () => {
 
     await waitFor(() => expect(screen.queryByText(sentenceOf)).toBeNull());
     expect(world.dismissed).toEqual([REFUSED]);
+  });
+
+  it('says a refused dismiss left the request listed, with no toast', async () => {
+    world.requestRows.push({
+      id: REFUSED,
+      machine: 'mac-mini',
+      projectId: PROJECT_WORK,
+      path: '/typo',
+      state: 'refused',
+      reason: 'not-found',
+    });
+    world.dismissFails = true;
+    const { user } = render();
+
+    await user.click(await screen.findByRole('button', { name: 'Dismiss /typo' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(DISMISS_FAILED);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Dismiss /typo' })).toBeInTheDocument();
   });
 
   it('keeps Add directory disabled and names the field error for a relative path', async () => {

@@ -70,7 +70,7 @@ export function ProjectDetailPage(): ReactNode {
         machines={presence.machines ?? []}
         now={now}
         onAdd={(machine, path) => requests.add({ machine, projectId: id, path })}
-        onDismiss={(request) => void requests.dismiss(request)}
+        onDismiss={requests.dismiss}
       />
     </SettingsPageFrame>
   );

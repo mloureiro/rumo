@@ -1,6 +1,6 @@
 import { Alert, Button } from '@mantine/core';
 import type { DirectoryRefusal } from '@rumo/contract';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Desktop, FolderOpen, Hourglass, Warning, WifiSlash, X } from '../../components/icons.js';
 import type { PresentMachine } from '../../components/machines/index.js';
@@ -14,6 +14,7 @@ import {
 } from './project-detail-data.js';
 
 export const PROJECT_DIRECTORIES_FAILED = 'The directories could not be loaded.';
+export const DISMISS_FAILED = 'The request could not be dismissed. It is still listed.';
 export const noDirectoryYet = (project: string): string =>
   `No directory yet. Tasks of ${project} wait until a machine has one.`;
 export const cannotAdd = (server: string): ReactNode => (
@@ -134,9 +135,14 @@ export function ProjectDirectoriesSection(props: {
   readonly machines: readonly PresentMachine[];
   readonly now: number;
   readonly onAdd: (machine: string, path: string) => Promise<AddOutcome>;
-  readonly onDismiss: (id: string) => void;
+  readonly onDismiss: (id: string) => Promise<boolean>;
 }): ReactNode {
   const { data, machines, now } = props;
+  const [dismissFailed, setDismissFailed] = useState(false);
+  const dismiss = (id: string): void => {
+    setDismissFailed(false);
+    void props.onDismiss(id).then((done) => setDismissFailed(!done));
+  };
   const { directories, requests } = data;
   const offline = (name: string): boolean =>
     machines.find((present) => present.machine.name === name)?.online === false;
@@ -189,11 +195,16 @@ export function ProjectDirectoriesSection(props: {
                 key={request.id}
                 request={request}
                 offline={offline(request.machine)}
-                onDismiss={props.onDismiss}
+                onDismiss={dismiss}
               />
             ))}
           </tbody>
         </table>
+      ) : null}
+      {dismissFailed ? (
+        <Alert color="var(--rumo-danger)" role="alert">
+          {DISMISS_FAILED}
+        </Alert>
       ) : null}
       {data.canAdd ? (
         <AddDirectoryForm machines={machines} onAdd={props.onAdd} />
