@@ -9,8 +9,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { listRequest } from '../src/routes/board/board-data.js';
-import { resolveBlockers, type BoardCard } from '../src/routes/board/card-model.js';
+import { listRequest } from '../src/tasks/task-list.js';
+import { resolveBlockers, type BoardCard } from '../src/tasks/card-model.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
@@ -155,21 +155,12 @@ describe('the mark on the board', () => {
     return article;
   };
 
-  it('[web-143] a blocked Todo card names its blocker even when that task is in another epic, reads waits, and says a closed task for an absent one', async () => {
+  it('[web-143] a blocked Todo card names its blocker even when that task is in another epic', async () => {
     const { user } = render('/');
     await chooseLaunch(user);
 
     const waiting = await cardOf('Launch waits for another epic');
     expect(within(waiting).getByText('Waits for Cleanup chore')).toBeInTheDocument();
-    expect(within(waiting).getByText('waits')).toBeInTheDocument();
-    expect(within(waiting).queryByText('queued')).not.toBeInTheDocument();
-
-    const closed = await cardOf('Launch waits for a closed task');
-    expect(within(closed).getByText('Waits for a closed task')).toBeInTheDocument();
-
-    const free = await cardOf('Launch runs freely');
-    expect(within(free).queryByText(/^Waits for/)).not.toBeInTheDocument();
-    expect(within(free).getByText('queued')).toBeInTheDocument();
   });
 
   it('[web-144] the strip counts the blocked tasks of the chosen epic apart from the statuses', async () => {
@@ -453,18 +444,30 @@ describe('the task page', () => {
     expect(container.querySelector('.rumo-task-line')?.textContent).toMatch(/^Queued\. /);
   });
 
+  it('[web-145] a Todo task whose dependencies are all done lists them with no Start anyway and no note', async () => {
+    await world.seed({ id: 'w4', title: 'Nothing left to wait for', status: 'todo' });
+    world.dependencies.set('w4', ['met1']);
+    render('/tasks/w4');
+
+    const line = await screen.findByRole('group', { name: 'Waits for' });
+    expect(within(line).getByRole('link', { name: 'Cut the release' })).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Start anyway' })).not.toBeInTheDocument();
+    expect(line).not.toHaveTextContent('Starts by itself');
+  });
+
   it.each([
-    ['delayed', { notBefore: isoAt(minutes(90)) }],
-    ['paused', { paused: true }],
+    ['delayed', { notBefore: isoAt(minutes(90)) }, /^Delayed until /],
+    ['paused', { paused: true }, /^Paused to free its slot\. /],
   ])(
-    '[web-152] the composer line of a %s Todo task with an unmet dependency ends by saying it also waits',
-    async (_state, overrides) => {
+    '[web-152] the composer line of a %s Todo task with an unmet dependency keeps its opening and ends by saying it also waits',
+    async (_state, overrides, opening) => {
       await world.seed({ id: 'late', title: 'Late and blocked', status: 'todo', overrides });
       world.dependencies.set('late', ['open1']);
       const { container } = render('/tasks/late');
       await screen.findByRole('group', { name: 'Waits for' });
 
       const sentence = container.querySelector('.rumo-task-line')?.textContent;
+      expect(sentence).toMatch(opening);
       expect(sentence).toMatch(/ It also waits for another task\.$/);
       expect(sentence).not.toMatch(/free worker|starts it/);
     },

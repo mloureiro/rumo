@@ -9,8 +9,9 @@ import { useCallback, useMemo } from 'react';
 import { callRoute } from '../../auth/api.js';
 import { useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
-import { optimistic, tasksKey, type BoardSource } from '../board/board-data.js';
-import type { BoardCard } from '../board/card-model.js';
+import { optimistic, type BoardSource } from '../board/board-data.js';
+import { tasksKey } from '../../tasks/task-list.js';
+import type { BoardCard } from '../../tasks/card-model.js';
 import { applyMove, type MoveRequest } from '../board/columns.js';
 import type { Anchors } from './backlog-reorder.js';
 

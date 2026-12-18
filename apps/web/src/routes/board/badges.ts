@@ -1,8 +1,8 @@
 import type { Priority, PrState } from '@rumo/contract';
 
 import { PRIORITY_LOOKS, STATUS_LOOKS } from '../../components/badge-maps.js';
-import { agoText, inText, parseTime } from './format.js';
-import type { Blocker, BoardCard } from './card-model.js';
+import { agoText, inText, parseTime } from '../../time/format.js';
+import type { Blocker, BoardCard } from '../../tasks/card-model.js';
 
 export type TagKind =
   | 'label'

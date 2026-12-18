@@ -20,7 +20,7 @@ import {
   useFeeds,
   type ScheduleView,
 } from '../automation/index.js';
-import { inText, parseTime } from '../board/format.js';
+import { inText, parseTime } from '../../time/format.js';
 import type { MachineDirectory } from './machine-detail-data.js';
 import { usePinnedSchedules } from './machine-detail-data.js';
 

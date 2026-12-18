@@ -132,8 +132,13 @@ describe('a task that waits for another', () => {
     const d = await seed();
     await waits(a, [b]);
     await waits(b, [c]);
+    const atCap = await seed();
+    const duplicated = await seed();
+    const twenty = await Promise.all(Array.from({ length: 20 }, () => seed()));
 
     const cases: [string, Promise<unknown>, string][] = [
+      ['exactly twenty', waits(atCap, twenty), 'ok'],
+      ['twenty-one values holding twenty tasks', waits(duplicated, [...twenty, twenty[0]!]), 'ok'],
       ['itself', waits(d, [d]), 'conflict'],
       [
         'too many',
@@ -150,6 +155,8 @@ describe('a task that waits for another', () => {
     ];
     for (const [label, work, code] of cases) expect(await outcomeOf(work), label).toBe(code);
 
+    expect(await waitsOf(atCap)).toEqual([...twenty].sort());
+    expect(await waitsOf(duplicated)).toEqual([...twenty].sort());
     expect(await waitsOf(b)).toEqual([c]);
     await waits(a, [c, d]);
     expect(await waitsOf(a)).toEqual([c, d].sort());

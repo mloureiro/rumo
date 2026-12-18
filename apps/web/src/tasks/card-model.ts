@@ -1,7 +1,7 @@
 import type { UiTask, UiTaskListItem } from '@rumo/contract';
 import { bindings, open, seal, type Binding, type Keys, type Origin } from '@rumo/sealing';
 
-import type { BadgeStatus } from '../../components/badge-maps.js';
+import type { BadgeStatus } from '../components/badge-maps.js';
 import { readContext, type ContextUsage } from './context-model.js';
 
 export const UNREADABLE_TITLE = 'Unreadable task';

@@ -20,7 +20,7 @@ import {
 import { StatusBadge, usePhone } from '../../components/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { notOffered } from '../../servers/index.js';
-import { agoText, spanText } from '../board/format.js';
+import { agoText, spanText } from '../../time/format.js';
 import { feedCount, feedGroups, lastRunSummary } from './automation-model.js';
 import type { FeedsData } from './feed-data.js';
 import './automation.css';

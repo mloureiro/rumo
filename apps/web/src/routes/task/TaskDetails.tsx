@@ -22,13 +22,13 @@ import {
   ConfirmDialog,
   DetailPill,
   SaveMark,
+  WaitsForControl,
   usePhone,
   type PillOption,
   type SaveMarks,
 } from '../../components/index.js';
 import { EpicGlyph, epicOptions, loadingEpicOptions } from '../../epics/index.js';
-import { WaitsForControl } from '../../components/task-picker/index.js';
-import { DEPENDENCIES_FEATURE, EPICS_FEATURE } from '../board/board-data.js';
+import { DEPENDENCIES_FEATURE, EPICS_FEATURE } from '../../tasks/task-list.js';
 import { PullRequestList, WatchList } from './Attachments.js';
 import { ContextBar, useContextUsage } from './ContextBar.js';
 import {

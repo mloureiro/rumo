@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { Play, Robot, X } from '../../components/icons.js';
-import type { BoardCard } from '../board/card-model.js';
+import type { BoardCard } from '../../tasks/card-model.js';
 import './backlog.css';
 import { RowTitle, ageOf, useOpenOnServer } from './RowTitle.js';
 

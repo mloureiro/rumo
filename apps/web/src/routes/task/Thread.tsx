@@ -2,7 +2,7 @@ import { Box, Button, Group, Stack, Text } from '@mantine/core';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Markdown } from '../../components/index.js';
-import { agoText, parseTime } from '../board/format.js';
+import { agoText, parseTime } from '../../time/format.js';
 import type { PolishRewrite, PolishState } from './action-model.js';
 import { alignNewest, keepNewestAligned } from './scroll-newest.js';
 import { describeValue, type ThreadEntry } from './task-model.js';

@@ -26,8 +26,8 @@ import { isPinned, type OfflineMachine } from '../../components/machines/index.j
 import { SAVED_MS } from '../../components/save-marks.js';
 import { useDraft, useDraftStore } from '../../drafts/index.js';
 import { BoardAlert } from '../board/index.js';
-import { useNow } from '../board/clock.js';
-import { agoText, parseTime } from '../board/format.js';
+import { useNow } from '../../time/clock.js';
+import { agoText, parseTime } from '../../time/format.js';
 import {
   canTakeBack,
   currentSuggestion,

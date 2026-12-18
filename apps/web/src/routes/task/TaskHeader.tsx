@@ -17,7 +17,7 @@ import {
 } from '../../components/icons.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
 import '../../new-task/new-task.css';
-import { agoText, parseTime } from '../board/format.js';
+import { agoText, parseTime } from '../../time/format.js';
 import { priorityOptions, isPriority } from './details-model.js';
 import type { TaskActions } from './task-data.js';
 import { TaskMenu } from './TaskMenu.js';

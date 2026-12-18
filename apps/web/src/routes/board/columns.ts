@@ -1,6 +1,6 @@
 import { TASK_STATUSES, type TaskStatus } from '@rumo/contract';
 
-import { cardUid, type BoardCard } from './card-model.js';
+import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 
 export const COLUMN_LABELS: Record<TaskStatus, string> = {
   backlog: 'Backlog',

@@ -11,10 +11,10 @@ import { useEpicFilter } from '../../epics/epic-filter.js';
 import { usePage } from '../../pages/index.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
 import { useProjects } from '../../projects/use-projects.js';
-import { useNow } from '../board/clock.js';
-import { EPICS_FEATURE, leanList, withEpic } from '../board/board-data.js';
-import { decryptCard, type BoardCard } from '../board/card-model.js';
-import { agoText, parseTime } from '../board/format.js';
+import { useNow } from '../../time/clock.js';
+import { EPICS_FEATURE, leanList, withEpic } from '../../tasks/task-list.js';
+import { decryptCard, type BoardCard } from '../../tasks/card-model.js';
+import { agoText, parseTime } from '../../time/format.js';
 import './closed.css';
 
 export const NO_CLOSED = 'There are no closed tasks.';

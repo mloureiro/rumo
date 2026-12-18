@@ -8,7 +8,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { usePage } from '../../pages/index.js';
-import { attemptTaskField, UNREADABLE_TITLE } from '../board/card-model.js';
+import { attemptTaskField, UNREADABLE_TITLE } from '../../tasks/card-model.js';
 import { decryptFeeds, type MachineFeeds } from './feed-model.js';
 
 export const FEEDS_POLL_MS = 5_000;

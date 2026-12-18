@@ -1,8 +1,8 @@
 import type { Priority, UiScheduleUpdate, WireSchedule } from '@rumo/contract';
 import { bindings, seal, type Keys } from '@rumo/sealing';
 
-import { attempt } from '../board/card-model.js';
-import { spanText } from '../board/format.js';
+import { attempt } from '../../tasks/card-model.js';
+import { spanText } from '../../time/format.js';
 
 export interface ScheduleView {
   readonly wire: WireSchedule;

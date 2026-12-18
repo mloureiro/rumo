@@ -12,11 +12,11 @@ import { useRef } from 'react';
 import { INLINE_ERROR } from '../app/query-client.js';
 import { callRoute } from '../auth/api.js';
 import { useKeys } from '../keys/index.js';
-import { useServers } from '../servers/index.js';
+import { featuresOf, useServers } from '../servers/index.js';
 import type { ServerClient } from '../transport/client.js';
 import { fetchProjectEntries } from '../projects/fetch-projects.js';
-import { DEPENDENCIES_FEATURE, boardKey, featuresOf } from '../routes/board/board-data.js';
-import { attempt } from '../routes/board/card-model.js';
+import { DEPENDENCIES_FEATURE, boardKey } from '../tasks/task-list.js';
+import { attempt } from '../tasks/card-model.js';
 import { parseSharedAgents } from '../routes/settings/agents-model.js';
 import { lanesOf, type Lane } from '../routes/task/catalog-model.js';
 

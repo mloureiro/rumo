@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useServers } from '../servers/index.js';
 import { usePage } from '../pages/use-page.js';
-import { EPICS_FEATURE, boardKey } from '../routes/board/board-data.js';
+import { EPICS_FEATURE, boardKey } from '../tasks/task-list.js';
 import { fetchEpicEntries, type EpicEntry } from './fetch-epics.js';
 
 export interface EpicActions {

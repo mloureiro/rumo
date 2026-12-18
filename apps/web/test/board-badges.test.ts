@@ -9,8 +9,8 @@ import {
   tagsOf,
   timeOf,
 } from '../src/routes/board/badges.js';
-import type { Blocker, BoardCard } from '../src/routes/board/card-model.js';
-import { agoText, inText, spanText } from '../src/routes/board/format.js';
+import type { Blocker, BoardCard } from '../src/tasks/card-model.js';
+import { agoText, inText, spanText } from '../src/time/format.js';
 import { applyMove, groupByStatus, moveFor } from '../src/routes/board/columns.js';
 import { BoardWorld, FROZEN_NOW, hours, isoAt, minutes } from './board-world.js';
 

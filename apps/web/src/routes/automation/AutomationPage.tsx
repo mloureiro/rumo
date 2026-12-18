@@ -13,7 +13,7 @@ import {
 import { usePageTitle } from '../../components/index.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { useProjectFilter, useProjects } from '../../projects/index.js';
-import { useNow } from '../board/clock.js';
+import { useNow } from '../../time/clock.js';
 import {
   ALL_MACHINES,
   MACHINE_PARAM,

@@ -5,8 +5,8 @@ import { iconLabel } from '../../components/icon-label.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
 import { useServers } from '../../servers/index.js';
 import { priorityShown, waitsTagOf } from '../board/badges.js';
-import type { BoardCard } from '../board/card-model.js';
-import { agoText, parseTime, spanText } from '../board/format.js';
+import type { BoardCard } from '../../tasks/card-model.js';
+import { agoText, parseTime, spanText } from '../../time/format.js';
 import { Tag } from '../board/Tag.js';
 
 export function useOpenOnServer(card: BoardCard): () => void {

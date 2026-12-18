@@ -23,6 +23,7 @@ export type {
   ServersProviderProps,
   ServersValue,
 } from './context.js';
+export { featuresOf } from './features.js';
 export { describeConnection, reachesHttpFromHttps } from './messages.js';
 export {
   ADDRESS_PROBLEM_MESSAGES,

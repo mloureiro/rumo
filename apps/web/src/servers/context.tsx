@@ -13,6 +13,7 @@ import { serverNamespace } from '../storage/index.js';
 import { createServerClient, type ServerClient } from '../transport/client.js';
 import type { Transport } from '../transport/types.js';
 import { checkConnection, type ConnectionState } from './connection.js';
+import { featuresOf } from './features.js';
 import type { AddResult, ServerEntry, ServerRegistry } from './registry.js';
 import { hasBoundKey, transportFor, type TransportContext } from './transport-for.js';
 
@@ -125,9 +126,6 @@ function Monitor(props: {
   }, [server.id, onWake]);
   return null;
 }
-
-const featuresOf = (view: ConnectionState | undefined): readonly string[] =>
-  view !== undefined && 'server' in view ? view.server.server.features : [];
 
 export function ServerScope(props: {
   readonly server: ServerEntry;

@@ -8,7 +8,7 @@ import type { OfflineMachine } from '../../components/machines/index.js';
 import { StatusBadge } from '../../components/StatusBadge.js';
 import './board.css';
 import { CardView } from './CardView.js';
-import { cardUid, type BoardCard } from './card-model.js';
+import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { COLUMN_LABELS, canDropOn } from './columns.js';
 import { useColumnDrop } from './drag.js';
 import { EmptyColumnBox } from './EmptyColumnBox.js';

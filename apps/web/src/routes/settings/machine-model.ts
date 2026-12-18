@@ -1,7 +1,7 @@
 import type { MachineState } from '@rumo/contract';
 
 import type { PresentMachine } from '../../components/machines/index.js';
-import { agoText } from '../board/format.js';
+import { agoText } from '../../time/format.js';
 
 export const STATUS_TEXT: Readonly<Record<MachineState, string>> = {
   unknown: 'unknown',

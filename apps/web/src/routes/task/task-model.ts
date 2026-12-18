@@ -11,7 +11,7 @@ import {
   type Blocker,
   type InputShape,
   type OpenedPrompt,
-} from '../board/card-model.js';
+} from '../../tasks/card-model.js';
 
 export interface TaskPr {
   readonly id: string;

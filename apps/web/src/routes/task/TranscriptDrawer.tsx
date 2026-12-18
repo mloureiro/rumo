@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { callRoute } from '../../auth/api.js';
 import { Markdown } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
-import { boardKey } from '../board/board-data.js';
+import { boardKey } from '../../tasks/task-list.js';
 import type { TaskData } from './task-data.js';
 import {
   UNREADABLE_EVENT,

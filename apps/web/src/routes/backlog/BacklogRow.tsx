@@ -3,7 +3,7 @@ import { Button } from '@mantine/core';
 import type { KeyboardEventHandler, ReactNode, Ref } from 'react';
 
 import { Circle, DotsSixVertical } from '../../components/icons.js';
-import { cardUid, type BoardCard } from '../board/card-model.js';
+import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import './backlog.css';
 import type { LandingSide } from './backlog-reorder.js';
 import { RowTitle, ageOf } from './RowTitle.js';

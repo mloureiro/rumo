@@ -1,5 +1,5 @@
-import type { ServerClient } from '../../transport/client.js';
-import { watchEvents, type StreamState as WireState } from '../../transport/index.js';
+import type { ServerClient } from '../transport/client.js';
+import { watchEvents, type StreamState as WireState } from '../transport/index.js';
 
 export const EVENTS_PATH = '/api/client/events';
 

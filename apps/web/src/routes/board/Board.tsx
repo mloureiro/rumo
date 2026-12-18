@@ -8,8 +8,8 @@ import { offlineMachine, type OfflineMachine } from '../../components/machines/i
 import { useBoardActions, type BoardData } from './board-data.js';
 import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
-import { cardUid, type BoardCard } from './card-model.js';
-import { useNow } from './clock.js';
+import { cardUid, type BoardCard } from '../../tasks/card-model.js';
+import { useNow } from '../../time/clock.js';
 import {
   BOARD_TRACKS,
   PHONE_SECTIONS,

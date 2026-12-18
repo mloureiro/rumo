@@ -14,7 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useServers } from '../servers/index.js';
 import { usePage } from '../pages/use-page.js';
-import { boardKey, leanList } from '../routes/board/board-data.js';
+import { boardKey, leanList } from '../tasks/task-list.js';
 import { fetchProjectEntries, type ProjectEntry } from './fetch-projects.js';
 
 export interface ProjectActions {

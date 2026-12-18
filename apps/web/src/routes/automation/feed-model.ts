@@ -1,8 +1,8 @@
 import type { FeedAction, RouteResponse, listClientFeedsRoute } from '@rumo/contract';
 import { bindings, type Keys } from '@rumo/sealing';
 
-import { attempt } from '../board/card-model.js';
-import { parseTime } from '../board/format.js';
+import { attempt } from '../../tasks/card-model.js';
+import { parseTime } from '../../time/format.js';
 
 type UiMachineFeeds = RouteResponse<typeof listClientFeedsRoute>['machines'][number];
 

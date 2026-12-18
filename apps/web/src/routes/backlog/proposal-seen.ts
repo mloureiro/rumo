@@ -7,15 +7,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import { callRoute } from '../../auth/api.js';
-import { useServers } from '../../servers/index.js';
+import { featuresOf, useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
-import {
-  PROPOSAL_SEEN_FEATURE,
-  featuresOf,
-  tasksKey,
-  type BoardSource,
-} from '../board/board-data.js';
-import type { BoardCard } from '../board/card-model.js';
+import type { BoardSource } from '../board/board-data.js';
+import { PROPOSAL_SEEN_FEATURE, tasksKey } from '../../tasks/task-list.js';
+import type { BoardCard } from '../../tasks/card-model.js';
 
 export const isUnseen = (
   task: Pick<UiTaskListItem, 'proposed' | 'proposalSeenAt'>,

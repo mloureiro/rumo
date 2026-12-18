@@ -5,16 +5,17 @@ import { createPortal } from 'react-dom';
 
 import { Checks, Plus, Sparkle, Tray } from '../../components/icons.js';
 import { usePageTitle, useNewTask, usePhone } from '../../components/index.js';
-import { useServers } from '../../servers/index.js';
-import { usePromptOf, featuresOf, type BoardData } from '../board/board-data.js';
-import { BoardAlert, BoardSources, REFRESH_WARNING, useNow } from '../board/index.js';
+import { featuresOf, useServers } from '../../servers/index.js';
+import { usePromptOf, type BoardData } from '../board/board-data.js';
+import { useNow } from '../../time/clock.js';
+import { BoardAlert, BoardSources, REFRESH_WARNING } from '../board/index.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import {
   cardUid,
   sealPromptAsUser,
   type BoardCard,
   type OpenedPrompt,
-} from '../board/card-model.js';
+} from '../../tasks/card-model.js';
 import { SERVER_UNAVAILABLE, useBacklogActions } from './backlog-actions.js';
 import {
   neighboursOf,

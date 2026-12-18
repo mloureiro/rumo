@@ -19,7 +19,7 @@ import { useRunsOnData } from '../../components/runs-on/runs-on-data.js';
 import { PriorityBadge, StatusBadge, useNewTask } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import { notOffered } from '../../servers/index.js';
-import { inText, parseTime } from '../board/format.js';
+import { inText, parseTime } from '../../time/format.js';
 import type { ScheduleGroup } from './automation-model.js';
 import { scheduleCount } from './automation-model.js';
 import { DeleteScheduleDialog } from './DeleteScheduleDialog.js';

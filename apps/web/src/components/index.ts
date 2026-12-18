@@ -43,3 +43,5 @@ export type { SaveMarks } from './save-marks.js';
 export { DrilledHeaderProvider, useDrilledHeader, useSetDrilledHeader } from './drilled-header.js';
 export type { DrilledHeader } from './drilled-header.js';
 export { LeaveGuardProvider, useUnsavedEdits } from './leave-guard.js';
+export { WaitsForControl } from './task-picker/index.js';
+export type { PickerScope, WaitsChip } from './task-picker/index.js';

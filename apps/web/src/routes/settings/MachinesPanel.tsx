@@ -12,7 +12,7 @@ import {
 } from '../../components/machines/index.js';
 import { usePage } from '../../pages/index.js';
 import { useFeeds, useSchedules } from '../automation/index.js';
-import { useNow } from '../board/clock.js';
+import { useNow } from '../../time/clock.js';
 import { IssueMachineDialog, type IssueRequest } from './IssueMachineDialog.js';
 import { useDirectoryCounts } from './machine-detail-data.js';
 import { useMachineActions } from './machine-data.js';

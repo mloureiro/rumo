@@ -2,14 +2,13 @@ import { listClientMachinesRoute, type RouteResponse } from '@rumo/contract';
 import { useQuery } from '@tanstack/react-query';
 
 import { usePage } from '../../pages/index.js';
-import {
-  MACHINE_PRESENCE_FEATURE,
-  PRESENCE_REFRESH_MS,
-  boardKey,
-} from '../../routes/board/board-data.js';
-import { useNow } from '../../routes/board/clock.js';
-import { parseTime } from '../../routes/board/format.js';
+import { boardKey } from '../../tasks/task-list.js';
+import { useNow } from '../../time/clock.js';
+import { parseTime } from '../../time/format.js';
 import { isOnline } from '../runs-on/runs-on-model.js';
+
+export const MACHINE_PRESENCE_FEATURE = 'machine-presence';
+export const PRESENCE_REFRESH_MS = 60_000;
 
 export type UiMachine = RouteResponse<typeof listClientMachinesRoute>['machines'][number];
 

@@ -6,7 +6,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } fr
 import { messageOf } from '../../auth/messages.js';
 import { downloadText } from '../../components/download.js';
 import { Database, DownloadSimple, Trash, UploadSimple } from '../../components/icons.js';
-import { useClock } from '../board/clock.js';
+import { useClock } from '../../time/clock.js';
 import { KeyProblem } from '../../keys/actions.js';
 import { importExportedRows, parseAccountExport } from '../../keys/account-import.js';
 import { useKeys } from '../../keys/KeysProvider.js';

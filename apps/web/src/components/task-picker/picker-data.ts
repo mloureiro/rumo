@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { useTaskList } from '../../routes/board/board-data.js';
+import { useTaskList } from '../../tasks/task-list.js';
 import type { PickerTask } from './picker-model.js';
 
 export interface PickerTasks {

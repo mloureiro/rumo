@@ -3,7 +3,7 @@ import { memo, type ReactNode } from 'react';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { useServers } from '../../servers/index.js';
 import { CardFace } from './CardFace.js';
-import { cardUid, type BoardCard } from './card-model.js';
+import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { canDragFrom, canDropOn } from './columns.js';
 import { useCardDrag } from './drag.js';
 
