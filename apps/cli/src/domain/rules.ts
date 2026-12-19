@@ -3,6 +3,7 @@ import {
   PRIORITIES,
   SEALED_LIMITS,
   TASK_STATUSES,
+  isIconInput,
   laneName,
   modelName,
   type Effort,
@@ -78,17 +79,10 @@ export function checkedLane(value: string): string {
   return value;
 }
 
-const MAX_ICON_LENGTH = 32;
-const EMOJI_SHAPE =
-  /^(?:\p{Regional_Indicator}{2}|[0-9#*]️?⃣|\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier}|[\u{E0020}-\u{E007F}])*(?:‍\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier})*)*)$/u;
-const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' });
-
 export function checkedIcon(value: string): string {
-  const ok =
-    value.length <= MAX_ICON_LENGTH &&
-    EMOJI_SHAPE.test(value) &&
-    Array.from(GRAPHEMES.segment(value)).length === 1;
-  if (!ok) throw new UsageError(`"${value.slice(0, 20)}" is not an icon: give one emoji`);
+  if (!isIconInput(value)) {
+    throw new UsageError(`"${value.slice(0, 20)}" is not an icon: give one emoji or ph:<name>`);
+  }
   return value;
 }
 

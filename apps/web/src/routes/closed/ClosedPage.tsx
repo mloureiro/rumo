@@ -6,6 +6,8 @@ import { Link } from 'react-router';
 
 import { Notice, StatusBadge, usePageTitle } from '../../components/index.js';
 import { iconLabel } from '../../components/icon-label.js';
+import { Smiley } from '../../components/icons.js';
+import { IconGlyph } from '../../components/IconGlyph.js';
 import { usePhone } from '../../components/layout-tier.js';
 import { useEpicFilter } from '../../epics/epic-filter.js';
 import { usePage } from '../../pages/index.js';
@@ -88,7 +90,10 @@ export function ClosedPage(): ReactNode {
                       role="img"
                       aria-label={iconLabel(card.icon)}
                     >
-                      {card.icon}
+                      <IconGlyph
+                        value={card.icon}
+                        fallback={<Smiley size="1em" weight="bold" aria-hidden="true" />}
+                      />
                     </span>
                   )}
                   <Link to={`/tasks/${card.task.id}`}>{card.title}</Link>

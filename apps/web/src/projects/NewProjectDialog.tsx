@@ -1,12 +1,19 @@
 import { Button, Group, Modal, Stack, TextInput } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { iconLabel } from '../components/icon-label.js';
+import { FolderSimple } from '../components/icons.js';
+import { IconPicker } from '../new-task/IconPicker.js';
+import '../new-task/new-task.css';
+import { useRecentIcons } from '../pages/index.js';
+
 function CreateForm(props: {
   readonly create: (name: string, icon: string | null) => Promise<void>;
   readonly onClose: () => void;
 }): ReactNode {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('');
+  const recentIcons = useRecentIcons();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ready = name.trim() !== '' && !busy;
@@ -18,7 +25,7 @@ function CreateForm(props: {
         setBusy(true);
         setError(null);
         void props
-          .create(name.trim(), icon.trim() === '' ? null : icon.trim())
+          .create(name.trim(), icon === '' ? null : icon)
           .then(props.onClose)
           .catch((failure: unknown) => {
             setError(
@@ -31,18 +38,27 @@ function CreateForm(props: {
       }}
     >
       <Stack>
-        <TextInput
-          label="Name"
-          value={name}
-          error={error}
-          onChange={(event) => setName(event.currentTarget.value)}
-          data-autofocus
-        />
-        <TextInput
-          label="Icon"
-          value={icon}
-          onChange={(event) => setIcon(event.currentTarget.value)}
-        />
+        <div className="rumo-new-task-title">
+          <IconPicker
+            value={icon}
+            label={
+              icon === '' ? 'Add a project icon' : `Project icon: ${iconLabel(icon)}. Change icon`
+            }
+            recent={recentIcons.icons}
+            empty={<FolderSimple size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />}
+            onChange={(next) => {
+              setIcon(next);
+              recentIcons.record(next);
+            }}
+          />
+          <TextInput
+            label="Name"
+            value={name}
+            error={error}
+            onChange={(event) => setName(event.currentTarget.value)}
+            data-autofocus
+          />
+        </div>
         <Group justify="flex-end">
           <Button type="submit" disabled={!ready}>
             Create project

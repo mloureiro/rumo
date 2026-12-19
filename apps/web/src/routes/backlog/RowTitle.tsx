@@ -2,6 +2,8 @@ import { useCallback, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { iconLabel } from '../../components/icon-label.js';
+import { Smiley } from '../../components/icons.js';
+import { IconGlyph } from '../../components/IconGlyph.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
 import { useServers } from '../../servers/index.js';
 import { priorityShown, waitsTagOf } from '../board/badges.js';
@@ -41,7 +43,10 @@ export function RowTitle(props: {
         {dot === true ? <span className="rumo-backlog-dot" aria-hidden="true" /> : null}
         {card.icon === null ? null : (
           <span className="rumo-backlog-emoji" role="img" aria-label={iconLabel(card.icon)}>
-            {card.icon}
+            <IconGlyph
+              value={card.icon}
+              fallback={<Smiley size="1em" weight="bold" aria-hidden="true" />}
+            />
           </span>
         )}
         <Link

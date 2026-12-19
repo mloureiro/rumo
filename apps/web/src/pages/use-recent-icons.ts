@@ -1,3 +1,6 @@
+import { parseIcon } from '@rumo/contract';
+
+import { phosphorGlyph } from '../components/phosphor-catalogue.js';
 import {
   RECENT_ICONS_LIMIT,
   RECENT_ICONS_SETTING,
@@ -13,11 +16,18 @@ export interface RecentIcons {
 export const pushRecent = (icons: readonly string[], icon: string): readonly string[] =>
   [icon, ...icons.filter((entry) => entry !== icon)].slice(0, RECENT_ICONS_LIMIT);
 
+const shippedIcon = (icon: string): boolean => {
+  const parsed = parseIcon(icon);
+  return parsed.kind !== 'phosphor' || phosphorGlyph(parsed.name) !== undefined;
+};
+
 export function useRecentIcons(): RecentIcons {
   const data = useSettings();
   const stored = data?.settings === undefined ? [] : settingAt(data.settings, RECENT_ICONS_SETTING);
   const icons = Array.isArray(stored)
-    ? stored.filter((entry): entry is string => typeof entry === 'string' && entry !== '')
+    ? stored.filter(
+        (entry): entry is string => typeof entry === 'string' && entry !== '' && shippedIcon(entry),
+      )
     : [];
   return {
     icons,

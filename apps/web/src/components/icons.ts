@@ -104,3 +104,4 @@ export { MapPin } from '@phosphor-icons/react/dist/csr/MapPin';
 export { UploadSimple } from '@phosphor-icons/react/dist/csr/UploadSimple';
 export { BellSlash } from '@phosphor-icons/react/dist/csr/BellSlash';
 export { CloudSlash } from '@phosphor-icons/react/dist/csr/CloudSlash';
+export { MagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
