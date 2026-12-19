@@ -15,6 +15,8 @@ const FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex]:not([tab
 
 const ICON = 'var(--rumo-icon-md)';
 
+const RENAME_FAILED = 'The name could not be saved.';
+
 const STOP_ESCAPE = { 'data-mantine-stop-propagation': 'true' } as const;
 
 export interface RowNotice {
@@ -102,7 +104,13 @@ export function ServerRow(props: {
       renameField.current?.focus();
       return;
     }
-    await renameServer(server.id, renaming);
+    try {
+      await renameServer(server.id, renaming);
+    } catch {
+      setRenameProblem(RENAME_FAILED);
+      renameField.current?.focus();
+      return;
+    }
     setRenaming(null);
     setRenameProblem(null);
     setTimeout(() => renameButton.current?.focus(), 0);
@@ -158,7 +166,10 @@ export function ServerRow(props: {
               aria-label={`New name for ${server.name}`}
               value={renaming}
               error={renameProblem}
-              onChange={(event) => setRenaming(event.currentTarget.value)}
+              onChange={(event) => {
+                setRenaming(event.currentTarget.value);
+                setRenameProblem(null);
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault();
