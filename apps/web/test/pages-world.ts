@@ -8,6 +8,7 @@ import {
   importClientAccountRoute,
   issueClientMachineRoute,
   listClientDevicesRoute,
+  listClientDirectoriesRoute,
   listClientFeedsRoute,
   clientAttentionRoute,
   listClientMachinesRoute,
@@ -38,6 +39,8 @@ import { OWNER_KEYS, hours, isoAt } from './board-world.js';
 import { failedWith, json, type ChosenFailure } from './fake-board.js';
 import { TEST_KDF } from './key-board.js';
 import { PROJECT_HOME, TaskWorld } from './task-world.js';
+
+const unanswered = (): Response => json(500, { error: { code: 'internal', message: 'no answer' } });
 
 export interface SeedSchedule {
   readonly id: string;
@@ -124,6 +127,13 @@ export class PagesWorld extends TaskWorld {
     | 'machines'
     | 'document-write'
     | 'schedule-shape'
+    | 'schedule-pause'
+    | 'schedule-remove'
+    | 'account-delete'
+    | 'schedules-list'
+    | 'closed-list'
+    | 'feeds-list'
+    | 'directories-list'
   >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
@@ -282,6 +292,7 @@ export class PagesWorld extends TaskWorld {
     if (method === 'GET') {
       switch (path) {
         case listClientSchedulesRoute.path: {
+          if (this.failing.has('schedules-list')) return unanswered();
           const project = query.get('project');
           return json(200, {
             schedules: this.schedules.filter((s) => project === null || s.projectId === project),
@@ -290,6 +301,7 @@ export class PagesWorld extends TaskWorld {
         case listClientTasksRoute.path: {
           this.taskLists.push(this.current.pathWithQuery);
           const closedIncluded = query.get('closed') === 'true';
+          if (closedIncluded && this.failing.has('closed-list')) return unanswered();
           const project = query.get('project');
           const withWaits = query.get('withWaitsFor') === 'true';
           return json(200, {
@@ -315,7 +327,10 @@ export class PagesWorld extends TaskWorld {
           }
           return this.machineList();
         case listClientFeedsRoute.path:
-          return this.feedList();
+          return this.failing.has('feeds-list') ? unanswered() : this.feedList();
+        case listClientDirectoriesRoute.path:
+          if (this.failing.has('directories-list')) return unanswered();
+          break;
         case getClientSettingsRoute.path:
           return json(200, { document: await this.sealedDocument('settings') });
         case getClientLinksRoute.path:
@@ -391,6 +406,9 @@ export class PagesWorld extends TaskWorld {
       switch (path) {
         case setPausedClientScheduleRoute.path: {
           this.writes.push({ path, body: body ?? {} });
+          if (this.failing.has('schedule-pause')) {
+            return json(409, { error: { code: 'conflict', message: 'The schedule changed.' } });
+          }
           const found = this.schedules.find((s) => s.id === body?.id);
           if (found === undefined) {
             return json(404, { error: { code: 'not-found', message: 'no' } });
@@ -400,6 +418,9 @@ export class PagesWorld extends TaskWorld {
         }
         case removeClientScheduleRoute.path:
           this.writes.push({ path, body: body ?? {} });
+          if (this.failing.has('schedule-remove')) {
+            return json(409, { error: { code: 'conflict', message: 'The schedule is running.' } });
+          }
           this.schedules = this.schedules.filter((s) => s.id !== body?.id);
           return json(200, {});
         case updateClientScheduleRoute.path: {
@@ -453,6 +474,7 @@ export class PagesWorld extends TaskWorld {
           return json(200, {});
         }
         case setGrantClientMachineRoute.path:
+          if (this.holdWrites !== null) await this.holdWrites;
           if (this.failing.has('grant'))
             return json(500, { error: { code: 'internal', message: 'no answer' } });
           if (body?.grant === true) this.grants.add(String(body.name));
@@ -524,6 +546,11 @@ export class PagesWorld extends TaskWorld {
           });
         }
         case deleteClientAccountRoute.path:
+          if (this.failing.has('account-delete')) {
+            return json(500, {
+              error: { code: 'internal', message: 'The account could not be reached.' },
+            });
+          }
           if (body?.username !== this.owner) {
             return json(403, { error: { code: 'forbidden', message: 'Wrong username.' } });
           }

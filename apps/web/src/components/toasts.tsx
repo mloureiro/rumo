@@ -1,13 +1,29 @@
-import { Notification, Stack } from '@mantine/core';
-import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+
+import { DismissButton } from './DismissButton.js';
+import { Notice } from './Notice.js';
+import './toasts.css';
+
+export const BRIEF_TOAST_MS = 6000;
+
+export type ToastLife = 'brief' | 'lasting';
 
 export interface Toast {
   readonly id: number;
   readonly message: string;
+  readonly life: ToastLife;
 }
 
 export interface ToastHub {
-  push(message: string): void;
+  push(message: string, life: ToastLife): void;
   dismiss(id: number): void;
   subscribe(listener: () => void): () => void;
   snapshot(): readonly Toast[];
@@ -19,8 +35,8 @@ export const createToastHub = (): ToastHub => {
   const listeners = new Set<() => void>();
   const emit = (): void => listeners.forEach((listener) => listener());
   return {
-    push: (message) => {
-      toasts = [...toasts, { id: nextId, message }];
+    push: (message, life) => {
+      toasts = [...toasts.filter((toast) => toast.life !== 'brief'), { id: nextId, message, life }];
       nextId += 1;
       emit();
     },
@@ -48,26 +64,46 @@ export function ToastProvider(props: { readonly hub: ToastHub; readonly children
   return <ToastContext.Provider value={props.hub}>{props.children}</ToastContext.Provider>;
 }
 
-export function Toasts(): ReactNode {
+function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): ReactNode {
+  const { toast, hub } = props;
+  const [pointerOver, setPointerOver] = useState(false);
+  const [focusInside, setFocusInside] = useState(false);
+  const held = pointerOver || focusInside;
+
+  useEffect(() => {
+    if (toast.life !== 'brief' || held) return undefined;
+    const timer = setTimeout(() => hub.dismiss(toast.id), BRIEF_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast.id, toast.life, held, hub]);
+
+  return (
+    <div
+      onPointerEnter={() => setPointerOver(true)}
+      onPointerLeave={() => setPointerOver(false)}
+      onFocus={() => setFocusInside(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocusInside(false);
+      }}
+    >
+      <Notice tone="danger" action={<DismissButton onDismiss={() => hub.dismiss(toast.id)} />}>
+        {toast.message}
+      </Notice>
+    </div>
+  );
+}
+
+export function Toasts(props: { readonly aboveBottomBar?: boolean }): ReactNode {
   const hub = useToasts();
   const toasts = useSyncExternalStore(hub.subscribe, hub.snapshot);
   return (
-    <Stack
-      gap="xs"
-      style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 1000, maxWidth: 360 }}
+    <div
+      className="rumo-toasts"
+      {...(props.aboveBottomBar === true ? { 'data-bottom-bar': '' } : {})}
     >
       {toasts.map((toast) => (
-        <Notification
-          key={toast.id}
-          color="red"
-          role="alert"
-          onClose={() => hub.dismiss(toast.id)}
-          closeButtonProps={{ 'aria-label': 'Dismiss' }}
-        >
-          {toast.message}
-        </Notification>
+        <ToastNotice key={toast.id} toast={toast} hub={hub} />
       ))}
-    </Stack>
+    </div>
   );
 }
 

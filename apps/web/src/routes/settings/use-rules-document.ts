@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { useUnsavedEdits } from '../../components/index.js';
+import { useFailure, useUnsavedEdits } from '../../components/index.js';
 import { useDraft } from '../../drafts/index.js';
 import {
   isVersionConflict,
@@ -12,6 +12,9 @@ import {
   type LoadedDocument,
   type Page,
 } from '../../pages/index.js';
+
+export const CONFLICT_TEXT =
+  'These rules were changed somewhere else since you opened them. Discard your edits to see the current rules.';
 
 export interface RulesLoad {
   readonly page: Page | null;
@@ -87,12 +90,13 @@ export function useRulesEditor<Rule>(
   });
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
   const serialized = codec.serialize(rules);
   const dirty = serialized !== codec.serialize(saved);
 
   const change = (next: readonly Rule[]): void => {
     setRules(next);
+    if (conflict) clear();
     setConflict(false);
     const text = codec.serialize(next);
     setDraft(text === codec.serialize(saved) ? '' : text);
@@ -101,15 +105,17 @@ export function useRulesEditor<Rule>(
   const save = async (): Promise<void> => {
     if (load.page === null) return;
     setSaving(true);
-    setError(null);
+    clear();
     try {
       await saveDocument(load.page, name, serialized, load.loaded.version);
       setDraft('');
       await queryClient.invalidateQueries({ queryKey: [...load.page.base, 'rules', name] });
       onSaved?.();
     } catch (cause) {
-      if (isVersionConflict(cause)) setConflict(true);
-      else setError(`The ${noun} could not be saved.`);
+      if (isVersionConflict(cause)) {
+        setConflict(true);
+        report(CONFLICT_TEXT);
+      } else report(`The ${noun} could not be saved.`);
     } finally {
       setSaving(false);
     }
@@ -118,7 +124,7 @@ export function useRulesEditor<Rule>(
   const discard = async (): Promise<void> => {
     setDraft('');
     setConflict(false);
-    setError(null);
+    clear();
     await load.reload();
     setRules(saved);
   };
@@ -128,5 +134,15 @@ export function useRulesEditor<Rule>(
     () => void discard(),
   );
 
-  return { rules, savedRules: saved, dirty, saving, conflict, error, change, save, discard };
+  return {
+    rules,
+    savedRules: saved,
+    dirty,
+    saving,
+    conflict,
+    error: failure?.sentence ?? null,
+    change,
+    save,
+    discard,
+  };
 }

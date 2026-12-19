@@ -4,10 +4,11 @@ import {
   updateClientScheduleRoute,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OWNER_KEYS, frozenClock } from './board-world.js';
+import { toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { DIRECTORY_REPO, PROJECT_WORK } from './task-world.js';
@@ -40,6 +41,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -84,6 +86,58 @@ describe('Automation page, schedules', () => {
 
     await waitFor(() => expect(screen.queryByText('Nightly build')).not.toBeInTheDocument());
     expect(world.writes.map((write) => write.path)).toEqual([removeClientScheduleRoute.path]);
+  });
+
+  it('[web-232] a schedules list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    world.failing.add('schedules-list');
+    const { user } = render('/automation');
+
+    const sentence = await screen.findByText('The schedules could not be loaded.');
+    expect(sentence.closest('[data-tone]')).toHaveAttribute('data-tone', 'danger');
+    world.failing.delete('schedules-list');
+    await user.click(
+      within(sentence.closest('[data-tone]') as HTMLElement).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+
+    expect(await screen.findByText('Nightly build')).toBeInTheDocument();
+    expect(screen.queryByText('The schedules could not be loaded.')).not.toBeInTheDocument();
+  });
+
+  it('[web-230] a refused Pause shows the reason under the schedule row and its toast leaves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    world.failing.add('schedule-pause');
+    const { user } = render('/automation');
+    const row = await rowOf('Nightly build');
+
+    await user.click(within(row).getByRole('button', { name: 'Pause' }));
+
+    expect(await within(row).findByRole('alert')).toHaveTextContent('The schedule changed.');
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(within(row).getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('[web-230] a refused Delete keeps the dialog open with the reason beside Delete and its toast leaves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    world.failing.add('schedule-remove');
+    const { user } = render('/automation');
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The schedule is running.');
+    expect(toastOf()).toHaveTextContent('The schedule is running.');
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toHaveFocus();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
   it('[web-067] edits the title and prompt and seals them for the schedule', async () => {
@@ -387,6 +441,29 @@ describe('closed page', () => {
       'href',
       '/tasks/77777777-7777-4777-8777-777777777772',
     );
+  });
+
+  it('[web-232] a closed list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
+    await world.seedTask({
+      id: '77777777-7777-4777-8777-777777777771',
+      title: 'Old closed',
+      status: 'done',
+      overrides: { closed: true },
+    });
+    world.failing.add('closed-list');
+    const { user } = render('/closed');
+
+    const sentence = await screen.findByText('The closed tasks could not be loaded.');
+    expect(sentence.closest('[data-tone]')).toHaveAttribute('data-tone', 'danger');
+    world.failing.delete('closed-list');
+    await user.click(
+      within(sentence.closest('[data-tone]') as HTMLElement).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+
+    expect(await screen.findByRole('link', { name: 'Old closed' })).toBeInTheDocument();
+    expect(screen.queryByText('The closed tasks could not be loaded.')).not.toBeInTheDocument();
   });
 
   it('[web-068] says so when nothing is closed', async () => {

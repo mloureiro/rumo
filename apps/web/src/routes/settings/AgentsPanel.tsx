@@ -4,10 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Fragment, type ReactNode } from 'react';
 
 import { Robot } from '../../components/icons.js';
+import { LoadFailed } from '../../components/index.js';
 import { usePage } from '../../pages/index.js';
 import { notOffered } from '../../servers/index.js';
 import { parseSharedAgents, type SharedAgent } from '../../tasks/agents-model.js';
-import { LoadFailed, SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
+import { SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
 
 export const NO_SHARED_AGENTS = 'No shared agents have been pushed yet.';
 export const AGENTS_UNAVAILABLE = notOffered('shared-agents');

@@ -1,6 +1,7 @@
 import { Button, Stack } from '@mantine/core';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
+import { ArrowsClockwise } from './icons.js';
 import { Notice } from './Notice.js';
 
 interface Props {
@@ -37,7 +38,14 @@ export class ErrorBoundaryPanel extends Component<Props, State> {
           <div className="rumo-notice-title">Something went wrong</div>
           This page stopped working. Reloading usually fixes it.
         </Notice>
-        <Button onClick={this.props.onReload}>Reload</Button>
+        <Button
+          leftSection={
+            <ArrowsClockwise size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+          }
+          onClick={this.props.onReload}
+        >
+          Reload
+        </Button>
       </Stack>
     );
   }

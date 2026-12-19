@@ -2,6 +2,7 @@ import { Button } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Archive, CloudSlash, HardDrives, Plus } from '../../components/icons.js';
+import { LoadFailed } from '../../components/index.js';
 import { useSaveMarks } from '../../components/save-marks.js';
 import { useKeys } from '../../keys/index.js';
 import { usePage } from '../../pages/index.js';
@@ -18,8 +19,8 @@ import { notOffered, ServerScope, useServers, type ServerEntry } from '../../ser
 import { useTaskList } from '../../tasks/task-list.js';
 import { useProjectDirectoryCounts } from './project-detail-data.js';
 import { ProjectDeleteDialog, type DeleteRequest } from './ProjectDeleteDialog.js';
-import { ArchivedProjectRow, ProjectRenameForm, ProjectRow } from './ProjectRows.js';
-import { LoadFailed, Unavailable } from './settings-parts.js';
+import { ArchivedProjectRow, CHECK_FAILED, ProjectRenameForm, ProjectRow } from './ProjectRows.js';
+import { Unavailable } from './settings-parts.js';
 
 export const PROJECTS_LEAD =
   'Archived projects leave the project pill and the New task form; their tasks stay where they are.';
@@ -91,15 +92,19 @@ function ProjectsBody(props: {
 
   const askDelete = async (project: ProjectEntry): Promise<void> => {
     setChecking(project.id);
-    await marks.apply(`check:${project.id}`, async () => {
-      try {
-        setDeleting({ project, hasTasks: await actions.inUse(project.id) });
-        return null;
-      } catch {
-        setFocus(`delete:${project.id}`);
-        return false;
-      }
-    });
+    await marks.apply(
+      `check:${project.id}`,
+      async () => {
+        try {
+          setDeleting({ project, hasTasks: await actions.inUse(project.id) });
+          return null;
+        } catch {
+          setFocus(`delete:${project.id}`);
+          return false;
+        }
+      },
+      { failed: CHECK_FAILED },
+    );
     setChecking(null);
   };
 

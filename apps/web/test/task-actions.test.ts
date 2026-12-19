@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAVED_MS } from '../src/components/save-marks.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { renderApp } from './render.js';
+import { toastOf } from './page-helpers.js';
 import { media } from './setup.js';
 import { chooseTaskMenuItem, taskMenuItems } from './task-menu.js';
 import { DIRECTORY_REPO, SESSION, TaskWorld } from './task-world.js';
@@ -243,6 +244,31 @@ describe('fork', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('[web-230] a refused Fork keeps the dialog open with the reason beside Fork', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Parent',
+      status: 'done',
+      overrides: { sessionId: SESSION, directoryId: DIRECTORY_REPO, machine: 'laptop' },
+    });
+    world.failCommand = forkClientTaskRoute.path;
+    const { user } = openTask();
+    await chooseTaskMenuItem(user, 'Fork');
+    const dialog = await screen.findByRole('dialog', { name: 'Fork' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Instructions' }), 'Second pass');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Follow-up title');
+    await user.click(within(dialog).getByRole('button', { name: 'Fork' }));
+
+    const line = await within(dialog).findByRole('alert');
+    expect(line).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(within(dialog).getByRole('button', { name: 'Fork' })).toHaveFocus();
+    expect(screen.getByRole('dialog', { name: 'Fork' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: 'Instructions' })).toHaveValue(
+      'Second pass',
+    );
+  });
+
   it('[web-043] a task without a session or a server without forks offers no Fork', async () => {
     await world.seed({ id: ID, title: 'Fresh', status: 'done' });
     const { user } = openTask();
@@ -318,6 +344,19 @@ describe('polish', () => {
       ),
     ).toBe('A **clearer** prompt');
     expect((await noteText(PARENT, sent.previous)).body).toContain('rough notes');
+  });
+
+  it('[web-230] a refused Apply prompt keeps the dialog open with the reason beside Apply prompt and in the toast', async () => {
+    await seedPolish();
+    world.failCommand = applyPolishClientTaskRoute.path;
+    const { user } = openTask();
+    await user.click(await screen.findByRole('button', { name: 'Apply polished prompt' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Apply the polished prompt?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Apply prompt' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(screen.getByRole('dialog', { name: 'Apply the polished prompt?' })).toBeInTheDocument();
   });
 
   it('[web-046] cancelling the confirmation sends nothing', async () => {
@@ -538,7 +577,8 @@ describe('actions on a running task', () => {
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
       'The task changed. Try again.',
     );
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(toastOf()).toHaveTextContent('The task changed. Try again.');
     expect(box).toHaveValue('will be refused');
 
     world.failCommand = null;

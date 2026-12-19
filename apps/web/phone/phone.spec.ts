@@ -173,6 +173,41 @@ test.describe('filled and danger buttons', () => {
   }
 });
 
+test.describe('a failed Delete schedule', () => {
+  for (const tag of ['', ' @desktop']) {
+    test(`[web-230] keeps focus on Delete with the dialog open and the line beside the buttons${tag}`, async ({
+      page,
+    }) => {
+      const world = await seededWorld();
+      await world.seedSchedule({ id: 'sched-1', title: 'Nightly build' });
+      world.failing.add('schedule-remove');
+      await start(page, world, '/automation');
+      await page
+        .getByRole('button', { name: /^delete$/i })
+        .first()
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Delete schedule' });
+      const confirm = dialog.getByRole('button', { name: 'Delete' });
+      await confirm.focus();
+      await page.keyboard.press('Enter');
+
+      const line = dialog.getByRole('alert');
+      await expect(line).toHaveText('The schedule is running.');
+      await expect(dialog).toBeVisible();
+      await expect(confirm).toBeFocused();
+      expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Delete');
+      const lineBox = await line.boundingBox();
+      const confirmBox = await confirm.boundingBox();
+      expect(lineBox).not.toBeNull();
+      expect(confirmBox).not.toBeNull();
+      const apart =
+        (lineBox?.x ?? 0) + (lineBox?.width ?? 0) <= (confirmBox?.x ?? 0) + 1 ||
+        (lineBox?.y ?? 0) + (lineBox?.height ?? 0) <= (confirmBox?.y ?? 0) + 1;
+      expect(apart).toBe(true);
+    });
+  }
+});
+
 test.describe('compact header targets', () => {
   test('the header controls are at least 44 px and the header stays one row', async ({ page }) => {
     await start(page, await seededWorld());
@@ -907,6 +942,56 @@ for (const width of [375, 768]) {
     });
   });
 }
+
+test.describe('the two kinds of chip', () => {
+  for (const tag of ['', ' @desktop']) {
+    test(`[web-234] New task's summary chip is 26 px tall and a task page label chip keeps its look${tag}`, async ({
+      page,
+    }) => {
+      await start(page, await chipsWorld(), '/tasks/chips');
+      await expect(page.getByRole('heading', { name: 'Chips' })).toBeVisible();
+      const desktop = await page.evaluate(() => matchMedia('(min-width: 75em)').matches);
+      const details = page.getByRole('button', { name: /^Details/ });
+      if (await details.isVisible()) {
+        await details.click();
+        await page.getByRole('button', { name: /^Labels/ }).click();
+      }
+      const label = page.getByRole('button', { name: 'Remove label alpha' }).locator('..');
+      await expect(label).toBeVisible();
+      expect(
+        await label.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            height: element.getBoundingClientRect().height,
+            fontWeight: style.fontWeight,
+            fontSize: style.fontSize,
+            whiteSpace: style.whiteSpace,
+            padding: style.padding,
+            gap: style.columnGap,
+          };
+        }),
+      ).toEqual({
+        height: desktop ? 28 : 44,
+        fontWeight: '600',
+        fontSize: '14px',
+        whiteSpace: 'nowrap',
+        padding: '0px 4px 0px 12px',
+        gap: '4px',
+      });
+
+      await page.locator('header').getByRole('button', { name: 'New task' }).click();
+      const dialog = page.getByRole('dialog', { name: 'New task' });
+      await dialog.getByRole('button', { name: 'More options' }).click();
+      const labels = dialog.getByRole('combobox', { name: 'Labels' });
+      await labels.fill('beta');
+      await labels.press('Enter');
+      await dialog.getByRole('button', { name: 'More options' }).click();
+      const summary = dialog.locator('.rumo-more-summary > span').first();
+      await expect(summary).toContainText('beta');
+      expect((await summary.boundingBox())?.height).toBe(26);
+    });
+  }
+});
 
 test.describe('targets at the desktop width', () => {
   test('[web-154] a Labels chip, a Waits for chip and both Add buttons keep the pill height @desktop', async ({

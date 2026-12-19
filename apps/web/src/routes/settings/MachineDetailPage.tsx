@@ -4,7 +4,14 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { ArrowsClockwise, CaretRight, Info, Prohibit, Pulse } from '../../components/icons.js';
-import { ConfirmDialog, Notice, SaveMark, usePhone, useSaveMarks } from '../../components/index.js';
+import {
+  ConfirmDialog,
+  LoadFailed,
+  SaveMark,
+  useFailure,
+  usePhone,
+  useSaveMarks,
+} from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
@@ -13,7 +20,11 @@ import { IssueMachineDialog } from './IssueMachineDialog.js';
 import { MachineDirectoriesSection } from './MachineDirectoriesSection.js';
 import { MachineFeedsSection, MachineSchedulesSection } from './MachineWorkSections.js';
 import { useMachineActions } from './machine-data.js';
-import { useMachineDirectories, useMachineUsage } from './machine-detail-data.js';
+import {
+  useMachineDirectories,
+  useMachineUsage,
+  useReloadPresence,
+} from './machine-detail-data.js';
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
 import { addedOn, presenceWord } from './machine-model.js';
 import { MACHINES_BASE, SETTINGS_SECTIONS } from './settings-sections.js';
@@ -50,7 +61,6 @@ function StatusBlock(props: {
   const marks = useSaveMarks();
   const { word, since } = presenceWord(present, now);
   const phone = usePhone();
-  const grantFailed = marks.mark?.key === 'grant' && marks.mark.state === 'failed';
   return (
     <section className="rumo-settings-section" aria-labelledby="rumo-machine-status">
       <div className="rumo-settings-section-head">
@@ -90,21 +100,27 @@ function StatusBlock(props: {
               <Switch
                 aria-label={`${machine.name} may act as me`}
                 checked={machine.grant}
-                disabled={marks.saving === 'grant'}
+                aria-disabled={marks.saving === 'grant' ? true : undefined}
                 onChange={(event) => {
+                  if (marks.saving === 'grant') return;
                   const next = event.currentTarget.checked;
-                  void marks.apply('grant', () =>
-                    props.onGrant(next).then(
-                      () => true,
-                      () => false,
-                    ),
+                  void marks.apply(
+                    'grant',
+                    () =>
+                      props.onGrant(next).then(
+                        () => true,
+                        () => false,
+                      ),
+                    {
+                      failed: `The grant could not be changed. It is still ${machine.grant ? 'on' : 'off'}.`,
+                    },
                   );
                 }}
               />
               <span>{GRANT_HINT}</span>
-              {grantFailed ? (
+              {marks.mark?.key === 'grant' && marks.mark.state === 'failed' ? (
                 <span className="rumo-settings-error" role="alert">
-                  The grant could not be changed. It is still {machine.grant ? 'on' : 'off'}.
+                  {marks.mark.sentence}
                 </span>
               ) : (
                 <SaveMark marks={marks} name="grant" />
@@ -137,21 +153,22 @@ function RevokeBlock(props: {
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { failure, report, clear } = useFailure();
+  const failed = failure !== null;
   const confirm = (): void => {
     setBusy(true);
-    setFailed(false);
+    clear();
     props.revoke(name).then(
       () => void navigate(MACHINES_BASE, { replace: true }),
       () => {
-        setFailed(true);
+        report(`${name} could not be revoked. The server did not answer.`);
         setBusy(false);
       },
     );
   };
   const close = (): void => {
     setAsking(false);
-    setFailed(false);
+    clear();
   };
   return (
     <section className="rumo-settings-section" aria-labelledby="rumo-machine-revoke">
@@ -183,7 +200,7 @@ function RevokeBlock(props: {
           )
         }
         busy={busy}
-        error={failed ? `${name} could not be revoked. The server did not answer.` : undefined}
+        error={failure?.sentence}
         onConfirm={confirm}
       >
         {name} will be refused until it is issued a new token.
@@ -198,6 +215,7 @@ export function MachineDetailPage(): ReactNode {
   const presence = useMachinePresence();
   const projects = useProjects()?.projects;
   const directories = useMachineDirectories(name);
+  const reloadPresence = useReloadPresence();
   const now = useNow();
   const [reissuing, setReissuing] = useState(false);
   const phone = usePhone();
@@ -208,7 +226,9 @@ export function MachineDetailPage(): ReactNode {
   if (present === undefined) {
     return (
       <SettingsPageFrame section={MACHINES} title="Machines" scope={null}>
-        {presence.failed ? <Notice tone="danger">The machines could not be loaded.</Notice> : null}
+        {presence.failed ? (
+          <LoadFailed onRetry={reloadPresence}>The machines could not be loaded.</LoadFailed>
+        ) : null}
         {presence.machines === undefined && !presence.failed ? (
           <div className="rumo-settings-skeleton" aria-hidden="true" />
         ) : null}

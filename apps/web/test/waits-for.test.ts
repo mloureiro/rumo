@@ -4,6 +4,7 @@ import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock } from './board-world.js';
+import { inPlace, toastOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
@@ -158,8 +159,8 @@ describe('the Waits for row on the task page', () => {
     await screen.findByRole('group', { name: 'Waits for' });
     await pick(user, /^Write the migration/);
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Write the migration already waits for this task.');
+    expect(await inPlace('Write the migration already waits for this task.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('Write the migration already waits for this task.');
     expect(await chipTitles()).toEqual(['Design the schema']);
     expect(world.waitsForChanges).toEqual([]);
     expect(world.dependencies.get('t1')).toEqual(['a2']);
@@ -246,7 +247,7 @@ describe('the Waits for row on the task page', () => {
     await user.click(await addButton());
     await searchField();
     await user.keyboard('migra{Enter}');
-    await screen.findByRole('alert');
+    await screen.findAllByRole('alert');
 
     await user.click(await addButton());
     expect(await searchField()).toHaveValue('');

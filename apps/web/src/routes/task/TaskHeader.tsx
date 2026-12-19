@@ -1,8 +1,14 @@
 import { Anchor, Button } from '@mantine/core';
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useId, useState, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 
-import { DetailPill, SaveMark, StatusBadge, type SaveMarks } from '../../components/index.js';
+import {
+  DetailPill,
+  SaveMark,
+  StatusBadge,
+  useFailure,
+  type SaveMarks,
+} from '../../components/index.js';
 import {
   ArrowDown,
   ArrowUp,
@@ -35,17 +41,28 @@ const PRIORITY_ICONS = {
 
 function RenameForm(props: {
   readonly title: string;
-  readonly onSave: (title: string) => void;
+  readonly onSave: (title: string) => Promise<string | null>;
+  readonly onDone: () => void;
   readonly onCancel: () => void;
 }): ReactNode {
   const [value, setValue] = useState(props.title);
+  const { failure, report, clear } = useFailure();
+  const [busy, setBusy] = useState(false);
+  const errorId = useId();
   const trimmed = value.trim();
   return (
     <form
       className="rumo-task-rename"
       onSubmit={(event) => {
         event.preventDefault();
-        if (trimmed !== '') props.onSave(trimmed);
+        if (trimmed === '' || busy) return;
+        setBusy(true);
+        clear();
+        void props.onSave(trimmed).then((reason) => {
+          setBusy(false);
+          if (reason === null) props.onDone();
+          else report(reason);
+        });
       }}
     >
       <label className="rumo-task-rename-field">
@@ -53,7 +70,12 @@ function RenameForm(props: {
         <input
           className="rumo-task-input"
           value={value}
-          onChange={(event) => setValue(event.currentTarget.value)}
+          aria-invalid={failure === null ? undefined : true}
+          aria-describedby={failure === null ? undefined : errorId}
+          onChange={(event) => {
+            setValue(event.currentTarget.value);
+            clear();
+          }}
           data-autofocus
         />
       </label>
@@ -61,10 +83,15 @@ function RenameForm(props: {
         <Button type="button" variant="subtle" color="var(--rumo-text)" onClick={props.onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={trimmed === ''}>
+        <Button type="submit" disabled={trimmed === ''} aria-disabled={busy || undefined}>
           Save title
         </Button>
       </div>
+      {failure === null ? null : (
+        <p id={errorId} className="rumo-task-rename-error">
+          {failure.sentence}
+        </p>
+      )}
     </form>
   );
 }
@@ -137,10 +164,8 @@ export function TaskHeader(props: {
       {renaming ? (
         <RenameForm
           title={view.title}
-          onSave={(title) => {
-            void actions.rename(title);
-            setRenaming(false);
-          }}
+          onSave={actions.rename}
+          onDone={() => setRenaming(false)}
           onCancel={() => setRenaming(false)}
         />
       ) : (

@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
+import { FormFailure, useFailure, type Failure } from '../../components/index.js';
 import { GitMerge, GitPullRequest, Prohibit, Stop, X } from '../../components/icons.js';
 import type { TaskActions } from './task-data.js';
 import type { TaskPr, TaskWatch } from './task-model.js';
@@ -54,14 +55,31 @@ function PullRequestRow(props: { readonly pr: TaskPr; readonly onRemove: () => v
   );
 }
 
+const failureAfter = (failure: Failure<string> | null, id: string | null): ReactNode =>
+  failure !== null && failure.key === id ? (
+    <li className="rumo-failure-start">
+      <FormFailure reason={failure.sentence} />
+    </li>
+  ) : null;
+
 export function PullRequestList(props: {
   readonly prs: readonly TaskPr[];
   readonly actions: TaskActions;
 }): ReactNode {
+  const { failure, report, clear } = useFailure<string>();
+  const remove = (id: string): void => {
+    clear();
+    void props.actions.removePr(id).then((reason) => {
+      if (reason !== null) report(reason, id);
+    });
+  };
   return (
     <ul className="rumo-task-list">
       {props.prs.map((pr) => (
-        <PullRequestRow key={pr.id} pr={pr} onRemove={() => void props.actions.removePr(pr.id)} />
+        <Fragment key={pr.id}>
+          <PullRequestRow pr={pr} onRemove={() => remove(pr.id)} />
+          {failureAfter(failure, pr.id)}
+        </Fragment>
       ))}
     </ul>
   );
@@ -71,24 +89,34 @@ export function WatchList(props: {
   readonly watches: readonly TaskWatch[];
   readonly actions: TaskActions;
 }): ReactNode {
+  const { failure, report, clear } = useFailure<string>();
+  const stop = (id: string): void => {
+    clear();
+    void props.actions.stopWatch(id).then((reason) => {
+      if (reason !== null) report(reason, id);
+    });
+  };
   return (
     <ul className="rumo-task-list">
       {props.watches.map((watch, index) => (
-        <li key={watch.id ?? index} className="rumo-task-watch">
-          <span>{watch.text}</span>
-          <button
-            type="button"
-            className="rumo-task-text-action"
-            aria-label={`Stop watch ${watch.text}`}
-            disabled={watch.id === null || watch.stopping}
-            onClick={() => {
-              if (watch.id !== null) void props.actions.stopWatch(watch.id);
-            }}
-          >
-            <Stop size={ICON} weight="bold" aria-hidden="true" />
-            {watch.stopping ? 'Stopping' : 'Stop'}
-          </button>
-        </li>
+        <Fragment key={watch.id ?? index}>
+          <li className="rumo-task-watch">
+            <span>{watch.text}</span>
+            <button
+              type="button"
+              className="rumo-task-text-action"
+              aria-label={`Stop watch ${watch.text}`}
+              disabled={watch.id === null || watch.stopping}
+              onClick={() => {
+                if (watch.id !== null) stop(watch.id);
+              }}
+            >
+              <Stop size={ICON} weight="bold" aria-hidden="true" />
+              {watch.stopping ? 'Stopping' : 'Stop'}
+            </button>
+          </li>
+          {failureAfter(failure, watch.id)}
+        </Fragment>
       ))}
     </ul>
   );

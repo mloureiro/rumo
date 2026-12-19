@@ -5,6 +5,7 @@ import {
   LinkRulesProvider,
   useCompactShell,
   usePageTitle,
+  useFailure,
   useSaveMarks,
 } from '../../components/index.js';
 import { offlineMachine, useMachinePresence } from '../../components/machines/index.js';
@@ -29,6 +30,7 @@ import { EditPromptDialog, ForkDialog, PolishDialog } from './PromptDialogs.js';
 import { Thread, type PolishSupport } from './Thread.js';
 import { unmetOf, type ThreadEntry } from './task-model.js';
 import { TranscriptDrawer } from './TranscriptDrawer.js';
+import { START_FAILED } from './WaitsLine.js';
 import './task.css';
 
 const LIVE_STATUSES = ['running', 'waiting'];
@@ -50,7 +52,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const [forking, setForking] = useState(false);
   const [editing, setEditing] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [startFailed, setStartFailed] = useState(false);
+  const startFailure = useFailure();
   const [polishing, setPolishing] = useState<{ rewrite: PolishRewrite; noteId: string } | null>(
     null,
   );
@@ -70,7 +72,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   useEffect(() => {
     if (!proposal || marked.current) return;
     marked.current = true;
-    void markSeen(data, [id]);
+    markSeen(data, [id]).catch(() => undefined);
   }, [proposal, markSeen, data, id]);
 
   useEffect(() => {
@@ -94,13 +96,17 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   );
 
   if (data.notFound) {
-    return <BoardAlert title="Task not found">This task does not exist or was removed.</BoardAlert>;
+    return (
+      <BoardAlert tone="danger" title="Task not found">
+        This task does not exist or was removed.
+      </BoardAlert>
+    );
   }
   if (view === undefined) {
     return data.failure === null ? (
       <p className="rumo-task-loading">Loading the task…</p>
     ) : (
-      <BoardAlert>Could not load the task. {data.failure}</BoardAlert>
+      <BoardAlert tone="danger">Could not load the task. {data.failure}</BoardAlert>
     );
   }
 
@@ -120,11 +126,13 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     now,
   );
   const startAnyway = async (text?: string): Promise<void> => {
-    setStartFailed(false);
+    startFailure.clear();
     restoreFocus.current = true;
     const started = await actions.startAnyway(text);
-    if (!started) restoreFocus.current = false;
-    setStartFailed(!started);
+    if (!started) {
+      restoreFocus.current = false;
+      startFailure.report(START_FAILED);
+    }
   };
   const details = (
     <TaskDetails
@@ -154,16 +162,18 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           onTranscript={hasTranscripts ? () => setTranscript(true) : null}
           onEditPrompt={canEditPrompt(view) ? () => setEditing(true) : null}
           onFork={canFork(view, data.features) ? () => setForking(true) : null}
-          startFailed={startFailed}
+          startFailed={startFailure.failure !== null}
           onStartAnyway={() => (proposal ? setStarting(true) : startAnyway())}
         />
         {data.failure === null ? null : (
-          <BoardAlert>
+          <BoardAlert tone="warn">
             Could not refresh the task. Showing the last version received; retrying.
           </BoardAlert>
         )}
         {view.alerts.map((alert) => (
-          <BoardAlert key={alert}>{alert}</BoardAlert>
+          <BoardAlert key={alert} tone="danger">
+            {alert}
+          </BoardAlert>
         ))}
         {compact ? details : null}
         <Thread

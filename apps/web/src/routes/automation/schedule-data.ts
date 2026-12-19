@@ -21,6 +21,7 @@ export interface SchedulesData {
   readonly schedules: readonly ScheduleView[] | undefined;
   readonly failed: boolean;
   readonly offered: boolean;
+  retry(): void;
   setPaused(id: string, paused: boolean): Promise<unknown>;
   remove(id: string): Promise<unknown>;
   update(view: ScheduleView, edit: ScheduleEdit): Promise<unknown>;
@@ -48,11 +49,13 @@ export function useSchedules(project: string | null): SchedulesData | null {
     mutationFn: (input: { id: string; paused: boolean }) =>
       (page as NonNullable<typeof page>).call(setPausedClientScheduleRoute, input),
     onSettled: settled,
+    meta: INLINE_ERROR,
   });
   const remove = useMutation({
     mutationFn: (id: string) =>
       (page as NonNullable<typeof page>).call(removeClientScheduleRoute, { id }),
     onSettled: settled,
+    meta: INLINE_ERROR,
   });
   const update = useMutation({
     mutationFn: async (input: { view: ScheduleView; edit: ScheduleEdit }) => {
@@ -71,6 +74,7 @@ export function useSchedules(project: string | null): SchedulesData | null {
     schedules: list.data,
     failed: list.isError,
     offered,
+    retry: () => void list.refetch(),
     setPaused: (id, paused) => setPaused.mutateAsync({ id, paused }),
     remove: (id) => remove.mutateAsync(id),
     update: (view, edit) => update.mutateAsync({ view, edit }),

@@ -13,7 +13,7 @@ import {
 import { messageOf } from '../../auth/messages.js';
 import { downloadText } from '../../components/download.js';
 import { Database, DownloadSimple, Trash, UploadSimple } from '../../components/icons.js';
-import { Notice } from '../../components/index.js';
+import { Notice, useFailure } from '../../components/index.js';
 import { useClock } from '../../time/clock.js';
 import { KeyProblem } from '../../keys/actions.js';
 import {
@@ -160,7 +160,7 @@ function DeleteDialog(props: {
   const { lock } = useKeys();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
   const summary = useQuery({
     queryKey: [...(page?.base ?? []), 'account-summary'],
     enabled: page !== null && props.opened,
@@ -172,7 +172,7 @@ function DeleteDialog(props: {
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     setBusy(true);
-    setError(null);
+    clear();
     page
       .call(deleteClientAccountRoute, { username: typed })
       .then(async () => {
@@ -180,13 +180,13 @@ function DeleteDialog(props: {
         await lock();
         recheck(active.id);
       })
-      .catch((cause: unknown) => setError(messageOf(cause)))
+      .catch((cause: unknown) => report(messageOf(cause)))
       .finally(() => setBusy(false));
   };
 
   const counts = summary.data;
   const close = (): void => {
-    setError(null);
+    clear();
     props.onClose();
   };
   return (
@@ -213,7 +213,7 @@ function DeleteDialog(props: {
             onChange={(event) => setTyped(event.currentTarget.value)}
             data-autofocus
           />
-          {error === null ? null : <Notice tone="danger">{error}</Notice>}
+          {failure === null ? null : <Notice tone="danger">{failure.sentence}</Notice>}
         </>
       }
       footer={

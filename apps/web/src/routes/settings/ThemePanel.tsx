@@ -16,7 +16,6 @@ import { Unavailable, SettingsSection } from './settings-parts.js';
 import { THEME_MARK, useThemePick } from './theme-pick.js';
 import './theme-panel.css';
 
-export const THEME_NOT_SAVED = 'Not saved. Your saved theme is back.';
 export const THEME_NOT_OFFERED = `This server does not offer ${FEATURE_LABELS['settings-document']}, so Rumo shows its default theme, Aubergine.`;
 
 type Scheme = 'light' | 'dark';
@@ -98,9 +97,7 @@ function ThemeSection(): ReactNode {
   const offered = data?.offered === true;
 
   const status =
-    marks.mark?.key === THEME_MARK ? (
-      <SaveMark marks={marks} name={THEME_MARK} failed={THEME_NOT_SAVED} />
-    ) : null;
+    marks.mark?.key === THEME_MARK ? <SaveMark marks={marks} name={THEME_MARK} /> : null;
   const saving = slow ? (
     <span className="rumo-save-mark" data-state="saving" aria-live="polite">
       <CircleNotch size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />

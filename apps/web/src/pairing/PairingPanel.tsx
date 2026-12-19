@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { callRoute } from '../auth/api.js';
 import { messageOf } from '../auth/messages.js';
+import { Link } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { useServers, type ServerEntry } from '../servers/index.js';
@@ -63,7 +64,12 @@ export function PairingPanel({ server }: { readonly server: ServerEntry }): Reac
           autoComplete="off"
         />
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
-        <Button type="submit" loading={busy} disabled={code.trim() === ''}>
+        <Button
+          type="submit"
+          loading={busy}
+          disabled={code.trim() === ''}
+          leftSection={<Link size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+        >
           Pair
         </Button>
       </Stack>

@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock } from './board-world.js';
-import { openSettings } from './page-helpers.js';
+import { inPlace, openSettings, toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
+import { CONFLICT_TEXT } from '../src/routes/settings/use-rules-document.js';
 
 let world: PagesWorld;
 
@@ -24,6 +25,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -107,7 +109,10 @@ describe('Settings › Links', () => {
     await user.paste('https://x.test/$1');
     await user.click(screen.getByRole('button', { name: 'Save rules' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/changed somewhere else/);
+    const notice = await inPlace(CONFLICT_TEXT);
+    expect(toastOf()).toHaveTextContent(CONFLICT_TEXT);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(notice.closest('.rumo-toasts')).toBeNull();
     expect(world.documentWrites).toEqual([]);
     expect(screen.getByLabelText('Pattern 2')).toHaveValue('X-(\\d+)');
 
@@ -142,9 +147,8 @@ describe('Settings › Links', () => {
     await user.click(screen.getByLabelText('URL 2'));
     await user.paste('https://x.test/$1');
     await user.click(screen.getByRole('button', { name: 'Save rules' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /^The link rules could not be saved\.$/,
-    );
+    expect(await inPlace('The link rules could not be saved.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('The link rules could not be saved.');
   });
 
   it('[web-072] shows no save line until a version is stored or an edit is made', async () => {
@@ -252,6 +256,20 @@ describe('Settings › Titles', () => {
     expect(await screen.findByText('No rule matches this title.')).toBeInTheDocument();
   });
 
+  it('[web-230] a failed save says the title rules could not be saved, in the notice and in a toast', async () => {
+    await world.setDocument('titles', JSON.stringify({ version: 1, rules: [RULE] }), 2);
+    world.failing.add('document-write');
+    const { user } = render();
+    await openSettings(user, 'Titles');
+    await screen.findByLabelText('Pattern 1');
+    await user.clear(screen.getByLabelText('Labels 1'));
+    await user.paste('bug, urgent');
+    await user.click(screen.getByRole('button', { name: 'Save rules' }));
+
+    expect(await inPlace('The title rules could not be saved.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('The title rules could not be saved.');
+  });
+
   it('[web-270] a rule takes its icon from the picker and saves it as Phosphor or emoji', async () => {
     await world.setDocument('titles', JSON.stringify({ version: 1, rules: [RULE] }), 2);
     const { user } = render();
@@ -340,6 +358,22 @@ describe('Settings › Notifications', () => {
       await screen.findByRole('switch', { name: 'Notify me when a task needs me' }),
     ).toBeChecked();
     expect(Object.keys(localStorage).some((key) => /notif/i.test(key))).toBe(false);
+  });
+
+  it('[web-235] a failed switch shows its notice and a toast that leaves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    grant('default');
+    world.failing.add('document-write');
+    const { user } = render();
+    await openSettings(user, 'Notifications');
+    const box = await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
+    await waitFor(() => expect(box).toBeEnabled());
+
+    await user.click(box);
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
   it('[web-073] the Permissions API outranks a Notification.permission that disagrees with it', async () => {
@@ -545,6 +579,24 @@ describe('recent icons', () => {
       expect(world.settingsValue().icons).toEqual({ recent: ['🚀', '🧪', '🔥'] }),
     );
     expect(Object.keys(localStorage).join('\n')).not.toMatch(/recent/i);
+  });
+
+  it('[web-235] a recent icon that could not be remembered shows a toast that stays until dismissed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await world.setDocument('settings', JSON.stringify({ icons: { recent: ['🔥'] } }), 1);
+    const { user } = render('/');
+    const dialog = await openIcons(user);
+    await dialog.findByRole('group', { name: 'Recent icons' });
+    world.failing.add('document-write');
+    await user.click(dialog.getAllByRole('button', { name: /🧪/ })[0] as HTMLElement);
+
+    const toast = await screen.findByRole('alert');
+    expect(toast).toHaveAttribute('data-tone', 'danger');
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(screen.getByRole('alert')).toBe(toast);
+
+    await user.click(within(toast).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('[web-267] shows recent Phosphor icons and leaves out a name this client does not ship', async () => {

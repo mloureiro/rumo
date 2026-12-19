@@ -2,7 +2,7 @@ import { Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { Warning } from '../../components/icons.js';
+import { DismissButton, Notice, useFailure } from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
 import { useBoardActions, type BoardData } from './board-data.js';
@@ -36,20 +36,22 @@ import { isMergedOnly } from './badges.js';
 import { useSliceOpen } from './slice-open.js';
 import { useSliceShift } from './slice-shift.js';
 
+const moveSentence = (title: string, reason: string, toDone: boolean): string =>
+  `Couldn't move ${title}${toDone ? ' to Done' : ''}. ${reason}`;
+
 export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
 
 export function BoardAlert(props: {
+  readonly tone: 'warn' | 'danger';
   readonly title?: string;
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <div className="rumo-board-notice rumo-board-alert" role="alert">
-      <Warning size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-      <div>
-        {props.title === undefined ? null : <strong>{props.title}</strong>} {props.children}
-      </div>
-    </div>
+    <Notice tone={props.tone}>
+      {props.title === undefined ? null : <div className="rumo-notice-title">{props.title}</div>}
+      {props.children}
+    </Notice>
   );
 }
 
@@ -57,7 +59,7 @@ export function CliBanner(props: { readonly data: BoardData }): ReactNode {
   const names = props.data.machines.filter((machine) => machine.incompatible).map((m) => m.name);
   if (names.length === 0) return null;
   return (
-    <BoardAlert title="CLI no longer accepted">
+    <BoardAlert tone="warn" title="CLI no longer accepted">
       The CLI on {names.join(', ')} is no longer accepted by this server. Update it on{' '}
       {names.length === 1 ? 'that machine' : 'those machines'} so it can take tasks again.
     </BoardAlert>
@@ -74,6 +76,7 @@ export function Board(props: {
   const tier = useLayoutTier();
   const [dragging, setDragging] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
+  const { failure: moveFailure, report, clear } = useFailure();
   const columns = useColumnStates();
   const slices = useSliceOpen(dragging);
   const tracksRef = useRef<HTMLDivElement>(null);
@@ -137,16 +140,24 @@ export function Board(props: {
         ...(beforeId === undefined ? {} : { beforeId }),
         ...(afterId === undefined ? {} : { afterId }),
       };
-      await actions.move(source, move);
+      const reason = await actions.move(source, move);
+      if (reason === null) clear();
+      else report(moveSentence(card.title, reason, false));
     },
-    [cards, groups, sourceOf, actions],
+    [cards, groups, sourceOf, actions, report, clear],
   );
 
   const merged = groups['needs-me'].filter(isMergedOnly);
   const moveMerged = async (): Promise<void> => {
     for (const card of merged) {
       const source = sourceOf(card);
-      if (source !== undefined) await actions.done(source, card.task.id);
+      if (source === undefined) continue;
+      const reason = await actions.done(source, card.task.id);
+      if (reason !== null) {
+        report(moveSentence(card.title, reason, true));
+        return;
+      }
+      clear();
     }
   };
 
@@ -267,8 +278,13 @@ export function Board(props: {
 
   return (
     <Stack gap="sm">
+      {moveFailure === null ? null : (
+        <Notice tone="danger" action={<DismissButton onDismiss={clear} />}>
+          {moveFailure.sentence}
+        </Notice>
+      )}
       {sources.some((source) => source.refreshFailed) ? (
-        <BoardAlert>{REFRESH_WARNING}</BoardAlert>
+        <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
       ) : null}
       {sources.map((source) => (
         <CliBanner key={source.serverId} data={source} />

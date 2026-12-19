@@ -1,4 +1,8 @@
-import { markProposalsSeenClientTaskRoute, setClosedClientTaskRoute } from '@rumo/contract';
+import {
+  markProposalsSeenClientTaskRoute,
+  moveClientTaskRoute,
+  setClosedClientTaskRoute,
+} from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +12,7 @@ import { LEAN_LIST_FEATURE } from '../src/tasks/task-list.js';
 import type { ServerClient } from '../src/transport/client.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { dragCard } from './board-drag.js';
+import { inPlace, toastOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
@@ -321,7 +326,26 @@ describe('Discard', () => {
 
     const row = await rowOf('Stubborn, not seen');
     expect(await within(row).findByRole('alert')).toBeVisible();
+    expect(within(row).getByText('The task changed.')).toBeVisible();
+    expect(toastOf()).toHaveTextContent('The task changed.');
     expect(within(row).getByRole('button', { name: 'Discard' })).toBeEnabled();
+  });
+
+  it('[web-230] shows a refused Start under the row and in a toast', async () => {
+    await proposal('p1', 'Stubborn');
+    world.failCommand = moveClientTaskRoute.path;
+    const { user } = openBacklog();
+    await user.click(
+      within(await rowOf('Stubborn, not seen')).getByRole('button', { name: 'Start' }),
+    );
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start' }),
+    );
+
+    const row = await rowOf('Stubborn');
+    expect(await within(row).findByText('The task changed.')).toBeVisible();
+    expect(await inPlace('The task changed.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('The task changed.');
   });
 });
 
@@ -417,6 +441,7 @@ describe('focus after a row leaves', () => {
 
     const row = await screen.findByRole('listitem', { name: 'Alpha' });
     await within(row).findByRole('alert');
+    expect(toastOf()).toHaveTextContent('The task changed.');
     await waitFor(() =>
       expect(within(row).getByRole('button', { name: 'Move to Todo' })).toHaveFocus(),
     );
@@ -465,6 +490,21 @@ describe('Mark all seen', () => {
     expect(await screen.findByRole('link', { name: 'Backlog' })).toBeVisible();
     expect(within(await proposedSection()).queryByText(/new$/)).not.toBeInTheDocument();
     expect(await rowOf('Unseen one')).toBeVisible();
+  });
+
+  it('[web-230] a refused mark says so beside the button and in a toast, and keeps the proposals new', async () => {
+    await proposal('p1', 'Unseen one');
+    world.failCommand = markProposalsSeenClientTaskRoute.path;
+    const { user } = openBacklog();
+    await rowOf('Unseen one, not seen');
+
+    await user.click(
+      within(await proposedSection()).getByRole('button', { name: 'Mark all seen' }),
+    );
+
+    expect(await inPlace("Couldn't mark the proposals as seen.")).toBeVisible();
+    expect(toastOf()).toHaveTextContent("Couldn't mark the proposals as seen.");
+    expect(await rowOf('Unseen one, not seen')).toBeVisible();
   });
 
   it('[web-110] sends only the proposals of the chosen project', async () => {
@@ -629,7 +669,23 @@ describe('Undo', () => {
     await user.click(within(line).getByRole('button', { name: 'Undo' }));
 
     expect(await within(line).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent('The task changed.');
     expect(within(line).getByRole('button', { name: 'Undo' })).toBeEnabled();
+  });
+
+  it('[web-230] a failed Undo of a move says so in the notice and in a toast', async () => {
+    await parked('b1', 'Ready now');
+    const { user } = openBacklog();
+    await user.click(
+      within(await rowOf('Ready now')).getByRole('button', { name: 'Move to Todo' }),
+    );
+    const line = await noticeLine('Ready now moved to Todo.');
+
+    world.failCommand = moveClientTaskRoute.path;
+    await user.click(within(line).getByRole('button', { name: 'Undo' }));
+
+    expect(await within(line).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent('The task changed.');
   });
 
   it('[web-126] Move to Todo from the Start dialog leaves the same notice', async () => {
@@ -747,6 +803,21 @@ describe('reorder', () => {
       .getAllByRole('link')
       .map((link) => link.textContent);
     await waitFor(() => expect(titles).toEqual(['Urgent task', 'Bravo', 'Alpha', 'Charlie']));
+  });
+
+  it('[web-230] a refused reorder says so under the row and in a toast', async () => {
+    await seedRows();
+    world.failCommand = moveClientTaskRoute.path;
+    const { user } = openBacklog();
+    (await handle('Alpha')).focus();
+
+    await user.keyboard(' ');
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard(' ');
+
+    const row = await rowOf('Alpha');
+    expect(await within(row).findByText('The task changed.')).toBeVisible();
+    expect(toastOf()).toHaveTextContent('The task changed.');
   });
 
   it('[web-029] moving the last row of a priority up sends only its lower neighbour', async () => {

@@ -1,11 +1,17 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { bindings, open, seal } from '@rumo/sealing';
-import { setPriorityClientTaskRoute } from '@rumo/contract';
+import {
+  configureClientTaskRoute,
+  removePrClientTaskRoute,
+  setPriorityClientTaskRoute,
+  stopWatchClientTaskRoute,
+} from '@rumo/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TRANSCRIPT_POLL_MS } from '../src/routes/task/TranscriptDrawer.js';
 import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
+import { inPlace, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
 import {
@@ -106,6 +112,44 @@ describe('header and breadcrumb', () => {
     expect(await open(await OWNER_KEYS, bindings.title({ task: ID }), String(sent?.title))).toBe(
       'New name',
     );
+  });
+
+  it('[web-230] a refused rename keeps the form open with the reason as the title field error, and its toast leaves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await world.seed({ id: ID, title: 'Old name', status: 'todo' });
+    world.failCommand = configureClientTaskRoute.path;
+    const { user } = openTask();
+    await screen.findByRole('heading', { name: 'Old name' });
+
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    const field = screen.getByRole('textbox', { name: 'Title' });
+    await user.clear(field);
+    await user.type(field, 'New name');
+    await user.click(screen.getByRole('button', { name: 'Save title' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
+        'The task changed.',
+      ),
+    );
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('New name');
+    expect(screen.getByRole('alert')).toHaveTextContent('The task changed.');
+    expect(screen.getByRole('button', { name: 'Save title' })).toHaveFocus();
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
+      'The task changed.',
+    );
+  });
+
+  it('[web-231] a task not found is a danger alert notice whose title sits on its own line', async () => {
+    openTask('missing');
+
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveAttribute('data-tone', 'danger');
+    expect(within(notice).getByText('Task not found')).toHaveClass('rumo-notice-title');
+    expect(notice).toHaveTextContent('This task does not exist or was removed.');
   });
 
   it('[web-037] a task that does not exist shows a message', async () => {
@@ -351,8 +395,9 @@ describe('details', () => {
 
     await pick(user, 'Priority', 'Urgent');
 
-    expect(await screen.findByText('Not saved. Try again.')).toBeInTheDocument();
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(await inPlace('Not saved. Try again.')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(toastOf()).toHaveTextContent('Not saved. Try again.');
     expect(screen.queryByText('Saved')).toBeNull();
     expect(await pill('Priority')).toHaveAccessibleName('Priority: Normal');
   });
@@ -706,6 +751,29 @@ describe('pull requests', () => {
     );
   });
 
+  it('[web-230] a pull request that could not be removed shows the reason under its row', async () => {
+    await world.seed({
+      id: ID,
+      title: 'With a PR',
+      status: 'needs-me',
+      overrides: {
+        prs: [{ id: 'pr1', pr: await prOf(ID, 'https://example.test/pr/1'), state: 'open' }],
+      },
+    });
+    world.failCommand = removePrClientTaskRoute.path;
+    const { user } = openTask();
+
+    const section = await screen.findByRole('region', { name: 'Pull requests' });
+    await user.click(
+      await within(section).findByRole('button', {
+        name: 'Remove pull request https://example.test/pr/1',
+      }),
+    );
+
+    expect(await within(section).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(within(section).getByRole('link', { name: 'https://example.test/pr/1' })).toBeVisible();
+  });
+
   it('[web-040] a GitHub pull request reads repo#number and names its remove button after it', async () => {
     const url = 'https://github.com/acme/rumo/pull/191';
     await world.seed({
@@ -898,6 +966,22 @@ describe('watches', () => {
     expect(
       await within(section).findByRole('button', { name: 'Stop watch CI on main' }),
     ).toBeDisabled();
+  });
+
+  it('[web-230] a watch that could not be stopped shows the reason under its row and in the toast', async () => {
+    const task = await world.seed({ id: ID, title: 'Watching', status: 'waiting' });
+    task.watches = await sealed(
+      bindings.watches(ID),
+      JSON.stringify([{ id: WATCH_ID, description: 'CI on main' }]),
+    );
+    world.failCommand = stopWatchClientTaskRoute.path;
+    const { user } = openTask();
+
+    const section = await screen.findByRole('region', { name: 'Watches' });
+    await user.click(await within(section).findByRole('button', { name: 'Stop watch CI on main' }));
+
+    expect(await within(section).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent('The task changed.');
   });
 });
 

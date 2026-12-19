@@ -11,6 +11,20 @@ import './servers-dialog.css';
 
 const ICON = 'var(--rumo-icon-md)';
 
+interface ServerNotice {
+  readonly serverId: string;
+  readonly notice: RowNotice;
+}
+
+function withNotice(
+  previous: readonly ServerNotice[],
+  entry: ServerNotice,
+): readonly ServerNotice[] {
+  return previous.some((held) => held.serverId === entry.serverId)
+    ? previous.map((held) => (held.serverId === entry.serverId ? entry : held))
+    : [...previous, entry];
+}
+
 function DialogNotice(props: {
   readonly notice: RowNotice;
   readonly index: number;
@@ -18,9 +32,15 @@ function DialogNotice(props: {
 }): ReactNode {
   const { notice, index } = props;
   const element = useRef<HTMLDivElement>(null);
+  const dismiss = useRef<HTMLButtonElement>(null);
+  const hadRetry = useRef(notice.retry !== undefined);
   useEffect(() => {
     element.current?.scrollIntoView?.({ block: 'nearest' });
-  }, []);
+    const lostRetry = hadRetry.current && notice.retry === undefined;
+    hadRetry.current = notice.retry !== undefined;
+    const focus = document.activeElement;
+    if (lostRetry && (focus === null || focus === document.body)) dismiss.current?.focus();
+  }, [notice]);
   return (
     <div ref={element}>
       <Notice
@@ -28,6 +48,7 @@ function DialogNotice(props: {
         action={
           <Group gap="xs" wrap="nowrap">
             <Button
+              ref={dismiss}
               size="compact-xs"
               variant="subtle"
               aria-label={`Dismiss message ${index + 1}`}
@@ -61,7 +82,7 @@ export function ServersDialog(props: {
 }): ReactNode {
   const { servers, select } = useServers();
   const [adding, setAdding] = useState(false);
-  const [notices, setNotices] = useState<readonly RowNotice[]>([]);
+  const [notices, setNotices] = useState<readonly ServerNotice[]>([]);
   const phone = usePhone();
 
   return (
@@ -86,13 +107,13 @@ export function ServersDialog(props: {
                 background: 'var(--mantine-color-body)',
               }}
             >
-              {notices.map((notice, index) => (
+              {notices.map(({ serverId, notice }, index) => (
                 <DialogNotice
-                  key={`${index}:${notice.text}`}
+                  key={serverId}
                   notice={notice}
                   index={index}
                   onDismiss={() =>
-                    setNotices((previous) => previous.filter((_, at) => at !== index))
+                    setNotices((previous) => previous.filter((held) => held.serverId !== serverId))
                   }
                 />
               ))}
@@ -112,7 +133,9 @@ export function ServersDialog(props: {
                     select(server.id);
                     props.onClose();
                   }}
-                  onNotice={(notice) => setNotices((previous) => [...previous, notice])}
+                  onNotice={(notice) =>
+                    setNotices((previous) => withNotice(previous, { serverId: server.id, notice }))
+                  }
                 />
               ))}
             </Stack>

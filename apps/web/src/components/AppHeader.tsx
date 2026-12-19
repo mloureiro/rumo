@@ -1,5 +1,5 @@
 import { ActionIcon, Group } from '@mantine/core';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 
 import { EpicMenu } from '../epics/index.js';
@@ -77,13 +77,35 @@ function DrilledTitle(props: { readonly header: DrilledHeader }): ReactNode {
   );
 }
 
+const HEADER_HEIGHT = '--rumo-header-height';
+
+function useHeaderHeight(): RefObject<HTMLDivElement | null> {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const header = ref.current;
+    if (header === null) return undefined;
+    const root = document.documentElement;
+    const publish = (): void => root.style.setProperty(HEADER_HEIGHT, `${header.offsetHeight}px`);
+    const observer = new ResizeObserver(publish);
+    observer.observe(header);
+    publish();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty(HEADER_HEIGHT);
+    };
+  }, []);
+  return ref;
+}
+
 export function AppHeader(): ReactNode {
   const compact = useCompactShell();
   const drilled = useDrilledHeader();
   const { reduced } = useShellState();
+  const headerRef = useHeaderHeight();
   if (reduced) {
     return (
       <Group
+        ref={headerRef}
         component="header"
         className="rumo-header"
         justify="space-between"
@@ -97,6 +119,7 @@ export function AppHeader(): ReactNode {
   }
   return (
     <Group
+      ref={headerRef}
       component="header"
       className="rumo-header"
       justify="space-between"

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listRequest } from '../src/tasks/task-list.js';
 import { resolveBlockers, type BoardCard } from '../src/tasks/card-model.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
+import { inPlace, toastOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
 
@@ -281,6 +282,16 @@ describe('a blocked proposal on the Backlog', () => {
     await waitFor(() => expect(world.moves).toHaveLength(1));
     expect(world.moves[0]).toMatchObject({ id: 'p1', status: 'todo' });
     expect(world.startedAnyway).toEqual([]);
+  });
+
+  it('[web-230] a refused Start anyway says so under the row and in a toast', async () => {
+    world.failCommand = startAnywayClientTaskRoute.path;
+    const { user } = render('/backlog');
+    const dialog = await startDialog(user, 'Blocked proposal, not seen');
+    await user.click(within(dialog).getByRole('button', { name: 'Start anyway' }));
+
+    expect(await inPlace('The task changed.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('The task changed.');
   });
 
   it('[web-145] Start anyway seals the prompt again, starts the proposal now and leaves a notice with no error', async () => {

@@ -3,6 +3,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { Plus } from '../../components/icons.js';
+import { useFailure } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import type { AddOutcome } from './project-detail-data.js';
 import { MACHINES_BASE } from './settings-sections.js';
@@ -33,7 +34,8 @@ export function AddDirectoryForm(props: {
   const { machines, onAdd } = props;
   const [picked, setPicked] = useState('');
   const [path, setPath] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
+  const error = failure?.sentence ?? null;
   const [busy, setBusy] = useState(false);
   const folder = useRef<HTMLInputElement>(null);
   const problemId = useId();
@@ -55,7 +57,7 @@ export function AddDirectoryForm(props: {
     event.preventDefault();
     if (!ready) return;
     setBusy(true);
-    setError(null);
+    clear();
     void onAdd(machine, trimmed).then((outcome) => {
       setBusy(false);
       if (outcome === 'added') {
@@ -63,7 +65,7 @@ export function AddDirectoryForm(props: {
         folder.current?.focus();
         return;
       }
-      setError(FORM_ERRORS[outcome]);
+      report(FORM_ERRORS[outcome]);
     });
   };
 
@@ -75,7 +77,7 @@ export function AddDirectoryForm(props: {
           value={machine}
           onChange={(event) => {
             setPicked(event.currentTarget.value);
-            setError(null);
+            clear();
           }}
           data={[
             ...(machines.length === 1 ? [] : [{ value: '', label: 'Choose a machine' }]),
@@ -96,7 +98,7 @@ export function AddDirectoryForm(props: {
           aria-describedby={invalid ? problemId : undefined}
           onChange={(event) => {
             setPath(event.currentTarget.value);
-            setError(null);
+            clear();
           }}
         />
         {invalid ? (

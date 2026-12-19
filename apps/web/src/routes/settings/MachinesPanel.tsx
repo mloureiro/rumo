@@ -1,20 +1,15 @@
 import { Button } from '@mantine/core';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { CaretRight, Desktop, Plus } from '../../components/icons.js';
+import { LoadFailed } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
-import {
-  machinePresenceKey,
-  useMachinePresence,
-  type PresentMachine,
-} from '../../components/machines/index.js';
-import { usePage } from '../../pages/index.js';
+import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useFeeds, useSchedules } from '../automation/index.js';
 import { useNow } from '../../time/clock.js';
 import { IssueMachineDialog, type IssueRequest } from './IssueMachineDialog.js';
-import { useDirectoryCounts } from './machine-detail-data.js';
+import { useDirectoryCounts, useReloadPresence } from './machine-detail-data.js';
 import { useMachineActions } from './machine-data.js';
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
 import {
@@ -25,7 +20,6 @@ import {
   type MachineCounts,
 } from './machine-model.js';
 import { machineHref } from './settings-sections.js';
-import { LoadFailed } from './settings-parts.js';
 
 export const NO_MACHINES = 'No machines are set up.';
 export const MACHINES_FAILED = 'The machines could not be loaded.';
@@ -83,14 +77,7 @@ function MachineRow(props: {
 export function MachinesPanel(): ReactNode {
   const data = useMachineActions();
   const presence = useMachinePresence();
-  const page = usePage();
-  const queryClient = useQueryClient();
-  const retry = (): void => {
-    if (page === null) return;
-    void queryClient.invalidateQueries({
-      queryKey: machinePresenceKey(page.serverId, page.keys.keyId),
-    });
-  };
+  const retry = useReloadPresence();
   const now = useNow();
   const countsOf = useCounts(presence.machines?.map((entry) => entry.machine.name) ?? []);
   const [issuing, setIssuing] = useState<IssueRequest | null>(null);
