@@ -41,6 +41,7 @@ const ORDER = [
   'last-backup',
   'open-board',
   'connect-worker',
+  'folders',
   'pair-device',
   'restart-worker',
   'check-worker',
@@ -61,6 +62,7 @@ const LAYOUT = [
   'separator',
   'open-board',
   'connect-worker',
+  'folders',
   'pair-device',
   'separator',
   {
@@ -197,6 +199,7 @@ describe('tray menu, handover and pairing through the headless runner', () => {
       'open-logs': 'Open logs folder',
       'open-settings': 'Open settings file',
       'connect-worker': 'Connect worker…',
+      folders: 'Folders…',
       'pair-device': 'Pair a device…',
       'set-up': 'Set up…',
       quit: 'Quit',
