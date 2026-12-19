@@ -1,9 +1,14 @@
 import { Button, NativeSelect, TextInput, type ComboboxStringGroupData } from '@mantine/core';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-import { messageOf } from '../../auth/messages.js';
 import { FolderSimplePlus } from '../../components/icons.js';
-import { CodeBox, LoadFailed, Notice, useFailure } from '../../components/index.js';
+import {
+  CodeBox,
+  LoadFailed,
+  Notice,
+  failureSentence,
+  useFailure,
+} from '../../components/index.js';
 import type {
   DeclaredDirectories,
   DeclaredDirectory,
@@ -136,7 +141,7 @@ function ProjectFormBody(props: {
     try {
       await work();
     } catch (cause) {
-      report(messageOf(cause));
+      report(failureSentence('The project could not be set up.', cause));
     } finally {
       setBusy(false);
     }

@@ -192,7 +192,9 @@ test.describe('a failed Delete schedule', () => {
       await page.keyboard.press('Enter');
 
       const line = dialog.getByRole('alert');
-      await expect(line).toHaveText('The schedule is running.');
+      await expect(line).toHaveText(
+        'The schedule could not be deleted. The server refused it in its current state.',
+      );
       await expect(dialog).toBeVisible();
       await expect(confirm).toBeFocused();
       expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Delete');

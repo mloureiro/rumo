@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { bindings, open, seal } from '@rumo/sealing';
 import {
   configureClientTaskRoute,
+  getClientTaskRoute,
   removePrClientTaskRoute,
   setPriorityClientTaskRoute,
   stopWatchClientTaskRoute,
@@ -24,6 +25,8 @@ import {
 } from './task-world.js';
 
 const ID = 't1';
+const SCHEDULED_TITLE =
+  'The title could not be saved. A scheduled task takes its title from its schedule.';
 const WATCH_ID = '0123456789abcdef';
 
 let world: TaskWorld;
@@ -129,18 +132,43 @@ describe('header and breadcrumb', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
-        'The task changed.',
+        SCHEDULED_TITLE,
       ),
     );
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('New name');
-    expect(screen.getByRole('alert')).toHaveTextContent('The task changed.');
+    expect(screen.getByRole('alert')).toHaveTextContent(SCHEDULED_TITLE);
     expect(screen.getByRole('button', { name: 'Save title' })).toHaveFocus();
 
     await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
-      'The task changed.',
+      SCHEDULED_TITLE,
     );
+  });
+
+  it("[web-310] a task that cannot be loaded says so and why, in the app's words", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await world.seed({ id: ID, title: 'Ship the badge', status: 'todo' });
+    const answer = world.fetch;
+    vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) =>
+      String(input).includes(getClientTaskRoute.path)
+        ? Promise.resolve(
+            new Response(
+              JSON.stringify({ error: { code: 'internal', message: 'a phrase meant for logs' } }),
+              { status: 500, headers: { 'content-type': 'application/json' } },
+            ),
+          )
+        : answer(input, init),
+    );
+    renderApp({ path: `/tasks/${ID}`, check: world.check, clock: frozenClock });
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5000)));
+
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent(
+      /^Could not load the task\. The server could not finish the request\.$/,
+    );
+    expect(document.body).not.toHaveTextContent('a phrase meant for logs');
   });
 
   it('[web-231] a task not found is a danger alert notice whose title sits on its own line', async () => {
@@ -770,7 +798,9 @@ describe('pull requests', () => {
       }),
     );
 
-    expect(await within(section).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(await within(section).findByRole('alert')).toHaveTextContent(
+      'The pull request could not be removed. The server refused it in its current state.',
+    );
     expect(within(section).getByRole('link', { name: 'https://example.test/pr/1' })).toBeVisible();
   });
 
@@ -980,8 +1010,12 @@ describe('watches', () => {
     const section = await screen.findByRole('region', { name: 'Watches' });
     await user.click(await within(section).findByRole('button', { name: 'Stop watch CI on main' }));
 
-    expect(await within(section).findByRole('alert')).toHaveTextContent('The task changed.');
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(await within(section).findByRole('alert')).toHaveTextContent(
+      'The watch could not be stopped. The server refused it in its current state.',
+    );
+    expect(toastOf()).toHaveTextContent(
+      'The watch could not be stopped. The server refused it in its current state.',
+    );
   });
 });
 

@@ -24,6 +24,13 @@ export class MissingFeatureError extends Error {
   }
 }
 
+export class ServerUnavailable extends Error {
+  constructor() {
+    super('The server is not available.');
+    this.name = 'ServerUnavailable';
+  }
+}
+
 export interface ServerClient {
   readonly transport: Transport;
   request(path: string, init?: TransportInit): Promise<Response>;

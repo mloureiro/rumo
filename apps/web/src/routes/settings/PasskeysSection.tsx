@@ -1,8 +1,13 @@
 import { Button, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { messageOf } from '../../auth/messages.js';
-import { ConfirmDialog, LoadFailed, Notice, useFailure } from '../../components/index.js';
+import {
+  ConfirmDialog,
+  LoadFailed,
+  Notice,
+  failureSentence,
+  useFailure,
+} from '../../components/index.js';
 import { Fingerprint, Plus, Trash } from '../../components/icons.js';
 import { useNow } from '../../time/clock.js';
 import { usageMeta } from './account-model.js';
@@ -50,7 +55,7 @@ function AddDialog(props: {
         setName('');
         props.onClose();
       })
-      .catch((cause: unknown) => report(messageOf(cause)))
+      .catch((cause: unknown) => report(failureSentence('The passkey could not be added.', cause)))
       .finally(() => setBusy(false));
   };
   return (

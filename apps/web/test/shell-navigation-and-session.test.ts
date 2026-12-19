@@ -396,8 +396,9 @@ describe('sign-out and other tabs', () => {
       const fake = new FakeBoard({ session: 'valid' });
       const bridge = {
         ...nativeBridge(fake),
-        signOut: () => Promise.reject(new Error('The server did not answer.')),
+        signOut: () => Promise.reject(new TypeError('Failed to fetch')),
       };
+      const sentence = 'Signing out failed. The connection to the server was lost.';
       vi.stubGlobal('fetch', fake.fetch);
       const { user } = renderApp({
         check: fake.check,
@@ -407,18 +408,14 @@ describe('sign-out and other tabs', () => {
       });
       await chooseFromAccountMenu(user, 'Sign out');
       const menu = await screen.findByRole('menu');
-      expect(await within(menu).findByRole('alert')).toHaveTextContent(
-        'The server did not answer.',
-      );
-      expect(screen.getAllByText('The server did not answer.')).toHaveLength(2);
+      expect(await within(menu).findByRole('alert')).toHaveTextContent(sentence);
+      expect(screen.getAllByText(sentence)).toHaveLength(2);
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(6000);
       });
-      expect(screen.getAllByText('The server did not answer.')).toHaveLength(1);
-      expect(within(screen.getByRole('menu')).getByRole('alert')).toHaveTextContent(
-        'The server did not answer.',
-      );
+      expect(screen.getAllByText(sentence)).toHaveLength(1);
+      expect(within(screen.getByRole('menu')).getByRole('alert')).toHaveTextContent(sentence);
     } finally {
       vi.useRealTimers();
     }

@@ -43,7 +43,7 @@ class GuideWorld extends ProjectsWorld {
     }
     if (method === 'POST' && path === createClientTaskRoute.path) {
       if (this.createFails) {
-        return json(500, { error: { code: 'internal', message: 'The task was not created.' } });
+        return json(500, { error: { code: 'internal', message: 'internal error' } });
       }
       this.created.push(body ?? {});
       await this.seed({
@@ -365,8 +365,9 @@ describe('the set-up guide in the board place', () => {
 
     await user.click(task.getByRole('button', { name: 'Create task' }));
 
-    expect(await task.findByText('The task was not created.')).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent('The task was not created.');
+    const sentence = 'The task could not be created. The server could not finish the request.';
+    expect(await task.findByText(sentence)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(sentence);
   });
 
   it('[web-261] creates one say-hi task in the set-up project, follows it, and stays mounted until it finishes', async () => {

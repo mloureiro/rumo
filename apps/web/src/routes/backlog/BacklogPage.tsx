@@ -4,8 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createPortal } from 'react-dom';
 
 import { Checks, Plus, Sparkle, Tray } from '../../components/icons.js';
-import { usePageTitle, useFailure, useNewTask, usePhone } from '../../components/index.js';
+import {
+  failureSentence,
+  usePageTitle,
+  useFailure,
+  useNewTask,
+  usePhone,
+} from '../../components/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
+import { ServerUnavailable } from '../../transport/client.js';
 import { usePromptOf, type BoardData } from '../board/board-data.js';
 import { useNow } from '../../time/clock.js';
 import { BoardAlert, BoardSources, REFRESH_WARNING } from '../board/index.js';
@@ -16,7 +23,7 @@ import {
   type BoardCard,
   type OpenedPrompt,
 } from '../../tasks/card-model.js';
-import { SERVER_UNAVAILABLE, useBacklogActions } from './backlog-actions.js';
+import { DISCARD_LEAD, MOVE_LEAD, START_LEAD, useBacklogActions } from './backlog-actions.js';
 import {
   neighboursOf,
   useBacklogReorder,
@@ -65,9 +72,6 @@ const rowOf = (card: BoardCard): ReorderRow => ({
   priority: card.task.priority,
   title: card.title,
 });
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : 'The request failed.';
 
 function SectionHead(props: {
   readonly kind: 'proposal' | 'parked';
@@ -195,7 +199,7 @@ function BacklogView(props: {
   const openStart = (card: BoardCard): void => {
     void run(card, async () => {
       const source = sourceOf(card);
-      if (source === undefined) return SERVER_UNAVAILABLE;
+      if (source === undefined) return failureSentence(START_LEAD, new ServerUnavailable());
       const prompt = await promptOf(source, card).catch(() => null);
       if (prompt === null) return 'The prompt could not be opened.';
       markSeen(source, [card.task.id]).catch(() => undefined);
@@ -233,7 +237,7 @@ function BacklogView(props: {
         if (failure === null) announce(card, 'moved', 'proposal', 'start', source, back);
         return failure;
       } catch (error) {
-        return messageOf(error);
+        return failureSentence(START_LEAD, error);
       }
     });
   };
@@ -243,7 +247,7 @@ function BacklogView(props: {
     const back = placeOf(proposals, card);
     void run(card, async () => {
       const source = sourceOf(card);
-      if (source === undefined) return SERVER_UNAVAILABLE;
+      if (source === undefined) return failureSentence(DISCARD_LEAD, new ServerUnavailable());
       const failure = await actions.close(source, card.task.id);
       if (failure === null) announce(card, 'discarded', 'proposal', 'discard', source, back);
       return failure;
@@ -255,7 +259,7 @@ function BacklogView(props: {
     const back = placeOf(parked, card);
     void run(card, async () => {
       const source = sourceOf(card);
-      if (source === undefined) return SERVER_UNAVAILABLE;
+      if (source === undefined) return failureSentence(MOVE_LEAD, new ServerUnavailable());
       const failure = await actions.move(source, { id: card.task.id, status: 'todo' });
       if (failure === null) announce(card, 'moved', 'parked', 'move', source, back);
       return failure;

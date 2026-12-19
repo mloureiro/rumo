@@ -13,7 +13,7 @@ import { INLINE_ERROR } from '../app/query-client.js';
 import { callRoute } from '../auth/api.js';
 import { useKeys } from '../keys/index.js';
 import { featuresOf, useServers } from '../servers/index.js';
-import type { ServerClient } from '../transport/client.js';
+import { ServerUnavailable, type ServerClient } from '../transport/client.js';
 import { fetchProjectEntries } from '../projects/fetch-projects.js';
 import { DEPENDENCIES_FEATURE, boardKey } from '../tasks/task-list.js';
 import { attempt } from '../tasks/card-model.js';
@@ -123,7 +123,7 @@ export function useNewTaskOptions(): NewTaskOptions | null {
   const mutation = useMutation({
     mutationFn: async (request: UiTaskCreate): Promise<void> => {
       const client = clientRef.current;
-      if (client === null) throw new Error('The server is not available.');
+      if (client === null) throw new ServerUnavailable();
       await callRoute(client, createClientTaskRoute, request);
     },
     meta: INLINE_ERROR,

@@ -19,6 +19,9 @@ import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/inde
 import { media } from './setup.js';
 import { TaskWorld } from './task-world.js';
 
+const DISCARD_RUNNING =
+  'The task could not be discarded. It is running: wait until it reports back.';
+const MOVE_RUNNING = 'The task could not be moved. It is running: wait until it reports back.';
 const SEEN = 'proposal-seen';
 const B_ORIGIN = 'https://b.example';
 
@@ -326,8 +329,8 @@ describe('Discard', () => {
 
     const row = await rowOf('Stubborn, not seen');
     expect(await within(row).findByRole('alert')).toBeVisible();
-    expect(within(row).getByText('The task changed.')).toBeVisible();
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(within(row).getByText(DISCARD_RUNNING)).toBeVisible();
+    expect(toastOf()).toHaveTextContent(DISCARD_RUNNING);
     expect(within(row).getByRole('button', { name: 'Discard' })).toBeEnabled();
   });
 
@@ -343,9 +346,10 @@ describe('Discard', () => {
     );
 
     const row = await rowOf('Stubborn');
-    expect(await within(row).findByText('The task changed.')).toBeVisible();
-    expect(await inPlace('The task changed.')).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    const sentence = 'The task could not be started. The server refused it in its current state.';
+    expect(await within(row).findByText(sentence)).toBeVisible();
+    expect(await inPlace(sentence)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(sentence);
   });
 });
 
@@ -441,7 +445,7 @@ describe('focus after a row leaves', () => {
 
     const row = await screen.findByRole('listitem', { name: 'Alpha' });
     await within(row).findByRole('alert');
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent(MOVE_RUNNING);
     await waitFor(() =>
       expect(within(row).getByRole('button', { name: 'Move to Todo' })).toHaveFocus(),
     );
@@ -668,8 +672,10 @@ describe('Undo', () => {
     world.failCommand = setClosedClientTaskRoute.path;
     await user.click(within(line).getByRole('button', { name: 'Undo' }));
 
-    expect(await within(line).findByRole('alert')).toHaveTextContent('The task changed.');
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    const sentence =
+      'The task could not be brought back. It is running: wait until it reports back.';
+    expect(await within(line).findByRole('alert')).toHaveTextContent(sentence);
+    expect(toastOf()).toHaveTextContent(sentence);
     expect(within(line).getByRole('button', { name: 'Undo' })).toBeEnabled();
   });
 
@@ -684,8 +690,8 @@ describe('Undo', () => {
     world.failCommand = moveClientTaskRoute.path;
     await user.click(within(line).getByRole('button', { name: 'Undo' }));
 
-    expect(await within(line).findByRole('alert')).toHaveTextContent('The task changed.');
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(await within(line).findByRole('alert')).toHaveTextContent(MOVE_RUNNING);
+    expect(toastOf()).toHaveTextContent(MOVE_RUNNING);
   });
 
   it('[web-126] Move to Todo from the Start dialog leaves the same notice', async () => {
@@ -816,8 +822,8 @@ describe('reorder', () => {
     await user.keyboard(' ');
 
     const row = await rowOf('Alpha');
-    expect(await within(row).findByText('The task changed.')).toBeVisible();
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(await within(row).findByText(MOVE_RUNNING)).toBeVisible();
+    expect(toastOf()).toHaveTextContent(MOVE_RUNNING);
   });
 
   it('[web-029] moving the last row of a priority up sends only its lower neighbour', async () => {

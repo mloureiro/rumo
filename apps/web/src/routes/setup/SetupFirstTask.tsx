@@ -3,9 +3,8 @@ import type { TaskStatus } from '@rumo/contract';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { messageOf } from '../../auth/messages.js';
 import { ArrowSquareOut, Plus } from '../../components/icons.js';
-import { Notice, useFailure } from '../../components/index.js';
+import { Notice, failureSentence, useFailure } from '../../components/index.js';
 import { StatusBadge } from '../../components/StatusBadge.js';
 import { buildCreate, emptyForm } from '../../new-task/new-task-model.js';
 import { useNewTaskOptions } from '../../new-task/new-task-data.js';
@@ -88,7 +87,7 @@ export function SetupFirstTask(props: {
       setCreatedId(id);
     } catch (cause) {
       focusWhenShown.current = false;
-      report(messageOf(cause));
+      report(failureSentence('The task could not be created.', cause));
     } finally {
       setBusy(false);
     }

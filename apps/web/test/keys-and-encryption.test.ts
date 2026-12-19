@@ -104,10 +104,8 @@ describe('a failed Lock', () => {
       await chooseFromAccountMenu(user, 'Lock');
 
       const menu = await screen.findByRole('menu');
-      expect(await within(menu).findByRole('alert')).toHaveTextContent(
-        'The stored keys could not be removed.',
-      );
-      expect(screen.getAllByText('The stored keys could not be removed.')).toHaveLength(1);
+      expect(await within(menu).findByRole('alert')).toHaveTextContent('Locking failed.');
+      expect(screen.getAllByText('Locking failed.')).toHaveLength(1);
       expect(within(menu).getByRole('menuitem', { name: 'Lock' })).not.toBeDisabled();
       expect(within(menu).getByRole('menuitem', { name: 'Lock' })).not.toHaveAttribute(
         'aria-disabled',
@@ -536,9 +534,23 @@ describe('Settings › Encryption', () => {
     const { user } = await openSettings(board);
     await fillChange(user, GOLDEN.passphrase, NEXT);
 
-    expect(await inPlace('a phrase meant for logs')).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent('a phrase meant for logs');
+    const sentence =
+      'The passphrase could not be changed. The server could not finish the request.';
+    expect(await inPlace(sentence)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(sentence);
     expect(screen.getByLabelText('Current passphrase')).toBeValid();
+  });
+
+  it('[web-310] a change refused with another key on the server says whose key it is', async () => {
+    const board = new KeyBoard();
+    board.failingReplace = { status: 403, code: 'forbidden' };
+    const { user } = await openSettings(board);
+    await fillChange(user, GOLDEN.passphrase, NEXT);
+
+    const sentence =
+      'The passphrase could not be changed. This server holds another encryption key for your account.';
+    expect(await inPlace(sentence)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(sentence);
   });
 
   it('[web-235] a key slot that cannot be opened in this browser shows its line and raises no toast', async () => {

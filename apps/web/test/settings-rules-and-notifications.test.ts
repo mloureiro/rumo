@@ -592,6 +592,9 @@ describe('recent icons', () => {
 
     const toast = await screen.findByRole('alert');
     expect(toast).toHaveAttribute('data-tone', 'danger');
+    expect(toast).toHaveTextContent(
+      'The icon could not be added to your recent icons. The server could not finish the request.',
+    );
     await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
     expect(screen.getByRole('alert')).toBe(toast);
 

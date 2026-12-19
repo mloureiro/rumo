@@ -290,8 +290,9 @@ describe('a blocked proposal on the Backlog', () => {
     const dialog = await startDialog(user, 'Blocked proposal, not seen');
     await user.click(within(dialog).getByRole('button', { name: 'Start anyway' }));
 
-    expect(await inPlace('The task changed.')).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    const sentence = 'The task could not be started. The server refused it in its current state.';
+    expect(await inPlace(sentence)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(sentence);
   });
 
   it('[web-145] Start anyway seals the prompt again, starts the proposal now and leaves a notice with no error', async () => {

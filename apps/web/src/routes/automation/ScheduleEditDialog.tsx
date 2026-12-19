@@ -12,7 +12,7 @@ import {
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { Check } from '../../components/icons.js';
-import { FormFailure, useFailure, usePhone } from '../../components/index.js';
+import { FormFailure, failureSentence, useFailure, usePhone } from '../../components/index.js';
 import {
   placeBlock,
   RunsOn,
@@ -21,7 +21,7 @@ import {
 } from '../../components/runs-on/index.js';
 import { useDraft } from '../../drafts/index.js';
 import { usePage } from '../../pages/index.js';
-import { AutoDoneSwitch, failureText, PrioritySegments } from '../../new-task/index.js';
+import { AutoDoneSwitch, PrioritySegments } from '../../new-task/index.js';
 import { useProjects } from '../../projects/index.js';
 import { placeOf, type ScheduleEdit, type ScheduleView } from './schedule-model.js';
 
@@ -92,7 +92,13 @@ function EditForm(props: {
         setPromptDraft('');
         onClose();
       })
-      .catch((cause: unknown) => report(failureText(cause, 'Save schedule', UNREADABLE_HINT)))
+      .catch((cause: unknown) =>
+        report(
+          failureSentence('The schedule could not be saved.', cause, {
+            unreadable: UNREADABLE_HINT,
+          }),
+        ),
+      )
       .finally(() => setBusy(false));
   };
 

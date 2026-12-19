@@ -19,7 +19,7 @@ import {
   LoadFailed,
   PriorityBadge,
   StatusBadge,
-  failureReason,
+  failureSentence,
   useFailure,
   useNewTask,
 } from '../../components/index.js';
@@ -189,7 +189,17 @@ export function SchedulesSection(props: {
     clear();
     void data
       ?.setPaused(view.wire.id, !view.wire.paused)
-      .catch((error: unknown) => report(failureReason(error), view.wire.id));
+      .catch((error: unknown) =>
+        report(
+          failureSentence(
+            view.wire.paused
+              ? 'The schedule could not be resumed.'
+              : 'The schedule could not be paused.',
+            error,
+          ),
+          view.wire.id,
+        ),
+      );
   };
   const shown = groups.reduce((sum, group) => sum + group.schedules.length, 0);
   const loading = data !== null && data.offered && !data.failed && data.schedules === undefined;

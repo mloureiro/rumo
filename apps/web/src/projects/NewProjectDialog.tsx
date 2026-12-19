@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import { iconLabel } from '../components/icon-label.js';
 import { FolderSimple } from '../components/icons.js';
-import { failureReason, useFailure } from '../components/index.js';
+import { failureSentence, useFailure } from '../components/index.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
 import { useRecentIcons } from '../pages/index.js';
@@ -29,7 +29,7 @@ function CreateForm(props: {
           .create(name.trim(), icon === '' ? null : icon)
           .then(props.onClose)
           .catch((error: unknown) => {
-            report(failureReason(error, 'The project could not be created.'));
+            report(failureSentence('The project could not be created.', error));
             setBusy(false);
           });
       }}

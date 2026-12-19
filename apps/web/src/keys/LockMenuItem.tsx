@@ -1,7 +1,6 @@
 import { Menu } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
-import { failureReason } from '../components/failure-reason.js';
 import { FormFailure } from '../components/FormFailure.js';
 import { LockSimple } from '../components/icons.js';
 import { useFailure } from '../components/use-failure.js';
@@ -22,7 +21,7 @@ export function LockMenuItem(props: { readonly onDone: () => void }): ReactNode 
           setBusy(true);
           clear();
           lock()
-            .then(props.onDone, (error: unknown) => note(failureReason(error, 'Locking failed.')))
+            .then(props.onDone, () => note('Locking failed.'))
             .finally(() => setBusy(false));
         }}
       >

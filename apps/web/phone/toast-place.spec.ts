@@ -113,8 +113,10 @@ for (const tag of ['', ' @desktop']) {
       await page.getByRole('button', { name: 'Move merged to Done (1)' }).click();
 
       const notice = page.getByRole('main').getByRole('alert');
-      await expect(notice).toContainText('The task changed.');
-      await expect(toastOf(page)).toContainText('The task changed.');
+      const sentence =
+        "Couldn't move Merged one to Done. It is running: wait until it reports back.";
+      await expect(notice).toContainText(sentence);
+      await expect(toastOf(page)).toContainText(sentence);
       const toast = await boxOf(toastOf(page));
       const bar = await boxOf(page.locator('.rumo-phone-nav'));
       expect(Math.abs(bar.y - (toast.y + toast.height) - GAP)).toBeLessThanOrEqual(1);
@@ -174,8 +176,9 @@ for (const tag of ['', ' @desktop']) {
       await create.click();
 
       const line = dialog.getByRole('alert');
-      await expect(line).toContainText('The task changed.');
-      await expect(toastOf(page)).toContainText('The task changed.');
+      const sentence = 'The task could not be created. The server refused it in its current state.';
+      await expect(line).toContainText(sentence);
+      await expect(toastOf(page)).toContainText(sentence);
       const toast = await boxOf(toastOf(page));
       const header = await boxOf(page.locator('header.rumo-header'));
       expect(Math.abs(toast.y - (header.height + GAP))).toBeLessThanOrEqual(1);

@@ -5,7 +5,7 @@ import { useMemo, type ReactNode } from 'react';
 import { RouterProvider, type DataRouter } from 'react-router';
 
 import { currentBridge } from '../bridge/index.js';
-import { ToastProvider, failureReason, useToastHub } from '../components/index.js';
+import { ToastProvider, failureSentence, useToastHub } from '../components/index.js';
 import { KeysProvider, type KeyInspector } from '../keys/index.js';
 import { ClockProvider, type Clock } from '../time/clock.js';
 import {
@@ -46,7 +46,8 @@ export function App(props: AppProps): ReactNode {
   const queryClient = useMemo(
     () =>
       createQueryClient({
-        onError: (error) => toastHub.push(failureReason(error), 'lasting'),
+        onError: (error) =>
+          toastHub.push(failureSentence('A change could not be saved.', error), 'lasting'),
       }),
     [toastHub],
   );

@@ -5,6 +5,7 @@ import { currentBridge } from '../../bridge/index.js';
 import { BellSlash, CheckCircle, Info } from '../../components/icons.js';
 import {
   Notice,
+  failureSentence,
   useFailure,
   useNotificationPermission,
   type Permission,
@@ -80,9 +81,7 @@ export function NotificationsPanel(): ReactNode {
         : Promise.resolve();
     void ask
       .then(() => data.set(NOTIFICATIONS_SETTING, next))
-      .catch((cause: unknown) =>
-        report(cause instanceof Error ? cause.message : NOTIFICATIONS_SAVE_FAILED),
-      )
+      .catch((cause: unknown) => report(failureSentence(NOTIFICATIONS_SAVE_FAILED, cause)))
       .finally(() => setRequested(null));
   };
 

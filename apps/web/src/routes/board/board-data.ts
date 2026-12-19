@@ -10,9 +10,8 @@ import { useCallback, useMemo } from 'react';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
-import { failureReason } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
-import type { ServerClient } from '../../transport/client.js';
+import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import { openPrompt, type BoardCard, type OpenedPrompt } from '../../tasks/card-model.js';
 import { EPICS_FEATURE, boardKey, tasksKey, useTaskList } from '../../tasks/task-list.js';
 import type { StreamState } from '../../tasks/use-event-stream.js';
@@ -69,7 +68,6 @@ export interface BoardData {
   readonly onlineWithinSeconds: number | null;
   readonly projectNames: ReadonlyMap<string, string> | null;
   readonly refreshFailed: boolean;
-  readonly failure: string | null;
   readonly stream: StreamState;
   readonly projectFilter: BoardProjectFilter | null;
   readonly epicFilter: boolean;
@@ -162,7 +160,6 @@ export function useBoardData(): BoardData | null {
             onlineWithinSeconds: machines.data?.onlineWithinSeconds ?? null,
             projectNames: withProjects && projects.data !== undefined ? projects.data : null,
             refreshFailed: tasks.isError,
-            failure: tasks.error instanceof Error ? tasks.error.message : null,
             stream,
             projectFilter: filtering ? { name: filterName, hidden } : null,
             epicFilter: epicFiltering,
@@ -173,7 +170,6 @@ export function useBoardData(): BoardData | null {
       keys,
       cards,
       tasks.isError,
-      tasks.error,
       machines.data,
       projects.data,
       withProjects,
@@ -210,8 +206,15 @@ export function usePromptOf(): (
 }
 
 export interface BoardActions {
-  move(source: BoardSource, move: MoveRequest & { startInput?: string }): Promise<string | null>;
-  done(source: BoardSource, id: string): Promise<string | null>;
+  move(
+    source: BoardSource,
+    move: MoveRequest & { startInput?: string },
+  ): Promise<MoveFailure | null>;
+  done(source: BoardSource, id: string): Promise<MoveFailure | null>;
+}
+
+export interface MoveFailure {
+  readonly cause: unknown;
 }
 
 export const optimistic = async (
@@ -236,7 +239,7 @@ export function useBoardActions(): BoardActions {
   const keyOf = (source: BoardSource) => tasksKey(source.serverId, source.keys.keyId);
   const clientFor = (source: BoardSource): ServerClient => {
     const client = clientOf(source.serverId);
-    if (client === null) throw new Error('The server is not available.');
+    if (client === null) throw new ServerUnavailable();
     return client;
   };
   const rollback = (context: Rollback | undefined): void => {
@@ -275,12 +278,12 @@ export function useBoardActions(): BoardActions {
     move: (source, request) =>
       move.mutateAsync({ source, move: request }).then(
         () => null,
-        (error: unknown) => failureReason(error),
+        (cause: unknown) => ({ cause }),
       ),
     done: (source, id) =>
       done.mutateAsync({ source, id }).then(
         () => null,
-        (error: unknown) => failureReason(error),
+        (cause: unknown) => ({ cause }),
       ),
   };
 }
