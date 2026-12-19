@@ -2,9 +2,12 @@ import { Button } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { ArrowsClockwise, CircleNotch } from '../../components/icons.js';
-import { IssueMachineForm } from '../settings/IssueMachineForm.js';
-import { useMachineActions } from '../settings/machine-data.js';
-import type { IssuedToken } from '../settings/TokenShown.js';
+import {
+  IssueMachineForm,
+  ShownToken,
+  useMachineActions,
+  type IssuedToken,
+} from '../../machines/index.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -77,14 +80,7 @@ export function SetupMachineStep(props: { readonly waitingFor: string | null }):
       ) : (
         <>
           {shown === null ? null : (
-            <IssueMachineForm
-              request={{ kind: 'add' }}
-              issue={actions.issue}
-              onClose={() => undefined}
-              shown={shown}
-              onShown={reveal}
-              layout="inline"
-            />
+            <ShownToken shown={shown} layout="inline" adding onClose={() => undefined} />
           )}
           <div className="rumo-setup-actions">
             <WaitHint>Waiting for {name} to connect…</WaitHint>

@@ -1,0 +1,51 @@
+.rumo-token-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rumo-space-2);
+  padding: var(--rumo-space-3);
+  border-radius: var(--rumo-radius-md);
+  background: var(--rumo-warning-subtle);
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-token-warn > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--rumo-warning);
+}
+
+.rumo-token-footer {
+  margin-top: var(--rumo-space-4);
+}
+
+.rumo-issue-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rumo-space-3);
+}
+
+.rumo-issue-fields > :not(.mantine-InputWrapper-root) {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 48em) {
+  .rumo-issue-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.rumo-issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--rumo-space-2);
+}
+
+@media (max-width: 47.99em) {
+  .rumo-issue-actions .mantine-Button-root {
+    flex: 1 1 auto;
+    min-height: var(--rumo-touch-target);
+  }
+}

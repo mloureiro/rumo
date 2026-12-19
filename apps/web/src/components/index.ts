@@ -15,7 +15,7 @@ export {
 } from './layout-tier.js';
 export type { LayoutTier } from './layout-tier.js';
 export { ProductMark } from './ProductMark.js';
-export { useShellState } from './shell-state.js';
+export { settingsBlocked, useShellState } from './shell-state.js';
 export { ConnectionBanners } from './ConnectionBanners.js';
 export { useNotificationPermission } from './notification-permission.js';
 export type { Permission } from './notification-permission.js';
@@ -59,3 +59,5 @@ export type { PickerScope, WaitsChip } from './task-picker/index.js';
 export { IconChoices } from './IconChoices.js';
 export { IconGlyph } from './IconGlyph.js';
 export { ICONS, iconLabel } from './icon-label.js';
+export { CodeBox } from './CodeBox.js';
+export { SheetBar } from './SheetBar.js';

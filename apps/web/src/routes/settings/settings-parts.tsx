@@ -4,7 +4,7 @@ import type { FormEvent, ReactNode } from 'react';
 
 import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
 import { DotsThree, Info } from '../../components/icons.js';
-import { useCompactShell, usePhone } from '../../components/index.js';
+import { SheetBar, useCompactShell, usePhone } from '../../components/index.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -144,20 +144,6 @@ export function DangerButton(props: {
     >
       {props.label}
     </Button>
-  );
-}
-
-export function SheetBar(props: {
-  readonly title: string;
-  readonly onClose: () => void;
-}): ReactNode {
-  return (
-    <div className="rumo-sheet-bar">
-      <Button variant="subtle" onClick={props.onClose}>
-        Cancel
-      </Button>
-      <span className="rumo-sheet-title">{props.title}</span>
-    </div>
   );
 }
 

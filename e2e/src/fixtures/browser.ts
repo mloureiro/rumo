@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 
 export interface VirtualAuthenticator {
   readonly authenticatorId: string;
@@ -37,6 +37,7 @@ export async function withVirtualAuthenticator(page: Page): Promise<VirtualAuthe
 
 export const APPROVAL_PATH = '/approve';
 export const UNLOCK_NAMES = {
+  form: /^unlock$/i,
   passphrase: /passphrase/i,
   unlock: /^unlock$/i,
   approve: /^approve$/i,
@@ -57,8 +58,12 @@ export async function approveHandoff(
   return page;
 }
 
+export function unlockPassphraseField(page: Page): Locator {
+  return page.getByRole('form', { name: UNLOCK_NAMES.form }).getByLabel(UNLOCK_NAMES.passphrase);
+}
+
 export async function unlockInPage(page: Page, passphrase: string): Promise<void> {
-  await page.getByLabel(UNLOCK_NAMES.passphrase).fill(passphrase);
+  await unlockPassphraseField(page).fill(passphrase);
   await page.getByRole('button', { name: UNLOCK_NAMES.unlock }).click();
 }
 

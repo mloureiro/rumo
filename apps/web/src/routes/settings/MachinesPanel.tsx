@@ -5,13 +5,12 @@ import { Link } from 'react-router';
 import { CaretRight, Desktop, Plus } from '../../components/icons.js';
 import { LoadFailed } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
+import { useMachineActions, type IssueRequest } from '../../machines/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useFeeds, useSchedules } from '../automation/index.js';
 import { useNow } from '../../time/clock.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
-import type { IssueRequest } from './IssueMachineForm.js';
 import { useDirectoryCounts, useReloadPresence } from './machine-detail-data.js';
-import { useMachineActions } from './machine-data.js';
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
 import {
   addedOn,

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { tokenHash } from '@rumo/sealing';
 
@@ -671,16 +671,23 @@ describe('rate limiting', () => {
 
   it('[api-041] the window resets after its length', async () => {
     const board = await started(login(), { rateLimit: { max: 1, windowMs: 50 } });
-    expect(
-      (await post(board.app, '/api/auth/handoff/start', { challenge: PKCE_CHALLENGE })).statusCode,
-    ).toBe(200);
-    expect(
-      (await post(board.app, '/api/auth/handoff/start', { challenge: PKCE_CHALLENGE })).statusCode,
-    ).toBe(429);
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    expect(
-      (await post(board.app, '/api/auth/handoff/start', { challenge: PKCE_CHALLENGE })).statusCode,
-    ).toBe(200);
+    const start = () =>
+      post(board.app, '/api/auth/handoff/start', { challenge: PKCE_CHALLENGE }).then(
+        (answer) => answer.statusCode,
+      );
+    const opened = Date.now();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(opened);
+      expect(await start()).toBe(200);
+      expect(await start()).toBe(429);
+      vi.setSystemTime(opened + 49);
+      expect(await start()).toBe(429);
+      vi.setSystemTime(opened + 50);
+      expect(await start()).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
