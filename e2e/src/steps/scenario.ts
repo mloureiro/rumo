@@ -17,6 +17,7 @@ import type { BoardUser } from '../fixtures/users.js';
 import { missingFeatures, type Board } from '../harness/board.js';
 import { missingParts, type PartName } from '../harness/paths.js';
 import { featureSkipReason, partSkipReason, recordSkip } from '../harness/skip.js';
+import { createTeardowns } from '../harness/teardowns.js';
 import type { RunningCli } from '../harness/cli.js';
 import { pickRunsOn } from './new-task-dialog.js';
 import { eventually, runIn } from './polling.js';
@@ -168,6 +169,7 @@ export interface LoginBoardDeclaration {
 
 export interface LoginBoardHandle {
   readonly board: LoginBoard;
+  beforeStop(teardown: () => Promise<void>): void;
 }
 
 const LOGIN_START_TIMEOUT_MS = 120_000;
@@ -175,6 +177,7 @@ const LOGIN_START_TIMEOUT_MS = 120_000;
 export function useLoginBoard(declaration: LoginBoardDeclaration): LoginBoardHandle {
   let board: LoginBoard | null = null;
   let reason: string | null = null;
+  const teardowns = createTeardowns();
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first hook argument
   test.beforeAll(async ({}, testInfo) => {
@@ -194,8 +197,10 @@ export function useLoginBoard(declaration: LoginBoardDeclaration): LoginBoardHan
   });
 
   test.afterAll(async () => {
-    await board?.stop();
-    board = null;
+    await teardowns.run(async () => {
+      await board?.stop();
+      board = null;
+    });
   });
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first hook argument
@@ -215,6 +220,7 @@ export function useLoginBoard(declaration: LoginBoardDeclaration): LoginBoardHan
       if (board === null) throw new Error('the board is not started');
       return board;
     },
+    beforeStop: teardowns.register,
   };
 }
 
@@ -225,11 +231,13 @@ export interface ServerAppDeclaration {
 
 export interface ServerAppHandle {
   readonly layout: ServerAppLayout;
+  beforeStop(teardown: () => Promise<void>): void;
 }
 
 export function useServerAppLayout(declaration: ServerAppDeclaration): ServerAppHandle {
   let layout: ServerAppLayout | null = null;
   let reason: string | null = null;
+  const teardowns = createTeardowns();
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first hook argument
   test.beforeAll(async ({}, testInfo) => {
@@ -248,8 +256,10 @@ export function useServerAppLayout(declaration: ServerAppDeclaration): ServerApp
   });
 
   test.afterAll(async () => {
-    await layout?.stop();
-    layout = null;
+    await teardowns.run(async () => {
+      await layout?.stop();
+      layout = null;
+    });
   });
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first hook argument
@@ -269,6 +279,7 @@ export function useServerAppLayout(declaration: ServerAppDeclaration): ServerApp
       if (layout === null) throw new Error('the server-app layout is not started');
       return layout;
     },
+    beforeStop: teardowns.register,
   };
 }
 
