@@ -86,7 +86,6 @@ export class KeyBoard extends FakeBoard {
   readonly signingIds = new Map<string, string>();
   readonly imported: { table: string; rows: unknown[]; keyId: string }[] = [];
   readonly skipping = new Set<string>();
-  readonly failingImports = new Set<string>();
   readonly heldImports = new Map<string, Promise<void>>();
   readonly chosenImportFailures = new Map<string, ChosenFailure>();
   failingSetup: ChosenFailure | null = null;
@@ -216,9 +215,6 @@ export class KeyBoard extends FakeBoard {
         await this.heldImports.get(String(body?.table));
         const chosen = this.chosenImportFailures.get(String(body?.table));
         if (chosen !== undefined) return failedWith(chosen);
-        if (this.failingImports.has(String(body?.table))) {
-          return json(500, { error: { code: 'internal', message: 'no answer' } });
-        }
         const needed = TABLE_NEEDS[String(body?.table)];
         if (needed !== undefined && !this.features.includes(needed)) {
           return json(400, { error: { code: 'bad-request', message: 'table: Invalid option' } });

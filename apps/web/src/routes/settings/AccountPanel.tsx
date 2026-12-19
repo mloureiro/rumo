@@ -22,7 +22,7 @@ import {
   skippedOf,
   totalsSentence,
 } from '../../keys/account-import.js';
-import type { ImportProgress as Progressed } from '../../keys/import-progress.js';
+import type { ImportProgressReport } from '../../keys/import-progress.js';
 import { ImportProgress } from '../../keys/ImportProgress.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { usePage } from '../../pages/index.js';
@@ -44,7 +44,7 @@ function DataSection(): ReactNode {
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<Progressed | null>(null);
+  const [progress, setProgress] = useState<ImportProgressReport | null>(null);
   const importButton = useRef<HTMLButtonElement>(null);
   const [importEnded, setImportEnded] = useState(false);
   useEffect(() => {

@@ -19,7 +19,7 @@ import {
   type AccountExport,
   type ImportTotals,
 } from './account-import.js';
-import type { ImportProgress as Progressed } from './import-progress.js';
+import type { ImportProgressReport } from './import-progress.js';
 import { ImportProgress } from './ImportProgress.js';
 import { useKeys } from './KeysProvider.js';
 import { PassphraseField } from './PassphraseField.js';
@@ -86,7 +86,7 @@ export function ImportExport(props: {
   const [opening, setOpening] = useState(false);
   const [skipped, setSkipped] = useState<Skipped | null>(null);
   const [restored, setRestored] = useState<Keys | null>(null);
-  const [progress, setProgress] = useState<Progressed | null>(null);
+  const [progress, setProgress] = useState<ImportProgressReport | null>(null);
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();

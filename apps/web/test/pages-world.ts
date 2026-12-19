@@ -147,7 +147,6 @@ export class PagesWorld extends TaskWorld {
   attentionPolls = 0;
   readonly imports: { table: string; rows: unknown[]; keyId: string }[] = [];
   readonly skipping = new Set<string>();
-  readonly failingImports = new Set<string>();
   readonly chosenImportFailures = new Map<string, ChosenFailure>();
   readonly heldImports = new Map<string, Promise<void>>();
   readonly importedTasks = new Set<string>();
@@ -530,9 +529,6 @@ export class PagesWorld extends TaskWorld {
           await this.heldImports.get(String(body?.table));
           const chosen = this.chosenImportFailures.get(String(body?.table));
           if (chosen !== undefined) return failedWith(chosen);
-          if (this.failingImports.has(String(body?.table))) {
-            return json(500, { error: { code: 'internal', message: 'no answer' } });
-          }
           const needed = TABLE_NEEDS[String(body?.table)];
           if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
           const sent = (body?.rows as Record<string, unknown>[]) ?? [];

@@ -22,7 +22,7 @@ import {
   stoppedSentence,
   type ImportFailure,
 } from './import-failure.js';
-import type { ImportProgress, ImportStage, ImportTable } from './import-progress.js';
+import type { ImportProgressReport, ImportStage, ImportTable } from './import-progress.js';
 
 export interface AccountExport {
   readonly setup: KeySetup;
@@ -161,7 +161,7 @@ export const storeExportedSetup = (client: ServerClient, exported: AccountExport
 export const importExportedRows = async (
   client: ServerClient,
   exported: AccountExport,
-  onProgress?: (progress: ImportProgress) => void,
+  onProgress?: (progress: ImportProgressReport) => void,
 ): Promise<ImportTotals> => {
   const total = { inserted: 0, existing: 0, invalid: 0, orphaned: 0 };
   const byTable = new Map<AccountTable, Record<string, unknown>[]>();

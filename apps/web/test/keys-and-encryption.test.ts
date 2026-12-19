@@ -675,7 +675,7 @@ describe('account export at setup', () => {
 
     const stoppedBoard = () => {
       const board = new KeyBoard({ setup: null });
-      board.failingImports.add('task');
+      board.chosenImportFailures.set('task', { status: 500, code: 'internal' });
       const extra = [taskRecord('task-a', { epicId: null }, GOLDEN.owner)];
       return { board, text: exportText(GOLDEN.owner, true, extra) };
     };
@@ -698,7 +698,6 @@ describe('account export at setup', () => {
 
     it('[web-023] a refusal no retry can fix says so and focuses Open the board', async () => {
       const { board, text } = stoppedBoard();
-      board.failingImports.clear();
       board.chosenImportFailures.set('task', { status: 403, code: 'forbidden' });
       const { user } = open(board);
       await chooseExport(user, text);
@@ -709,9 +708,20 @@ describe('account export at setup', () => {
       await waitFor(() => expect(openBoard).toHaveFocus());
     });
 
+    it('[web-023] a server that needs a newer app says to update it and focuses Open the board', async () => {
+      const { board, text } = stoppedBoard();
+      board.chosenImportFailures.set('task', { status: 412, code: 'precondition-failed' });
+      const { user } = open(board);
+      await chooseExport(user, text);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The import stopped before it finished. This server needs a newer version of this app. The rows already imported are kept. Update this app, then import the same file to add the rest.',
+      );
+      const openBoard = screen.getByRole('button', { name: 'Open the board' });
+      await waitFor(() => expect(openBoard).toHaveFocus());
+    });
+
     it('[web-023] a lost connection while sending rows says so and focuses Import', async () => {
       const { board, text } = stoppedBoard();
-      board.failingImports.clear();
       board.chosenImportFailures.set('task', 'connection-lost');
       const { user } = open(board);
       await chooseExport(user, text);
@@ -726,7 +736,7 @@ describe('account export at setup', () => {
       const { user } = open(board);
       await chooseExport(user, text);
       await screen.findByText(new RegExp(`^${RESTORED}`));
-      board.failingImports.clear();
+      board.chosenImportFailures.clear();
       board.failingSetup = 'connection-lost';
       await user.click(screen.getByRole('button', { name: 'Import' }));
       const alert = await screen.findByRole('alert');
@@ -742,7 +752,7 @@ describe('account export at setup', () => {
       const { user } = open(board);
       await chooseExport(user, text);
       await screen.findByText(new RegExp(`^${RESTORED}`));
-      board.failingImports.clear();
+      board.chosenImportFailures.clear();
       const texts: string[] = [];
       const watch = new MutationObserver(() => {
         texts.push(document.body.textContent ?? '');
@@ -812,7 +822,7 @@ describe('account export at setup', () => {
       const { user } = open(board);
       await chooseExport(user, text);
       await screen.findByText(new RegExp(`^${RESTORED}`));
-      board.failingImports.clear();
+      board.chosenImportFailures.clear();
       const release = hold(board, 'task');
       await user.click(screen.getByRole('button', { name: 'Import' }));
       await waitFor(() => expect(board.imported.map((entry) => entry.table)).toContain('project'));

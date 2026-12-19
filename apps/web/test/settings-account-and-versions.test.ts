@@ -288,7 +288,7 @@ describe('Settings › Account export and import', () => {
   });
 
   it('[web-075] says an import stopped when its second request fails', async () => {
-    world.failingImports.add('task');
+    world.chosenImportFailures.set('task', { status: 500, code: 'internal' });
     const keys = await OWNER_KEYS;
     const file = await exportFile(keys.keyId, [taskRecord('task-a', { epicId: null })]);
     const { user } = render();
@@ -300,20 +300,6 @@ describe('Settings › Account export and import', () => {
       'The import stopped before it finished. The server could not finish the request. The rows already imported are kept. Import the same file again to add the rest.',
     );
     expect(world.imports.map((entry) => entry.table)).toEqual(['project']);
-  });
-
-  it('[web-075] says a refusal no retry can fix stops at the same place', async () => {
-    world.chosenImportFailures.set('task', { status: 403, code: 'forbidden' });
-    const keys = await OWNER_KEYS;
-    const file = await exportFile(keys.keyId, [taskRecord('task-a', { epicId: null })]);
-    const { user } = render();
-    await openSettings(user, 'Account');
-    await screen.findByRole('button', { name: 'Import' });
-    await user.upload(screen.getByLabelText('Import file'), file);
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The import stopped before it finished. This server holds another encryption key for your account. The rows already imported are kept. Importing the same file again stops at the same place.',
-    );
   });
 
   it('[web-075] shows which table is being imported and a bar while a request is held, and neither after it ends', async () => {
@@ -342,7 +328,7 @@ describe('Settings › Account export and import', () => {
   });
 
   it('[web-075] focus is on Import after an import fails', async () => {
-    world.failingImports.add('task');
+    world.chosenImportFailures.set('task', { status: 500, code: 'internal' });
     const keys = await OWNER_KEYS;
     const file = await exportFile(keys.keyId, [taskRecord('task-a', { epicId: null })]);
     const { user } = render();
