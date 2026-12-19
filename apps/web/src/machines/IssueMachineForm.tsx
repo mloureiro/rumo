@@ -2,14 +2,14 @@ import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
 import { machineName } from '@rumo/contract';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { ArrowsClockwise, Plus } from '../../components/icons.js';
-import { Notice, failureSentence, useFailure } from '../../components/index.js';
-import { KeyProblem, unlockWithPassphrase } from '../../keys/actions.js';
-import { useKeys } from '../../keys/KeysProvider.js';
-import { PassphraseField } from '../../keys/PassphraseField.js';
-import { useServers } from '../../servers/index.js';
-import { SheetBar } from './settings-parts.js';
+import { ArrowsClockwise, Plus } from '../components/icons.js';
+import { Notice, SheetBar, failureSentence, useFailure } from '../components/index.js';
+import { KeyProblem, unlockWithPassphrase } from '../keys/actions.js';
+import { useKeys } from '../keys/KeysProvider.js';
+import { PassphraseField } from '../keys/PassphraseField.js';
+import { useServers } from '../servers/index.js';
 import { TokenActions, TokenFields, type IssuedToken } from './TokenShown.js';
+import './machines.css';
 
 export type IssueRequest =
   { readonly kind: 'add' } | { readonly kind: 'reissue'; readonly name: string };
@@ -34,7 +34,7 @@ function Footer(props: {
   readonly sheet: boolean;
   readonly children: ReactNode;
 }): ReactNode {
-  if (props.inline) return <div className="rumo-setup-actions">{props.children}</div>;
+  if (props.inline) return <div className="rumo-issue-actions">{props.children}</div>;
   return (
     <Group justify="flex-end" className={props.sheet ? 'rumo-sheet-footer' : 'rumo-form-footer'}>
       {props.children}
@@ -42,7 +42,7 @@ function Footer(props: {
   );
 }
 
-function ShownToken(props: {
+export function ShownToken(props: {
   readonly shown: IssuedToken;
   readonly layout: IssueLayout;
   readonly adding: boolean;
@@ -127,7 +127,7 @@ export function IssueMachineForm(props: {
   return (
     <form onSubmit={submit} className={sheet ? 'rumo-sheet-form' : undefined}>
       {sheet ? <SheetBar title="Add machine" onClose={onClose} /> : null}
-      <Stack className={sheet ? 'rumo-sheet-fields' : inline ? 'rumo-setup-fields' : undefined}>
+      <Stack className={sheet ? 'rumo-sheet-fields' : inline ? 'rumo-issue-fields' : undefined}>
         {reissue ? (
           inline ? (
             <p>{reissueExplanation(request.name)}</p>

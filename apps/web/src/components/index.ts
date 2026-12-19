@@ -60,3 +60,5 @@ export type { PickerScope, WaitsChip } from './task-picker/index.js';
 export { IconChoices } from './IconChoices.js';
 export { IconGlyph } from './IconGlyph.js';
 export { ICONS, iconLabel } from './icon-label.js';
+export { CodeBox } from './CodeBox.js';
+export { SheetBar } from './SheetBar.js';

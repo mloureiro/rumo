@@ -6,7 +6,7 @@ import type { Feature, TaskStatus } from '@rumo/contract';
 import { routeByName } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
 
-import { UNLOCK_NAMES, unlockInPage } from '../fixtures/browser.js';
+import { unlockInPage, unlockPassphraseField } from '../fixtures/browser.js';
 import { unlockedShell } from './account-menu.js';
 import { DEFAULT_PASSPHRASE, unlockedKey, type UnlockedKey } from '../fixtures/keys.js';
 import { postgresAllowedIn } from '../fixtures/boards.js';
@@ -94,9 +94,7 @@ export function boardLink(page: Page): Locator {
     .getByRole('link', { name: BOARD_NAMES.boardLink });
 }
 
-export function passphraseField(page: Page): Locator {
-  return page.getByLabel(UNLOCK_NAMES.passphrase).and(page.locator(':not(.rumo-setup *)'));
-}
+export const passphraseField = unlockPassphraseField;
 
 export async function unlockIfAsked(page: Page, passphrase: string): Promise<void> {
   await expect(passphraseField(page).or(unlockedShell(page))).toBeVisible({

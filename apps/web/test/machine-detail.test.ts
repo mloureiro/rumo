@@ -6,7 +6,7 @@ import { frozenClock, isoAt, minutes } from './board-world.js';
 import { inPlace, toastOf } from './page-helpers.js';
 import { PASSPHRASE, PagesWorld } from './pages-world.js';
 import { media } from './setup.js';
-import { NAME_HELP, PASSPHRASE_HELP } from '../src/routes/settings/IssueMachineForm.js';
+import { NAME_HELP, PASSPHRASE_HELP } from '../src/machines/index.js';
 import { renderApp } from './render.js';
 import { DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
 

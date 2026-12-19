@@ -5,9 +5,9 @@ import {
 } from '@rumo/contract';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { INLINE_ERROR } from '../../app/query-client.js';
-import { machinePresenceKey } from '../../components/machines/index.js';
-import { usePage } from '../../pages/index.js';
+import { INLINE_ERROR } from '../app/query-client.js';
+import { machinePresenceKey } from '../components/machines/index.js';
+import { usePage } from '../pages/index.js';
 
 export interface MachineActions {
   readonly grants: boolean;

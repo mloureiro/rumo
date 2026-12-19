@@ -13,13 +13,13 @@ import {
   useSaveMarks,
 } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
+import { useMachineActions } from '../../machines/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
 import { MachineDirectoriesSection } from './MachineDirectoriesSection.js';
 import { MachineFeedsSection, MachineSchedulesSection } from './MachineWorkSections.js';
-import { useMachineActions } from './machine-data.js';
 import {
   useMachineDirectories,
   useMachineUsage,
