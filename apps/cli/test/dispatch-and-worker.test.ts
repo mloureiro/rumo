@@ -485,7 +485,7 @@ describe('dispatch tick', () => {
     expect(forced.cli.test.detachedCalls).toHaveLength(1);
   });
 
-  it('[cli-066] a running task of this machine whose worker is gone goes to needs-me with the log tail in one note', async () => {
+  it('[cli-093] a running task of this machine whose worker is gone goes to needs-me with the reason and where the log is, no log lines', async () => {
     const rigged = await rig({ env: PROCESS });
     const { stub, cli } = rigged;
     const { dirs } = contextOf(rigged);
@@ -495,8 +495,9 @@ describe('dispatch tick', () => {
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(stub.tasks.get('runAAAAA')?.status).toBe('needs-me');
     const notes = await noteTexts(stub, 'runAAAAA');
-    expect(notes.filter((text) => text.includes('sweepmarker'))).toHaveLength(1);
     expect(notes[0]).toContain('The worker is no longer running.');
+    expect(notes[0]).toContain('The full log is in the Transcript and on test-machine at ');
+    expect(notes[0]).not.toContain('sweepmarker');
     expect(stub.notes.get('runAAAAA')?.[0]).toMatchObject({ author: 'system', kind: 'event' });
   });
 
@@ -953,6 +954,11 @@ rl.on('line', (line) => {
     console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: '11111111-1111-4111-8111-111111111111' }));
     if (text.includes('#fail')) process.exit(3);
     if (text.includes('#hold')) return;
+    if (text.includes('#auth')) {
+      console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'sweepmarker' }] } }));
+      console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: 'Failed to authenticate: OAuth session expired and could not be refreshed' }));
+      return;
+    }
     console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'sweepmarker' }] } }));
     console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'done' }));
     return;
@@ -1043,13 +1049,24 @@ rl.on('close', () => process.exit(0));
     expect(rigged.stub.tasks.get('taskAAAA')?.status).toBe('needs-me');
   });
 
-  it('[cli-071] claude ending without a result fails the task with the end of the log', async () => {
+  it('[cli-093] claude ending without a result fails the task with the exit sentence and no log lines', async () => {
     const { rigged, context, startClaude } = await worker('#fail now');
     expect(await runWorker(context, 'taskAAAA', { startClaude })).toBe(1);
     expect(rigged.stub.tasks.get('taskAAAA')?.status).toBe('needs-me');
     const [text] = await noteTexts(rigged.stub, 'taskAAAA');
-    expect(text).toContain('claude ended without a result (exit 3)');
-    expect(text).toContain('End of the log:');
+    expect(text).toContain('`claude` exited on test-machine before it finished (exit 3).');
+    expect(text).toContain('The full log is in the Transcript and on test-machine at ');
+    expect(text).not.toContain('End of the log');
+    expect(text).not.toContain('{"type"');
+  });
+
+  it('[cli-093] an error result fails the task with the plain login sentence and no log lines', async () => {
+    const { rigged, context, startClaude } = await worker('#auth now');
+    expect(await runWorker(context, 'taskAAAA', { startClaude })).toBe(1);
+    const [text] = await noteTexts(rigged.stub, 'taskAAAA');
+    expect(text).toContain('Run `claude auth login` on test-machine, then Retry.');
+    expect(text).not.toContain('sweepmarker');
+    expect(text).not.toContain('{"type"');
   });
 
   it('[cli-071] a task with no directory to run in is failed instead of started', async () => {

@@ -6,6 +6,7 @@ import { formatQuestions, parseQuestions } from '../../domain/questions.js';
 import { checkedSize } from '../../domain/rules.js';
 import { readNoteFile } from '../../input/note-file.js';
 import { ApiError } from '../../transport/errors.js';
+import { recordSaid } from '../../worker/said.js';
 import type { Context } from '../context.js';
 import { confirm, fenceOf, resolveTask, session, taskLink } from './support.js';
 
@@ -41,6 +42,7 @@ export async function runAsk(ctx: Context, input: string, file: string): Promise
     }
     throw error;
   }
+  if (ctx.inRun && id === ctx.runTask) recordSaid(ctx.dirs.run, id, { kind: 'ask' });
   const count = `${questions.length} question${questions.length > 1 ? 's' : ''}`;
   confirm(ctx, `asked ${count} on ${id}, now in needs-me  ${taskLink(s, id)}`);
 }

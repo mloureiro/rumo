@@ -6,6 +6,7 @@ import readline from 'node:readline';
 
 import {
   ackMessagesRoute,
+  addNoteRoute,
   failRoute,
   getTaskRoute,
   heartbeatRoute,
@@ -23,7 +24,6 @@ import type { Context } from '../commands/context.js';
 import { openNote, openTask, type OpenTask } from '../commands/tasks/open.js';
 import { sealedNote } from '../commands/tasks/notes.js';
 import { loadDispatchConfig, defaultLane } from '../dispatch/config.js';
-import { fenced, readLogTail } from '../dispatch/log-tail.js';
 import { requireWorkerPlatform } from '../dispatch/run.js';
 import { createRunRecords } from '../dispatch/run-record.js';
 import { selfCommand, workerLogFile } from '../dispatch/spawn.js';
@@ -37,6 +37,7 @@ import { WatchStore } from '../watch/store.js';
 import { eventText } from '../watch/wake.js';
 import { openChannel, type AgentChannel } from './agent-process.js';
 import { autoTitle, smallModelTitleWriter, type TitleWriter } from './auto-title.js';
+import { failureNote } from './failure-note.js';
 import { claudeArguments, type AgentsFile } from './invocation.js';
 import {
   LANE_PAUSE_NOTICE,
@@ -46,6 +47,7 @@ import {
   lanePauseReport,
 } from './messages.js';
 import { planRun, type ForkParent, type RunPlan } from './plan.js';
+import { alreadySaid, clearSaid, readSaid, replyText } from './said.js';
 import { rateLimitIn, recordUsage, sameReading, type RateLimitReading } from './rate-limit.js';
 import { createSessionStore } from './sessions.js';
 import { condense, mainContext, parseLine, type StreamLine } from './stream.js';
@@ -293,6 +295,7 @@ export async function runWorker(
   if (lockLine !== undefined) log(lockLine);
 
   let result: StreamLine | null = null;
+  let replies: Promise<void> = Promise.resolve();
   let spawnError: Error | null = null;
   let ending: Ending | null = null;
   let lanePauseTold = false;
@@ -443,6 +446,27 @@ export async function runWorker(
     }
     if (event.type === 'result') {
       result = event;
+      const reply = typeof event.result === 'string' ? event.result : '';
+      if (event.is_error !== true && reply.trim() !== '') {
+        const said = readSaid(ctx.dirs.run, task);
+        clearSaid(ctx.dirs.run, task);
+        if (!alreadySaid(said, reply)) {
+          replies = replies.then(async () => {
+            try {
+              const note = await sealedNote(s.keys, task, 'agent', 'comment', replyText(reply));
+              await s.command(addNoteRoute, {
+                id: task,
+                author: 'agent',
+                kind: 'comment',
+                body: note.body,
+                preview: note.preview,
+              });
+            } catch (error) {
+              log(`WARN the reply was not posted: ${describe(error)}`);
+            }
+          });
+        }
+      }
       void endTurn().catch(() => channel.closeInput());
     }
   });
@@ -559,6 +583,7 @@ export async function runWorker(
   processRef.off(PAUSE_SIGNAL, onPause);
   if (transcribe) await transcript.flush();
   await autoTitled;
+  await replies;
 
   let outcome = 0;
   let finished = false;
@@ -587,14 +612,15 @@ export async function runWorker(
       await report('fail', `The agent could not be started: ${(spawnError as Error).message}`);
       outcome = 1;
     } else if (result === null || (result as StreamLine).is_error === true) {
-      const reason =
-        result === null
-          ? `claude ended without a result (exit ${code ?? 'killed'})`
-          : String((result as StreamLine).result ?? 'the agent reported an error');
-      const tail = readLogTail(logFile);
       await report(
         'fail',
-        `${reason}\n\nEnd of the log:\n${fenced(tail === '' ? '(empty)' : tail)}`,
+        failureNote({
+          machine: s.machine,
+          logPath: logFile,
+          homedir: ctx.rt.homedir,
+          result: result === null ? null : { text: String((result as StreamLine).result ?? '') },
+          exitCode: code,
+        }),
       );
       outcome = 1;
     } else {

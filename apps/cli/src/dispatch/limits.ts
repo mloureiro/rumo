@@ -19,5 +19,3 @@ export const PR_REFRESH_BUDGET_MS = 30_000;
 export const GH_MAX_BYTES = 8 * 1024 * 1024;
 
 export const WATCH_HEARTBEAT_STALE_MS = 30_000;
-export const LOG_TAIL_LINES = 40;
-export const LOG_TAIL_BYTES = 8 * 1024;

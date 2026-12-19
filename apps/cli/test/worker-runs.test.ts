@@ -27,6 +27,7 @@ const SESSION = '33333333-3333-4333-8333-333333333333';
 
 const FAKE_CLAUDE = `
 const fs = require('node:fs');
+const path = require('node:path');
 const readline = require('node:readline');
 const log = process.env.FAKE_LOG;
 const note = (entry) => fs.appendFileSync(log, JSON.stringify(entry) + '\\n');
@@ -61,6 +62,27 @@ rl.on('line', (line) => {
     out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'listing' }] } });
   }
   if (text.includes('#hold')) return;
+  const said = (entry) => fs.appendFileSync(path.join(process.env.FAKE_RUN, 'taskAAAA.said'), JSON.stringify(entry) + '\\n');
+  const digest = (value) => require('node:crypto').createHash('sha256').update(value.replace(/\\s+/g, ' ').trim()).digest('hex');
+  if (text.includes('#error')) {
+    out({ type: 'result', subtype: 'error', is_error: true, result: 'boom' });
+    return;
+  }
+  if (text.includes('#twice')) {
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'first reply' });
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'second reply' });
+    return;
+  }
+  if (text.includes('#same')) {
+    said({ kind: 'comment', digest: digest('the  answer\\n') });
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'the answer' });
+    return;
+  }
+  if (text.includes('#asked')) {
+    said({ kind: 'ask' });
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'waiting for you' });
+    return;
+  }
   out({ type: 'result', subtype: 'success', is_error: false, result: 'done' });
 });
 rl.on('close', () => {
@@ -139,6 +161,68 @@ async function setup(
   };
   return { rigged, stub: rigged.stub, context, home, entries, args, fast };
 }
+
+async function agentReplies(stub: ApiStub): Promise<string[]> {
+  return Promise.all(
+    stub
+      .bodies('add-note')
+      .filter((body) => body.author === 'agent')
+      .map((body) => plain(stub, String(body.body), 'agent', 'comment')),
+  );
+}
+
+describe('the reply of each turn', () => {
+  it('[cli-091] posts the reply of a turn as an agent comment before the task moves to needs-me', async () => {
+    const { stub, context, fast } = await setup('hello');
+    stub.patch(TASK, { autoDone: false });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(await agentReplies(stub)).toEqual(['done']);
+    expect(stub.bodies('add-note')[0]).toMatchObject({
+      id: TASK,
+      author: 'agent',
+      kind: 'comment',
+    });
+    const commands = stub.commands();
+    expect(commands.indexOf('add-note')).toBeGreaterThan(-1);
+    expect(commands.indexOf('add-note')).toBeLessThan(commands.lastIndexOf('update-task'));
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+  });
+
+  it('[cli-091] posts one note per turn in the order the turns ended', async () => {
+    const { stub, context, fast } = await setup('#twice');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(await agentReplies(stub)).toEqual(['first reply', 'second reply']);
+  });
+
+  it('[cli-091] posts nothing for an error result', async () => {
+    const { stub, context, fast } = await setup('#error');
+    expect(await runWorker(context, TASK, fast)).toBe(1);
+    expect(await agentReplies(stub)).toEqual([]);
+  });
+
+  it('[cli-091] logs a WARN when the reply cannot be posted and still ends the run', async () => {
+    const { stub, context, fast } = await setup('hello');
+    stub.patch(TASK, { autoDone: false });
+    stub.failOnce('add-note');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(
+      'WARN the reply was not posted',
+    );
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+  });
+
+  it('[cli-092] posts no reply when the agent already commented the same text during the turn', async () => {
+    const { stub, context, fast } = await setup('#same');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(await agentReplies(stub)).toEqual([]);
+  });
+
+  it('[cli-092] posts no reply when the agent asked a question during the turn', async () => {
+    const { stub, context, fast } = await setup('#asked');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(await agentReplies(stub)).toEqual([]);
+  });
+});
 
 describe('the inbox of a run', () => {
   it('[cli-075] hands the agent a message the user sent and acknowledges it once', async () => {
