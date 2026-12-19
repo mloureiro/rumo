@@ -82,6 +82,7 @@ describe('exit codes', () => {
       failure: 1,
       usage: 2,
       expectMismatch: 3,
+      inUse: 4,
       lockHeld: 75,
       timedOut: 124,
     });

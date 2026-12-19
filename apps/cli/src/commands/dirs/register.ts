@@ -15,6 +15,7 @@ export function registerDirs(program: Command, withContext: (command: Command) =
       .argument('[action...]', 'list, add, rm, set or unset')
       .option('--from-config', 'with add: add every directory the config names')
       .option('--no-repo', 'with add: do not set repo from the git remote')
+      .option('--json', 'with list: print the directories as JSON')
       .option('--force', 'with rm: remove even while open work uses the directory'),
   ).action(async (action: string[], options: DirsOptions, command: Command) => {
     await runDirs(withContext(command), action, options);

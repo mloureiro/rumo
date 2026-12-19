@@ -1,7 +1,6 @@
 export { convertLegacyDirectories, reportLegacy } from './legacy.js';
 export type { LegacyReport, LegacyUse } from './legacy.js';
-export { isDirectory, pathKind, repoOf } from './add.js';
-export { applyDirectoryRequests } from './requests.js';
+export { isDirectory, repoOf } from './add.js';
 export { writeDefaultProject, writeDirectories } from './edit.js';
 export { coveringDirectory, normalizePath, readLocalDirectories } from './local.js';
 export type { LocalDirectories, LocalDirectory } from './local.js';

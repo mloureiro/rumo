@@ -13,6 +13,8 @@ import { useRig } from './support/harness.js';
 const rig = useRig();
 
 const PROJECT = '00000000-0000-4000-8000-0000000000aa';
+const A = '11111111-1111-4111-8111-111111111111';
+const B = '22222222-2222-4222-8222-222222222222';
 const OTHER_PROJECT = '00000000-0000-4000-8000-0000000000bb';
 
 function configOf(cli: { test: { path(...segments: string[]): string } }): Record<string, unknown> {
@@ -278,14 +280,39 @@ describe('rumo dirs', () => {
     expect(cli.stdout()).toBe(`${work}\n`);
   });
 
-  it('[cli-038] rm refuses while open work uses the directory unless --force, and the board may refuse too', async () => {
+  it('[cli-094] list --json prints one document with configured and each entry id, path and repo only', async () => {
+    const web = tmpDir();
+    const plainDir = tmpDir();
+    const { cli } = await rig({
+      config: `machine: test-machine\nlanes:\n  main:\n    default: true\ndirs:\n  - id: ${A}\n    path: ${web}\n    repo: acme/web\n    label: Web\n    lane: main\n  - id: ${B}\n    path: ${plainDir}\n`,
+    });
+    expect(await cli.run('dirs', 'list', '--json')).toBe(0);
+    expect(JSON.parse(cli.stdout())).toEqual({
+      configured: true,
+      directories: [
+        { id: A, path: web, repo: 'acme/web' },
+        { id: B, path: plainDir, repo: null },
+      ],
+    });
+  });
+
+  it('[cli-094] list --json on an unconfigured machine says so with an empty list, and any other verb refuses --json', async () => {
+    const { cli } = await rig();
+    expect(await cli.run('dirs', 'list', '--json')).toBe(0);
+    expect(JSON.parse(cli.stdout())).toEqual({ configured: false, directories: [] });
+    cli.reset();
+    expect(await cli.run('dirs', 'add', '--json')).toBe(2);
+    expect(cli.stderr()).toContain('--json');
+  });
+
+  it('[cli-095] rm refuses while open work uses the directory unless --force, and the board may refuse too', async () => {
     const work = tmpDir();
     const { stub, cli } = await rig({ cwd: work });
     await cli.run('dirs', 'add', '--no-repo');
     const [row] = [...stub.directories.values()];
     await stub.addTask({ id: 'taskAAAA', status: 'todo', directoryId: row?.id ?? null });
 
-    expect(await cli.run('dirs', 'rm')).toBe(2);
+    expect(await cli.run('dirs', 'rm')).toBe(4);
     expect(cli.stderr()).toContain('in use by 1 open task(s)');
     expect(readLocalDirectories(cli.test.path('config')).entries).toHaveLength(1);
 
