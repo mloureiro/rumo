@@ -9,7 +9,8 @@ import { useBoardActions, type BoardData } from './board-data.js';
 import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
-import { SetupPointer, useSetupState } from '../../setup/index.js';
+import { SetupPointer, useSetupSkip, useSetupState } from '../../setup/index.js';
+import { SetupGuide } from '../setup/index.js';
 import { useNow } from '../../time/clock.js';
 import {
   BOARD_TRACKS,
@@ -179,7 +180,14 @@ export function Board(props: {
   );
   const epicFiltered = sources.some((source) => source.epicFilter);
   const setup = useSetupState();
-
+  const { skipped, skip } = useSetupSkip();
+  const [guideShown, setGuideShown] = useState(false);
+  const guideAllowed = setup !== null && !skipped && !several;
+  const unfiltered = !epicFiltered && !(filter !== null && hiddenByFilter > 0);
+  if (guideAllowed && setup.guided && emptyBoard && unfiltered && !guideShown) {
+    setGuideShown(true);
+  }
+  const guide = guideAllowed && guideShown ? setup : null;
   const desktop = tier === 'desktop';
   const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
   const keyOf = (track: readonly TaskStatus[]): WidthKey | null => {
@@ -274,36 +282,49 @@ export function Board(props: {
       {sources.map((source) => (
         <CliBanner key={source.serverId} data={source} />
       ))}
-      {setup === null || setup.next === null || several ? null : <SetupPointer next={setup.next} />}
-      {emptyBoard ? (
-        epicFiltered ? (
-          <BoardEpicEmpty />
-        ) : filter !== null && hiddenByFilter > 0 ? (
-          <BoardFilteredEmpty projectName={filter.name} hidden={hiddenByFilter} />
-        ) : (
-          <BoardEmpty />
-        )
+      {guide === null ? (
+        <>
+          {setup === null || setup.next === null || several ? null : (
+            <SetupPointer next={setup.next} />
+          )}
+          {emptyBoard ? (
+            epicFiltered ? (
+              <BoardEpicEmpty />
+            ) : filter !== null && hiddenByFilter > 0 ? (
+              <BoardFilteredEmpty projectName={filter.name} hidden={hiddenByFilter} />
+            ) : (
+              <BoardEmpty />
+            )
+          ) : (
+            <BoardDnd
+              onDrop={(id, target) => void onDrop(id, target)}
+              onDragging={setDragging}
+              overlay={(id) => {
+                const card = cards.find((candidate) => cardUid(candidate) === id);
+                return card === undefined ? null : (
+                  <CardFace
+                    card={card}
+                    now={now}
+                    projectName={projectNameFor(card)}
+                    serverName={serverNameFor(card)}
+                    usageHoldUntil={usageHoldFor(card)}
+                    offline={offlineFor(card)}
+                    lifted
+                  />
+                );
+              }}
+            >
+              <div className="rumo-board">{body}</div>
+            </BoardDnd>
+          )}
+        </>
       ) : (
-        <BoardDnd
-          onDrop={(id, target) => void onDrop(id, target)}
-          onDragging={setDragging}
-          overlay={(id) => {
-            const card = cards.find((candidate) => cardUid(candidate) === id);
-            return card === undefined ? null : (
-              <CardFace
-                card={card}
-                now={now}
-                projectName={projectNameFor(card)}
-                serverName={serverNameFor(card)}
-                usageHoldUntil={usageHoldFor(card)}
-                offline={offlineFor(card)}
-                lifted
-              />
-            );
-          }}
-        >
-          <div className="rumo-board">{body}</div>
-        </BoardDnd>
+        <SetupGuide
+          state={guide}
+          titleOrder={2}
+          onSkip={skip}
+          onLeave={() => setGuideShown(false)}
+        />
       )}
     </Stack>
   );

@@ -70,7 +70,7 @@ export function useSetupState(): SetupState | null {
     setupProjects === undefined ||
     directoryCounts === undefined ||
     tasks === undefined ||
-    requests.isLoading ||
+    (requests.isLoading && requests.errorUpdateCount === 0) ||
     (!anyEnded && closed.data === undefined);
   const facts = useMemo<SetupFacts | null>(
     () =>

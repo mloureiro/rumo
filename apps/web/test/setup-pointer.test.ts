@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setupSkipStore } from '../src/storage/index.js';
@@ -16,6 +17,10 @@ const render = () => {
 
 const pointer = () => screen.findByText(/Set-up is not finished/);
 
+const skipGuide = async (user: UserEvent): Promise<void> => {
+  await user.click(await screen.findByRole('button', { name: 'Skip set-up' }));
+};
+
 beforeEach(() => {
   world = new PagesWorld({ session: 'not-required' });
   world.features = ['projects', 'directories', 'project-directories', 'machine-presence'];
@@ -25,11 +30,13 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  sessionStorage.clear();
 });
 
 describe('the set-up pointer on the board', () => {
   it('[web-263] names the missing machine above the empty board and links to the set-up', async () => {
-    render();
+    const { user } = render();
+    await skipGuide(user);
 
     const line = within((await pointer()).closest('.rumo-notice') as HTMLElement);
     expect(line.getByText(/no machine has connected yet/)).toBeInTheDocument();
@@ -39,14 +46,16 @@ describe('the set-up pointer on the board', () => {
 
   it('[web-263] keeps naming a machine that was added and never seen', async () => {
     world.machines = [{ name: 'build-1', clientStatus: 'unknown' }];
-    render();
+    const { user } = render();
+    await skipGuide(user);
 
     expect(await pointer()).toHaveTextContent('no machine has connected yet');
   });
 
   it('[web-263] names the missing folder once a machine has been seen', async () => {
     world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) }];
-    render();
+    const { user } = render();
+    await skipGuide(user);
 
     expect(await pointer()).toHaveTextContent('no project has a folder yet');
   });

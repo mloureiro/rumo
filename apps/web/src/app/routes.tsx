@@ -14,6 +14,7 @@ import {
   MachineDetailPage,
   ProjectDetailPage,
   SettingsPanelRoute,
+  SetupPage,
   TaskLink,
   TaskPage,
 } from '../routes/index.js';
@@ -52,6 +53,7 @@ export const appRoutes = createRoutesFromElements(
         <Route path="feeds" element={<Navigate to="/automation" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
+      <Route path="setup" element={<SetupPage />} />
       <Route path="tasks/:id" element={<TaskPage />} />
       <Route path="t/:id" element={<TaskLink />} />
       <Route path="*" element={<NotFoundPage />} />

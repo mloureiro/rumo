@@ -11,4 +11,5 @@ export {
   ProjectDetailPage,
   SettingsPanelRoute,
 } from './settings/index.js';
+export { SetupPage } from './setup/index.js';
 export { TaskLink, TaskPage } from './task/index.js';

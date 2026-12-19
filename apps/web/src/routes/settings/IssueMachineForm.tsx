@@ -44,9 +44,11 @@ function ShownToken(props: {
       <Stack className={sheet ? 'rumo-sheet-fields' : undefined}>
         <TokenFields issued={shown} />
       </Stack>
-      <div className={sheet ? 'rumo-sheet-footer' : 'rumo-token-footer'}>
-        <TokenActions issued={shown} onDone={props.onClose} />
-      </div>
+      {layout === 'inline' ? null : (
+        <div className={sheet ? 'rumo-sheet-footer' : 'rumo-token-footer'}>
+          <TokenActions issued={shown} onDone={props.onClose} />
+        </div>
+      )}
     </div>
   );
 }
@@ -106,7 +108,7 @@ export function IssueMachineForm(props: {
   return (
     <form onSubmit={submit} className={sheet ? 'rumo-sheet-form' : undefined}>
       {sheet ? <SheetBar title="Add machine" onClose={onClose} /> : null}
-      <Stack className={sheet ? 'rumo-sheet-fields' : undefined}>
+      <Stack className={sheet ? 'rumo-sheet-fields' : inline ? 'rumo-setup-fields' : undefined}>
         {reissue ? (
           <Text>
             A new token replaces the one {request.name} uses now. The old token stops working and

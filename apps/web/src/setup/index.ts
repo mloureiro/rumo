@@ -1,4 +1,5 @@
 export { CONTINUE_SETUP, SetupPointer } from './SetupPointer.js';
+export { SAY_HI_PROMPT, SAY_HI_TITLE } from './say-hi.js';
 export { SETUP_HREF } from './setup-href.js';
 export { useSetupSkip } from './setup-skip.js';
 export type { SetupSkip } from './setup-skip.js';
