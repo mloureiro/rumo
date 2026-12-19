@@ -26,6 +26,7 @@ class GuideWorld extends ProjectsWorld {
   readonly created: Record<string, unknown>[] = [];
   createFails = false;
   machineListFails = false;
+  holdCreate: Promise<void> | null = null;
 
   protected override async answer(
     method: string,
@@ -51,6 +52,7 @@ class GuideWorld extends ProjectsWorld {
         status: 'todo',
         overrides: { projectId: String(body?.projectId ?? PROJECT_HOME_ID) },
       });
+      await this.holdCreate;
       return json(200, { task: null });
     }
     return super.answer(method, path, body);
@@ -414,6 +416,31 @@ describe('the set-up guide in the board place', () => {
     expect(await screen.findByRole('link', { name: 'Say hi' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Rumo is ready' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Set-up is not finished/)).not.toBeInTheDocument();
+  });
+
+  it('[web-261] focuses Open task as soon as the pushed list shows the new task, before the create answers', async () => {
+    world.machines = [seen()];
+    world.directories = [{ id: DIRECTORY_REPO, path: '/work/rumo', machine: 'laptop' }];
+    await world.seedProjects([{ id: PROJECT_HOME_ID, name: 'rumo', icon: null, isDefault: true }]);
+    let release: () => void = () => undefined;
+    world.holdCreate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { user } = render();
+    await guide();
+    const task = within(stepOf('First task'));
+
+    await user.click(task.getByRole('button', { name: 'Create task' }));
+    await vi.waitFor(() => expect(world.tasks).toHaveLength(1));
+    await act(async () => world.push('changed'));
+
+    expect(await task.findByRole('link', { name: 'Say hi' })).toBeInTheDocument();
+    expect(task.getByRole('button', { name: 'Open task' })).toHaveFocus();
+
+    await act(async () => release());
+
+    expect(task.getByRole('button', { name: 'Open task' })).toHaveFocus();
+    expect(world.created).toHaveLength(1);
   });
 });
 
