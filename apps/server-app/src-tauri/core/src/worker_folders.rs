@@ -41,6 +41,37 @@ pub fn is_listed(folders: &[Folder], path: &str) -> bool {
         .any(|folder| Path::new(&folder.path) == Path::new(path))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AddPlan {
+    Cancelled,
+    AlreadyListed,
+    Run,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RemovePlan {
+    Confirm,
+    NotListed,
+}
+
+pub fn plan_add(picked: Option<&str>, listed: Option<&[Folder]>) -> AddPlan {
+    match picked {
+        None => AddPlan::Cancelled,
+        Some(path) if listed.is_some_and(|folders| is_listed(folders, path)) => {
+            AddPlan::AlreadyListed
+        }
+        Some(_) => AddPlan::Run,
+    }
+}
+
+pub fn plan_remove(path: &str, listed: Option<&[Folder]>) -> RemovePlan {
+    if listed.is_some_and(|folders| is_listed(folders, path)) {
+        RemovePlan::Confirm
+    } else {
+        RemovePlan::NotListed
+    }
+}
+
 pub fn remove_confirmation(path: &str) -> Confirmation {
     Confirmation {
         message: "Remove this folder?",

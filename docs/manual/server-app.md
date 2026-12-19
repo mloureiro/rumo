@@ -49,8 +49,8 @@ Other preparation:
    Open settings file); a separator; Set up…; a separator; the version line and Quit. The rows and the version line are
    grey. Set up… is always enabled.
 3. Wait until the row reads `API: Running`. Open board and Connect worker… are enabled, and so are Back up now and
-   Restart server in the Maintenance submenu. Folders…, Restart worker, Check worker and Disconnect worker… in the Worker
-   submenu are grey. Pair a device… is grey while `requestSignature` is not `true` in `<root>/settings.json`, and while remote
+   Restart server in the Maintenance submenu. Folders… and, in the Worker submenu, Restart worker, Check worker and
+   Disconnect worker… are grey. Pair a device… is grey while `requestSignature` is not `true` in `<root>/settings.json`, and while remote
    access is on.
 4. Read the version line: `server app <X> · API <Y> · CLI <Z>`. The three versions are the release's. After you
    rename `<resources>/api/version` and reopen the app, the line reads `API unknown`; rename it back.

@@ -27,7 +27,8 @@ use crate::versions::Versions;
 use crate::worker::NOT_CONNECTED;
 use crate::worker_actions;
 use crate::worker_folders::{
-    FolderOutcome, FolderOutcomeKind, FoldersView, WorkerFolders, is_listed, remove_confirmation,
+    AddPlan, Folder, FolderOutcome, FolderOutcomeKind, FoldersView, RemovePlan, WorkerFolders,
+    plan_add, plan_remove, remove_confirmation,
 };
 
 pub enum Event {
@@ -446,9 +447,8 @@ impl Console {
         self.folders_with(None)
     }
 
-    fn is_listed_now(&self, path: &str) -> Option<bool> {
-        let list = self.folders()?.list().ok()?;
-        Some(is_listed(&list.directories, path))
+    fn listed_now(&self) -> Option<Vec<Folder>> {
+        Some(self.folders()?.list().ok()?.directories)
     }
 
     fn folder_reply(self: &Arc<Self>, action: Action) -> Value {
@@ -458,15 +458,16 @@ impl Console {
     }
 
     pub fn folders_add(self: &Arc<Self>, picked: Option<String>) -> FoldersView {
-        let outcome = match picked {
-            None => FolderOutcome::new(FolderOutcomeKind::Cancelled, ""),
-            Some(path) if self.is_listed_now(&path) == Some(true) => {
-                FolderOutcome::new(FolderOutcomeKind::AlreadyListed, &path)
-            }
-            Some(path) => {
+        let listed = self.listed_now();
+        let outcome = match (plan_add(picked.as_deref(), listed.as_deref()), picked) {
+            (AddPlan::Run, Some(path)) => {
                 let reply = self.folder_reply(Action::AddFolder { path: path.clone() });
                 FolderOutcome::of_add(&path, &reply)
             }
+            (AddPlan::AlreadyListed, Some(path)) => {
+                FolderOutcome::new(FolderOutcomeKind::AlreadyListed, &path)
+            }
+            _ => FolderOutcome::new(FolderOutcomeKind::Cancelled, ""),
         };
         self.folders_with(Some(outcome))
     }
@@ -476,15 +477,16 @@ impl Console {
         path: &str,
         ask: impl FnOnce(&Confirmation) -> bool,
     ) -> FoldersView {
-        let outcome = match self.is_listed_now(path) {
-            Some(true) if ask(&remove_confirmation(path)) => {
+        let listed = self.listed_now();
+        let outcome = match plan_remove(path, listed.as_deref()) {
+            RemovePlan::Confirm if ask(&remove_confirmation(path)) => {
                 let reply = self.folder_reply(Action::RemoveFolder {
                     path: path.to_string(),
                 });
                 FolderOutcome::of_remove(path, &reply)
             }
-            Some(true) => FolderOutcome::new(FolderOutcomeKind::Cancelled, path),
-            Some(false) | None => FolderOutcome::not_listed(path),
+            RemovePlan::Confirm => FolderOutcome::new(FolderOutcomeKind::Cancelled, path),
+            RemovePlan::NotListed => FolderOutcome::not_listed(path),
         };
         self.folders_with(Some(outcome))
     }

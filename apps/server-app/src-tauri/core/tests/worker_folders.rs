@@ -3,8 +3,8 @@ mod common;
 use common::worker::{Rig, STUB_RUMO};
 use rumo_server_core::actions::Action;
 use rumo_server_core::worker_folders::{
-    Folder, FolderList, FolderOutcome, FolderOutcomeKind, FoldersView, RemoveError, WorkerFolders,
-    is_listed, parse_list, remove_confirmation,
+    AddPlan, Folder, FolderList, FolderOutcome, FolderOutcomeKind, FoldersView, RemoveError,
+    RemovePlan, WorkerFolders, is_listed, parse_list, plan_add, plan_remove, remove_confirmation,
 };
 use serde_json::json;
 
@@ -171,5 +171,38 @@ fn server_app_109_the_headless_runner_does_not_accept_the_folder_actions() {
                 .starts_with("unknown action"),
             "{line}"
         );
+    }
+}
+
+#[test]
+fn server_app_107_an_add_plan_runs_the_cli_only_for_a_picked_path_that_is_not_listed() {
+    let listed = [folder("a", "/a/b")];
+    let none: Option<&[Folder]> = None;
+    let cases = [
+        (None, Some(&listed[..]), AddPlan::Cancelled),
+        (Some("/a/b"), Some(&listed[..]), AddPlan::AlreadyListed),
+        (Some("/a/b/"), Some(&listed[..]), AddPlan::AlreadyListed),
+        (Some("/a/c"), Some(&listed[..]), AddPlan::Run),
+        (Some("/a/b"), Some(&[][..]), AddPlan::Run),
+        (Some("/a/b"), none, AddPlan::Run),
+    ];
+    for (picked, list, expected) in cases {
+        assert_eq!(plan_add(picked, list), expected, "{picked:?} {list:?}");
+    }
+}
+
+#[test]
+fn server_app_109_a_remove_plan_asks_only_for_a_path_that_is_listed() {
+    let listed = [folder("a", "/a/b")];
+    let none: Option<&[Folder]> = None;
+    let cases = [
+        ("/a/b", Some(&listed[..]), RemovePlan::Confirm),
+        ("/a/b/", Some(&listed[..]), RemovePlan::Confirm),
+        ("/a/c", Some(&listed[..]), RemovePlan::NotListed),
+        ("/a/b", Some(&[][..]), RemovePlan::NotListed),
+        ("/a/b", none, RemovePlan::NotListed),
+    ];
+    for (path, list, expected) in cases {
+        assert_eq!(plan_remove(path, list), expected, "{path} {list:?}");
     }
 }
