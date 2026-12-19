@@ -5,7 +5,11 @@ import { useMemo } from 'react';
 import { useMachinePresence } from '../components/machines/index.js';
 import { usePage } from '../pages/index.js';
 import { useProjects } from '../projects/index.js';
-import { useProjectDirectoryCounts, useProjectRequests } from '../projects/project-requests.js';
+import {
+  PROJECT_DIRECTORIES,
+  useProjectDirectoryCounts,
+  useProjectRequests,
+} from '../projects/project-requests.js';
 import { leanList, useTaskList } from '../tasks/task-list.js';
 import { parseTime } from '../time/format.js';
 import {
@@ -17,6 +21,11 @@ import {
 } from './setup-model.js';
 
 const RAN_TO_ITS_END = ['needs-me', 'done'];
+
+export function useSetupAvailable(): boolean {
+  const features = usePage()?.features;
+  return features?.includes('projects') === true && features.includes(PROJECT_DIRECTORIES);
+}
 
 export function useSetupState(): SetupState | null {
   const page = usePage();

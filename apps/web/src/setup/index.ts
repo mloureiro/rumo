@@ -4,6 +4,7 @@ export { SETUP_HREF } from './setup-href.js';
 export { useSetupSkip } from './setup-skip.js';
 export type { SetupSkip } from './setup-skip.js';
 export {
+  boardWaitsForSetup,
   hasTaskBeyondGuide,
   missingText,
   setupProjectOf,
@@ -20,4 +21,4 @@ export type {
   StepKey,
   StepState,
 } from './setup-model.js';
-export { useSetupState } from './use-setup-state.js';
+export { useSetupAvailable, useSetupState } from './use-setup-state.js';

@@ -11,8 +11,10 @@ import './board.css';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { useTaskList } from '../../tasks/task-list.js';
 import {
+  boardWaitsForSetup,
   hasTaskBeyondGuide,
   SetupPointer,
+  useSetupAvailable,
   useSetupSkip,
   useSetupState,
 } from '../../setup/index.js';
@@ -216,6 +218,12 @@ export function Board(props: {
     setGuideTaskId(null);
   }
   const guide = guideAllowed && guideShown ? setup : null;
+  const setupAvailable = useSetupAvailable();
+  const waitingForSetup = boardWaitsForSetup({
+    setupResolved: setup !== null || !setupAvailable,
+    skipped,
+    several,
+  });
   const desktop = tier === 'desktop';
   const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
   const keyOf = (track: readonly TaskStatus[]): WidthKey | null => {
@@ -226,7 +234,10 @@ export function Board(props: {
     const key = keyOf(track);
     return key === null ? 'full' : columns.states[key];
   };
-  useSliceShift(tracksRef, [tier, emptyBoard, ...tracks.map(widthOf)].join(','));
+  useSliceShift(
+    tracksRef,
+    [tier, emptyBoard, waitingForSetup, guide !== null, ...tracks.map(widthOf)].join(','),
+  );
 
   const controlFor = (status: TaskStatus, key: WidthKey | null): ReactNode =>
     key === null || status === 'waiting' ? undefined : (
@@ -315,7 +326,7 @@ export function Board(props: {
       {sources.map((source) => (
         <CliBanner key={source.serverId} data={source} />
       ))}
-      {guide === null ? (
+      {waitingForSetup ? null : guide === null ? (
         <>
           {setup === null || setup.next === null || several ? null : (
             <SetupPointer next={setup.next} />

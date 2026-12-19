@@ -132,3 +132,11 @@ export function hasTaskBeyondGuide(
 ): boolean {
   return openTaskIds.some((id) => id !== guideTaskId);
 }
+
+export function boardWaitsForSetup(facts: {
+  readonly setupResolved: boolean;
+  readonly skipped: boolean;
+  readonly several: boolean;
+}): boolean {
+  return !facts.setupResolved && !facts.skipped && !facts.several;
+}

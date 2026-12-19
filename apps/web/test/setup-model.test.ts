@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  boardWaitsForSetup,
   hasTaskBeyondGuide,
   setupProjectOf,
   setupState,
@@ -250,5 +251,18 @@ describe('hasTaskBeyondGuide', () => {
     ['a task created elsewhere before the guide created one', ['other'], null, true],
   ])('%s', (_name, ids, guideTaskId, expected) => {
     expect(hasTaskBeyondGuide(ids, guideTaskId)).toBe(expected);
+  });
+});
+
+describe('boardWaitsForSetup', () => {
+  const base = { setupResolved: false, skipped: false, several: false };
+
+  it.each([
+    ['the set-up state is still unresolved', base, true],
+    ['the set-up state has resolved', { ...base, setupResolved: true }, false],
+    ['the owner skipped set-up for the session', { ...base, skipped: true }, false],
+    ['several servers are shown, which never get the guide', { ...base, several: true }, false],
+  ])('%s', (_name, facts, expected) => {
+    expect(boardWaitsForSetup(facts)).toBe(expected);
   });
 });
