@@ -2,10 +2,16 @@ import { Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { DismissButton, Notice, useFailure } from '../../components/index.js';
+import {
+  DismissButton,
+  Notice,
+  failureSentence,
+  useFailure,
+  WHEN_RUNNING,
+} from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
-import { useBoardActions, type BoardData } from './board-data.js';
+import { useBoardActions, type BoardData, type MoveFailure } from './board-data.js';
 import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
@@ -45,8 +51,8 @@ import { isMergedOnly } from './badges.js';
 import { useSliceOpen } from './slice-open.js';
 import { useSliceShift } from './slice-shift.js';
 
-const moveSentence = (title: string, reason: string, toDone: boolean): string =>
-  `Couldn't move ${title}${toDone ? ' to Done' : ''}. ${reason}`;
+const moveSentence = (title: string, { cause }: MoveFailure, toDone: boolean): string =>
+  failureSentence(`Couldn't move ${title}${toDone ? ' to Done' : ''}.`, cause, WHEN_RUNNING);
 
 export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
@@ -149,9 +155,9 @@ export function Board(props: {
         ...(beforeId === undefined ? {} : { beforeId }),
         ...(afterId === undefined ? {} : { afterId }),
       };
-      const reason = await actions.move(source, move);
-      if (reason === null) clear();
-      else report(moveSentence(card.title, reason, false));
+      const failed = await actions.move(source, move);
+      if (failed === null) clear();
+      else report(moveSentence(card.title, failed, false));
     },
     [cards, groups, sourceOf, actions, report, clear],
   );
@@ -161,9 +167,9 @@ export function Board(props: {
     for (const card of merged) {
       const source = sourceOf(card);
       if (source === undefined) continue;
-      const reason = await actions.done(source, card.task.id);
-      if (reason !== null) {
-        report(moveSentence(card.title, reason, true));
+      const failed = await actions.done(source, card.task.id);
+      if (failed !== null) {
+        report(moveSentence(card.title, failed, true));
         return;
       }
       clear();

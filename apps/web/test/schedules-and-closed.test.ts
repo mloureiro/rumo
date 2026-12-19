@@ -115,7 +115,9 @@ describe('Automation page, schedules', () => {
 
     await user.click(within(row).getByRole('button', { name: 'Pause' }));
 
-    expect(await within(row).findByRole('alert')).toHaveTextContent('The schedule changed.');
+    expect(await within(row).findByRole('alert')).toHaveTextContent(
+      'The schedule could not be paused. The server refused it in its current state.',
+    );
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
     expect(screen.getAllByRole('alert')).toHaveLength(1);
@@ -131,8 +133,12 @@ describe('Automation page, schedules', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The schedule is running.');
-    expect(toastOf()).toHaveTextContent('The schedule is running.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The schedule could not be deleted. The server refused it in its current state.',
+    );
+    expect(toastOf()).toHaveTextContent(
+      'The schedule could not be deleted. The server refused it in its current state.',
+    );
     expect(within(dialog).getByRole('button', { name: 'Delete' })).toHaveFocus();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(2);

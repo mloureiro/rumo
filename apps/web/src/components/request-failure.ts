@@ -21,6 +21,10 @@ export type FailureKind =
 
 export type OwnReasons = Readonly<Partial<Record<FailureKind, string>>>;
 
+export const WHEN_RUNNING: OwnReasons = {
+  conflict: 'It is running: wait until it reports back.',
+};
+
 const REASONS: Readonly<Record<Exclude<FailureKind, 'unreadable'>, string>> = {
   connection: 'The connection to the server was lost.',
   unavailable: 'The server is not available.',

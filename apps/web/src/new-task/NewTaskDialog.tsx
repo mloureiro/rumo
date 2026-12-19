@@ -27,9 +27,8 @@ import { epicOptions, useEpicFilter, useEpics } from '../epics/index.js';
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { newTaskId } from '../tasks/new-task-id.js';
-import { failureText } from './failure.js';
 import { IconPicker } from './IconPicker.js';
-import type { WaitsChip } from '../components/index.js';
+import { failureSentence, type WaitsChip } from '../components/index.js';
 import { MoreOptions, type EpicChoice, type WaitsChoice } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
 import {
@@ -202,7 +201,9 @@ function Fields(props: {
       setRaw('');
       onCreated();
     } catch (cause) {
-      report(failureText(cause, 'Create task', UNREADABLE_HINT));
+      report(
+        failureSentence('The task could not be created.', cause, { unreadable: UNREADABLE_HINT }),
+      );
       setSubmitting(false);
       return;
     }

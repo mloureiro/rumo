@@ -2,7 +2,7 @@ import { Button, Modal, Stack, Text } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { Trash } from '../../components/icons.js';
-import { FormFailure, failureReason, useFailure } from '../../components/index.js';
+import { FormFailure, failureSentence, useFailure } from '../../components/index.js';
 import type { ScheduleView } from './schedule-model.js';
 
 export function DeleteScheduleDialog(props: {
@@ -22,7 +22,9 @@ export function DeleteScheduleDialog(props: {
     setBusy(true);
     clear();
     onDelete(view)
-      .then(close, (error: unknown) => report(failureReason(error)))
+      .then(close, (error: unknown) =>
+        report(failureSentence('The schedule could not be deleted.', error)),
+      )
       .finally(() => setBusy(false));
   };
   return (

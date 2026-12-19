@@ -10,7 +10,6 @@ import { useCallback, useMemo } from 'react';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
-import { failureReason } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import { openPrompt, type BoardCard, type OpenedPrompt } from '../../tasks/card-model.js';
@@ -210,8 +209,15 @@ export function usePromptOf(): (
 }
 
 export interface BoardActions {
-  move(source: BoardSource, move: MoveRequest & { startInput?: string }): Promise<string | null>;
-  done(source: BoardSource, id: string): Promise<string | null>;
+  move(
+    source: BoardSource,
+    move: MoveRequest & { startInput?: string },
+  ): Promise<MoveFailure | null>;
+  done(source: BoardSource, id: string): Promise<MoveFailure | null>;
+}
+
+export interface MoveFailure {
+  readonly cause: unknown;
 }
 
 export const optimistic = async (
@@ -275,12 +281,12 @@ export function useBoardActions(): BoardActions {
     move: (source, request) =>
       move.mutateAsync({ source, move: request }).then(
         () => null,
-        (error: unknown) => failureReason(error),
+        (cause: unknown) => ({ cause }),
       ),
     done: (source, id) =>
       done.mutateAsync({ source, id }).then(
         () => null,
-        (error: unknown) => failureReason(error),
+        (cause: unknown) => ({ cause }),
       ),
   };
 }

@@ -2,11 +2,7 @@ import { createClientTaskRoute } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
 
 import { callRoute, UnreadableAnswerError } from '../src/auth/api.js';
-import { failureText } from '../src/new-task/failure.js';
-import { ApiError } from '../src/session/index.js';
 import type { ServerClient } from '../src/transport/client.js';
-
-const HINT = 'Check first.';
 
 describe('an answer of the wrong shape', () => {
   it('[web-132] rejects with the fixed sentence and none of the validation detail', async () => {
@@ -41,38 +37,5 @@ describe('an answer of the wrong shape', () => {
     );
 
     expect(failure).toBeInstanceOf(UnreadableAnswerError);
-  });
-});
-
-describe('failureText', () => {
-  it.each([
-    [
-      'the server sentence of an ApiError',
-      new ApiError(409, 'conflict', 'Already there.'),
-      'Already there.',
-    ],
-    [
-      'the fixed sentence and the hint for an unreadable answer',
-      new UnreadableAnswerError(),
-      `The server's answer could not be read. ${HINT}`,
-    ],
-    [
-      'a request that did not reach the server',
-      new TypeError('Failed to fetch'),
-      'Create task did not reach the server. Try again.',
-    ],
-    [
-      'the message of any other error',
-      new Error('The server is not available.'),
-      'The server is not available.',
-    ],
-    [
-      'a sentence naming the action for an error with no message',
-      new Error(''),
-      'Create task failed.',
-    ],
-    ['a sentence naming the action for a non-error value', 'boom', 'Create task failed.'],
-  ])('[web-132] gives %s', (_name, cause, text) => {
-    expect(failureText(cause, 'Create task', HINT)).toBe(text);
   });
 });

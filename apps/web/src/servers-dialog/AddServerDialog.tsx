@@ -94,17 +94,10 @@ export function AddServerDialog(props: {
         });
         addressField.current?.focus();
       },
-      (cause: unknown) => {
+      () => {
         if (attempt !== generation.current) return;
         setAdding(false);
-        setNotice({
-          tone: 'problem',
-          field: null,
-          text:
-            cause instanceof Error && cause.message !== ''
-              ? cause.message
-              : 'The server was not added.',
-        });
+        setNotice({ tone: 'problem', field: null, text: 'The server was not added.' });
       },
     );
   };

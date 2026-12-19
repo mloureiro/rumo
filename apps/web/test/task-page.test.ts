@@ -24,6 +24,8 @@ import {
 } from './task-world.js';
 
 const ID = 't1';
+const SCHEDULED_TITLE =
+  'The title could not be saved. A scheduled task takes its title from its schedule.';
 const WATCH_ID = '0123456789abcdef';
 
 let world: TaskWorld;
@@ -129,18 +131,36 @@ describe('header and breadcrumb', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
-        'The task changed.',
+        SCHEDULED_TITLE,
       ),
     );
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('New name');
-    expect(screen.getByRole('alert')).toHaveTextContent('The task changed.');
+    expect(screen.getByRole('alert')).toHaveTextContent(SCHEDULED_TITLE);
     expect(screen.getByRole('button', { name: 'Save title' })).toHaveFocus();
 
     await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
-      'The task changed.',
+      SCHEDULED_TITLE,
     );
+  });
+
+  it('[web-310] a rename answered 409 says the title comes from the schedule, in the field and in the toast', async () => {
+    await world.seed({ id: ID, title: 'Old name', status: 'todo' });
+    world.failCommand = configureClientTaskRoute.path;
+    const { user } = openTask();
+    await screen.findByRole('heading', { name: 'Old name' });
+
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), ' again');
+    await user.click(screen.getByRole('button', { name: 'Save title' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
+        SCHEDULED_TITLE,
+      ),
+    );
+    expect(toastOf()).toHaveTextContent(SCHEDULED_TITLE);
   });
 
   it('[web-231] a task not found is a danger alert notice whose title sits on its own line', async () => {
@@ -770,7 +790,9 @@ describe('pull requests', () => {
       }),
     );
 
-    expect(await within(section).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(await within(section).findByRole('alert')).toHaveTextContent(
+      'The pull request could not be removed. The server refused it in its current state.',
+    );
     expect(within(section).getByRole('link', { name: 'https://example.test/pr/1' })).toBeVisible();
   });
 
@@ -980,8 +1002,12 @@ describe('watches', () => {
     const section = await screen.findByRole('region', { name: 'Watches' });
     await user.click(await within(section).findByRole('button', { name: 'Stop watch CI on main' }));
 
-    expect(await within(section).findByRole('alert')).toHaveTextContent('The task changed.');
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(await within(section).findByRole('alert')).toHaveTextContent(
+      'The watch could not be stopped. The server refused it in its current state.',
+    );
+    expect(toastOf()).toHaveTextContent(
+      'The watch could not be stopped. The server refused it in its current state.',
+    );
   });
 });
 

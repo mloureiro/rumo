@@ -548,6 +548,10 @@ describe('needs me', () => {
     expect(screen.queryByRole('button', { name: /Move merged to Done/ })).not.toBeInTheDocument();
   });
 
+  const MERGED_REFUSED =
+    "Couldn't move Merged one to Done. It is running: wait until it reports back.";
+  const DRAG_REFUSED = "Couldn't move Mover. It is running: wait until it reports back.";
+
   it('[web-230] a refused Move merged to Done puts the card back and names it in a notice that Dismiss removes, and its toast leaves by itself', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const merged = { id: 'pr', pr: await sealPr(), state: 'merged' as const };
@@ -565,10 +569,10 @@ describe('needs me', () => {
     const notice = await inPlace(/move Merged one to Done\./);
     const box = notice.closest('[data-tone="danger"]') as HTMLElement;
     expect(box).toHaveAttribute('role', 'alert');
-    expect(box).toHaveTextContent("Couldn't move Merged one to Done. The task changed.");
+    expect(box).toHaveTextContent(MERGED_REFUSED);
     expect(cardsIn(columnNamed(COLUMN.needsMe))).toEqual(['Merged one']);
     expect(screen.getAllByRole('alert')).toHaveLength(2);
-    expect(toastOf()).toHaveTextContent("Couldn't move Merged one to Done. The task changed.");
+    expect(toastOf()).toHaveTextContent(MERGED_REFUSED);
 
     await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
     expect(screen.getAllByRole('alert')).toHaveLength(1);
@@ -587,8 +591,8 @@ describe('needs me', () => {
 
     const notice = await inPlace(/move Mover\./);
     const box = notice.closest('[data-tone="danger"]') as HTMLElement;
-    expect(box).toHaveTextContent("Couldn't move Mover. The task changed.");
-    expect(toastOf()).toHaveTextContent("Couldn't move Mover. The task changed.");
+    expect(box).toHaveTextContent(DRAG_REFUSED);
+    expect(toastOf()).toHaveTextContent(DRAG_REFUSED);
     await waitFor(() => expect(cardsIn(columnNamed(COLUMN.todo))).toEqual(['Mover']));
   });
 

@@ -260,8 +260,12 @@ describe('fork', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Fork' }));
 
     const line = await within(dialog).findByRole('alert');
-    expect(line).toHaveTextContent('The task changed.');
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(line).toHaveTextContent(
+      'The fork could not be created. The server refused it in its current state.',
+    );
+    expect(toastOf()).toHaveTextContent(
+      'The fork could not be created. The server refused it in its current state.',
+    );
     expect(within(dialog).getByRole('button', { name: 'Fork' })).toHaveFocus();
     expect(screen.getByRole('dialog', { name: 'Fork' })).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: 'Instructions' })).toHaveValue(
@@ -354,8 +358,12 @@ describe('polish', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Apply the polished prompt?' });
     await user.click(within(dialog).getByRole('button', { name: 'Apply prompt' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The task changed.');
-    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The prompt could not be applied. The server refused it in its current state.',
+    );
+    expect(toastOf()).toHaveTextContent(
+      'The prompt could not be applied. The server refused it in its current state.',
+    );
     expect(screen.getByRole('dialog', { name: 'Apply the polished prompt?' })).toBeInTheDocument();
   });
 
@@ -565,7 +573,7 @@ describe('actions on a running task', () => {
     await waitFor(() => expect(world.commandsTo(takeBackClientTaskRoute)).toEqual([{ id: ID }]));
   });
 
-  it('[web-050] a refused action shows the server message in the panel and keeps the text', async () => {
+  it('[web-050] a refused action says nothing was changed and why in the panel and keeps the text', async () => {
     world.failCommand = sendClientTaskRoute.path;
     await world.seed({ id: ID, title: 'Busy', status: 'running' });
     const { user } = openTask();
@@ -575,10 +583,12 @@ describe('actions on a running task', () => {
 
     const panel = screen.getByRole('region', { name: 'Task actions' });
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
-      'The task changed. Try again.',
+      'Nothing was changed. The server refused it in its current state.',
     );
     expect(screen.getAllByRole('alert')).toHaveLength(2);
-    expect(toastOf()).toHaveTextContent('The task changed. Try again.');
+    expect(toastOf()).toHaveTextContent(
+      'Nothing was changed. The server refused it in its current state.',
+    );
     expect(box).toHaveValue('will be refused');
 
     world.failCommand = null;

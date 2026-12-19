@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import { callRoute } from '../../auth/api.js';
-import { failureSentence, type OwnReasons } from '../../components/index.js';
+import { failureSentence, WHEN_RUNNING, type OwnReasons } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import { optimistic, type BoardSource } from '../board/board-data.js';
@@ -26,11 +26,10 @@ interface Words {
   readonly own?: OwnReasons;
 }
 
-const RUNNING: OwnReasons = { conflict: 'It is running: wait until it reports back.' };
 const START: Words = { lead: START_LEAD };
-const MOVE: Words = { lead: MOVE_LEAD, own: RUNNING };
-const DISCARD: Words = { lead: DISCARD_LEAD, own: RUNNING };
-const RESTORE: Words = { lead: RESTORE_LEAD, own: RUNNING };
+const MOVE: Words = { lead: MOVE_LEAD, own: WHEN_RUNNING };
+const DISCARD: Words = { lead: DISCARD_LEAD, own: WHEN_RUNNING };
+const RESTORE: Words = { lead: RESTORE_LEAD, own: WHEN_RUNNING };
 
 export interface BacklogActions {
   move(source: BoardSource, move: MoveRequest & { startInput?: string }): Promise<string | null>;

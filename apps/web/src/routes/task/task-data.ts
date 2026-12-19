@@ -35,10 +35,11 @@ import { useMemo, useRef } from 'react';
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
 import {
-  failureReason,
+  failureSentence,
   parseLinkRules,
   useFailure,
   type LinkRule,
+  type OwnReasons,
 } from '../../components/index.js';
 import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
@@ -134,7 +135,10 @@ export interface TaskActions {
   applyPolish(input: { polishId: string; title: string; text: string }): Promise<string | null>;
 }
 
-export const PANEL_UNREACHED = 'The request did not reach the server.';
+const NOTHING_CHANGED = 'Nothing was changed.';
+const TITLE_FROM_SCHEDULE: OwnReasons = {
+  conflict: 'A scheduled task takes its title from its schedule.',
+};
 
 const NO_SKILLS: readonly Skill[] = [];
 const NO_LANES: ReadonlyMap<string, readonly Lane[]> = new Map();
@@ -310,10 +314,14 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
     onSettled: refresh,
     meta: INLINE_ERROR,
   });
-  const send = (call: (client: ServerClient) => Promise<unknown>): Promise<string | null> =>
+  const send = (
+    lead: string,
+    call: (client: ServerClient) => Promise<unknown>,
+    own?: OwnReasons,
+  ): Promise<string | null> =>
     run.mutateAsync(call).then(
       () => null,
-      (error: unknown) => failureReason(error),
+      (error: unknown) => failureSentence(lead, error, own),
     );
   const panelFailure = useFailure();
   const command = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> => {
@@ -321,9 +329,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
     return panel.mutateAsync(call).then(
       () => true,
       (error: unknown) => {
-        panelFailure.report(
-          `${error instanceof ApiError ? error.message : PANEL_UNREACHED} Try again.`,
-        );
+        panelFailure.report(failureSentence(NOTHING_CHANGED, error));
         return false;
       },
     );
@@ -350,11 +356,14 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
   return {
     panelFailure: panelFailure.failure?.sentence ?? null,
     rename: async (title) =>
-      send(async (client) =>
-        callRoute(client, configureClientTaskRoute, {
-          id,
-          title: await seal(data.keys, bindings.title({ task: id }), title),
-        }),
+      send(
+        'The title could not be saved.',
+        async (client) =>
+          callRoute(client, configureClientTaskRoute, {
+            id,
+            title: await seal(data.keys, bindings.title({ task: id }), title),
+          }),
+        TITLE_FROM_SCHEDULE,
       ),
     setPriority: (priority) =>
       apply((client) => callRoute(client, setPriorityClientTaskRoute, { id, priority })),
@@ -395,9 +404,14 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
           icon: icon === null || icon === '' ? null : await sealIcon(keys, id, icon),
         }),
       ),
-    removePr: (prId) => send((client) => callRoute(client, removePrClientTaskRoute, { id, prId })),
+    removePr: (prId) =>
+      send('The pull request could not be removed.', (client) =>
+        callRoute(client, removePrClientTaskRoute, { id, prId }),
+      ),
     stopWatch: (watchId) =>
-      send((client) => callRoute(client, stopWatchClientTaskRoute, { id, watchId })),
+      send('The watch could not be stopped.', (client) =>
+        callRoute(client, stopWatchClientTaskRoute, { id, watchId }),
+      ),
     reply: (text, resume) =>
       command(async (client) =>
         callRoute(client, replyClientTaskRoute, {
@@ -469,7 +483,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         callRoute(client, dismissQuestionClientTaskRoute, { id, questionNoteId: noteId }),
       ),
     fork: ({ title, text }) =>
-      send(async (client) => {
+      send('The fork could not be created.', async (client) => {
         const parent = taskOf();
         const shape = parent.promptShape;
         if (shape === null) throw new Error('The prompt of this task cannot be read.');
@@ -487,7 +501,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         });
       }),
     editPrompt: ({ title, text }) =>
-      send(async (client) => {
+      send('The prompt could not be saved.', async (client) => {
         const current = taskOf();
         const shape = current.promptShape;
         if (shape === null || current.prompt === null) {
@@ -511,7 +525,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         });
       }),
     applyPolish: ({ polishId, title, text }) =>
-      send(async (client) => {
+      send('The prompt could not be applied.', async (client) => {
         const current = taskOf();
         const parent = current.parentTask;
         const old = current.parentPrompt;

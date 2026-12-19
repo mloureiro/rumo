@@ -4,9 +4,9 @@ import { useState, type ReactNode } from 'react';
 import { useServers } from '../servers/index.js';
 import { useSession } from '../session/SessionProvider.js';
 import { DANGER_MENU_ITEM } from './danger-menu-item.js';
-import { failureReason } from './failure-reason.js';
 import { FormFailure } from './FormFailure.js';
 import { SignOut } from './icons.js';
+import { failureSentence } from './request-failure.js';
 import { useFailure } from './use-failure.js';
 
 export function SignOutMenuItem(props: { readonly onDone: () => void }): ReactNode {
@@ -29,7 +29,7 @@ export function SignOutMenuItem(props: { readonly onDone: () => void }): ReactNo
           session
             .signOut(active.id)
             .then(props.onDone, (error: unknown) =>
-              report(failureReason(error, 'Signing out failed.')),
+              report(failureSentence('Signing out failed.', error)),
             )
             .finally(() => setBusy(false));
         }}

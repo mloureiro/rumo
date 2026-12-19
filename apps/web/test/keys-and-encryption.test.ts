@@ -104,10 +104,8 @@ describe('a failed Lock', () => {
       await chooseFromAccountMenu(user, 'Lock');
 
       const menu = await screen.findByRole('menu');
-      expect(await within(menu).findByRole('alert')).toHaveTextContent(
-        'The stored keys could not be removed.',
-      );
-      expect(screen.getAllByText('The stored keys could not be removed.')).toHaveLength(1);
+      expect(await within(menu).findByRole('alert')).toHaveTextContent('Locking failed.');
+      expect(screen.getAllByText('Locking failed.')).toHaveLength(1);
       expect(within(menu).getByRole('menuitem', { name: 'Lock' })).not.toBeDisabled();
       expect(within(menu).getByRole('menuitem', { name: 'Lock' })).not.toHaveAttribute(
         'aria-disabled',
