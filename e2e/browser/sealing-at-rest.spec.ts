@@ -31,7 +31,7 @@ test.describe('[api-053] Sealing at rest in Postgres', () => {
     scenario = null;
   });
 
-  test.afterAll(async () => {
+  harness.beforeStop(async () => {
     await scenario?.stop();
   });
 
@@ -101,7 +101,7 @@ test.describe('[server-app-008] [server-app-072] Sealing in the server-app layou
     return scenario;
   };
 
-  test.afterAll(async () => {
+  harness.beforeStop(async () => {
     await scenario?.stop();
   });
 
