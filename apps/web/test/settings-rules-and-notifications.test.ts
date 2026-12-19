@@ -238,6 +238,15 @@ describe('Settings › Titles', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Title: Fix login fails. Icon: 🐛. Labels: bug.',
     );
+    await user.click(screen.getByRole('button', { name: 'Icon 1' }));
+    await user.click(screen.getByRole('radio', { name: 'Icons' }));
+    await user.click(screen.getByRole('button', { name: 'Bug' }));
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Title: Fix login fails. Icon: Bug. Labels: bug.',
+      ),
+    );
+    expect(screen.getByRole('status')).not.toHaveTextContent('ph:');
     await user.clear(screen.getByLabelText('Try it'));
     await user.paste('feature: dark mode');
     expect(await screen.findByText('No rule matches this title.')).toBeInTheDocument();

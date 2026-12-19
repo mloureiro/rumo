@@ -1,6 +1,10 @@
 import { Input, TextInput } from '@mantine/core';
+import { parseIcon } from '@rumo/contract';
 import { useState, type ReactNode } from 'react';
 
+import { iconLabel } from '../../components/icon-label.js';
+import { Smiley } from '../../components/icons.js';
+import { IconGlyph } from '../../components/IconGlyph.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
 import '../../new-task/new-task.css';
 import { useRecentIcons } from '../../pages/index.js';
@@ -63,6 +67,20 @@ function RuleIcon(props: {
   );
 }
 
+function TriedIcon(props: { readonly icon: string | null }): ReactNode {
+  if (props.icon === null) return 'none';
+  if (parseIcon(props.icon).kind !== 'phosphor') return props.icon;
+  return (
+    <>
+      <IconGlyph
+        value={props.icon}
+        fallback={<Smiley size="1em" weight="bold" aria-hidden="true" />}
+      />{' '}
+      {iconLabel(props.icon)}
+    </>
+  );
+}
+
 function TryIt(props: { readonly rules: readonly TitleRuleDraft[] }): ReactNode {
   const [sample, setSample] = useState('');
   const outcome = sample === '' ? null : applyTitleRules(sample, props.rules);
@@ -78,7 +96,7 @@ function TryIt(props: { readonly rules: readonly TitleRuleDraft[] }): ReactNode 
         <p className="rumo-settings-note">No rule matches this title.</p>
       ) : (
         <p className="rumo-try-result" role="status">
-          Title: {outcome.title ?? 'unchanged'}. Icon: {outcome.icon ?? 'none'}. Labels:{' '}
+          Title: {outcome.title ?? 'unchanged'}. Icon: <TriedIcon icon={outcome.icon} />. Labels:{' '}
           {outcome.labels.length === 0 ? 'none' : outcome.labels.join(', ')}.
         </p>
       )}
