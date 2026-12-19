@@ -78,14 +78,14 @@ describe('[server-app-093] Set up rows', () => {
     });
     expect(row(model, 'phone')).toMatchObject({ state: 'unavailable', word: 'Not available yet' });
     expect(model.active).toBe('worker');
-    expect(filled(model)).toEqual(['connect-worker']);
+    expect(filled(model)).toEqual(['open-board']);
   });
 
-  it('puts Open board before Connect worker so the filled button is last', () => {
-    expect(row(build(FIRST_RUN), 'worker').actions.map((item) => item.id)).toEqual([
-      'open-board',
-      'connect-worker',
-    ]);
+  it('puts Open board last while the worker is To do, and first once it is Done', () => {
+    const ids = (status: typeof FIRST_RUN) =>
+      row(build(status), 'worker').actions.map((item) => item.id);
+    expect(ids(FIRST_RUN)).toEqual(['connect-worker', 'open-board']);
+    expect(ids({ ...FIRST_RUN, workerConnected: true })).toEqual(['open-board', 'connect-worker']);
   });
 
   it('counts the worker as the one required step and fills no button once it is done', () => {
@@ -111,7 +111,7 @@ describe('[server-app-093] Set up rows', () => {
 
   it('leaves the remote confirm secondary while the worker step is still To do', () => {
     const model = build(FIRST_RUN, { remoteOpen: true, token: null });
-    expect(filled(model)).toEqual(['connect-worker']);
+    expect(filled(model)).toEqual(['open-board']);
   });
 
   it('shows remote access On with Turn off first as a danger button and Change address last', () => {
@@ -203,6 +203,14 @@ describe('[server-app-093] Set up rows', () => {
       state: 'unavailable',
       description: 'Needs your first passkey.',
     });
+  });
+});
+
+describe('[server-app-105] Set up names the board guide', () => {
+  it('sends a To do worker to the board guide for the token and data key', () => {
+    expect(row(build(FIRST_RUN), 'worker').description).toBe(
+      'A worker runs the tasks on this Mac. Open the board and follow its set-up guide: it gives the machine token and data key to paste in Connect worker.',
+    );
   });
 });
 

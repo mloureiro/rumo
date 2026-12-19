@@ -31,27 +31,24 @@ function workerRow(status) {
   const describe = () => {
     if (failed) return withFullStop(failure);
     if (done) return 'A worker is connected.';
-    return 'A worker runs the tasks on this Mac. The board gives its machine token and data key: Settings, Machines, Add machine.';
+    return 'A worker runs the tasks on this Mac. Open the board and follow its set-up guide: it gives the machine token and data key to paste in Connect worker.';
   };
   const stateOf = () => {
     if (failed) return { state: 'failed', word: 'Failed' };
     return done ? { state: 'done', word: 'Done' } : { state: 'todo', word: 'To do' };
   };
+  const tokenFromBoardFirst = !done && !failed;
+  const openBoard = (rank) => action('open-board', 'Open board', 'arrow-square-out', rank);
+  const connect = (rank) => action('connect-worker', 'Connect worker…', 'plugs-connected', rank);
   return {
     id: 'worker',
     name: 'Connect a worker',
     ...stateOf(),
     description: describe(),
     help: failed ? WORKER_HELP : null,
-    actions: [
-      action('open-board', 'Open board', 'arrow-square-out', 'secondary'),
-      action(
-        'connect-worker',
-        'Connect worker…',
-        'plugs-connected',
-        done ? 'secondary' : 'primary',
-      ),
-    ],
+    actions: tokenFromBoardFirst
+      ? [connect('secondary'), openBoard('primary')]
+      : [openBoard('secondary'), connect(done ? 'secondary' : 'primary')],
     detail: null,
   };
 }
