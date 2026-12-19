@@ -1,6 +1,7 @@
 mod common;
 
 use common::repo_json;
+use rumo_client_core::bridge::BridgeError;
 use rumo_client_core::headers::{page_headers, with_client_headers};
 use rumo_client_core::ids::{InvalidServerId, ServerId};
 use rumo_client_core::paths::{CREDENTIAL_ROUTES, Refusal, normalise};
@@ -197,6 +198,14 @@ fn client_app_049_keeps_the_query_as_sent() {
     ] {
         assert_eq!(normalise(path), Ok(path.to_owned()));
     }
+}
+
+#[test]
+fn client_app_049_a_transport_failure_message_starts_with_the_prefix_the_bridge_reads() {
+    assert_eq!(
+        BridgeError::Transport("connection failed".to_owned()).message(),
+        "request failed: connection failed"
+    );
 }
 
 #[test]
