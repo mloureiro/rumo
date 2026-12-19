@@ -233,22 +233,14 @@ describe('columns and counts', () => {
 });
 
 describe('empty board', () => {
-  it('[web-027] with no tasks the board says so, offers New task and warns that no worker is connected', async () => {
+  it('[web-027] with no tasks the board says so and offers New task without a worker notice of its own', async () => {
     const { user } = openBoard();
 
     expect(await screen.findByRole('heading', { name: 'No tasks yet' })).toBeInTheDocument();
     expect(screen.queryAllByRole('region')).toEqual([]);
-    expect(screen.getByRole('status')).toHaveTextContent('No worker is connected.');
+    expect(screen.queryByText(/No worker is connected/)).not.toBeInTheDocument();
     await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'New task' }));
     expect(await screen.findByRole('dialog', { name: 'New task' })).toBeInTheDocument();
-  });
-
-  it('[web-027] the worker warning goes away once a machine is enrolled', async () => {
-    world.machines = [{ name: 'laptop', clientStatus: 'current' }];
-    openBoard();
-
-    await screen.findByRole('heading', { name: 'No tasks yet' });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('[web-027] the empty board is shown on a phone without the keyboard hint or the flow row', async () => {

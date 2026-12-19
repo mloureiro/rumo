@@ -5,6 +5,7 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { type BoardPair } from '../src/fixtures/boards.js';
 import { DEFAULT_PASSPHRASE } from '../src/fixtures/keys.js';
 import { createTask } from '../src/fixtures/tasks.js';
+import { ACCOUNT_NAMES } from '../src/steps/account-menu.js';
 import {
   SERVER_UI,
   addServer,
@@ -18,6 +19,7 @@ import {
   localKeysOutside,
   localValuesContaining,
   openClient,
+  openManageServers,
   openServerList,
   plantLocal,
   prefixOf,
@@ -27,6 +29,7 @@ import {
   serverEntry,
   serverEntryAt,
   serverFilter,
+  serverList,
   serverRow,
   typeDraft,
   unlockAll,
@@ -94,6 +97,21 @@ async function openWithServers(
 
 test.describe('several servers in one client', () => {
   const harness = usePair({ parts: ['api', 'web'], features: [] });
+
+  test('[web-271] an unlocked server has no Servers… in the account menu and Settings › Machines › Manage servers… opens the list', async ({
+    page,
+  }) => {
+    const { pair } = harness;
+    await worldOf(pair);
+    await openClient(page, pair.a.url, DEFAULT_PASSPHRASE);
+    await page.getByRole('button', { name: ACCOUNT_NAMES.account }).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: SERVER_UI.openList })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await openManageServers(page);
+    await expect(serverList(page)).toBeVisible();
+    await closeServerList(page);
+  });
 
   test('[web-085] each server has its own sign-in state: one unlocked while another asks for its passphrase', async ({
     page,

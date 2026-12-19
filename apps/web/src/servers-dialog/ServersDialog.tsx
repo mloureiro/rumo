@@ -79,6 +79,7 @@ function DialogNotice(props: {
 export function ServersDialog(props: {
   readonly opened: boolean;
   readonly onClose: () => void;
+  readonly onClosed?: () => void;
 }): ReactNode {
   const { servers, select } = useServers();
   const [adding, setAdding] = useState(false);
@@ -90,6 +91,7 @@ export function ServersDialog(props: {
       <Modal
         opened={props.opened}
         onClose={props.onClose}
+        {...(props.onClosed === undefined ? {} : { onExitTransitionEnd: props.onClosed })}
         title="Servers"
         size="lg"
         fullScreen={phone}

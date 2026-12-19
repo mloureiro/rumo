@@ -9,8 +9,7 @@ import { useSchedules, type ScheduleView, type SchedulesData } from '../automati
 import { attempt } from '../../tasks/card-model.js';
 import { usageLines } from './machine-model.js';
 import { ApiError } from '../../session/index.js';
-
-export const UNREADABLE_DIRECTORY = 'Unreadable directory';
+import { UNREADABLE_DIRECTORY } from '../../projects/project-requests.js';
 
 export interface MachineDirectory {
   readonly id: string;

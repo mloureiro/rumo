@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frozenClock } from './board-world.js';
 import { PASSPHRASE, PagesWorld, REISSUED_TOKEN, TOKEN } from './pages-world.js';
 import { openMachine, openSettings, rowOf, toastOf } from './page-helpers.js';
-import { NAME_INVALID } from '../src/routes/settings/IssueMachineDialog.js';
+import { NAME_INVALID } from '../src/routes/settings/IssueMachineForm.js';
 import { renderApp } from './render.js';
 
 let world: PagesWorld;
@@ -39,6 +39,28 @@ describe('Settings › Machines', () => {
     expect(laptop.queryByText(/^CLI current/)).not.toBeInTheDocument();
     expect(within(await rowOf('old-box')).getByText('CLI outdated')).toBeInTheDocument();
     expect(screen.queryByText('gone')).not.toBeInTheDocument();
+  });
+
+  it('[web-271] a Servers section after the machines opens the Servers dialog through an outlined Manage servers…', async () => {
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    const section = await screen.findByRole('region', { name: 'Servers' });
+    expect(within(section).getByText('The servers this browser connects to.')).toBeInTheDocument();
+    const manage = within(section).getByRole('button', { name: 'Manage servers…' });
+    expect(manage).toHaveAttribute('data-variant', 'default');
+    await user.click(manage);
+    expect(await screen.findByRole('dialog', { name: 'Servers' })).toBeInTheDocument();
+  });
+
+  it('[web-271] closing the Servers dialog returns focus to Manage servers…', async () => {
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    const manage = await screen.findByRole('button', { name: 'Manage servers…' });
+    await user.click(manage);
+    await screen.findByRole('dialog', { name: 'Servers' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Servers' })).toBeNull());
+    await waitFor(() => expect(manage).toHaveFocus());
   });
 
   it('[web-069] a row holds no action control and Add machine is outlined', async () => {
@@ -78,6 +100,23 @@ describe('Settings › Machines', () => {
     await user.click(screen.getByRole('button', { name: 'Add machine' }));
     expect(screen.getByRole('dialog')).not.toHaveTextContent(TOKEN);
     expect(screen.getByRole('dialog')).not.toHaveTextContent(dataKey);
+  });
+
+  it('[web-266] the token screen sends the Mac that runs the server to Connect worker before the rumo init line', async () => {
+    await world.seedKeySetup();
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    await user.click(await screen.findByRole('button', { name: 'Add machine' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Name'), 'build-1');
+    await user.type(dialog.getByLabelText('Passphrase'), PASSPHRASE);
+    await user.click(dialog.getByRole('button', { name: 'Add machine' }));
+
+    const server = await dialog.findByText('On the Mac that runs the server');
+    const another = dialog.getByText('On another computer');
+    expect(server.parentElement).toHaveTextContent('choose Connect worker…, paste both');
+    expect(server.compareDocumentPosition(another) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(another.parentElement).toHaveTextContent('rumo init --url');
   });
 
   it('[web-069] a name with spaces shows the field error and keeps Add machine disabled until it is fixed', async () => {

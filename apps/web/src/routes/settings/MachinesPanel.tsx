@@ -8,7 +8,8 @@ import { LookBadge } from '../../components/LookBadge.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useFeeds, useSchedules } from '../automation/index.js';
 import { useNow } from '../../time/clock.js';
-import { IssueMachineDialog, type IssueRequest } from './IssueMachineDialog.js';
+import { IssueMachineDialog } from './IssueMachineDialog.js';
+import type { IssueRequest } from './IssueMachineForm.js';
 import { useDirectoryCounts, useReloadPresence } from './machine-detail-data.js';
 import { useMachineActions } from './machine-data.js';
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
@@ -20,6 +21,7 @@ import {
   type MachineCounts,
 } from './machine-model.js';
 import { machineHref } from './settings-sections.js';
+import { ServersSection } from './ServersSection.js';
 
 export const NO_MACHINES = 'No machines are set up.';
 export const MACHINES_FAILED = 'The machines could not be loaded.';
@@ -116,6 +118,7 @@ export function MachinesPanel(): ReactNode {
           ))}
         </ul>
       )}
+      <ServersSection />
       <IssueMachineDialog request={issuing} issue={data.issue} onClose={() => setIssuing(null)} />
     </div>
   );

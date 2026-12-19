@@ -88,8 +88,8 @@ dark menu bars, and Open board reaches the client app first and the browser seco
 ## 023: Connect worker… window
 
 1. With the API running, click Connect worker… on the tray (or on the Set up window). A window of 460 by 420 opens in
-   front, titled Connect worker, with the heading `Connect a worker` and the line `On the board, open Settings,
-Machines, Add machine. Paste the two values it shows here.`. The fields `Machine token` and `Data key` show dots,
+   front, titled Connect worker, with the heading `Connect a worker` and the line `On the board, follow the set-up
+guide, or open Settings › Machines › Add machine. Paste the two values it shows here.`. The fields `Machine token` and `Data key` show dots,
    one per typed character, and a count on the label row at the right (empty at first, then `47 characters`). Under
    them: `Add machine shows it once. If it is lost, reissue it from Settings, Machines.` and `Shown on the same page
 as the token.`. The footer reads Close, then Connect, filled and with a plug icon, disabled while a field is empty.
@@ -172,12 +172,14 @@ Funnel or `cloudflared` installed on this Mac, and a phone that is not on this M
    state circles in front of each row, the small icon on each button (the arrow out of a square on Open board, the plug
    on Connect worker…, the globe on Set up remote access). None may show as an empty box, a letter or a missing glyph.
    If one does, stop: the font does not load in the app's webview.
-2. On a first run, the group Required holds Connect a worker (To do, with Open board and a filled Connect worker…),
-   and the group Optional holds Remote access (Off), First passkey and Phone (both Not available yet). Everything fits
+2. On a first run, the group Required holds Connect a worker (To do, reading `A worker runs the tasks on this Mac. Open
+the board and follow its set-up guide: it gives the machine token and data key to paste in Connect worker.`, with
+   Connect worker… and a filled Open board, last), and the group Optional holds Remote access (Off), First passkey and Phone (both Not available yet). Everything fits
    without a scrollbar, and Close sits in a footer that stays at the bottom.
-3. Click Open board. The board opens (in the client app, or in the browser when it is not installed). Click Connect
-   worker… and finish the Connect worker window (entry 023). Within a few seconds the row reads Done, the group count
-   reads `1 of 1 done`, and no button is filled any more.
+3. Click Open board. The board opens (in the client app, or in the browser when it is not installed) on the set-up
+   guide, whose Machine step shows the token and data key after Add machine. Click Connect worker… and finish the
+   Connect worker window (entry 023). Within a few seconds the row reads Done, the group count reads `1 of 1 done`, and
+   no button is filled any more.
    Then make the worker refuse: on the board reissue this Mac's machine token (Settings, Machines), so the stored one
    is refused. Within a few seconds the row reads Failed with a red cross, the tray's words as its description (for
    example `Refused — …`), a grey line on how to recover, the count reads `0 of 1 done`, and Connect worker… is filled

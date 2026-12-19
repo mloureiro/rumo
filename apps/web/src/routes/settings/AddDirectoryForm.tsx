@@ -22,7 +22,7 @@ const ABSOLUTE = /^(\/|[A-Za-z]:[\\/])/;
 
 export const isFullPath = (path: string): boolean => ABSOLUTE.test(path.trim());
 
-const optionLabel = (present: PresentMachine): string =>
+export const optionLabel = (present: PresentMachine): string =>
   present.online === false && present.lastSeenAt !== null
     ? `${present.machine.name} (offline)`
     : present.machine.name;

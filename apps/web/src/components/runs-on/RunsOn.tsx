@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 're
 import { Link } from 'react-router';
 
 import { projectPageHref } from '../../projects/index.js';
+import { SETUP_HREF } from '../../setup/setup-href.js';
 import { agoText } from '../../time/format.js';
 import {
   CaretDown,
@@ -38,8 +39,8 @@ const ICON = 'var(--rumo-icon-md)';
 
 export const ANY_MACHINE = 'Any machine';
 export const ANY_DESCRIPTION = 'The first free machine with a folder in this project takes it.';
-export const NO_MACHINE_LINE =
-  'No machine is connected yet, so there is nothing to choose. The task waits in Todo until one connects.';
+export const NO_MACHINE_LINE = 'No machine is connected yet.';
+export const ADD_MACHINE = 'Add a machine';
 export const MACHINES_FAILED_LINE =
   'Machines could not be loaded, so the task can only run on any machine.';
 export const LOADING_DIRECTORIES = 'Loading directories…';
@@ -90,7 +91,12 @@ function Line(props: {
       return (
         <p id={id} className="rumo-runs-on-line" data-tone="info">
           <Plugs size={ICON} weight="bold" aria-hidden="true" />
-          <span>{NO_MACHINE_LINE}</span>
+          <span>
+            {NO_MACHINE_LINE}{' '}
+            <Link to={SETUP_HREF} className="rumo-runs-on-link" onClick={props.onLeave}>
+              {ADD_MACHINE}
+            </Link>
+          </span>
         </p>
       );
     case 'machines-failed':

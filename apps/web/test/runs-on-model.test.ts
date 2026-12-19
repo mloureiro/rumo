@@ -222,7 +222,12 @@ describe('placeBlock', () => {
     ],
     ['Any machine with a machine that can take it', facts, null, null],
     ['lists still loading', { ...facts, loaded: false, hasDirectory: false }, null, null],
-    ['no machine connected', { ...facts, state: 'no-machine', hasDirectory: false }, null, null],
+    [
+      'no machine connected',
+      { ...facts, state: 'no-machine', hasDirectory: false },
+      null,
+      'no-machine',
+    ],
     [
       'machines failed to load',
       { ...facts, state: 'machines-failed', hasDirectory: false },

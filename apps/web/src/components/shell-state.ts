@@ -1,5 +1,10 @@
-import { useKeys } from '../keys/index.js';
-import { useServers } from '../servers/index.js';
+import { useKeys, type KeysState } from '../keys/index.js';
+import { useServers, type ConnectionView } from '../servers/index.js';
+
+export const settingsBlocked = (
+  view: ConnectionView | null,
+  keyStatus: KeysState['status'],
+): boolean => view === null || view.state !== 'up' || keyStatus !== 'unlocked';
 
 export interface ShellState {
   readonly reduced: boolean;

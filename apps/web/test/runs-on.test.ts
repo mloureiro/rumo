@@ -247,15 +247,15 @@ describe('Runs on', () => {
     );
   });
 
-  it('[web-111] shows an inert Any machine and says nothing is connected when there is no machine', async () => {
+  it('[web-262] shows an inert Any machine and links to the set-up when there is no machine', async () => {
     world.machines = [];
     mount();
 
-    expect(
-      await screen.findByText(
-        'No machine is connected yet, so there is nothing to choose. The task waits in Todo until one connects.',
-      ),
-    ).toBeInTheDocument();
+    const line = await screen.findByText(/No machine is connected yet\./);
+    expect(within(line).getByRole('link', { name: 'Add a machine' })).toHaveAttribute(
+      'href',
+      '/setup',
+    );
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('button', { name: /Any machine/ })).toBeNull();
     expect(screen.getByText('Any machine')).toBeInTheDocument();

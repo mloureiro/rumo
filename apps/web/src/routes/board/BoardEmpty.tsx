@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import { ArrowRight, FunnelSimpleX, Plus } from '../../components/icons.js';
-import { Notice, useNewTask, usePhone } from '../../components/index.js';
+import { useNewTask, usePhone } from '../../components/index.js';
 import { useEpicFilter } from '../../epics/epic-filter.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
 import './board.css';
@@ -41,7 +41,7 @@ function Flow(): ReactNode {
   );
 }
 
-export function BoardEmpty(props: { readonly workerless: boolean }): ReactNode {
+export function BoardEmpty(): ReactNode {
   const { enabled, open } = useNewTask();
   const phone = usePhone();
   return (
@@ -68,17 +68,6 @@ export function BoardEmpty(props: { readonly workerless: boolean }): ReactNode {
         </div>
       ) : null}
       {phone ? null : <Flow />}
-      {props.workerless ? (
-        <div className="rumo-board-empty-note">
-          <Notice tone="warn">
-            <div className="rumo-notice-title">No worker is connected.</div>
-            Tasks wait in Todo until one is.{' '}
-            {phone
-              ? 'On the Mac that runs the server, choose Connect worker… in the menu-bar menu.'
-              : 'On the Mac that runs the server, open the menu-bar menu and choose Connect worker…'}
-          </Notice>
-        </div>
-      ) : null}
     </div>
   );
 }

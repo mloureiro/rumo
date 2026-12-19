@@ -1,7 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_HOME_ID } from '../test/projects-world.js';
-import { PhoneWorld, serve, serveOther, unlock } from './world.js';
+import {
+  PhoneWorld,
+  closeServersDialog,
+  openServersDialog,
+  serve,
+  serveOther,
+  unlock,
+} from './world.js';
 
 const B_ORIGIN = 'https://b.example';
 
@@ -14,14 +21,8 @@ async function worldWith(title: string): Promise<PhoneWorld> {
 
 const card = (page: Page, title: string) => page.getByRole('article').filter({ hasText: title });
 
-async function openServers(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Account', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Servers…' }).click();
-  await expect(page.getByRole('menu')).toHaveCount(0);
-}
-
 async function addServerB(page: Page): Promise<void> {
-  await openServers(page);
+  await openServersDialog(page);
   await expect(page.getByRole('list', { name: /servers/i })).toBeVisible();
   await page.getByRole('button', { name: /^add server$/i }).click();
   const dialog = page.getByRole('dialog', { name: /^add server$/i });
@@ -49,7 +50,7 @@ test.describe('several servers', () => {
     await expect(card(page, 'Task on A')).toBeVisible();
 
     await addServerB(page);
-    await page.keyboard.press('Escape');
+    await closeServersDialog(page);
     await expect(page.getByLabel(/passphrase/i).first()).toBeVisible();
     await expect(card(page, 'Task on A')).toBeVisible();
     await unlock(page);
@@ -66,7 +67,7 @@ test.describe('several servers', () => {
     await page.goto('/');
     await unlock(page);
     await addServerB(page);
-    await page.keyboard.press('Escape');
+    await closeServersDialog(page);
     await unlock(page);
     await expect(card(page, 'Task on B')).toBeVisible();
 
@@ -88,7 +89,7 @@ test.describe('several servers', () => {
     await page.goto('/');
     await unlock(page);
     await addServerB(page);
-    await page.keyboard.press('Escape');
+    await closeServersDialog(page);
     await unlock(page);
     await expect(card(page, 'Task on B')).toBeVisible();
 
@@ -97,7 +98,7 @@ test.describe('several servers', () => {
         JSON.parse(localStorage.getItem('ab:servers') ?? '[]') as { id: string; name: string }[],
     );
     const idB = entries.find((entry) => entry.name === 'Server B')?.id ?? '';
-    await openServers(page);
+    await openServersDialog(page);
     const row = page
       .getByRole('list', { name: /servers/i })
       .getByRole('listitem')
@@ -114,7 +115,7 @@ test.describe('several servers', () => {
       (await indexedDB.databases()).map((entry) => entry.name),
     );
     expect(databases).not.toContain(`rumo:${idB}`);
-    await page.keyboard.press('Escape');
+    await closeServersDialog(page);
     await expect(card(page, 'Task on B')).toHaveCount(0);
     await expect(card(page, 'Task on A')).toBeVisible();
   });
@@ -128,7 +129,7 @@ test.describe('several servers', () => {
     await page.goto('/');
     await unlock(page);
     await addServerB(page);
-    await page.keyboard.press('Escape');
+    await closeServersDialog(page);
     await unlock(page);
     await expect(card(page, 'Task on B')).toBeVisible();
 

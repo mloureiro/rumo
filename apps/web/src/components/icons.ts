@@ -1,6 +1,7 @@
 export { Alarm } from '@phosphor-icons/react/dist/csr/Alarm';
 export { Archive } from '@phosphor-icons/react/dist/csr/Archive';
 export { ArrowCounterClockwise } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
+export { ArrowCircleRight } from '@phosphor-icons/react/dist/csr/ArrowCircleRight';
 export { ArrowDown } from '@phosphor-icons/react/dist/csr/ArrowDown';
 export { ArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight';
 export { ArrowsClockwise } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
@@ -38,6 +39,7 @@ export { Fingerprint } from '@phosphor-icons/react/dist/csr/Fingerprint';
 export { Flame } from '@phosphor-icons/react/dist/csr/Flame';
 export { FolderOpen } from '@phosphor-icons/react/dist/csr/FolderOpen';
 export { FolderSimple } from '@phosphor-icons/react/dist/csr/FolderSimple';
+export { FolderSimplePlus } from '@phosphor-icons/react/dist/csr/FolderSimplePlus';
 export { FunnelSimpleX } from '@phosphor-icons/react/dist/csr/FunnelSimpleX';
 export { Gauge } from '@phosphor-icons/react/dist/csr/Gauge';
 export { GearSix } from '@phosphor-icons/react/dist/csr/GearSix';

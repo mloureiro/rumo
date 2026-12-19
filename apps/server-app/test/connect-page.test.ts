@@ -58,6 +58,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('[server-app-105] Connect worker lead', () => {
+  it('names the board set-up guide before Settings › Machines › Add machine', async () => {
+    await open(view(null));
+    expect(element('.lead').textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'On the board, follow the set-up guide, or open Settings › Machines › Add machine. Paste the two values it shows here.',
+    );
+  });
+});
+
 describe('[server-app-101] Connect worker failure', () => {
   it('scrolls the status into view and focuses the headline without scrolling again', async () => {
     const scrollIntoView = vi.fn();

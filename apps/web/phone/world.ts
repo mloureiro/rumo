@@ -1,6 +1,6 @@
 import { FEATURES, getClientKeysRoute, meRoute } from '@rumo/contract';
 import { wrapSlot, type KeySetup } from '@rumo/sealing';
-import type { BrowserContext, Page, Route } from '@playwright/test';
+import { expect, type BrowserContext, type Page, type Route } from '@playwright/test';
 
 import { OWNER_KEYS } from '../test/board-world.js';
 import { json } from '../test/fake-board.js';
@@ -82,6 +82,33 @@ export async function serve(context: BrowserContext, world: PhoneWorld): Promise
 export async function unlock(page: Page): Promise<void> {
   await page.getByLabel(/passphrase/i).fill(PASSPHRASE);
   await page.getByRole('button', { name: /^unlock$/i }).click();
+}
+
+export async function openServersDialog(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  const entry = page.getByRole('menuitem', { name: 'Servers…' });
+  if (await entry.isVisible()) {
+    await entry.click();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    return;
+  }
+  await page.getByRole('link', { name: 'Settings' }).first().click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Settings' })
+    .getByRole('link', { name: /^Machines\b/ })
+    .click();
+  await page.getByRole('button', { name: 'Manage servers…' }).click();
+}
+
+export async function closeServersDialog(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Servers' })).toHaveCount(0);
+  if (new URL(page.url()).pathname.startsWith('/settings')) {
+    await page.getByRole('link', { name: 'Board' }).first().click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+  }
 }
 
 export async function serveOther(

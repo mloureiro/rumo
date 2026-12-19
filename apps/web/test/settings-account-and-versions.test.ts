@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BUILD_COMMIT } from '../src/build-info.js';
 import { PART_VERSION } from '../src/version.js';
+import { shortCommit } from '../src/version-label.js';
 import {
   EPIC_ID,
   accountRecord,
@@ -605,11 +606,39 @@ describe('Settings › Versions', () => {
     const client = within(
       within(table).getByRole('rowheader', { name: 'Browser client' }).closest('tr')!,
     );
-    expect(client.getByText(PART_VERSION)).toBeInTheDocument();
-    expect(client.getByText(BUILD_COMMIT ?? 'not reported')).toBeInTheDocument();
+    expect(PART_VERSION).toBe('0.0.0');
+    expect(client.getByText(/^development build/)).toBeInTheDocument();
+    expect(client.queryByText('0.0.0')).toBeNull();
+    expect(
+      client.getByText(BUILD_COMMIT === null ? 'not reported' : shortCommit(BUILD_COMMIT)),
+    ).toBeInTheDocument();
     const server = within(within(table).getByRole('rowheader', { name: 'Server' }).closest('tr')!);
     expect(server.getByText('2.3.4')).toBeInTheDocument();
     expect(server.getByText('abc1234')).toBeInTheDocument();
+  });
+
+  it('[web-272] a server at 0.0.0 reads development build with its short commit in the row, the nav footer and the copied report', async () => {
+    const writeText = vi.fn(async () => undefined);
+    const check = async () => ({
+      state: 'up' as const,
+      server: serverVersion({ server: { version: '0.0.0', commit: 'abcdef0123456' } }),
+    });
+    const { user } = render(check);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await openSettings(user, 'Versions');
+    const table = await screen.findByRole('table', { name: 'Versions' });
+    const row = within(within(table).getByRole('rowheader', { name: 'Server' }).closest('tr')!);
+    expect(row.getByText('development build (abcdef0)')).toBeInTheDocument();
+    expect(row.getByText('abcdef0')).toBeInTheDocument();
+    expect(row.queryByText('abcdef0123456')).toBeNull();
+    expect(
+      screen.getByText(/^Client development build.*, server development build \(abcdef0\)$/),
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Copy for a bug report' }));
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining('Server: development build (abcdef0), commit abcdef0123456'),
+    );
+    expect(screen.queryByText(/0\.0\.0/)).toBeNull();
   });
 
   it('[web-076] says when the server reports no commit', async () => {

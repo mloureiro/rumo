@@ -371,6 +371,17 @@ describe('schedule form, Runs on', () => {
     );
   });
 
+  it('[web-262] disables Save schedule with no machine at all and links to the set-up', async () => {
+    world.machines = [];
+    const { user } = render('/automation');
+    const form = await openForm(user);
+
+    await form.findByText(/No machine is connected yet\./);
+
+    expect(form.getByRole('button', { name: 'Save schedule' })).toBeDisabled();
+    expect(form.getByRole('link', { name: 'Add a machine' })).toHaveAttribute('href', '/setup');
+  });
+
   it('disables Save schedule for Any machine nobody can pick a folder for, until one is picked', async () => {
     world.features = ['schedules', 'projects', 'directories', 'project-directories'];
     world.directories = [

@@ -748,6 +748,10 @@
   font-family: var(--rumo-font-mono);
 }
 
+.rumo-versions-frame {
+  overflow-x: auto;
+}
+
 .rumo-settings-unavailable {
   display: flex;
   align-items: flex-start;
@@ -765,6 +769,15 @@
 
 .rumo-settings-section-action {
   margin-inline-start: auto;
+}
+
+.rumo-settings-section-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rumo-settings[data-compact] .rumo-settings-section-actions .mantine-Button-root {
+  width: 100%;
 }
 
 .rumo-settings-inline-note {

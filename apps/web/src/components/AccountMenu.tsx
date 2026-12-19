@@ -8,6 +8,7 @@ import { ServersDialog } from '../servers-dialog/index.js';
 import { ColorSchemeItems } from './ColorSchemeItems.js';
 import { CaretDown, HardDrives, UserCircle } from './icons.js';
 import { useCompactShell } from './layout-tier.js';
+import { settingsBlocked } from './shell-state.js';
 import { SignOutMenuItem } from './SignOutMenuItem.js';
 
 export function AccountMenu(): ReactNode {
@@ -20,6 +21,7 @@ export function AccountMenu(): ReactNode {
   const signedInTo =
     view?.state === 'up' && view.server.session === 'valid' ? (active?.name ?? null) : null;
   const unlocked = state.status === 'unlocked';
+  const blocked = settingsBlocked(view, state.status);
   const compact = useCompactShell();
   return (
     <>
@@ -47,13 +49,19 @@ export function AccountMenu(): ReactNode {
               </Text>
             </Menu.Label>
           )}
-          <Menu.Item
-            leftSection={<HardDrives size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-            onClick={servers.open}
-          >
-            Servers…
-          </Menu.Item>
-          <Menu.Divider />
+          {blocked ? (
+            <>
+              <Menu.Item
+                leftSection={
+                  <HardDrives size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+                }
+                onClick={servers.open}
+              >
+                Servers…
+              </Menu.Item>
+              <Menu.Divider />
+            </>
+          ) : null}
           <ColorSchemeItems />
           {unlocked || signedInTo !== null ? <Menu.Divider /> : null}
           {unlocked ? <LockMenuItem onDone={closeMenu} /> : null}

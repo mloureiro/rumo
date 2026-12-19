@@ -109,6 +109,7 @@ test.describe('board', () => {
     for (const title of titles) {
       await createTitled(account, title, { prompt: title, status: 'todo' });
     }
+    await page.setViewportSize({ width: 1280, height: 1200 });
     await openBoard(page, account);
     await expect(cardIn(page, 'todo', moved)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 

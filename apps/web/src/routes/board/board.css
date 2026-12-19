@@ -320,10 +320,6 @@ button.rumo-col-head {
   color: var(--rumo-border-strong);
 }
 
-.rumo-board-empty-note {
-  margin-top: var(--rumo-space-4);
-}
-
 @media (max-width: 47.99em) {
   .rumo-board-empty {
     max-width: none;

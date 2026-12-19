@@ -73,7 +73,6 @@ export interface BoardData {
   readonly stream: StreamState;
   readonly projectFilter: BoardProjectFilter | null;
   readonly epicFilter: boolean;
-  readonly workerless: boolean;
 }
 
 export interface BoardProjectFilter {
@@ -167,7 +166,6 @@ export function useBoardData(): BoardData | null {
             stream,
             projectFilter: filtering ? { name: filterName, hidden } : null,
             epicFilter: epicFiltering,
-            workerless: machines.data !== undefined && machines.data.machines.length === 0,
           },
     [
       serverId,
