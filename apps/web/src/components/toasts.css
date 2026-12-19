@@ -13,7 +13,7 @@
 
 .rumo-toasts[data-bottom-bar] {
   top: auto;
-  bottom: calc(64px + env(safe-area-inset-bottom) + var(--rumo-space-4));
+  bottom: calc(var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-4));
 }
 
 :root:has([role='dialog'][aria-modal='true']) .rumo-toasts[data-bottom-bar] {
