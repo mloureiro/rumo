@@ -2,9 +2,8 @@ import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
 import { machineName } from '@rumo/contract';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { messageOf } from '../../auth/messages.js';
 import { ArrowsClockwise, Plus } from '../../components/icons.js';
-import { Notice, useFailure } from '../../components/index.js';
+import { Notice, failureSentence, useFailure } from '../../components/index.js';
 import { KeyProblem, unlockWithPassphrase } from '../../keys/actions.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { PassphraseField } from '../../keys/PassphraseField.js';
@@ -24,6 +23,8 @@ export const NAME_INVALID =
 export const PASSPHRASE_HELP = 'Needed once to hand the machine your data key.';
 
 const ICON = 'var(--rumo-icon-md)';
+const ADD_LEAD = 'The machine could not be added.';
+const REISSUE_LEAD = 'The token could not be reissued.';
 
 const reissueExplanation = (name: string): string =>
   `A new token replaces the one ${name} uses now. The old token stops working and the machine must be set up again with the new one.`;
@@ -111,7 +112,7 @@ export function IssueMachineForm(props: {
     work()
       .then(onShown, (cause: unknown) => {
         if (cause instanceof KeyProblem) note(cause.message);
-        else report(messageOf(cause));
+        else report(failureSentence(request.kind === 'add' ? ADD_LEAD : REISSUE_LEAD, cause));
       })
       .finally(() => setBusy(false));
   };

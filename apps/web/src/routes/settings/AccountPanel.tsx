@@ -13,7 +13,7 @@ import {
 import { messageOf } from '../../auth/messages.js';
 import { downloadText } from '../../components/download.js';
 import { Database, DownloadSimple, Trash, UploadSimple } from '../../components/icons.js';
-import { Notice, useFailure } from '../../components/index.js';
+import { Notice, failureSentence, useFailure } from '../../components/index.js';
 import { useClock } from '../../time/clock.js';
 import { KeyProblem } from '../../keys/actions.js';
 import {
@@ -180,7 +180,9 @@ function DeleteDialog(props: {
         await lock();
         recheck(active.id);
       })
-      .catch((cause: unknown) => report(messageOf(cause)))
+      .catch((cause: unknown) =>
+        report(failureSentence('The account could not be deleted.', cause)),
+      )
       .finally(() => setBusy(false));
   };
 

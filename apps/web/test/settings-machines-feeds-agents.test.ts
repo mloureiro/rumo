@@ -154,8 +154,9 @@ describe('Settings › Machines', () => {
 
     const line = await dialog.findByRole('alert');
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
-    expect(toastOf()).toHaveTextContent(line.textContent ?? '');
-    expect(line.textContent).not.toBe('');
+    const sentence = 'The machine could not be added. The server could not finish the request.';
+    expect(line).toHaveTextContent(sentence);
+    expect(toastOf()).toHaveTextContent(sentence);
 
     await user.type(dialog.getByLabelText('Name'), '2');
     expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
@@ -188,6 +189,21 @@ describe('Settings › Machines', () => {
 
     expect(await dialog.findByText(REISSUED_TOKEN)).toBeInTheDocument();
     expect(world.issued).toEqual(['laptop']);
+  });
+
+  it('[web-310] a refused reissue says the token could not be reissued', async () => {
+    await world.seedKeySetup();
+    world.failing.add('issue');
+    const { user } = render();
+    await openMachine(user, 'laptop');
+    await user.click(screen.getByRole('button', { name: 'Reissue token' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Reissue token for laptop?' }));
+    await user.type(dialog.getByLabelText('Passphrase'), PASSPHRASE);
+    await user.click(dialog.getByRole('button', { name: 'Reissue token' }));
+
+    const sentence = 'The token could not be reissued. The server could not finish the request.';
+    expect(await dialog.findByRole('alert')).toHaveTextContent(sentence);
+    expect(toastOf()).toHaveTextContent(sentence);
   });
 
   it('[web-069] revoking asks first and then removes the machine', async () => {

@@ -43,7 +43,7 @@ import {
 import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
-import type { ServerClient } from '../../transport/client.js';
+import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import { POLL_MS, boardKey, withEpic, withWaitsFor } from '../../tasks/task-list.js';
 import { useStreamState } from '../../tasks/use-event-stream.js';
 import { fetchProjectNames } from '../../projects/fetch-projects.js';
@@ -169,7 +169,7 @@ export function useTaskData(id: string): TaskData | null {
       !(error instanceof ApiError && error.code === 'not-found') && count < 2,
     queryFn: async (): Promise<TaskView> => {
       const client = clientRef.current;
-      if (client === null || keys === null) throw new Error('The server is not available.');
+      if (client === null || keys === null) throw new ServerUnavailable();
       return decryptTask(
         keys,
         await callRoute(client, getClientTaskRoute, {
@@ -290,7 +290,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
   const queryClient = useQueryClient();
   const clientFor = (): ServerClient => {
     const client = clientOf(data.serverId);
-    if (client === null) throw new Error('The server is not available.');
+    if (client === null) throw new ServerUnavailable();
     return client;
   };
   const refresh = () =>

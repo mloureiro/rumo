@@ -121,8 +121,9 @@ describe('Settings › Projects', () => {
     await user.type(within(dialog).getByLabelText('Name'), 'Charlie');
     await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
 
-    expect(await within(dialog).findByText('boom')).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent('boom');
+    const sentence = 'The project could not be created. The server could not finish the request.';
+    expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(sentence);
     expect(screen.getByRole('dialog', { name: 'New project' })).toBeInTheDocument();
   });
 
@@ -383,7 +384,7 @@ describe('Settings › Projects delete', () => {
     expect(writesTo(deleteClientProjectRoute.path)).toHaveLength(0);
   });
 
-  it('[web-083] a refused delete keeps the confirmation open with the server message', async () => {
+  it('[web-083] a refused delete keeps the confirmation open with its own sentence', async () => {
     const { user } = render();
     await user.click(
       await within(await rowOf('Bravo')).findByRole('button', { name: 'Delete Bravo' }),
@@ -392,8 +393,9 @@ describe('Settings › Projects delete', () => {
     world.rows = world.rows.filter((row) => row.id !== PROJECT_BRAVO);
     await user.click(within(dialog).getByRole('button', { name: 'Delete project' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('No such project.');
-    expect(toastOf()).toHaveTextContent('No such project.');
+    const sentence = 'The project could not be deleted. It no longer exists on this server.';
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(sentence);
+    expect(toastOf()).toHaveTextContent(sentence);
     expect(screen.getByRole('dialog', { name: 'Delete Bravo?' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Delete project' })).toBeEnabled();
   });

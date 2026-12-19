@@ -1,6 +1,8 @@
 import { parseIcon } from '@rumo/contract';
 
 import { phosphorGlyph } from '../components/phosphor-catalogue.js';
+import { failureSentence } from '../components/request-failure.js';
+import { useToasts } from '../components/toasts.js';
 import {
   RECENT_ICONS_LIMIT,
   RECENT_ICONS_SETTING,
@@ -22,7 +24,8 @@ const shippedIcon = (icon: string): boolean => {
 };
 
 export function useRecentIcons(): RecentIcons {
-  const data = useSettings();
+  const data = useSettings({ inlineError: true });
+  const toasts = useToasts();
   const stored = data?.settings === undefined ? [] : settingAt(data.settings, RECENT_ICONS_SETTING);
   const icons = Array.isArray(stored)
     ? stored.filter(
@@ -33,7 +36,12 @@ export function useRecentIcons(): RecentIcons {
     icons,
     record: (icon) => {
       if (data === null || !data.offered || data.settings === undefined || icon === '') return;
-      void data.set(RECENT_ICONS_SETTING, pushRecent(icons, icon)).catch(() => undefined);
+      data.set(RECENT_ICONS_SETTING, pushRecent(icons, icon)).catch((cause: unknown) => {
+        toasts.push(
+          failureSentence('The icon could not be added to your recent icons.', cause),
+          'lasting',
+        );
+      });
     },
   };
 }

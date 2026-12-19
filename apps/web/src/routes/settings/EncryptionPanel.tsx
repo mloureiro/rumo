@@ -1,9 +1,8 @@
 import { Button } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { messageOf } from '../../auth/messages.js';
 import { LockKey, LockSimple } from '../../components/icons.js';
-import { Notice, useFailure } from '../../components/index.js';
+import { Notice, failureSentence, useFailure, type OwnReasons } from '../../components/index.js';
 import {
   KeyProblem,
   PASSPHRASES_DIFFER,
@@ -17,6 +16,10 @@ import { useServers } from '../../servers/index.js';
 import { Unavailable } from './settings-parts.js';
 
 export const PASSPHRASE_CHANGED = 'Passphrase changed. Your recovery key still works.';
+
+const OTHER_KEY: OwnReasons = {
+  forbidden: 'This server holds another encryption key for your account.',
+};
 
 type Field = 'current' | 'next' | 'confirmation';
 
@@ -62,11 +65,13 @@ export function EncryptionPanel(): ReactNode {
       setConfirmation('');
       setDone(true);
     } catch (cause) {
-      const text = cause instanceof KeyProblem ? cause.message : messageOf(cause);
-      const field = fieldOf(text);
-      if (field !== null) setError({ field, text });
-      else if (cause instanceof KeyProblem) note(text);
-      else report(text);
+      if (!(cause instanceof KeyProblem)) {
+        report(failureSentence('The passphrase could not be changed.', cause, OTHER_KEY));
+        return;
+      }
+      const field = fieldOf(cause.message);
+      if (field !== null) setError({ field, text: cause.message });
+      else note(cause.message);
     } finally {
       setBusy(false);
     }

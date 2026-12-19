@@ -28,6 +28,8 @@ export { ServerStatePanel, panelFor } from './ServerStatePanel.js';
 export { DismissButton } from './DismissButton.js';
 export { FormFailure } from './FormFailure.js';
 export { failureReason } from './failure-reason.js';
+export { failureSentence } from './request-failure.js';
+export type { OwnReasons } from './request-failure.js';
 export { LoadFailed, RetryButton } from './LoadFailed.js';
 export { useCopy } from './use-copy.js';
 export type { CopyState } from './use-copy.js';

@@ -3,7 +3,7 @@ import type { ProjectDeleteThen } from '@rumo/contract';
 import { useState, type ReactNode } from 'react';
 
 import { ConfirmDialog } from '../../components/ConfirmDialog.js';
-import { failureReason, useFailure } from '../../components/index.js';
+import { failureSentence, useFailure } from '../../components/index.js';
 import { Trash } from '../../components/icons.js';
 import type { ProjectEntry } from '../../projects/index.js';
 
@@ -29,7 +29,7 @@ function DeleteBody(props: {
       .remove(hasTasks ? then : undefined)
       .then(props.onClose)
       .catch((error: unknown) => {
-        report(failureReason(error, 'The project could not be deleted.'));
+        report(failureSentence('The project could not be deleted.', error));
         setBusy(false);
       });
   };

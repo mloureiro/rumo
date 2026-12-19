@@ -12,7 +12,7 @@ import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
 import { failureReason } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
-import type { ServerClient } from '../../transport/client.js';
+import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import { openPrompt, type BoardCard, type OpenedPrompt } from '../../tasks/card-model.js';
 import { EPICS_FEATURE, boardKey, tasksKey, useTaskList } from '../../tasks/task-list.js';
 import type { StreamState } from '../../tasks/use-event-stream.js';
@@ -236,7 +236,7 @@ export function useBoardActions(): BoardActions {
   const keyOf = (source: BoardSource) => tasksKey(source.serverId, source.keys.keyId);
   const clientFor = (source: BoardSource): ServerClient => {
     const client = clientOf(source.serverId);
-    if (client === null) throw new Error('The server is not available.');
+    if (client === null) throw new ServerUnavailable();
     return client;
   };
   const rollback = (context: Rollback | undefined): void => {
