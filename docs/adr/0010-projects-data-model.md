@@ -40,10 +40,10 @@ directory sealed, so the server could not enforce that a directory belongs to on
 
 - Moving a task to another project also moves or clears its directory, in one request.
 - Directory paths stay sealed; the server sees only ids.
-- Directories are added from the board, picked at claim. A project page asks a machine to add a folder
-  (`directory_request`, sealed path); the machine's CLI applies each pending request on its next tick, publishes the
-  directory with its project through `set-dirs` and only then answers, and the server deletes an answered request.
-  There is no default directory on a machine: the claiming machine uses its only directory in the task's project, or
+- A folder is declared only on its machine and picked at claim. The board never asks a machine to add one, because a
+  path typed in a browser is checked by nobody until the machine's next tick; the machine's CLI (`rumo dirs add`)
+  publishes the directory with its project through `set-dirs`, and a project page assigns a folder a machine already
+  declared by moving it to the project. There is no default directory on a machine: the claiming machine uses its only directory in the task's project, or
   the one it used last, and a task with neither stays in Todo with the claim refused as `no directory in the project
 on this machine`. The CLI drops `default`, `defaultCwd` and the lane `cwd` from its config in a migration.
 - Until a migrated machine's CLI connects, its tasks show no directory; a task whose legacy path matches nothing
@@ -52,4 +52,4 @@ on this machine`. The CLI drops `default`, `defaultCwd` and the lane `cwd` from 
 ## Rows affected
 
 api-071, api-087, api-102 … api-106, api-116 (new), api-117 (new), api-125 (new), cli-038, cli-039,
-cli-085 (new), web-081 … web-084, web-106 (new), migrate-005.
+cli-085 (new), web-081 … web-084, web-106 (new), migrate-005, api-139 (new).

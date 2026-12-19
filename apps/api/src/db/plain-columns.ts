@@ -53,15 +53,6 @@ export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, stri
     last_used_at: TIME,
     created_at: TIME,
   },
-  directory_request: {
-    owner: OWNER,
-    id: ID,
-    machine_id: ID,
-    project_id: ID,
-    state: STATE,
-    reason: STATE,
-    created_at: TIME,
-  },
   epic: {
     owner: OWNER,
     id: ID,
