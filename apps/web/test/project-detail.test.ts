@@ -55,12 +55,12 @@ beforeEach(() => {
     { id: DIRECTORY_DOCS, path: '/work/docs', machine: 'laptop', projectId: PROJECT_WORK },
     {
       id: NOTES,
-      path: '/home/notes',
+      path: '/work/notes',
       machine: 'mac-mini',
       projectId: PROJECT_HOME,
       repo: 'github.com/acme/notes',
     },
-    { id: PHOTOS, path: '/home/photos', machine: 'laptop', projectId: PROJECT_HOME },
+    { id: PHOTOS, path: '/work/photos', machine: 'laptop', projectId: PROJECT_HOME },
   ];
 });
 
@@ -116,8 +116,8 @@ describe('Settings › Projects › project', () => {
     expect(within(groups[0] as HTMLElement).getByText('online')).toBeInTheDocument();
     expect(within(groups[1] as HTMLElement).getByText(/offline, last seen/)).toBeInTheDocument();
     expect(list.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      '/home/notesIn Home · github.com/acme/notes',
-      '/home/photosIn Home',
+      '/work/notesIn Home · github.com/acme/notes',
+      '/work/photosIn Home',
     ]);
     expect(list.queryByText('/work/rumo')).toBeNull();
     expect(screen.getByText(/Not listed\? Declare it on its machine/)).toBeInTheDocument();
@@ -134,20 +134,20 @@ describe('Settings › Projects › project', () => {
     const list = await openList(user);
     expect(list.getByText('In Home (archived) · github.com/acme/notes')).toBeInTheDocument();
     expect(list.getByText('Its directories could not be loaded.')).toBeInTheDocument();
-    expect(list.queryByText('/home/photos')).toBeNull();
+    expect(list.queryByText('/work/photos')).toBeNull();
   });
 
   it('[web-275] picking a folder moves it into the project at once, announces it and returns focus to Add directory', async () => {
     const { user } = render();
 
-    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
 
     await waitFor(() =>
       expect(world.directoryMoves).toEqual([{ id: NOTES, projectId: PROJECT_WORK }]),
     );
     const table = within(await screen.findByRole('table'));
-    expect(await table.findByText('/home/notes')).toBeInTheDocument();
-    expect(await screen.findByRole('status')).toHaveTextContent('/home/notes added to Work.');
+    expect(await table.findByText('/work/notes')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('/work/notes added to Work.');
     await waitFor(async () => expect(await addButton()).toHaveFocus());
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -156,10 +156,10 @@ describe('Settings › Projects › project', () => {
     world.directoryUse.set(NOTES, 'tasks');
     const { user } = render();
 
-    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
 
     const dialog = within(await screen.findByRole('dialog'));
-    expect(dialog.getByText('Move /home/notes to Work?')).toBeInTheDocument();
+    expect(dialog.getByText('Move /work/notes to Work?')).toBeInTheDocument();
     expect(world.directoryMoves).toHaveLength(1);
     await user.click(dialog.getByRole('button', { name: 'Move with them' }));
 
@@ -169,14 +169,14 @@ describe('Settings › Projects › project', () => {
       projectId: PROJECT_WORK,
       withUsers: true,
     });
-    expect(await screen.findByRole('status')).toHaveTextContent('/home/notes added to Work.');
+    expect(await screen.findByRole('status')).toHaveTextContent('/work/notes added to Work.');
   });
 
   it('[web-275] cancelling the move confirmation returns focus to Add directory', async () => {
     world.directoryUse.set(NOTES, 'tasks');
     const { user } = render();
 
-    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }),
     );
@@ -190,14 +190,14 @@ describe('Settings › Projects › project', () => {
     world.directoryUse.set(NOTES, 'tasks');
     const { user } = render();
 
-    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveClass('rumo-confirm-sheet');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
     world.directoryUse.delete(NOTES);
     world.failing.add('directory-move');
-    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
     const line = await inPlace('The folder could not be added. Try again.');
     expect(line.closest('.rumo-settings-section-head')).toBeNull();
   });
@@ -206,21 +206,21 @@ describe('Settings › Projects › project', () => {
     world.directoryUse.set(NOTES, 'running');
     const { user } = render();
 
-    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
 
     expect(
       await inPlace('A task in this folder is running. Move it when the task ends.'),
     ).toHaveAttribute('role', 'alert');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(() => toastOf()).toThrow('no toast on screen');
-    expect(within(screen.getByRole('table')).queryByText('/home/notes')).toBeNull();
+    expect(within(screen.getByRole('table')).queryByText('/work/notes')).toBeNull();
   });
 
   it('[web-275] another failure shows a line beside Add directory without a toast, and the next pick clears it', async () => {
     world.failing.add('directory-move');
     const { user } = render();
 
-    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
 
     expect(await inPlace('The folder could not be added. Try again.')).toHaveAttribute(
       'role',
@@ -229,7 +229,7 @@ describe('Settings › Projects › project', () => {
     expect(() => toastOf()).toThrow('no toast on screen');
 
     world.failing.delete('directory-move');
-    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
 
     await waitFor(() =>
       expect(screen.queryByText('The folder could not be added. Try again.')).toBeNull(),
@@ -275,7 +275,7 @@ describe('Settings › Projects › project', () => {
     expect(await screen.findByText(/No machine has declared a folder yet/)).toBeInTheDocument();
 
     world.directories = [
-      { id: NOTES, path: '/home/notes', machine: 'mac-mini', projectId: PROJECT_HOME },
+      { id: NOTES, path: '/work/notes', machine: 'mac-mini', projectId: PROJECT_HOME },
     ];
     await act(async () => world.push('changed'));
 
@@ -291,7 +291,7 @@ describe('Settings › Projects › project', () => {
     expect(screen.queryByRole('columnheader', { name: 'Last used' })).toBeNull();
     expect(world.directoryQueries.every((query) => !query.has('withLastUsed'))).toBe(true);
     await user.click(await addButton());
-    expect(await screen.findByRole('option', { name: /\/home\/notes/ })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: /\/work\/notes/ })).toBeInTheDocument();
   });
 
   it('offers a retry when a machine failed to list and the table cannot be trusted', async () => {
