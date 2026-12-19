@@ -13,9 +13,11 @@ import {
   Star,
   Trash,
 } from '../../components/icons.js';
+import { IconGlyph } from '../../components/IconGlyph.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { SaveMark, type SaveMarks } from '../../components/save-marks.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
+import { useRecentIcons } from '../../pages/index.js';
 import '../../new-task/new-task.css';
 import {
   UNREADABLE_PROJECT_LABEL,
@@ -66,9 +68,10 @@ function OpenProject(props: { readonly project: ProjectEntry }): ReactNode {
 }
 
 function StaticGlyph(props: { readonly icon: string | null }): ReactNode {
+  const folder = <FolderSimple size="var(--rumo-icon-lg)" weight="bold" />;
   return (
     <span className="rumo-project-glyph" data-static="" aria-hidden="true">
-      {props.icon ?? <FolderSimple size="var(--rumo-icon-lg)" weight="bold" />}
+      {props.icon === null ? folder : <IconGlyph value={props.icon} fallback={folder} />}
     </span>
   );
 }
@@ -156,6 +159,7 @@ export function ProjectRow(props: {
 }): ReactNode {
   const { project, marks } = props;
   const { id, label } = project;
+  const recentIcons = useRecentIcons();
   const named = project.name !== null;
   const meta = [
     unreadable(project) ? SEALED_ELSEWHERE : null,
@@ -168,8 +172,12 @@ export function ProjectRow(props: {
         <IconPicker
           value={project.icon ?? ''}
           name={label}
+          recent={recentIcons.icons}
           empty={<FolderSimple size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />}
-          onChange={(icon) => props.onIcon(icon === '' ? null : icon)}
+          onChange={(icon) => {
+            recentIcons.record(icon);
+            props.onIcon(icon === '' ? null : icon);
+          }}
         />
       </span>
       <div className="rumo-settings-row-body">

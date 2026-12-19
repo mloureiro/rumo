@@ -50,3 +50,6 @@ export type { DrilledHeader } from './drilled-header.js';
 export { LeaveGuardProvider, useUnsavedEdits } from './leave-guard.js';
 export { WaitsForControl } from './task-picker/index.js';
 export type { PickerScope, WaitsChip } from './task-picker/index.js';
+export { IconChoices } from './IconChoices.js';
+export { IconGlyph } from './IconGlyph.js';
+export { ICONS, iconLabel } from './icon-label.js';

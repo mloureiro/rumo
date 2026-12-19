@@ -7,7 +7,7 @@ const PROJECTS_LINK = /^projects$/i;
 export const SETTINGS_PROJECTS = {
   newProject: /^new project$/i,
   nameField: /^name$/i,
-  iconField: /^icon$/i,
+  addIcon: /^add a project icon$/i,
   create: /^create project$/i,
   saveName: /^save name$/i,
   deleteProject: /^delete project$/i,
@@ -26,10 +26,15 @@ export const projectAction = (
   project: string,
 ): Locator => page.getByRole('button', { name: `${verb} ${project}`, exact: true });
 
-export async function createProjectOnPage(page: Page, name: string): Promise<void> {
+export async function createProjectOnPage(page: Page, name: string, glyph?: string): Promise<void> {
   await page.getByRole('button', { name: SETTINGS_PROJECTS.newProject }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'New project' });
   await dialog.getByLabel(SETTINGS_PROJECTS.nameField).fill(name);
+  if (glyph !== undefined) {
+    await dialog.getByRole('button', { name: SETTINGS_PROJECTS.addIcon }).click();
+    await dialog.getByText('Icons', { exact: true }).click();
+    await dialog.getByRole('button', { name: glyph, exact: true }).click();
+  }
   await dialog.getByRole('button', { name: SETTINGS_PROJECTS.create }).click();
   await expect(dialog).toBeHidden();
 }

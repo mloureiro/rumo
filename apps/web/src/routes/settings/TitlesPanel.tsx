@@ -1,6 +1,9 @@
-import { TextInput } from '@mantine/core';
+import { Input, TextInput } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { IconPicker } from '../../new-task/IconPicker.js';
+import '../../new-task/new-task.css';
+import { useRecentIcons } from '../../pages/index.js';
 import { notOffered } from '../../servers/index.js';
 import { patternProblem } from './link-rules-model.js';
 import { RulesPage, type RulesKind } from './RulesPage.js';
@@ -35,6 +38,30 @@ const KIND: RulesKind<TitleRuleDraft> = {
   isBlank: (rule) =>
     rule.pattern === '' && rule.title === '' && rule.icon === '' && rule.labels === '',
 };
+
+function RuleIcon(props: {
+  readonly number: number;
+  readonly value: string;
+  readonly onChange: (icon: string) => void;
+}): ReactNode {
+  const recentIcons = useRecentIcons();
+  return (
+    <Input.Wrapper label={`Icon ${props.number}`}>
+      <div className="rumo-rule-icon">
+        <IconPicker
+          value={props.value}
+          label={`Icon ${props.number}`}
+          recent={recentIcons.icons}
+          onChange={(icon) => {
+            recentIcons.record(icon);
+            props.onChange(icon);
+          }}
+        />
+        {props.value === '' ? <span className="rumo-rule-icon-none">None</span> : null}
+      </div>
+    </Input.Wrapper>
+  );
+}
 
 function TryIt(props: { readonly rules: readonly TitleRuleDraft[] }): ReactNode {
   const [sample, setSample] = useState('');
@@ -82,12 +109,7 @@ export function TitlesPanel(): ReactNode {
               error={patternError === null ? problem : null}
               onChange={(event) => update({ title: event.currentTarget.value })}
             />
-            <TextInput
-              label={`Icon ${number}`}
-              placeholder="None"
-              value={rule.icon}
-              onChange={(event) => update({ icon: event.currentTarget.value })}
-            />
+            <RuleIcon number={number} value={rule.icon} onChange={(icon) => update({ icon })} />
             <TextInput
               label={`Labels ${number}`}
               placeholder="None"

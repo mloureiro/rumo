@@ -1,0 +1,15 @@
+.rumo-icon-choices {
+  min-width: 0;
+}
+
+.rumo-icon-grid {
+  max-height: calc(5 * var(--rumo-touch-target) + 4 * var(--rumo-space-1));
+  overflow-y: auto;
+}
+
+.rumo-icon-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rumo-text);
+}

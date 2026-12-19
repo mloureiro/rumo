@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
 import { CaretDown, FolderSimple, Plus, SquaresFour } from '../components/icons.js';
+import { IconGlyph } from '../components/IconGlyph.js';
 import { useCompactShell } from '../components/layout-tier.js';
 import { useTaskListOwnedIf } from '../tasks/task-list.js';
 import { ServerScope, useServers, type ServerEntry } from '../servers/index.js';
@@ -26,7 +27,10 @@ function Glyph(props: { readonly project: ProjectEntry | null }): ReactNode {
   if (project.icon !== null) {
     return (
       <span className="rumo-project-emoji" aria-hidden="true">
-        {project.icon}
+        <IconGlyph
+          value={project.icon}
+          fallback={<FolderSimple size="1em" weight="bold" aria-hidden="true" />}
+        />
       </span>
     );
   }

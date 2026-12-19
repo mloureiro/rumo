@@ -1,3 +1,7 @@
+import { parseIcon } from '@rumo/contract';
+
+import { phosphorWords } from './phosphor-catalogue.js';
+
 const ICON_NAMES: Readonly<Record<string, string>> = {
   '🚀': 'Rocket',
   '🐛': 'Bug',
@@ -28,6 +32,8 @@ const ICON_NAMES: Readonly<Record<string, string>> = {
 export const ICONS = Object.keys(ICON_NAMES);
 
 export function iconLabel(icon: string): string {
+  const parsed = parseIcon(icon);
+  if (parsed.kind === 'phosphor') return phosphorWords(parsed.name);
   const name = ICON_NAMES[icon];
   return name === undefined ? icon : `${name} ${icon}`;
 }

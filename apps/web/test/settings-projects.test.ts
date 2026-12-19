@@ -97,7 +97,8 @@ describe('Settings › Projects', () => {
     await user.click(await screen.findByRole('button', { name: 'New project' }));
     const dialog = await screen.findByRole('dialog', { name: 'New project' });
     await user.type(within(dialog).getByLabelText('Name'), 'Charlie');
-    await user.type(within(dialog).getByLabelText('Icon'), '🌱');
+    await user.click(within(dialog).getByRole('button', { name: 'Add a project icon' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Other emoji' }), '🌱{Enter}');
     await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
 
     await waitFor(() => expect(writesTo(createClientProjectRoute.path)).toHaveLength(1));
@@ -110,6 +111,31 @@ describe('Settings › Projects', () => {
     expect(await open(keys, bindings.projectIcon(String(sent.id)), String(sent.icon))).toBe('🌱');
     expect(await rowOf('Charlie')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('[web-269] New project picks its icon with the picker beside Name and seals a Phosphor icon', async () => {
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'New project' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New project' });
+    expect(within(dialog).queryByRole('textbox', { name: 'Icon' })).not.toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Name'), 'Delta');
+    await user.click(within(dialog).getByRole('button', { name: 'Add a project icon' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Icons' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Rocket launch' }));
+    expect(
+      within(dialog).getByRole('button', { name: 'Project icon: Rocket launch. Change icon' }),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
+
+    await waitFor(() => expect(writesTo(createClientProjectRoute.path)).toHaveLength(1));
+    const sent = writesTo(createClientProjectRoute.path)[0]?.body ?? {};
+    expect(
+      await open(await OWNER_KEYS, bindings.projectIcon(String(sent.id)), String(sent.icon)),
+    ).toBe('ph:rocket-launch');
+    const row = await rowOf('Delta');
+    expect(
+      within(row).getByRole('button', { name: 'Change icon for Delta' }).querySelector('svg'),
+    ).not.toBeNull();
   });
 
   it('[web-083] a project is renamed in place with the new name sealed and a Saved mark', async () => {

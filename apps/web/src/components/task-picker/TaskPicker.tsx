@@ -2,7 +2,8 @@ import { Combobox, useCombobox, type ComboboxStore } from '@mantine/core';
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 
 import { STATUS_LOOKS } from '../badge-maps.js';
-import { Plus } from '../icons.js';
+import { IconGlyph } from '../IconGlyph.js';
+import { Plus, Smiley } from '../icons.js';
 import { usePhone } from '../layout-tier.js';
 import { usePickerTasks } from './picker-data.js';
 import { pickerGroups, type PickerScope, type PickerTask } from './picker-model.js';
@@ -98,7 +99,10 @@ function Panel(props: {
               >
                 {entry.icon === null ? null : (
                   <span className="rumo-task-picker-emoji" aria-hidden="true">
-                    {entry.icon}
+                    <IconGlyph
+                      value={entry.icon}
+                      fallback={<Smiley size="1em" weight="bold" aria-hidden="true" />}
+                    />
                   </span>
                 )}
                 <span className="rumo-task-picker-title">{entry.title}</span>

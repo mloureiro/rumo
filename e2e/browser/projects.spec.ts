@@ -384,6 +384,34 @@ test.describe('projects in the browser client', () => {
     expect(stored?.name).not.toContain(name);
   });
 
+  test('[web-083] a project created with a Phosphor icon shows it in the header project menu', async ({
+    page,
+  }) => {
+    const { world } = await seedProjects();
+    const name = `Glyph ${suffix()}`;
+    await openBoard(page, harness.board.url);
+    await openSettingsProjects(page);
+    await createProjectOnPage(page, name, 'Rocket launch');
+    await expect.poll(() => findProject(world, name)).toBeDefined();
+    const stored = await findProject(world, name);
+    if (stored?.icon == null) throw new Error('the icon was not stored');
+    expect(await world.key.open(bindings.projectIcon(stored.id), stored.icon)).toBe(
+      'ph:rocket-launch',
+    );
+    await page
+      .getByRole('link', { name: /^board\b/i })
+      .first()
+      .click();
+    const menu = await openProjectMenu(page);
+    await expect(
+      menu
+        .getByRole('menuitem', { name: projectItemName(name) })
+        .locator('svg')
+        .first(),
+    ).toBeVisible();
+    await closeProjectMenu(page);
+  });
+
   test('[web-083] a project is renamed from Settings › Projects with the new name sealed', async ({
     page,
   }) => {
