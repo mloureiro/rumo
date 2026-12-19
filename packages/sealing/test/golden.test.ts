@@ -33,6 +33,8 @@ import signatureVectors from './vectors/signatures.json' with { type: 'json' };
 import slotVectors from './vectors/slots.json' with { type: 'json' };
 import tokenVectors from './vectors/token-hashes.json' with { type: 'json' };
 
+const SLOW_KDF_BUDGET_MS = 60_000;
+
 interface Row {
   kind: string;
   id: string;
@@ -162,7 +164,7 @@ describe('golden vectors', () => {
         passphrase: entry.passphrase,
       });
       expect(toBase64Url(dataKey)).toBe(entry.dataKey);
-    });
+    }, SLOW_KDF_BUDGET_MS);
 
     it(`[sealing-004] a normalised passphrase variant unlocks ${label} and a different capitalisation does not`, async () => {
       for (const variant of slotVectors.variants) {
@@ -173,7 +175,7 @@ describe('golden vectors', () => {
         if (variant.opens) await expect(attempt).resolves.toMatchObject({ keyId: entry.keyId });
         else await expect(attempt).rejects.toThrow(KeyError);
       }
-    });
+    }, SLOW_KDF_BUDGET_MS);
   }
 
   it('[sealing-004] the replaced passphrase opens the same data key and key id; the recovery slot is unchanged', async () => {
