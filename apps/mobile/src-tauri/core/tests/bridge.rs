@@ -46,6 +46,9 @@ impl Http for FakeHttp {
             .split_once('/')
             .unwrap()
             .1;
+        if path == "api/unreachable" {
+            return Err("connection reset".into());
+        }
         let (status, body) = self
             .answers
             .lock()
@@ -306,6 +309,23 @@ async fn fetch_refuses_bad_paths_credential_routes_and_unknown_servers() {
             .is_err()
     );
     assert!(http.seen.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_failed_send_gives_a_transport_error_the_bridge_reads_by_its_prefix() {
+    let (bridge, ..) = setup(true);
+    let id = add(&bridge);
+    let failure = bridge
+        .server_fetch(&id, "GET", "/api/unreachable", &[], None)
+        .await;
+    let Err(error) = failure else {
+        panic!("a failed send must be an error");
+    };
+    assert!(
+        error.message().starts_with("transport: "),
+        "{}",
+        error.message()
+    );
 }
 
 #[tokio::test]

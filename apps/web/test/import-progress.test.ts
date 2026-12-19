@@ -1,6 +1,62 @@
-import { describe, expect, it } from 'vitest';
+import { MantineProvider } from '@mantine/core';
+import { act, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { progressLine, stageName } from '../src/keys/import-progress.js';
+import { ImportProgress } from '../src/keys/ImportProgress.js';
+import { progressLine, stageName, type ImportProgressReport } from '../src/keys/import-progress.js';
+
+const SECOND = 1000;
+
+const mount = (progress: ImportProgressReport | null) => {
+  const view = (current: ImportProgressReport | null) =>
+    createElement(
+      MantineProvider,
+      { env: 'test' },
+      createElement(ImportProgress, { progress: current }),
+    );
+  const { rerender } = render(view(progress));
+  return (next: ImportProgressReport | null) => rerender(view(next));
+};
+
+const elapse = (ms: number) =>
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+
+describe('ImportProgress', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('[web-075] shows the line and the bar a second after a progress is given, and a later progress waits its own second', () => {
+    const first: ImportProgressReport = { stage: 'task', sent: 1, total: 4 };
+    const update = mount(first);
+
+    elapse(SECOND - 1);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+
+    elapse(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Importing tasks: 1 of 4 rows');
+    expect(screen.getByRole('progressbar', { name: 'Import progress' })).toBeInTheDocument();
+
+    update(null);
+    expect(screen.queryByRole('status')).toBeNull();
+
+    update({ stage: 'note', sent: 2, total: 4 });
+    elapse(SECOND - 1);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+
+    elapse(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Importing notes: 2 of 4 rows');
+  });
+});
 
 describe('progressLine()', () => {
   it('[web-075] names the table being sent and counts the rows with a thousands separator', () => {
@@ -27,7 +83,7 @@ describe('progressLine()', () => {
     );
   });
 
-  it('[web-075] has a stage name for every account table', () => {
+  it('[web-075] names a stage by a word other than its table name where they differ', () => {
     expect(stageName('task_dependency')).toBe('task dependencies');
     expect(stageName('task_pr')).toBe('pull requests');
     expect(stageName('transcript_event')).toBe('transcript entries');

@@ -1,16 +1,14 @@
 import { Progress } from '@mantine/core';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import {
-  progressLine,
-  progressPercent,
-  type ImportProgress as Progressed,
-} from './import-progress.js';
+import { progressLine, progressPercent, type ImportProgressReport } from './import-progress.js';
 import './import-progress.css';
 
 const SHOWN_AFTER_MS = 1000;
 
-export function ImportProgress(props: { readonly progress: Progressed | null }): ReactNode {
+export function ImportProgress(props: {
+  readonly progress: ImportProgressReport | null;
+}): ReactNode {
   const running = props.progress !== null;
   const [shown, setShown] = useState(false);
   useEffect(() => {

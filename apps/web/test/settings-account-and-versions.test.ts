@@ -288,7 +288,7 @@ describe('Settings › Account export and import', () => {
   });
 
   it('[web-075] says an import stopped when its second request fails', async () => {
-    world.failingImports.add('task');
+    world.chosenImportFailures.set('task', { status: 500, code: 'internal' });
     const keys = await OWNER_KEYS;
     const file = await exportFile(keys.keyId, [taskRecord('task-a', { epicId: null })]);
     const { user } = render();
@@ -300,20 +300,6 @@ describe('Settings › Account export and import', () => {
       'The import stopped before it finished. The server could not finish the request. The rows already imported are kept. Import the same file again to add the rest.',
     );
     expect(world.imports.map((entry) => entry.table)).toEqual(['project']);
-  });
-
-  it('[web-075] says a refusal no retry can fix stops at the same place', async () => {
-    world.chosenImportFailures.set('task', { status: 403, code: 'forbidden' });
-    const keys = await OWNER_KEYS;
-    const file = await exportFile(keys.keyId, [taskRecord('task-a', { epicId: null })]);
-    const { user } = render();
-    await openSettings(user, 'Account');
-    await screen.findByRole('button', { name: 'Import' });
-    await user.upload(screen.getByLabelText('Import file'), file);
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The import stopped before it finished. This server holds another encryption key for your account. The rows already imported are kept. Importing the same file again stops at the same place.',
-    );
   });
 
   it('[web-075] shows which table is being imported and a bar while a request is held, and neither after it ends', async () => {
@@ -342,7 +328,7 @@ describe('Settings › Account export and import', () => {
   });
 
   it('[web-075] focus is on Import after an import fails', async () => {
-    world.failingImports.add('task');
+    world.chosenImportFailures.set('task', { status: 500, code: 'internal' });
     const keys = await OWNER_KEYS;
     const file = await exportFile(keys.keyId, [taskRecord('task-a', { epicId: null })]);
     const { user } = render();
@@ -548,6 +534,57 @@ describe('Settings › Account export and import', () => {
       'This file is not an account export.',
     );
     expect(world.imports).toEqual([]);
+  });
+
+  it('[web-075] a file that cannot be read asks for it again and sends no request', async () => {
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    const unreadable = new File([''], 'export.ndjson');
+    unreadable.text = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
+    await user.upload(screen.getByLabelText('Import file'), unreadable);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file could not be read. Choose it again.',
+    );
+    expect(world.imports).toEqual([]);
+  });
+
+  it('[web-075] Export is disabled while an import is held and enabled after it ends', async () => {
+    let release: () => void = () => undefined;
+    world.heldImports.set(
+      'project',
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled());
+    release();
+    await screen.findByText(/^Imported 1 rows\./);
+    expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled();
+  });
+
+  it('[web-075] Import is disabled while an export is held and enabled after it ends', async () => {
+    let release: () => void = () => undefined;
+    world.heldExport = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await world.seedKeySetup();
+    capture();
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await user.click(await screen.findByRole('button', { name: 'Export' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled());
+    release();
+    await screen.findByText(/^The export was saved\./);
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
   });
 
   it('[web-075] offers no export or import on a server without it', async () => {

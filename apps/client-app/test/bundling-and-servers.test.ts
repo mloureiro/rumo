@@ -359,9 +359,25 @@ describe('streaming', () => {
       if (command === 'server_fetch') throw 'refused path: dot segment';
       return undefined;
     });
-    await expect(createBridge().serverFetch('s', 'GET', '/api/../x', {}, null)).rejects.toThrow(
-      'refused path: dot segment',
-    );
+    const rejection = await createBridge()
+      .serverFetch('s', 'GET', '/api/../x', {}, null)
+      .catch((failure: unknown) => failure);
+    expect(rejection).toBeInstanceOf(Error);
+    expect(rejection).not.toBeInstanceOf(TypeError);
+    expect((rejection as Error).message).toBe('refused path: dot segment');
+  });
+
+  it('[client-app-049] a lost connection rejects the call as a TypeError, as fetch does', async () => {
+    installInternals((command) => {
+      if (command === 'server_fetch') throw 'request failed: connection failed';
+      return undefined;
+    });
+    const rejection = await createBridge()
+      .serverFetch('s', 'GET', '/api/x', {}, null)
+      .catch((failure: unknown) => failure);
+    expect(rejection).toBeInstanceOf(TypeError);
+    expect((rejection as TypeError).message).toBe('request failed: connection failed');
+    expect((rejection as TypeError).cause).toBeInstanceOf(Error);
   });
 });
 
