@@ -5,8 +5,7 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider, Toasts, createToastHub, useFailure } from '../src/components/index.js';
-
-const BRIEF_MS = 6000;
+import { BRIEF_TOAST_MS as BRIEF_MS } from '../src/components/toasts.js';
 
 const mount = () => {
   const hub = createToastHub();
