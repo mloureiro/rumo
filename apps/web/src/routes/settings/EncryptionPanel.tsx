@@ -33,7 +33,7 @@ export function EncryptionPanel(): ReactNode {
   const [next, setNext] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<{ readonly field: Field; readonly text: string } | null>(null);
-  const { failure, report, clear } = useFailure();
+  const { failure, report, note, clear } = useFailure();
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -64,8 +64,9 @@ export function EncryptionPanel(): ReactNode {
     } catch (cause) {
       const text = cause instanceof KeyProblem ? cause.message : messageOf(cause);
       const field = fieldOf(text);
-      if (field === null) report(text);
-      else setError({ field, text });
+      if (field !== null) setError({ field, text });
+      else if (cause instanceof KeyProblem) note(text);
+      else report(text);
     } finally {
       setBusy(false);
     }

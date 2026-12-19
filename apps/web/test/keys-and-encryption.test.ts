@@ -498,6 +498,19 @@ describe('Settings › Encryption', () => {
     expect(screen.getByLabelText('Current passphrase')).toBeValid();
   });
 
+  it('[web-235] a key slot that cannot be opened in this browser shows its line and raises no toast', async () => {
+    const board = new KeyBoard();
+    const { user } = await openSettings(board);
+    const slot = board.setup?.slots.find((candidate) => candidate.kind === 'passphrase');
+    if (slot?.kind !== 'passphrase') throw new Error('no passphrase slot');
+    slot.salt = 'A'.repeat(85);
+    await fillChange(user, GOLDEN.passphrase, NEXT);
+
+    expect(await inPlace('This key slot is not valid.')).toBeInTheDocument();
+    expect(() => toastOf()).toThrow('no toast on screen');
+    expect(board.calls.some((call) => call.path.endsWith('/keys/replace-slots'))).toBe(false);
+  });
+
   it('[web-024] a context opened later takes only the new passphrase', async () => {
     const board = new KeyBoard();
     const first = await openSettings(board);
