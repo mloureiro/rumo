@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { unwrapSlot } from '@rumo/sealing';
 
-import { UNLOCK_NAMES, unlockInPage } from '../fixtures/browser.js';
+import { unlockInPage, unlockPassphraseField } from '../fixtures/browser.js';
 import { DEFAULT_PASSPHRASE, unlockedKey, type UnlockedKey } from '../fixtures/keys.js';
 import { noLoginUser, type BoardUser } from '../fixtures/users.js';
 import type { Board } from '../harness/board.js';
@@ -53,25 +53,21 @@ export function boardLink(page: Page): Locator {
   return page.getByRole('link', { name: SETUP_NAMES.boardLink });
 }
 
-export function passphraseField(page: Page): Locator {
-  return page.getByLabel(UNLOCK_NAMES.passphrase).and(page.locator(':not(.rumo-setup *)'));
-}
-
 export async function waitForBoard(page: Page): Promise<void> {
   await expect(boardLink(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-  await expect(passphraseField(page)).toHaveCount(0, { timeout: UI_TIMEOUT_MS });
+  await expect(unlockPassphraseField(page)).toHaveCount(0, { timeout: UI_TIMEOUT_MS });
 }
 
 export async function unlockWith(page: Page, passphrase: string): Promise<void> {
-  await expect(passphraseField(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  await expect(unlockPassphraseField(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
   await unlockInPage(page, passphrase);
 }
 
 export async function unlockIfAsked(page: Page, passphrase: string): Promise<void> {
-  await expect(passphraseField(page).or(unlockedShell(page))).toBeVisible({
+  await expect(unlockPassphraseField(page).or(unlockedShell(page))).toBeVisible({
     timeout: UI_TIMEOUT_MS,
   });
-  if (await passphraseField(page).isVisible()) await unlockInPage(page, passphrase);
+  if (await unlockPassphraseField(page).isVisible()) await unlockInPage(page, passphrase);
   await waitForBoard(page);
 }
 

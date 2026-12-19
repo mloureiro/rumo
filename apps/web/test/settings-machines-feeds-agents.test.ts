@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frozenClock } from './board-world.js';
 import { PASSPHRASE, PagesWorld, REISSUED_TOKEN, TOKEN } from './pages-world.js';
 import { openMachine, openSettings, rowOf, toastOf } from './page-helpers.js';
-import { NAME_INVALID } from '../src/routes/settings/IssueMachineForm.js';
+import { NAME_INVALID } from '../src/machines/index.js';
 import { renderApp } from './render.js';
 
 let world: PagesWorld;

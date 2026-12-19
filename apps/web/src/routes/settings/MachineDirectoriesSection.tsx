@@ -8,20 +8,19 @@ import {
   useFailure,
   useSaveMarks,
 } from '../../components/index.js';
-import type { ProjectEntry } from '../../projects/index.js';
-import { notOffered } from '../../servers/index.js';
 import {
-  useMachineDirectories,
+  MoveDirectoryConfirm,
+  RUNNING_IN_FOLDER,
   useMoveDirectory,
-  type MachineDirectory,
-} from './machine-detail-data.js';
-import { MoveDirectoryConfirm } from './MoveDirectoryConfirm.js';
+  type ProjectEntry,
+} from '../../projects/index.js';
+import { notOffered } from '../../servers/index.js';
+import { useMachineDirectories, type MachineDirectory } from './machine-detail-data.js';
 
 export const NO_DIRECTORIES = 'This machine reports no directories yet.';
 export const NO_DIRECTORIES_WHY =
   'No task can be pinned to it and no feed can run on it until it lists a folder.';
 export const DIRECTORIES_FAILED = 'The directories could not be loaded.';
-export const RUNNING_IN_FOLDER = 'A task in this folder is running. Move it when the task ends.';
 
 const ICON = 'var(--rumo-icon-md)';
 

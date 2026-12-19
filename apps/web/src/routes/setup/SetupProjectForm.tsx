@@ -3,16 +3,18 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 
 import { messageOf } from '../../auth/messages.js';
 import { FolderSimplePlus } from '../../components/icons.js';
-import { LoadFailed, Notice, useFailure } from '../../components/index.js';
+import { CodeBox, LoadFailed, Notice, useFailure } from '../../components/index.js';
 import type {
   DeclaredDirectories,
   DeclaredDirectory,
 } from '../../projects/declared-directories.js';
-import { newProjectId, type ProjectsData } from '../../projects/index.js';
-import { RUNNING_IN_FOLDER } from '../settings/MachineDirectoriesSection.js';
-import { useMoveDirectory } from '../settings/machine-detail-data.js';
-import { MoveDirectoryConfirm } from '../settings/MoveDirectoryConfirm.js';
-import { CodeBox } from '../settings/TokenShown.js';
+import {
+  MoveDirectoryConfirm,
+  RUNNING_IN_FOLDER,
+  newProjectId,
+  useMoveDirectory,
+  type ProjectsData,
+} from '../../projects/index.js';
 import { WaitHint } from './SetupMachineStep.js';
 
 const ICON = 'var(--rumo-icon-md)';

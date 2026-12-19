@@ -16,12 +16,14 @@ import {
 import { LoadFailed, useFailure } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import type { DeclaredDirectory } from '../../projects/declared-directories.js';
-import type { ProjectEntry } from '../../projects/index.js';
+import {
+  MoveDirectoryConfirm,
+  RUNNING_IN_FOLDER,
+  useMoveDirectory,
+  type ProjectEntry,
+} from '../../projects/index.js';
 import { notOffered } from '../../servers/index.js';
 import { agoText, parseTime } from '../../time/format.js';
-import { RUNNING_IN_FOLDER } from './MachineDirectoriesSection.js';
-import { useMoveDirectory } from './machine-detail-data.js';
-import { MoveDirectoryConfirm } from './MoveDirectoryConfirm.js';
 import type { CandidateGroup, ProjectDirectoryData } from './project-detail-data.js';
 import { MACHINES_BASE } from './settings-sections.js';
 

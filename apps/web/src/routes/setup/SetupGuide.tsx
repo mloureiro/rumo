@@ -14,7 +14,7 @@ import {
   useDeclaredDirectories,
 } from '../../projects/declared-directories.js';
 import { STEP_ORDER, type SetupState, type StepKey } from '../../setup/index.js';
-import { boardKey, useTaskList } from '../../tasks/task-list.js';
+import { useTaskList } from '../../tasks/task-list.js';
 import { SetupFirstTask, taskHref } from './SetupFirstTask.js';
 import { SetupMachineStep } from './SetupMachineStep.js';
 import { SetupProjectForm } from './SetupProjectForm.js';
@@ -39,13 +39,16 @@ function useRefreshWhile(waiting: boolean): void {
   const page = usePage();
   const serverId = page?.serverId ?? null;
   const keyId = page?.keys.keyId ?? null;
+  const baseRef = useRef<readonly string[]>([]);
+  baseRef.current = page?.base ?? [];
   useEffect(() => {
     if (!waiting || serverId === null || keyId === null) return undefined;
-    const base = [...boardKey(serverId, keyId), 'page'];
     const timer = setInterval(() => {
       void queryClient.invalidateQueries({ queryKey: machinePresenceKey(serverId, keyId) });
-      void queryClient.invalidateQueries({ queryKey: [...base, 'project-directory-counts'] });
-      void queryClient.invalidateQueries({ queryKey: [...base, DECLARED_DIRECTORIES] });
+      void queryClient.invalidateQueries({
+        queryKey: [...baseRef.current, 'project-directory-counts'],
+      });
+      void queryClient.invalidateQueries({ queryKey: [...baseRef.current, DECLARED_DIRECTORIES] });
     }, SETUP_POLL_MS);
     return () => clearInterval(timer);
   }, [waiting, serverId, keyId, queryClient]);
