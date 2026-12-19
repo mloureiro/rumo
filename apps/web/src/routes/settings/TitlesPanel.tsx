@@ -1,6 +1,13 @@
-import { TextInput } from '@mantine/core';
+import { Input, TextInput } from '@mantine/core';
+import { parseIcon } from '@rumo/contract';
 import { useState, type ReactNode } from 'react';
 
+import { iconLabel } from '../../components/icon-label.js';
+import { Smiley } from '../../components/icons.js';
+import { IconGlyph } from '../../components/IconGlyph.js';
+import { IconPicker } from '../../new-task/IconPicker.js';
+import '../../new-task/new-task.css';
+import { useRecentIcons } from '../../pages/index.js';
 import { notOffered } from '../../servers/index.js';
 import { patternProblem } from './link-rules-model.js';
 import { RulesPage, type RulesKind } from './RulesPage.js';
@@ -36,6 +43,44 @@ const KIND: RulesKind<TitleRuleDraft> = {
     rule.pattern === '' && rule.title === '' && rule.icon === '' && rule.labels === '',
 };
 
+function RuleIcon(props: {
+  readonly number: number;
+  readonly value: string;
+  readonly onChange: (icon: string) => void;
+}): ReactNode {
+  const recentIcons = useRecentIcons();
+  return (
+    <Input.Wrapper label={`Icon ${props.number}`}>
+      <div className="rumo-rule-icon">
+        <IconPicker
+          value={props.value}
+          label={`Icon ${props.number}`}
+          recent={recentIcons.icons}
+          onChange={(icon) => {
+            recentIcons.record(icon);
+            props.onChange(icon);
+          }}
+        />
+        {props.value === '' ? <span className="rumo-rule-icon-none">None</span> : null}
+      </div>
+    </Input.Wrapper>
+  );
+}
+
+function TriedIcon(props: { readonly icon: string | null }): ReactNode {
+  if (props.icon === null) return 'none';
+  if (parseIcon(props.icon).kind !== 'phosphor') return props.icon;
+  return (
+    <>
+      <IconGlyph
+        value={props.icon}
+        fallback={<Smiley size="1em" weight="bold" aria-hidden="true" />}
+      />{' '}
+      {iconLabel(props.icon)}
+    </>
+  );
+}
+
 function TryIt(props: { readonly rules: readonly TitleRuleDraft[] }): ReactNode {
   const [sample, setSample] = useState('');
   const outcome = sample === '' ? null : applyTitleRules(sample, props.rules);
@@ -51,7 +96,7 @@ function TryIt(props: { readonly rules: readonly TitleRuleDraft[] }): ReactNode 
         <p className="rumo-settings-note">No rule matches this title.</p>
       ) : (
         <p className="rumo-try-result" role="status">
-          Title: {outcome.title ?? 'unchanged'}. Icon: {outcome.icon ?? 'none'}. Labels:{' '}
+          Title: {outcome.title ?? 'unchanged'}. Icon: <TriedIcon icon={outcome.icon} />. Labels:{' '}
           {outcome.labels.length === 0 ? 'none' : outcome.labels.join(', ')}.
         </p>
       )}
@@ -82,12 +127,7 @@ export function TitlesPanel(): ReactNode {
               error={patternError === null ? problem : null}
               onChange={(event) => update({ title: event.currentTarget.value })}
             />
-            <TextInput
-              label={`Icon ${number}`}
-              placeholder="None"
-              value={rule.icon}
-              onChange={(event) => update({ icon: event.currentTarget.value })}
-            />
+            <RuleIcon number={number} value={rule.icon} onChange={(icon) => update({ icon })} />
             <TextInput
               label={`Labels ${number}`}
               placeholder="None"

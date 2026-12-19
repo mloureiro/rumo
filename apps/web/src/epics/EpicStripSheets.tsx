@@ -1,7 +1,7 @@
-import { Button, Modal, SimpleGrid, UnstyledButton } from '@mantine/core';
+import { Modal } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import { ICONS, iconLabel } from '../components/icon-label.js';
+import { IconChoices } from '../components/IconChoices.js';
 import { EpicNameField } from './EpicNameField.js';
 import './epic-strip.css';
 import '../new-task/new-task.css';
@@ -9,31 +9,18 @@ import type { EpicEntry } from './fetch-epics.js';
 
 export function IconSheet(props: {
   readonly opened: boolean;
+  readonly value: string;
+  readonly recent: readonly string[];
   readonly onClose: () => void;
   readonly onPick: (icon: string | null) => void;
 }): ReactNode {
   return (
     <Modal opened={props.opened} onClose={props.onClose} title="Change icon" returnFocus={false}>
-      <SimpleGrid cols={6} spacing={4}>
-        {ICONS.map((icon) => (
-          <UnstyledButton
-            key={icon}
-            className="rumo-icon-tile"
-            aria-label={iconLabel(icon)}
-            onClick={() => props.onPick(icon)}
-            fz="xl"
-            ta="center"
-            p={4}
-          >
-            {icon}
-          </UnstyledButton>
-        ))}
-      </SimpleGrid>
-      <div className="rumo-epic-sheet-actions">
-        <Button variant="subtle" onClick={() => props.onPick(null)}>
-          No icon
-        </Button>
-      </div>
+      <IconChoices
+        value={props.value}
+        recent={props.recent}
+        onChoose={(icon) => props.onPick(icon === '' ? null : icon)}
+      />
     </Modal>
   );
 }

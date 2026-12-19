@@ -211,6 +211,49 @@ describe('key setup', () => {
     expect(document.body.innerHTML).not.toContain(recoveryKey);
   });
 
+  describe('copying the recovery key', () => {
+    const REFUSED = 'The browser did not allow copying. Select the key and copy it.';
+
+    const reachRecoveryKey = async (user: ReturnType<typeof open>['user']) => {
+      await fill(user, SETUP_PASSPHRASE, SETUP_PASSPHRASE);
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      return (await screen.findByLabelText('Recovery key')) as HTMLInputElement;
+    };
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    });
+
+    it('[web-260] Copy key puts the shown recovery key on the clipboard without ticking the stored box', async () => {
+      const writeText = vi.fn(async () => undefined);
+      const { user } = open(new KeyBoard({ setup: null }));
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      const field = await reachRecoveryKey(user);
+      await user.click(screen.getByRole('button', { name: 'Copy key' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(field.value));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByRole('checkbox', { name: /stored/i })).not.toBeChecked();
+    });
+
+    it('[web-260] a refused copy says so under the field and keeps the key', async () => {
+      const writeText = vi.fn(async () => Promise.reject(new Error('denied')));
+      const { user } = open(new KeyBoard({ setup: null }));
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      const field = await reachRecoveryKey(user);
+      await user.click(screen.getByRole('button', { name: 'Copy key' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(REFUSED);
+      expect(field.value).not.toBe('');
+    });
+
+    it('[web-260] a browser without a clipboard says so the same way', async () => {
+      const { user } = open(new KeyBoard({ setup: null }));
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+      await reachRecoveryKey(user);
+      await user.click(screen.getByRole('button', { name: 'Copy key' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(REFUSED);
+    });
+  });
+
   it('[web-019] a key another tab already created is reported and the unlock screen follows', async () => {
     const board = new KeyBoard({ setup: null });
     const { user } = open(board);
@@ -927,14 +970,14 @@ describe('the gate buttons', () => {
     expectIcons(['Continue', 'Import an account export instead']);
   });
 
-  it('[web-171] Your recovery key: Done holds an icon', async () => {
+  it('[web-171] Your recovery key: Copy key and Done hold an icon', async () => {
     const { user } = open(new KeyBoard({ setup: null }));
     await user.type(await screen.findByLabelText('Passphrase'), 'first passphrase here');
     await user.type(screen.getByLabelText('Confirm passphrase'), 'first passphrase here');
     await user.click(screen.getByRole('checkbox', { name: /first time/i }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('heading', { name: 'Your recovery key' });
-    expectIcons(['Done']);
+    expectIcons(['Copy key', 'Done']);
   });
 
   it('[web-171] Import an account export: Import and Back hold an icon', async () => {

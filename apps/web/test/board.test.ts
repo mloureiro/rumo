@@ -262,6 +262,27 @@ describe('empty board', () => {
 });
 
 describe('card', () => {
+  it('[web-268] a card draws a Phosphor task icon as a glyph named in words', async () => {
+    await world.seed({ id: 'p1', title: 'Glyph task', status: 'todo', icon: 'ph:rocket-launch' });
+    await world.seed({
+      id: 'p2',
+      title: 'Unknown glyph',
+      status: 'todo',
+      icon: 'ph:no-such-glyph',
+    });
+    openBoard();
+
+    const known = within(cardNamed(await findTitle('Glyph task'))).getByRole('img', {
+      name: 'Rocket launch',
+    });
+    expect(known.querySelector('svg')).not.toBeNull();
+    const unknown = within(cardNamed(await findTitle('Unknown glyph'))).getByRole('img', {
+      name: 'No such glyph',
+    });
+    expect(unknown.querySelector('svg')).not.toBeNull();
+    expect(known.innerHTML).not.toBe(unknown.innerHTML);
+  });
+
   it('[web-033] a running card shows icon, title, tags, machine, PR icons, project and when it was last active', async () => {
     world.projects = [
       { id: '11111111-1111-4111-8111-111111111111', name: 'Home' },

@@ -1,7 +1,8 @@
 import { ActionIcon, Button, Group } from '@mantine/core';
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { Check, Copy, Warning } from '../../components/icons.js';
+import { useCopy } from '../../components/use-copy.js';
 
 export interface IssuedToken {
   readonly name: string;
@@ -11,25 +12,6 @@ export interface IssuedToken {
 }
 
 const ICON = 'var(--rumo-icon-md)';
-const COPIED_MS = 2_000;
-
-function useCopy(text: string): { readonly copied: boolean; copy(): void } {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = setTimeout(() => setCopied(false), COPIED_MS);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return {
-    copied,
-    copy: () => {
-      navigator.clipboard?.writeText(text).then(
-        () => setCopied(true),
-        () => undefined,
-      );
-    },
-  };
-}
 
 function CodeBox(props: {
   readonly label: string;
@@ -37,7 +19,8 @@ function CodeBox(props: {
   readonly copyLabel: string;
   readonly help?: string;
 }): ReactNode {
-  const { copied, copy } = useCopy(props.value);
+  const { state, copy } = useCopy(props.value);
+  const copied = state === 'copied';
   return (
     <div className="rumo-token-field">
       <span className="rumo-token-label">{props.label}</span>
@@ -87,7 +70,8 @@ export function TokenActions(props: {
   readonly issued: IssuedToken;
   readonly onDone: () => void;
 }): ReactNode {
-  const { copied, copy } = useCopy(`${props.issued.token}\n${props.issued.dataKey}`);
+  const { state, copy } = useCopy(`${props.issued.token}\n${props.issued.dataKey}`);
+  const copied = state === 'copied';
   return (
     <Group justify="flex-end" wrap="nowrap">
       <Button

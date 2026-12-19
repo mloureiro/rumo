@@ -13,7 +13,15 @@ import {
 import { Link, useNavigate } from 'react-router';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
-import { Desktop, GitMerge, GitPullRequest, Prohibit, WifiSlash } from '../../components/icons.js';
+import {
+  Desktop,
+  GitMerge,
+  GitPullRequest,
+  Prohibit,
+  Smiley,
+  WifiSlash,
+} from '../../components/icons.js';
+import { IconGlyph } from '../../components/IconGlyph.js';
 import { iconLabel } from '../../components/icon-label.js';
 import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
@@ -172,7 +180,10 @@ export function CardFace(props: CardFaceProps): ReactNode {
       <div className="rumo-card-title">
         {card.icon === null ? null : (
           <span className="rumo-card-emoji" role="img" aria-label={iconLabel(card.icon)}>
-            {card.icon}
+            <IconGlyph
+              value={card.icon}
+              fallback={<Smiley size="1em" weight="bold" aria-hidden="true" />}
+            />
           </span>
         )}
         <Link to={`/tasks/${task.id}`} draggable={false} onClick={props.onOpen}>

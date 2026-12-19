@@ -103,6 +103,16 @@ describe('rumo schedule', () => {
     ).toBe('check the logs\nthen report');
   });
 
+  it('[cli-090] --icon takes ph:<name> and refuses a malformed one', async () => {
+    const { stub, cli } = await placed();
+    expect(await cli.run('schedule', '--icon', 'ph:Bad', 'a prompt')).toBe(2);
+    expect(await cli.run('schedule', '--icon', 'ph:git-branch', 'a prompt')).toBe(0);
+    const task = await onlyTask(stub);
+    expect(await stub.open(bindings.icon({ task: task.id }), task.icon ?? '')).toBe(
+      'ph:git-branch',
+    );
+  });
+
   it('[cli-036] --hold lands the task in needs-me', async () => {
     const { stub, cli } = await placed();
     expect(await cli.run('schedule', '--hold', 'wait for me')).toBe(0);

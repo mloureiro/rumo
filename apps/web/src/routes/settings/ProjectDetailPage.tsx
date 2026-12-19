@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
-import { CaretRight } from '../../components/icons.js';
-import { Notice } from '../../components/index.js';
+import { CaretRight, FolderSimple } from '../../components/icons.js';
+import { IconGlyph, Notice } from '../../components/index.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { PROJECTS_BASE, useProjects } from '../../projects/index.js';
 import { useServers } from '../../servers/index.js';
@@ -51,7 +51,15 @@ export function ProjectDetailPage(): ReactNode {
   return (
     <SettingsPageFrame
       section={PROJECTS}
-      title={project.icon === null ? project.label : `${project.icon} ${project.label}`}
+      title={project.label}
+      titleIcon={
+        project.icon === null ? undefined : (
+          <IconGlyph
+            value={project.icon}
+            fallback={<FolderSimple size="1em" weight="bold" aria-hidden="true" />}
+          />
+        )
+      }
       scope={PROJECT_SCOPE}
       crumb={
         <nav className="rumo-settings-crumb" aria-label="Breadcrumb">

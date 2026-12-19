@@ -242,6 +242,15 @@ describe('Settings › Titles', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Title: Fix login fails. Icon: 🐛. Labels: bug.',
     );
+    await user.click(screen.getByRole('button', { name: 'Icon 1' }));
+    await user.click(screen.getByRole('radio', { name: 'Icons' }));
+    await user.click(screen.getByRole('button', { name: 'Bug' }));
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Title: Fix login fails. Icon: Bug. Labels: bug.',
+      ),
+    );
+    expect(screen.getByRole('status')).not.toHaveTextContent('ph:');
     await user.clear(screen.getByLabelText('Try it'));
     await user.paste('feature: dark mode');
     expect(await screen.findByText('No rule matches this title.')).toBeInTheDocument();
@@ -259,6 +268,28 @@ describe('Settings › Titles', () => {
 
     expect(await inPlace('The title rules could not be saved.')).toBeInTheDocument();
     expect(toastOf()).toHaveTextContent('The title rules could not be saved.');
+  });
+
+  it('[web-270] a rule takes its icon from the picker and saves it as Phosphor or emoji', async () => {
+    await world.setDocument('titles', JSON.stringify({ version: 1, rules: [RULE] }), 2);
+    const { user } = render();
+    await openSettings(user, 'Titles');
+    await screen.findByLabelText('Pattern 1');
+    expect(screen.queryByRole('textbox', { name: 'Icon 1' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Icon 1' }));
+    await user.click(screen.getByRole('radio', { name: 'Icons' }));
+    await user.click(screen.getByRole('button', { name: 'Bug' }));
+    await user.click(screen.getByRole('button', { name: 'Save rules' }));
+
+    await waitFor(() =>
+      expect(world.documentWrites.map((write) => write.name)).toContain('titles'),
+    );
+    const saved = world.documentWrites.find((write) => write.name === 'titles');
+    expect(JSON.parse(saved?.text ?? '{}')).toEqual({
+      version: 1,
+      rules: [{ ...RULE, icon: 'ph:bug' }],
+    });
   });
 
   it('[web-072] saves an edited rule and refuses a rule that sets nothing', async () => {
@@ -566,6 +597,22 @@ describe('recent icons', () => {
 
     await user.click(within(toast).getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('[web-267] shows recent Phosphor icons and leaves out a name this client does not ship', async () => {
+    await world.setDocument(
+      'settings',
+      JSON.stringify({ icons: { recent: ['ph:rocket-launch', 'ph:from-the-future', '🚀'] } }),
+      1,
+    );
+    const { user } = render('/');
+    const dialog = await openIcons(user);
+    const recent = await dialog.findByRole('group', { name: 'Recent icons' });
+    expect(
+      within(recent)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Rocket launch', 'Rocket 🚀']);
   });
 
   it('[web-074] keeps at most 24 recent icons', async () => {

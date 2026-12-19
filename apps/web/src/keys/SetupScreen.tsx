@@ -1,11 +1,12 @@
-import { Button, Checkbox, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Checkbox, Group, Stack, Text, TextInput, Title } from '@mantine/core';
 import type { Keys } from '@rumo/sealing';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../auth/messages.js';
-import { ArrowRight, Check, UploadSimple } from '../components/icons.js';
+import { ArrowRight, Check, Copy, UploadSimple } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
+import { useCopy } from '../components/use-copy.js';
 import { useServers } from '../servers/index.js';
 import { ApiError } from '../session/index.js';
 import { ALREADY_SET_UP, createAccountKey, passphraseCheck } from './actions.js';
@@ -22,6 +23,7 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
   const { adopt } = useKeys();
   const [stored, setStored] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { state, copy } = useCopy(props.created.recoveryKey);
   return (
     <Stack role="region" aria-label="Save your recovery key" maw={480} mx="auto" p="md" gap="sm">
       <Title order={1}>Your recovery key</Title>
@@ -29,7 +31,32 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
         This key is shown once. It is the only way back in if you forget the passphrase, so keep it
         somewhere safe.
       </Text>
-      <TextInput label="Recovery key" value={props.created.recoveryKey} readOnly />
+      <Group wrap="nowrap" align="flex-end" gap="sm">
+        <TextInput
+          label="Recovery key"
+          value={props.created.recoveryKey}
+          readOnly
+          style={{ flex: 1 }}
+        />
+        <Button
+          variant="default"
+          leftSection={
+            state === 'copied' ? (
+              <Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            ) : (
+              <Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            )
+          }
+          onClick={copy}
+        >
+          Copy key
+        </Button>
+      </Group>
+      {state === 'refused' ? (
+        <Notice tone="danger">
+          The browser did not allow copying. Select the key and copy it.
+        </Notice>
+      ) : null}
       <Checkbox
         label="I have stored the recovery key"
         checked={stored}

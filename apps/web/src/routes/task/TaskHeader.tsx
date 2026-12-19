@@ -22,6 +22,7 @@ import {
   Scroll,
 } from '../../components/icons.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
+import { useRecentIcons } from '../../pages/index.js';
 import '../../new-task/new-task.css';
 import { agoText, parseTime } from '../../time/format.js';
 import { priorityOptions, isPriority } from './details-model.js';
@@ -125,6 +126,7 @@ export function TaskHeader(props: {
   } = props;
   const { task } = view;
   const [renaming, setRenaming] = useState(false);
+  const recentIcons = useRecentIcons();
   const created = parseTime(task.createdAt);
   const ago = created === null ? null : agoText(created, now);
   const byline = compact
@@ -170,7 +172,11 @@ export function TaskHeader(props: {
         <div className="rumo-task-title-row">
           <IconPicker
             value={view.icon ?? ''}
-            onChange={(icon) => void marks.apply('icon', () => actions.setIcon(icon))}
+            recent={recentIcons.icons}
+            onChange={(icon) => {
+              recentIcons.record(icon);
+              void marks.apply('icon', () => actions.setIcon(icon));
+            }}
           />
           <div className="rumo-task-title-text">
             <h1 className="rumo-task-title" ref={titleRef} tabIndex={-1}>

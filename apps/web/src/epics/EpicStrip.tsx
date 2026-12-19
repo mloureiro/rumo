@@ -8,6 +8,7 @@ import { Archive, HourglassSimple, PencilSimple, Stack, Trash } from '../compone
 import { useLayoutTier } from '../components/layout-tier.js';
 import { LookBadge } from '../components/LookBadge.js';
 import { IconPicker } from '../new-task/IconPicker.js';
+import { useRecentIcons } from '../pages/index.js';
 import '../new-task/new-task.css';
 import { useTaskList } from '../tasks/task-list.js';
 import { countBlocked, countByStatus } from './epic-counts.js';
@@ -89,6 +90,7 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
   const { choose } = useEpicFilter();
   const tier = useLayoutTier();
   const phone = tier === 'phone';
+  const recentIcons = useRecentIcons();
   const [renaming, setRenaming] = useState(false);
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -129,6 +131,7 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
   };
   const setIcon = async (icon: string | null): Promise<void> => {
     setPicking(false);
+    if (icon !== null) recentIcons.record(icon);
     await run('icon', () => actions.setIcon(epic.id, icon));
   };
   const toggle = (): void => {
@@ -174,6 +177,7 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
             <IconPicker
               value={epic.icon ?? ''}
               name={epic.label}
+              recent={recentIcons.icons}
               empty={<Stack size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />}
               onChange={(icon) => void setIcon(icon === '' ? null : icon)}
             />
@@ -240,6 +244,8 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
           />
           <IconSheet
             opened={picking}
+            value={epic.icon ?? ''}
+            recent={recentIcons.icons}
             onClose={() => setPicking(false)}
             onPick={(icon) => void setIcon(icon)}
           />
