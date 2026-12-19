@@ -1,10 +1,14 @@
 import { Popover, Tooltip } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { BOTTOM_BAR_HEIGHT } from '../components/bottom-bar.js';
 import { IconChoices } from '../components/IconChoices.js';
 import { IconGlyph } from '../components/IconGlyph.js';
 import { iconLabel } from '../components/icon-label.js';
+import { useCompactShell } from '../components/layout-tier.js';
 import { Smiley } from '../components/icons.js';
+
+const BOTTOM_BAR_PX = Number.parseInt(BOTTOM_BAR_HEIGHT, 10) + 8;
 
 function triggerLabel(value: string, name: string | undefined): string {
   if (name !== undefined) {
@@ -21,6 +25,7 @@ export function IconPicker(props: {
   readonly label?: string;
   readonly empty?: ReactNode;
 }): ReactNode {
+  const compact = useCompactShell();
   const [opened, setOpened] = useState(false);
   const empty = props.empty ?? (
     <Smiley size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
@@ -41,8 +46,10 @@ export function IconPicker(props: {
         size: {
           apply({ availableHeight, elements }) {
             Object.assign(elements.floating.style, {
-              maxHeight: `${Math.max(240, availableHeight)}px`,
-              overflowY: 'auto',
+              maxHeight: `${Math.max(280, availableHeight - (compact ? BOTTOM_BAR_PX : 0))}px`,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
             });
           },
         },
@@ -68,7 +75,14 @@ export function IconPicker(props: {
           </button>
         </Tooltip>
       </Popover.Target>
-      <Popover.Dropdown>
+      {/* Mantine's modal ignores Escape from a target carrying this attribute, so Escape closes only the picker. */}
+      <Popover.Dropdown
+        onFocusCapture={(event) => {
+          if (event.target instanceof HTMLElement) {
+            event.target.setAttribute('data-mantine-stop-propagation', 'true');
+          }
+        }}
+      >
         <IconChoices value={props.value} recent={props.recent} onChoose={choose} />
       </Popover.Dropdown>
     </Popover>

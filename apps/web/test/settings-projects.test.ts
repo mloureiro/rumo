@@ -138,6 +138,23 @@ describe('Settings › Projects', () => {
     ).not.toBeNull();
   });
 
+  it('[web-269] Escape in the open icon picker closes only the picker and keeps the dialog and its name', async () => {
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'New project' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New project' });
+    await user.type(within(dialog).getByLabelText('Name'), 'Kept');
+    await user.click(within(dialog).getByRole('button', { name: 'Add a project icon' }));
+    const search = await within(dialog).findByRole('textbox', { name: 'Search icons' });
+    await user.click(search);
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(within(dialog).queryByRole('textbox', { name: 'Search icons' })).toBeNull(),
+    );
+    expect(screen.getByRole('dialog', { name: 'New project' })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Kept');
+  });
+
   it('[web-083] a project is renamed in place with the new name sealed and a Saved mark', async () => {
     const { user } = render();
     await user.click(

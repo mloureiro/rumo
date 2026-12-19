@@ -1,9 +1,18 @@
 .rumo-icon-choices {
+  flex: 1;
+  min-height: 0;
   min-width: 0;
 }
 
+.rumo-icon-choices:focus {
+  outline: none;
+}
+
 .rumo-icon-grid {
+  flex: 1;
+  min-height: 0;
   max-height: calc(5 * var(--rumo-touch-target) + 4 * var(--rumo-space-1));
+  padding: var(--rumo-space-1);
   overflow-y: auto;
 }
 
@@ -11,5 +20,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  height: var(--rumo-control-h);
   color: var(--rumo-text);
+  line-height: 1;
+}
+
+@media (max-width: 74.99em) {
+  .rumo-icon-tile {
+    height: var(--rumo-touch-target);
+  }
+}
+
+.rumo-icon-choices > * {
+  flex-shrink: 0;
+}
+
+.rumo-icon-choices > .rumo-icon-grid {
+  flex-shrink: 1;
 }

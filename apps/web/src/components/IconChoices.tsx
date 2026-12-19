@@ -86,7 +86,12 @@ export function IconChoices(props: {
     query === '' ? label : `${label} (${hits})`;
   const recent = props.recent ?? [];
   return (
-    <Stack gap="xs" className="rumo-icon-choices">
+    <Stack
+      gap="xs"
+      className="rumo-icon-choices"
+      tabIndex={compact ? -1 : undefined}
+      data-autofocus={compact ? '' : undefined}
+    >
       <TextInput
         size="xs"
         aria-label="Search icons"
