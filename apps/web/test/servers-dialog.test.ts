@@ -100,7 +100,6 @@ describe('adding a server', () => {
     expect(addressField).toHaveAccessibleDescription(ADDRESS_RULE);
     expect(nameField).toBeValid();
 
-    expect(dialog.querySelector('.mantine-Alert-root')).toBeNull();
     expect(storedList()).toHaveLength(1);
   });
 
@@ -125,7 +124,6 @@ describe('adding a server', () => {
     expect(within(dialog).getByLabelText('Address')).toHaveAccessibleDescription('');
     expect(within(dialog).getByLabelText('Name')).toBeValid();
     expect(within(dialog).getByLabelText('Address')).toBeValid();
-    expect(dialog.querySelector('.mantine-Alert-root')).toBeNull();
   });
 
   it('[web-088] Test runs the handshake on the typed address, saves nothing and leaves Add available', async () => {
@@ -517,6 +515,36 @@ describe('the server list', () => {
     const message = text.closest('[data-tone]') as HTMLElement;
     expect(message).toHaveAttribute('data-tone', 'danger');
     expect(message).toHaveAttribute('role', 'alert');
+  });
+
+  it('[web-231] a failed deletion then a successful Retry leaves only the removal as an ok notice', async () => {
+    const inner = (await withSecond()).registry;
+    let failing = true;
+    const registry: ServerRegistry = {
+      ...inner,
+      remove: async (id) => {
+        if (failing) throw new Error('storage is locked');
+        return inner.remove(id);
+      },
+    };
+    const { user } = renderApp({ registry });
+    await openServers(user);
+    const row = rowOf('Second');
+    await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
+    await user.click(await within(row).findByRole('button', { name: /confirm/i }));
+    const failure = await screen.findByText("Couldn't delete the stored data of Second.");
+
+    failing = false;
+    await user.click(
+      within(failure.closest('[data-tone]') as HTMLElement).getByRole('button', { name: 'Retry' }),
+    );
+
+    const removed = await screen.findByText('Removed Second.');
+    expect(removed.closest('[data-tone]')).toHaveAttribute('data-tone', 'ok');
+    expect(screen.queryByText("Couldn't delete the stored data of Second.")).toBeNull();
+    const dismiss = screen.getByRole('button', { name: 'Dismiss message 1' });
+    expect(screen.getAllByRole('button', { name: /^Dismiss message/ })).toEqual([dismiss]);
+    expect(dismiss).toHaveFocus();
   });
 
   it('[web-097] messages sit in one sticky panel at the top and every Dismiss has its own name', async () => {

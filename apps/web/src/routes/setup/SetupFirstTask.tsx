@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router';
 
 import { messageOf } from '../../auth/messages.js';
 import { ArrowSquareOut, Plus } from '../../components/icons.js';
-import { Notice } from '../../components/index.js';
+import { Notice, useFailure } from '../../components/index.js';
 import { StatusBadge } from '../../components/StatusBadge.js';
 import { buildCreate, emptyForm } from '../../new-task/new-task-model.js';
 import { useNewTaskOptions } from '../../new-task/new-task-data.js';
@@ -30,7 +30,8 @@ export function SetupFirstTask(props: {
   const [prompt, setPrompt] = useState(SAY_HI_PROMPT);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
+  const error = failure?.sentence ?? null;
   const openTask = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (createdId !== null) openTask.current?.focus();
@@ -71,7 +72,7 @@ export function SetupFirstTask(props: {
   const submit = async (): Promise<void> => {
     if (options === null) return;
     setBusy(true);
-    setError(null);
+    clear();
     try {
       const id = newTaskId();
       props.onCreated?.(id);
@@ -83,7 +84,7 @@ export function SetupFirstTask(props: {
       await options.create(request);
       setCreatedId(id);
     } catch (cause) {
-      setError(messageOf(cause));
+      report(messageOf(cause));
     } finally {
       setBusy(false);
     }
@@ -105,7 +106,7 @@ export function SetupFirstTask(props: {
         value={prompt}
         onChange={(event) => {
           setPrompt(event.currentTarget.value);
-          setError(null);
+          clear();
         }}
       />
       {error === null ? null : <Notice tone="danger">{error}</Notice>}

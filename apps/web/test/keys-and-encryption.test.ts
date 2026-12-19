@@ -15,7 +15,12 @@ import { serverNamespace } from '../src/storage/index.js';
 import { accountRecord, taskRecord, type AccountRowTable } from './account-rows.js';
 import { fixedRegistry } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
-import { openSettings as openSettingsPage } from './page-helpers.js';
+import {
+  chooseFromAccountMenu,
+  inPlace,
+  openSettings as openSettingsPage,
+  toastOf,
+} from './page-helpers.js';
 import { renderApp } from './render.js';
 
 const HOME = { id: 'srv-1', name: 'Local', url: 'http://localhost/' };
@@ -84,6 +89,32 @@ describe('unlocking', () => {
     await expect(
       openEnvelope(stored, bindings.title({ task: GOLDEN.title.task }), GOLDEN.title.envelope),
     ).resolves.toBe(GOLDEN.title.plaintext);
+  });
+});
+
+describe('a failed Lock', () => {
+  it('[web-230] leaves the menu open with the reason under the item and raises no toast', async () => {
+    const remove = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+      throw new Error('The stored keys could not be removed.');
+    });
+    try {
+      const { user } = open(new KeyBoard());
+      await unlock(user);
+      await screen.findByRole('heading', { name: 'Board' });
+      await chooseFromAccountMenu(user, 'Lock');
+
+      const menu = await screen.findByRole('menu');
+      expect(await within(menu).findByRole('alert')).toHaveTextContent(
+        'The stored keys could not be removed.',
+      );
+      expect(screen.getAllByText('The stored keys could not be removed.')).toHaveLength(1);
+      expect(within(menu).getByRole('menuitem', { name: 'Lock' })).not.toBeDisabled();
+      expect(within(menu).getByRole('menuitem', { name: 'Lock' })).not.toHaveAttribute(
+        'aria-disabled',
+      );
+    } finally {
+      remove.mockRestore();
+    }
   });
 });
 
@@ -495,6 +526,31 @@ describe('Settings › Encryption', () => {
     await fillChange(user, GOLDEN.passphrase, NEXT, `${NEXT}!`);
     expect(await screen.findByRole('alert')).toHaveTextContent(/match/i);
     expect(screen.getByLabelText('Confirm new passphrase')).toBeInvalid();
+    expect(() => toastOf()).toThrow('no toast on screen');
+    expect(board.calls.some((call) => call.path.endsWith('/keys/replace-slots'))).toBe(false);
+  });
+
+  it('[web-230] a refused change says so in the form notice and in a toast', async () => {
+    const board = new KeyBoard();
+    board.failingReplace = { status: 500, code: 'internal' };
+    const { user } = await openSettings(board);
+    await fillChange(user, GOLDEN.passphrase, NEXT);
+
+    expect(await inPlace('a phrase meant for logs')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('a phrase meant for logs');
+    expect(screen.getByLabelText('Current passphrase')).toBeValid();
+  });
+
+  it('[web-235] a key slot that cannot be opened in this browser shows its line and raises no toast', async () => {
+    const board = new KeyBoard();
+    const { user } = await openSettings(board);
+    const slot = board.setup?.slots.find((candidate) => candidate.kind === 'passphrase');
+    if (slot?.kind !== 'passphrase') throw new Error('no passphrase slot');
+    slot.salt = 'A'.repeat(85);
+    await fillChange(user, GOLDEN.passphrase, NEXT);
+
+    expect(await inPlace('This key slot is not valid.')).toBeInTheDocument();
+    expect(() => toastOf()).toThrow('no toast on screen');
     expect(board.calls.some((call) => call.path.endsWith('/keys/replace-slots'))).toBe(false);
   });
 

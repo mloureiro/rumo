@@ -320,35 +320,6 @@ button.rumo-col-head {
   color: var(--rumo-border-strong);
 }
 
-.rumo-board-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--rumo-space-3);
-  margin-top: var(--rumo-space-4);
-  padding: var(--rumo-space-3) var(--rumo-space-4);
-  color: var(--rumo-text);
-  font-size: var(--rumo-text-small);
-  background: var(--rumo-surface-raised);
-  border: 1px solid var(--rumo-border-subtle);
-  border-inline-start: 3px solid var(--rumo-warning);
-  border-radius: var(--rumo-radius-md);
-}
-
-.rumo-board-alert {
-  margin-top: 0;
-}
-
-.rumo-board-notice > svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--rumo-warning);
-}
-
-.rumo-board-notice strong {
-  color: var(--rumo-text-strong);
-  font-weight: 600;
-}
-
 @media (max-width: 47.99em) {
   .rumo-board-empty {
     max-width: none;

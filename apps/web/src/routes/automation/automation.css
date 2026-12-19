@@ -287,6 +287,11 @@
   grid-template-columns: minmax(0, 1fr) var(--auto-machine-w) auto;
 }
 
+.rumo-auto-row > .rumo-form-failure {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+}
+
 .rumo-auto-list li:first-child.rumo-auto-row {
   border-top: 0;
 }

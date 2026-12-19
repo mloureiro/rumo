@@ -16,7 +16,7 @@ import { MORE_OPTIONS_DEFAULTS } from '../src/new-task/new-task-model.js';
 import { draftStore, textHash } from '../src/storage/index.js';
 import { OWNER_KEYS, frozenClock, hours, isoAt } from './board-world.js';
 import { json } from './fake-board.js';
-import { lockBehindDialogs } from './page-helpers.js';
+import { lockBehindDialogs, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO, PROJECT_WORK, TaskWorld } from './task-world.js';
@@ -263,7 +263,9 @@ describe('new task form', () => {
     expect(line).toHaveTextContent(
       "The server's answer could not be read. The task may have been created: check the board before creating it again.",
     );
-    expect(screen.getAllByRole('alert')).toEqual([line]);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(toastOf()).not.toBe(line);
+    expect(toastOf()).toHaveTextContent(line.textContent ?? '');
     expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
     expect(promptOf(dialog)).toHaveValue('Fix the badge');
 

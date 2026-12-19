@@ -3,6 +3,7 @@ import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock, isoAt, minutes } from './board-world.js';
+import { inPlace, toastOf } from './page-helpers.js';
 import { PASSPHRASE, PagesWorld } from './pages-world.js';
 import { media } from './setup.js';
 import { NAME_HELP, PASSPHRASE_HELP } from '../src/routes/settings/IssueMachineForm.js';
@@ -145,6 +146,42 @@ describe('the machine page status', () => {
   });
 });
 
+describe('the machine page load failures', () => {
+  it('[web-232] a machine list that could not be loaded shows a danger notice with Try again, which loads the page', async () => {
+    world.failing.add('machines');
+    const { user } = render('/settings/machines/mac-mini');
+
+    const sentence = await screen.findByText('The machines could not be loaded.');
+    expect(sentence.closest('[data-tone]')).toHaveAttribute('data-tone', 'danger');
+    world.failing.delete('machines');
+    await user.click(
+      within(sentence.closest('[data-tone]') as HTMLElement).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+
+    expect(await screen.findByRole('region', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.queryByText('The machines could not be loaded.')).not.toBeInTheDocument();
+  });
+
+  it('[web-232] a directories list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
+    world.failing.add('directories-list');
+    const { user } = render('/settings/machines/mac-mini');
+
+    const sentence = await screen.findByText('The directories could not be loaded.');
+    expect(sentence.closest('[data-tone]')).toHaveAttribute('data-tone', 'danger');
+    world.failing.delete('directories-list');
+    await user.click(
+      within(sentence.closest('[data-tone]') as HTMLElement).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+
+    expect(await screen.findByText('/work/rumo')).toBeInTheDocument();
+    expect(screen.queryByText('The directories could not be loaded.')).not.toBeInTheDocument();
+  });
+});
+
 describe('the machine page directories', () => {
   it('[web-118] lists each folder with its repository and project', async () => {
     render('/settings/machines/mac-mini');
@@ -192,7 +229,10 @@ describe('the machine page directories', () => {
     await user.click(await screen.findByRole('combobox', { name: 'Project of /work/rumo: Home' }));
     await user.click(await screen.findByRole('option', { name: 'Work' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(
+      await inPlace('A task in this folder is running. Move it when the task ends.'),
+    ).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(
       'A task in this folder is running. Move it when the task ends.',
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -268,16 +308,15 @@ describe('the machine page actions', () => {
     expect(location()).toBe('/settings/machines/laptop');
   });
 
-  it('[web-105] a grant the server refuses says it is still off and shows no toast', async () => {
+  it('[web-105] a grant the server refuses says it is still off and raises a brief toast', async () => {
     world.failing.add('grant');
     const { user } = render('/settings/machines/mac-mini');
     await user.click(await screen.findByRole('switch', { name: 'mac-mini may act as me' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The grant could not be changed. It is still off.',
-    );
+    expect(await inPlace('The grant could not be changed. It is still off.')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'mac-mini may act as me' })).not.toBeChecked();
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(toastOf()).toHaveTextContent('The grant could not be changed. It is still off.');
   });
 });
 

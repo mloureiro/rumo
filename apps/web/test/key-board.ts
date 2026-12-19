@@ -90,6 +90,7 @@ export class KeyBoard extends FakeBoard {
   readonly heldImports = new Map<string, Promise<void>>();
   readonly chosenImportFailures = new Map<string, ChosenFailure>();
   failingSetup: ChosenFailure | null = null;
+  failingReplace: ChosenFailure | null = null;
   readonly signatureFailures: string[] = [];
   private nextDevice = 1;
 
@@ -187,6 +188,7 @@ export class KeyBoard extends FakeBoard {
         this.setup = body as unknown as KeySetup;
         return json(200, {});
       case 'POST /api/client/keys/replace-slots':
+        if (this.failingReplace !== null) return failedWith(this.failingReplace);
         this.setup = body as unknown as KeySetup;
         return json(200, {});
       case 'POST /api/pair': {

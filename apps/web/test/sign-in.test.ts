@@ -59,6 +59,14 @@ describe('sign-in page', () => {
     expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
   });
 
+  it("[web-233] the sign-up form's Create account carries a hidden leading icon and keeps its name", async () => {
+    const { user } = open(board());
+    await user.click(await screen.findByRole('button', { name: 'Create account' }));
+    const form = await screen.findByRole('form', { name: 'Create account' });
+    const create = within(form).getByRole('button', { name: 'Create account' });
+    expect(create.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('[web-011] methods the server does not offer have no button', async () => {
     open(board('none', { login: true, passkeys: false, signup: false, oidc: null, saml: null }));
     expect(await screen.findByRole('button', HANDOFF)).toBeInTheDocument();
@@ -290,6 +298,19 @@ describe('approval page', () => {
     expect(await screen.findByRole('button', { name: 'Acme SSO' })).toBeInTheDocument();
     expect(screen.queryByRole('button', HANDOFF)).toBeNull();
     expect(screen.getByText('ABCD-2345')).toBeInTheDocument();
+  });
+
+  it('[web-232] an approval link with no code says so in a danger alert notice', async () => {
+    open(board('valid'), { path: '/approve' });
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent('This link has no code. Start the sign-in again.');
+    expect(notice).toHaveAttribute('data-tone', 'danger');
+  });
+
+  it('[web-233] Approve carries a hidden leading icon and keeps its name', async () => {
+    open(board('valid'), { path: '/approve?code=ABCD-2345&flow=flow-1' });
+    const approve = await screen.findByRole('button', { name: 'Approve' });
+    expect(approve.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('[web-017] a signed-in user approves the code and sees it confirmed', async () => {

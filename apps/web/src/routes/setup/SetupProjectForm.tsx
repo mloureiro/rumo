@@ -3,7 +3,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
 import { FolderSimplePlus } from '../../components/icons.js';
-import { Notice } from '../../components/index.js';
+import { Notice, useFailure } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import { newProjectId, type ProjectsData } from '../../projects/index.js';
 import type { ProjectRequest } from '../../projects/project-requests.js';
@@ -34,7 +34,8 @@ export function SetupProjectForm(props: {
   const [name, setName] = useState(refused === null ? '' : (named?.name ?? ''));
   const [path, setPath] = useState(refused?.path ?? '');
   const [picked, setPicked] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
+  const error = failure?.sentence ?? null;
   const [busy, setBusy] = useState(false);
   const problemId = useId();
 
@@ -53,7 +54,7 @@ export function SetupProjectForm(props: {
 
   const submit = async (): Promise<void> => {
     setBusy(true);
-    setError(null);
+    clear();
     try {
       let id = target ?? (refused === null ? null : (named?.id ?? null));
       if (id === null) {
@@ -70,9 +71,9 @@ export function SetupProjectForm(props: {
       }
       if (refused !== null) await requests.dismiss(refused.id);
       const outcome = await requests.add({ machine, projectId: id, path: trimmed });
-      if (outcome !== 'added') setError(FORM_ERRORS[outcome]);
+      if (outcome !== 'added') report(FORM_ERRORS[outcome]);
     } catch (cause) {
-      setError(messageOf(cause));
+      report(messageOf(cause));
     } finally {
       setBusy(false);
     }
@@ -92,7 +93,7 @@ export function SetupProjectForm(props: {
           value={name}
           onChange={(event) => {
             setName(event.currentTarget.value);
-            setError(null);
+            clear();
           }}
         />
         {machines.length > 1 ? (
@@ -101,7 +102,7 @@ export function SetupProjectForm(props: {
             value={machine}
             onChange={(event) => {
               setPicked(event.currentTarget.value);
-              setError(null);
+              clear();
             }}
             data={[
               { value: '', label: 'Choose a machine' },
@@ -122,7 +123,7 @@ export function SetupProjectForm(props: {
           aria-describedby={invalid ? problemId : undefined}
           onChange={(event) => {
             setPath(event.currentTarget.value);
-            setError(null);
+            clear();
           }}
         />
         {invalid ? (

@@ -6,8 +6,9 @@ const WEB_STORAGE_NAMES = ['localStorage', 'sessionStorage', 'indexedDB'];
 
 const NO_MANTINE_ALERT = {
   name: '@mantine/core',
-  importNames: ['Alert'],
-  message: 'Every message box is the shared Notice (apps/web/src/components/Notice.tsx).',
+  importNames: ['Alert', 'Notification'],
+  message:
+    'Every message box and every toast is the shared Notice (apps/web/src/components/Notice.tsx).',
 };
 
 export default tseslint.config(
@@ -72,6 +73,21 @@ export default tseslint.config(
     files: ['apps/web/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', { paths: [NO_MANTINE_ALERT] }],
+    },
+  },
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/components/use-failure.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[arguments.1.value='brief']:matches([callee.property.name='push'], [callee.name='push'])",
+          message:
+            "A brief toast is raised only through useFailure's report, so the line and the toast say the same sentence.",
+        },
+      ],
     },
   },
   {

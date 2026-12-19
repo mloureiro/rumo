@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { Notice, StatusBadge, usePageTitle } from '../../components/index.js';
+import { LoadFailed, StatusBadge, usePageTitle } from '../../components/index.js';
 import { iconLabel } from '../../components/icon-label.js';
 import { Smiley } from '../../components/icons.js';
 import { IconGlyph } from '../../components/IconGlyph.js';
@@ -68,7 +68,11 @@ export function ClosedPage(): ReactNode {
       <Title order={1} className="rumo-closed-heading">
         Closed
       </Title>
-      {closed.isError ? <Notice tone="danger">The closed tasks could not be loaded.</Notice> : null}
+      {closed.isError ? (
+        <LoadFailed onRetry={() => void closed.refetch()}>
+          The closed tasks could not be loaded.
+        </LoadFailed>
+      ) : null}
       {closed.data !== undefined && cards.length === 0 ? (
         <p className="rumo-closed-note">{NO_CLOSED}</p>
       ) : null}

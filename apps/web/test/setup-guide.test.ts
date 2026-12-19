@@ -16,6 +16,7 @@ import { SAY_HI_PROMPT } from '../src/setup/index.js';
 import { inputBinding } from '../src/tasks/card-model.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { json } from './fake-board.js';
+import { toastOf } from './page-helpers.js';
 import { PASSPHRASE, REISSUED_TOKEN, TOKEN } from './pages-world.js';
 import { PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
@@ -36,6 +37,7 @@ class GuideWorld extends ProjectsWorld {
   readonly dismissed: string[] = [];
   readonly created: Record<string, unknown>[] = [];
   requestsFail = false;
+  createFails = false;
 
   protected override async answer(
     method: string,
@@ -84,6 +86,9 @@ class GuideWorld extends ProjectsWorld {
       return json(200, {});
     }
     if (method === 'POST' && path === createClientTaskRoute.path) {
+      if (this.createFails) {
+        return json(500, { error: { code: 'internal', message: 'The task was not created.' } });
+      }
       this.created.push(body ?? {});
       await this.seed({
         id: String(body?.id),
@@ -328,6 +333,21 @@ describe('the set-up guide in the board place', () => {
     await project.findByText('Waiting for laptop to add the folder…');
     expect(world.rows).toHaveLength(1);
     expect(world.added).toMatchObject([{ machine: 'laptop', projectId: PROJECT_HOME_ID }]);
+  });
+
+  it('[web-230] a refused first task shows its reason under the prompt and in the toast', async () => {
+    world.machines = [seen()];
+    world.directories = [{ id: DIRECTORY_REPO, path: '/work/rumo', machine: 'laptop' }];
+    await world.seedProjects([{ id: PROJECT_HOME_ID, name: 'rumo', icon: null, isDefault: true }]);
+    world.createFails = true;
+    const { user } = render();
+    await guide();
+    const task = within(stepOf('First task'));
+
+    await user.click(task.getByRole('button', { name: 'Create task' }));
+
+    expect(await task.findByText('The task was not created.')).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent('The task was not created.');
   });
 
   it('[web-261] creates one say-hi task in the set-up project, follows it, and stays mounted until it finishes', async () => {

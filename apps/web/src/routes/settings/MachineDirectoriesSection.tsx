@@ -3,7 +3,13 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { ArrowRight, FolderOpen, FolderSimple } from '../../components/icons.js';
-import { DetailPill, Notice, SaveMark, useSaveMarks } from '../../components/index.js';
+import {
+  DetailPill,
+  LoadFailed,
+  SaveMark,
+  useFailure,
+  useSaveMarks,
+} from '../../components/index.js';
 import { PROJECTS_BASE, type ProjectEntry } from '../../projects/index.js';
 import { notOffered } from '../../servers/index.js';
 import {
@@ -58,14 +64,14 @@ export function MachineDirectoriesSection(props: {
   readonly projects: readonly ProjectEntry[] | undefined;
 }): ReactNode {
   const { machine, projects } = props;
-  const { offered, directories, failed } = useMachineDirectories(machine);
+  const { offered, directories, failed, retry } = useMachineDirectories(machine);
   const move = useMoveDirectory();
   const marks = useSaveMarks();
   const [asking, setAsking] = useState<Asking | null>(null);
-  const [blocked, setBlocked] = useState<string | null>(null);
+  const { failure: blocked, report, clear } = useFailure<string>();
 
   const pick = (directory: MachineDirectory, projectId: string, withUsers = false): void => {
-    setBlocked(null);
+    clear();
     void marks.apply(`directory-${directory.id}`, async () => {
       const outcome = await move(directory.id, projectId, withUsers);
       if (outcome === 'in-use') {
@@ -73,7 +79,7 @@ export function MachineDirectoriesSection(props: {
         return null;
       }
       if (outcome === 'running') {
-        setBlocked(directory.id);
+        report(RUNNING_IN_FOLDER, directory.id);
         return null;
       }
       return outcome === 'moved';
@@ -99,7 +105,7 @@ export function MachineDirectoriesSection(props: {
           and one of these folders; the folder’s project decides which board shows it.
         </p>
       ) : null}
-      {failed ? <Notice tone="danger">{DIRECTORIES_FAILED}</Notice> : null}
+      {failed ? <LoadFailed onRetry={retry}>{DIRECTORIES_FAILED}</LoadFailed> : null}
       {offered && directories === undefined && !failed ? (
         <div className="rumo-settings-skeleton" aria-hidden="true" />
       ) : null}
@@ -139,10 +145,10 @@ export function MachineDirectoriesSection(props: {
                     </td>
                   )}
                 </tr>
-                {blocked === directory.id ? (
+                {blocked?.key === directory.id ? (
                   <tr className="rumo-dir-note">
                     <td colSpan={3} role="alert">
-                      {RUNNING_IN_FOLDER}
+                      {blocked.sentence}
                     </td>
                   </tr>
                 ) : null}

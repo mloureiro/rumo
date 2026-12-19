@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
 import { json } from './fake-board.js';
-import { rowOf } from './page-helpers.js';
+import { rowOf, toastOf } from './page-helpers.js';
 import { DISMISS_FAILED } from '../src/routes/settings/ProjectDirectoriesSection.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
@@ -237,7 +237,7 @@ describe('Settings › Projects › project', () => {
     expect(world.dismissed).toEqual([REFUSED]);
   });
 
-  it('says a refused dismiss left the request listed, with no toast', async () => {
+  it('says a refused dismiss left the request listed and raises a brief toast', async () => {
     world.requestRows.push({
       id: REFUSED,
       machine: 'mac-mini',
@@ -251,8 +251,9 @@ describe('Settings › Projects › project', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Dismiss /typo' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(DISMISS_FAILED);
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(DISMISS_FAILED);
+    expect(toastOf()).toHaveTextContent(DISMISS_FAILED);
     expect(screen.getByRole('button', { name: 'Dismiss /typo' })).toBeInTheDocument();
   });
 
@@ -308,7 +309,7 @@ describe('Settings › Projects › project', () => {
     ['conflict', 409, 'the project is archived or too many requests are waiting'],
     ['not-found', 404, 'That machine or project no longer exists.'],
   ] as const)(
-    'shows a %s answer beside the form, with no toast, and clears it on edit',
+    'shows a %s answer beside the form with a brief toast, and clears the line on edit',
     async (code, status, text) => {
       world.addFails = { status, code };
       const { user } = render();
@@ -319,13 +320,16 @@ describe('Settings › Projects › project', () => {
       await user.type(await folder(), '/work/new');
       await user.click(addButton());
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(text);
-      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+      expect(
+        within(screen.getByRole('form', { name: 'Add directory' })).getByRole('alert'),
+      ).toHaveTextContent(text);
+      expect(toastOf()).toHaveTextContent(text);
       expect(await folder()).toHaveValue('/work/new');
 
       await user.type(await folder(), 'x');
 
-      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getAllByRole('alert')).toEqual([toastOf()]);
     },
   );
 

@@ -2,15 +2,13 @@ import { Button, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
-import { PasskeyCancelled } from '../../auth/webauthn.js';
-import { ConfirmDialog, Notice } from '../../components/index.js';
+import { ConfirmDialog, LoadFailed, Notice, useFailure } from '../../components/index.js';
 import { Fingerprint, Plus, Trash } from '../../components/icons.js';
 import { useNow } from '../../time/clock.js';
 import { usageMeta } from './account-model.js';
 import { usePasskeys, type PasskeysData } from './passkey-data.js';
 import {
   FormModal,
-  LoadFailed,
   RowAction,
   SettingsRow,
   SettingsRows,
@@ -21,6 +19,7 @@ import {
 export const NO_PASSKEYS = 'No passkeys are registered.';
 export const PASSKEYS_UNAVAILABLE = 'This browser cannot register a passkey.';
 export const PASSKEYS_FAILED = 'The passkeys could not be loaded.';
+export const PASSKEY_CANCELLED = 'The passkey request was cancelled.';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -31,24 +30,27 @@ function AddDialog(props: {
 }): ReactNode {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, note, clear } = useFailure();
+  const error = failure?.sentence ?? null;
   const close = (): void => {
-    setError(null);
+    clear();
     props.onClose();
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     setBusy(true);
-    setError(null);
+    clear();
     props.data
       .add(name.trim())
-      .then(() => {
+      .then((result) => {
+        if (result === 'cancelled') {
+          note(PASSKEY_CANCELLED);
+          return;
+        }
         setName('');
         props.onClose();
       })
-      .catch((cause: unknown) =>
-        setError(cause instanceof PasskeyCancelled ? cause.message : messageOf(cause)),
-      )
+      .catch((cause: unknown) => report(messageOf(cause)))
       .finally(() => setBusy(false));
   };
   return (
@@ -93,18 +95,19 @@ function RemoveDialog(props: {
 }): ReactNode {
   const { target, data } = props;
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { failure, report, clear } = useFailure();
+  const failed = failure !== null;
   const close = (): void => {
-    setFailed(false);
+    clear();
     props.onClose();
   };
   const confirm = (): void => {
     if (target === null) return;
     setBusy(true);
-    setFailed(false);
+    clear();
     data
       .remove(target.id)
-      .then(close, () => setFailed(true))
+      .then(close, () => report(`${target.name} could not be removed. The server did not answer.`))
       .finally(() => setBusy(false));
   };
   return (
@@ -115,11 +118,7 @@ function RemoveDialog(props: {
       confirmLabel={failed ? 'Try again' : 'Remove passkey'}
       confirmIcon={<Trash size={ICON} weight="bold" aria-hidden="true" />}
       busy={busy}
-      error={
-        failed
-          ? `${target?.name ?? 'The passkey'} could not be removed. The server did not answer.`
-          : undefined
-      }
+      error={failure?.sentence}
       onConfirm={confirm}
     >
       {target?.name} will no longer sign you in.

@@ -25,6 +25,10 @@
   font-weight: 600;
 }
 
+.rumo-connection-banners .rumo-notice {
+  border-radius: 0;
+}
+
 .rumo-notice-title {
   font-weight: 600;
 }

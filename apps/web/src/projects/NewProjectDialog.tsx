@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import { iconLabel } from '../components/icon-label.js';
 import { FolderSimple } from '../components/icons.js';
+import { failureReason, useFailure } from '../components/index.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
 import { useRecentIcons } from '../pages/index.js';
@@ -15,7 +16,7 @@ function CreateForm(props: {
   const [icon, setIcon] = useState('');
   const recentIcons = useRecentIcons();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
   const ready = name.trim() !== '' && !busy;
   return (
     <form
@@ -23,16 +24,12 @@ function CreateForm(props: {
         event.preventDefault();
         if (!ready) return;
         setBusy(true);
-        setError(null);
+        clear();
         void props
           .create(name.trim(), icon === '' ? null : icon)
           .then(props.onClose)
-          .catch((failure: unknown) => {
-            setError(
-              failure instanceof Error && failure.message !== ''
-                ? failure.message
-                : 'The project could not be created.',
-            );
+          .catch((error: unknown) => {
+            report(failureReason(error, 'The project could not be created.'));
             setBusy(false);
           });
       }}
@@ -54,7 +51,7 @@ function CreateForm(props: {
           <TextInput
             label="Name"
             value={name}
-            error={error}
+            error={failure?.sentence ?? null}
             onChange={(event) => setName(event.currentTarget.value)}
             data-autofocus
           />

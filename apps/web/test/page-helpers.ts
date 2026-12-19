@@ -14,6 +14,21 @@ export const openSettings = async (user: UserEvent, page: string): Promise<void>
   });
 };
 
+export const toastOf = (): HTMLElement => {
+  const toast = screen
+    .getAllByRole('alert')
+    .find((alert) => alert.closest('.rumo-toasts') !== null);
+  if (toast === undefined) throw new Error('no toast on screen');
+  return toast;
+};
+
+export const inPlace = async (text: string | RegExp): Promise<HTMLElement> => {
+  const found = await screen.findAllByText(text);
+  const places = found.filter((element) => element.closest('.rumo-toasts') === null);
+  if (places.length !== 1) throw new Error(`expected one place for ${String(text)}`);
+  return places[0] as HTMLElement;
+};
+
 export const rowOf = async (text: string): Promise<HTMLElement> => {
   const row = (await screen.findByText(text)).closest('li');
   if (row === null) throw new Error(`no row for ${text}`);

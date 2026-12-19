@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { messageOf } from '../../auth/messages.js';
 import { ArrowsClockwise, Plus } from '../../components/icons.js';
-import { Notice } from '../../components/index.js';
+import { Notice, useFailure } from '../../components/index.js';
 import { KeyProblem, unlockWithPassphrase } from '../../keys/actions.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { PassphraseField } from '../../keys/PassphraseField.js';
@@ -84,7 +84,8 @@ export function IssueMachineForm(props: {
   const { state, dataKey } = useKeys();
   const [name, setName] = useState(request.kind === 'reissue' ? request.name : '');
   const [passphrase, setPassphrase] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, note, clear } = useFailure();
+  const error = failure?.sentence ?? null;
   const [busy, setBusy] = useState(false);
   const remembered = dataKey();
   const nameValid = request.kind === 'reissue' || machineName.safeParse(name.trim()).success;
@@ -95,7 +96,7 @@ export function IssueMachineForm(props: {
     const client = active === null ? null : clientOf(active.id);
     if (client === null || state.status !== 'unlocked') return;
     setBusy(true);
-    setError(null);
+    clear();
     const work = async (): Promise<IssuedToken> => {
       const text =
         remembered ?? (await unlockWithPassphrase(client, state.keys.owner, passphrase)).dataKey;
@@ -108,9 +109,10 @@ export function IssueMachineForm(props: {
       };
     };
     work()
-      .then(onShown, (cause: unknown) =>
-        setError(cause instanceof KeyProblem ? cause.message : messageOf(cause)),
-      )
+      .then(onShown, (cause: unknown) => {
+        if (cause instanceof KeyProblem) note(cause.message);
+        else report(messageOf(cause));
+      })
       .finally(() => setBusy(false));
   };
 
@@ -139,7 +141,7 @@ export function IssueMachineForm(props: {
             error={nameError}
             onChange={(event) => {
               setName(event.currentTarget.value);
-              setError(null);
+              clear();
             }}
             data-autofocus
           />
@@ -151,7 +153,7 @@ export function IssueMachineForm(props: {
             value={passphrase}
             onChange={(value) => {
               setPassphrase(value);
-              setError(null);
+              clear();
             }}
             autoComplete="current-password"
           />

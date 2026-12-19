@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Group, Menu, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { LockMenuItem, useKeys } from '../keys/index.js';
 import { useServers } from '../servers/index.js';
@@ -15,6 +15,8 @@ export function AccountMenu(): ReactNode {
   const { active, connectionOf } = useServers();
   const { state } = useKeys();
   const [serversOpened, servers] = useDisclosure(false);
+  const [menuOpened, setMenuOpened] = useState(false);
+  const closeMenu = (): void => setMenuOpened(false);
   const view = active === null ? null : connectionOf(active.id);
   const signedInTo =
     view?.state === 'up' && view.server.session === 'valid' ? (active?.name ?? null) : null;
@@ -23,7 +25,7 @@ export function AccountMenu(): ReactNode {
   const compact = useCompactShell();
   return (
     <>
-      <Menu position="bottom-end" width={240}>
+      <Menu position="bottom-end" width={240} opened={menuOpened} onChange={setMenuOpened}>
         <Menu.Target>
           {compact ? (
             <ActionIcon variant="subtle" color="var(--rumo-text)" size={44} aria-label="Account">
@@ -62,8 +64,8 @@ export function AccountMenu(): ReactNode {
           ) : null}
           <ColorSchemeItems />
           {unlocked || signedInTo !== null ? <Menu.Divider /> : null}
-          {unlocked ? <LockMenuItem /> : null}
-          {signedInTo === null ? null : <SignOutMenuItem />}
+          {unlocked ? <LockMenuItem onDone={closeMenu} /> : null}
+          {signedInTo === null ? null : <SignOutMenuItem onDone={closeMenu} />}
         </Menu.Dropdown>
       </Menu>
       <ServersDialog opened={serversOpened} onClose={servers.close} />

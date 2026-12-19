@@ -7,23 +7,33 @@ import {
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
+import { useFailure } from '../../components/index.js';
 import { usePage } from '../../pages/index.js';
 import { attemptTaskField, UNREADABLE_TITLE } from '../../tasks/card-model.js';
 import { decryptFeeds, type MachineFeeds } from './feed-model.js';
 
 export const FEEDS_POLL_MS = 5_000;
 
+export const ACTION_LABEL: Readonly<Record<FeedAction, string>> = {
+  run: 'Run now',
+  pause: 'Pause',
+  resume: 'Resume',
+};
+
+export const requestFailed = (action: FeedAction): string =>
+  `${ACTION_LABEL[action]} did not reach the server. Try again.`;
+
 export interface FailedRequest {
   readonly machine: string;
   readonly id: string;
-  readonly action: FeedAction;
 }
 
 export interface FeedsData {
   readonly machines: readonly MachineFeeds[] | undefined;
   readonly failed: boolean;
-  readonly failedRequest: FailedRequest | null;
+  readonly failedRequest: { readonly key: FailedRequest; readonly sentence: string } | null;
   readonly offered: boolean;
+  retry(): void;
   request(machine: string, action: FeedAction, id: string): void;
 }
 
@@ -42,6 +52,7 @@ export function useFeeds(): FeedsData | null {
       return Promise.all(answer.machines.map((machine) => decryptFeeds(page.keys, machine)));
     },
   });
+  const { failure, report, clear } = useFailure<FailedRequest>();
   const request = useMutation({
     mutationFn: (input: { machine: string; action: FeedAction; id: string }) =>
       (page as NonNullable<typeof page>).call(requestClientFeedRoute, input),
@@ -53,9 +64,15 @@ export function useFeeds(): FeedsData | null {
   return {
     machines: list.data,
     failed: list.isError,
-    failedRequest: request.isError ? request.variables : null,
+    failedRequest: failure,
     offered,
-    request: (machine, action, id) => request.mutate({ machine, action, id }),
+    retry: () => void list.refetch(),
+    request: (machine, action, id) => {
+      clear();
+      request
+        .mutateAsync({ machine, action, id })
+        .catch(() => report(requestFailed(action), { machine, id }));
+    },
   };
 }
 

@@ -15,6 +15,7 @@ import {
   minutes,
 } from './board-world.js';
 import { cardNamed, cardsIn, columnNamed, dragCard, installBoardLayout } from './board-drag.js';
+import { inPlace, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { TaskWorld } from './task-world.js';
 
@@ -547,6 +548,50 @@ describe('needs me', () => {
     expect(screen.queryByRole('button', { name: /Move merged to Done/ })).not.toBeInTheDocument();
   });
 
+  it('[web-230] a refused Move merged to Done puts the card back and names it in a notice that Dismiss removes, and its toast leaves by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const merged = { id: 'pr', pr: await sealPr(), state: 'merged' as const };
+    await world.seed({
+      id: 'n1',
+      title: 'Merged one',
+      status: 'needs-me',
+      overrides: { prs: [merged] },
+    });
+    world.refusedMoves = 'The task changed.';
+    const { user } = openBoard();
+    await findTitle('Merged one');
+    await user.click(screen.getByRole('button', { name: 'Move merged to Done (1)' }));
+
+    const notice = await inPlace(/move Merged one to Done\./);
+    const box = notice.closest('[data-tone="danger"]') as HTMLElement;
+    expect(box).toHaveAttribute('role', 'alert');
+    expect(box).toHaveTextContent("Couldn't move Merged one to Done. The task changed.");
+    expect(cardsIn(columnNamed(COLUMN.needsMe))).toEqual(['Merged one']);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(toastOf()).toHaveTextContent("Couldn't move Merged one to Done. The task changed.");
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+    await user.click(within(box).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('[web-230] a refused drag puts the card back and names it in the board notice and in the toast', async () => {
+    await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
+    world.refusedMoves = 'The task changed.';
+    openBoard();
+    await findTitle('Mover');
+
+    await dragCard(cardNamed('Mover'), columnNamed(COLUMN.done));
+
+    const notice = await inPlace(/move Mover\./);
+    const box = notice.closest('[data-tone="danger"]') as HTMLElement;
+    expect(box).toHaveTextContent("Couldn't move Mover. The task changed.");
+    expect(toastOf()).toHaveTextContent("Couldn't move Mover. The task changed.");
+    await waitFor(() => expect(cardsIn(columnNamed(COLUMN.todo))).toEqual(['Mover']));
+  });
+
   it('[web-031] hides the button when no card has merged PRs', async () => {
     await world.seed({ id: 'n1', title: 'Plain', status: 'needs-me' });
     openBoard();
@@ -555,6 +600,16 @@ describe('needs me', () => {
     expect(screen.queryByRole('button', { name: /Move merged to Done/ })).not.toBeInTheDocument();
   });
 });
+
+const statusNotice = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>('[role="status"][data-tone]');
+
+const findStatusNotice = (): Promise<HTMLElement> =>
+  waitFor(() => {
+    const notice = statusNotice();
+    if (notice === null) throw new Error('no status notice');
+    return notice;
+  });
 
 describe('CLI banner', () => {
   it('[web-032] names each machine whose CLI is no longer accepted', async () => {
@@ -565,7 +620,7 @@ describe('CLI banner', () => {
     ];
     openBoard();
 
-    const banner = await screen.findByRole('alert');
+    const banner = await findStatusNotice();
     expect(banner).toHaveTextContent('old-laptop');
     expect(banner).toHaveTextContent('no longer accepted');
     expect(banner).not.toHaveTextContent('fine-box');
@@ -603,12 +658,26 @@ describe('live updates', () => {
     await world.seed({ id: 's1', title: 'Stale card', status: 'todo' });
     openBoard();
     await findTitle('Stale card');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(statusNotice()).toBeNull();
 
     world.listStatus = 503;
     await act(async () => world.push('changed'));
 
-    const warning = await screen.findByRole('alert');
+    const warning = await findStatusNotice();
+    expect(warning).toHaveTextContent(/could not refresh/i);
+    expect(screen.getByRole('link', { name: 'Stale card' })).toBeInTheDocument();
+  });
+
+  it('[web-231] a failed refresh is a warning status notice and the cards stay', async () => {
+    await world.seed({ id: 's1', title: 'Stale card', status: 'todo' });
+    openBoard();
+    await findTitle('Stale card');
+
+    world.listStatus = 503;
+    await act(async () => world.push('changed'));
+
+    const warning = await findStatusNotice();
+    expect(warning).toHaveAttribute('data-tone', 'warn');
     expect(warning).toHaveTextContent(/could not refresh/i);
     expect(screen.getByRole('link', { name: 'Stale card' })).toBeInTheDocument();
   });
@@ -619,12 +688,12 @@ describe('live updates', () => {
     await findTitle('Stale card');
     world.listStatus = 503;
     await act(async () => world.push('changed'));
-    await screen.findByRole('alert');
+    await findStatusNotice();
 
     world.listStatus = 200;
     await act(async () => world.push('changed'));
 
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    await waitFor(() => expect(statusNotice()).toBeNull());
   });
 });
 

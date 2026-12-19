@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { WarningCircle } from '../components/icons.js';
-import './new-task.css';
+import './form-failure.css';
+import { WarningCircle } from './icons.js';
 
 export function FormFailure(props: { readonly reason: string | null }): ReactNode {
   return props.reason === null ? null : (

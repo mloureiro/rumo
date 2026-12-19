@@ -1,9 +1,9 @@
 import { Button } from '@mantine/core';
 import type { DirectoryRefusal } from '@rumo/contract';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { Desktop, FolderOpen, Hourglass, Warning, WifiSlash, X } from '../../components/icons.js';
-import { Notice } from '../../components/index.js';
+import { Notice, useFailure } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import { agoText, parseTime } from '../../time/format.js';
 import { AddDirectoryForm } from './AddDirectoryForm.js';
@@ -135,10 +135,12 @@ export function ProjectDirectoriesSection(props: {
   readonly onDismiss: (id: string) => Promise<boolean>;
 }): ReactNode {
   const { data, machines, now } = props;
-  const [dismissFailed, setDismissFailed] = useState(false);
+  const { failure: dismissFailure, report, clear } = useFailure();
   const dismiss = (id: string): void => {
-    setDismissFailed(false);
-    void props.onDismiss(id).then((done) => setDismissFailed(!done));
+    clear();
+    void props.onDismiss(id).then((done) => {
+      if (!done) report(DISMISS_FAILED);
+    });
   };
   const { directories, requests } = data;
   const offline = (name: string): boolean =>
@@ -194,7 +196,7 @@ export function ProjectDirectoriesSection(props: {
           </tbody>
         </table>
       ) : null}
-      {dismissFailed ? <Notice tone="danger">{DISMISS_FAILED}</Notice> : null}
+      {dismissFailure === null ? null : <Notice tone="danger">{dismissFailure.sentence}</Notice>}
       {data.canAdd ? (
         <AddDirectoryForm machines={machines} onAdd={props.onAdd} />
       ) : (

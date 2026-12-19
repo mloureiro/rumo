@@ -87,7 +87,7 @@ export function Shell(): ReactNode {
                 <PhoneNav />
                 <NeedsMeNotifier />
                 <ThemeApplier />
-                <Toasts />
+                <Toasts aboveBottomBar={bottomBar} />
               </DrilledHeaderProvider>
             </LeaveGuardProvider>
           </NavCountsProvider>

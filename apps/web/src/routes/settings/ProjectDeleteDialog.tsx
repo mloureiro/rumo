@@ -3,6 +3,7 @@ import type { ProjectDeleteThen } from '@rumo/contract';
 import { useState, type ReactNode } from 'react';
 
 import { ConfirmDialog } from '../../components/ConfirmDialog.js';
+import { failureReason, useFailure } from '../../components/index.js';
 import { Trash } from '../../components/icons.js';
 import type { ProjectEntry } from '../../projects/index.js';
 
@@ -20,19 +21,15 @@ function DeleteBody(props: {
   const { project, hasTasks } = props.request;
   const [then, setThen] = useState<ProjectDeleteThen>('move-to-default');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, report, clear } = useFailure();
   const confirm = (): void => {
     setBusy(true);
-    setError(null);
+    clear();
     void props
       .remove(hasTasks ? then : undefined)
       .then(props.onClose)
-      .catch((failure: unknown) => {
-        setError(
-          failure instanceof Error && failure.message !== ''
-            ? failure.message
-            : 'The project could not be deleted.',
-        );
+      .catch((error: unknown) => {
+        report(failureReason(error, 'The project could not be deleted.'));
         setBusy(false);
       });
   };
@@ -45,7 +42,7 @@ function DeleteBody(props: {
       confirmIcon={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
       onConfirm={confirm}
       busy={busy}
-      error={error ?? undefined}
+      error={failure?.sentence}
       note={
         hasTasks ? (
           <Radio.Group

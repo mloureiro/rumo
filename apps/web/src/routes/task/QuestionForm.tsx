@@ -56,7 +56,7 @@ function Changed(props: {
   return (
     <>
       <PanelBody>
-        <BoardAlert title="The question changed">
+        <BoardAlert tone="warn" title="The question changed">
           The server now serves other questions under the one you were answering. An agent&apos;s
           question is never edited, so the server may be misleading you. Your picks were dropped and
           nothing was sent. Read the changed questions carefully before you answer, or leave the

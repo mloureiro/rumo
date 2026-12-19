@@ -14,7 +14,15 @@ import {
   Trash,
   WifiSlash,
 } from '../../components/icons.js';
-import { Notice, PriorityBadge, StatusBadge, useNewTask } from '../../components/index.js';
+import {
+  FormFailure,
+  LoadFailed,
+  PriorityBadge,
+  StatusBadge,
+  failureReason,
+  useFailure,
+  useNewTask,
+} from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import { directoryOf, useRunsOnData } from '../../components/runs-on/index.js';
 import { notOffered } from '../../servers/index.js';
@@ -66,6 +74,7 @@ function ScheduleRow(props: {
   readonly showMachine: boolean;
   readonly info: PresentMachine | undefined;
   readonly path: string | null;
+  readonly failure: string | null;
   readonly onPause: () => void;
   readonly onEdit: () => void;
   readonly onDelete: () => void;
@@ -129,6 +138,7 @@ function ScheduleRow(props: {
           {wire.paused ? 'Resume' : 'Pause'}
         </Button>
       </div>
+      <FormFailure reason={props.failure} />
     </li>
   );
 }
@@ -172,8 +182,15 @@ export function SchedulesSection(props: {
   const { data, groups, machine, project, machines, now } = props;
   const [editing, setEditing] = useState<ScheduleView | null>(null);
   const [deleting, setDeleting] = useState<ScheduleView | null>(null);
+  const { failure: pauseFailure, report, clear } = useFailure<string>();
   const { enabled, open } = useNewTask();
   const places = useRunsOnData('');
+  const pause = (view: ScheduleView): void => {
+    clear();
+    void data
+      ?.setPaused(view.wire.id, !view.wire.paused)
+      .catch((error: unknown) => report(failureReason(error), view.wire.id));
+  };
   const shown = groups.reduce((sum, group) => sum + group.schedules.length, 0);
   const loading = data !== null && data.offered && !data.failed && data.schedules === undefined;
   const infoOf = (name: string | null): PresentMachine | undefined =>
@@ -205,7 +222,7 @@ export function SchedulesSection(props: {
         <p className="rumo-auto-note">{SCHEDULES_UNAVAILABLE}</p>
       ) : null}
       {data?.failed === true ? (
-        <Notice tone="danger">The schedules could not be loaded.</Notice>
+        <LoadFailed onRetry={data.retry}>The schedules could not be loaded.</LoadFailed>
       ) : null}
       {data?.schedules !== undefined && shown === 0 ? (
         <p className="rumo-auto-note">{NO_SCHEDULES}</p>
@@ -235,7 +252,8 @@ export function SchedulesSection(props: {
                     showMachine={group.kind === 'all'}
                     info={infoOf(view.wire.machine)}
                     path={directoryOf(places.groups, placeOf(view.wire))?.directory.path ?? null}
-                    onPause={() => void data?.setPaused(view.wire.id, !view.wire.paused)}
+                    failure={pauseFailure?.key === view.wire.id ? pauseFailure.sentence : null}
+                    onPause={() => pause(view)}
                     onEdit={() => setEditing(view)}
                     onDelete={() => setDeleting(view)}
                   />
