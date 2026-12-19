@@ -17,7 +17,7 @@ import {
 import { countByProject } from '../../projects/project-counts.js';
 import { notOffered, ServerScope, useServers, type ServerEntry } from '../../servers/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
-import { useProjectDirectoryCounts } from '../../projects/project-requests.js';
+import { useProjectDirectoryCounts } from '../../projects/declared-directories.js';
 import { ProjectDeleteDialog, type DeleteRequest } from './ProjectDeleteDialog.js';
 import { ArchivedProjectRow, CHECK_FAILED, ProjectRenameForm, ProjectRow } from './ProjectRows.js';
 import { Unavailable } from './settings-parts.js';

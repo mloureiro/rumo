@@ -10,9 +10,11 @@ import { INLINE_ERROR } from '../../app/query-client.js';
 import { usePage } from '../../pages/index.js';
 import {
   PROJECT_DIRECTORIES,
-  REQUEST_REFRESH_MS,
   UNREADABLE_DIRECTORY,
   byMachineThenPath,
+} from '../../projects/declared-directories.js';
+import {
+  REQUEST_REFRESH_MS,
   useProjectRequests,
   type ProjectRequest,
 } from '../../projects/project-requests.js';

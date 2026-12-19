@@ -1,8 +1,7 @@
-import { Button, Modal } from '@mantine/core';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { ArrowRight, FolderOpen, FolderSimple } from '../../components/icons.js';
+import { FolderOpen, FolderSimple } from '../../components/icons.js';
 import {
   DetailPill,
   LoadFailed,
@@ -17,6 +16,7 @@ import {
   useMoveDirectory,
   type MachineDirectory,
 } from './machine-detail-data.js';
+import { MoveDirectoryConfirm } from './MoveDirectoryConfirm.js';
 
 export const NO_DIRECTORIES = 'This machine reports no directories yet.';
 export const NO_DIRECTORIES_WHY =
@@ -157,38 +157,17 @@ export function MachineDirectoriesSection(props: {
           </tbody>
         </table>
       )}
-      <Modal
+      <MoveDirectoryConfirm
         opened={asking !== null}
-        onClose={() => setAsking(null)}
-        title={
-          asking === null ? '' : `Move ${asking.directory.path} to ${labelOf(asking.projectId)}?`
-        }
-        centered
-      >
-        <p className="rumo-confirm">Tasks and schedules that use this folder move with it.</p>
-        <div className="rumo-confirm-actions">
-          <Button
-            variant="subtle"
-            color="var(--rumo-text)"
-            data-autofocus
-            onClick={() => setAsking(null)}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="default"
-            color="var(--rumo-accent-text)"
-            leftSection={<ArrowRight size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={() => {
-              if (asking === null) return;
-              pick(asking.directory, asking.projectId, true);
-              setAsking(null);
-            }}
-          >
-            Move with them
-          </Button>
-        </div>
-      </Modal>
+        path={asking?.directory.path ?? ''}
+        projectLabel={asking === null ? '' : labelOf(asking.projectId)}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          if (asking === null) return;
+          pick(asking.directory, asking.projectId, true);
+          setAsking(null);
+        }}
+      />
     </section>
   );
 }
