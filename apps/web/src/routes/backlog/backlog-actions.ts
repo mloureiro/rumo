@@ -10,7 +10,7 @@ import { callRoute } from '../../auth/api.js';
 import { failureSentence, WHEN_RUNNING, type OwnReasons } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
-import { optimistic, type BoardSource } from '../board/board-data.js';
+import { optimistic, writeCards, type BoardSource } from '../board/board-data.js';
 import { tasksKey } from '../../tasks/task-list.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { applyMove, type MoveRequest } from '../board/columns.js';
@@ -56,7 +56,7 @@ export function useBacklogActions(): BacklogActions {
         await call(client);
         return null;
       } catch (error) {
-        if (previous !== undefined) queryClient.setQueryData(key, previous);
+        if (previous !== undefined) writeCards(queryClient, key, previous);
         return failureSentence(words.lead, error, words.own);
       } finally {
         void queryClient.invalidateQueries({ queryKey: key });

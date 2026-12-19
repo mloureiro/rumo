@@ -7,7 +7,7 @@ import {
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
-import { useFailure } from '../../components/index.js';
+import { loadFailed, useFailure } from '../../components/index.js';
 import { usePage } from '../../pages/index.js';
 import { attemptTaskField, UNREADABLE_TITLE } from '../../tasks/card-model.js';
 import { decryptFeeds, type MachineFeeds } from './feed-model.js';
@@ -20,7 +20,7 @@ export const ACTION_LABEL: Readonly<Record<FeedAction, string>> = {
   resume: 'Resume',
 };
 
-export const requestFailed = (action: FeedAction): string =>
+const requestFailed = (action: FeedAction): string =>
   `${ACTION_LABEL[action]} did not reach the server. Try again.`;
 
 export interface FailedRequest {
@@ -33,7 +33,7 @@ export interface FeedsData {
   readonly failed: boolean;
   readonly failedRequest: { readonly key: FailedRequest; readonly sentence: string } | null;
   readonly offered: boolean;
-  retry(): void;
+  retry(): Promise<unknown>;
   request(machine: string, action: FeedAction, id: string): void;
 }
 
@@ -63,10 +63,10 @@ export function useFeeds(): FeedsData | null {
   if (page === null) return null;
   return {
     machines: list.data,
-    failed: list.isError,
+    failed: loadFailed(list),
     failedRequest: failure,
     offered,
-    retry: () => void list.refetch(),
+    retry: () => list.refetch(),
     request: (machine, action, id) => {
       clear();
       request

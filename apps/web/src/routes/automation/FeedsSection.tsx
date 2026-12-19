@@ -17,7 +17,7 @@ import {
   WarningCircle,
   WifiSlash,
 } from '../../components/icons.js';
-import { LoadFailed, StatusBadge, usePhone } from '../../components/index.js';
+import { FormFailure, LoadFailed, StatusBadge, usePhone } from '../../components/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { notOffered } from '../../servers/index.js';
 import { agoText, spanText } from '../../time/format.js';
@@ -180,12 +180,7 @@ function FeedRow(props: {
           </div>
         )}
       </div>
-      {props.failed === null ? null : (
-        <p className="rumo-feed-error" role="alert">
-          <WarningCircle size={ICON} weight="fill" aria-hidden="true" />
-          {props.failed}
-        </p>
-      )}
+      <FormFailure reason={props.failed} />
       {open ? <FeedRuns id={regionId} feed={feed} machine={machine} now={now} /> : null}
     </li>
   );

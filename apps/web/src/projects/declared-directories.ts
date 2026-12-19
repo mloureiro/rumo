@@ -2,6 +2,7 @@ import { listClientDirectoriesRoute } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 
+import { loadFailed } from '../components/LoadFailed.js';
 import { usePage } from '../pages/index.js';
 import { attempt } from '../tasks/card-model.js';
 
@@ -29,7 +30,7 @@ export interface DeclaredDirectories {
   readonly settled: boolean;
   readonly failed: boolean;
   readonly directories: readonly DeclaredDirectory[];
-  retry(): void;
+  retry(): Promise<unknown>;
 }
 
 export const byMachineThenPath = (
@@ -72,17 +73,21 @@ export function useDeclaredDirectories(
   });
   const settled = machines !== undefined && listings.every((listing) => !listing.isPending);
   return {
-    machines: names.map((machine, index) => ({
-      machine,
-      directories: listings[index]?.data,
-      failed: listings[index]?.isError === true,
-    })),
+    machines: names.map((machine, index) => {
+      const listing = listings[index];
+      return {
+        machine,
+        directories: listing?.data,
+        failed: listing !== undefined && loadFailed(listing),
+      };
+    }),
     settled,
-    failed: listings.some((listing) => listing.isError),
+    failed: listings.some(loadFailed),
     directories: listings.flatMap((listing) => listing.data ?? []).sort(byMachineThenPath),
-    retry: () => {
-      for (const listing of listings) if (listing.isError) void listing.refetch();
-    },
+    retry: () =>
+      Promise.all(
+        listings.filter((listing) => listing.isError).map((listing) => listing.refetch()),
+      ),
   };
 }
 

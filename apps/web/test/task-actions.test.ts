@@ -294,6 +294,55 @@ describe('fork', () => {
   });
 });
 
+describe('prompt dialog buttons', () => {
+  it('[web-314] Fork and Save carry an icon and keep their name', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Parent',
+      status: 'backlog',
+      overrides: { sessionId: SESSION, directoryId: DIRECTORY_REPO, machine: 'laptop' },
+    });
+    const { user } = openTask();
+    await chooseTaskMenuItem(user, 'Fork');
+    const fork = await screen.findByRole('dialog', { name: 'Fork' });
+    expect(within(fork).getByRole('button', { name: 'Fork' }).querySelector('svg')).not.toBeNull();
+    await user.click(within(fork).getByRole('button', { name: 'Close dialog' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await chooseTaskMenuItem(user, 'Edit prompt');
+    const edit = await screen.findByRole('dialog', { name: 'Edit prompt' });
+    expect(within(edit).getByRole('button', { name: 'Save' }).querySelector('svg')).not.toBeNull();
+  });
+
+  it('[web-314] Apply prompt carries an icon and Cancel is plain text', async () => {
+    await world.seed({ id: 'parent-1', title: 'Rough', status: 'backlog', prompt: 'rough' });
+    await world.seed({
+      id: ID,
+      title: 'Polish: Rough',
+      status: 'needs-me',
+      overrides: { parentId: 'parent-1' },
+    });
+    world.parentOf.set(ID, 'parent-1');
+    await world.seedNotes(ID, [
+      {
+        id: 'p1',
+        author: 'agent',
+        kind: 'polish',
+        body: JSON.stringify({ target: 'parent-1', title: 'Sharper', prompt: 'Clearer' }),
+      },
+    ]);
+    const { user } = openTask();
+    await user.click(await screen.findByRole('button', { name: 'Apply polished prompt' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Apply the polished prompt?' });
+
+    const apply = within(dialog).getByRole('button', { name: 'Apply prompt' });
+    expect(apply.querySelector('svg')).not.toBeNull();
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+    expect(cancel.querySelector('svg')).toBeNull();
+    expect(cancel).toHaveAttribute('data-variant', 'subtle');
+  });
+});
+
 describe('polish', () => {
   const PARENT = 'parent-1';
   const rewrite = (target = PARENT) =>

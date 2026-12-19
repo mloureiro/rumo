@@ -581,6 +581,28 @@ describe('needs me', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('[web-311] with the list failing, a refused Move merged to Done keeps the refresh warning beside the danger notice', async () => {
+    const merged = { id: 'pr', pr: await sealPr(), state: 'merged' as const };
+    await world.seed({
+      id: 'n1',
+      title: 'Merged one',
+      status: 'needs-me',
+      overrides: { prs: [merged] },
+    });
+    const { user } = openBoard();
+    await findTitle('Merged one');
+    world.listStatus = 503;
+    await act(async () => world.push('changed'));
+    await findStatusNotice();
+
+    world.refusedMoves = 'The task changed.';
+    await user.click(screen.getByRole('button', { name: 'Move merged to Done (1)' }));
+
+    await inPlace(/move Merged one to Done\./);
+    expect(statusNotice()).toHaveTextContent(/could not refresh/i);
+    expect(cardsIn(columnNamed(COLUMN.needsMe))).toEqual(['Merged one']);
+  });
+
   it('[web-230] a refused drag puts the card back and names it in the board notice and in the toast', async () => {
     await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
     world.refusedMoves = 'The task changed.';
@@ -663,19 +685,6 @@ describe('live updates', () => {
     openBoard();
     await findTitle('Stale card');
     expect(statusNotice()).toBeNull();
-
-    world.listStatus = 503;
-    await act(async () => world.push('changed'));
-
-    const warning = await findStatusNotice();
-    expect(warning).toHaveTextContent(/could not refresh/i);
-    expect(screen.getByRole('link', { name: 'Stale card' })).toBeInTheDocument();
-  });
-
-  it('[web-231] a failed refresh is a warning status notice and the cards stay', async () => {
-    await world.seed({ id: 's1', title: 'Stale card', status: 'todo' });
-    openBoard();
-    await findTitle('Stale card');
 
     world.listStatus = 503;
     await act(async () => world.push('changed'));

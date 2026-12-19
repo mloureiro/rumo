@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { Plugs, Plus, WarningCircle } from '../components/icons.js';
+import { PlugsConnected, Plus, WarningCircle } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
 import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, useServers } from '../servers/index.js';
 import './servers-dialog.css';
@@ -184,7 +184,7 @@ export function AddServerDialog(props: {
               onClick={test}
               disabled={testing}
               aria-label="Test"
-              leftSection={<Plugs size={ICON} weight="bold" aria-hidden="true" />}
+              leftSection={<PlugsConnected size={ICON} weight="bold" aria-hidden="true" />}
             >
               {testing ? 'Testing…' : 'Test'}
             </Button>

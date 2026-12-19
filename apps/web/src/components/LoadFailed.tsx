@@ -1,18 +1,35 @@
 import { Button } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import { ArrowsClockwise } from './icons.js';
 import { Notice } from './Notice.js';
+import { focusPageStart } from './PageStart.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
-export function RetryButton(props: { readonly onClick: () => void }): ReactNode {
+export const loadFailed = (query: {
+  readonly isError: boolean;
+  readonly data: unknown;
+  readonly errorUpdateCount: number;
+}): boolean => query.isError || (query.data === undefined && query.errorUpdateCount > 0);
+
+export function RetryButton(props: {
+  readonly onClick: () => void;
+  readonly busy?: boolean;
+  readonly buttonRef?: Ref<HTMLButtonElement>;
+}): ReactNode {
+  const busy = props.busy === true;
   return (
     <Button
+      ref={props.buttonRef}
       variant="default"
       size="compact-sm"
       leftSection={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
-      onClick={props.onClick}
+      aria-disabled={busy || undefined}
+      {...(busy ? { 'data-disabled': true } : {})}
+      onClick={() => {
+        if (!busy) props.onClick();
+      }}
     >
       Try again
     </Button>
@@ -21,10 +38,24 @@ export function RetryButton(props: { readonly onClick: () => void }): ReactNode 
 
 export function LoadFailed(props: {
   readonly children: ReactNode;
-  readonly onRetry: () => void;
+  readonly onRetry: () => unknown;
 }): ReactNode {
+  const [busy, setBusy] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(
+    () => () => {
+      if (button.current !== null && button.current === document.activeElement) focusPageStart();
+    },
+    [],
+  );
+  const retry = (): void => {
+    const result = props.onRetry();
+    if (!(result instanceof Promise)) return;
+    setBusy(true);
+    void result.finally(() => setBusy(false));
+  };
   return (
-    <Notice tone="danger" action={<RetryButton onClick={props.onRetry} />}>
+    <Notice tone="danger" action={<RetryButton buttonRef={button} busy={busy} onClick={retry} />}>
       {props.children}
     </Notice>
   );

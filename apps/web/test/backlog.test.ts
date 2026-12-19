@@ -4,7 +4,7 @@ import {
   setClosedClientTaskRoute,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { markSeen } from '../src/routes/backlog/proposal-seen.js';
@@ -332,6 +332,32 @@ describe('Discard', () => {
     expect(within(row).getByText(DISCARD_RUNNING)).toBeVisible();
     expect(toastOf()).toHaveTextContent(DISCARD_RUNNING);
     expect(within(row).getByRole('button', { name: 'Discard' })).toBeEnabled();
+  });
+
+  it('[web-311] with the list failing, a refused Discard keeps the refresh warning beside the row failure', async () => {
+    await proposal('p1', 'Stubborn');
+    const { user } = openBacklog();
+    const row = await rowOf('Stubborn, not seen');
+    world.listStatus = 503;
+    await act(async () => world.push('changed'));
+    await screen.findByText(/could not refresh/i);
+    world.failCommand = setClosedClientTaskRoute.path;
+    let release: () => void = () => undefined;
+    world.holdWrites = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    await user.click(within(row).getByRole('button', { name: 'Discard' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('listitem', { name: /^Stubborn/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText(/could not refresh/i)).toBeVisible();
+    release();
+    expect(
+      await within(await rowOf('Stubborn, not seen')).findByText(DISCARD_RUNNING),
+    ).toBeVisible();
+    expect(screen.getByText(/could not refresh/i)).toBeVisible();
   });
 
   it('[web-230] shows a refused Start under the row and in a toast', async () => {

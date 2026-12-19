@@ -323,6 +323,33 @@ describe('the server list', () => {
     expect(storedList().find((entry) => entry.name === 'Renamed')?.id).toBe(id);
   });
 
+  it('[web-312] a rename the registry cannot save shows under the field with the form open and clears when typing', async () => {
+    const { registry } = await withSecond();
+    vi.spyOn(registry, 'rename').mockRejectedValue(new Error('disk full'));
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const { user } = renderApp({ registry });
+    await openServers(user);
+    const row = rowOf('Second');
+
+    await user.click(within(row).getByRole('button', { name: 'Rename Second' }));
+    const input = within(row).getByLabelText('New name for Second');
+    await user.clear(input);
+    await user.type(input, 'Renamed');
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+
+    expect(await within(row).findByText('The name could not be saved.')).toBeInTheDocument();
+    expect(within(row).getByLabelText('New name for Second')).toHaveFocus();
+    expect(within(row).getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+
+    await user.type(input, 'x');
+    expect(within(row).queryByText('The name could not be saved.')).toBeNull();
+  });
+
   it("[web-135] a row's buttons read Remove, Rename, Test and Open, each with an icon, none filled and no row menu", async () => {
     const { registry } = await withSecond();
     const { user } = renderApp({ registry });

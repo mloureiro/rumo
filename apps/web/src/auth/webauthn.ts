@@ -115,9 +115,11 @@ export const authenticationResponseOf = (
   };
 };
 
+export const PASSKEY_CANCELLED = 'The passkey request was cancelled.';
+
 export class PasskeyCancelled extends Error {
   constructor() {
-    super('The passkey request was cancelled.');
+    super(PASSKEY_CANCELLED);
     this.name = 'PasskeyCancelled';
   }
 }

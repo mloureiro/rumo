@@ -1,7 +1,7 @@
 import { Button, Text, TextInput } from '@mantine/core';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { ArrowSquareOut, Check, PencilSimple, Plugs, Trash } from '../components/icons.js';
+import { ArrowSquareOut, Check, PencilSimple, PlugsConnected, Trash } from '../components/icons.js';
 import {
   BLANK_NAME_MESSAGE,
   describeConnection,
@@ -14,6 +14,8 @@ import {
 const FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 const ICON = 'var(--rumo-icon-md)';
+
+const RENAME_FAILED = 'The name could not be saved.';
 
 const STOP_ESCAPE = { 'data-mantine-stop-propagation': 'true' } as const;
 
@@ -102,7 +104,13 @@ export function ServerRow(props: {
       renameField.current?.focus();
       return;
     }
-    await renameServer(server.id, renaming);
+    try {
+      await renameServer(server.id, renaming);
+    } catch {
+      setRenameProblem(RENAME_FAILED);
+      renameField.current?.focus();
+      return;
+    }
     setRenaming(null);
     setRenameProblem(null);
     setTimeout(() => renameButton.current?.focus(), 0);
@@ -158,7 +166,10 @@ export function ServerRow(props: {
               aria-label={`New name for ${server.name}`}
               value={renaming}
               error={renameProblem}
-              onChange={(event) => setRenaming(event.currentTarget.value)}
+              onChange={(event) => {
+                setRenaming(event.currentTarget.value);
+                setRenameProblem(null);
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault();
@@ -259,7 +270,7 @@ export function ServerRow(props: {
                 size="compact-sm"
                 variant="default"
                 disabled={testing}
-                leftSection={<Plugs size={ICON} weight="bold" aria-hidden="true" />}
+                leftSection={<PlugsConnected size={ICON} weight="bold" aria-hidden="true" />}
                 aria-label={`Test ${server.name}`}
                 onClick={() => void test()}
               >

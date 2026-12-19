@@ -236,7 +236,7 @@ export function RulesPage<Rule extends { readonly ignoreCase: boolean }>(props: 
   if (load.page !== null && !load.offered) return <Unavailable>{kind.notOffered}</Unavailable>;
   const failed = `The ${kind.noun} could not be loaded.`;
   if (load.failed || (load.loaded !== undefined && !isReadable(kind.codec, load.loaded.text))) {
-    return <LoadFailed onRetry={() => void load.reload()}>{failed}</LoadFailed>;
+    return <LoadFailed onRetry={() => load.reload()}>{failed}</LoadFailed>;
   }
   if (load.loaded === undefined)
     return <div className="rumo-settings-skeleton" aria-hidden="true" />;

@@ -269,6 +269,59 @@ test.describe('several servers', () => {
   });
 });
 
+const C_ORIGIN = 'https://c.example';
+
+async function addServerNamed(page: Page, name: string, origin: string): Promise<void> {
+  await page.getByRole('button', { name: /^add server$/i }).click();
+  const dialog = page.getByRole('dialog', { name: /^add server$/i });
+  await dialog.getByLabel(/^name$/i).fill(name);
+  await dialog.getByLabel(/^address$/i).fill(origin);
+  await dialog.getByRole('button', { name: /^add( server)?$/i }).click();
+  await expect(dialog).toBeHidden();
+  await expect(serverRow(page, name)).toBeVisible();
+}
+
+async function removeServerNamed(page: Page, name: string): Promise<void> {
+  const row = serverRow(page, name);
+  await row.getByRole('button', { name: `Remove ${name}` }).click();
+  await row.getByRole('button', { name: `Confirm remove ${name}` }).click();
+  await expect(row).toHaveCount(0);
+}
+
+const focusedNoticeText = (page: Page): Promise<string | null | undefined> =>
+  page.evaluate(() => document.activeElement?.closest('[data-tone]')?.textContent);
+
+test.describe('Dismiss in the Servers dialog', () => {
+  for (const tag of ['', ' @desktop']) {
+    test(`[web-312] Enter on Dismiss moves focus to the next message's Dismiss and then to the dialog heading${tag}`, async ({
+      page,
+    }) => {
+      await serve(page.context(), await worldWith('Task on A'));
+      await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
+      await serveOther(page.context(), C_ORIGIN, await worldWith('Task on C'));
+      await page.goto('/');
+      await unlock(page);
+      await openServersDialog(page);
+      await addServerNamed(page, 'Server B', B_ORIGIN);
+      await addServerNamed(page, 'Server C', C_ORIGIN);
+      await removeServerNamed(page, 'Server B');
+      await removeServerNamed(page, 'Server C');
+
+      await page.getByRole('button', { name: 'Dismiss message 1' }).focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('button', { name: 'Dismiss message 1' })).toBeFocused();
+      expect(await focusedNoticeText(page)).toContain('Removed Server C.');
+
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('button', { name: /^Dismiss message/ })).toHaveCount(0);
+      await expect
+        .poll(() => page.evaluate(() => document.activeElement?.textContent))
+        .toBe('Servers');
+      await expect(page.getByRole('dialog', { name: 'Servers' })).toBeVisible();
+    });
+  }
+});
+
 function serverRow(page: Page, name: string) {
   return page
     .getByRole('list', { name: /servers/i })

@@ -5,6 +5,7 @@ import { usePage } from '../../pages/index.js';
 import { boardKey } from '../../tasks/task-list.js';
 import { useNow } from '../../time/clock.js';
 import { parseTime } from '../../time/format.js';
+import { loadFailed } from '../LoadFailed.js';
 import { isOnline } from '../runs-on/runs-on-model.js';
 
 export const MACHINE_PRESENCE_FEATURE = 'machine-presence';
@@ -68,7 +69,7 @@ export function useMachinePresence(): MachinePresence {
         online: within === null ? null : isOnline(lastSeenAt, within, now),
       };
     }),
-    failed: list.isError,
+    failed: loadFailed(list),
     onlineWithinSeconds: within,
   };
 }

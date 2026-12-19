@@ -10,6 +10,7 @@ import { ServerRow, type RowNotice } from './ServerRow.js';
 import './servers-dialog.css';
 
 const ICON = 'var(--rumo-icon-md)';
+const DISMISS = 'button[aria-label^="Dismiss message"]';
 
 interface ServerNotice {
   readonly serverId: string;
@@ -28,7 +29,7 @@ function withNotice(
 function DialogNotice(props: {
   readonly notice: RowNotice;
   readonly index: number;
-  readonly onDismiss: () => void;
+  readonly onDismiss: (button: HTMLElement) => void;
 }): ReactNode {
   const { notice, index } = props;
   const element = useRef<HTMLDivElement>(null);
@@ -53,7 +54,7 @@ function DialogNotice(props: {
               variant="subtle"
               aria-label={`Dismiss message ${index + 1}`}
               leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
-              onClick={props.onDismiss}
+              onClick={(event) => props.onDismiss(event.currentTarget)}
             >
               Dismiss
             </Button>
@@ -85,6 +86,22 @@ export function ServersDialog(props: {
   const [adding, setAdding] = useState(false);
   const [notices, setNotices] = useState<readonly ServerNotice[]>([]);
   const phone = usePhone();
+  const heading = useRef<HTMLSpanElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const dismissedAt = useRef<number | null>(null);
+
+  useEffect(() => {
+    const position = dismissedAt.current;
+    if (position === null) return;
+    dismissedAt.current = null;
+    const buttons = panel.current?.querySelectorAll<HTMLElement>(DISMISS) ?? [];
+    (buttons[position] ?? buttons[position - 1] ?? heading.current)?.focus();
+  }, [notices]);
+
+  const dismiss = (serverId: string, index: number, button: HTMLElement): void => {
+    if (document.activeElement === button) dismissedAt.current = index;
+    setNotices((previous) => previous.filter((held) => held.serverId !== serverId));
+  };
 
   return (
     <>
@@ -92,7 +109,11 @@ export function ServersDialog(props: {
         opened={props.opened}
         onClose={props.onClose}
         {...(props.onClosed === undefined ? {} : { onExitTransitionEnd: props.onClosed })}
-        title="Servers"
+        title={
+          <span ref={heading} tabIndex={-1}>
+            Servers
+          </span>
+        }
         size="lg"
         fullScreen={phone}
         className="rumo-servers-dialog"
@@ -101,6 +122,7 @@ export function ServersDialog(props: {
         <Stack gap="sm">
           {notices.length === 0 ? null : (
             <Stack
+              ref={panel}
               gap={4}
               style={{
                 position: 'sticky',
@@ -114,9 +136,7 @@ export function ServersDialog(props: {
                   key={serverId}
                   notice={notice}
                   index={index}
-                  onDismiss={() =>
-                    setNotices((previous) => previous.filter((held) => held.serverId !== serverId))
-                  }
+                  onDismiss={(button) => dismiss(serverId, index, button)}
                 />
               ))}
             </Stack>

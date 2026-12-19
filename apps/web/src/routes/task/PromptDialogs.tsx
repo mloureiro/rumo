@@ -2,8 +2,13 @@ import { Button, Modal, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { FormFailure, Markdown, useFailure } from '../../components/index.js';
+import { Check, GitFork } from '../../components/icons.js';
 import { useDraft } from '../../drafts/index.js';
 import type { PolishRewrite } from './action-model.js';
+
+const glyph = (Icon: typeof Check): ReactNode => (
+  <Icon size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+);
 
 interface PromptValue {
   readonly title: string;
@@ -16,6 +21,7 @@ function PromptForm(props: {
   readonly titleLabel: string;
   readonly textLabel: string;
   readonly submitLabel: string;
+  readonly submitIcon: ReactNode;
   readonly textFirst?: boolean;
   readonly onSubmit: (value: PromptValue) => Promise<string | null>;
   readonly onDone: () => void;
@@ -81,7 +87,12 @@ function PromptForm(props: {
         <div className="rumo-failure-foot">
           <FormFailure reason={failure?.sentence ?? null} />
           <div className="rumo-failure-actions">
-            <Button type="submit" disabled={!ready} aria-disabled={busy || undefined}>
+            <Button
+              type="submit"
+              disabled={!ready}
+              aria-disabled={busy || undefined}
+              leftSection={props.submitIcon}
+            >
               {props.submitLabel}
             </Button>
           </div>
@@ -105,6 +116,7 @@ export function ForkDialog(props: {
         titleLabel="Title"
         textLabel="Instructions"
         submitLabel="Fork"
+        submitIcon={glyph(GitFork)}
         textFirst
         onSubmit={props.onFork}
         onDone={props.onClose}
@@ -128,6 +140,7 @@ export function EditPromptDialog(props: {
         titleLabel="Title"
         textLabel="Prompt"
         submitLabel="Save"
+        submitIcon={glyph(Check)}
         onSubmit={props.onSave}
         onDone={props.onClose}
       />
@@ -167,11 +180,12 @@ export function PolishDialog(props: {
           <div className="rumo-failure-foot">
             <FormFailure reason={failure?.sentence ?? null} />
             <div className="rumo-failure-actions">
-              <Button variant="default" onClick={close}>
+              <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
                 Cancel
               </Button>
               <Button
                 aria-disabled={busy || undefined}
+                leftSection={glyph(Check)}
                 onClick={() => {
                   if (busy) return;
                   setBusy(true);

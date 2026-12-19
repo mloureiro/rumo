@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { createPasskey, PasskeyCancelled, webAuthnAvailable } from '../../auth/webauthn.js';
+import { loadFailed } from '../../components/index.js';
 import { usePage } from '../../pages/index.js';
 
 export type AddResult = 'added' | 'cancelled';
@@ -22,7 +23,7 @@ export interface PasskeysData {
   readonly loaded: boolean;
   readonly failed: boolean;
   readonly available: boolean;
-  reload(): void;
+  reload(): Promise<unknown>;
   add(name: string): Promise<AddResult>;
   remove(id: string): Promise<unknown>;
 }
@@ -64,9 +65,9 @@ export function usePasskeys(): PasskeysData | null {
   return {
     passkeys: list.data ?? [],
     loaded: list.data !== undefined,
-    failed: list.isError,
+    failed: loadFailed(list),
     available: webAuthnAvailable(),
-    reload: () => void list.refetch(),
+    reload: () => list.refetch(),
     add: (name) => add.mutateAsync(name),
     remove: (id) => remove.mutateAsync(id),
   };

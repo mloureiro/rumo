@@ -7,6 +7,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
+import { loadFailed } from '../../components/index.js';
 import { usePage } from '../../pages/index.js';
 import {
   decryptSchedule,
@@ -21,7 +22,7 @@ export interface SchedulesData {
   readonly schedules: readonly ScheduleView[] | undefined;
   readonly failed: boolean;
   readonly offered: boolean;
-  retry(): void;
+  retry(): Promise<unknown>;
   setPaused(id: string, paused: boolean): Promise<unknown>;
   remove(id: string): Promise<unknown>;
   update(view: ScheduleView, edit: ScheduleEdit): Promise<unknown>;
@@ -72,9 +73,9 @@ export function useSchedules(project: string | null): SchedulesData | null {
   if (page === null) return null;
   return {
     schedules: list.data,
-    failed: list.isError,
+    failed: loadFailed(list),
     offered,
-    retry: () => void list.refetch(),
+    retry: () => list.refetch(),
     setPaused: (id, paused) => setPaused.mutateAsync({ id, paused }),
     remove: (id) => remove.mutateAsync(id),
     update: (view, edit) => update.mutateAsync({ view, edit }),
