@@ -12,9 +12,12 @@ import {
   openBoard,
   seedAccount,
   uniqueTitle,
+  unlockIfAsked,
 } from '../src/steps/board.js';
 import { newTaskDialog, pickAnyMachine } from '../src/steps/new-task-dialog.js';
+import { registerDirectory } from '../src/steps/directories.js';
 import { eventually } from '../src/steps/polling.js';
+import { createProject } from '../src/steps/worker.js';
 
 test.describe('a fresh board runs its first task', () => {
   const harness = useBoard({
@@ -23,7 +26,7 @@ test.describe('a fresh board runs its first task', () => {
     auth: 'no-login',
   });
 
-  test('[web-111] with no directory New task is blocked, the project page adds one through the CLI and Any machine then runs the task in it', async ({
+  test('[web-111] with no directory New task is blocked, the machine declares one and Any machine then runs the task in it', async ({
     page,
   }) => {
     const board = harness.board;
@@ -48,18 +51,11 @@ test.describe('a fresh board runs its first task', () => {
     await dialog.getByRole('link', { name: /^add a directory$/i }).click();
 
     await expect(page).toHaveURL(/\/settings\/projects\//);
-    const form = page.getByRole('form', { name: /^add directory$/i });
-    await form.getByLabel('Folder').fill(folder);
-    await form.getByRole('button', { name: /^add directory$/i }).click();
-    await expect(page.getByText(/^waiting for fresh-machine/i)).toBeVisible({
-      timeout: UI_TIMEOUT_MS,
-    });
 
-    const tick = await machine.cli(['internal', 'dispatch'], { timeoutMs: 60_000 });
-    expect(tick.code, `${tick.stdout}${tick.stderr}`).toBe(0);
-    await expect(page.getByText(/^waiting for fresh-machine/i)).toBeHidden({
-      timeout: UI_TIMEOUT_MS,
-    });
+    const declared = await machine.cli(['dirs', 'add', folder]);
+    expect(declared.code, `${declared.stdout}${declared.stderr}`).toBe(0);
+    await page.reload();
+    await unlockIfAsked(page, account.key.passphrase);
     await expect(page.getByRole('cell', { name: folder, exact: true })).toBeVisible({
       timeout: UI_TIMEOUT_MS,
     });
@@ -84,5 +80,35 @@ test.describe('a fresh board runs its first task', () => {
     expect(claimed?.machine).toBe('fresh-machine');
     const listed = await account.user.ok('client.directories.list', { machine: 'fresh-machine' });
     expect(listed.directories.map((entry) => entry.id)).toEqual([claimed?.directoryId]);
+  });
+
+  test('[web-276] a folder a machine declared joins a second project from its Add directory', async ({
+    page,
+  }) => {
+    const board = harness.board;
+    const account = await seedAccount(board);
+    const machine = await enrolledMachine(board, account.user, {
+      key: account.key,
+      name: 'declaring-machine',
+      actsAsOwner: true,
+    });
+    const folder = await registerDirectory(machine, account.key, 'declared-work');
+    const projectId = await createProject(account.user, account.key, uniqueTitle('second'));
+
+    await openBoard(page, account);
+    await page.goto(`${board.url}/settings/projects/${projectId}`);
+    await unlockIfAsked(page, account.key.passphrase);
+    await page.getByRole('button', { name: /^add directory$/i }).click();
+    await page
+      .getByRole('option', { name: new RegExp(folder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) })
+      .click();
+
+    await expect(page.getByRole('cell', { name: folder, exact: true })).toBeVisible({
+      timeout: UI_TIMEOUT_MS,
+    });
+    const listed = await account.user.ok('client.directories.list', {
+      machine: 'declaring-machine',
+    });
+    expect(listed.directories.map((entry) => entry.projectId)).toEqual([projectId]);
   });
 });

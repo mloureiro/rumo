@@ -73,16 +73,16 @@ test.describe('a first run is guided to its first task', () => {
     await setGrant(account.user, MACHINE, true);
 
     await expect(steps).toContainText(`${MACHINE} is online.`, { timeout: UI_TIMEOUT_MS });
-    await expect(page.getByLabel('Project name')).toBeFocused({ timeout: UI_TIMEOUT_MS });
-
-    await page.getByLabel('Project name').fill('Guide project');
-    await page.getByLabel('Folder').fill(folder);
-    await page.getByRole('button', { name: 'Add project' }).click();
-    await expect(page.getByText(`Waiting for ${MACHINE} to add the folder…`)).toBeVisible({
+    await expect(page.getByText(`Waiting for a folder from ${MACHINE}…`)).toBeVisible({
       timeout: UI_TIMEOUT_MS,
     });
-    const applied = await dispatch();
-    expect(applied.code, `${applied.stdout}${applied.stderr}`).toBe(0);
+    const declared = await runCli(['dirs', 'add', folder], { board: { tmp } });
+    expect(declared.code, `${declared.stdout}${declared.stderr}`).toBe(0);
+
+    await expect(page.getByLabel('Project name')).toBeFocused({ timeout: UI_TIMEOUT_MS });
+    await page.getByLabel('Project name').fill('Guide project');
+    await expect(page.getByLabel('Folder')).toHaveValue(/.+/);
+    await page.getByRole('button', { name: 'Add project' }).click();
     await expect(steps).toContainText(`Guide project · ${folder} on ${MACHINE}`, {
       timeout: UI_TIMEOUT_MS,
     });
