@@ -15,7 +15,7 @@ fn alert(confirmation: &Confirmation) -> bool {
     NSApplication::sharedApplication(thread).activateIgnoringOtherApps(true);
     let alert = NSAlert::new(thread);
     alert.setMessageText(&NSString::from_str(confirmation.message));
-    alert.setInformativeText(&NSString::from_str(confirmation.detail));
+    alert.setInformativeText(&NSString::from_str(&confirmation.detail));
     let confirm = alert.addButtonWithTitle(&NSString::from_str(confirmation.confirm));
     confirm.setHasDestructiveAction(true);
     alert.addButtonWithTitle(&NSString::from_str("Cancel"));
@@ -25,7 +25,7 @@ fn alert(confirmation: &Confirmation) -> bool {
 #[cfg(target_os = "macos")]
 pub fn ask(app: &AppHandle, confirmation: &Confirmation) -> bool {
     let (sender, receiver) = std::sync::mpsc::channel();
-    let confirmation = *confirmation;
+    let confirmation = confirmation.clone();
     let scheduled = app.run_on_main_thread(move || {
         let _ = sender.send(alert(&confirmation));
     });

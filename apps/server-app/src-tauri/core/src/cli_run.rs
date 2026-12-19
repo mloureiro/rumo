@@ -11,7 +11,7 @@ use crate::redact::redact;
 use crate::worker_paths::{CREDENTIALS_COMMAND_ENV, fallback_tail, replace_env};
 use crate::worker_setup::WorkerSetup;
 
-const SHORT: Duration = Duration::from_secs(30);
+pub const SHORT: Duration = Duration::from_secs(30);
 const DOCTOR: Duration = Duration::from_secs(90);
 const MAX_REASON: usize = 240;
 

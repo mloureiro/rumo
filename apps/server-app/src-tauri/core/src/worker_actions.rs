@@ -1,4 +1,5 @@
 use std::fs;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
@@ -7,6 +8,7 @@ use crate::credential_flow::read_pair;
 use crate::enrol::Enrolment;
 use crate::opener::Opener;
 use crate::worker::{NOT_CONNECTED, Worker, pause_grace_seconds};
+use crate::worker_folders::{IN_USE_REFUSAL, RemoveError, WorkerFolders};
 use crate::worker_paths::path_value;
 
 fn result(action: &str, outcome: Result<String, String>) -> Value {
@@ -95,4 +97,38 @@ fn run_check(worker: &Worker, opener: &dyn Opener) -> Result<String, String> {
         setup.log.error(&format!("check log not opened: {error}"));
     }
     Ok(report.summary())
+}
+
+pub fn add_folder(worker: &Worker, path: &str) -> Value {
+    let folders = WorkerFolders::new(Arc::clone(worker.setup()));
+    match folders.add(path) {
+        Ok(()) => {
+            worker.setup().log.info("folder added");
+            json!({ "type": "action", "action": "add-folder", "ok": true })
+        }
+        Err(reason) => {
+            worker.setup().log.error("folder not added");
+            result("add-folder", Err(reason))
+        }
+    }
+}
+
+pub fn remove_folder(worker: &Worker, path: &str) -> Value {
+    let folders = WorkerFolders::new(Arc::clone(worker.setup()));
+    match folders.remove(path) {
+        Ok(()) => {
+            worker.setup().log.info("folder removed");
+            json!({ "type": "action", "action": "remove-folder", "ok": true })
+        }
+        Err(RemoveError::InUse(reason)) => {
+            worker.setup().log.info("folder kept: in use");
+            let mut reply = result("remove-folder", Err(reason));
+            reply["refusal"] = json!(IN_USE_REFUSAL);
+            reply
+        }
+        Err(RemoveError::Failed(reason)) => {
+            worker.setup().log.error("folder not removed");
+            result("remove-folder", Err(reason))
+        }
+    }
 }

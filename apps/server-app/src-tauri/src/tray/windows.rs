@@ -1,14 +1,17 @@
 use std::sync::{Arc, Mutex};
 
+use super::{confirm, pick};
 use rumo_server_core::actions::Action;
 use rumo_server_core::console::Console;
 use rumo_server_core::enrol::FormView;
+use rumo_server_core::worker_folders::FoldersView;
 use serde_json::{Value, json};
 use tauri::{
     AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
 const CONNECT_LABEL: &str = "connect-worker";
+const FOLDERS_LABEL: &str = "folders";
 const PAIR_LABEL: &str = "pair-device";
 const SETUP_LABEL: &str = "set-up";
 const WRONG_WINDOW: &str = "this window cannot run that command";
@@ -219,6 +222,59 @@ fn restart(console: &Arc<Console>) -> Value {
     console
         .dispatch(Action::RestartServer)
         .unwrap_or_else(|| json!({ "ok": true }))
+}
+
+pub fn show_folders(app: &AppHandle) {
+    let _ = open(
+        app,
+        FOLDERS_LABEL,
+        "folders.html",
+        "Folders",
+        (560.0, 460.0),
+        true,
+    );
+}
+
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn folders_state(
+    window: WebviewWindow,
+    console: State<'_, Arc<Console>>,
+) -> Result<FoldersView, String> {
+    only_from(&window, FOLDERS_LABEL)?;
+    let console = Arc::clone(console.inner());
+    blocking(move || console.folders_view()).await
+}
+
+#[tauri::command]
+pub async fn folders_add(
+    app: AppHandle,
+    window: WebviewWindow,
+    console: State<'_, Arc<Console>>,
+) -> Result<FoldersView, String> {
+    only_from(&window, FOLDERS_LABEL)?;
+    let console = Arc::clone(console.inner());
+    blocking(move || console.folders_add(pick::folder(&app))).await
+}
+
+#[tauri::command]
+pub async fn folders_remove(
+    app: AppHandle,
+    window: WebviewWindow,
+    console: State<'_, Arc<Console>>,
+    path: String,
+) -> Result<FoldersView, String> {
+    only_from(&window, FOLDERS_LABEL)?;
+    let console = Arc::clone(console.inner());
+    blocking(move || console.folders_remove(&path, |confirmation| confirm::ask(&app, confirmation)))
+        .await
 }
 
 #[tauri::command]
