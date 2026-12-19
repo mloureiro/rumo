@@ -148,27 +148,23 @@ describe('golden vectors', () => {
     const setup = entry.setup as KeySetup;
     const label = `${entry.owner} (m=${entry.kdf.m}, t=${entry.kdf.t})`;
 
-    it(
-      `[sealing-004] unlocks ${label} with the passphrase and with the recovery key`,
-      async () => {
-        const viaPassphrase = await unlockKeys(entry.owner, setup, {
-          kind: 'passphrase',
-          passphrase: entry.passphrase,
-        });
-        const viaRecovery = await unlockKeys(entry.owner, setup, {
-          kind: 'recovery',
-          recoveryKey: entry.recoveryKey,
-        });
-        expect(viaPassphrase.keyId).toBe(entry.keyId);
-        expect(viaRecovery.keyId).toBe(entry.keyId);
-        const dataKey = await unwrapSlot(setup.slots, {
-          kind: 'passphrase',
-          passphrase: entry.passphrase,
-        });
-        expect(toBase64Url(dataKey)).toBe(entry.dataKey);
-      },
-      SLOW_KDF_BUDGET_MS,
-    );
+    it(`[sealing-004] unlocks ${label} with the passphrase and with the recovery key`, async () => {
+      const viaPassphrase = await unlockKeys(entry.owner, setup, {
+        kind: 'passphrase',
+        passphrase: entry.passphrase,
+      });
+      const viaRecovery = await unlockKeys(entry.owner, setup, {
+        kind: 'recovery',
+        recoveryKey: entry.recoveryKey,
+      });
+      expect(viaPassphrase.keyId).toBe(entry.keyId);
+      expect(viaRecovery.keyId).toBe(entry.keyId);
+      const dataKey = await unwrapSlot(setup.slots, {
+        kind: 'passphrase',
+        passphrase: entry.passphrase,
+      });
+      expect(toBase64Url(dataKey)).toBe(entry.dataKey);
+    });
 
     it(
       `[sealing-004] a normalised passphrase variant unlocks ${label} and a different capitalisation does not`,
