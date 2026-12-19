@@ -17,11 +17,10 @@ import {
   Play,
   Sparkle,
   Stop,
-  WarningCircle,
   X,
 } from '../../components/icons.js';
 import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
-import { ConfirmDialog, usePhone } from '../../components/index.js';
+import { ConfirmDialog, FormFailure, usePhone } from '../../components/index.js';
 import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { SAVED_MS } from '../../components/save-marks.js';
 import { useDraft, useDraftStore } from '../../drafts/index.js';
@@ -68,15 +67,6 @@ interface ActionSpec {
 const glyph = (Icon: typeof Stop): ReactNode => (
   <Icon size={ICON} weight="bold" aria-hidden="true" />
 );
-
-function PanelFailure(props: { readonly reason: string | null }): ReactNode {
-  return props.reason === null ? null : (
-    <p className="rumo-task-failure" role="alert">
-      <WarningCircle size={ICON} weight="fill" aria-hidden="true" />
-      <span>{props.reason}</span>
-    </p>
-  );
-}
 
 function TakeBack(props: { readonly onConfirm: () => void; readonly machine: string | null }) {
   const [asking, setAsking] = useState(false);
@@ -243,7 +233,7 @@ export function ActionPanel(props: {
             onDismiss={() => void run(() => actions.dismiss(question.noteId))}
           />
         )}
-        <PanelFailure reason={actions.panelFailure} />
+        <FormFailure reason={actions.panelFailure} />
       </PinnedPanel>
     );
   }
@@ -483,8 +473,8 @@ export function ActionPanel(props: {
             <div className="rumo-task-actions-start">{line()}</div>
             <div className="rumo-task-actions-end">{layout.end.map(button)}</div>
           </div>
-          <PanelFailure reason={actions.panelFailure} />
-        </PanelFoot>
+          <FormFailure reason={actions.panelFailure} />
+</PanelFoot>
       </PinnedPanel>
     );
   }
@@ -508,7 +498,7 @@ export function ActionPanel(props: {
       <PanelFoot>
         {sentLine}
         {actionsRow}
-        <PanelFailure reason={actions.panelFailure} />
+        <FormFailure reason={actions.panelFailure} />
       </PanelFoot>
     </PinnedPanel>
   );

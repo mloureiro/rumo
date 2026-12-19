@@ -316,15 +316,9 @@
   overflow-wrap: anywhere;
 }
 
-.rumo-feed-error {
-  display: flex;
-  align-items: center;
-  gap: var(--rumo-space-1);
-  margin: 0;
+.rumo-feed > .rumo-form-failure {
+  justify-content: flex-start;
   padding: 0 var(--rumo-space-4) var(--rumo-space-3);
-  color: var(--rumo-danger);
-  font-size: var(--rumo-text-small);
-  font-weight: 600;
 }
 
 .rumo-auto-meta,
