@@ -82,7 +82,8 @@ export default tseslint.config(
       'no-restricted-syntax': [
         'error',
         {
-          selector: "CallExpression[callee.property.name='push'][arguments.1.value='brief']",
+          selector:
+            "CallExpression[arguments.1.value='brief']:matches([callee.property.name='push'], [callee.name='push'])",
           message:
             "A brief toast is raised only through useFailure's report, so the line and the toast say the same sentence.",
         },
