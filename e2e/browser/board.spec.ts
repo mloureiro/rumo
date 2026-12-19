@@ -82,7 +82,7 @@ test.describe('board', () => {
     await openBoard(page, account);
     await expect(cardIn(page, 'todo', stale)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 
-    const refreshWarning = page.getByRole('alert').filter({ hasText: REFRESH_FAILURE });
+    const refreshWarning = page.getByRole('status').filter({ hasText: REFRESH_FAILURE });
     await expect(refreshWarning).toHaveCount(0);
     await page.route(`**${CLIENT_PATHS.list}*`, (route) =>
       route.fulfill({
@@ -246,7 +246,7 @@ test.describe('board', () => {
 
     await openBoard(page, account);
 
-    const banner = page.getByRole('alert').filter({ hasText: name });
+    const banner = page.getByRole('status').filter({ hasText: name });
     await expect(banner).toBeVisible({ timeout: UI_TIMEOUT_MS });
   });
 });
