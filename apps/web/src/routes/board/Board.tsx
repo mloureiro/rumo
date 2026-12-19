@@ -9,6 +9,7 @@ import { useBoardActions, type BoardData } from './board-data.js';
 import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
+import { useTaskList } from '../../tasks/task-list.js';
 import { SetupPointer, useSetupSkip, useSetupState } from '../../setup/index.js';
 import { SetupGuide } from '../setup/index.js';
 import { useNow } from '../../time/clock.js';
@@ -181,10 +182,11 @@ export function Board(props: {
   const epicFiltered = sources.some((source) => source.epicFilter);
   const setup = useSetupState();
   const { skipped, skip } = useSetupSkip();
+  const refreshing = useTaskList().tasks.isFetching;
   const [guideShown, setGuideShown] = useState(false);
   const guideAllowed = setup !== null && !skipped && !several;
   const unfiltered = !epicFiltered && !(filter !== null && hiddenByFilter > 0);
-  if (guideAllowed && setup.guided && emptyBoard && unfiltered && !guideShown) {
+  if (guideAllowed && setup.guided && emptyBoard && unfiltered && !refreshing && !guideShown) {
     setGuideShown(true);
   }
   const guide = guideAllowed && guideShown ? setup : null;
