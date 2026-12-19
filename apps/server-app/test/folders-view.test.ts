@@ -19,8 +19,8 @@ interface Row {
 const foldersScreen = (model: Record<string, unknown>) =>
   render(model as never) as unknown as Record<string, unknown> & { rows: Row[] };
 
-const rumo = { id: 'a', path: '/Users/x/workspace/rumo', repo: 'x/rumo' };
-const notes = { id: 'b', path: '/Users/x/notes/', repo: null };
+const rumo = { id: 'a', path: '/srv/x/workspace/rumo', repo: 'x/rumo' };
+const notes = { id: 'b', path: '/srv/x/notes/', repo: null };
 
 const view = (over: Record<string, unknown> = {}) => ({
   connected: true,
@@ -37,8 +37,8 @@ describe('[server-app-107] Folders window screen', () => {
     expect(screen.list).toBe('rows');
     expect(screen.banner).toBeNull();
     expect(screen.rows.map((row) => [row.name, row.path, row.repository])).toEqual([
-      ['rumo', '/Users/x/workspace/rumo', 'Repository x/rumo'],
-      ['notes', '/Users/x/notes/', 'No repository'],
+      ['rumo', '/srv/x/workspace/rumo', 'Repository x/rumo'],
+      ['notes', '/srv/x/notes/', 'No repository'],
     ]);
     expect(screen.rows.every((row) => row.mark === null && !row.inUse && !row.removing)).toBe(true);
     expect(screen).toMatchObject({ addDisabled: false, removeDisabled: false });
@@ -91,11 +91,11 @@ describe('[server-app-107] Folders window screen', () => {
     ],
     [
       'removing',
-      { view: view(), busy: { kind: 'removing', path: '/Users/x/notes' } },
+      { view: view(), busy: { kind: 'removing', path: '/srv/x/notes' } },
       {
         addDisabled: true,
         removeDisabled: true,
-        status: { phase: 'busy', text: 'Removing /Users/x/notes…' },
+        status: { phase: 'busy', text: 'Removing /srv/x/notes…' },
       },
     ],
     [
@@ -110,7 +110,7 @@ describe('[server-app-107] Folders window screen', () => {
   it('marks only the row of the added path, tolerating a trailing slash', () => {
     const screen = foldersScreen({
       view: view(),
-      mark: { path: '/Users/x/notes', kind: 'added' },
+      mark: { path: '/srv/x/notes', kind: 'added' },
     });
 
     expect(screen.rows.map((row) => row.mark?.label ?? null)).toEqual([null, 'Added']);
@@ -119,17 +119,17 @@ describe('[server-app-107] Folders window screen', () => {
   it('labels an already listed pick with its own mark', () => {
     const screen = foldersScreen({
       view: view(),
-      mark: { path: '/Users/x/workspace/rumo', kind: 'already-listed' },
+      mark: { path: '/srv/x/workspace/rumo', kind: 'already-listed' },
     });
 
     expect(screen.rows[0]?.mark).toMatchObject({ label: 'Already listed', tone: 'muted' });
   });
 
   it('shows the in-use line only under the refused row and the spinner only on the removing one', () => {
-    const refused = foldersScreen({ view: view(), inUse: '/Users/x/workspace/rumo' });
+    const refused = foldersScreen({ view: view(), inUse: '/srv/x/workspace/rumo' });
     const removing = foldersScreen({
       view: view(),
-      busy: { kind: 'removing', path: '/Users/x/workspace/rumo' },
+      busy: { kind: 'removing', path: '/srv/x/workspace/rumo' },
     });
 
     expect(refused.rows.map((row) => row.inUse)).toEqual([true, false]);
