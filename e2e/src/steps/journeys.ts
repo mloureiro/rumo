@@ -16,7 +16,7 @@ import { call } from '../client/contract-client.js';
 import { unlockedShell } from './account-menu.js';
 import { chooseProject, projectPill } from './project-menu.js';
 import { postgresAllowedIn } from '../fixtures/boards.js';
-import { approveHandoff, UNLOCK_NAMES, unlockInPage } from '../fixtures/browser.js';
+import { approveHandoff, unlockInPage, unlockPassphraseField } from '../fixtures/browser.js';
 import { DEFAULT_PASSPHRASE, unlockedKey, type UnlockedKey } from '../fixtures/keys.js';
 import {
   startLoginBoard,
@@ -344,9 +344,7 @@ export async function createSchedule(
   return scheduled;
 }
 
-export function passphraseField(page: Page): Locator {
-  return page.getByLabel(UNLOCK_NAMES.passphrase);
-}
+export const passphraseField = unlockPassphraseField;
 
 export async function waitForBoard(page: Page): Promise<void> {
   await expect(passphraseField(page)).toHaveCount(0, { timeout: UI_TIMEOUT_MS });
