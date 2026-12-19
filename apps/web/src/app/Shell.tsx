@@ -23,6 +23,7 @@ import {
   PageStart,
   Toasts,
   panelFor,
+  settingsBlocked,
 } from '../components/index.js';
 import { EpicFilterGuard, EpicFilterProvider } from '../epics/index.js';
 import { ProjectFilterGuard, ProjectFilterProvider } from '../projects/index.js';
@@ -33,6 +34,7 @@ function Content(): ReactNode {
   const { active, connectionOf, hasAnswered, viewed } = useServers();
   const environment = useEnvironment();
   const location = useLocation();
+  const { state } = useKeys();
   const view = active === null ? null : connectionOf(active.id);
   if (viewed.length > 1 && (location.pathname === '/' || location.pathname === '/backlog')) {
     return (
@@ -41,19 +43,21 @@ function Content(): ReactNode {
       </ErrorBoundaryPanel>
     );
   }
-  if (active !== null && view?.state === 'signed-out') {
-    return <SignInPage server={active} signedOut={hasAnswered(active.id)} />;
-  }
-  if (active !== null && view?.state === 'needs-pairing') return <PairingPanel server={active} />;
-  const panel = view === null ? null : panelFor(view);
-  if (panel !== null) return <ServerStatePanel content={panel} />;
-  return (
+  const routed = (
     <ErrorBoundaryPanel onReload={environment.reload} resetKey={location.pathname}>
       <KeyGate>
         <Outlet />
       </KeyGate>
     </ErrorBoundaryPanel>
   );
+  if (!settingsBlocked(view, state.status)) return routed;
+  if (active !== null && view?.state === 'signed-out') {
+    return <SignInPage server={active} signedOut={hasAnswered(active.id)} />;
+  }
+  if (active !== null && view?.state === 'needs-pairing') return <PairingPanel server={active} />;
+  const panel = view === null ? null : panelFor(view);
+  if (panel !== null) return <ServerStatePanel content={panel} />;
+  return routed;
 }
 
 export function Shell(): ReactNode {
