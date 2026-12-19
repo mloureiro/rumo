@@ -3,8 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import { CheckCircle } from '../../components/icons.js';
 import { usePhone } from '../../components/index.js';
-import { IssueMachineForm, type IssueRequest } from './IssueMachineForm.js';
-import type { IssuedToken } from './TokenShown.js';
+import { IssueMachineForm, type IssuedToken, type IssueRequest } from '../../machines/index.js';
 
 const ICON = 'var(--rumo-icon-md)';
 

@@ -1,8 +1,8 @@
 import { Button, Modal } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import { useConfirmSheet } from '../../components/ConfirmDialog.js';
-import { ArrowRight } from '../../components/icons.js';
+import { useConfirmSheet } from '../components/ConfirmDialog.js';
+import { ArrowRight } from '../components/icons.js';
 
 const ICON = 'var(--rumo-icon-md)';
 

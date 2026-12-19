@@ -1,14 +1,12 @@
-import { listClientDirectoriesRoute, moveClientDirectoryRoute } from '@rumo/contract';
+import { listClientDirectoriesRoute } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { INLINE_ERROR } from '../../app/query-client.js';
 import { machinePresenceKey, type UiMachine } from '../../components/machines/index.js';
 import { usePage, type Page } from '../../pages/index.js';
 import { useSchedules, type ScheduleView, type SchedulesData } from '../automation/index.js';
 import { attempt } from '../../tasks/card-model.js';
 import { usageLines } from './machine-model.js';
-import { ApiError } from '../../session/index.js';
 import { UNREADABLE_DIRECTORY } from '../../projects/declared-directories.js';
 
 export interface MachineDirectory {
@@ -78,34 +76,6 @@ export function useDirectoryCounts(machines: readonly string[]): ReadonlyMap<str
     if (listing?.data !== undefined) counts.set(machine, listing.data.length);
   });
   return counts;
-}
-
-export type MoveOutcome = 'moved' | 'in-use' | 'running' | 'failed';
-
-export interface MoveDirectory {
-  (id: string, projectId: string, withUsers?: boolean): Promise<MoveOutcome>;
-}
-
-export function useMoveDirectory(): MoveDirectory {
-  const page = usePage();
-  const move = useMutation({
-    mutationFn: (input: { id: string; projectId: string; withUsers: boolean }) =>
-      (page as NonNullable<typeof page>).call(moveClientDirectoryRoute, {
-        id: input.id,
-        projectId: input.projectId,
-        ...(input.withUsers ? { withUsers: true } : {}),
-      }),
-    meta: INLINE_ERROR,
-  });
-  return (id, projectId, withUsers = false) =>
-    move.mutateAsync({ id, projectId, withUsers }).then(
-      (): MoveOutcome => 'moved',
-      (cause: unknown): MoveOutcome => {
-        if (cause instanceof ApiError && cause.code === 'directory-in-use') return 'in-use';
-        if (cause instanceof ApiError && cause.code === 'conflict') return 'running';
-        return 'failed';
-      },
-    );
 }
 
 export interface PinnedSchedules {
