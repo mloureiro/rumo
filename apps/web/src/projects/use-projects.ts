@@ -12,6 +12,7 @@ import {
 import { bindings, seal } from '@rumo/sealing';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { loadFailed } from '../components/LoadFailed.js';
 import { useServers } from '../servers/index.js';
 import { usePage } from '../pages/use-page.js';
 import { boardKey, leanList } from '../tasks/task-list.js';
@@ -31,7 +32,7 @@ export interface ProjectsData {
   readonly serverId: string;
   readonly projects: readonly ProjectEntry[] | undefined;
   readonly failed: boolean;
-  retry(): void;
+  retry(): Promise<unknown>;
   readonly actions: ProjectActions;
 }
 
@@ -110,8 +111,8 @@ export function useProjects(): ProjectsData | null {
   return {
     serverId: page.serverId,
     projects: list.data,
-    failed: list.isError,
-    retry: () => void list.refetch(),
+    failed: loadFailed(list),
+    retry: () => list.refetch(),
     actions,
   };
 }

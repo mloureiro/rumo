@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Fragment, type ReactNode } from 'react';
 
 import { Robot } from '../../components/icons.js';
-import { LoadFailed } from '../../components/index.js';
+import { LoadFailed, loadFailed } from '../../components/index.js';
 import { usePage } from '../../pages/index.js';
 import { notOffered } from '../../servers/index.js';
 import { parseSharedAgents, type SharedAgent } from '../../tasks/agents-model.js';
@@ -36,10 +36,10 @@ export function AgentsPanel(): ReactNode {
     },
   });
   if (page !== null && !offered) return <Unavailable>{AGENTS_UNAVAILABLE}</Unavailable>;
-  if (agents.isError || agents.data === 'unreadable') {
+  if (loadFailed(agents) || agents.data === 'unreadable') {
     return (
       <div className="rumo-settings-block">
-        <LoadFailed onRetry={() => void agents.refetch()}>
+        <LoadFailed onRetry={() => agents.refetch()}>
           The shared agents could not be read.{' '}
           <span className="rumo-settings-aside">
             They were sealed with another key, or the request failed. Push them again from a

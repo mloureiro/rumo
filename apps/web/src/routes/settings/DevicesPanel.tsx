@@ -5,7 +5,13 @@ import { useState, type ReactNode } from 'react';
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
 import { ArrowsClockwise, Prohibit } from '../../components/icons.js';
-import { ConfirmDialog, LoadFailed, Notice, useFailure } from '../../components/index.js';
+import {
+  ConfirmDialog,
+  LoadFailed,
+  loadFailed,
+  Notice,
+  useFailure,
+} from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { useServers } from '../../servers/index.js';
 import { loadSigningKey, removeSigningKey } from '../../signing/index.js';
@@ -72,13 +78,14 @@ export function DevicesPanel(): ReactNode {
     setRevoking(null);
   };
   const failed = failure !== null;
+  const listFailed = loadFailed(devices);
   return (
     <div className="rumo-settings-block">
       <p className="rumo-settings-note">{DEVICES_LEAD}</p>
-      {devices.isError ? (
-        <LoadFailed onRetry={() => void devices.refetch()}>{DEVICES_FAILED}</LoadFailed>
+      {listFailed ? (
+        <LoadFailed onRetry={() => devices.refetch()}>{DEVICES_FAILED}</LoadFailed>
       ) : null}
-      {list === undefined && !devices.isError ? (
+      {list === undefined && !listFailed ? (
         <div className="rumo-settings-skeleton" aria-hidden="true" />
       ) : null}
       {list === undefined || list.length === 0 ? null : (

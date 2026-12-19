@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { useFailure, useUnsavedEdits } from '../../components/index.js';
+import { loadFailed, useFailure, useUnsavedEdits } from '../../components/index.js';
 import { useDraft } from '../../drafts/index.js';
 import {
   isVersionConflict,
@@ -38,7 +38,7 @@ export function useRulesLoad(name: DocumentName, feature: string): RulesLoad {
     page,
     offered,
     loaded: query.data,
-    failed: query.isError,
+    failed: loadFailed(query),
     reload: () => query.refetch(),
   };
 }

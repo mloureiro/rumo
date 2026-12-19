@@ -17,7 +17,7 @@ export interface ProjectDirectoryData {
   readonly directories: readonly DeclaredDirectory[] | undefined;
   readonly candidates: readonly CandidateGroup[];
   readonly failed: boolean;
-  retry(): void;
+  retry(): Promise<unknown>;
 }
 
 export function useProjectDirectories(

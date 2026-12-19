@@ -354,7 +354,9 @@ describe('Discard', () => {
     );
     expect(screen.getByText(/could not refresh/i)).toBeVisible();
     release();
-    expect(await within(await rowOf('Stubborn, not seen')).findByText(DISCARD_RUNNING)).toBeVisible();
+    expect(
+      await within(await rowOf('Stubborn, not seen')).findByText(DISCARD_RUNNING),
+    ).toBeVisible();
     expect(screen.getByText(/could not refresh/i)).toBeVisible();
   });
 
