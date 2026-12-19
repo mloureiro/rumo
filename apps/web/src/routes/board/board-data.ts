@@ -68,7 +68,6 @@ export interface BoardData {
   readonly onlineWithinSeconds: number | null;
   readonly projectNames: ReadonlyMap<string, string> | null;
   readonly refreshFailed: boolean;
-  readonly failure: string | null;
   readonly stream: StreamState;
   readonly projectFilter: BoardProjectFilter | null;
   readonly epicFilter: boolean;
@@ -161,7 +160,6 @@ export function useBoardData(): BoardData | null {
             onlineWithinSeconds: machines.data?.onlineWithinSeconds ?? null,
             projectNames: withProjects && projects.data !== undefined ? projects.data : null,
             refreshFailed: tasks.isError,
-            failure: tasks.error instanceof Error ? tasks.error.message : null,
             stream,
             projectFilter: filtering ? { name: filterName, hidden } : null,
             epicFilter: epicFiltering,
@@ -172,7 +170,6 @@ export function useBoardData(): BoardData | null {
       keys,
       cards,
       tasks.isError,
-      tasks.error,
       machines.data,
       projects.data,
       withProjects,

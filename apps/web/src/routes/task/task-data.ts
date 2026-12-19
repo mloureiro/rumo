@@ -136,6 +136,8 @@ export interface TaskActions {
 }
 
 const NOTHING_CHANGED = 'Nothing was changed.';
+const LOAD_FAILED = 'Could not load the task.';
+const LOAD_UNREADABLE: OwnReasons = { unreadable: LOAD_FAILED };
 const TITLE_FROM_SCHEDULE: OwnReasons = {
   conflict: 'A scheduled task takes its title from its schedule.',
 };
@@ -277,7 +279,10 @@ export function useTaskData(id: string): TaskData | null {
     features,
     view: detail.data,
     notFound: missing,
-    failure: detail.isError && !missing ? detail.error.message : null,
+    failure:
+      detail.isError && !missing
+        ? failureSentence(LOAD_FAILED, detail.error, LOAD_UNREADABLE)
+        : null,
     projects: projectOptions,
     epics: epics?.epics,
     epicsFailed: epics?.failed === true,

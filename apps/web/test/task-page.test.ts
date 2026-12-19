@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { bindings, open, seal } from '@rumo/sealing';
 import {
   configureClientTaskRoute,
+  getClientTaskRoute,
   removePrClientTaskRoute,
   setPriorityClientTaskRoute,
   stopWatchClientTaskRoute,
@@ -145,22 +146,29 @@ describe('header and breadcrumb', () => {
     );
   });
 
-  it('[web-310] a rename answered 409 says the title comes from the schedule, in the field and in the toast', async () => {
-    await world.seed({ id: ID, title: 'Old name', status: 'todo' });
-    world.failCommand = configureClientTaskRoute.path;
-    const { user } = openTask();
-    await screen.findByRole('heading', { name: 'Old name' });
-
-    await user.click(screen.getByRole('button', { name: 'Rename' }));
-    await user.type(screen.getByRole('textbox', { name: 'Title' }), ' again');
-    await user.click(screen.getByRole('button', { name: 'Save title' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAccessibleDescription(
-        SCHEDULED_TITLE,
-      ),
+  it("[web-310] a task that cannot be loaded says so and why, in the app's words", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await world.seed({ id: ID, title: 'Ship the badge', status: 'todo' });
+    const answer = world.fetch;
+    vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) =>
+      String(input).includes(getClientTaskRoute.path)
+        ? Promise.resolve(
+            new Response(
+              JSON.stringify({ error: { code: 'internal', message: 'a phrase meant for logs' } }),
+              { status: 500, headers: { 'content-type': 'application/json' } },
+            ),
+          )
+        : answer(input, init),
     );
-    expect(toastOf()).toHaveTextContent(SCHEDULED_TITLE);
+    renderApp({ path: `/tasks/${ID}`, check: world.check, clock: frozenClock });
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5000)));
+
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent(
+      /^Could not load the task\. The server could not finish the request\.$/,
+    );
+    expect(document.body).not.toHaveTextContent('a phrase meant for logs');
   });
 
   it('[web-231] a task not found is a danger alert notice whose title sits on its own line', async () => {

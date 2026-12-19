@@ -36,7 +36,7 @@ export function useRecentIcons(): RecentIcons {
     icons,
     record: (icon) => {
       if (data === null || !data.offered || data.settings === undefined || icon === '') return;
-      data.set(RECENT_ICONS_SETTING, pushRecent(icons, icon)).catch((cause: unknown) => {
+      void data.set(RECENT_ICONS_SETTING, pushRecent(icons, icon)).catch((cause: unknown) => {
         toasts.push(
           failureSentence('The icon could not be added to your recent icons.', cause),
           'lasting',

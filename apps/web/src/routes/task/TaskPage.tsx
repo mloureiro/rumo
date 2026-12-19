@@ -106,7 +106,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     return data.failure === null ? (
       <p className="rumo-task-loading">Loading the task…</p>
     ) : (
-      <BoardAlert tone="danger">Could not load the task. {data.failure}</BoardAlert>
+      <BoardAlert tone="danger">{data.failure}</BoardAlert>
     );
   }
 

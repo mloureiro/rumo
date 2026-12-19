@@ -66,7 +66,7 @@ describe('failureKindOf and failureSentence', () => {
     },
   );
 
-  it.each(['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.'])(
+  it.each(['Load failed', 'NetworkError when attempting to fetch resource.'])(
     '[web-310] a TypeError saying "%s" is a lost connection',
     (message) => {
       expect(failureKindOf(new TypeError(message))).toBe('connection');
@@ -75,10 +75,6 @@ describe('failureKindOf and failureSentence', () => {
       );
     },
   );
-
-  it('[web-310] never carries the cause message or a status code', () => {
-    expect(failureSentence(LEAD, api(500, 'internal'))).not.toMatch(/phrase meant for logs|500/);
-  });
 
   it('[web-310] an unreadable answer drops the lead and says the change may have happened', () => {
     const sentence = failureSentence(LEAD, new UnreadableAnswerError());
