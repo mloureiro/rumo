@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const app = join(dirname(fileURLToPath(import.meta.url)), '..');
 const frontend = join(app, 'frontend');
-const PAGES = ['setup.html', 'connect.html', 'pair.html'];
+const PAGES = ['setup.html', 'connect.html', 'pair.html', 'folders.html'];
 const read = (path: string): string => readFileSync(path, 'utf8');
 const stylesheet = read(join(frontend, 'style.css'));
 
