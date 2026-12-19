@@ -219,3 +219,29 @@
     min-height: var(--rumo-touch-target);
   }
 }
+
+.rumo-setup-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rumo-space-2);
+  margin: 0;
+  padding-inline-start: var(--rumo-space-6);
+}
+
+.rumo-setup-ways li {
+  padding-inline-start: var(--rumo-space-1);
+}
+
+.rumo-setup-ways .rumo-token-field {
+  margin-top: var(--rumo-space-2);
+}
+
+.rumo-setup-body .rumo-setup-help {
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+  line-height: var(--rumo-text-caption-line);
+}
+
+.rumo-setup-help code {
+  font-family: var(--rumo-font-mono);
+}

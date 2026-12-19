@@ -8,17 +8,10 @@ import { useProjects } from '../projects/index.js';
 import {
   PROJECT_DIRECTORIES,
   useProjectDirectoryCountsQuery,
-  useProjectRequests,
-} from '../projects/project-requests.js';
+} from '../projects/declared-directories.js';
 import { leanList, useTaskList } from '../tasks/task-list.js';
 import { parseTime } from '../time/format.js';
-import {
-  setupProjectOf,
-  setupState,
-  type SetupFacts,
-  type SetupState,
-  type SetupTask,
-} from './setup-model.js';
+import { setupState, type SetupFacts, type SetupState, type SetupTask } from './setup-model.js';
 
 const RAN_TO_ITS_END = ['needs-me', 'done'];
 
@@ -50,15 +43,11 @@ export function useSetup(): Setup {
         id: project.id,
         isDefault: project.isDefault,
         archived: project.archived,
+        named: project.name !== null,
         position: project.position,
       })),
     [projects],
   );
-  const projectId =
-    setupProjects === undefined || directoryCounts === undefined
-      ? null
-      : setupProjectOf(setupProjects, directoryCounts);
-  const requests = useProjectRequests(projectId);
 
   const tasks = useMemo<readonly SetupTask[] | undefined>(
     () =>
@@ -90,7 +79,6 @@ export function useSetup(): Setup {
     setupProjects === undefined ||
     directoryCounts === undefined ||
     tasks === undefined ||
-    (requests.isLoading && requests.errorUpdateCount === 0) ||
     (!anyEnded && closed.data === undefined);
   const facts = useMemo<SetupFacts | null>(
     () =>
@@ -104,11 +92,10 @@ export function useSetup(): Setup {
             })),
             projects: setupProjects,
             directoryCounts,
-            requests: requests.data ?? [],
             tasks,
             hasClosedTask: closed.data === true,
           },
-    [loading, machines, setupProjects, directoryCounts, requests.data, tasks, closed.data],
+    [loading, machines, setupProjects, directoryCounts, tasks, closed.data],
   );
   const state = useMemo(() => (facts === null ? null : setupState(facts)), [facts]);
   const failed =
@@ -116,7 +103,6 @@ export function useSetup(): Setup {
     projectData?.failed === true ||
     directoryQuery.isError ||
     tasksQuery.isError ||
-    requests.isError ||
     closed.isError;
   return { state, unavailable: !featuresOffered || failed };
 }

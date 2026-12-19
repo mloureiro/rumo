@@ -1,13 +1,10 @@
 import {
   createClientProjectRoute,
   createClientTaskRoute,
-  dismissRequestClientDirectoryRoute,
-  listRequestsClientDirectoriesRoute,
-  requestAddClientDirectoryRoute,
+  listClientDirectoriesRoute,
   updateClientProjectRoute,
-  type DirectoryRefusal,
 } from '@rumo/contract';
-import { bindings, open, seal } from '@rumo/sealing';
+import { open } from '@rumo/sealing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,68 +19,26 @@ import { PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
 import { DIRECTORY_REPO } from './task-world.js';
 
-interface StoredRequest {
-  readonly id: string;
-  readonly machine: string;
-  readonly projectId: string;
-  readonly path: string;
-  state: 'pending' | 'refused';
-  reason: DirectoryRefusal | null;
-}
+const OTHER_FOLDER = '33333333-3333-4333-8333-333333333334';
+const OLD_PROJECT_ID = '77777777-7777-4777-8777-777777777773';
 
 class GuideWorld extends ProjectsWorld {
-  readonly requestRows: StoredRequest[] = [];
-  readonly added: Record<string, unknown>[] = [];
-  readonly dismissed: string[] = [];
   readonly created: Record<string, unknown>[] = [];
-  requestsFail = false;
   createFails = false;
+  machineListFails = false;
 
   protected override async answer(
     method: string,
     path: string,
     body: Record<string, unknown> | null,
   ): Promise<Response> {
-    const keys = await OWNER_KEYS;
-    if (method === 'GET' && path === listRequestsClientDirectoriesRoute.path) {
-      if (this.requestsFail) {
-        return json(500, { error: { code: 'internal', message: 'no answer' } });
-      }
-      const project = new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get(
-        'project',
-      );
-      return json(200, {
-        requests: await Promise.all(
-          this.requestRows
-            .filter((row) => project === null || row.projectId === project)
-            .map(async (row) => ({
-              ...row,
-              path: await seal(keys, bindings.directoryPath(row.id), row.path),
-              createdAt: isoAt(-minutes(1)),
-            })),
-        ),
-      });
-    }
-    if (method === 'POST' && path === requestAddClientDirectoryRoute.path) {
-      this.added.push(body ?? {});
-      const id = String(body?.id);
-      this.requestRows.push({
-        id,
-        machine: String(body?.machine),
-        projectId: String(body?.projectId),
-        path: await open(keys, bindings.directoryPath(id), String(body?.path)),
-        state: 'pending',
-        reason: null,
-      });
-      return json(200, {});
-    }
-    if (method === 'POST' && path === dismissRequestClientDirectoryRoute.path) {
-      this.dismissed.push(String(body?.id));
-      this.requestRows.splice(
-        this.requestRows.findIndex((row) => row.id === body?.id),
-        1,
-      );
-      return json(200, {});
+    if (
+      method === 'GET' &&
+      path === listClientDirectoriesRoute.path &&
+      this.machineListFails &&
+      new URL(this.current.pathWithQuery, 'http://localhost').searchParams.has('machine')
+    ) {
+      return json(500, { error: { code: 'internal', message: 'no answer' } });
     }
     if (method === 'POST' && path === createClientTaskRoute.path) {
       if (this.createFails) {
@@ -99,16 +54,6 @@ class GuideWorld extends ProjectsWorld {
       return json(200, { task: null });
     }
     return super.answer(method, path, body);
-  }
-
-  apply(request: StoredRequest, machine: string): void {
-    this.requestRows.splice(this.requestRows.indexOf(request), 1);
-    this.directories.push({
-      id: DIRECTORY_REPO,
-      path: request.path,
-      machine,
-      projectId: request.projectId,
-    });
   }
 }
 
@@ -139,6 +84,18 @@ const stepOf = (name: string): HTMLElement => {
 
 const guide = () => screen.findByRole('heading', { name: 'Set up Rumo' });
 
+const seedWithArchivedFolder = async (defaultName: string | null = null): Promise<void> => {
+  world.machines = [seen()];
+  await world.seedProjects([
+    { id: PROJECT_HOME_ID, name: defaultName, icon: null, isDefault: true },
+    { id: OLD_PROJECT_ID, name: 'Old', icon: null, isDefault: false },
+  ]);
+  world.rows[1]!.archived = true;
+  world.directories = [
+    { id: DIRECTORY_REPO, path: '/work/rumo', machine: 'laptop', projectId: OLD_PROJECT_ID },
+  ];
+};
+
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   world = new GuideWorld({ session: 'not-required' });
@@ -162,7 +119,9 @@ describe('the set-up guide in the board place', () => {
     expect(stepOf('Account')).toHaveTextContent('Done');
     expect(stepOf('Machine')).toHaveAttribute('aria-current', 'step');
     expect(within(stepOf('Machine')).getByLabelText('Name')).toBeInTheDocument();
-    expect(stepOf('Project')).toHaveTextContent('Name a project and add its folder.');
+    expect(stepOf('Project')).toHaveTextContent(
+      'Declare a folder on the machine, then name its project.',
+    );
     expect(stepOf('First task')).toHaveTextContent('Run "Say hi" to check it all works.');
     expect(screen.queryByRole('heading', { name: 'No tasks yet' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Set-up is not finished/)).not.toBeInTheDocument();
@@ -197,7 +156,7 @@ describe('the set-up guide in the board place', () => {
     await waitFor(() => expect(stepOf('Machine')).toHaveTextContent('Done'));
     expect(stepOf('Machine')).not.toHaveTextContent(TOKEN);
     await waitFor(() =>
-      expect(within(stepOf('Project')).getByLabelText('Project name')).toHaveFocus(),
+      expect(within(stepOf('Project')).getByRole('button', { name: 'Copy command' })).toHaveFocus(),
     );
     expect(await screen.findByText('Machine is done. Next: Project.')).toBeInTheDocument();
   });
@@ -222,117 +181,171 @@ describe('the set-up guide in the board place', () => {
     expect(world.issued).toEqual(['build-1']);
   });
 
-  it('[web-261] names the default project instead of creating a second one, then waits for the folder', async () => {
+  it('[web-261] with no folder declared the project step shows both ways to declare one, the command to copy and a wait hint, and asks for no input', async () => {
     world.machines = [seen()];
+    render();
+    await guide();
+    const project = within(stepOf('Project'));
+
+    expect(await project.findByText('Waiting for a folder from laptop…')).toBeInTheDocument();
+    expect(
+      project.getByText(/menu-bar menu › Folders…, Add folder…, pick the folder/),
+    ).toBeVisible();
+    expect(project.getByText('rumo dirs add')).toBeInTheDocument();
+    expect(project.getByRole('button', { name: 'Copy command' })).toBeInTheDocument();
+    expect(stepOf('Project')).toHaveTextContent('Waiting for a folder');
+    expect(project.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(project.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(project.queryByRole('button', { name: 'Add project' })).not.toBeInTheDocument();
+  });
+
+  it('[web-261] a folder declared on the machine shows up picked in the Folder select without a reload', async () => {
+    world.machines = [seen()];
+    render();
+    await guide();
+    const project = within(stepOf('Project'));
+    await project.findByText('Waiting for a folder from laptop…');
+
+    world.directories = [{ id: DIRECTORY_REPO, path: '/work/rumo', machine: 'laptop' }];
+    await poll();
+
+    const folder = await project.findByLabelText('Folder');
+    expect(folder).toHaveDisplayValue('/work/rumo on laptop');
+    expect(stepOf('Project')).toHaveTextContent('Next');
+    expect(project.getByRole('button', { name: 'Add project' })).toBeDisabled();
+  });
+
+  it('[web-261] groups the folders by machine when two machines declared one and waits for a pick', async () => {
+    world.machines = [seen('laptop'), seen('mac-mini')];
+    world.directories = [
+      { id: DIRECTORY_REPO, path: '/work/rumo', machine: 'laptop' },
+      { id: OTHER_FOLDER, path: '/work/other', machine: 'mac-mini' },
+    ];
     const { user } = render();
     await guide();
     const project = within(stepOf('Project'));
-    expect(project.queryByLabelText('Machine')).not.toBeInTheDocument();
 
+    const folder = await project.findByLabelText('Folder');
+    expect(folder).toHaveDisplayValue('Choose a folder');
+    expect(within(folder).getByRole('group', { name: 'laptop' })).toBeInTheDocument();
+    expect(within(folder).getByRole('group', { name: 'mac-mini' })).toBeInTheDocument();
     await user.type(project.getByLabelText('Project name'), 'rumo');
-    await user.type(project.getByLabelText(/^Folder/), '/work/rumo');
+    expect(project.getByRole('button', { name: 'Add project' })).toBeDisabled();
+    await user.selectOptions(folder, OTHER_FOLDER);
+    expect(project.getByRole('button', { name: 'Add project' })).toBeEnabled();
+  });
+
+  it('[web-261] names the unnamed default project that already holds the folder and moves nothing', async () => {
+    world.machines = [seen()];
+    world.directories = [{ id: DIRECTORY_REPO, path: '/work/rumo', machine: 'laptop' }];
+    const { user } = render();
+    await guide();
+    const project = within(stepOf('Project'));
+
+    await user.type(await project.findByLabelText('Project name'), 'rumo');
     await user.click(project.getByRole('button', { name: 'Add project' }));
 
-    expect(await project.findByText('Waiting for laptop to add the folder…')).toBeInTheDocument();
-    expect(stepOf('Project')).toHaveTextContent('Waiting for the folder');
+    await waitFor(() => expect(stepOf('Project')).toHaveTextContent('rumo · /work/rumo on laptop'));
     expect(world.writes.map((write) => write.path)).toEqual([updateClientProjectRoute.path]);
     expect(world.rows).toMatchObject([{ id: PROJECT_HOME_ID, name: 'rumo' }]);
-    expect(world.added).toMatchObject([{ machine: 'laptop', projectId: PROJECT_HOME_ID }]);
-
-    const [request] = world.requestRows;
-    world.apply(request!, 'laptop');
-    await poll();
-
-    await waitFor(() => expect(stepOf('Project')).toHaveTextContent('rumo · /work/rumo on laptop'));
+    expect(world.directoryMoves).toEqual([]);
     expect(within(stepOf('Project')).getByText('rumo · /work/rumo on laptop')).toHaveAttribute(
       'title',
       'rumo · /work/rumo on laptop',
     );
-    expect(within(stepOf('First task')).getByLabelText('Prompt')).toHaveValue(SAY_HI_PROMPT);
+    await waitFor(() =>
+      expect(within(stepOf('First task')).getByLabelText('Prompt')).toHaveValue(SAY_HI_PROMPT),
+    );
   });
 
-  it('[web-261] stays on screen when the folder requests cannot be read', async () => {
-    world.machines = [seen()];
-    world.requestsFail = true;
-    render();
-    await guide();
-
-    expect(await within(stepOf('Project')).findByLabelText('Project name')).toBeInTheDocument();
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(screen.getByRole('heading', { name: 'Set up Rumo' })).toBeInTheDocument();
-  });
-
-  it('[web-261] creates a new project when the default one already has a name', async () => {
-    await world.seedProjects([{ id: PROJECT_HOME_ID, name: 'Home', icon: null, isDefault: true }]);
-    world.machines = [seen('laptop'), seen('mac-mini')];
+  it('[web-261] names the default project and moves a folder that sits in another project into it', async () => {
+    await seedWithArchivedFolder();
     const { user } = render();
     await guide();
     const project = within(stepOf('Project'));
 
-    await user.type(project.getByLabelText('Project name'), 'rumo');
-    await user.selectOptions(project.getByLabelText('Machine'), 'mac-mini');
-    await user.type(project.getByLabelText(/^Folder/), '/work/rumo');
+    await user.type(await project.findByLabelText('Project name'), 'rumo');
     await user.click(project.getByRole('button', { name: 'Add project' }));
 
-    await project.findByText('Waiting for mac-mini to add the folder…');
+    await waitFor(() =>
+      expect(world.directoryMoves).toEqual([{ id: DIRECTORY_REPO, projectId: PROJECT_HOME_ID }]),
+    );
+    expect(world.writes.map((write) => write.path)).toEqual([updateClientProjectRoute.path]);
+    await waitFor(() => expect(stepOf('Project')).toHaveTextContent('Done'));
+  });
+
+  it('[web-261] creates a new project and moves the folder in when the default project already has a name', async () => {
+    await seedWithArchivedFolder('Home');
+    const { user } = render();
+    await guide();
+    const project = within(stepOf('Project'));
+
+    await user.type(await project.findByLabelText('Project name'), 'rumo');
+    await user.click(project.getByRole('button', { name: 'Add project' }));
+
+    await waitFor(() => expect(world.directoryMoves).toHaveLength(1));
     expect(world.writes.map((write) => write.path)).toEqual([createClientProjectRoute.path]);
-    expect(world.rows.map((row) => row.name)).toEqual(['Home', 'rumo']);
-    expect(world.added).toMatchObject([{ machine: 'mac-mini', projectId: world.rows[1]!.id }]);
+    const created = world.rows.at(-1)!;
+    expect(created.name).toBe('rumo');
+    expect(world.directoryMoves).toEqual([{ id: DIRECTORY_REPO, projectId: created.id }]);
   });
 
-  it('[web-261] shows the refusal under the fields and retries on the same project', async () => {
-    world.machines = [seen()];
-    world.requestRows.push({
-      id: '99999999-9999-4999-8999-999999999992',
-      machine: 'laptop',
-      projectId: PROJECT_HOME_ID,
-      path: '/work/rumoo',
-      state: 'refused',
-      reason: 'not-found',
-    });
+  it('[web-261] a folder in use opens the shared confirmation and moves with its tasks once confirmed', async () => {
+    await seedWithArchivedFolder();
+    world.directoryUse.set(DIRECTORY_REPO, 'tasks');
     const { user } = render();
     await guide();
     const project = within(stepOf('Project'));
 
-    expect(await project.findByText('No such folder on laptop.')).toBeInTheDocument();
-    expect(stepOf('Project')).toHaveTextContent('Refused');
-    expect(project.getByLabelText(/^Folder/)).toHaveValue('/work/rumoo');
-    expect(project.getByLabelText('Project name')).toHaveValue('');
-    await user.type(project.getByLabelText('Project name'), 'rumo');
-    await user.clear(project.getByLabelText(/^Folder/));
-    await user.type(project.getByLabelText(/^Folder/), '/work/rumo');
+    await user.type(await project.findByLabelText('Project name'), 'rumo');
     await user.click(project.getByRole('button', { name: 'Add project' }));
 
-    await project.findByText('Waiting for laptop to add the folder…');
-    expect(world.dismissed).toEqual(['99999999-9999-4999-8999-999999999992']);
-    expect(world.added).toHaveLength(1);
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('Move /work/rumo to rumo?')).toBeInTheDocument();
+    expect(world.directoryMoves).toHaveLength(1);
+    await user.click(dialog.getByRole('button', { name: 'Move with them' }));
+
+    await waitFor(() => expect(world.directoryMoves).toHaveLength(2));
+    expect(world.directoryMoves[1]).toEqual({
+      id: DIRECTORY_REPO,
+      projectId: PROJECT_HOME_ID,
+      withUsers: true,
+    });
+    await waitFor(() => expect(stepOf('Project')).toHaveTextContent('Done'));
   });
 
-  it('[web-261] starts a refused retry with the named project and its folder, and keeps the same project', async () => {
-    world.machines = [seen()];
-    await world.seedProjects([{ id: PROJECT_HOME_ID, name: 'rumo', icon: null, isDefault: true }]);
-    world.requestRows.push({
-      id: '99999999-9999-4999-8999-999999999992',
-      machine: 'laptop',
-      projectId: PROJECT_HOME_ID,
-      path: '/work/rumoo',
-      state: 'refused',
-      reason: 'not-found',
-    });
+  it('[web-261] a folder with a running task says when it can move and leaves the form in place', async () => {
+    await seedWithArchivedFolder();
+    world.directoryUse.set(DIRECTORY_REPO, 'running');
     const { user } = render();
     await guide();
     const project = within(stepOf('Project'));
 
-    expect(await project.findByText('No such folder on laptop.')).toBeInTheDocument();
-    expect(project.getByLabelText('Project name')).toHaveValue('rumo');
-    expect(project.getByLabelText(/^Folder/)).toHaveValue('/work/rumoo');
-    await user.clear(project.getByLabelText(/^Folder/));
-    await user.type(project.getByLabelText(/^Folder/), '/work/rumo');
+    await user.type(await project.findByLabelText('Project name'), 'rumo');
     await user.click(project.getByRole('button', { name: 'Add project' }));
 
-    await project.findByText('Waiting for laptop to add the folder…');
-    expect(world.rows).toHaveLength(1);
-    expect(world.added).toMatchObject([{ machine: 'laptop', projectId: PROJECT_HOME_ID }]);
+    expect(
+      await project.findByText('A task in this folder is running. Move it when the task ends.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(project.getByRole('button', { name: 'Add project' })).toBeEnabled();
+  });
+
+  it('[web-261] says the folders could not be loaded, offers Try again and keeps Add project off', async () => {
+    world.machines = [seen()];
+    world.machineListFails = true;
+    const { user } = render();
+    await guide();
+    const project = within(stepOf('Project'));
+
+    expect(await project.findByText('The folders could not be loaded.')).toBeInTheDocument();
+    expect(project.getByRole('button', { name: 'Add project' })).toBeDisabled();
+
+    world.machineListFails = false;
+    world.directories = [{ id: DIRECTORY_REPO, path: '/work/rumo', machine: 'laptop' }];
+    await user.click(project.getByRole('button', { name: 'Try again' }));
+
+    expect(await project.findByLabelText('Folder')).toHaveDisplayValue('/work/rumo on laptop');
   });
 
   it('[web-230] a refused first task shows its reason under the prompt and in the toast', async () => {
@@ -424,7 +437,9 @@ describe('leaving and resuming the set-up guide', () => {
     await guide();
     expect(stepOf('Machine')).toHaveTextContent('Done');
     expect(stepOf('Project')).toHaveAttribute('aria-current', 'step');
-    expect(within(stepOf('Project')).getByLabelText('Project name')).toBeInTheDocument();
+    expect(
+      await within(stepOf('Project')).findByText('Waiting for a folder from laptop…'),
+    ).toBeInTheDocument();
   });
 
   it('[web-264] shows the board and the pointer when it loads with an open task', async () => {

@@ -9,10 +9,12 @@ import { usePhone } from '../../components/index.js';
 import { machinePresenceKey, useMachinePresence } from '../../components/machines/index.js';
 import { usePage } from '../../pages/index.js';
 import { useProjects } from '../../projects/index.js';
-import { PROJECT_DIRECTORIES, useProjectRequests } from '../../projects/project-requests.js';
+import {
+  DECLARED_DIRECTORIES,
+  useDeclaredDirectories,
+} from '../../projects/declared-directories.js';
 import { STEP_ORDER, type SetupState, type StepKey } from '../../setup/index.js';
 import { boardKey, useTaskList } from '../../tasks/task-list.js';
-import { useProjectDirectories } from '../settings/project-detail-data.js';
 import { SetupFirstTask, taskHref } from './SetupFirstTask.js';
 import { SetupMachineStep } from './SetupMachineStep.js';
 import { SetupProjectForm } from './SetupProjectForm.js';
@@ -43,8 +45,7 @@ function useRefreshWhile(waiting: boolean): void {
     const timer = setInterval(() => {
       void queryClient.invalidateQueries({ queryKey: machinePresenceKey(serverId, keyId) });
       void queryClient.invalidateQueries({ queryKey: [...base, 'project-directory-counts'] });
-      void queryClient.invalidateQueries({ queryKey: [...base, 'directory-requests'] });
-      void queryClient.invalidateQueries({ queryKey: [...base, PROJECT_DIRECTORIES] });
+      void queryClient.invalidateQueries({ queryKey: [...base, DECLARED_DIRECTORIES] });
     }, SETUP_POLL_MS);
     return () => clearInterval(timer);
   }, [waiting, serverId, keyId, queryClient]);
@@ -98,16 +99,11 @@ export function SetupGuide(props: {
     () => (presence.machines ?? []).filter((present) => present.lastSeenAt !== null),
     [presence.machines],
   );
-  const requests = useProjectRequests(target ?? state.projectId).data ?? [];
-  const pending = requests.find((request) => request.state === 'pending') ?? null;
-  const refused = pending === null ? (requests.find((r) => r.state === 'refused') ?? null) : null;
-  const directories = useProjectDirectories(
-    state.projectId ?? '',
-    state.projectId === null ? undefined : seen.map((present) => present.machine.name),
-  ).directories;
+  const seenNames = useMemo(() => seen.map((present) => present.machine.name), [seen]);
+  const declared = useDeclaredDirectories(presence.machines === undefined ? undefined : seenNames);
 
   const machineStep = state.steps.machine;
-  useRefreshWhile(machineStep.kind === 'waiting' || pending !== null);
+  useRefreshWhile(machineStep.kind === 'waiting' || state.steps.project.kind === 'waiting-folder');
   const announcement = useStepAnnouncer(state, root);
 
   const projectLabel =
@@ -130,13 +126,12 @@ export function SetupGuide(props: {
     if (mark === 'later') return null;
     const step = state.steps[key];
     if (key === 'machine' && step.kind === 'waiting') return `Waiting for ${step.machine}`;
-    if (key === 'project' && pending !== null) return 'Waiting for the folder';
-    if (key === 'project' && refused !== null) return 'Refused';
+    if (key === 'project' && step.kind === 'waiting-folder') return 'Waiting for a folder';
     if (key === 'first-task' && step.kind === 'running') return 'Running';
     return 'Next';
   };
 
-  const directory = directories?.[0];
+  const directory = declared.directories.find((folder) => folder.projectId === state.projectId);
   const taskDone = state.steps['first-task'].kind === 'done';
   const summaryTexts: Readonly<Record<StepKey, string>> = {
     account: 'Encryption is set up and unlocked.',
@@ -149,7 +144,7 @@ export function SetupGuide(props: {
         ? directory === undefined
           ? `${projectLabel} has a folder.`
           : `${projectLabel} · ${directory.path} on ${directory.machine}`
-        : 'Name a project and add its folder.',
+        : 'Declare a folder on the machine, then name its project.',
     'first-task': !taskDone
       ? 'Run "Say hi" to check it all works.'
       : firstTask === undefined
@@ -179,14 +174,10 @@ export function SetupGuide(props: {
         return projectsData === null ? undefined : (
           <SetupProjectForm
             projects={projectsData}
-            machines={seen}
+            machineNames={seenNames}
+            declared={declared}
             target={target}
             onTarget={setTarget}
-            pending={pending}
-            refused={refused}
-            named={
-              projectEntry?.name == null ? null : { id: projectEntry.id, name: projectEntry.name }
-            }
           />
         );
       case 'first-task':
