@@ -104,8 +104,8 @@ shows `Connected as <machine>`; the guide's Machine step turns Done by itself, t
 row reaches `Worker: Running`. The same two values are in Settings › Machines › **Add machine**. The detailed walk is
 `server-app.md`, "023: Connect worker… window".
 
-A task runs in a folder of its project, so the guide's Project step asks for one: a project name (leave it empty on a
-fresh board to use the default project) and the project's full folder path on the machine. The worker applies the
+A task runs in a folder of its project, so the guide's Project step asks for one: a project name (on a fresh
+board it becomes the name of your first project) and the project's full folder path on the machine. The worker applies the
 request on its next tick (within a minute) and the step turns Done; a folder it refuses shows the reason under the
 fields. The First task step then sends **Say hi**, a task that changes no file, and the guide reads **Rumo is ready**
 once it reaches Needs me or Done. **Skip set-up** leaves the guide; the board then shows a line above its columns with
