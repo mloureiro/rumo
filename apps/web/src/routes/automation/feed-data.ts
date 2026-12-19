@@ -20,7 +20,7 @@ export const ACTION_LABEL: Readonly<Record<FeedAction, string>> = {
   resume: 'Resume',
 };
 
-export const requestFailed = (action: FeedAction): string =>
+const requestFailed = (action: FeedAction): string =>
   `${ACTION_LABEL[action]} did not reach the server. Try again.`;
 
 export interface FailedRequest {

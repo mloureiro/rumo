@@ -1,6 +1,7 @@
 import { Button, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+import { PASSKEY_CANCELLED } from '../../auth/webauthn.js';
 import {
   ConfirmDialog,
   LoadFailed,
@@ -24,7 +25,6 @@ import {
 export const NO_PASSKEYS = 'No passkeys are registered.';
 export const PASSKEYS_UNAVAILABLE = 'This browser cannot register a passkey.';
 export const PASSKEYS_FAILED = 'The passkeys could not be loaded.';
-export const PASSKEY_CANCELLED = 'The passkey request was cancelled.';
 
 const ICON = 'var(--rumo-icon-md)';
 
