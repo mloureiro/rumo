@@ -670,7 +670,7 @@ describe('rate limiting', () => {
   });
 
   it('[api-041] the window resets after its length', async () => {
-    const board = await started(login(), { rateLimit: { max: 1, windowMs: MINUTE } });
+    const board = await started(login(), { rateLimit: { max: 1, windowMs: 50 } });
     const start = () =>
       post(board.app, '/api/auth/handoff/start', { challenge: PKCE_CHALLENGE }).then(
         (answer) => answer.statusCode,
@@ -681,9 +681,9 @@ describe('rate limiting', () => {
       vi.setSystemTime(opened);
       expect(await start()).toBe(200);
       expect(await start()).toBe(429);
-      vi.setSystemTime(opened + MINUTE - 1);
+      vi.setSystemTime(opened + 49);
       expect(await start()).toBe(429);
-      vi.setSystemTime(opened + MINUTE);
+      vi.setSystemTime(opened + 50);
       expect(await start()).toBe(200);
     } finally {
       vi.useRealTimers();
