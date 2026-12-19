@@ -1,6 +1,6 @@
 import { Button, Textarea } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { ArrowSquareOut, Plus } from '../../components/icons.js';
@@ -31,10 +31,7 @@ export function SetupFirstTask(props: {
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
   const error = failure?.sentence ?? null;
-  const openTask = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (createdId !== null) openTask.current?.focus();
-  }, [createdId]);
+  const focusWhenShown = useRef(false);
 
   const taskId = createdId ?? (step.kind === 'running' ? step.taskId : null);
   const card =
@@ -54,7 +51,12 @@ export function SetupFirstTask(props: {
             The step finishes when the task reaches Needs me or Done.
           </span>
           <Button
-            ref={openTask}
+            ref={(node) => {
+              if (node !== null && focusWhenShown.current) {
+                focusWhenShown.current = false;
+                node.focus();
+              }
+            }}
             variant="default"
             leftSection={<ArrowSquareOut size={ICON} weight="bold" aria-hidden="true" />}
             onClick={() => void navigate(taskHref(taskId))}
@@ -72,6 +74,7 @@ export function SetupFirstTask(props: {
     if (options === null) return;
     setBusy(true);
     clear();
+    focusWhenShown.current = true;
     try {
       const id = newTaskId();
       props.onCreated?.(id);
@@ -83,6 +86,7 @@ export function SetupFirstTask(props: {
       await options.create(request);
       setCreatedId(id);
     } catch (cause) {
+      focusWhenShown.current = false;
       report(failureSentence('The task could not be created.', cause));
     } finally {
       setBusy(false);
