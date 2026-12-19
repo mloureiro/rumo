@@ -4,8 +4,8 @@ import { failureNote, homeRelative, staleNote } from '../src/worker/failure-note
 
 const base = {
   machine: 'studio',
-  logPath: '/home/ana/.local/state/rumo/logs/taskAAAA.log',
-  homedir: '/home/ana',
+  logPath: '/srv/ana/.local/state/rumo/logs/taskAAAA.log',
+  homedir: '/srv/ana',
   exitCode: 1,
 };
 const ending =
@@ -76,7 +76,7 @@ describe('failure notes', () => {
   });
 
   it('[cli-093] a log outside the home directory keeps its full path', () => {
-    expect(homeRelative('/var/log/a.log', '/home/ana')).toBe('/var/log/a.log');
-    expect(homeRelative('/home/ana/x/a.log', '/home/ana')).toBe('~/x/a.log');
+    expect(homeRelative('/var/log/a.log', '/srv/ana')).toBe('/var/log/a.log');
+    expect(homeRelative('/srv/ana/x/a.log', '/srv/ana')).toBe('~/x/a.log');
   });
 });

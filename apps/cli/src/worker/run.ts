@@ -6,6 +6,7 @@ import readline from 'node:readline';
 
 import {
   ackMessagesRoute,
+  addNoteRoute,
   failRoute,
   getTaskRoute,
   heartbeatRoute,
@@ -46,6 +47,7 @@ import {
   lanePauseReport,
 } from './messages.js';
 import { planRun, type ForkParent, type RunPlan } from './plan.js';
+import { alreadySaid, clearSaid, readSaid, replyText } from './said.js';
 import { rateLimitIn, recordUsage, sameReading, type RateLimitReading } from './rate-limit.js';
 import { createSessionStore } from './sessions.js';
 import { condense, mainContext, parseLine, type StreamLine } from './stream.js';
@@ -293,6 +295,7 @@ export async function runWorker(
   if (lockLine !== undefined) log(lockLine);
 
   let result: StreamLine | null = null;
+  let replies: Promise<void> = Promise.resolve();
   let spawnError: Error | null = null;
   let ending: Ending | null = null;
   let lanePauseTold = false;
@@ -443,6 +446,27 @@ export async function runWorker(
     }
     if (event.type === 'result') {
       result = event;
+      const reply = typeof event.result === 'string' ? event.result : '';
+      if (event.is_error !== true && reply.trim() !== '') {
+        const said = readSaid(ctx.dirs.run, task);
+        clearSaid(ctx.dirs.run, task);
+        if (!alreadySaid(said, reply)) {
+          replies = replies.then(async () => {
+            try {
+              const note = await sealedNote(s.keys, task, 'agent', 'comment', replyText(reply));
+              await s.command(addNoteRoute, {
+                id: task,
+                author: 'agent',
+                kind: 'comment',
+                body: note.body,
+                preview: note.preview,
+              });
+            } catch (error) {
+              log(`WARN the reply was not posted: ${describe(error)}`);
+            }
+          });
+        }
+      }
       void endTurn().catch(() => channel.closeInput());
     }
   });
@@ -559,6 +583,7 @@ export async function runWorker(
   processRef.off(PAUSE_SIGNAL, onPause);
   if (transcribe) await transcript.flush();
   await autoTitled;
+  await replies;
 
   let outcome = 0;
   let finished = false;

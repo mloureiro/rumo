@@ -183,6 +183,17 @@ describe('worker runs', () => {
     });
   }, 180_000);
 
+  it('[cli-091] the reply of the agent is on the thread as an agent note before the task is done', async () => {
+    await withWorker(harness.board, async ({ user, key, worker }) => {
+      const task = await createWorkerTask(user, key, { prompt: '#stub: done' });
+      worker.listen();
+      await waitForStatus(user, task.id, 'done');
+      const notes = await openThread(user, key, task.id);
+      const replies = notes.filter((note) => note.author === 'agent' && note.kind === 'comment');
+      expect(replies.map((note) => note.body)).toEqual(['done']);
+    });
+  });
+
   it('[cli-077] stored transcript events are sealing envelopes', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {
       const task = await createWorkerTask(user, key, { prompt: '#stub: events 4' });
@@ -381,7 +392,7 @@ describe('listener', () => {
 describe('sweep', () => {
   const harness = useBoard({ parts: ['api', 'cli'], features: FEATURES, auth: 'no-login' });
 
-  it('[cli-066] a running task whose worker was killed is failed by the next sweep with the log tail', async () => {
+  it('[cli-066] a running task whose worker was killed is failed by the next sweep with the reason and no log lines', async () => {
     const board = harness.board;
     const { user, key } = await ownerOf(board);
     const worker = await enrolWorker(board, user, key);
@@ -414,7 +425,10 @@ describe('sweep', () => {
 
       await waitForStatus(user, task.id, 'needs-me', 30_000);
       const notes = await openThread(user, key, task.id);
-      expect(notes.filter((note) => note.body.includes('sweepmarker'))).toHaveLength(1);
+      expect(notes.some((note) => note.body.includes('The worker is no longer running.'))).toBe(
+        true,
+      );
+      expect(notes.some((note) => note.body.includes('sweepmarker'))).toBe(false);
     } finally {
       setClockOffset(board, 0);
       await worker.dispose();

@@ -3,6 +3,7 @@ import { addNoteRoute } from '@rumo/contract';
 import { UsageError } from '../../errors.js';
 import { readNoteFile } from '../../input/note-file.js';
 import { textOf } from '../../input/text.js';
+import { digestOf, recordSaid } from '../../worker/said.js';
 import type { Context } from '../context.js';
 import { sealedNote, sealedSuggestion } from './notes.js';
 import { confirm, resolveTask, session, taskLink } from './support.js';
@@ -45,5 +46,8 @@ export async function runComment(
       ? {}
       : { suggestion: await sealedSuggestion(s.keys, id, suggestion) }),
   });
+  if (ctx.inRun && id === ctx.runTask) {
+    recordSaid(ctx.dirs.run, id, { kind: 'comment', digest: digestOf(text) });
+  }
   confirm(ctx, `commented on ${id}  ${taskLink(s, id)}`);
 }
