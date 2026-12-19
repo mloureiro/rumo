@@ -7,7 +7,7 @@ import { CloudSlash, Copy } from '../../components/icons.js';
 import { Notice } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { PART_VERSION } from '../../version.js';
-import { versionLabel } from '../../version-label.js';
+import { shortCommit, versionLabel } from '../../version-label.js';
 import { Unavailable } from './settings-parts.js';
 
 export const UNKNOWN_COMMIT = 'not reported';
@@ -73,7 +73,7 @@ export function VersionsPanel(): ReactNode {
         <Notice tone="danger">The browser did not allow copying.</Notice>
       ) : null}
       {server === null ? <Unavailable icon={CloudSlash}>{NO_SERVER_VERSION}</Unavailable> : null}
-      <Paper withBorder>
+      <Paper withBorder className="rumo-versions-frame">
         <Table aria-label="Versions">
           <Table.Thead>
             <Table.Tr>
@@ -90,7 +90,7 @@ export function VersionsPanel(): ReactNode {
                 <Table.Td>{row.version}</Table.Td>
                 <Table.Td>
                   <span className={row.commit === UNKNOWN_COMMIT ? undefined : 'rumo-mono'}>
-                    {row.commit}
+                    {row.commit === UNKNOWN_COMMIT ? row.commit : shortCommit(row.commit)}
                   </span>
                 </Table.Td>
                 <Table.Td>{row.contract}</Table.Td>

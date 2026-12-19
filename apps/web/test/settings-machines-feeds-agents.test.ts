@@ -52,6 +52,17 @@ describe('Settings › Machines', () => {
     expect(await screen.findByRole('dialog', { name: 'Servers' })).toBeInTheDocument();
   });
 
+  it('[web-271] closing the Servers dialog returns focus to Manage servers…', async () => {
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    const manage = await screen.findByRole('button', { name: 'Manage servers…' });
+    await user.click(manage);
+    await screen.findByRole('dialog', { name: 'Servers' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Servers' })).toBeNull());
+    await waitFor(() => expect(manage).toHaveFocus());
+  });
+
   it('[web-069] a row holds no action control and Add machine is outlined', async () => {
     const { user } = render();
     await openSettings(user, 'Machines');

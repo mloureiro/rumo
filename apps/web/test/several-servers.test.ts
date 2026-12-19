@@ -272,6 +272,23 @@ describe('version handshake', () => {
     expect(screen.getByRole('main')).toBeInTheDocument();
   });
 
+  it('[web-272] the too old and too new messages name an unreleased part as a development build', async () => {
+    const server = { version: '0.0.0', commit: 'abcdef0123456' };
+    const tooOld = await check(
+      answering(versionDocument({ server, minClient: { cli: 1, web: CONTRACT + 1 } })),
+    );
+    const tooNew = await check(answering(versionDocument({ server, contract: MIN_SERVER - 1 })));
+    if (tooOld.state !== 'too-old' || tooNew.state !== 'too-new') throw new Error('unexpected');
+    expect(tooOld.message).toContain('development build (abcdef0), which needs contract');
+    expect(tooNew.message).toContain('The server (development build (abcdef0), contract');
+    expect(tooOld.message).not.toContain('0.0.0');
+    expect(tooNew.message).not.toContain('0.0.0');
+
+    renderApp({ check: checkReturning(tooOld) });
+    expect(await screen.findByRole('heading', { name: 'Client too old' })).toBeInTheDocument();
+    expect(screen.queryByText(/0\.0\.0/)).toBeNull();
+  });
+
   it('[web-078] the board loads against a compatible server', async () => {
     renderApp();
     expect(await screen.findByRole('main')).toBeInTheDocument();

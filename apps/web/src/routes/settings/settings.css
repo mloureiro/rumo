@@ -748,6 +748,10 @@
   font-family: var(--rumo-font-mono);
 }
 
+.rumo-versions-frame {
+  overflow-x: auto;
+}
+
 .rumo-settings-unavailable {
   display: flex;
   align-items: flex-start;

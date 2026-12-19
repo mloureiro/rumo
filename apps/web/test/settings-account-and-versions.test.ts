@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BUILD_COMMIT } from '../src/build-info.js';
 import { PART_VERSION } from '../src/version.js';
+import { shortCommit } from '../src/version-label.js';
 import {
   EPIC_ID,
   accountRecord,
@@ -575,7 +576,9 @@ describe('Settings › Versions', () => {
     expect(PART_VERSION).toBe('0.0.0');
     expect(client.getByText(/^development build/)).toBeInTheDocument();
     expect(client.queryByText('0.0.0')).toBeNull();
-    expect(client.getByText(BUILD_COMMIT ?? 'not reported')).toBeInTheDocument();
+    expect(
+      client.getByText(BUILD_COMMIT === null ? 'not reported' : shortCommit(BUILD_COMMIT)),
+    ).toBeInTheDocument();
     const server = within(within(table).getByRole('rowheader', { name: 'Server' }).closest('tr')!);
     expect(server.getByText('2.3.4')).toBeInTheDocument();
     expect(server.getByText('abc1234')).toBeInTheDocument();
@@ -593,7 +596,8 @@ describe('Settings › Versions', () => {
     const table = await screen.findByRole('table', { name: 'Versions' });
     const row = within(within(table).getByRole('rowheader', { name: 'Server' }).closest('tr')!);
     expect(row.getByText('development build (abcdef0)')).toBeInTheDocument();
-    expect(row.getByText('abcdef0123456')).toBeInTheDocument();
+    expect(row.getByText('abcdef0')).toBeInTheDocument();
+    expect(row.queryByText('abcdef0123456')).toBeNull();
     expect(
       screen.getByText(/^Client development build.*, server development build \(abcdef0\)$/),
     ).toBeInTheDocument();
