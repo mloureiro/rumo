@@ -187,6 +187,17 @@ describe('[server-app-108] Folders window removes a folder', () => {
     expect(document.activeElement).toBe(removeOf('/w/rumo'));
   });
 
+  it('moves focus to the nearest previous row’s Remove when the last of three rows goes', async () => {
+    await open({
+      folders_state: [reply([rumo, notes, docs])],
+      folders_remove: [reply([rumo, notes], { kind: 'removed', path: '/w/docs' })],
+    });
+
+    await click(removeOf('/w/docs'));
+
+    expect(document.activeElement).toBe(removeOf('/w/notes'));
+  });
+
   it('shows the in-use line under that row and keeps the row', async () => {
     await open({
       folders_state: [reply([rumo, notes])],

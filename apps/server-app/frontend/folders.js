@@ -169,12 +169,10 @@ function focusAfter(action, outcome, neighbours) {
   if (action === 'picking') return focusDefault();
   if (kind === 'removed') {
     const rows = [...list.querySelectorAll('[data-path]')];
-    const target = rows.find((row) =>
-      neighbours.after.some((path) => samePath(path, row.dataset.path)),
-    );
-    const prior = rows.find((row) =>
-      neighbours.before.some((path) => samePath(path, row.dataset.path)),
-    );
+    const nearest = (paths) =>
+      paths.map((path) => rows.find((row) => samePath(path, row.dataset.path))).find(Boolean);
+    const target = nearest(neighbours.after);
+    const prior = nearest(neighbours.before);
     const next = (target ?? prior)?.querySelector('button');
     return next ? next.focus() : focusDefault();
   }
