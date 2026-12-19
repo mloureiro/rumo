@@ -217,6 +217,17 @@ export interface MoveFailure {
   readonly cause: unknown;
 }
 
+export const writeCards = (
+  queryClient: QueryClient,
+  key: readonly unknown[],
+  cards: BoardCard[],
+): void => {
+  // setQueryData would also mark the query successful and clear its error, hiding the refresh warning.
+  queryClient.getQueryCache().find<BoardCard[]>({ queryKey: key, exact: true })?.setState({
+    data: cards,
+  });
+};
+
 export const optimistic = async (
   queryClient: QueryClient,
   key: readonly unknown[],
@@ -224,7 +235,7 @@ export const optimistic = async (
 ): Promise<BoardCard[] | undefined> => {
   await queryClient.cancelQueries({ queryKey: key });
   const previous = queryClient.getQueryData<BoardCard[]>(key);
-  if (previous !== undefined) queryClient.setQueryData(key, change(previous));
+  if (previous !== undefined) writeCards(queryClient, key, change(previous));
   return previous;
 };
 
@@ -243,7 +254,7 @@ export function useBoardActions(): BoardActions {
     return client;
   };
   const rollback = (context: Rollback | undefined): void => {
-    if (context?.previous !== undefined) queryClient.setQueryData(context.key, context.previous);
+    if (context?.previous !== undefined) writeCards(queryClient, context.key, context.previous);
   };
 
   const move = useMutation({
