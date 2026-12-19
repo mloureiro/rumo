@@ -172,6 +172,36 @@ describe('Settings › Projects › project', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('/home/notes added to Work.');
   });
 
+  it('[web-275] cancelling the move confirmation returns focus to Add directory', async () => {
+    world.directoryUse.set(NOTES, 'tasks');
+    const { user } = render();
+
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+    );
+
+    await waitFor(async () => expect(await addButton()).toHaveFocus());
+    expect(world.directoryMoves).toHaveLength(1);
+  });
+
+  it('[web-275] on a phone the move confirmation is a bottom sheet and the failure line sits under the head', async () => {
+    media.width = 375;
+    world.directoryUse.set(NOTES, 'tasks');
+    const { user } = render();
+
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveClass('rumo-confirm-sheet');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    world.directoryUse.delete(NOTES);
+    world.failing.add('directory-move');
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/home\/notes/ }));
+    const line = await inPlace('The folder could not be added. Try again.');
+    expect(line.closest('.rumo-settings-section-head')).toBeNull();
+  });
+
   it('[web-275] a running task refuses the move and the sentence shows under the head without a toast', async () => {
     world.directoryUse.set(NOTES, 'running');
     const { user } = render();

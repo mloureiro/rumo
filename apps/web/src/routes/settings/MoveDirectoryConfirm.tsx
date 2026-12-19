@@ -1,6 +1,7 @@
 import { Button, Modal } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { useConfirmSheet } from '../../components/ConfirmDialog.js';
 import { ArrowRight } from '../../components/icons.js';
 
 const ICON = 'var(--rumo-icon-md)';
@@ -12,12 +13,13 @@ export function MoveDirectoryConfirm(props: {
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }): ReactNode {
+  const sheet = useConfirmSheet();
   return (
     <Modal
       opened={props.opened}
       onClose={props.onCancel}
       title={`Move ${props.path} to ${props.projectLabel}?`}
-      centered
+      {...sheet}
     >
       <p className="rumo-confirm">Tasks and schedules that use this folder move with it.</p>
       <div className="rumo-confirm-actions">

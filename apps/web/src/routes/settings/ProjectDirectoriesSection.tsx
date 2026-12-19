@@ -10,7 +10,7 @@ import {
   FolderOpen,
   FolderSimple,
   Plus,
-  Warning,
+  WarningCircle,
   WifiSlash,
 } from '../../components/icons.js';
 import { LoadFailed, useFailure } from '../../components/index.js';
@@ -173,7 +173,7 @@ export function ProjectDirectoriesSection(props: {
     if (busy || !refocus.current) return;
     refocus.current = false;
     button.current?.focus();
-  }, [busy]);
+  }, [busy, asking]);
 
   const { directories, candidates } = data;
   const offline = (name: string): boolean =>
@@ -217,6 +217,14 @@ export function ProjectDirectoriesSection(props: {
     combobox.selectOption(index);
   };
 
+  const failedLine =
+    line?.key === 'failed' ? (
+      <span className="rumo-add-dir-failed" role="alert">
+        <WarningCircle size={ICON} weight="fill" aria-hidden="true" />
+        {line.sentence}
+      </span>
+    ) : null;
+
   return (
     <section className="rumo-settings-section" aria-labelledby="rumo-project-directories">
       <div className="rumo-settings-section-head">
@@ -225,12 +233,7 @@ export function ProjectDirectoriesSection(props: {
         {directories === undefined || directories.length === 0 ? null : (
           <span className="rumo-settings-count-text">{directories.length}</span>
         )}
-        {line?.key === 'failed' ? (
-          <span className="rumo-add-dir-failed" role="alert">
-            <Warning size={ICON} weight="fill" aria-hidden="true" />
-            {line.sentence}
-          </span>
-        ) : null}
+        {phone ? null : failedLine}
         <span className="rumo-settings-section-action">
           <Combobox
             store={combobox}
@@ -277,6 +280,7 @@ export function ProjectDirectoriesSection(props: {
           </Combobox>
         </span>
       </div>
+      {phone ? failedLine : null}
       {line?.key === 'running' ? (
         <p className="rumo-settings-error" role="alert">
           {line.sentence}
@@ -337,7 +341,10 @@ export function ProjectDirectoriesSection(props: {
         opened={asking !== null}
         path={asking?.path ?? ''}
         projectLabel={props.project}
-        onCancel={() => setAsking(null)}
+        onCancel={() => {
+          setAsking(null);
+          refocus.current = true;
+        }}
         onConfirm={() => {
           if (asking === null) return;
           const folder = asking;
