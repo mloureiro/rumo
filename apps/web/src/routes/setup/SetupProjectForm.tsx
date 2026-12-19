@@ -85,27 +85,9 @@ function ProjectFormBody(props: {
   const error = failure?.sentence ?? null;
   const [busy, setBusy] = useState(false);
 
-  if (declared.failed) {
-    return (
-      <div className="rumo-setup-stack">
-        <p>{WHAT_A_PROJECT_IS}</p>
-        <LoadFailed onRetry={declared.retry}>{FOLDERS_FAILED}</LoadFailed>
-        <div className="rumo-setup-actions">
-          <Button
-            variant="default"
-            disabled
-            leftSection={<FolderSimplePlus size={ICON} weight="bold" aria-hidden="true" />}
-          >
-            Add project
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  if (!declared.failed && !declared.settled) return null;
 
-  if (!declared.settled) return null;
-
-  if (declared.directories.length === 0) {
+  if (!declared.failed && declared.directories.length === 0) {
     return (
       <div className="rumo-setup-stack">
         <p>{WHAT_A_PROJECT_IS} Declare that folder on its machine first:</p>
@@ -132,7 +114,7 @@ function ProjectFormBody(props: {
       ? (folders[0]?.id ?? '')
       : '';
   const folder = folders.find((candidate) => candidate.id === folderId);
-  const ready = name.trim() !== '' && folder !== undefined && !busy;
+  const ready = !declared.failed && name.trim() !== '' && folder !== undefined && !busy;
 
   const moveInto = async (
     moved: DeclaredDirectory,
@@ -196,6 +178,8 @@ function ProjectFormBody(props: {
         <NativeSelect
           label="Folder"
           classNames={{ input: 'rumo-setup-path' }}
+          data-picked={folderId === '' ? undefined : ''}
+          disabled={folders.length === 0}
           value={folderId}
           data={data}
           onChange={(event) => {
@@ -204,6 +188,7 @@ function ProjectFormBody(props: {
           }}
         />
       </div>
+      {declared.failed ? <LoadFailed onRetry={declared.retry}>{FOLDERS_FAILED}</LoadFailed> : null}
       <p className="rumo-setup-help">
         Not listed? Declare it on its machine: run <code>rumo dirs add</code> in the folder, or use
         Folders… in the Rumo Server menu-bar menu.

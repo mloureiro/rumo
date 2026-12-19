@@ -148,8 +148,13 @@
   }
 }
 
-.rumo-setup-path {
+.rumo-setup-path[data-picked],
+.rumo-setup-path option {
   font-family: var(--rumo-font-mono);
+}
+
+.rumo-setup-path option[value=''] {
+  font-family: var(--rumo-font-sans);
 }
 
 .rumo-setup-actions {

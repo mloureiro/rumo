@@ -227,12 +227,14 @@ describe('the set-up guide in the board place', () => {
 
     const folder = await project.findByLabelText('Folder');
     expect(folder).toHaveDisplayValue('Choose a folder');
+    expect(folder).not.toHaveAttribute('data-picked');
     expect(within(folder).getByRole('group', { name: 'laptop' })).toBeInTheDocument();
     expect(within(folder).getByRole('group', { name: 'mac-mini' })).toBeInTheDocument();
     await user.type(project.getByLabelText('Project name'), 'rumo');
     expect(project.getByRole('button', { name: 'Add project' })).toBeDisabled();
     await user.selectOptions(folder, OTHER_FOLDER);
     expect(project.getByRole('button', { name: 'Add project' })).toBeEnabled();
+    expect(folder).toHaveAttribute('data-picked');
   });
 
   it('[web-261] names the unnamed default project that already holds the folder and moves nothing', async () => {
@@ -339,11 +341,13 @@ describe('the set-up guide in the board place', () => {
     const project = within(stepOf('Project'));
 
     expect(await project.findByText('The folders could not be loaded.')).toBeInTheDocument();
+    await user.type(project.getByLabelText('Project name'), 'rumo');
     expect(project.getByRole('button', { name: 'Add project' })).toBeDisabled();
 
     world.machineListFails = false;
     world.directories = [{ id: DIRECTORY_REPO, path: '/work/rumo', machine: 'laptop' }];
     await user.click(project.getByRole('button', { name: 'Try again' }));
+    expect(await project.findByLabelText('Project name')).toHaveValue('rumo');
 
     expect(await project.findByLabelText('Folder')).toHaveDisplayValue('/work/rumo on laptop');
   });
