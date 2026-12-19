@@ -13,7 +13,11 @@ import {
 } from '../src/client/contract-client.js';
 import { withVirtualAuthenticator } from '../src/fixtures/browser.js';
 import { TEST_KDF, dataKeyBytes, unlockedKey, type UnlockedKey } from '../src/fixtures/keys.js';
-import { enrolledMachine, type EnrolledMachine } from '../src/fixtures/machines.js';
+import {
+  enrolledMachine,
+  shutdownWorkers,
+  type EnrolledMachine,
+} from '../src/fixtures/machines.js';
 import { createTask } from '../src/fixtures/tasks.js';
 import { COLOUR_QUESTION, askPrompt, questionForm, unlockIfAsked } from '../src/steps/task-page.js';
 import {
@@ -527,8 +531,13 @@ test.describe('[web-075] Settings › Account', () => {
     fresh = null;
   });
 
-  test.afterAll(async () => {
-    await account?.worker.dispose();
+  harness.beforeStop(async () => {
+    if (account === null) return;
+    try {
+      await shutdownWorkers(account.worker.machine);
+    } finally {
+      await account.worker.dispose();
+    }
   });
 
   const prepare = async (): Promise<Account> => {

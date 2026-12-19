@@ -1,4 +1,3 @@
-import os from 'node:os';
 import path from 'node:path';
 
 import { defineConfig, devices } from '@playwright/test';
@@ -28,7 +27,7 @@ export default defineConfig({
     expected === null ? [] : wholeFiles(expected, PREFIX).map((file) => `**/${PREFIX}${file}`),
   retries: 0,
   fullyParallel: false,
-  outputDir: process.env.E2E_OUTPUT_DIR ?? path.join(os.tmpdir(), 'rumo-e2e-results'),
+  outputDir: process.env.E2E_OUTPUT_DIR ?? path.join(import.meta.dirname, 'test-results'),
   reporter: reportFile ? [['json', { outputFile: reportFile }], ['list']] : [['list']],
   use: { screenshot: 'only-on-failure', navigationTimeout: NAVIGATION_TIMEOUT_MS },
   projects: [
