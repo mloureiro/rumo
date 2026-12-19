@@ -52,6 +52,8 @@ export const COLUMN_NAMES: Record<BoardStatus, RegExp> = {
 };
 
 const EMPTY_BOARD_HEADING = /^no tasks yet/i;
+const SETUP_GUIDE_HEADING = /^set up rumo$/i;
+const SKIP_SETUP_NAME = /^skip set-up$/i;
 const BACKLOG_LINK_NAME = /^backlog/i;
 const BACKLOG_COLUMN_NAME = /^backlog \d/i;
 const PROPOSED_SECTION_NAME = /^proposed by agents/i;
@@ -110,6 +112,11 @@ export async function unlockIfAsked(page: Page, passphrase: string): Promise<voi
 export async function openBoard(page: Page, account: Account): Promise<void> {
   await page.goto(account.url);
   await unlockIfAsked(page, account.key.passphrase);
+  const guide = page.getByRole('heading', { name: SETUP_GUIDE_HEADING });
+  await expect(boardBody(page).or(guide)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  if (await guide.isVisible()) {
+    await page.getByRole('button', { name: SKIP_SETUP_NAME }).click();
+  }
   await expect(boardBody(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 }
 
