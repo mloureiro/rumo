@@ -1,46 +1,48 @@
-import { Button } from '@mantine/core';
-import type { DirectoryRefusal } from '@rumo/contract';
-import type { ReactNode } from 'react';
+import { Button, Combobox, VisuallyHidden, useCombobox } from '@mantine/core';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
-import { Desktop, FolderOpen, Hourglass, Warning, WifiSlash, X } from '../../components/icons.js';
-import { Notice, useFailure } from '../../components/index.js';
+import { GroupHeader } from '../../components/runs-on/index.js';
+import { typeaheadMatch } from '../../components/runs-on/runs-on-model.js';
+import { usePhone } from '../../components/layout-tier.js';
+import {
+  Desktop,
+  FolderOpen,
+  FolderSimple,
+  Plus,
+  Warning,
+  WifiSlash,
+} from '../../components/icons.js';
+import { LoadFailed, useFailure } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
+import type { DeclaredDirectory } from '../../projects/declared-directories.js';
+import type { ProjectEntry } from '../../projects/index.js';
+import { notOffered } from '../../servers/index.js';
 import { agoText, parseTime } from '../../time/format.js';
-import { AddDirectoryForm } from './AddDirectoryForm.js';
-import type { ProjectRequest } from '../../projects/project-requests.js';
-import type { AddOutcome, ProjectDirectory, ProjectDirectoryData } from './project-detail-data.js';
+import { RUNNING_IN_FOLDER } from './MachineDirectoriesSection.js';
+import { useMoveDirectory } from './machine-detail-data.js';
+import { MoveDirectoryConfirm } from './MoveDirectoryConfirm.js';
+import type { CandidateGroup, ProjectDirectoryData } from './project-detail-data.js';
+import { MACHINES_BASE } from './settings-sections.js';
 
 export const PROJECT_DIRECTORIES_FAILED = 'The directories could not be loaded.';
-export const DISMISS_FAILED = 'The request could not be dismissed. It is still listed.';
+export const NO_MACHINE = 'Connect a machine first.';
+export const FOLDER_NOT_ADDED = 'The folder could not be added. Try again.';
+export const GROUP_FAILED = 'Its directories could not be loaded.';
 export const noDirectoryYet = (project: string): string =>
-  `No directory yet. Tasks of ${project} wait until a machine has one.`;
-export const cannotAdd = (server: string): ReactNode => (
+  `No directory yet. Tasks of ${project} wait until it has one.`;
+
+const DECLARE_HOW = (
   <>
-    {server} cannot add directories from the board. Update the server, or run{' '}
-    <code>rumo dirs add</code> on the machine.
+    run <code>rumo dirs add</code> in that folder, or choose Folders… in the Rumo Server menu-bar
+    menu on the server&rsquo;s Mac.
   </>
 );
 
 const ICON = 'var(--rumo-icon-md)';
+const TYPEAHEAD_RESET_MS = 800;
 
-export const refusalSentence = (machine: string, reason: DirectoryRefusal | null): ReactNode => {
-  switch (reason) {
-    case 'not-found':
-      return `No such folder on ${machine}.`;
-    case 'not-a-directory':
-      return `That path on ${machine} is a file, not a folder.`;
-    case 'already-listed':
-      return `${machine} already lists that folder.`;
-    case 'too-many':
-      return (
-        <>
-          {machine} lists the most directories it can. Remove one with <code>rumo dirs rm</code>.
-        </>
-      );
-    case null:
-      return `${machine} refused that folder.`;
-  }
-};
+type Line = 'running' | 'failed';
 
 function MachineCell(props: { readonly machine: string; readonly offline: boolean }): ReactNode {
   return (
@@ -55,54 +57,8 @@ function MachineCell(props: { readonly machine: string; readonly offline: boolea
   );
 }
 
-function RequestRow(props: {
-  readonly request: ProjectRequest;
-  readonly offline: boolean;
-  readonly onDismiss: (id: string) => void;
-}): ReactNode {
-  const { request, offline } = props;
-  return (
-    <tr className="rumo-dir-request" data-state={request.state}>
-      <td>
-        <MachineCell machine={request.machine} offline={offline} />
-      </td>
-      <td className="rumo-dir-path rumo-dir-pending-path">{request.path}</td>
-      <td colSpan={2}>
-        <div className="rumo-dir-status">
-          {request.state === 'pending' ? (
-            <span className="rumo-dir-status-text">
-              <Hourglass size={ICON} weight="regular" aria-hidden="true" />
-              <span>
-                {offline
-                  ? `Waiting for ${request.machine}, which is offline.`
-                  : `Waiting for ${request.machine}…`}
-              </span>
-            </span>
-          ) : (
-            <>
-              <span className="rumo-dir-status-text" data-refused="">
-                <Warning size={ICON} weight="bold" aria-hidden="true" />
-                <span>{refusalSentence(request.machine, request.reason)}</span>
-              </span>
-              <Button
-                variant="default"
-                size="compact-sm"
-                leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
-                aria-label={`Dismiss ${request.path}`}
-                onClick={() => props.onDismiss(request.id)}
-              >
-                Dismiss
-              </Button>
-            </>
-          )}
-        </div>
-      </td>
-    </tr>
-  );
-}
-
 function DirectoryRow(props: {
-  readonly directory: ProjectDirectory;
+  readonly directory: DeclaredDirectory;
   readonly offline: boolean;
   readonly now: number;
   readonly showLastUsed: boolean;
@@ -125,28 +81,142 @@ function DirectoryRow(props: {
   );
 }
 
+function ownerOf(
+  folder: DeclaredDirectory,
+  projects: readonly ProjectEntry[] | undefined,
+): string | null {
+  const owner = projects?.find((entry) => entry.id === folder.projectId);
+  if (owner === undefined) return null;
+  return owner.archived ? `In ${owner.label} (archived)` : `In ${owner.label}`;
+}
+
+function CandidateOption(props: {
+  readonly folder: DeclaredDirectory;
+  readonly projects: readonly ProjectEntry[] | undefined;
+}): ReactNode {
+  const { folder } = props;
+  const owner = ownerOf(folder, props.projects);
+  return (
+    <Combobox.Option value={folder.id} className="rumo-runs-on-option rumo-add-dir-option">
+      <span className="rumo-add-dir-path">{folder.path}</span>
+      <span className="rumo-runs-on-description rumo-add-dir-owner">
+        <FolderSimple size={ICON} weight="bold" aria-hidden="true" />
+        <span>
+          {owner}
+          {owner !== null && folder.repo !== null ? ' · ' : null}
+          {folder.repo}
+        </span>
+      </span>
+    </Combobox.Option>
+  );
+}
+
+function CandidateList(props: {
+  readonly groups: readonly CandidateGroup[];
+  readonly machines: readonly PresentMachine[];
+  readonly projects: readonly ProjectEntry[] | undefined;
+  readonly now: number;
+}): ReactNode {
+  return props.groups.map((group) => {
+    const present = props.machines.find((entry) => entry.machine.name === group.machine);
+    return (
+      <Combobox.Group
+        key={group.machine}
+        label={
+          <GroupHeader
+            machine={group.machine}
+            online={present?.online ?? null}
+            lastSeenAt={present?.lastSeenAt ?? null}
+            now={props.now}
+          />
+        }
+        classNames={{ groupLabel: 'rumo-runs-on-group-label' }}
+      >
+        {group.failed ? (
+          <p className="rumo-runs-on-row-note" role="presentation">
+            {GROUP_FAILED}
+          </p>
+        ) : (
+          group.folders.map((folder) => (
+            <CandidateOption key={folder.id} folder={folder} projects={props.projects} />
+          ))
+        )}
+      </Combobox.Group>
+    );
+  });
+}
+
 export function ProjectDirectoriesSection(props: {
+  readonly projectId: string;
   readonly project: string;
-  readonly server: string;
   readonly data: ProjectDirectoryData;
   readonly machines: readonly PresentMachine[];
+  readonly projects: readonly ProjectEntry[] | undefined;
   readonly now: number;
-  readonly onAdd: (machine: string, path: string) => Promise<AddOutcome>;
-  readonly onDismiss: (id: string) => Promise<boolean>;
 }): ReactNode {
-  const { data, machines, now } = props;
-  const { failure: dismissFailure, report, clear } = useFailure();
-  const dismiss = (id: string): void => {
-    clear();
-    void props.onDismiss(id).then((done) => {
-      if (!done) report(DISMISS_FAILED);
-    });
-  };
-  const { directories, requests } = data;
+  const { data, machines, now, projectId } = props;
+  const phone = usePhone();
+  const listId = useId();
+  const move = useMoveDirectory();
+  const { failure: line, note, clear } = useFailure<Line>();
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState<DeclaredDirectory | null>(null);
+  const [announced, setAnnounced] = useState('');
+  const button = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  const typed = useRef({ text: '', at: 0 });
+  const combobox = useCombobox({
+    onDropdownClose: () => combobox.resetSelectedOption(),
+  });
+
+  useEffect(() => {
+    if (busy || !refocus.current) return;
+    refocus.current = false;
+    button.current?.focus();
+  }, [busy]);
+
+  const { directories, candidates } = data;
   const offline = (name: string): boolean =>
     machines.find((present) => present.machine.name === name)?.online === false;
-  const empty = directories?.length === 0 && requests.length === 0;
-  const table = directories !== undefined && (directories.length > 0 || requests.length > 0);
+  const offered = candidates.flatMap((group) => group.folders);
+  const declaredAnywhere = (directories?.length ?? 0) + offered.length;
+  const loading = data.offered && directories === undefined && !data.failed;
+  const noMachine = machines.length === 0;
+  const canAdd = data.offered && !loading && !noMachine && offered.length > 0;
+  const showNote = data.offered && !loading && !noMachine && offered.length === 0 && !data.failed;
+
+  const apply = async (folder: DeclaredDirectory, withUsers: boolean): Promise<void> => {
+    clear();
+    setBusy(true);
+    const outcome = await move(folder.id, projectId, withUsers);
+    setBusy(false);
+    if (outcome === 'in-use') {
+      setAsking(folder);
+      return;
+    }
+    refocus.current = true;
+    if (outcome === 'moved') setAnnounced(`${folder.path} added to ${props.project}.`);
+    if (outcome === 'running') note(RUNNING_IN_FOLDER, 'running');
+    if (outcome === 'failed') note(FOLDER_NOT_ADDED, 'failed');
+  };
+
+  const typeahead = (event: KeyboardEvent<HTMLButtonElement>): void => {
+    if (!combobox.dropdownOpened || event.key.length !== 1 || event.ctrlKey || event.metaKey)
+      return;
+    const entry = typed.current;
+    const at = Date.now();
+    if (entry.text === '' && event.key === ' ') return;
+    entry.text = at - entry.at > TYPEAHEAD_RESET_MS ? event.key : `${entry.text}${event.key}`;
+    entry.at = at;
+    const index = typeaheadMatch(
+      offered.map((folder) => folder.path),
+      entry.text,
+    );
+    if (index === null) return;
+    event.preventDefault();
+    combobox.selectOption(index);
+  };
+
   return (
     <section className="rumo-settings-section" aria-labelledby="rumo-project-directories">
       <div className="rumo-settings-section-head">
@@ -155,24 +225,82 @@ export function ProjectDirectoriesSection(props: {
         {directories === undefined || directories.length === 0 ? null : (
           <span className="rumo-settings-count-text">{directories.length}</span>
         )}
+        {line?.key === 'failed' ? (
+          <span className="rumo-add-dir-failed" role="alert">
+            <Warning size={ICON} weight="fill" aria-hidden="true" />
+            {line.sentence}
+          </span>
+        ) : null}
+        <span className="rumo-settings-section-action">
+          <Combobox
+            store={combobox}
+            width={phone ? 'calc(100vw - 32px)' : 'max-content'}
+            position="bottom-end"
+            onOptionSubmit={(id) => {
+              combobox.closeDropdown();
+              const folder = offered.find((candidate) => candidate.id === id);
+              if (folder !== undefined) void apply(folder, false);
+            }}
+          >
+            <Combobox.Target withAriaAttributes={false}>
+              <Button
+                ref={button}
+                variant="default"
+                color="var(--rumo-accent-text)"
+                leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
+                aria-haspopup="listbox"
+                aria-expanded={combobox.dropdownOpened}
+                aria-controls={listId}
+                data-mantine-stop-propagation={combobox.dropdownOpened ? 'true' : undefined}
+                disabled={!canAdd || busy}
+                loading={busy}
+                onClick={() => combobox.toggleDropdown()}
+                onKeyDown={typeahead}
+              >
+                Add directory
+              </Button>
+            </Combobox.Target>
+            <Combobox.Dropdown className="rumo-runs-on-menu rumo-add-dir-menu">
+              <Combobox.Options id={listId} aria-label="Add directory">
+                <CandidateList
+                  groups={candidates}
+                  machines={machines}
+                  projects={props.projects}
+                  now={now}
+                />
+              </Combobox.Options>
+              <div className="rumo-runs-on-rule" />
+              <p className="rumo-runs-on-note">
+                Not listed? Declare it on its machine: {DECLARE_HOW}
+              </p>
+            </Combobox.Dropdown>
+          </Combobox>
+        </span>
       </div>
-      {data.failed ? <Notice tone="danger">{PROJECT_DIRECTORIES_FAILED}</Notice> : null}
-      {data.offered && directories === undefined && !data.failed ? (
-        <div className="rumo-settings-skeleton" aria-hidden="true" />
+      {line?.key === 'running' ? (
+        <p className="rumo-settings-error" role="alert">
+          {line.sentence}
+        </p>
       ) : null}
-      {empty ? (
+      <VisuallyHidden role="status">{announced}</VisuallyHidden>
+      {!data.offered ? <p className="rumo-settings-note">{notOffered('directories')}</p> : null}
+      {data.failed ? (
+        <LoadFailed onRetry={data.retry}>{PROJECT_DIRECTORIES_FAILED}</LoadFailed>
+      ) : null}
+      {loading ? <div className="rumo-settings-skeleton" aria-hidden="true" /> : null}
+      {directories?.length === 0 ? (
         <div className="rumo-settings-empty">
           <p>{noDirectoryYet(props.project)}</p>
         </div>
       ) : null}
-      {table ? (
+      {directories !== undefined && directories.length > 0 ? (
         <table className="rumo-dir-table rumo-project-dir-table">
           <thead>
             <tr>
               <th scope="col">Machine</th>
               <th scope="col">Path</th>
               <th scope="col">Repository</th>
-              {data.canAdd ? <th scope="col">Last used</th> : null}
+              {data.showLastUsed ? <th scope="col">Last used</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -182,26 +310,41 @@ export function ProjectDirectoriesSection(props: {
                 directory={directory}
                 offline={offline(directory.machine)}
                 now={now}
-                showLastUsed={data.canAdd}
-              />
-            ))}
-            {requests.map((request) => (
-              <RequestRow
-                key={request.id}
-                request={request}
-                offline={offline(request.machine)}
-                onDismiss={dismiss}
+                showLastUsed={data.showLastUsed}
               />
             ))}
           </tbody>
         </table>
       ) : null}
-      {dismissFailure === null ? null : <Notice tone="danger">{dismissFailure.sentence}</Notice>}
-      {data.canAdd ? (
-        <AddDirectoryForm machines={machines} onAdd={props.onAdd} />
-      ) : (
-        <p className="rumo-settings-note">{cannotAdd(props.server)}</p>
-      )}
+      {noMachine && data.offered && !loading ? (
+        <p className="rumo-settings-note">
+          <Link to={MACHINES_BASE}>{NO_MACHINE}</Link>
+        </p>
+      ) : null}
+      {showNote && declaredAnywhere === 0 ? (
+        <p className="rumo-settings-note">
+          No machine has declared a folder yet. To add one, declare it on the machine that holds it:{' '}
+          {DECLARE_HOW} It then shows under Add directory.
+        </p>
+      ) : null}
+      {showNote && declaredAnywhere > 0 ? (
+        <p className="rumo-settings-note">
+          Every folder your machines declared is in {props.project}. To add another, declare it on
+          its machine: {DECLARE_HOW}
+        </p>
+      ) : null}
+      <MoveDirectoryConfirm
+        opened={asking !== null}
+        path={asking?.path ?? ''}
+        projectLabel={props.project}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          if (asking === null) return;
+          const folder = asking;
+          setAsking(null);
+          void apply(folder, true);
+        }}
+      />
     </section>
   );
 }

@@ -101,7 +101,7 @@ export interface WorldMachine {
 export class BoardWorld extends FakeBoard {
   tasks: UiTaskListItem[] = [];
   machines: WorldMachine[] = [];
-  projects: { id: string; name: string }[] = [];
+  projects: { id: string; name: string; archived?: boolean }[] = [];
   features: string[] = [];
   onlineWithinSeconds: number | undefined;
   listStatus = 200;
@@ -335,7 +335,7 @@ export class BoardWorld extends FakeBoard {
           icon: null,
           position,
           isDefault: position === 0,
-          archivedAt: null,
+          archivedAt: project.archived === true ? at(-hours(1)) : null,
           createdAt: at(-hours(100)),
           updatedAt: at(-hours(100)),
         })),

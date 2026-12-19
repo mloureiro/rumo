@@ -183,6 +183,16 @@ describe('the machine page load failures', () => {
 });
 
 describe('the machine page directories', () => {
+  it('[web-277] an empty machine says how to declare a folder on it, with no link to a project page', async () => {
+    render('/settings/machines/ci-box');
+
+    const note = await screen.findByText(/Declare one on this machine/);
+    expect(within(note).getByText('rumo dirs add').tagName).toBe('CODE');
+    expect(note).toHaveTextContent('choose Folders… in its menu-bar menu');
+    expect(within(note).queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Settings › Projects/ })).toBeNull();
+  });
+
   it('[web-118] lists each folder with its repository and project', async () => {
     render('/settings/machines/mac-mini');
 

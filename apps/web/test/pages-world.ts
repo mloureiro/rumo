@@ -116,6 +116,7 @@ export class PagesWorld extends TaskWorld {
   readonly revoked: string[] = [];
   readonly directoryMoves: Record<string, unknown>[] = [];
   readonly directoryUse = new Map<string, 'tasks' | 'running'>();
+  readonly failingMachines = new Set<string>();
   failing = new Set<
     | 'revoke'
     | 'issue'
@@ -134,6 +135,7 @@ export class PagesWorld extends TaskWorld {
     | 'closed-list'
     | 'feeds-list'
     | 'directories-list'
+    | 'directory-move'
   >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
@@ -330,6 +332,14 @@ export class PagesWorld extends TaskWorld {
           return this.failing.has('feeds-list') ? unanswered() : this.feedList();
         case listClientDirectoriesRoute.path:
           if (this.failing.has('directories-list')) return unanswered();
+          if (
+            this.failingMachines.has(
+              new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get('machine') ??
+                '',
+            )
+          ) {
+            return unanswered();
+          }
           break;
         case getClientSettingsRoute.path:
           return json(200, { document: await this.sealedDocument('settings') });
@@ -452,6 +462,9 @@ export class PagesWorld extends TaskWorld {
         }
         case moveClientDirectoryRoute.path: {
           this.directoryMoves.push(body ?? {});
+          if (this.failing.has('directory-move')) {
+            return json(500, { error: { code: 'internal', message: 'no answer' } });
+          }
           const use = this.directoryUse.get(String(body?.id));
           if (use === 'running')
             return json(409, { error: { code: 'conflict', message: 'running' } });

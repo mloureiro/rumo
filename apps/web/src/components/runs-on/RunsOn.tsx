@@ -17,6 +17,7 @@ import {
   WifiSlash,
 } from '../icons.js';
 import { usePhone } from '../layout-tier.js';
+import { GroupHeader } from './GroupHeader.js';
 import { useRunsOnData } from './runs-on-data.js';
 import {
   consequenceOf,
@@ -26,7 +27,6 @@ import {
   splitPath,
   typeaheadMatch,
   type Consequence,
-  type RunsOnGroup,
   type RunsOnValue,
 } from './runs-on-model.js';
 import './runs-on.css';
@@ -138,28 +138,6 @@ function Line(props: {
         </p>
       );
   }
-}
-
-function GroupHeader(props: { readonly group: RunsOnGroup; readonly now: number }): ReactNode {
-  const { group, now } = props;
-  return (
-    <span className="rumo-runs-on-group">
-      <Desktop size={ICON} weight="bold" aria-hidden="true" />
-      <span>{group.machine}</span>
-      {group.online === true ? (
-        <span className="rumo-runs-on-group-state" data-state="online">
-          <span className="rumo-runs-on-dot" aria-hidden="true" />
-          online
-        </span>
-      ) : null}
-      {group.online === false ? (
-        <span className="rumo-runs-on-group-state" data-state="offline">
-          <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
-          offline, last seen {lastSeen(group.lastSeenAt, now)}
-        </span>
-      ) : null}
-    </span>
-  );
 }
 
 export function RunsOn(props: {
@@ -328,7 +306,14 @@ export function RunsOn(props: {
               {data.groups.map((group) => (
                 <Combobox.Group
                   key={group.machine}
-                  label={<GroupHeader group={group} now={data.now} />}
+                  label={
+                    <GroupHeader
+                      machine={group.machine}
+                      online={group.online}
+                      lastSeenAt={group.lastSeenAt}
+                      now={data.now}
+                    />
+                  }
                   classNames={{ groupLabel: 'rumo-runs-on-group-label' }}
                 >
                   {group.listing.status === 'loading' ? (
