@@ -48,9 +48,13 @@ function contractNumber(value: number): RegExp {
   return new RegExp(`contract\\D{0,12}${value}\\b`, 'i');
 }
 
+function shownVersion(version: string): string {
+  return version === '0.0.0' ? 'development build' : version;
+}
+
 function webVersion(): string {
   const file = path.join(partPath('web'), 'version.json');
-  return (JSON.parse(readFileSync(file, 'utf8')) as { version: string }).version;
+  return shownVersion((JSON.parse(readFileSync(file, 'utf8')) as { version: string }).version);
 }
 
 test.describe('hand-off is offered by a real login-mode API', () => {
@@ -134,7 +138,10 @@ test.describe('handshake states against the version proxy', () => {
     try {
       await page.goto(proxy.url);
       await expect(page.getByText(shown).first()).toBeVisible({ timeout: UI_TIMEOUT_MS });
-      return { body: await page.locator('body').innerText(), serverVersion };
+      return {
+        body: await page.locator('body').innerText(),
+        serverVersion: shownVersion(serverVersion),
+      };
     } finally {
       await proxy.stop();
     }

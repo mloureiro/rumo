@@ -93,7 +93,7 @@ export function boardLink(page: Page): Locator {
 }
 
 export function passphraseField(page: Page): Locator {
-  return page.getByLabel(UNLOCK_NAMES.passphrase);
+  return page.getByLabel(UNLOCK_NAMES.passphrase).and(page.locator(':not(.rumo-setup *)'));
 }
 
 export async function unlockIfAsked(page: Page, passphrase: string): Promise<void> {

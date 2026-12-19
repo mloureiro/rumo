@@ -54,7 +54,7 @@ export function boardLink(page: Page): Locator {
 }
 
 export function passphraseField(page: Page): Locator {
-  return page.getByLabel(UNLOCK_NAMES.passphrase);
+  return page.getByLabel(UNLOCK_NAMES.passphrase).and(page.locator(':not(.rumo-setup *)'));
 }
 
 export async function waitForBoard(page: Page): Promise<void> {
@@ -209,9 +209,9 @@ export function cardOf(page: Page, title: string): Locator {
 
 export async function runJourney(page: Page, journey: JourneyMarker): Promise<void> {
   await page.getByRole('button', { name: JOURNEY_NAMES.newTask }).first().click();
-  await page.getByLabel(JOURNEY_NAMES.prompt).fill(journey.prompt);
-  await page.getByLabel(JOURNEY_NAMES.title).fill(journey.title);
   const form = page.getByRole('dialog');
+  await form.getByLabel(JOURNEY_NAMES.prompt).fill(journey.prompt);
+  await form.getByLabel(JOURNEY_NAMES.title).fill(journey.title);
   await form.getByRole('button', { name: JOURNEY_NAMES.icon }).first().click();
   await form.getByRole('button', { name: journey.icon }).first().click();
   await form.getByRole('button', { name: JOURNEY_NAMES.create }).click();

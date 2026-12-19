@@ -13,6 +13,7 @@ import { createTask } from '../src/fixtures/tasks.js';
 import { noLoginUser, type BoardUser } from '../src/fixtures/users.js';
 import { missingParts } from '../src/harness/paths.js';
 import { partSkipReason } from '../src/harness/skip.js';
+import { startWorker } from '../src/steps/board.js';
 import { recordPlaywrightSkip, waitFor } from '../src/steps/migration.js';
 
 const START_TIMEOUT_MS = 120_000;
@@ -108,9 +109,10 @@ async function createCard(page: Page, title: string): Promise<void> {
     .getByRole('button', { name: /new task/i })
     .first()
     .click();
-  await page.getByLabel(/title/i).fill(title);
-  await page.getByLabel(/prompt/i).fill(title);
-  await page.getByRole('button', { name: /^create/i }).click();
+  const dialog = page.getByRole('dialog', { name: /^new task$/i });
+  await dialog.getByLabel(/title/i).fill(title);
+  await dialog.getByLabel(/prompt/i).fill(title);
+  await dialog.getByRole('button', { name: /^create/i }).click();
 }
 
 test.describe('the server app layout from a cleared environment', () => {
@@ -161,12 +163,13 @@ test.describe('the server app layout with a remote host', () => {
 });
 
 test.describe('opening the board of the server app', () => {
-  const harness = useLayout();
+  const harness = useLayout({ cli: true });
 
   test('[server-app-001] the board URL shows the board and a card can be created', async ({
     page,
   }) => {
     const { layout, user, key } = harness.current;
+    await startWorker(layout, { user, key, url: layout.url }, { listen: false, grant: false });
     await page.goto(layout.url);
     await unlockInPage(page, DEFAULT_PASSPHRASE);
     await expect(page.getByLabel(UNLOCK_NAMES.passphrase)).toHaveCount(0);

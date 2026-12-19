@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 import { useBoard } from '../src/harness/playwright.js';
+import { startWorker } from '../src/steps/board.js';
 import {
   JOURNEY_NAMES,
   UI_TIMEOUT_MS,
@@ -21,7 +22,7 @@ import {
 
 test.describe('web storage holds volatile state only', () => {
   const harness = useBoard({
-    parts: ['api', 'web'],
+    parts: ['api', 'web', 'cli'],
     features: ['settings-document'],
     auth: 'no-login',
   });
@@ -31,6 +32,7 @@ test.describe('web storage holds volatile state only', () => {
   }) => {
     const { board } = harness;
     const { user, key } = await seedAccount(board);
+    await startWorker(board, { user, key, url: board.url }, { listen: false, grant: false });
     const journey = journeyMarker(randomBytes(4).toString('hex'));
 
     await page.goto(board.url);
@@ -56,7 +58,8 @@ test.describe('web storage holds volatile state only', () => {
     page,
   }) => {
     const { board } = harness;
-    const { key } = await seedAccount(board);
+    const { user, key } = await seedAccount(board);
+    await startWorker(board, { user, key, url: board.url }, { listen: false, grant: false });
     const journey = journeyMarker(randomBytes(4).toString('hex'));
 
     await page.goto(board.url);
