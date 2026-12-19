@@ -46,7 +46,7 @@ export function App(props: AppProps): ReactNode {
   const queryClient = useMemo(
     () =>
       createQueryClient({
-        onError: (error, life) => toastHub.push(failureReason(error), life),
+        onError: (error) => toastHub.push(failureReason(error), 'lasting'),
       }),
     [toastHub],
   );

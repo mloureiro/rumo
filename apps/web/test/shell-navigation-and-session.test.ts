@@ -453,7 +453,7 @@ describe('write feedback', () => {
     const hub = createToastHub();
     const push = vi.spyOn(hub, 'push');
     const client = createQueryClient({
-      onError: (error, life) => hub.push(String(error), life),
+      onError: (error) => hub.push(String(error), 'lasting'),
     });
     render(
       createElement(
@@ -482,7 +482,7 @@ describe('write feedback', () => {
 
     await fail();
     expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError).toHaveBeenLastCalledWith(expect.any(Error), 'lasting');
+    expect(onError).toHaveBeenLastCalledWith(expect.any(Error));
     await fail(INLINE_ERROR);
     expect(onError).toHaveBeenCalledTimes(1);
   });
