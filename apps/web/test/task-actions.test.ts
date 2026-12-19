@@ -346,6 +346,19 @@ describe('polish', () => {
     expect((await noteText(PARENT, sent.previous)).body).toContain('rough notes');
   });
 
+  it('[web-230] a refused Apply prompt keeps the dialog open with the reason beside Apply prompt and in the toast', async () => {
+    await seedPolish();
+    world.failCommand = applyPolishClientTaskRoute.path;
+    const { user } = openTask();
+    await user.click(await screen.findByRole('button', { name: 'Apply polished prompt' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Apply the polished prompt?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Apply prompt' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent('The task changed.');
+    expect(screen.getByRole('dialog', { name: 'Apply the polished prompt?' })).toBeInTheDocument();
+  });
+
   it('[web-046] cancelling the confirmation sends nothing', async () => {
     await seedPolish();
     const { user } = openTask();

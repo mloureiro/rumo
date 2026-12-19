@@ -5,6 +5,7 @@ import {
   configureClientTaskRoute,
   removePrClientTaskRoute,
   setPriorityClientTaskRoute,
+  stopWatchClientTaskRoute,
 } from '@rumo/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -965,6 +966,22 @@ describe('watches', () => {
     expect(
       await within(section).findByRole('button', { name: 'Stop watch CI on main' }),
     ).toBeDisabled();
+  });
+
+  it('[web-230] a watch that could not be stopped shows the reason under its row and in the toast', async () => {
+    const task = await world.seed({ id: ID, title: 'Watching', status: 'waiting' });
+    task.watches = await sealed(
+      bindings.watches(ID),
+      JSON.stringify([{ id: WATCH_ID, description: 'CI on main' }]),
+    );
+    world.failCommand = stopWatchClientTaskRoute.path;
+    const { user } = openTask();
+
+    const section = await screen.findByRole('region', { name: 'Watches' });
+    await user.click(await within(section).findByRole('button', { name: 'Stop watch CI on main' }));
+
+    expect(await within(section).findByRole('alert')).toHaveTextContent('The task changed.');
+    expect(toastOf()).toHaveTextContent('The task changed.');
   });
 });
 

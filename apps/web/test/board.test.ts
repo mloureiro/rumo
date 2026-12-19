@@ -564,6 +564,21 @@ describe('needs me', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('[web-230] a refused drag puts the card back and names it in the board notice and in the toast', async () => {
+    await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
+    world.refusedMoves = 'The task changed.';
+    openBoard();
+    await findTitle('Mover');
+
+    await dragCard(cardNamed('Mover'), columnNamed(COLUMN.done));
+
+    const notice = await inPlace(/move Mover\./);
+    const box = notice.closest('[data-tone="danger"]') as HTMLElement;
+    expect(box).toHaveTextContent("Couldn't move Mover. The task changed.");
+    expect(toastOf()).toHaveTextContent("Couldn't move Mover. The task changed.");
+    await waitFor(() => expect(cardsIn(columnNamed(COLUMN.todo))).toEqual(['Mover']));
+  });
+
   it('[web-031] hides the button when no card has merged PRs', async () => {
     await world.seed({ id: 'n1', title: 'Plain', status: 'needs-me' });
     openBoard();
