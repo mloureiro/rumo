@@ -58,7 +58,7 @@ function StatusBlock(props: {
   const { present, now, grants } = props;
   const { machine } = present;
   const usage = useMachineUsage(machine);
-  const marks = useSaveMarks({ toast: true });
+  const marks = useSaveMarks();
   const { word, since } = presenceWord(present, now);
   const phone = usePhone();
   return (

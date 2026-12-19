@@ -50,7 +50,7 @@ function ProjectsBody(props: {
   const { server, headingId, data, focusNew } = props;
   const { projects, actions } = data;
   const { tasks } = useTaskList();
-  const marks = useSaveMarks({ toast: true });
+  const marks = useSaveMarks();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<DeleteRequest | null>(null);
   const [checking, setChecking] = useState<string | null>(null);

@@ -24,7 +24,7 @@ export interface ThemePick {
 }
 
 export function useThemePick(data: SettingsData | null): ThemePick {
-  const marks = useSaveMarks({ toast: true });
+  const marks = useSaveMarks();
   const pending = usePendingTheme();
   const [slow, setSlow] = useState(false);
   const latest = useRef(data);

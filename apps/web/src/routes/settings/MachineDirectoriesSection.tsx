@@ -66,7 +66,7 @@ export function MachineDirectoriesSection(props: {
   const { machine, projects } = props;
   const { offered, directories, failed, retry } = useMachineDirectories(machine);
   const move = useMoveDirectory();
-  const marks = useSaveMarks({ toast: true });
+  const marks = useSaveMarks();
   const [asking, setAsking] = useState<Asking | null>(null);
   const { failure: blocked, report, clear } = useFailure<string>();
 

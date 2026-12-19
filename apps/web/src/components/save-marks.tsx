@@ -18,13 +18,12 @@ export interface SaveMarks {
   apply(
     key: string,
     call: () => Promise<SaveResult>,
-    options?: { readonly failed?: string; readonly toast?: boolean },
+    options?: { readonly failed?: string },
   ): Promise<void>;
   clear(key: string): void;
 }
 
-export function useSaveMarks(options?: { readonly toast?: boolean }): SaveMarks {
-  const toast = options?.toast === true;
+export function useSaveMarks(): SaveMarks {
   const [mark, setMark] = useState<Mark | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const { report } = useFailure<string>();
@@ -39,7 +38,7 @@ export function useSaveMarks(options?: { readonly toast?: boolean }): SaveMarks 
     async (
       key: string,
       call: () => Promise<SaveResult>,
-      applyOptions?: { readonly failed?: string; readonly toast?: boolean },
+      applyOptions?: { readonly failed?: string },
     ): Promise<void> => {
       setMark(null);
       setSaving(key);
@@ -52,10 +51,10 @@ export function useSaveMarks(options?: { readonly toast?: boolean }): SaveMarks 
       } else {
         const sentence = result === false ? (applyOptions?.failed ?? NOT_SAVED) : result.failed;
         setMark({ key, state: 'failed', sentence });
-        if (applyOptions?.toast ?? toast) report(sentence, key);
+        report(sentence, key);
       }
     },
-    [report, toast],
+    [report],
   );
 
   const clear = useCallback((key: string): void => {

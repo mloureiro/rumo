@@ -46,7 +46,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const actions = useTaskActions(data, id);
   const now = useNow();
   const compact = useCompactShell();
-  const marks = useSaveMarks({ toast: true });
+  const marks = useSaveMarks();
   const presence = useMachinePresence();
   const [transcript, setTranscript] = useState(false);
   const [forking, setForking] = useState(false);
