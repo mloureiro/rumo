@@ -474,7 +474,7 @@ export function ActionPanel(props: {
             <div className="rumo-task-actions-end">{layout.end.map(button)}</div>
           </div>
           <FormFailure reason={actions.panelFailure} />
-</PanelFoot>
+        </PanelFoot>
       </PinnedPanel>
     );
   }
