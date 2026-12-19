@@ -87,6 +87,13 @@ const rowOf = (record: BoardExportRecord): Record<string, unknown> => {
 
 export const NOT_AN_EXPORT = 'This file is not an account export.';
 
+export const UNREADABLE_FILE = 'This file could not be read. Choose it again.';
+
+export const readExportFile = (file: File): Promise<string> =>
+  file.text().catch((cause: unknown) => {
+    throw new KeyProblem(UNREADABLE_FILE, { cause });
+  });
+
 export const parseAccountExport = (
   text: string,
   owner: string,

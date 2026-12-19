@@ -13,6 +13,7 @@ import {
   ImportStopped,
   importExportedRows,
   parseAccountExport,
+  readExportFile,
   skippedOf,
   storeExportedSetup,
   totalsSentence,
@@ -98,7 +99,7 @@ export function ImportExport(props: {
     let step: Step = 'read';
     try {
       const exported: AccountExport = parseAccountExport(
-        await file.text(),
+        await readExportFile(file),
         props.owner,
         featuresOf(connectionOf(active.id)),
       );
@@ -183,6 +184,7 @@ export function ImportExport(props: {
         {restored === null ? (
           <Button
             variant="subtle"
+            disabled={busy}
             leftSection={<CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
             onClick={props.onBack}
           >

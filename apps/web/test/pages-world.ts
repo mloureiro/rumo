@@ -149,6 +149,7 @@ export class PagesWorld extends TaskWorld {
   readonly skipping = new Set<string>();
   readonly chosenImportFailures = new Map<string, ChosenFailure>();
   readonly heldImports = new Map<string, Promise<void>>();
+  heldExport: Promise<void> | null = null;
   readonly importedTasks = new Set<string>();
   deleted: string | null = null;
   keySetup: KeySetup | null = null;
@@ -399,6 +400,7 @@ export class PagesWorld extends TaskWorld {
           const table = query.get('table') ?? '';
           const needed = TABLE_NEEDS[table];
           if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
+          await this.heldExport;
           const cursor = query.get('cursor');
           this.exportPages.set(table, [...(this.exportPages.get(table) ?? []), cursor ?? '']);
           const rows = this.exportRows[table] ?? [];

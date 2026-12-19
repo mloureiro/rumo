@@ -19,6 +19,7 @@ import { KeyProblem } from '../../keys/actions.js';
 import {
   importExportedRows,
   parseAccountExport,
+  readExportFile,
   skippedOf,
   totalsSentence,
 } from '../../keys/account-import.js';
@@ -93,7 +94,11 @@ function DataSection(): ReactNode {
     const client = clientOf(active.id);
     if (chosen === null || client === null) return;
     run('import', async () => {
-      const exported = parseAccountExport(await chosen.text(), page.keys.owner, page.features);
+      const exported = parseAccountExport(
+        await readExportFile(chosen),
+        page.keys.owner,
+        page.features,
+      );
       if (exported.setup.keyId !== page.keys.keyId) throw new KeyProblem(OTHER_KEY);
       const totals = await importExportedRows(client, exported, setProgress);
       return { tone: skippedOf(totals) > 0 ? 'warn' : 'ok', text: totalsSentence(totals) };
@@ -120,6 +125,7 @@ function DataSection(): ReactNode {
               ref={importButton}
               variant="default"
               loading={busy === 'import'}
+              disabled={busy === 'export'}
               leftSection={<UploadSimple size={ICON} weight="bold" aria-hidden="true" />}
               onClick={() => file.current?.click()}
             >
@@ -129,6 +135,7 @@ function DataSection(): ReactNode {
               variant="default"
               color="var(--rumo-accent-text)"
               loading={busy === 'export'}
+              disabled={busy === 'import'}
               leftSection={<DownloadSimple size={ICON} weight="bold" aria-hidden="true" />}
               onClick={exportAccount}
             >

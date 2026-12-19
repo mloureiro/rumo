@@ -536,6 +536,57 @@ describe('Settings › Account export and import', () => {
     expect(world.imports).toEqual([]);
   });
 
+  it('[web-075] a file that cannot be read asks for it again and sends no request', async () => {
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    const unreadable = new File([''], 'export.ndjson');
+    unreadable.text = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
+    await user.upload(screen.getByLabelText('Import file'), unreadable);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file could not be read. Choose it again.',
+    );
+    expect(world.imports).toEqual([]);
+  });
+
+  it('[web-075] Export is disabled while an import is held and enabled after it ends', async () => {
+    let release: () => void = () => undefined;
+    world.heldImports.set(
+      'project',
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled());
+    release();
+    await screen.findByText(/^Imported 1 rows\./);
+    expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled();
+  });
+
+  it('[web-075] Import is disabled while an export is held and enabled after it ends', async () => {
+    let release: () => void = () => undefined;
+    world.heldExport = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await world.seedKeySetup();
+    capture();
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await user.click(await screen.findByRole('button', { name: 'Export' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled());
+    release();
+    await screen.findByText(/^The export was saved\./);
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
+  });
+
   it('[web-075] offers no export or import on a server without it', async () => {
     world.features = [];
     const { user } = render();

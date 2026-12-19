@@ -621,13 +621,15 @@ describe('account export at setup', () => {
 
   const chooseExport = async (
     user: ReturnType<typeof open>['user'],
-    text: string,
+    text: string | File,
     passphrase: string = GOLDEN.passphrase,
   ) => {
     await user.click(await screen.findByRole('button', { name: /import an account export/i }));
     await user.upload(
       screen.getByLabelText('Account export file'),
-      new File([text], 'account.ndjson', { type: 'application/x-ndjson' }),
+      typeof text === 'string'
+        ? new File([text], 'account.ndjson', { type: 'application/x-ndjson' })
+        : text,
     );
     await user.type(screen.getByLabelText('Passphrase of the export'), passphrase);
     await user.click(screen.getByRole('button', { name: 'Import' }));
@@ -810,7 +812,7 @@ describe('account export at setup', () => {
         exportText(GOLDEN.owner, true, [taskRecord('task-a', { epicId: null }, GOLDEN.owner)]),
       );
       await waitFor(() => expect(board.setup?.keyId).toBe(GOLDEN.keyId));
-      expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
       expect(screen.queryByText(new RegExp(`^${RESTORED}`))).toBeNull();
       expect(screen.queryByRole('button', { name: 'Open the board' })).toBeNull();
       release();
@@ -876,6 +878,20 @@ describe('account export at setup', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This file is not an account export.',
     );
+    await waitFor(() => expect(screen.getByLabelText('Account export file')).toHaveFocus());
+  });
+
+  it('[web-023] a file that cannot be read asks for it again, sets nothing up and focuses the file field', async () => {
+    const board = new KeyBoard({ setup: null });
+    const { user } = open(board);
+    const unreadable = new File([''], 'account.ndjson');
+    unreadable.text = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
+    await chooseExport(user, unreadable);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file could not be read. Choose it again.',
+    );
+    expect(board.setup).toBeNull();
+    expect(board.imported).toEqual([]);
     await waitFor(() => expect(screen.getByLabelText('Account export file')).toHaveFocus());
   });
 
