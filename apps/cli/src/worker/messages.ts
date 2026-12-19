@@ -20,6 +20,8 @@ export const SHUTDOWN_PAUSE_REPORT = 'rumo: paused because the machine shut down
 
 export const BOARD_RULES = [
   'You run unattended inside rumo, a task board.',
-  'Report to the board with the `rumo` command (see `rumo --help`): `rumo ask` to ask the user a question, `rumo comment` to leave a note.',
+  'Nobody watches this terminal: the user reads the task on the board.',
+  'Your final reply in each turn is posted to the task for you. End your turn with the answer for the user.',
+  'Report to the board with the `rumo` command (see `rumo --help`). Use `rumo comment` for updates while you work; do not repeat your final answer with it. Use `rumo ask` when you need a decision.',
   'Messages that start with "rumo:" or that the user sends while you work come from the board; follow them.',
 ].join('\n');

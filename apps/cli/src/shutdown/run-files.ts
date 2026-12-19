@@ -48,9 +48,9 @@ export const systemProcessOps: ProcessOps = {
   },
 };
 
-export type RunFileKind = 'pid' | 'pgid' | 'shutdown';
+export type RunFileKind = 'pid' | 'pgid' | 'shutdown' | 'said';
 
-const SUFFIXES: readonly RunFileKind[] = ['pid', 'pgid', 'shutdown'];
+const SUFFIXES: readonly RunFileKind[] = ['pid', 'pgid', 'shutdown', 'said'];
 
 export interface RunFile {
   readonly id: number;

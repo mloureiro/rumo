@@ -6,8 +6,8 @@ import { ApiError } from '../transport/errors.js';
 import { liveWorkerPid } from '../shutdown/index.js';
 import type { TickEnv } from './env.js';
 import { SPAWN_GRACE_MS, TASK_FILES_KEEP_MS, TASK_LOOKUPS_PER_TICK } from './limits.js';
-import { fenced, readLogTail } from './log-tail.js';
 import { decideStale } from './plan.js';
+import { staleNote } from '../worker/failure-note.js';
 import { workerLogFile } from './spawn.js';
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -54,13 +54,17 @@ export async function sweepRunning(
     if (ctx.dryRun) continue;
     if (decision.stopWorker) stopWorker(env, task.id);
     env.records.clear(task.id);
-    const tail = readLogTail(workerLogFile(ctx, task.id));
     const note = await sealedNote(
       s.keys,
       task.id,
       'system',
       'event',
-      `${decision.reason}\n\nEnd of the log:\n${fenced(tail === '' ? '(empty)' : tail)}`,
+      staleNote({
+        reason: decision.reason,
+        machine: s.machine,
+        logPath: workerLogFile(ctx, task.id),
+        homedir: ctx.rt.homedir,
+      }),
     );
     await s.command(failRoute, {
       id: task.id,
