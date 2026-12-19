@@ -104,18 +104,20 @@ shows `Connected as <machine>`; the guide's Machine step turns Done by itself, t
 row reaches `Worker: Running`. The same two values are in Settings › Machines › **Add machine**. The detailed walk is
 `server-app.md`, "023: Connect worker… window".
 
-A task runs in a folder of its project, so the guide's Project step asks for one: a project name (on a fresh
-board it becomes the name of your first project) and the project's full folder path on the machine. The worker applies the
-request on its next tick (within a minute) and the step turns Done; a folder it refuses shows the reason under the
-fields. The First task step then sends **Say hi**, a task that changes no file, and the guide reads **Rumo is ready**
-once it reaches Needs me or Done. **Skip set-up** leaves the guide; the board then shows a line above its columns with
+A task runs in a folder of its project, so the guide's Project step asks for one. A folder is declared on the machine
+that holds it: on the Mac that runs the server choose **Folders…** in the menu-bar menu and add it, and on any other
+worker run `rumo dirs add` in the folder. The board never types a path for a machine. The step waits until a folder
+shows up, then asks for a project name and which declared folder it uses, and the folder is moved into that project.
+On a fresh board a declared folder lands in the Default project, and the name you give becomes that project's name. The
+First task step then sends **Say hi**, a task that changes no file, and the guide reads **Rumo is ready** once it
+reaches Needs me or Done. **Skip set-up** leaves the guide; the board then shows a line above its columns with
 **Continue set-up** for as long as a step is missing. With no machine connected, New task cannot create a task and links
 to the guide through **Add a machine**.
 
-Later folders come from Settings › Projects: open a project, click **Add directory**, pick the machine and type the
-folder on it. There is no default directory on a machine: a project with one folder on a machine runs there, with
-several it runs in the one used last, and a project with several and none used yet does not run until a task is pinned
-to one.
+Later folders are declared the same way, then assigned from Settings › Projects: open a project, click **Add directory**
+and pick a declared folder; it moves from the project that held it, asking first when tasks or schedules use it. There
+is no default directory on a machine: a project with one folder on a machine runs there, with several it runs in the
+one used last, and a project with several and none used yet does not run until a task is pinned to one.
 
 A worker on another host uses the CLI from section 1:
 

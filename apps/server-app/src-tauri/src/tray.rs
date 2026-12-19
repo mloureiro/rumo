@@ -1,4 +1,5 @@
 mod confirm;
+mod pick;
 mod windows;
 
 use std::sync::mpsc;
@@ -225,6 +226,7 @@ fn action_of(id: ItemId) -> Option<Action> {
         | ItemId::LastFailure
         | ItemId::Versions
         | ItemId::ConnectWorker
+        | ItemId::Folders
         | ItemId::SetUp
         | ItemId::Quit => None,
     }
@@ -241,6 +243,7 @@ fn clicked(app: &AppHandle, console: &Arc<Console>, id: ItemId) {
                 windows::show_connect(app);
             }
         }
+        ItemId::Folders => windows::show_folders(app),
         ItemId::SetUp => windows::show_setup(app),
         other => {
             let Some(action) = action_of(other) else {
@@ -293,6 +296,9 @@ pub fn run(running: Running) {
             windows::setup_first_passkey_done,
             windows::setup_open_board,
             windows::setup_connect_worker,
+            windows::folders_state,
+            windows::folders_add,
+            windows::folders_remove,
             windows::close_self
         ])
         .setup(move |app| {

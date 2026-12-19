@@ -1,9 +1,17 @@
-import { Button, Modal } from '@mantine/core';
+import { Button, Modal, type ModalProps } from '@mantine/core';
 import type { ReactNode } from 'react';
 
 import { WarningCircle } from './icons.js';
 import { usePhone } from './layout-tier.js';
 import './confirm-and-pills.css';
+
+export function useConfirmSheet(): Pick<ModalProps, 'centered' | 'classNames'> {
+  const phone = usePhone();
+  return {
+    centered: !phone,
+    classNames: phone ? { inner: 'rumo-confirm-sheet-inner', content: 'rumo-confirm-sheet' } : {},
+  };
+}
 
 export function ConfirmDialog(props: {
   readonly opened: boolean;
@@ -17,15 +25,9 @@ export function ConfirmDialog(props: {
   readonly busy?: boolean;
   readonly children: ReactNode;
 }): ReactNode {
-  const phone = usePhone();
+  const sheet = useConfirmSheet();
   return (
-    <Modal
-      opened={props.opened}
-      onClose={props.onClose}
-      title={props.title}
-      centered={!phone}
-      classNames={phone ? { inner: 'rumo-confirm-sheet-inner', content: 'rumo-confirm-sheet' } : {}}
-    >
+    <Modal opened={props.opened} onClose={props.onClose} title={props.title} {...sheet}>
       <p className="rumo-confirm">{props.children}</p>
       {props.note === undefined ? null : <div className="rumo-confirm-note">{props.note}</div>}
       {props.error === undefined ? null : (

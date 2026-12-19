@@ -13,8 +13,8 @@ export interface IssuedToken {
 
 const ICON = 'var(--rumo-icon-md)';
 
-function CodeBox(props: {
-  readonly label: string;
+export function CodeBox(props: {
+  readonly label?: string;
   readonly value: string;
   readonly copyLabel: string;
   readonly help?: string;
@@ -23,7 +23,7 @@ function CodeBox(props: {
   const copied = state === 'copied';
   return (
     <div className="rumo-token-field">
-      <span className="rumo-token-label">{props.label}</span>
+      {props.label === undefined ? null : <span className="rumo-token-label">{props.label}</span>}
       <div className="rumo-codebox">
         <code>{props.value}</code>
         <ActionIcon

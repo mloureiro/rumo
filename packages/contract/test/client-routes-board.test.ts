@@ -355,17 +355,6 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
       parse(list.response, { directories: [{ ...entry, lastUsedAt: 'yesterday' }] }).success,
     ).toBe(false);
     expect(list.feature).toBe('directories');
-    for (const name of [
-      'client.directories.request-add',
-      'client.directories.requests',
-      'client.directories.dismiss-request',
-    ]) {
-      expect(route(name).feature, name).toBe('project-directories');
-    }
-    const add = route('client.directories.request-add');
-    const body = { id: uuid, machine: 'laptop', projectId: other, path: sealed };
-    expect(parse(add.request, body).success).toBe(true);
-    expect(parse(add.request, { ...body, path: '/plain/folder' }).success).toBe(false);
   });
 
   it('[contract-003] attention answers ids, project and time only', () => {

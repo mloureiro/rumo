@@ -105,13 +105,6 @@ export interface ApiStub {
   failOnce(command: string): void;
   holdTask(id: string): void;
   refuseClaimsWithoutDirectory(): void;
-  addDirectoryRequest(request: {
-    id: string;
-    projectId: string;
-    path: string;
-    sealedAs?: string;
-  }): Promise<void>;
-  readonly directoryAnswers: Record<string, unknown>[];
   addRun(taskId: string, run: StubRun): void;
   sendToRun(taskId: string, text: string): Promise<void>;
   requestStop(taskId: string): void;
@@ -164,8 +157,6 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
   let peers: readonly { name: string; lastSeenAt: string | null }[] = [];
   const held = new Set<string>();
   let claimsNeedDirectory = false;
-  const directoryRequests = new Map<string, { id: string; projectId: string; path: string }>();
-  const directoryAnswers: Record<string, unknown>[] = [];
   const bodiesOf = new Map<string, Record<string, unknown>[]>();
   let feedRequests: readonly string[] = [];
   let advertisedCli: string | null = null;
@@ -633,14 +624,6 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     'remove-schedule': (body) => {
       scheduleOf(body.id as string);
       schedules.delete(body.id as string);
-      return {};
-    },
-    'directory-requests': () => ({ requests: [...directoryRequests.values()] }),
-    'answer-directory-request': (body) => {
-      const id = body.id as string;
-      if (!directoryRequests.has(id)) throw new Refusal(404, 'not-found', `no request ${id}`);
-      directoryRequests.delete(id);
-      directoryAnswers.push(body);
       return {};
     },
     'claim-task': (body) => {
@@ -1145,14 +1128,6 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     refuseClaimsWithoutDirectory: () => {
       claimsNeedDirectory = true;
     },
-    addDirectoryRequest: async (request) => {
-      directoryRequests.set(request.id, {
-        id: request.id,
-        projectId: request.projectId,
-        path: await sealed(bindings.directoryPath(request.sealedAs ?? request.id), request.path),
-      });
-    },
-    directoryAnswers,
     holdTask: (id) => {
       held.add(id);
     },

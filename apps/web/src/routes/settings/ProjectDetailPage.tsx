@@ -5,10 +5,9 @@ import { CaretRight, FolderSimple } from '../../components/icons.js';
 import { IconGlyph, Notice } from '../../components/index.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { PROJECTS_BASE, useProjects } from '../../projects/index.js';
-import { useServers } from '../../servers/index.js';
 import { useNow } from '../../time/clock.js';
 import { ProjectDirectoriesSection } from './ProjectDirectoriesSection.js';
-import { useDirectoryRequests, useProjectDirectories } from './project-detail-data.js';
+import { useProjectDirectories } from './project-detail-data.js';
 import { SETTINGS_SECTIONS } from './settings-sections.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
 
@@ -20,9 +19,7 @@ export function ProjectDetailPage(): ReactNode {
   const { id = '' } = useParams();
   const projects = useProjects();
   const presence = useMachinePresence();
-  const { active } = useServers();
   const now = useNow();
-  const requests = useDirectoryRequests();
   const names = presence.machines?.map((entry) => entry.machine.name);
   const data = useProjectDirectories(id, names);
   const project = projects?.projects?.find((entry) => entry.id === id);
@@ -70,13 +67,12 @@ export function ProjectDetailPage(): ReactNode {
       }
     >
       <ProjectDirectoriesSection
+        projectId={id}
         project={project.label}
-        server={active?.name ?? 'This server'}
         data={data}
         machines={presence.machines ?? []}
+        projects={projects?.projects}
         now={now}
-        onAdd={(machine, path) => requests.add({ machine, projectId: id, path })}
-        onDismiss={requests.dismiss}
       />
     </SettingsPageFrame>
   );

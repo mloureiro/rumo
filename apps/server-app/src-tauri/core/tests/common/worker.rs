@@ -18,6 +18,7 @@ use rumo_server_core::worker_setup::WorkerSetup;
 use tempfile::TempDir;
 
 pub const STUB_BOARD: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/stub-board.sh");
+pub const STUB_RUMO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/stub-rumo.sh");
 pub const SERVICE: &str = "dev.mloureiro.rumo-server.test";
 
 pub fn ms(value: u64) -> Duration {
@@ -69,13 +70,17 @@ impl Rig {
     }
 
     pub fn with_entries(conf: &str, entries: Vec<PathBuf>) -> Rig {
+        Rig::with_cli(STUB_BOARD, conf, entries)
+    }
+
+    pub fn with_cli(stub: &str, conf: &str, entries: Vec<PathBuf>) -> Rig {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("root");
         let cli_dir = dir.path().join("resources/cli");
         fs::create_dir_all(&cli_dir).unwrap();
         fs::create_dir_all(&root).unwrap();
         let cli = cli_dir.join("rumo");
-        fs::copy(STUB_BOARD, &cli).unwrap();
+        fs::copy(stub, &cli).unwrap();
         fs::set_permissions(&cli, fs::Permissions::from_mode(0o755)).unwrap();
         fs::write(cli_dir.join("board.conf"), format!("{conf}\n")).unwrap();
         let app = dir.path().join("fake-app");
@@ -127,6 +132,14 @@ impl Rig {
             gate,
             Arc::new(|| {}),
         )
+    }
+
+    pub fn argv(&self) -> Vec<String> {
+        fs::read_to_string(self.dir.path().join("resources/cli/argv.log"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_string)
+            .collect()
     }
 
     pub fn worker_dir(&self) -> PathBuf {

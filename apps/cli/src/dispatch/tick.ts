@@ -12,7 +12,6 @@ import { openTask } from '../commands/tasks/open.js';
 import { sealedNote } from '../commands/tasks/notes.js';
 import { applyBoardAgents } from '../agents/shared.js';
 import { applyFeedRequests } from '../feeds/requests.js';
-import { applyDirectoryRequests } from '../directories/requests.js';
 import { readLocalDirectories } from '../directories/local.js';
 import { ApiError } from '../transport/errors.js';
 import { withoutInputs } from '../transport/session.js';
@@ -395,11 +394,6 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     if (await sendCatalog(s, ctx.rt, paths, config.lanes)) log('CATALOG sent');
   } catch (error) {
     log(`WARN sending the catalog failed: ${message(error)}`);
-  }
-  try {
-    await applyDirectoryRequests(ctx, s, log);
-  } catch (error) {
-    log(`WARN directory requests not applied: ${message(error)}`);
   }
   try {
     await applyFeedRequests(ctx, s, log);

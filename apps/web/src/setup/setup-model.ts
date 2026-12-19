@@ -1,4 +1,4 @@
-import type { DirectoryRefusal, TaskStatus } from '@rumo/contract';
+import type { TaskStatus } from '@rumo/contract';
 
 export type StepKey = 'account' | 'machine' | 'project' | 'first-task';
 
@@ -6,8 +6,7 @@ export type StepState =
   | { readonly kind: 'done' }
   | { readonly kind: 'todo' }
   | { readonly kind: 'waiting'; readonly machine: string }
-  | { readonly kind: 'pending' }
-  | { readonly kind: 'refused'; readonly reason: DirectoryRefusal | null }
+  | { readonly kind: 'waiting-folder' }
   | { readonly kind: 'running'; readonly taskId: string; readonly status: TaskStatus };
 
 export const STEP_ORDER: readonly StepKey[] = ['account', 'machine', 'project', 'first-task'];
@@ -22,12 +21,8 @@ export interface SetupProject {
   readonly id: string;
   readonly isDefault: boolean;
   readonly archived: boolean;
+  readonly named: boolean;
   readonly position: number;
-}
-
-export interface SetupRequest {
-  readonly state: 'pending' | 'refused';
-  readonly reason: DirectoryRefusal | null;
 }
 
 export interface SetupTask {
@@ -40,7 +35,6 @@ export interface SetupFacts {
   readonly machines: readonly SetupMachine[];
   readonly projects: readonly SetupProject[];
   readonly directoryCounts: ReadonlyMap<string, number>;
-  readonly requests: readonly SetupRequest[];
   readonly tasks: readonly SetupTask[];
   readonly hasClosedTask: boolean;
 }
@@ -74,21 +68,22 @@ function machineStep(machines: readonly SetupMachine[]): StepState {
   return newest === undefined ? { kind: 'todo' } : { kind: 'waiting', machine: newest.name };
 }
 
-function projectStep(facts: SetupFacts, projectId: string | null): StepState {
-  const hasDirectory = facts.projects.some(
+function taskEnded(facts: SetupFacts): boolean {
+  return facts.hasClosedTask || facts.tasks.some((task) => RAN_TO_ITS_END.includes(task.status));
+}
+
+function projectStep(facts: SetupFacts): StepState {
+  const withFolder = facts.projects.filter(
     (project) => !project.archived && (facts.directoryCounts.get(project.id) ?? 0) > 0,
   );
-  if (hasDirectory) return DONE;
-  if (projectId === null) return { kind: 'todo' };
-  if (facts.requests.some((request) => request.state === 'pending')) return { kind: 'pending' };
-  const refused = facts.requests.find((request) => request.state === 'refused');
-  return refused === undefined ? { kind: 'todo' } : { kind: 'refused', reason: refused.reason };
+  const named = withFolder.some((project) => project.named || !project.isDefault);
+  if (named || (withFolder.length > 0 && taskEnded(facts))) return DONE;
+  const declared = [...facts.directoryCounts.values()].reduce((sum, count) => sum + count, 0);
+  return declared === 0 ? { kind: 'waiting-folder' } : { kind: 'todo' };
 }
 
 function firstTaskStep(facts: SetupFacts, projectId: string | null): StepState {
-  if (facts.hasClosedTask || facts.tasks.some((task) => RAN_TO_ITS_END.includes(task.status))) {
-    return DONE;
-  }
+  if (taskEnded(facts)) return DONE;
   const flying = facts.tasks.find(
     (task) => task.projectId === projectId && IN_FLIGHT.includes(task.status),
   );
@@ -102,7 +97,7 @@ export function setupState(facts: SetupFacts): SetupState {
   const steps: Record<StepKey, StepState> = {
     account: DONE,
     machine: machineStep(facts.machines),
-    project: projectStep(facts, projectId),
+    project: projectStep(facts),
     'first-task': firstTaskStep(facts, projectId),
   };
   return {

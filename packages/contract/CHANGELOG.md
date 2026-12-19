@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+The directory request flow is removed: a folder is declared only on its machine, so the board no longer asks a machine to add one. The client routes `directories/request-add`, `directories/requests` and `directories/dismiss-request`, the machine commands `directory-requests` and `answer-directory-request`, and the schemas, constants and types behind them (`DirectoryRefusal`, `MAX_PENDING_DIRECTORY_REQUESTS`, the request input, wire, machine and answer shapes) are gone, with no stub. The `project-directories` feature stays advertised and now means only that the server picks the folder of a task when a machine claims it and reports `lastUsedAt` on `directories/list` when the request sets `withLastUsed`. A client still sets `withLastUsed` only when the server advertises it. The contract level stays 1.
+
 ## 1.8.0
 
 An icon is one sealed string that is either one emoji or `ph:` followed by a Phosphor icon name in kebab-case (`ph:rocket-launch`, at most 64 characters of name). `isIconInput` accepts exactly those two shapes, `parseIcon` reads any stored value as `emoji`, `phosphor` or, for legacy free text, `text`, and `phosphorIcon` builds the stored form. The sealed fields, the routes and the database do not change, and a value an older client does not know shows as its text. The contract level stays 1.

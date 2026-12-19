@@ -44,13 +44,13 @@ Other preparation:
 
 1. Launch the app. No window opens and there is no Dock icon, only an icon in the menu bar.
 2. Click the icon. The items, top to bottom: the rows `API: …`, `Worker: Not connected`, `Last backup: never`; a
-   separator; Open board, Connect worker…, Pair a device…; a separator; the submenus Worker (Restart worker, Check
+   separator; Open board, Connect worker…, Folders…, Pair a device…; a separator; the submenus Worker (Restart worker, Check
    worker, a separator, Disconnect worker…) and Maintenance (Restart server, Back up now, a separator, Open logs folder,
    Open settings file); a separator; Set up…; a separator; the version line and Quit. The rows and the version line are
    grey. Set up… is always enabled.
 3. Wait until the row reads `API: Running`. Open board and Connect worker… are enabled, and so are Back up now and
-   Restart server in the Maintenance submenu. Restart worker, Check worker and Disconnect worker… in the Worker submenu
-   are grey. Pair a device… is grey while `requestSignature` is not `true` in `<root>/settings.json`, and while remote
+   Restart server in the Maintenance submenu. Folders… and, in the Worker submenu, Restart worker, Check worker and
+   Disconnect worker… are grey. Pair a device… is grey while `requestSignature` is not `true` in `<root>/settings.json`, and while remote
    access is on.
 4. Read the version line: `server app <X> · API <Y> · CLI <Z>`. The three versions are the release's. After you
    rename `<resources>/api/version` and reopen the app, the line reads `API unknown`; rename it back.
@@ -110,10 +110,9 @@ as the token.`. The footer reads Close, then Connect, filled and with a plug ico
    `Connected as <machine>` and the line `This Mac now takes tasks from the board. The menu-bar menu shows the
 worker's state.`. Close is now the filled button and has the focus ring: press Return or Space to close, or press
    Escape instead. The tray row now reads `Worker: …` and Restart worker, Check worker and Disconnect worker…, all in
-   the Worker submenu, are enabled. The worker has no default folder: tasks run only in a directory of their
-   project. Open Settings, Projects, Default on the board, click Add directory, pick this Mac and type a folder; the
-   worker adds it on its next tick and the row shows its repository. Until then a new card in that project stays in
-   Todo.
+   the Worker submenu, are enabled, and so is Folders…. The worker has no default folder: tasks run only in a folder
+   declared on this Mac. Choose Folders… on the tray and add one there (entry 107); it shows on the board's machine
+   page and in every project page's Add directory. Until then a new card stays in Todo.
 5. While a connect is running (for example with a slow worker host), open the tray menu. Only Open board, Connect
    worker…, Set up… and Quit are enabled.
 6. Choose Worker, then Check worker. The check log, a `.log` file, opens in whatever app macOS has for that type
@@ -130,6 +129,58 @@ Settings, Machines on the board.`, and the buttons Disconnect (first, red) and C
 
 Expected: the secrets are only ever shown as dots and counts, a refusal stores nothing, and the window cannot be closed
 mid-connection.
+
+## 107: Folders window
+
+Needs the worker connected (entry 023, step 4). Have two folders at hand: one inside a git repository with a GitHub
+remote, and one plain folder. Keep the board open on Settings, Machines for this Mac.
+
+1. Open the tray menu with the worker disconnected. Folders… is grey. Connect the worker: Folders… is enabled.
+2. Choose Folders…. A window of 560 by 460 opens in front, titled Folders, with the heading `Folders on this Mac` and
+   the line `The worker on this Mac runs tasks only in these folders. Each one shows on the board, where you choose
+its project: Settings, Machines.`. While it reads, `Reading this Mac's folders…` shows with a turning circle and
+   Add folder… is disabled. With no folder declared, one box reads `No folders yet` and `The worker takes no task
+until it has one. Add folder… lets you pick one.`. Focus sits on Add folder…. Choose Folders… again while the
+   window is behind another one: the same window comes forward and no second one opens. Drag the window larger: it
+   resizes. Drag it smaller than 560 by 460: it stops there.
+3. Click Add folder…. The macOS Open panel shows folders only and allows one selection; its button reads Open. Pick the
+   folder in the repository and click Open. The row appears at the end of the list with the folder's name, a green
+   `Added` mark with a check, its full path in a monospace block, and `Repository <owner>/<name>`. The mark leaves by
+   itself after about 3 seconds. Focus is on Add folder…. With VoiceOver on, `Added <path>.` is announced. On the board,
+   Settings, Machines, this Mac lists the folder without a reload.
+4. Click Add folder… and Cancel in the panel. Nothing changes and focus is back on Add folder….
+5. Click Add folder… and pick the same folder again. No row is added, that row scrolls into view and shows a grey
+   `Already listed` mark with an info icon for about 3 seconds.
+6. Add the plain folder. Its row reads `No repository`. Pick a folder with a very long path: the path wraps and is
+   never cut, nothing scrolls sideways, and with enough folders the list scrolls while the footer stays in place.
+7. In a terminal, run the bundled CLI with the server-app profile to declare a third folder. Click another window,
+   then click this one: the new row appears without reopening.
+8. Click Remove on a folder no task uses. A native alert asks `Remove this folder?`, shows the path on its own line and
+   then `The worker stops taking tasks there. The folder and its files stay on this Mac.`, with the buttons Remove and
+   Cancel. Choose Cancel: nothing changes and focus is on that row's Remove. Choose Remove again and then Remove: the row
+   leaves, `Removed <path>.` is announced, and focus moves to the next row's Remove (the previous row's when it was the
+   last one, Add folder… when none is left). The folder is gone from the board's machine page. The folder and its files
+   are still on disk.
+9. On the board, create a task in a project that uses one of the folders and leave it open. Click that folder's Remove
+   and confirm. The row stays and a line with a warning icon appears under it: `Not removed: open tasks or schedules
+on the board use this folder. Move them to another folder there, or finish them, then remove it again.`. It is not in
+   red. It clears when you click anything else in the window. Finish the task and remove the folder again: it goes.
+10. Stop the board (tray, Maintenance, Restart server, and click Add folder… during the restart), or break the worker's
+    config, and click Add folder… and pick a folder. The list stays as it was and a red block under it reads `The folder
+could not be added` with the CLI's reason in a grey monospace block. Keyboard focus sits on the headline. Do the
+    same with Remove: `The folder could not be removed`. A reason of many lines scrolls inside its block.
+11. With the config unreadable, open the window: `The folders could not be read`, the reason and a Try again button
+    that reads the list again.
+12. Disconnect the worker while the window is open (tray, Worker, Disconnect worker…). The banner `The worker on this
+Mac is not connected, so its folders cannot change. Connect it from the menu-bar menu: Connect worker…` shows at the
+    top, and Add folder… and every Remove are disabled. The list stays visible.
+13. With the keyboard only: Tab goes through each Remove in list order, then Close, then Add folder…. Escape closes the
+    window. Click Add folder… and press Escape while the panel is open: the window stays. Turn on Reduce motion in
+    System Settings, Accessibility, Display: the circles stop turning.
+14. Check light and dark appearance: text, the warning line, the red Remove buttons and the failure block all read.
+
+Expected: the window shows exactly what the worker's config holds, every change goes through the bundled CLI, a folder
+in use is never removed, and nothing here needs a terminal.
 
 ## 090: Pair a device
 

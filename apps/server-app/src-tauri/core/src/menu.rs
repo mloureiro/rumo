@@ -32,6 +32,7 @@ pub enum ItemId {
     OpenLogs,
     OpenSettings,
     ConnectWorker,
+    Folders,
     PairDevice,
     SetUp,
     Quit,
@@ -72,6 +73,7 @@ pub const LAYOUT: &[Entry] = &[
     Entry::Separator,
     Entry::Item(ItemId::OpenBoard),
     Entry::Item(ItemId::ConnectWorker),
+    Entry::Item(ItemId::Folders),
     Entry::Item(ItemId::PairDevice),
     Entry::Separator,
     Entry::Submenu(
@@ -155,10 +157,10 @@ pub fn worker_failure(status: &Status) -> Option<String> {
     is_failing(&status.worker).then(|| status_word(&status.worker))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Confirmation {
     pub message: &'static str,
-    pub detail: &'static str,
+    pub detail: String,
     pub confirm: &'static str,
 }
 
@@ -166,7 +168,8 @@ pub fn confirmation(id: ItemId) -> Option<Confirmation> {
     match id {
         ItemId::DisconnectWorker => Some(Confirmation {
             message: "Disconnect the worker?",
-            detail: "This Mac stops taking tasks. To connect it again, reissue its machine token from Settings, Machines on the board.",
+            detail: "This Mac stops taking tasks. To connect it again, reissue its machine token from Settings, Machines on the board."
+                .to_string(),
             confirm: "Disconnect",
         }),
         _ => None,
@@ -275,6 +278,7 @@ impl Menu {
             item(ItemId::OpenLogs, "Open logs folder", idle),
             item(ItemId::OpenSettings, "Open settings file", idle),
             item(ItemId::ConnectWorker, "Connect worker\u{2026}", api_running),
+            item(ItemId::Folders, "Folders\u{2026}", connected && idle),
             item(
                 ItemId::PairDevice,
                 "Pair a device\u{2026}",

@@ -44,5 +44,6 @@ pub mod upgrade;
 pub mod versions;
 pub mod worker;
 pub mod worker_actions;
+pub mod worker_folders;
 pub mod worker_paths;
 pub mod worker_setup;

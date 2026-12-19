@@ -9,14 +9,26 @@ import {
   type SetupProject,
 } from '../src/setup/index.js';
 
-const HOME: SetupProject = { id: 'home', isDefault: true, archived: false, position: 0 };
-const WORK: SetupProject = { id: 'work', isDefault: false, archived: false, position: 1 };
+const HOME: SetupProject = {
+  id: 'home',
+  isDefault: true,
+  archived: false,
+  named: false,
+  position: 0,
+};
+const NAMED_HOME: SetupProject = { ...HOME, named: true };
+const WORK: SetupProject = {
+  id: 'work',
+  isDefault: false,
+  archived: false,
+  named: true,
+  position: 1,
+};
 
 const fresh: SetupFacts = {
   machines: [],
   projects: [HOME],
   directoryCounts: new Map(),
-  requests: [],
   tasks: [],
   hasClosedTask: false,
 };
@@ -27,13 +39,20 @@ const withDirectory = new Map([['home', 1]]);
 
 describe('setupState', () => {
   it.each([
-    ['a fresh board', fresh, 'machine', { kind: 'todo' }, { kind: 'todo' }, { kind: 'todo' }],
+    [
+      'a fresh board',
+      fresh,
+      'machine',
+      { kind: 'todo' },
+      { kind: 'waiting-folder' },
+      { kind: 'todo' },
+    ],
     [
       'a machine added and never seen',
       { ...fresh, machines: [unseen] },
       'machine',
       { kind: 'waiting', machine: 'build-1' },
-      { kind: 'todo' },
+      { kind: 'waiting-folder' },
       { kind: 'todo' },
     ],
     [
@@ -41,51 +60,67 @@ describe('setupState', () => {
       { ...fresh, machines: [unseen, { name: 'older', addedAt: 5, lastSeenAt: null }] },
       'machine',
       { kind: 'waiting', machine: 'build-1' },
-      { kind: 'todo' },
+      { kind: 'waiting-folder' },
       { kind: 'todo' },
     ],
     [
-      'a seen machine',
+      'a seen machine with nothing declared',
       { ...fresh, machines: [unseen, seen] },
       'project',
       { kind: 'done' },
-      { kind: 'todo' },
+      { kind: 'waiting-folder' },
       { kind: 'todo' },
     ],
     [
-      'a directory request waiting for its machine',
-      { ...fresh, machines: [seen], requests: [{ state: 'pending', reason: null }] },
+      'a folder only in the unnamed default project, no task ended',
+      { ...fresh, machines: [seen], directoryCounts: withDirectory },
       'project',
       { kind: 'done' },
-      { kind: 'pending' },
+      { kind: 'todo' },
       { kind: 'todo' },
     ],
     [
-      'a refused directory request',
-      { ...fresh, machines: [seen], requests: [{ state: 'refused', reason: 'not-found' }] },
-      'project',
-      { kind: 'done' },
-      { kind: 'refused', reason: 'not-found' },
-      { kind: 'todo' },
-    ],
-    [
-      'a retry pending after a refusal',
+      'a folder only in the unnamed default project once a task is done',
       {
         ...fresh,
         machines: [seen],
-        requests: [
-          { state: 'refused', reason: 'not-found' },
-          { state: 'pending', reason: null },
-        ],
+        directoryCounts: withDirectory,
+        tasks: [{ id: 't1', status: 'done', projectId: 'home' }],
       },
-      'project',
+      null,
       { kind: 'done' },
-      { kind: 'pending' },
+      { kind: 'done' },
+      { kind: 'done' },
+    ],
+    [
+      'a folder only in the unnamed default project once a task is closed',
+      { ...fresh, machines: [seen], directoryCounts: withDirectory, hasClosedTask: true },
+      null,
+      { kind: 'done' },
+      { kind: 'done' },
+      { kind: 'done' },
+    ],
+    [
+      'a folder in the default project once it has a name',
+      {
+        ...fresh,
+        machines: [seen],
+        projects: [NAMED_HOME],
+        directoryCounts: withDirectory,
+      },
+      'first-task',
+      { kind: 'done' },
+      { kind: 'done' },
       { kind: 'todo' },
     ],
     [
-      'a project with a directory',
-      { ...fresh, machines: [seen], directoryCounts: withDirectory },
+      'a folder in a named project beside the unnamed default',
+      {
+        ...fresh,
+        machines: [seen],
+        projects: [HOME, WORK],
+        directoryCounts: new Map([['work', 1]]),
+      },
       'first-task',
       { kind: 'done' },
       { kind: 'done' },
@@ -109,6 +144,7 @@ describe('setupState', () => {
       {
         ...fresh,
         machines: [seen],
+        projects: [NAMED_HOME],
         directoryCounts: withDirectory,
         tasks: [{ id: 't1', status: 'running', projectId: 'home' }],
       },
@@ -122,7 +158,7 @@ describe('setupState', () => {
       {
         ...fresh,
         machines: [seen],
-        projects: [HOME, WORK],
+        projects: [NAMED_HOME, WORK],
         directoryCounts: withDirectory,
         tasks: [{ id: 't1', status: 'todo', projectId: 'work' }],
       },
@@ -136,6 +172,7 @@ describe('setupState', () => {
       {
         ...fresh,
         machines: [seen],
+        projects: [NAMED_HOME],
         directoryCounts: withDirectory,
         tasks: [{ id: 't1', status: 'backlog', projectId: 'home' }],
       },

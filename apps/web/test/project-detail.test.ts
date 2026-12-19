@@ -1,101 +1,19 @@
-import {
-  dismissRequestClientDirectoryRoute,
-  listRequestsClientDirectoriesRoute,
-  requestAddClientDirectoryRoute,
-  type DirectoryRefusal,
-} from '@rumo/contract';
-import { bindings, open, seal } from '@rumo/sealing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
-import { json } from './fake-board.js';
-import { rowOf, toastOf } from './page-helpers.js';
-import { DISMISS_FAILED } from '../src/routes/settings/ProjectDirectoriesSection.js';
+import { frozenClock, hours, isoAt, minutes } from './board-world.js';
+import { inPlace, rowOf, toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
 
-const PENDING = '99999999-9999-4999-8999-999999999991';
-const REFUSED = '99999999-9999-4999-8999-999999999992';
+const NOTES = '99999999-9999-4999-8999-999999999991';
+const PHOTOS = '99999999-9999-4999-8999-999999999992';
 const PAGE = `/settings/projects/${PROJECT_WORK}`;
 
-interface StoredRequest {
-  readonly id: string;
-  readonly machine: string;
-  readonly projectId: string;
-  readonly path: string;
-  readonly state: 'pending' | 'refused';
-  readonly reason: DirectoryRefusal | null;
-}
-
-class ProjectWorld extends PagesWorld {
-  readonly requestRows: StoredRequest[] = [];
-  readonly requestQueries: URLSearchParams[] = [];
-  readonly added: Record<string, unknown>[] = [];
-  readonly dismissed: string[] = [];
-  addFails: { status: number; code: string } | null = null;
-  dismissFails = false;
-
-  protected override async answer(
-    method: string,
-    path: string,
-    body: Record<string, unknown> | null,
-  ): Promise<Response> {
-    if (method === 'GET' && path === listRequestsClientDirectoriesRoute.path) {
-      const query = new URL(this.current.pathWithQuery, 'http://localhost').searchParams;
-      this.requestQueries.push(query);
-      const keys = await OWNER_KEYS;
-      return json(200, {
-        requests: await Promise.all(
-          this.requestRows
-            .filter(
-              (row) => query.get('project') === null || row.projectId === query.get('project'),
-            )
-            .map(async (row) => ({
-              ...row,
-              path: await seal(keys, bindings.directoryPath(row.id), row.path),
-              createdAt: isoAt(-minutes(1)),
-            })),
-        ),
-      });
-    }
-    if (method === 'POST' && path === requestAddClientDirectoryRoute.path) {
-      this.added.push(body ?? {});
-      if (this.addFails !== null) {
-        return json(this.addFails.status, {
-          error: { code: this.addFails.code, message: 'refused' },
-        });
-      }
-      const keys = await OWNER_KEYS;
-      const id = String(body?.id);
-      this.requestRows.push({
-        id,
-        machine: String(body?.machine),
-        projectId: String(body?.projectId),
-        path: await open(keys, bindings.directoryPath(id), String(body?.path)),
-        state: 'pending',
-        reason: null,
-      });
-      return json(200, {});
-    }
-    if (method === 'POST' && path === dismissRequestClientDirectoryRoute.path) {
-      if (this.dismissFails)
-        return json(500, { error: { code: 'internal', message: 'no answer' } });
-      this.requestRows.splice(
-        this.requestRows.findIndex((row) => row.id === body?.id),
-        1,
-      );
-      this.dismissed.push(String(body?.id));
-      return json(200, {});
-    }
-    return super.answer(method, path, body);
-  }
-}
-
-let world: ProjectWorld;
+let world: PagesWorld;
 let router: DataRouter;
 
 const render = (path = PAGE) => {
@@ -105,11 +23,16 @@ const render = (path = PAGE) => {
   return view;
 };
 
-const folder = () => screen.findByRole('textbox', { name: /^Folder/ });
-const addButton = () => screen.getByRole('button', { name: 'Add directory' });
+const addButton = () => screen.findByRole('button', { name: 'Add directory' });
+
+const openList = async (user: ReturnType<typeof render>['user']) => {
+  await waitFor(async () => expect(await addButton()).toBeEnabled());
+  await user.click(await addButton());
+  return within(await screen.findByRole('listbox', { name: 'Add directory' }));
+};
 
 beforeEach(() => {
-  world = new ProjectWorld({ session: 'not-required' });
+  world = new PagesWorld({ session: 'not-required' });
   world.features = ['projects', 'directories', 'project-directories', 'machine-presence'];
   world.onlineWithinSeconds = 270;
   world.projects = [
@@ -130,6 +53,14 @@ beforeEach(() => {
       lastUsedAt: isoAt(-hours(2)),
     },
     { id: DIRECTORY_DOCS, path: '/work/docs', machine: 'laptop', projectId: PROJECT_WORK },
+    {
+      id: NOTES,
+      path: '/work/notes',
+      machine: 'mac-mini',
+      projectId: PROJECT_HOME,
+      repo: 'github.com/acme/notes',
+    },
+    { id: PHOTOS, path: '/work/photos', machine: 'laptop', projectId: PROJECT_HOME },
   ];
 });
 
@@ -156,131 +87,177 @@ describe('Settings › Projects › project', () => {
       ['mac-mini', '/work/rumo', 'github.com/acme/rumo', '2 h ago'],
     ]);
     expect(within(table).getByRole('img', { name: 'Offline' })).toBeInTheDocument();
-    expect(
-      world.directoryQueries.every(
-        (query) => query.get('project') === PROJECT_WORK && query.get('withLastUsed') === 'true',
-      ),
-    ).toBe(true);
+    expect(world.directoryQueries.every((query) => query.get('withLastUsed') === 'true')).toBe(
+      true,
+    );
     expect(screen.getByRole('heading', { level: 1, name: 'Work' })).toBeInTheDocument();
   });
 
-  it('says a project with no directory waits, and offers the form', async () => {
-    world.directories = [];
+  it('says a project with no directory waits, and still offers the other folders', async () => {
+    world.directories = world.directories.filter((entry) => entry.projectId !== PROJECT_WORK);
     render();
 
     expect(
-      await screen.findByText('No directory yet. Tasks of Work wait until a machine has one.'),
+      await screen.findByText('No directory yet. Tasks of Work wait until it has one.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
-    expect(await folder()).toBeInTheDocument();
+    await waitFor(async () => expect(await addButton()).toBeEnabled());
   });
 
-  it('requests a directory sealed under its own id, clears Folder, focuses it and shows the pending row', async () => {
-    world.machines = [world.machines[0]!];
-    world.directories = [];
+  it('[web-274] Add directory offers the folders of other projects grouped by machine, with their project and repository, and none already here', async () => {
     const { user } = render();
 
-    await user.type(await folder(), '/code/mine');
-    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveValue('mac-mini');
-    await user.click(addButton());
-
-    await waitFor(() => expect(world.added).toHaveLength(1));
-    const sent = world.added[0] ?? {};
-    expect(sent).toMatchObject({ machine: 'mac-mini', projectId: PROJECT_WORK });
-    expect(
-      await open(await OWNER_KEYS, bindings.directoryPath(String(sent.id)), String(sent.path)),
-    ).toBe('/code/mine');
-    expect(await screen.findByText('Waiting for mac-mini…')).toBeInTheDocument();
-    expect(screen.getByText('/code/mine')).toBeInTheDocument();
-    await waitFor(() => expect(folder()).resolves.toHaveValue(''));
-    expect(await folder()).toHaveFocus();
+    const list = await openList(user);
+    const groups = list.getAllByRole('group');
+    expect(groups.map((group) => group.textContent)).toEqual([
+      expect.stringContaining('mac-mini'),
+      expect.stringContaining('laptop'),
+    ]);
+    expect(within(groups[0] as HTMLElement).getByText('online')).toBeInTheDocument();
+    expect(within(groups[1] as HTMLElement).getByText(/offline, last seen/)).toBeInTheDocument();
+    expect(list.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      '/work/notesIn Home · github.com/acme/notes',
+      '/work/photosIn Home',
+    ]);
+    expect(list.queryByText('/work/rumo')).toBeNull();
+    expect(screen.getByText(/Not listed\? Declare it on its machine/)).toBeInTheDocument();
   });
 
-  it('says a pending request is waiting on an offline machine', async () => {
-    world.requestRows.push({
-      id: PENDING,
-      machine: 'laptop',
+  it('[web-274] a folder of an archived project says so, and a machine that failed to load shows its note in place of options', async () => {
+    world.projects = [
+      { id: PROJECT_HOME, name: 'Home', archived: true },
+      { id: PROJECT_WORK, name: 'Work' },
+    ];
+    world.failingMachines.add('laptop');
+    const { user } = render();
+
+    const list = await openList(user);
+    expect(list.getByText('In Home (archived) · github.com/acme/notes')).toBeInTheDocument();
+    expect(list.getByText('Its directories could not be loaded.')).toBeInTheDocument();
+    expect(list.queryByText('/work/photos')).toBeNull();
+  });
+
+  it('[web-275] picking a folder moves it into the project at once, announces it and returns focus to Add directory', async () => {
+    const { user } = render();
+
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
+
+    await waitFor(() =>
+      expect(world.directoryMoves).toEqual([{ id: NOTES, projectId: PROJECT_WORK }]),
+    );
+    const table = within(await screen.findByRole('table'));
+    expect(await table.findByText('/work/notes')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('/work/notes added to Work.');
+    await waitFor(async () => expect(await addButton()).toHaveFocus());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('[web-275] a folder in use asks first, then moves with its tasks and schedules', async () => {
+    world.directoryUse.set(NOTES, 'tasks');
+    const { user } = render();
+
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('Move /work/notes to Work?')).toBeInTheDocument();
+    expect(world.directoryMoves).toHaveLength(1);
+    await user.click(dialog.getByRole('button', { name: 'Move with them' }));
+
+    await waitFor(() => expect(world.directoryMoves).toHaveLength(2));
+    expect(world.directoryMoves[1]).toEqual({
+      id: NOTES,
       projectId: PROJECT_WORK,
-      path: '/code/new',
-      state: 'pending',
-      reason: null,
+      withUsers: true,
     });
+    expect(await screen.findByRole('status')).toHaveTextContent('/work/notes added to Work.');
+  });
+
+  it('[web-275] cancelling the move confirmation returns focus to Add directory', async () => {
+    world.directoryUse.set(NOTES, 'tasks');
+    const { user } = render();
+
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+    );
+
+    await waitFor(async () => expect(await addButton()).toHaveFocus());
+    expect(world.directoryMoves).toHaveLength(1);
+  });
+
+  it('[web-275] on a phone the move confirmation is a bottom sheet and the failure line sits under the head', async () => {
+    media.width = 375;
+    world.directoryUse.set(NOTES, 'tasks');
+    const { user } = render();
+
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveClass('rumo-confirm-sheet');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    world.directoryUse.delete(NOTES);
+    world.failing.add('directory-move');
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
+    const line = await inPlace('The folder could not be added. Try again.');
+    expect(line.closest('.rumo-settings-section-head')).toBeNull();
+  });
+
+  it('[web-275] a running task refuses the move and the sentence shows under the head without a toast', async () => {
+    world.directoryUse.set(NOTES, 'running');
+    const { user } = render();
+
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
+
+    expect(
+      await inPlace('A task in this folder is running. Move it when the task ends.'),
+    ).toHaveAttribute('role', 'alert');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(() => toastOf()).toThrow('no toast on screen');
+    expect(within(screen.getByRole('table')).queryByText('/work/notes')).toBeNull();
+  });
+
+  it('[web-275] another failure shows a line beside Add directory without a toast, and the next pick clears it', async () => {
+    world.failing.add('directory-move');
+    const { user } = render();
+
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
+
+    expect(await inPlace('The folder could not be added. Try again.')).toHaveAttribute(
+      'role',
+      'alert',
+    );
+    expect(() => toastOf()).toThrow('no toast on screen');
+
+    world.failing.delete('directory-move');
+    await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('The folder could not be added. Try again.')).toBeNull(),
+    );
+  });
+
+  it('[web-277] without an offered folder Add directory is disabled and the note says how to declare one', async () => {
+    world.directories = [];
     render();
 
-    expect(await screen.findByText('Waiting for laptop, which is offline.')).toBeInTheDocument();
-    expect(world.requestQueries.every((query) => query.get('project') === PROJECT_WORK)).toBe(true);
+    expect(await screen.findByText(/No machine has declared a folder yet/)).toBeInTheDocument();
+    expect(
+      within(screen.getByText(/No machine has declared a folder yet/)).getByText('rumo dirs add'),
+    ).toBeInTheDocument();
+    expect(await addButton()).toBeDisabled();
   });
 
-  it.each([
-    ['not-found', 'No such folder on mac-mini.'],
-    ['not-a-directory', 'That path on mac-mini is a file, not a folder.'],
-    ['already-listed', 'mac-mini already lists that folder.'],
-    ['too-many', 'mac-mini lists the most directories it can. Remove one with rumo dirs rm.'],
-  ] as const)('words a %s refusal and dismisses it', async (reason, sentence) => {
-    world.requestRows.push({
-      id: REFUSED,
-      machine: 'mac-mini',
-      projectId: PROJECT_WORK,
-      path: '/typo',
-      state: 'refused',
-      reason,
-    });
-    const { user } = render();
+  it('[web-277] when every declared folder is already here the other note shows', async () => {
+    world.directories = world.directories.filter((entry) => entry.projectId === PROJECT_WORK);
+    render();
 
-    const sentenceOf = (_: string, element: Element | null) =>
-      element?.parentElement?.hasAttribute('data-refused') === true &&
-      element.textContent === sentence;
-    expect(await screen.findByText(sentenceOf)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Dismiss /typo' }));
-
-    await waitFor(() => expect(screen.queryByText(sentenceOf)).toBeNull());
-    expect(world.dismissed).toEqual([REFUSED]);
+    expect(
+      await screen.findByText(/Every folder your machines declared is in Work/),
+    ).toBeInTheDocument();
+    expect(await addButton()).toBeDisabled();
   });
 
-  it('says a refused dismiss left the request listed and raises a brief toast', async () => {
-    world.requestRows.push({
-      id: REFUSED,
-      machine: 'mac-mini',
-      projectId: PROJECT_WORK,
-      path: '/typo',
-      state: 'refused',
-      reason: 'not-found',
-    });
-    world.dismissFails = true;
-    const { user } = render();
-
-    await user.click(await screen.findByRole('button', { name: 'Dismiss /typo' }));
-
-    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
-    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(DISMISS_FAILED);
-    expect(toastOf()).toHaveTextContent(DISMISS_FAILED);
-    expect(screen.getByRole('button', { name: 'Dismiss /typo' })).toBeInTheDocument();
-  });
-
-  it('keeps Add directory disabled and names the field error for a relative path', async () => {
-    const { user } = render();
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Machine' }), 'mac-mini');
-
-    await user.type(await folder(), 'work/app');
-
-    expect(await screen.findByText('Use the full path, starting with /.')).toBeInTheDocument();
-    expect(addButton()).toBeDisabled();
-    await user.clear(await folder());
-    await user.type(await folder(), 'C:\\work\\app');
-    expect(screen.queryByText('Use the full path, starting with /.')).toBeNull();
-    expect(addButton()).toBeEnabled();
-  });
-
-  it('makes the owner choose when several machines are connected', async () => {
-    const { user } = render();
-    await user.type(await folder(), '/work/new');
-
-    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveValue('');
-    expect(addButton()).toBeDisabled();
-    expect(screen.getByRole('option', { name: 'laptop (offline)' })).toBeInTheDocument();
-  });
-
-  it('replaces the form with a link to Machines when none is connected', async () => {
+  it('[web-277] with no machine Add directory is disabled and the note links to Machines', async () => {
     world.machines = [];
     world.directories = [];
     render();
@@ -289,49 +266,41 @@ describe('Settings › Projects › project', () => {
       'href',
       '/settings/machines',
     );
-    expect(screen.queryByRole('button', { name: 'Add directory' })).toBeNull();
+    expect(await addButton()).toBeDisabled();
   });
 
-  it('shows the directories read-only with the update note on a server without project directories', async () => {
+  it('[web-277] a folder declared while the page is open turns Add directory on and drops the note', async () => {
+    world.directories = [];
+    render();
+    expect(await screen.findByText(/No machine has declared a folder yet/)).toBeInTheDocument();
+
+    world.directories = [
+      { id: NOTES, path: '/work/notes', machine: 'mac-mini', projectId: PROJECT_HOME },
+    ];
+    await act(async () => world.push('changed'));
+
+    await waitFor(async () => expect(await addButton()).toBeEnabled());
+    expect(screen.queryByText(/No machine has declared a folder yet/)).toBeNull();
+  });
+
+  it('keeps Add directory and hides Last used on a server without project directories', async () => {
     world.features = ['projects', 'directories', 'machine-presence'];
+    const { user } = render();
+
+    expect(await screen.findByText('/work/rumo')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Last used' })).toBeNull();
+    expect(world.directoryQueries.every((query) => !query.has('withLastUsed'))).toBe(true);
+    await user.click(await addButton());
+    expect(await screen.findByRole('option', { name: /\/work\/notes/ })).toBeInTheDocument();
+  });
+
+  it('offers a retry when a machine failed to list and the table cannot be trusted', async () => {
+    world.failingMachines.add('laptop');
     render();
 
-    expect(await screen.findByText(/cannot add directories from the board/)).toBeInTheDocument();
-    expect(screen.getByText('rumo dirs add').tagName).toBe('CODE');
-    expect(await screen.findByText('/work/rumo')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add directory' })).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'Last used' })).toBeNull();
-    expect(world.requestQueries).toHaveLength(0);
-    expect(world.directoryQueries.every((query) => !query.has('withLastUsed'))).toBe(true);
+    expect(await screen.findByText('The directories could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
-
-  it.each([
-    ['conflict', 409, 'the project is archived or too many requests are waiting'],
-    ['not-found', 404, 'That machine or project no longer exists.'],
-  ] as const)(
-    'shows a %s answer beside the form with a brief toast, and clears the line on edit',
-    async (code, status, text) => {
-      world.addFails = { status, code };
-      const { user } = render();
-      await user.selectOptions(
-        await screen.findByRole('combobox', { name: 'Machine' }),
-        'mac-mini',
-      );
-      await user.type(await folder(), '/work/new');
-      await user.click(addButton());
-
-      await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
-      expect(
-        within(screen.getByRole('form', { name: 'Add directory' })).getByRole('alert'),
-      ).toHaveTextContent(text);
-      expect(toastOf()).toHaveTextContent(text);
-      expect(await folder()).toHaveValue('/work/new');
-
-      await user.type(await folder(), 'x');
-
-      expect(screen.getAllByRole('alert')).toEqual([toastOf()]);
-    },
-  );
 
   it('says the project does not exist for an unknown id', async () => {
     render('/settings/projects/00000000-0000-4000-8000-000000000000');
@@ -340,6 +309,7 @@ describe('Settings › Projects › project', () => {
   });
 
   it('opens from the Projects list by its title, and shows the directory count', async () => {
+    world.directories = world.directories.filter((entry) => entry.projectId === PROJECT_WORK);
     const { user } = render('/settings/projects');
 
     const row = within(await rowOf('Work'));
@@ -364,15 +334,6 @@ describe('Settings › Projects › project', () => {
 
     const row = within(await rowOf('Work'));
     expect(row.queryByText(/directories|No directory yet/)).toBeNull();
-  });
-
-  it('links an empty machine to the Projects list', async () => {
-    world.directories = [];
-    render('/settings/machines/mac-mini');
-
-    expect(
-      await screen.findByRole('link', { name: 'Add one from its project in Settings › Projects.' }),
-    ).toHaveAttribute('href', '/settings/projects');
   });
 
   it('shows "‹ Projects" and the project name in the phone header', async () => {

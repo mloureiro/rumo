@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Folders</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="vendor/phosphor/regular/style.css" />
+    <link rel="stylesheet" href="vendor/phosphor/bold/style.css" />
+    <link rel="stylesheet" href="vendor/phosphor/fill/style.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="window">
+    <main class="main">
+      <div id="banner" class="banner" role="alert" hidden>
+        <i class="ph-fill ph-warning-circle" aria-hidden="true"></i>
+        <span id="banner-text"></span>
+      </div>
+      <header class="intro">
+        <h1>Folders on this Mac</h1>
+        <p class="lead">
+          The worker on this Mac runs tasks only in these folders. Each one shows on the board,
+          where you choose its project: Settings, Machines.
+        </p>
+      </header>
+      <div id="reading" class="status busy fit" hidden>
+        <i class="ph ph-circle-notch spin" aria-hidden="true"></i>
+        <div class="msg"><span>Reading this Mac's folders…</span></div>
+      </div>
+      <div id="read-failed" class="read-failed" hidden>
+        <div class="status failed fit">
+          <i class="ph-fill ph-warning danger" aria-hidden="true"></i>
+          <div class="msg">
+            <span id="read-head" class="head" tabindex="-1" aria-describedby="read-reason"></span>
+            <span id="read-reason" class="reason"></span>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button type="button" id="retry">
+            <i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i>Try again
+          </button>
+        </div>
+      </div>
+      <div id="list" class="steps" role="list" aria-label="Folders" hidden></div>
+      <div id="status" class="status fit" role="status" hidden>
+        <i id="status-icon" aria-hidden="true"></i>
+        <div class="msg">
+          <span id="status-head" class="head" tabindex="-1" aria-describedby="status-text"></span>
+          <span id="status-text"></span>
+        </div>
+      </div>
+    </main>
+    <div id="live" class="sr-only" role="status"></div>
+    <footer class="foot">
+      <button type="button" id="close">Close</button>
+      <button type="button" id="add" class="primary" disabled>
+        <i class="ph-bold ph-folder-simple-plus" aria-hidden="true"></i>Add folder…
+      </button>
+    </footer>
+    <script type="module" src="folders.js"></script>
+  </body>
+</html>

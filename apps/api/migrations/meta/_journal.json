@@ -92,6 +92,13 @@
       "when": 1797591557717,
       "tag": "0012_project_directories",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797658900308,
+      "tag": "0013_drop_directory_requests",
+      "breakpoints": true
     }
   ]
 }

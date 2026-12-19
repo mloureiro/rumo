@@ -4,7 +4,7 @@ import type { Context } from '../commands/context.js';
 
 const GITHUB_REMOTE = /github\.com[:/]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;
 
-export function pathKind(target: string): 'directory' | 'file' | 'missing' {
+function pathKind(target: string): 'directory' | 'file' | 'missing' {
   try {
     return statSync(target).isDirectory() ? 'directory' : 'file';
   } catch {

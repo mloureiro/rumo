@@ -101,6 +101,7 @@ fn server_app_011_the_items_follow_the_grouped_layout_and_the_failure_row_is_abs
             ItemId::LastBackup,
             ItemId::OpenBoard,
             ItemId::ConnectWorker,
+            ItemId::Folders,
             ItemId::PairDevice,
             ItemId::RestartWorker,
             ItemId::CheckWorker,
@@ -130,6 +131,7 @@ fn server_app_011_the_items_follow_the_grouped_layout_and_the_failure_row_is_abs
         [
             "Open board",
             "Connect worker\u{2026}",
+            "Folders\u{2026}",
             "Pair a device\u{2026}",
             "Restart worker",
             "Check worker",
@@ -151,6 +153,7 @@ fn server_app_011_the_items_follow_the_grouped_layout_and_the_failure_row_is_abs
             "separator",
             "open-board",
             "connect-worker",
+            "folders",
             "pair-device",
             "separator",
             {"submenu": "Worker", "items": ["restart-worker", "check-worker", "separator", "disconnect-worker"]},
@@ -249,6 +252,7 @@ fn server_app_100_only_disconnect_worker_asks_for_a_confirmation_with_its_text()
         ItemId::OpenLogs,
         ItemId::OpenSettings,
         ItemId::ConnectWorker,
+        ItemId::Folders,
         ItemId::PairDevice,
         ItemId::SetUp,
         ItemId::Quit,
@@ -390,6 +394,7 @@ fn server_app_012_open_board_connect_and_backup_follow_the_api_and_worker_items_
         [
             ItemId::OpenBoard,
             ItemId::ConnectWorker,
+            ItemId::Folders,
             ItemId::PairDevice,
             ItemId::RestartWorker,
             ItemId::CheckWorker,
@@ -410,6 +415,7 @@ fn server_app_012_open_board_connect_and_backup_follow_the_api_and_worker_items_
     assert_eq!(
         enabled(&build(&connected_api_down, true, &[])),
         [
+            ItemId::Folders,
             ItemId::RestartWorker,
             ItemId::CheckWorker,
             ItemId::DisconnectWorker,
@@ -420,6 +426,22 @@ fn server_app_012_open_board_connect_and_backup_follow_the_api_and_worker_items_
             ItemId::Quit
         ]
     );
+}
+
+#[test]
+fn server_app_106_folders_is_enabled_only_while_the_worker_is_connected_and_idle() {
+    let folders_enabled = |menu: &Menu| enabled(menu).contains(&ItemId::Folders);
+    assert_eq!(
+        build(&running(), true, &[]).item(ItemId::Folders).label,
+        "Folders\u{2026}"
+    );
+    assert!(folders_enabled(&build(&running(), true, &[])));
+    assert!(!folders_enabled(&build(&unconnected(), true, &[])));
+    assert!(!folders_enabled(&build(
+        &running(),
+        true,
+        &[Busy::Recovery]
+    )));
 }
 
 #[test]

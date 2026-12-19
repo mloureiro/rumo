@@ -394,6 +394,41 @@ button:focus-visible,
   font-size: var(--rumo-icon-sm);
 }
 
+.message.warn {
+  color: var(--rumo-text);
+  font-weight: 400;
+}
+
+.message.warn i {
+  color: var(--rumo-warning);
+}
+
+.mark {
+  display: inline-flex;
+  gap: var(--rumo-space-1);
+  align-items: center;
+  font-size: var(--rumo-text-small);
+  font-weight: 600;
+}
+
+.mark i {
+  font-size: var(--rumo-icon-sm);
+}
+
+.path {
+  color: var(--rumo-text);
+  font-family: var(--rumo-font-mono);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+  overflow-wrap: anywhere;
+}
+
+.read-failed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rumo-space-3);
+}
+
 .detail {
   display: flex;
   grid-column: 2 / 4;

@@ -1,8 +1,6 @@
-import { Button, Modal } from '@mantine/core';
 import { Fragment, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
 
-import { ArrowRight, FolderOpen, FolderSimple } from '../../components/icons.js';
+import { FolderOpen, FolderSimple } from '../../components/icons.js';
 import {
   DetailPill,
   LoadFailed,
@@ -10,18 +8,18 @@ import {
   useFailure,
   useSaveMarks,
 } from '../../components/index.js';
-import { PROJECTS_BASE, type ProjectEntry } from '../../projects/index.js';
+import type { ProjectEntry } from '../../projects/index.js';
 import { notOffered } from '../../servers/index.js';
 import {
   useMachineDirectories,
   useMoveDirectory,
   type MachineDirectory,
 } from './machine-detail-data.js';
+import { MoveDirectoryConfirm } from './MoveDirectoryConfirm.js';
 
 export const NO_DIRECTORIES = 'This machine reports no directories yet.';
 export const NO_DIRECTORIES_WHY =
   'No task can be pinned to it and no feed can run on it until it lists a folder.';
-export const NO_DIRECTORIES_ADD = 'Add one from its project in Settings › Projects.';
 export const DIRECTORIES_FAILED = 'The directories could not be loaded.';
 export const RUNNING_IN_FOLDER = 'A task in this folder is running. Move it when the task ends.';
 
@@ -112,8 +110,10 @@ export function MachineDirectoriesSection(props: {
       {directories?.length === 0 ? (
         <div className="rumo-settings-empty">
           <p>{NO_DIRECTORIES}</p>
+          <p className="rumo-settings-note">{NO_DIRECTORIES_WHY}</p>
           <p className="rumo-settings-note">
-            {NO_DIRECTORIES_WHY} <Link to={PROJECTS_BASE}>{NO_DIRECTORIES_ADD}</Link>
+            Declare one on this machine: run <code>rumo dirs add</code> in the folder, or, on the
+            Mac running Rumo Server, choose Folders… in its menu-bar menu.
           </p>
         </div>
       ) : null}
@@ -157,38 +157,17 @@ export function MachineDirectoriesSection(props: {
           </tbody>
         </table>
       )}
-      <Modal
+      <MoveDirectoryConfirm
         opened={asking !== null}
-        onClose={() => setAsking(null)}
-        title={
-          asking === null ? '' : `Move ${asking.directory.path} to ${labelOf(asking.projectId)}?`
-        }
-        centered
-      >
-        <p className="rumo-confirm">Tasks and schedules that use this folder move with it.</p>
-        <div className="rumo-confirm-actions">
-          <Button
-            variant="subtle"
-            color="var(--rumo-text)"
-            data-autofocus
-            onClick={() => setAsking(null)}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="default"
-            color="var(--rumo-accent-text)"
-            leftSection={<ArrowRight size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={() => {
-              if (asking === null) return;
-              pick(asking.directory, asking.projectId, true);
-              setAsking(null);
-            }}
-          >
-            Move with them
-          </Button>
-        </div>
-      </Modal>
+        path={asking?.directory.path ?? ''}
+        projectLabel={asking === null ? '' : labelOf(asking.projectId)}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          if (asking === null) return;
+          pick(asking.directory, asking.projectId, true);
+          setAsking(null);
+        }}
+      />
     </section>
   );
 }

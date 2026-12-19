@@ -321,13 +321,6 @@ const seedParents = async (opened: OpenedTarget, projectId: string) => {
     project: () => ({ id: randomUUID(), position: 1 }),
     epic: () => ({ id: randomUUID(), projectId, name: envelope() }),
     directory: () => ({ id: randomUUID(), machineId, projectId, path: envelope() }),
-    directory_request: () => ({
-      id: randomUUID(),
-      machineId,
-      projectId,
-      path: envelope(),
-      state: 'pending',
-    }),
     note: () => ({ id: next(), taskId, author: 'agent', kind: 'comment', body: envelope() }),
     transcript_event: () => ({
       runId,
@@ -348,7 +341,6 @@ const seedParents = async (opened: OpenedTarget, projectId: string) => {
     project: schema.project,
     epic: schema.epic,
     directory: schema.directory,
-    directory_request: schema.directoryRequest,
     note: schema.note,
     transcript_event: schema.transcriptEvent,
   };

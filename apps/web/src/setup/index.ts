@@ -15,7 +15,6 @@ export type {
   SetupFacts,
   SetupMachine,
   SetupProject,
-  SetupRequest,
   SetupState,
   SetupTask,
   StepKey,

@@ -40,7 +40,6 @@ export const SEALED_COLUMNS = {
   project: { name: 'project.name', icon: 'project.icon' },
   epic: { name: 'epic.name', icon: 'epic.icon' },
   directory: { path: 'directory.path', repo: 'directory.repo' },
-  directory_request: { path: 'directory.path' },
   note: {
     preview: 'note.preview',
     suggestion: 'note.suggestion',

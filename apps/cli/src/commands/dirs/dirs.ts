@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { listSchedulesRoute, listTasksRoute } from '@rumo/contract';
 
-import { CliError, UsageError } from '../../errors.js';
+import { CliError, EXIT, UsageError } from '../../errors.js';
 import { plain } from '../../domain/rules.js';
 import { readConfigObject } from '../../config/file.js';
 import { CI_PATTERN, LABEL, MAX_CI_IGNORE, MAX_DIRS, isRepoName } from '../../config/schema.js';
@@ -28,6 +28,7 @@ export interface DirsOptions {
   readonly fromConfig?: boolean;
   readonly repo?: boolean;
   readonly force?: boolean;
+  readonly json?: boolean;
 }
 
 export const DIR_SETTING_KEYS = ['label', 'repo', 'lane', 'ciIgnore'] as const;
@@ -47,8 +48,21 @@ function describe(entry: LocalDirectory): string {
   return `${plain(entry.path)}${parts.length === 0 ? '' : `  (${parts.join('; ')})`}`;
 }
 
-function runList(ctx: Context): void {
+function runList(ctx: Context, options: DirsOptions): void {
   const local = readLocalDirectories(ctx.dirs.config);
+  if (options.json === true) {
+    ctx.out(
+      JSON.stringify({
+        configured: local.configured,
+        directories: local.entries.map((entry) => ({
+          id: entry.id,
+          path: entry.path,
+          repo: entry.repo,
+        })),
+      }),
+    );
+    return;
+  }
   if (!local.configured) {
     ctx.out('no directories are listed, so workers may run anywhere; add one with "rumo dirs add"');
     return;
@@ -195,8 +209,9 @@ async function runRemove(
   const s = await session(ctx);
   const using = options.force === true ? [] : await openWork(s, entry);
   if (using.length > 0) {
-    throw new UsageError(
+    throw new CliError(
       `${plain(entry.path)} is in use by ${using.join(' and ')}; move them first, or pass --force`,
+      EXIT.inUse,
     );
   }
   await apply(ctx, s, {
@@ -287,9 +302,12 @@ export async function runDirs(
   options: DirsOptions,
 ): Promise<void> {
   const [verb = 'list', ...rest] = action;
+  if (options.json === true && verb !== 'list') {
+    throw new UsageError('--json goes with "rumo dirs list" only');
+  }
   if (verb === 'list') {
     if (rest.length > 0) throw new UsageError('rumo dirs list takes no arguments');
-    runList(ctx);
+    runList(ctx, options);
     return;
   }
   refuseInRun(ctx, `rumo dirs ${verb}`);

@@ -1216,47 +1216,20 @@ a.rumo-settings-row-title:hover {
   text-decoration: underline;
 }
 
-.rumo-dir-machine,
-.rumo-dir-status-text {
+.rumo-dir-machine {
   display: inline-flex;
   align-items: center;
   gap: var(--rumo-space-2);
 }
 
-.rumo-dir-machine > svg,
-.rumo-dir-status-text > svg {
+.rumo-dir-machine > svg {
   flex: none;
-  color: var(--rumo-text-muted);
-}
-
-.rumo-dir-status-text[data-refused] {
-  color: var(--rumo-danger);
-  font-weight: 600;
-}
-
-.rumo-dir-status-text[data-refused] > svg {
-  color: var(--rumo-danger);
-}
-
-.rumo-dir-status-text:not([data-refused]) {
-  color: var(--rumo-text-muted);
-}
-
-.rumo-dir-pending-path {
   color: var(--rumo-text-muted);
 }
 
 .rumo-dir-used {
   color: var(--rumo-text-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.rumo-dir-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--rumo-space-2);
 }
 
 .rumo-project-dir-table th:nth-child(1) {
@@ -1305,55 +1278,55 @@ a.rumo-settings-row-title:hover {
   white-space: pre;
 }
 
-.rumo-dir-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rumo-space-3);
-  max-width: 56rem;
+.rumo-add-dir-failed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rumo-space-2);
+  color: var(--rumo-danger);
+  font-size: var(--rumo-text-small);
+  font-weight: 600;
 }
 
-.rumo-dir-form-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--rumo-space-3);
+.rumo-add-dir-failed > svg {
+  flex: none;
 }
 
-.rumo-dir-form-problem {
-  grid-column: 2;
-  grid-row: 2;
+.rumo-add-dir-menu {
+  min-width: 20rem;
+  max-width: min(40rem, calc(100vw - 16px));
 }
 
-.rumo-dir-status > .mantine-Button-root {
-  margin-inline-start: auto;
-}
-
-.rumo-dir-status-text code {
+.rumo-add-dir-menu code {
   font-family: var(--rumo-font-mono);
   font-size: var(--rumo-text-caption);
 }
 
-.rumo-dir-form-actions {
-  display: flex;
-  justify-content: flex-end;
+.rumo-add-dir-option {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
-.rumo-dir-form .rumo-dir-form-path {
+.rumo-add-dir-path {
+  min-width: 0;
   font-family: var(--rumo-font-mono);
+  font-size: var(--rumo-text-small);
+  overflow-wrap: anywhere;
 }
 
-.rumo-settings[data-compact] .rumo-dir-form-fields {
-  grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
+.rumo-add-dir-owner {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
 }
 
-.rumo-settings[data-compact] .rumo-dir-form-problem {
-  grid-column: auto;
-  grid-row: auto;
+.rumo-add-dir-owner > svg {
+  flex: none;
+  margin-top: 1px;
 }
 
-@media (max-width: 47.99em) {
-  .rumo-dir-form-actions .mantine-Button-root {
-    width: 100%;
+@media (max-width: 74.99em) {
+  .rumo-add-dir-menu {
+    min-width: 0;
   }
 }

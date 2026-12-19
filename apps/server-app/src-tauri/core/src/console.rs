@@ -14,7 +14,7 @@ use crate::control::ControlClient;
 use crate::enrol::{EnrolError, EnrolForm, FormView};
 use crate::handover::{self, CommandRunner};
 use crate::log_file::AppLog;
-use crate::menu::{Failure, Inputs, ItemId, Menu, worker_connected};
+use crate::menu::{Confirmation, Failure, Inputs, ItemId, Menu, worker_connected};
 use crate::opener::{self, Opener};
 use crate::pairing;
 use crate::paths::AppPaths;
@@ -26,6 +26,10 @@ use crate::status::Status;
 use crate::versions::Versions;
 use crate::worker::NOT_CONNECTED;
 use crate::worker_actions;
+use crate::worker_folders::{
+    AddPlan, Folder, FolderOutcome, FolderOutcomeKind, FoldersView, RemovePlan, WorkerFolders,
+    plan_add, plan_remove, remove_confirmation,
+};
 
 pub enum Event {
     Changed,
@@ -170,7 +174,8 @@ impl Console {
     }
 
     fn note(&self, item: ItemId, reply: &Value) {
-        let next = (reply["ok"] == false).then(|| Failure {
+        let failed = reply["ok"] == false && reply.get("refusal").is_none();
+        let next = failed.then(|| Failure {
             item,
             reason: reply["message"].as_str().unwrap_or_default().to_string(),
         });
@@ -263,9 +268,10 @@ impl Console {
             ItemId::OpenBoard | ItemId::BackUpNow | ItemId::ConnectWorker | ItemId::PairDevice => {
                 "the API is not running".to_string()
             }
-            ItemId::RestartWorker | ItemId::DisconnectWorker | ItemId::CheckWorker => {
-                NOT_CONNECTED.to_string()
-            }
+            ItemId::RestartWorker
+            | ItemId::DisconnectWorker
+            | ItemId::CheckWorker
+            | ItemId::Folders => NOT_CONNECTED.to_string(),
             _ => "this action is not available now".to_string(),
         }
     }
@@ -290,7 +296,9 @@ impl Console {
             Action::RestartServer
             | Action::RestartWorker
             | Action::DisconnectWorker
-            | Action::CheckWorker => Some(Busy::Recovery),
+            | Action::CheckWorker
+            | Action::AddFolder { .. }
+            | Action::RemoveFolder { .. } => Some(Busy::Recovery),
             Action::OpenBoard | Action::OpenLogs | Action::OpenSettings | Action::PairDevice => {
                 None
             }
@@ -378,6 +386,10 @@ impl Console {
                 &token,
                 &data_key,
             )),
+            Action::AddFolder { path } => Some(worker_actions::add_folder(&services.worker, &path)),
+            Action::RemoveFolder { path } => {
+                Some(worker_actions::remove_folder(&services.worker, &path))
+            }
             Action::DisconnectWorker => Some(worker_actions::disconnect_worker(&services.worker)),
             Action::RestartWorker => Some(worker_actions::restart_worker(&services.worker)),
             Action::CheckWorker => Some(worker_actions::check_worker(
@@ -415,6 +427,68 @@ impl Console {
         (self.events)(Event::Reply(reply));
         drop(held);
         (self.events)(Event::Changed);
+    }
+
+    fn folders(&self) -> Option<WorkerFolders> {
+        let guard = self.services.read().unwrap();
+        let services = guard.as_ref()?;
+        Some(WorkerFolders::new(Arc::clone(services.worker.setup())))
+    }
+
+    fn folders_with(&self, outcome: Option<FolderOutcome>) -> FoldersView {
+        let listed = match self.folders() {
+            Some(folders) => folders.list(),
+            None => Err(Busy::Quit.reason().to_string()),
+        };
+        FoldersView::of(worker_connected(&self.status()), listed, outcome)
+    }
+
+    pub fn folders_view(&self) -> FoldersView {
+        self.folders_with(None)
+    }
+
+    fn listed_now(&self) -> Option<Vec<Folder>> {
+        Some(self.folders()?.list().ok()?.directories)
+    }
+
+    fn folder_reply(self: &Arc<Self>, action: Action) -> Value {
+        let name = action.name();
+        self.dispatch(action)
+            .unwrap_or_else(|| failed(name, "no answer"))
+    }
+
+    pub fn folders_add(self: &Arc<Self>, picked: Option<String>) -> FoldersView {
+        let listed = self.listed_now();
+        let outcome = match (plan_add(picked.as_deref(), listed.as_deref()), picked) {
+            (AddPlan::Run, Some(path)) => {
+                let reply = self.folder_reply(Action::AddFolder { path: path.clone() });
+                FolderOutcome::of_add(&path, &reply)
+            }
+            (AddPlan::AlreadyListed, Some(path)) => {
+                FolderOutcome::new(FolderOutcomeKind::AlreadyListed, &path)
+            }
+            _ => FolderOutcome::new(FolderOutcomeKind::Cancelled, ""),
+        };
+        self.folders_with(Some(outcome))
+    }
+
+    pub fn folders_remove(
+        self: &Arc<Self>,
+        path: &str,
+        ask: impl FnOnce(&Confirmation) -> bool,
+    ) -> FoldersView {
+        let listed = self.listed_now();
+        let outcome = match plan_remove(path, listed.as_deref()) {
+            RemovePlan::Confirm if ask(&remove_confirmation(path)) => {
+                let reply = self.folder_reply(Action::RemoveFolder {
+                    path: path.to_string(),
+                });
+                FolderOutcome::of_remove(path, &reply)
+            }
+            RemovePlan::Confirm => FolderOutcome::new(FolderOutcomeKind::Cancelled, path),
+            RemovePlan::NotListed => FolderOutcome::not_listed(path),
+        };
+        self.folders_with(Some(outcome))
     }
 
     pub fn form_view(&self) -> FormView {
