@@ -690,19 +690,6 @@ describe('live updates', () => {
     await act(async () => world.push('changed'));
 
     const warning = await findStatusNotice();
-    expect(warning).toHaveTextContent(/could not refresh/i);
-    expect(screen.getByRole('link', { name: 'Stale card' })).toBeInTheDocument();
-  });
-
-  it('[web-231] a failed refresh is a warning status notice and the cards stay', async () => {
-    await world.seed({ id: 's1', title: 'Stale card', status: 'todo' });
-    openBoard();
-    await findTitle('Stale card');
-
-    world.listStatus = 503;
-    await act(async () => world.push('changed'));
-
-    const warning = await findStatusNotice();
     expect(warning).toHaveAttribute('data-tone', 'warn');
     expect(warning).toHaveTextContent(/could not refresh/i);
     expect(screen.getByRole('link', { name: 'Stale card' })).toBeInTheDocument();

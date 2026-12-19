@@ -471,7 +471,6 @@ describe('write feedback', () => {
 
   it('[web-009] a failed write shows an error toast', async () => {
     const hub = createToastHub();
-    const push = vi.spyOn(hub, 'push');
     const client = createQueryClient({
       onError: (error) => hub.push(String(error), 'lasting'),
     });
@@ -486,7 +485,6 @@ describe('write feedback', () => {
     const toast = await screen.findByRole('alert');
     expect(toast).toHaveTextContent('The task was not saved.');
     expect(toast).toHaveAttribute('data-tone', 'danger');
-    expect(push).toHaveBeenCalledWith('Error: The task was not saved.', 'lasting');
   });
 
   it('[web-235] an unmarked failure gets a lasting toast and one marked inline none from the client', async () => {

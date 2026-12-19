@@ -179,12 +179,6 @@ describe('header and breadcrumb', () => {
     expect(within(notice).getByText('Task not found')).toHaveClass('rumo-notice-title');
     expect(notice).toHaveTextContent('This task does not exist or was removed.');
   });
-
-  it('[web-037] a task that does not exist shows a message', async () => {
-    openTask('missing');
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(/task not found/i);
-  });
 });
 
 describe('header actions', () => {
