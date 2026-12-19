@@ -279,8 +279,9 @@ describe('version handshake', () => {
     );
     const tooNew = await check(answering(versionDocument({ server, contract: MIN_SERVER - 1 })));
     if (tooOld.state !== 'too-old' || tooNew.state !== 'too-new') throw new Error('unexpected');
-    expect(tooOld.message).toContain('development build (abcdef0), which needs contract');
-    expect(tooNew.message).toContain('The server (development build (abcdef0), contract');
+    expect(tooOld.message).toContain('This browser client (development build');
+    expect(tooOld.message).toContain('the server (development build abcdef0, which needs contract');
+    expect(tooNew.message).toContain('The server (development build abcdef0, contract');
     expect(tooOld.message).not.toContain('0.0.0');
     expect(tooNew.message).not.toContain('0.0.0');
 

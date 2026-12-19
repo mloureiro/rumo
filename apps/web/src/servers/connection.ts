@@ -3,7 +3,7 @@ import { CONTRACT, MIN_SERVER, compat, type ClientSide } from '@rumo/contract';
 import type { Transport } from '../transport/types.js';
 import { BUILD_COMMIT } from '../build-info.js';
 import { PART_VERSION } from '../version.js';
-import { versionLabel } from '../version-label.js';
+import { inlineVersionLabel } from '../version-label.js';
 import { parseServerVersion, type ServerVersion } from './version-document.js';
 
 export type ConnectionFailure =
@@ -40,7 +40,7 @@ const TRANSIENT_STATUSES = new Set([502, 503, 504]);
 const CLIENT_SIDE: ClientSide = {
   role: 'client',
   kind: 'web',
-  version: versionLabel(PART_VERSION, BUILD_COMMIT),
+  version: inlineVersionLabel(PART_VERSION, BUILD_COMMIT),
   contract: CONTRACT,
   minServer: MIN_SERVER,
 };
@@ -82,7 +82,7 @@ async function attempt(options: CheckOptions): Promise<ConnectionState> {
 async function judge(server: ServerVersion, options: CheckOptions): Promise<ConnectionState> {
   const verdict = compat(CLIENT_SIDE, {
     ...server.server,
-    version: versionLabel(server.server.version, server.commit),
+    version: inlineVersionLabel(server.server.version, server.commit),
   });
   if (verdict.kind === 'client-too-old')
     return { state: 'too-old', message: verdict.message, server };
