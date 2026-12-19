@@ -116,6 +116,12 @@
   padding-inline-start: calc(var(--rumo-icon-md) + var(--rumo-space-2));
 }
 
+.rumo-setup-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rumo-space-3);
+}
+
 .rumo-setup-body p {
   margin: 0;
 }

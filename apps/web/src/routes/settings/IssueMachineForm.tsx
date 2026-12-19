@@ -25,6 +25,22 @@ export const PASSPHRASE_HELP = 'Needed once to hand the machine your data key.';
 
 const ICON = 'var(--rumo-icon-md)';
 
+const reissueExplanation = (name: string): string =>
+  `A new token replaces the one ${name} uses now. The old token stops working and the machine must be set up again with the new one.`;
+
+function Footer(props: {
+  readonly inline: boolean;
+  readonly sheet: boolean;
+  readonly children: ReactNode;
+}): ReactNode {
+  if (props.inline) return <div className="rumo-setup-actions">{props.children}</div>;
+  return (
+    <Group justify="flex-end" className={props.sheet ? 'rumo-sheet-footer' : 'rumo-form-footer'}>
+      {props.children}
+    </Group>
+  );
+}
+
 function ShownToken(props: {
   readonly shown: IssuedToken;
   readonly layout: IssueLayout;
@@ -110,10 +126,11 @@ export function IssueMachineForm(props: {
       {sheet ? <SheetBar title="Add machine" onClose={onClose} /> : null}
       <Stack className={sheet ? 'rumo-sheet-fields' : inline ? 'rumo-setup-fields' : undefined}>
         {reissue ? (
-          <Text>
-            A new token replaces the one {request.name} uses now. The old token stops working and
-            the machine must be set up again with the new one.
-          </Text>
+          inline ? (
+            <p>{reissueExplanation(request.name)}</p>
+          ) : (
+            <Text>{reissueExplanation(request.name)}</Text>
+          )
         ) : (
           <TextInput
             label="Name"
@@ -141,8 +158,8 @@ export function IssueMachineForm(props: {
         ) : null}
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
       </Stack>
-      <Group justify="flex-end" className={sheet ? 'rumo-sheet-footer' : 'rumo-form-footer'}>
-        {sheet || inline ? null : (
+      <Footer inline={inline} sheet={sheet}>
+        {sheet || (inline && !reissue) ? null : (
           <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
             Cancel
           </Button>
@@ -166,7 +183,7 @@ export function IssueMachineForm(props: {
         >
           {reissue ? 'Reissue token' : 'Add machine'}
         </Button>
-      </Group>
+      </Footer>
     </form>
   );
 }

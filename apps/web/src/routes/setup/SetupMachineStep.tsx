@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { ArrowsClockwise, CircleNotch } from '../../components/icons.js';
 import { IssueMachineForm } from '../settings/IssueMachineForm.js';
@@ -21,6 +21,11 @@ export function SetupMachineStep(props: { readonly waitingFor: string | null }):
   const actions = useMachineActions();
   const [shown, setShown] = useState<IssuedToken | null>(null);
   const [reissuing, setReissuing] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (shown === null) return;
+    root.current?.querySelector<HTMLElement>('[aria-label="Copy token"]')?.focus();
+  }, [shown]);
   if (actions === null) return null;
 
   const name = shown?.name ?? props.waitingFor;
@@ -31,7 +36,7 @@ export function SetupMachineStep(props: { readonly waitingFor: string | null }):
 
   if (name === null) {
     return (
-      <>
+      <div ref={root} className="rumo-setup-stack">
         <p>
           A machine runs the tasks with Claude Code. Name the computer that will run them; this Mac
           is fine.
@@ -44,12 +49,12 @@ export function SetupMachineStep(props: { readonly waitingFor: string | null }):
           onShown={reveal}
           layout="inline"
         />
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    <div ref={root} className="rumo-setup-stack">
       {shown === null ? (
         <p>
           <strong>{name} is added</strong> but has not connected yet. Its token was shown once; make
@@ -61,21 +66,14 @@ export function SetupMachineStep(props: { readonly waitingFor: string | null }):
         </p>
       )}
       {reissuing ? (
-        <>
-          <IssueMachineForm
-            request={{ kind: 'reissue', name }}
-            issue={actions.issue}
-            onClose={() => setReissuing(false)}
-            shown={null}
-            onShown={reveal}
-            layout="inline"
-          />
-          <div className="rumo-setup-actions">
-            <Button variant="subtle" color="var(--rumo-text)" onClick={() => setReissuing(false)}>
-              Cancel
-            </Button>
-          </div>
-        </>
+        <IssueMachineForm
+          request={{ kind: 'reissue', name }}
+          issue={actions.issue}
+          onClose={() => setReissuing(false)}
+          shown={null}
+          onShown={reveal}
+          layout="inline"
+        />
       ) : (
         <>
           {shown === null ? null : (
@@ -100,6 +98,6 @@ export function SetupMachineStep(props: { readonly waitingFor: string | null }):
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }

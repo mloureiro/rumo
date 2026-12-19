@@ -24,6 +24,7 @@ export function SetupStep(props: {
   readonly mark: StepMark;
   readonly word: string | null;
   readonly summary?: ReactNode;
+  readonly summaryTitle?: string;
   readonly children?: ReactNode;
 }): ReactNode {
   const { mark, children } = props;
@@ -41,7 +42,9 @@ export function SetupStep(props: {
       </div>
       {children === undefined ? (
         props.summary === undefined ? null : (
-          <p className="rumo-setup-summary">{props.summary}</p>
+          <p className="rumo-setup-summary" title={props.summaryTitle}>
+            {props.summary}
+          </p>
         )
       ) : (
         <div className="rumo-setup-body">{children}</div>

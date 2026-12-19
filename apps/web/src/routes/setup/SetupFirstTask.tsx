@@ -1,6 +1,6 @@
 import { Button, Textarea } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { messageOf } from '../../auth/messages.js';
@@ -30,6 +30,10 @@ export function SetupFirstTask(props: {
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const openTask = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (createdId !== null) openTask.current?.focus();
+  }, [createdId]);
 
   const taskId = createdId ?? (step.kind === 'running' ? step.taskId : null);
   const card =
@@ -49,6 +53,7 @@ export function SetupFirstTask(props: {
             The step finishes when the task reaches Needs me or Done.
           </span>
           <Button
+            ref={openTask}
             variant="default"
             leftSection={<ArrowSquareOut size={ICON} weight="bold" aria-hidden="true" />}
             onClick={() => void navigate(taskHref(taskId))}

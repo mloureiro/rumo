@@ -136,7 +136,8 @@ export function SetupGuide(props: {
   };
 
   const directory = directories?.[0];
-  const summaries: Readonly<Record<StepKey, ReactNode>> = {
+  const taskDone = state.steps['first-task'].kind === 'done';
+  const summaryTexts: Readonly<Record<StepKey, string>> = {
     account: 'Encryption is set up and unlocked.',
     machine:
       state.steps.machine.kind === 'done'
@@ -148,18 +149,22 @@ export function SetupGuide(props: {
           ? `${projectLabel} has a folder.`
           : `${projectLabel} · ${directory.path} on ${directory.machine}`
         : 'Name a project and add its folder.',
+    'first-task': !taskDone
+      ? 'Run "Say hi" to check it all works.'
+      : firstTask === undefined
+        ? 'The first task has run.'
+        : `${firstTask.title} is in ${STATUS_LOOKS[firstTask.task.status].label}.`,
+  };
+  const summaries: Readonly<Record<StepKey, ReactNode>> = {
+    ...summaryTexts,
     'first-task':
-      state.steps['first-task'].kind === 'done' ? (
-        firstTask === undefined ? (
-          'The first task has run.'
-        ) : (
-          <>
-            <Link to={taskHref(firstTask.task.id)}>{firstTask.title}</Link> is in{' '}
-            {STATUS_LOOKS[firstTask.task.status].label}.
-          </>
-        )
+      taskDone && firstTask !== undefined ? (
+        <>
+          <Link to={taskHref(firstTask.task.id)}>{firstTask.title}</Link> is in{' '}
+          {STATUS_LOOKS[firstTask.task.status].label}.
+        </>
       ) : (
-        'Run "Say hi" to check it all works.'
+        summaryTexts['first-task']
       ),
   };
 
@@ -178,6 +183,9 @@ export function SetupGuide(props: {
             onTarget={setTarget}
             pending={pending}
             refused={refused}
+            named={
+              projectEntry?.name == null ? null : { id: projectEntry.id, name: projectEntry.name }
+            }
           />
         );
       case 'first-task':
@@ -202,6 +210,7 @@ export function SetupGuide(props: {
       mark={markOf(key)}
       word={wordOf(key)}
       summary={summaries[key]}
+      summaryTitle={summaryTexts[key]}
     >
       {bodyOf(key)}
     </SetupStep>

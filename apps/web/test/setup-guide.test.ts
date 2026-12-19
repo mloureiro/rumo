@@ -178,6 +178,7 @@ describe('the set-up guide in the board place', () => {
     await user.click(machine.getByRole('button', { name: 'Add machine' }));
 
     expect(await machine.findByText(TOKEN)).toBeInTheDocument();
+    expect(machine.getByRole('button', { name: 'Copy token' })).toHaveFocus();
     expect(machine.getByText('On the Mac that runs the server')).toBeInTheDocument();
     expect(machine.getByText('On another computer')).toBeInTheDocument();
     expect(machine.getByText(/rumo init --url/)).toBeInTheDocument();
@@ -205,9 +206,14 @@ describe('the set-up guide in the board place', () => {
     expect(await machine.findByText('Waiting for build-1')).toBeInTheDocument();
     await user.click(machine.getByRole('button', { name: 'New token' }));
     await user.type(machine.getByLabelText('Passphrase'), PASSPHRASE);
-    await user.click(machine.getByRole('button', { name: 'Reissue token' }));
+    const reissue = machine.getByRole('button', { name: 'Reissue token' });
+    const cancel = machine.getByRole('button', { name: 'Cancel' });
+    expect(cancel.parentElement).toBe(reissue.parentElement);
+    expect(cancel.nextElementSibling).toBe(reissue);
+    await user.click(reissue);
 
     expect(await machine.findByText(REISSUED_TOKEN)).toBeInTheDocument();
+    expect(machine.getByRole('button', { name: 'Copy token' })).toHaveFocus();
     expect(world.issued).toEqual(['build-1']);
   });
 
@@ -233,6 +239,10 @@ describe('the set-up guide in the board place', () => {
     await poll();
 
     await waitFor(() => expect(stepOf('Project')).toHaveTextContent('rumo · /work/rumo on laptop'));
+    expect(within(stepOf('Project')).getByText('rumo · /work/rumo on laptop')).toHaveAttribute(
+      'title',
+      'rumo · /work/rumo on laptop',
+    );
     expect(within(stepOf('First task')).getByLabelText('Prompt')).toHaveValue(SAY_HI_PROMPT);
   });
 
@@ -281,13 +291,43 @@ describe('the set-up guide in the board place', () => {
 
     expect(await project.findByText('No such folder on laptop.')).toBeInTheDocument();
     expect(stepOf('Project')).toHaveTextContent('Refused');
+    expect(project.getByLabelText(/^Folder/)).toHaveValue('/work/rumoo');
+    expect(project.getByLabelText('Project name')).toHaveValue('');
     await user.type(project.getByLabelText('Project name'), 'rumo');
+    await user.clear(project.getByLabelText(/^Folder/));
     await user.type(project.getByLabelText(/^Folder/), '/work/rumo');
     await user.click(project.getByRole('button', { name: 'Add project' }));
 
     await project.findByText('Waiting for laptop to add the folder…');
     expect(world.dismissed).toEqual(['99999999-9999-4999-8999-999999999992']);
     expect(world.added).toHaveLength(1);
+  });
+
+  it('[web-261] starts a refused retry with the named project and its folder, and keeps the same project', async () => {
+    world.machines = [seen()];
+    await world.seedProjects([{ id: PROJECT_HOME_ID, name: 'rumo', icon: null, isDefault: true }]);
+    world.requestRows.push({
+      id: '99999999-9999-4999-8999-999999999992',
+      machine: 'laptop',
+      projectId: PROJECT_HOME_ID,
+      path: '/work/rumoo',
+      state: 'refused',
+      reason: 'not-found',
+    });
+    const { user } = render();
+    await guide();
+    const project = within(stepOf('Project'));
+
+    expect(await project.findByText('No such folder on laptop.')).toBeInTheDocument();
+    expect(project.getByLabelText('Project name')).toHaveValue('rumo');
+    expect(project.getByLabelText(/^Folder/)).toHaveValue('/work/rumoo');
+    await user.clear(project.getByLabelText(/^Folder/));
+    await user.type(project.getByLabelText(/^Folder/), '/work/rumo');
+    await user.click(project.getByRole('button', { name: 'Add project' }));
+
+    await project.findByText('Waiting for laptop to add the folder…');
+    expect(world.rows).toHaveLength(1);
+    expect(world.added).toMatchObject([{ machine: 'laptop', projectId: PROJECT_HOME_ID }]);
   });
 
   it('[web-261] creates one say-hi task in the set-up project, follows it, and stays mounted until it finishes', async () => {
@@ -302,6 +342,7 @@ describe('the set-up guide in the board place', () => {
     await user.click(task.getByRole('button', { name: 'Create task' }));
 
     expect(await task.findByRole('link', { name: 'Say hi' })).toBeInTheDocument();
+    expect(task.getByRole('button', { name: 'Open task' })).toHaveFocus();
     expect(task.getByText('Todo')).toBeInTheDocument();
     expect(world.created).toHaveLength(1);
     const [sent] = world.created;

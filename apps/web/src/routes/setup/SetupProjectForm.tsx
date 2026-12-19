@@ -27,11 +27,12 @@ export function SetupProjectForm(props: {
   readonly onTarget: (id: string) => void;
   readonly pending: ProjectRequest | null;
   readonly refused: ProjectRequest | null;
+  readonly named: { readonly id: string; readonly name: string } | null;
 }): ReactNode {
-  const { projects, machines, target, pending, refused } = props;
+  const { projects, machines, target, pending, refused, named } = props;
   const requests = useDirectoryRequests();
-  const [name, setName] = useState('');
-  const [path, setPath] = useState('');
+  const [name, setName] = useState(refused === null ? '' : (named?.name ?? ''));
+  const [path, setPath] = useState(refused?.path ?? '');
   const [picked, setPicked] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,7 +55,7 @@ export function SetupProjectForm(props: {
     setBusy(true);
     setError(null);
     try {
-      let id = target;
+      let id = target ?? (refused === null ? null : (named?.id ?? null));
       if (id === null) {
         const fresh = projects.projects?.find(
           (project) => project.isDefault && !project.archived && project.name === null,
