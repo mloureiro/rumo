@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  hasTaskBeyondGuide,
   setupProjectOf,
   setupState,
   type SetupFacts,
@@ -238,5 +239,16 @@ describe('setupProjectOf', () => {
     string | null,
   ])[])('[web-264] picks %s', (_, projects, counts, expected) => {
     expect(setupProjectOf(projects, counts)).toBe(expected);
+  });
+});
+
+describe('hasTaskBeyondGuide', () => {
+  it.each([
+    ['no open task', [], 'say-hi', false],
+    ['only the task the guide created', ['say-hi'], 'say-hi', false],
+    ['a task created elsewhere beside the guide task', ['say-hi', 'other'], 'say-hi', true],
+    ['a task created elsewhere before the guide created one', ['other'], null, true],
+  ])('%s', (_name, ids, guideTaskId, expected) => {
+    expect(hasTaskBeyondGuide(ids, guideTaskId)).toBe(expected);
   });
 });

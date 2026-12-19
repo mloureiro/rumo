@@ -10,7 +10,12 @@ import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js'
 import './board.css';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { useTaskList } from '../../tasks/task-list.js';
-import { SetupPointer, useSetupSkip, useSetupState } from '../../setup/index.js';
+import {
+  hasTaskBeyondGuide,
+  SetupPointer,
+  useSetupSkip,
+  useSetupState,
+} from '../../setup/index.js';
 import { SetupGuide } from '../setup/index.js';
 import { useNow } from '../../time/clock.js';
 import {
@@ -186,8 +191,18 @@ export function Board(props: {
   const [guideShown, setGuideShown] = useState(false);
   const guideAllowed = setup !== null && !skipped && !several;
   const unfiltered = !epicFiltered && !(filter !== null && hiddenByFilter > 0);
+  const [guideTaskId, setGuideTaskId] = useState<string | null>(null);
   if (guideAllowed && setup.guided && emptyBoard && unfiltered && !refreshing && !guideShown) {
     setGuideShown(true);
+  } else if (
+    guideShown &&
+    hasTaskBeyondGuide(
+      cards.map((card) => card.task.id),
+      guideTaskId,
+    )
+  ) {
+    setGuideShown(false);
+    setGuideTaskId(null);
   }
   const guide = guideAllowed && guideShown ? setup : null;
   const desktop = tier === 'desktop';
@@ -326,6 +341,7 @@ export function Board(props: {
           titleOrder={2}
           onSkip={skip}
           onLeave={() => setGuideShown(false)}
+          onTaskCreated={setGuideTaskId}
         />
       )}
     </Stack>

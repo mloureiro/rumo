@@ -22,6 +22,7 @@ export function SetupFirstTask(props: {
   readonly projectLabel: string;
   readonly sentProjectId: string;
   readonly cards: readonly BoardCard[];
+  readonly onCreated?: (id: string) => void;
 }): ReactNode {
   const { step, cards } = props;
   const options = useNewTaskOptions();
@@ -73,6 +74,7 @@ export function SetupFirstTask(props: {
     setError(null);
     try {
       const id = newTaskId();
+      props.onCreated?.(id);
       const request = await buildCreate(
         options.keys,
         { ...emptyForm(), prompt, title: SAY_HI_TITLE, projectId: props.sentProjectId },

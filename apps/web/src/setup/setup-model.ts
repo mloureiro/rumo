@@ -125,3 +125,10 @@ export function missingText(step: StepKey | null): string | null {
       return null;
   }
 }
+
+export function hasTaskBeyondGuide(
+  openTaskIds: readonly string[],
+  guideTaskId: string | null,
+): boolean {
+  return openTaskIds.some((id) => id !== guideTaskId);
+}

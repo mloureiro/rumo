@@ -82,6 +82,7 @@ export function SetupGuide(props: {
   readonly titleOrder: 1 | 2;
   readonly onSkip: () => void;
   readonly onLeave: () => void;
+  readonly onTaskCreated?: (id: string) => void;
 }): ReactNode {
   const { state } = props;
   const root = useRef<HTMLElement>(null);
@@ -195,6 +196,7 @@ export function SetupGuide(props: {
             projectLabel={projectLabel}
             sentProjectId={projectEntry?.isDefault === true ? '' : (state.projectId ?? '')}
             cards={cards}
+            {...(props.onTaskCreated === undefined ? {} : { onCreated: props.onTaskCreated })}
           />
         );
       default:
