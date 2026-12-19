@@ -1,7 +1,7 @@
 import { Button, Text, TextInput } from '@mantine/core';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { ArrowSquareOut, Check, PencilSimple, Plugs, Trash } from '../components/icons.js';
+import { ArrowSquareOut, Check, PencilSimple, PlugsConnected, Trash } from '../components/icons.js';
 import {
   BLANK_NAME_MESSAGE,
   describeConnection,
@@ -270,7 +270,7 @@ export function ServerRow(props: {
                 size="compact-sm"
                 variant="default"
                 disabled={testing}
-                leftSection={<Plugs size={ICON} weight="bold" aria-hidden="true" />}
+                leftSection={<PlugsConnected size={ICON} weight="bold" aria-hidden="true" />}
                 aria-label={`Test ${server.name}`}
                 onClick={() => void test()}
               >

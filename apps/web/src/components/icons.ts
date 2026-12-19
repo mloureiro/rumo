@@ -63,6 +63,7 @@ export { PauseCircle } from '@phosphor-icons/react/dist/csr/PauseCircle';
 export { PencilSimple } from '@phosphor-icons/react/dist/csr/PencilSimple';
 export { Play } from '@phosphor-icons/react/dist/csr/Play';
 export { Plugs } from '@phosphor-icons/react/dist/csr/Plugs';
+export { PlugsConnected } from '@phosphor-icons/react/dist/csr/PlugsConnected';
 export { Plus } from '@phosphor-icons/react/dist/csr/Plus';
 export { Prohibit } from '@phosphor-icons/react/dist/csr/Prohibit';
 export { Question } from '@phosphor-icons/react/dist/csr/Question';
