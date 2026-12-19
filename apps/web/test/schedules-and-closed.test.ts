@@ -88,6 +88,24 @@ describe('Automation page, schedules', () => {
     expect(world.writes.map((write) => write.path)).toEqual([removeClientScheduleRoute.path]);
   });
 
+  it('[web-232] a schedules list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    world.failing.add('schedules-list');
+    const { user } = render('/automation');
+
+    const sentence = await screen.findByText('The schedules could not be loaded.');
+    expect(sentence.closest('[data-tone]')).toHaveAttribute('data-tone', 'danger');
+    world.failing.delete('schedules-list');
+    await user.click(
+      within(sentence.closest('[data-tone]') as HTMLElement).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+
+    expect(await screen.findByText('Nightly build')).toBeInTheDocument();
+    expect(screen.queryByText('The schedules could not be loaded.')).not.toBeInTheDocument();
+  });
+
   it('[web-230] a refused Pause shows the reason under the schedule row and its toast leaves by itself', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
@@ -423,6 +441,29 @@ describe('closed page', () => {
       'href',
       '/tasks/77777777-7777-4777-8777-777777777772',
     );
+  });
+
+  it('[web-232] a closed list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
+    await world.seedTask({
+      id: '77777777-7777-4777-8777-777777777771',
+      title: 'Old closed',
+      status: 'done',
+      overrides: { closed: true },
+    });
+    world.failing.add('closed-list');
+    const { user } = render('/closed');
+
+    const sentence = await screen.findByText('The closed tasks could not be loaded.');
+    expect(sentence.closest('[data-tone]')).toHaveAttribute('data-tone', 'danger');
+    world.failing.delete('closed-list');
+    await user.click(
+      within(sentence.closest('[data-tone]') as HTMLElement).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+
+    expect(await screen.findByRole('link', { name: 'Old closed' })).toBeInTheDocument();
+    expect(screen.queryByText('The closed tasks could not be loaded.')).not.toBeInTheDocument();
   });
 
   it('[web-068] says so when nothing is closed', async () => {

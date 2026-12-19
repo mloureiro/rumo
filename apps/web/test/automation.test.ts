@@ -368,6 +368,23 @@ describe('Automation feeds', () => {
     await waitFor(() => expect(row.getByRole('status')).toHaveTextContent('Request sent'));
   });
 
+  it('[web-232] a feeds list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
+    world.failing.add('feeds-list');
+    const { user } = render('/automation');
+
+    const sentence = await screen.findByText('The feeds could not be loaded.');
+    expect(sentence.closest('[data-tone]')).toHaveAttribute('data-tone', 'danger');
+    world.failing.delete('feeds-list');
+    await user.click(
+      within(sentence.closest('[data-tone]') as HTMLElement).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+
+    expect(await screen.findByText('github-issues')).toBeInTheDocument();
+    expect(screen.queryByText('The feeds could not be loaded.')).not.toBeInTheDocument();
+  });
+
   it('[web-116] a feed request that does not reach the server says so on its row and raises a brief toast', async () => {
     world.failing.add('feed-request');
     const { user } = render('/automation');

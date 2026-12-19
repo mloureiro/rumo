@@ -174,6 +174,12 @@ describe('pairing', () => {
     expect(await serverNamespace(HOME.id).secrets.names()).toEqual(['signing-key']);
   });
 
+  it('[web-233] Pair carries a hidden leading icon and keeps its name', async () => {
+    open(signingBoard());
+    const pair = await screen.findByRole('button', { name: 'Pair' });
+    expect(pair.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('[web-104] a code the server refuses stores nothing and says so', async () => {
     const board = signingBoard();
     const { user } = open(board);

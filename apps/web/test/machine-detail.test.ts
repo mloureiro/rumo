@@ -146,6 +146,42 @@ describe('the machine page status', () => {
   });
 });
 
+describe('the machine page load failures', () => {
+  it('[web-232] a machine list that could not be loaded shows a danger notice with Try again, which loads the page', async () => {
+    world.failing.add('machines');
+    const { user } = render('/settings/machines/mac-mini');
+
+    const sentence = await screen.findByText('The machines could not be loaded.');
+    expect(sentence.closest('[data-tone]')).toHaveAttribute('data-tone', 'danger');
+    world.failing.delete('machines');
+    await user.click(
+      within(sentence.closest('[data-tone]') as HTMLElement).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+
+    expect(await screen.findByRole('region', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.queryByText('The machines could not be loaded.')).not.toBeInTheDocument();
+  });
+
+  it('[web-232] a directories list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
+    world.failing.add('directories-list');
+    const { user } = render('/settings/machines/mac-mini');
+
+    const sentence = await screen.findByText('The directories could not be loaded.');
+    expect(sentence.closest('[data-tone]')).toHaveAttribute('data-tone', 'danger');
+    world.failing.delete('directories-list');
+    await user.click(
+      within(sentence.closest('[data-tone]') as HTMLElement).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+
+    expect(await screen.findByText('/work/rumo')).toBeInTheDocument();
+    expect(screen.queryByText('The directories could not be loaded.')).not.toBeInTheDocument();
+  });
+});
+
 describe('the machine page directories', () => {
   it('[web-118] lists each folder with its repository and project', async () => {
     render('/settings/machines/mac-mini');

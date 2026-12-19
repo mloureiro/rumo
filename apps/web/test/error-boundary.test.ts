@@ -31,6 +31,13 @@ describe('error boundary', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
+  it('[web-233] Reload carries a hidden leading icon and keeps its name', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderApp();
+    const reload = await screen.findByRole('button', { name: 'Reload' });
+    expect(reload.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('[web-010] navigating to another page clears the panel', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { user } = renderApp();

@@ -8,6 +8,7 @@ import {
   importClientAccountRoute,
   issueClientMachineRoute,
   listClientDevicesRoute,
+  listClientDirectoriesRoute,
   listClientFeedsRoute,
   clientAttentionRoute,
   listClientMachinesRoute,
@@ -38,6 +39,8 @@ import { OWNER_KEYS, hours, isoAt } from './board-world.js';
 import { failedWith, json, type ChosenFailure } from './fake-board.js';
 import { TEST_KDF } from './key-board.js';
 import { PROJECT_HOME, TaskWorld } from './task-world.js';
+
+const unanswered = (): Response => json(500, { error: { code: 'internal', message: 'no answer' } });
 
 export interface SeedSchedule {
   readonly id: string;
@@ -127,6 +130,10 @@ export class PagesWorld extends TaskWorld {
     | 'schedule-pause'
     | 'schedule-remove'
     | 'account-delete'
+    | 'schedules-list'
+    | 'closed-list'
+    | 'feeds-list'
+    | 'directories-list'
   >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
@@ -285,6 +292,7 @@ export class PagesWorld extends TaskWorld {
     if (method === 'GET') {
       switch (path) {
         case listClientSchedulesRoute.path: {
+          if (this.failing.has('schedules-list')) return unanswered();
           const project = query.get('project');
           return json(200, {
             schedules: this.schedules.filter((s) => project === null || s.projectId === project),
@@ -293,6 +301,7 @@ export class PagesWorld extends TaskWorld {
         case listClientTasksRoute.path: {
           this.taskLists.push(this.current.pathWithQuery);
           const closedIncluded = query.get('closed') === 'true';
+          if (closedIncluded && this.failing.has('closed-list')) return unanswered();
           const project = query.get('project');
           const withWaits = query.get('withWaitsFor') === 'true';
           return json(200, {
@@ -318,7 +327,10 @@ export class PagesWorld extends TaskWorld {
           }
           return this.machineList();
         case listClientFeedsRoute.path:
-          return this.feedList();
+          return this.failing.has('feeds-list') ? unanswered() : this.feedList();
+        case listClientDirectoriesRoute.path:
+          if (this.failing.has('directories-list')) return unanswered();
+          break;
         case getClientSettingsRoute.path:
           return json(200, { document: await this.sealedDocument('settings') });
         case getClientLinksRoute.path:
