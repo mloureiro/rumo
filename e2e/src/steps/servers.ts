@@ -8,12 +8,15 @@ import { noLoginUser, type BoardUser } from '../fixtures/users.js';
 import type { Board } from '../harness/board.js';
 import { missingParts, type PartName } from '../harness/paths.js';
 import { featureSkipReason, partSkipReason, recordSkip } from '../harness/skip.js';
-import { chooseAccountItem } from './account-menu.js';
+import { ACCOUNT_NAMES } from './account-menu.js';
 
 export const SERVER_LIST_KEY = 'ab:servers';
 
 export const SERVER_UI = {
   openList: /^servers…?$/i,
+  manageServers: /^manage servers…?$/i,
+  settingsLink: /^settings$/i,
+  machinesSection: /^machines\b/i,
   list: /servers/i,
   add: /^add server$/i,
   nameField: /^name$/i,
@@ -128,15 +131,38 @@ export function confirmRemoveButtonOf(row: Locator, name: string): Locator {
 
 export async function openServerList(page: Page): Promise<void> {
   if (await serverList(page).isVisible()) return;
-  await chooseAccountItem(page, SERVER_UI.openList);
+  await page.getByRole('button', { name: ACCOUNT_NAMES.account }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  const entry = page.getByRole('menuitem', { name: SERVER_UI.openList });
+  if (await entry.isVisible()) {
+    await entry.click();
+  } else {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await openManageServers(page);
+  }
   await expect(serverList(page)).toBeVisible();
+}
+
+export async function openManageServers(page: Page): Promise<void> {
+  await page.getByRole('link', { name: SERVER_UI.settingsLink }).click();
+  await page
+    .getByRole('navigation', { name: 'Settings' })
+    .getByRole('link', { name: SERVER_UI.machinesSection })
+    .click();
+  await page.getByRole('button', { name: SERVER_UI.manageServers }).click();
 }
 
 export async function closeServerList(page: Page): Promise<void> {
   const dialog = page.getByRole('dialog', { name: SERVER_UI.list });
-  if (await dialog.isVisible()) {
+  const list = serverList(page);
+  if ((await dialog.isVisible()) || (await list.isVisible())) {
     await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await expect(dialog.or(list)).toBeHidden();
+  }
+  if (new URL(page.url()).pathname.startsWith('/settings')) {
+    await page.getByRole('link', { name: SERVER_UI.boardLink }).first().click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
   }
 }
 

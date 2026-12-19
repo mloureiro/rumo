@@ -41,6 +41,17 @@ describe('Settings › Machines', () => {
     expect(screen.queryByText('gone')).not.toBeInTheDocument();
   });
 
+  it('[web-271] a Servers section after the machines opens the Servers dialog through an outlined Manage servers…', async () => {
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    const section = await screen.findByRole('region', { name: 'Servers' });
+    expect(within(section).getByText('The servers this browser connects to.')).toBeInTheDocument();
+    const manage = within(section).getByRole('button', { name: 'Manage servers…' });
+    expect(manage).toHaveAttribute('data-variant', 'default');
+    await user.click(manage);
+    expect(await screen.findByRole('dialog', { name: 'Servers' })).toBeInTheDocument();
+  });
+
   it('[web-069] a row holds no action control and Add machine is outlined', async () => {
     const { user } = render();
     await openSettings(user, 'Machines');

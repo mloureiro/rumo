@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { DIRECTORY_REPO } from '../test/task-world.js';
-import { PhoneWorld, serve, unlock } from './world.js';
+import { PhoneWorld, openServersDialog, serve, unlock } from './world.js';
 
 const COLOUR = {
   header: 'Colour',
@@ -387,8 +387,7 @@ test.describe('phone journeys', () => {
     page,
   }) => {
     await start(page, await seededWorld());
-    await page.getByRole('button', { name: 'Account' }).click();
-    await page.getByRole('menuitem', { name: 'Servers…' }).click();
+    await openServersDialog(page);
     const list = page.getByRole('dialog', { name: 'Servers' });
     await expect(list).toBeInViewport();
     await list.getByRole('button', { name: 'Add server' }).click();
@@ -890,9 +889,10 @@ for (const width of [375, 768]) {
     test('[web-127] the Servers dialog and its menus meet the target', async ({ page }) => {
       await start(page, await seededWorld());
       await page.getByRole('button', { name: 'Account', exact: true }).click();
-      await expect(page.getByRole('menuitem', { name: 'Servers…' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'Servers…' })).toHaveCount(0);
       await expectTouchSized(page);
-      await page.getByRole('menuitem', { name: 'Servers…' }).click();
+      await page.getByRole('button', { name: 'Account', exact: true }).click();
+      await openServersDialog(page);
       await expect(page.getByRole('dialog', { name: 'Servers' })).toBeVisible();
       await expectTouchSized(page);
     });

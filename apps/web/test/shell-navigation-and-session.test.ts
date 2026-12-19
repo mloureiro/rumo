@@ -139,7 +139,7 @@ describe('Account menu', () => {
     const rows = Array.from(menu.querySelectorAll('[role^="menuitem"]')).map(
       (item) => item.textContent,
     );
-    expect(rows).toEqual(['Servers…', 'Light', 'Dark', 'System', 'Lock', 'Sign out']);
+    expect(rows).toEqual(['Light', 'Dark', 'System', 'Lock', 'Sign out']);
     expect(within(menu).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -156,10 +156,33 @@ describe('Account menu', () => {
     expect(menu).not.toHaveTextContent('Signed in to');
   });
 
-  it('[web-001] Servers… opens the servers dialog', async () => {
-    const { user } = renderApp();
+  it('[web-271] Servers… is in the menu only where Settings cannot open, and opens the servers dialog', async () => {
+    const fake = new FakeBoard({ session: 'none' });
+    vi.stubGlobal('fetch', fake.fetch);
+    const { user } = renderApp({ check: fake.check, registry: fixedRegistry([HOME]) });
+    await screen.findByRole('heading', { name: 'Sign in' });
     await chooseFromAccountMenu(user, 'Servers…');
     expect(await screen.findByRole('dialog', { name: 'Servers' })).toBeInTheDocument();
+  });
+
+  it('[web-271] Servers… stays in the menu while the server is unreachable', async () => {
+    const { user } = renderApp({ check: async () => ({ state: 'unreachable' }) });
+    await user.click(await screen.findByRole('button', { name: 'Account' }));
+    expect(await screen.findByRole('menuitem', { name: 'Servers…' })).toBeInTheDocument();
+  });
+
+  it('[web-271] Servers… stays in the menu while the key is locked', async () => {
+    const board = new KeyBoard();
+    vi.stubGlobal('fetch', board.fetch);
+    const { user } = renderApp({
+      check: 'real',
+      inspectKeys: 'real',
+      kdf: TEST_KDF,
+      registry: fixedRegistry([HOME]),
+    });
+    await screen.findByLabelText('Passphrase');
+    await user.click(screen.getByRole('button', { name: 'Account' }));
+    expect(await screen.findByRole('menuitem', { name: 'Servers…' })).toBeInTheDocument();
   });
 });
 

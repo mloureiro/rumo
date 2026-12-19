@@ -7,6 +7,7 @@ import { CloudSlash, Copy } from '../../components/icons.js';
 import { Notice } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { PART_VERSION } from '../../version.js';
+import { versionLabel } from '../../version-label.js';
 import { Unavailable } from './settings-parts.js';
 
 export const UNKNOWN_COMMIT = 'not reported';
@@ -33,7 +34,7 @@ export function VersionsPanel(): ReactNode {
   const rows: Row[] = [
     {
       name: 'Browser client',
-      version: PART_VERSION,
+      version: versionLabel(PART_VERSION, BUILD_COMMIT),
       commit: BUILD_COMMIT ?? UNKNOWN_COMMIT,
       contract: String(CONTRACT),
     },
@@ -42,7 +43,7 @@ export function VersionsPanel(): ReactNode {
       : [
           {
             name: 'Server',
-            version: server.server.version,
+            version: versionLabel(server.server.version, server.commit),
             commit: server.commit ?? UNKNOWN_COMMIT,
             contract: String(server.server.contract),
           },

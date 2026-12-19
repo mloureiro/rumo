@@ -5,7 +5,9 @@ import { CaretRight } from '../../components/icons.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { NavCount } from '../../components/NavCount.js';
 import { useServers } from '../../servers/index.js';
+import { BUILD_COMMIT } from '../../build-info.js';
 import { PART_VERSION } from '../../version.js';
+import { versionLabel } from '../../version-label.js';
 import {
   SETTINGS_GROUPS,
   SETTINGS_SECTIONS,
@@ -21,8 +23,10 @@ function useNeedAction(): number {
 function useVersionsLine(): string {
   const { active, connectionOf } = useServers();
   const view = active === null ? null : connectionOf(active.id);
-  const server = view !== null && 'server' in view ? view.server.server.version : null;
-  return server === null ? `Client ${PART_VERSION}` : `Client ${PART_VERSION}, server ${server}`;
+  const client = versionLabel(PART_VERSION, BUILD_COMMIT);
+  if (view === null || !('server' in view)) return `Client ${client}`;
+  const { server, commit } = view.server;
+  return `Client ${client}, server ${versionLabel(server.version, commit)}`;
 }
 
 function Row(props: {

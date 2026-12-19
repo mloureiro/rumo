@@ -11,7 +11,7 @@ import {
 import { serverNamespace } from '../src/storage/index.js';
 import { BoardWorld, frozenClock } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
-import { chooseFromAccountMenu } from './page-helpers.js';
+import { chooseFromAccountMenu, openSettings } from './page-helpers.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp, versionDocument } from './render.js';
 import { media } from './setup.js';
 
@@ -36,8 +36,17 @@ const storedList = (): { id: string; name: string; url: string }[] =>
     url: string;
   }[];
 
-const openServers = async (user: UserEvent): Promise<HTMLElement> => {
-  await chooseFromAccountMenu(user, 'Servers…');
+const openServers = async (
+  user: UserEvent,
+  from: 'settings' | 'menu' = 'settings',
+): Promise<HTMLElement> => {
+  if (from === 'menu') {
+    await chooseFromAccountMenu(user, 'Servers…');
+  } else {
+    await user.click(await screen.findByRole('link', { name: 'Settings' }));
+    await openSettings(user, 'Machines');
+    await user.click(await screen.findByRole('button', { name: 'Manage servers…' }));
+  }
   return screen.findByRole('dialog', { name: 'Servers' });
 };
 
@@ -420,7 +429,7 @@ describe('the server list', () => {
 
     const empty: ServerRegistry = { ...registry, list: async () => [] };
     const second = renderApp({ registry: empty });
-    await openServers(second.user);
+    await openServers(second.user, 'menu');
     expect(await screen.findByText(/No servers yet/)).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Servers' })).toBeNull();
   });
