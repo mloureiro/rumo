@@ -621,13 +621,15 @@ describe('account export at setup', () => {
 
   const chooseExport = async (
     user: ReturnType<typeof open>['user'],
-    text: string,
+    text: string | File,
     passphrase: string = GOLDEN.passphrase,
   ) => {
     await user.click(await screen.findByRole('button', { name: /import an account export/i }));
     await user.upload(
       screen.getByLabelText('Account export file'),
-      new File([text], 'account.ndjson', { type: 'application/x-ndjson' }),
+      typeof text === 'string'
+        ? new File([text], 'account.ndjson', { type: 'application/x-ndjson' })
+        : text,
     );
     await user.type(screen.getByLabelText('Passphrase of the export'), passphrase);
     await user.click(screen.getByRole('button', { name: 'Import' }));
@@ -675,7 +677,7 @@ describe('account export at setup', () => {
 
     const stoppedBoard = () => {
       const board = new KeyBoard({ setup: null });
-      board.failingImports.add('task');
+      board.chosenImportFailures.set('task', { status: 500, code: 'internal' });
       const extra = [taskRecord('task-a', { epicId: null }, GOLDEN.owner)];
       return { board, text: exportText(GOLDEN.owner, true, extra) };
     };
@@ -698,7 +700,6 @@ describe('account export at setup', () => {
 
     it('[web-023] a refusal no retry can fix says so and focuses Open the board', async () => {
       const { board, text } = stoppedBoard();
-      board.failingImports.clear();
       board.chosenImportFailures.set('task', { status: 403, code: 'forbidden' });
       const { user } = open(board);
       await chooseExport(user, text);
@@ -709,9 +710,20 @@ describe('account export at setup', () => {
       await waitFor(() => expect(openBoard).toHaveFocus());
     });
 
+    it('[web-023] a server that needs a newer app says to update it and focuses Open the board', async () => {
+      const { board, text } = stoppedBoard();
+      board.chosenImportFailures.set('task', { status: 412, code: 'precondition-failed' });
+      const { user } = open(board);
+      await chooseExport(user, text);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The import stopped before it finished. This server needs a newer version of this app. The rows already imported are kept. Update this app, then import the same file to add the rest.',
+      );
+      const openBoard = screen.getByRole('button', { name: 'Open the board' });
+      await waitFor(() => expect(openBoard).toHaveFocus());
+    });
+
     it('[web-023] a lost connection while sending rows says so and focuses Import', async () => {
       const { board, text } = stoppedBoard();
-      board.failingImports.clear();
       board.chosenImportFailures.set('task', 'connection-lost');
       const { user } = open(board);
       await chooseExport(user, text);
@@ -726,7 +738,7 @@ describe('account export at setup', () => {
       const { user } = open(board);
       await chooseExport(user, text);
       await screen.findByText(new RegExp(`^${RESTORED}`));
-      board.failingImports.clear();
+      board.chosenImportFailures.clear();
       board.failingSetup = 'connection-lost';
       await user.click(screen.getByRole('button', { name: 'Import' }));
       const alert = await screen.findByRole('alert');
@@ -742,7 +754,7 @@ describe('account export at setup', () => {
       const { user } = open(board);
       await chooseExport(user, text);
       await screen.findByText(new RegExp(`^${RESTORED}`));
-      board.failingImports.clear();
+      board.chosenImportFailures.clear();
       const texts: string[] = [];
       const watch = new MutationObserver(() => {
         texts.push(document.body.textContent ?? '');
@@ -800,7 +812,7 @@ describe('account export at setup', () => {
         exportText(GOLDEN.owner, true, [taskRecord('task-a', { epicId: null }, GOLDEN.owner)]),
       );
       await waitFor(() => expect(board.setup?.keyId).toBe(GOLDEN.keyId));
-      expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
       expect(screen.queryByText(new RegExp(`^${RESTORED}`))).toBeNull();
       expect(screen.queryByRole('button', { name: 'Open the board' })).toBeNull();
       release();
@@ -812,7 +824,7 @@ describe('account export at setup', () => {
       const { user } = open(board);
       await chooseExport(user, text);
       await screen.findByText(new RegExp(`^${RESTORED}`));
-      board.failingImports.clear();
+      board.chosenImportFailures.clear();
       const release = hold(board, 'task');
       await user.click(screen.getByRole('button', { name: 'Import' }));
       await waitFor(() => expect(board.imported.map((entry) => entry.table)).toContain('project'));
@@ -866,6 +878,20 @@ describe('account export at setup', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This file is not an account export.',
     );
+    await waitFor(() => expect(screen.getByLabelText('Account export file')).toHaveFocus());
+  });
+
+  it('[web-023] a file that cannot be read asks for it again, sets nothing up and focuses the file field', async () => {
+    const board = new KeyBoard({ setup: null });
+    const { user } = open(board);
+    const unreadable = new File([''], 'account.ndjson');
+    unreadable.text = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
+    await chooseExport(user, unreadable);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file could not be read. Choose it again.',
+    );
+    expect(board.setup).toBeNull();
+    expect(board.imported).toEqual([]);
     await waitFor(() => expect(screen.getByLabelText('Account export file')).toHaveFocus());
   });
 

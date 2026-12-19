@@ -23,6 +23,15 @@ export interface FetchRequest {
   readonly body: string | null;
 }
 
+const TRANSPORT_FAILURE_PREFIX = 'request failed: ';
+
+function asFetchRejection(failure: unknown): unknown {
+  if (failure instanceof Error && failure.message.startsWith(TRANSPORT_FAILURE_PREFIX)) {
+    return new TypeError(failure.message, { cause: failure });
+  }
+  return failure;
+}
+
 export async function serverFetch(request: FetchRequest): Promise<BridgeStreamedResponse> {
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
   let closed = false;
@@ -66,6 +75,8 @@ export async function serverFetch(request: FetchRequest): Promise<BridgeStreamed
     headers: request.headers,
     body: request.body,
     channel,
+  }).catch((failure: unknown) => {
+    throw asFetchRejection(failure);
   });
   const answered = await pending.head;
   return { status: answered.status, headers: answered.headers, body };

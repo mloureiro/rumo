@@ -2,9 +2,9 @@ import type { BoardExportRecord } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
 
 import { importExportedRows, type AccountExport } from '../src/keys/account-import.js';
-import type { ImportProgress } from '../src/keys/import-progress.js';
+import type { ImportProgressReport } from '../src/keys/import-progress.js';
 import type { ServerClient } from '../src/transport/client.js';
-import { accountRecord, taskRecord } from './account-rows.js';
+import { accountRecord, noteRecord, taskRecord } from './account-rows.js';
 import { json } from './fake-board.js';
 import { GOLDEN } from './key-board.js';
 
@@ -20,7 +20,7 @@ const exportOf = (records: readonly unknown[]): AccountExport => ({
 
 describe('importExportedRows() progress', () => {
   it('[web-075] reports each request before it is sent and leaves the totals as they were', async () => {
-    const seen: ImportProgress[] = [];
+    const seen: ImportProgressReport[] = [];
     const totals = await importExportedRows(
       clientAnswering(),
       exportOf([accountRecord('project'), taskRecord('task-a', { epicId: null })]),
@@ -34,7 +34,7 @@ describe('importExportedRows() progress', () => {
   });
 
   it('[web-075] reports the second task pass with the first pass count and leaves it out of the totals', async () => {
-    const seen: ImportProgress[] = [];
+    const seen: ImportProgressReport[] = [];
     const totals = await importExportedRows(
       clientAnswering(),
       exportOf([
@@ -46,5 +46,26 @@ describe('importExportedRows() progress', () => {
     expect(seen.map((progress) => progress.stage)).toEqual(['project', 'task', 'open-questions']);
     expect(seen[2]).toEqual({ stage: 'open-questions', sent: 2, total: 2 });
     expect(totals.inserted).toBe(2);
+  });
+
+  it('[web-075] does not count the second task pass in the progress of the tables sent after it', async () => {
+    const seen: ImportProgressReport[] = [];
+    await importExportedRows(
+      clientAnswering(),
+      exportOf([
+        accountRecord('project'),
+        taskRecord('task-a', { epicId: null, openQuestionNoteId: 'note-a' }),
+        noteRecord('note-a', 'task-a'),
+        { owner: 'owner', table: 'task_pr', row: { taskId: 'task-a' } },
+      ]),
+      (progress) => seen.push(progress),
+    );
+    expect(seen).toEqual([
+      { stage: 'project', sent: 0, total: 4 },
+      { stage: 'task', sent: 1, total: 4 },
+      { stage: 'note', sent: 2, total: 4 },
+      { stage: 'open-questions', sent: 3, total: 4 },
+      { stage: 'task_pr', sent: 3, total: 4 },
+    ]);
   });
 });

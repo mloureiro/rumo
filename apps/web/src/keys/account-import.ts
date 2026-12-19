@@ -22,7 +22,7 @@ import {
   stoppedSentence,
   type ImportFailure,
 } from './import-failure.js';
-import type { ImportProgress, ImportStage, ImportTable } from './import-progress.js';
+import type { ImportProgressReport, ImportStage, ImportTable } from './import-progress.js';
 
 export interface AccountExport {
   readonly setup: KeySetup;
@@ -86,6 +86,13 @@ const rowOf = (record: BoardExportRecord): Record<string, unknown> => {
 };
 
 export const NOT_AN_EXPORT = 'This file is not an account export.';
+
+export const UNREADABLE_FILE = 'This file could not be read. Choose it again.';
+
+export const readExportFile = (file: File): Promise<string> =>
+  file.text().catch((cause: unknown) => {
+    throw new KeyProblem(UNREADABLE_FILE, { cause });
+  });
 
 export const parseAccountExport = (
   text: string,
@@ -161,7 +168,7 @@ export const storeExportedSetup = (client: ServerClient, exported: AccountExport
 export const importExportedRows = async (
   client: ServerClient,
   exported: AccountExport,
-  onProgress?: (progress: ImportProgress) => void,
+  onProgress?: (progress: ImportProgressReport) => void,
 ): Promise<ImportTotals> => {
   const total = { inserted: 0, existing: 0, invalid: 0, orphaned: 0 };
   const byTable = new Map<AccountTable, Record<string, unknown>[]>();

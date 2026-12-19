@@ -6,6 +6,7 @@ import {
   type AccountTable,
 } from '@rumo/contract';
 
+import { IMPORT_ORDER } from '../../keys/account-import.js';
 import { offeredTables } from '../../keys/account-tables.js';
 import type { Page } from '../../pages/index.js';
 
@@ -15,6 +16,11 @@ const DOCUMENT_KINDS: Partial<Record<AccountTable, 'agents' | 'links' | 'titles'
   title_rules: 'titles',
   setting: 'settings',
 };
+
+const IMPORT_SEQUENCE: readonly AccountTable[] = IMPORT_ORDER;
+
+const importRank = (table: AccountTable): number =>
+  table === 'device' ? IMPORT_SEQUENCE.length : IMPORT_SEQUENCE.indexOf(table);
 
 export const EXPORT_FILE = 'rumo-export.ndjson';
 export const EXPORT_MEDIA_TYPE = 'application/x-ndjson';
@@ -51,16 +57,23 @@ export async function buildAccountExport(
       },
     },
   ];
-  for (const table of offeredTables(page.features)) {
+  const offered = offeredTables(page.features);
+  const rowsOf = new Map<AccountTable, Record<string, unknown>[]>();
+  for (const table of [...offered].sort((a, b) => importRank(b) - importRank(a))) {
+    const rows: Record<string, unknown>[] = [];
     let cursor: string | undefined;
     do {
       const answer = await page.call(exportClientAccountRoute, {
         table,
         ...(cursor === undefined ? {} : { cursor }),
       });
-      for (const row of answer.rows) lines.push(recordOf(owner, table, row));
+      rows.push(...answer.rows);
       cursor = answer.next ?? undefined;
     } while (cursor !== undefined);
+    rowsOf.set(table, rows);
+  }
+  for (const table of offered) {
+    for (const row of rowsOf.get(table) ?? []) lines.push(recordOf(owner, table, row));
   }
   return `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`;
 }

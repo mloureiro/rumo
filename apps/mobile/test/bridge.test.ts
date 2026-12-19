@@ -77,6 +77,29 @@ describe('mobile bridge shim', () => {
     await expect(readAll(response.body)).rejects.toThrow('connection reset');
   });
 
+  it('[mobile-008] rejects serverFetch with a TypeError when the connection is lost, as fetch does', async () => {
+    const { core } = fakeCore(() => {
+      throw 'transport: connection reset';
+    });
+    const rejection = await createMobileBridge(core)
+      .serverFetch('s', 'GET', '/api/x', {}, null)
+      .catch((failure: unknown) => failure);
+    expect(rejection).toBeInstanceOf(TypeError);
+    expect((rejection as TypeError).message).toBe('transport: connection reset');
+    expect((rejection as TypeError).cause).toBe('transport: connection reset');
+  });
+
+  it('[mobile-008] rejects serverFetch unchanged when the native side refuses the request', async () => {
+    const { core } = fakeCore(() => {
+      throw 'refused-path';
+    });
+    const rejection = await createMobileBridge(core)
+      .serverFetch('s', 'GET', '/api/../x', {}, null)
+      .catch((failure: unknown) => failure);
+    expect(rejection).toBe('refused-path');
+    expect(rejection).not.toBeInstanceOf(TypeError);
+  });
+
   it('[mobile-008] routes credential commands to their own native commands and never to server_fetch', async () => {
     const { core, calls } = fakeCore(() => undefined);
     const bridge = createMobileBridge(core);

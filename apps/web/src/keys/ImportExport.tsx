@@ -13,13 +13,14 @@ import {
   ImportStopped,
   importExportedRows,
   parseAccountExport,
+  readExportFile,
   skippedOf,
   storeExportedSetup,
   totalsSentence,
   type AccountExport,
   type ImportTotals,
 } from './account-import.js';
-import type { ImportProgress as Progressed } from './import-progress.js';
+import type { ImportProgressReport } from './import-progress.js';
 import { ImportProgress } from './ImportProgress.js';
 import { useKeys } from './KeysProvider.js';
 import { PassphraseField } from './PassphraseField.js';
@@ -86,7 +87,7 @@ export function ImportExport(props: {
   const [opening, setOpening] = useState(false);
   const [skipped, setSkipped] = useState<Skipped | null>(null);
   const [restored, setRestored] = useState<Keys | null>(null);
-  const [progress, setProgress] = useState<Progressed | null>(null);
+  const [progress, setProgress] = useState<ImportProgressReport | null>(null);
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -98,7 +99,7 @@ export function ImportExport(props: {
     let step: Step = 'read';
     try {
       const exported: AccountExport = parseAccountExport(
-        await file.text(),
+        await readExportFile(file),
         props.owner,
         featuresOf(connectionOf(active.id)),
       );
@@ -183,6 +184,7 @@ export function ImportExport(props: {
         {restored === null ? (
           <Button
             variant="subtle"
+            disabled={busy}
             leftSection={<CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
             onClick={props.onBack}
           >

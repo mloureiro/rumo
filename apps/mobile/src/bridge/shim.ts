@@ -16,6 +16,15 @@ interface FetchHead {
   headers: Record<string, string>;
 }
 
+const TRANSPORT_FAILURE_PREFIX = 'transport: ';
+
+function asFetchRejection(failure: unknown): unknown {
+  if (typeof failure === 'string' && failure.startsWith(TRANSPORT_FAILURE_PREFIX)) {
+    return new TypeError(failure, { cause: failure });
+  }
+  return failure;
+}
+
 export const createMobileBridge = (core: TauriCore): RumoBridge => {
   const call = <T>(command: string, args?: Record<string, unknown>): Promise<T> =>
     core.invoke<T>(command, args);
@@ -50,6 +59,8 @@ export const createMobileBridge = (core: TauriCore): RumoBridge => {
         headers: Object.entries(headers),
         body,
         onChunk: channel,
+      }).catch((failure: unknown) => {
+        throw asFetchRejection(failure);
       });
       return { status: head.status, headers: head.headers, body: stream };
     },

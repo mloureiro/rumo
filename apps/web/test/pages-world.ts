@@ -147,9 +147,9 @@ export class PagesWorld extends TaskWorld {
   attentionPolls = 0;
   readonly imports: { table: string; rows: unknown[]; keyId: string }[] = [];
   readonly skipping = new Set<string>();
-  readonly failingImports = new Set<string>();
   readonly chosenImportFailures = new Map<string, ChosenFailure>();
   readonly heldImports = new Map<string, Promise<void>>();
+  heldExport: Promise<void> | null = null;
   readonly importedTasks = new Set<string>();
   deleted: string | null = null;
   keySetup: KeySetup | null = null;
@@ -400,6 +400,7 @@ export class PagesWorld extends TaskWorld {
           const table = query.get('table') ?? '';
           const needed = TABLE_NEEDS[table];
           if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
+          await this.heldExport;
           const cursor = query.get('cursor');
           this.exportPages.set(table, [...(this.exportPages.get(table) ?? []), cursor ?? '']);
           const rows = this.exportRows[table] ?? [];
@@ -530,9 +531,6 @@ export class PagesWorld extends TaskWorld {
           await this.heldImports.get(String(body?.table));
           const chosen = this.chosenImportFailures.get(String(body?.table));
           if (chosen !== undefined) return failedWith(chosen);
-          if (this.failingImports.has(String(body?.table))) {
-            return json(500, { error: { code: 'internal', message: 'no answer' } });
-          }
           const needed = TABLE_NEEDS[String(body?.table)];
           if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
           const sent = (body?.rows as Record<string, unknown>[]) ?? [];
