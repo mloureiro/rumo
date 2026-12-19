@@ -135,8 +135,9 @@ export function hasTaskBeyondGuide(
 
 export function boardWaitsForSetup(facts: {
   readonly setupResolved: boolean;
+  readonly setupUnavailable: boolean;
   readonly skipped: boolean;
   readonly several: boolean;
 }): boolean {
-  return !facts.setupResolved && !facts.skipped && !facts.several;
+  return !facts.setupResolved && !facts.setupUnavailable && !facts.skipped && !facts.several;
 }

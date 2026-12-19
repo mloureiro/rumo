@@ -7,7 +7,7 @@ import { usePage } from '../pages/index.js';
 import { useProjects } from '../projects/index.js';
 import {
   PROJECT_DIRECTORIES,
-  useProjectDirectoryCounts,
+  useProjectDirectoryCountsQuery,
   useProjectRequests,
 } from '../projects/project-requests.js';
 import { leanList, useTaskList } from '../tasks/task-list.js';
@@ -22,17 +22,27 @@ import {
 
 const RAN_TO_ITS_END = ['needs-me', 'done'];
 
-export function useSetupAvailable(): boolean {
-  const features = usePage()?.features;
-  return features?.includes('projects') === true && features.includes(PROJECT_DIRECTORIES);
+export interface Setup {
+  readonly state: SetupState | null;
+  readonly unavailable: boolean;
 }
 
 export function useSetupState(): SetupState | null {
+  return useSetup().state;
+}
+
+export function useSetup(): Setup {
   const page = usePage();
   const presence = useMachinePresence();
-  const projects = useProjects()?.projects;
-  const directoryCounts = useProjectDirectoryCounts();
-  const taskList = useTaskList().tasks.data;
+  const projectData = useProjects();
+  const projects = projectData?.projects;
+  const directoryQuery = useProjectDirectoryCountsQuery();
+  const directoryCounts = directoryQuery.data;
+  const tasksQuery = useTaskList().tasks;
+  const taskList = tasksQuery.data;
+  const features = page?.features;
+  const featuresOffered =
+    features?.includes('projects') === true && features.includes(PROJECT_DIRECTORIES);
 
   const setupProjects = useMemo(
     () =>
@@ -100,5 +110,13 @@ export function useSetupState(): SetupState | null {
           },
     [loading, machines, setupProjects, directoryCounts, requests.data, tasks, closed.data],
   );
-  return useMemo(() => (facts === null ? null : setupState(facts)), [facts]);
+  const state = useMemo(() => (facts === null ? null : setupState(facts)), [facts]);
+  const failed =
+    presence.failed ||
+    projectData?.failed === true ||
+    directoryQuery.isError ||
+    tasksQuery.isError ||
+    requests.isError ||
+    closed.isError;
+  return { state, unavailable: !featuresOffered || failed };
 }

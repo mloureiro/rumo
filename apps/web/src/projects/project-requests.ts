@@ -55,8 +55,12 @@ export function useProjectRequests(
 }
 
 export function useProjectDirectoryCounts(): ReadonlyMap<string, number> | undefined {
+  return useProjectDirectoryCountsQuery().data;
+}
+
+export function useProjectDirectoryCountsQuery(): UseQueryResult<ReadonlyMap<string, number>> {
   const page = usePage();
-  const listing = useQuery({
+  return useQuery({
     queryKey: [...(page?.base ?? []), 'project-directory-counts'],
     enabled: page !== null && page.features.includes(PROJECT_DIRECTORIES),
     queryFn: async (): Promise<ReadonlyMap<string, number>> => {
@@ -69,5 +73,4 @@ export function useProjectDirectoryCounts(): ReadonlyMap<string, number> | undef
       return counts;
     },
   });
-  return listing.data;
 }

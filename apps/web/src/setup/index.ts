@@ -21,4 +21,4 @@ export type {
   StepKey,
   StepState,
 } from './setup-model.js';
-export { useSetupAvailable, useSetupState } from './use-setup-state.js';
+export { useSetup, useSetupState } from './use-setup-state.js';

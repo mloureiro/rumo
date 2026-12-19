@@ -14,9 +14,8 @@ import {
   boardWaitsForSetup,
   hasTaskBeyondGuide,
   SetupPointer,
-  useSetupAvailable,
+  useSetup,
   useSetupSkip,
-  useSetupState,
 } from '../../setup/index.js';
 import { SetupGuide } from '../setup/index.js';
 import { useNow } from '../../time/clock.js';
@@ -198,7 +197,7 @@ export function Board(props: {
     0,
   );
   const epicFiltered = sources.some((source) => source.epicFilter);
-  const setup = useSetupState();
+  const { state: setup, unavailable: setupUnavailable } = useSetup();
   const { skipped, skip } = useSetupSkip();
   const refreshing = useTaskList().tasks.isFetching;
   const [guideShown, setGuideShown] = useState(false);
@@ -218,9 +217,9 @@ export function Board(props: {
     setGuideTaskId(null);
   }
   const guide = guideAllowed && guideShown ? setup : null;
-  const setupAvailable = useSetupAvailable();
   const waitingForSetup = boardWaitsForSetup({
-    setupResolved: setup !== null || !setupAvailable,
+    setupResolved: setup !== null,
+    setupUnavailable,
     skipped,
     several,
   });

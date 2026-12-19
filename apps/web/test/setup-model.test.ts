@@ -255,10 +255,15 @@ describe('hasTaskBeyondGuide', () => {
 });
 
 describe('boardWaitsForSetup', () => {
-  const base = { setupResolved: false, skipped: false, several: false };
+  const base = { setupResolved: false, setupUnavailable: false, skipped: false, several: false };
 
   it.each([
     ['the set-up state is still unresolved', base, true],
+    [
+      'a set-up query failed or the server cannot answer them',
+      { ...base, setupUnavailable: true },
+      false,
+    ],
     ['the set-up state has resolved', { ...base, setupResolved: true }, false],
     ['the owner skipped set-up for the session', { ...base, skipped: true }, false],
     ['several servers are shown, which never get the guide', { ...base, several: true }, false],
