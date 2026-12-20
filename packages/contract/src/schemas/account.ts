@@ -25,9 +25,19 @@ export const uiAccountSummary = z
   })
   .strict();
 
+export const accountSnapshotId = z.string().uuid();
+
 export const accountExportQuery = z
-  .object({ table: accountTable, cursor: z.string().min(1).max(1024).optional() })
+  .object({
+    table: accountTable,
+    cursor: z.string().min(1).max(1024).optional(),
+    snapshot: accountSnapshotId.optional(),
+  })
   .strict();
+
+export const accountSnapshot = z.object({ snapshot: accountSnapshotId }).strict();
+
+export const accountSnapshotRelease = z.object({ snapshot: accountSnapshotId }).strict();
 
 export const accountExportPage = z
   .object({
