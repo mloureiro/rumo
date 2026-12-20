@@ -8,6 +8,9 @@ import {
   deleteAccount,
   exportPage,
   importRows,
+  releaseSnapshot,
+  snapshotPage,
+  takeSnapshot,
   userKeyId,
 } from '../modules/board-export/index.js';
 import { announceRevoked, announceTaskChange } from '../modules/events/index.js';
@@ -31,8 +34,23 @@ export const accountDataHandlers: HandlerSet = ({ services }) => ({
   },
   'client.account.export': ({ input, principal }) =>
     services.database.withOwner(principal.owner, (tx) =>
-      exportPage(tx, principal.owner, input.table, input.cursor),
+      input.snapshot === undefined
+        ? exportPage(tx, principal.owner, input.table, input.cursor)
+        : snapshotPage(tx, principal.owner, input.snapshot, input.table, input.cursor),
     ),
+  'client.account.snapshot': async ({ principal }) => ({
+    snapshot: await services.database.withOwner(
+      principal.owner,
+      (tx) => takeSnapshot(tx, principal.owner),
+      { repeatableRead: true },
+    ),
+  }),
+  'client.account.snapshot-release': async ({ input, principal }) => {
+    await services.database.withOwner(principal.owner, (tx) =>
+      releaseSnapshot(tx, principal.owner, input.snapshot),
+    );
+    return {};
+  },
   'client.account.import': async ({ input, principal }) => {
     const imported = await services.database.withOwner(principal.owner, async (tx) => {
       const stored = await userKeyId(tx, principal.owner);

@@ -17,9 +17,17 @@ export interface OwnerScopes {
   as<T>(owner: string, work: (tx: ScopedDatabase) => Promise<T>): Promise<T>;
 }
 
+export interface OwnerScopeOptions {
+  repeatableRead?: boolean;
+}
+
 export interface Database {
   readonly kind: DatabaseKind;
-  withOwner<T>(owner: string, work: (tx: ScopedDatabase) => Promise<T>): Promise<T>;
+  withOwner<T>(
+    owner: string,
+    work: (tx: ScopedDatabase) => Promise<T>,
+    options?: OwnerScopeOptions,
+  ): Promise<T>;
   withOwners<T>(work: (scopes: OwnerScopes) => Promise<T>): Promise<T>;
   withSystem<T>(work: (system: SystemFunctions) => Promise<T>): Promise<T>;
   vacuum?(): Promise<void>;

@@ -13,6 +13,15 @@ const CREDENTIAL = 'public credential material, not content';
 const LABEL = 'device or credential label chosen by the user, clear like a machine name';
 
 export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  account_export_page: {
+    owner: OWNER,
+    snapshot: ID,
+    account_table: 'name of the account table the page belongs to; clear by design',
+    seq: ORDER,
+    rows: 'copy of the owner own rows as the export serves them; every value in it is one the account own tables already hold, sealed where those are sealed',
+    more: FLAG,
+    created_at: TIME,
+  },
   app_user: {
     username: 'the user name; the tenancy key',
     created_at: TIME,
