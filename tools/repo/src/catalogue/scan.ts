@@ -29,6 +29,35 @@ interface Literal {
   text: string;
 }
 
+const VALUE_END = /[\w$)\]]/;
+
+function endsValue(masked: string[], index: number): boolean {
+  for (let at = index - 1; at >= 0; at--) {
+    const previous = masked[at] as string;
+    if (!/\s/.test(previous)) return VALUE_END.test(previous);
+  }
+  return false;
+}
+
+function regexEnd(source: string, start: number): number {
+  let inClass = false;
+  for (let at = start + 1; at < source.length; at++) {
+    const current = source[at];
+    if (current === '\n') return -1;
+    if (current === '\\') {
+      if (source[at + 1] === '\n') return -1;
+      at++;
+    } else if (current === '[') {
+      inClass = true;
+    } else if (current === ']') {
+      inClass = false;
+    } else if (current === '/' && !inClass) {
+      return at + 1;
+    }
+  }
+  return -1;
+}
+
 export function lex(source: string): { masked: string; literals: Literal[] } {
   const masked = source.split('');
   const literals: Literal[] = [];
@@ -49,6 +78,14 @@ export function lex(source: string): { masked: string; literals: Literal[] } {
       const stop = end < 0 ? source.length : end + 2;
       blank(index, stop);
       index = stop;
+    } else if (char === '/' && !endsValue(masked, index)) {
+      const end = regexEnd(source, index);
+      if (end < 0) {
+        index++;
+      } else {
+        blank(index, end);
+        index = end;
+      }
     } else if (char === "'" || char === '"' || char === '`') {
       const start = index;
       let text = '';
