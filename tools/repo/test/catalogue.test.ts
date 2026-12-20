@@ -173,6 +173,17 @@ describe('scanner', () => {
     expect(entry?.isTest).toBe(false);
   });
 
+  it('reads regular expression literals without letting them open strings or hide titles', () => {
+    const table: [string, string[][]][] = [
+      ["expect(x).toMatch(/task's parent/i);\nit('[api-001] after', () => {});", [['api-001']]],
+      ["const half = (a + b) / 2;\nit('[api-002] after',() => {});", [['api-002']]],
+      ["const a = list[0] / 2;\nit('[api-003] after', () => {});", [['api-003']]],
+      ["expect(x).toMatch(/[/']a\\/b'/);\nit('[api-004] after', () => {});", [['api-004']]],
+      ["const open = /unterminated\nit('[api-005] next line', () => {});", [['api-005']]],
+    ];
+    for (const [source, expected] of table) expect(ids(source)).toEqual(expected);
+  });
+
   it('keeps a title that has no id', () => {
     expect(ids("it('no id here', () => {});")).toEqual([[]]);
   });

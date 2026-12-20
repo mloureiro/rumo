@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { missingParts, type PartName } from '../harness/paths.ts';
 import { loadExpectedRed, skipsListed } from './expected.ts';
 import {
   joinSkipReasons,
@@ -84,6 +85,7 @@ function readReport(file: string): unknown {
 
 export interface RunnerDeps {
   readonly spawn: (args: readonly string[], env: NodeJS.ProcessEnv) => void;
+  readonly missingParts: typeof missingParts;
   readonly expectedFile: string;
   readonly root: string;
 }
@@ -92,9 +94,13 @@ const DEFAULT_DEPS: RunnerDeps = {
   spawn: (args, env) => {
     spawnSync('pnpm', [...args], { cwd: E2E_ROOT, stdio: 'inherit', env });
   },
+  missingParts,
   expectedFile: EXPECTED_FILE,
   root: E2E_ROOT,
 };
+
+const BUILT_PARTS: readonly PartName[] = ['api', 'cli', 'web', 'migrate'];
+const BUILD_COMMAND = 'pnpm -r --if-present run build';
 
 export function runRunner(
   runner: Runner,
@@ -103,6 +109,16 @@ export function runRunner(
   env: NodeJS.ProcessEnv,
   deps: RunnerDeps = DEFAULT_DEPS,
 ): RatchetOutcome {
+  const unbuilt = deps.missingParts(BUILT_PARTS, env);
+  if (unbuilt.length > 0) {
+    return {
+      verdicts: unbuilt.map(({ part, path: missingPath }) => ({
+        level: 'fail',
+        message: `${runner}: part not built: ${part} (${missingPath}); run \`${BUILD_COMMAND}\` first`,
+      })),
+      code: 1,
+    };
+  }
   const spec = RUNNERS[runner];
   const dir = mkdtempSync(path.join(os.tmpdir(), 'ratchet-'));
   try {
