@@ -3,6 +3,8 @@ import {
   FEATURES,
   exportClientAccountRoute,
   getClientKeysRoute,
+  releaseSnapshotClientAccountRoute,
+  snapshotClientAccountRoute,
   type AccountTable,
 } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
@@ -60,6 +62,9 @@ const merge = (store: Store, added: Store): void => {
   }
 };
 
+const WITHOUT_SNAPSHOT = FEATURES.filter((feature) => feature !== 'export-snapshot');
+const SNAPSHOT_ID = '6f1c1f0e-6f0e-4c1b-9d55-0a7d2f6c9a11';
+
 const pageOver = (store: Store, afterRequest: number, added: Store): Page => {
   let requests = 0;
   const call = async (route: unknown, input: { table?: AccountTable }) => {
@@ -67,12 +72,47 @@ const pageOver = (store: Store, afterRequest: number, added: Store): Page => {
     if (route !== exportClientAccountRoute || input.table === undefined) {
       throw new Error('unexpected route');
     }
+    expect(input).not.toHaveProperty('snapshot');
     const rows = [...(store[input.table] ?? [])];
     requests += 1;
     if (requests === afterRequest) merge(store, added);
     return { rows, next: null };
   };
-  return { serverId: 'server', keys: {}, features: FEATURES, base: [], call } as unknown as Page;
+  return {
+    serverId: 'server',
+    keys: {},
+    features: WITHOUT_SNAPSHOT,
+    base: [],
+    call,
+  } as unknown as Page;
+};
+
+interface Call {
+  route: unknown;
+  input: Record<string, unknown>;
+}
+
+const snapshotPage = (options: { failPage?: boolean; failRelease?: boolean } = {}) => {
+  const calls: Call[] = [];
+  const call = async (route: unknown, input: Record<string, unknown>) => {
+    calls.push({ route, input });
+    if (route === getClientKeysRoute) return { setup: null };
+    if (route === snapshotClientAccountRoute) return { snapshot: SNAPSHOT_ID };
+    if (route === releaseSnapshotClientAccountRoute) {
+      if (options.failRelease === true) throw new Error('release refused');
+      return {};
+    }
+    if (options.failPage === true && input.table === 'task') throw new Error('page refused');
+    return { rows: [], next: null };
+  };
+  const page = {
+    serverId: 'server',
+    keys: {},
+    features: FEATURES,
+    base: [],
+    call,
+  } as unknown as Page;
+  return { page, calls };
 };
 
 const danglingIn = (file: string): string[] => {
@@ -99,5 +139,37 @@ describe('account export', () => {
       const file = await buildAccountExport(page, 'owner', '1.0.0', new Date(0));
       expect({ k, dangling: danglingIn(file) }).toEqual({ k, dangling: [] });
     }
+  });
+
+  it('[web-330] takes one snapshot, reads every page from it and releases it last', async () => {
+    const { page, calls } = snapshotPage();
+    await buildAccountExport(page, 'owner', '1.0.0', new Date(0));
+
+    expect(calls[0]?.route).toBe(getClientKeysRoute);
+    expect(calls[1]?.route).toBe(snapshotClientAccountRoute);
+    const reads = calls.filter((entry) => entry.route === exportClientAccountRoute);
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.every((entry) => entry.input.snapshot === SNAPSHOT_ID)).toBe(true);
+    const releases = calls.filter((entry) => entry.route === releaseSnapshotClientAccountRoute);
+    expect(releases).toHaveLength(1);
+    expect(releases[0]?.input).toEqual({ snapshot: SNAPSHOT_ID });
+    expect(calls.at(-1)).toBe(releases[0]);
+  });
+
+  it('[web-330] releases the snapshot after a failed page and keeps the page error', async () => {
+    const { page, calls } = snapshotPage({ failPage: true });
+
+    await expect(buildAccountExport(page, 'owner', '1.0.0', new Date(0))).rejects.toThrow(
+      'page refused',
+    );
+    expect(calls.at(-1)?.route).toBe(releaseSnapshotClientAccountRoute);
+  });
+
+  it('[web-330] returns the export when the release fails', async () => {
+    const { page } = snapshotPage({ failRelease: true });
+
+    const file = await buildAccountExport(page, 'owner', '1.0.0', new Date(0));
+
+    expect(file.endsWith('\n')).toBe(true);
   });
 });

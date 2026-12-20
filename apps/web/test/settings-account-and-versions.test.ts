@@ -195,6 +195,21 @@ describe('Settings › Account export and import', () => {
     expect([...world.exportPages.keys()]).not.toContain('task_dependency');
   });
 
+  it('[web-330] saves the export through one snapshot on a server that offers snapshots', async () => {
+    world.features = ['board-export', 'export-snapshot'];
+    await world.seedKeySetup();
+    world.exportRows.task = [{ id: 'one' }, { id: 'two' }];
+    const saved = capture();
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await user.click(await screen.findByRole('button', { name: 'Export' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('The export was saved.');
+    expect(saved.names).toEqual(['rumo-export.ndjson']);
+    expect(world.snapshotsTaken).toBe(1);
+    expect(world.snapshotsReleased).toHaveLength(1);
+  });
+
   it('[web-075] exports the epics and task dependencies of a server that offers them', async () => {
     world.features = ['board-export', 'epics', 'dependencies'];
     await world.seedKeySetup();
