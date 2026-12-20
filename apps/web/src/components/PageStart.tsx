@@ -34,7 +34,7 @@ export function PageStart(): ReactNode {
   }, [status]);
   return (
     <>
-      <div id={PAGE_START_ID} tabIndex={-1} style={{ outline: 'none' }} />
+      <div id={PAGE_START_ID} tabIndex={-1} />
       <div id={DIALOG_HOST_ID} />
     </>
   );
