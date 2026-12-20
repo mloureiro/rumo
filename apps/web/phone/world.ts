@@ -82,6 +82,7 @@ export async function serve(context: BrowserContext, world: PhoneWorld): Promise
 export async function unlock(page: Page): Promise<void> {
   await page.getByLabel(/passphrase/i).fill(PASSPHRASE);
   await page.getByRole('button', { name: /^unlock$/i }).click();
+  await expect(page.getByRole('button', { name: /^unlock$/i })).toHaveCount(0);
 }
 
 export async function openServersDialog(page: Page): Promise<void> {
