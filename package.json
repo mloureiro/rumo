@@ -12,7 +12,7 @@
     "lint": "eslint . && pnpm -r --if-present run lint:rust",
     "release:tags": "node tools/repo/src/release-tags.ts",
     "catalogue:check": "node tools/repo/src/catalogue.ts --check",
-    "catalogue:fill": "node tools/repo/src/catalogue.ts --fill",
+    "catalogue:fill": "node tools/repo/src/catalogue.ts --fill && prettier --write requirements/catalogue requirements/parity.md",
     "icons": "node tools/repo/src/icons.ts",
     "tokens": "node tools/repo/src/tokens.ts",
     "format": "prettier --write .",
