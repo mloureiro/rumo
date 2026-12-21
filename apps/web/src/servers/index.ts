@@ -20,14 +20,14 @@ export {
 } from './context.js';
 export type { ConnectionCheck, ServersProviderProps, ServersValue } from './context.js';
 export { featuresOf } from './features.js';
-export { describeConnection, reachesHttpFromHttps } from './messages.js';
+export { describeConnection, reachesHttpFromHttps, refusesIpv6Loopback } from './messages.js';
 export {
-  ADDRESS_PROBLEM_MESSAGES,
   BLANK_NAME_MESSAGE,
+  addressProblemMessage,
   createBrowserRegistry,
   createNativeRegistry,
 } from './registry.js';
-export type { AddResult, ServerEntry, ServerRegistry } from './registry.js';
+export type { AddResult, ServerAddressProblem, ServerEntry, ServerRegistry } from './registry.js';
 export { CLIENT_TOKEN_NAME, hasBoundKey, transportFor } from './transport-for.js';
 export type { TransportContext } from './transport-for.js';
 export { parseServerVersion } from './version-document.js';

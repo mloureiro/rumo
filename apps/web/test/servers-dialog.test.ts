@@ -2,12 +2,16 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { RumoBridge } from '../src/bridge/types.js';
 import type { KeyInspector } from '../src/keys/index.js';
 import {
+  addressProblemMessage,
   createBrowserRegistry,
+  createNativeRegistry,
   type ConnectionCheck,
   type ServerRegistry,
 } from '../src/servers/index.js';
+import { testAddress } from '../src/servers-dialog/test-address.js';
 import { serverNamespace } from '../src/storage/index.js';
 import { BoardWorld, frozenClock } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
@@ -16,7 +20,12 @@ import { PAGE_ORIGIN, alreadyUnlocked, renderApp, versionDocument } from './rend
 import { media } from './setup.js';
 
 const B_ORIGIN = 'https://b.example';
-const ADDRESS_RULE = 'Use https. Plain http is accepted only for localhost, 127.0.0.1 and [::1].';
+const ADDRESS_RULE = 'Use https. Plain http is accepted only for localhost and 127.0.0.1.';
+const WRAPPER_ADDRESS_RULE =
+  'Use https. Plain http is accepted only for localhost, 127.0.0.1 and [::1].';
+const LOOPBACK_REFUSAL =
+  'Use localhost in place of [::1]. A browser cannot reach http://[::1] from this page.';
+const LOOPBACK_PAGE = 'http://[::1]:4000';
 
 let home: BoardWorld;
 
@@ -101,6 +110,42 @@ describe('adding a server', () => {
     expect(nameField).toBeValid();
 
     expect(storedList()).toHaveLength(1);
+  });
+
+  it('[web-348] in a browser, Add refuses plain http on [::1] under Address and saves nothing', async () => {
+    const { user } = renderApp();
+    await openServers(user);
+    const dialog = await openAdd(user);
+    await user.type(within(dialog).getByLabelText('Name'), 'Loopback');
+    await user.click(within(dialog).getByLabelText('Address'));
+    await user.paste('http://[::1]:4000');
+    await user.click(addButton(dialog));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(LOOPBACK_REFUSAL);
+    expect(within(dialog).getByLabelText('Address')).toHaveAccessibleDescription(LOOPBACK_REFUSAL);
+    expect(storedList()).toHaveLength(1);
+  });
+
+  it('[web-348] in a browser, Test refuses plain http on [::1] and sends no request', async () => {
+    const fetched = vi.fn(async () => new Response(JSON.stringify(versionDocument())));
+    vi.stubGlobal('fetch', fetched);
+    const { user } = renderApp();
+    await openServers(user);
+    const dialog = await openAdd(user);
+    await user.click(within(dialog).getByLabelText('Address'));
+    await user.paste('http://[::1]:4000');
+    fetched.mockClear();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Test' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(LOOPBACK_REFUSAL);
+    expect(within(dialog).queryByRole('status')).toBeNull();
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it('[web-087] [web-348] the rule sentence names [::1] only where a native bridge can reach it', () => {
+    expect(addressProblemMessage('insecure', false)).toBe(ADDRESS_RULE);
+    expect(addressProblemMessage('insecure', true)).toBe(WRAPPER_ADDRESS_RULE);
   });
 
   it('[web-087] an add that fails with no field shows an alert describing neither field', async () => {
@@ -262,6 +307,41 @@ describe('adding a server', () => {
     fireEvent.mouseUp(backdrop);
     fireEvent.click(backdrop);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add server' })).toBeNull());
+  });
+});
+
+describe('a server on [::1]', () => {
+  it('[web-348] the browser registry accepts https and the page own origin, and refuses any other plain http', async () => {
+    const registry = createBrowserRegistry({ pageOrigin: LOOPBACK_PAGE });
+    expect(await registry.add({ name: 'Own', address: LOOPBACK_PAGE })).toMatchObject({ ok: true });
+    expect(await registry.add({ name: 'Secure', address: 'https://[::1]:4000' })).toMatchObject({
+      ok: true,
+    });
+    expect(await registry.add({ name: 'Other', address: 'http://[::1]:5000' })).toEqual({
+      ok: false,
+      problem: 'ipv6-loopback',
+    });
+    expect(storedList().map((entry) => entry.name)).toEqual(['[::1]:4000', 'Own', 'Secure']);
+  });
+
+  it('[web-348] Test on the page own origin goes ahead', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(versionDocument()), { status: 200 })),
+    );
+    const outcome = await testAddress(LOOPBACK_PAGE, { pageOrigin: LOOPBACK_PAGE, bridge: null });
+    expect(outcome).toEqual({ kind: 'reported', message: 'Up.' });
+  });
+
+  it('[web-348] the native registry accepts http on [::1]', async () => {
+    const entry = { id: 'native-1', name: 'Loopback', url: 'http://[::1]:4000/' };
+    const addServer = vi.fn(async () => entry);
+    const bridge = { kind: 'client-app', addServer } as unknown as RumoBridge;
+
+    expect(
+      await createNativeRegistry(bridge).add({ name: 'Loopback', address: 'http://[::1]:4000' }),
+    ).toEqual({ ok: true, entry });
+    expect(addServer).toHaveBeenCalledWith({ name: 'Loopback', address: 'http://[::1]:4000/' });
   });
 });
 

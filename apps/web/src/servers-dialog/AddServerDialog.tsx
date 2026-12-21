@@ -10,7 +10,7 @@ import {
 
 import { PlugsConnected, Plus, WarningCircle } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
-import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, useServers } from '../servers/index.js';
+import { BLANK_NAME_MESSAGE, addressProblemMessage, useServers } from '../servers/index.js';
 import './servers-dialog.css';
 import { testAddress } from './test-address.js';
 
@@ -90,7 +90,7 @@ export function AddServerDialog(props: {
         setNotice({
           tone: 'problem',
           field: 'address',
-          text: ADDRESS_PROBLEM_MESSAGES[added.problem],
+          text: addressProblemMessage(added.problem, transportContext.bridge !== null),
         });
         addressField.current?.focus();
       },

@@ -1,10 +1,11 @@
 import { checkServerAddress } from '@rumo/contract';
 
 import {
-  ADDRESS_PROBLEM_MESSAGES,
+  addressProblemMessage,
   checkConnection,
   describeConnection,
   reachesHttpFromHttps,
+  refusesIpv6Loopback,
   type TransportContext,
 } from '../servers/index.js';
 import { crossOriginTransport, sameOriginTransport } from '../transport/index.js';
@@ -21,8 +22,14 @@ export async function testAddress(
   context: TransportContext,
 ): Promise<TestOutcome> {
   const checked = checkServerAddress(address);
-  if (!checked.ok) return { kind: 'invalid', message: ADDRESS_PROBLEM_MESSAGES[checked.problem] };
-  if (context.bridge !== null) return { kind: 'reported', message: TEST_UNAVAILABLE_MESSAGE };
+  const hasBridge = context.bridge !== null;
+  if (!checked.ok) {
+    return { kind: 'invalid', message: addressProblemMessage(checked.problem, hasBridge) };
+  }
+  if (!hasBridge && refusesIpv6Loopback(context.pageOrigin, checked.url)) {
+    return { kind: 'invalid', message: addressProblemMessage('ipv6-loopback', hasBridge) };
+  }
+  if (hasBridge) return { kind: 'reported', message: TEST_UNAVAILABLE_MESSAGE };
   const same = new URL(checked.url).origin === context.pageOrigin;
   const transport = same
     ? sameOriginTransport()

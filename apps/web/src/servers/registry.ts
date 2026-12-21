@@ -7,12 +7,15 @@ import {
   writeServerList,
   type StoredServer,
 } from '../storage/index.js';
+import { refusesIpv6Loopback } from './messages.js';
 
 export type ServerEntry = StoredServer;
 
+export type ServerAddressProblem = AddressProblem | 'declined' | 'ipv6-loopback';
+
 export type AddResult =
   | { readonly ok: true; readonly entry: ServerEntry }
-  | { readonly ok: false; readonly problem: AddressProblem | 'declined' };
+  | { readonly ok: false; readonly problem: ServerAddressProblem };
 
 export interface ServerRegistry {
   list(): Promise<ServerEntry[]>;
@@ -23,12 +26,26 @@ export interface ServerRegistry {
 
 export const BLANK_NAME_MESSAGE = 'Give the server a name.';
 
-export const ADDRESS_PROBLEM_MESSAGES: Record<AddressProblem | 'declined', string> = {
+const FIXED_ADDRESS_PROBLEM_MESSAGES: Record<Exclude<ServerAddressProblem, 'insecure'>, string> = {
   invalid: 'That is not a web address.',
-  insecure: 'Use https. Plain http is accepted only for localhost, 127.0.0.1 and [::1].',
   credentials: 'Leave the user name and password out of the address.',
   'pinning-disabled': 'Pinned certificates are not supported yet.',
   declined: 'The server was not added.',
+  'ipv6-loopback':
+    'Use localhost in place of [::1]. A browser cannot reach http://[::1] from this page.',
+};
+
+export const addressProblemMessage = (
+  problem: ServerAddressProblem,
+  hasBridge: boolean,
+): string => {
+  if (problem === 'insecure' && hasBridge) {
+    return 'Use https. Plain http is accepted only for localhost, 127.0.0.1 and [::1].';
+  }
+  if (problem === 'insecure') {
+    return 'Use https. Plain http is accepted only for localhost and 127.0.0.1.';
+  }
+  return FIXED_ADDRESS_PROBLEM_MESSAGES[problem];
 };
 
 const hostLabel = (origin: string): string => {
@@ -60,6 +77,9 @@ export const createBrowserRegistry = (options: {
     add: async ({ name, address }) => {
       const checked = checkServerAddress(address);
       if (!checked.ok) return { ok: false, problem: checked.problem };
+      if (refusesIpv6Loopback(options.pageOrigin, checked.url)) {
+        return { ok: false, problem: 'ipv6-loopback' };
+      }
       const entry: ServerEntry = { id: newId(), name: name.trim(), url: checked.url };
       writeServerList([...load(), entry]);
       return { ok: true, entry };

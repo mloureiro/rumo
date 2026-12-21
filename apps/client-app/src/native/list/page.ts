@@ -1,5 +1,10 @@
 import { listen } from '@tauri-apps/api/event';
-import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, serverNamespace } from '@rumo/web';
+import {
+  BLANK_NAME_MESSAGE,
+  addressProblemMessage,
+  serverNamespace,
+  type ServerAddressProblem,
+} from '@rumo/web';
 
 import { h, icon } from '../shared/dom.js';
 import {
@@ -43,6 +48,13 @@ const NAMESPACE_DATABASE = /^rumo:([0-9a-f-]{36})$/;
 const NAMESPACE_KEY = /^ab:([0-9a-f-]{36}):/;
 const ADDRESS_ERROR = /^address (\w+)$/;
 const BLANK_NAME_ERROR = 'the name is blank';
+const ADDRESS_PROBLEMS: readonly ServerAddressProblem[] = [
+  'invalid',
+  'insecure',
+  'credentials',
+  'pinning-disabled',
+  'declined',
+];
 
 const messageOf = (failure: unknown): string =>
   failure instanceof Error ? failure.message : String(failure);
@@ -50,9 +62,8 @@ const messageOf = (failure: unknown): string =>
 function addFormProblem(failure: unknown): string {
   const text = messageOf(failure);
   const code = ADDRESS_ERROR.exec(text)?.[1];
-  if (code !== undefined && code in ADDRESS_PROBLEM_MESSAGES) {
-    return ADDRESS_PROBLEM_MESSAGES[code as keyof typeof ADDRESS_PROBLEM_MESSAGES];
-  }
+  const problem = ADDRESS_PROBLEMS.find((known) => known === code);
+  if (problem !== undefined) return addressProblemMessage(problem, true);
   return text === BLANK_NAME_ERROR ? BLANK_NAME_MESSAGE : text;
 }
 
