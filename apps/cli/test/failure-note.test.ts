@@ -41,6 +41,14 @@ describe('failure notes', () => {
     expect(long).not.toContain('x'.repeat(301));
   });
 
+  it('[cli-093] an error line ends with exactly one full stop whether or not it had one', () => {
+    for (const text of ['Request failed.', 'Request failed']) {
+      const note = failureNote({ ...base, result: { text } });
+      expect(note).toContain('The agent stopped with an error on studio: Request failed.');
+      expect(note).not.toContain('..');
+    }
+  });
+
   it('[cli-093] an error result with no text still gets a sentence', () => {
     expect(failureNote({ ...base, result: { text: '' } })).toContain(
       'The agent stopped with an error on studio.',
