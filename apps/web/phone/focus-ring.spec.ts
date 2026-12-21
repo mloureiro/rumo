@@ -157,11 +157,23 @@ test.describe('the focus ring', () => {
       await page.getByRole('button', { name: /task icon/i }).click();
       const radio = page.getByRole('radio', { name: /^Emoji/ });
       await expect(radio).toBeAttached();
-      await focusByScriptAfterKey(page, radio);
-      expect(await matchesFocusVisible(radio)).toBe(true);
-      const ring = await outline(radio.locator('xpath=following-sibling::label[1]'));
-      expect(ring.style).toBe('solid');
-      expect(ring.color).toBe(await resolvedRingColour(page));
+      const token = await resolvedRingColour(page);
+      // Mantine's focus trap focuses the popover from a timer after it mounts, which can land after this focus and take it back
+      await expect
+        .poll(async () => {
+          await focusByScriptAfterKey(page, radio);
+          return radio.evaluate((node) => {
+            let label = node.nextElementSibling;
+            while (label !== null && label.tagName !== 'LABEL') label = label.nextElementSibling;
+            const style = label === null ? null : getComputedStyle(label);
+            return {
+              focusVisible: node === document.activeElement && node.matches(':focus-visible'),
+              style: style?.outlineStyle,
+              color: style?.outlineColor,
+            };
+          });
+        })
+        .toEqual({ focusVisible: true, style: 'solid', color: token });
     });
 
     test(`[web-350] the reply box ring sits inside the clipping panel${tag}`, async ({ page }) => {
