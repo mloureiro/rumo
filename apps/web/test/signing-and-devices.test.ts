@@ -201,6 +201,11 @@ describe('pairing', () => {
       'The server could not finish the request.',
     ],
     ['a lost connection', 'connection-lost', 'The connection to the server was lost.'],
+    [
+      'too many attempts',
+      { status: 429, code: 'too-many' },
+      'Too many attempts were made. Wait before the next one.',
+    ],
   ] as const)('[web-343] %s says why the device was not paired', async (_name, failure, reason) => {
     const board = signingBoard();
     board.failingPair = failure;

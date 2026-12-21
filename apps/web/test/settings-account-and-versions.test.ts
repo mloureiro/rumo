@@ -156,6 +156,23 @@ describe('Settings › Account passkeys', () => {
     },
   );
 
+  it('[web-344] a SecurityError from the passkey prompt says the browser could not complete it beside the button and in a toast', async () => {
+    const create = stubPasskeys();
+    create.mockRejectedValueOnce(new DOMException('the browser words', 'SecurityError'));
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await user.click(await screen.findByRole('button', { name: 'Add passkey' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Name'), 'Phone key');
+    await user.click(dialog.getByRole('button', { name: 'Add passkey' }));
+
+    const sentence =
+      'The passkey could not be added. The browser could not complete the passkey request.';
+    expect(await dialog.findByRole('alert')).toHaveTextContent(sentence);
+    expect(toastOf()).toHaveTextContent(sentence);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+  });
+
   it('[web-075] says so when the browser cannot register a passkey', async () => {
     vi.stubGlobal('PublicKeyCredential', undefined);
     const { user } = render();

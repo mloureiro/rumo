@@ -1,13 +1,18 @@
 import { Button, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { PASSKEY_CANCELLED } from '../../auth/webauthn.js';
+import {
+  PASSKEY_BROWSER_FAILED,
+  PASSKEY_CANCELLED,
+  PasskeyBrowserFailed,
+} from '../../auth/webauthn.js';
 import {
   ConfirmDialog,
   LoadFailed,
   Notice,
   failureSentence,
   useFailure,
+  type OwnReasons,
 } from '../../components/index.js';
 import { Fingerprint, Plus, Trash } from '../../components/icons.js';
 import { useNow } from '../../time/clock.js';
@@ -27,6 +32,7 @@ export const PASSKEYS_UNAVAILABLE = 'This browser cannot register a passkey.';
 export const PASSKEYS_FAILED = 'The passkeys could not be loaded.';
 
 const ICON = 'var(--rumo-icon-md)';
+const WHEN_BROWSER_FAILED: OwnReasons = { unexpected: PASSKEY_BROWSER_FAILED };
 
 function AddDialog(props: {
   readonly opened: boolean;
@@ -55,7 +61,15 @@ function AddDialog(props: {
         setName('');
         props.onClose();
       })
-      .catch((cause: unknown) => report(failureSentence('The passkey could not be added.', cause)))
+      .catch((cause: unknown) =>
+        report(
+          failureSentence(
+            'The passkey could not be added.',
+            cause,
+            cause instanceof PasskeyBrowserFailed ? WHEN_BROWSER_FAILED : undefined,
+          ),
+        ),
+      )
       .finally(() => setBusy(false));
   };
   return (

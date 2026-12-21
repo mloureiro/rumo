@@ -3,6 +3,7 @@ import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { callRoute } from '../auth/api.js';
+import { WHEN_TOO_MANY } from '../auth/own-reasons.js';
 import { Link } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
@@ -15,7 +16,10 @@ export const DEVICE_LABEL = 'Web browser';
 export const PAIR_REFUSED = 'The pairing code was refused or has expired.';
 
 const NOT_PAIRED = 'This device was not paired.';
-const WITHOUT_CODES: OwnReasons = { missing: 'This server does not take pairing codes.' };
+const PAIRING_REASONS: OwnReasons = {
+  ...WHEN_TOO_MANY,
+  missing: 'This server does not take pairing codes.',
+};
 
 export function PairingPanel({ server }: { readonly server: ServerEntry }): ReactNode {
   const { clientOf, transportContext, markPaired } = useServers();
@@ -48,7 +52,7 @@ export function PairingPanel({ server }: { readonly server: ServerEntry }): Reac
       setError(
         cause instanceof ApiError && cause.status === 403
           ? PAIR_REFUSED
-          : failureSentence(NOT_PAIRED, cause, WITHOUT_CODES),
+          : failureSentence(NOT_PAIRED, cause, PAIRING_REASONS),
       );
     } finally {
       setBusy(false);

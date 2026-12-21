@@ -9,6 +9,7 @@ import { useServers } from '../servers/index.js';
 import { clearPending, readPending, type PendingSignIn } from '../session/pending.js';
 import { useSession } from '../session/SessionProvider.js';
 import { callRoute } from './api.js';
+import { WHEN_TOO_MANY } from './own-reasons.js';
 import { signingKeyForSignIn } from './sign-in-key.js';
 
 export const OIDC_RETURN_PATH = '/auth/callback';
@@ -17,7 +18,10 @@ export const NOT_STARTED_HERE = 'This sign-in was not started in this tab. Start
 const PROVIDER_REFUSED = 'The identity provider did not sign you in.';
 
 const NOT_SIGNED_IN = 'You were not signed in.';
-const WHEN_REFUSED: OwnReasons = { forbidden: 'The server did not accept this sign-in.' };
+const RETURN_REASONS: OwnReasons = {
+  ...WHEN_TOO_MANY,
+  forbidden: 'The server did not accept this sign-in.',
+};
 
 export function ReturnPage({ kind }: { readonly kind: PendingSignIn['kind'] }): ReactNode {
   const { ready, clientOf } = useServers();
@@ -69,7 +73,7 @@ export function ReturnPage({ kind }: { readonly kind: PendingSignIn['kind'] }): 
         session.signedIn(pending.serverId);
         void navigate(pending.returnTo, { replace: true });
       },
-      (cause: unknown) => back(failureSentence(NOT_SIGNED_IN, cause, WHEN_REFUSED)),
+      (cause: unknown) => back(failureSentence(NOT_SIGNED_IN, cause, RETURN_REASONS)),
     );
   }, [ready, client, kind, location.search, navigate, session]);
 

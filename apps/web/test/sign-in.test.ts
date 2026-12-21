@@ -535,6 +535,8 @@ describe('redirect sign-in', () => {
     ['a server failure', '/api/auth/oidc/finish', SERVER_FAILURE, SERVER_FAILED],
     ['a lost connection', '/api/auth/oidc/finish', NO_SERVER, CONNECTION_LOST],
     ['a SAML refusal', '/api/auth/saml/finish', REFUSED, 'The server did not accept this sign-in.'],
+    ['too many attempts', '/api/auth/oidc/finish', TOO_MANY, TOO_MANY_TEXT],
+    ['too many SAML attempts', '/api/auth/saml/finish', TOO_MANY, TOO_MANY_TEXT],
   ] as const)(
     '[web-343] %s of the last step says it in the page sentence',
     async (_name, path, failure, reason) => {
