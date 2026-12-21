@@ -1,6 +1,6 @@
 import { Button } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
-import type { ReactNode } from 'react';
+import { useCallback, useRef, type ReactNode } from 'react';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import { CaretDown, CaretRight, CheckCircle } from '../../components/icons.js';
@@ -23,6 +23,7 @@ export interface ColumnViewProps {
   readonly offlineFor: (card: BoardCard) => OfflineMachine | null;
   readonly mergedCount?: number;
   readonly onMoveMerged?: () => void;
+  readonly movingMerged?: number;
   readonly loading?: boolean;
   readonly layout?: 'column' | 'section';
   readonly collapsed?: boolean;
@@ -68,6 +69,17 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   const collapsed = collapsible && props.collapsed === true;
   const heading = <Heading status={status} count={loading ? null : cards.length} tinted={tinted} />;
   const merged = props.mergedCount ?? 0;
+  const moving = props.movingMerged !== undefined;
+  const head = useRef<HTMLElement | null>(null);
+  const setHead = useCallback((node: HTMLElement | null) => {
+    head.current = node;
+  }, []);
+  const leaveButton = useCallback(
+    (node: HTMLButtonElement | null) => () => {
+      if (node !== null && node === document.activeElement) head.current?.focus();
+    },
+    [],
+  );
   return (
     <section
       aria-label={loading ? COLUMN_LABELS[status] : `${COLUMN_LABELS[status]} ${cards.length}`}
@@ -83,6 +95,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
     >
       {collapsible ? (
         <button
+          ref={setHead}
           type="button"
           className="rumo-col-head"
           aria-expanded={!collapsed}
@@ -106,7 +119,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
           )}
         </button>
       ) : (
-        <div className="rumo-col-head">
+        <div ref={setHead} className="rumo-col-head" tabIndex={-1}>
           {heading}
           {props.control}
         </div>
@@ -130,16 +143,21 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
               />
             ))
           )}
-          {merged === 0 ? null : (
+          {merged === 0 && !moving ? null : (
             <Button
+              ref={leaveButton}
               variant="subtle"
               size="compact-sm"
               leftSection={
                 <CheckCircle size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
               }
-              onClick={props.onMoveMerged}
+              aria-disabled={moving || undefined}
+              {...(moving ? { 'data-disabled': true } : {})}
+              onClick={() => {
+                if (!moving) props.onMoveMerged?.();
+              }}
             >
-              Move merged to Done ({merged})
+              Move merged to Done ({props.movingMerged ?? merged})
             </Button>
           )}
         </div>

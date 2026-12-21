@@ -6,7 +6,8 @@
   outline-offset: var(--rumo-focus-ring-offset);
 }
 
-[data-menu-dropdown] > [role='presentation'][data-autofocus]:focus-visible {
+[data-menu-dropdown] > [role='presentation'][data-autofocus]:focus-visible,
+#page-start:focus-visible {
   outline: 0 !important;
 }
 
@@ -16,6 +17,16 @@
 
 :root[data-mantine-color-scheme] .mantine-Checkbox-input:not(:checked, :indeterminate) {
   border-color: var(--rumo-border-strong);
+}
+
+.mantine-Switch-input:focus-visible + .mantine-Switch-track {
+  outline: var(--rumo-focus-ring-width) solid var(--rumo-focus-ring) !important;
+  outline-offset: var(--rumo-focus-ring-offset);
+}
+
+.mantine-SegmentedControl-input:focus-visible + .mantine-SegmentedControl-label {
+  outline: var(--rumo-focus-ring-width) solid var(--rumo-focus-ring) !important;
+  outline-offset: calc(var(--rumo-focus-ring-width) * -1);
 }
 
 .mantine-Switch-track {

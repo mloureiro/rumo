@@ -656,6 +656,10 @@ span.rumo-task-pr-link {
   overscroll-behavior: contain;
 }
 
+.rumo-reply-input:focus-visible {
+  outline-offset: calc(var(--rumo-focus-ring-width) * -1);
+}
+
 .rumo-task-panel-foot {
   display: flex;
   flex: none;

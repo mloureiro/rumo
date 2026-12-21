@@ -84,7 +84,7 @@ export const theme = createTheme({
     xl: '88em',
   },
   defaultRadius: 'md',
-  focusRing: 'always',
+  focusRing: 'auto',
   variantColorResolver,
   components: {
     Button: Button.extend({ defaultProps: { radius: 'sm' } }),

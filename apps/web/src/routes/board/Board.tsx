@@ -163,16 +163,23 @@ export function Board(props: {
   );
 
   const merged = groups['needs-me'].filter(isMergedOnly);
+  const [movingMerged, setMovingMerged] = useState<number | undefined>(undefined);
   const moveMerged = async (): Promise<void> => {
-    for (const card of merged) {
-      const source = sourceOf(card);
-      if (source === undefined) continue;
-      const failed = await actions.done(source, card.task.id);
-      if (failed !== null) {
-        report(moveSentence(card.title, failed, true));
-        return;
+    setMovingMerged(merged.length);
+    try {
+      for (const card of merged) {
+        const source = sourceOf(card);
+        if (source === undefined) continue;
+        const failed = await actions.done(source, card.task.id);
+        if (failed !== null) {
+          report(moveSentence(card.title, failed, true));
+          return;
+        }
+        clear();
       }
-      clear();
+    } finally {
+      // A refused move's rollback reaches the board one timer tick after the request settles; ending the run sooner unmounts the button for a render.
+      setTimeout(() => setMovingMerged(undefined), 0);
     }
   };
 
@@ -190,7 +197,11 @@ export function Board(props: {
       usageHoldFor={usageHoldFor}
       offlineFor={offlineFor}
       {...(status === 'needs-me'
-        ? { mergedCount: merged.length, onMoveMerged: () => void moveMerged() }
+        ? {
+            mergedCount: merged.length,
+            onMoveMerged: () => void moveMerged(),
+            ...(movingMerged === undefined ? {} : { movingMerged }),
+          }
         : {})}
       {...extra}
     />

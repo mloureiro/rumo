@@ -140,6 +140,10 @@ button.rumo-col-head {
   cursor: pointer;
 }
 
+div.rumo-col-head:focus-visible {
+  outline-offset: calc(var(--rumo-focus-ring-width) * -1);
+}
+
 .rumo-col-icon {
   flex: none;
   color: var(--col-tone);

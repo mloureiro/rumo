@@ -52,6 +52,7 @@
   min-height: 0;
   padding: var(--rumo-space-4) var(--rumo-space-6) var(--rumo-space-6);
   overflow-y: auto;
+  scroll-padding-block-end: calc(var(--rumo-focus-ring-width) + var(--rumo-focus-ring-offset));
 }
 
 .rumo-new-task-foot {
