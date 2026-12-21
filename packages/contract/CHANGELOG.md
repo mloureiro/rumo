@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0
+
+The browser client's `Content-Security-Policy` no longer lists `http://[::1]:*` in `connect-src`. A CSP host source cannot name an IPv6 literal, so Chromium and WebKit ignored the source as invalid, logged an error on every page load and blocked the connection all the same; no page ever reached `http://[::1]` through it. The set of hosts a page may connect to is unchanged. The address rule keeps `[::1]` as a loopback host, because the CLI and the client apps reach it outside the page's policy. No wire shape, route or feature changes. The contract level stays 1.
+
 ## 1.10.0
 
 The `export-snapshot` feature marks a server that can store a copy of an account as it stood at one instant and serve the export from it. `account/snapshot` takes the copy and answers `{ snapshot }`, a UUID; `account/snapshot-release` takes `{ snapshot }` and deletes it, and releasing one that is already gone succeeds. `account/export` takes an optional `snapshot` and then serves the pages of that copy, so a row deleted, changed or added while the export is read does not reach the file. A client sets `snapshot` and calls either route only when the server advertises the feature, because an older server refuses the unknown key. A snapshot that is unknown, released, expired or another owner's answers `not-found`; the server deletes a copy left behind after one hour. A request with no `snapshot` is the 1.9 request and reads the live tables. The export file and `BoardExport` do not change. The contract level stays 1.
