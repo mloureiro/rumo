@@ -18,6 +18,7 @@ import {
   moveClientDirectoryRoute,
   registerClientPasskeyRoute,
   registerOptionsClientPasskeyRoute,
+  releaseSnapshotClientAccountRoute,
   removeClientPasskeyRoute,
   removeClientScheduleRoute,
   requestClientFeedRoute,
@@ -28,6 +29,7 @@ import {
   setGrantClientMachineRoute,
   setPausedClientScheduleRoute,
   sharedClientAgentsRoute,
+  snapshotClientAccountRoute,
   summaryClientAccountRoute,
   updateClientScheduleRoute,
   type UiDevice,
@@ -96,6 +98,8 @@ const ROW_KEY_NEEDS: Readonly<Record<string, Readonly<Record<string, string>>>> 
   task: { epicId: 'epics', proposalSeenAt: 'proposal-seen' },
 };
 
+const WORLD_SNAPSHOT = '6f1c1f0e-6f0e-4c1b-9d55-0a7d2f6c9a11';
+
 const refusedTable = (): Response =>
   json(400, { error: { code: 'bad-request', message: 'table: Invalid option' } });
 
@@ -143,6 +147,8 @@ export class PagesWorld extends TaskWorld {
   devices: UiDevice[] = [];
   readonly exportRows: Record<string, Record<string, unknown>[]> = {};
   readonly exportPages = new Map<string, string[]>();
+  snapshotsTaken = 0;
+  readonly snapshotsReleased: string[] = [];
   readonly taskLists: string[] = [];
   attentionPolls = 0;
   readonly imports: { table: string; rows: unknown[]; keyId: string }[] = [];
@@ -400,6 +406,9 @@ export class PagesWorld extends TaskWorld {
           const table = query.get('table') ?? '';
           const needed = TABLE_NEEDS[table];
           if (needed !== undefined && !this.features.includes(needed)) return refusedTable();
+          if (query.has('snapshot') && !this.features.includes('export-snapshot')) {
+            return json(400, { error: { code: 'bad-request', message: 'Unrecognized key' } });
+          }
           await this.heldExport;
           const cursor = query.get('cursor');
           this.exportPages.set(table, [...(this.exportPages.get(table) ?? []), cursor ?? '']);
@@ -526,6 +535,14 @@ export class PagesWorld extends TaskWorld {
             return json(500, { error: { code: 'internal', message: 'no answer' } });
           }
           this.passkeys = this.passkeys.filter((passkey) => passkey.id !== body?.id);
+          return json(200, {});
+        case snapshotClientAccountRoute.path:
+          if (!this.features.includes('export-snapshot')) return unanswered();
+          this.snapshotsTaken += 1;
+          return json(200, { snapshot: WORLD_SNAPSHOT });
+        case releaseSnapshotClientAccountRoute.path:
+          if (!this.features.includes('export-snapshot')) return unanswered();
+          this.snapshotsReleased.push(String(body?.snapshot));
           return json(200, {});
         case importClientAccountRoute.path: {
           await this.heldImports.get(String(body?.table));

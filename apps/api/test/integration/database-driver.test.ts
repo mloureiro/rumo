@@ -269,6 +269,40 @@ describe('one module choice by configuration', () => {
   );
 });
 
+describe('the transaction level of an owner scope', () => {
+  it.skipIf(!postgresEnabled)(
+    '[api-140] a scope that asks for repeatable read counts the same rows across another scope committing, and a plain scope counts the new one',
+    async () => {
+      const created = await postgresDatabase();
+      const database = await openPostgresDatabase({
+        kind: 'postgres',
+        url: created.appUrl,
+        adminUrl: created.adminUrl,
+      });
+      cleanups.push(() => database.close());
+      await seedUser(database, 'reader');
+
+      const countsAcrossAWrite = (options?: { repeatableRead: true }) =>
+        database.withOwner(
+          'reader',
+          async (tx) => {
+            const before = await tx.$count(schema.project);
+            await database.withOwner('reader', (other) =>
+              other.insert(schema.project).values({ position: before + 10 }),
+            );
+            return [before, await tx.$count(schema.project)];
+          },
+          options,
+        );
+
+      const [heldBefore, heldAfter] = await countsAcrossAWrite({ repeatableRead: true });
+      expect(heldAfter).toBe(heldBefore);
+      const [plainBefore, plainAfter] = await countsAcrossAWrite();
+      expect(plainAfter).toBe(plainBefore! + 1);
+    },
+  );
+});
+
 describe('upgrade from the previous release', () => {
   const seedPreviousRelease = async (run: (statement: string) => Promise<unknown>) => {
     await run(`insert into app_user (username) values ('legacy')`);

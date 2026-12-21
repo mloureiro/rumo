@@ -27,7 +27,7 @@ export const holdableDatabase = (
   return {
     kind: initial.kind,
     isOpen: () => current !== null,
-    withOwner: (owner, work) => live().withOwner(owner, work),
+    withOwner: (owner, work, options) => live().withOwner(owner, work, options),
     withSystem: (work) => live().withSystem(work),
     withOwners: (work) => live().withOwners(work),
     ...(initial.vacuum === undefined ? {} : { vacuum: async () => live().vacuum?.() }),
