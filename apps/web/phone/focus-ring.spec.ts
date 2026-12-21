@@ -135,7 +135,7 @@ test.describe('the focus ring', () => {
       expect(ring.color).toBe(await resolvedRingColour(page));
     });
 
-    test(`[web-340] a switch reached by key draws the ring token on its track${tag}`, async ({
+    test(`[web-349] a switch reached by key draws the ring token on its track${tag}`, async ({
       page,
     }) => {
       await start(page, '/settings/notifications');
@@ -150,7 +150,7 @@ test.describe('the focus ring', () => {
       expect(ring.color).toBe(await resolvedRingColour(page));
     });
 
-    test(`[web-340] the kind of icon control draws the ring token on the focused label${tag}`, async ({
+    test(`[web-349] the kind of icon control draws the ring token on the focused label${tag}`, async ({
       page,
     }) => {
       await start(page, '/tasks/reply');
@@ -164,7 +164,7 @@ test.describe('the focus ring', () => {
       expect(ring.color).toBe(await resolvedRingColour(page));
     });
 
-    test(`[web-340] the reply box ring sits inside the clipping panel${tag}`, async ({ page }) => {
+    test(`[web-350] the reply box ring sits inside the clipping panel${tag}`, async ({ page }) => {
       await start(page, '/tasks/reply');
       const reply = page.getByRole('textbox', { name: 'Reply' });
       await expect(reply).toBeVisible();
@@ -173,7 +173,7 @@ test.describe('the focus ring', () => {
       expect(await clippedRingPx(reply)).toBeLessThanOrEqual(0);
     });
 
-    test(`[web-340] a Settings index row ring sits inside its group${tag}`, async ({ page }) => {
+    test(`[web-350] a Settings index row ring sits inside its group${tag}`, async ({ page }) => {
       if (tag !== '') await page.setViewportSize({ width: 768, height: 1024 });
       await start(page, '/settings');
       const row = page.locator('a.rumo-settings-row').first();
@@ -183,7 +183,7 @@ test.describe('the focus ring', () => {
       expect(await clippedRingPx(row)).toBeLessThanOrEqual(0);
     });
 
-    test(`[web-340] walking New task with the keyboard never cuts a ring at the bottom of the fields${tag}`, async ({
+    test(`[web-350] walking New task with the keyboard never cuts a ring at the bottom of the fields${tag}`, async ({
       page,
     }, info) => {
       await page.setViewportSize({ width: tag === '' ? 375 : 768, height: 560 });
@@ -216,7 +216,7 @@ test.describe('the focus ring', () => {
     });
 
     if (tag !== '')
-      test(`[web-340] each header navigation link draws a whole ring inside the viewport${tag}`, async ({
+      test(`[web-350] each header navigation link draws a whole ring inside the viewport${tag}`, async ({
         page,
       }) => {
         await start(page, '/');
@@ -229,7 +229,7 @@ test.describe('the focus ring', () => {
         }
       });
     else
-      test(`[web-340] each bottom bar item draws a whole ring inside the viewport`, async ({
+      test(`[web-350] each bottom bar item draws a whole ring inside the viewport`, async ({
         page,
       }) => {
         await start(page, '/');
