@@ -228,7 +228,8 @@ test.describe('sign-in page', () => {
     await page.goto(board.url);
     await page.getByRole('button', { name: methodButtonName('oidc', labels) }).click();
 
-    await expect(page.getByText(description)).toBeVisible();
+    await expect(page.getByText('The identity provider did not sign you in.')).toBeVisible();
+    await expect(page.getByText(description)).toHaveCount(0);
     await expect(page.getByRole('button', { name: HANDOFF_BUTTON })).toBeVisible();
     expect(await pageSession(page)).toBe('none');
   });
