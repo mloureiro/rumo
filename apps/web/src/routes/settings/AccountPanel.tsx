@@ -124,7 +124,11 @@ function DataSection(): ReactNode {
         <>
           {message === null ? null : <Notice tone={message.tone}>{message.text}</Notice>}
           {error === null ? null : <Notice tone="danger">{error}</Notice>}
-          {inApp ? <Unavailable>{IMPORT_NOT_IN_APP}</Unavailable> : null}
+          {inApp ? (
+            <div className="rumo-settings-import-line">
+              <Unavailable>{IMPORT_NOT_IN_APP}</Unavailable>
+            </div>
+          ) : null}
           <div className="rumo-settings-actions">
             {inApp ? null : (
               <Button
