@@ -396,6 +396,11 @@ describe('Automation feeds', () => {
       'connection-lost' as const,
       'Pause could not be sent. The connection to the server was lost.',
     ],
+    [
+      'the machine is gone',
+      { status: 404, code: 'not-found' } as const,
+      'Pause could not be sent. This machine is no longer on this server.',
+    ],
   ])(
     '[web-346] a feed request that fails because %s says what failed and why on its row and in a brief toast',
     async (_case, failure, sentence) => {

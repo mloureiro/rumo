@@ -7,7 +7,12 @@ import {
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
-import { failureSentence, loadFailed, useFailure } from '../../components/index.js';
+import {
+  failureSentence,
+  loadFailed,
+  useFailure,
+  type OwnReasons,
+} from '../../components/index.js';
 import { usePage } from '../../pages/index.js';
 import { attemptTaskField, UNREADABLE_TITLE } from '../../tasks/card-model.js';
 import { decryptFeeds, type MachineFeeds } from './feed-model.js';
@@ -20,8 +25,10 @@ export const ACTION_LABEL: Readonly<Record<FeedAction, string>> = {
   resume: 'Resume',
 };
 
+const WHEN_MACHINE_GONE: OwnReasons = { missing: 'This machine is no longer on this server.' };
+
 const requestFailed = (action: FeedAction, cause: unknown): string =>
-  failureSentence(`${ACTION_LABEL[action]} could not be sent.`, cause);
+  failureSentence(`${ACTION_LABEL[action]} could not be sent.`, cause, WHEN_MACHINE_GONE);
 
 export interface FailedRequest {
   readonly machine: string;

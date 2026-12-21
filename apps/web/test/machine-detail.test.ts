@@ -250,7 +250,7 @@ describe('the machine page directories', () => {
 });
 
 describe('the machine page feeds and schedules', () => {
-  it('[web-346] shows only this machine feeds, with no machine heading, and their request failure inline', async () => {
+  it('[web-118] [web-346] shows only this machine feeds, with no machine heading, and their request failure inline', async () => {
     world.feedMachines.push({ name: 'laptop', text: feedsOf('linear-inbox'), requests: [] });
     world.failing.add('feed-request');
     const { user } = render('/settings/machines/mac-mini');

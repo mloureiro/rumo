@@ -203,7 +203,7 @@ describe('pairing', () => {
     ['a lost connection', 'connection-lost', 'The connection to the server was lost.'],
     [
       'too many attempts',
-      { status: 429, code: 'too-many' },
+      { status: 429, code: 'too-many-requests' },
       'Too many attempts were made. Wait before the next one.',
     ],
   ] as const)('[web-343] %s says why the device was not paired', async (_name, failure, reason) => {

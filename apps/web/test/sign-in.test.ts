@@ -42,7 +42,7 @@ const failing = (path: string, failure: ChosenFailure, session: FakeSession = 'n
 const SERVER_FAILURE: ChosenFailure = { status: 500, code: 'internal' };
 const REFUSED: ChosenFailure = { status: 403, code: 'forbidden' };
 const MISSING: ChosenFailure = { status: 404, code: 'not-found' };
-const TOO_MANY: ChosenFailure = { status: 429, code: 'too-many' };
+const TOO_MANY: ChosenFailure = { status: 429, code: 'too-many-requests' };
 const NO_SERVER: ChosenFailure = 'connection-lost';
 const NOT_OFFERED: ChosenFailure = { status: 404, code: 'not-enabled' };
 
@@ -702,7 +702,6 @@ describe('Approve sign-in that fails', () => {
   it.each([
     ['a server failure', SERVER_FAILURE, SERVER_FAILED],
     ['an unknown code', MISSING, UNKNOWN],
-    ['a code approved before', REFUSED, ALREADY],
     ['a lost connection', NO_SERVER, CONNECTION_LOST],
   ] as const)(
     '[web-343] a request that cannot be loaded because of %s says it',

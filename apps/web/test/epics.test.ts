@@ -346,7 +346,7 @@ describe('epic summary strip', () => {
     ).toBe('Go live');
   });
 
-  it('[web-346] a failed rename keeps the input open with what was typed and says what failed and why beside it', async () => {
+  it('[web-140] [web-346] a failed rename keeps the input open with what was typed and says what failed and why beside it', async () => {
     const { user } = await inAlphaWithLaunch();
     const summary = await strip();
     world.failEpicWrites = true;
@@ -366,7 +366,7 @@ describe('epic summary strip', () => {
     );
   });
 
-  it('[web-230] a failed icon change, close and reopen say so beside the strip and in a toast', async () => {
+  it('[web-230] [web-346] a failed icon change, close and reopen say so beside the strip and in a toast', async () => {
     const { user } = await inAlphaWithLaunch();
     const summary = await strip();
     world.failEpicWrites = true;
@@ -392,7 +392,7 @@ describe('epic summary strip', () => {
     expect(toastOf()).toHaveTextContent(reopenFailed);
   });
 
-  it('[web-230] a failed delete keeps the confirmation open with the sentence and raises it in a toast', async () => {
+  it('[web-230] [web-346] a failed delete keeps the confirmation open with the sentence and raises it in a toast', async () => {
     const { user } = await inAlphaWithLaunch();
     world.failEpicWrites = true;
     await user.click(within(await strip()).getByRole('button', { name: 'Delete epic' }));
@@ -404,7 +404,7 @@ describe('epic summary strip', () => {
     expect(toastOf()).toHaveTextContent(sentence);
   });
 
-  it('[web-230] a failed rename on a phone shows the sentence in the sheet and in a toast', async () => {
+  it('[web-230] [web-346] a failed rename on a phone shows the sentence in the sheet and in a toast', async () => {
     media.phone = true;
     const { user } = await inAlphaWithLaunch();
     world.failEpicWrites = true;
