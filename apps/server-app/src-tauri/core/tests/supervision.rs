@@ -646,6 +646,7 @@ fn server_app_034_a_port_in_use_is_shown_on_the_api_row_and_the_supervisor_stays
     assert!(rig.starts("api").is_empty());
 
     drop(holder);
+    assert!(eventually(5, || !health::port_in_use(rig.port)));
     supervisor.restart_server();
     wait_running(&rig, &supervisor, 10);
 }
