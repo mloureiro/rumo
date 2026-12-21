@@ -33,9 +33,7 @@ describe('headers', () => {
 
   it('[contract-015] the browser client CSP allows connect-src to https and loopback http only, and wasm-unsafe-eval', () => {
     const connect = WEB_CSP.split('; ').find((directive) => directive.startsWith('connect-src'));
-    expect(connect).toBe(
-      "connect-src 'self' https: http://localhost:* http://127.0.0.1:* http://[::1]:*",
-    );
+    expect(connect).toBe("connect-src 'self' https: http://localhost:* http://127.0.0.1:*");
     expect(WEB_CSP).toContain("script-src 'self' 'wasm-unsafe-eval'");
     expect(WEB_CSP).toContain("frame-ancestors 'none'");
   });

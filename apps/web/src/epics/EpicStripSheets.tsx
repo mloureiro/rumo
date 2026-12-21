@@ -1,6 +1,7 @@
 import { Modal } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { FormFailure } from '../components/FormFailure.js';
 import { IconChoices } from '../components/IconChoices.js';
 import { EpicNameField } from './EpicNameField.js';
 import './epic-strip.css';
@@ -33,7 +34,13 @@ export function RenameSheet(props: {
   readonly onCommit: (name: string, byKey: boolean) => Promise<boolean>;
 }): ReactNode {
   return (
-    <Modal opened={props.opened} onClose={props.onClose} title="Rename epic" returnFocus={false}>
+    <Modal
+      opened={props.opened}
+      onClose={props.onClose}
+      title="Rename epic"
+      returnFocus={false}
+      classNames={{ body: 'rumo-epic-sheet' }}
+    >
       {props.opened ? (
         <EpicNameField
           name={props.epic.label}
@@ -42,11 +49,7 @@ export function RenameSheet(props: {
           onCancel={props.onClose}
         />
       ) : null}
-      {props.failure === null ? null : (
-        <p className="rumo-epic-error" role="alert">
-          {props.failure}
-        </p>
-      )}
+      <FormFailure reason={props.failure} />
     </Modal>
   );
 }

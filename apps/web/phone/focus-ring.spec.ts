@@ -157,6 +157,21 @@ test.describe('the focus ring', () => {
       await page.getByRole('button', { name: /task icon/i }).click();
       const radio = page.getByRole('radio', { name: /^Emoji/ });
       await expect(radio).toBeAttached();
+      // Mantine's focus trap focuses its data-autofocus element from two zero-delay timers after the dropdown mounts; wait for both before moving focus
+      const trapTarget = page.locator(
+        '.rumo-icon-choices[data-autofocus], .rumo-icon-choices [data-autofocus]',
+      );
+      await expect(trapTarget).toBeFocused();
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            setTimeout(
+              () => requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+              0,
+            );
+          }),
+      );
+      await expect(trapTarget).toBeFocused();
       await focusByScriptAfterKey(page, radio);
       expect(await matchesFocusVisible(radio)).toBe(true);
       const ring = await outline(radio.locator('xpath=following-sibling::label[1]'));

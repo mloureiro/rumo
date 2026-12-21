@@ -202,15 +202,17 @@ describe('Settings › Projects › project', () => {
     expect(line.closest('.rumo-settings-section-head')).toBeNull();
   });
 
-  it('[web-275] a running task refuses the move and the sentence shows under the head without a toast', async () => {
+  it('[web-275] [web-347] a running task refuses the move and the sentence shows with an icon under the head without a toast', async () => {
     world.directoryUse.set(NOTES, 'running');
     const { user } = render();
 
     await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
 
-    expect(
-      await inPlace('A task in this folder is running. Move it when the task ends.'),
-    ).toHaveAttribute('role', 'alert');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'A task in this folder is running. Move it when the task ends.',
+    );
+    expect(alert.querySelector('svg')).not.toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(() => toastOf()).toThrow('no toast on screen');
     expect(within(screen.getByRole('table')).queryByText('/work/notes')).toBeNull();

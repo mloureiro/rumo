@@ -318,7 +318,7 @@ describe('Discard', () => {
     expect(await rowOf('Kept, not seen')).toBeVisible();
   });
 
-  it('[web-110] shows a failure under the row and keeps the proposal', async () => {
+  it('[web-110] [web-347] shows a failure with its icon under the row and keeps the proposal', async () => {
     await proposal('p1', 'Stubborn');
     world.failCommand = setClosedClientTaskRoute.path;
     const { user } = openBacklog();
@@ -328,7 +328,9 @@ describe('Discard', () => {
     );
 
     const row = await rowOf('Stubborn, not seen');
-    expect(await within(row).findByRole('alert')).toBeVisible();
+    const alert = await within(row).findByRole('alert');
+    expect(alert).toBeVisible();
+    expect(alert.querySelector('svg')).not.toBeNull();
     expect(within(row).getByText(DISCARD_RUNNING)).toBeVisible();
     expect(toastOf()).toHaveTextContent(DISCARD_RUNNING);
     expect(within(row).getByRole('button', { name: 'Discard' })).toBeEnabled();
@@ -522,7 +524,7 @@ describe('Mark all seen', () => {
     expect(await rowOf('Unseen one')).toBeVisible();
   });
 
-  it('[web-230] a refused mark says so beside the button and in a toast, and keeps the proposals new', async () => {
+  it('[web-230] [web-347] a refused mark says so with an icon beside the button and in a toast, and keeps the proposals new', async () => {
     await proposal('p1', 'Unseen one');
     world.failCommand = markProposalsSeenClientTaskRoute.path;
     const { user } = openBacklog();
@@ -533,6 +535,9 @@ describe('Mark all seen', () => {
     );
 
     expect(await inPlace("Couldn't mark the proposals as seen.")).toBeVisible();
+    const alert = within(await proposedSection()).getByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't mark the proposals as seen.");
+    expect(alert.querySelector('svg')).not.toBeNull();
     expect(toastOf()).toHaveTextContent("Couldn't mark the proposals as seen.");
     expect(await rowOf('Unseen one, not seen')).toBeVisible();
   });
@@ -837,7 +842,7 @@ describe('reorder', () => {
     await waitFor(() => expect(titles).toEqual(['Urgent task', 'Bravo', 'Alpha', 'Charlie']));
   });
 
-  it('[web-230] a refused reorder says so under the row and in a toast', async () => {
+  it('[web-230] [web-347] a refused reorder says so with an icon under the row and in a toast', async () => {
     await seedRows();
     world.failCommand = moveClientTaskRoute.path;
     const { user } = openBacklog();
@@ -849,6 +854,7 @@ describe('reorder', () => {
 
     const row = await rowOf('Alpha');
     expect(await within(row).findByText(MOVE_RUNNING)).toBeVisible();
+    expect(within(row).getByRole('alert').querySelector('svg')).not.toBeNull();
     expect(toastOf()).toHaveTextContent(MOVE_RUNNING);
   });
 

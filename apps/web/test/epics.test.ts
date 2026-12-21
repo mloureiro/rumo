@@ -346,7 +346,7 @@ describe('epic summary strip', () => {
     ).toBe('Go live');
   });
 
-  it('[web-140] [web-346] a failed rename keeps the input open with what was typed and says what failed and why beside it', async () => {
+  it('[web-140] [web-346] [web-347] a failed rename keeps the input open with what was typed and says what failed and why beside it', async () => {
     const { user } = await inAlphaWithLaunch();
     const summary = await strip();
     world.failEpicWrites = true;
@@ -356,9 +356,11 @@ describe('epic summary strip', () => {
     await user.clear(field);
     await user.type(field, 'Go live{Enter}');
 
-    expect(await within(summary).findByRole('alert')).toHaveTextContent(
+    const alert = await within(summary).findByRole('alert');
+    expect(alert).toHaveTextContent(
       'The epic could not be renamed. The server could not finish the request.',
     );
+    expect(alert.querySelector('svg')).not.toBeNull();
     expect(within(summary).getByRole('textbox', { name: 'Epic name' })).toHaveValue('Go live');
     expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.name).toBe('Launch');
     expect(toastOf()).toHaveTextContent(
@@ -404,7 +406,7 @@ describe('epic summary strip', () => {
     expect(toastOf()).toHaveTextContent(sentence);
   });
 
-  it('[web-230] [web-346] a failed rename on a phone shows the sentence in the sheet and in a toast', async () => {
+  it('[web-230] [web-346] [web-347] a failed rename on a phone shows the sentence in the sheet and in a toast', async () => {
     media.phone = true;
     const { user } = await inAlphaWithLaunch();
     world.failEpicWrites = true;
@@ -416,7 +418,9 @@ describe('epic summary strip', () => {
     await user.type(field, 'Go live{Enter}');
 
     const sentence = 'The epic could not be renamed. The server could not finish the request.';
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent(sentence);
+    const alert = await within(sheet).findByRole('alert');
+    expect(alert).toHaveTextContent(sentence);
+    expect(alert.querySelector('svg')).not.toBeNull();
     expect(toastOf()).toHaveTextContent(sentence);
   });
 

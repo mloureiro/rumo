@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../components/badge-maps.js';
 import { ConfirmDialog } from '../components/ConfirmDialog.js';
+import { FormFailure } from '../components/FormFailure.js';
 import { failureSentence } from '../components/request-failure.js';
 import { useFailure } from '../components/use-failure.js';
 import { Archive, HourglassSimple, PencilSimple, Stack, Trash } from '../components/icons.js';
@@ -171,7 +172,12 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
   }, [phone, settled]);
 
   return (
-    <section className="rumo-epic-strip" aria-label="Epic summary" data-tier={tier}>
+    <section
+      className="rumo-epic-strip"
+      aria-label="Epic summary"
+      data-tier={tier}
+      data-line={lineFailure === null ? undefined : lineEdge}
+    >
       <div className="rumo-epic-row">
         {phone ? null : (
           <div className="rumo-epic-head">
@@ -229,11 +235,7 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
           onToggle={toggle}
         />
       </div>
-      {lineFailure === null ? null : (
-        <p className="rumo-epic-error" data-line={lineEdge} role="alert">
-          {lineFailure}
-        </p>
-      )}
+      <FormFailure reason={lineFailure} />
       {phone ? (
         <>
           <RenameSheet

@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowsClockwise, CaretRight, Info, Prohibit, Pulse } from '../../components/icons.js';
 import {
   ConfirmDialog,
+  FormFailure,
   LoadFailed,
   SaveMark,
   useFailure,
@@ -119,9 +120,7 @@ function StatusBlock(props: {
               />
               <span>{GRANT_HINT}</span>
               {marks.mark?.key === 'grant' && marks.mark.state === 'failed' ? (
-                <span className="rumo-settings-error" role="alert">
-                  {marks.mark.sentence}
-                </span>
+                <FormFailure reason={marks.mark.sentence} />
               ) : (
                 <SaveMark marks={marks} name="grant" />
               )}

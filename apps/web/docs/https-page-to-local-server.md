@@ -21,6 +21,9 @@ on `127.0.0.1`, `localhost` and `[::1]` that answers CORS preflights and streams
 - The server list's Test reports a failed fetch to an `http:` server from an `https:` page as unreachable and adds
   the explanation above (`describeConnection` with `reachesHttpFromHttps`). It is treated as unsupported, never as
   a bug of the server.
+- A server entered as `http://[::1]:<port>` is refused in a browser, on Add and on Test, and asks for `localhost`
+  instead: no Content-Security-Policy host source can name an IPv6 literal, so the page's `connect-src` can never
+  allow it. The client app and the Android wrapper accept it.
 
 ## Not verified
 

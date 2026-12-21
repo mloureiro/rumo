@@ -261,14 +261,9 @@
   margin: 0;
 }
 
-.rumo-settings-error {
-  display: flex;
-  align-items: center;
-  gap: var(--rumo-space-1);
-  margin: 0;
-  color: var(--rumo-danger);
-  font-size: var(--rumo-text-small);
-  font-weight: 600;
+.rumo-settings-section > .rumo-form-failure,
+.rumo-machine-facts-grid dd > .rumo-form-failure {
+  justify-content: flex-start;
 }
 
 .rumo-machine-list,

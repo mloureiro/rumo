@@ -186,22 +186,14 @@ a.rumo-epic-count-body:hover {
   margin-inline-start: auto;
 }
 
-.rumo-epic-error {
-  margin: 0;
-  color: var(--rumo-danger);
-  font-size: var(--rumo-text-caption);
-}
-
-.rumo-epic-error[data-line] {
+.rumo-epic-strip[data-line] > .rumo-form-failure,
+.rumo-epic-sheet > .rumo-form-failure {
   margin-top: var(--rumo-space-2);
 }
 
-.rumo-epic-error[data-line='end'] {
-  text-align: end;
-}
-
-.rumo-epic-error[data-line='start'] {
-  text-align: start;
+.rumo-epic-strip[data-line='start'] > .rumo-form-failure,
+.rumo-epic-sheet > .rumo-form-failure {
+  justify-content: flex-start;
 }
 
 .rumo-epic-closed-mark {

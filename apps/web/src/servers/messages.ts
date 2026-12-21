@@ -6,6 +6,16 @@ export const reachesHttpFromHttps = (pageOrigin: string, serverUrl: string): boo
   return page.protocol === 'https:' && target.protocol === 'http:';
 };
 
+// No CSP host source can name an IPv6 literal, so a page cannot fetch plain http on [::1] from another origin.
+export const refusesIpv6Loopback = (pageOrigin: string, serverUrl: string): boolean => {
+  const target = new URL(serverUrl);
+  return (
+    target.protocol === 'http:' &&
+    target.hostname === '[::1]' &&
+    target.origin !== new URL(pageOrigin).origin
+  );
+};
+
 export const describeConnection = (
   state: ConnectionState,
   options: { readonly blockedLoopback?: boolean } = {},

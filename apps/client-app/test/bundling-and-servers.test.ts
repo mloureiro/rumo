@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import 'fake-indexeddb/auto';
-import { ADDRESS_PROBLEM_MESSAGES, BLANK_NAME_MESSAGE, serverNamespace } from '@rumo/web';
+import { BLANK_NAME_MESSAGE, addressProblemMessage, serverNamespace } from '@rumo/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { assembleFrontend } from '../scripts/assemble.js';
@@ -635,7 +635,7 @@ describe('server list page', () => {
     (address as HTMLInputElement).value = 'http://board.example.test';
     submit();
     await vi.waitFor(() => {
-      expect(alertsText(root)).toContain(ADDRESS_PROBLEM_MESSAGES.insecure);
+      expect(alertsText(root)).toContain(addressProblemMessage('insecure', true));
     });
     expect(alertsText(root)).not.toContain(BLANK_NAME_MESSAGE);
   });
@@ -1027,7 +1027,9 @@ describe('server list rows and head', () => {
     (address as HTMLInputElement).value = 'http://board.example.test';
     submit(root.querySelector('form.add'));
     await vi.waitFor(() => {
-      expect(describedBy(address as HTMLInputElement)).toBe(ADDRESS_PROBLEM_MESSAGES.insecure);
+      expect(describedBy(address as HTMLInputElement)).toBe(
+        addressProblemMessage('insecure', true),
+      );
     });
     expect(name?.hasAttribute('aria-describedby')).toBe(false);
 

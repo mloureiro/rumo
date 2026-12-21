@@ -13,7 +13,7 @@ import {
   WarningCircle,
   WifiSlash,
 } from '../../components/icons.js';
-import { LoadFailed, useFailure } from '../../components/index.js';
+import { FormFailure, LoadFailed, useFailure } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import type { DeclaredDirectory } from '../../projects/declared-directories.js';
 import {
@@ -283,11 +283,7 @@ export function ProjectDirectoriesSection(props: {
         </span>
       </div>
       {phone ? failedLine : null}
-      {line?.key === 'running' ? (
-        <p className="rumo-settings-error" role="alert">
-          {line.sentence}
-        </p>
-      ) : null}
+      <FormFailure reason={line?.key === 'running' ? line.sentence : null} />
       <VisuallyHidden role="status">{announced}</VisuallyHidden>
       {!data.offered ? <p className="rumo-settings-note">{notOffered('directories')}</p> : null}
       {data.failed ? (

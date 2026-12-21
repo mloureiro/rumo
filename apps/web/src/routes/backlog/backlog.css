@@ -326,27 +326,26 @@
   cursor: grabbing;
 }
 
-.rumo-backlog-row[data-kind='proposal'] .rumo-backlog-error {
+.rumo-backlog-row > .rumo-form-failure,
+.rumo-backlog-section > .rumo-form-failure {
+  justify-content: flex-start;
+  margin-top: var(--rumo-space-2);
+}
+
+.rumo-backlog-row[data-kind='proposal'] > .rumo-form-failure {
   padding-inline-start: calc(8px + var(--rumo-space-3));
 }
 
-.rumo-backlog-row[data-kind='parked'] .rumo-backlog-error {
+.rumo-backlog-row[data-kind='parked'] > .rumo-form-failure {
   padding-inline-start: calc(24px + var(--rumo-space-3));
 }
 
-.rumo-backlog-row[data-phone='true'][data-kind='proposal'] .rumo-backlog-error {
+.rumo-backlog-row[data-phone='true'][data-kind='proposal'] > .rumo-form-failure {
   padding-inline-start: 0;
 }
 
-.rumo-backlog-row[data-phone='true'][data-kind='parked'] .rumo-backlog-error {
+.rumo-backlog-row[data-phone='true'][data-kind='parked'] > .rumo-form-failure {
   padding-inline-start: calc(var(--rumo-touch-target) + var(--rumo-space-1));
-}
-
-.rumo-backlog-error {
-  margin: var(--rumo-space-2) 0 0;
-  color: var(--rumo-danger);
-  font-size: var(--rumo-text-small);
-  line-height: var(--rumo-text-small-line);
 }
 
 .rumo-backlog-empty {
