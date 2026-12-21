@@ -25,7 +25,7 @@ export const WHEN_RUNNING: OwnReasons = {
   conflict: 'It is running: wait until it reports back.',
 };
 
-const REASONS: Readonly<Record<Exclude<FailureKind, 'unreadable'>, string>> = {
+export const REASONS: Readonly<Record<Exclude<FailureKind, 'unreadable'>, string>> = {
   connection: 'The connection to the server was lost.',
   unavailable: 'The server is not available.',
   'not-offered': 'This server does not offer it.',
@@ -42,7 +42,7 @@ const REASONS: Readonly<Record<Exclude<FailureKind, 'unreadable'>, string>> = {
   unexpected: 'An unexpected error stopped it.',
 };
 
-const UNREADABLE = "The server's answer could not be read.";
+export const UNREADABLE = "The server's answer could not be read.";
 const UNREADABLE_NEXT = 'It may have worked: reload the page to check.';
 
 const apiKindOf = ({ status, code }: ApiError): FailureKind => {

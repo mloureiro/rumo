@@ -87,6 +87,12 @@ const rowOf = (record: BoardExportRecord): Record<string, unknown> => {
 
 export const NOT_AN_EXPORT = 'This file is not an account export.';
 
+export const IMPORT_NOT_IN_APP =
+  'Importing an account is not available in this app. Open this server in a browser to import a file.';
+
+export const SETUP_IMPORT_NOT_IN_APP =
+  'Importing an account export is not available in this app. Open this server in a browser to restore one.';
+
 export const UNREADABLE_FILE = 'This file could not be read. Choose it again.';
 
 export const readExportFile = (file: File): Promise<string> =>

@@ -10,10 +10,11 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SETUP_IMPORT_NOT_IN_APP } from '../src/keys/account-import.js';
 import { DATA_KEYS_NAME, writeStoredKeys } from '../src/keys/stored-keys.js';
 import { serverNamespace } from '../src/storage/index.js';
 import { accountRecord, taskRecord, type AccountRowTable } from './account-rows.js';
-import { fixedRegistry } from './fake-board.js';
+import { fixedRegistry, nativeBridge } from './fake-board.js';
 import { GOLDEN, KeyBoard, TEST_KDF } from './key-board.js';
 import {
   chooseFromAccountMenu,
@@ -154,6 +155,17 @@ describe('key setup', () => {
     await user.type(screen.getByLabelText('Confirm passphrase'), confirmation);
     await user.click(screen.getByRole('checkbox', { name: /first time/i }));
   };
+
+  it('[web-331] inside a wrapper Set up encryption says where to import and offers no import', async () => {
+    const board = new KeyBoard({ setup: null });
+    open(board, { context: { pageOrigin: 'http://localhost', bridge: nativeBridge(board) } });
+    expect(await screen.findByText(SETUP_IMPORT_NOT_IN_APP)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Import an account export instead' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(SETUP_IMPORT_NOT_IN_APP).closest('[role]')).toBeNull();
+  });
 
   it('[web-019] two different passphrases are refused and nothing is created', async () => {
     const board = new KeyBoard({ setup: null });
