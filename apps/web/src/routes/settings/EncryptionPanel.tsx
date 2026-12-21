@@ -2,10 +2,11 @@ import { Button } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { LockKey, LockSimple } from '../../components/icons.js';
-import { Notice, failureSentence, useFailure, type OwnReasons } from '../../components/index.js';
+import { Notice, failureSentence, useFailure } from '../../components/index.js';
 import {
   KeyProblem,
   PASSPHRASES_DIFFER,
+  WHEN_OTHER_KEY,
   WRONG_PASSPHRASE,
   changePassphrase,
   passphraseCheck,
@@ -16,10 +17,6 @@ import { useServers } from '../../servers/index.js';
 import { Unavailable } from './settings-parts.js';
 
 export const PASSPHRASE_CHANGED = 'Passphrase changed. Your recovery key still works.';
-
-const OTHER_KEY: OwnReasons = {
-  forbidden: 'This server holds another encryption key for your account.',
-};
 
 type Field = 'current' | 'next' | 'confirmation';
 
@@ -66,7 +63,7 @@ export function EncryptionPanel(): ReactNode {
       setDone(true);
     } catch (cause) {
       if (!(cause instanceof KeyProblem)) {
-        report(failureSentence('The passphrase could not be changed.', cause, OTHER_KEY));
+        report(failureSentence('The passphrase could not be changed.', cause, WHEN_OTHER_KEY));
         return;
       }
       const field = fieldOf(cause.message);

@@ -70,6 +70,41 @@ describe('unlocking', () => {
     expect(await storedKeys()).toBeUndefined();
   });
 
+  it.each([
+    [
+      'a server failure',
+      { status: 500, code: 'internal' },
+      'The server could not finish the request.',
+    ],
+    ['a lost connection', 'connection-lost', 'The connection to the server was lost.'],
+  ] as const)('[web-343] %s while unlocking says so', async (_name, failure, reason) => {
+    const board = new KeyBoard();
+    const { user } = open(board);
+    await user.type(await screen.findByLabelText('Passphrase'), GOLDEN.passphrase);
+    board.failingGet = failure;
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `Your data was not unlocked. ${reason}`,
+    );
+  });
+
+  it.each([
+    [
+      'a server failure',
+      { status: 500, code: 'internal' },
+      'The server could not finish the request.',
+    ],
+    ['a lost connection', 'connection-lost', 'The connection to the server was lost.'],
+  ] as const)('[web-343] %s while checking the key says so', async (_name, failure, reason) => {
+    const board = new KeyBoard();
+    board.failingMe = failure;
+    open(board);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `The encryption key could not be checked. ${reason}`,
+    );
+    expect(screen.queryByLabelText('Passphrase')).toBeNull();
+  });
+
   it('[web-020] the keys a passphrase opens read a golden envelope', async () => {
     const dataKey = decodeDataKey(GOLDEN.sealed.dataKey);
     const board = new KeyBoard({
@@ -264,6 +299,24 @@ describe('key setup', () => {
     });
   });
 
+  it.each([
+    [
+      'a server failure',
+      { status: 500, code: 'internal' },
+      'The server could not finish the request.',
+    ],
+    ['a lost connection', 'connection-lost', 'The connection to the server was lost.'],
+  ] as const)('[web-343] %s while creating the key says so', async (_name, failure, reason) => {
+    const board = new KeyBoard({ setup: null });
+    board.failingSetup = failure;
+    const { user } = open(board);
+    await fill(user, SETUP_PASSPHRASE, SETUP_PASSPHRASE);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `Encryption was not set up. ${reason}`,
+    );
+  });
+
   it('[web-019] a key another tab already created is reported and the unlock screen follows', async () => {
     const board = new KeyBoard({ setup: null });
     const { user } = open(board);
@@ -320,6 +373,33 @@ describe('recovery key', () => {
     await user.click(screen.getByRole('button', { name: /set passphrase/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/match/i);
   });
+
+  it.each([
+    [
+      'a server failure',
+      { status: 500, code: 'internal' },
+      'The server could not finish the request.',
+    ],
+    [
+      'a key the server holds for another',
+      { status: 403, code: 'forbidden' },
+      'This server holds another encryption key for your account.',
+    ],
+  ] as const)(
+    '[web-343] %s while setting the new passphrase says so',
+    async (_name, failure, reason) => {
+      const board = new KeyBoard();
+      board.failingReplace = failure;
+      const { user } = await openRecovery(board);
+      await user.type(screen.getByLabelText('Recovery key'), GOLDEN.recoveryKey);
+      await user.type(screen.getByLabelText('New passphrase'), NEW_PASSPHRASE);
+      await user.type(screen.getByLabelText('Confirm new passphrase'), NEW_PASSPHRASE);
+      await user.click(screen.getByRole('button', { name: /set passphrase/i }));
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        `The new passphrase was not set. ${reason}`,
+      );
+    },
+  );
 
   it('[web-021] a wrong recovery key changes nothing', async () => {
     const board = new KeyBoard();
@@ -1043,7 +1123,7 @@ describe('the gate buttons', () => {
         throw new Error('The key could not be checked.');
       },
     });
-    await screen.findByText('The key could not be checked.');
+    await screen.findByText(/^The encryption key could not be checked\./);
     expectIcons(['Try again']);
   });
 

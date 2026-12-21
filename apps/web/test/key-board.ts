@@ -90,6 +90,9 @@ export class KeyBoard extends FakeBoard {
   readonly chosenImportFailures = new Map<string, ChosenFailure>();
   failingSetup: ChosenFailure | null = null;
   failingReplace: ChosenFailure | null = null;
+  failingMe: ChosenFailure | null = null;
+  failingGet: ChosenFailure | null = null;
+  failingPair: ChosenFailure | null = null;
   readonly signatureFailures: string[] = [];
   private nextDevice = 1;
 
@@ -177,8 +180,10 @@ export class KeyBoard extends FakeBoard {
       case 'GET /api/version':
         return json(200, this.versionBody());
       case 'GET /api/client/me':
+        if (this.failingMe !== null) return failedWith(this.failingMe);
         return json(200, { username: this.owner, keyId: this.setup?.keyId ?? null });
       case 'GET /api/client/keys/get':
+        if (this.failingGet !== null) return failedWith(this.failingGet);
         return json(200, { setup: this.setup });
       case 'POST /api/client/keys/setup':
         if (this.failingSetup !== null) return failedWith(this.failingSetup);
@@ -191,6 +196,7 @@ export class KeyBoard extends FakeBoard {
         this.setup = body as unknown as KeySetup;
         return json(200, {});
       case 'POST /api/pair': {
+        if (this.failingPair !== null) return failedWith(this.failingPair);
         if (body?.code !== PAIR_CODE)
           return json(403, { error: { code: 'forbidden', message: 'refused' } });
         const device = this.addDevice(String(body.label));

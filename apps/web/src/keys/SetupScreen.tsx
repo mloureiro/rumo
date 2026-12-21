@@ -2,10 +2,10 @@ import { Button, Checkbox, Group, Stack, Text, TextInput, Title } from '@mantine
 import type { Keys } from '@rumo/sealing';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { messageOf } from '../auth/messages.js';
 import { ArrowRight, Check, Copy, UploadSimple } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
+import { failureSentence } from '../components/request-failure.js';
 import { useCopy } from '../components/use-copy.js';
 import { useServers } from '../servers/index.js';
 import { ApiError } from '../session/index.js';
@@ -14,6 +14,8 @@ import { SETUP_IMPORT_NOT_IN_APP } from './account-import.js';
 import { ImportExport } from './ImportExport.js';
 import { useKeys } from './KeysProvider.js';
 import { PassphraseField } from './PassphraseField.js';
+
+const NOT_SET_UP = 'Encryption was not set up.';
 
 interface Created {
   readonly keys: Keys;
@@ -110,7 +112,7 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
       setCreated({ keys: result.keys, recoveryKey: result.recoveryKey });
     } catch (cause) {
       const conflict = cause instanceof ApiError && cause.status === 409;
-      setError(conflict ? ALREADY_SET_UP : messageOf(cause));
+      setError(conflict ? ALREADY_SET_UP : failureSentence(NOT_SET_UP, cause));
       if (conflict) reinspect();
     } finally {
       setBusy(false);

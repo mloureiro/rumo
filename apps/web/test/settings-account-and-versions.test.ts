@@ -137,6 +137,25 @@ describe('Settings › Account passkeys', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
+  it.each(['NotAllowedError', 'AbortError'])(
+    '[web-344] a %s from the passkey prompt reads as cancelled beside the button and raises no toast',
+    async (name) => {
+      const create = stubPasskeys();
+      create.mockRejectedValueOnce(new DOMException('the browser words', name));
+      const { user } = render();
+      await openSettings(user, 'Account');
+      await user.click(await screen.findByRole('button', { name: 'Add passkey' }));
+      const dialog = within(await screen.findByRole('dialog'));
+      await user.type(dialog.getByLabelText('Name'), 'Phone key');
+      await user.click(dialog.getByRole('button', { name: 'Add passkey' }));
+
+      expect(await dialog.findByRole('alert')).toHaveTextContent(
+        'The passkey request was cancelled.',
+      );
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+    },
+  );
+
   it('[web-075] says so when the browser cannot register a passkey', async () => {
     vi.stubGlobal('PublicKeyCredential', undefined);
     const { user } = render();

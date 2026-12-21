@@ -8,10 +8,17 @@ import { ShieldCheck } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { ServerStatePanel, panelFor } from '../components/ServerStatePanel.js';
 import { usePageTitle } from '../components/page-title.js';
+import { failureSentence, type OwnReasons } from '../components/request-failure.js';
 import { useServers } from '../servers/index.js';
 import { callRoute } from './api.js';
-import { messageOf } from './messages.js';
 import { SignInPage } from './SignInPage.js';
+
+const NOT_LOADED = 'The sign-in request could not be loaded.';
+const NOT_APPROVED = 'The sign-in was not approved.';
+const CODE_REASONS: OwnReasons = {
+  missing: 'The code is unknown or has expired.',
+  forbidden: 'The code was already approved.',
+};
 
 export function ApprovePage(): ReactNode {
   const { active, connectionOf, clientOf } = useServers();
@@ -72,7 +79,7 @@ export function ApprovePage(): ReactNode {
       await callRoute(client, authHandoffApproveRoute, { flow });
       setApproved(true);
     } catch (cause) {
-      setFailure(messageOf(cause));
+      setFailure(failureSentence(NOT_APPROVED, cause, CODE_REASONS));
     }
   };
 
@@ -91,7 +98,11 @@ export function ApprovePage(): ReactNode {
               {shownCode}
             </Code>
           )}
-          {described.isError ? <Notice tone="danger">{messageOf(described.error)}</Notice> : null}
+          {described.isError ? (
+            <Notice tone="danger">
+              {failureSentence(NOT_LOADED, described.error, CODE_REASONS)}
+            </Notice>
+          ) : null}
           {failure === null ? null : <Notice tone="danger">{failure}</Notice>}
           <Button
             disabled={shownCode === null}
