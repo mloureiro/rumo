@@ -111,10 +111,14 @@ export async function openBoard(page: Page, account: Account): Promise<void> {
   await page.goto(account.url);
   await unlockIfAsked(page, account.key.passphrase);
   const guide = page.getByRole('heading', { name: SETUP_GUIDE_HEADING });
-  await expect(boardBody(page).or(guide)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-  if (await guide.isVisible()) {
-    await page.getByRole('button', { name: SKIP_SETUP_NAME }).click();
-  }
+  await page.removeLocatorHandler(guide);
+  await page.addLocatorHandler(
+    guide,
+    async () => {
+      await page.getByRole('button', { name: SKIP_SETUP_NAME }).click();
+    },
+    { times: 1 },
+  );
   await expect(boardBody(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 }
 
