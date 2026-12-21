@@ -1,19 +1,46 @@
+import { bindings, seal } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { OWNER_KEYS } from '../test/board-world.js';
 import { PROJECT_HOME_ID } from '../test/projects-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
-async function start(page: Page, path: string): Promise<void> {
+async function start(
+  page: Page,
+  path: string,
+  seeded?: (world: PhoneWorld) => Promise<void>,
+): Promise<PhoneWorld> {
   const world = new PhoneWorld();
   await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
   await world.seed({ id: 'reply', title: 'Waits for a reply', status: 'needs-me' });
   await world.seedNotes('reply', [{ id: 'n1', author: 'agent', body: 'A note' }]);
+  await seeded?.(world);
   await serve(page.context(), world);
   await page.goto(path);
   await expect(page.getByLabel(/passphrase/i)).toBeVisible();
   await unlock(page);
   await expect(page.getByRole('main')).toBeVisible();
+  return world;
 }
+
+async function seedMerged(world: PhoneWorld): Promise<void> {
+  const sealed = await seal(await OWNER_KEYS, bindings.pr('merged'), 'https://example.test/pr/1');
+  await world.seed({
+    id: 'merged',
+    title: 'Merged one',
+    status: 'needs-me',
+    overrides: { prs: [{ id: 'pr', pr: sealed, state: 'merged' }] },
+  });
+}
+
+const activeIsNeedsMeHead = (page: Page) =>
+  page.evaluate(() => {
+    const active = document.activeElement;
+    return (
+      active?.classList.contains('rumo-col-head') === true &&
+      active.closest('[data-column="needs-me"]') !== null
+    );
+  });
 
 const outline = (locator: Locator) =>
   locator.evaluate((node) => {
@@ -214,6 +241,38 @@ test.describe('the focus ring', () => {
           expect(await clippedRingPx(item)).toBeLessThanOrEqual(0);
         }
       });
+
+    test(`[web-342] Enter on Move merged to Done moves focus to the Needs me heading with its whole ring once the move is accepted${tag}`, async ({
+      page,
+    }) => {
+      await start(page, '/', seedMerged);
+      const button = page.getByRole('button', { name: 'Move merged to Done (1)' });
+      await focusByScriptAfterKey(page, button);
+      await page.keyboard.press('Enter');
+
+      await expect(button).toHaveCount(0);
+      await expect.poll(() => activeIsNeedsMeHead(page)).toBe(true);
+      const head = page.locator('[data-column="needs-me"] .rumo-col-head');
+      expect(await matchesFocusVisible(head)).toBe(true);
+      expect((await outline(head)).style).toBe('solid');
+      expect(await clippedRingPx(head)).toBeLessThanOrEqual(0);
+    });
+
+    test(`[web-342] Enter on Move merged to Done keeps focus on the same button when the move is refused${tag}`, async ({
+      page,
+    }) => {
+      const world = await start(page, '/', seedMerged);
+      world.refusedMoves = 'The task changed.';
+      const button = page.getByRole('button', { name: 'Move merged to Done (1)' });
+      const pressed = await button.elementHandle();
+      await focusByScriptAfterKey(page, button);
+      await page.keyboard.press('Enter');
+
+      await expect(page.getByRole('main').getByRole('alert')).toContainText("Couldn't move");
+      await expect(button).toBeFocused();
+      const same = await button.evaluate((node, handle) => node === handle, pressed);
+      expect(same).toBe(true);
+    });
 
     test(`[web-341] focus lands on the page start without an outline after Enter on a navigation link and after a click${tag}`, async ({
       page,
