@@ -1,4 +1,5 @@
 import { UnreadableAnswerError } from '../auth/api.js';
+import { REASONS, UNREADABLE } from '../components/request-failure.js';
 import { ApiError } from '../session/index.js';
 import { MissingFeatureError } from '../transport/client.js';
 
@@ -27,26 +28,26 @@ export interface ImportFailure {
 }
 
 const KINDS: Readonly<Record<FailureKind, { reason: string; next: FailureNext }>> = {
-  connection: { reason: 'The connection to the server was lost.', next: 'again' },
-  server: { reason: 'The server could not finish the request.', next: 'again' },
-  slow: { reason: 'The server took too long to answer.', next: 'again' },
-  busy: { reason: 'The server is handling too many requests.', next: 'again' },
-  unreadable: { reason: "The server's answer could not be read.", next: 'again' },
-  'signed-out': { reason: 'Your sign-in on this server has ended.', next: 'sign-in' },
+  connection: { reason: REASONS.connection, next: 'again' },
+  server: { reason: REASONS.server, next: 'again' },
+  slow: { reason: REASONS.slow, next: 'again' },
+  busy: { reason: REASONS.busy, next: 'again' },
+  unreadable: { reason: UNREADABLE, next: 'again' },
+  'signed-out': { reason: REASONS['signed-out'], next: 'sign-in' },
   'other-key': {
     reason: 'This server holds another encryption key for your account.',
     next: 'none',
   },
-  origin: { reason: 'This server does not accept requests from this address.', next: 'none' },
+  origin: { reason: REASONS.origin, next: 'none' },
   'too-large': {
     reason: 'Part of this file is larger than this server accepts.',
     next: 'none',
   },
   malformed: { reason: 'The server refused part of this file as malformed.', next: 'none' },
-  outdated: { reason: 'This server needs a newer version of this app.', next: 'update' },
+  outdated: { reason: REASONS.outdated, next: 'update' },
   'not-offered': { reason: 'This server does not offer account import.', next: 'none' },
   refused: { reason: 'The server refused part of this file.', next: 'none' },
-  unexpected: { reason: 'An unexpected error stopped it.', next: 'again' },
+  unexpected: { reason: REASONS.unexpected, next: 'again' },
 };
 
 const apiKindOf = ({ status, code }: ApiError): FailureKind => {

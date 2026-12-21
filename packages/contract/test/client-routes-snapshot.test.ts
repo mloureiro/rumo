@@ -38,6 +38,8 @@ describe('client route table', () => {
           "GET /api/client/transcript/runs",
           "POST /api/client/account/delete",
           "POST /api/client/account/import",
+          "POST /api/client/account/snapshot",
+          "POST /api/client/account/snapshot-release",
           "POST /api/client/devices/revoke",
           "POST /api/client/directories/move",
           "POST /api/client/epics/close",

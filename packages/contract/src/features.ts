@@ -27,6 +27,7 @@ export const FEATURE_LABELS = {
   epics: 'epics',
   dependencies: 'task dependencies',
   'project-directories': 'project directories',
+  'export-snapshot': 'account export snapshots',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

@@ -13,7 +13,9 @@ import {
   taskRecord,
   type AccountRowTable,
 } from './account-rows.js';
+import { IMPORT_NOT_IN_APP } from '../src/keys/account-import.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
+import { nativeBridge } from './fake-board.js';
 import { openSettings, rowOf, toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp, serverVersion } from './render.js';
@@ -193,6 +195,21 @@ describe('Settings › Account export and import', () => {
     expect(world.exportPages.get('task')).toEqual(['', 'page-2']);
     expect([...world.exportPages.keys()]).not.toContain('epic');
     expect([...world.exportPages.keys()]).not.toContain('task_dependency');
+  });
+
+  it('[web-330] saves the export through one snapshot on a server that offers snapshots', async () => {
+    world.features = ['board-export', 'export-snapshot'];
+    await world.seedKeySetup();
+    world.exportRows.task = [{ id: 'one' }, { id: 'two' }];
+    const saved = capture();
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await user.click(await screen.findByRole('button', { name: 'Export' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('The export was saved.');
+    expect(saved.names).toEqual(['rumo-export.ndjson']);
+    expect(world.snapshotsTaken).toBe(1);
+    expect(world.snapshotsReleased).toHaveLength(1);
   });
 
   it('[web-075] exports the epics and task dependencies of a server that offers them', async () => {
@@ -585,6 +602,23 @@ describe('Settings › Account export and import', () => {
     release();
     await screen.findByText(/^The export was saved\./);
     expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
+  });
+
+  it('[web-331] inside a wrapper Your data says where to import and offers only Export', async () => {
+    vi.stubGlobal('fetch', world.fetch);
+    const { user } = renderApp({
+      path: '/settings',
+      check: world.check,
+      clock: frozenClock,
+      context: { pageOrigin: 'http://localhost', bridge: nativeBridge(world) },
+    });
+    await openSettings(user, 'Account');
+    expect(await screen.findByText(IMPORT_NOT_IN_APP)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Import file')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Import adds what the account does not have yet/)).toBeNull();
+    expect(screen.getByText(IMPORT_NOT_IN_APP).closest('[role]')).toBeNull();
   });
 
   it('[web-075] offers no export or import on a server without it', async () => {

@@ -14,4 +14,11 @@ export {
   type ImportOptions,
   type OwnerCounts,
 } from './board.js';
+export {
+  expireSnapshots,
+  releaseSnapshot,
+  snapshotPage,
+  takeSnapshot,
+  SNAPSHOT_LIFETIME_MS,
+} from './snapshot.js';
 export { accountSummary, deleteAccount } from './summary.js';

@@ -1,11 +1,15 @@
 import { sql } from 'drizzle-orm';
+import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 
 import { APP_ROLE, OWNER_SETTING } from '../../db/schema/index.js';
 import { systemFunctions } from '../../db/system.js';
 import type { Database, ScopedDatabase } from './database.js';
 
 export interface TransactionRunner {
-  transaction<T>(work: (tx: ScopedDatabase) => Promise<T>): Promise<T>;
+  transaction<T>(
+    work: (tx: ScopedDatabase) => Promise<T>,
+    config?: PgTransactionConfig,
+  ): Promise<T>;
 }
 
 export interface ScopeHooks {
@@ -29,12 +33,15 @@ export const scopedOperations = (
   runner: TransactionRunner,
   hooks: ScopeHooks,
 ): Pick<Database, 'withOwner' | 'withOwners' | 'withSystem'> => ({
-  withOwner: (owner, work) =>
+  withOwner: (owner, work, options) =>
     hooks.serialise(() =>
-      runner.transaction(async (tx) => {
-        await enterScope(tx, owner, hooks);
-        return work(tx);
-      }),
+      runner.transaction(
+        async (tx) => {
+          await enterScope(tx, owner, hooks);
+          return work(tx);
+        },
+        options?.repeatableRead === true ? { isolationLevel: 'repeatable read' } : undefined,
+      ),
     ),
   withOwners: (work) =>
     hooks.serialise(() =>

@@ -499,6 +499,7 @@ test.describe('[web-075] Settings › Account', () => {
       'settings-document',
       'attention',
       'board-export',
+      'export-snapshot',
       'epics',
       'dependencies',
       'projects',
@@ -529,6 +530,12 @@ test.describe('[web-075] Settings › Account', () => {
     account = null;
     exported = null;
     fresh = null;
+  });
+
+  test.afterEach(async () => {
+    const testInfo = test.info();
+    if (testInfo.status === testInfo.expectedStatus || exported === null) return;
+    await testInfo.attach('account-export.ndjson', { path: exported });
   });
 
   harness.beforeStop(async () => {

@@ -13,10 +13,14 @@ import { eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { fixedClock } from '../src/clock.js';
 import * as schema from '../src/db/schema/index.js';
 import { runImport } from '../src/import-command.js';
+import { runCleanup } from '../src/modules/cleanup/index.js';
 import {
   BoardImportRefusal,
+  SNAPSHOT_LIFETIME_MS,
+  takeSnapshot as storeSnapshot,
   formatImportReport,
   importBoard,
   readBoardFile,
@@ -30,6 +34,7 @@ import {
   EPIC_ID,
   exportFile,
   PROJECT_DEFAULT,
+  PROJECT_SIDE,
   syntheticRecords,
   WATCH_STOPS,
 } from './fixtures/synthetic-board.js';
@@ -55,6 +60,20 @@ const IMPORT_ORDER: readonly AccountTable[] = [
   'legacy_dirs',
   'device',
 ];
+
+const BULK_IDS = Array.from(
+  { length: 450 },
+  (_, index) => `bulk-${String(index).padStart(4, '0')}`,
+);
+
+const bulkTasks = () =>
+  BULK_IDS.map((id, index) => ({
+    id,
+    title: envelope('bulk'),
+    input: envelope('bulk'),
+    position: index,
+    projectId: PROJECT_DEFAULT,
+  }));
 
 const scratch: string[] = [];
 const writeExport = (records: readonly BoardExportRecord[]): string => {
@@ -319,11 +338,19 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       return { status: answer.statusCode, body: answer.json() as Record<string, unknown> };
     };
 
-    const exportAll = async (app: FastifyInstance, table: AccountTable): Promise<unknown[]> => {
+    const exportAll = async (
+      app: FastifyInstance,
+      table: AccountTable,
+      snapshot?: string,
+    ): Promise<unknown[]> => {
       const rows: unknown[] = [];
       let cursor: string | undefined;
       do {
-        const query = new URLSearchParams({ table, ...(cursor === undefined ? {} : { cursor }) });
+        const query = new URLSearchParams({
+          table,
+          ...(cursor === undefined ? {} : { cursor }),
+          ...(snapshot === undefined ? {} : { snapshot }),
+        });
         const page = await call(app, `/api/client/account/export?${query.toString()}`);
         expect(page.status).toBe(200);
         rows.push(...(page.body.rows as unknown[]));
@@ -437,22 +464,8 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
     });
 
     it('[api-099] export follows its cursor across pages and refuses a cursor from another table', async () => {
-      const bulkIds = Array.from(
-        { length: 450 },
-        (_, index) => `bulk-${String(index).padStart(4, '0')}`,
-      );
       const before = (await exportAll(sourceApp, 'task')).length;
-      await source.database.withOwner(owner, async (tx) => {
-        await tx.insert(schema.task).values(
-          bulkIds.map((id, index) => ({
-            id,
-            title: envelope('bulk'),
-            input: envelope('bulk'),
-            position: index,
-            projectId: PROJECT_DEFAULT,
-          })),
-        );
-      });
+      await source.database.withOwner(owner, (tx) => tx.insert(schema.task).values(bulkTasks()));
       try {
         const rows = (await exportAll(sourceApp, 'task')) as { id: string }[];
         const ids = rows.map((row) => row.id);
@@ -468,8 +481,189 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         expect(wrong.status).toBe(400);
       } finally {
         await source.database.withOwner(owner, (tx) =>
-          tx.delete(schema.task).where(inArray(schema.task.id, bulkIds)),
+          tx.delete(schema.task).where(inArray(schema.task.id, BULK_IDS)),
         );
+      }
+    });
+
+    const takeSnapshot = async (app: FastifyInstance): Promise<string> => {
+      const answer = await call(app, '/api/client/account/snapshot', {});
+      expect(answer.status).toBe(200);
+      return answer.body.snapshot as string;
+    };
+
+    const snapshotPageOf = (app: FastifyInstance, snapshot: string, cursor?: string) =>
+      call(
+        app,
+        `/api/client/account/export?${new URLSearchParams({
+          table: 'task',
+          snapshot,
+          ...(cursor === undefined ? {} : { cursor }),
+        }).toString()}`,
+      );
+
+    const RESTORED: readonly AccountTable[] = [
+      'task',
+      'task_dependency',
+      'note',
+      'transcript_run',
+      'transcript_event',
+    ];
+
+    const restoreTasks = async (kept: Record<string, unknown[]>): Promise<void> => {
+      for (const table of IMPORT_ORDER.filter((name) => RESTORED.includes(name))) {
+        await call(sourceApp, '/api/client/account/import', {
+          keyId: '0123456789abcdef',
+          table,
+          rows: kept[table],
+        });
+      }
+      const asking = (kept.task as Record<string, unknown>[]).filter(
+        (row) => typeof row.openQuestionNoteId === 'string',
+      );
+      await call(sourceApp, '/api/client/account/import', {
+        keyId: '0123456789abcdef',
+        table: 'task',
+        rows: asking,
+      });
+    };
+
+    it('[api-140] a snapshot holds the account as it stood when it was taken, whatever is written while it is read', async () => {
+      const kept: Record<string, unknown[]> = {};
+      for (const table of ACCOUNT_TABLES) kept[table] = await exportAll(sourceApp, table);
+      const [side] = await source.database.withOwner(owner, (tx) =>
+        tx
+          .select({ position: schema.project.position })
+          .from(schema.project)
+          .where(eq(schema.project.id, PROJECT_SIDE)),
+      );
+      const snapshot = await takeSnapshot(sourceApp);
+      try {
+        await source.database.withOwner(owner, async (tx) => {
+          await tx.delete(schema.task).where(eq(schema.task.id, 't-child'));
+          await tx
+            .update(schema.project)
+            .set({ position: (side?.position ?? 0) + 7 })
+            .where(eq(schema.project.id, PROJECT_SIDE));
+          await tx.insert(schema.task).values(bulkTasks());
+        });
+
+        for (const table of ACCOUNT_TABLES) {
+          expect(await exportAll(sourceApp, table, snapshot), table).toEqual(kept[table]);
+        }
+
+        const liveTasks = (await exportAll(sourceApp, 'task')) as { id: string }[];
+        expect(liveTasks.map((row) => row.id)).not.toContain('t-child');
+        expect(liveTasks.map((row) => row.id)).toContain('bulk-0449');
+        expect((await exportAll(sourceApp, 'note')).length).toBeLessThan(kept.note!.length);
+        const liveProjects = (await exportAll(sourceApp, 'project')) as {
+          id: string;
+          position: number;
+        }[];
+        expect(liveProjects.find((row) => row.id === PROJECT_SIDE)?.position).toBe(
+          (side?.position ?? 0) + 7,
+        );
+      } finally {
+        await source.database.withOwner(owner, async (tx) => {
+          await tx.delete(schema.task).where(inArray(schema.task.id, BULK_IDS));
+          await tx
+            .update(schema.project)
+            .set({ position: side?.position ?? 0 })
+            .where(eq(schema.project.id, PROJECT_SIDE));
+        });
+        await restoreTasks(kept);
+        await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
+      }
+    });
+
+    it('[api-140] a snapshot of a table of several pages follows its cursor to the end, and a live cursor is refused', async () => {
+      await source.database.withOwner(owner, (tx) => tx.insert(schema.task).values(bulkTasks()));
+      let snapshot = '';
+      try {
+        snapshot = await takeSnapshot(sourceApp);
+        const live = (await exportAll(sourceApp, 'task')) as { id: string }[];
+        const ids: string[] = [];
+        let pages = 0;
+        let cursor: string | undefined;
+        do {
+          const page = await snapshotPageOf(sourceApp, snapshot, cursor);
+          expect(page.status).toBe(200);
+          ids.push(...(page.body.rows as { id: string }[]).map((row) => row.id));
+          cursor = (page.body.next as string | null) ?? undefined;
+          pages += 1;
+        } while (cursor !== undefined);
+        expect(pages).toBeGreaterThan(1);
+        expect(ids).toEqual(live.map((row) => row.id));
+        expect(new Set(ids).size).toBe(ids.length);
+
+        const first = await call(sourceApp, '/api/client/account/export?table=task');
+        const refused = await snapshotPageOf(sourceApp, snapshot, first.body.next as string);
+        expect(refused.status).toBe(400);
+      } finally {
+        await source.database.withOwner(owner, (tx) =>
+          tx.delete(schema.task).where(inArray(schema.task.id, BULK_IDS)),
+        );
+        if (snapshot !== '')
+          await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
+      }
+    });
+
+    it("[api-140] another owner finds no trace of a snapshot: it can neither read nor release another owner's", async () => {
+      const snapshot = await takeSnapshot(sourceApp);
+      const stranger = await bootOn(source.database, 'stranger');
+      try {
+        const read = await snapshotPageOf(stranger, snapshot);
+        expect(read.status).toBe(404);
+        expect(read.body).toMatchObject({ error: { code: 'not-found' } });
+        const release = await call(stranger, '/api/client/account/snapshot-release', { snapshot });
+        expect(release.status).toBe(200);
+        expect((await snapshotPageOf(sourceApp, snapshot)).status).toBe(200);
+      } finally {
+        await stranger.close();
+        await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
+      }
+    });
+
+    it('[api-140] a released snapshot answers not found, and releasing it again succeeds', async () => {
+      const snapshot = await takeSnapshot(sourceApp);
+      expect((await snapshotPageOf(sourceApp, snapshot)).status).toBe(200);
+      const released = await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
+      expect(released.status).toBe(200);
+      expect((await snapshotPageOf(sourceApp, snapshot)).status).toBe(404);
+      const again = await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
+      expect(again.status).toBe(200);
+    });
+
+    it('[api-140] a page that cannot be stored fails with an error that carries no row content', async () => {
+      const failure = await source.database
+        .withOwner('ghost', (tx) => storeSnapshot(tx, 'ghost'))
+        .then(
+          () => null,
+          (error: unknown) => error as Error,
+        );
+      expect(failure?.message).toBe('could not store page 0 of task (code 23503)');
+      expect(failure?.stack).not.toContain('params');
+    });
+
+    it('[api-140] the cleanup deletes a snapshot older than an hour and keeps a younger one', async () => {
+      const old = await takeSnapshot(sourceApp);
+      const young = await takeSnapshot(sourceApp);
+      try {
+        await source.database.withOwner(owner, (tx) =>
+          tx
+            .update(schema.accountExportPage)
+            .set({ createdAt: new Date(Date.now() - SNAPSHOT_LIFETIME_MS - 60_000) })
+            .where(eq(schema.accountExportPage.snapshot, old)),
+        );
+        await runCleanup({
+          database: source.database,
+          events: createMemoryEvents(),
+          clock: fixedClock(new Date()),
+        });
+        expect((await snapshotPageOf(sourceApp, old)).status).toBe(404);
+        expect((await snapshotPageOf(sourceApp, young)).status).toBe(200);
+      } finally {
+        await call(sourceApp, '/api/client/account/snapshot-release', { snapshot: young });
       }
     });
 
@@ -775,6 +969,10 @@ describe.each(TARGETS)('account delete on $name', (target) => {
     it('[api-099] delete removes every row of the owner and none of another owner', async () => {
       const others = await taskIds(opened.database, 'bystander');
       expect(others.length).toBeGreaterThan(0);
+      expect((await post('/api/client/account/snapshot', {})).status).toBe(200);
+      expect(
+        await opened.database.withOwner(owner, (tx) => tx.$count(schema.accountExportPage)),
+      ).toBeGreaterThan(0);
       const seen: string[] = [];
       await events.subscribe(owner, (message) => seen.push(message.kind));
       const answer = await post('/api/client/account/delete', { username: owner });
@@ -793,6 +991,7 @@ describe.each(TARGETS)('account delete on $name', (target) => {
         schema.transcriptEvent,
         schema.clientKey,
         schema.session,
+        schema.accountExportPage,
       ])
         expect(
           await opened.database.withOwner(owner, (tx) => tx.$count(table)),

@@ -17,6 +17,7 @@ import { Notice, failureSentence, useFailure } from '../../components/index.js';
 import { useClock } from '../../time/clock.js';
 import { KeyProblem } from '../../keys/actions.js';
 import {
+  IMPORT_NOT_IN_APP,
   importExportedRows,
   parseAccountExport,
   readExportFile,
@@ -39,7 +40,8 @@ export const OTHER_KEY = 'This file was exported with a different encryption key
 
 function DataSection(): ReactNode {
   const page = usePage();
-  const { active, clientOf, connectionOf } = useServers();
+  const { active, clientOf, connectionOf, transportContext } = useServers();
+  const inApp = transportContext.bridge !== null;
   const clock = useClock();
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
@@ -112,7 +114,9 @@ function DataSection(): ReactNode {
       title="Your data"
       help={
         offered
-          ? 'The file holds everything sealed with your key. Import adds what the account does not have yet.'
+          ? inApp
+            ? 'The file holds everything sealed with your key.'
+            : 'The file holds everything sealed with your key. Import adds what the account does not have yet.'
           : undefined
       }
     >
@@ -120,17 +124,24 @@ function DataSection(): ReactNode {
         <>
           {message === null ? null : <Notice tone={message.tone}>{message.text}</Notice>}
           {error === null ? null : <Notice tone="danger">{error}</Notice>}
+          {inApp ? (
+            <div className="rumo-settings-import-line">
+              <Unavailable>{IMPORT_NOT_IN_APP}</Unavailable>
+            </div>
+          ) : null}
           <div className="rumo-settings-actions">
-            <Button
-              ref={importButton}
-              variant="default"
-              loading={busy === 'import'}
-              disabled={busy === 'export'}
-              leftSection={<UploadSimple size={ICON} weight="bold" aria-hidden="true" />}
-              onClick={() => file.current?.click()}
-            >
-              Import
-            </Button>
+            {inApp ? null : (
+              <Button
+                ref={importButton}
+                variant="default"
+                loading={busy === 'import'}
+                disabled={busy === 'export'}
+                leftSection={<UploadSimple size={ICON} weight="bold" aria-hidden="true" />}
+                onClick={() => file.current?.click()}
+              >
+                Import
+              </Button>
+            )}
             <Button
               variant="default"
               color="var(--rumo-accent-text)"
@@ -141,13 +152,15 @@ function DataSection(): ReactNode {
             >
               Export
             </Button>
-            <input
-              ref={file}
-              type="file"
-              hidden
-              aria-label="Import file"
-              onChange={importAccount}
-            />
+            {inApp ? null : (
+              <input
+                ref={file}
+                type="file"
+                hidden
+                aria-label="Import file"
+                onChange={importAccount}
+              />
+            )}
           </div>
           <ImportProgress progress={progress} />
         </>

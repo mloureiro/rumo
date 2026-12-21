@@ -3,6 +3,8 @@ import {
   BOARD_EXPORT_VERSION,
   exportClientAccountRoute,
   getClientKeysRoute,
+  releaseSnapshotClientAccountRoute,
+  snapshotClientAccountRoute,
   type AccountTable,
 } from '@rumo/contract';
 
@@ -59,18 +61,28 @@ export async function buildAccountExport(
   ];
   const offered = offeredTables(page.features);
   const rowsOf = new Map<AccountTable, Record<string, unknown>[]>();
-  for (const table of [...offered].sort((a, b) => importRank(b) - importRank(a))) {
-    const rows: Record<string, unknown>[] = [];
-    let cursor: string | undefined;
-    do {
-      const answer = await page.call(exportClientAccountRoute, {
-        table,
-        ...(cursor === undefined ? {} : { cursor }),
-      });
-      rows.push(...answer.rows);
-      cursor = answer.next ?? undefined;
-    } while (cursor !== undefined);
-    rowsOf.set(table, rows);
+  const snapshot = page.features.includes('export-snapshot')
+    ? (await page.call(snapshotClientAccountRoute, {})).snapshot
+    : undefined;
+  try {
+    for (const table of [...offered].sort((a, b) => importRank(b) - importRank(a))) {
+      const rows: Record<string, unknown>[] = [];
+      let cursor: string | undefined;
+      do {
+        const answer = await page.call(exportClientAccountRoute, {
+          table,
+          ...(cursor === undefined ? {} : { cursor }),
+          ...(snapshot === undefined ? {} : { snapshot }),
+        });
+        rows.push(...answer.rows);
+        cursor = answer.next ?? undefined;
+      } while (cursor !== undefined);
+      rowsOf.set(table, rows);
+    }
+  } finally {
+    if (snapshot !== undefined) {
+      await page.call(releaseSnapshotClientAccountRoute, { snapshot }).catch(() => undefined);
+    }
   }
   for (const table of offered) {
     for (const row of rowsOf.get(table) ?? []) lines.push(recordOf(owner, table, row));

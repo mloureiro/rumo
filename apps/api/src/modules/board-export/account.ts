@@ -25,7 +25,7 @@ const FOREIGN_KEY_VIOLATION = '23503';
 const CHECK_VIOLATION = '23514';
 const UNIQUE_VIOLATION = '23505';
 
-const encodeCursor = (values: readonly unknown[]): string =>
+export const encodeCursor = (values: readonly unknown[]): string =>
   Buffer.from(JSON.stringify(values)).toString('base64url');
 
 const parseCursor = (cursor: string): unknown => {
@@ -36,7 +36,7 @@ const parseCursor = (cursor: string): unknown => {
   }
 };
 
-const decodeCursor = (cursor: string, width: number): unknown[] => {
+export const decodeCursor = (cursor: string, width: number): unknown[] => {
   const parsed = parseCursor(cursor);
   if (
     Array.isArray(parsed) &&
@@ -97,7 +97,7 @@ export const exportPage = async (
   return { next, rows };
 };
 
-const unwrapCode = (error: unknown): string | undefined => {
+export const unwrapCode = (error: unknown): string | undefined => {
   let current: unknown = error;
   while (current instanceof Error && current.cause instanceof Error) current = current.cause;
   return (current as { code?: string } | undefined)?.code;

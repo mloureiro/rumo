@@ -17,7 +17,13 @@ import { scopedOperations } from './scoped.js';
 
 export type PgliteFactory = (dataDir: string) => Promise<PGlite>;
 
-export const VACUUMED_TABLES = ['transcript_event', 'note', 'task', 'request_nonce'] as const;
+export const VACUUMED_TABLES = [
+  'transcript_event',
+  'note',
+  'task',
+  'request_nonce',
+  'account_export_page',
+] as const;
 
 export const defaultPgliteFactory: PgliteFactory = (dataDir) =>
   (

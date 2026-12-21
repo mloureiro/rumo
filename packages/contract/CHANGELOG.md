@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+The `export-snapshot` feature marks a server that can store a copy of an account as it stood at one instant and serve the export from it. `account/snapshot` takes the copy and answers `{ snapshot }`, a UUID; `account/snapshot-release` takes `{ snapshot }` and deletes it, and releasing one that is already gone succeeds. `account/export` takes an optional `snapshot` and then serves the pages of that copy, so a row deleted, changed or added while the export is read does not reach the file. A client sets `snapshot` and calls either route only when the server advertises the feature, because an older server refuses the unknown key. A snapshot that is unknown, released, expired or another owner's answers `not-found`; the server deletes a copy left behind after one hour. A request with no `snapshot` is the 1.9 request and reads the live tables. The export file and `BoardExport` do not change. The contract level stays 1.
+
 ## 1.9.0
 
 The directory request flow is removed: a folder is declared only on its machine, so the board no longer asks a machine to add one. The client routes `directories/request-add`, `directories/requests` and `directories/dismiss-request`, the machine commands `directory-requests` and `answer-directory-request`, and the schemas, constants and types behind them (`DirectoryRefusal`, `MAX_PENDING_DIRECTORY_REQUESTS`, the request input, wire, machine and answer shapes) are gone, with no stub. The `project-directories` feature stays advertised and now means only that the server picks the folder of a task when a machine claims it and reports `lastUsedAt` on `directories/list` when the request sets `withLastUsed`. A client still sets `withLastUsed` only when the server advertises it. The contract level stays 1.
