@@ -282,6 +282,12 @@ export function SchedulesSection(props: {
           />
           <DeleteScheduleDialog
             view={deleting}
+            followed={
+              deleting !== null &&
+              data.schedules?.some(
+                (listed) => listed.wire.after?.scheduleId === deleting.wire.id,
+              ) === true
+            }
             onClose={() => setDeleting(null)}
             onDelete={(view) => data.remove(view.wire.id)}
           />

@@ -15,6 +15,7 @@ import { useLocation } from 'react-router';
 import { ArrowSquareOut, Fingerprint, ShieldCheck, UserPlus } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
+import { failureSentence, type OwnReasons } from '../components/request-failure.js';
 import { useServers, type ServerEntry } from '../servers/index.js';
 import { useEnvironment } from '../session/environment.js';
 import { savePending } from '../session/pending.js';
@@ -22,15 +23,22 @@ import { createPkce } from '../session/pkce.js';
 import { useSession } from '../session/SessionProvider.js';
 import { callRoute } from './api.js';
 import { HandoffWaiting, type HandoffChannel, type StartedHandoff } from './HandoffWaiting.js';
-import { messageOf } from './messages.js';
+import { WHEN_TOO_MANY, TOO_MANY_ATTEMPTS } from './own-reasons.js';
 import { signingKeyIf } from './sign-in-key.js';
 import { SignUpForm } from './SignUpForm.js';
-import { getPasskey, webAuthnAvailable } from './webauthn.js';
+import { getPasskey, passkeySentenceOf, webAuthnAvailable } from './webauthn.js';
 
 export const HANDOFF_LABEL = 'Sign in with your browser';
 export const PASSKEY_LABEL = 'Sign in with a passkey';
 export const PASSKEY_UNAVAILABLE =
   'Passkeys need WebAuthn, which this browser does not provide. Use another method.';
+
+const START_FAILED = 'The sign-in could not be started.';
+const PASSKEY_FAILED = 'You were not signed in.';
+const PASSKEY_REASONS: OwnReasons = {
+  forbidden: 'The server did not accept this passkey.',
+  busy: TOO_MANY_ATTEMPTS,
+};
 
 export interface SignInPageProps {
   readonly server: ServerEntry;
@@ -86,17 +94,17 @@ export function SignInPage(props: SignInPageProps): ReactNode {
   const passkeyPrimary = sameOrigin && webauthn && offered?.passkeys === true;
   const error = failure ?? routed;
 
-  const run = async (action: () => Promise<void>): Promise<void> => {
+  const run = async (lead: string, own: OwnReasons, action: () => Promise<void>): Promise<void> => {
     setFailure(null);
     try {
       await action();
     } catch (cause) {
-      setFailure(messageOf(cause));
+      setFailure(passkeySentenceOf(cause) ?? failureSentence(lead, cause, own));
     }
   };
 
   const startHandoff = (): Promise<void> =>
-    run(async () => {
+    run(START_FAILED, WHEN_TOO_MANY, async () => {
       if (client === null) return;
       const pkce = await createPkce();
       const started = await callRoute(client, authHandoffStartRoute, {
@@ -110,7 +118,7 @@ export function SignInPage(props: SignInPageProps): ReactNode {
 
   const startRedirect = (route: typeof authOidcStartRoute | typeof authSamlStartRoute) => {
     const type = route === authOidcStartRoute ? 'oidc' : 'saml';
-    return run(async () => {
+    return run(START_FAILED, WHEN_TOO_MANY, async () => {
       if (client === null) return;
       const pkce = await createPkce();
       const started = await callRoute(client, route, { challenge: pkce.challenge });
@@ -125,7 +133,7 @@ export function SignInPage(props: SignInPageProps): ReactNode {
   };
 
   const signInWithPasskey = (): Promise<void> =>
-    run(async () => {
+    run(PASSKEY_FAILED, PASSKEY_REASONS, async () => {
       if (client === null) return;
       const started = await callRoute(client, authPasskeyLoginOptionsRoute, {});
       const response = await getPasskey(started.options);

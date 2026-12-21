@@ -4,14 +4,21 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { UserPlus } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
+import { failureSentence, type OwnReasons } from '../components/request-failure.js';
 import type { ServerClient } from '../transport/client.js';
 import { callRoute } from './api.js';
-import { messageOf } from './messages.js';
+import { TOO_MANY_ATTEMPTS } from './own-reasons.js';
 import { signingKeyIf } from './sign-in-key.js';
-import { createPasskey, webAuthnAvailable } from './webauthn.js';
+import { createPasskey, passkeySentenceOf, webAuthnAvailable } from './webauthn.js';
 
 export const SIGN_UP_NAME_HINT =
   'Lowercase letters, digits and . _ @ -, starting with a letter or digit.';
+
+const CREATE_FAILED = 'The account could not be created.';
+const CREATE_REASONS: OwnReasons = {
+  forbidden: 'The server did not accept the name, the token or the passkey.',
+  busy: TOO_MANY_ATTEMPTS,
+};
 
 export function SignUpForm(props: {
   readonly client: ServerClient;
@@ -46,7 +53,9 @@ export function SignUpForm(props: {
       await key?.commit();
       onSignedIn();
     } catch (failure) {
-      setError(messageOf(failure));
+      setError(
+        passkeySentenceOf(failure) ?? failureSentence(CREATE_FAILED, failure, CREATE_REASONS),
+      );
     } finally {
       setBusy(false);
     }

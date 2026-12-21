@@ -1,13 +1,14 @@
 import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { messageOf } from '../auth/messages.js';
 import { CaretLeft, Key, LockKey, LockSimpleOpen } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
+import { failureSentence, type OwnReasons } from '../components/request-failure.js';
 import { useServers } from '../servers/index.js';
 import {
   KeyProblem,
+  WHEN_OTHER_KEY,
   passphraseCheck,
   unlockWithPassphrase,
   unlockWithRecoveryKey,
@@ -15,7 +16,9 @@ import {
 import { useKeys } from './KeysProvider.js';
 import { PassphraseField } from './PassphraseField.js';
 
-function useUnlock(owner: string) {
+const NOT_UNLOCKED = 'Your data was not unlocked.';
+const PASSPHRASE_NOT_SET = 'The new passphrase was not set.';
+function useUnlock(owner: string, lead: string, own: OwnReasons = {}) {
   const { active, clientOf } = useServers();
   const { adopt } = useKeys();
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +31,7 @@ function useUnlock(owner: string) {
     try {
       await work(client);
     } catch (cause) {
-      setError(cause instanceof KeyProblem ? cause.message : messageOf(cause));
+      setError(cause instanceof KeyProblem ? cause.message : failureSentence(lead, cause, own));
     } finally {
       setBusy(false);
     }
@@ -40,7 +43,7 @@ function PassphraseForm(props: {
   readonly owner: string;
   readonly onRecovery: () => void;
 }): ReactNode {
-  const { owner, error, busy, run, adopt } = useUnlock(props.owner);
+  const { owner, error, busy, run, adopt } = useUnlock(props.owner, NOT_UNLOCKED);
   const [passphrase, setPassphrase] = useState('');
   const submit = (event: FormEvent): void => {
     event.preventDefault();
@@ -85,7 +88,11 @@ function PassphraseForm(props: {
 
 function RecoveryForm(props: { readonly owner: string; readonly onBack: () => void }): ReactNode {
   const { kdf } = useKeys();
-  const { owner, error, setError, busy, run, adopt } = useUnlock(props.owner);
+  const { owner, error, setError, busy, run, adopt } = useUnlock(
+    props.owner,
+    PASSPHRASE_NOT_SET,
+    WHEN_OTHER_KEY,
+  );
   const [recoveryKey, setRecoveryKey] = useState('');
   const [passphrase, setPassphrase] = useState('');
   const [confirmation, setConfirmation] = useState('');

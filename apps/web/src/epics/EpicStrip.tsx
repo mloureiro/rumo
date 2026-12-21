@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../components/badge-maps.js';
 import { ConfirmDialog } from '../components/ConfirmDialog.js';
+import { failureSentence } from '../components/request-failure.js';
 import { useFailure } from '../components/use-failure.js';
 import { Archive, HourglassSimple, PencilSimple, Stack, Trash } from '../components/icons.js';
 import { useLayoutTier } from '../components/layout-tier.js';
@@ -23,11 +24,11 @@ import { useEpics, type EpicActions } from './use-epics.js';
 const ICON = 'var(--rumo-icon-md)';
 
 const FAILURES: Readonly<Record<Doing, string>> = {
-  name: 'The epic could not be renamed. Try again.',
-  icon: 'The icon could not be changed. Try again.',
-  close: 'The epic could not be closed. Try again.',
-  reopen: 'The epic could not be reopened. Try again.',
-  delete: 'The epic could not be deleted. Try again.',
+  name: 'The epic could not be renamed.',
+  icon: 'The icon could not be changed.',
+  close: 'The epic could not be closed.',
+  reopen: 'The epic could not be reopened.',
+  delete: 'The epic could not be deleted.',
 };
 
 function ClosedMark(): ReactNode {
@@ -104,8 +105,8 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
     try {
       await call();
       return true;
-    } catch {
-      report(FAILURES[doing], doing);
+    } catch (cause) {
+      report(failureSentence(FAILURES[doing], cause), doing);
       return false;
     } finally {
       setBusy(null);
@@ -146,7 +147,7 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
     choose(null);
   };
 
-  const failure = failed === null || failed === 'delete' ? null : FAILURES[failed];
+  const failure = failed === null || failed === 'delete' ? null : (reported?.sentence ?? null);
   const sheetFailure = phone && renaming && failed === 'name' ? failure : null;
   const lineFailure = sheetFailure === null ? failure : null;
   const lineEdge = failed === 'close' || failed === 'reopen' ? 'end' : 'start';
@@ -259,7 +260,7 @@ function Strip(props: { readonly epic: EpicEntry; readonly actions: EpicActions 
         confirmIcon={<Trash size={ICON} weight="bold" aria-hidden="true" />}
         onConfirm={() => void remove()}
         busy={busy === 'delete'}
-        {...(failed === 'delete' ? { error: FAILURES.delete } : {})}
+        {...(failed === 'delete' && reported !== null ? { error: reported.sentence } : {})}
       >
         {`${epic.label} is removed. Its tasks stay where they are and leave the epic.`}
       </ConfirmDialog>

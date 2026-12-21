@@ -261,7 +261,7 @@ describe('new task form', () => {
 
     const line = await within(dialog).findByRole('alert');
     expect(line).toHaveTextContent(
-      "The server's answer could not be read. The task may have been created: check the board before creating it again.",
+      "The server's answer could not be read. The task may have been created: check the board.",
     );
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     expect(toastOf()).not.toBe(line);

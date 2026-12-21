@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { failureSentence } from '../components/request-failure.js';
 import { useServers } from '../servers/index.js';
 import { isKeyUnknown } from '../session/api-error.js';
 import { serverNamespace } from '../storage/index.js';
@@ -76,7 +77,7 @@ function Inspector(props: {
         if (isKeyUnknown(cause)) latest.current.reportKeyUnknown(serverId);
         latest.current.onState(serverId, {
           status: 'failed',
-          message: cause instanceof Error ? cause.message : 'The key could not be checked.',
+          message: failureSentence('The encryption key could not be checked.', cause),
         });
       },
     );

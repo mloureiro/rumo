@@ -47,7 +47,7 @@ import { WhenFields } from './WhenFields.js';
 
 const DRAFT_NAME = 'new';
 
-const UNREADABLE_HINT = 'The task may have been created: check the board before creating it again.';
+const UNREADABLE_HINT = 'The task may have been created: check the board.';
 
 const DRAFT_NOTE = 'Unsent text is kept as a draft on this device.';
 

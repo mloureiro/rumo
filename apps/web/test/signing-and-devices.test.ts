@@ -189,6 +189,34 @@ describe('pairing', () => {
     expect(await loadSigningKey(HOME.id)).toBeNull();
   });
 
+  it.each([
+    [
+      'a server that pairs by signing in',
+      { status: 404, code: 'not-found' },
+      'This server does not take pairing codes.',
+    ],
+    [
+      'a server failure',
+      { status: 500, code: 'internal' },
+      'The server could not finish the request.',
+    ],
+    ['a lost connection', 'connection-lost', 'The connection to the server was lost.'],
+    [
+      'too many attempts',
+      { status: 429, code: 'too-many-requests' },
+      'Too many attempts were made. Wait before the next one.',
+    ],
+  ] as const)('[web-343] %s says why the device was not paired', async (_name, failure, reason) => {
+    const board = signingBoard();
+    board.failingPair = failure;
+    const { user } = open(board);
+    await pairWith(user);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      `This device was not paired. ${reason}`,
+    );
+    expect(await loadSigningKey(HOME.id)).toBeNull();
+  });
+
   it('[web-104] after pairing every request carries a signature the server accepts', async () => {
     const board = signingBoard();
     const { user } = open(board, { inspectKeys: 'real' });

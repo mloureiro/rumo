@@ -124,14 +124,42 @@ export class PasskeyCancelled extends Error {
   }
 }
 
+export const PASSKEY_BROWSER_FAILED = 'The browser could not complete the passkey request.';
+
+export class PasskeyBrowserFailed extends Error {
+  constructor() {
+    super(PASSKEY_BROWSER_FAILED);
+    this.name = 'PasskeyBrowserFailed';
+  }
+}
+
+export const passkeySentenceOf = (cause: unknown): string | null =>
+  cause instanceof PasskeyCancelled || cause instanceof PasskeyBrowserFailed ? cause.message : null;
+
+const browserOutcome = (cause: unknown): never => {
+  if (!(cause instanceof DOMException)) throw cause;
+  if (cause.name === 'NotAllowedError' || cause.name === 'AbortError') throw new PasskeyCancelled();
+  throw new PasskeyBrowserFailed();
+};
+
 export const createPasskey = async (options: CreationOptions): Promise<RegistrationResponse> => {
-  const credential = await navigator.credentials.create({ publicKey: creationOptionsOf(options) });
+  let credential: Credential | null = null;
+  try {
+    credential = await navigator.credentials.create({ publicKey: creationOptionsOf(options) });
+  } catch (cause) {
+    browserOutcome(cause);
+  }
   if (credential === null) throw new PasskeyCancelled();
   return registrationResponseOf(credential as PublicKeyCredential);
 };
 
 export const getPasskey = async (options: RequestOptions): Promise<AuthenticationResponse> => {
-  const credential = await navigator.credentials.get({ publicKey: requestOptionsOf(options) });
+  let credential: Credential | null = null;
+  try {
+    credential = await navigator.credentials.get({ publicKey: requestOptionsOf(options) });
+  } catch (cause) {
+    browserOutcome(cause);
+  }
   if (credential === null) throw new PasskeyCancelled();
   return authenticationResponseOf(credential as PublicKeyCredential);
 };

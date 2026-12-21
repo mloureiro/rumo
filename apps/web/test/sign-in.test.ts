@@ -5,9 +5,11 @@ import { serverNamespace } from '../src/storage/index.js';
 import {
   CONFIG_ALL,
   FakeBoard,
+  failedWith,
   fixedRegistry,
   nativeBridge,
   otherServer,
+  type ChosenFailure,
   type FakeSession,
 } from './fake-board.js';
 import { renderApp, testEnvironment } from './render.js';
@@ -17,6 +19,72 @@ const HANDOFF = { name: 'Sign in with your browser' } as const;
 
 const board = (session: FakeSession = 'none', config: Record<string, unknown> = CONFIG_ALL) =>
   new FakeBoard({ session, config });
+
+class FailingBoard extends FakeBoard {
+  readonly failures = new Map<string, ChosenFailure>();
+
+  protected override answer(
+    method: string,
+    path: string,
+    body: Record<string, unknown> | null,
+  ): Response | Promise<Response> {
+    const chosen = this.failures.get(path);
+    return chosen === undefined ? super.answer(method, path, body) : failedWith(chosen);
+  }
+}
+
+const failing = (path: string, failure: ChosenFailure, session: FakeSession = 'none') => {
+  const fake = new FailingBoard({ session });
+  fake.failures.set(path, failure);
+  return fake;
+};
+
+const SERVER_FAILURE: ChosenFailure = { status: 500, code: 'internal' };
+const REFUSED: ChosenFailure = { status: 403, code: 'forbidden' };
+const MISSING: ChosenFailure = { status: 404, code: 'not-found' };
+const TOO_MANY: ChosenFailure = { status: 429, code: 'too-many-requests' };
+const NO_SERVER: ChosenFailure = 'connection-lost';
+const NOT_OFFERED: ChosenFailure = { status: 404, code: 'not-enabled' };
+
+const SERVER_FAILED = 'The server could not finish the request.';
+const CONNECTION_LOST = 'The connection to the server was lost.';
+const TOO_MANY_TEXT = 'Too many attempts were made. Wait before the next one.';
+
+const buffer = new Uint8Array([1, 2, 3]).buffer;
+
+const registration = () => ({
+  id: 'cred-1',
+  rawId: buffer,
+  type: 'public-key',
+  authenticatorAttachment: 'platform',
+  response: { clientDataJSON: buffer, attestationObject: buffer },
+  getClientExtensionResults: () => ({}),
+});
+
+const assertion = () => ({
+  id: 'cred-1',
+  rawId: buffer,
+  type: 'public-key',
+  response: {
+    clientDataJSON: buffer,
+    authenticatorData: buffer,
+    signature: buffer,
+    userHandle: null,
+  },
+  getClientExtensionResults: () => ({}),
+});
+
+const withPasskeys = (methods: {
+  create?: () => Promise<unknown>;
+  get?: () => Promise<unknown>;
+}): (() => void) => {
+  vi.stubGlobal('PublicKeyCredential', class {});
+  Object.defineProperty(navigator, 'credentials', { configurable: true, value: methods });
+  return () => void Reflect.deleteProperty(navigator, 'credentials');
+};
+
+const sentenceOf = async (): Promise<string> =>
+  (await screen.findByRole('alert')).textContent ?? '';
 
 const open = (fake: FakeBoard, options: Parameters<typeof renderApp>[0] = {}) => {
   vi.stubGlobal('fetch', fake.fetch);
@@ -338,26 +406,8 @@ describe('approval page', () => {
 });
 
 describe('sign-up', () => {
-  const credential = () => {
-    const buffer = new Uint8Array([1, 2, 3]).buffer;
-    return {
-      id: 'cred-1',
-      rawId: buffer,
-      type: 'public-key',
-      authenticatorAttachment: 'platform',
-      response: { clientDataJSON: buffer, attestationObject: buffer },
-      getClientExtensionResults: () => ({}),
-    };
-  };
-
-  const withPasskeys = (create: () => Promise<unknown>): (() => void) => {
-    vi.stubGlobal('PublicKeyCredential', class {});
-    Object.defineProperty(navigator, 'credentials', { configurable: true, value: { create } });
-    return () => void Reflect.deleteProperty(navigator, 'credentials');
-  };
-
   it('[web-013] a name, the sign-up token and a passkey create the account and sign in', async () => {
-    const restore = withPasskeys(async () => credential());
+    const restore = withPasskeys({ create: async () => registration() });
     try {
       const fake = board();
       const { user } = open(fake);
@@ -381,9 +431,9 @@ describe('sign-up', () => {
     }
   });
 
-  it('[web-013] a refused token shows the server message and creates nothing', async () => {
+  it('[web-343] a refused token says what the server did not accept and creates nothing', async () => {
     const create = vi.fn();
-    const restore = withPasskeys(create);
+    const restore = withPasskeys({ create });
     try {
       const fake = board();
       const { user } = open(fake);
@@ -391,7 +441,9 @@ describe('sign-up', () => {
       await user.type(screen.getByLabelText(/^name/i), 'newcomer');
       await user.type(screen.getByLabelText(/^token/i), 'wrong');
       await user.click(screen.getByRole('button', { name: 'Create account' }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('The sign-up token was refused.');
+      expect(await sentenceOf()).toBe(
+        'The account could not be created. The server did not accept the name, the token or the passkey.',
+      );
       expect(create).not.toHaveBeenCalled();
       expect(fake.callsTo('/api/auth/passkey/signup')).toHaveLength(0);
     } finally {
@@ -458,23 +510,44 @@ describe('redirect sign-in', () => {
     });
   });
 
-  it('[web-014] an OIDC provider error shows on the sign-in page', async () => {
+  it('[web-343] an OIDC provider error shows the fixed sentence and none of the address text', async () => {
     pending('oidc', '/');
     const fake = board();
     open(fake, {
-      path: '/auth/callback?error=access_denied&error_description=provider%20refused%20this',
+      path: '/auth/callback?error=access_denied&error_description=Call%20this%20number',
     });
-    expect(await screen.findByRole('alert')).toHaveTextContent('provider refused this');
+    expect(await sentenceOf()).toBe('The identity provider did not sign you in.');
+    expect(document.body).not.toHaveTextContent('Call this number');
     expect(screen.getByRole('button', HANDOFF)).toBeInTheDocument();
     expect(fake.callsTo('/api/auth/oidc/finish')).toHaveLength(0);
   });
 
-  it('[web-014] a SAML provider error shows on the sign-in page', async () => {
+  it('[web-343] a SAML provider error shows the fixed sentence and none of the address text', async () => {
     pending('saml', '/');
     open(board(), { path: '/auth/saml?error=identity%20provider%20refused' });
-    expect(await screen.findByRole('alert')).toHaveTextContent('identity provider refused');
+    expect(await sentenceOf()).toBe('The identity provider did not sign you in.');
+    expect(document.body).not.toHaveTextContent('identity provider refused');
     expect(screen.getByRole('button', HANDOFF)).toBeInTheDocument();
   });
+
+  it.each([
+    ['a refusal', '/api/auth/oidc/finish', REFUSED, 'The server did not accept this sign-in.'],
+    ['a server failure', '/api/auth/oidc/finish', SERVER_FAILURE, SERVER_FAILED],
+    ['a lost connection', '/api/auth/oidc/finish', NO_SERVER, CONNECTION_LOST],
+    ['a SAML refusal', '/api/auth/saml/finish', REFUSED, 'The server did not accept this sign-in.'],
+    ['too many attempts', '/api/auth/oidc/finish', TOO_MANY, TOO_MANY_TEXT],
+    ['too many SAML attempts', '/api/auth/saml/finish', TOO_MANY, TOO_MANY_TEXT],
+  ] as const)(
+    '[web-343] %s of the last step says it in the page sentence',
+    async (_name, path, failure, reason) => {
+      pending(path.includes('saml') ? 'saml' : 'oidc', '/');
+      open(failing(path, failure), {
+        path: path.includes('saml') ? '/auth/saml?flow=f1' : '/auth/callback?code=c1&state=state-1',
+      });
+      expect(await sentenceOf()).toBe(`You were not signed in. ${reason}`);
+      expect(screen.getByRole('button', HANDOFF)).toBeInTheDocument();
+    },
+  );
 
   it('[web-015] a remembered page that is not a path on this client is ignored', async () => {
     pending('oidc', '//evil.example/');
@@ -491,4 +564,164 @@ describe('redirect sign-in', () => {
     expect(within(alert).getByText(/not started in this tab/)).toBeInTheDocument();
     expect(fake.callsTo('/api/auth/oidc/finish')).toHaveLength(0);
   });
+});
+
+describe('a sign-in method that fails', () => {
+  const START = 'The sign-in could not be started.';
+
+  it.each([
+    [
+      'the browser hand-off',
+      HANDOFF.name,
+      '/api/auth/handoff/start',
+      SERVER_FAILURE,
+      SERVER_FAILED,
+    ],
+    ['the OIDC button', 'Acme SSO', '/api/auth/oidc/start', NO_SERVER, CONNECTION_LOST],
+    [
+      'the SAML button',
+      'Corporate SAML',
+      '/api/auth/saml/start',
+      NOT_OFFERED,
+      'This server does not offer it.',
+    ],
+    ['the browser hand-off', HANDOFF.name, '/api/auth/handoff/start', TOO_MANY, TOO_MANY_TEXT],
+  ] as const)(
+    '[web-343] %s that cannot start says so with the server reason',
+    async (_name, button, path, failure, reason) => {
+      const { user } = open(failing(path, failure));
+      await user.click(await screen.findByRole('button', { name: button }));
+      expect(await sentenceOf()).toBe(`${START} ${reason}`);
+    },
+  );
+
+  it.each([
+    ['a refusal', '/api/auth/passkey/login', REFUSED, 'The server did not accept this passkey.'],
+    ['a server failure', '/api/auth/passkey/login-options', SERVER_FAILURE, SERVER_FAILED],
+    ['a lost connection', '/api/auth/passkey/login', NO_SERVER, CONNECTION_LOST],
+    ['too many attempts', '/api/auth/passkey/login', TOO_MANY, TOO_MANY_TEXT],
+  ] as const)(
+    '[web-343] a passkey sign-in the server answers with %s says it',
+    async (_name, path, failure, reason) => {
+      const restore = withPasskeys({ create: vi.fn(), get: async () => assertion() });
+      try {
+        const { user } = open(failing(path, failure));
+        const button = await screen.findByRole('button', { name: 'Sign in with a passkey' });
+        await waitFor(() => expect(button).toBeEnabled());
+        await user.click(button);
+        expect(await sentenceOf()).toBe(`You were not signed in. ${reason}`);
+      } finally {
+        restore();
+      }
+    },
+  );
+
+  it.each([
+    ['NotAllowedError', 'The passkey request was cancelled.'],
+    ['AbortError', 'The passkey request was cancelled.'],
+    ['SecurityError', 'The browser could not complete the passkey request.'],
+  ])(
+    '[web-344] a %s from the passkey prompt on sign-in reads as one sentence',
+    async (name, sentence) => {
+      const fake = board();
+      const restore = withPasskeys({
+        create: vi.fn(),
+        get: async () => {
+          throw new DOMException('the browser words', name);
+        },
+      });
+      try {
+        const { user } = open(fake);
+        const button = await screen.findByRole('button', { name: 'Sign in with a passkey' });
+        await waitFor(() => expect(button).toBeEnabled());
+        await user.click(button);
+        expect(await sentenceOf()).toBe(sentence);
+        expect(fake.callsTo('/api/auth/passkey/login')).toHaveLength(0);
+      } finally {
+        restore();
+      }
+    },
+  );
+});
+
+describe('Create account that fails', () => {
+  const submitWith = async (
+    fake: FakeBoard,
+    create: () => Promise<unknown>,
+  ): Promise<() => void> => {
+    const restore = withPasskeys({ create });
+    const { user } = open(fake);
+    await user.click(await screen.findByRole('button', { name: 'Create account' }));
+    await user.type(screen.getByLabelText(/^name/i), 'newcomer');
+    await user.type(screen.getByLabelText(/^token/i), 'good-token');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    return restore;
+  };
+
+  it.each([
+    [
+      'a refusal',
+      '/api/auth/passkey/signup',
+      REFUSED,
+      'The server did not accept the name, the token or the passkey.',
+    ],
+    ['a server failure', '/api/auth/passkey/signup', SERVER_FAILURE, SERVER_FAILED],
+    ['a lost connection', '/api/auth/passkey/signup-options', NO_SERVER, CONNECTION_LOST],
+    ['too many attempts', '/api/auth/passkey/signup-options', TOO_MANY, TOO_MANY_TEXT],
+  ] as const)('[web-343] %s says what the server did', async (_name, path, failure, reason) => {
+    const restore = await submitWith(failing(path, failure), async () => registration());
+    try {
+      expect(await sentenceOf()).toBe(`The account could not be created. ${reason}`);
+    } finally {
+      restore();
+    }
+  });
+
+  it.each([
+    ['NotAllowedError', 'The passkey request was cancelled.'],
+    ['SecurityError', 'The browser could not complete the passkey request.'],
+  ])('[web-344] a %s from the passkey prompt reads as one sentence', async (name, sentence) => {
+    const fake = board();
+    const restore = await submitWith(fake, async () => {
+      throw new DOMException('the browser words', name);
+    });
+    try {
+      expect(await sentenceOf()).toBe(sentence);
+      expect(fake.callsTo('/api/auth/passkey/signup')).toHaveLength(0);
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe('Approve sign-in that fails', () => {
+  const PATH = '/approve?code=ABCD-2345&flow=flow-1';
+  const UNKNOWN = 'The code is unknown or has expired.';
+  const ALREADY = 'The code was already approved.';
+
+  it.each([
+    ['a server failure', SERVER_FAILURE, SERVER_FAILED],
+    ['an unknown code', MISSING, UNKNOWN],
+    ['a lost connection', NO_SERVER, CONNECTION_LOST],
+  ] as const)(
+    '[web-343] a request that cannot be loaded because of %s says it',
+    async (_name, failure, reason) => {
+      open(failing('/api/auth/handoff/describe', failure, 'valid'), { path: PATH });
+      expect(await sentenceOf()).toBe(`The sign-in request could not be loaded. ${reason}`);
+    },
+  );
+
+  it.each([
+    ['a server failure', SERVER_FAILURE, SERVER_FAILED],
+    ['an unknown code', MISSING, UNKNOWN],
+    ['a code approved before', REFUSED, ALREADY],
+    ['a lost connection', NO_SERVER, CONNECTION_LOST],
+  ] as const)(
+    '[web-343] an approval that fails with %s says it',
+    async (_name, failure, reason) => {
+      const { user } = open(failing('/api/auth/handoff/approve', failure, 'valid'), { path: PATH });
+      await user.click(await screen.findByRole('button', { name: 'Approve' }));
+      expect(await sentenceOf()).toBe(`The sign-in was not approved. ${reason}`);
+    },
+  );
 });

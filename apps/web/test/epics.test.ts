@@ -346,7 +346,7 @@ describe('epic summary strip', () => {
     ).toBe('Go live');
   });
 
-  it('[web-140] a failed rename keeps the input open with what was typed and the error beside it', async () => {
+  it('[web-140] [web-346] a failed rename keeps the input open with what was typed and says what failed and why beside it', async () => {
     const { user } = await inAlphaWithLaunch();
     const summary = await strip();
     world.failEpicWrites = true;
@@ -357,50 +357,54 @@ describe('epic summary strip', () => {
     await user.type(field, 'Go live{Enter}');
 
     expect(await within(summary).findByRole('alert')).toHaveTextContent(
-      'The epic could not be renamed. Try again.',
+      'The epic could not be renamed. The server could not finish the request.',
     );
     expect(within(summary).getByRole('textbox', { name: 'Epic name' })).toHaveValue('Go live');
     expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.name).toBe('Launch');
-    expect(toastOf()).toHaveTextContent('The epic could not be renamed. Try again.');
+    expect(toastOf()).toHaveTextContent(
+      'The epic could not be renamed. The server could not finish the request.',
+    );
   });
 
-  it('[web-230] a failed icon change, close and reopen say so beside the strip and in a toast', async () => {
+  it('[web-230] [web-346] a failed icon change, close and reopen say so beside the strip and in a toast', async () => {
     const { user } = await inAlphaWithLaunch();
     const summary = await strip();
     world.failEpicWrites = true;
 
     await user.click(within(summary).getByRole('button', { name: 'Change icon for Launch' }));
     await user.click(await screen.findByRole('button', { name: 'No icon' }));
-    expect(await inPlace('The icon could not be changed. Try again.')).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent('The icon could not be changed. Try again.');
+    const iconFailed = 'The icon could not be changed. The server could not finish the request.';
+    expect(await inPlace(iconFailed)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(iconFailed);
 
     await user.click(within(summary).getByRole('button', { name: 'Close epic' }));
-    expect(await inPlace('The epic could not be closed. Try again.')).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent('The epic could not be closed. Try again.');
+    const closeFailed = 'The epic could not be closed. The server could not finish the request.';
+    expect(await inPlace(closeFailed)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(closeFailed);
 
     world.failEpicWrites = false;
     await user.click(within(summary).getByRole('button', { name: 'Close epic' }));
     await within(summary).findByRole('button', { name: 'Reopen' });
     world.failEpicWrites = true;
     await user.click(within(summary).getByRole('button', { name: 'Reopen' }));
-    expect(await inPlace('The epic could not be reopened. Try again.')).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent('The epic could not be reopened. Try again.');
+    const reopenFailed = 'The epic could not be reopened. The server could not finish the request.';
+    expect(await inPlace(reopenFailed)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(reopenFailed);
   });
 
-  it('[web-230] a failed delete keeps the confirmation open with the sentence and raises it in a toast', async () => {
+  it('[web-230] [web-346] a failed delete keeps the confirmation open with the sentence and raises it in a toast', async () => {
     const { user } = await inAlphaWithLaunch();
     world.failEpicWrites = true;
     await user.click(within(await strip()).getByRole('button', { name: 'Delete epic' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete epic' });
     await user.click(within(dialog).getByRole('button', { name: 'Delete epic' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'The epic could not be deleted. Try again.',
-    );
-    expect(toastOf()).toHaveTextContent('The epic could not be deleted. Try again.');
+    const sentence = 'The epic could not be deleted. The server could not finish the request.';
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(sentence);
+    expect(toastOf()).toHaveTextContent(sentence);
   });
 
-  it('[web-230] a failed rename on a phone shows the sentence in the sheet and in a toast', async () => {
+  it('[web-230] [web-346] a failed rename on a phone shows the sentence in the sheet and in a toast', async () => {
     media.phone = true;
     const { user } = await inAlphaWithLaunch();
     world.failEpicWrites = true;
@@ -411,10 +415,9 @@ describe('epic summary strip', () => {
     await user.clear(field);
     await user.type(field, 'Go live{Enter}');
 
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
-      'The epic could not be renamed. Try again.',
-    );
-    expect(toastOf()).toHaveTextContent('The epic could not be renamed. Try again.');
+    const sentence = 'The epic could not be renamed. The server could not finish the request.';
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(sentence);
+    expect(toastOf()).toHaveTextContent(sentence);
   });
 
   it('[web-140] focus returns to the Rename button after Enter and after Escape', async () => {
