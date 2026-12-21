@@ -2,6 +2,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Button } from '@mantine/core';
 import type { KeyboardEventHandler, ReactNode, Ref } from 'react';
 
+import { FormFailure } from '../../components/FormFailure.js';
 import { Circle, DotsSixVertical } from '../../components/icons.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import './backlog.css';
@@ -59,11 +60,7 @@ export function BacklogRowFace(props: FaceProps): ReactNode {
           </Button>
         </div>
       </div>
-      {error === null ? null : (
-        <p className="rumo-backlog-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormFailure reason={error} />
     </li>
   );
 }

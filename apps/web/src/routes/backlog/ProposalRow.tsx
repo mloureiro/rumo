@@ -2,6 +2,7 @@ import { Button } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { FormFailure } from '../../components/FormFailure.js';
 import { Play, Robot, X } from '../../components/icons.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import './backlog.css';
@@ -77,11 +78,7 @@ export function ProposalRow(props: {
           </Button>
         </div>
       </div>
-      {error === null ? null : (
-        <p className="rumo-backlog-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormFailure reason={error} />
     </li>
   );
 }

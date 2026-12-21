@@ -265,6 +265,14 @@ describe('the machine page feeds and schedules', () => {
     );
   });
 
+  it('[web-347] pinned schedules that cannot be loaded say so with an icon', async () => {
+    world.failing.add('schedules-list');
+    render('/settings/machines/mac-mini');
+
+    const alert = await screen.findByText('The schedules could not be loaded.');
+    expect(alert.closest('[role="alert"]')?.querySelector('svg')).not.toBeNull();
+  });
+
   it('[web-118] feeds sealed with another key say so', async () => {
     world.feedMachines[0] = { name: 'mac-mini', text: 'not a document', requests: [] };
     render('/settings/machines/mac-mini');
@@ -318,12 +326,14 @@ describe('the machine page actions', () => {
     expect(location()).toBe('/settings/machines/laptop');
   });
 
-  it('[web-105] a grant the server refuses says it is still off and raises a brief toast', async () => {
+  it('[web-105] [web-347] a grant the server refuses says it is still off with an icon and raises a brief toast', async () => {
     world.failing.add('grant');
     const { user } = render('/settings/machines/mac-mini');
     await user.click(await screen.findByRole('switch', { name: 'mac-mini may act as me' }));
 
-    expect(await inPlace('The grant could not be changed. It is still off.')).toBeInTheDocument();
+    const line = await inPlace('The grant could not be changed. It is still off.');
+    expect(line).toBeInTheDocument();
+    expect(line.closest('[role="alert"]')?.querySelector('svg')).not.toBeNull();
     expect(screen.getByRole('switch', { name: 'mac-mini may act as me' })).not.toBeChecked();
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     expect(toastOf()).toHaveTextContent('The grant could not be changed. It is still off.');

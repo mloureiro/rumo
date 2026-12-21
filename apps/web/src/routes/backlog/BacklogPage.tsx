@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { Checks, Plus, Sparkle, Tray } from '../../components/icons.js';
 import {
   failureSentence,
+  FormFailure,
   usePageTitle,
   useFailure,
   useNewTask,
@@ -463,11 +464,7 @@ function BacklogView(props: {
                   </>
                 )}
               </SectionHead>
-              {failureOf(SEEN_KEY) === null ? null : (
-                <p className="rumo-backlog-error" role="alert">
-                  {failureOf(SEEN_KEY)}
-                </p>
-              )}
+              <FormFailure reason={failureOf(SEEN_KEY)} />
               <ul className="rumo-backlog-list">
                 {loading ? (
                   <li>

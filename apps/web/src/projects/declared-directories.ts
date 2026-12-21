@@ -84,10 +84,7 @@ export function useDeclaredDirectories(
     settled,
     failed: listings.some(loadFailed),
     directories: listings.flatMap((listing) => listing.data ?? []).sort(byMachineThenPath),
-    retry: () =>
-      Promise.all(
-        listings.filter((listing) => listing.isError).map((listing) => listing.refetch()),
-      ),
+    retry: () => Promise.all(listings.filter(loadFailed).map((listing) => listing.refetch())),
   };
 }
 
