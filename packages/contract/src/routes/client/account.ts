@@ -7,6 +7,8 @@ import {
   accountExportQuery,
   accountImport,
   accountImportResult,
+  accountSnapshot,
+  accountSnapshotRelease,
   uiAccountSummary,
 } from '../../schemas/account.js';
 import { emptyResult } from '../../schemas/common.js';
@@ -20,7 +22,20 @@ export const summaryClientAccountRoute = clientQuery('account/summary', {
 export const exportClientAccountRoute = clientQuery('account/export', {
   request: accountExportQuery,
   response: accountExportPage,
+  errors: ['not-found'],
   feature: 'board-export',
+});
+
+export const snapshotClientAccountRoute = clientCommand('account/snapshot', {
+  request: z.object({}).strict(),
+  response: accountSnapshot,
+  feature: 'export-snapshot',
+});
+
+export const releaseSnapshotClientAccountRoute = clientCommand('account/snapshot-release', {
+  request: accountSnapshotRelease,
+  response: emptyResult,
+  feature: 'export-snapshot',
 });
 
 export const importClientAccountRoute = clientCommand('account/import', {
@@ -41,6 +56,8 @@ export const deleteClientAccountRoute = clientCommand('account/delete', {
 export const clientAccountRoutes = [
   summaryClientAccountRoute,
   exportClientAccountRoute,
+  snapshotClientAccountRoute,
+  releaseSnapshotClientAccountRoute,
   importClientAccountRoute,
   deleteClientAccountRoute,
 ] as const;

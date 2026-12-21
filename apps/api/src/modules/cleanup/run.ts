@@ -1,4 +1,5 @@
 import type { Clock } from '../../clock.js';
+import { expireSnapshots } from '../board-export/index.js';
 import type { Database } from '../database/index.js';
 import { announceTaskChange, type EventBus } from '../events/index.js';
 import { archiveStaleDone, deleteOldTranscripts } from './retention.js';
@@ -53,6 +54,7 @@ export const runCleanup = async ({
       result.transcriptRuns += await database.withOwner(owner, (tx) =>
         deleteOldTranscripts(tx, now),
       );
+      await database.withOwner(owner, (tx) => expireSnapshots(tx, owner, now));
     } catch (error) {
       result.failures.push(`cleanup of ${owner} failed: ${String(error)}`);
     }

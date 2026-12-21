@@ -7,6 +7,7 @@ export {
   stubDatabase,
   type Database,
   type OpenDatabase,
+  type OwnerScopeOptions,
   type OwnerScopes,
   type ScopedDatabase,
 } from './database.js';

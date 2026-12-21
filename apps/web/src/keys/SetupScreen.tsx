@@ -10,6 +10,7 @@ import { useCopy } from '../components/use-copy.js';
 import { useServers } from '../servers/index.js';
 import { ApiError } from '../session/index.js';
 import { ALREADY_SET_UP, createAccountKey, passphraseCheck } from './actions.js';
+import { SETUP_IMPORT_NOT_IN_APP } from './account-import.js';
 import { ImportExport } from './ImportExport.js';
 import { useKeys } from './KeysProvider.js';
 import { PassphraseField } from './PassphraseField.js';
@@ -78,7 +79,8 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
 }
 
 export function SetupScreen(props: { readonly owner: string }): ReactNode {
-  const { active, clientOf } = useServers();
+  const { active, clientOf, transportContext } = useServers();
+  const inApp = transportContext.bridge !== null;
   const { kdf, reinspect } = useKeys();
   const [passphrase, setPassphrase] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -149,13 +151,19 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
         >
           Continue
         </Button>
-        <Button
-          variant="subtle"
-          leftSection={<UploadSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-          onClick={() => setImporting(true)}
-        >
-          Import an account export instead
-        </Button>
+        {inApp ? (
+          <Text c="dimmed">{SETUP_IMPORT_NOT_IN_APP}</Text>
+        ) : (
+          <Button
+            variant="subtle"
+            leftSection={
+              <UploadSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            }
+            onClick={() => setImporting(true)}
+          >
+            Import an account export instead
+          </Button>
+        )}
       </Stack>
     </form>
   );

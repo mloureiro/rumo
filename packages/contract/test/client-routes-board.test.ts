@@ -161,6 +161,8 @@ const cases: Case[] = [
     request: { table: 'task', cursor: 'next-page' },
     response: { next: null, rows: [{ id: 'a', title: sealed }] },
   },
+  { name: 'client.account.snapshot', request: {}, response: { snapshot: uuid } },
+  { name: 'client.account.snapshot-release', request: { snapshot: uuid }, response: {} },
   {
     name: 'client.account.import',
     request: { keyId, table: 'project', rows: [{ id: uuid }] },
@@ -403,6 +405,18 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(entry.bodyLimit).toBe(16 * 1024 * 1024);
     expect(entry.feature).toBe('board-export');
     expect(route('client.account.export').feature).toBe('board-export');
+  });
+
+  it('[contract-021] the export snapshot is a feature, both routes sit behind it and the export takes an optional UUID snapshot', () => {
+    expect(FEATURES).toContain('export-snapshot');
+    expect(route('client.account.snapshot').feature).toBe('export-snapshot');
+    expect(route('client.account.snapshot-release').feature).toBe('export-snapshot');
+    const { request, errors } = route('client.account.export');
+    expect(parse(request, { table: 'task' }).success).toBe(true);
+    expect(parse(request, { table: 'task', snapshot: uuid }).success).toBe(true);
+    expect(parse(request, { table: 'task', snapshot: 'not-a-uuid' }).success).toBe(false);
+    expect(errors).toEqual(['not-found']);
+    expect(parse(route('client.account.snapshot-release').request, {}).success).toBe(false);
   });
 
   it('[contract-003] account delete needs the signed-in name as confirmation', () => {

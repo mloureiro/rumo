@@ -7,4 +7,5 @@ export { note, task, taskDependency, taskPr } from './tasks.js';
 export { schedule } from './schedules.js';
 export { transcriptEvent, transcriptRun } from './transcripts.js';
 export { document } from './documents.js';
+export { accountExportPage } from './export-pages.js';
 export { APP_ROLE, OWNER_SETTING } from './tenancy.js';
