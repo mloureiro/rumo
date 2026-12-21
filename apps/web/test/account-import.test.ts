@@ -1,7 +1,11 @@
 import type { BoardExportRecord } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
 
-import { importExportedRows, type AccountExport } from '../src/keys/account-import.js';
+import {
+  ImportStopped,
+  importExportedRows,
+  type AccountExport,
+} from '../src/keys/account-import.js';
 import type { ImportProgressReport } from '../src/keys/import-progress.js';
 import type { ServerClient } from '../src/transport/client.js';
 import { accountRecord, noteRecord, taskRecord } from './account-rows.js';
@@ -16,6 +20,23 @@ const clientAnswering = (): ServerClient => ({
 const exportOf = (records: readonly unknown[]): AccountExport => ({
   setup: GOLDEN.setup,
   records: records as readonly BoardExportRecord[],
+});
+
+describe('importExportedRows() answers', () => {
+  it('[web-075] stops the import as an unreadable answer when the body of an answer fails while it is read', async () => {
+    const failing = new ReadableStream<Uint8Array>({
+      pull: (controller) => controller.error(new Error('stream broke')),
+    });
+    const client: ServerClient = {
+      transport: undefined as never,
+      request: async () => new Response(failing, { status: 200 }),
+    };
+    const stopped = await importExportedRows(client, exportOf([accountRecord('project')])).catch(
+      (cause: unknown) => cause,
+    );
+    expect(stopped).toBeInstanceOf(ImportStopped);
+    expect((stopped as ImportStopped).failure.kind).toBe('unreadable');
+  });
 });
 
 describe('importExportedRows() progress', () => {
