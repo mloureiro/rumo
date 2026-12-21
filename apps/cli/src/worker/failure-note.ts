@@ -55,7 +55,7 @@ function reasonOf(input: FailureInput): string {
   const cause = result === null ? undefined : CAUSES.find((c) => c.test.test(result.text));
   if (result !== null && cause !== undefined) return cause.sentence(machine, result.text);
 
-  const line = result === null ? '' : firstLine(result.text);
+  const line = result === null ? '' : firstLine(result.text).replace(/\.+$/, '');
   if (result !== null && line !== '') {
     return `The agent stopped with an error on ${machine}: ${line}.`;
   }
