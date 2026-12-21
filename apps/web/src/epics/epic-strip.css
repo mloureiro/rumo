@@ -186,7 +186,8 @@ a.rumo-epic-count-body:hover {
   margin-inline-start: auto;
 }
 
-.rumo-epic-strip[data-line] > .rumo-form-failure {
+.rumo-epic-strip[data-line] > .rumo-form-failure,
+.rumo-epic-sheet > .rumo-form-failure {
   margin-top: var(--rumo-space-2);
 }
 

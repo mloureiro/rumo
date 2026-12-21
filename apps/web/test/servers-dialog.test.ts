@@ -143,7 +143,7 @@ describe('adding a server', () => {
     expect(fetched).not.toHaveBeenCalled();
   });
 
-  it('[web-087] [web-348] the rule sentence names [::1] only where a native bridge can reach it', () => {
+  it('[web-087] the rule sentence names [::1] only where a native bridge can reach it', () => {
     expect(addressProblemMessage('insecure', false)).toBe(ADDRESS_RULE);
     expect(addressProblemMessage('insecure', true)).toBe(WRAPPER_ADDRESS_RULE);
   });
