@@ -176,6 +176,18 @@ fn running(supervisor: &Supervisor) -> bool {
     supervisor.status().api.state == RowState::Running
 }
 
+fn wait_running(rig: &Rig, supervisor: &Supervisor, seconds: u64) {
+    if !eventually(seconds, || running(supervisor)) {
+        let row = supervisor.status().api;
+        panic!(
+            "api row not running after {seconds} s: {:?} {:?}\napp log:\n{}",
+            row.state,
+            row.text,
+            rig.app_log()
+        );
+    }
+}
+
 #[test]
 fn server_app_024_the_worker_starts_after_the_api_is_first_healthy_and_stops_before_it() {
     let rig = Rig::new();
@@ -191,7 +203,7 @@ fn server_app_024_the_worker_starts_after_the_api_is_first_healthy_and_stops_bef
         "worker started {} ms after the api",
         worker - api
     );
-    assert!(eventually(5, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 5);
     supervisor.stop();
 
     let order: Vec<String> = rig
@@ -269,7 +281,7 @@ fn server_app_027_two_missed_probes_in_a_row_do_not_count_as_a_crash() {
     let rig = Rig::new();
     rig.write("api", "fail_window=2:4");
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
     let pid = rig.pid("api");
 
     std::thread::sleep(ms(600));
@@ -283,7 +295,7 @@ fn server_app_027_three_missed_probes_in_a_row_count_as_a_crash_and_restart_the_
     let rig = Rig::new();
     rig.write("api", "fail_window=2:1000000");
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
     let first = rig.pid("api").unwrap();
 
     assert!(eventually(10, || rig.starts("api").len() >= 2));
@@ -296,7 +308,7 @@ fn server_app_027_a_hanging_probe_times_out_and_counts_as_a_miss() {
     let rig = Rig::new();
     rig.write("api", "");
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
     rig.write("api", "health=hang");
 
     assert!(eventually(10, || rig.starts("api").len() >= 2));
@@ -307,7 +319,7 @@ fn server_app_027_no_probe_runs_during_a_hold() {
     let rig = Rig::new();
     rig.write("api", "");
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
     let pid = rig.pid("api");
 
     supervisor.set_hold(true);
@@ -324,7 +336,7 @@ fn server_app_028_a_killed_api_is_restarted_and_healthz_answers_again() {
     let rig = Rig::new();
     rig.write("api", "");
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
     let killed = rig.pid("api").unwrap();
 
     unsafe {
@@ -369,7 +381,7 @@ fn server_app_029_a_child_that_obeys_sigterm_stops_well_inside_the_grace() {
     let mut durations = fast();
     durations.stop_grace = Duration::from_secs(5);
     let supervisor = rig.start(rig.plan(false, durations));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
 
     let started = Instant::now();
     supervisor.stop();
@@ -424,7 +436,7 @@ fn server_app_030_an_orphan_named_by_a_pid_file_is_terminated_before_the_api_sta
     assert!(alive(orphan));
 
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
 
     assert!(!alive(orphan));
     assert_ne!(rig.pid("api"), Some(orphan));
@@ -439,7 +451,7 @@ fn server_app_030_an_orphan_that_ignores_sigterm_is_killed_after_the_grace() {
 
     let started = Instant::now();
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
 
     assert!(!alive(orphan));
     assert!(started.elapsed() >= ms(300));
@@ -458,7 +470,7 @@ fn server_app_030_a_pid_file_whose_command_no_longer_matches_leaves_the_process_
     .unwrap();
 
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
 
     assert!(bystander.try_wait().unwrap().is_none());
     bystander.kill().unwrap();
@@ -477,7 +489,7 @@ fn server_app_030_a_process_naming_the_program_only_as_an_argument_is_left_alone
     .unwrap();
 
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
 
     assert!(alive(bystander));
     supervisor.stop();
@@ -502,7 +514,7 @@ fn server_app_030_a_pid_reused_after_the_pid_file_was_written_is_left_alone() {
         .unwrap();
 
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
 
     assert!(alive(reused));
     supervisor.stop();
@@ -530,7 +542,7 @@ fn server_app_030_a_process_that_does_not_lead_its_own_group_is_left_alone() {
     .unwrap();
 
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
 
     assert!(member.try_wait().unwrap().is_none());
     supervisor.stop();
@@ -635,7 +647,7 @@ fn server_app_034_a_port_in_use_is_shown_on_the_api_row_and_the_supervisor_stays
 
     drop(holder);
     supervisor.restart_server();
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
 }
 
 #[test]
@@ -661,7 +673,7 @@ fn server_app_017_restart_server_clears_a_give_up_and_never_touches_the_worker()
     rig.write("worker", "health=none");
     supervisor.restart_server();
 
-    assert!(eventually(10, || running(&supervisor)));
+    wait_running(&rig, &supervisor, 10);
     assert!(!supervisor.status().gave_up.api);
     assert!(eventually(10, || rig.pid("worker").is_some()));
     let worker = rig.pid("worker");
