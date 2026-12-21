@@ -29,6 +29,10 @@
   text-decoration: none;
 }
 
+.rumo-phone-nav-link:focus-visible {
+  outline-offset: calc(var(--rumo-focus-ring-width) * -1);
+}
+
 .rumo-phone-nav-link[aria-current='page'] {
   color: var(--rumo-accent-text);
   font-weight: 700;

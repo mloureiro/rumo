@@ -39,7 +39,12 @@ function ringClippedPx(node: Element | null): number {
   const style = getComputedStyle(node);
   const reach = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
   const rect = node.getBoundingClientRect();
-  let clipped = 0;
+  let clipped = Math.max(
+    0 - (rect.left - reach),
+    0 - (rect.top - reach),
+    rect.right + reach - document.documentElement.clientWidth,
+    rect.bottom + reach - window.innerHeight,
+  );
   for (
     let ancestor = node.parentElement;
     ancestor !== null && ancestor !== document.documentElement;
@@ -182,6 +187,33 @@ test.describe('the focus ring', () => {
       expect(stops.length).toBeGreaterThan(1);
       expect(Math.max(...stops)).toBeLessThanOrEqual(0);
     });
+
+    if (tag !== '')
+      test(`[web-340] each header navigation link draws a whole ring inside the viewport${tag}`, async ({
+        page,
+      }) => {
+        await start(page, '/');
+        const links = page.locator('a.rumo-nav-link');
+        await expect(links).toHaveCount(4);
+        for (const link of await links.all()) {
+          await focusByScriptAfterKey(page, link);
+          expect(await matchesFocusVisible(link)).toBe(true);
+          expect(await clippedRingPx(link)).toBeLessThanOrEqual(0);
+        }
+      });
+    else
+      test(`[web-340] each bottom bar item draws a whole ring inside the viewport`, async ({
+        page,
+      }) => {
+        await start(page, '/');
+        const items = page.locator('a.rumo-phone-nav-link');
+        await expect(items).toHaveCount(5);
+        for (const item of await items.all()) {
+          await focusByScriptAfterKey(page, item);
+          expect(await matchesFocusVisible(item)).toBe(true);
+          expect(await clippedRingPx(item)).toBeLessThanOrEqual(0);
+        }
+      });
 
     test(`[web-341] focus lands on the page start without an outline after Enter on a navigation link and after a click${tag}`, async ({
       page,
