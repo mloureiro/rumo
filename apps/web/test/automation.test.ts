@@ -385,18 +385,76 @@ describe('Automation feeds', () => {
     expect(screen.queryByText('The feeds could not be loaded.')).not.toBeInTheDocument();
   });
 
-  it('[web-116] a feed request that does not reach the server says so on its row and raises a brief toast', async () => {
-    world.failing.add('feed-request');
+  it.each([
+    [
+      'the server refuses it',
+      { status: 409, code: 'conflict' } as const,
+      'Pause could not be sent. The server refused it in its current state.',
+    ],
+    [
+      'the connection is cut',
+      'connection-lost' as const,
+      'Pause could not be sent. The connection to the server was lost.',
+    ],
+  ])(
+    '[web-346] a feed request that fails because %s says what failed and why on its row and in a brief toast',
+    async (_case, failure, sentence) => {
+      world.feedRequestFailure = failure;
+      const { user } = render('/automation');
+      const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+
+      await user.click(row.getByRole('button', { name: 'Pause' }));
+
+      expect(await row.findByRole('alert')).toHaveTextContent(sentence);
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+      expect(toastOf()).toHaveTextContent(sentence);
+    },
+  );
+
+  it('[web-345] a refused Delete of a schedule another one runs after says to delete those first, in the dialog and in the toast', async () => {
+    const after = { scheduleId: NIGHTLY, delayMs: 60_000 };
+    Object.assign(world.schedules.find((schedule) => schedule.id === REPORT) ?? {}, {
+      after,
+      everyMs: null,
+    });
+    world.failing.add('schedule-remove');
     const { user } = render('/automation');
-    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+    const sentence =
+      'The schedule could not be deleted. Other schedules run after this one: delete those first.';
 
-    await user.click(row.getByRole('button', { name: 'Pause' }));
-
-    expect(await row.findByRole('alert')).toHaveTextContent(
-      'Pause did not reach the server. Try again.',
+    await user.click(
+      within((await screen.findByText('Nightly audit')).closest('li') as HTMLElement).getByRole(
+        'button',
+        { name: 'Delete' },
+      ),
     );
-    expect(screen.getAllByRole('alert')).toHaveLength(2);
-    expect(toastOf()).toHaveTextContent('Pause did not reach the server. Try again.');
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(sentence);
+    expect(toastOf()).toHaveTextContent(sentence);
+  });
+
+  it('[web-345] a refused Delete of a schedule nothing runs after keeps the kind sentence', async () => {
+    Object.assign(world.schedules.find((schedule) => schedule.id === REPORT) ?? {}, {
+      after: { scheduleId: NIGHTLY, delayMs: 60_000 },
+      everyMs: null,
+    });
+    world.failing.add('schedule-remove');
+    const { user } = render('/automation');
+
+    await user.click(
+      within((await screen.findByText('Release notes')).closest('li') as HTMLElement).getByRole(
+        'button',
+        { name: 'Delete' },
+      ),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The schedule could not be deleted. The server refused it in its current state.',
+    );
   });
 
   it('[web-116] a failed run shows its error and the row says when it failed', async () => {

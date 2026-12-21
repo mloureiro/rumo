@@ -104,13 +104,18 @@ describe('toasts', () => {
       createElement(ToastProvider, { hub, children });
     const { result } = renderHook(() => useFailure<string>(), { wrapper });
 
-    act(() => result.current.report('Pause did not reach the server.', 'feed-1'));
+    act(() =>
+      result.current.report('Pause could not be sent. The server refused the request.', 'feed-1'),
+    );
     expect(result.current.failure).toEqual({
       key: 'feed-1',
-      sentence: 'Pause did not reach the server.',
+      sentence: 'Pause could not be sent. The server refused the request.',
     });
     expect(hub.snapshot()).toEqual([
-      expect.objectContaining({ message: 'Pause did not reach the server.', life: 'brief' }),
+      expect.objectContaining({
+        message: 'Pause could not be sent. The server refused the request.',
+        life: 'brief',
+      }),
     ]);
 
     act(() => result.current.clear());

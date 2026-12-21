@@ -7,7 +7,7 @@ import {
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
-import { loadFailed, useFailure } from '../../components/index.js';
+import { failureSentence, loadFailed, useFailure } from '../../components/index.js';
 import { usePage } from '../../pages/index.js';
 import { attemptTaskField, UNREADABLE_TITLE } from '../../tasks/card-model.js';
 import { decryptFeeds, type MachineFeeds } from './feed-model.js';
@@ -20,8 +20,8 @@ export const ACTION_LABEL: Readonly<Record<FeedAction, string>> = {
   resume: 'Resume',
 };
 
-const requestFailed = (action: FeedAction): string =>
-  `${ACTION_LABEL[action]} did not reach the server. Try again.`;
+const requestFailed = (action: FeedAction, cause: unknown): string =>
+  failureSentence(`${ACTION_LABEL[action]} could not be sent.`, cause);
 
 export interface FailedRequest {
   readonly machine: string;
@@ -71,7 +71,7 @@ export function useFeeds(): FeedsData | null {
       clear();
       request
         .mutateAsync({ machine, action, id })
-        .catch(() => report(requestFailed(action), { machine, id }));
+        .catch((cause: unknown) => report(requestFailed(action, cause), { machine, id }));
     },
   };
 }

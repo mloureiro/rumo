@@ -121,6 +121,7 @@ export class PagesWorld extends TaskWorld {
   readonly directoryMoves: Record<string, unknown>[] = [];
   readonly directoryUse = new Map<string, 'tasks' | 'running'>();
   readonly failingMachines = new Set<string>();
+  feedRequestFailure: ChosenFailure | null = null;
   failing = new Set<
     | 'revoke'
     | 'issue'
@@ -504,6 +505,7 @@ export class PagesWorld extends TaskWorld {
           else this.grants.delete(String(body?.name));
           return json(200, {});
         case requestClientFeedRoute.path: {
+          if (this.feedRequestFailure !== null) return failedWith(this.feedRequestFailure);
           if (this.failing.has('feed-request'))
             return json(500, { error: { code: 'internal', message: 'no answer' } });
           this.feedRequests.push(body ?? {});

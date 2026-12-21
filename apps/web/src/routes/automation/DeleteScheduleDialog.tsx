@@ -2,15 +2,25 @@ import { Button, Modal, Stack, Text } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { Trash } from '../../components/icons.js';
-import { FormFailure, failureSentence, useFailure } from '../../components/index.js';
+import {
+  FormFailure,
+  failureSentence,
+  useFailure,
+  type OwnReasons,
+} from '../../components/index.js';
 import type { ScheduleView } from './schedule-model.js';
+
+const WHEN_FOLLOWED: OwnReasons = {
+  conflict: 'Other schedules run after this one: delete those first.',
+};
 
 export function DeleteScheduleDialog(props: {
   readonly view: ScheduleView | null;
+  readonly followed: boolean;
   readonly onClose: () => void;
   readonly onDelete: (view: ScheduleView) => Promise<unknown>;
 }): ReactNode {
-  const { view, onClose, onDelete } = props;
+  const { view, followed, onClose, onDelete } = props;
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
   const close = (): void => {
@@ -23,7 +33,13 @@ export function DeleteScheduleDialog(props: {
     clear();
     onDelete(view)
       .then(close, (error: unknown) =>
-        report(failureSentence('The schedule could not be deleted.', error)),
+        report(
+          failureSentence(
+            'The schedule could not be deleted.',
+            error,
+            followed ? WHEN_FOLLOWED : undefined,
+          ),
+        ),
       )
       .finally(() => setBusy(false));
   };
