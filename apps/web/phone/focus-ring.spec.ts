@@ -258,6 +258,45 @@ test.describe('the focus ring', () => {
       expect(await clippedRingPx(head)).toBeLessThanOrEqual(0);
     });
 
+    test(`[web-342] the Needs me heading ring after an accepted move stays clear of the first card${tag}`, async ({
+      page,
+    }) => {
+      await start(page, '/', seedMerged);
+      const button = page.getByRole('button', { name: 'Move merged to Done (1)' });
+      await focusByScriptAfterKey(page, button);
+      await page.keyboard.press('Enter');
+      await expect(button).toHaveCount(0);
+      const head = page.locator('[data-column="needs-me"] .rumo-col-head');
+      await expect(head).toBeFocused();
+      const first = page.locator('[data-column="needs-me"] .rumo-card').first();
+      await expect(first).toBeVisible();
+      const overlap = await head.evaluate(
+        (node, card) => {
+          const style = getComputedStyle(node);
+          const reach =
+            Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+          return node.getBoundingClientRect().bottom + reach - card.getBoundingClientRect().top;
+        },
+        await first.elementHandle(),
+      );
+      expect(overlap).toBeLessThanOrEqual(0);
+    });
+
+    if (tag !== '')
+      test(`[web-342] the Needs me heading ring after an accepted move is not cut by the board scroller at 768 px${tag}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 768, height: 1024 });
+        await start(page, '/', seedMerged);
+        const button = page.getByRole('button', { name: 'Move merged to Done (1)' });
+        await focusByScriptAfterKey(page, button);
+        await page.keyboard.press('Enter');
+        await expect(button).toHaveCount(0);
+        const head = page.locator('[data-column="needs-me"] .rumo-col-head');
+        await expect(head).toBeFocused();
+        expect(await clippedRingPx(head)).toBeLessThanOrEqual(0);
+      });
+
     test(`[web-342] Enter on Move merged to Done keeps focus on the same button when the move is refused${tag}`, async ({
       page,
     }) => {
