@@ -6,6 +6,8 @@ import { PhoneWorld, serve, unlock } from './world.js';
 async function start(page: Page, path: string): Promise<void> {
   const world = new PhoneWorld();
   await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  await world.seed({ id: 'reply', title: 'Waits for a reply', status: 'needs-me' });
+  await world.seedNotes('reply', [{ id: 'n1', author: 'agent', body: 'A note' }]);
   await serve(page.context(), world);
   await page.goto(path);
   await expect(page.getByLabel(/passphrase/i)).toBeVisible();
@@ -31,6 +33,35 @@ const resolvedRingColour = (page: Page) =>
 
 const matchesFocusVisible = (locator: Locator) =>
   locator.evaluate((node) => node.matches(':focus-visible'));
+
+function ringClippedPx(node: Element | null): number {
+  if (node === null) return 0;
+  const style = getComputedStyle(node);
+  const reach = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+  const rect = node.getBoundingClientRect();
+  let clipped = 0;
+  for (
+    let ancestor = node.parentElement;
+    ancestor !== null && ancestor !== document.documentElement;
+    ancestor = ancestor.parentElement
+  ) {
+    const { overflowX, overflowY } = getComputedStyle(ancestor);
+    if (overflowX === 'visible' && overflowY === 'visible') continue;
+    const box = ancestor.getBoundingClientRect();
+    const left = box.left + ancestor.clientLeft;
+    const top = box.top + ancestor.clientTop;
+    clipped = Math.max(
+      clipped,
+      left - (rect.left - reach),
+      top - (rect.top - reach),
+      rect.right + reach - (left + ancestor.clientWidth),
+      rect.bottom + reach - (top + ancestor.clientHeight),
+    );
+  }
+  return clipped;
+}
+
+const clippedRingPx = (locator: Locator) => locator.evaluate(ringClippedPx);
 
 async function focusByScriptAfterKey(page: Page, control: Locator): Promise<void> {
   await page.keyboard.press('Tab');
@@ -85,6 +116,71 @@ test.describe('the focus ring', () => {
       const ring = await outline(track);
       expect(ring.style).toBe('solid');
       expect(ring.color).toBe(await resolvedRingColour(page));
+    });
+
+    test(`[web-340] the kind of icon control draws the ring token on the focused label${tag}`, async ({
+      page,
+    }) => {
+      await start(page, '/tasks/reply');
+      await page.getByRole('button', { name: /task icon/i }).click();
+      const radio = page.getByRole('radio', { name: /^Emoji/ });
+      await expect(radio).toBeAttached();
+      await focusByScriptAfterKey(page, radio);
+      expect(await matchesFocusVisible(radio)).toBe(true);
+      const ring = await outline(radio.locator('xpath=following-sibling::label[1]'));
+      expect(ring.style).toBe('solid');
+      expect(ring.color).toBe(await resolvedRingColour(page));
+    });
+
+    test(`[web-340] the reply box ring sits inside the clipping panel${tag}`, async ({ page }) => {
+      await start(page, '/tasks/reply');
+      const reply = page.getByRole('textbox', { name: 'Reply' });
+      await expect(reply).toBeVisible();
+      await focusByScriptAfterKey(page, reply);
+      expect(await matchesFocusVisible(reply)).toBe(true);
+      expect(await clippedRingPx(reply)).toBeLessThanOrEqual(0);
+    });
+
+    test(`[web-340] a Settings index row ring sits inside its group${tag}`, async ({ page }) => {
+      if (tag !== '') await page.setViewportSize({ width: 768, height: 1024 });
+      await start(page, '/settings');
+      const row = page.locator('a.rumo-settings-row').first();
+      await expect(row).toBeVisible();
+      await focusByScriptAfterKey(page, row);
+      expect(await matchesFocusVisible(row)).toBe(true);
+      expect(await clippedRingPx(row)).toBeLessThanOrEqual(0);
+    });
+
+    test(`[web-340] walking New task with the keyboard never cuts a ring at the bottom of the fields${tag}`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width: tag === '' ? 375 : 768, height: 560 });
+      await start(page, '/');
+      await page.locator('header').getByRole('button', { name: 'New task' }).click();
+      const dialog = page.getByRole('dialog', { name: 'New task' });
+      await dialog.getByRole('button', { name: /more options/i }).click();
+      const fields = await dialog.locator('.rumo-new-task-fields').elementHandle();
+      const key = info.project.name.startsWith('webkit') ? 'Alt+Tab' : 'Tab';
+      const stops: number[] = [];
+      for (let step = 0; step < 40; step += 1) {
+        await page.keyboard.press(key);
+        const focused = await page.evaluateHandle(() => document.activeElement);
+        const cut = await focused.evaluate((node, container) => {
+          if (!(node instanceof HTMLButtonElement) || container?.contains(node) !== true)
+            return null;
+          const style = getComputedStyle(node);
+          const area = container.getBoundingClientRect();
+          const box = node.getBoundingClientRect();
+          const bottom = area.top + container.clientHeight;
+          if (box.top < area.top || box.bottom > bottom) return null;
+          const reach =
+            Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+          return box.bottom + reach - bottom;
+        }, fields);
+        if (cut !== null) stops.push(cut);
+      }
+      expect(stops.length).toBeGreaterThan(1);
+      expect(Math.max(...stops)).toBeLessThanOrEqual(0);
     });
 
     test(`[web-341] focus lands on the page start without an outline after Enter on a navigation link and after a click${tag}`, async ({

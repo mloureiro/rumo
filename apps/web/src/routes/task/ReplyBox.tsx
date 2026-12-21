@@ -117,6 +117,7 @@ export function ReplyBox(props: ReplyBoxProps): ReactNode {
       <Textarea
         ref={field}
         aria-label="Reply"
+        classNames={{ input: 'rumo-reply-input' }}
         autosize
         minRows={props.minRows ?? 2}
         maxRows={10}

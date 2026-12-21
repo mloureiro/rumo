@@ -101,6 +101,10 @@
   text-decoration: none;
 }
 
+.rumo-settings-row:focus-visible {
+  outline-offset: calc(var(--rumo-focus-ring-width) * -1);
+}
+
 .rumo-settings-row + .rumo-settings-row {
   border-top: 1px solid var(--rumo-border-subtle);
 }
