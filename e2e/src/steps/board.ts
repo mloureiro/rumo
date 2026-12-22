@@ -115,7 +115,7 @@ export async function openBoard(page: Page, account: Account): Promise<void> {
   await page.addLocatorHandler(
     guide,
     async () => {
-      await page.getByRole('button', { name: SKIP_SETUP_NAME }).click();
+      await page.getByRole('button', { name: SKIP_SETUP_NAME }).click({ timeout: UI_TIMEOUT_MS });
     },
     { times: 1 },
   );

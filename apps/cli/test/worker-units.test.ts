@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { buildContext } from '../src/commands/context.js';
 import type { OpenNote, OpenTask } from '../src/commands/tasks/open.js';
 import { createRunRecords } from '../src/dispatch/run-record.js';
+import { QUESTION_FILE_SHAPE, QUESTION_LIMITS } from '../src/domain/questions.js';
 import { execFileText } from '../src/runtime.js';
 import {
   autoTitle,
@@ -27,6 +28,7 @@ import {
 } from '../src/worker/invocation.js';
 import { CONTINUE_PROMPT, planRun, resumePrompt } from '../src/worker/plan.js';
 import { rateLimitIn, recordUsage, sameReading } from '../src/worker/rate-limit.js';
+import { boardRules, SUGGESTED_REPLY_CLOSE, SUGGESTED_REPLY_OPEN } from '../src/worker/rules.js';
 import { createSessionStore } from '../src/worker/sessions.js';
 import { condense, mainContext, parseLine, truncateUtf8 } from '../src/worker/stream.js';
 import {
@@ -279,6 +281,7 @@ describe('the invocation of claude', () => {
     model: null,
     effort: null,
     hookCommand: "'rumo' 'internal' 'hook'",
+    rules: 'the rules',
     home: '/srv/runner',
   } as const;
 
@@ -335,6 +338,14 @@ describe('the invocation of claude', () => {
     ).toThrow(/read as an option/);
   });
 
+  it('[cli-096] passes the given rules to claude, on a resume too', () => {
+    const rules = boardRules({ id: 'taskAAAA', autoDone: false, restricted: false });
+    for (const next of [run, { kind: 'resume', sessionId: SESSION, prompt: 'go on' } as const]) {
+      const { args } = claudeArguments({ ...base, run: next, rules });
+      expect(args[args.indexOf('--append-system-prompt') + 1]).toBe(rules);
+    }
+  });
+
   it('[cli-071] never puts the prompt on the command line and always carries the hook', () => {
     const { args } = claudeArguments(base);
     expect(args).toEqual(expect.arrayContaining(['--input-format', 'stream-json']));
@@ -354,6 +365,49 @@ describe('the invocation of claude', () => {
       '--session-id',
       SESSION,
     ]);
+  });
+});
+
+describe('the board rules', () => {
+  const rules = (autoDone: boolean, restricted: boolean): string =>
+    boardRules({ id: 'taskAAAA', autoDone, restricted });
+
+  it('[cli-096] every run gets the id in its commands, the suggested reply and the question file shape', () => {
+    for (const text of [rules(false, false), rules(true, true)]) {
+      expect(text).toContain('rumo task taskAAAA');
+      expect(text).toContain('rumo comment taskAAAA "<text>"');
+      expect(text).toContain('rumo ask taskAAAA --file /tmp/rumo-taskAAAA-questions.json');
+      expect(text).toContain('--parent taskAAAA');
+      expect(text).toContain(`${SUGGESTED_REPLY_OPEN} and ${SUGGESTED_REPLY_CLOSE}`);
+      expect(text).toContain(QUESTION_FILE_SHAPE);
+      expect(text).toContain(QUESTION_LIMITS);
+      expect(text).toContain('background agent');
+    }
+  });
+
+  it('[cli-096] the finish line follows auto-done', () => {
+    expect(rules(false, false)).toContain('do not move it yourself');
+    expect(rules(false, false)).not.toContain('rumo move taskAAAA done');
+    expect(rules(true, false)).toContain('rumo move taskAAAA done');
+    expect(rules(true, false)).toContain('rumo move taskAAAA needs-me');
+  });
+
+  it('[cli-096] a user run works alone, opens the PR and reports it, and may watch commands', () => {
+    const text = rules(false, false);
+    expect(text).toContain('Work on your own');
+    expect(text).toContain('gh pr create');
+    expect(text).toContain('rumo pr taskAAAA <url>');
+    expect(text).toContain('--stream');
+    expect(text).not.toContain('fixed list of commands');
+  });
+
+  it('[cli-096] an agent run gets the reduced watch rule and the fixed-commands rule only', () => {
+    const text = rules(false, true);
+    expect(text).toContain('rumo watch taskAAAA --ci <pr-url>');
+    expect(text).toContain('fixed list of commands');
+    expect(text).not.toContain('Work on your own');
+    expect(text).not.toContain('gh pr create');
+    expect(text).not.toContain('--stream');
   });
 });
 

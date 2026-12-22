@@ -356,6 +356,16 @@ describe('rumo move', () => {
 });
 
 describe('rumo ask', () => {
+  it('[cli-099] --help prints the shape of the question file and its limits', async () => {
+    const { cli } = await rig();
+    expect(await cli.run('ask', '--help')).toBe(0);
+    const out = cli.test.captured.stdout;
+    expect(out).toContain('"questions": [{"header"');
+    expect(out).toContain(
+      '1 to 4 questions, 2 to 4 options each, a header of at most 16 characters',
+    );
+  });
+
   it.each([1, 4])('[cli-018] posts %i questions and moves the task to needs-me', async (count) => {
     const { stub, cli } = await rig();
     await stub.addTask({ id: 'taskAAAA', status: 'running' });

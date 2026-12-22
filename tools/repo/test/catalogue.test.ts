@@ -184,6 +184,35 @@ describe('scanner', () => {
     for (const [source, expected] of table) expect(ids(source)).toEqual(expected);
   });
 
+  it('reads a slash after a keyword as the start of a regular expression literal', () => {
+    const table: [string, string[][]][] = [
+      ["function f() { return /'/; }\nit('[api-006] after', () => {});", [['api-006']]],
+      ["const has = typeof /'/;\nit('[api-007] after', () => {});", [['api-007']]],
+      [
+        "const kept = cond ? 1 : 2; const re = x in /'/;\nit('[api-008] after', () => {});",
+        [['api-008']],
+      ],
+      [
+        "const half = a.of / 2; it('[api-009] after', () => {}); const rest = b / 2;",
+        [['api-009']],
+      ],
+    ];
+    for (const [source, expected] of table) expect(ids(source)).toEqual(expected);
+  });
+
+  it('reads a slash after a closing quote as division', () => {
+    const table: [string, string[][]][] = [
+      ["const a = 'a' / 2; it('[api-010] after', () => {}); const b = x / 2;", [['api-010']]],
+      ['const a = `a` / 2; it("[api-011] after", () => {}); const b = x / 2;', [['api-011']]],
+    ];
+    for (const [source, expected] of table) expect(ids(source)).toEqual(expected);
+  });
+
+  it('does not read the slash of a closing tag as a regular expression literal', () => {
+    const source = "const el = <i>a</i>; it('[api-012] after', () => {}); const other = <b>c</b>;";
+    expect(ids(source)).toEqual([['api-012']]);
+  });
+
   it('keeps a title that has no id', () => {
     expect(ids("it('no id here', () => {});")).toEqual([[]]);
   });
