@@ -1,4 +1,4 @@
-import { deleteClientEpicRoute } from '@rumo/contract';
+import { createClientEpicRoute, deleteClientEpicRoute } from '@rumo/contract';
 import { expect, test, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
@@ -192,5 +192,106 @@ test.describe('epic header and strip', () => {
     const offset = box.y - (lines[0] ?? 0);
     expect(offset).toBeGreaterThanOrEqual(-0.5);
     expect(offset).toBeLessThanOrEqual(4);
+  });
+});
+
+async function worldWithNoEpic(): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  await world.seedProjects([
+    { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
+    { id: PROJECT_ALPHA, name: 'A project with a rather long name', icon: null, isDefault: false },
+  ]);
+  return world;
+}
+
+async function chooseProjectWithNoEpic(page: Page, world: PhoneWorld): Promise<void> {
+  await serve(page.context(), world);
+  await page.goto('/');
+  await unlock(page);
+  await expect(page.getByRole('main')).toBeVisible();
+  await page.getByRole('button', { name: /^Project: / }).click();
+  await page.getByRole('menuitem', { name: /^A project with a rather long name/ }).click();
+  await expect(page.getByRole('button', { name: 'Epic: All epics' })).toBeVisible();
+}
+
+async function createFromNewTask(page: Page): Promise<void> {
+  const world = await worldWithNoEpic();
+  await chooseProjectWithNoEpic(page, world);
+  await page.getByRole('button', { name: 'New task' }).click();
+  const newTask = page.getByRole('dialog', { name: 'New task' });
+  await newTask.getByRole('textbox', { name: 'Prompt' }).fill('Ship the rollout');
+  await newTask.getByRole('button', { name: 'More options' }).click();
+  const field = newTask.getByRole('combobox', { name: 'Epic: No epic' });
+  const newEpic = page.getByRole('dialog', { name: 'New epic' });
+  const openNewEpic = async (): Promise<void> => {
+    await field.click();
+    await page.getByRole('option', { name: 'New epic…' }).click();
+    await expect(newEpic.getByRole('textbox', { name: 'Name' })).toBeFocused();
+  };
+
+  await openNewEpic();
+  const covered = await newTask.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const top = document.elementFromPoint(box.left + box.width / 2, box.bottom - 8);
+    return top !== null && !node.contains(top);
+  });
+  expect(covered).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(newEpic).toBeHidden();
+  await expect(newTask).toBeVisible();
+  await expect(field).toBeFocused();
+
+  await openNewEpic();
+  await page.keyboard.type('Payments');
+  await page.keyboard.press('Enter');
+  await expect(newEpic).toBeHidden();
+  await expect(newTask.getByRole('combobox', { name: 'Epic: Payments' })).toBeFocused();
+  await expect(newTask.getByRole('textbox', { name: 'Prompt' })).toHaveValue('Ship the rollout');
+  expect(world.writes.map((write) => write.path)).toEqual([createClientEpicRoute.path]);
+}
+
+test.describe('New epic', () => {
+  test('[web-411] the dialog opens over New task, Escape closes only it, Enter creates only the epic and focus returns to the field', async ({
+    page,
+  }) => {
+    await createFromNewTask(page);
+  });
+
+  test('[web-411] at desktop width the dialog opens over New task and closes alone @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await createFromNewTask(page);
+  });
+
+  test('[web-413] at 375 px in a project with no epic the header is on one row and neither the page nor the dialog scrolls sideways', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await chooseProjectWithNoEpic(page, await worldWithNoEpic());
+    const header = page.locator('header');
+    expect((await header.boundingBox())?.height).toBeLessThan(70);
+
+    const pill = header.getByRole('button', { name: 'Epic: All epics' });
+    await pill.click();
+    await page.getByRole('menuitem', { name: 'New epic…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New epic' });
+    await dialog.getByRole('textbox', { name: 'Name' }).fill(LONG_NAME);
+    const sideways = await dialog.evaluate((node) => [
+      node.scrollWidth - node.clientWidth,
+      document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ]);
+    for (const overflow of sideways) expect(overflow).toBeLessThanOrEqual(1);
+    for (const control of [
+      dialog.getByRole('button', { name: 'Add an epic icon' }),
+      dialog.getByRole('textbox', { name: 'Name' }),
+      dialog.getByRole('button', { name: 'Create epic' }),
+    ]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(pill).toBeFocused();
   });
 });

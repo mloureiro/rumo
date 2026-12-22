@@ -6,6 +6,7 @@ import {
   DetailPill,
   WaitsForControl,
   type PickerScope,
+  type PillAction,
   type PillOption,
   type WaitsChip,
 } from '../components/index.js';
@@ -30,6 +31,7 @@ export interface EpicChoice {
   readonly value: string;
   readonly choices: readonly PillOption[];
   readonly entries: readonly EpicEntry[];
+  readonly action?: PillAction;
   readonly onPick: (epicId: string) => void;
 }
 
@@ -149,6 +151,7 @@ export function MoreOptions(props: {
                     icon={(value) => (
                       <EpicGlyph epic={epic.entries.find((entry) => entry.id === value)} />
                     )}
+                    {...(epic.action === undefined ? {} : { action: epic.action })}
                     onPick={epic.onPick}
                   />
                 </div>

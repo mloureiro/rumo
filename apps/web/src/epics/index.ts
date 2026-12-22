@@ -8,5 +8,7 @@ export { epicOptions, loadingEpicOptions } from './epic-options.js';
 export { EpicGlyph } from './EpicGlyph.js';
 export { EpicMenu } from './EpicMenu.js';
 export { EpicStrip } from './EpicStrip.js';
+export { NewEpicDialog } from './NewEpicDialog.js';
+export { NEW_EPIC_LABEL, newEpicAction } from './new-epic-action.js';
 export { useEpics } from './use-epics.js';
-export type { EpicActions, EpicsData } from './use-epics.js';
+export type { EpicActions, EpicsData, NewEpic } from './use-epics.js';

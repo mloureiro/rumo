@@ -85,17 +85,18 @@ export class ProjectsWorld extends PagesWorld {
     if (path === createClientEpicRoute.path) {
       const id = String(request.id);
       const task = this.tasks.find((candidate) => candidate.id === request.taskId);
-      if (task === undefined) {
+      const projectId = typeof request.projectId === 'string' ? request.projectId : task?.projectId;
+      if (projectId === undefined) {
         return json(404, { error: { code: 'not-found', message: 'No such task.' } });
       }
       this.epicRows.push({
         id,
-        projectId: task.projectId,
+        projectId,
         name: (await opened(keys, bindings.epicName(id), request.name)) ?? '',
         icon: await opened(keys, bindings.epicIcon(id), request.icon),
         closed: false,
       });
-      task.epicId = id;
+      if (task !== undefined) task.epicId = id;
       return json(200, {});
     }
     const row = this.epicRows.find((candidate) => candidate.id === request.id);
