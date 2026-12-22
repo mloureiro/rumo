@@ -3,11 +3,11 @@ import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import type { Keys } from '@rumo/sealing';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-import { messageOf } from '../auth/messages.js';
 import { CaretLeft, Check, Kanban, UploadSimple } from '../components/icons.js';
+import { failureSentence } from '../components/index.js';
 import { Notice } from '../components/Notice.js';
 import { featuresOf, useServers } from '../servers/index.js';
-import { AccountKeyTaken, KeyProblem, WRONG_PASSPHRASE } from './actions.js';
+import { AccountKeyTaken, KEY_NOT_STORED, KeyProblem, WRONG_PASSPHRASE } from './actions.js';
 import {
   ImportNotStarted,
   ImportStopped,
@@ -20,6 +20,7 @@ import {
   type AccountExport,
   type ImportTotals,
 } from './account-import.js';
+import { failureOf, notStartedSentence, stoppedSentence } from './import-failure.js';
 import type { ImportProgressReport } from './import-progress.js';
 import { ImportProgress } from './ImportProgress.js';
 import { useKeys } from './KeysProvider.js';
@@ -33,6 +34,7 @@ interface Skipped {
 function SkippedResult(props: { readonly result: Skipped }): ReactNode {
   const { adopt } = useKeys();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   return (
     <Stack role="region" aria-label="Import an account export" maw={480} mx="auto" p="md" gap="sm">
       <Title order={1}>Import an account export</Title>
@@ -41,13 +43,17 @@ function SkippedResult(props: { readonly result: Skipped }): ReactNode {
         Your key is restored. Skipped rows are ones this server did not accept. Importing the same
         file again in Settings, under Account, adds only what is missing.
       </Text>
+      {error === null ? null : <Notice tone="danger">{error}</Notice>}
       <Button
         autoFocus
         loading={busy}
         leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
         onClick={() => {
           setBusy(true);
-          void adopt(props.result.keys).finally(() => setBusy(false));
+          setError(null);
+          void adopt(props.result.keys)
+            .catch((cause: unknown) => setError(failureSentence(KEY_NOT_STORED, cause)))
+            .finally(() => setBusy(false));
         }}
       >
         Done
@@ -120,9 +126,16 @@ export function ImportExport(props: {
       step = 'rows';
       const totals = await importExportedRows(client, exported, setProgress);
       if (skippedOf(totals) > 0) setSkipped({ keys, totals });
-      else await adopt(keys);
+      else
+        await adopt(keys).catch((cause: unknown) => {
+          throw new KeyProblem(failureSentence(KEY_NOT_STORED, cause));
+        });
     } catch (cause) {
-      setError(cause instanceof KeyProblem ? cause.message : messageOf(cause));
+      setError(
+        cause instanceof KeyProblem
+          ? cause.message
+          : (stored === null ? notStartedSentence : stoppedSentence)(failureOf(cause)),
+      );
       if (stored !== null) setRestored(stored);
       if (cause instanceof AccountKeyTaken) reinspect();
       setFocusTarget(targetAfter(step, cause));
@@ -199,7 +212,10 @@ export function ImportExport(props: {
             leftSection={<Kanban size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
             onClick={() => {
               setOpening(true);
-              void adopt(restored).finally(() => setOpening(false));
+              setError(null);
+              void adopt(restored)
+                .catch((cause: unknown) => setError(failureSentence(KEY_NOT_STORED, cause)))
+                .finally(() => setOpening(false));
             }}
           >
             Open the board

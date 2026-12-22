@@ -24,6 +24,21 @@ import {
 } from './page-helpers.js';
 import { renderApp } from './render.js';
 
+const fault = vi.hoisted(() => ({ parse: null as Error | null, rows: null as Error | null }));
+
+vi.mock('../src/keys/account-import.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/keys/account-import.js')>();
+  return {
+    ...original,
+    parseAccountExport: (...args: Parameters<typeof original.parseAccountExport>) => {
+      if (fault.parse !== null) throw fault.parse;
+      return original.parseAccountExport(...args);
+    },
+    importExportedRows: (...args: Parameters<typeof original.importExportedRows>) =>
+      fault.rows === null ? original.importExportedRows(...args) : Promise.reject(fault.rows),
+  };
+});
+
 const HOME = { id: 'srv-1', name: 'Local', url: 'http://localhost/' };
 const FORBIDDEN_DETAIL = /attempt|lock(ed|out)|too many|try again in|slot|argon|decrypt|salt/i;
 
@@ -42,6 +57,8 @@ const storedKeys = () => serverNamespace(HOME.id).secrets.get(DATA_KEYS_NAME);
 
 beforeEach(() => {
   vi.unstubAllGlobals();
+  fault.parse = null;
+  fault.rows = null;
 });
 
 afterEach(() => {
@@ -963,6 +980,101 @@ describe('account export at setup', () => {
       expect(await screen.findByRole('heading', { name: 'Enter your passphrase' })).toBeVisible();
       expect(board.imported).toEqual([]);
     });
+  });
+
+  it('[web-361] at Set up encryption the same failure reads as the not-started sentence before the key is stored and as the stopped sentence after', async () => {
+    const board = new KeyBoard({ setup: null });
+    fault.parse = new Error('raw words of a bug');
+    const { user } = open(board);
+    await chooseExport(user, exportText());
+
+    const before = await screen.findByRole('alert');
+    expect(before).toHaveTextContent(
+      /^The import could not start\. An unexpected error stopped it\. Nothing was imported\. Import the file again\.$/,
+    );
+    expect(before.closest('.rumo-toasts')).toBeNull();
+    expect(screen.queryByText(/raw words of a bug/)).toBeNull();
+    expect(board.setup).toBeNull();
+
+    fault.parse = null;
+    fault.rows = new Error('raw words of a bug');
+    await user.click(screen.getByRole('button', { name: 'Import' }));
+    await waitFor(() => expect(board.setup?.keyId).toBe(GOLDEN.keyId));
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /^The import stopped before it finished\. An unexpected error stopped it\. The rows already imported are kept\. Import the same file again to add the rest\.$/,
+      ),
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert').closest('.rumo-toasts')).toBeNull();
+    expect(screen.queryByText(/raw words of a bug/)).toBeNull();
+  });
+
+  it('[web-362] a key that cannot be stored on this device after an import says so on the import screen, and the button works again', async () => {
+    const NOT_STORED = /^The key was not stored on this device\. An unexpected error stopped it\.$/;
+    const failNextWrite = () =>
+      vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+        throw new DOMException('the quota is exceeded', 'QuotaExceededError');
+      });
+    const sentenceStays = async () => {
+      const notice = await screen.findByRole('alert');
+      expect(notice).toHaveTextContent(NOT_STORED);
+      expect(notice.closest('.rumo-toasts')).toBeNull();
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.queryByText(/quota/)).toBeNull();
+    };
+    const stoppedBoard = () => {
+      const board = new KeyBoard({ setup: null });
+      board.chosenImportFailures.set('task', { status: 500, code: 'internal' });
+      return {
+        board,
+        text: exportText(GOLDEN.owner, true, [
+          taskRecord('task-a', { epicId: null }, GOLDEN.owner),
+        ]),
+      };
+    };
+    const spies: { mockRestore(): void }[] = [];
+    try {
+      const skipping = new KeyBoard({ setup: null });
+      skipping.skipping.add('project');
+      const first = open(skipping);
+      await chooseExport(first.user, exportText());
+      const done = await screen.findByRole('button', { name: 'Done' });
+      spies.push(failNextWrite());
+      await first.user.click(done);
+      await sentenceStays();
+      await waitFor(() => expect(done).toBeEnabled());
+      await first.user.click(done);
+      expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+      first.unmount();
+      await serverNamespace(HOME.id).secrets.clear();
+
+      const { board, text } = stoppedBoard();
+      const second = open(board);
+      await chooseExport(second.user, text);
+      const openBoard = await screen.findByRole('button', { name: 'Open the board' });
+      spies.push(failNextWrite());
+      await second.user.click(openBoard);
+      await sentenceStays();
+      await waitFor(() => expect(openBoard).toBeEnabled());
+      await second.user.click(openBoard);
+      expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+      second.unmount();
+      await serverNamespace(HOME.id).secrets.clear();
+
+      const whole = new KeyBoard({ setup: null });
+      const third = open(whole);
+      spies.push(failNextWrite());
+      await chooseExport(third.user, exportText());
+      await sentenceStays();
+      expect(screen.queryByText(/The import stopped before it finished/)).toBeNull();
+      const importButton = screen.getByRole('button', { name: 'Import' });
+      await waitFor(() => expect(importButton).toBeEnabled());
+      await third.user.click(importButton);
+      expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
   });
 
   it('[web-023] a wrong passphrase for the export sets nothing up', async () => {

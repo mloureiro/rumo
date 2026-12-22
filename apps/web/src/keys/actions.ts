@@ -28,6 +28,7 @@ export const WRONG_RECOVERY_KEY = 'Wrong recovery key.';
 export const PASSPHRASES_DIFFER = 'The passphrases do not match.';
 export const NO_KEY_ON_SERVER = 'This account has no encryption key yet.';
 export const ALREADY_SET_UP = 'Encryption is already set up for this account. Unlock it instead.';
+export const KEY_NOT_STORED = 'The key was not stored on this device.';
 
 export const WHEN_OTHER_KEY: OwnReasons = {
   forbidden: 'This server holds another encryption key for your account.',
