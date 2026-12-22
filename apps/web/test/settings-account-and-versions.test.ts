@@ -14,6 +14,7 @@ import {
   type AccountRowTable,
 } from './account-rows.js';
 import { IMPORT_NOT_IN_APP } from '../src/keys/account-import.js';
+import { PASSKEY_NOT_IN_APP } from '../src/routes/settings/PasskeysSection.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
 import { nativeBridge } from './fake-board.js';
 import { openSettings, rowOf, toastOf } from './page-helpers.js';
@@ -25,6 +26,16 @@ let world: PagesWorld;
 const render = (check = world.check) => {
   vi.stubGlobal('fetch', world.fetch);
   return renderApp({ path: '/settings', check, clock: frozenClock });
+};
+
+const renderInWrapper = () => {
+  vi.stubGlobal('fetch', world.fetch);
+  return renderApp({
+    path: '/settings',
+    check: world.check,
+    clock: frozenClock,
+    context: { pageOrigin: 'http://localhost', bridge: nativeBridge(world) },
+  });
 };
 
 beforeEach(() => {
@@ -85,6 +96,27 @@ describe('Settings › Account passkeys', () => {
 
     await waitFor(() => expect(screen.queryByText('Laptop key')).not.toBeInTheDocument());
     expect(world.passkeys).toEqual([]);
+  });
+
+  it('[web-390] inside a wrapper Passkeys says where to add one, offers no Add passkey and still lists with Remove', async () => {
+    world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
+    stubPasskeys();
+    const { user } = renderInWrapper();
+    await openSettings(user, 'Account');
+    expect(await screen.findByText(PASSKEY_NOT_IN_APP)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add passkey' })).not.toBeInTheDocument();
+    expect(screen.getByText(PASSKEY_NOT_IN_APP).closest('[role]')).toBeNull();
+    expect(
+      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove' }),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-390] inside a wrapper without WebAuthn Passkeys shows the wrapper sentence alone', async () => {
+    vi.stubGlobal('PublicKeyCredential', undefined);
+    const { user } = renderInWrapper();
+    await openSettings(user, 'Account');
+    expect(await screen.findByText(PASSKEY_NOT_IN_APP)).toBeInTheDocument();
+    expect(screen.queryByText('This browser cannot register a passkey.')).not.toBeInTheDocument();
   });
 
   it('[web-119] a passkey list that fails to load says so and loads again on retry', async () => {
