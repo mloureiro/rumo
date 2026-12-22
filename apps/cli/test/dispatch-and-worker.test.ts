@@ -36,6 +36,7 @@ import { writePendingMigration } from '../src/update/migrations.js';
 import { runWatchUnit } from '../src/watch/run.js';
 import { scanWatches, type ScanDeps } from '../src/watch/scan.js';
 import { WatchStore, type WatchDef } from '../src/watch/store.js';
+import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { runWorker } from '../src/worker/run.js';
 import type { ApiStub } from './support/api-stub.js';
 import { useRig, type Rig } from './support/harness.js';
@@ -1112,6 +1113,7 @@ rl.on('close', () => process.exit(0));
     rigged.stub.patch('taskAAAA', { autoDone: false });
     expect(await runWorker(context, 'taskAAAA', { startClaude })).toBe(0);
     expect(rigged.stub.tasks.get('taskAAAA')?.status).toBe('needs-me');
+    expect(await noteTexts(rigged.stub, 'taskAAAA')).not.toContain(NOT_MARKED_DONE);
   });
 
   it('[cli-093] claude ending without a result fails the task with the exit sentence and no log lines', async () => {

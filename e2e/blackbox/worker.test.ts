@@ -183,7 +183,7 @@ describe('worker runs', () => {
       await waitForStatus(user, task.id, ['needs-me', 'todo']);
       expect(await delivered()).toEqual([takenNote]);
 
-      const reply = `reply-${randomUUID()}`;
+      const reply = `reply-${randomUUID()}\n#stub: move done`;
       await user.ok('client.tasks.reply', {
         id: task.id,
         message: await sealedUserNote(key, task.id, reply),
@@ -273,7 +273,7 @@ describe('worker runs', () => {
     });
   });
 
-  it('[cli-104] a plain reply that never moves the task leaves it in Needs me with the system note', async () => {
+  it('[cli-105] a plain reply that never moves the task leaves it in Needs me with the system note', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {
       const task = await createWorkerTask(user, key, { prompt: '#stub: done' });
       worker.listen();

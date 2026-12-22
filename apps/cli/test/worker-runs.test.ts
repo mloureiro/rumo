@@ -227,14 +227,14 @@ async function agentReplies(stub: ApiStub): Promise<string[]> {
 }
 
 describe('the end of a run on an auto-done task', () => {
-  it('[cli-104] a clean result with the task still running moves it to needs-me with a system note', async () => {
+  it('[cli-105] a clean result with the task still running moves it to needs-me with a system note', async () => {
     const { stub, context, fast } = await setup('hello');
     expect(await runWorker(context, TASK, fast)).toBe(0);
     expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
     expect(await systemNotes(stub)).toEqual([NOT_MARKED_DONE]);
   });
 
-  it('[cli-104] a task the agent moved to done during the run stays done and gets no note', async () => {
+  it('[cli-105] a task the agent moved to done during the run stays done and gets no note', async () => {
     const { stub, context, fast, entries } = await setup('#move-done');
     const finished = runWorker(context, TASK, fast);
     await agentMovesTask(stub, context, entries, 'done');
@@ -243,7 +243,7 @@ describe('the end of a run on an auto-done task', () => {
     expect(await systemNotes(stub)).toEqual([]);
   });
 
-  it('[cli-104] a note that cannot be posted is logged and the task still moves to needs-me', async () => {
+  it('[cli-105] a note that cannot be posted is logged and the task still moves to needs-me', async () => {
     const { stub, context, fast } = await setup('#same');
     stub.failOnce('add-note');
     expect(await runWorker(context, TASK, fast)).toBe(0);
@@ -417,16 +417,17 @@ describe('the notes a prompt hands over', () => {
   });
 
   it('[cli-103] the run ends only after the acknowledgement of the prompt notes is stored', async () => {
-    const { stub, context, fast } = await resuming('first prompt');
-    await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs' });
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs #move-done' });
     const release = stub.holdCommand('ack-messages');
     const done = runWorker(context, TASK, fast);
     await until(() => stub.commands().includes('ack-messages'), 'the acknowledgement');
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(stub.bodies('update-task').some((body) => body.status !== undefined)).toBe(false);
     release();
+    await agentMovesTask(stub, context, entries, 'done');
     await done;
-    expect(stub.bodies('update-task').some((body) => body.status === 'done')).toBe(true);
+    expect(stub.tasks.get(TASK)?.status).toBe('done');
   });
 
   it('[cli-103] a resume after a run that ended without a reply does not carry the notes again', async () => {
