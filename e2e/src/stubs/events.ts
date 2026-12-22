@@ -92,6 +92,7 @@ export function resultEvent(
     session_id: sessionId,
     result: outcome.ok ? outcome.text : outcome.error,
     usage: outcome.usage,
+    modelUsage: outcome.ok ? { stub: { contextWindow: 200_000 } } : {},
   };
 }
 

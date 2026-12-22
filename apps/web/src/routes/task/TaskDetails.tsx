@@ -512,7 +512,7 @@ export function TaskDetails(props: {
         <Section
           name="Context"
           icon={<Gauge size={ICON} weight="bold" aria-hidden="true" />}
-          summary={contextSummary(usage.percent)}
+          summary={contextSummary(usage)}
           compact={compact}
         >
           <ContextBar usage={usage} />

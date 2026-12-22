@@ -41,6 +41,12 @@ import { openChannel, type AgentChannel } from './agent-process.js';
 import { keepAwake } from './awake.js';
 import { autoTitle, smallModelTitleWriter, type TitleWriter } from './auto-title.js';
 import { failureNote } from './failure-note.js';
+import {
+  knownContextWindow,
+  recordContextWindows,
+  reportedWindows,
+  runModel,
+} from './context-window.js';
 import { claudeArguments, type AgentsFile } from './invocation.js';
 import {
   LANE_PAUSE_NOTICE,
@@ -343,6 +349,7 @@ export async function runWorker(
   let leftRunning = false;
   let lastUsage: RateLimitReading | undefined;
   let model: string | null = null;
+  let contextModel: string | null = null;
   let recordedSession: string = plan.sessionId;
   const handed = new Set<string>();
   const awaiting = new Map<string, readonly string[]>();
@@ -393,6 +400,7 @@ export async function runWorker(
     log,
     now: () => new Date(clock()),
     reportContext: s.supports(CONTEXT_FEATURE),
+    windowOf: (name) => knownContextWindow(ctx.dirs.state, name),
   });
   const transcribe = s.supports('transcripts');
 
@@ -476,6 +484,18 @@ export async function runWorker(
     records.touchActive(task, new Date(clock()));
     const event = parseLine(line);
     if (event === null) return;
+    if (event.type === 'result') {
+      try {
+        recordContextWindows(
+          ctx.dirs.state,
+          reportedWindows(event),
+          contextModel ?? model,
+          new Date(clock()),
+        );
+      } catch (error) {
+        log(`WARN the model's context window was not recorded: ${describe(error)}`);
+      }
+    }
     if (event.type === 'user' && event.isReplay === true && event.uuid !== undefined) {
       const ids = awaiting.get(event.uuid);
       if (ids !== undefined) {
@@ -510,9 +530,10 @@ export async function runWorker(
         log(`WARN the run's usage was not recorded: ${describe(error)}`);
       }
     }
+    const context = mainContext(event);
+    if (context !== null) contextModel = runModel(model, context.model);
     if (transcribe) {
-      const context = mainContext(event);
-      if (context !== null) transcript.setContext({ ...context, model: context.model ?? model });
+      if (context !== null) transcript.setContext({ ...context, model: contextModel });
       transcript.add(condense(event));
     }
     if (event.type === 'result') {

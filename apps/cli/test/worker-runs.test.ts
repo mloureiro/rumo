@@ -10,6 +10,7 @@ import { buildContext } from '../src/commands/context.js';
 import { createRunRecords } from '../src/dispatch/run-record.js';
 import { workerLogFile } from '../src/dispatch/spawn.js';
 import { createEndedInStore } from '../src/worker/ended-in.js';
+import { contextWindowsFile } from '../src/worker/context-window.js';
 import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { createSessionStore } from '../src/worker/sessions.js';
 import { createWorktreeLocks } from '../src/worker/worktree-locks.js';
@@ -118,7 +119,8 @@ rl.on('line', (line) => {
     out({ type: 'result', subtype: 'success', is_error: false, result: 'summary\\n\\n<suggested-reply>Go ahead</suggested-reply>' });
     return;
   }
-  out({ type: 'result', subtype: 'success', is_error: false, result: 'done' });
+  const modelUsage = text.includes('#window') ? { 'fake-model': { contextWindow: 1000000 } } : {};
+  out({ type: 'result', subtype: 'success', is_error: false, result: 'done', modelUsage });
 });
 rl.on('close', () => {
   note({ kind: 'stdin-closed' });
@@ -751,6 +753,83 @@ describe('the transcript of a run', () => {
     const { context, fast } = await setup('#usage go');
     expect(await runWorker(context, TASK, fast)).toBe(0);
     expect(readStoredUsage(context.dirs.state).fiveHour?.utilization).toBe(0.37);
+  });
+});
+
+describe('the context window claude reports', () => {
+  async function contexts(stub: ApiStub, run: number): Promise<unknown[]> {
+    const upload = stub.uploads(TASK)[run];
+    return Promise.all(
+      (upload?.events ?? [])
+        .filter((event) => event.kind === 'context')
+        .map(async (event): Promise<unknown> => {
+          const binding = bindings.transcript({
+            field: 'tr.data',
+            taskId: TASK,
+            runId: upload?.runId ?? '',
+            seq: event.seq,
+          });
+          return JSON.parse(await openEnvelope(stub.keys, binding, event.data));
+        }),
+    );
+  }
+
+  const known = {
+    used: 50_000,
+    window: 1_000_000,
+    windowReported: true,
+    model: 'fake-model',
+  };
+
+  async function again(rigged: Awaited<ReturnType<typeof setup>>, input: string) {
+    await rigged.stub.addTask({
+      id: TASK,
+      status: 'running',
+      machine: 'test-machine',
+      directoryId: DIR,
+      input,
+    });
+  }
+
+  it('[cli-117] puts the window of the result in the last reading of a first run', async () => {
+    const { stub, context, fast } = await setup('#usage #window go');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect((await contexts(stub, 0)).at(-1)).toStrictEqual(known);
+  });
+
+  it('[cli-117] a later worker sends the stored window before its own result', async () => {
+    const rigged = await setup('#usage #window go');
+    const { stub, context, fast } = rigged;
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    await again(rigged, '#usage #hold wait');
+    const done = runWorker(context, TASK, fast);
+    await until(() => (stub.uploads(TASK)[1]?.events.length ?? 0) > 0, 'the upload');
+    await until(async () => (await contexts(stub, 1)).length > 0, 'the reading');
+    expect(await contexts(stub, 1)).toStrictEqual([known]);
+    stub.requestStop(TASK);
+    await done;
+  });
+
+  it('[cli-117] keeps the stored window after a result that reports none', async () => {
+    const rigged = await setup('#usage #window go');
+    const { stub, context, fast } = rigged;
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    await again(rigged, '#usage go');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect((await contexts(stub, 1)).at(-1)).toStrictEqual(known);
+  });
+
+  it('[cli-117] warns when the window cannot be written and still ends the run well', async () => {
+    const { stub, context, fast } = await setup('#usage #window go');
+    mkdirSync(contextWindowsFile(context.dirs.state), { recursive: true });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    const log = readFileSync(workerLogFile(context, TASK), 'utf8');
+    expect(log.match(/WARN the model's context window was not recorded/g)).toHaveLength(1);
+    expect((await contexts(stub, 0)).at(-1)).toStrictEqual({
+      used: 50_000,
+      window: null,
+      model: 'fake-model',
+    });
   });
 });
 

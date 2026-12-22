@@ -4,10 +4,14 @@ import { bindings, open, type Keys } from '@rumo/sealing';
 export const CONTEXT_FEATURE = 'context-usage';
 export const AUTO_COMPACT_PERCENT = 80;
 
-export interface ContextUsage {
-  readonly used: number;
+export interface ContextLimit {
   readonly window: number;
   readonly percent: number;
+}
+
+export interface ContextUsage {
+  readonly used: number;
+  readonly limit: ContextLimit | null;
 }
 
 const positive = (value: unknown): value is number =>
@@ -27,10 +31,17 @@ export async function readContext(
     );
     const body: unknown = JSON.parse(text);
     if (body === null || typeof body !== 'object') return null;
-    const { used, window } = body as { used?: unknown; window?: unknown };
-    if (typeof used !== 'number' || !Number.isFinite(used) || used < 0 || !positive(window))
-      return null;
-    return { used, window, percent: Math.min(100, Math.round((used / window) * 1000) / 10) };
+    const { used, window, windowReported } = body as {
+      used?: unknown;
+      window?: unknown;
+      windowReported?: unknown;
+    };
+    if (typeof used !== 'number' || !Number.isFinite(used) || used < 0) return null;
+    const limit =
+      windowReported === true && positive(window)
+        ? { window, percent: Math.min(100, Math.round((used / window) * 1000) / 10) }
+        : null;
+    return { used, limit };
   } catch {
     return null;
   }
