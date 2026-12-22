@@ -8,6 +8,7 @@ export interface StreamLine {
   readonly result?: string;
   readonly parent_tool_use_id?: string | null;
   readonly rate_limit_info?: unknown;
+  readonly modelUsage?: unknown;
   readonly model?: string;
   readonly uuid?: string;
   readonly isReplay?: boolean;

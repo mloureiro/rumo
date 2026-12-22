@@ -7,8 +7,6 @@ import type { ContextReading, Draft } from './stream.js';
 export const TRANSCRIPT_EVENT_LIMIT = 20_000;
 export const TRANSCRIPT_BYTE_LIMIT = 32 * 1024 * 1024;
 export const TRANSCRIPT_UPLOAD_MS = 15_000;
-export const CONTEXT_WINDOW_TOKENS = 200_000;
-export const EXTENDED_CONTEXT_WINDOW_TOKENS = 1_000_000;
 const BATCH_EVENTS = 1000;
 const BATCH_BYTES = 8 * 1024 * 1024;
 
@@ -44,6 +42,7 @@ export interface TranscriptSink {
   readonly log: (line: string) => void;
   readonly now: () => Date;
   readonly reportContext: boolean;
+  readonly windowOf: (model: string | null) => number | null;
 }
 
 export interface Transcript {
@@ -51,12 +50,6 @@ export interface Transcript {
   setContext(reading: ContextReading): void;
   flush(): Promise<void>;
   readonly stored: () => number;
-}
-
-export function contextWindow(model: string | null): number {
-  return model !== null && /\[1m\]/i.test(model)
-    ? EXTENDED_CONTEXT_WINDOW_TOKENS
-    : CONTEXT_WINDOW_TOKENS;
 }
 
 export function createTranscript(sink: TranscriptSink): Transcript {
@@ -100,9 +93,11 @@ export function createTranscript(sink: TranscriptSink): Transcript {
 
   const withContext = (): void => {
     if (!sink.reportContext || context === null) return;
+    const window = sink.windowOf(context.model);
     const body = {
       used: context.used,
-      window: contextWindow(context.model),
+      window,
+      ...(window === null ? {} : { windowReported: true }),
       model: context.model ?? '',
     };
     const text = JSON.stringify(body);
