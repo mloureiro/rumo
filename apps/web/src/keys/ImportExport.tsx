@@ -62,12 +62,13 @@ function SkippedResult(props: { readonly result: Skipped }): ReactNode {
   );
 }
 
-type Step = 'read' | 'unlock' | 'store' | 'rows';
+type Step = 'read' | 'unlock' | 'store' | 'rows' | 'adopt';
 type FocusTarget = 'file' | 'passphrase' | 'board' | 'import';
 
 const targetAfter = (step: Step, cause: unknown): FocusTarget => {
   if (step === 'read') return 'file';
   if (step === 'unlock') return 'passphrase';
+  if (step === 'adopt') return 'board';
   if (
     cause instanceof ImportStopped &&
     (cause.failure.next === 'none' || cause.failure.next === 'update')
@@ -126,10 +127,12 @@ export function ImportExport(props: {
       step = 'rows';
       const totals = await importExportedRows(client, exported, setProgress);
       if (skippedOf(totals) > 0) setSkipped({ keys, totals });
-      else
+      else {
+        step = 'adopt';
         await adopt(keys).catch((cause: unknown) => {
           throw new KeyProblem(failureSentence(KEY_NOT_STORED, cause));
         });
+      }
     } catch (cause) {
       setError(
         cause instanceof KeyProblem

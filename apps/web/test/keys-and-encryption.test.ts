@@ -1068,9 +1068,9 @@ describe('account export at setup', () => {
       await chooseExport(third.user, exportText());
       await sentenceStays();
       expect(screen.queryByText(/The import stopped before it finished/)).toBeNull();
-      const importButton = screen.getByRole('button', { name: 'Import' });
-      await waitFor(() => expect(importButton).toBeEnabled());
-      await third.user.click(importButton);
+      const lastBoardButton = screen.getByRole('button', { name: 'Open the board' });
+      await waitFor(() => expect(lastBoardButton).toHaveFocus());
+      await third.user.click(lastBoardButton);
       expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
     } finally {
       spies.forEach((spy) => spy.mockRestore());
