@@ -273,6 +273,32 @@ describe('key setup', () => {
     expect(document.body.innerHTML).not.toContain(recoveryKey);
   });
 
+  it('[web-393] a Done the browser cannot store says so in a notice without a toast, and a second Done opens the board', async () => {
+    const board = new KeyBoard({ setup: null });
+    const { user } = open(board);
+    await fill(user, SETUP_PASSPHRASE, SETUP_PASSPHRASE);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByLabelText('Recovery key');
+    await user.click(screen.getByRole('checkbox', { name: /stored/i }));
+    const refuse = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+      throw new Error('The browser refused the write.');
+    });
+    try {
+      await user.click(screen.getByRole('button', { name: 'Done' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The key was not stored on this device. An unexpected error stopped it.',
+      );
+      expect(() => toastOf()).toThrow('no toast on screen');
+      expect(screen.getByRole('button', { name: 'Done' })).toBeEnabled();
+
+      await user.click(screen.getByRole('button', { name: 'Done' }));
+      expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
+    } finally {
+      refuse.mockRestore();
+    }
+  });
+
   describe('copying the recovery key', () => {
     const REFUSED = 'The browser did not allow copying. Select the key and copy it.';
 

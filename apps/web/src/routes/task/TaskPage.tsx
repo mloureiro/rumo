@@ -30,7 +30,6 @@ import { EditPromptDialog, ForkDialog, PolishDialog } from './PromptDialogs.js';
 import { Thread, type PolishSupport } from './Thread.js';
 import { unmetOf, type ThreadEntry } from './task-model.js';
 import { TranscriptDrawer } from './TranscriptDrawer.js';
-import { START_FAILED } from './WaitsLine.js';
 import './task.css';
 
 const LIVE_STATUSES = ['running', 'waiting'];
@@ -128,10 +127,10 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const startAnyway = async (text?: string): Promise<void> => {
     startFailure.clear();
     restoreFocus.current = true;
-    const started = await actions.startAnyway(text);
-    if (!started) {
+    const sentence = await actions.startAnyway(text);
+    if (sentence !== null) {
       restoreFocus.current = false;
-      startFailure.report(START_FAILED);
+      startFailure.report(sentence);
     }
   };
   const details = (
@@ -162,7 +161,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           onTranscript={hasTranscripts ? () => setTranscript(true) : null}
           onEditPrompt={canEditPrompt(view) ? () => setEditing(true) : null}
           onFork={canFork(view, data.features) ? () => setForking(true) : null}
-          startFailed={startFailure.failure !== null}
+          startFailure={startFailure.failure?.sentence ?? null}
           onStartAnyway={() => (proposal ? setStarting(true) : startAnyway())}
         />
         {data.failure === null ? null : (

@@ -373,6 +373,21 @@ describe('the set-up guide in the board place', () => {
     expect(project.getByRole('button', { name: 'Add project' })).toBeEnabled();
   });
 
+  it('[web-261] [web-392] a folder the server cannot add says why in the form and in a toast', async () => {
+    await seedWithArchivedFolder();
+    world.failing.add('directory-move');
+    const { user } = render();
+    await guide();
+    const project = within(stepOf('Project'));
+
+    await user.type(await project.findByLabelText('Project name'), 'rumo');
+    await user.click(project.getByRole('button', { name: 'Add project' }));
+
+    const sentence = 'The folder could not be added. The server could not finish the request.';
+    expect(await project.findByText(sentence)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(sentence);
+  });
+
   it('[web-261] says the folders could not be loaded, offers Try again and keeps Add project off', async () => {
     world.machines = [seen()];
     world.machineListFails = true;

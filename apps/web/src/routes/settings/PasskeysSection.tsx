@@ -129,7 +129,9 @@ function RemoveDialog(props: {
     clear();
     data
       .remove(target.id)
-      .then(close, () => report(`${target.name} could not be removed. The server did not answer.`))
+      .then(close, (cause: unknown) =>
+        report(failureSentence(`${target.name} could not be removed.`, cause)),
+      )
       .finally(() => setBusy(false));
   };
   return (

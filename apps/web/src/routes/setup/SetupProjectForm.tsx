@@ -14,6 +14,7 @@ import type {
   DeclaredDirectory,
 } from '../../projects/declared-directories.js';
 import {
+  FOLDER_NOT_ADDED,
   MoveDirectoryConfirm,
   RUNNING_IN_FOLDER,
   newProjectId,
@@ -25,7 +26,6 @@ import { WaitHint } from './SetupMachineStep.js';
 const ICON = 'var(--rumo-icon-md)';
 
 export const FOLDERS_FAILED = 'The folders could not be loaded.';
-export const FOLDER_NOT_ADDED = 'The folder could not be added. Try again.';
 const WHAT_A_PROJECT_IS =
   'A project is a folder the machine runs tasks in, usually a git repository.';
 
@@ -132,7 +132,7 @@ function ProjectFormBody(props: {
     const outcome = await moveDirectory(moved.id, projectId, withUsers);
     if (outcome === 'in-use') setAsking({ folder: moved, projectId, label });
     if (outcome === 'running') report(RUNNING_IN_FOLDER);
-    if (outcome === 'failed') report(FOLDER_NOT_ADDED);
+    if (typeof outcome === 'object') report(failureSentence(FOLDER_NOT_ADDED, outcome.failed));
   };
 
   const guarded = async (work: () => Promise<void>): Promise<void> => {

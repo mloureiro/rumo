@@ -7,8 +7,6 @@ import { StatusBadge } from '../../components/index.js';
 import { HourglassSimple, Play } from '../../components/icons.js';
 import type { Dependency } from './task-model.js';
 
-export const START_FAILED = 'The task could not be started. Try again.';
-
 const NOTES: Readonly<Partial<Record<TaskStatus, string>>> = {
   todo: 'Starts by itself when done.',
   backlog: 'Waits when moved to Todo.',
@@ -17,7 +15,7 @@ const NOTES: Readonly<Partial<Record<TaskStatus, string>>> = {
 export function WaitsLine(props: {
   readonly dependencies: readonly Dependency[];
   readonly status: TaskStatus;
-  readonly failed: boolean;
+  readonly failure: string | null;
   readonly onStartAnyway: () => Promise<void> | void;
 }): ReactNode {
   const { dependencies, status } = props;
@@ -61,11 +59,11 @@ export function WaitsLine(props: {
           Start anyway
         </Button>
       ) : null}
-      {props.failed ? (
+      {props.failure === null ? null : (
         <span className="rumo-task-waits-error" role="alert">
-          {START_FAILED}
+          {props.failure}
         </span>
-      ) : null}
+      )}
     </div>
   );
 }

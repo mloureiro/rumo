@@ -163,13 +163,10 @@ describe('Settings › Account passkeys', () => {
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Remove passkey' }));
 
-    expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'Laptop key could not be removed. The server did not answer.',
-    );
+    const sentence = 'Laptop key could not be removed. The server could not finish the request.';
+    expect(await dialog.findByRole('alert')).toHaveTextContent(sentence);
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent(
-      'Laptop key could not be removed. The server did not answer.',
-    );
+    expect(toastOf()).toHaveTextContent(sentence);
     expect(world.passkeys).toHaveLength(1);
   });
 
