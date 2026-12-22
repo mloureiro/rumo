@@ -188,6 +188,24 @@ fn wait_running(rig: &Rig, supervisor: &Supervisor, seconds: u64) {
     }
 }
 
+fn wait_for(
+    rig: &Rig,
+    supervisor: &Supervisor,
+    what: &str,
+    seconds: u64,
+    condition: impl FnMut() -> bool,
+) {
+    if !eventually(seconds, condition) {
+        let row = supervisor.status().api;
+        panic!(
+            "{what} not reached after {seconds} s: api row {:?} {:?}\napp log:\n{}",
+            row.state,
+            row.text,
+            rig.app_log()
+        );
+    }
+}
+
 #[test]
 fn server_app_024_the_worker_starts_after_the_api_is_first_healthy_and_stops_before_it() {
     let rig = Rig::new();
@@ -342,9 +360,13 @@ fn server_app_028_a_killed_api_is_restarted_and_healthz_answers_again() {
     unsafe {
         libc::kill(killed as i32, libc::SIGKILL);
     }
-    assert!(eventually(10, || {
-        rig.pid("api").is_some_and(|pid| pid != killed) && running(&supervisor)
-    }));
+    wait_for(
+        &rig,
+        &supervisor,
+        "a new api pid and a running row",
+        10,
+        || rig.pid("api").is_some_and(|pid| pid != killed) && running(&supervisor),
+    );
     assert!(health::probe(rig.port, Duration::from_secs(2)));
 }
 
@@ -360,7 +382,13 @@ fn server_app_029_a_child_that_ignores_sigterm_is_killed_after_the_grace_with_it
         ),
     );
     let supervisor = rig.start(rig.plan(false, fast()));
-    assert!(eventually(10, || running(&supervisor) && grandchild.exists()));
+    wait_for(
+        &rig,
+        &supervisor,
+        "a running row and the grandchild's pid file",
+        10,
+        || running(&supervisor) && grandchild.exists(),
+    );
     let child = rig.pid("api").unwrap();
     let grandchild: u32 = fs::read_to_string(&grandchild).unwrap().parse().unwrap();
 
@@ -646,7 +674,9 @@ fn server_app_034_a_port_in_use_is_shown_on_the_api_row_and_the_supervisor_stays
     assert!(rig.starts("api").is_empty());
 
     drop(holder);
-    assert!(eventually(5, || !health::port_in_use(rig.port)));
+    wait_for(&rig, &supervisor, "the port to be free", 5, || {
+        !health::port_in_use(rig.port)
+    });
     supervisor.restart_server();
     wait_running(&rig, &supervisor, 10);
 }
@@ -822,7 +852,13 @@ fn server_app_074_the_child_runs_from_a_cleared_environment() {
 
     let rig = Rig::new();
     let supervisor = rig.start(plan);
-    assert!(eventually(10, || dump.exists() && running(&supervisor)));
+    wait_for(
+        &rig,
+        &supervisor,
+        "the environment dump and a running row",
+        10,
+        || dump.exists() && running(&supervisor),
+    );
     supervisor.stop();
 
     let mut names: Vec<String> = fs::read_to_string(&dump)
