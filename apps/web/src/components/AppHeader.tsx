@@ -138,8 +138,8 @@ export function AppHeader(): ReactNode {
           <EpicMenu />
         </Group>
       ) : (
-        <Group gap="md" wrap="nowrap" align="stretch" style={{ alignSelf: 'stretch' }}>
-          <Group gap="md" wrap="nowrap">
+        <Group gap="md" wrap="nowrap" align="stretch" style={{ alignSelf: 'stretch', minWidth: 0 }}>
+          <Group gap="md" wrap="nowrap" style={{ minWidth: 0 }}>
             <ProductMark />
             <ServerFilterSelect />
             <ProjectMenu />

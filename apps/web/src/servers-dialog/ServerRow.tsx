@@ -269,10 +269,13 @@ export function ServerRow(props: {
               <Button
                 size="compact-sm"
                 variant="default"
-                disabled={testing}
+                aria-disabled={testing || undefined}
+                {...(testing ? { 'data-disabled': true } : {})}
                 leftSection={<PlugsConnected size={ICON} weight="bold" aria-hidden="true" />}
                 aria-label={`Test ${server.name}`}
-                onClick={() => void test()}
+                onClick={() => {
+                  if (!testing) void test();
+                }}
               >
                 <span className="rumo-servers-reserve" data-reserve="Testing…">
                   <span>{testing ? 'Testing…' : 'Test'}</span>

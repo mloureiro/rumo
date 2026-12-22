@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { OWNER_KEYS } from '../test/board-world.js';
 import { PROJECT_HOME_ID } from '../test/projects-world.js';
-import { PhoneWorld, serve, unlock } from './world.js';
+import { PhoneWorld, openServersDialog, serve, unlock } from './world.js';
 
 async function start(
   page: Page,
@@ -347,4 +347,128 @@ test.describe('the focus ring', () => {
       expect((await outline(pageStart)).style).toBe('none');
     });
   }
+});
+
+const settledLayout = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+
+const ringReach = (locator: Locator) =>
+  locator.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+  });
+
+const bottomBarTop = (page: Page) =>
+  page.locator('.rumo-phone-nav').evaluate((node) => node.getBoundingClientRect().top);
+
+async function seedDoneBoard(world: PhoneWorld): Promise<void> {
+  await seedMerged(world);
+  await world.seed({ id: 'finished', title: 'Finished work', status: 'done' });
+}
+
+test.describe('the bottom bar and the Done toggle', () => {
+  for (const height of [812, 667]) {
+    test(`[web-370] the Done toggle reached by key rests with its whole ring above the bottom bar at ${height} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height });
+      await start(page, '/', seedDoneBoard);
+      const toggle = page.locator('[data-column="done"] button.rumo-col-head');
+      await expect(toggle).toBeVisible();
+      await focusByScriptAfterKey(page, toggle);
+      await settledLayout(page);
+
+      expect(await matchesFocusVisible(toggle)).toBe(true);
+      const box = await toggle.boundingBox();
+      if (box === null) throw new Error('the toggle has no box');
+      const reach = await ringReach(toggle);
+      expect(box.y + box.height + reach).toBeLessThanOrEqual(await bottomBarTop(page));
+    });
+  }
+
+  test('[web-370] the last control of Backlog at 768 px rests with its whole ring above the bottom bar', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 600 });
+    await start(page, '/backlog', async (world) => {
+      for (let index = 0; index < 14; index += 1) {
+        await world.seed({ id: `parked-${index}`, title: `Parked ${index}`, status: 'backlog' });
+      }
+    });
+    const last = page.locator('main button:visible, main a[href]:visible').last();
+    await expect(last).toBeVisible();
+    await focusByScriptAfterKey(page, last);
+    await settledLayout(page);
+
+    expect(await matchesFocusVisible(last)).toBe(true);
+    const box = await last.boundingBox();
+    if (box === null) throw new Error('the last control has no box');
+    const reach = await ringReach(last);
+    expect(box.y + box.height + reach).toBeLessThanOrEqual(await bottomBarTop(page));
+  });
+
+  test('[web-371] with Done open the toggle draws its ring inside itself, clear of the first Done row', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await start(page, '/', seedDoneBoard);
+    const toggle = page.locator('[data-column="done"] button.rumo-col-head');
+    await focusByScriptAfterKey(page, toggle);
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const first = page.locator('[data-column="done"] .rumo-card').first();
+    await expect(first).toBeVisible();
+    await settledLayout(page);
+
+    expect(await matchesFocusVisible(toggle)).toBe(true);
+    expect((await outline(toggle)).style).toBe('solid');
+    const overlap = await toggle.evaluate(
+      (node, card) => {
+        const style = getComputedStyle(node);
+        const reach =
+          Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+        return node.getBoundingClientRect().bottom + reach - card.getBoundingClientRect().top;
+      },
+      await first.elementHandle(),
+    );
+    expect(overlap).toBeLessThanOrEqual(0);
+  });
+
+  test('[web-372] Test keeps focus and its ring while it runs and after, and reads unavailable meanwhile @desktop', async ({
+    page,
+  }) => {
+    await start(page, '/');
+    await openServersDialog(page);
+    const dialog = page.getByRole('dialog', { name: 'Servers' });
+    const test = dialog.getByRole('button', { name: /^Test / });
+    await expect(test).toHaveText('Test');
+
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/api\/version/, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await focusByScriptAfterKey(page, test);
+    await page.keyboard.press('Enter');
+    await expect(test).toHaveText('Testing…');
+    await expect(test).toHaveAttribute('aria-disabled', 'true');
+
+    expect(await test.evaluate((node) => document.activeElement === node)).toBe(true);
+    expect(await matchesFocusVisible(test)).toBe(true);
+    expect((await outline(test)).style).toBe('solid');
+
+    release();
+    await expect(test).toHaveText('Test');
+    await expect(test).not.toHaveAttribute('aria-disabled');
+    expect(await test.evaluate((node) => document.activeElement === node)).toBe(true);
+    expect(await matchesFocusVisible(test)).toBe(true);
+  });
 });
