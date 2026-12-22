@@ -36,6 +36,7 @@ import { openSession, type Session } from '../transport/session.js';
 import { WatchStore } from '../watch/store.js';
 import { eventText } from '../watch/wake.js';
 import { openChannel, type AgentChannel } from './agent-process.js';
+import { keepAwake } from './awake.js';
 import { autoTitle, smallModelTitleWriter, type TitleWriter } from './auto-title.js';
 import { failureNote } from './failure-note.js';
 import { claudeArguments, type AgentsFile } from './invocation.js';
@@ -73,6 +74,7 @@ export type ClaudeStarter = (
 export interface WorkerDeps {
   readonly session?: Session;
   readonly startClaude?: ClaudeStarter;
+  readonly keepAwake?: () => () => void;
   readonly heartbeatMs?: number;
   readonly tickMs?: number;
   readonly uploadMs?: number;
@@ -265,6 +267,8 @@ export async function runWorker(
   const env: Record<string, string | undefined> = {
     ...ctx.rt.env,
     PATH: boardFirst(ctx.rt.self, ctx.rt.env.PATH),
+    // Print mode kills background work 10 minutes after the last turn; 0 waits for it.
+    CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0',
     RUMO_TASK: task,
     RUMO_PROFILE: ctx.dirs.profile,
     RUMO_START_DIR: cwd,
@@ -285,6 +289,13 @@ export async function runWorker(
     log(`WARN session not recorded: ${describe(error)}`);
   }
 
+  const stopAwake = (
+    deps.keepAwake ??
+    (() =>
+      keepAwake(ctx.rt.platform, process.pid, spawn, (message) =>
+        log(`WARN caffeinate did not start: ${message}`),
+      ))
+  )();
   const child = (deps.startClaude ?? defaultStarter)(invocation.args, { cwd, env });
   const channel: AgentChannel = openChannel(child);
   files.writeId(task, 'pid', process.pid);
@@ -648,6 +659,7 @@ export async function runWorker(
     log(`WARN reporting the end failed: ${describe(error)}`);
     outcome = 1;
   } finally {
+    stopAwake();
     if (finished) {
       for (const line of await locks.release(task).catch(() => [])) log(line);
     } else {
