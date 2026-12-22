@@ -567,10 +567,11 @@ describe('dispatch tick', () => {
     stub.patch('runCCCCC', { status: 'done' });
     const before = Date.now();
     expect(await cli.run('internal', 'dispatch')).toBe(0);
+    const after = Date.now();
     expect(stub.tasks.get('waitAAAA')?.status).toBe('todo');
     const due = Date.parse(readFileSync(next, 'utf8'));
     expect(due).toBeGreaterThan(before);
-    expect(due).toBeLessThan(before + 60_000);
+    expect(due).toBeLessThanOrEqual(after + 5_000);
 
     createRunFiles(dirs.run).clear('runCCCCC');
     rmSync(path.join(dirs.run, 'runCCCCC.lane'), { force: true });
