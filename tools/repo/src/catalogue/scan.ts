@@ -29,12 +29,34 @@ interface Literal {
   text: string;
 }
 
-const VALUE_END = /[\w$)\]]/;
+const VALUE_END = /[\w$)\]'"`<]/;
+const OPERATOR_KEYWORDS = new Set([
+  'return',
+  'typeof',
+  'case',
+  'in',
+  'of',
+  'void',
+  'delete',
+  'throw',
+  'new',
+  'else',
+  'do',
+  'yield',
+  'await',
+  'instanceof',
+]);
 
 function endsValue(masked: string[], index: number): boolean {
   for (let at = index - 1; at >= 0; at--) {
     const previous = masked[at] as string;
-    if (!/\s/.test(previous)) return VALUE_END.test(previous);
+    if (/\s/.test(previous)) continue;
+    if (!VALUE_END.test(previous)) return false;
+    let start = at;
+    while (start > 0 && /[\w$]/.test(masked[start - 1] as string)) start--;
+    const word = masked.slice(start, at + 1).join('');
+    const isProperty = masked[start - 1] === '.';
+    return isProperty || !OPERATOR_KEYWORDS.has(word);
   }
   return false;
 }
