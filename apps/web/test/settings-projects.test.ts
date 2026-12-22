@@ -400,7 +400,7 @@ describe('Settings › Projects delete', () => {
     expect(within(dialog).getByRole('button', { name: 'Delete project' })).toBeEnabled();
   });
 
-  it('[web-083] a failed check says so beside the row and opens no confirmation', async () => {
+  it('[web-083] [web-392] a failed check says why beside the row and in a toast and opens no confirmation', async () => {
     intercept((url) =>
       url.pathname === listClientTasksRoute.path && url.searchParams.has('project')
         ? failing()
@@ -411,21 +411,16 @@ describe('Settings › Projects delete', () => {
       await within(await rowOf('Bravo')).findByRole('button', { name: 'Delete Bravo' }),
     );
 
-    const message = await within(await rowOf('Bravo')).findByText(
-      'The project could not be checked. Try again.',
-    );
+    const sentence = 'The project could not be checked. The server could not finish the request.';
+    const message = await within(await rowOf('Bravo')).findByText(sentence);
     expect(message.closest('.rumo-save-mark')).toHaveAttribute('data-state', 'failed');
-    expect(toastOf()).toHaveTextContent('The project could not be checked. Try again.');
+    expect(toastOf()).toHaveTextContent(sentence);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(writesTo(deleteClientProjectRoute.path)).toHaveLength(0);
 
     await user.click(within(await rowOf('Alpha')).getByRole('button', { name: 'Archive Alpha' }));
     await waitFor(() =>
-      expect(
-        within(screen.getByRole('main')).queryByText(
-          'The project could not be checked. Try again.',
-        ),
-      ).not.toBeInTheDocument(),
+      expect(within(screen.getByRole('main')).queryByText(sentence)).not.toBeInTheDocument(),
     );
   });
 });
@@ -682,7 +677,7 @@ describe('Settings › Projects keyboard and busy behaviour', () => {
     const { user } = render();
     await user.click(await screen.findByRole('button', { name: 'Delete Bravo' }));
 
-    await inPlace('The project could not be checked. Try again.');
+    await inPlace('The project could not be checked. The server could not finish the request.');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Delete Bravo' })).toHaveFocus());
   });
 

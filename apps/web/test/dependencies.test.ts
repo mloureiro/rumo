@@ -400,15 +400,15 @@ describe('the task page', () => {
     );
   });
 
-  it('[web-145] a refusal shows beside the button and the line stays', async () => {
+  it('[web-145] [web-392] a refusal shows beside the button and in a toast with its reason, and the line stays', async () => {
     const { user } = render('/tasks/w1');
     const line = await screen.findByRole('group', { name: 'Waits for' });
     world.failCommand = startAnywayClientTaskRoute.path;
     await user.click(within(line).getByRole('button', { name: 'Start anyway' }));
 
-    expect(await within(line).findByRole('alert')).toHaveTextContent(
-      'The task could not be started. Try again.',
-    );
+    const sentence = 'The task could not be started. The server refused it in its current state.';
+    expect(await within(line).findByRole('alert')).toHaveTextContent(sentence);
+    expect(toastOf()).toHaveTextContent(sentence);
     expect(within(line).getByRole('button', { name: 'Start anyway' })).toBeEnabled();
   });
 

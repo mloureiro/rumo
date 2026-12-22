@@ -10,6 +10,7 @@ import {
   LoadFailed,
   loadFailed,
   Notice,
+  failureSentence,
   useFailure,
 } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
@@ -144,7 +145,9 @@ export function DevicesPanel(): ReactNode {
           clear();
           revoke
             .mutateAsync(revoking)
-            .catch(() => report('The device could not be revoked. The server did not answer.'));
+            .catch((cause: unknown) =>
+              report(failureSentence('The device could not be revoked.', cause)),
+            );
         }}
       >
         {revoking?.label} will be refused until it is paired or signed in again.
