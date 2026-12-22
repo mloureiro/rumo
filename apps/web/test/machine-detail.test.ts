@@ -318,7 +318,7 @@ describe('the machine page actions', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('[web-118] a revoke the server does not answer keeps the dialog open and offers Try again', async () => {
+  it('[web-118] a revoke that fails says why, keeps the dialog open and offers Try again', async () => {
     world.failing.add('revoke');
     const { user } = render('/settings/machines/laptop');
     await user.click(await screen.findByRole('button', { name: 'Revoke machine' }));
@@ -326,7 +326,7 @@ describe('the machine page actions', () => {
     await user.click(dialog.getByRole('button', { name: 'Revoke machine' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'laptop could not be revoked. The server did not answer.',
+      'laptop could not be revoked. The server could not finish the request.',
     );
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(location()).toBe('/settings/machines/laptop');

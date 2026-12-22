@@ -37,7 +37,6 @@ const DEFAULT_LOOK: BadgeLook = {
 
 export const NO_DIRECTORY = 'No directory yet';
 export const SEALED_ELSEWHERE = 'Sealed with another key';
-export const CHECK_FAILED = 'The project could not be checked. Try again.';
 
 const openTasks = (count: number | undefined): string | null =>
   count === undefined || count <= 0 ? null : `${count} open ${count === 1 ? 'task' : 'tasks'}`;

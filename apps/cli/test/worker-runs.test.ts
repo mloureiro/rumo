@@ -38,12 +38,17 @@ process.on('SIGINT', () => {
   if (process.env.FAKE_IGNORE_INTERRUPT !== '1') process.exit(130);
 });
 const rl = readline.createInterface({ input: process.stdin });
+const replaying = process.argv.includes('--replay-user-messages');
+const replay = (sent) => out({ type: 'user', isReplay: true, uuid: sent.uuid, message: sent.message });
 let first = true;
 let keep = false;
+let queue = false;
 rl.on('line', (line) => {
-  const text = JSON.parse(line).message.content[0].text;
+  const sent = JSON.parse(line);
+  const text = sent.message.content[0].text;
   if (!first) {
     note({ kind: 'later', text });
+    if (replaying && !queue) replay(sent);
     if (/Pause|pause/.test(text) && !keep) {
       out({ type: 'result', subtype: 'success', is_error: false, result: 'paused' });
     }
@@ -51,8 +56,11 @@ rl.on('line', (line) => {
   }
   first = false;
   keep = text.includes('#keep');
+  queue = text.includes('#queue');
   note({ kind: 'prompt', text, argv: process.argv.slice(2), env: process.env.RUMO_RESTRICTED || '', path: process.env.PATH });
   out({ type: 'system', subtype: 'init', session_id: process.argv.includes('--resume') && !process.argv.includes('--fork-session') ? process.argv[process.argv.indexOf('--resume') + 1] : process.argv[process.argv.indexOf('--session-id') + 1], model: 'fake-model' });
+  if (text.includes('#unread')) return;
+  if (replaying) replay(sent);
   if (text.includes('#usage')) {
     out({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'main' }], usage: { input_tokens: 50000, output_tokens: 3 } } });
     out({ type: 'assistant', parent_tool_use_id: 'toolu_sub', message: { content: [{ type: 'text', text: 'sub' }], usage: { input_tokens: 4321 } } });
@@ -346,6 +354,125 @@ describe('the suggested reply of a turn', () => {
   });
 });
 
+describe('the notes a prompt hands over', () => {
+  const RUN = 'runAAAAAAAAAAAAAA';
+
+  async function resuming(prompt: string) {
+    const rigged = await setup(prompt);
+    createSessionStore(rigged.context.dirs.state).record(TASK, SESSION);
+    rigged.stub.patch(TASK, { sessionId: SESSION, next: 'resume' });
+    await rigged.stub.addNote(TASK, { author: 'agent', kind: 'comment', text: 'working' });
+    return rigged;
+  }
+
+  const prompts = (entries: () => Entry[]): string[] =>
+    entries()
+      .filter((entry) => entry.kind === 'prompt')
+      .map((entry) => String(entry.text));
+
+  it('[cli-103] acknowledges the notes of the prompt with the run fence once the agent has it', async () => {
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    const first = await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs' });
+    await stub.addNote(
+      TASK,
+      { author: 'user', kind: 'comment', text: 'Seen before' },
+      { deliveredAt: '2026-01-01T00:00:00.000Z' },
+    );
+    await stub.addNote(TASK, { author: 'system', kind: 'event', text: 'Queued for a fresh run.' });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    await until(() => stub.bodies('ack-messages').length > 0, 'the acknowledgement');
+    expect(prompts(entries)).toHaveLength(1);
+    expect(stub.bodies('ack-messages')).toEqual([{ id: TASK, run: RUN, ids: [first.id] }]);
+  });
+
+  it('[cli-103] a note of the prompt whose acknowledgement failed is not sent again by the inbox', async () => {
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    await stub.addNote(
+      TASK,
+      { author: 'user', kind: 'comment', text: 'Use tabs' },
+      { pending: true },
+    );
+    stub.failOnce('ack-messages');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    await until(() => stub.bodies('ack-messages').length > 1, 'the retried acknowledgement');
+    expect(prompts(entries)).toHaveLength(1);
+    expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(0);
+  });
+
+  it('[cli-103] a note of a prompt the agent never took in is not acknowledged', async () => {
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    const note = await stub.addNote(TASK, {
+      author: 'user',
+      kind: 'comment',
+      text: 'Use tabs #unread',
+    });
+    const done = runWorker(context, TASK, fast);
+    await until(() => entries().some((entry) => entry.kind === 'prompt'), 'the prompt');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    stub.requestStop(TASK);
+    await done;
+    const ids = stub.bodies('ack-messages').flatMap((body) => body.ids as string[]);
+    expect(ids).not.toContain(note.id);
+    expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(0);
+  });
+
+  it('[cli-103] the run ends only after the acknowledgement of the prompt notes is stored', async () => {
+    const { stub, context, fast } = await resuming('first prompt');
+    await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs' });
+    const release = stub.holdCommand('ack-messages');
+    const done = runWorker(context, TASK, fast);
+    await until(() => stub.commands().includes('ack-messages'), 'the acknowledgement');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(stub.bodies('update-task').some((body) => body.status !== undefined)).toBe(false);
+    release();
+    await done;
+    expect(stub.bodies('update-task').some((body) => body.status === 'done')).toBe(true);
+  });
+
+  it('[cli-103] a resume after a run that ended without a reply does not carry the notes again', async () => {
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs #error' });
+    expect(await runWorker(context, TASK, fast)).toBe(1);
+    stub.patch(TASK, { sessionId: SESSION, next: 'resume', status: 'running', run: RUN });
+    await runWorker(context, TASK, fast);
+    const [first, second] = prompts(entries);
+    expect(first).toContain('Use tabs');
+    expect(second).toBe('Continue where you left off.');
+  });
+
+  it('[cli-103] a fresh run hands the owner notes of the thread after its prompt and acknowledges them', async () => {
+    const { stub, context, fast, entries } = await setup('first prompt');
+    await stub.addNote(TASK, { author: 'agent', kind: 'comment', text: 'answered' });
+    const wrote = await stub.addNote(TASK, {
+      author: 'user',
+      kind: 'comment',
+      text: 'Try the other library',
+    });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    await until(() => stub.bodies('ack-messages').length > 0, 'the acknowledgement');
+    expect(prompts(entries)).toEqual([
+      `first prompt\n\nThe user wrote on task ${TASK} since its last run:\n\nTry the other library\n\nEarlier notes are on the thread: run \`rumo show ${TASK}\` to read them.`,
+    ]);
+    expect(stub.bodies('ack-messages')).toEqual([{ id: TASK, run: RUN, ids: [wrote.id] }]);
+  });
+
+  it('[cli-104] reads the inbox only after the reply of the turn is stored', async () => {
+    const { stub, context, fast, entries } = await setup('hello');
+    const release = stub.holdCommand('add-note');
+    const done = runWorker(context, TASK, { ...fast, tickMs: 60_000 });
+    await until(() => stub.commands().includes('add-note'), 'the reply');
+    await stub.sendToRun(TASK, 'Pause now');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(stub.commands()).not.toContain('run-inbox');
+    release();
+    await done;
+    const commands = stub.commands();
+    expect(commands.indexOf('run-inbox')).toBeGreaterThan(commands.indexOf('add-note'));
+    expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(1);
+    expect(String(entries().find((entry) => entry.kind === 'later')?.text)).toContain('Pause now');
+  });
+});
+
 describe('the inbox of a run', () => {
   it('[cli-075] hands the agent a message the user sent and acknowledges it once', async () => {
     const { stub, context, entries, fast } = await setup('#hold wait');
@@ -360,6 +487,20 @@ describe('the inbox of a run', () => {
     stub.requestStop(TASK);
     await done;
     expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(1);
+  });
+
+  it('[cli-103] a message the agent queued and never took in is sent once and not acknowledged', async () => {
+    const { stub, context, entries, fast } = await setup('#hold #queue wait');
+    const done = runWorker(context, TASK, fast);
+    await until(() => entries().some((entry) => entry.kind === 'prompt'), 'the prompt');
+    await stub.sendToRun(TASK, 'also print the date');
+    await until(() => entries().some((entry) => entry.kind === 'later'), 'the message');
+    await until(() => stub.commands().filter((c) => c === 'run-inbox').length > 6, 'several ticks');
+    stub.requestStop(TASK);
+    await done;
+    expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(1);
+    const ids = stub.bodies('ack-messages').flatMap((body) => body.ids as string[]);
+    expect(ids).toEqual([]);
   });
 
   it('[cli-075] acknowledges a full inbox in batches the contract accepts', async () => {
@@ -671,7 +812,7 @@ describe('resuming and forking', () => {
     ]);
     expect(args()).not.toContain('--session-id');
     expect(String(entries().find((entry) => entry.kind === 'prompt')?.text)).toBe(
-      'use the second option',
+      `The user replied on task ${TASK}:\n\nuse the second option\n\nContinue the task with this.`,
     );
     expect(stub.bodies('update-task').some((body) => body.next === 'fresh')).toBe(true);
   });

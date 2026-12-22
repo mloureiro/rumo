@@ -1,5 +1,5 @@
 import type { NoteText } from '@rumo/contract';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import { note, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
@@ -255,7 +255,14 @@ export const ackRunMessages = async (
     await tx
       .update(note)
       .set({ pending: false, deliveredAt: new Date() })
-      .where(and(eq(note.taskId, id), eq(note.pending, true), inArray(note.id, [...ack.ids])));
+      .where(
+        and(
+          eq(note.taskId, id),
+          eq(note.author, 'user'),
+          isNull(note.deliveredAt),
+          inArray(note.id, [...ack.ids]),
+        ),
+      );
   if (ack.stop) await tx.update(task).set({ stopRequestedAt: null }).where(eq(task.id, id));
 };
 

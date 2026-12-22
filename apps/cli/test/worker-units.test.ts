@@ -26,7 +26,8 @@ import {
   claudeArguments,
   expandRule,
 } from '../src/worker/invocation.js';
-import { CONTINUE_PROMPT, planRun, resumePrompt } from '../src/worker/plan.js';
+import { planRun } from '../src/worker/plan.js';
+import { CONTINUE_PROMPT } from '../src/worker/prompt.js';
 import { rateLimitIn, recordUsage, sameReading } from '../src/worker/rate-limit.js';
 import { boardRules, SUGGESTED_REPLY_CLOSE, SUGGESTED_REPLY_OPEN } from '../src/worker/rules.js';
 import { createSessionStore } from '../src/worker/sessions.js';
@@ -92,6 +93,7 @@ function note(author: string, body: string | null, unreadable = false): OpenNote
     questions: null,
     answers: null,
     questionNoteId: null,
+    deliveredAt: null,
     suggestion: null,
     unreadable,
   };
@@ -275,7 +277,11 @@ describe('the transcript uploader', () => {
 });
 
 describe('the invocation of claude', () => {
-  const run = { kind: 'fresh', sessionId: SESSION } as const;
+  const run = {
+    kind: 'fresh',
+    sessionId: SESSION,
+    prompt: { text: 'go', noteIds: [], unreadable: false },
+  } as const;
   const base = {
     run,
     model: null,
@@ -340,7 +346,7 @@ describe('the invocation of claude', () => {
 
   it('[cli-096] passes the given rules to claude, on a resume too', () => {
     const rules = boardRules({ id: 'taskAAAA', autoDone: false, restricted: false });
-    for (const next of [run, { kind: 'resume', sessionId: SESSION, prompt: 'go on' } as const]) {
+    for (const next of [run, { ...run, kind: 'resume' } as const]) {
       const { args } = claudeArguments({ ...base, run: next, rules });
       expect(args[args.indexOf('--append-system-prompt') + 1]).toBe(rules);
     }
@@ -424,12 +430,22 @@ describe('the run plan', () => {
 
   it('[cli-076] resumes only a session this machine recorded for the task', () => {
     const wire = { next: 'resume', sessionId: SESSION };
-    const own = planRun({ task: task(wire), notes: [], sessions: store([[TASK, SESSION]]) });
-    expect(own).toEqual({ kind: 'resume', sessionId: SESSION, prompt: CONTINUE_PROMPT });
-    const foreign = planRun({ task: task(wire), notes: [], sessions: store([]) });
+    const own = planRun({
+      task: task(wire),
+      input: 'go',
+      notes: [],
+      sessions: store([[TASK, SESSION]]),
+    });
+    expect(own).toEqual({
+      kind: 'resume',
+      sessionId: SESSION,
+      prompt: { text: CONTINUE_PROMPT, noteIds: [], unreadable: false },
+    });
+    const foreign = planRun({ task: task(wire), input: 'go', notes: [], sessions: store([]) });
     expect(foreign).toMatchObject({ kind: 'blocked' });
     const swapped = planRun({
       task: task(wire),
+      input: 'go',
       notes: [],
       sessions: store([['taskBBBB', SESSION]]),
     });
@@ -441,6 +457,7 @@ describe('the run plan', () => {
     const sessions = store([['parentAA', SESSION]]);
     const forked = planRun({
       task: task(wire),
+      input: 'go',
       notes: [],
       sessions,
       parent: { id: 'parentAA', sessionId: SESSION },
@@ -458,37 +475,41 @@ describe('the run plan', () => {
       { id: 'parentAA', sessionId: null },
       { id: 'parentAA', sessionId: OTHER_SESSION },
     ]) {
-      expect(planRun({ task: task(wire), notes: [], sessions, parent })).toMatchObject({
-        kind: 'blocked',
-      });
+      expect(planRun({ task: task(wire), input: 'go', notes: [], sessions, parent })).toMatchObject(
+        {
+          kind: 'blocked',
+        },
+      );
     }
   });
 
   it('[cli-076] a fresh run gets a new session id', () => {
     expect(
-      planRun({ task: task({}), notes: [], sessions: store([]), newSessionId: () => SESSION }),
+      planRun({
+        task: task({}),
+        input: 'go',
+        notes: [],
+        sessions: store([]),
+        newSessionId: () => SESSION,
+      }),
     ).toEqual({
       kind: 'fresh',
       sessionId: SESSION,
+      prompt: { text: 'go', noteIds: [], unreadable: false },
     });
   });
 
-  it('[cli-076] the resume prompt is what the user and the board wrote since the agent last spoke', () => {
-    const notes = [
-      note('user', 'first'),
-      note('agent', 'asking'),
-      note('user', 'the answer'),
-      note('system', 'woken'),
-    ];
-    expect(resumePrompt(notes)).toEqual({ text: 'the answer\n\nwoken', unreadable: false });
-    expect(resumePrompt([note('user', null, true)]).unreadable).toBe(true);
-    expect(
-      planRun({
-        task: task({ next: 'resume', sessionId: SESSION }),
-        notes: [note('user', null, true)],
-        sessions: store([[TASK, SESSION]]),
-      }),
-    ).toMatchObject({ kind: 'blocked' });
+  it('[cli-076] a note the prompt would hand over that cannot be read blocks the run', () => {
+    for (const next of ['resume', 'fresh']) {
+      expect(
+        planRun({
+          task: task({ next, sessionId: next === 'resume' ? SESSION : null }),
+          input: 'go',
+          notes: [note('user', null, true)],
+          sessions: store([[TASK, SESSION]]),
+        }),
+      ).toMatchObject({ kind: 'blocked' });
+    }
   });
 });
 

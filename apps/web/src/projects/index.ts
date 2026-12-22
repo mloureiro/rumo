@@ -14,5 +14,5 @@ export { useProjects } from './use-projects.js';
 export type { ProjectActions, ProjectsData } from './use-projects.js';
 export { PROJECTS_BASE, projectPageHref } from './project-href.js';
 export { MoveDirectoryConfirm } from './MoveDirectoryConfirm.js';
-export { RUNNING_IN_FOLDER, useMoveDirectory } from './directory-move.js';
+export { FOLDER_NOT_ADDED, RUNNING_IN_FOLDER, useMoveDirectory } from './directory-move.js';
 export type { MoveDirectory, MoveOutcome } from './directory-move.js';
