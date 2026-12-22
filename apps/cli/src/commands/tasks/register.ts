@@ -12,6 +12,7 @@ import { runDelay, type DelayOptions } from './delay.js';
 import { runEventsCommand, type EventsOptions } from './events.js';
 import { runShow, runTasks, type TasksOptions } from './list.js';
 import { runMove } from './move.js';
+import { QUESTION_FILE_SHAPE, QUESTION_LIMITS } from '../../domain/questions.js';
 import { runPolish } from './polish.js';
 import { runPr } from './pr.js';
 import { runTaskSettings, type SettingsOptions } from './settings.js';
@@ -107,7 +108,8 @@ export function registerTaskCommands(program: Command, withContext: WithContext)
       .command('ask')
       .description('Ask the user 1-4 questions and move the task to needs-me')
       .argument('<task>', TASK_ARGUMENT)
-      .requiredOption('--file <path>', 'the questions as JSON, in a regular file in /tmp'),
+      .requiredOption('--file <path>', 'the questions as JSON, in a regular file in /tmp')
+      .addHelpText('after', `\nThe file holds ${QUESTION_FILE_SHAPE}\n(${QUESTION_LIMITS}).`),
   ).action(async (input: string, options: { file: string }, command: Command) => {
     await runAsk(withContext(command), input, options.file);
   });

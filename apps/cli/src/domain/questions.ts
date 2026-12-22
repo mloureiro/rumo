@@ -5,6 +5,11 @@ export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 4;
 export const MAX_HEADER_CHARS = 16;
 
+export const QUESTION_FILE_SHAPE =
+  '{"questions": [{"header": "...", "question": "...", "multiSelect": false, "options": [{"label": "...", "description": "...", "recommended": true}, ...]}]}';
+
+export const QUESTION_LIMITS = `1 to ${MAX_QUESTIONS} questions, ${MIN_OPTIONS} to ${MAX_OPTIONS} options each, a header of at most ${MAX_HEADER_CHARS} characters, at most one option recommended`;
+
 export interface QuestionOption {
   readonly label: string;
   readonly description: string;

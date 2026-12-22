@@ -1,6 +1,5 @@
 import { CliError } from '../errors.js';
 import type { AgentDefinition } from '../agents/definition.js';
-import { BOARD_RULES } from './messages.js';
 import type { RunPlan } from './plan.js';
 
 export const USER_PERMISSION_MODE = 'auto';
@@ -13,6 +12,7 @@ export interface InvocationInput {
   readonly model: string | null;
   readonly effort: string | null;
   readonly hookCommand: string;
+  readonly rules: string;
   readonly home: string;
   readonly agent?: { readonly name: string; readonly definition: AgentDefinition } | undefined;
   readonly agentsPath?: string | undefined;
@@ -57,7 +57,7 @@ export function claudeArguments(input: InvocationInput): Invocation {
     'stream-json',
     '--verbose',
     '--append-system-prompt',
-    BOARD_RULES,
+    input.rules,
     '--settings',
     JSON.stringify(settings),
   ];
