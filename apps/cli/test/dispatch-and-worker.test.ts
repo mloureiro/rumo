@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -536,6 +537,45 @@ describe('dispatch tick', () => {
     const due = Date.parse(readFileSync(path.join(dirs.run, 'dispatch.next'), 'utf8'));
     expect(due).toBeGreaterThan(before);
     expect(due).toBeLessThan(before + 60_000);
+  });
+
+  it('[cli-096] a todo task kept out by full slots asks for a recheck only once a holder has left Running, and starts when its slot frees', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const { dirs } = contextOf(rigged);
+    const held = ['runAAAAA', 'runBBBBB', 'runCCCCC'];
+    for (const id of held) {
+      await stub.addTask({ id, status: 'running', machine: 'test-machine' });
+      createRunFiles(dirs.run).writeId(id, 'pid', process.pid);
+      writeFileSync(
+        path.join(dirs.run, `${id}.lane`),
+        JSON.stringify({
+          lane: 'general',
+          borrowed: false,
+          startedAt: new Date(Date.now() - 60_000).toISOString(),
+        }),
+      );
+    }
+    await stub.addTask({ id: 'waitAAAA', status: 'todo' });
+    const next = path.join(dirs.run, 'dispatch.next');
+
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('waitAAAA')?.status).toBe('todo');
+    expect(cli.stdout()).toContain('general=3/3');
+    expect(existsSync(next)).toBe(false);
+
+    stub.patch('runCCCCC', { status: 'done' });
+    const before = Date.now();
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('waitAAAA')?.status).toBe('todo');
+    const due = Date.parse(readFileSync(next, 'utf8'));
+    expect(due).toBeGreaterThan(before);
+    expect(due).toBeLessThan(before + 60_000);
+
+    createRunFiles(dirs.run).clear('runCCCCC');
+    rmSync(path.join(dirs.run, 'runCCCCC.lane'), { force: true });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('waitAAAA')?.status).toBe('running');
   });
 
   it('[cli-066] a run over the maximum hours is stopped and swept', async () => {
