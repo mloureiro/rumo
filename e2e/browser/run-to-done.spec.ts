@@ -82,7 +82,7 @@ test.describe('server-app layout run to Done', () => {
       const title = uniqueTitle('layout card');
       await page.getByRole('button', { name: BOARD_NAMES.newTask }).first().click();
       const dialog = newTaskDialog(page);
-      await dialog.getByLabel(BOARD_NAMES.prompt).fill(`${title}\n#stub: done`);
+      await dialog.getByLabel(BOARD_NAMES.prompt).fill(`${title}\n#stub: done\n#stub: move done`);
       await dialog.getByLabel(BOARD_NAMES.title).fill(title);
       await setAutoDone(page);
       await dialog.getByRole('button', { name: BOARD_NAMES.create }).click();

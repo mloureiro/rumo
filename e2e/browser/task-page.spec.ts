@@ -75,7 +75,7 @@ test.describe('task page on a running worker', () => {
   }) => {
     const w = await world.get();
     const parent = await newTask(w, {
-      prompt: '#stub: done',
+      prompt: '#stub: done\n#stub: move done',
       title: 'Fork parent',
       autoDone: true,
     });

@@ -206,6 +206,9 @@ async function execute(directive: Directive, state: RunState): Promise<'continue
       }
       return (await nextMessage()) === null ? 'failed' : 'continue';
     }
+    case 'move':
+      await runBoardAsTool(['move', process.env.RUMO_TASK ?? '', directive.status]);
+      return 'continue';
     case 'receive':
       return (await nextMessage()) === null ? 'failed' : 'continue';
     case 'rumo':
