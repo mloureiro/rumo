@@ -321,6 +321,25 @@ describe('New epic from the header', () => {
   });
 });
 
+describe('the header menu with every epic closed', () => {
+  it('[web-410] puts one divider between All epics and the Closed group', async () => {
+    offerEpicsWithoutTask();
+    world.epicRows = world.epicRows.filter((row) => row.closed);
+    const { user } = render();
+    await screen.findByText('Home chore');
+    await chooseProject(user, 'Alpha');
+    await user.click(await epicPill());
+    const menu = await screen.findByRole('menu');
+
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['All epics', 'Closed · 1', NEW_EPIC]);
+    expect(menu.querySelectorAll('.mantine-Menu-divider')).toHaveLength(2);
+  });
+});
+
 describe('epic summary strip', () => {
   it('[web-140] counts each status of the epic, leaves out the empty ones and links Backlog to its page', async () => {
     const { user } = await inAlphaWithLaunch();

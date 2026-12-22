@@ -124,7 +124,7 @@ export function EpicMenu(): ReactNode {
           ))}
           {closed.length === 0 ? null : (
             <>
-              <Menu.Divider />
+              {open.length === 0 ? null : <Menu.Divider />}
               <Menu.Item
                 className="rumo-project-item"
                 closeMenuOnClick={false}
