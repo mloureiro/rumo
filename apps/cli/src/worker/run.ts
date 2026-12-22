@@ -16,6 +16,7 @@ import {
   runInboxRoute,
   stoppedRoute,
   updateTaskRoute,
+  waitRoute,
   type WireTask,
 } from '@rumo/contract';
 
@@ -47,6 +48,7 @@ import {
   inboxMessageText,
   lanePauseReport,
 } from './messages.js';
+import { parkPlan } from './park.js';
 import { planRun, type ForkParent, type RunPlan } from './plan.js';
 import { boardRules } from './rules.js';
 import { alreadySaid, clearSaid, readSaid, replyText, splitSuggestion } from './said.js';
@@ -609,6 +611,29 @@ export async function runWorker(
   await autoTitled;
   await replies;
 
+  const park = async (): Promise<boolean> => {
+    const plan = parkPlan(watches.list(task).defs, new Date(clock()));
+    const note = await sealedNote(s.keys, task, 'agent', 'comment', plan.text);
+    try {
+      await s.command(waitRoute, {
+        id: task,
+        ...fence,
+        body: note.body,
+        preview: note.preview,
+        wakeAt: plan.wakeAt.toISOString(),
+        check: plan.check,
+      });
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 400 || error.status === 409)) {
+        log(`WARN the board did not park the task on its watches: ${error.message}`);
+        return false;
+      }
+      throw error;
+    }
+    log(`the task waits for its watches: ${plan.text}`);
+    return true;
+  };
+
   let outcome = 0;
   let finished = false;
   try {
@@ -648,12 +673,15 @@ export async function runWorker(
       );
       outcome = 1;
     } else {
-      finished = wire.autoDone;
-      await s.command(updateTaskRoute, {
-        id: task,
-        ...fence,
-        status: wire.autoDone ? 'done' : 'needs-me',
-      });
+      const watching = watches.list(task).defs.length > 0 || watches.events(task).length > 0;
+      if (!(watching && (await park()))) {
+        finished = wire.autoDone;
+        await s.command(updateTaskRoute, {
+          id: task,
+          ...fence,
+          status: wire.autoDone ? 'done' : 'needs-me',
+        });
+      }
     }
   } catch (error) {
     log(`WARN reporting the end failed: ${describe(error)}`);

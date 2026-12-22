@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 
 import { buildContext } from '../src/commands/context.js';
 import type { OpenNote, OpenTask } from '../src/commands/tasks/open.js';
+import { localTime } from '../src/domain/time.js';
+import type { WatchDef } from '../src/watch/store.js';
 import { createRunRecords } from '../src/dispatch/run-record.js';
 import { QUESTION_FILE_SHAPE, QUESTION_LIMITS } from '../src/domain/questions.js';
 import { execFileText } from '../src/runtime.js';
@@ -26,6 +28,7 @@ import {
   claudeArguments,
   expandRule,
 } from '../src/worker/invocation.js';
+import { MAX_PARK_MS, MIN_PARK_MS, PARK_GRACE_MS, parkPlan } from '../src/worker/park.js';
 import { CONTINUE_PROMPT, planRun, resumePrompt } from '../src/worker/plan.js';
 import { rateLimitIn, recordUsage, sameReading } from '../src/worker/rate-limit.js';
 import { boardRules, SUGGESTED_REPLY_CLOSE, SUGGESTED_REPLY_OPEN } from '../src/worker/rules.js';
@@ -722,5 +725,59 @@ describe('the PreToolUse hook', () => {
     const { cli } = await rig({ stdin: '' });
     expect(await cli.run('internal', 'hook', '--unknown', 'x')).toBe(0);
     expect(await cli.run('internal', 'hook')).toBe(0);
+  });
+});
+
+describe('the park plan of a run with open watches', () => {
+  const NOW = new Date('2026-12-22T10:00:00Z');
+  const def = (name: string, deadlineMs: number, kind: 'timer' | 'ci' = 'timer'): WatchDef => ({
+    id: `id-${name}`,
+    name,
+    task: 'taskAAAA',
+    createdAt: NOW.toISOString(),
+    deadline: new Date(NOW.getTime() + deadlineMs).toISOString(),
+    everyMs: 30_000,
+    source:
+      kind === 'timer'
+        ? { kind: 'timer' }
+        : {
+            kind: 'ci',
+            pr: '1',
+            required: false,
+            head: 'abc',
+            headSince: NOW.toISOString(),
+            cwd: '/x',
+          },
+  });
+
+  it('[cli-112] wakes at the earliest deadline plus the grace and lists every watch in order', () => {
+    const late = def('late', 30 * 60_000);
+    const soon = def('soon', 10 * 60_000);
+    const plan = parkPlan([late, soon], NOW);
+    expect(plan.wakeAt.getTime()).toBe(NOW.getTime() + 10 * 60_000 + PARK_GRACE_MS);
+    expect(plan.text).toBe(
+      `Waiting for watches: "late" (until ${localTime(new Date(late.deadline))}), "soon" (until ${localTime(new Date(soon.deadline))}).`,
+    );
+  });
+
+  it('[cli-112] waits at least a minute and at most just under seven days', () => {
+    expect(parkPlan([def('past', -10 * 60_000)], NOW).wakeAt.getTime()).toBe(
+      NOW.getTime() + MIN_PARK_MS,
+    );
+    expect(parkPlan([def('far', 30 * 86_400_000)], NOW).wakeAt.getTime()).toBe(
+      NOW.getTime() + MAX_PARK_MS,
+    );
+  });
+
+  it('[cli-112] checks only when some watch is not a timer', () => {
+    expect(parkPlan([def('a', 60_000), def('b', 60_000)], NOW).check).toBe(false);
+    expect(parkPlan([def('a', 60_000), def('ci', 60_000, 'ci')], NOW).check).toBe(true);
+  });
+
+  it('[cli-112] with no watch left, only an undelivered event, waits the minimum for an event', () => {
+    const plan = parkPlan([], NOW);
+    expect(plan.text).toBe('Waiting for a watch event.');
+    expect(plan.wakeAt.getTime()).toBe(NOW.getTime() + MIN_PARK_MS);
+    expect(plan.check).toBe(false);
   });
 });

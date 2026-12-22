@@ -11,7 +11,7 @@ import { createRunRecords } from '../src/dispatch/run-record.js';
 import { workerLogFile } from '../src/dispatch/spawn.js';
 import { createSessionStore } from '../src/worker/sessions.js';
 import { boardFirst, runWorker, type WorkerDeps } from '../src/worker/run.js';
-import { WatchStore } from '../src/watch/store.js';
+import { WatchStore, type WatchDef } from '../src/watch/store.js';
 import { readStoredUsage } from '../src/dispatch/usage.js';
 import type { ApiStub } from './support/api-stub.js';
 import { useRig } from './support/harness.js';
@@ -771,5 +771,115 @@ describe('the tick around the workers', () => {
     expect(lookups.length).toBeGreaterThan(0);
     expect(lookups.length).toBeLessThan(3);
     expect(log.some((line) => line.includes('time budget'))).toBe(true);
+  });
+});
+
+describe('a run that ends with open watches', () => {
+  const NOW = Date.now();
+  const timer = (deadlineMs: number, name = 'timer'): WatchDef => ({
+    id: `w-${name}`,
+    name,
+    task: TASK,
+    createdAt: new Date(NOW).toISOString(),
+    deadline: new Date(NOW + deadlineMs).toISOString(),
+    everyMs: 30_000,
+    source: { kind: 'timer' },
+  });
+  const ci = (): WatchDef => ({
+    ...timer(10 * 60_000, 'ci'),
+    source: {
+      kind: 'ci',
+      pr: '7',
+      required: false,
+      head: 'abc',
+      headSince: new Date(NOW).toISOString(),
+      cwd: '/x',
+    },
+  });
+
+  const statusUpdates = (stub: ApiStub) =>
+    stub.bodies('update-task').filter((body) => 'status' in body);
+
+  it.each([false, true])(
+    '[cli-113] parks the task in waiting on the earliest deadline, with auto-done %s',
+    async (autoDone) => {
+      const { stub, context, fast } = await setup('hello');
+      stub.patch(TASK, { autoDone });
+      const deadline = timer(10 * 60_000);
+      new WatchStore(context.dirs.state).write(deadline);
+      expect(await runWorker(context, TASK, fast)).toBe(0);
+      const waits = stub.bodies('wait');
+      expect(waits).toHaveLength(1);
+      expect(waits[0]).toMatchObject({
+        id: TASK,
+        run: 'runAAAAAAAAAAAAAA',
+        check: false,
+        wakeAt: new Date(Date.parse(deadline.deadline) + 2 * 60_000).toISOString(),
+      });
+      expect(statusUpdates(stub)).toHaveLength(0);
+      expect(stub.tasks.get(TASK)?.status).toBe('waiting');
+      const note = stub.notes.get(TASK)?.at(-1);
+      expect(await plain(stub, String(note?.body), 'agent', 'comment')).toMatch(
+        /^Waiting for watches: "timer" \(until .+\)\.$/,
+      );
+    },
+  );
+
+  it('[cli-113] asks the board to check when a watch is not a timer', async () => {
+    const { stub, context, fast } = await setup('hello');
+    new WatchStore(context.dirs.state).write(ci());
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(stub.bodies('wait')[0]).toMatchObject({ check: true });
+  });
+
+  it('[cli-113] parks on a watch event that arrived after the last delivery when no watch is left', async () => {
+    const { stub, context, fast } = await setup('hello');
+    const startClaude: NonNullable<WorkerDeps['startClaude']> = (args, options) => {
+      const child = fast.startClaude!(args, options);
+      child.once('exit', () => {
+        new WatchStore(context.dirs.state).writeEvent({
+          id: 'ev1',
+          task: TASK,
+          name: 'ci',
+          at: new Date().toISOString(),
+          kind: 'event',
+          text: 'build green',
+        });
+      });
+      return child;
+    };
+    expect(await runWorker(context, TASK, { ...fast, startClaude })).toBe(0);
+    expect(stub.bodies('wait')).toHaveLength(1);
+    const note = stub.notes.get(TASK)?.at(-1);
+    expect(await plain(stub, String(note?.body), 'agent', 'comment')).toBe(
+      'Waiting for a watch event.',
+    );
+  });
+
+  it('[cli-113] ends as before when the task has no watches', async () => {
+    const { stub, context, fast } = await setup('hello');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(stub.bodies('wait')).toHaveLength(0);
+    expect(statusUpdates(stub)).toMatchObject([{ status: 'done' }]);
+  });
+
+  it('[cli-113] ends as before and warns when the board refuses the wait', async () => {
+    const { stub, context, fast } = await setup('hello');
+    stub.patch(TASK, { autoDone: false });
+    new WatchStore(context.dirs.state).write(timer(10 * 60_000));
+    stub.refuse('wait', 409);
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(statusUpdates(stub)).toMatchObject([{ status: 'needs-me' }]);
+    expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(
+      'WARN the board did not park the task on its watches',
+    );
+  });
+
+  it('[cli-113] fails a run that errored even with a watch open', async () => {
+    const { stub, context, fast } = await setup('#error');
+    new WatchStore(context.dirs.state).write(timer(10 * 60_000));
+    expect(await runWorker(context, TASK, fast)).toBe(1);
+    expect(stub.bodies('fail')).toHaveLength(1);
+    expect(stub.bodies('wait')).toHaveLength(0);
   });
 });

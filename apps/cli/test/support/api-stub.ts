@@ -102,6 +102,7 @@ export interface ApiStub {
   setGrant(granted: boolean): void;
   setMachines(machines: readonly { name: string; lastSeenAt: string | null }[]): void;
   forbid(command: string): void;
+  refuse(command: string, status: 400 | 409): void;
   failOnce(command: string): void;
   holdTask(id: string): void;
   refuseClaimsWithoutDirectory(): void;
@@ -165,6 +166,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
   let runCounter = 0;
   const forbidden = new Set<string>();
   const failingOnce = new Set<string>();
+  const refused = new Map<string, 400 | 409>();
   const runs = new Map<string, StubRun[]>();
   const stopRequests = new Set<string>();
   const transcriptUploads = new Map<string, TranscriptUpload[]>();
@@ -1064,6 +1066,10 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
       if (failingOnce.delete(commandOf(route))) {
         return { status: 500, body: { error: { code: 'internal', message: 'try again' } } };
       }
+      const refusal = refused.get(commandOf(route));
+      if (refusal !== undefined) {
+        return { status: refusal, body: { error: { code: 'conflict', message: 'refused' } } };
+      }
       if (forbidden.has(commandOf(route))) {
         return { status: 403, body: { error: { code: 'forbidden', message: 'not for you' } } };
       }
@@ -1124,6 +1130,9 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     },
     forbid: (command) => {
       forbidden.add(command);
+    },
+    refuse: (command, status) => {
+      refused.set(command, status);
     },
     refuseClaimsWithoutDirectory: () => {
       claimsNeedDirectory = true;
