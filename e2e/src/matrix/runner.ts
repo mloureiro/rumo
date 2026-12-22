@@ -148,9 +148,10 @@ function runCell(
   decision: Exclude<CellDecision, { kind: 'no-n-1' }>,
   built: BuiltPeer,
   head: HeadLevels,
+  peerLabel: string,
 ): CellOutcome {
   console.log(
-    `matrix cell ${decision.cell.id}: ${decision.kind} (${decision.tag}) - ${decision.message}`,
+    `matrix cell ${decision.cell.id}: ${decision.kind} (${peerLabel}) - ${decision.message}`,
   );
   const base = { ...process.env, ...built.env, E2E_MATRIX_CELL: decision.cell.id };
   if (decision.kind === 'refusal') {
@@ -249,7 +250,7 @@ export async function main(): Promise<number> {
       reports.push({
         cell,
         peer: resolution.peer.label,
-        outcome: runCell(decision, peer, head),
+        outcome: runCell(decision, peer, head, resolution.peer.label),
       });
     }
   } finally {

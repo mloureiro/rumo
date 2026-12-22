@@ -44,7 +44,7 @@ Rules ([ADR-0001](adr/0001-dependency-rule-and-versioning.md)):
   such tag takes the commit where the branch left `main` (`git merge-base origin/main HEAD`) as its N-1, printed
   as `main@<7 characters>` (repo-013). A release tag takes over from the branch point as soon as one is below
   the part's version.
-- The matrix job (repo-003) builds the N-1 artifacts of API, CLI and browser client from their tags and runs the
+- The matrix job (repo-003) builds the N-1 artifacts of API, CLI and browser client from the release tag above or, without one, from the branch point, and runs the
   `@matrix` subset of the E2E suite in four cells: API N with CLI N-1, API N with web N-1, API N-1 with CLI N,
   API N-1 with web N.
 - An E2E test declares the contract features it needs. When the older peer lacks one, the test is skipped with
