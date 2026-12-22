@@ -12,8 +12,8 @@ export interface Park {
 }
 
 export function parkPlan(defs: readonly WatchDef[], now: Date): Park {
-  const deadlines = defs.map((def) => new Date(def.deadline));
-  const earliest = Math.min(...deadlines.map((deadline) => deadline.getTime()));
+  const dated = defs.map((def) => ({ def, deadline: new Date(def.deadline) }));
+  const earliest = Math.min(...dated.map(({ deadline }) => deadline.getTime()));
   const wait =
     defs.length === 0
       ? MIN_PARK_MS
@@ -21,8 +21,8 @@ export function parkPlan(defs: readonly WatchDef[], now: Date): Park {
   const text =
     defs.length === 0
       ? 'Waiting for a watch event.'
-      : `Waiting for watches: ${defs
-          .map((def, index) => `"${def.name}" (until ${localTime(deadlines[index] as Date)})`)
+      : `Waiting for watches: ${dated
+          .map(({ def, deadline }) => `"${def.name}" (until ${localTime(deadline)})`)
           .join(', ')}.`;
   return {
     text,

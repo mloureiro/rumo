@@ -788,18 +788,6 @@ describe('a run that ends with open watches', () => {
     everyMs: 30_000,
     source: { kind: 'timer' },
   });
-  const ci = (): WatchDef => ({
-    ...timer(10 * 60_000, 'ci'),
-    source: {
-      kind: 'ci',
-      pr: '7',
-      required: false,
-      head: 'abc',
-      headSince: new Date(NOW).toISOString(),
-      cwd: '/x',
-    },
-  });
-
   const statusUpdates = (stub: ApiStub) =>
     stub.bodies('update-task').filter((body) => 'status' in body);
 
@@ -828,11 +816,18 @@ describe('a run that ends with open watches', () => {
     },
   );
 
-  it('[cli-113] asks the board to check when a watch is not a timer', async () => {
+  it('[cli-113] leaves a task the agent moved itself alone even with a watch open', async () => {
     const { stub, context, fast } = await setup('hello');
-    new WatchStore(context.dirs.state).write(ci());
-    expect(await runWorker(context, TASK, fast)).toBe(0);
-    expect(stub.bodies('wait')[0]).toMatchObject({ check: true });
+    new WatchStore(context.dirs.state).write(timer(10 * 60_000));
+    const startClaude: NonNullable<WorkerDeps['startClaude']> = (args, options) => {
+      const child = fast.startClaude!(args, options);
+      child.once('exit', () => stub.patch(TASK, { status: 'needs-me' }));
+      return child;
+    };
+    expect(await runWorker(context, TASK, { ...fast, startClaude })).toBe(0);
+    expect(stub.bodies('wait')).toHaveLength(0);
+    expect(statusUpdates(stub)).toHaveLength(0);
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
   });
 
   it('[cli-113] parks on a watch event that arrived after the last delivery when no watch is left', async () => {
