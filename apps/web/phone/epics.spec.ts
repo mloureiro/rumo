@@ -144,7 +144,7 @@ test.describe('epic header and strip', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(1280);
   });
 
-  test('[web-374] a confirmation failure box keeps its icon square when the sentence wraps', async ({
+  test('[web-374] a confirmation failure box keeps its icon square and on the first line when the sentence wraps', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -180,5 +180,17 @@ test.describe('epic header and strip', () => {
     const box = await icon.boundingBox();
     if (box === null) throw new Error('the failure icon has no box');
     expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(0.5);
+
+    const lines = await dialog.locator('.rumo-confirm-error').evaluate((node) => {
+      const sentence = [...node.childNodes].find((child) => child.nodeType === Node.TEXT_NODE);
+      if (sentence === undefined) throw new Error('the failure box has no sentence');
+      const range = document.createRange();
+      range.selectNodeContents(sentence);
+      return [...range.getClientRects()].map((rect) => rect.top);
+    });
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    const offset = box.y - (lines[0] ?? 0);
+    expect(offset).toBeGreaterThanOrEqual(-0.5);
+    expect(offset).toBeLessThanOrEqual(4);
   });
 });
