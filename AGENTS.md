@@ -33,7 +33,7 @@ Written from scratch against E2E tests; no code is copied from the old repositor
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
 ```
 
-CI runs the same gates once per push, plus the N vs N-1 compatibility matrix on branches that change the API, the CLI, the browser client or `e2e`.
+CI runs the same gates once per push, plus the N vs N-1 compatibility matrix on branches that change the API, the CLI, the browser client, `e2e`, a shared package, the repository tools, the workflows or a shared root file, and on the scheduled and manual runs.
 
 ## Workflow
 
