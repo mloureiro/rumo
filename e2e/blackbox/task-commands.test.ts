@@ -208,11 +208,13 @@ describe('task commands', () => {
       const file = writeFile(harness.board, `ask-${id}.json`, questionsJson(count));
       const task = await createWorkerTask(user, key, {
         id,
-        prompt: `#stub: rumo ask ${id} --file ${file}`,
+        prompt: `#stub: rumo ask ${id} --file ${file}\n#stub: move done`,
       });
       worker.listen();
       await waitForStatus(user, task.id, 'done');
-      const asked = worker.entries().filter((entry) => entry.kind === 'rumo');
+      const asked = worker
+        .entries()
+        .filter((entry) => entry.kind === 'rumo' && (entry.args as string[])[0] === 'ask');
       expect(asked).toHaveLength(1);
       expect(asked[0]?.code).not.toBe(0);
       expect(questionNotes(await openThread(user, key, task.id))).toHaveLength(0);

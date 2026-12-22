@@ -3,6 +3,8 @@ export type Directive =
   | { readonly kind: 'fail' }
   | { readonly kind: 'sleep'; readonly seconds: number }
   | { readonly kind: 'ask'; readonly questions: unknown }
+  | { readonly kind: 'move'; readonly status: string }
+  | { readonly kind: 'receive' }
   | { readonly kind: 'rumo'; readonly args: readonly string[] }
   | { readonly kind: 'tool'; readonly name: string }
   | { readonly kind: 'subagent' }
@@ -62,6 +64,8 @@ function parseLine(name: string, rest: string | undefined): Directive {
       return { kind: 'fail' };
     case 'subagent':
       return { kind: 'subagent' };
+    case 'receive':
+      return { kind: 'receive' };
     case 'ignore-interrupt':
       return { kind: 'ignore-interrupt' };
     case 'sleep':
@@ -77,6 +81,9 @@ function parseLine(name: string, rest: string | undefined): Directive {
     case 'tool':
       if (rest === undefined || rest === '') throw new DirectiveError('#stub: tool needs a name');
       return { kind: 'tool', name: rest };
+    case 'move':
+      if (rest === undefined || rest === '') throw new DirectiveError('#stub: move needs a status');
+      return { kind: 'move', status: rest };
     case 'rumo':
       return { kind: 'rumo', args: splitArguments(rest ?? '') };
     case 'ask':

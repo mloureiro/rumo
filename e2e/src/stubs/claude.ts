@@ -53,7 +53,14 @@ let ignoring = false;
 let stdinClosed = false;
 let aborted = false;
 const waiters = new Set<() => void>();
-const inbox: string[] = [];
+const replaying = argv.includes('--replay-user-messages');
+
+interface Received {
+  readonly text: string;
+  readonly replay: StreamEvent | null;
+}
+
+const inbox: Received[] = [];
 
 function wake(): void {
   for (const waiter of [...waiters]) waiter();
@@ -81,12 +88,24 @@ log({
   ppid: process.ppid,
 });
 
+function replayOf(line: string): StreamEvent | null {
+  if (!replaying) return null;
+  try {
+    const sent = JSON.parse(line) as { uuid?: unknown; message?: unknown };
+    return typeof sent.uuid === 'string'
+      ? { type: 'user', isReplay: true, uuid: sent.uuid, message: sent.message }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 const input = readline.createInterface({ input: process.stdin });
 input.on('line', (line) => {
   if (line.trim() === '') return;
   const text = messageText(line);
   log({ kind: 'stdin', text, raw: line });
-  inbox.push(text);
+  inbox.push({ text, replay: replayOf(line) });
   wake();
 });
 input.on('close', () => {
@@ -113,9 +132,16 @@ function waitFor(ready: () => boolean, timeoutMs?: number): Promise<boolean> {
   });
 }
 
-async function nextMessage(): Promise<string | null> {
+async function nextReceived(): Promise<Received | null> {
   const arrived = await waitFor(() => inbox.length > 0);
   return arrived ? (inbox.shift() ?? null) : null;
+}
+
+async function nextMessage(): Promise<string | null> {
+  const received = await nextReceived();
+  if (received === null) return null;
+  if (received.replay !== null) emit(received.replay);
+  return received.text;
 }
 
 interface BoardRun {
@@ -180,6 +206,11 @@ async function execute(directive: Directive, state: RunState): Promise<'continue
       }
       return (await nextMessage()) === null ? 'failed' : 'continue';
     }
+    case 'move':
+      await runBoardAsTool(['move', process.env.RUMO_TASK ?? '', directive.status]);
+      return 'continue';
+    case 'receive':
+      return (await nextMessage()) === null ? 'failed' : 'continue';
     case 'rumo':
       await runBoardAsTool(directive.args);
       return 'continue';
@@ -221,9 +252,11 @@ async function execute(directive: Directive, state: RunState): Promise<'continue
 }
 
 async function main(): Promise<never> {
-  const prompt = await nextMessage();
-  if (prompt === null) return finish(0);
+  const received = await nextReceived();
+  if (received === null) return finish(0);
+  const prompt = received.text;
   emit(initEvent(sessionId));
+  if (received.replay !== null) emit(received.replay);
 
   let directives: Directive[];
   try {

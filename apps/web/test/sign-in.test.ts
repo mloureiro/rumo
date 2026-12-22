@@ -642,6 +642,26 @@ describe('a sign-in method that fails', () => {
       }
     },
   );
+
+  it('[web-344] a TypeError from the passkey prompt on sign-in is the browser failing, not a lost connection', async () => {
+    const fake = board();
+    const restore = withPasskeys({
+      create: vi.fn(),
+      get: async () => {
+        throw new TypeError('the browser words');
+      },
+    });
+    try {
+      const { user } = open(fake);
+      const button = await screen.findByRole('button', { name: 'Sign in with a passkey' });
+      await waitFor(() => expect(button).toBeEnabled());
+      await user.click(button);
+      expect(await sentenceOf()).toBe('The browser could not complete the passkey request.');
+      expect(fake.callsTo('/api/auth/passkey/login')).toHaveLength(0);
+    } finally {
+      restore();
+    }
+  });
 });
 
 describe('Create account that fails', () => {

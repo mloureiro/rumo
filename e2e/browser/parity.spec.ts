@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { CONTRACT, CONTRACT_HEADER, routeByName, sessionCookieName } from '@rumo/contract';
+import {
+  CONTRACT,
+  CONTRACT_HEADER,
+  MIN_SERVER,
+  routeByName,
+  sessionCookieName,
+} from '@rumo/contract';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { call } from '../src/client/contract-client.js';
@@ -147,7 +153,7 @@ test.describe('handshake states against the version proxy', () => {
     }
   }
 
-  test('[P-06] a server that needs a newer client shows "client too old" naming both versions @matrix', async ({
+  test('[P-06] a server that needs a newer client shows "client too old" naming both versions', async ({
     page,
   }) => {
     const { body, serverVersion } = await throughProxy(
@@ -161,18 +167,18 @@ test.describe('handshake states against the version proxy', () => {
     expect(body).toMatch(contractNumber(CONTRACT + 1));
   });
 
-  test('[P-06] a server older than the client needs shows "server too old" naming both versions @matrix', async ({
+  test('[P-06] a server older than the client needs shows "server too old" naming both versions', async ({
     page,
   }) => {
     const { body, serverVersion } = await throughProxy(
       page,
-      { contract: CONTRACT - 1 },
+      { contract: MIN_SERVER - 1 },
       /server too old/i,
     );
     expect(body).toContain(webVersion());
     expect(body).toContain(serverVersion);
-    expect(body).toMatch(contractNumber(CONTRACT));
-    expect(body).toMatch(contractNumber(CONTRACT - 1));
+    expect(body).toMatch(contractNumber(MIN_SERVER));
+    expect(body).toMatch(contractNumber(MIN_SERVER - 1));
   });
 });
 

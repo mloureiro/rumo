@@ -1,4 +1,10 @@
-import { BOARD_EXPORT_FORMAT, BOARD_EXPORT_VERSION, parseBoardExportLine } from '@rumo/contract';
+import {
+  BOARD_EXPORT_FORMAT,
+  BOARD_EXPORT_VERSION,
+  exportClientAccountRoute,
+  parseBoardExportLine,
+  snapshotClientAccountRoute,
+} from '@rumo/contract';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,11 +20,25 @@ import {
   type AccountRowTable,
 } from './account-rows.js';
 import { IMPORT_NOT_IN_APP } from '../src/keys/account-import.js';
+import { PASSKEY_NOT_IN_APP } from '../src/routes/settings/PasskeysSection.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
-import { nativeBridge } from './fake-board.js';
+import { json, nativeBridge } from './fake-board.js';
 import { openSettings, rowOf, toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp, serverVersion } from './render.js';
+
+const fault = vi.hoisted(() => ({ parse: null as Error | null }));
+
+vi.mock('../src/keys/account-import.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../src/keys/account-import.js')>();
+  return {
+    ...original,
+    parseAccountExport: (...args: Parameters<typeof original.parseAccountExport>) => {
+      if (fault.parse !== null) throw fault.parse;
+      return original.parseAccountExport(...args);
+    },
+  };
+});
 
 let world: PagesWorld;
 
@@ -27,7 +47,18 @@ const render = (check = world.check) => {
   return renderApp({ path: '/settings', check, clock: frozenClock });
 };
 
+const renderInWrapper = () => {
+  vi.stubGlobal('fetch', world.fetch);
+  return renderApp({
+    path: '/settings',
+    check: world.check,
+    clock: frozenClock,
+    context: { pageOrigin: 'http://localhost', bridge: nativeBridge(world) },
+  });
+};
+
 beforeEach(() => {
+  fault.parse = null;
   world = new PagesWorld({ session: 'not-required' });
   world.features = ['board-export'];
 });
@@ -87,6 +118,27 @@ describe('Settings › Account passkeys', () => {
     expect(world.passkeys).toEqual([]);
   });
 
+  it('[web-390] inside a wrapper Passkeys says where to add one, offers no Add passkey and still lists with Remove', async () => {
+    world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
+    stubPasskeys();
+    const { user } = renderInWrapper();
+    await openSettings(user, 'Account');
+    expect(await screen.findByText(PASSKEY_NOT_IN_APP)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add passkey' })).not.toBeInTheDocument();
+    expect(screen.getByText(PASSKEY_NOT_IN_APP).closest('[role]')).toBeNull();
+    expect(
+      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove' }),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-390] inside a wrapper without WebAuthn Passkeys shows the wrapper sentence alone', async () => {
+    vi.stubGlobal('PublicKeyCredential', undefined);
+    const { user } = renderInWrapper();
+    await openSettings(user, 'Account');
+    expect(await screen.findByText(PASSKEY_NOT_IN_APP)).toBeInTheDocument();
+    expect(screen.queryByText('This browser cannot register a passkey.')).not.toBeInTheDocument();
+  });
+
   it('[web-119] a passkey list that fails to load says so and loads again on retry', async () => {
     world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
     world.failing.add('passkeys');
@@ -111,13 +163,10 @@ describe('Settings › Account passkeys', () => {
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Remove passkey' }));
 
-    expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'Laptop key could not be removed. The server did not answer.',
-    );
+    const sentence = 'Laptop key could not be removed. The server could not finish the request.';
+    expect(await dialog.findByRole('alert')).toHaveTextContent(sentence);
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent(
-      'Laptop key could not be removed. The server did not answer.',
-    );
+    expect(toastOf()).toHaveTextContent(sentence);
     expect(world.passkeys).toHaveLength(1);
   });
 
@@ -248,6 +297,57 @@ describe('Settings › Account export and import', () => {
     expect(world.snapshotsReleased).toHaveLength(1);
   });
 
+  it("[web-360] a failed export says what failed and why in the app's words, with its own words for a snapshot that is gone and for an unreadable answer, and raises no toast", async () => {
+    world.features = ['board-export', 'export-snapshot'];
+    await world.seedKeySetup();
+    const saved = capture();
+    const answer = world.fetch.getMockImplementation();
+    if (answer === undefined) throw new Error('the world has no fetch');
+    const answering = (route: string, response: () => Response) =>
+      world.fetch.mockImplementation(async (input, init) =>
+        new URL(String(input), 'http://localhost').pathname === route
+          ? response()
+          : answer(input, init),
+      );
+    const { user } = render();
+    await openSettings(user, 'Account');
+    const exportButton = await screen.findByRole('button', { name: 'Export' });
+
+    const failsWith = async (sentence: string) => {
+      await user.click(exportButton);
+      const notice = await screen.findByRole('alert');
+      expect(notice).toHaveTextContent(new RegExp(`^${sentence}$`));
+      expect(notice).toHaveAttribute('data-tone', 'danger');
+      expect(notice.closest('.rumo-toasts')).toBeNull();
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.queryByText(/raw server words|no such snapshot|<html>/)).toBeNull();
+      await waitFor(() => expect(exportButton).toBeEnabled());
+    };
+
+    answering(snapshotClientAccountRoute.path, () =>
+      json(500, { error: { code: 'internal', message: 'raw server words' } }),
+    );
+    await failsWith('The export could not be saved. The server could not finish the request.');
+
+    world.fetch.mockImplementation(answer);
+    answering(exportClientAccountRoute.path, () =>
+      json(404, { error: { code: 'not-found', message: 'no such snapshot' } }),
+    );
+    await failsWith(
+      'The export could not be saved. A newer export replaced this one, or it ran too long: export again.',
+    );
+
+    world.fetch.mockImplementation(answer);
+    answering(exportClientAccountRoute.path, () => new Response('<html>', { status: 200 }));
+    await failsWith("The server's answer could not be read. Nothing was saved: export again.");
+
+    world.fetch.mockImplementation(answer);
+    await user.click(exportButton);
+    expect(await screen.findByRole('status')).toHaveTextContent('The export was saved.');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(saved.names).toEqual(['rumo-export.ndjson']);
+  });
+
   it('[web-075] exports the epics and task dependencies of a server that offers them', async () => {
     world.features = ['board-export', 'epics', 'dependencies'];
     await world.seedKeySetup();
@@ -353,6 +453,25 @@ describe('Settings › Account export and import', () => {
       'The import stopped before it finished. The server could not finish the request. The rows already imported are kept. Import the same file again to add the rest.',
     );
     expect(world.imports.map((entry) => entry.table)).toEqual(['project']);
+  });
+
+  it("[web-361] an import failure outside the import's own cases reads as the stopped sentence in Settings", async () => {
+    fault.parse = new Error('raw words of a bug');
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent(
+      /^The import stopped before it finished\. An unexpected error stopped it\. The rows already imported are kept\. Import the same file again to add the rest\.$/,
+    );
+    expect(notice.closest('.rumo-toasts')).toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByText(/raw words of a bug/)).toBeNull();
+    expect(world.imports).toEqual([]);
   });
 
   it('[web-075] shows which table is being imported and a bar while a request is held, and neither after it ends', async () => {

@@ -198,7 +198,9 @@ describe('Settings › Projects › project', () => {
     world.directoryUse.delete(NOTES);
     world.failing.add('directory-move');
     await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
-    const line = await inPlace('The folder could not be added. Try again.');
+    const line = await inPlace(
+      'The folder could not be added. The server could not finish the request.',
+    );
     expect(line.closest('.rumo-settings-section-head')).toBeNull();
   });
 
@@ -218,24 +220,20 @@ describe('Settings › Projects › project', () => {
     expect(within(screen.getByRole('table')).queryByText('/work/notes')).toBeNull();
   });
 
-  it('[web-275] another failure shows a line beside Add directory without a toast, and the next pick clears it', async () => {
+  it('[web-275] [web-392] another failure shows its reason in a line beside Add directory without a toast, and the next pick clears it', async () => {
     world.failing.add('directory-move');
     const { user } = render();
 
     await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
 
-    expect(await inPlace('The folder could not be added. Try again.')).toHaveAttribute(
-      'role',
-      'alert',
-    );
+    const sentence = 'The folder could not be added. The server could not finish the request.';
+    expect(await inPlace(sentence)).toHaveAttribute('role', 'alert');
     expect(() => toastOf()).toThrow('no toast on screen');
 
     world.failing.delete('directory-move');
     await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
 
-    await waitFor(() =>
-      expect(screen.queryByText('The folder could not be added. Try again.')).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText(sentence)).toBeNull());
   });
 
   it('[web-277] without an offered folder Add directory is disabled and the note says how to declare one', async () => {

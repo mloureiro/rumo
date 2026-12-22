@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,12 +12,20 @@ import { parseApiLevel, parseCliLevel, parseWebLevel } from './levels.ts';
 import {
   MATRIX_CELLS,
   decideCell,
+  describeOutcome,
+  noPairFailsRun,
+  noPairMessage,
   olderParts,
   refusalEnvironment,
+  resolvePeer,
+  summarizeMatrix,
   type CellDecision,
+  type CellOutcome,
+  type CellReport,
   type HeadLevels,
   type MatrixPart,
   type PeerLevel,
+  type PeerResolution,
 } from './plan.ts';
 
 const E2E_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -69,15 +77,15 @@ export function resolveTag(part: MatrixPart): string | null {
 
 interface BuiltPeer {
   readonly part: MatrixPart;
-  readonly tag: string;
+  readonly ref: string;
   readonly directory: string;
   readonly env: Record<string, string>;
   readonly level: PeerLevel;
 }
 
-function buildPeer(part: MatrixPart, tag: string, scratch: string): Omit<BuiltPeer, 'level'> {
-  const directory = path.join(scratch, tag);
-  capture('git', ['worktree', 'add', '--detach', directory, tag], REPO_ROOT);
+function buildPeer(part: MatrixPart, ref: string, scratch: string): Omit<BuiltPeer, 'level'> {
+  const directory = path.join(scratch, part);
+  capture('git', ['worktree', 'add', '--detach', directory, ref], REPO_ROOT);
   const filter = `{${PART_DIRECTORY[part]}}...`;
   const steps: string[][] = [
     ['install', '--frozen-lockfile', '--filter', filter],
@@ -85,11 +93,11 @@ function buildPeer(part: MatrixPart, tag: string, scratch: string): Omit<BuiltPe
   ];
   for (const step of steps) {
     if (run('pnpm', step, directory, process.env) !== 0) {
-      throw new Error(`${tag}: pnpm ${step.join(' ')} failed`);
+      throw new Error(`${ref}: pnpm ${step.join(' ')} failed`);
     }
   }
   const { variable, entry } = BUILT_ENTRY[part];
-  return { part, tag, directory, env: { [variable]: path.join(directory, entry) } };
+  return { part, ref, directory, env: { [variable]: path.join(directory, entry) } };
 }
 
 async function readPeerLevel(part: MatrixPart, env: Record<string, string>): Promise<PeerLevel> {
@@ -136,18 +144,19 @@ function ratchet(runner: string, args: readonly string[], env: NodeJS.ProcessEnv
   return run(process.execPath, command, E2E_ROOT, env);
 }
 
-function runCell(decision: CellDecision, peer: BuiltPeer | undefined, head: HeadLevels): number {
-  const label = `matrix cell ${decision.cell.id}`;
-  if (decision.kind === 'no-n-1') {
-    console.log(`${label}: ${decision.message}`);
-    return 0;
-  }
-  const built = peer as BuiltPeer;
-  console.log(`${label}: ${decision.kind} (${decision.tag}) - ${decision.message}`);
+function runCell(
+  decision: Exclude<CellDecision, { kind: 'no-n-1' }>,
+  built: BuiltPeer,
+  head: HeadLevels,
+  peerLabel: string,
+): CellOutcome {
+  console.log(
+    `matrix cell ${decision.cell.id}: ${decision.kind} (${peerLabel}) - ${decision.message}`,
+  );
   const base = { ...process.env, ...built.env, E2E_MATRIX_CELL: decision.cell.id };
   if (decision.kind === 'refusal') {
     const env = { ...base, ...refusalEnvironment(decision, built.level, head) };
-    return ratchet('vitest', [], env);
+    return { kind: 'refusal', passed: ratchet('vitest', [], env) === 0 };
   }
   const blackbox = ratchet('vitest', ['-t', '@matrix'], base);
   const browser = ratchet(
@@ -155,33 +164,98 @@ function runCell(decision: CellDecision, peer: BuiltPeer | undefined, head: Head
     ['--project', 'chromium-desktop', '--grep', '@matrix'],
     base,
   );
-  return blackbox === 0 && browser === 0 ? 0 : 1;
+  return { kind: 'compared', passed: blackbox === 0 && browser === 0 };
+}
+
+function readMergeBase(): string | null {
+  const result = spawnSync('git', ['merge-base', 'origin/main', 'HEAD'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  });
+  return result.status === 0 ? result.stdout.trim() : null;
+}
+
+function reportAnnotations(reports: readonly CellReport[]): string[] {
+  const lines: string[] = [];
+  for (const { cell, outcome, peer } of reports) {
+    if (outcome.kind === 'no-pair') {
+      const level = noPairFailsRun(outcome.reason) ? 'error' : 'warning';
+      lines.push(
+        `::${level} title=compatibility matrix::${cell.id}: ${noPairMessage(cell.older, outcome.reason)}`,
+      );
+    } else if (!outcome.passed) {
+      lines.push(`::error title=compatibility matrix::${cell.id} failed against ${peer}`);
+    }
+  }
+  return lines;
+}
+
+function stepSummary(reports: readonly CellReport[], lines: readonly string[]): string {
+  const rows = reports.map(
+    (report) => `| ${report.cell.id} | ${report.peer ?? '-'} | ${describeOutcome(report)} |`,
+  );
+  return [
+    '### Compatibility matrix',
+    '',
+    '| Cell | N-1 | Result |',
+    '| --- | --- | --- |',
+    ...rows,
+    '',
+    lines[lines.length - 1],
+    '',
+  ].join('\n');
 }
 
 export async function main(): Promise<number> {
   const head = readHead();
-  const tags = new Map<MatrixPart, string | null>();
+  const headCommit = capture('git', ['rev-parse', 'HEAD'], REPO_ROOT).trim();
+  const mergeBase = readMergeBase();
+  const resolutions = new Map<MatrixPart, PeerResolution>();
   for (const part of olderParts()) {
-    const tag = resolveTag(part);
-    tags.set(part, tag);
-    if (tag === null) console.log(`no N-1 for ${part}`);
-    else console.log(`N-1 of ${part}: ${tag}`);
+    const resolution = resolvePeer(resolveTag(part), mergeBase, headCommit);
+    resolutions.set(part, resolution);
+    if (resolution.kind === 'none') {
+      console.log(noPairMessage(part, resolution.reason));
+    } else if (resolution.peer.source === 'release') {
+      console.log(`N-1 of ${part}: ${resolution.peer.label}`);
+    } else {
+      console.log(
+        `N-1 of ${part}: ${resolution.peer.label} (no release below ${head.versions[part]})`,
+      );
+    }
   }
 
   const scratch = mkdtempSync(path.join(os.tmpdir(), 'rumo-matrix-'));
   const peers = new Map<MatrixPart, BuiltPeer>();
-  let code = 0;
+  const reports: CellReport[] = [];
   try {
     for (const cell of MATRIX_CELLS) {
-      const tag = tags.get(cell.older) ?? null;
+      const resolution = resolutions.get(cell.older) as PeerResolution;
+      if (resolution.kind === 'none') {
+        reports.push({
+          cell,
+          peer: null,
+          outcome: { kind: 'no-pair', reason: resolution.reason },
+        });
+        continue;
+      }
       let peer = peers.get(cell.older);
-      if (tag !== null && peer === undefined) {
-        const built = buildPeer(cell.older, tag, scratch);
+      if (peer === undefined) {
+        const built = buildPeer(cell.older, resolution.peer.ref, scratch);
         peer = { ...built, level: await readPeerLevel(cell.older, built.env) };
         peers.set(cell.older, peer);
       }
-      const decision = decideCell(cell, tag, peer?.level ?? null, head);
-      if (runCell(decision, peer, head) !== 0) code = 1;
+      const decision = decideCell(cell, resolution.peer.ref, peer.level, head);
+      if (decision.kind === 'no-n-1') {
+        throw new Error(
+          `${cell.id}: ${resolution.peer.label} is built but the cell was planned with no N-1`,
+        );
+      }
+      reports.push({
+        cell,
+        peer: resolution.peer.label,
+        outcome: runCell(decision, peer, head, resolution.peer.label),
+      });
     }
   } finally {
     for (const peer of peers.values()) {
@@ -189,7 +263,19 @@ export async function main(): Promise<number> {
     }
     rmSync(scratch, { recursive: true, force: true });
   }
-  return code;
+
+  const lines = summarizeMatrix(reports);
+  for (const line of lines) console.log(line);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, stepSummary(reports, lines));
+  }
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    for (const line of reportAnnotations(reports)) console.log(line);
+  }
+  const failed = reports.some(({ outcome }) =>
+    outcome.kind === 'no-pair' ? noPairFailsRun(outcome.reason) : !outcome.passed,
+  );
+  return failed ? 1 : 0;
 }
 
 if (

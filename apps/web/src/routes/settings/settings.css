@@ -214,6 +214,7 @@
 
 .rumo-settings-lead p,
 .rumo-settings-note,
+.rumo-settings-import-line,
 .rumo-settings-section > .rumo-notice > .rumo-notice-text:last-child {
   max-width: 36rem;
 }
@@ -645,10 +646,6 @@
   color: var(--rumo-text-muted);
   font-size: var(--rumo-text-small);
   line-height: var(--rumo-text-small-line);
-}
-
-.rumo-settings-import-line {
-  max-width: 36rem;
 }
 
 .rumo-settings-unavailable > svg {
@@ -1163,6 +1160,8 @@ a.rumo-settings-row-title:hover {
 }
 
 .rumo-add-dir-failed {
+  flex: 1 1 0;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--rumo-space-2);

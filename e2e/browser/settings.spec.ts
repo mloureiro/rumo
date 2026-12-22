@@ -640,7 +640,7 @@ test.describe('[web-075] Settings › Account', () => {
     await authenticator.remove();
   });
 
-  test('[web-075] exports the account as a downloaded file', async ({ browser }) => {
+  test('[web-075] exports the account as a downloaded file @matrix', async ({ browser }) => {
     const { user, key, taskIds } = await prepare();
     const { page } = await openSignedIn(browser, harness.board, user, key);
     await openSettings(page, SETTINGS_PAGES.account);
@@ -664,7 +664,7 @@ test.describe('[web-075] Settings › Account', () => {
     exported = file;
   });
 
-  test('[web-075] deleting the account signs out and the user cannot sign back in to the old data', async ({
+  test('[web-075] deleting the account signs out and the user cannot sign back in to the old data @matrix', async ({
     browser,
   }) => {
     const { user, key } = await prepare();
@@ -684,7 +684,7 @@ test.describe('[web-075] Settings › Account', () => {
     expect((await fresh.ok('client.keys.get', {})).setup).toBeNull();
   });
 
-  test('[web-075] importing the exported file into a fresh account restores its tasks', async ({
+  test('[web-075] importing the exported file into a fresh account restores its tasks @matrix', async ({
     browser,
   }) => {
     const { key, taskIds, titles, asking, epicId, directoryId, machine } = await prepare();

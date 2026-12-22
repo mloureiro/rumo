@@ -2,6 +2,7 @@ import {
   createClientProjectRoute,
   createClientTaskRoute,
   listClientDirectoriesRoute,
+  listClientTasksRoute,
   updateClientProjectRoute,
 } from '@rumo/contract';
 import { open } from '@rumo/sealing';
@@ -12,7 +13,8 @@ import { SETUP_POLL_MS } from '../src/routes/setup/SetupGuide.js';
 import { SAY_HI_PROMPT } from '../src/setup/index.js';
 import { inputBinding } from '../src/tasks/card-model.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
-import { json } from './fake-board.js';
+import { MACHINE_NOT_IN_APP, REISSUE_NOT_IN_APP } from '../src/machines/index.js';
+import { json, nativeBridge } from './fake-board.js';
 import { toastOf } from './page-helpers.js';
 import { PASSPHRASE, REISSUED_TOKEN, TOKEN } from './pages-world.js';
 import { PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
@@ -70,6 +72,16 @@ const seen = (name = 'laptop') => ({
 const render = (path = '/') => {
   vi.stubGlobal('fetch', world.fetch);
   return renderApp({ path, check: world.check, clock: frozenClock });
+};
+
+const renderInWrapper = () => {
+  vi.stubGlobal('fetch', world.fetch);
+  return renderApp({
+    path: '/',
+    check: world.check,
+    clock: frozenClock,
+    context: { pageOrigin: 'http://localhost', bridge: nativeBridge(world) },
+  });
 };
 
 const poll = async (): Promise<void> => {
@@ -181,6 +193,32 @@ describe('the set-up guide in the board place', () => {
     expect(await machine.findByText(REISSUED_TOKEN)).toBeInTheDocument();
     expect(machine.getByRole('button', { name: 'Copy token' })).toHaveFocus();
     expect(world.issued).toEqual(['build-1']);
+  });
+
+  it('[web-390] inside a wrapper the machine step says where to add one and shows no form', async () => {
+    renderInWrapper();
+    await guide();
+    const machine = within(stepOf('Machine'));
+
+    expect(await machine.findByText(MACHINE_NOT_IN_APP)).toBeInTheDocument();
+    expect(machine.getByText('A machine runs the tasks with Claude Code.')).toBeInTheDocument();
+    expect(machine.queryByLabelText('Name')).not.toBeInTheDocument();
+    expect(machine.queryByLabelText('Passphrase')).not.toBeInTheDocument();
+    expect(machine.queryByRole('button')).not.toBeInTheDocument();
+    expect(machine.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('[web-390] inside a wrapper a machine not connected says where to reissue, keeps the wait hint and offers no New token', async () => {
+    world.machines = [{ name: 'build-1', clientStatus: 'unknown' }];
+    renderInWrapper();
+    await guide();
+    const machine = within(stepOf('Machine'));
+
+    expect(await machine.findByText(REISSUE_NOT_IN_APP)).toBeInTheDocument();
+    expect(machine.getByText('build-1 is added')).toBeInTheDocument();
+    expect(machine.getByText('Waiting for build-1 to connect…')).toBeInTheDocument();
+    expect(machine.queryByRole('button', { name: 'New token' })).not.toBeInTheDocument();
+    expect(machine.queryByLabelText('Passphrase')).not.toBeInTheDocument();
   });
 
   it('[web-261] with no folder declared the project step shows both ways to declare one, the command to copy and a wait hint, and asks for no input', async () => {
@@ -333,6 +371,21 @@ describe('the set-up guide in the board place', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(project.getByRole('button', { name: 'Add project' })).toBeEnabled();
+  });
+
+  it('[web-261] [web-392] a folder the server cannot add says why in the form and in a toast', async () => {
+    await seedWithArchivedFolder();
+    world.failing.add('directory-move');
+    const { user } = render();
+    await guide();
+    const project = within(stepOf('Project'));
+
+    await user.type(await project.findByLabelText('Project name'), 'rumo');
+    await user.click(project.getByRole('button', { name: 'Add project' }));
+
+    const sentence = 'The folder could not be added. The server could not finish the request.';
+    expect(await project.findByText(sentence)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(sentence);
   });
 
   it('[web-261] says the folders could not be loaded, offers Try again and keeps Add project off', async () => {
@@ -502,5 +555,53 @@ describe('leaving and resuming the set-up guide', () => {
     expect(await screen.findByRole('heading', { name: 'Rumo is ready' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Go to board' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+});
+
+describe('the board while the guide waits for the task list to refresh', () => {
+  it('[web-375] never shows the empty board before the guide when the list refreshes as the last set-up fact arrives', async () => {
+    let releaseClosed: () => void = () => undefined;
+    let releaseList: () => void = () => undefined;
+    const closedGate = new Promise<void>((resolve) => {
+      releaseClosed = resolve;
+    });
+    const listGate = new Promise<void>((resolve) => {
+      releaseList = resolve;
+    });
+    let closedAsked = false;
+    let holdingList = false;
+
+    vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit): Promise<Response> => {
+      const url = new URL(String(input), 'http://localhost');
+      if ((init?.method ?? 'GET') === 'GET' && url.pathname === listClientTasksRoute.path) {
+        if (url.searchParams.has('closed')) {
+          closedAsked = true;
+          await closedGate;
+        } else if (holdingList) {
+          await listGate;
+        }
+      }
+      return world.fetch(input, init);
+    });
+    renderApp({ path: '/', check: world.check, clock: frozenClock });
+    await vi.waitFor(() => expect(closedAsked).toBe(true));
+
+    let emptyBoardShown = false;
+    const watch = new MutationObserver(() => {
+      if (document.body.textContent?.includes('No tasks yet') === true) emptyBoardShown = true;
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+    holdingList = true;
+    await act(async () => world.push('changed'));
+    await act(async () => releaseClosed());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    await act(async () => releaseList());
+    await guide();
+    watch.disconnect();
+
+    expect(emptyBoardShown).toBe(false);
   });
 });

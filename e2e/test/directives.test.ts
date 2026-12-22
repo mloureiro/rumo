@@ -13,6 +13,7 @@ describe('parseDirectives', () => {
       '#stub: fail',
       '#stub: sleep 1.5',
       '#stub: ask [{"question":"Which?"}]',
+      '#stub: receive',
       '#stub: rumo add --title "Follow up" --dir /work',
       '#stub: tool Read',
       '#stub: subagent',
@@ -26,6 +27,7 @@ describe('parseDirectives', () => {
       { kind: 'fail' },
       { kind: 'sleep', seconds: 1.5 },
       { kind: 'ask', questions: [{ question: 'Which?' }] },
+      { kind: 'receive' },
       { kind: 'rumo', args: ['add', '--title', 'Follow up', '--dir', '/work'] },
       { kind: 'tool', name: 'Read' },
       { kind: 'subagent' },
@@ -48,6 +50,11 @@ describe('parseDirectives', () => {
   it('rejects malformed JSON in ask', () => {
     expect(() => parseDirectives('#stub: ask [{"question"')).toThrow(DirectiveError);
     expect(() => parseDirectives('#stub: ask')).toThrow(DirectiveError);
+  });
+
+  it('parses move with a status and refuses it without one', () => {
+    expect(parseDirectives('#stub: move done')).toEqual([{ kind: 'move', status: 'done' }]);
+    expect(() => parseDirectives('#stub: move')).toThrow('#stub: move needs a status');
   });
 
   it('rejects unknown directives and bad numbers', () => {

@@ -15,6 +15,7 @@ import {
   type OwnReasons,
 } from '../../components/index.js';
 import { Fingerprint, Plus, Trash } from '../../components/icons.js';
+import { useServers } from '../../servers/index.js';
 import { useNow } from '../../time/clock.js';
 import { usageMeta } from './account-model.js';
 import { usePasskeys, type PasskeysData } from './passkey-data.js';
@@ -29,6 +30,8 @@ import {
 
 export const NO_PASSKEYS = 'No passkeys are registered.';
 export const PASSKEYS_UNAVAILABLE = 'This browser cannot register a passkey.';
+export const PASSKEY_NOT_IN_APP =
+  'Adding a passkey is not available in this app. Open this server in a browser to add one.';
 export const PASSKEYS_FAILED = 'The passkeys could not be loaded.';
 
 const ICON = 'var(--rumo-icon-md)';
@@ -126,7 +129,9 @@ function RemoveDialog(props: {
     clear();
     data
       .remove(target.id)
-      .then(close, () => report(`${target.name} could not be removed. The server did not answer.`))
+      .then(close, (cause: unknown) =>
+        report(failureSentence(`${target.name} could not be removed.`, cause)),
+      )
       .finally(() => setBusy(false));
   };
   return (
@@ -148,6 +153,7 @@ function RemoveDialog(props: {
 export function PasskeysSection(): ReactNode {
   const data = usePasskeys();
   const now = useNow();
+  const inApp = useServers().transportContext.bridge !== null;
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   if (data === null) return null;
@@ -158,18 +164,27 @@ export function PasskeysSection(): ReactNode {
       title="Passkeys"
       help="A passkey signs you in to this server without a password."
       action={
-        <Button
-          variant="default"
-          color="var(--rumo-accent-text)"
-          disabled={!data.available}
-          leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
-          onClick={() => setAdding(true)}
-        >
-          Add passkey
-        </Button>
+        inApp ? undefined : (
+          <Button
+            variant="default"
+            color="var(--rumo-accent-text)"
+            disabled={!data.available}
+            leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
+            onClick={() => setAdding(true)}
+          >
+            Add passkey
+          </Button>
+        )
       }
     >
-      {data.available ? null : <Unavailable icon={Fingerprint}>{PASSKEYS_UNAVAILABLE}</Unavailable>}
+      {inApp ? (
+        <div className="rumo-settings-import-line">
+          <Unavailable>{PASSKEY_NOT_IN_APP}</Unavailable>
+        </div>
+      ) : null}
+      {inApp || data.available ? null : (
+        <Unavailable icon={Fingerprint}>{PASSKEYS_UNAVAILABLE}</Unavailable>
+      )}
       {data.failed ? <LoadFailed onRetry={data.reload}>{PASSKEYS_FAILED}</LoadFailed> : null}
       {data.loaded && data.passkeys.length === 0 ? (
         <p className="rumo-settings-note">{NO_PASSKEYS}</p>

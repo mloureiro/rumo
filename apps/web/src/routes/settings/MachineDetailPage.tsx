@@ -9,12 +9,14 @@ import {
   FormFailure,
   LoadFailed,
   SaveMark,
+  failureSentence,
   useFailure,
   usePhone,
   useSaveMarks,
 } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
-import { useMachineActions } from '../../machines/index.js';
+import { REISSUE_NOT_IN_APP, useMachineActions } from '../../machines/index.js';
+import { useServers } from '../../servers/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
@@ -29,6 +31,7 @@ import {
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
 import { addedOn, presenceWord } from './machine-model.js';
 import { MACHINES_BASE, SETTINGS_SECTIONS } from './settings-sections.js';
+import { Unavailable } from './settings-parts.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
 
 export const MACHINE_SCOPE =
@@ -159,8 +162,8 @@ function RevokeBlock(props: {
     clear();
     props.revoke(name).then(
       () => void navigate(MACHINES_BASE, { replace: true }),
-      () => {
-        report(`${name} could not be revoked. The server did not answer.`);
+      (cause: unknown) => {
+        report(failureSentence(`${name} could not be revoked.`, cause));
         setBusy(false);
       },
     );
@@ -217,6 +220,7 @@ export function MachineDetailPage(): ReactNode {
   const reloadPresence = useReloadPresence();
   const now = useNow();
   const [reissuing, setReissuing] = useState(false);
+  const inApp = useServers().transportContext.bridge !== null;
   const phone = usePhone();
   const present = presence.machines?.find((entry) => entry.machine.name === name);
 
@@ -264,14 +268,16 @@ export function MachineDetailPage(): ReactNode {
         </>
       }
       action={
-        <Button
-          variant="default"
-          color="var(--rumo-accent-text)"
-          leftSection={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
-          onClick={() => setReissuing(true)}
-        >
-          Reissue token
-        </Button>
+        inApp ? undefined : (
+          <Button
+            variant="default"
+            color="var(--rumo-accent-text)"
+            leftSection={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
+            onClick={() => setReissuing(true)}
+          >
+            Reissue token
+          </Button>
+        )
       }
     >
       {offline || cli !== null ? (
@@ -281,6 +287,11 @@ export function MachineDetailPage(): ReactNode {
             {offline ? <p>{offlineNotice(name, since)}</p> : null}
             {cli === null ? null : <p>{cli}</p>}
           </div>
+        </div>
+      ) : null}
+      {inApp ? (
+        <div className="rumo-settings-import-line">
+          <Unavailable>{REISSUE_NOT_IN_APP}</Unavailable>
         </div>
       ) : null}
       <StatusBlock

@@ -10,6 +10,7 @@ import { buildContext } from '../src/commands/context.js';
 import { createRunRecords } from '../src/dispatch/run-record.js';
 import { workerLogFile } from '../src/dispatch/spawn.js';
 import { createEndedInStore } from '../src/worker/ended-in.js';
+import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { createSessionStore } from '../src/worker/sessions.js';
 import { createWorktreeLocks } from '../src/worker/worktree-locks.js';
 import { execFileText } from '../src/runtime.js';
@@ -40,12 +41,17 @@ process.on('SIGINT', () => {
   if (process.env.FAKE_IGNORE_INTERRUPT !== '1') process.exit(130);
 });
 const rl = readline.createInterface({ input: process.stdin });
+const replaying = process.argv.includes('--replay-user-messages');
+const replay = (sent) => out({ type: 'user', isReplay: true, uuid: sent.uuid, message: sent.message });
 let first = true;
 let keep = false;
+let queue = false;
 rl.on('line', (line) => {
-  const text = JSON.parse(line).message.content[0].text;
+  const sent = JSON.parse(line);
+  const text = sent.message.content[0].text;
   if (!first) {
     note({ kind: 'later', text });
+    if (replaying && !queue) replay(sent);
     if (/Pause|pause/.test(text) && !keep) {
       out({ type: 'result', subtype: 'success', is_error: false, result: 'paused' });
     }
@@ -53,8 +59,11 @@ rl.on('line', (line) => {
   }
   first = false;
   keep = text.includes('#keep');
+  queue = text.includes('#queue');
   note({ kind: 'prompt', text, argv: process.argv.slice(2), env: process.env.RUMO_RESTRICTED || '', path: process.env.PATH, cwd: process.cwd(), startDir: process.env.RUMO_START_DIR });
   out({ type: 'system', subtype: 'init', session_id: process.argv.includes('--resume') && !process.argv.includes('--fork-session') ? process.argv[process.argv.indexOf('--resume') + 1] : process.argv[process.argv.indexOf('--session-id') + 1], model: 'fake-model' });
+  if (text.includes('#unread')) return;
+  if (replaying) replay(sent);
   if (text.includes('#usage')) {
     out({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'main' }], usage: { input_tokens: 50000, output_tokens: 3 } } });
     out({ type: 'assistant', parent_tool_use_id: 'toolu_sub', message: { content: [{ type: 'text', text: 'sub' }], usage: { input_tokens: 4321 } } });
@@ -65,6 +74,16 @@ rl.on('line', (line) => {
     out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'listing' }] } });
   }
   if (text.includes('#hold')) return;
+  if (text.includes('#move-done')) {
+    note({ kind: 'moving' });
+    const go = path.join(process.env.FAKE_RUN, 'taskAAAA.go');
+    const timer = setInterval(() => {
+      if (!fs.existsSync(go)) return;
+      clearInterval(timer);
+      out({ type: 'result', subtype: 'success', is_error: false, result: 'moved' });
+    }, 10);
+    return;
+  }
   const said = (entry) => fs.appendFileSync(path.join(process.env.FAKE_RUN, 'taskAAAA.said'), JSON.stringify(entry) + '\\n');
   const digest = (value) => require('node:crypto').createHash('sha256').update(value.replace(/\\s+/g, ' ').trim()).digest('hex');
   if (text.includes('#error')) {
@@ -178,6 +197,29 @@ async function setup(
   return { rigged, stub: rigged.stub, context, home, entries, args, fast };
 }
 
+async function agentMovesTask(
+  stub: ApiStub,
+  context: { dirs: { run: string } },
+  entries: () => Entry[],
+  status: 'done' | 'needs-me',
+) {
+  await until(
+    () => entries().some((entry) => entry.kind === 'moving'),
+    'the agent to reach its move',
+  );
+  stub.patch(TASK, { status });
+  writeFileSync(path.join(context.dirs.run, `${TASK}.go`), '');
+}
+
+async function systemNotes(stub: ApiStub): Promise<string[]> {
+  return Promise.all(
+    stub
+      .bodies('add-note')
+      .filter((body) => body.author === 'system')
+      .map((body) => plain(stub, String(body.body), 'system', 'comment')),
+  );
+}
+
 async function agentReplies(stub: ApiStub): Promise<string[]> {
   return Promise.all(
     stub
@@ -186,6 +228,34 @@ async function agentReplies(stub: ApiStub): Promise<string[]> {
       .map((body) => plain(stub, String(body.body), 'agent', 'comment')),
   );
 }
+
+describe('the end of a run on an auto-done task', () => {
+  it('[cli-105] a clean result with the task still running moves it to needs-me with a system note', async () => {
+    const { stub, context, fast } = await setup('hello');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+    expect(await systemNotes(stub)).toEqual([NOT_MARKED_DONE]);
+  });
+
+  it('[cli-105] a task the agent moved to done during the run stays done and gets no note', async () => {
+    const { stub, context, fast, entries } = await setup('#move-done');
+    const finished = runWorker(context, TASK, fast);
+    await agentMovesTask(stub, context, entries, 'done');
+    expect(await finished).toBe(0);
+    expect(stub.tasks.get(TASK)?.status).toBe('done');
+    expect(await systemNotes(stub)).toEqual([]);
+  });
+
+  it('[cli-105] a note that cannot be posted is logged and the task still moves to needs-me', async () => {
+    const { stub, context, fast } = await setup('#same');
+    stub.failOnce('add-note');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(
+      'WARN the auto-done note was not posted',
+    );
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+  });
+});
 
 describe('the reply of each turn', () => {
   it('[cli-091] posts the reply of a turn as an agent comment before the task moves to needs-me', async () => {
@@ -287,6 +357,126 @@ describe('the suggested reply of a turn', () => {
   });
 });
 
+describe('the notes a prompt hands over', () => {
+  const RUN = 'runAAAAAAAAAAAAAA';
+
+  async function resuming(prompt: string) {
+    const rigged = await setup(prompt);
+    createSessionStore(rigged.context.dirs.state).record(TASK, SESSION);
+    rigged.stub.patch(TASK, { sessionId: SESSION, next: 'resume' });
+    await rigged.stub.addNote(TASK, { author: 'agent', kind: 'comment', text: 'working' });
+    return rigged;
+  }
+
+  const prompts = (entries: () => Entry[]): string[] =>
+    entries()
+      .filter((entry) => entry.kind === 'prompt')
+      .map((entry) => String(entry.text));
+
+  it('[cli-103] acknowledges the notes of the prompt with the run fence once the agent has it', async () => {
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    const first = await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs' });
+    await stub.addNote(
+      TASK,
+      { author: 'user', kind: 'comment', text: 'Seen before' },
+      { deliveredAt: '2026-01-01T00:00:00.000Z' },
+    );
+    await stub.addNote(TASK, { author: 'system', kind: 'event', text: 'Queued for a fresh run.' });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    await until(() => stub.bodies('ack-messages').length > 0, 'the acknowledgement');
+    expect(prompts(entries)).toHaveLength(1);
+    expect(stub.bodies('ack-messages')).toEqual([{ id: TASK, run: RUN, ids: [first.id] }]);
+  });
+
+  it('[cli-103] a note of the prompt whose acknowledgement failed is not sent again by the inbox', async () => {
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    await stub.addNote(
+      TASK,
+      { author: 'user', kind: 'comment', text: 'Use tabs' },
+      { pending: true },
+    );
+    stub.failOnce('ack-messages');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    await until(() => stub.bodies('ack-messages').length > 1, 'the retried acknowledgement');
+    expect(prompts(entries)).toHaveLength(1);
+    expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(0);
+  });
+
+  it('[cli-103] a note of a prompt the agent never took in is not acknowledged', async () => {
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    const note = await stub.addNote(TASK, {
+      author: 'user',
+      kind: 'comment',
+      text: 'Use tabs #unread',
+    });
+    const done = runWorker(context, TASK, fast);
+    await until(() => entries().some((entry) => entry.kind === 'prompt'), 'the prompt');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    stub.requestStop(TASK);
+    await done;
+    const ids = stub.bodies('ack-messages').flatMap((body) => body.ids as string[]);
+    expect(ids).not.toContain(note.id);
+    expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(0);
+  });
+
+  it('[cli-103] the run ends only after the acknowledgement of the prompt notes is stored', async () => {
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs #move-done' });
+    const release = stub.holdCommand('ack-messages');
+    const done = runWorker(context, TASK, fast);
+    await until(() => stub.commands().includes('ack-messages'), 'the acknowledgement');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(stub.bodies('update-task').some((body) => body.status !== undefined)).toBe(false);
+    release();
+    await agentMovesTask(stub, context, entries, 'done');
+    await done;
+    expect(stub.tasks.get(TASK)?.status).toBe('done');
+  });
+
+  it('[cli-103] a resume after a run that ended without a reply does not carry the notes again', async () => {
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs #error' });
+    expect(await runWorker(context, TASK, fast)).toBe(1);
+    stub.patch(TASK, { sessionId: SESSION, next: 'resume', status: 'running', run: RUN });
+    await runWorker(context, TASK, fast);
+    const [first, second] = prompts(entries);
+    expect(first).toContain('Use tabs');
+    expect(second).toBe('Continue where you left off.');
+  });
+
+  it('[cli-103] a fresh run hands the owner notes of the thread after its prompt and acknowledges them', async () => {
+    const { stub, context, fast, entries } = await setup('first prompt');
+    await stub.addNote(TASK, { author: 'agent', kind: 'comment', text: 'answered' });
+    const wrote = await stub.addNote(TASK, {
+      author: 'user',
+      kind: 'comment',
+      text: 'Try the other library',
+    });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    await until(() => stub.bodies('ack-messages').length > 0, 'the acknowledgement');
+    expect(prompts(entries)).toEqual([
+      `first prompt\n\nThe user wrote on task ${TASK} since its last run:\n\nTry the other library\n\nEarlier notes are on the thread: run \`rumo show ${TASK}\` to read them.`,
+    ]);
+    expect(stub.bodies('ack-messages')).toEqual([{ id: TASK, run: RUN, ids: [wrote.id] }]);
+  });
+
+  it('[cli-104] reads the inbox only after the reply of the turn is stored', async () => {
+    const { stub, context, fast, entries } = await setup('hello');
+    const release = stub.holdCommand('add-note');
+    const done = runWorker(context, TASK, { ...fast, tickMs: 60_000 });
+    await until(() => stub.commands().includes('add-note'), 'the reply');
+    await stub.sendToRun(TASK, 'Pause now');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(stub.commands()).not.toContain('run-inbox');
+    release();
+    await done;
+    const commands = stub.commands();
+    expect(commands.indexOf('run-inbox')).toBeGreaterThan(commands.indexOf('add-note'));
+    expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(1);
+    expect(String(entries().find((entry) => entry.kind === 'later')?.text)).toContain('Pause now');
+  });
+});
+
 describe('the inbox of a run', () => {
   it('[cli-075] hands the agent a message the user sent and acknowledges it once', async () => {
     const { stub, context, entries, fast } = await setup('#hold wait');
@@ -301,6 +491,20 @@ describe('the inbox of a run', () => {
     stub.requestStop(TASK);
     await done;
     expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(1);
+  });
+
+  it('[cli-103] a message the agent queued and never took in is sent once and not acknowledged', async () => {
+    const { stub, context, entries, fast } = await setup('#hold #queue wait');
+    const done = runWorker(context, TASK, fast);
+    await until(() => entries().some((entry) => entry.kind === 'prompt'), 'the prompt');
+    await stub.sendToRun(TASK, 'also print the date');
+    await until(() => entries().some((entry) => entry.kind === 'later'), 'the message');
+    await until(() => stub.commands().filter((c) => c === 'run-inbox').length > 6, 'several ticks');
+    stub.requestStop(TASK);
+    await done;
+    expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(1);
+    const ids = stub.bodies('ack-messages').flatMap((body) => body.ids as string[]);
+    expect(ids).toEqual([]);
   });
 
   it('[cli-075] acknowledges a full inbox in batches the contract accepts', async () => {
@@ -612,7 +816,7 @@ describe('resuming and forking', () => {
     ]);
     expect(args()).not.toContain('--session-id');
     expect(String(entries().find((entry) => entry.kind === 'prompt')?.text)).toBe(
-      'use the second option',
+      `The user replied on task ${TASK}:\n\nuse the second option\n\nContinue the task with this.`,
     );
     expect(stub.bodies('update-task').some((body) => body.next === 'fresh')).toBe(true);
   });
@@ -685,7 +889,7 @@ describe('watch events and worktrees of a run', () => {
     const worktree = tmpDir();
     const gitDir = path.join(tmpDir(), 'gitdir');
     mkdirSync(gitDir, { recursive: true });
-    const { stub, context, fast, home } = await setup('quick', {});
+    const { stub, context, fast, home, entries } = await setup('quick #move-done', {});
     stub.patch(TASK, { autoDone: true });
     const exec = (file: string, args: readonly string[]) => {
       calls.push([file, ...args]);
@@ -705,7 +909,9 @@ describe('watch events and worktrees of a run', () => {
       ...context.rt,
       exec: (file: string, args: readonly string[]) => Promise.resolve(exec(file, args)),
     };
-    expect(await runWorker({ ...context, rt }, TASK, fast)).toBe(0);
+    const finished = runWorker({ ...context, rt }, TASK, fast);
+    await agentMovesTask(stub, context, entries, 'done');
+    expect(await finished).toBe(0);
     expect(calls.some((call) => call[2] === 'lock' && call.includes('rumo task taskAAAA'))).toBe(
       true,
     );
@@ -809,6 +1015,7 @@ describe('a run that ends with open watches', () => {
       });
       expect(statusUpdates(stub)).toHaveLength(0);
       expect(stub.tasks.get(TASK)?.status).toBe('waiting');
+      expect(await systemNotes(stub)).toEqual([]);
       const note = stub.notes.get(TASK)?.at(-1);
       expect(await plain(stub, String(note?.body), 'agent', 'comment')).toMatch(
         /^Waiting for watches: "timer" \(until .+\)\.$/,
@@ -858,7 +1065,8 @@ describe('a run that ends with open watches', () => {
     const { stub, context, fast } = await setup('hello');
     expect(await runWorker(context, TASK, fast)).toBe(0);
     expect(stub.bodies('wait')).toHaveLength(0);
-    expect(statusUpdates(stub)).toMatchObject([{ status: 'done' }]);
+    expect(statusUpdates(stub)).toMatchObject([{ status: 'needs-me' }]);
+    expect(await systemNotes(stub)).toEqual([NOT_MARKED_DONE]);
   });
 
   it('[cli-113] ends as before and warns when the board refuses the wait', async () => {
@@ -975,6 +1183,7 @@ describe('where a resume starts', () => {
   it('[cli-116] tells the board when the session ended outside every listed directory, and the resume starts in the listed one', async () => {
     const { stub, context, fast, home, entries } = await setup('first');
     const outside = tmpDir();
+    stub.patch(TASK, { autoDone: false });
     expect(await runWorker(context, TASK, endingIn(fast, context.dirs.run, outside))).toBe(0);
     const notes = await Promise.all(
       stub

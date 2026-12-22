@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -35,6 +36,7 @@ import { writePendingMigration } from '../src/update/migrations.js';
 import { runWatchUnit } from '../src/watch/run.js';
 import { scanWatches, type ScanDeps } from '../src/watch/scan.js';
 import { WatchStore, type WatchDef } from '../src/watch/store.js';
+import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { runWorker } from '../src/worker/run.js';
 import type { ApiStub } from './support/api-stub.js';
 import { useRig, type Rig } from './support/harness.js';
@@ -538,6 +540,46 @@ describe('dispatch tick', () => {
     expect(due).toBeLessThan(before + 60_000);
   });
 
+  it('[cli-100] a todo task kept out by full slots asks for a recheck only once a holder has left Running, and starts when its slot frees', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const { dirs } = contextOf(rigged);
+    const held = ['runAAAAA', 'runBBBBB', 'runCCCCC'];
+    for (const id of held) {
+      await stub.addTask({ id, status: 'running', machine: 'test-machine' });
+      createRunFiles(dirs.run).writeId(id, 'pid', process.pid);
+      writeFileSync(
+        path.join(dirs.run, `${id}.lane`),
+        JSON.stringify({
+          lane: 'general',
+          borrowed: false,
+          startedAt: new Date(Date.now() - 60_000).toISOString(),
+        }),
+      );
+    }
+    await stub.addTask({ id: 'waitAAAA', status: 'todo' });
+    const next = path.join(dirs.run, 'dispatch.next');
+
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('waitAAAA')?.status).toBe('todo');
+    expect(cli.stdout()).toContain('general=3/3');
+    expect(existsSync(next)).toBe(false);
+
+    stub.patch('runCCCCC', { status: 'done' });
+    const before = Date.now();
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    const after = Date.now();
+    expect(stub.tasks.get('waitAAAA')?.status).toBe('todo');
+    const due = Date.parse(readFileSync(next, 'utf8'));
+    expect(due).toBeGreaterThan(before);
+    expect(due).toBeLessThanOrEqual(after + 5_000);
+
+    createRunFiles(dirs.run).clear('runCCCCC');
+    rmSync(path.join(dirs.run, 'runCCCCC.lane'), { force: true });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('waitAAAA')?.status).toBe('running');
+  });
+
   it('[cli-066] a run over the maximum hours is stopped and swept', async () => {
     const rigged = await rig({ env: PROCESS, config: 'machine: test-machine\nmaxRunHours: 1\n' });
     const { stub, cli } = rigged;
@@ -955,6 +997,17 @@ rl.on('line', (line) => {
     console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: '11111111-1111-4111-8111-111111111111' }));
     if (text.includes('#fail')) process.exit(3);
     if (text.includes('#hold')) return;
+    if (text.includes('#move-done')) {
+      note({ kind: 'moving' });
+      console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'sweepmarker' }] } }));
+      const go = process.env.FAKE_RUN + '/' + task + '.go';
+      const timer = setInterval(() => {
+        if (!fs.existsSync(go)) return;
+        clearInterval(timer);
+        console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'moved' }));
+      }, 10);
+      return;
+    }
     if (text.includes('#auth')) {
       console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'sweepmarker' }] } }));
       console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: 'Failed to authenticate: OAuth session expired and could not be refreshed' }));
@@ -1014,11 +1067,23 @@ rl.on('close', () => process.exit(0));
   }
 
   it('[cli-071] runs claude with the prompt on stdin as stream-json, writes its pid and group, and finishes the task', async () => {
-    const { rigged, context, home, startClaude, entries } = await worker('write the report');
-    const code = await runWorker(context, 'taskAAAA', { startClaude });
-    expect(code).toBe(0);
+    const { rigged, context, home, startClaude, entries } = await worker(
+      'write the report #move-done',
+    );
+    const finished = runWorker(context, 'taskAAAA', { startClaude });
+    await until(
+      () => entries().some((entry) => entry.kind === 'moving'),
+      'the agent to reach its move',
+    );
+    rigged.stub.patch('taskAAAA', { status: 'done' });
+    writeFileSync(path.join(context.dirs.run, 'taskAAAA.go'), '');
+    expect(await finished).toBe(0);
     const [prompt] = entries();
-    expect(prompt).toMatchObject({ kind: 'prompt', text: 'write the report', task: 'taskAAAA' });
+    expect(prompt).toMatchObject({
+      kind: 'prompt',
+      text: 'write the report #move-done',
+      task: 'taskAAAA',
+    });
     expect(prompt?.argv).toEqual(
       expect.arrayContaining([
         '-p',
@@ -1048,6 +1113,7 @@ rl.on('close', () => process.exit(0));
     rigged.stub.patch('taskAAAA', { autoDone: false });
     expect(await runWorker(context, 'taskAAAA', { startClaude })).toBe(0);
     expect(rigged.stub.tasks.get('taskAAAA')?.status).toBe('needs-me');
+    expect(await noteTexts(rigged.stub, 'taskAAAA')).not.toContain(NOT_MARKED_DONE);
   });
 
   it('[cli-093] claude ending without a result fails the task with the exit sentence and no log lines', async () => {
@@ -1071,13 +1137,12 @@ rl.on('close', () => process.exit(0));
   });
 
   it('[cli-111] claude gets the background-work wait ceiling of 0 even when the environment sets another', async () => {
-    const { rigged, context, startClaude, entries } = await worker('write the report');
+    const { context, startClaude, entries } = await worker('write the report');
     const rt = {
       ...context.rt,
       env: { ...context.rt.env, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '600000' },
     };
     expect(await runWorker({ ...context, rt }, 'taskAAAA', { startClaude })).toBe(0);
-    expect(rigged.stub.tasks.get('taskAAAA')?.status).toBe('done');
     expect(entries()[0]?.bgWait).toBe('0');
   });
 

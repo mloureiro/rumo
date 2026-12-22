@@ -6,7 +6,13 @@ import { frozenClock, isoAt, minutes } from './board-world.js';
 import { inPlace, toastOf } from './page-helpers.js';
 import { PASSPHRASE, PagesWorld } from './pages-world.js';
 import { media } from './setup.js';
-import { NAME_HELP, PASSPHRASE_HELP } from '../src/machines/index.js';
+import {
+  MACHINE_NOT_IN_APP,
+  NAME_HELP,
+  PASSPHRASE_HELP,
+  REISSUE_NOT_IN_APP,
+} from '../src/machines/index.js';
+import { nativeBridge } from './fake-board.js';
 import { renderApp } from './render.js';
 import { DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
 
@@ -312,7 +318,7 @@ describe('the machine page actions', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('[web-118] a revoke the server does not answer keeps the dialog open and offers Try again', async () => {
+  it('[web-118] a revoke that fails says why, keeps the dialog open and offers Try again', async () => {
     world.failing.add('revoke');
     const { user } = render('/settings/machines/laptop');
     await user.click(await screen.findByRole('button', { name: 'Revoke machine' }));
@@ -320,7 +326,7 @@ describe('the machine page actions', () => {
     await user.click(dialog.getByRole('button', { name: 'Revoke machine' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'laptop could not be revoked. The server did not answer.',
+      'laptop could not be revoked. The server could not finish the request.',
     );
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(location()).toBe('/settings/machines/laptop');
@@ -337,6 +343,36 @@ describe('the machine page actions', () => {
     expect(screen.getByRole('switch', { name: 'mac-mini may act as me' })).not.toBeChecked();
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     expect(toastOf()).toHaveTextContent('The grant could not be changed. It is still off.');
+  });
+});
+
+describe('inside a wrapper', () => {
+  const renderInWrapper = (path: string) => {
+    vi.stubGlobal('fetch', world.fetch);
+    return renderApp({
+      path,
+      check: world.check,
+      clock: frozenClock,
+      context: { pageOrigin: 'http://localhost', bridge: nativeBridge(world) },
+    });
+  };
+
+  it('[web-390] Machines says where to add one and offers no Add machine', async () => {
+    renderInWrapper('/settings/machines');
+    const line = await screen.findByText(MACHINE_NOT_IN_APP);
+    expect(line.closest('[role]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add machine' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^mac-mini/ })).toBeInTheDocument();
+  });
+
+  it('[web-390] a machine page says where to reissue a token, after the offline notice, with no Reissue token', async () => {
+    renderInWrapper('/settings/machines/laptop');
+    const line = await screen.findByText(REISSUE_NOT_IN_APP);
+    expect(screen.queryByRole('button', { name: 'Reissue token' })).not.toBeInTheDocument();
+    expect(line.closest('[role]')).toBeNull();
+    const notice = screen.getByRole('status');
+    expect(notice.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Revoke machine' })).toBeInTheDocument();
   });
 });
 

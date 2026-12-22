@@ -104,6 +104,7 @@ export interface ApiStub {
   forbid(command: string): void;
   refuse(command: string, status: 400 | 409): void;
   failOnce(command: string): void;
+  holdCommand(command: string): () => void;
   holdTask(id: string): void;
   refuseClaimsWithoutDirectory(): void;
   addRun(taskId: string, run: StubRun): void;
@@ -119,6 +120,7 @@ export interface ApiStub {
   addNote(
     taskId: string,
     note: { author: WireNote['author']; kind: WireNote['kind']; text: string },
+    extra?: Partial<WireNote>,
   ): Promise<WireNote>;
   patch(id: string, change: Partial<WireTask>): void;
   emitTasks(): void;
@@ -167,6 +169,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
   const forbidden = new Set<string>();
   const failingOnce = new Set<string>();
   const refused = new Map<string, 400 | 409>();
+  const gates = new Map<string, Promise<void>>();
   const runs = new Map<string, StubRun[]>();
   const stopRequests = new Set<string>();
   const transcriptUploads = new Map<string, TranscriptUpload[]>();
@@ -714,9 +717,14 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
       const acknowledged = new Set(body.ids as string[]);
       notes.set(
         id,
-        (notes.get(id) ?? []).map((note) =>
-          acknowledged.has(note.id) ? ({ ...note, pending: false } as WireNote) : note,
-        ),
+        (notes.get(id) ?? []).map((note) => {
+          if (!acknowledged.has(note.id)) return note;
+          const stamp =
+            note.author === 'user' && note.deliveredAt === undefined
+              ? { deliveredAt: new Date().toISOString() }
+              : {};
+          return { ...note, pending: false, ...stamp } as WireNote;
+        }),
       );
       if (body.stop === true) stopRequests.delete(id);
       return {};
@@ -1073,6 +1081,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
       if (forbidden.has(commandOf(route))) {
         return { status: 403, body: { error: { code: 'forbidden', message: 'not for you' } } };
       }
+      await gates.get(commandOf(route));
       try {
         const result = await handler(parsed.data as Record<string, unknown>);
         return { body: route.response.parse(result) };
@@ -1128,6 +1137,19 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     failOnce: (command) => {
       failingOnce.add(command);
     },
+    holdCommand: (command) => {
+      let release = (): void => undefined;
+      gates.set(
+        command,
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      );
+      return () => {
+        gates.delete(command);
+        release();
+      };
+    },
     forbid: (command) => {
       forbidden.add(command);
     },
@@ -1171,7 +1193,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
       tasks.set(seed.id, wire);
       return wire;
     },
-    addNote: (taskId, note) => noteWire(taskId, note.author, note.kind, note.text),
+    addNote: (taskId, note, extra) => noteWire(taskId, note.author, note.kind, note.text, extra),
     patch: (id, change) => {
       tasks.set(id, { ...taskOf(id), ...change });
     },
