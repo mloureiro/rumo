@@ -43,7 +43,7 @@ test.describe('dependencies', () => {
     const waiterTitle = uniqueTitle('waiter');
     const freeTitle = uniqueTitle('free');
     const blocker = await createTitled(account, blockerTitle, {
-      prompt: `${blockerTitle}\n#stub: done`,
+      prompt: `${blockerTitle}\n#stub: done\n#stub: move done`,
       status: 'backlog',
       autoDone: true,
     });

@@ -17,3 +17,6 @@ export function lanePauseReport(machine: string, lane: string): string {
 }
 
 export const SHUTDOWN_PAUSE_REPORT = 'rumo: paused because the machine shut down; it resumes later';
+
+export const NOT_MARKED_DONE =
+  'The agent finished without marking the task done, so it waits for you.';

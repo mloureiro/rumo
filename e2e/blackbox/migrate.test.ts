@@ -174,7 +174,7 @@ describe('a worker after the migration', () => {
           title: await key.seal(bindings.title({ task: id }), 'worker after migration'),
           input: await key.seal(
             bindings.input({ origin: { task: id }, creator: 'user', directoryId }),
-            '#stub: done',
+            '#stub: done\n#stub: move done',
           ),
           when: 'now',
           priority: 'urgent',

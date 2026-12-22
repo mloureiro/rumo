@@ -80,7 +80,9 @@ describe('worker runs', () => {
   it('[cli-071] the prompt reaches claude -p only on stdin as stream-json, never in argv @matrix', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {
       const marker = `prompt-marker-${randomUUID()}`;
-      const task = await createWorkerTask(user, key, { prompt: `#stub: done\n${marker}` });
+      const task = await createWorkerTask(user, key, {
+        prompt: `#stub: done\n#stub: move done\n${marker}`,
+      });
       worker.listen();
       await waitForStatus(user, task.id, 'done');
 
@@ -181,7 +183,7 @@ describe('worker runs', () => {
       await waitForStatus(user, task.id, ['needs-me', 'todo']);
       expect(await delivered()).toEqual([takenNote]);
 
-      const reply = `reply-${randomUUID()}`;
+      const reply = `reply-${randomUUID()}\n#stub: move done`;
       await user.ok('client.tasks.reply', {
         id: task.id,
         message: await sealedUserNote(key, task.id, reply),
@@ -256,18 +258,42 @@ describe('worker runs', () => {
 
   it('[cli-091] the reply of the agent is on the thread as an agent note before the task is done', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {
-      const task = await createWorkerTask(user, key, { prompt: '#stub: done' });
+      const task = await createWorkerTask(user, key, { prompt: '#stub: done\n#stub: move done' });
       worker.listen();
       await waitForStatus(user, task.id, 'done');
-      const notes = await openThread(user, key, task.id);
-      const replies = notes.filter((note) => note.author === 'agent' && note.kind === 'comment');
+      const replies = await pollUntil(
+        async () => {
+          const notes = await openThread(user, key, task.id);
+          const found = notes.filter((note) => note.author === 'agent' && note.kind === 'comment');
+          return found.length > 0 ? found : null;
+        },
+        { what: 'the reply of the agent' },
+      );
       expect(replies.map((note) => note.body)).toEqual(['done']);
+    });
+  });
+
+  it('[cli-105] a plain reply that never moves the task leaves it in Needs me with the system note', async () => {
+    await withWorker(harness.board, async ({ user, key, worker }) => {
+      const task = await createWorkerTask(user, key, { prompt: '#stub: done' });
+      worker.listen();
+      await waitForStatus(user, task.id, 'needs-me');
+      const notes = await openThread(user, key, task.id);
+      const marked = notes.filter(
+        (note) =>
+          note.author === 'system' &&
+          note.body === 'The agent finished without marking the task done, so it waits for you.',
+      );
+      expect(marked).toHaveLength(1);
+      expect((await user.ok('client.tasks.get', { id: task.id })).task.status).toBe('needs-me');
     });
   });
 
   it('[cli-077] stored transcript events are sealing envelopes', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {
-      const task = await createWorkerTask(user, key, { prompt: '#stub: events 4' });
+      const task = await createWorkerTask(user, key, {
+        prompt: '#stub: events 4\n#stub: move done',
+      });
       worker.listen();
       await waitForStatus(user, task.id, 'done');
       const run = await pollUntil(
@@ -285,7 +311,9 @@ describe('worker runs', () => {
 
   it('[cli-077] a run of 20001 events stores at most 20,000', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {
-      const task = await createWorkerTask(user, key, { prompt: '#stub: events 20001' });
+      const task = await createWorkerTask(user, key, {
+        prompt: '#stub: events 20001\n#stub: move done',
+      });
       worker.listen();
       await waitForStatus(user, task.id, 'done', 90_000);
       const count = await pollUntil(
@@ -302,7 +330,7 @@ describe('worker runs', () => {
   it('[cli-077] a run whose events pass 32 MB stores fewer events than it emitted', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {
       const task = await createWorkerTask(user, key, {
-        prompt: `#stub: events ${LARGE_EVENT_COUNT} ${LARGE_EVENT_BYTES}`,
+        prompt: `#stub: events ${LARGE_EVENT_COUNT} ${LARGE_EVENT_BYTES}\n#stub: move done`,
       });
       worker.listen();
       await waitForStatus(user, task.id, 'done', 150_000);
@@ -325,7 +353,7 @@ describe('worker runs', () => {
   it('[cli-078] the context usage the server holds is the main agent only', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {
       const task = await createWorkerTask(user, key, {
-        prompt: '#stub: usage 50000\n#stub: subagent',
+        prompt: '#stub: usage 50000\n#stub: subagent\n#stub: move done',
       });
       worker.listen();
       await waitForStatus(user, task.id, 'done');
@@ -585,7 +613,7 @@ describe('two workers', () => {
       );
       for (const worker of workers) worker.listen();
 
-      const prompts = (id: string) => `#stub: sleep 3\nclaim-${id}`;
+      const prompts = (id: string) => `#stub: sleep 3\n#stub: move done\nclaim-${id}`;
       const placements = [
         { machine: one.name, directoryId: one.directoryId },
         { machine: two.name, directoryId: two.directoryId },
