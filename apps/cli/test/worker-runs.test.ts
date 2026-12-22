@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { MAX_ACK_MESSAGES } from '@rumo/contract';
@@ -9,7 +9,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildContext } from '../src/commands/context.js';
 import { createRunRecords } from '../src/dispatch/run-record.js';
 import { workerLogFile } from '../src/dispatch/spawn.js';
+import { createEndedInStore } from '../src/worker/ended-in.js';
 import { createSessionStore } from '../src/worker/sessions.js';
+import { createWorktreeLocks } from '../src/worker/worktree-locks.js';
+import { execFileText } from '../src/runtime.js';
 import { boardFirst, runWorker, type WorkerDeps } from '../src/worker/run.js';
 import { WatchStore, type WatchDef } from '../src/watch/store.js';
 import { readStoredUsage } from '../src/dispatch/usage.js';
@@ -50,7 +53,7 @@ rl.on('line', (line) => {
   }
   first = false;
   keep = text.includes('#keep');
-  note({ kind: 'prompt', text, argv: process.argv.slice(2), env: process.env.RUMO_RESTRICTED || '', path: process.env.PATH });
+  note({ kind: 'prompt', text, argv: process.argv.slice(2), env: process.env.RUMO_RESTRICTED || '', path: process.env.PATH, cwd: process.cwd(), startDir: process.env.RUMO_START_DIR });
   out({ type: 'system', subtype: 'init', session_id: process.argv.includes('--resume') && !process.argv.includes('--fork-session') ? process.argv[process.argv.indexOf('--resume') + 1] : process.argv[process.argv.indexOf('--session-id') + 1], model: 'fake-model' });
   if (text.includes('#usage')) {
     out({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'main' }], usage: { input_tokens: 50000, output_tokens: 3 } } });
@@ -881,5 +884,118 @@ describe('a run that ends with open watches', () => {
     expect(await runWorker(context, TASK, fast)).toBe(1);
     expect(stub.bodies('fail')).toHaveLength(1);
     expect(stub.bodies('wait')).toHaveLength(0);
+  });
+});
+
+describe('where a resume starts', () => {
+  const git = (cwd: string, ...args: string[]): string =>
+    execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=t', ...args], {
+      cwd,
+      encoding: 'utf8',
+    });
+
+  const prompts = (entries: () => Entry[]): Entry[] =>
+    entries().filter((entry) => entry.kind === 'prompt');
+
+  const endingIn = (fast: WorkerDeps, run: string, dir: string) => {
+    const startClaude: NonNullable<WorkerDeps['startClaude']> = (args, options) => {
+      createRunRecords(run).writeCwd(TASK, dir);
+      return fast.startClaude!(args, options);
+    };
+    return { ...fast, startClaude };
+  };
+
+  const resumeNext = (stub: ApiStub) => {
+    stub.patch(TASK, { status: 'running', run: 'runBBBBBBBBBBBBBB', next: 'resume' });
+  };
+
+  it('[cli-115] starts a resume in the worktree the session ended in, with the listed directory as the start directory', async () => {
+    const { stub, context: base, fast, home, entries } = await setup('first');
+    const context = { ...base, rt: { ...base.rt, exec: execFileText } };
+    git(home, 'init', '-q', '-b', 'main');
+    git(home, 'commit', '-q', '--allow-empty', '-m', 'first');
+    const worktree = path.join(home, '.claude-wt');
+    git(home, 'worktree', 'add', '-q', '-b', 'topic', worktree);
+    const locks = createWorktreeLocks(context.dirs.state, execFileText);
+
+    await locks.hold(TASK, worktree);
+    const first = endingIn(fast, context.dirs.run, worktree);
+    stub.patch(TASK, { autoDone: false });
+    expect(await runWorker(context, TASK, first)).toBe(0);
+    const root = realpathSync(worktree);
+    expect(
+      JSON.parse(
+        readFileSync(path.join(context.dirs.state, 'worktree-locks', `${TASK}.json`), 'utf8'),
+      ),
+    ).toEqual([root]);
+    expect(git(home, 'worktree', 'list', '--porcelain')).toContain('locked');
+
+    resumeNext(stub);
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    const [, resumed] = prompts(entries);
+    expect(resumed?.cwd).toBe(root);
+    expect(resumed?.startDir).toBe(home);
+    const log = readFileSync(workerLogFile(context, TASK), 'utf8');
+    expect(log).toContain(`the session ended in ${worktree}`);
+    expect(log).toContain(`STARTED ${TASK} in ${worktree} (resume, session`);
+  });
+
+  it('[cli-115] starts a fresh run and a fork in the listed directory whatever was recorded', async () => {
+    const { stub, context, fast, home, entries } = await setup('first');
+    const worktree = path.join(home, 'wt');
+    mkdirSync(worktree);
+    createEndedInStore(context.dirs.state).record(TASK, SESSION, worktree);
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(prompts(entries)[0]?.cwd).toBe(realpathSync(home));
+
+    await stub.addTask({
+      id: 'taskBBBB',
+      status: 'running',
+      machine: 'test-machine',
+      directoryId: DIR,
+      input: 'fork',
+      forkOf: TASK,
+    });
+    stub.patch('taskBBBB', { run: 'runCCCCCCCCCCCCCC', autoDone: true });
+    const parent = stub.tasks.get(TASK)?.sessionId ?? '';
+    createEndedInStore(context.dirs.state).record(TASK, parent, worktree);
+    expect(await runWorker(context, 'taskBBBB', fast)).toBe(0);
+    expect(prompts(entries)[1]?.cwd).toBe(realpathSync(home));
+    expect(prompts(entries)[1]?.startDir).toBe(home);
+  });
+
+  it('[cli-115] starts the resume in the listed directory and logs it when the recorded one is gone', async () => {
+    const { stub, context, fast, home, entries } = await setup('first');
+    const gone = path.join(home, 'gone');
+    createSessionStore(context.dirs.state).record(TASK, SESSION);
+    createEndedInStore(context.dirs.state).record(TASK, SESSION, gone);
+    stub.patch(TASK, { sessionId: SESSION, next: 'resume' });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(prompts(entries)[0]?.cwd).toBe(realpathSync(home));
+    expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(
+      `the session ended in ${gone}, which is gone or not listed; the resume starts in ${home}`,
+    );
+  });
+
+  it('[cli-116] tells the board when the session ended outside every listed directory, and the resume starts in the listed one', async () => {
+    const { stub, context, fast, home, entries } = await setup('first');
+    const outside = tmpDir();
+    expect(await runWorker(context, TASK, endingIn(fast, context.dirs.run, outside))).toBe(0);
+    const notes = await Promise.all(
+      stub
+        .bodies('add-note')
+        .filter((body) => body.author === 'system')
+        .map((body) => plain(stub, String(body.body), 'system', 'comment')),
+    );
+    expect(notes).toEqual([
+      `The agent ended in ${outside}, which is not a listed directory on test-machine. The next resume starts in ${home}.`,
+    ]);
+    expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(
+      `the session ended in ${outside}, not a listed directory; the next resume starts in ${home}`,
+    );
+
+    resumeNext(stub);
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(prompts(entries)[1]?.cwd).toBe(realpathSync(home));
   });
 });
