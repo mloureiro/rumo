@@ -50,6 +50,11 @@ describe('parseDirectives', () => {
     expect(() => parseDirectives('#stub: ask')).toThrow(DirectiveError);
   });
 
+  it('parses move with a status and refuses it without one', () => {
+    expect(parseDirectives('#stub: move done')).toEqual([{ kind: 'move', status: 'done' }]);
+    expect(() => parseDirectives('#stub: move')).toThrow('#stub: move needs a status');
+  });
+
   it('rejects unknown directives and bad numbers', () => {
     expect(() => parseDirectives('#stub: explode')).toThrow('unknown directive: explode');
     expect(() => parseDirectives('#stub: sleep soon')).toThrow(DirectiveError);

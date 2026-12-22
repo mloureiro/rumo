@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildContext } from '../src/commands/context.js';
 import { createRunRecords } from '../src/dispatch/run-record.js';
 import { workerLogFile } from '../src/dispatch/spawn.js';
+import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { createSessionStore } from '../src/worker/sessions.js';
 import { boardFirst, runWorker, type WorkerDeps } from '../src/worker/run.js';
 import { WatchStore } from '../src/watch/store.js';
@@ -62,6 +63,16 @@ rl.on('line', (line) => {
     out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'listing' }] } });
   }
   if (text.includes('#hold')) return;
+  if (text.includes('#move-done')) {
+    note({ kind: 'moving' });
+    const go = path.join(process.env.FAKE_RUN, 'taskAAAA.go');
+    const timer = setInterval(() => {
+      if (!fs.existsSync(go)) return;
+      clearInterval(timer);
+      out({ type: 'result', subtype: 'success', is_error: false, result: 'moved' });
+    }, 10);
+    return;
+  }
   const said = (entry) => fs.appendFileSync(path.join(process.env.FAKE_RUN, 'taskAAAA.said'), JSON.stringify(entry) + '\\n');
   const digest = (value) => require('node:crypto').createHash('sha256').update(value.replace(/\\s+/g, ' ').trim()).digest('hex');
   if (text.includes('#error')) {
@@ -175,6 +186,29 @@ async function setup(
   return { rigged, stub: rigged.stub, context, home, entries, args, fast };
 }
 
+async function agentMovesTask(
+  stub: ApiStub,
+  context: { dirs: { run: string } },
+  entries: () => Entry[],
+  status: 'done' | 'needs-me',
+) {
+  await until(
+    () => entries().some((entry) => entry.kind === 'moving'),
+    'the agent to reach its move',
+  );
+  stub.patch(TASK, { status });
+  writeFileSync(path.join(context.dirs.run, `${TASK}.go`), '');
+}
+
+async function systemNotes(stub: ApiStub): Promise<string[]> {
+  return Promise.all(
+    stub
+      .bodies('add-note')
+      .filter((body) => body.author === 'system')
+      .map((body) => plain(stub, String(body.body), 'system', 'comment')),
+  );
+}
+
 async function agentReplies(stub: ApiStub): Promise<string[]> {
   return Promise.all(
     stub
@@ -183,6 +217,34 @@ async function agentReplies(stub: ApiStub): Promise<string[]> {
       .map((body) => plain(stub, String(body.body), 'agent', 'comment')),
   );
 }
+
+describe('the end of a run on an auto-done task', () => {
+  it('[cli-104] a clean result with the task still running moves it to needs-me with a system note', async () => {
+    const { stub, context, fast } = await setup('hello');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+    expect(await systemNotes(stub)).toEqual([NOT_MARKED_DONE]);
+  });
+
+  it('[cli-104] a task the agent moved to done during the run stays done and gets no note', async () => {
+    const { stub, context, fast, entries } = await setup('#move-done');
+    const finished = runWorker(context, TASK, fast);
+    await agentMovesTask(stub, context, entries, 'done');
+    expect(await finished).toBe(0);
+    expect(stub.tasks.get(TASK)?.status).toBe('done');
+    expect(await systemNotes(stub)).toEqual([]);
+  });
+
+  it('[cli-104] a note that cannot be posted is logged and the task still moves to needs-me', async () => {
+    const { stub, context, fast } = await setup('#same');
+    stub.failOnce('add-note');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(
+      'WARN the auto-done note was not posted',
+    );
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+  });
+});
 
 describe('the reply of each turn', () => {
   it('[cli-091] posts the reply of a turn as an agent comment before the task moves to needs-me', async () => {
@@ -682,7 +744,7 @@ describe('watch events and worktrees of a run', () => {
     const worktree = tmpDir();
     const gitDir = path.join(tmpDir(), 'gitdir');
     mkdirSync(gitDir, { recursive: true });
-    const { stub, context, fast, home } = await setup('quick', {});
+    const { stub, context, fast, home, entries } = await setup('quick #move-done', {});
     stub.patch(TASK, { autoDone: true });
     const exec = (file: string, args: readonly string[]) => {
       calls.push([file, ...args]);
@@ -702,7 +764,9 @@ describe('watch events and worktrees of a run', () => {
       ...context.rt,
       exec: (file: string, args: readonly string[]) => Promise.resolve(exec(file, args)),
     };
-    expect(await runWorker({ ...context, rt }, TASK, fast)).toBe(0);
+    const finished = runWorker({ ...context, rt }, TASK, fast);
+    await agentMovesTask(stub, context, entries, 'done');
+    expect(await finished).toBe(0);
     expect(calls.some((call) => call[2] === 'lock' && call.includes('rumo task taskAAAA'))).toBe(
       true,
     );

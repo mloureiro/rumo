@@ -42,6 +42,7 @@ import { failureNote } from './failure-note.js';
 import { claudeArguments, type AgentsFile } from './invocation.js';
 import {
   LANE_PAUSE_NOTICE,
+  NOT_MARKED_DONE,
   SHUTDOWN_NOTICE,
   SHUTDOWN_PAUSE_REPORT,
   inboxMessageText,
@@ -648,12 +649,21 @@ export async function runWorker(
       );
       outcome = 1;
     } else {
-      finished = wire.autoDone;
-      await s.command(updateTaskRoute, {
-        id: task,
-        ...fence,
-        status: wire.autoDone ? 'done' : 'needs-me',
-      });
+      if (wire.autoDone) {
+        try {
+          const note = await sealedNote(s.keys, task, 'system', 'comment', NOT_MARKED_DONE);
+          await s.command(addNoteRoute, {
+            id: task,
+            author: 'system',
+            kind: 'comment',
+            body: note.body,
+            preview: note.preview,
+          });
+        } catch (error) {
+          log(`WARN the auto-done note was not posted: ${describe(error)}`);
+        }
+      }
+      await s.command(updateTaskRoute, { id: task, ...fence, status: 'needs-me' });
     }
   } catch (error) {
     log(`WARN reporting the end failed: ${describe(error)}`);

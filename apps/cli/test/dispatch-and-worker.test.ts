@@ -955,6 +955,17 @@ rl.on('line', (line) => {
     console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: '11111111-1111-4111-8111-111111111111' }));
     if (text.includes('#fail')) process.exit(3);
     if (text.includes('#hold')) return;
+    if (text.includes('#move-done')) {
+      note({ kind: 'moving' });
+      console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'sweepmarker' }] } }));
+      const go = process.env.FAKE_RUN + '/' + task + '.go';
+      const timer = setInterval(() => {
+        if (!fs.existsSync(go)) return;
+        clearInterval(timer);
+        console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'moved' }));
+      }, 10);
+      return;
+    }
     if (text.includes('#auth')) {
       console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'sweepmarker' }] } }));
       console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: 'Failed to authenticate: OAuth session expired and could not be refreshed' }));
@@ -1014,11 +1025,23 @@ rl.on('close', () => process.exit(0));
   }
 
   it('[cli-071] runs claude with the prompt on stdin as stream-json, writes its pid and group, and finishes the task', async () => {
-    const { rigged, context, home, startClaude, entries } = await worker('write the report');
-    const code = await runWorker(context, 'taskAAAA', { startClaude });
-    expect(code).toBe(0);
+    const { rigged, context, home, startClaude, entries } = await worker(
+      'write the report #move-done',
+    );
+    const finished = runWorker(context, 'taskAAAA', { startClaude });
+    await until(
+      () => entries().some((entry) => entry.kind === 'moving'),
+      'the agent to reach its move',
+    );
+    rigged.stub.patch('taskAAAA', { status: 'done' });
+    writeFileSync(path.join(context.dirs.run, 'taskAAAA.go'), '');
+    expect(await finished).toBe(0);
     const [prompt] = entries();
-    expect(prompt).toMatchObject({ kind: 'prompt', text: 'write the report', task: 'taskAAAA' });
+    expect(prompt).toMatchObject({
+      kind: 'prompt',
+      text: 'write the report #move-done',
+      task: 'taskAAAA',
+    });
     expect(prompt?.argv).toEqual(
       expect.arrayContaining([
         '-p',
@@ -1071,13 +1094,12 @@ rl.on('close', () => process.exit(0));
   });
 
   it('[cli-111] claude gets the background-work wait ceiling of 0 even when the environment sets another', async () => {
-    const { rigged, context, startClaude, entries } = await worker('write the report');
+    const { context, startClaude, entries } = await worker('write the report');
     const rt = {
       ...context.rt,
       env: { ...context.rt.env, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '600000' },
     };
     expect(await runWorker({ ...context, rt }, 'taskAAAA', { startClaude })).toBe(0);
-    expect(rigged.stub.tasks.get('taskAAAA')?.status).toBe('done');
     expect(entries()[0]?.bgWait).toBe('0');
   });
 

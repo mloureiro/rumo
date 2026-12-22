@@ -174,7 +174,7 @@ export interface FinishedTask {
 }
 
 export async function finishedTask(fixture: Fixture): Promise<FinishedTask> {
-  const task = await newTask(fixture, '#stub: tool Grep');
+  const task = await newTask(fixture, '#stub: tool Grep\n#stub: move done');
   await waitForStatus(fixture, task.id, 'done');
   return uploadedRun(fixture, task);
 }
@@ -323,7 +323,7 @@ export function stubPidOf(fixture: Pick<Fixture, 'stubLog'>, marker: string): Pr
 }
 
 export async function refusedInsideRun(fixture: Fixture, args: readonly string[]): Promise<number> {
-  const task = await newTask(fixture, `#stub: rumo ${args.join(' ')}`);
+  const task = await newTask(fixture, `#stub: rumo ${args.join(' ')}\n#stub: move done`);
   await waitForStatus(fixture, task.id, 'done');
   const entry = [...stubEntries(fixture)]
     .reverse()
