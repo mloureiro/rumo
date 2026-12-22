@@ -122,7 +122,7 @@ describe('the prompt of a resumed run', () => {
   ];
 
   for (const entry of cases) {
-    it(`[cli-100] ${entry.name}`, () => {
+    it(`[cli-101] ${entry.name}`, () => {
       const notes = entry.notes();
       expect(resumePrompt(TASK, notes)).toEqual({
         text: entry.text,
@@ -132,11 +132,11 @@ describe('the prompt of a resumed run', () => {
     });
   }
 
-  it('[cli-100] an unreadable owner note makes the prompt unreadable', () => {
+  it('[cli-101] an unreadable owner note makes the prompt unreadable', () => {
     expect(resumePrompt(TASK, [agent('done'), owner(null)]).unreadable).toBe(true);
   });
 
-  it('[cli-100] an unreadable note the owner already received does not', () => {
+  it('[cli-101] an unreadable note the owner already received does not', () => {
     expect(
       resumePrompt(TASK, [agent('done'), owner(null, { deliveredAt: 'then' })]).unreadable,
     ).toBe(false);
@@ -147,7 +147,7 @@ describe('the prompt of a fresh run', () => {
   const POINTER = `Earlier notes are on the thread: run \`rumo show ${TASK}\` to read them.`;
   const LEAD = `The user wrote on task ${TASK} since its last run:`;
 
-  it('[cli-101] is the input alone when the thread has no owner or agent note', () => {
+  it('[cli-102] is the input alone when the thread has no owner or agent note', () => {
     expect(freshPrompt(TASK, 'do it', [])).toEqual({
       text: 'do it',
       noteIds: [],
@@ -158,7 +158,7 @@ describe('the prompt of a fresh run', () => {
     ).toMatchObject({ text: 'do it', noteIds: [] });
   });
 
-  it('[cli-101] adds the owner notes after the last agent note, delivered ones included, and the pointer', () => {
+  it('[cli-102] adds the owner notes after the last agent note, delivered ones included, and the pointer', () => {
     const notes = [
       owner('first'),
       agent('answered'),
@@ -172,17 +172,17 @@ describe('the prompt of a fresh run', () => {
     });
   });
 
-  it('[cli-101] adds only the pointer when the owner wrote nothing since the agent spoke', () => {
+  it('[cli-102] adds only the pointer when the owner wrote nothing since the agent spoke', () => {
     expect(freshPrompt(TASK, 'do it', [owner('first'), agent('answered')]).text).toBe(
       `do it\n\n${POINTER}`,
     );
   });
 
-  it('[cli-101] adds the owner notes without the pointer when no agent has spoken', () => {
+  it('[cli-102] adds the owner notes without the pointer when no agent has spoken', () => {
     expect(freshPrompt(TASK, 'do it', [owner('context')]).text).toBe(`do it\n\n${LEAD}\n\ncontext`);
   });
 
-  it('[cli-101] is unreadable when an owner note cannot be read', () => {
+  it('[cli-102] is unreadable when an owner note cannot be read', () => {
     expect(freshPrompt(TASK, 'do it', [agent('a'), owner(null)]).unreadable).toBe(true);
   });
 });

@@ -308,7 +308,7 @@ describe('the notes a prompt hands over', () => {
       .filter((entry) => entry.kind === 'prompt')
       .map((entry) => String(entry.text));
 
-  it('[cli-102] acknowledges the notes of the prompt with the run fence once the agent has it', async () => {
+  it('[cli-103] acknowledges the notes of the prompt with the run fence once the agent has it', async () => {
     const { stub, context, fast, entries } = await resuming('first prompt');
     const first = await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs' });
     await stub.addNote(
@@ -323,7 +323,7 @@ describe('the notes a prompt hands over', () => {
     expect(stub.bodies('ack-messages')).toEqual([{ id: TASK, run: RUN, ids: [first.id] }]);
   });
 
-  it('[cli-102] a note of the prompt whose acknowledgement failed is not sent again by the inbox', async () => {
+  it('[cli-103] a note of the prompt whose acknowledgement failed is not sent again by the inbox', async () => {
     const { stub, context, fast, entries } = await resuming('first prompt');
     await stub.addNote(
       TASK,
@@ -337,7 +337,7 @@ describe('the notes a prompt hands over', () => {
     expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(0);
   });
 
-  it('[cli-102] a note of a prompt the agent never took in is not acknowledged', async () => {
+  it('[cli-103] a note of a prompt the agent never took in is not acknowledged', async () => {
     const { stub, context, fast, entries } = await resuming('first prompt');
     const note = await stub.addNote(TASK, {
       author: 'user',
@@ -354,7 +354,7 @@ describe('the notes a prompt hands over', () => {
     expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(0);
   });
 
-  it('[cli-102] the run ends only after the acknowledgement of the prompt notes is stored', async () => {
+  it('[cli-103] the run ends only after the acknowledgement of the prompt notes is stored', async () => {
     const { stub, context, fast } = await resuming('first prompt');
     await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs' });
     const release = stub.holdCommand('ack-messages');
@@ -367,7 +367,7 @@ describe('the notes a prompt hands over', () => {
     expect(stub.bodies('update-task').some((body) => body.status === 'done')).toBe(true);
   });
 
-  it('[cli-102] a resume after a run that ended without a reply does not carry the notes again', async () => {
+  it('[cli-103] a resume after a run that ended without a reply does not carry the notes again', async () => {
     const { stub, context, fast, entries } = await resuming('first prompt');
     await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs #error' });
     expect(await runWorker(context, TASK, fast)).toBe(1);
@@ -378,7 +378,7 @@ describe('the notes a prompt hands over', () => {
     expect(second).toBe('Continue where you left off.');
   });
 
-  it('[cli-102] a fresh run hands the owner notes of the thread after its prompt and acknowledges them', async () => {
+  it('[cli-103] a fresh run hands the owner notes of the thread after its prompt and acknowledges them', async () => {
     const { stub, context, fast, entries } = await setup('first prompt');
     await stub.addNote(TASK, { author: 'agent', kind: 'comment', text: 'answered' });
     const wrote = await stub.addNote(TASK, {
@@ -394,7 +394,7 @@ describe('the notes a prompt hands over', () => {
     expect(stub.bodies('ack-messages')).toEqual([{ id: TASK, run: RUN, ids: [wrote.id] }]);
   });
 
-  it('[cli-103] reads the inbox only after the reply of the turn is stored', async () => {
+  it('[cli-104] reads the inbox only after the reply of the turn is stored', async () => {
     const { stub, context, fast, entries } = await setup('hello');
     const release = stub.holdCommand('add-note');
     const done = runWorker(context, TASK, { ...fast, tickMs: 60_000 });
@@ -427,7 +427,7 @@ describe('the inbox of a run', () => {
     expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(1);
   });
 
-  it('[cli-102] a message the agent queued and never took in is sent once and not acknowledged', async () => {
+  it('[cli-103] a message the agent queued and never took in is sent once and not acknowledged', async () => {
     const { stub, context, entries, fast } = await setup('#hold #queue wait');
     const done = runWorker(context, TASK, fast);
     await until(() => entries().some((entry) => entry.kind === 'prompt'), 'the prompt');

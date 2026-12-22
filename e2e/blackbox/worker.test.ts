@@ -135,7 +135,7 @@ describe('worker runs', () => {
     });
   }, 120_000);
 
-  it('[cli-102] a message is acknowledged only once the agent took it in, so a Stop before that carries it to the resume', async () => {
+  it('[cli-103] a message is acknowledged only once the agent took it in, so a Stop before that carries it to the resume', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {
       const task = await createWorkerTask(user, key, {
         prompt: '#stub: receive\n#stub: sleep 600',
