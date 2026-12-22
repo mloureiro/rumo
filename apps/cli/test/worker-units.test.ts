@@ -346,7 +346,7 @@ describe('the invocation of claude', () => {
 
   it('[cli-096] passes the given rules to claude, on a resume too', () => {
     const rules = boardRules({ id: 'taskAAAA', autoDone: false, restricted: false });
-    for (const next of [run, { kind: 'resume', sessionId: SESSION, prompt: 'go on' } as const]) {
+    for (const next of [run, { ...run, kind: 'resume' } as const]) {
       const { args } = claudeArguments({ ...base, run: next, rules });
       expect(args[args.indexOf('--append-system-prompt') + 1]).toBe(rules);
     }
