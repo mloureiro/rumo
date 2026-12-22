@@ -1163,6 +1163,8 @@ a.rumo-settings-row-title:hover {
 }
 
 .rumo-add-dir-failed {
+  flex: 1 1 0;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--rumo-space-2);
