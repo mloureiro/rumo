@@ -275,6 +275,39 @@ test('[web-124] the Waiting column is outlined in its own step in dark @desktop'
   );
 });
 
+async function expectTokenSizedIcons(page: Page, headerToken: string): Promise<void> {
+  const svgErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('<svg>')) {
+      svgErrors.push(message.text());
+    }
+  });
+  await start(page, new PhoneWorld());
+  const icon = page.locator('header').getByRole('button', { name: 'New task' }).locator('svg');
+  await expect(icon).toBeVisible();
+  const expected = await page.evaluate(
+    (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)),
+    headerToken,
+  );
+  expect(expected).toBeGreaterThan(0);
+  const box = await icon.boundingBox();
+  expect(box?.width).toBeCloseTo(expected, 1);
+  expect(box?.height).toBeCloseTo(expected, 1);
+  expect(svgErrors).toEqual([]);
+}
+
+test('[web-377] loading the board logs no <svg> attribute error and a header icon is as large as its token says', async ({
+  page,
+}) => {
+  await expectTokenSizedIcons(page, '--rumo-icon-lg');
+});
+
+test('[web-377] loading the board logs no <svg> attribute error and a header icon is as large as its token says @desktop', async ({
+  page,
+}) => {
+  await expectTokenSizedIcons(page, '--rumo-icon-md');
+});
+
 test('[web-076] Copy for a bug report ends where the Versions table ends @desktop', async ({
   page,
 }) => {
