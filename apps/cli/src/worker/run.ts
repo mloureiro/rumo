@@ -216,7 +216,7 @@ export async function runWorker(
       agent = { name: opened.agent, definition };
     }
     const notes =
-      wire.next === 'resume' && wire.sessionId !== null
+      (wire.next === 'resume' && wire.sessionId !== null) || wire.forkOf === undefined
         ? await Promise.all(
             (await s.query(readNotesRoute, { id: task })).notes.map((note) =>
               openNote(s.keys, task, note),
@@ -229,6 +229,7 @@ export async function runWorker(
         : undefined;
     plan = planRun({
       task: opened,
+      input: prompt,
       notes,
       sessions,
       parent,
@@ -327,7 +328,21 @@ export async function runWorker(
       resolve(code);
     });
   });
-  channel.send(plan.kind === 'resume' ? plan.prompt : (prompt as string));
+  const acknowledge = async (ids: readonly string[]): Promise<void> => {
+    for (let start = 0; start < ids.length; start += MAX_ACK_MESSAGES) {
+      const batch = ids.slice(start, start + MAX_ACK_MESSAGES);
+      await s
+        .command(ackMessagesRoute, { id: task, ...fence, ids: batch })
+        .catch((error: unknown) => {
+          log(`WARN acknowledging messages failed: ${describe(error)}`);
+        });
+    }
+  };
+
+  if (plan.kind === 'fork') channel.send(prompt as string);
+  else if (channel.send(plan.prompt.text) && plan.prompt.noteIds.length > 0) {
+    if (s.supports('run-inbox')) void acknowledge(plan.prompt.noteIds);
+  }
 
   const transcript = createTranscript({
     keys: s.keys,
@@ -403,12 +418,7 @@ export async function runWorker(
       sent += 1;
       log(`handed the agent a message of the user's (${message.id})`);
     }
-    for (let start = 0; start < acknowledged.length; start += MAX_ACK_MESSAGES) {
-      const ids = acknowledged.slice(start, start + MAX_ACK_MESSAGES);
-      await s.command(ackMessagesRoute, { id: task, ...fence, ids }).catch((error: unknown) => {
-        log(`WARN acknowledging messages failed: ${describe(error)}`);
-      });
-    }
+    await acknowledge(acknowledged);
     return sent;
   };
 
@@ -491,7 +501,7 @@ export async function runWorker(
           });
         }
       }
-      void endTurn().catch(() => channel.closeInput());
+      void replies.then(endTurn).catch(() => channel.closeInput());
     }
   });
   child.stderr?.on('data', (chunk: Buffer) => {

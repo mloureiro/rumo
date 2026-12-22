@@ -17,6 +17,7 @@ import {
   argvOf,
   createWorkerTask,
   enrolWorker,
+  getTask,
   isAlive,
   openContext,
   openRunEvents,
@@ -131,6 +132,56 @@ describe('worker runs', () => {
       });
       expect(notice).toMatch(/paus/i);
       expect(notice).not.toContain(message);
+    });
+  }, 120_000);
+
+  it('[cli-102] a message handed to the agent mid-run is not sent again when the stopped run resumes on the owner reply', async () => {
+    await withWorker(harness.board, async ({ user, key, worker }) => {
+      const task = await createWorkerTask(user, key, { prompt: '#stub: sleep 600\nstay running' });
+      worker.listen();
+      await waitForStatus(user, task.id, 'running');
+      await pollUntil(() => stdinTexts(worker.entries()).length >= 1, {
+        what: 'the prompt on the stub stdin',
+      });
+
+      const handed = `handed-${randomUUID()}`;
+      await user.ok('client.tasks.send', {
+        id: task.id,
+        message: await sealedUserNote(key, task.id, handed),
+      });
+      await pollUntil(() => stdinTexts(worker.entries()).some((text) => text.includes(handed)), {
+        timeoutMs: 30_000,
+        what: 'the inbox message on the stub stdin',
+      });
+      await pollUntil(
+        async () =>
+          (await getTask(user, task.id)).thread.find(
+            (note) => note.author === 'user' && note.deliveredAt !== undefined,
+          ),
+        { what: 'the message to be recorded as delivered' },
+      );
+
+      await user.ok('client.tasks.stop', { id: task.id });
+      await waitForStatus(user, task.id, ['needs-me', 'todo']);
+
+      const reply = `reply-${randomUUID()}`;
+      await user.ok('client.tasks.reply', {
+        id: task.id,
+        message: await sealedUserNote(key, task.id, reply),
+        resume: true,
+      });
+      await pollUntil(() => startEntries(worker.entries()).length >= 2, {
+        timeoutMs: 30_000,
+        what: 'the resumed run',
+      });
+      await waitForStatus(user, task.id, 'done');
+
+      const texts = stdinTexts(worker.entries());
+      expect(texts.filter((text) => text.includes(handed))).toHaveLength(1);
+      const resumed = texts.filter((text) => text.includes(reply));
+      expect(resumed).toHaveLength(1);
+      expect(resumed[0]).toContain(`The user replied on task ${task.id}:`);
+      expect(texts.filter((text) => text.includes('Moved from'))).toEqual([]);
     });
   }, 120_000);
 

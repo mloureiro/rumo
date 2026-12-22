@@ -32,6 +32,7 @@ export interface OpenNote {
   readonly questions: string | null;
   readonly answers: string | null;
   readonly questionNoteId: string | null;
+  readonly deliveredAt: string | null;
   readonly suggestion: string | null;
   readonly unreadable: boolean;
 }
@@ -152,6 +153,7 @@ export async function openNote(keys: Keys, taskId: string, wire: WireNote): Prom
     kind: wire.kind,
     createdAt: wire.createdAt,
     questionNoteId: wire.questionNoteId ?? null,
+    deliveredAt: wire.deliveredAt ?? null,
   };
   if (wire.author === 'server') {
     return {
