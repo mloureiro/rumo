@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
+import { SUGGESTED_REPLY_CLOSE, SUGGESTED_REPLY_OPEN } from './rules.js';
+
 export type Said = { readonly kind: 'comment'; readonly digest: string } | { readonly kind: 'ask' };
 
 export const REPLY_MAX_CHARS = 90_000;
@@ -54,4 +56,17 @@ export function replyText(raw: string): string {
   const head = raw.slice(0, REPLY_MAX_CHARS);
   const cut = head.lastIndexOf('\n');
   return `${(cut > 0 ? head.slice(0, cut) : head).trimEnd()}\n\n${REPLY_CUT_LINE}`;
+}
+
+export function splitSuggestion(reply: string): { body: string; suggestion: string | null } {
+  const whole = { body: reply, suggestion: null };
+  const trimmed = reply.trimEnd();
+  if (!trimmed.endsWith(SUGGESTED_REPLY_CLOSE)) return whole;
+  const closeAt = trimmed.length - SUGGESTED_REPLY_CLOSE.length;
+  const openAt = trimmed.lastIndexOf(SUGGESTED_REPLY_OPEN, closeAt);
+  if (openAt === -1) return whole;
+  const body = trimmed.slice(0, openAt).trimEnd();
+  if (body === '') return whole;
+  const suggestion = trimmed.slice(openAt + SUGGESTED_REPLY_OPEN.length, closeAt).trim();
+  return { body, suggestion: suggestion === '' ? null : suggestion };
 }

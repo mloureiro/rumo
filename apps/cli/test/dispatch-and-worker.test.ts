@@ -539,7 +539,7 @@ describe('dispatch tick', () => {
     expect(due).toBeLessThan(before + 60_000);
   });
 
-  it('[cli-096] a todo task kept out by full slots asks for a recheck only once a holder has left Running, and starts when its slot frees', async () => {
+  it('[cli-100] a todo task kept out by full slots asks for a recheck only once a holder has left Running, and starts when its slot frees', async () => {
     const rigged = await rig({ env: PROCESS });
     const { stub, cli } = rigged;
     const { dirs } = contextOf(rigged);

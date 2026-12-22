@@ -83,6 +83,19 @@ rl.on('line', (line) => {
     out({ type: 'result', subtype: 'success', is_error: false, result: 'waiting for you' });
     return;
   }
+  if (text.includes('#suggest-long')) {
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'summary\\n\\n<suggested-reply>' + 'x'.repeat(9000) + '</suggested-reply>' });
+    return;
+  }
+  if (text.includes('#suggest-same')) {
+    said({ kind: 'comment', digest: digest('summary') });
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'summary\\n\\n<suggested-reply>Go ahead</suggested-reply>' });
+    return;
+  }
+  if (text.includes('#suggest')) {
+    out({ type: 'result', subtype: 'success', is_error: false, result: 'summary\\n\\n<suggested-reply>Go ahead</suggested-reply>' });
+    return;
+  }
   out({ type: 'result', subtype: 'success', is_error: false, result: 'done' });
 });
 rl.on('close', () => {
@@ -219,6 +232,53 @@ describe('the reply of each turn', () => {
 
   it('[cli-092] posts no reply when the agent asked a question during the turn', async () => {
     const { stub, context, fast } = await setup('#asked');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(await agentReplies(stub)).toEqual([]);
+  });
+});
+
+describe('the suggested reply of a turn', () => {
+  const suggestionOf = async (stub: ApiStub): Promise<string | null> => {
+    const note = stub.bodies('add-note').find((body) => body.author === 'agent');
+    if (note?.suggestion === undefined) return null;
+    return stub.open(
+      bindings.note({
+        field: 'note.suggestion',
+        taskId: TASK,
+        author: 'agent',
+        kind: 'comment',
+      }),
+      String(note.suggestion),
+    );
+  };
+
+  it('[cli-097] posts the reply without its trailing block and seals the block as the suggestion', async () => {
+    const { stub, context, fast } = await setup('#suggest');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(await agentReplies(stub)).toEqual(['summary']);
+    expect(await suggestionOf(stub)).toBe('Go ahead');
+  });
+
+  it('[cli-096] passes the rules of the task to claude with its id', async () => {
+    const { context, fast, args } = await setup('hello');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    const rules = args()[args().indexOf('--append-system-prompt') + 1] ?? '';
+    expect(rules).toContain(`rumo task ${TASK}`);
+    expect(rules).toContain(`rumo move ${TASK} done`);
+  });
+
+  it('[cli-098] leaves a suggestion too long to seal out with a warning and still posts the reply', async () => {
+    const { stub, context, fast } = await setup('#suggest-long');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(await agentReplies(stub)).toEqual(['summary']);
+    expect(await suggestionOf(stub)).toBeNull();
+    expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(
+      'WARN the suggested reply was too long and was left out',
+    );
+  });
+
+  it('[cli-097] posts no second note when the agent already commented the summary', async () => {
+    const { stub, context, fast } = await setup('#suggest-same');
     expect(await runWorker(context, TASK, fast)).toBe(0);
     expect(await agentReplies(stub)).toEqual([]);
   });
