@@ -16,6 +16,7 @@ import {
   runInboxRoute,
   stoppedRoute,
   updateTaskRoute,
+  waitRoute,
   type WireTask,
 } from '@rumo/contract';
 
@@ -28,6 +29,7 @@ import { requireWorkerPlatform } from '../dispatch/run.js';
 import { createRunRecords } from '../dispatch/run-record.js';
 import { selfCommand, workerLogFile } from '../dispatch/spawn.js';
 import { readLocalDirectories } from '../directories/local.js';
+import { plain } from '../domain/rules.js';
 import { CliError, UsageError } from '../errors.js';
 import { createRunFiles, PAUSE_SIGNAL } from '../shutdown/index.js';
 import { now as clockNow } from '../transport/clock.js';
@@ -48,10 +50,12 @@ import {
   inboxMessageText,
   lanePauseReport,
 } from './messages.js';
+import { parkPlan } from './park.js';
 import { planRun, type ForkParent, type RunPlan } from './plan.js';
 import { boardRules } from './rules.js';
 import { alreadySaid, clearSaid, readSaid, replyText, splitSuggestion } from './said.js';
 import { rateLimitIn, recordUsage, sameReading, type RateLimitReading } from './rate-limit.js';
+import { createEndedInStore, listedCover, realPathOrNull } from './ended-in.js';
 import { createSessionStore } from './sessions.js';
 import { condense, mainContext, parseLine, type StreamLine } from './stream.js';
 import { TRANSCRIPT_UPLOAD_MS, createTranscript, transcriptPoster } from './transcript.js';
@@ -164,6 +168,7 @@ export async function runWorker(
   const files = createRunFiles(ctx.dirs.run);
   const records = createRunRecords(ctx.dirs.run);
   const sessions = createSessionStore(ctx.dirs.state);
+  const endedIn = createEndedInStore(ctx.dirs.state);
   const locks = createWorktreeLocks(ctx.dirs.state, ctx.rt.exec);
   const watches = new WatchStore(ctx.dirs.state);
   const config = loadDispatchConfig(ctx.dirs.config);
@@ -241,6 +246,20 @@ export async function runWorker(
     return startFailure(describe(error));
   }
 
+  const listedDir = cwd;
+  const listedPaths = (): string[] =>
+    readLocalDirectories(ctx.dirs.config).entries.map((entry) => entry.path);
+  if (plan.kind === 'resume') {
+    const ended = endedIn.read(task, plan.sessionId);
+    if (ended !== null && ended !== listedDir) {
+      if (listedCover(ended, listedPaths(), realPathOrNull)) cwd = ended;
+      else
+        log(
+          `the session ended in ${plain(ended)}, which is gone or not listed; the resume starts in ${plain(listedDir)}`,
+        );
+    }
+  }
+
   const hookCommand = [...selfCommand(ctx, 'internal', 'hook'), ctx.dirs.run, task]
     .map(shellQuote)
     .join(' ');
@@ -273,7 +292,7 @@ export async function runWorker(
     CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0',
     RUMO_TASK: task,
     RUMO_PROFILE: ctx.dirs.profile,
-    RUMO_START_DIR: cwd,
+    RUMO_START_DIR: listedDir,
     ...(wire.run === undefined ? {} : { RUMO_RUN: wire.run }),
     ...(agent === undefined ? {} : { RUMO_RESTRICTED: '1' }),
   };
@@ -649,6 +668,68 @@ export async function runWorker(
   await replies;
   await acks;
 
+  const park = async (): Promise<boolean> => {
+    const plan = parkPlan(watches.list(task).defs, new Date(clock()));
+    const note = await sealedNote(s.keys, task, 'agent', 'comment', plan.text);
+    try {
+      await s.command(waitRoute, {
+        id: task,
+        ...fence,
+        body: note.body,
+        preview: note.preview,
+        wakeAt: plan.wakeAt.toISOString(),
+        check: plan.check,
+      });
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 400 || error.status === 409)) {
+        log(`WARN the board did not park the task on its watches: ${error.message}`);
+        return false;
+      }
+      throw error;
+    }
+    log(`the task waits for its watches: ${plan.text}`);
+    return true;
+  };
+
+  const settleEndedIn = async (): Promise<string> => {
+    const last = records.lastCwd(task);
+    if (last === null) return cwd;
+    if (listedCover(last, listedPaths(), realPathOrNull)) {
+      endedIn.record(task, recordedSession, last);
+      if (last !== listedDir) log(`the session ended in ${plain(last)}`);
+      return last;
+    }
+    endedIn.record(task, recordedSession, listedDir);
+    log(
+      `the session ended in ${plain(last)}, not a listed directory; the next resume starts in ${plain(listedDir)}`,
+    );
+    try {
+      const note = await sealedNote(
+        s.keys,
+        task,
+        'system',
+        'comment',
+        `The agent ended in ${plain(last)}, which is not a listed directory on ${s.machine}. The next resume starts in ${plain(listedDir)}.`,
+      );
+      await s.command(addNoteRoute, {
+        id: task,
+        author: 'system',
+        kind: 'comment',
+        body: note.body,
+        preview: note.preview,
+      });
+    } catch (error) {
+      log(`WARN could not add the note: ${describe(error)}`);
+    }
+    return listedDir;
+  };
+  let keep = cwd;
+  try {
+    keep = await settleEndedIn();
+  } catch (error) {
+    log(`WARN could not record where the session ended: ${describe(error)}`);
+  }
+
   let outcome = 0;
   let finished = false;
   try {
@@ -688,21 +769,24 @@ export async function runWorker(
       );
       outcome = 1;
     } else {
-      if (wire.autoDone) {
-        try {
-          const note = await sealedNote(s.keys, task, 'system', 'comment', NOT_MARKED_DONE);
-          await s.command(addNoteRoute, {
-            id: task,
-            author: 'system',
-            kind: 'comment',
-            body: note.body,
-            preview: note.preview,
-          });
-        } catch (error) {
-          log(`WARN the auto-done note was not posted: ${describe(error)}`);
+      const watching = watches.list(task).defs.length > 0 || watches.events(task).length > 0;
+      if (!(watching && (await park()))) {
+        if (wire.autoDone) {
+          try {
+            const note = await sealedNote(s.keys, task, 'system', 'comment', NOT_MARKED_DONE);
+            await s.command(addNoteRoute, {
+              id: task,
+              author: 'system',
+              kind: 'comment',
+              body: note.body,
+              preview: note.preview,
+            });
+          } catch (error) {
+            log(`WARN the auto-done note was not posted: ${describe(error)}`);
+          }
         }
+        await s.command(updateTaskRoute, { id: task, ...fence, status: 'needs-me' });
       }
-      await s.command(updateTaskRoute, { id: task, ...fence, status: 'needs-me' });
     }
   } catch (error) {
     log(`WARN reporting the end failed: ${describe(error)}`);
@@ -712,7 +796,7 @@ export async function runWorker(
     if (finished) {
       for (const line of await locks.release(task).catch(() => [])) log(line);
     } else {
-      for (const line of await locks.release(task, cwd).catch(() => [])) log(line);
+      for (const line of await locks.release(task, keep).catch(() => [])) log(line);
     }
     rmSync(agentsPath, { force: true });
     files.clear(task);

@@ -35,6 +35,7 @@ import {
   stdinTexts,
   transcriptRuns,
   waitForStatus,
+  type StubEntry,
   type Worker,
 } from '../src/steps/worker.js';
 import type { BoardUser } from '../src/fixtures/users.js';
@@ -288,6 +289,45 @@ describe('worker runs', () => {
       expect((await user.ok('client.tasks.get', { id: task.id })).task.status).toBe('needs-me');
     });
   });
+
+  it('[cli-114] a run that starts a timer watch and ends waits, and the timer wakes it into a resume of the same session', async () => {
+    await withWorker(harness.board, async ({ user, key, worker }) => {
+      const id = `park${randomUUID().replace(/-/g, '').slice(0, 8)}`;
+      await createWorkerTask(user, key, {
+        id,
+        prompt: `#stub: rumo watch ${id} --in 1m\n#stub: done`,
+        autoDone: false,
+      });
+      worker.listen();
+      await waitForStatus(user, id, 'waiting');
+      const notes = await openThread(user, key, id);
+      expect(
+        notes.some(
+          (note) =>
+            note.author === 'agent' &&
+            /^Waiting for watches: "timer" \(until .+\)\.$/.test(note.body),
+        ),
+      ).toBe(true);
+      expect(startEntries(worker.entries())).toHaveLength(1);
+
+      setClockOffset(harness.board, 90);
+      await pollUntil(() => startEntries(worker.entries()).length >= 2, {
+        timeoutMs: 60_000,
+        what: 'the resume the timer wakes',
+      });
+      const [first, second] = startEntries(worker.entries());
+      const session = argvOf(first as StubEntry)[
+        argvOf(first as StubEntry).indexOf('--session-id') + 1
+      ];
+      expect(argvOf(second as StubEntry)).toEqual(expect.arrayContaining(['--resume', session]));
+      await pollUntil(() => stdinTexts(worker.entries()).length >= 2, {
+        what: 'the event on the stub stdin',
+      });
+      expect(stdinTexts(worker.entries())[1]).toMatch(/timer/);
+      await waitForStatus(user, id, 'needs-me');
+      setClockOffset(harness.board, 0);
+    });
+  }, 120_000);
 
   it('[cli-077] stored transcript events are sealing envelopes', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {

@@ -44,6 +44,7 @@ export function claudeArguments(input: InvocationInput): Invocation {
   const settings = {
     hooks: {
       PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: input.hookCommand }] }],
+      Stop: [{ hooks: [{ type: 'command', command: input.hookCommand }] }],
     },
   };
   const args = [

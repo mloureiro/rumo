@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 
 import { buildContext } from '../src/commands/context.js';
 import type { OpenNote, OpenTask } from '../src/commands/tasks/open.js';
+import { localTime } from '../src/domain/time.js';
+import type { WatchDef } from '../src/watch/store.js';
 import { createRunRecords } from '../src/dispatch/run-record.js';
 import { QUESTION_FILE_SHAPE, QUESTION_LIMITS } from '../src/domain/questions.js';
 import { execFileText } from '../src/runtime.js';
@@ -26,10 +28,12 @@ import {
   claudeArguments,
   expandRule,
 } from '../src/worker/invocation.js';
+import { MAX_PARK_MS, MIN_PARK_MS, PARK_GRACE_MS, parkPlan } from '../src/worker/park.js';
 import { planRun } from '../src/worker/plan.js';
 import { CONTINUE_PROMPT } from '../src/worker/prompt.js';
 import { rateLimitIn, recordUsage, sameReading } from '../src/worker/rate-limit.js';
 import { boardRules, SUGGESTED_REPLY_CLOSE, SUGGESTED_REPLY_OPEN } from '../src/worker/rules.js';
+import { createEndedInStore, listedCover } from '../src/worker/ended-in.js';
 import { createSessionStore } from '../src/worker/sessions.js';
 import { condense, mainContext, parseLine, truncateUtf8 } from '../src/worker/stream.js';
 import {
@@ -297,6 +301,19 @@ describe('the invocation of claude', () => {
     expect(args[args.indexOf('--permission-mode') + 1]).toBe('auto');
     expect(args).not.toContain('--setting-sources');
     expect(args).toEqual(expect.arrayContaining(['--session-id', SESSION]));
+  });
+
+  it('[cli-116] records the directory before every tool and when the turn stops', () => {
+    const { args } = claudeArguments(base);
+    const settings = JSON.parse(args[args.indexOf('--settings') + 1] ?? '') as {
+      hooks: Record<string, { hooks: { type: string; command: string }[] }[]>;
+    };
+    expect(Object.keys(settings.hooks).sort()).toEqual(['PreToolUse', 'Stop']);
+    for (const event of ['PreToolUse', 'Stop']) {
+      expect(settings.hooks[event]?.[0]?.hooks).toEqual([
+        { type: 'command', command: base.hookCommand },
+      ]);
+    }
   });
 
   it('[cli-072] an agent task runs in dontAsk mode with user settings only and its allow and deny lists', () => {
@@ -707,6 +724,60 @@ describe('worktree locks', () => {
   });
 });
 
+describe('the directory a session ended in', () => {
+  const SESSION_B = '44444444-4444-4444-8444-444444444444';
+
+  it('[cli-115] is kept per task and session, and read back only for that session', () => {
+    const store = createEndedInStore(tmpDir());
+    expect(store.read(TASK, SESSION)).toBeNull();
+    store.record(TASK, SESSION, '/work/tree');
+    expect(store.read(TASK, SESSION.toUpperCase())).toBe('/work/tree');
+    expect(store.read(TASK, SESSION_B)).toBeNull();
+    expect(store.read('taskBBBB', SESSION)).toBeNull();
+    store.record(TASK, SESSION_B, '/other');
+    expect(store.read(TASK, SESSION)).toBeNull();
+    expect(store.read(TASK, SESSION_B)).toBe('/other');
+  });
+
+  it('[cli-115] refuses a relative directory and an unreadable file', () => {
+    const dir = tmpDir();
+    const store = createEndedInStore(dir);
+    expect(() => {
+      store.record(TASK, SESSION, 'relative');
+    }).toThrow();
+    mkdirSync(path.join(dir, 'session-dirs'));
+    writeFileSync(path.join(dir, 'session-dirs', `${TASK}.json`), 'nonsense');
+    expect(store.read(TASK, SESSION)).toBeNull();
+  });
+
+  describe('listedCover', () => {
+    const real = (target: string): string | null =>
+      ({
+        '/repo': '/repo',
+        '/repo/wt': '/repo/wt',
+        '/repo-sibling': '/repo-sibling',
+        '/repo/link': '/elsewhere',
+        '/..odd': '/..odd',
+        '/repo/..odd': '/repo/..odd',
+      })[target] ?? null;
+
+    it('[cli-115] accepts a listed directory and anything under it', () => {
+      expect(listedCover('/repo', ['/repo'], real)).toBe(true);
+      expect(listedCover('/repo/wt', ['/repo'], real)).toBe(true);
+      expect(listedCover('/repo/..odd', ['/repo'], real)).toBe(true);
+      expect(listedCover('/repo-sibling', ['/other', '/repo-sibling'], real)).toBe(true);
+    });
+
+    it('[cli-115] rejects a sibling, a symlink out, a missing directory and an unlisted one', () => {
+      expect(listedCover('/repo-sibling', ['/repo'], real)).toBe(false);
+      expect(listedCover('/repo/link', ['/repo'], real)).toBe(false);
+      expect(listedCover('/repo/gone', ['/repo'], real)).toBe(false);
+      expect(listedCover('/repo', [], real)).toBe(false);
+      expect(listedCover('/repo', ['/missing'], real)).toBe(false);
+    });
+  });
+});
+
 describe('the PreToolUse hook', () => {
   async function hookContext(env: Record<string, string> = {}, stdin = '{}') {
     const { cli, stub } = await rig({ env, stdin });
@@ -743,5 +814,59 @@ describe('the PreToolUse hook', () => {
     const { cli } = await rig({ stdin: '' });
     expect(await cli.run('internal', 'hook', '--unknown', 'x')).toBe(0);
     expect(await cli.run('internal', 'hook')).toBe(0);
+  });
+});
+
+describe('the park plan of a run with open watches', () => {
+  const NOW = new Date('2026-12-22T10:00:00Z');
+  const def = (name: string, deadlineMs: number, kind: 'timer' | 'ci' = 'timer'): WatchDef => ({
+    id: `id-${name}`,
+    name,
+    task: 'taskAAAA',
+    createdAt: NOW.toISOString(),
+    deadline: new Date(NOW.getTime() + deadlineMs).toISOString(),
+    everyMs: 30_000,
+    source:
+      kind === 'timer'
+        ? { kind: 'timer' }
+        : {
+            kind: 'ci',
+            pr: '1',
+            required: false,
+            head: 'abc',
+            headSince: NOW.toISOString(),
+            cwd: '/x',
+          },
+  });
+
+  it('[cli-112] wakes at the earliest deadline plus the grace and lists every watch in order', () => {
+    const late = def('late', 30 * 60_000);
+    const soon = def('soon', 10 * 60_000);
+    const plan = parkPlan([late, soon], NOW);
+    expect(plan.wakeAt.getTime()).toBe(NOW.getTime() + 10 * 60_000 + PARK_GRACE_MS);
+    expect(plan.text).toBe(
+      `Waiting for watches: "late" (until ${localTime(new Date(late.deadline))}), "soon" (until ${localTime(new Date(soon.deadline))}).`,
+    );
+  });
+
+  it('[cli-112] waits at least a minute and at most just under seven days', () => {
+    expect(parkPlan([def('past', -10 * 60_000)], NOW).wakeAt.getTime()).toBe(
+      NOW.getTime() + MIN_PARK_MS,
+    );
+    expect(parkPlan([def('far', 30 * 86_400_000)], NOW).wakeAt.getTime()).toBe(
+      NOW.getTime() + MAX_PARK_MS,
+    );
+  });
+
+  it('[cli-112] checks only when some watch is not a timer', () => {
+    expect(parkPlan([def('a', 60_000), def('b', 60_000)], NOW).check).toBe(false);
+    expect(parkPlan([def('a', 60_000), def('ci', 60_000, 'ci')], NOW).check).toBe(true);
+  });
+
+  it('[cli-112] with no watch left, only an undelivered event, waits the minimum for an event', () => {
+    const plan = parkPlan([], NOW);
+    expect(plan.text).toBe('Waiting for a watch event.');
+    expect(plan.wakeAt.getTime()).toBe(NOW.getTime() + MIN_PARK_MS);
+    expect(plan.check).toBe(false);
   });
 });
