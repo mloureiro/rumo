@@ -36,20 +36,26 @@ describe('parseApiLevel', () => {
 });
 
 describe('parseCliLevel', () => {
+  it('[repo-003] reads what rumo version --json prints', () => {
+    const printed = {
+      cli: { version: '0.0.0', contract: 1, minServer: 1 },
+      profile: 'default',
+      server: null,
+      verdict: null,
+      message: null,
+    };
+    expect(parseCliLevel(printed)).toEqual({ version: '0.0.0', contract: 1, minServer: 1 });
+  });
+
   it('[repo-003] reads a plain contract level with an optional minimum server', () => {
-    expect(parseCliLevel({ version: '1.0.0', contract: 1 })).toEqual({
+    expect(parseCliLevel({ cli: { version: '1.0.0', contract: 1 } })).toEqual({
       version: '1.0.0',
       contract: 1,
-    });
-    expect(parseCliLevel({ version: '1.0.0', contract: 2, minServer: 1 })).toEqual({
-      version: '1.0.0',
-      contract: 2,
-      minServer: 1,
     });
   });
 
   it('[repo-003] reads a contract range as level and minimum server', () => {
-    expect(parseCliLevel({ version: '1.0.0', contract: { min: 1, max: 3 } })).toEqual({
+    expect(parseCliLevel({ cli: { version: '1.0.0', contract: { min: 1, max: 3 } } })).toEqual({
       version: '1.0.0',
       contract: 3,
       minServer: 1,
