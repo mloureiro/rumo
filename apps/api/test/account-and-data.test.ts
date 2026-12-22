@@ -716,6 +716,60 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       }
     });
 
+    it.skipIf(target.name !== 'postgres')(
+      '[api-141] taking a snapshot does not wait for an earlier snapshot that another request is deleting',
+      async () => {
+        const earlier = await takeSnapshot(sourceApp);
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        let deleting: () => void = () => undefined;
+        const deleted = new Promise<void>((resolve) => {
+          deleting = resolve;
+        });
+        const releasing = source.database.withOwner(
+          owner,
+          async (tx) => {
+            await tx
+              .delete(schema.accountExportPage)
+              .where(eq(schema.accountExportPage.owner, owner));
+            deleting();
+            await held;
+          },
+          { repeatableRead: true },
+        );
+        let timer: NodeJS.Timeout | undefined;
+        try {
+          await deleted;
+          const taking = source.database.withOwner(owner, (tx) => storeSnapshot(tx, owner), {
+            repeatableRead: true,
+          });
+          const outcome = await Promise.race([
+            taking.then(
+              (snapshot) => ({ snapshot }),
+              (error: unknown) => ({ error }),
+            ),
+            new Promise<'blocked'>((resolve) => {
+              timer = setTimeout(() => resolve('blocked'), 3_000);
+            }),
+          ]);
+          expect(outcome, 'taking waited for the other request').not.toBe('blocked');
+          expect(outcome).toHaveProperty('snapshot');
+          release();
+          await releasing;
+          const { snapshot } = outcome as { snapshot: string };
+          expect((await snapshotPageOf(sourceApp, snapshot)).status).toBe(200);
+          await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
+        } finally {
+          clearTimeout(timer);
+          release();
+          await releasing.catch(() => undefined);
+          await call(sourceApp, '/api/client/account/snapshot-release', { snapshot: earlier });
+        }
+      },
+    );
+
     it('[api-140] a snapshot cursor outside 0 to 2,147,483,647, or not a whole number, is a bad request', async () => {
       const snapshot = await takeSnapshot(sourceApp);
       try {
