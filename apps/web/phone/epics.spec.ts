@@ -1,3 +1,4 @@
+import { deleteClientEpicRoute } from '@rumo/contract';
 import { expect, test, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
@@ -111,5 +112,85 @@ test.describe('epic header and strip', () => {
     await field.press('Enter');
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: 'Epic: Go live' })).toBeVisible();
+  });
+
+  test('[web-373] at desktop width a long project and a long epic truncate in the header without scrolling the page sideways @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await serve(page.context(), await seededWorld());
+    await page.goto('/');
+    await unlock(page);
+    await expect(page.getByRole('main')).toBeVisible();
+    await chooseEpicOf(page);
+
+    const header = page.locator('header');
+    await expect(header.getByRole('button', { name: /^Epic: / })).toBeVisible();
+    const newTask = header.getByRole('button', { name: 'New task' });
+    await expect(newTask).toBeVisible();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    const box = await newTask.boundingBox();
+    if (box === null) throw new Error('New task has no box');
+    expect(box.x + box.width).toBeLessThanOrEqual(1280);
+  });
+
+  test('[web-374] a confirmation failure box keeps its icon square and on the first line when the sentence wraps', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await serve(page.context(), await seededWorld());
+    await page.route(new RegExp(deleteClientEpicRoute.path), async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { code: 'internal', message: 'internal error' } }),
+      });
+    });
+    await page.goto('/');
+    await unlock(page);
+    await expect(page.getByRole('main')).toBeVisible();
+    await chooseEpicOf(page);
+
+    await page
+      .getByRole('region', { name: 'Epic summary' })
+      .getByRole('button', { name: 'More' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Delete epic' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Delete epic' });
+    await dialog.getByRole('button', { name: 'Delete epic' }).click();
+    const icon = dialog.locator('.rumo-confirm-error > svg');
+    await expect(icon).toBeVisible();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+
+    const box = await icon.boundingBox();
+    if (box === null) throw new Error('the failure icon has no box');
+    expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(0.5);
+
+    const lines = await dialog.locator('.rumo-confirm-error').evaluate((node) => {
+      const sentence = [...node.childNodes].find((child) => child.nodeType === Node.TEXT_NODE);
+      if (sentence === undefined) throw new Error('the failure box has no sentence');
+      const range = document.createRange();
+      range.selectNodeContents(sentence);
+      return [...range.getClientRects()].map((rect) => rect.top);
+    });
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    const offset = box.y - (lines[0] ?? 0);
+    expect(offset).toBeGreaterThanOrEqual(-0.5);
+    expect(offset).toBeLessThanOrEqual(4);
   });
 });

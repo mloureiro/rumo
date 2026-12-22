@@ -240,6 +240,8 @@ export function Board(props: {
     skipped,
     several,
   });
+  const guideArriving =
+    guideAllowed && setup.guided && emptyBoard && unfiltered && !guideShown && refreshing;
   const desktop = tier === 'desktop';
   const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
   const keyOf = (track: readonly TaskStatus[]): WidthKey | null => {
@@ -342,7 +344,7 @@ export function Board(props: {
       {sources.map((source) => (
         <CliBanner key={source.serverId} data={source} />
       ))}
-      {waitingForSetup ? null : guide === null ? (
+      {waitingForSetup || guideArriving ? null : guide === null ? (
         <>
           {setup === null || setup.next === null || several ? null : (
             <SetupPointer next={setup.next} />

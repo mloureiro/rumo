@@ -2,6 +2,7 @@ import {
   createClientProjectRoute,
   createClientTaskRoute,
   listClientDirectoriesRoute,
+  listClientTasksRoute,
   updateClientProjectRoute,
 } from '@rumo/contract';
 import { open } from '@rumo/sealing';
@@ -554,5 +555,53 @@ describe('leaving and resuming the set-up guide', () => {
     expect(await screen.findByRole('heading', { name: 'Rumo is ready' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Go to board' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+});
+
+describe('the board while the guide waits for the task list to refresh', () => {
+  it('[web-375] never shows the empty board before the guide when the list refreshes as the last set-up fact arrives', async () => {
+    let releaseClosed: () => void = () => undefined;
+    let releaseList: () => void = () => undefined;
+    const closedGate = new Promise<void>((resolve) => {
+      releaseClosed = resolve;
+    });
+    const listGate = new Promise<void>((resolve) => {
+      releaseList = resolve;
+    });
+    let closedAsked = false;
+    let holdingList = false;
+
+    vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit): Promise<Response> => {
+      const url = new URL(String(input), 'http://localhost');
+      if ((init?.method ?? 'GET') === 'GET' && url.pathname === listClientTasksRoute.path) {
+        if (url.searchParams.has('closed')) {
+          closedAsked = true;
+          await closedGate;
+        } else if (holdingList) {
+          await listGate;
+        }
+      }
+      return world.fetch(input, init);
+    });
+    renderApp({ path: '/', check: world.check, clock: frozenClock });
+    await vi.waitFor(() => expect(closedAsked).toBe(true));
+
+    let emptyBoardShown = false;
+    const watch = new MutationObserver(() => {
+      if (document.body.textContent?.includes('No tasks yet') === true) emptyBoardShown = true;
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+    holdingList = true;
+    await act(async () => world.push('changed'));
+    await act(async () => releaseClosed());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    await act(async () => releaseList());
+    await guide();
+    watch.disconnect();
+
+    expect(emptyBoardShown).toBe(false);
   });
 });
