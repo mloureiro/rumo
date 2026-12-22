@@ -27,12 +27,13 @@ function isBoardNote(note: OpenNote): boolean {
 }
 
 function ownerText(note: OpenNote): string {
-  if (note.kind === 'answer') return `Answers:\n${(note.answers ?? note.text ?? '').trim()}`;
-  return (note.text ?? '').trim();
+  const body = (note.text ?? '').trim();
+  if (body === '') return '';
+  return note.kind === 'answer' ? `Answers:\n${body}` : body;
 }
 
 function paragraphs(notes: readonly OpenNote[]): string[] {
-  return notes.map(ownerText).filter((text) => text !== '' && text !== 'Answers:');
+  return notes.map(ownerText).filter((text) => text !== '');
 }
 
 export function resumePrompt(taskId: string, notes: readonly OpenNote[]): Handed {
@@ -60,10 +61,8 @@ export function resumePrompt(taskId: string, notes: readonly OpenNote[]): Handed
 }
 
 export function freshPrompt(taskId: string, input: string, notes: readonly OpenNote[]): Handed {
-  const last = notes.map((note) => note.author).lastIndexOf('agent');
-  const since = notes.slice(last + 1);
-  const words = since.filter(isOwnerWords);
-  const earlier = last >= 0;
+  const words = sinceAgent(notes).filter(isOwnerWords);
+  const earlier = notes.some((note) => note.author === 'agent');
   const unreadable = words.some((note) => note.unreadable);
   if (words.length === 0 && !earlier) return { text: input, noteIds: [], unreadable };
   const parts = [input];

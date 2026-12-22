@@ -315,6 +315,20 @@ describe('the notes a prompt hands over', () => {
     expect(stub.bodies('ack-messages')).toEqual([{ id: TASK, run: RUN, ids: [first.id] }]);
   });
 
+  it('[cli-102] a note of the prompt whose acknowledgement failed is not sent again by the inbox', async () => {
+    const { stub, context, fast, entries } = await resuming('first prompt');
+    await stub.addNote(
+      TASK,
+      { author: 'user', kind: 'comment', text: 'Use tabs' },
+      { pending: true },
+    );
+    stub.failOnce('ack-messages');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    await until(() => stub.bodies('ack-messages').length > 1, 'the retried acknowledgement');
+    expect(prompts(entries)).toHaveLength(1);
+    expect(entries().filter((entry) => entry.kind === 'later')).toHaveLength(0);
+  });
+
   it('[cli-102] acknowledges nothing when the agent did not take the prompt', async () => {
     const { stub, context, fast, home } = await resuming('first prompt');
     await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'Use tabs' });

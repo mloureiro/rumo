@@ -340,8 +340,13 @@ export async function runWorker(
   };
 
   if (plan.kind === 'fork') channel.send(prompt as string);
-  else if (channel.send(plan.prompt.text) && plan.prompt.noteIds.length > 0) {
-    if (s.supports('run-inbox')) void acknowledge(plan.prompt.noteIds);
+  else if (
+    channel.send(plan.prompt.text) &&
+    plan.prompt.noteIds.length > 0 &&
+    s.supports('run-inbox')
+  ) {
+    for (const id of plan.prompt.noteIds) handed.add(id);
+    void acknowledge(plan.prompt.noteIds);
   }
 
   const transcript = createTranscript({

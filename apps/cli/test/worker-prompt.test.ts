@@ -10,6 +10,8 @@ const THEN = 'Continue the task with this.';
 const WAKE = 'rumo: wait over: the build finished';
 const WATCH = 'rumo: watch build ended\n\nexit 0';
 
+const ANSWERS_JSON = '[{"question":"which?","picks":["Tabs"]}]';
+
 let sequence = 0;
 
 function note(
@@ -24,9 +26,9 @@ function note(
     author,
     kind,
     createdAt: '2026-01-01T00:00:00.000Z',
-    text: author === 'user' && kind === 'answer' ? null : text,
+    text,
     questions: null,
-    answers: kind === 'answer' ? text : null,
+    answers: kind === 'answer' && text !== null ? ANSWERS_JSON : null,
     questionNoteId: null,
     deliveredAt: null,
     suggestion: null,
