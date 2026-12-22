@@ -297,7 +297,14 @@ export async function runWorker(
         log(`WARN caffeinate did not start: ${message}`),
       ))
   )();
-  const child = (deps.startClaude ?? defaultStarter)(invocation.args, { cwd, env });
+  // claude echoes a stdin message with its uuid only once it took it into the conversation; a message it queued and then dropped on an interrupt is never echoed.
+  const child = (deps.startClaude ?? defaultStarter)(
+    ['--replay-user-messages', ...invocation.args],
+    {
+      cwd,
+      env,
+    },
+  );
   const channel: AgentChannel = openChannel(child);
   files.writeId(task, 'pid', process.pid);
   if (child.pid !== undefined) files.writeId(task, 'pgid', child.pid);
@@ -318,6 +325,9 @@ export async function runWorker(
   let model: string | null = null;
   let recordedSession: string = plan.sessionId;
   const handed = new Set<string>();
+  const awaiting = new Map<string, readonly string[]>();
+  const takenIn = new Set<string>();
+  let acks: Promise<void> = Promise.resolve();
 
   const exited = new Promise<number | null>((resolve) => {
     child.once('error', (error) => {
@@ -340,13 +350,16 @@ export async function runWorker(
   };
 
   if (plan.kind === 'fork') channel.send(prompt as string);
-  else if (
-    channel.send(plan.prompt.text) &&
-    plan.prompt.noteIds.length > 0 &&
-    s.supports('run-inbox')
-  ) {
-    for (const id of plan.prompt.noteIds) handed.add(id);
-    void acknowledge(plan.prompt.noteIds);
+  else {
+    const promptUuid = randomUUID();
+    if (
+      channel.send(plan.prompt.text, promptUuid) &&
+      plan.prompt.noteIds.length > 0 &&
+      s.supports('run-inbox')
+    ) {
+      for (const id of plan.prompt.noteIds) handed.add(id);
+      awaiting.set(promptUuid, plan.prompt.noteIds);
+    }
   }
 
   const transcript = createTranscript({
@@ -405,10 +418,11 @@ export async function runWorker(
     const acknowledged: string[] = [];
     let sent = 0;
     for (const message of inbox.messages) {
-      if (handed.has(message.id)) {
+      if (takenIn.has(message.id)) {
         acknowledged.push(message.id);
         continue;
       }
+      if (handed.has(message.id)) continue;
       const note = await openNote(s.keys, task, message);
       if (message.author !== 'user' || message.kind !== 'comment' || note.text === null) {
         log(
@@ -417,9 +431,10 @@ export async function runWorker(
         acknowledged.push(message.id);
         continue;
       }
-      if (!channel.send(inboxMessageText(note.text))) break;
+      const uuid = randomUUID();
+      if (!channel.send(inboxMessageText(note.text), uuid)) break;
       handed.add(message.id);
-      acknowledged.push(message.id);
+      awaiting.set(uuid, [message.id]);
       sent += 1;
       log(`handed the agent a message of the user's (${message.id})`);
     }
@@ -441,6 +456,14 @@ export async function runWorker(
     records.touchActive(task, new Date(clock()));
     const event = parseLine(line);
     if (event === null) return;
+    if (event.type === 'user' && event.isReplay === true && event.uuid !== undefined) {
+      const ids = awaiting.get(event.uuid);
+      if (ids !== undefined) {
+        awaiting.delete(event.uuid);
+        for (const id of ids) takenIn.add(id);
+        acks = acks.then(() => acknowledge(ids));
+      }
+    }
     if (event.type === 'system' && event.subtype === 'init') {
       if (typeof event.model === 'string') model = event.model;
       const session = event.session_id;
@@ -623,6 +646,7 @@ export async function runWorker(
   if (transcribe) await transcript.flush();
   await autoTitled;
   await replies;
+  await acks;
 
   let outcome = 0;
   let finished = false;

@@ -135,34 +135,51 @@ describe('worker runs', () => {
     });
   }, 120_000);
 
-  it('[cli-102] a message handed to the agent mid-run is not sent again when the stopped run resumes on the owner reply', async () => {
+  it('[cli-102] a message is acknowledged only once the agent took it in, so a Stop before that carries it to the resume', async () => {
     await withWorker(harness.board, async ({ user, key, worker }) => {
-      const task = await createWorkerTask(user, key, { prompt: '#stub: sleep 600\nstay running' });
+      const task = await createWorkerTask(user, key, {
+        prompt: '#stub: receive\n#stub: sleep 600',
+      });
       worker.listen();
       await waitForStatus(user, task.id, 'running');
       await pollUntil(() => stdinTexts(worker.entries()).length >= 1, {
         what: 'the prompt on the stub stdin',
       });
 
-      const handed = `handed-${randomUUID()}`;
+      const taken = `taken-${randomUUID()}`;
       await user.ok('client.tasks.send', {
         id: task.id,
-        message: await sealedUserNote(key, task.id, handed),
+        message: await sealedUserNote(key, task.id, taken),
       });
-      await pollUntil(() => stdinTexts(worker.entries()).some((text) => text.includes(handed)), {
+      await pollUntil(() => stdinTexts(worker.entries()).some((text) => text.includes(taken)), {
         timeoutMs: 30_000,
-        what: 'the inbox message on the stub stdin',
+        what: 'the first message on the stub stdin',
       });
-      await pollUntil(
-        async () =>
-          (await getTask(user, task.id)).thread.find(
-            (note) => note.author === 'user' && note.deliveredAt !== undefined,
-          ),
-        { what: 'the message to be recorded as delivered' },
+      const delivered = async (): Promise<string[]> =>
+        (await getTask(user, task.id)).thread
+          .filter((note) => note.author === 'user' && note.deliveredAt !== undefined)
+          .map((note) => note.id);
+      const [takenNote] = await pollUntil(
+        async () => {
+          const ids = await delivered();
+          return ids.length > 0 ? ids : null;
+        },
+        { what: 'the message the agent took in to be recorded as delivered' },
       );
+
+      const queued = `queued-${randomUUID()}`;
+      await user.ok('client.tasks.send', {
+        id: task.id,
+        message: await sealedUserNote(key, task.id, queued),
+      });
+      await pollUntil(() => stdinTexts(worker.entries()).some((text) => text.includes(queued)), {
+        timeoutMs: 30_000,
+        what: 'the second message on the stub stdin',
+      });
 
       await user.ok('client.tasks.stop', { id: task.id });
       await waitForStatus(user, task.id, ['needs-me', 'todo']);
+      expect(await delivered()).toEqual([takenNote]);
 
       const reply = `reply-${randomUUID()}`;
       await user.ok('client.tasks.reply', {
@@ -177,10 +194,13 @@ describe('worker runs', () => {
       await waitForStatus(user, task.id, 'done');
 
       const texts = stdinTexts(worker.entries());
-      expect(texts.filter((text) => text.includes(handed))).toHaveLength(1);
+      expect(texts.filter((text) => text.includes(taken))).toHaveLength(1);
+      expect(texts.filter((text) => text.includes(queued))).toHaveLength(2);
       const resumed = texts.filter((text) => text.includes(reply));
       expect(resumed).toHaveLength(1);
       expect(resumed[0]).toContain(`The user replied on task ${task.id}:`);
+      expect(resumed[0]).toContain(queued);
+      expect(resumed[0]).not.toContain(taken);
       expect(texts.filter((text) => text.includes('Moved from'))).toEqual([]);
     });
   }, 120_000);
