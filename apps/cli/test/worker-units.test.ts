@@ -80,6 +80,7 @@ async function sink(overrides: Partial<TranscriptSink> = {}) {
     log: () => undefined,
     now: () => new Date(0),
     reportContext: true,
+    windowOf: () => null,
     ...overrides,
   };
   return { value, posted, keys: sealingKeys };
@@ -242,8 +243,36 @@ describe('the transcript uploader', () => {
     }
   }, 60_000);
 
+  it('[cli-117] sends no window while none is known, and the same tokens once more when it becomes known', async () => {
+    let known: number | null = null;
+    const { value, posted, keys: sealing } = await sink({ windowOf: () => known });
+    const transcript = createTranscript(value);
+    transcript.setContext({ used: 50_000, model: 'm' });
+    await transcript.flush();
+    known = 1_000_000;
+    await transcript.flush();
+    await transcript.flush();
+    const bodies = await Promise.all(
+      posted
+        .flatMap((batch) => batch.events)
+        .map(async (event): Promise<unknown> => {
+          const binding = bindings.transcript({
+            field: 'tr.data',
+            taskId: TASK,
+            runId: 'run-aaaaaaaa',
+            seq: event.seq,
+          });
+          return JSON.parse(await open(sealing, binding, event.data));
+        }),
+    );
+    expect(bodies).toStrictEqual([
+      { used: 50_000, window: null, model: 'm' },
+      { used: 50_000, window: 1_000_000, windowReported: true, model: 'm' },
+    ]);
+  });
+
   it('[cli-078] sends the latest context of the main agent once, and nothing when the board lacks the feature', async () => {
-    const withFeature = await sink();
+    const withFeature = await sink({ windowOf: () => 200_000 });
     const transcript = createTranscript(withFeature.value);
     transcript.setContext({ used: 50_000, model: 'stub' });
     transcript.add([text('a')]);
@@ -266,7 +295,7 @@ describe('the transcript uploader', () => {
           context[0]?.data ?? '',
         ),
       ),
-    ).toEqual({ used: 50_000, window: 200_000, model: 'stub' });
+    ).toEqual({ used: 50_000, window: 200_000, windowReported: true, model: 'stub' });
     expect(transcript.stored()).toBe(1);
 
     const without = await sink({ reportContext: false });

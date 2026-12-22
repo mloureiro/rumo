@@ -264,6 +264,10 @@ test.describe('board with a running card', () => {
     const account = await seedAccount(harness.board);
     const worker = await startWorker(harness.board, account);
     try {
+      const earlier = uniqueTitle('window teacher');
+      const earlierId = await createTitled(account, earlier, { prompt: earlier, status: 'todo' });
+      await waitForStatus(account, earlierId, 'needs-me');
+
       const title = uniqueTitle('context card');
       const id = await createTitled(account, title, {
         prompt: `${title}\n#stub: usage 80000\n#stub: sleep 30`,
