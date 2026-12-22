@@ -246,7 +246,11 @@ export async function main(): Promise<number> {
         peers.set(cell.older, peer);
       }
       const decision = decideCell(cell, resolution.peer.ref, peer.level, head);
-      if (decision.kind === 'no-n-1') continue;
+      if (decision.kind === 'no-n-1') {
+        throw new Error(
+          `${cell.id}: ${resolution.peer.label} is built but the cell was planned with no N-1`,
+        );
+      }
       reports.push({
         cell,
         peer: resolution.peer.label,
