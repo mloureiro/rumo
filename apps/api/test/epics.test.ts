@@ -196,6 +196,54 @@ describe('epics', () => {
     expect(await epicOf(root)).toBe(id);
   });
 
+  it('[api-143] an epic made in a project with no task is listed there, open, and no task of the project joins it', async () => {
+    const side = randomUUID();
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.insert(schema.project).values({ id: side, position: 3 }),
+    );
+    const bystander = uniqueName('bystander');
+    await seedTask(board, { id: bystander, projectId: side });
+    const heard: unknown[] = [];
+    await board.events.subscribe(OWNER, (message) => heard.push(message));
+    const id = randomUUID();
+
+    const created = await call(board, 'client.epics.create', {
+      id,
+      projectId: side,
+      name: envelope(),
+      icon: null,
+    });
+
+    expect(created.status).toBe(200);
+    expect(created.body).toEqual({});
+    expect((await listed()).find((entry) => entry.id === id)).toMatchObject({
+      projectId: side,
+      closedAt: null,
+    });
+    expect(await epicOf(bystander)).toBeNull();
+    expect(heard.length).toBeGreaterThan(0);
+  });
+
+  it('[api-143] an unknown or foreign project is not-found, an archived project or a taken id a conflict', async () => {
+    const theirs = randomUUID();
+    await board.database.withOwner('foreign-owner', async (tx) => {
+      await tx.insert(schema.appUser).values({ username: 'foreign-owner' });
+      await tx.insert(schema.project).values({ id: theirs, isDefault: true, position: 0 });
+    });
+    const archived = randomUUID();
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.insert(schema.project).values({ id: archived, position: 4, archivedAt: new Date() }),
+    );
+    const taken = await makeEpic(await seedRoot());
+    const create = (projectId: string, id: string = randomUUID()) =>
+      call(board, 'client.epics.create', { id, projectId, name: envelope(), icon: null });
+
+    for (const projectId of [randomUUID(), theirs])
+      expect(errorCode(await create(projectId))).toBe('not-found');
+    expect(errorCode(await create(archived))).toBe('conflict');
+    expect(errorCode(await create(board.projectId, taken.id))).toBe('conflict');
+  });
+
   it('[api-129] creating, closing and deleting an epic announces a change', async () => {
     const heard: unknown[] = [];
     await board.events.subscribe(OWNER, (message) => heard.push(message));

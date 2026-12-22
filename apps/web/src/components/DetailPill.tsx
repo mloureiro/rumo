@@ -1,5 +1,5 @@
 import { Combobox, useCombobox } from '@mantine/core';
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 
 import './confirm-and-pills.css';
 import { CaretDown, Check, CircleNotch } from './icons.js';
@@ -33,6 +33,7 @@ export function DetailPill(props: {
   } = props;
   const phone = usePhone();
   const listId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const combobox = useCombobox({
     onDropdownOpen: () => combobox.updateSelectedOptionIndex('active'),
     onDropdownClose: () => combobox.resetSelectedOption(),
@@ -45,12 +46,16 @@ export function DetailPill(props: {
       position="bottom-start"
       onOptionSubmit={(next) => {
         combobox.closeDropdown();
-        if (action !== undefined && next === ACTION_VALUE) action.onPick();
-        else if (next !== value) onPick(next);
+        if (action !== undefined && next === ACTION_VALUE) {
+          // WebKit leaves a clicked button unfocused, so a dialog opened here would return focus to the body.
+          trigger.current?.focus();
+          action.onPick();
+        } else if (next !== value) onPick(next);
       }}
     >
       <Combobox.Target withAriaAttributes={false}>
         <button
+          ref={trigger}
           type="button"
           className="rumo-detail-pill"
           role="combobox"

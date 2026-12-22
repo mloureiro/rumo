@@ -18,11 +18,15 @@ export const wireEpic = z
 export const epicCreate = z
   .object({
     id: epicId,
-    taskId,
+    taskId: taskId.optional(),
+    projectId: projectId.optional(),
     name: sealedField('epic.name'),
     icon: sealedField('epic.icon').nullable(),
   })
-  .strict();
+  .strict()
+  .refine((request) => (request.taskId === undefined) !== (request.projectId === undefined), {
+    message: 'exactly one of taskId or projectId',
+  });
 
 export const epicUpdate = z
   .object({

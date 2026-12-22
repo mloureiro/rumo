@@ -50,7 +50,6 @@ import { useStreamState } from '../../tasks/use-event-stream.js';
 import { fetchProjectNames } from '../../projects/fetch-projects.js';
 import { useEpics, type EpicActions, type EpicEntry } from '../../epics/index.js';
 import {
-  UNREADABLE_TITLE,
   attempt,
   attemptTaskField,
   sealIcon,
@@ -106,7 +105,7 @@ export interface TaskActions {
   }): Promise<boolean>;
   setProject(projectId: string): Promise<boolean>;
   setEpic(epicId: string | null): Promise<boolean>;
-  makeEpic(): Promise<boolean>;
+  createEpic(name: string, icon: string | null): Promise<void>;
   setWaitsFor(waitsFor: readonly string[]): Promise<WaitsOutcome>;
   setLabels(labels: readonly string[]): Promise<boolean>;
   setIcon(icon: string | null): Promise<boolean>;
@@ -379,12 +378,10 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         callRoute(client, setProjectClientTaskRoute, { id, projectId, directoryId: null }),
       ),
     setEpic: (epicId) => writeEpic((actions) => actions.setTaskEpic(id, epicId)),
-    makeEpic: () =>
-      writeEpic(async (actions) => {
-        const { title, icon } = taskOf();
-        if (title === UNREADABLE_TITLE) throw new Error('The title of this task cannot be read.');
-        await actions.create({ id: crypto.randomUUID(), taskId: id, name: title, icon });
-      }),
+    createEpic: async (name, icon) => {
+      if (epics === null) throw new ServerUnavailable();
+      await epics.actions.create({ id: crypto.randomUUID(), taskId: id, name, icon });
+    },
     setWaitsFor: (waitsFor) =>
       setting
         .mutateAsync((client) =>

@@ -28,6 +28,7 @@ export const FEATURE_LABELS = {
   dependencies: 'task dependencies',
   'project-directories': 'project directories',
   'export-snapshot': 'account export snapshots',
+  'epics-without-task': 'epics created without a task',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

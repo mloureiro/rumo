@@ -11,11 +11,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useServers } from '../servers/index.js';
 import { usePage } from '../pages/use-page.js';
-import { EPICS_FEATURE, boardKey } from '../tasks/task-list.js';
+import { EPICS_FEATURE, EPICS_WITHOUT_TASK_FEATURE, boardKey } from '../tasks/task-list.js';
 import { fetchEpicEntries, type EpicEntry } from './fetch-epics.js';
 
+export type NewEpic = { id: string; name: string; icon: string | null } & (
+  { taskId: string; projectId?: never } | { projectId: string; taskId?: never }
+);
+
 export interface EpicActions {
-  create(input: { id: string; taskId: string; name: string; icon: string | null }): Promise<void>;
+  create(input: NewEpic): Promise<void>;
   rename(id: string, name: string): Promise<void>;
   setIcon(id: string, icon: string | null): Promise<void>;
   close(id: string): Promise<void>;
@@ -29,6 +33,7 @@ export interface EpicsData {
   readonly epics: readonly EpicEntry[] | undefined;
   readonly failed: boolean;
   readonly fetching: boolean;
+  readonly canCreate: boolean;
   retry(): void;
   readonly actions: EpicActions;
 }
@@ -53,10 +58,10 @@ export function useEpics(): EpicsData | null {
     await queryClient.invalidateQueries({ queryKey: boardKey(page.serverId, keys.keyId) });
   };
   const actions: EpicActions = {
-    create: async ({ id, taskId, name, icon }) => {
+    create: async ({ id, name, icon, ...source }) => {
       await page.call(createClientEpicRoute, {
         id,
-        taskId,
+        ...source,
         name: await seal(keys, bindings.epicName(id), name),
         icon: icon === null ? null : await seal(keys, bindings.epicIcon(id), icon),
       });
@@ -99,6 +104,7 @@ export function useEpics(): EpicsData | null {
     epics: list.data,
     failed: list.isError,
     fetching: list.isFetching,
+    canCreate: page.features.includes(EPICS_WITHOUT_TASK_FEATURE),
     retry: () => void list.refetch(),
     actions,
   };

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0
+
+The `epics-without-task` feature marks a server that can create an epic with no task. `epics/create` takes exactly one of `taskId` or `projectId`: with `projectId` the epic is made empty in that project, an unknown project or another owner's answers `not-found`, and an archived one answers `conflict`. A client sends `projectId` only when the server advertises the feature, because an older server refuses the unknown key. A request with `taskId` is unchanged. The contract level stays 1.
+
 ## 1.11.0
 
 The browser client's `Content-Security-Policy` no longer lists `http://[::1]:*` in `connect-src`. A CSP host source cannot name an IPv6 literal, so Chromium and WebKit ignored the source as invalid, logged an error on every page load and blocked the connection all the same; no page ever reached `http://[::1]` through it. The set of hosts a page may connect to is unchanged. The address rule keeps `[::1]` as a loopback host, because the CLI and the client apps reach it outside the page's policy. No wire shape, route or feature changes. The contract level stays 1.

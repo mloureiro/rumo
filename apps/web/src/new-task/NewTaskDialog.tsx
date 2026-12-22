@@ -23,10 +23,17 @@ import {
   type RunsOnValue,
 } from '../components/runs-on/index.js';
 import { useDraft, useLastDirectoryStore } from '../drafts/index.js';
-import { epicOptions, useEpicFilter, useEpics } from '../epics/index.js';
+import {
+  epicOptions,
+  NewEpicDialog,
+  newEpicAction,
+  useEpicFilter,
+  useEpics,
+} from '../epics/index.js';
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { newTaskId } from '../tasks/new-task-id.js';
+import { ServerUnavailable } from '../transport/client.js';
 import { IconPicker } from './IconPicker.js';
 import { failureSentence, type WaitsChip } from '../components/index.js';
 import { MoreOptions, type EpicChoice, type WaitsChoice } from './MoreOptions.js';
@@ -81,8 +88,10 @@ function Fields(props: {
   readonly options: NewTaskOptions;
   readonly preset: NewTaskPreset | null;
   readonly onCreated: () => void;
+  readonly creatingEpic: boolean;
+  readonly onCreatingEpic: (creating: boolean) => void;
 }): ReactNode {
-  const { options, preset, onCreated } = props;
+  const { options, preset, onCreated, creatingEpic, onCreatingEpic } = props;
   const phone = usePhone();
   const [raw, setRaw] = useDraft(DRAFT_NAME);
   const lastDirectory = useLastDirectoryStore();
@@ -106,15 +115,25 @@ function Fields(props: {
     alsoOffer: filteredEpic,
   });
   const epicChoice: EpicChoice | null =
-    epics === null || form.when === 'repeating' || epicChoices.length < 2
+    epics === null ||
+    epics.epics === undefined ||
+    form.when === 'repeating' ||
+    (epicChoices.length < 2 && !epics.canCreate)
       ? null
       : {
           label: epicList.find((epic) => epic.id === epicId)?.label ?? null,
           value: epicId,
           choices: epicChoices,
           entries: epicList,
+          ...(epics.canCreate ? { action: newEpicAction(() => onCreatingEpic(true)) } : {}),
           onPick: setEpicPick,
         };
+  const createEpic = async (name: string, icon: string | null): Promise<void> => {
+    if (epics === null) throw new ServerUnavailable();
+    const id = crypto.randomUUID();
+    await epics.actions.create({ id, projectId, name, icon });
+    setEpicPick(id);
+  };
   const projectLabel =
     options.projects.find((project) => project.id === projectId)?.label ?? 'This project';
   const [pickState, setPickState] = useState<{
@@ -144,6 +163,8 @@ function Fields(props: {
   useEffect(() => {
     promptRef.current?.focus({ preventScroll: true });
   }, []);
+
+  useEffect(() => () => onCreatingEpic(false), [onCreatingEpic]);
 
   const candidate: RunsOnValue =
     form.directoryId === null
@@ -234,119 +255,134 @@ function Fields(props: {
   );
 
   return (
-    <form
-      className="rumo-new-task"
-      data-phone={phone ? '' : undefined}
-      onSubmit={onSubmit}
-      onKeyDown={onKeyDown}
-    >
-      <div className="rumo-new-task-fields">
-        <Textarea
-          ref={promptRef}
-          label="Prompt"
-          autosize
-          minRows={phone ? 3 : 4}
-          maxRows={14}
-          value={form.prompt}
-          onChange={(event) => change({ prompt: event.currentTarget.value })}
-          data-autofocus
-        />
-        <div className="rumo-new-task-title">
-          <IconPicker
-            value={form.icon}
-            recent={recentIcons.icons}
-            onChange={(icon) => {
-              change({ icon });
-              recentIcons.record(icon);
-            }}
+    <>
+      <form
+        className="rumo-new-task"
+        data-phone={phone ? '' : undefined}
+        onSubmit={onSubmit}
+        onKeyDown={onKeyDown}
+      >
+        <div className="rumo-new-task-fields">
+          <Textarea
+            ref={promptRef}
+            label="Prompt"
+            autosize
+            minRows={phone ? 3 : 4}
+            maxRows={14}
+            value={form.prompt}
+            onChange={(event) => change({ prompt: event.currentTarget.value })}
+            data-autofocus
           />
-          <TextInput
-            label={
+          <div className="rumo-new-task-title">
+            <IconPicker
+              value={form.icon}
+              recent={recentIcons.icons}
+              onChange={(icon) => {
+                change({ icon });
+                recentIcons.record(icon);
+              }}
+            />
+            <TextInput
+              label={
+                <>
+                  Title <span className="rumo-new-task-optional">(optional)</span>
+                </>
+              }
+              placeholder="First line of the prompt"
+              value={form.title}
+              onChange={(event) => change({ title: event.currentTarget.value })}
+            />
+          </div>
+          <div className="rumo-quick">
+            <span className="rumo-quick-label">When</span>
+            <WhenFields
+              form={form}
+              problems={problems}
+              schedules={options.schedules}
+              onChange={change}
+            />
+            <span className="rumo-quick-label">Priority</span>
+            <PrioritySegments value={form.priority} onChange={(priority) => change({ priority })} />
+            {options.projects.length > 0 ? (
               <>
-                Title <span className="rumo-new-task-optional">(optional)</span>
+                <span className="rumo-quick-label">Project</span>
+                <div>
+                  <ProjectPill
+                    projects={options.projects}
+                    value={projectId}
+                    onChange={(next) => {
+                      setEpicPick('');
+                      change({ projectId: next, directoryId: null, machine: '' });
+                    }}
+                  />
+                </div>
               </>
-            }
-            placeholder="First line of the prompt"
-            value={form.title}
-            onChange={(event) => change({ title: event.currentTarget.value })}
-          />
-        </div>
-        <div className="rumo-quick">
-          <span className="rumo-quick-label">When</span>
-          <WhenFields
+            ) : null}
+            {options.directoriesEnabled ? (
+              <>
+                <span className="rumo-quick-label" data-top="">
+                  Runs on
+                </span>
+                <RunsOn
+                  value={candidate}
+                  projectId={projectId}
+                  projectLabel={projectLabel}
+                  onChange={choosePlace}
+                  onLeave={onCreated}
+                />
+              </>
+            ) : null}
+          </div>
+          <MoreOptions
             form={form}
             problems={problems}
-            schedules={options.schedules}
+            options={options}
+            pinnedMachine={place?.machine ?? null}
+            epic={epicChoice}
+            waits={waitsChoice}
             onChange={change}
           />
-          <span className="rumo-quick-label">Priority</span>
-          <PrioritySegments value={form.priority} onChange={(priority) => change({ priority })} />
-          {options.projects.length > 0 ? (
-            <>
-              <span className="rumo-quick-label">Project</span>
-              <div>
-                <ProjectPill
-                  projects={options.projects}
-                  value={projectId}
-                  onChange={(next) => {
-                    setEpicPick('');
-                    change({ projectId: next, directoryId: null, machine: '' });
-                  }}
-                />
-              </div>
-            </>
-          ) : null}
-          {options.directoriesEnabled ? (
-            <>
-              <span className="rumo-quick-label" data-top="">
-                Runs on
-              </span>
-              <RunsOn
-                value={candidate}
-                projectId={projectId}
-                projectLabel={projectLabel}
-                onChange={choosePlace}
-                onLeave={onCreated}
-              />
-            </>
-          ) : null}
         </div>
-        <MoreOptions
-          form={form}
-          problems={problems}
-          options={options}
-          pinnedMachine={place?.machine ?? null}
-          epic={epicChoice}
-          waits={waitsChoice}
-          onChange={change}
-        />
-      </div>
-      <div className="rumo-new-task-foot">
-        {phone ? (
-          <>
-            {create}
-            <FormFailure reason={failure?.sentence ?? null} />
-            <span className="rumo-new-task-note">{DRAFT_NOTE}</span>
-          </>
-        ) : (
-          <>
-            <CreateHint />
-            {create}
-            <FormFailure reason={failure?.sentence ?? null} />
-          </>
-        )}
-      </div>
-    </form>
+        <div className="rumo-new-task-foot">
+          {phone ? (
+            <>
+              {create}
+              <FormFailure reason={failure?.sentence ?? null} />
+              <span className="rumo-new-task-note">{DRAFT_NOTE}</span>
+            </>
+          ) : (
+            <>
+              <CreateHint />
+              {create}
+              <FormFailure reason={failure?.sentence ?? null} />
+            </>
+          )}
+        </div>
+      </form>
+      <NewEpicDialog
+        opened={creatingEpic}
+        onClose={() => onCreatingEpic(false)}
+        create={createEpic}
+      />
+    </>
   );
 }
 
 function Body(props: {
   readonly preset: NewTaskPreset | null;
   readonly onClose: () => void;
+  readonly creatingEpic: boolean;
+  readonly onCreatingEpic: (creating: boolean) => void;
 }): ReactNode {
   const options = useNewTaskOptions();
   return options === null ? null : (
-    <Fields options={options} preset={props.preset} onCreated={props.onClose} />
+    <Fields
+      options={options}
+      preset={props.preset}
+      onCreated={props.onClose}
+      creatingEpic={props.creatingEpic}
+      onCreatingEpic={props.onCreatingEpic}
+    />
   );
 }
 
@@ -356,6 +392,7 @@ export function NewTaskDialog(props: {
   readonly onClose: () => void;
 }): ReactNode {
   const phone = usePhone();
+  const [creatingEpic, setCreatingEpic] = useState(false);
   return (
     <Modal
       opened={props.opened}
@@ -384,9 +421,15 @@ export function NewTaskDialog(props: {
       trapFocus={false}
       lockScroll={false}
       closeOnClickOutside={false}
+      closeOnEscape={!creatingEpic}
       styles={{ inner: { pointerEvents: 'none' }, content: { pointerEvents: 'auto' } }}
     >
-      <Body preset={props.preset} onClose={props.onClose} />
+      <Body
+        preset={props.preset}
+        onClose={props.onClose}
+        creatingEpic={creatingEpic}
+        onCreatingEpic={setCreatingEpic}
+      />
     </Modal>
   );
 }

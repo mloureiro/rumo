@@ -20,6 +20,7 @@ export const leanList = (features: readonly string[]): { withoutInput?: 'true' }
 export const PROPOSAL_SEEN_FEATURE = 'proposal-seen';
 
 export const EPICS_FEATURE = 'epics';
+export const EPICS_WITHOUT_TASK_FEATURE = 'epics-without-task';
 
 export const withEpic = (features: readonly string[]): { withEpic?: 'true' } =>
   features.includes(EPICS_FEATURE) ? { withEpic: 'true' } : {};

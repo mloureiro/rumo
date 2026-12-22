@@ -12,7 +12,6 @@ import {
   GitPullRequest,
   Plus,
   SlidersHorizontal,
-  StackPlus,
   Tag,
   Warning,
   WifiSlash,
@@ -27,7 +26,13 @@ import {
   type PillOption,
   type SaveMarks,
 } from '../../components/index.js';
-import { EpicGlyph, epicOptions, loadingEpicOptions } from '../../epics/index.js';
+import {
+  EpicGlyph,
+  epicOptions,
+  loadingEpicOptions,
+  NewEpicDialog,
+  newEpicAction,
+} from '../../epics/index.js';
 import { DEPENDENCIES_FEATURE, EPICS_FEATURE } from '../../tasks/task-list.js';
 import { PullRequestList, WatchList } from './Attachments.js';
 import { ContextBar, useContextUsage } from './ContextBar.js';
@@ -240,6 +245,8 @@ export function TaskDetails(props: {
   const usage = useContextUsage(data, taskId, live);
   const [pending, setPending] = useState<RunsOnValue>(null);
   const [asking, setAsking] = useState(false);
+  const [creatingEpic, setCreatingEpic] = useState(false);
+  const [epicNote, setEpicNote] = useState('');
 
   const projectOptions: PillOption[] = data.projects.map((project) => ({
     value: project.id,
@@ -325,12 +332,14 @@ export function TaskDetails(props: {
             disabled={epicsLoading}
             saving={saving('epic')}
             icon={(value) => <EpicGlyph epic={epicList.find((epic) => epic.id === value)} />}
-            action={{
-              label: 'Make this task an epic',
-              hint: 'Named after this task. Its follow-ups join it.',
-              icon: <StackPlus size={ICON} weight="bold" aria-hidden="true" />,
-              onPick: () => void marks.apply('epic', () => actions.makeEpic()),
-            }}
+            action={newEpicAction(() => {
+              setEpicNote(
+                view.epicId === null
+                  ? 'This task and its follow-ups join it.'
+                  : 'This task and its follow-ups move to it.',
+              );
+              setCreatingEpic(true);
+            })}
             onPick={(value) =>
               void marks.apply('epic', () =>
                 actions.setEpic(value === DEFAULT_VALUE ? null : value),
@@ -509,6 +518,15 @@ export function TaskDetails(props: {
           <ContextBar usage={usage} />
         </Section>
       )}
+      <NewEpicDialog
+        opened={creatingEpic}
+        onClose={() => setCreatingEpic(false)}
+        note={epicNote}
+        create={async (name, icon) => {
+          await actions.createEpic(name, icon);
+          void marks.apply('epic', async () => true);
+        }}
+      />
       <ConfirmDialog
         opened={asking}
         title="Change where it runs"
