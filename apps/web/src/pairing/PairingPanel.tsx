@@ -21,6 +21,11 @@ const PAIRING_REASONS: OwnReasons = {
   missing: 'This server does not take pairing codes.',
 };
 
+const IN_APP_PAIRING_REASONS: OwnReasons = {
+  ...PAIRING_REASONS,
+  unexpected: 'The code was refused, or the server could not be reached.',
+};
+
 export function PairingPanel({ server }: { readonly server: ServerEntry }): ReactNode {
   const { clientOf, transportContext, markPaired } = useServers();
   const [code, setCode] = useState('');
@@ -52,7 +57,11 @@ export function PairingPanel({ server }: { readonly server: ServerEntry }): Reac
       setError(
         cause instanceof ApiError && cause.status === 403
           ? PAIR_REFUSED
-          : failureSentence(NOT_PAIRED, cause, PAIRING_REASONS),
+          : failureSentence(
+              NOT_PAIRED,
+              cause,
+              transportContext.bridge === null ? PAIRING_REASONS : IN_APP_PAIRING_REASONS,
+            ),
       );
     } finally {
       setBusy(false);

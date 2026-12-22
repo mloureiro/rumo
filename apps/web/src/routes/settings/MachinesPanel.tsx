@@ -5,7 +5,8 @@ import { Link } from 'react-router';
 import { CaretRight, Desktop, Plus } from '../../components/icons.js';
 import { LoadFailed } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
-import { useMachineActions, type IssueRequest } from '../../machines/index.js';
+import { MACHINE_NOT_IN_APP, useMachineActions, type IssueRequest } from '../../machines/index.js';
+import { useServers } from '../../servers/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useFeeds, useSchedules } from '../automation/index.js';
 import { useNow } from '../../time/clock.js';
@@ -20,6 +21,7 @@ import {
   type MachineCounts,
 } from './machine-model.js';
 import { machineHref } from './settings-sections.js';
+import { Unavailable } from './settings-parts.js';
 import { ServersSection } from './ServersSection.js';
 
 export const NO_MACHINES = 'No machines are set up.';
@@ -81,6 +83,7 @@ export function MachinesPanel(): ReactNode {
   const retry = useReloadPresence();
   const now = useNow();
   const countsOf = useCounts(presence.machines?.map((entry) => entry.machine.name) ?? []);
+  const inApp = useServers().transportContext.bridge !== null;
   const [issuing, setIssuing] = useState<IssueRequest | null>(null);
   if (data === null) return null;
   return (
@@ -91,15 +94,22 @@ export function MachinesPanel(): ReactNode {
           reissue it. Feeds and schedules across every machine are on{' '}
           <Link to="/automation">Automation</Link>.
         </p>
-        <Button
-          variant="default"
-          color="var(--rumo-accent-text)"
-          leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-          onClick={() => setIssuing({ kind: 'add' })}
-        >
-          Add machine
-        </Button>
+        {inApp ? null : (
+          <Button
+            variant="default"
+            color="var(--rumo-accent-text)"
+            leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            onClick={() => setIssuing({ kind: 'add' })}
+          >
+            Add machine
+          </Button>
+        )}
       </div>
+      {inApp ? (
+        <div className="rumo-settings-import-line">
+          <Unavailable>{MACHINE_NOT_IN_APP}</Unavailable>
+        </div>
+      ) : null}
       {presence.failed ? <LoadFailed onRetry={retry}>{MACHINES_FAILED}</LoadFailed> : null}
       {presence.machines === undefined && !presence.failed ? (
         <div className="rumo-settings-skeleton" aria-hidden="true" />

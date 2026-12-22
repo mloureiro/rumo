@@ -217,6 +217,32 @@ describe('pairing', () => {
     expect(await loadSigningKey(HOME.id)).toBeNull();
   });
 
+  it.each([
+    ['a plain Error', new Error('pairing answered status 403')],
+    ['a string', 'rejected-403'],
+  ] as const)(
+    '[web-391] in a wrapper a pairing the app could not complete rejects with %s and says the code was refused or the server unreachable',
+    async (_name, rejection) => {
+      const board = signingBoard();
+      const bridge = {
+        ...nativeBridge(board),
+        pair: vi.fn(async () => {
+          throw rejection;
+        }),
+      };
+      board.rejectSignedRequests = true;
+      const { user } = open(board, {
+        registry: fixedRegistry([otherServer]),
+        context: { pageOrigin: 'tauri://localhost', bridge },
+      });
+      await pairWith(user);
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'This device was not paired. The code was refused, or the server could not be reached.',
+      );
+      expect(document.querySelector('.rumo-toasts [role="alert"]')).toBeNull();
+    },
+  );
+
   it('[web-104] after pairing every request carries a signature the server accepts', async () => {
     const board = signingBoard();
     const { user } = open(board, { inspectKeys: 'real' });

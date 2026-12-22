@@ -14,6 +14,7 @@ import {
 import { testAddress } from '../src/servers-dialog/test-address.js';
 import { serverNamespace } from '../src/storage/index.js';
 import { BoardWorld, frozenClock } from './board-world.js';
+import { nativeBridge } from './fake-board.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { chooseFromAccountMenu, openSettings } from './page-helpers.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp, versionDocument } from './render.js';
@@ -146,6 +147,27 @@ describe('adding a server', () => {
   it('[web-087] the rule sentence names [::1] only where a native bridge can reach it', () => {
     expect(addressProblemMessage('insecure', false)).toBe(ADDRESS_RULE);
     expect(addressProblemMessage('insecure', true)).toBe(WRAPPER_ADDRESS_RULE);
+  });
+
+  it('[web-087] inside a wrapper the dialog words the rule with [::1] and never reaches the bridge', async () => {
+    const addServer = vi.fn(async () => null);
+    const bridge = { ...nativeBridge(home), addServer };
+    const { user } = renderApp({
+      registry: createNativeRegistry(bridge),
+      context: { pageOrigin: 'tauri://localhost', bridge },
+    });
+    await openServers(user);
+    const dialog = await openAdd(user);
+    await user.type(within(dialog).getByLabelText('Name'), 'Second');
+    await user.type(within(dialog).getByLabelText('Address'), 'http://example.test');
+    await user.click(addButton(dialog));
+
+    await waitFor(() => expect(within(dialog).getByLabelText('Address')).toBeInvalid());
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(WRAPPER_ADDRESS_RULE);
+    expect(within(dialog).getByLabelText('Address')).toHaveAccessibleDescription(
+      WRAPPER_ADDRESS_RULE,
+    );
+    expect(addServer).not.toHaveBeenCalled();
   });
 
   it('[web-087] an add that fails with no field shows an alert describing neither field', async () => {
