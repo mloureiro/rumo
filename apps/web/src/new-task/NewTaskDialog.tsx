@@ -33,6 +33,7 @@ import {
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { newTaskId } from '../tasks/new-task-id.js';
+import { ServerUnavailable } from '../transport/client.js';
 import { IconPicker } from './IconPicker.js';
 import { failureSentence, type WaitsChip } from '../components/index.js';
 import { MoreOptions, type EpicChoice, type WaitsChoice } from './MoreOptions.js';
@@ -128,7 +129,7 @@ function Fields(props: {
           onPick: setEpicPick,
         };
   const createEpic = async (name: string, icon: string | null): Promise<void> => {
-    if (epics === null) return;
+    if (epics === null) throw new ServerUnavailable();
     const id = crypto.randomUUID();
     await epics.actions.create({ id, projectId, name, icon });
     setEpicPick(id);
@@ -162,6 +163,8 @@ function Fields(props: {
   useEffect(() => {
     promptRef.current?.focus({ preventScroll: true });
   }, []);
+
+  useEffect(() => () => onCreatingEpic(false), [onCreatingEpic]);
 
   const candidate: RunsOnValue =
     form.directoryId === null
