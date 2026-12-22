@@ -11,15 +11,23 @@ import type { Json } from './rows.js';
 
 export const SNAPSHOT_LIFETIME_MS = 60 * 60_000;
 
+const MAX_SEQUENCE = 2_147_483_647;
+
 const sequenceOf = (cursor: string | undefined): number => {
   if (cursor === undefined) return 0;
   const [sequence] = decodeCursor(cursor, 1);
-  if (typeof sequence !== 'number' || !Number.isInteger(sequence) || sequence < 0)
+  if (
+    typeof sequence !== 'number' ||
+    !Number.isSafeInteger(sequence) ||
+    sequence < 0 ||
+    sequence > MAX_SEQUENCE
+  )
     throw new ApiError('bad-request', 'the cursor does not belong to this snapshot');
   return sequence;
 };
 
 export const takeSnapshot = async (tx: ScopedDatabase, owner: string): Promise<string> => {
+  await tx.delete(accountExportPage).where(eq(accountExportPage.owner, owner));
   const snapshot = randomUUID();
   for (const accountTable of ACCOUNT_TABLES) {
     let cursor: string | undefined;

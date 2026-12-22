@@ -16,6 +16,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fixedClock } from '../src/clock.js';
 import * as schema from '../src/db/schema/index.js';
 import { runImport } from '../src/import-command.js';
+import { encodeCursor } from '../src/modules/board-export/account.js';
 import { runCleanup } from '../src/modules/cleanup/index.js';
 import {
   BoardImportRefusal,
@@ -645,25 +646,88 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       expect(failure?.stack).not.toContain('params');
     });
 
+    const expire = (snapshot: string, ownerId: string) =>
+      source.database.withOwner(ownerId, (tx) =>
+        tx
+          .update(schema.accountExportPage)
+          .set({ createdAt: new Date(Date.now() - SNAPSHOT_LIFETIME_MS - 60_000) })
+          .where(eq(schema.accountExportPage.snapshot, snapshot)),
+      );
+
     it('[api-140] the cleanup deletes a snapshot older than an hour and keeps a younger one', async () => {
+      const stranger = await bootOn(source.database, 'stranger');
       const old = await takeSnapshot(sourceApp);
-      const young = await takeSnapshot(sourceApp);
+      const young = await takeSnapshot(stranger);
       try {
-        await source.database.withOwner(owner, (tx) =>
-          tx
-            .update(schema.accountExportPage)
-            .set({ createdAt: new Date(Date.now() - SNAPSHOT_LIFETIME_MS - 60_000) })
-            .where(eq(schema.accountExportPage.snapshot, old)),
-        );
+        await expire(old, owner);
         await runCleanup({
           database: source.database,
           events: createMemoryEvents(),
           clock: fixedClock(new Date()),
         });
         expect((await snapshotPageOf(sourceApp, old)).status).toBe(404);
-        expect((await snapshotPageOf(sourceApp, young)).status).toBe(200);
+        expect((await snapshotPageOf(stranger, young)).status).toBe(200);
       } finally {
-        await call(sourceApp, '/api/client/account/snapshot-release', { snapshot: young });
+        await call(stranger, '/api/client/account/snapshot-release', { snapshot: young });
+        await stranger.close();
+      }
+    });
+
+    it('[api-140] the cleanup deletes an expired snapshot of an owner whose archive pass fails', async () => {
+      const snapshot = await takeSnapshot(sourceApp);
+      try {
+        await expire(snapshot, owner);
+        const scopes = new Map<string, number>();
+        const failing: Database = {
+          ...source.database,
+          withOwner: (scopeOwner, work, options) => {
+            const count = (scopes.get(scopeOwner) ?? 0) + 1;
+            scopes.set(scopeOwner, count);
+            if (scopeOwner === owner && count === 2) throw new Error('archive pass failed');
+            return source.database.withOwner(scopeOwner, work, options);
+          },
+        };
+        const result = await runCleanup({
+          database: failing,
+          events: createMemoryEvents(),
+          clock: fixedClock(new Date()),
+        });
+        expect(result.failures).toHaveLength(1);
+        expect(result.failures[0]).toContain(`cleanup of ${owner} failed`);
+        expect((await snapshotPageOf(sourceApp, snapshot)).status).toBe(404);
+      } finally {
+        await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
+      }
+    });
+
+    it("[api-141] taking a snapshot deletes the owner's earlier one, which then answers not found, and another owner's snapshot is kept", async () => {
+      const stranger = await bootOn(source.database, 'stranger');
+      const strangers = await takeSnapshot(stranger);
+      const earlier = await takeSnapshot(sourceApp);
+      const later = await takeSnapshot(sourceApp);
+      try {
+        expect((await snapshotPageOf(sourceApp, earlier)).status).toBe(404);
+        expect((await snapshotPageOf(sourceApp, later)).status).toBe(200);
+        expect((await snapshotPageOf(stranger, strangers)).status).toBe(200);
+      } finally {
+        await call(sourceApp, '/api/client/account/snapshot-release', { snapshot: later });
+        await call(stranger, '/api/client/account/snapshot-release', { snapshot: strangers });
+        await stranger.close();
+      }
+    });
+
+    it('[api-140] a snapshot cursor outside 0 to 2,147,483,647, or not a whole number, is a bad request', async () => {
+      const snapshot = await takeSnapshot(sourceApp);
+      try {
+        for (const forged of [2147483648, 3000000000, 1e300, -1, 1.5]) {
+          const answer = await snapshotPageOf(sourceApp, snapshot, encodeCursor([forged]));
+          expect(answer.status, String(forged)).toBe(400);
+          expect(answer.body).toMatchObject({ error: { code: 'bad-request' } });
+        }
+        const last = await snapshotPageOf(sourceApp, snapshot, encodeCursor([2147483647]));
+        expect(last.status).toBe(404);
+      } finally {
+        await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
       }
     });
 
