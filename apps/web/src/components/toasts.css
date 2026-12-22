@@ -21,6 +21,19 @@
   bottom: auto;
 }
 
+/* The repeated :root lifts these above the modal-dialog rule, whose :has() counts at its full weight. */
+@media not (min-width: 75em) {
+  :root:root:root .rumo-toasts[data-slot='top'] {
+    top: calc(var(--rumo-header-height, var(--rumo-header-h)) + var(--rumo-space-4));
+    bottom: auto;
+  }
+
+  :root:root:root .rumo-toasts[data-slot='bottom'] {
+    top: auto;
+    bottom: calc(var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-4));
+  }
+}
+
 @media (min-width: 75em) {
   .rumo-toasts {
     top: auto;

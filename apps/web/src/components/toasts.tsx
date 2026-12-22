@@ -2,7 +2,9 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -10,6 +12,7 @@ import {
 
 import { DismissButton } from './DismissButton.js';
 import { Notice } from './Notice.js';
+import { chooseSlot, type Box, type Slot } from './toast-slot.js';
 import './toasts.css';
 
 export const BRIEF_TOAST_MS = 6000;
@@ -92,11 +95,116 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
   );
 }
 
+const DESKTOP_QUERY = '(min-width: 75em)';
+const MODAL_DIALOG = "[role='dialog'][aria-modal='true']";
+
+const boxOf = (element: Element): Box => {
+  const { left, top, right, bottom } = element.getBoundingClientRect();
+  return { left, top, right, bottom };
+};
+
+const isShown = (box: Box): boolean => box.right > box.left && box.bottom > box.top;
+
+const distanceToKeep = (): number => {
+  const probe = document.createElement('div');
+  probe.style.position = 'absolute';
+  probe.style.visibility = 'hidden';
+  probe.style.height = 'calc(var(--rumo-touch-target) + var(--rumo-space-4))';
+  document.body.append(probe);
+  const distance = probe.getBoundingClientRect().height;
+  probe.remove();
+  return distance;
+};
+
+const linesSaying = (message: string, stack: HTMLElement): readonly Box[] => {
+  const same = [...document.body.querySelectorAll('*')].filter(
+    (element) =>
+      !stack.contains(element) &&
+      !element.contains(stack) &&
+      element.textContent.trim() === message,
+  );
+  return same
+    .filter((element) => !same.some((other) => other !== element && element.contains(other)))
+    .map(boxOf)
+    .filter(isShown);
+};
+
+const boxIn = (stack: HTMLElement, slot: Slot | null): Box => {
+  if (slot === null) stack.removeAttribute('data-slot');
+  else stack.setAttribute('data-slot', slot);
+  return boxOf(stack);
+};
+
+function placeStack(stack: HTMLElement, message: string): readonly Box[] {
+  const top = boxIn(stack, 'top');
+  const bottom = boxIn(stack, 'bottom');
+  const defaultSlot: Slot = boxIn(stack, null).top === top.top ? 'top' : 'bottom';
+  const lines = linesSaying(message, stack);
+  const slot = chooseSlot({
+    defaultSlot,
+    boxes: { top, bottom },
+    lines,
+    otherFree:
+      defaultSlot === 'bottom' ||
+      stack.hasAttribute('data-bottom-bar') ||
+      document.querySelector(MODAL_DIALOG) !== null,
+    distance: distanceToKeep(),
+  });
+  stack.setAttribute('data-slot', slot);
+  return lines;
+}
+
+function settleSlot(stack: HTMLElement, message: string): () => void {
+  // The failure line can render a commit after the toast and scroll into place later (WebKit),
+  // so the slot is re-chosen until the line's box holds still across two frames.
+  let frame = 0;
+  let previous: string | null = null;
+  const look = (): void => {
+    frame = 0;
+    const lines = placeStack(stack, message);
+    observer.takeRecords();
+    if (lines.length === 0) {
+      previous = null;
+      return;
+    }
+    const signature = JSON.stringify(lines);
+    if (signature === previous) {
+      observer.disconnect();
+      return;
+    }
+    previous = signature;
+    frame = requestAnimationFrame(look);
+  };
+  const observer = new MutationObserver(() => {
+    if (frame === 0) frame = requestAnimationFrame(look);
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  look();
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+  };
+}
+
 export function Toasts(props: { readonly aboveBottomBar?: boolean }): ReactNode {
   const hub = useToasts();
   const toasts = useSyncExternalStore(hub.subscribe, hub.snapshot);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const brief = toasts.find((toast) => toast.life === 'brief');
+
+  useLayoutEffect(() => {
+    const stack = stackRef.current;
+    if (stack === null) return undefined;
+    if (brief === undefined || window.matchMedia(DESKTOP_QUERY).matches) {
+      stack.removeAttribute('data-slot');
+      return undefined;
+    }
+    return settleSlot(stack, brief.message);
+  }, [brief]);
+
   return (
     <div
+      ref={stackRef}
       className="rumo-toasts"
       {...(props.aboveBottomBar === true ? { 'data-bottom-bar': '' } : {})}
     >

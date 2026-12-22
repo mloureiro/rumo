@@ -7,7 +7,7 @@ import { bindings, seal } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { OWNER_KEYS } from '../test/board-world.js';
-import { PROJECT_HOME_ID } from '../test/projects-world.js';
+import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { DIRECTORY_REPO } from '../test/task-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
@@ -30,6 +30,52 @@ const overlap = (a: Box, b: Box): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 const toastOf = (page: Page): Locator => page.locator('.rumo-toasts [data-tone="danger"]');
+
+const settled = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+
+const toastSentence = async (page: Page): Promise<string> =>
+  (await toastOf(page).locator('.rumo-notice-text').innerText()).trim();
+
+const lineSaying = (page: Page, sentence: string): Promise<Box> =>
+  page.evaluate((message) => {
+    const stack = document.querySelector('.rumo-toasts');
+    const same = [...document.body.querySelectorAll('*')].filter(
+      (element) =>
+        !stack?.contains(element) &&
+        !element.contains(stack) &&
+        element.textContent.trim() === message,
+    );
+    const line = same.find((element) => !same.some((o) => o !== element && element.contains(o)));
+    if (line === undefined) throw new Error('no line says the sentence');
+    const { x, y, width, height } = line.getBoundingClientRect();
+    return { x, y, width, height };
+  }, sentence);
+
+const EPIC = '55555555-5555-4555-8555-555555555551';
+
+async function epicWorld(): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  await world.seedProjects([
+    { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
+    { id: PROJECT_ALPHA, name: 'A project', icon: null, isDefault: false },
+  ]);
+  world.epicRows = [
+    { id: EPIC, projectId: PROJECT_ALPHA, name: 'Go live soon', icon: '🚀', closed: false },
+  ];
+  await world.seed({
+    id: 'in-epic',
+    title: 'In the epic',
+    status: 'todo',
+    overrides: { projectId: PROJECT_ALPHA, epicId: EPIC },
+  });
+  return world;
+}
 
 async function switchLook(input: Locator): Promise<readonly string[]> {
   return input.evaluate((element) => {
@@ -87,6 +133,21 @@ async function baseWorld(): Promise<PhoneWorld> {
   world.onlineWithinSeconds = 270;
   world.directories = [{ id: DIRECTORY_REPO, path: '/work/repo', machine: 'laptop' }];
   return world;
+}
+
+async function refuseLastBacklogMove(page: Page): Promise<void> {
+  const world = await baseWorld();
+  for (let index = 0; index < 12; index += 1) {
+    await world.seed({ id: `b${index}`, title: `Parked task ${index}`, status: 'backlog' });
+  }
+  world.refusedMoves = 'The task changed.';
+  await start(page, world, '/backlog');
+  const moves = page.getByRole('button', { name: /Move to Todo/ });
+  await expect(moves.first()).toBeVisible();
+  await moves.last().scrollIntoViewIfNeeded();
+  await moves.last().click();
+  await expect(toastOf(page)).toBeVisible();
+  await settled(page);
 }
 
 for (const tag of ['', ' @desktop']) {
@@ -184,6 +245,89 @@ for (const tag of ['', ' @desktop']) {
       expect(Math.abs(toast.y - (header.height + GAP))).toBeLessThanOrEqual(1);
       expect(overlap(toast, await boxOf(line))).toBe(false);
       expect(overlap(toast, await boxOf(create))).toBe(false);
+    });
+
+    test(`[web-376] a refused Add passkey puts the toast at the bottom, clear of the Name field and the line${tag}`, async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        const container = (
+          globalThis as { CredentialsContainer?: { prototype: { create: unknown } } }
+        ).CredentialsContainer;
+        if (container !== undefined) {
+          container.prototype.create = () =>
+            Promise.reject(new DOMException('no', 'SecurityError'));
+        }
+      });
+      await start(page, await baseWorld(), '/settings/account');
+      const add = page.getByRole('button', { name: 'Add passkey' }).first();
+      await expect(add).toBeVisible();
+      test.skip(await add.isDisabled(), 'this engine offers no WebAuthn');
+      await add.click();
+      const dialog = page.getByRole('dialog');
+      const field = dialog.getByRole('textbox', { name: 'Name' });
+      await field.fill('Laptop');
+      await dialog.getByRole('button', { name: 'Add passkey' }).click();
+
+      await expect(toastOf(page)).toBeVisible();
+      await settled(page);
+      const sentence = await toastSentence(page);
+      const toast = await boxOf(toastOf(page));
+      const line = await lineSaying(page, sentence);
+      const bar = await boxOf(page.locator('.rumo-phone-nav'));
+      expect(overlap(toast, await boxOf(field))).toBe(false);
+      expect(overlap(toast, line)).toBe(false);
+      expect(Math.abs(bar.y - (toast.y + toast.height) - GAP)).toBeLessThanOrEqual(1);
+    });
+
+    test(`[web-376] a refused epic rename puts the toast clear of the title, the field and the line${tag}`, async ({
+      page,
+    }) => {
+      const world = await epicWorld();
+      await start(page, world);
+      await page.getByRole('button', { name: /^Project: / }).click();
+      await page.getByRole('menuitem', { name: /^A project/ }).click();
+      await page.getByRole('button', { name: /^Epic: / }).click();
+      await page.getByRole('menuitem', { name: /^Go live soon/ }).click();
+      await page
+        .getByRole('region', { name: 'Epic summary' })
+        .getByRole('button', { name: 'More' })
+        .click();
+      await page.getByRole('menuitem', { name: 'Rename' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Rename epic' });
+      const field = dialog.getByRole('textbox', { name: 'Epic name' });
+      await expect(field).toBeFocused();
+      world.failEpicWrites = true;
+      await field.fill('Go live');
+      await field.press('Enter');
+
+      await expect(toastOf(page)).toBeVisible();
+      await settled(page);
+      const sentence = await toastSentence(page);
+      const toast = await boxOf(toastOf(page));
+      expect(overlap(toast, await boxOf(dialog.locator('.mantine-Modal-title')))).toBe(false);
+      expect(overlap(toast, await boxOf(field))).toBe(false);
+      expect(overlap(toast, await lineSaying(page, sentence))).toBe(false);
+    });
+
+    test(`[web-376] a refused move on Backlog's last row puts the toast under the header, clear of the line${tag}`, async ({
+      page,
+    }) => {
+      await refuseLastBacklogMove(page);
+      const sentence = await toastSentence(page);
+      const toast = await boxOf(toastOf(page));
+      const header = await boxOf(page.locator('header.rumo-header'));
+      expect(Math.abs(toast.y - (header.height + GAP))).toBeLessThanOrEqual(1);
+      expect(overlap(toast, await lineSaying(page, sentence))).toBe(false);
+    });
+
+    test(`[web-376] the toast's box right after it shows is the box one second later${tag}`, async ({
+      page,
+    }) => {
+      await refuseLastBacklogMove(page);
+      const first = await boxOf(toastOf(page));
+      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1000)));
+      expect(await boxOf(toastOf(page))).toEqual(first);
     });
 
     test(`[web-230] the machine grant switch keeps focus after a failed save${tag}`, async ({

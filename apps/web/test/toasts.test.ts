@@ -5,7 +5,10 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider, Toasts, createToastHub, useFailure } from '../src/components/index.js';
+import { chooseSlot, type Box, type Slot } from '../src/components/toast-slot.js';
 import { BRIEF_TOAST_MS as BRIEF_MS } from '../src/components/toasts.js';
+
+import { media } from './setup.js';
 
 const mount = () => {
   const hub = createToastHub();
@@ -123,6 +126,29 @@ describe('toasts', () => {
     expect(hub.snapshot()).toHaveLength(1);
   });
 
+  it('[web-376] below 75em a brief toast writes the slot it took on the stack, and the slot is gone with the toast', () => {
+    media.width = 375;
+    const { hub } = mount();
+    const stack = () => document.querySelector('.rumo-toasts');
+    expect(stack()).not.toHaveAttribute('data-slot');
+
+    act(() => hub.push('The task was not saved.', 'brief'));
+    expect(stack()).toHaveAttribute('data-slot', 'top');
+
+    act(() => hub.dismiss(hub.snapshot()[0]?.id ?? 0));
+    expect(stack()).not.toHaveAttribute('data-slot');
+  });
+
+  it('[web-376] from 75em the stack carries no slot, and a lasting toast takes none', () => {
+    const { hub } = mount();
+    act(() => hub.push('The task was not saved.', 'brief'));
+    expect(document.querySelector('.rumo-toasts')).not.toHaveAttribute('data-slot');
+
+    media.width = 375;
+    act(() => hub.push('The icon was not remembered.', 'lasting'));
+    expect(document.querySelector('.rumo-toasts')).not.toHaveAttribute('data-slot');
+  });
+
   it('[web-235] a noted failure holds its sentence for the place and raises no toast', () => {
     const hub = createToastHub();
     const wrapper = ({ children }: { children: ReactNode }) =>
@@ -132,5 +158,110 @@ describe('toasts', () => {
     act(() => result.current.note('Wrong passphrase.', 'passphrase'));
     expect(result.current.failure).toEqual({ key: 'passphrase', sentence: 'Wrong passphrase.' });
     expect(hub.snapshot()).toEqual([]);
+  });
+});
+
+const column = (top: number, bottom: number): Box => ({ left: 16, top, right: 359, bottom });
+const TOP_SLOT = column(77, 161.9);
+const BOTTOM_SLOT = column(647.1, 732);
+const SLOTS = { top: TOP_SLOT, bottom: BOTTOM_SLOT };
+const DISTANCE = 60;
+
+interface Case {
+  readonly name: string;
+  readonly defaultSlot: Slot;
+  readonly lines: readonly Box[];
+  readonly otherFree?: boolean;
+  readonly answer: Slot;
+}
+
+const cases: readonly Case[] = [
+  {
+    name: 'Add passkey sheet: the line is under the top slot',
+    defaultSlot: 'top',
+    lines: [column(163, 248)],
+    answer: 'bottom',
+  },
+  {
+    name: 'Rename epic dialog: the line is under the top slot',
+    defaultSlot: 'top',
+    lines: [column(169, 211)],
+    answer: 'bottom',
+  },
+  {
+    name: 'Backlog, last row: the line is under the bottom slot',
+    defaultSlot: 'bottom',
+    lines: [column(727, 769)],
+    answer: 'top',
+  },
+  {
+    name: 'Backlog, a row higher up: the bottom slot is clear',
+    defaultSlot: 'bottom',
+    lines: [column(285, 327)],
+    answer: 'bottom',
+  },
+  {
+    name: 'New task on a phone: the line is above Create task, clear of the top slot',
+    defaultSlot: 'top',
+    lines: [column(600, 640)],
+    answer: 'top',
+  },
+  {
+    name: 'confirmation bottom sheet: the line is far below the top slot',
+    defaultSlot: 'top',
+    lines: [column(670, 736)],
+    answer: 'top',
+  },
+  {
+    name: "the board's move failure: the line is at the top of the page",
+    defaultSlot: 'bottom',
+    lines: [column(100, 142)],
+    answer: 'bottom',
+  },
+  { name: 'no line found', defaultSlot: 'top', lines: [], answer: 'top' },
+  {
+    name: 'the other slot is not free',
+    defaultSlot: 'top',
+    lines: [column(163, 248)],
+    otherFree: false,
+    answer: 'top',
+  },
+  {
+    name: 'both slots are too close to the line',
+    defaultSlot: 'top',
+    lines: [column(163, 700)],
+    answer: 'top',
+  },
+  {
+    name: 'two lines with the same sentence: the one that is far does not hide the near one',
+    defaultSlot: 'top',
+    lines: [column(300, 340), column(163, 248)],
+    answer: 'bottom',
+  },
+  {
+    name: 'two lines with the same sentence: one near each slot',
+    defaultSlot: 'top',
+    lines: [column(163, 248), column(640, 700)],
+    answer: 'top',
+  },
+  {
+    name: 'a line beside the toast, not under it',
+    defaultSlot: 'top',
+    lines: [{ left: 400, top: 100, right: 700, bottom: 140 }],
+    answer: 'top',
+  },
+];
+
+describe('chooseSlot', () => {
+  it.each(cases)('[web-376] $name', ({ defaultSlot, lines, otherFree, answer }) => {
+    expect(
+      chooseSlot({
+        defaultSlot,
+        boxes: SLOTS,
+        lines,
+        otherFree: otherFree ?? true,
+        distance: DISTANCE,
+      }),
+    ).toBe(answer);
   });
 });
