@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { iconLabel } from '../components/icon-label.js';
 import { FolderSimple } from '../components/icons.js';
 import { failureSentence, useFailure } from '../components/index.js';
+import { usePhone } from '../components/layout-tier.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
 import { useRecentIcons } from '../pages/index.js';
@@ -71,8 +72,9 @@ export function NewProjectDialog(props: {
   readonly onClose: () => void;
   readonly create: (name: string, icon: string | null) => Promise<void>;
 }): ReactNode {
+  const phone = usePhone();
   return (
-    <Modal opened={props.opened} onClose={props.onClose} title="New project" centered>
+    <Modal opened={props.opened} onClose={props.onClose} title="New project" centered={!phone}>
       <CreateForm create={props.create} onClose={props.onClose} />
     </Modal>
   );

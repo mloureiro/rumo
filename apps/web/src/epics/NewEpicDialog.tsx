@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { iconLabel } from '../components/icon-label.js';
 import { Stack as EpicIcon } from '../components/icons.js';
 import { failureSentence, useFailure } from '../components/index.js';
+import { usePhone } from '../components/layout-tier.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
 import { useRecentIcons } from '../pages/index.js';
@@ -73,8 +74,9 @@ function CreateForm({ create, onClose, note }: Props): ReactNode {
 
 export function NewEpicDialog(props: Props & { readonly opened: boolean }): ReactNode {
   const { opened, ...form } = props;
+  const phone = usePhone();
   return (
-    <Modal opened={opened} onClose={form.onClose} title="New epic" centered>
+    <Modal opened={opened} onClose={form.onClose} title="New epic" centered={!phone}>
       <CreateForm {...form} />
     </Modal>
   );
