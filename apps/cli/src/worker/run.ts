@@ -216,7 +216,7 @@ export async function runWorker(
       agent = { name: opened.agent, definition };
     }
     const notes =
-      wire.next === 'resume' && wire.sessionId !== null
+      (wire.next === 'resume' && wire.sessionId !== null) || wire.forkOf === undefined
         ? await Promise.all(
             (await s.query(readNotesRoute, { id: task })).notes.map((note) =>
               openNote(s.keys, task, note),
@@ -229,6 +229,7 @@ export async function runWorker(
         : undefined;
     plan = planRun({
       task: opened,
+      input: prompt,
       notes,
       sessions,
       parent,
@@ -296,7 +297,14 @@ export async function runWorker(
         log(`WARN caffeinate did not start: ${message}`),
       ))
   )();
-  const child = (deps.startClaude ?? defaultStarter)(invocation.args, { cwd, env });
+  // claude echoes a stdin message with its uuid only once it took it into the conversation; a message it queued and then dropped on an interrupt is never echoed.
+  const child = (deps.startClaude ?? defaultStarter)(
+    ['--replay-user-messages', ...invocation.args],
+    {
+      cwd,
+      env,
+    },
+  );
   const channel: AgentChannel = openChannel(child);
   files.writeId(task, 'pid', process.pid);
   if (child.pid !== undefined) files.writeId(task, 'pgid', child.pid);
@@ -317,6 +325,9 @@ export async function runWorker(
   let model: string | null = null;
   let recordedSession: string = plan.sessionId;
   const handed = new Set<string>();
+  const awaiting = new Map<string, readonly string[]>();
+  const takenIn = new Set<string>();
+  let acks: Promise<void> = Promise.resolve();
 
   const exited = new Promise<number | null>((resolve) => {
     child.once('error', (error) => {
@@ -327,7 +338,29 @@ export async function runWorker(
       resolve(code);
     });
   });
-  channel.send(plan.kind === 'resume' ? plan.prompt : (prompt as string));
+  const acknowledge = async (ids: readonly string[]): Promise<void> => {
+    for (let start = 0; start < ids.length; start += MAX_ACK_MESSAGES) {
+      const batch = ids.slice(start, start + MAX_ACK_MESSAGES);
+      await s
+        .command(ackMessagesRoute, { id: task, ...fence, ids: batch })
+        .catch((error: unknown) => {
+          log(`WARN acknowledging messages failed: ${describe(error)}`);
+        });
+    }
+  };
+
+  if (plan.kind === 'fork') channel.send(prompt as string);
+  else {
+    const promptUuid = randomUUID();
+    if (
+      channel.send(plan.prompt.text, promptUuid) &&
+      plan.prompt.noteIds.length > 0 &&
+      s.supports('run-inbox')
+    ) {
+      for (const id of plan.prompt.noteIds) handed.add(id);
+      awaiting.set(promptUuid, plan.prompt.noteIds);
+    }
+  }
 
   const transcript = createTranscript({
     keys: s.keys,
@@ -385,10 +418,11 @@ export async function runWorker(
     const acknowledged: string[] = [];
     let sent = 0;
     for (const message of inbox.messages) {
-      if (handed.has(message.id)) {
+      if (takenIn.has(message.id)) {
         acknowledged.push(message.id);
         continue;
       }
+      if (handed.has(message.id)) continue;
       const note = await openNote(s.keys, task, message);
       if (message.author !== 'user' || message.kind !== 'comment' || note.text === null) {
         log(
@@ -397,18 +431,14 @@ export async function runWorker(
         acknowledged.push(message.id);
         continue;
       }
-      if (!channel.send(inboxMessageText(note.text))) break;
+      const uuid = randomUUID();
+      if (!channel.send(inboxMessageText(note.text), uuid)) break;
       handed.add(message.id);
-      acknowledged.push(message.id);
+      awaiting.set(uuid, [message.id]);
       sent += 1;
       log(`handed the agent a message of the user's (${message.id})`);
     }
-    for (let start = 0; start < acknowledged.length; start += MAX_ACK_MESSAGES) {
-      const ids = acknowledged.slice(start, start + MAX_ACK_MESSAGES);
-      await s.command(ackMessagesRoute, { id: task, ...fence, ids }).catch((error: unknown) => {
-        log(`WARN acknowledging messages failed: ${describe(error)}`);
-      });
-    }
+    await acknowledge(acknowledged);
     return sent;
   };
 
@@ -426,6 +456,14 @@ export async function runWorker(
     records.touchActive(task, new Date(clock()));
     const event = parseLine(line);
     if (event === null) return;
+    if (event.type === 'user' && event.isReplay === true && event.uuid !== undefined) {
+      const ids = awaiting.get(event.uuid);
+      if (ids !== undefined) {
+        awaiting.delete(event.uuid);
+        for (const id of ids) takenIn.add(id);
+        acks = acks.then(() => acknowledge(ids));
+      }
+    }
     if (event.type === 'system' && event.subtype === 'init') {
       if (typeof event.model === 'string') model = event.model;
       const session = event.session_id;
@@ -491,7 +529,7 @@ export async function runWorker(
           });
         }
       }
-      void endTurn().catch(() => channel.closeInput());
+      void replies.then(endTurn).catch(() => channel.closeInput());
     }
   });
   child.stderr?.on('data', (chunk: Buffer) => {
@@ -608,6 +646,7 @@ export async function runWorker(
   if (transcribe) await transcript.flush();
   await autoTitled;
   await replies;
+  await acks;
 
   let outcome = 0;
   let finished = false;
