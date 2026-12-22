@@ -49,13 +49,13 @@ interface Session {
   readonly run: Running;
   readonly tmp: Tmp;
   readonly logPath: string;
-  send(prompt: string): void;
+  send(prompt: string, uuid?: string): void;
   events(): StubEvent[];
   log(): LogEntry[];
 }
 
-function user(prompt: string): string {
-  return `${JSON.stringify({ type: 'user', message: { role: 'user', content: prompt } })}\n`;
+function user(prompt: string, uuid?: string): string {
+  return `${JSON.stringify({ type: 'user', ...(uuid === undefined ? {} : { uuid }), message: { role: 'user', content: prompt } })}\n`;
 }
 
 function installFakeBoard(tmp: Tmp, binDir: string): void {
@@ -70,7 +70,7 @@ function installFakeBoard(tmp: Tmp, binDir: string): void {
 
 function start(
   prompt: string,
-  options: { fakeBoard?: boolean; closeStdin?: boolean } = {},
+  options: { fakeBoard?: boolean; closeStdin?: boolean; replay?: boolean; uuid?: string } = {},
 ): Session {
   const tmp = createTmp('stub-claude');
   tmps.push(tmp);
@@ -80,7 +80,15 @@ function start(
     installFakeBoard(tmp, binDir);
     pathVariable = `${binDir}:${pathVariable}`;
   }
-  return startProcess(tmp, tmp.path('stub.log'), pathVariable, prompt, options.closeStdin ?? false);
+  return startProcess(
+    tmp,
+    tmp.path('stub.log'),
+    pathVariable,
+    prompt,
+    options.closeStdin ?? false,
+    options.replay ?? false,
+    options.uuid,
+  );
 }
 
 function startProcess(
@@ -89,23 +97,30 @@ function startProcess(
   pathVariable: string,
   prompt: string,
   closeStdin: boolean,
+  replay: boolean,
+  uuid?: string,
 ): Session {
-  const run = launch(path.join(STUBS_DIR, 'claude'), ['-p', '--input-format', 'stream-json'], {
-    env: {
-      PATH: pathVariable,
-      STUB_CLAUDE_LOG: logPath,
-      HOME: tmp.home,
-      RUMO_TASK: 'stub-task',
+  const flags = replay ? ['--replay-user-messages'] : [];
+  const run = launch(
+    path.join(STUBS_DIR, 'claude'),
+    ['-p', '--input-format', 'stream-json', ...flags],
+    {
+      env: {
+        PATH: pathVariable,
+        STUB_CLAUDE_LOG: logPath,
+        HOME: tmp.home,
+        RUMO_TASK: 'stub-task',
+      },
     },
-  });
+  );
   runs.push(run);
-  run.child.stdin?.write(user(prompt));
+  run.child.stdin?.write(user(prompt, uuid));
   if (closeStdin) run.child.stdin?.end();
   return {
     run,
     tmp,
     logPath,
-    send: (message) => void run.child.stdin?.write(user(message)),
+    send: (message, uuid) => void run.child.stdin?.write(user(message, uuid)),
     events: () =>
       run.output.stdout
         .split('\n')
@@ -328,5 +343,28 @@ describe('stub claude', () => {
     const result = await session.run.exited;
     expect(result.code).toBe(0);
     expect(session.events().at(-1)).toMatchObject({ type: 'result', is_error: false });
+  });
+
+  it('echoes a message with its uuid only when it takes it in, and only with the replay flag', async () => {
+    const replays = (session: Session): { uuid: string }[] =>
+      session.events().filter((event) => event.type === 'user') as unknown as { uuid: string }[];
+    const session = start('#stub: receive\n#stub: sleep 60', { replay: true, uuid: 'prompt-uuid' });
+    await until(() => replays(session).length === 1, 'the prompt replay');
+    expect(session.events().map((event) => event.type)).toEqual(['system', 'user']);
+    expect(replays(session)[0]?.uuid).toBe('prompt-uuid');
+    session.send('first later', 'later-1');
+    await until(() => replays(session).length === 2, 'the replay of the first later message');
+    expect(replays(session)[1]?.uuid).toBe('later-1');
+    session.send('second later', 'later-2');
+    await until(
+      () => session.log().filter((entry) => entry.kind === 'stdin').length === 3,
+      'the second later message',
+    );
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(replays(session)).toHaveLength(2);
+
+    const plain = start('#stub: done', { closeStdin: true, uuid: 'ignored' });
+    await plain.run.exited;
+    expect(plain.events().map((event) => event.type)).toEqual(['system', 'assistant', 'result']);
   });
 });

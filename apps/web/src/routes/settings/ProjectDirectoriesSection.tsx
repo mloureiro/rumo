@@ -13,10 +13,11 @@ import {
   WarningCircle,
   WifiSlash,
 } from '../../components/icons.js';
-import { FormFailure, LoadFailed, useFailure } from '../../components/index.js';
+import { FormFailure, LoadFailed, failureSentence, useFailure } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import type { DeclaredDirectory } from '../../projects/declared-directories.js';
 import {
+  FOLDER_NOT_ADDED,
   MoveDirectoryConfirm,
   RUNNING_IN_FOLDER,
   useMoveDirectory,
@@ -29,7 +30,6 @@ import { MACHINES_BASE } from './settings-sections.js';
 
 export const PROJECT_DIRECTORIES_FAILED = 'The directories could not be loaded.';
 export const NO_MACHINE = 'Connect a machine first.';
-export const FOLDER_NOT_ADDED = 'The folder could not be added. Try again.';
 export const GROUP_FAILED = 'Its directories could not be loaded.';
 export const noDirectoryYet = (project: string): string =>
   `No directory yet. Tasks of ${project} wait until it has one.`;
@@ -199,7 +199,9 @@ export function ProjectDirectoriesSection(props: {
     refocus.current = true;
     if (outcome === 'moved') setAnnounced(`${folder.path} added to ${props.project}.`);
     if (outcome === 'running') note(RUNNING_IN_FOLDER, 'running');
-    if (outcome === 'failed') note(FOLDER_NOT_ADDED, 'failed');
+    if (typeof outcome === 'object') {
+      note(failureSentence(FOLDER_NOT_ADDED, outcome.failed), 'failed');
+    }
   };
 
   const typeahead = (event: KeyboardEvent<HTMLButtonElement>): void => {

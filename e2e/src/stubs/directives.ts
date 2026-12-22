@@ -3,6 +3,7 @@ export type Directive =
   | { readonly kind: 'fail' }
   | { readonly kind: 'sleep'; readonly seconds: number }
   | { readonly kind: 'ask'; readonly questions: unknown }
+  | { readonly kind: 'receive' }
   | { readonly kind: 'rumo'; readonly args: readonly string[] }
   | { readonly kind: 'tool'; readonly name: string }
   | { readonly kind: 'subagent' }
@@ -62,6 +63,8 @@ function parseLine(name: string, rest: string | undefined): Directive {
       return { kind: 'fail' };
     case 'subagent':
       return { kind: 'subagent' };
+    case 'receive':
+      return { kind: 'receive' };
     case 'ignore-interrupt':
       return { kind: 'ignore-interrupt' };
     case 'sleep':

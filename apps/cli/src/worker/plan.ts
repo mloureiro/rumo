@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { OpenNote, OpenTask } from '../commands/tasks/open.js';
+import { freshPrompt, resumePrompt, type Handed } from './prompt.js';
 import type { SessionStore } from './sessions.js';
 
 export interface ForkParent {
@@ -9,34 +10,22 @@ export interface ForkParent {
 }
 
 export type RunPlan =
-  | { readonly kind: 'fresh'; readonly sessionId: string }
+  | { readonly kind: 'fresh'; readonly sessionId: string; readonly prompt: Handed }
   | {
       readonly kind: 'fork';
       readonly sessionId: string;
       readonly fromSessionId: string;
       readonly parent: string;
     }
-  | { readonly kind: 'resume'; readonly sessionId: string; readonly prompt: string }
+  | { readonly kind: 'resume'; readonly sessionId: string; readonly prompt: Handed }
   | { readonly kind: 'blocked'; readonly reason: string };
-
-export const CONTINUE_PROMPT = 'Continue where you left off.';
 
 const UNREADABLE_NOTE =
   "A note in this task's thread could not be decrypted with this machine's data key and this run would have handed it to the agent, so it was not run. Check the data key, or use Re-run fresh.";
 
-export function resumePrompt(notes: readonly OpenNote[]): { text: string; unreadable: boolean } {
-  const lastAgent = notes.map((note) => note.author).lastIndexOf('agent');
-  const since = notes.slice(lastAgent + 1).filter((note) => note.author !== 'agent');
-  const unreadable = since.some((note) => note.unreadable);
-  const parts = since.flatMap((note) => {
-    const text = note.text ?? note.answers;
-    return text === null || text.trim() === '' ? [] : [text.trim()];
-  });
-  return { text: parts.length === 0 ? CONTINUE_PROMPT : parts.join('\n\n'), unreadable };
-}
-
 export function planRun(input: {
   readonly task: OpenTask;
+  readonly input: string;
   readonly notes: readonly OpenNote[];
   readonly sessions: SessionStore;
   readonly parent?: ForkParent | undefined;
@@ -52,9 +41,9 @@ export function planRun(input: {
         reason: `The board asks to resume Claude session ${wire.sessionId}, which this machine did not record for this task, so the run was not started. Use Re-run fresh to start over.`,
       };
     }
-    const prompt = resumePrompt(input.notes);
+    const prompt = resumePrompt(task.id, input.notes);
     if (prompt.unreadable) return { kind: 'blocked', reason: UNREADABLE_NOTE };
-    return { kind: 'resume', sessionId: wire.sessionId.toLowerCase(), prompt: prompt.text };
+    return { kind: 'resume', sessionId: wire.sessionId.toLowerCase(), prompt };
   }
   if (wire.forkOf !== undefined) {
     const blocked = (why: string): RunPlan => ({
@@ -77,5 +66,7 @@ export function planRun(input: {
       parent: parent.id,
     };
   }
-  return { kind: 'fresh', sessionId: make() };
+  const prompt = freshPrompt(task.id, input.input, input.notes);
+  if (prompt.unreadable) return { kind: 'blocked', reason: UNREADABLE_NOTE };
+  return { kind: 'fresh', sessionId: make(), prompt };
 }

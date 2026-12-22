@@ -2,7 +2,7 @@ import { Button } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Archive, CloudSlash, HardDrives, Plus } from '../../components/icons.js';
-import { LoadFailed } from '../../components/index.js';
+import { LoadFailed, failureSentence } from '../../components/index.js';
 import { useSaveMarks } from '../../components/save-marks.js';
 import { useKeys } from '../../keys/index.js';
 import { usePage } from '../../pages/index.js';
@@ -19,11 +19,12 @@ import { notOffered, ServerScope, useServers, type ServerEntry } from '../../ser
 import { useTaskList } from '../../tasks/task-list.js';
 import { useProjectDirectoryCounts } from '../../projects/declared-directories.js';
 import { ProjectDeleteDialog, type DeleteRequest } from './ProjectDeleteDialog.js';
-import { ArchivedProjectRow, CHECK_FAILED, ProjectRenameForm, ProjectRow } from './ProjectRows.js';
+import { ArchivedProjectRow, ProjectRenameForm, ProjectRow } from './ProjectRows.js';
 import { Unavailable } from './settings-parts.js';
 
 export const PROJECTS_LEAD =
   'Archived projects leave the project pill and the New task form; their tasks stay where they are.';
+const CHECK_LEAD = 'The project could not be checked.';
 export const PROJECTS_FAILED = 'The projects could not be loaded.';
 export const PROJECTS_NOT_OFFERED = `${notOffered('projects')} Update the server to manage them here.`;
 export const unlockToManage = (server: string): string =>
@@ -92,19 +93,15 @@ function ProjectsBody(props: {
 
   const askDelete = async (project: ProjectEntry): Promise<void> => {
     setChecking(project.id);
-    await marks.apply(
-      `check:${project.id}`,
-      async () => {
-        try {
-          setDeleting({ project, hasTasks: await actions.inUse(project.id) });
-          return null;
-        } catch {
-          setFocus(`delete:${project.id}`);
-          return false;
-        }
-      },
-      { failed: CHECK_FAILED },
-    );
+    await marks.apply(`check:${project.id}`, async () => {
+      try {
+        setDeleting({ project, hasTasks: await actions.inUse(project.id) });
+        return null;
+      } catch (cause) {
+        setFocus(`delete:${project.id}`);
+        return { failed: failureSentence(CHECK_LEAD, cause) };
+      }
+    });
     setChecking(null);
   };
 

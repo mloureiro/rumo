@@ -6,7 +6,7 @@ export const STOP_KILL_MS = 30_000;
 
 export interface AgentChannel {
   readonly open: boolean;
-  send(text: string): boolean;
+  send(text: string, uuid?: string): boolean;
   closeInput(): void;
   stop(killAfterMs?: number): void;
   killGroup(): void;
@@ -41,9 +41,12 @@ export function openChannel(child: ChildProcess): AgentChannel {
     get open() {
       return open;
     },
-    send(text) {
+    send(text, uuid) {
       if (!open || child.stdin === null) return false;
-      child.stdin.write(userMessage(text));
+      const line = userMessage(text);
+      child.stdin.write(
+        uuid === undefined ? line : `${JSON.stringify({ ...JSON.parse(line), uuid })}\n`,
+      );
       return true;
     },
     closeInput,

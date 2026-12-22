@@ -137,8 +137,12 @@ export const passkeySentenceOf = (cause: unknown): string | null =>
   cause instanceof PasskeyCancelled || cause instanceof PasskeyBrowserFailed ? cause.message : null;
 
 const browserOutcome = (cause: unknown): never => {
-  if (!(cause instanceof DOMException)) throw cause;
-  if (cause.name === 'NotAllowedError' || cause.name === 'AbortError') throw new PasskeyCancelled();
+  if (
+    cause instanceof DOMException &&
+    (cause.name === 'NotAllowedError' || cause.name === 'AbortError')
+  ) {
+    throw new PasskeyCancelled();
+  }
   throw new PasskeyBrowserFailed();
 };
 
