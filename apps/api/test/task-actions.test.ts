@@ -39,6 +39,7 @@ import {
   wakeTask,
   type NewTask,
 } from '../src/modules/tasks/index.js';
+import { addNote } from '../src/modules/tasks/notes.js';
 import { claimTask } from './fixtures/runnable.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 import { envelope, seedUser } from './integration/support.js';
@@ -178,6 +179,71 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       expect(after).toEqual({ stop: false, messages: [] });
       const delivered = (await board.notesOf(running.id)).filter((entry) => entry.deliveredAt);
       expect(delivered).toHaveLength(2);
+    });
+
+    it('[api-142] ack-messages also records the undelivered user notes of the task as delivered and leaves every other note alone', async () => {
+      const board = await newBoard();
+      const running = await board.running();
+      const other = await board.running('m2');
+      const run = running.runId!;
+      const draft = (author: 'user' | 'agent' | 'system', pending = false) => ({
+        author,
+        kind: 'comment' as const,
+        body: envelope(),
+        by: 'owner',
+        pending,
+      });
+      const add = (taskId: string, entry: ReturnType<typeof draft>) =>
+        board.use((tx) => addNote(tx, taskId, entry));
+      const comment = await add(running.id, draft('user'));
+      const answer = await board.use((tx) =>
+        addNote(tx, running.id, { ...draft('user'), kind: 'answer', answers: envelope() }),
+      );
+      const inbox = await add(running.id, draft('user', true));
+      const agent = await add(running.id, draft('agent'));
+      const system = await add(running.id, draft('system'));
+      const foreign = await add(other.id, draft('user'));
+      const earlier = await add(running.id, draft('user'));
+      await board.use((tx) =>
+        ackRunMessages(tx, running.id, { ids: [earlier.id], stop: false }, { machine: 'm1', run }),
+      );
+      const stamped = (await board.notesOf(running.id)).find(
+        (entry) => entry.id === earlier.id,
+      )?.deliveredAt;
+      expect(stamped).toBeInstanceOf(Date);
+
+      expect(
+        await refusal(
+          board.use((tx) =>
+            ackRunMessages(
+              tx,
+              running.id,
+              { ids: [comment.id], stop: false },
+              { machine: 'm2', run },
+            ),
+          ),
+        ),
+      ).toBe('forbidden');
+      await board.use((tx) =>
+        ackRunMessages(
+          tx,
+          running.id,
+          {
+            ids: [comment.id, answer.id, inbox.id, agent.id, system.id, foreign.id, earlier.id],
+            stop: false,
+          },
+          { machine: 'm1', run },
+        ),
+      );
+
+      const notes = new Map((await board.notesOf(running.id)).map((entry) => [entry.id, entry]));
+      for (const id of [comment.id, answer.id, inbox.id]) {
+        expect(notes.get(id)).toMatchObject({ pending: false, deliveredAt: expect.any(Date) });
+      }
+      for (const id of [agent.id, system.id]) expect(notes.get(id)?.deliveredAt).toBeNull();
+      expect(notes.get(earlier.id)?.deliveredAt).toEqual(stamped);
+      const foreignNote = (await board.notesOf(other.id)).find((entry) => entry.id === foreign.id);
+      expect(foreignNote?.deliveredAt).toBeNull();
     });
 
     it('[api-065] a stop that carried a message ends the run into a resume that gets the message, a plain stop ends in needs-me', async () => {
