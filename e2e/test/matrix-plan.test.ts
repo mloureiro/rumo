@@ -80,7 +80,7 @@ describe('resolvePeer', () => {
   it('[repo-013] names the part and the cause in each no-pair message', () => {
     const onMain = noPairMessage('web', 'head-on-main');
     expect(onMain).toContain('web');
-    expect(onMain).toContain('tip of main');
+    expect(onMain).toContain('already on main');
     const noBase = noPairMessage('api', 'no-base');
     expect(noBase).toContain('api');
     expect(noBase).toContain('full history');

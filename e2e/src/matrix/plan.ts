@@ -100,7 +100,7 @@ export function noPairFailsRun(reason: NoPairReason): boolean {
 
 export function noPairMessage(part: MatrixPart, reason: NoPairReason): string {
   if (reason === 'head-on-main') {
-    return `${part} has no release below its version and HEAD is the tip of main, so it has no N-1`;
+    return `${part} has no release below its version and HEAD is already on main, so it has no N-1`;
   }
   return `${part} has no N-1: the commit where this branch left origin/main was not found, and the checkout needs its full history`;
 }
