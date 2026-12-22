@@ -55,6 +55,13 @@ for (const [name, open] of [
     await expect
       .poll(() => picker.evaluate((node) => node.scrollHeight - node.clientHeight))
       .toBe(0);
+    await expect
+      .poll(() =>
+        picker
+          .getByRole('group', { name: 'Emoji' })
+          .evaluate((grid) => grid.scrollHeight - grid.clientHeight),
+      )
+      .toBe(0);
     await expect(picker.getByRole('button', { name: 'No icon' })).toBeInViewport({ ratio: 1 });
   });
 }
