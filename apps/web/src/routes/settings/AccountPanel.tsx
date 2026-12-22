@@ -10,10 +10,9 @@ import {
   type ReactNode,
 } from 'react';
 
-import { messageOf } from '../../auth/messages.js';
 import { downloadText } from '../../components/download.js';
 import { Database, DownloadSimple, Trash, UploadSimple } from '../../components/icons.js';
-import { Notice, failureSentence, useFailure } from '../../components/index.js';
+import { Notice, failureSentence, useFailure, type OwnReasons } from '../../components/index.js';
 import { useClock } from '../../time/clock.js';
 import { KeyProblem } from '../../keys/actions.js';
 import {
@@ -25,6 +24,7 @@ import {
   totalsSentence,
 } from '../../keys/account-import.js';
 import type { ImportProgressReport } from '../../keys/import-progress.js';
+import { failureOf, stoppedSentence } from '../../keys/import-failure.js';
 import { ImportProgress } from '../../keys/ImportProgress.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { usePage } from '../../pages/index.js';
@@ -37,6 +37,11 @@ import { DangerButton, FormModal, SettingsSection, Unavailable } from './setting
 const ICON = 'var(--rumo-icon-md)';
 
 export const OTHER_KEY = 'This file was exported with a different encryption key.';
+export const EXPORT_FAILED = 'The export could not be saved.';
+export const EXPORT_REASONS: OwnReasons = {
+  missing: 'A newer export replaced this one, or it ran too long: export again.',
+  unreadable: 'Nothing was saved: export again.',
+};
 
 function DataSection(): ReactNode {
   const page = usePage();
@@ -63,13 +68,14 @@ function DataSection(): ReactNode {
   const run = (
     kind: 'export' | 'import',
     work: () => Promise<{ tone: 'ok' | 'warn'; text: string }>,
+    sentenceOf: (cause: unknown) => string,
   ): void => {
     setBusy(kind);
     setMessage(null);
     setError(null);
     work()
       .then(setMessage, (cause: unknown) =>
-        setError(cause instanceof KeyProblem ? cause.message : messageOf(cause)),
+        setError(cause instanceof KeyProblem ? cause.message : sentenceOf(cause)),
       )
       .finally(() => {
         setProgress(null);
@@ -79,32 +85,43 @@ function DataSection(): ReactNode {
   };
 
   const exportAccount = (): void =>
-    run('export', async () => {
-      const text = await buildAccountExport(
-        page,
-        page.keys.owner,
-        serverVersion,
-        new Date(clock()),
-      );
-      downloadText(EXPORT_FILE, text, EXPORT_MEDIA_TYPE);
-      return { tone: 'ok', text: 'The export was saved. It holds your data sealed with your key.' };
-    });
+    run(
+      'export',
+      async () => {
+        const text = await buildAccountExport(
+          page,
+          page.keys.owner,
+          serverVersion,
+          new Date(clock()),
+        );
+        downloadText(EXPORT_FILE, text, EXPORT_MEDIA_TYPE);
+        return {
+          tone: 'ok',
+          text: 'The export was saved. It holds your data sealed with your key.',
+        };
+      },
+      (cause) => failureSentence(EXPORT_FAILED, cause, EXPORT_REASONS),
+    );
 
   const importAccount = (event: ChangeEvent<HTMLInputElement>): void => {
     const chosen = event.currentTarget.files?.item(0) ?? null;
     event.currentTarget.value = '';
     const client = clientOf(active.id);
     if (chosen === null || client === null) return;
-    run('import', async () => {
-      const exported = parseAccountExport(
-        await readExportFile(chosen),
-        page.keys.owner,
-        page.features,
-      );
-      if (exported.setup.keyId !== page.keys.keyId) throw new KeyProblem(OTHER_KEY);
-      const totals = await importExportedRows(client, exported, setProgress);
-      return { tone: skippedOf(totals) > 0 ? 'warn' : 'ok', text: totalsSentence(totals) };
-    });
+    run(
+      'import',
+      async () => {
+        const exported = parseAccountExport(
+          await readExportFile(chosen),
+          page.keys.owner,
+          page.features,
+        );
+        if (exported.setup.keyId !== page.keys.keyId) throw new KeyProblem(OTHER_KEY);
+        const totals = await importExportedRows(client, exported, setProgress);
+        return { tone: skippedOf(totals) > 0 ? 'warn' : 'ok', text: totalsSentence(totals) };
+      },
+      (cause) => stoppedSentence(failureOf(cause)),
+    );
   };
 
   return (
