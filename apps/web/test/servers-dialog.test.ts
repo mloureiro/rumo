@@ -557,12 +557,48 @@ describe('the server list', () => {
     const row = rowOf('Second');
     await user.click(within(row).getByRole('button', { name: 'Test Second' }));
     expect(within(row).getByRole('button', { name: 'Test Second' })).toHaveTextContent('Testing…');
-    expect(within(row).getByRole('button', { name: 'Test Second' })).toBeDisabled();
+    expect(within(row).getByRole('button', { name: 'Test Second' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await act(async () => {
       release();
       await gate;
     });
     await waitFor(() => expect(within(row).getByRole('status')).toHaveTextContent('Up.'));
+  });
+
+  it('[web-372] a second press on Test while it runs sends nothing and the button stays focusable', async () => {
+    const { registry } = await withSecond();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetched = vi.fn(async (input: string | URL) => {
+      if (String(input).startsWith('https://second.example')) await gate;
+      return new Response(JSON.stringify(versionDocument()), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetched);
+    const { user } = renderApp({ registry, check: 'real' });
+    await openServers(user);
+    const row = rowOf('Second');
+    const test = within(row).getByRole('button', { name: 'Test Second' });
+
+    await user.click(test);
+    const sent = fetched.mock.calls.length;
+    expect(test).toHaveAttribute('aria-disabled', 'true');
+    expect(test).not.toBeDisabled();
+
+    await user.click(test);
+    expect(fetched.mock.calls.length).toBe(sent);
+
+    await act(async () => {
+      release();
+      await gate;
+    });
+    await waitFor(() => expect(within(row).getByRole('status')).toHaveTextContent('Up.'));
+    expect(test).not.toHaveAttribute('aria-disabled');
+    expect(test).toHaveTextContent('Test');
   });
 
   it('[web-097] a message with Retry lists Dismiss before Retry, each with an icon', async () => {
