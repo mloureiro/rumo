@@ -1,4 +1,4 @@
-import { CONTRACT } from '@rumo/contract';
+import { CONTRACT, MIN_SERVER } from '@rumo/contract';
 import { expect, test, type Page } from '@playwright/test';
 
 import { startVersionProxy, type VersionOverride } from '../src/fixtures/version-proxy.js';
@@ -27,7 +27,7 @@ test.describe('browser client handshake', () => {
     await Promise.all(proxies.splice(0).map((proxy) => proxy.stop()));
   });
 
-  test('[web-078] a server whose minimum client is higher shows "client too old" naming both versions @matrix', async ({
+  test('[web-078] a server whose minimum client is higher shows "client too old" naming both versions', async ({
     page,
   }) => {
     await openThroughProxy(page, { minClient: { web: CONTRACT + 1 } });
@@ -37,14 +37,14 @@ test.describe('browser client handshake', () => {
     expect(text).toMatch(versionNamed(CONTRACT + 1));
   });
 
-  test('[web-078] a server with a lower contract shows "server too old" naming both versions @matrix', async ({
+  test('[web-078] a server with a lower contract shows "server too old" naming both versions', async ({
     page,
   }) => {
-    await openThroughProxy(page, { contract: CONTRACT - 1 });
+    await openThroughProxy(page, { contract: MIN_SERVER - 1 });
     await expect(page.getByText(/server too old/i).first()).toBeVisible();
     const text = await page.locator('body').innerText();
-    expect(text).toMatch(versionNamed(CONTRACT));
-    expect(text).toMatch(versionNamed(CONTRACT - 1));
+    expect(text).toMatch(versionNamed(MIN_SERVER));
+    expect(text).toMatch(versionNamed(MIN_SERVER - 1));
   });
 
   test('[web-078] against the real server the board loads @matrix', async ({ page }) => {
