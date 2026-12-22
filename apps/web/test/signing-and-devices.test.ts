@@ -335,7 +335,7 @@ describe('Settings › Devices', () => {
     await user.click(dialog.getByRole('button', { name: 'Revoke device' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'The device could not be revoked. The server did not answer.',
+      'The device could not be revoked. The server could not finish the request.',
     );
     expect(dialog.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(board.devices.map((device) => device.label)).toContain('Phone');

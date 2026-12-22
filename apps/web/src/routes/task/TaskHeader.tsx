@@ -106,7 +106,7 @@ export function TaskHeader(props: {
   readonly onTranscript: (() => void) | null;
   readonly onEditPrompt: (() => void) | null;
   readonly onFork: (() => void) | null;
-  readonly startFailed: boolean;
+  readonly startFailure: string | null;
   readonly onStartAnyway: () => Promise<void> | void;
   readonly titleRef: RefObject<HTMLHeadingElement | null>;
 }): ReactNode {
@@ -121,7 +121,7 @@ export function TaskHeader(props: {
     onTranscript,
     onEditPrompt,
     onFork,
-    startFailed,
+    startFailure,
     onStartAnyway,
   } = props;
   const { task } = view;
@@ -278,7 +278,7 @@ export function TaskHeader(props: {
       <WaitsLine
         dependencies={view.dependencies}
         status={task.status}
-        failed={startFailed}
+        failure={startFailure}
         onStartAnyway={onStartAnyway}
       />
       {view.followUps.length === 0 ? null : (

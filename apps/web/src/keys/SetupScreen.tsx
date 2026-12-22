@@ -9,7 +9,7 @@ import { failureSentence } from '../components/request-failure.js';
 import { useCopy } from '../components/use-copy.js';
 import { useServers } from '../servers/index.js';
 import { ApiError } from '../session/index.js';
-import { ALREADY_SET_UP, createAccountKey, passphraseCheck } from './actions.js';
+import { ALREADY_SET_UP, KEY_NOT_STORED, createAccountKey, passphraseCheck } from './actions.js';
 import { SETUP_IMPORT_NOT_IN_APP } from './account-import.js';
 import { ImportExport } from './ImportExport.js';
 import { useKeys } from './KeysProvider.js';
@@ -26,6 +26,7 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
   const { adopt } = useKeys();
   const [stored, setStored] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const { state, copy } = useCopy(props.created.recoveryKey);
   return (
     <Stack role="region" aria-label="Save your recovery key" maw={480} mx="auto" p="md" gap="sm">
@@ -65,13 +66,17 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
         checked={stored}
         onChange={(event) => setStored(event.currentTarget.checked)}
       />
+      {failure === null ? null : <Notice tone="danger">{failure}</Notice>}
       <Button
         disabled={!stored}
         loading={busy}
         leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
         onClick={() => {
           setBusy(true);
-          void adopt(props.created.keys).finally(() => setBusy(false));
+          setFailure(null);
+          adopt(props.created.keys)
+            .catch((cause: unknown) => setFailure(failureSentence(KEY_NOT_STORED, cause)))
+            .finally(() => setBusy(false));
         }}
       >
         Done

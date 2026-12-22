@@ -120,7 +120,7 @@ export interface TaskActions {
   rerun(): Promise<boolean>;
   setClosed(closed: boolean): Promise<boolean>;
   move(status: 'backlog' | 'todo', startText?: string): Promise<boolean>;
-  startAnyway(startText?: string): Promise<boolean>;
+  startAnyway(startText?: string): Promise<string | null>;
   wakeNow(): Promise<boolean>;
   runNow(): Promise<boolean>;
   answer(
@@ -458,7 +458,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         });
       }),
     startAnyway: (startText) =>
-      apply(async (client) => {
+      send('The task could not be started.', async (client) => {
         const shape = taskOf().promptShape;
         const startInput =
           startText === undefined || shape === null

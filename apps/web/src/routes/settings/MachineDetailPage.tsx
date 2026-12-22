@@ -9,6 +9,7 @@ import {
   FormFailure,
   LoadFailed,
   SaveMark,
+  failureSentence,
   useFailure,
   usePhone,
   useSaveMarks,
@@ -161,8 +162,8 @@ function RevokeBlock(props: {
     clear();
     props.revoke(name).then(
       () => void navigate(MACHINES_BASE, { replace: true }),
-      () => {
-        report(`${name} could not be revoked. The server did not answer.`);
+      (cause: unknown) => {
+        report(failureSentence(`${name} could not be revoked.`, cause));
         setBusy(false);
       },
     );
