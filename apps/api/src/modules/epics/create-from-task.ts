@@ -1,9 +1,9 @@
 import { and, eq, sql } from 'drizzle-orm';
 
-import { epic, task } from '../../db/schema/index.js';
-import { ApiError } from '../../errors.js';
+import { task } from '../../db/schema/index.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { getTask } from '../tasks/queries.js';
+import { insertEpic } from './insert.js';
 
 export interface EpicFromTask {
   id: string;
@@ -17,12 +17,12 @@ export const createEpicFromTask = async (
   draft: EpicFromTask,
 ): Promise<string> => {
   const root = await getTask(tx, draft.taskId);
-  const created = await tx
-    .insert(epic)
-    .values({ id: draft.id, projectId: root.projectId, name: draft.name, icon: draft.icon })
-    .onConflictDoNothing()
-    .returning({ id: epic.id });
-  if (created.length === 0) throw new ApiError('conflict', 'that epic id is taken');
+  await insertEpic(tx, {
+    id: draft.id,
+    projectId: root.projectId,
+    name: draft.name,
+    icon: draft.icon,
+  });
   await tx
     .update(task)
     .set({ epicId: draft.id })

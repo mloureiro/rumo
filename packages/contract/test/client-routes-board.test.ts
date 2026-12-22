@@ -498,6 +498,16 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(create, { id: uuid, taskId: 'task-1', name: sealed }).success).toBe(false);
   });
 
+  it('[contract-022] epics without a task are a feature and epic create takes exactly one of a task and a project', () => {
+    expect(FEATURES).toContain('epics-without-task');
+    const { request } = route('client.epics.create');
+    const epic = { id: uuid, name: sealed, icon: null };
+    expect(parse(request, { ...epic, projectId: uuid }).success).toBe(true);
+    expect(parse(request, { ...epic, taskId: 'task-1' }).success).toBe(true);
+    expect(parse(request, { ...epic, taskId: 'task-1', projectId: uuid }).success).toBe(false);
+    expect(parse(request, epic).success).toBe(false);
+  });
+
   it('[contract-003] passkey names are 1 to 200 characters', () => {
     const { request } = route('client.passkeys.rename');
     expect(parse(request, { id: 'abc', name: 'a'.repeat(200) }).success).toBe(true);

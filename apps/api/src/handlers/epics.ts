@@ -1,8 +1,10 @@
 import type { ServerContext } from '../context.js';
+import { ApiError } from '../errors.js';
 import type { HandlerTable } from '../http/handler.js';
 import {
   closeEpic,
   createEpicFromTask,
+  createEpicInProject,
   deleteEpic,
   listEpics,
   reopenEpic,
@@ -33,8 +35,18 @@ export const epicHandlers = (context: ServerContext): HandlerTable => {
         epics: (await listEpics(tx)).map(toWireEpic),
       })),
 
-    'client.epics.create': ({ input, principal }) =>
-      membershipChange(principal.owner, (tx) => createEpicFromTask(tx, input)),
+    'client.epics.create': ({ input, principal }) => {
+      const { taskId, projectId, ...draft } = input;
+      if (taskId !== undefined)
+        return membershipChange(principal.owner, (tx) =>
+          createEpicFromTask(tx, { ...draft, taskId }),
+        );
+      if (projectId !== undefined)
+        return epicChange(principal.owner, (tx) =>
+          createEpicInProject(tx, { ...draft, projectId }),
+        );
+      throw new ApiError('bad-request', 'exactly one of taskId or projectId');
+    },
 
     'client.epics.update': ({ input, principal }) =>
       epicChange(principal.owner, (tx) => updateEpic(tx, input)),
