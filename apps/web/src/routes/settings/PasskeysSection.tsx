@@ -177,7 +177,7 @@ export function PasskeysSection(): ReactNode {
     >
       {inApp ? (
         <div className="rumo-settings-import-line">
-          <Unavailable icon={Fingerprint}>{PASSKEY_NOT_IN_APP}</Unavailable>
+          <Unavailable>{PASSKEY_NOT_IN_APP}</Unavailable>
         </div>
       ) : null}
       {inApp || data.available ? null : (
