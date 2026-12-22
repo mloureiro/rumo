@@ -34,7 +34,7 @@ export function parseApiLevel(document: unknown): PeerLevel {
 }
 
 export function parseCliLevel(document: unknown): PeerLevel {
-  const body = record(document, 'the CLI version output');
+  const body = record(record(document, 'the CLI version output').cli, 'the CLI version output cli');
   const version = text(body.version, 'the CLI version');
   if (typeof body.contract === 'object' && body.contract !== null) {
     const range = record(body.contract, 'the CLI contract range');
