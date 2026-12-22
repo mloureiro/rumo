@@ -146,14 +146,27 @@
 }
 
 .rumo-new-task-title {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--rumo-space-2);
+  display: grid;
+  grid-template: minmax(24px, auto) / auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--rumo-space-2);
+}
+
+.rumo-new-task-title > .rumo-new-task-icon {
+  grid-area: 2 / 1;
 }
 
 .rumo-new-task-title > .mantine-InputWrapper-root {
-  flex: 1;
-  min-width: 0;
+  display: contents;
+}
+
+.rumo-new-task-title > .mantine-InputWrapper-root > * {
+  grid-column: 2;
+}
+
+.rumo-new-task-title > .mantine-InputWrapper-root > label {
+  align-self: center;
+  justify-self: start;
 }
 
 .rumo-new-task-optional {

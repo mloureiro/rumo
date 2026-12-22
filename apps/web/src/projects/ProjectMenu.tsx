@@ -1,5 +1,5 @@
 import { Menu, UnstyledButton, VisuallyHidden } from '@mantine/core';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
 import { CaretDown, FolderSimple, Plus, SquaresFour } from '../components/icons.js';
@@ -130,6 +130,7 @@ export function ProjectMenu(): ReactNode {
   const { pathname } = useLocation();
   const [opened, setOpened] = useState(false);
   const [creatingOn, setCreatingOn] = useState<string | null>(null);
+  const pill = useRef<HTMLButtonElement>(null);
   if (data === null && servers.length <= 1) return null;
   const inert = INERT_PATHS.some((path) => path.test(pathname));
   const current = data?.projects?.find((project) => project.id === projectId && !project.archived);
@@ -139,6 +140,7 @@ export function ProjectMenu(): ReactNode {
       <Menu opened={opened && !inert} onChange={setOpened} position="bottom-start" width={300}>
         <Menu.Target>
           <UnstyledButton
+            ref={pill}
             className="rumo-project-pill"
             data-compact={compact ? 'true' : undefined}
             aria-label={`Project: ${label}`}
@@ -156,7 +158,10 @@ export function ProjectMenu(): ReactNode {
                 server={server}
                 named={servers.length > 1}
                 owner={!viewed.some((entry) => entry.id === server.id)}
-                onCreate={() => setCreatingOn(server.id)}
+                onCreate={() => {
+                  pill.current?.focus();
+                  setCreatingOn(server.id);
+                }}
               />
             </ServerScope>
           ))}
