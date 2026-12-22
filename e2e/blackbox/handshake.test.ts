@@ -1,6 +1,6 @@
 import { rmSync } from 'node:fs';
 
-import { CONTRACT, MIN_CLIENT, isFeature } from '@rumo/contract';
+import { CONTRACT, MIN_CLIENT, isFeature, type ClientKind } from '@rumo/contract';
 import { encodeDataKey, generateDataKey } from '@rumo/sealing';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -47,19 +47,40 @@ describe('handshake over HTTP', () => {
       features: string[];
       session: string;
     };
-    expect(document.contract).toBe(CONTRACT);
-    expect(document.minClient).toEqual(MIN_CLIENT);
     expect(document.features.length).toBeGreaterThan(0);
     for (const feature of document.features) expect(isFeature(feature)).toBe(true);
     expect(document.session).toBe('not-required');
   });
 
+  it("[api-098] the version document carries this build's CONTRACT and MIN_CLIENT", async () => {
+    const answer = await callRaw(
+      harness.board,
+      { method: 'GET', path: '/api/version' },
+      undefined,
+      { omitContractHeader: true, omitClientHeader: true },
+    );
+    const document = answer.json as { contract: number; minClient: Record<string, number> };
+    expect(document.contract).toBe(CONTRACT);
+    expect(document.minClient).toEqual(MIN_CLIENT);
+  });
+
+  async function servedMinClient(): Promise<Record<ClientKind, number>> {
+    const answer = await callRaw(
+      harness.board,
+      { method: 'GET', path: '/api/version' },
+      undefined,
+      { omitContractHeader: true, omitClientHeader: true },
+    );
+    return (answer.json as { minClient: Record<ClientKind, number> }).minClient;
+  }
+
   it('[api-098] a client below MIN_CLIENT gets 412 upgrade-required with an upgrade hint and nothing is written @matrix', async () => {
     const user = await noLoginUser(harness.board);
+    const served = await servedMinClient();
     const refused = await user.call(
       'client.machines.issue',
       { name: 'written-by-old-client' },
-      { contractHeader: MIN_CLIENT.web - 1 },
+      { contractHeader: served.web - 1 },
     );
     expect(refused.status).toBe(412);
     expect(refused.error?.code).toBe('upgrade-required');
@@ -71,8 +92,9 @@ describe('handshake over HTTP', () => {
   it('[api-098] a machine request below MIN_CLIENT gets the same 412 @matrix', async () => {
     const user = await noLoginUser(harness.board);
     const token = await issueMachineToken(user, 'old-cli');
+    const served = await servedMinClient();
     const refused = await call(harness.board, 'machine.version', {}, machineToken(token), {
-      contractHeader: MIN_CLIENT.cli - 1,
+      contractHeader: served.cli - 1,
     });
     expect(refused.status).toBe(412);
     expect(refused.error?.code).toBe('upgrade-required');

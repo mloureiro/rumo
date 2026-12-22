@@ -2,6 +2,12 @@
   --rumo-bottom-bar-h: 64px;
 }
 
+:root:has(.rumo-phone-nav) {
+  scroll-padding-bottom: calc(
+    var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-2)
+  );
+}
+
 .rumo-phone-nav {
   position: fixed;
   inset: auto 0 0;
