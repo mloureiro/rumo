@@ -321,13 +321,32 @@ for (const tag of ['', ' @desktop']) {
       expect(overlap(toast, await lineSaying(page, sentence))).toBe(false);
     });
 
-    test(`[web-376] the toast's box right after it shows is the box one second later${tag}`, async ({
+    test(`[web-376] the toast keeps its slot when the sheet that raised it closes${tag}`, async ({
       page,
     }) => {
-      await refuseLastBacklogMove(page);
-      const first = await boxOf(toastOf(page));
-      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1000)));
-      expect(await boxOf(toastOf(page))).toEqual(first);
+      const world = await epicWorld();
+      await start(page, world);
+      await page.getByRole('button', { name: /^Project: / }).click();
+      await page.getByRole('menuitem', { name: /^A project/ }).click();
+      await page.getByRole('button', { name: /^Epic: / }).click();
+      await page.getByRole('menuitem', { name: /^Go live soon/ }).click();
+      await page
+        .getByRole('region', { name: 'Epic summary' })
+        .getByRole('button', { name: 'More' })
+        .click();
+      await page.getByRole('menuitem', { name: 'Delete epic' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Delete epic' });
+      world.failEpicWrites = true;
+      await dialog.getByRole('button', { name: 'Delete epic' }).click();
+
+      await expect(toastOf(page)).toBeVisible();
+      await settled(page);
+      const open = await boxOf(toastOf(page));
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toBeHidden();
+      await settled(page);
+      await expect(toastOf(page)).toBeVisible();
+      expect(await boxOf(toastOf(page))).toEqual(open);
     });
 
     test(`[web-230] the machine grant switch keeps focus after a failed save${tag}`, async ({

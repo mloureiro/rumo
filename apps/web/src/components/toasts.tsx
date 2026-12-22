@@ -11,6 +11,7 @@ import {
 } from 'react';
 
 import { DismissButton } from './DismissButton.js';
+import { DESKTOP_QUERY } from './layout-tier.js';
 import { Notice } from './Notice.js';
 import { chooseSlot, type Box, type Slot } from './toast-slot.js';
 import './toasts.css';
@@ -95,7 +96,6 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
   );
 }
 
-const DESKTOP_QUERY = '(min-width: 75em)';
 const MODAL_DIALOG = "[role='dialog'][aria-modal='true']";
 
 const boxOf = (element: Element): Box => {
@@ -155,8 +155,7 @@ function placeStack(stack: HTMLElement, message: string): readonly Box[] {
 }
 
 function settleSlot(stack: HTMLElement, message: string): () => void {
-  // The failure line can render a commit after the toast and scroll into place later (WebKit),
-  // so the slot is re-chosen until the line's box holds still across two frames.
+  // The failure line renders a commit after the toast, and WebKit can scroll it into place frames later.
   let frame = 0;
   let previous: string | null = null;
   const look = (): void => {
