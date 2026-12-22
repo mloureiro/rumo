@@ -10,8 +10,10 @@ import {
   CONTEXT_FEATURE,
   readContext,
   tokensText,
+  type ContextLimit,
   type ContextUsage,
 } from '../../tasks/context-model.js';
+import { contextSummary } from './details-model.js';
 import type { TaskData } from './task-data.js';
 
 export const CONTEXT_POLL_MS = 3_000;
@@ -36,29 +38,39 @@ export function useContextUsage(
   return usage.data ?? null;
 }
 
+function ContextMeter(props: { readonly limit: ContextLimit }): ReactNode {
+  const { percent } = props.limit;
+  return (
+    <div
+      className="rumo-task-meter"
+      role="meter"
+      aria-label="Context used"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={`${percent}% used`}
+    >
+      <div className="rumo-task-meter-fill" style={{ width: `${percent}%` }} />
+      <div
+        className="rumo-task-meter-mark"
+        role="img"
+        aria-label={`Auto-compact at ${AUTO_COMPACT_PERCENT}%`}
+        style={{ left: `${AUTO_COMPACT_PERCENT}%` }}
+      />
+    </div>
+  );
+}
+
 export function ContextBar(props: { readonly usage: ContextUsage }): ReactNode {
-  const { percent, window } = props.usage;
+  const { usage } = props;
+  const { limit } = usage;
   return (
     <div className="rumo-task-context">
-      <div
-        className="rumo-task-meter"
-        role="meter"
-        aria-label="Context used"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        aria-valuetext={`${percent}% used`}
-      >
-        <div className="rumo-task-meter-fill" style={{ width: `${percent}%` }} />
-        <div
-          className="rumo-task-meter-mark"
-          role="img"
-          aria-label={`Auto-compact at ${AUTO_COMPACT_PERCENT}%`}
-          style={{ left: `${AUTO_COMPACT_PERCENT}%` }}
-        />
-      </div>
+      {limit === null ? null : <ContextMeter limit={limit} />}
       <p className="rumo-task-context-text">
-        {percent}% of {tokensText(window)} tokens used
+        {limit === null
+          ? contextSummary(usage)
+          : `${limit.percent}% of ${tokensText(limit.window)} tokens used`}
       </p>
     </div>
   );

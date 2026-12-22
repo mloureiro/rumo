@@ -198,7 +198,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
         </div>
       )}
       {preview === null ? null : <div className="rumo-card-preview">{preview}</div>}
-      {card.context === null ? null : <ContextLine usage={card.context} />}
+      {card.context?.limit ? <ContextLine limit={card.context.limit} /> : null}
       <div className="rumo-card-meta">
         <span className="rumo-card-where">
           {projectName === null ? null : (

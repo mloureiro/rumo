@@ -41,7 +41,12 @@ const reading = async (data: string): Promise<UiRunContext> => ({
 });
 
 const used50k = (): Promise<UiRunContext> =>
-  reading(JSON.stringify({ used: 50_000, window: 200_000, model: 'm' }));
+  reading(JSON.stringify({ used: 50_000, window: 200_000, windowReported: true, model: 'm' }));
+
+const UNKNOWN_WINDOWS = [
+  { name: 'a null window', body: { used: 85_208, window: null, model: 'm' } },
+  { name: 'a window claude did not report', body: { used: 85_208, window: 200_000, model: 'm' } },
+];
 
 let world: ContextWorld;
 
@@ -114,6 +119,23 @@ describe('context usage on the card', () => {
     expect(await screen.findByRole('link', { name: 'Garbled task' })).toBeInTheDocument();
     expect(screen.queryByRole('progressbar', { name: /context/i })).not.toBeInTheDocument();
   });
+
+  it.each(UNKNOWN_WINDOWS)(
+    '[web-414] a running card with $name shows no progress line',
+    async ({ body }) => {
+      world.features = ['context-usage'];
+      await world.seed({
+        id: ID,
+        title: 'Unmeasured task',
+        status: 'running',
+        overrides: { context: await reading(JSON.stringify(body)) },
+      });
+      open('/');
+
+      await screen.findByRole('link', { name: 'Unmeasured task' });
+      expect(screen.queryByRole('progressbar', { name: /context/i })).not.toBeInTheDocument();
+    },
+  );
 });
 
 describe('context usage on the task page', () => {
@@ -129,6 +151,31 @@ describe('context usage on the task page', () => {
     expect(screen.getByText(/200k/)).toBeInTheDocument();
   });
 
+  it('[web-060] the text gives the share of a reported million-token window', async () => {
+    world.features = ['transcripts', 'context-usage'];
+    world.reading = await reading(
+      JSON.stringify({ used: 85_208, window: 1_000_000, windowReported: true, model: 'm' }),
+    );
+    await world.seed({ id: ID, title: 'Big window task', status: 'needs-me' });
+    open(`/tasks/${ID}`);
+
+    expect(await screen.findByText('8.5% of 1000k tokens used')).toBeInTheDocument();
+  });
+
+  it.each(UNKNOWN_WINDOWS)(
+    '[web-414] with $name the page shows the tokens and no meter or percentage',
+    async ({ body }) => {
+      world.features = ['transcripts', 'context-usage'];
+      world.reading = await reading(JSON.stringify(body));
+      await world.seed({ id: ID, title: 'Unmeasured task', status: 'needs-me' });
+      open(`/tasks/${ID}`);
+
+      const text = await screen.findByText('85.2k tokens used', { selector: 'p' });
+      expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+      expect(text.closest('section')).not.toHaveTextContent('%');
+    },
+  );
+
   it('[web-060] a server without the feature neither shows the bar nor asks for it', async () => {
     world.features = ['transcripts'];
     world.reading = await used50k();
@@ -142,9 +189,17 @@ describe('context usage on the task page', () => {
 });
 
 describe('reading a context event', () => {
-  it('[web-060] rejects a missing window and an undecryptable reading', async () => {
+  it('[web-060] gives no limit for a missing window', async () => {
     const keys = await OWNER_KEYS;
-    expect(await readContext(keys, ID, await reading(JSON.stringify({ used: 5 })))).toBeNull();
+    expect(await readContext(keys, ID, await reading(JSON.stringify({ used: 5 })))).toEqual({
+      used: 5,
+      limit: null,
+    });
+  });
+
+  it('[web-060] rejects a missing token count and an undecryptable reading', async () => {
+    const keys = await OWNER_KEYS;
+    expect(await readContext(keys, ID, await reading(JSON.stringify({ window: 5 })))).toBeNull();
     expect(await readContext(keys, 'other-task', await used50k())).toBeNull();
     expect(await readContext(keys, ID, null)).toBeNull();
   });

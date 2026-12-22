@@ -3,6 +3,7 @@ import { EFFORTS, MODEL_ALIASES, PRIORITIES, type Effort, type Priority } from '
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { optionLabel, type PillOption } from '../../components/pill-option.js';
 import type { Lane } from '../../tasks/catalog-model.js';
+import { tokensText, type ContextUsage } from '../../tasks/context-model.js';
 import type { TaskPr } from './task-model.js';
 
 export const DEFAULT_VALUE = '';
@@ -88,7 +89,8 @@ export function pullRequestSummary(prs: readonly TaskPr[]): string {
 export const labelsSummary = (labels: readonly string[]): string =>
   labels.length === 0 ? 'None' : labels.join(', ');
 
-export const contextSummary = (percent: number): string => `${percent}% used`;
+export const contextSummary = ({ used, limit }: ContextUsage): string =>
+  limit === null ? `${tokensText(used)} tokens used` : `${limit.percent}% used`;
 
 export function placeTarget(machine: string | null, path: string | null): string {
   if (machine === null) return 'any machine';

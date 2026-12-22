@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  contextSummary,
   detailsSummary,
   labelsSummary,
   laneOptions,
@@ -116,5 +117,14 @@ describe('small texts', () => {
     expect(trimLabel('  ', ['a'])).toBeNull();
     expect(trimLabel('a', ['a'])).toBeNull();
     expect(trimLabel(' b ', ['a'])).toBe('b');
+  });
+});
+
+describe('contextSummary()', () => {
+  it('[web-414] gives the percentage with a limit and the tokens without one', () => {
+    expect(contextSummary({ used: 85_208, limit: { window: 1_000_000, percent: 8.5 } })).toBe(
+      '8.5% used',
+    );
+    expect(contextSummary({ used: 85_208, limit: null })).toBe('85.2k tokens used');
   });
 });
