@@ -20,6 +20,10 @@ export const NAME_HELP =
   "Letters, digits, dots, dashes and underscores, up to 64. Use the name in the machine's config.";
 export const NAME_INVALID =
   'Use only letters, digits, dots, dashes and underscores, without spaces.';
+export const MACHINE_NOT_IN_APP =
+  'Adding a machine is not available in this app. Open this server in a browser to add one.';
+export const REISSUE_NOT_IN_APP =
+  'Reissuing a token is not available in this app. Open this server in a browser to reissue it.';
 export const PASSPHRASE_HELP = 'Needed once to hand the machine your data key.';
 
 const ICON = 'var(--rumo-icon-md)';

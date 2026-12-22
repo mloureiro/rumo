@@ -6,13 +6,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 import { bindings } from '@rumo/sealing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { buildContext } from '../src/commands/context.js';
 import { loadDispatchConfig } from '../src/dispatch/config.js';
@@ -538,6 +539,46 @@ describe('dispatch tick', () => {
     expect(due).toBeLessThan(before + 60_000);
   });
 
+  it('[cli-100] a todo task kept out by full slots asks for a recheck only once a holder has left Running, and starts when its slot frees', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const { dirs } = contextOf(rigged);
+    const held = ['runAAAAA', 'runBBBBB', 'runCCCCC'];
+    for (const id of held) {
+      await stub.addTask({ id, status: 'running', machine: 'test-machine' });
+      createRunFiles(dirs.run).writeId(id, 'pid', process.pid);
+      writeFileSync(
+        path.join(dirs.run, `${id}.lane`),
+        JSON.stringify({
+          lane: 'general',
+          borrowed: false,
+          startedAt: new Date(Date.now() - 60_000).toISOString(),
+        }),
+      );
+    }
+    await stub.addTask({ id: 'waitAAAA', status: 'todo' });
+    const next = path.join(dirs.run, 'dispatch.next');
+
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('waitAAAA')?.status).toBe('todo');
+    expect(cli.stdout()).toContain('general=3/3');
+    expect(existsSync(next)).toBe(false);
+
+    stub.patch('runCCCCC', { status: 'done' });
+    const before = Date.now();
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    const after = Date.now();
+    expect(stub.tasks.get('waitAAAA')?.status).toBe('todo');
+    const due = Date.parse(readFileSync(next, 'utf8'));
+    expect(due).toBeGreaterThan(before);
+    expect(due).toBeLessThanOrEqual(after + 5_000);
+
+    createRunFiles(dirs.run).clear('runCCCCC');
+    rmSync(path.join(dirs.run, 'runCCCCC.lane'), { force: true });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('waitAAAA')?.status).toBe('running');
+  });
+
   it('[cli-066] a run over the maximum hours is stopped and swept', async () => {
     const rigged = await rig({ env: PROCESS, config: 'machine: test-machine\nmaxRunHours: 1\n' });
     const { stub, cli } = rigged;
@@ -947,6 +988,7 @@ rl.on('line', (line) => {
     first = false;
     note({
       kind: 'prompt', text, task, cwd: process.cwd(), start: process.env.RUMO_START_DIR,
+      bgWait: process.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS,
       pid: fs.readFileSync(process.env.FAKE_RUN + '/' + task + '.pid', 'utf8'),
       pgid: fs.readFileSync(process.env.FAKE_RUN + '/' + task + '.pgid', 'utf8'),
       argv: process.argv.slice(2), self: process.pid,
@@ -1067,6 +1109,43 @@ rl.on('close', () => process.exit(0));
     expect(text).toContain('Run `claude auth login` on test-machine, then Retry.');
     expect(text).not.toContain('sweepmarker');
     expect(text).not.toContain('{"type"');
+  });
+
+  it('[cli-111] claude gets the background-work wait ceiling of 0 even when the environment sets another', async () => {
+    const { rigged, context, startClaude, entries } = await worker('write the report');
+    const rt = {
+      ...context.rt,
+      env: { ...context.rt.env, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '600000' },
+    };
+    expect(await runWorker({ ...context, rt }, 'taskAAAA', { startClaude })).toBe(0);
+    expect(rigged.stub.tasks.get('taskAAAA')?.status).toBe('done');
+    expect(entries()[0]?.bgWait).toBe('0');
+  });
+
+  it.each([
+    ['a finished run', 'write the report', 0],
+    ['a run whose claude exits non-zero', '#fail now', 1],
+  ])(
+    '[cli-111] the sleep hold starts before claude and stops once after %s',
+    async (_name, prompt, code) => {
+      const { context, startClaude, entries } = await worker(prompt);
+      const calls: string[] = [];
+      const hold = () => {
+        calls.push(`start:${entries().length}`);
+        return () => calls.push('stop');
+      };
+      expect(await runWorker(context, 'taskAAAA', { startClaude, keepAwake: hold })).toBe(code);
+      expect(calls).toEqual(['start:0', 'stop']);
+    },
+  );
+
+  it('[cli-111] a run that fails to start never takes the sleep hold', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const ctx = contextOf(rigged);
+    await rigged.stub.addTask({ id: 'taskAAAA', status: 'running', machine: 'test-machine' });
+    const hold = vi.fn(() => () => undefined);
+    expect(await runWorker(ctx, 'taskAAAA', { keepAwake: hold })).toBe(1);
+    expect(hold).not.toHaveBeenCalled();
   });
 
   it('[cli-071] a task with no directory to run in is failed instead of started', async () => {

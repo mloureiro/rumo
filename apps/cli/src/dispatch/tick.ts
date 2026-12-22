@@ -297,6 +297,10 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
       });
   }
 
+  const keptOut = candidates.some((task) => !tried.has(task.id));
+  const finishing = activeWorkers.some((task) => !runningIds.has(task));
+  if (keptOut && finishing) delayed.push(new Date(env.now().getTime() + STOPPING_RECHECK_MS));
+
   const waitingOwn = new Map<string, number>();
   for (const task of candidates) {
     if (started.has(task.id)) continue;

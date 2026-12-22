@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { ACCOUNT_TABLES, type AccountTable } from '@rumo/contract';
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, lt, sql } from 'drizzle-orm';
 
 import { accountExportPage } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
@@ -11,15 +11,40 @@ import type { Json } from './rows.js';
 
 export const SNAPSHOT_LIFETIME_MS = 60 * 60_000;
 
+const MAX_SEQUENCE = 2_147_483_647;
+
 const sequenceOf = (cursor: string | undefined): number => {
   if (cursor === undefined) return 0;
   const [sequence] = decodeCursor(cursor, 1);
-  if (typeof sequence !== 'number' || !Number.isInteger(sequence) || sequence < 0)
+  if (
+    typeof sequence !== 'number' ||
+    !Number.isSafeInteger(sequence) ||
+    sequence < 0 ||
+    sequence > MAX_SEQUENCE
+  )
     throw new ApiError('bad-request', 'the cursor does not belong to this snapshot');
   return sequence;
 };
 
 export const takeSnapshot = async (tx: ScopedDatabase, owner: string): Promise<string> => {
+  const unlocked = tx
+    .select({
+      owner: accountExportPage.owner,
+      snapshot: accountExportPage.snapshot,
+      accountTable: accountExportPage.accountTable,
+      seq: accountExportPage.seq,
+    })
+    .from(accountExportPage)
+    .where(eq(accountExportPage.owner, owner))
+    .for('update', { skipLocked: true });
+  await tx
+    .delete(accountExportPage)
+    .where(
+      and(
+        eq(accountExportPage.owner, owner),
+        sql`(${accountExportPage.owner}, ${accountExportPage.snapshot}, ${accountExportPage.accountTable}, ${accountExportPage.seq}) in (${unlocked})`,
+      ),
+    );
   const snapshot = randomUUID();
   for (const accountTable of ACCOUNT_TABLES) {
     let cursor: string | undefined;

@@ -48,13 +48,17 @@ const NAMESPACE_DATABASE = /^rumo:([0-9a-f-]{36})$/;
 const NAMESPACE_KEY = /^ab:([0-9a-f-]{36}):/;
 const ADDRESS_ERROR = /^address (\w+)$/;
 const BLANK_NAME_ERROR = 'the name is blank';
-const ADDRESS_PROBLEMS: readonly ServerAddressProblem[] = [
-  'invalid',
-  'insecure',
-  'credentials',
-  'pinning-disabled',
-  'declined',
-];
+type NativeAddressProblem = Exclude<ServerAddressProblem, 'ipv6-loopback'>;
+const ADDRESS_PROBLEMS: Readonly<Record<NativeAddressProblem, true>> = {
+  invalid: true,
+  insecure: true,
+  credentials: true,
+  'pinning-disabled': true,
+  declined: true,
+};
+
+const isAddressProblem = (code: string | undefined): code is NativeAddressProblem =>
+  code !== undefined && Object.hasOwn(ADDRESS_PROBLEMS, code);
 
 const messageOf = (failure: unknown): string =>
   failure instanceof Error ? failure.message : String(failure);
@@ -62,8 +66,7 @@ const messageOf = (failure: unknown): string =>
 function addFormProblem(failure: unknown): string {
   const text = messageOf(failure);
   const code = ADDRESS_ERROR.exec(text)?.[1];
-  const problem = ADDRESS_PROBLEMS.find((known) => known === code);
-  if (problem !== undefined) return addressProblemMessage(problem, true);
+  if (isAddressProblem(code)) return addressProblemMessage(code, true);
   return text === BLANK_NAME_ERROR ? BLANK_NAME_MESSAGE : text;
 }
 
