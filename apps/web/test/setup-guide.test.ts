@@ -12,7 +12,8 @@ import { SETUP_POLL_MS } from '../src/routes/setup/SetupGuide.js';
 import { SAY_HI_PROMPT } from '../src/setup/index.js';
 import { inputBinding } from '../src/tasks/card-model.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
-import { json } from './fake-board.js';
+import { MACHINE_NOT_IN_APP, REISSUE_NOT_IN_APP } from '../src/machines/index.js';
+import { json, nativeBridge } from './fake-board.js';
 import { toastOf } from './page-helpers.js';
 import { PASSPHRASE, REISSUED_TOKEN, TOKEN } from './pages-world.js';
 import { PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
@@ -70,6 +71,16 @@ const seen = (name = 'laptop') => ({
 const render = (path = '/') => {
   vi.stubGlobal('fetch', world.fetch);
   return renderApp({ path, check: world.check, clock: frozenClock });
+};
+
+const renderInWrapper = () => {
+  vi.stubGlobal('fetch', world.fetch);
+  return renderApp({
+    path: '/',
+    check: world.check,
+    clock: frozenClock,
+    context: { pageOrigin: 'http://localhost', bridge: nativeBridge(world) },
+  });
 };
 
 const poll = async (): Promise<void> => {
@@ -181,6 +192,32 @@ describe('the set-up guide in the board place', () => {
     expect(await machine.findByText(REISSUED_TOKEN)).toBeInTheDocument();
     expect(machine.getByRole('button', { name: 'Copy token' })).toHaveFocus();
     expect(world.issued).toEqual(['build-1']);
+  });
+
+  it('[web-390] inside a wrapper the machine step says where to add one and shows no form', async () => {
+    renderInWrapper();
+    await guide();
+    const machine = within(stepOf('Machine'));
+
+    expect(await machine.findByText(MACHINE_NOT_IN_APP)).toBeInTheDocument();
+    expect(machine.getByText('A machine runs the tasks with Claude Code.')).toBeInTheDocument();
+    expect(machine.queryByLabelText('Name')).not.toBeInTheDocument();
+    expect(machine.queryByLabelText('Passphrase')).not.toBeInTheDocument();
+    expect(machine.queryByRole('button')).not.toBeInTheDocument();
+    expect(machine.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('[web-390] inside a wrapper a machine not connected says where to reissue, keeps the wait hint and offers no New token', async () => {
+    world.machines = [{ name: 'build-1', clientStatus: 'unknown' }];
+    renderInWrapper();
+    await guide();
+    const machine = within(stepOf('Machine'));
+
+    expect(await machine.findByText(REISSUE_NOT_IN_APP)).toBeInTheDocument();
+    expect(machine.getByText('build-1 is added')).toBeInTheDocument();
+    expect(machine.getByText('Waiting for build-1 to connect…')).toBeInTheDocument();
+    expect(machine.queryByRole('button', { name: 'New token' })).not.toBeInTheDocument();
+    expect(machine.queryByLabelText('Passphrase')).not.toBeInTheDocument();
   });
 
   it('[web-261] with no folder declared the project step shows both ways to declare one, the command to copy and a wait hint, and asks for no input', async () => {
