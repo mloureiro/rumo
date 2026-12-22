@@ -26,13 +26,14 @@ run alone (R1.2) and work by declared versions (R1.3), with CI proving N against
   API executable, the CLI binary and the browser client build; the client app and Android ship the browser client
   build.
 - Each part has one semver version and a `CHANGELOG.md`, and releases as a tag `<part>-v<semver>`.
-- N-1 of a part is its newest release tag with a version lower than `HEAD`'s. The matrix job builds N-1 of API,
-  CLI and browser client from their tags and runs the `@matrix` E2E subset in four cells (API N × CLI N-1,
+- N-1 of a part is its newest release tag with a version lower than `HEAD`'s. A part with no such tag takes the
+  commit where the branch left `main` as its N-1. The matrix job builds N-1 of API,
+  CLI and browser client from those refs and runs the `@matrix` E2E subset in four cells (API N × CLI N-1,
   API N × web N-1, API N-1 × CLI N, API N-1 × web N). A test needing a feature the older peer lacks is skipped
   with the feature named.
 - When `HEAD` raises `CONTRACT` and its minimums no longer admit the N-1 peer, that cell asserts the refusal
   instead of running the suite.
-- A part with no release has no N-1; its cells pass with "no N-1 for <part>".
+- A cell with no pair is a warning on the tip of `main` and fails the job when the branch point cannot be found.
 
 ## Consequences
 
@@ -40,8 +41,9 @@ run alone (R1.2) and work by declared versions (R1.3), with CI proving N against
 - Only one version of each shared package exists in the workspace at a time; older peers are exercised through
   built artifacts, not workspace links.
 - The Rust wrappers and the TypeScript parts test the same address and handover cases without sharing code.
-- The matrix becomes meaningful from each part's second release.
+- The matrix compares from the first branch; a part's release tag takes over from the branch point as N-1 once a
+  tag is below that part's version.
 
 ## Rows affected
 
-repo-001, repo-002, repo-003, repo-005, repo-008 (new), contract-007, contract-009, contract-012, server-app-088.
+repo-001, repo-002, repo-003, repo-005, repo-008 (new), repo-013, contract-007, contract-009, contract-012, server-app-088.

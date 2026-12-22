@@ -40,7 +40,10 @@ Rules ([ADR-0001](adr/0001-dependency-rule-and-versioning.md)):
 - Each part has one semver version in its `package.json` and a `CHANGELOG.md` (repo-005).
 - A release is a git tag `<part>-v<semver>`: `contract-v1.0.0`, `sealing-v1.0.0`, `api-v1.0.0`, `cli-v1.0.0`,
   `web-v1.0.0`, `server-app-v1.0.0`, `client-app-v1.0.0`, `mobile-v1.0.0`, `migrate-v1.0.0` (repo-008).
-- **N-1 of a part** is its newest release tag whose version is lower than the version at `HEAD`.
+- **N-1 of a part** is its newest release tag whose version is lower than the version at `HEAD`. A part with no
+  such tag takes the commit where the branch left `main` (`git merge-base origin/main HEAD`) as its N-1, printed
+  as `main@<7 characters>` (repo-013). A release tag takes over from the branch point as soon as one is below
+  the part's version.
 - The matrix job (repo-003) builds the N-1 artifacts of API, CLI and browser client from their tags and runs the
   `@matrix` subset of the E2E suite in four cells: API N with CLI N-1, API N with web N-1, API N-1 with CLI N,
   API N-1 with web N.
@@ -49,7 +52,10 @@ Rules ([ADR-0001](adr/0001-dependency-rule-and-versioning.md)):
 - **A `CONTRACT` bump.** When `HEAD` raises `CONTRACT` and its `MIN_CLIENT` or `MIN_SERVER` no longer admits the
   N-1 peer, that cell runs one test instead of the suite: it asserts the refusal (412 or the CLI's "too old"
   message naming both versions). When the minimums still admit the peer, the cell runs normally.
-- **First release.** A part with no release tag has no N-1. Its cells report "no N-1 for <part>" and pass.
+- **A cell with no pair.** When there is no release tag and the branch point is `HEAD` itself (a run on the tip
+  of `main`), the cell is a warning and passes. When the branch point cannot be found (no `origin/main` or no
+  history in the checkout), the cell fails the job. The job ends with "compatibility matrix: <n> of 4 cells
+  compared".
 
 ## 2. Contract
 

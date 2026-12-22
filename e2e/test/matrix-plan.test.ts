@@ -4,11 +4,18 @@ import {
   MATRIX_CELLS,
   decideCell,
   noN1Message,
+  noPairFailsRun,
+  noPairMessage,
   olderParts,
+  resolvePeer,
+  summarizeMatrix,
   type HeadLevels,
   type MatrixCell,
   type PeerLevel,
 } from '../src/matrix/plan.js';
+
+const HEAD_COMMIT = '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const BASE_COMMIT = '2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
 const HEAD: HeadLevels = {
   contract: 2,
@@ -39,6 +46,79 @@ describe('MATRIX_CELLS', () => {
       'api-n-1/web-n',
     ]);
     expect(olderParts()).toEqual(['cli', 'web', 'api']);
+  });
+});
+
+describe('resolvePeer', () => {
+  it('[repo-013] takes the release tag over the branch point', () => {
+    expect(resolvePeer('cli-v1.0.0', BASE_COMMIT, HEAD_COMMIT)).toEqual({
+      kind: 'peer',
+      peer: { source: 'release', ref: 'cli-v1.0.0', label: 'cli-v1.0.0' },
+    });
+  });
+
+  it('[repo-013] takes the branch point, labelled main@ and seven characters, when no tag is below', () => {
+    expect(resolvePeer(null, BASE_COMMIT, HEAD_COMMIT)).toEqual({
+      kind: 'peer',
+      peer: { source: 'base', ref: BASE_COMMIT, label: 'main@2222222' },
+    });
+  });
+
+  it('[repo-013] has no peer on the tip of main, and that does not fail the run', () => {
+    expect(resolvePeer(null, HEAD_COMMIT, HEAD_COMMIT)).toEqual({
+      kind: 'none',
+      reason: 'head-on-main',
+    });
+    expect(noPairFailsRun('head-on-main')).toBe(false);
+  });
+
+  it('[repo-013] has no peer without a merge base, and that fails the run', () => {
+    expect(resolvePeer(null, null, HEAD_COMMIT)).toEqual({ kind: 'none', reason: 'no-base' });
+    expect(noPairFailsRun('no-base')).toBe(true);
+  });
+
+  it('[repo-013] names the part and the cause in each no-pair message', () => {
+    const onMain = noPairMessage('web', 'head-on-main');
+    expect(onMain).toContain('web');
+    expect(onMain).toContain('tip of main');
+    const noBase = noPairMessage('api', 'no-base');
+    expect(noBase).toContain('api');
+    expect(noBase).toContain('full history');
+    expect(onMain).not.toBe(noBase);
+  });
+});
+
+describe('summarizeMatrix', () => {
+  it('[repo-013] counts a refusal cell as compared, a no-pair cell as not, and names each peer', () => {
+    const lines = summarizeMatrix([
+      {
+        cell: cell('api-n/cli-n-1'),
+        peer: 'main@2222222',
+        outcome: { kind: 'compared', passed: true },
+      },
+      {
+        cell: cell('api-n/web-n-1'),
+        peer: 'web-v1.0.0',
+        outcome: { kind: 'refusal', passed: true },
+      },
+      {
+        cell: cell('api-n-1/cli-n'),
+        peer: 'main@2222222',
+        outcome: { kind: 'compared', passed: false },
+      },
+      {
+        cell: cell('api-n-1/web-n'),
+        peer: null,
+        outcome: { kind: 'no-pair', reason: 'head-on-main' },
+      },
+    ]);
+    expect(lines).toHaveLength(5);
+    expect(lines[0]).toContain('api-n/cli-n-1');
+    expect(lines[0]).toContain('main@2222222');
+    expect(lines[1]).toContain('web-v1.0.0');
+    expect(lines[2]).toContain('failed');
+    expect(lines[3]).toContain('head-on-main');
+    expect(lines[4]).toBe('compatibility matrix: 3 of 4 cells compared');
   });
 });
 
