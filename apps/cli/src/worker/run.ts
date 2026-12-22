@@ -22,13 +22,13 @@ import {
 import { localAgents } from '../agents/shared.js';
 import type { Context } from '../commands/context.js';
 import { openNote, openTask, type OpenTask } from '../commands/tasks/open.js';
-import { sealedNote } from '../commands/tasks/notes.js';
+import { sealedNote, sealedSuggestion } from '../commands/tasks/notes.js';
 import { loadDispatchConfig, defaultLane } from '../dispatch/config.js';
 import { requireWorkerPlatform } from '../dispatch/run.js';
 import { createRunRecords } from '../dispatch/run-record.js';
 import { selfCommand, workerLogFile } from '../dispatch/spawn.js';
 import { readLocalDirectories } from '../directories/local.js';
-import { CliError } from '../errors.js';
+import { CliError, UsageError } from '../errors.js';
 import { createRunFiles, PAUSE_SIGNAL } from '../shutdown/index.js';
 import { now as clockNow } from '../transport/clock.js';
 import { ApiError } from '../transport/errors.js';
@@ -47,7 +47,8 @@ import {
   lanePauseReport,
 } from './messages.js';
 import { planRun, type ForkParent, type RunPlan } from './plan.js';
-import { alreadySaid, clearSaid, readSaid, replyText } from './said.js';
+import { boardRules } from './rules.js';
+import { alreadySaid, clearSaid, readSaid, replyText, splitSuggestion } from './said.js';
 import { rateLimitIn, recordUsage, sameReading, type RateLimitReading } from './rate-limit.js';
 import { createSessionStore } from './sessions.js';
 import { condense, mainContext, parseLine, type StreamLine } from './stream.js';
@@ -247,6 +248,7 @@ export async function runWorker(
       model: wire.model,
       effort: wire.effort,
       hookCommand,
+      rules: boardRules({ id: task, autoDone: wire.autoDone, restricted: agent !== undefined }),
       home: ctx.rt.homedir,
       agent,
       agentsPath,
@@ -450,16 +452,27 @@ export async function runWorker(
       if (event.is_error !== true && reply.trim() !== '') {
         const said = readSaid(ctx.dirs.run, task);
         clearSaid(ctx.dirs.run, task);
-        if (!alreadySaid(said, reply)) {
+        const { body, suggestion } = splitSuggestion(reply);
+        if (!alreadySaid(said, body)) {
           replies = replies.then(async () => {
             try {
-              const note = await sealedNote(s.keys, task, 'agent', 'comment', replyText(reply));
+              const note = await sealedNote(s.keys, task, 'agent', 'comment', replyText(body));
+              let sealedReply: string | undefined;
+              if (suggestion !== null) {
+                try {
+                  sealedReply = await sealedSuggestion(s.keys, task, suggestion);
+                } catch (error) {
+                  if (!(error instanceof UsageError)) throw error;
+                  log('WARN the suggested reply was too long and was left out');
+                }
+              }
               await s.command(addNoteRoute, {
                 id: task,
                 author: 'agent',
                 kind: 'comment',
                 body: note.body,
                 preview: note.preview,
+                ...(sealedReply === undefined ? {} : { suggestion: sealedReply }),
               });
             } catch (error) {
               log(`WARN the reply was not posted: ${describe(error)}`);

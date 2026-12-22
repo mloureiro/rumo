@@ -101,7 +101,6 @@ jobs:
         with:
           workspaces: apps/mobile/src-tauri
       - run: pnpm install --frozen-lockfile --filter @rumo/contract...
-      - run: pnpm --filter @rumo/contract run build
       - run: pnpm --filter @rumo/mobile lint:rust
       - run: pnpm --filter @rumo/mobile test:rust
 
