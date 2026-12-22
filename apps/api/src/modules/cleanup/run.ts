@@ -48,13 +48,13 @@ export const runCleanup = async ({
   }
   for (const owner of owners) {
     try {
+      await database.withOwner(owner, (tx) => expireSnapshots(tx, owner, now));
       const archived = await database.withOwner(owner, (tx) => archiveStaleDone(tx, now));
       result.archived += archived;
       if (archived > 0) await announceTaskChange(events, owner);
       result.transcriptRuns += await database.withOwner(owner, (tx) =>
         deleteOldTranscripts(tx, now),
       );
-      await database.withOwner(owner, (tx) => expireSnapshots(tx, owner, now));
     } catch (error) {
       result.failures.push(`cleanup of ${owner} failed: ${String(error)}`);
     }

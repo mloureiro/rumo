@@ -24,12 +24,22 @@ import {
   startHandoff,
   useLoginBoard,
 } from '../src/steps/bridge.js';
+import { postgresAllowedIn } from '../src/fixtures/boards.js';
+import { startLoginBoard, type LoginBoard } from '../src/fixtures/login-board.js';
+import { missingParts } from '../src/harness/paths.js';
+import { partSkipReason, recordSkip } from '../src/harness/skip.js';
 import { chooseAccountItem } from '../src/steps/account-menu.js';
 import { NOT_ANSWERING } from '../src/steps/journeys.js';
 import { UI_TIMEOUT_MS, unlockIfAsked, waitForBoard } from '../src/steps/keys.js';
 
 const PASSPHRASE = 'bridge passphrase here';
 const UNREACHABLE_URL = 'http://127.0.0.1:9';
+const CREDENTIAL_ROUTES = ['/api/client/passkeys/register', '/api/client/machines/issue'] as const;
+const PASSKEY_LINE =
+  'Adding a passkey is not available in this app. Open this server in a browser to add one.';
+const MACHINE_LINE =
+  'Adding a machine is not available in this app. Open this server in a browser to add one.';
+const START_TIMEOUT_MS = 120_000;
 
 test.describe('client app sessions through the native bridge', () => {
   const harness = useLoginBoard({ parts: ['api', 'web'], features: ['client-tokens'] });
@@ -209,6 +219,87 @@ test.describe('client app sessions through the native bridge', () => {
       ]);
       expect(await indexedDbNames(client.page)).toContain(`rumo:${other.id}`);
       expect(await dumpPageStorage(client.page)).toContain('other server marker');
+    } finally {
+      await approver.close();
+      await client.context.close();
+    }
+  });
+});
+
+test.describe('client app pages that offer no credential control', () => {
+  let started: LoginBoard | null = null;
+  let reason: string | null = null;
+
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first hook argument
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(START_TIMEOUT_MS);
+    const missing = missingParts(['api', 'web']);
+    if (missing.length > 0) {
+      reason = partSkipReason(missing);
+      return;
+    }
+    started = await startLoginBoard({
+      web: true,
+      features: ['client-tokens'],
+      passkeys: true,
+      postgresAllowed: postgresAllowedIn(testInfo.project.name),
+    });
+  });
+
+  test.afterAll(async () => {
+    await started?.stop();
+    started = null;
+  });
+
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured first hook argument
+  test.beforeEach(async ({}, testInfo) => {
+    if (reason === null) return;
+    recordSkip({
+      file: testInfo.file,
+      titlePath: testInfo.titlePath.slice(1),
+      project: testInfo.project.name,
+      reason,
+    });
+    test.skip(true, reason);
+  });
+
+  test('[web-390] the bridge refuses the credential routes and Settings offers no Add passkey and no Add machine', async ({
+    browser,
+  }) => {
+    if (started === null) throw new Error('the board is not started');
+    const board = started;
+    const account = await accountOnLoginBoard(board, PASSPHRASE);
+    const { host, serverId } = newBridgeHost(board);
+    const client = await openBridgedClient(browser, board, host, serverId);
+    const approver = await approverContext(browser, account.user);
+    try {
+      await signInThroughBridge(client, board, approver);
+      await unlockIfAsked(client.page, PASSPHRASE);
+
+      for (const path of CREDENTIAL_ROUTES) {
+        await expect(
+          host.handle('request', {
+            serverId,
+            init: {
+              method: 'POST',
+              path,
+              headers: { 'content-type': 'application/json' },
+              body: '{}',
+            },
+          }),
+        ).rejects.toThrow(/credential route/);
+      }
+      expect(host.refusals.map((refusal) => refusal.path)).toEqual([...CREDENTIAL_ROUTES]);
+
+      await client.page.goto(`${board.url}/settings/account`);
+      await unlockIfAsked(client.page, PASSPHRASE);
+      await expect(client.page.getByText(PASSKEY_LINE)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+      await expect(client.page.getByRole('button', { name: /add passkey/i })).toHaveCount(0);
+
+      await client.page.goto(`${board.url}/settings/machines`);
+      await unlockIfAsked(client.page, PASSPHRASE);
+      await expect(client.page.getByText(MACHINE_LINE)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+      await expect(client.page.getByRole('button', { name: /add machine/i })).toHaveCount(0);
     } finally {
       await approver.close();
       await client.context.close();
