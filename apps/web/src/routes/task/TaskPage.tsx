@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useParams } from 'react-router';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
   LinkRulesProvider,
   useCompactShell,
   usePageTitle,
-  useFailure,
+  usePhone,
   useSaveMarks,
 } from '../../components/index.js';
 import { offlineMachine, useMachinePresence } from '../../components/machines/index.js';
@@ -21,15 +21,21 @@ import {
   canFork,
   openQuestionOf,
   polishState,
+  resumeSentence,
+  taskMenuActions,
   type PolishRewrite,
 } from './action-model.js';
 import { useTaskActions, useTaskData, type TaskData } from './task-data.js';
 import { TaskDetails } from './TaskDetails.js';
-import { TaskHeader } from './TaskHeader.js';
+import { ErrorLine } from './ErrorLine.js';
+import { RunsTab, useRuns } from './RunsTab.js';
+import { TaskNotices } from './TaskNotices.js';
+import { RUN_PARAM, TAB_PARAM, TaskTabs, tabOf, tabSearch } from './TaskTabs.js';
+import { TaskTop } from './TaskTop.js';
+import { runErrorOf, taskErrors } from './task-errors.js';
 import { EditPromptDialog, ForkDialog, PolishDialog } from './PromptDialogs.js';
 import { Thread, type PolishSupport } from './Thread.js';
 import { unmetOf, type ThreadEntry } from './task-model.js';
-import { TranscriptDrawer } from './TranscriptDrawer.js';
 import './task.css';
 
 const LIVE_STATUSES = ['running', 'waiting'];
@@ -39,19 +45,36 @@ const isEditable = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
+function useConversationPlace(shown: boolean): void {
+  const place = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (!shown) {
+      document.documentElement.scrollTop = 0;
+      return undefined;
+    }
+    if (place.current !== null) document.documentElement.scrollTop = place.current;
+    const remember = (): void => {
+      place.current = window.scrollY;
+    };
+    window.addEventListener('scroll', remember, { passive: true });
+    return () => window.removeEventListener('scroll', remember);
+  }, [shown]);
+}
+
 function TaskBody(props: { readonly id: string; readonly data: TaskData }): ReactNode {
   const { id, data } = props;
   const { view } = data;
   const actions = useTaskActions(data, id);
   const now = useNow();
   const compact = useCompactShell();
+  const phone = usePhone();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const marks = useSaveMarks();
   const presence = useMachinePresence();
-  const [transcript, setTranscript] = useState(false);
   const [forking, setForking] = useState(false);
   const [editing, setEditing] = useState(false);
   const [starting, setStarting] = useState(false);
-  const startFailure = useFailure();
   const [polishing, setPolishing] = useState<{ rewrite: PolishRewrite; noteId: string } | null>(
     null,
   );
@@ -60,6 +83,11 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const markSeen = useMarkSeen();
   const marked = useRef(false);
   const proposal = view?.task.proposed === true && view.task.status === 'backlog';
+  const hasTranscripts = data.features.includes('transcripts');
+  const tab = tabOf(params.get(TAB_PARAM), { runs: hasTranscripts, details: compact });
+  const live = view !== undefined && LIVE_STATUSES.includes(view.task.status);
+  const runs = useRuns(data, id, hasTranscripts, live && tab === 'runs');
+  useConversationPlace(tab === 'conversation');
   const titleRef = useRef<HTMLHeadingElement>(null);
   const restoreFocus = useRef(false);
   const unmetCount = view === undefined ? 0 : unmetOf(view).length;
@@ -111,8 +139,6 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
 
   const projectName =
     data.projects.find((project) => project.id === view.task.projectId)?.name ?? null;
-  const hasTranscripts = data.features.includes('transcripts');
-  const live = LIVE_STATUSES.includes(view.task.status);
   const formQuestion = openQuestionOf(view);
   const created = parseTime(view.task.createdAt);
   const offline = offlineMachine(
@@ -124,15 +150,35 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     presence.onlineWithinSeconds,
     now,
   );
-  const startAnyway = async (text?: string): Promise<void> => {
-    startFailure.clear();
-    restoreFocus.current = true;
-    const sentence = await actions.startAnyway(text);
-    if (sentence !== null) {
-      restoreFocus.current = false;
-      startFailure.report(sentence);
-    }
+  const attempt = async (call: () => Promise<boolean>): Promise<void> => {
+    if (actions.busy) return;
+    const done = await call();
+    if (!done) actions.offerRetry(() => void attempt(call));
   };
+  const startAnyway = (text?: string): Promise<void> => {
+    restoreFocus.current = true;
+    return attempt(async () => {
+      const done = await actions.startAnyway(text);
+      if (!done) restoreFocus.current = false;
+      return done;
+    });
+  };
+  const offered = taskMenuActions(
+    view.task,
+    view.task.status === 'todo' && view.task.next === 'resume',
+  );
+  const menuRun = (
+    action: (typeof offered)[number],
+    call: () => Promise<boolean>,
+  ): (() => void) | null => (offered.includes(action) ? () => void attempt(call) : null);
+  const rerun = menuRun('rerun', actions.rerun);
+  const errors = taskErrors({
+    action: actions.failure?.sentence ?? null,
+    run: runErrorOf(view),
+    refreshFailed: data.failure !== null,
+  });
+  const openRuns = (runId?: string): void =>
+    void navigate({ search: tabSearch(params, 'runs', runId) });
   const details = (
     <TaskDetails
       view={view}
@@ -144,69 +190,113 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       compact={compact}
       projectName={projectName}
       offline={offline}
+      now={now}
     />
   );
 
   return (
-    <div className="rumo-task-page" data-compact={compact ? '' : undefined}>
-      <div className="rumo-task-main">
-        <TaskHeader
+    <div
+      className="rumo-task-page"
+      data-compact={compact ? '' : undefined}
+      data-phone={phone ? '' : undefined}
+    >
+      <div className="rumo-task-head">
+        <TaskTop
           view={view}
           titleRef={titleRef}
-          projectName={projectName}
           actions={actions}
           marks={marks}
-          now={now}
-          compact={compact}
-          onTranscript={hasTranscripts ? () => setTranscript(true) : null}
-          onEditPrompt={canEditPrompt(view) ? () => setEditing(true) : null}
-          onFork={canFork(view, data.features) ? () => setForking(true) : null}
-          startFailure={startFailure.failure?.sentence ?? null}
-          onStartAnyway={() => (proposal ? setStarting(true) : startAnyway())}
-        />
-        {data.failure === null ? null : (
-          <BoardAlert tone="warn">
-            Could not refresh the task. Showing the last version received; retrying.
-          </BoardAlert>
-        )}
-        {view.alerts.map((alert) => (
-          <BoardAlert key={alert} tone="danger">
-            {alert}
-          </BoardAlert>
-        ))}
-        {compact ? details : null}
-        <Thread
-          followUps={view.followUps}
-          entries={view.thread}
-          now={now}
-          prompt={
-            view.prompt === null
-              ? null
-              : { author: PROMPT_AUTHORS[view.task.createdBy], text: view.prompt, at: created }
+          busy={actions.busy}
+          tabs={
+            <TaskTabs
+              tab={tab}
+              params={params}
+              entries={view.thread.length}
+              runs={hasTranscripts ? { count: runs.data?.length ?? null } : null}
+              details={compact}
+            />
           }
-          polish={polish}
-          openQuestionNoteId={
-            formQuestion === null || formQuestion.questions === null ? null : formQuestion.noteId
-          }
+          menu={{
+            onMarkDone: menuRun('markDone', actions.done),
+            onEditPrompt: canEditPrompt(view) ? () => setEditing(true) : null,
+            onStop: menuRun('stop', () => actions.stop()),
+            onRerun: rerun,
+            onMoveToBacklog: menuRun('moveToBacklog', () => actions.move('backlog')),
+            onFork: canFork(view, data.features) ? () => setForking(true) : null,
+            onTranscript: hasTranscripts ? () => openRuns() : null,
+            onClose: menuRun('close', () => actions.setClosed(true)),
+          }}
         />
-        {hasTranscripts ? (
-          <TranscriptDrawer
-            data={data}
-            taskId={id}
-            live={live}
-            opened={transcript}
-            onClose={() => setTranscript(false)}
-          />
-        ) : null}
-        <ActionPanel
-          view={view}
-          actions={actions}
-          offline={offline}
-          skills={data.skills}
-          onStartProposal={() => setStarting(true)}
+        <ErrorLine
+          errors={errors}
+          now={now}
+          phone={phone}
+          busy={actions.busy}
+          onRerun={rerun}
+          onRetry={actions.failure?.retriable === true ? actions.retry : null}
+          onDismiss={actions.dismissFailure}
         />
       </div>
-      {compact ? null : <aside className="rumo-task-aside">{details}</aside>}
+      <div className="rumo-task-body">
+        <div className="rumo-task-main">
+          <div className="rumo-task-conversation" hidden={tab !== 'conversation'}>
+            <Thread
+              notices={
+                <TaskNotices
+                  view={view}
+                  resumes={resumeSentence(view, now, offline !== null)}
+                  onStartAnyway={async () => {
+                    if (proposal) setStarting(true);
+                    else await startAnyway();
+                  }}
+                />
+              }
+              followUps={view.followUps}
+              entries={view.thread}
+              owner={data.keys.owner}
+              now={now}
+              prompt={
+                view.prompt === null
+                  ? null
+                  : {
+                      author: PROMPT_AUTHORS[view.task.createdBy],
+                      text: view.prompt,
+                      at: created,
+                    }
+              }
+              polish={polish}
+              openQuestionNoteId={
+                formQuestion === null || formQuestion.questions === null
+                  ? null
+                  : formQuestion.noteId
+              }
+            />
+          </div>
+          {tab === 'runs' ? (
+            <RunsTab
+              data={data}
+              taskId={id}
+              live={live}
+              runs={runs}
+              chosen={params.get(RUN_PARAM)}
+              onChoose={openRuns}
+            />
+          ) : null}
+          {tab === 'details' ? details : null}
+          <ActionPanel
+            view={view}
+            actions={actions}
+            offline={offline}
+            skills={data.skills}
+            onStartProposal={() => setStarting(true)}
+          />
+        </div>
+        {compact ? null : (
+          <aside className="rumo-task-aside" aria-label="Details">
+            {details}
+          </aside>
+        )}
+      </div>
       <ForkDialog
         taskId={id}
         opened={forking}

@@ -287,7 +287,7 @@ describe('the Waits for row on the task page', () => {
   it('[web-146] the compact Details row names how many tasks the task waits for', async () => {
     media.width = 375;
     world.dependencies.set('t1', ['a2', 'a1', 'a5']);
-    render('/tasks/t1');
+    render('/tasks/t1?tab=details');
     const details = await screen.findByRole('button', { name: /^Details/ });
     expect(details).toHaveTextContent('waits for 2');
   });

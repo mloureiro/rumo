@@ -5,7 +5,7 @@ import { Markdown } from '../../components/index.js';
 import { agoText, parseTime } from '../../time/format.js';
 import type { PolishRewrite, PolishState } from './action-model.js';
 import { alignNewest, keepNewestAligned } from './scroll-newest.js';
-import { ServerEventText } from './ServerEventText.js';
+import { ThreadEvent } from './ThreadEvent.js';
 import { describeValue, type RelatedTask, type ThreadEntry } from './task-model.js';
 
 export interface PolishSupport {
@@ -18,7 +18,7 @@ const KIND_LABELS = {
   comment: null,
   question: 'Question',
   answer: 'Answer',
-  event: 'Event',
+  event: null,
   polish: 'Polish suggestion',
 } as const;
 
@@ -135,14 +135,12 @@ function NoteView(props: {
   readonly now: number;
   readonly polish: PolishSupport | null;
   readonly questionShownInForm: boolean;
-  readonly followUps: readonly RelatedTask[];
 }): ReactNode {
-  const { entry, now, polish, questionShownInForm, followUps } = props;
+  const { entry, now, polish, questionShownInForm } = props;
   const { note } = entry;
   const kind = KIND_LABELS[note.kind];
   const delivery = deliveryLabel(entry);
   const created = parseTime(note.createdAt);
-  const event = note.kind === 'event';
   return (
     <article
       className="rumo-task-note-entry"
@@ -166,8 +164,6 @@ function NoteView(props: {
         <Text size="sm" c="dimmed">
           This note could not be read.
         </Text>
-      ) : event ? (
-        <ServerEventText body={entry.body} followUps={followUps} />
       ) : note.kind === 'polish' && polish !== null ? (
         <PolishBody entry={entry} polish={polish} />
       ) : (
@@ -252,6 +248,8 @@ export function Thread(props: {
   } | null;
   readonly polish?: PolishSupport | null;
   readonly openQuestionNoteId?: string | null;
+  readonly owner: string;
+  readonly notices?: ReactNode;
 }): ReactNode {
   const { entries, followUps, now, prompt, polish = null, openQuestionNoteId = null } = props;
   const end = useRef<HTMLDivElement>(null);
@@ -267,6 +265,7 @@ export function Thread(props: {
   return (
     <Box component="section" aria-label="Thread">
       <Stack gap="xs">
+        {props.notices}
         {prompt === null ? null : (
           <PromptEntry
             author={prompt.author}
@@ -281,16 +280,26 @@ export function Thread(props: {
             No notes yet.
           </Text>
         ) : null}
-        {entries.map((entry) => (
-          <NoteView
-            key={entry.note.id}
-            entry={entry}
-            now={now}
-            polish={polish}
-            questionShownInForm={entry.note.id === openQuestionNoteId}
-            followUps={followUps}
-          />
-        ))}
+        {entries.map((entry) =>
+          entry.note.kind === 'event' ? (
+            <ThreadEvent
+              key={entry.note.id}
+              entry={entry}
+              authorLabel={AUTHOR_LABELS[entry.note.author]}
+              followUps={followUps}
+              owner={props.owner}
+              now={now}
+            />
+          ) : (
+            <NoteView
+              key={entry.note.id}
+              entry={entry}
+              now={now}
+              polish={polish}
+              questionShownInForm={entry.note.id === openQuestionNoteId}
+            />
+          ),
+        )}
         <div ref={end} />
       </Stack>
     </Box>

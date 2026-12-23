@@ -401,14 +401,16 @@ describe('the task page', () => {
     );
   });
 
-  it('[web-145] [web-392] a refusal shows beside the button and in a toast with its reason, and the line stays', async () => {
+  it('[web-145] [web-392] a refusal shows in the error line and in a toast with its reason, and the notice stays', async () => {
     const { user } = render('/tasks/w1');
     const line = await screen.findByRole('group', { name: 'Waits for' });
     world.failCommand = startAnywayClientTaskRoute.path;
     await user.click(within(line).getByRole('button', { name: 'Start anyway' }));
 
     const sentence = 'The task could not be started. The server refused it in its current state.';
-    expect(await within(line).findByRole('alert')).toHaveTextContent(sentence);
+    await waitFor(() =>
+      expect(document.querySelector('.rumo-task-error-sentence')).toHaveTextContent(sentence),
+    );
     expect(toastOf()).toHaveTextContent(sentence);
     expect(within(line).getByRole('button', { name: 'Start anyway' })).toBeEnabled();
   });
@@ -440,12 +442,12 @@ describe('the task page', () => {
     expect(world.startedAnyway).toEqual([]);
   });
 
-  it('[web-145] the composer of a blocked Todo task says it waits where it said queued', async () => {
+  it('[web-145] a blocked Todo task says it waits in its notice and no longer says queued', async () => {
     const { container } = render('/tasks/w1');
     await screen.findByRole('group', { name: 'Waits for' });
 
-    const sentence = container.querySelector('.rumo-task-line')?.textContent;
-    expect(sentence).toBe('Waits for another task. It starts by itself when that task is done.');
+    expect(screen.getByRole('group', { name: 'Waits for' })).toHaveTextContent('Starts by itself');
+    expect(container.querySelector('.rumo-task-line')).toBeNull();
   });
 
   it('[web-145] the composer of a Todo task whose dependencies are all met keeps the queued sentence', async () => {

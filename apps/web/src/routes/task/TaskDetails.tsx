@@ -1,12 +1,17 @@
-import { Switch } from '@mantine/core';
+import { Anchor, Switch } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import '../../components/chips.css';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { RunsOn, type RunsOnValue } from '../../components/runs-on/index.js';
 import {
+  ArrowDown,
+  ArrowUp,
   CaretRight,
+  Equals,
   Eye,
+  Flame,
   FolderSimple,
   Gauge,
   GitPullRequest,
@@ -35,6 +40,7 @@ import {
   NewEpicDialog,
   newEpicAction,
 } from '../../epics/index.js';
+import { agoText, parseTime } from '../../time/format.js';
 import { isOpenProposal } from '../../tasks/card-model.js';
 import { DEPENDENCIES_FEATURE, EPICS_FEATURE, FOLLOW_UP_FEATURE } from '../../tasks/task-list.js';
 import { PullRequestList, WatchList } from './Attachments.js';
@@ -48,10 +54,12 @@ import {
   effortOptions,
   followUpsSummary,
   isEffort,
+  isPriority,
   labelsSummary,
   laneOptions,
   modelOptions,
   placeTarget,
+  priorityOptions,
   pullRequestSummary,
   trimLabel,
 } from './details-model.js';
@@ -59,6 +67,14 @@ import type { TaskActions, TaskData } from './task-data.js';
 import type { TaskView } from './task-model.js';
 
 const ICON = 'var(--rumo-icon-md)';
+
+const CREATOR_LABELS = { user: 'you', agent: 'an agent', intake: 'intake' } as const;
+const PRIORITY_ICONS = {
+  urgent: Flame,
+  high: ArrowUp,
+  normal: Equals,
+  low: ArrowDown,
+} as const;
 
 function Section(props: {
   readonly name: string;
@@ -221,8 +237,9 @@ export function TaskDetails(props: {
   readonly compact: boolean;
   readonly projectName: string | null;
   readonly offline: OfflineMachine | null;
+  readonly now: number;
 }): ReactNode {
-  const { view, data, actions, marks, taskId, live, compact, projectName, offline } = props;
+  const { view, data, actions, marks, taskId, live, compact, projectName, offline, now } = props;
   const { task } = view;
   const phone = usePhone();
   const usage = useContextUsage(data, taskId, live);
@@ -289,8 +306,33 @@ export function TaskDetails(props: {
   const configure = (name: string, change: Parameters<TaskActions['configure']>[0]): void =>
     void marks.apply(name, () => actions.configure(change));
 
+  const created = parseTime(task.createdAt);
+
   const body = (
     <>
+      <DetailRow label="Priority" marks={marks} name="priority">
+        <DetailPill
+          label="Priority"
+          value={task.priority}
+          options={priorityOptions()}
+          saving={saving('priority')}
+          icon={(value) => {
+            const Glyph = isPriority(value) ? PRIORITY_ICONS[value] : Equals;
+            return (
+              <Glyph
+                size="var(--rumo-icon-md)"
+                weight={value === 'urgent' ? 'fill' : 'bold'}
+                data-priority={value}
+                aria-hidden="true"
+              />
+            );
+          }}
+          tone={(value) => (value === 'urgent' || value === 'high' ? value : undefined)}
+          onPick={(value) => {
+            if (isPriority(value)) void marks.apply('priority', () => actions.setPriority(value));
+          }}
+        />
+      </DetailRow>
       {projectOptions.length === 0 ? null : (
         <DetailRow label="Project" marks={marks} name="project">
           <DetailPill
@@ -433,6 +475,19 @@ export function TaskDetails(props: {
             configure('autoDone', { autoDone: event.currentTarget.checked });
           }}
         />
+      </DetailRow>
+      {view.parent === null ? null : (
+        <DetailRow label="Follow-up of" marks={marks} name="parent">
+          <Anchor inherit component={Link} to={`/tasks/${view.parent.id}`}>
+            {view.parent.title}
+          </Anchor>
+        </DetailRow>
+      )}
+      <DetailRow label="Origin" marks={marks} name="created">
+        <span className="rumo-task-byline">
+          Created by {CREATOR_LABELS[task.createdBy]}
+          {created === null ? null : `, ${agoText(created, now)}`}
+        </span>
       </DetailRow>
     </>
   );

@@ -31,3 +31,43 @@ export function parseServerEvent(body: string): ServerEvent | null {
   if (started.success) return { type: 'follow-up-started', id: started.data };
   return null;
 }
+
+export type EventKind =
+  | { readonly moved: TaskStatus }
+  | 'failure'
+  | 'stop'
+  | 'pause'
+  | 'priority'
+  | 'follow-up'
+  | 'done'
+  | 'closed'
+  | 'reopened'
+  | 'rerun'
+  | 'clock'
+  | 'woken'
+  | 'resumed'
+  | 'other';
+
+const SERVER_EVENTS: readonly (readonly [RegExp, EventKind])[] = [
+  [/^Marked done[.]$/u, 'done'],
+  [/^Closed/u, 'closed'],
+  [/^Reopened[.]$/u, 'reopened'],
+  [/^Queued for a fresh run[.]$/u, 'rerun'],
+  [/^Start time /u, 'clock'],
+  [/^Wait ended/u, 'woken'],
+  [/^Your message reached/u, 'resumed'],
+];
+
+const WORKER_PAUSE = /^(?:Paused on |rumo: paused)/u;
+
+export function eventKindOf(author: string, body: string): EventKind {
+  const event = parseServerEvent(body);
+  if (event?.type === 'moved') return { moved: event.to };
+  if (event?.type === 'priority') return 'priority';
+  if (event?.type === 'follow-up-started') return 'follow-up';
+  const known = SERVER_EVENTS.find(([pattern]) => pattern.test(body));
+  if (author === 'server') return known?.[1] ?? 'other';
+  if (body.trim() === 'Stopped by you.') return 'stop';
+  if (WORKER_PAUSE.test(body)) return 'pause';
+  return 'failure';
+}

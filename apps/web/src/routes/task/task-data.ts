@@ -35,12 +35,14 @@ import { useMemo, useRef } from 'react';
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
 import {
+  failureKindOf,
   failureSentence,
   parseLinkRules,
   useFailure,
   type LinkRule,
   type OwnReasons,
 } from '../../components/index.js';
+import type { FailureKind } from '../../components/request-failure.js';
 import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
@@ -109,8 +111,17 @@ export interface TaskData {
 
 export type WaitsOutcome = 'saved' | 'refused' | 'failed';
 
+export interface ActionFailure {
+  readonly sentence: string;
+  readonly retriable: boolean;
+}
+
 export interface TaskActions {
-  readonly panelFailure: string | null;
+  readonly failure: ActionFailure | null;
+  readonly busy: boolean;
+  offerRetry(again: () => void): void;
+  retry(): void;
+  dismissFailure(): void;
   rename(title: string): Promise<string | null>;
   setPriority(priority: Priority): Promise<boolean>;
   configure(change: {
@@ -137,7 +148,7 @@ export interface TaskActions {
   rerun(): Promise<boolean>;
   setClosed(closed: boolean): Promise<boolean>;
   move(status: 'backlog' | 'todo', startText?: string): Promise<boolean>;
-  startAnyway(startText?: string): Promise<string | null>;
+  startAnyway(startText?: string): Promise<boolean>;
   openFollowUp(followUpId: string): Promise<FollowUpProposal | string>;
   startFollowUp(proposal: FollowUpProposal, text: string, anyway: boolean): Promise<string | null>;
   wakeNow(): Promise<boolean>;
@@ -155,6 +166,7 @@ export interface TaskActions {
 }
 
 const NOTHING_CHANGED = 'Nothing was changed.';
+const UNANSWERED: readonly FailureKind[] = ['connection', 'unavailable'];
 const LOAD_FAILED = 'Could not load the task.';
 const LOAD_UNREADABLE: OwnReasons = { unreadable: LOAD_FAILED };
 const TITLE_FROM_SCHEDULE: OwnReasons = {
@@ -348,13 +360,20 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
       () => null,
       (error: unknown) => failureSentence(lead, error, own),
     );
-  const panelFailure = useFailure();
-  const command = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> => {
+  const panelFailure = useFailure<boolean>();
+  const again = useRef<(() => void) | null>(null);
+  const command = (
+    call: (client: ServerClient) => Promise<unknown>,
+    lead = NOTHING_CHANGED,
+  ): Promise<boolean> => {
     panelFailure.clear();
     return panel.mutateAsync(call).then(
       () => true,
       (error: unknown) => {
-        panelFailure.report(failureSentence(NOTHING_CHANGED, error));
+        panelFailure.report(
+          failureSentence(lead, error),
+          !UNANSWERED.includes(failureKindOf(error)),
+        );
         return false;
       },
     );
@@ -379,7 +398,16 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         );
 
   return {
-    panelFailure: panelFailure.failure?.sentence ?? null,
+    failure:
+      panelFailure.failure === null
+        ? null
+        : { sentence: panelFailure.failure.sentence, retriable: panelFailure.failure.key },
+    busy: panel.isPending,
+    offerRetry: (retry) => {
+      again.current = retry;
+    },
+    retry: () => again.current?.(),
+    dismissFailure: panelFailure.clear,
     rename: async (title) =>
       send(
         'The title could not be saved.',
@@ -476,7 +504,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         });
       }),
     startAnyway: (startText) =>
-      send('The task could not be started.', async (client) => {
+      command(async (client) => {
         const shape = taskOf().promptShape;
         const startInput =
           startText === undefined || shape === null
@@ -486,7 +514,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
           id,
           ...(startInput === undefined ? {} : { startInput }),
         });
-      }),
+      }, 'The task could not be started.'),
     openFollowUp: async (followUpId) => {
       try {
         const followUp = await decryptTask(

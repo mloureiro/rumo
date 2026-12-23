@@ -1,16 +1,13 @@
 import { Button, Menu } from '@mantine/core';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
   Alarm,
-  Archive,
-  ArrowCounterClockwise,
   ArrowUUpLeft,
   ChatText,
   Check,
   CheckCircle,
   Circle,
-  CircleDashed,
   DotsThree,
   PaperPlaneRight,
   Play,
@@ -18,8 +15,7 @@ import {
   Stop,
   X,
 } from '../../components/icons.js';
-import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
-import { FormFailure, TakeBack, usePhone } from '../../components/index.js';
+import { TakeBack, usePhone } from '../../components/index.js';
 import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { SAVED_MS } from '../../components/save-marks.js';
 import { useDraft, useDraftStore } from '../../drafts/index.js';
@@ -34,6 +30,7 @@ import {
   openQuestionOf,
   panelKind,
   panelLayout,
+  resumeSentence,
   untilText,
   type PanelActionId,
 } from './action-model.js';
@@ -85,22 +82,11 @@ function MoreMenu(props: {
         )}
       </Menu.Target>
       <Menu.Dropdown>
-        {props.specs.map(([id, spec]) => {
-          const danger = id === 'close';
-          return (
-            <Fragment key={id}>
-              {danger ? <Menu.Divider /> : null}
-              <Menu.Item
-                leftSection={spec.icon}
-                disabled={spec.disabled}
-                onClick={spec.run}
-                {...(danger ? DANGER_MENU_ITEM : {})}
-              >
-                {spec.label}
-              </Menu.Item>
-            </Fragment>
-          );
-        })}
+        {props.specs.map(([id, spec]) => (
+          <Menu.Item key={id} leftSection={spec.icon} disabled={spec.disabled} onClick={spec.run}>
+            {spec.label}
+          </Menu.Item>
+        ))}
       </Menu.Dropdown>
     </Menu>
   );
@@ -127,6 +113,8 @@ export function ActionPanel(props: {
   const kind = panelKind(task);
   const proposal = isProposal(task);
   const hasText = message.trim() !== '';
+  const written = useRef(message);
+  written.current = message;
 
   if (question !== null && message !== '') {
     setHandover({ text: message, focus: replyFocused });
@@ -143,9 +131,12 @@ export function ActionPanel(props: {
   }, [sent, questionOpen]);
 
   const run = async (call: () => Promise<boolean>, clear = false): Promise<void> => {
+    const sent = written.current;
     setBusy(true);
     try {
-      if ((await call()) && clear) setMessage('');
+      const done = await call();
+      if (!done) actions.offerRetry(() => void run(call, clear));
+      else if (clear && written.current === sent) setMessage('');
     } finally {
       setBusy(false);
     }
@@ -201,7 +192,6 @@ export function ActionPanel(props: {
             onDismiss={() => void run(() => actions.dismiss(question.noteId))}
           />
         )}
-        <FormFailure reason={actions.panelFailure} />
       </PinnedPanel>
     );
   }
@@ -209,10 +199,10 @@ export function ActionPanel(props: {
   const notBefore = parseTime(task.notBefore);
   const delayedUntil = kind === 'todo' && notBefore !== null && notBefore > now ? notBefore : null;
   const waitsForTask = unmetOf(view).length > 0;
-  const stoppable = !proposal && kind === 'todo' && task.next === 'resume';
   const quiet = canTakeBack(task, now);
   const suggestion = kind === 'reply' ? currentSuggestion(view) : null;
-  const layout = panelLayout({ task, stoppable, delayed: delayedUntil !== null, phone });
+  const layout = panelLayout({ task, delayed: delayedUntil !== null, phone });
+  const resumes = resumeSentence(view, now, offline !== null) !== null;
 
   const primary = (): void => {
     if (!hasText || busy) return;
@@ -253,24 +243,6 @@ export function ActionPanel(props: {
       disabled: task.status === 'done' || busy,
       run: () => void run(actions.done),
     },
-    rerun: {
-      label: 'Re-run fresh',
-      icon: glyph(ArrowCounterClockwise),
-      disabled: busy,
-      run: () => void run(actions.rerun),
-    },
-    moveToBacklog: {
-      label: 'Move to Backlog',
-      icon: glyph(CircleDashed),
-      disabled: busy,
-      run: () => void run(() => actions.move('backlog')),
-    },
-    close: {
-      label: 'Close',
-      icon: glyph(Archive),
-      disabled: busy,
-      run: () => void run(() => actions.setClosed(true)),
-    },
     moveToTodo: {
       label: 'Move to Todo',
       icon: glyph(Circle),
@@ -310,9 +282,6 @@ export function ActionPanel(props: {
   const lastId = layout.end.at(-1);
 
   const line = (): ReactNode => {
-    if (kind === 'closed') {
-      return <p className="rumo-task-line">This task is closed. Workers ignore it.</p>;
-    }
     if (proposal) {
       return (
         <div className="rumo-task-proposal">
@@ -349,14 +318,8 @@ export function ActionPanel(props: {
         <p className="rumo-task-line">Parked. No worker takes it until you move it to Todo.</p>
       );
     }
-    if (kind === 'todo' && waitsForTask && delayedUntil === null && !task.paused) {
-      return (
-        <p className="rumo-task-line">
-          Waits for another task. It starts by itself when that task is done.
-        </p>
-      );
-    }
-    if (kind === 'todo') {
+    const waitsOnly = waitsForTask && delayedUntil === null && !task.paused;
+    if (kind === 'todo' && !waitsOnly && !resumes) {
       return (
         <p className="rumo-task-line">
           {delayedUntil !== null ? (
@@ -445,11 +408,7 @@ export function ActionPanel(props: {
       <PinnedPanel label="Task actions">
         <PanelFoot>
           {sentLine}
-          <div className="rumo-task-actions" data-line="">
-            <div className="rumo-task-actions-start">{line()}</div>
-            <div className="rumo-task-actions-end">{layout.end.map(button)}</div>
-          </div>
-          <FormFailure reason={actions.panelFailure} />
+          {actionsRow}
         </PanelFoot>
       </PinnedPanel>
     );
@@ -474,7 +433,6 @@ export function ActionPanel(props: {
       <PanelFoot>
         {sentLine}
         {actionsRow}
-        <FormFailure reason={actions.panelFailure} />
       </PanelFoot>
     </PinnedPanel>
   );

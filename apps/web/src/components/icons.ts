@@ -109,6 +109,8 @@ import { UploadSimple as RawUploadSimple } from '@phosphor-icons/react/dist/csr/
 import { BellSlash as RawBellSlash } from '@phosphor-icons/react/dist/csr/BellSlash';
 import { CloudSlash as RawCloudSlash } from '@phosphor-icons/react/dist/csr/CloudSlash';
 import { MagnifyingGlass as RawMagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { ArrowLeft as RawArrowLeft } from '@phosphor-icons/react/dist/csr/ArrowLeft';
+import { GitBranch as RawGitBranch } from '@phosphor-icons/react/dist/csr/GitBranch';
 
 import { tokenSizedIcon } from './token-sized-icon.js';
 
@@ -223,3 +225,5 @@ export const UploadSimple = tokenSizedIcon(RawUploadSimple);
 export const BellSlash = tokenSizedIcon(RawBellSlash);
 export const CloudSlash = tokenSizedIcon(RawCloudSlash);
 export const MagnifyingGlass = tokenSizedIcon(RawMagnifyingGlass);
+export const ArrowLeft = tokenSizedIcon(RawArrowLeft);
+export const GitBranch = tokenSizedIcon(RawGitBranch);

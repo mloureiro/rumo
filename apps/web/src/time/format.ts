@@ -20,3 +20,12 @@ export const parseTime = (value: string | null): number | null => {
   const time = Date.parse(value);
   return Number.isNaN(time) ? null : time;
 };
+
+export const eventTimeText = (at: number, now: number): string => {
+  const date = new Date(at);
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (date.toDateString() === new Date(now).toDateString()) return time;
+  return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${time}`;
+};
+
+export const fullDateText = (at: number): string => new Date(at).toLocaleString();

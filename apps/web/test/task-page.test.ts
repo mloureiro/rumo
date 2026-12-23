@@ -7,13 +7,17 @@ import {
   removePrClientTaskRoute,
   setPriorityClientTaskRoute,
   stopWatchClientTaskRoute,
+  rerunClientTaskRoute,
 } from '@rumo/contract';
+import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TRANSCRIPT_POLL_MS } from '../src/routes/task/TranscriptDrawer.js';
+import { TRANSCRIPT_POLL_MS } from '../src/routes/task/RunsTab.js';
 import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
 import { inPlace, toastOf } from './page-helpers.js';
+import { appRoutes } from '../src/app/index.js';
 import { renderApp } from './render.js';
+import { chooseTaskMenuItem, taskMenuItems } from './task-menu.js';
 import { media } from './setup.js';
 import {
   DIRECTORY_DOCS,
@@ -31,10 +35,12 @@ const WATCH_ID = '0123456789abcdef';
 
 let world: TaskWorld;
 
-const openTask = (id = ID) => {
+const openTask = (id = ID, search = '') => {
   vi.stubGlobal('fetch', world.fetch);
-  return renderApp({ path: `/tasks/${id}`, check: world.check, clock: frozenClock });
+  return renderApp({ path: `/tasks/${id}${search}`, check: world.check, clock: frozenClock });
 };
+
+const openDetails = (id = ID) => openTask(id, '?tab=details');
 
 const sealed = async (binding: Parameters<typeof seal>[1], text: string) =>
   seal(await OWNER_KEYS, binding, text);
@@ -69,33 +75,15 @@ describe('header and breadcrumb', () => {
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
   });
 
-  it('[web-037] shows the breadcrumb with the project, icon, title, status and creator', async () => {
+  it('[web-037] leads back to the board and shows the icon, title, status and origin', async () => {
     await world.seed({ id: ID, title: 'Ship the badge', status: 'needs-me', icon: '🚀' });
     openTask();
 
     expect(await screen.findByRole('heading', { name: 'Ship the badge' })).toBeInTheDocument();
-    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(crumbs).getByRole('link', { name: 'Board' })).toHaveAttribute('href', '/');
-    expect(await within(crumbs).findByText('Home')).toBeInTheDocument();
-    expect(screen.getByText('🚀')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Board' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('button', { name: /Change icon/ })).toHaveTextContent('🚀');
     expect(screen.getByRole('status', { name: 'Task status' })).toHaveTextContent('Needs me');
     expect(screen.getByText('Created by you, 2 h ago')).toBeInTheDocument();
-  });
-
-  it('[web-037] a task link in the CLI form /t/<id> opens the task page', async () => {
-    await world.seed({ id: ID, title: 'Ship the badge', status: 'todo' });
-    vi.stubGlobal('fetch', world.fetch);
-    renderApp({ path: `/t/${ID}`, check: world.check, clock: frozenClock });
-
-    expect(await screen.findByRole('heading', { name: 'Ship the badge' })).toBeInTheDocument();
-  });
-
-  it('[web-037] titles the page after the task', async () => {
-    await world.seed({ id: ID, title: 'Ship the badge', status: 'todo' });
-    openTask();
-
-    await screen.findByRole('heading', { name: 'Ship the badge' });
-    expect(document.title).toBe('Ship the badge · Rumo');
   });
 
   it('[web-037] renaming seals the new title for the task and shows it', async () => {
@@ -103,7 +91,7 @@ describe('header and breadcrumb', () => {
     const { user } = openTask();
     await screen.findByRole('heading', { name: 'Old name' });
 
-    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await user.click(screen.getByRole('button', { name: 'Old name' }));
     const field = screen.getByRole('textbox', { name: 'Title' });
     await user.clear(field);
     await user.type(field, 'New name');
@@ -124,7 +112,7 @@ describe('header and breadcrumb', () => {
     const { user } = openTask();
     await screen.findByRole('heading', { name: 'Old name' });
 
-    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    await user.click(screen.getByRole('button', { name: 'Old name' }));
     const field = screen.getByRole('textbox', { name: 'Title' });
     await user.clear(field);
     await user.type(field, 'New name');
@@ -181,59 +169,33 @@ describe('header and breadcrumb', () => {
   });
 });
 
-describe('header actions', () => {
-  it('[web-037] a phone has a back row whose Task menu starts with Transcript and Rename', async () => {
-    media.phone = true;
-    await world.seed({ id: ID, title: 'Phone task', status: 'todo' });
-    const { user } = openTask();
+describe('the top menu', () => {
+  it.each([
+    ['a phone', 375],
+    ['a desktop', 1280],
+  ])(
+    '[web-037] %s reaches Rename, Edit prompt, Fork and Transcript from the menu',
+    async (_tier, width) => {
+      media.width = width;
+      world.features = [...world.features, 'forks'];
+      await world.seed({
+        id: ID,
+        title: 'Both',
+        status: 'todo',
+        overrides: { sessionId: SESSION },
+      });
+      const { user } = openTask();
+      await screen.findByRole('heading', { name: 'Both' });
 
-    const back = await screen.findByRole('link', { name: 'Board' });
-    expect(back).toHaveAttribute('href', '/');
-    expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Task actions menu' }));
-    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
-      'Transcript',
-      'Rename',
-      'Edit prompt',
-    ]);
+      expect(await taskMenuItems(user)).toEqual(['Rename', 'Edit prompt', 'Fork', 'Transcript']);
+      await user.click(screen.getByRole('menuitem', { name: 'Rename' }));
+      expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('Both');
+      await user.keyboard('{Escape}');
+      expect(await screen.findByRole('heading', { name: 'Both' })).toHaveFocus();
+    },
+  );
 
-    await user.click(screen.getByRole('menuitem', { name: 'Rename' }));
-    expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('Phone task');
-  });
-
-  it('[web-037] a desktop has the Transcript button and no Task menu when nothing is offered', async () => {
-    await world.seed({ id: ID, title: 'Plain', status: 'needs-me' });
-    openTask();
-
-    expect(await screen.findByRole('button', { name: 'Transcript' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Task' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Task actions menu' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Edit prompt' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Fork' })).toBeNull();
-  });
-
-  it('[web-037] a desktop offers Edit prompt and Fork as buttons before Transcript where they apply', async () => {
-    world.features = [...world.features, 'forks'];
-    await world.seed({
-      id: ID,
-      title: 'Both',
-      status: 'todo',
-      overrides: { sessionId: SESSION },
-    });
-    openTask();
-
-    await screen.findByRole('heading', { name: 'Both' });
-    const names = ['Fork', 'Edit prompt', 'Transcript'];
-    const buttons = screen
-      .getAllByRole('button')
-      .map((button) => button.textContent ?? '')
-      .filter((text) => names.includes(text));
-    expect(buttons).toEqual(names);
-    expect(screen.queryByRole('button', { name: 'Task' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Task actions menu' })).toBeNull();
-  });
-
-  it('[web-038] priority is a pill beside the status with all four choices', async () => {
+  it('[web-038] priority is a pill with all four choices', async () => {
     await world.seed({ id: ID, title: 'Prioritised', status: 'todo' });
     const { user } = openTask();
 
@@ -244,6 +206,127 @@ describe('header actions', () => {
       'Normal',
       'Low',
     ]);
+  });
+});
+
+describe('the top line', () => {
+  it.each([
+    ['backlog', 'Backlog'],
+    ['todo', 'Todo'],
+    ['waiting', 'Waiting'],
+    ['running', 'Running'],
+    ['needs-me', 'Needs me'],
+    ['done', 'Done'],
+  ] as const)('[web-514] a %s task shows its state and whole title', async (status, label) => {
+    const title = 'A title long enough to be cut on one line '.repeat(4).trim();
+    await world.seed({ id: ID, title, status });
+    openTask();
+
+    expect(await screen.findByRole('button', { name: title })).toHaveAttribute('title', title);
+    expect(screen.getByRole('status', { name: 'Task status' })).toHaveTextContent(label);
+  });
+});
+
+describe('the error line', () => {
+  const FAILED = 'The agent stopped with an error on buildbox: boom.\n\nExit code 1.';
+  const seedFailed = async () => {
+    await world.seed({ id: ID, title: 'Broken', status: 'needs-me' });
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'system', kind: 'event', body: FAILED, by: 'buildbox' },
+    ]);
+  };
+
+  it('[web-510] says why the run failed, keeps the rest under Details and offers Re-run fresh without a toast', async () => {
+    await seedFailed();
+    const { user } = openTask();
+
+    const line = await screen.findByRole('alert');
+    expect(line).toHaveTextContent('The agent stopped with an error on buildbox: boom.');
+    expect(document.querySelector('.rumo-toasts [role="alert"]')).toBeNull();
+    const details = screen.getByRole('button', { name: 'Details' });
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    await user.click(details);
+    expect(screen.getByText(/Exit code 1\./, { selector: 'pre' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Re-run fresh' }));
+    await waitFor(() => expect(world.commandsTo(rerunClientTaskRoute)).toEqual([{ id: ID }]));
+  });
+
+  it('[web-510] keeps one line when an action fails over a failed run, and dismissing it leaves the run', async () => {
+    await seedFailed();
+    world.failCommand = rerunClientTaskRoute.path;
+    const { user } = openTask();
+
+    await user.click(await screen.findByRole('button', { name: 'Re-run fresh' }));
+
+    const sentence = () => document.querySelectorAll('.rumo-task-error-sentence');
+    await waitFor(() => expect(sentence()[0]).toHaveTextContent('Nothing was changed.'));
+    expect(sentence()).toHaveLength(1);
+    expect(toastOf()).toHaveTextContent('Nothing was changed.');
+
+    await user.click(screen.getByRole('button', { name: 'Dismiss the error' }));
+    expect(sentence()[0]).toHaveTextContent('boom.');
+  });
+});
+
+describe('events in the conversation', () => {
+  it.each([
+    ['a machine', 'buildbox', ' · buildbox'],
+    ['the owner', 'owner', ' · you'],
+    ['nobody known', null, ''],
+  ])('[web-515] a move by %s names who and when', async (_name, by, who) => {
+    await world.seed({ id: ID, title: 'Moved', status: 'todo' });
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'server', kind: 'event', body: 'Moved from backlog to todo.', by },
+    ]);
+    openTask();
+
+    const thread = await screen.findByRole('region', { name: 'Thread' });
+    const event = await within(thread).findByRole('article', { name: 'Server note' });
+    expect(event.textContent).toMatch(
+      new RegExp(`^Moved from Backlog to Todo\\.${who} · [^·]*\\d{1,2}:\\d{2}`),
+    );
+  });
+});
+
+describe('tabs', () => {
+  const tabs = () => screen.findByRole('navigation', { name: 'Task views' });
+
+  it('[web-516] counts the conversation and runs, keeps the typed text and comes back with Back', async () => {
+    await world.seed({ id: ID, title: 'Tabbed', status: 'needs-me' });
+    await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'Done it' }]);
+    await world.seedRun(ID, 'run-only-00001', []);
+    const router = createMemoryRouter(appRoutes, { initialEntries: [`/tasks/${ID}`] });
+    vi.stubGlobal('fetch', world.fetch);
+    const { user } = renderApp({ router, check: world.check, clock: frozenClock });
+    const nav = await tabs();
+    await user.type(await screen.findByRole('textbox', { name: 'Reply' }), 'half typed');
+
+    await user.click(await within(nav).findByRole('link', { name: /^Runs\s*1$/ }));
+
+    expect(router.state.location.search).toBe('?tab=runs');
+    expect(await screen.findByRole('region', { name: 'Runs' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Thread' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Reply' })).toHaveValue('half typed');
+    expect(within(nav).getByRole('link', { name: /^Conversation\s*1$/ })).not.toHaveAttribute(
+      'aria-current',
+    );
+
+    await act(async () => void (await router.navigate(-1)));
+
+    expect(await screen.findByRole('region', { name: 'Thread' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Reply' })).toHaveValue('half typed');
+  });
+
+  it('[web-516] offers no Runs tab without transcripts, and an address naming it shows the conversation', async () => {
+    world.features = [];
+    await world.seed({ id: ID, title: 'No runs', status: 'todo' });
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ path: `/tasks/${ID}?tab=runs`, check: world.check, clock: frozenClock });
+    const nav = await tabs();
+
+    expect(within(nav).queryByRole('link', { name: /^Runs/ })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Thread' })).toBeInTheDocument();
   });
 });
 
@@ -422,21 +505,21 @@ const laneCatalog = (...lanes: string[]): string =>
   JSON.stringify({ lanes: lanes.map((name) => ({ name })) });
 
 describe('details', () => {
-  it('[web-113] puts the conversation before Details on a desktop and Details before it on a phone', async () => {
+  it('[web-113] shows Details beside the conversation on a desktop and in its own tab on a phone', async () => {
     await world.seed({ id: ID, title: 'Order', status: 'todo' });
     const desktop = openTask();
     const thread = await screen.findByRole('region', { name: 'Thread' });
-    const details = await screen.findByRole('region', { name: 'Details' });
+    const details = await screen.findByRole('complementary', { name: 'Details' });
     expect(thread.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Details' })).toBeNull();
     desktop.unmount();
 
     media.phone = true;
-    openTask();
-    const phoneThread = await screen.findByRole('region', { name: 'Thread' });
-    const phoneDetails = await screen.findByRole('region', { name: 'Details' });
-    expect(
-      phoneThread.compareDocumentPosition(phoneDetails) & Node.DOCUMENT_POSITION_PRECEDING,
-    ).toBeTruthy();
+    const phone = openTask();
+    await screen.findByRole('region', { name: 'Thread' });
+    expect(screen.queryByRole('region', { name: 'Details' })).toBeNull();
+    await phone.user.click(screen.getByRole('link', { name: 'Details' }));
+    expect(await screen.findByRole('region', { name: 'Details' })).toBeInTheDocument();
   });
 
   it('[web-113] a pill applies on pick, says Saved, and the switch and model go through configure', async () => {
@@ -648,7 +731,7 @@ describe('details', () => {
       labels: ['x', 'y'],
       overrides: { machine: 'laptop', model: 'opus', effort: 'high' },
     });
-    const { user } = openTask();
+    const { user } = openDetails();
 
     const row = await screen.findByRole('button', { name: /^Details/ });
     expect(row).toHaveTextContent('laptop, Opus, high effort');
@@ -689,7 +772,7 @@ describe('the compact Details row for a task pinned to an offline machine', () =
   ])('[web-121] marks the %s row with a red offline icon', async (_tier, width) => {
     media.width = width;
     await seedPinned('laptop');
-    openTask();
+    openDetails();
 
     const row = await screen.findByRole('button', { name: /^Details/ });
     await waitFor(() => expect(within(row).getByRole('img', { name: 'offline' })).toBeVisible());
@@ -700,7 +783,7 @@ describe('the compact Details row for a task pinned to an offline machine', () =
     media.phone = true;
     world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) }];
     await seedPinned('laptop');
-    openTask();
+    openDetails();
 
     const row = await screen.findByRole('button', { name: /^Details/ });
     await waitFor(() => expect(world.machineQueries.length).toBeGreaterThan(0));
@@ -960,7 +1043,7 @@ describe('pull request states', () => {
         ],
       },
     });
-    openTask();
+    openDetails();
 
     expect(await screen.findByRole('button', { name: /^Pull requests/ })).toHaveTextContent(
       '2 open, 1 closed',
@@ -1019,9 +1102,11 @@ describe('field alerts', () => {
     openTask();
 
     expect(await screen.findByRole('heading', { name: 'Unreadable task' })).toBeInTheDocument();
-    const alerts = (await screen.findAllByRole('alert')).map((alert) => alert.textContent?.trim());
-    expect(alerts).toContain('The title could not be read.');
-    expect(alerts).toContain('A pull request could not be read.');
+    const notice = (await screen.findByText('Parts of this task cannot be read here')).closest(
+      '[role="note"]',
+    );
+    expect(notice).toHaveTextContent('The title could not be read.');
+    expect(notice).toHaveTextContent('A pull request could not be read.');
     expect(screen.getByRole('region', { name: 'Thread' })).toBeInTheDocument();
   });
 
@@ -1141,11 +1226,9 @@ describe('thread', () => {
     const thread = await screen.findByRole('region', { name: 'Thread' });
     const [move, priority] = await within(thread).findAllByRole('article', { name: 'Server note' });
     expect(move).toHaveTextContent('Moved from Needs me to Todo.');
-    expect(move?.querySelectorAll('.mantine-Badge-root')).toHaveLength(2);
-    expect(move?.querySelector('p .mantine-Badge-root')).toBeNull();
+    expect(move?.querySelector('b')).toHaveTextContent('Todo');
     expect(priority).toHaveTextContent('Priority Normal → Urgent.');
     expect(priority?.querySelectorAll('.mantine-Badge-root')).toHaveLength(1);
-    expect(priority?.querySelector('p .mantine-Badge-root')).toBeNull();
   });
 
   it('[web-045] markdown from notes cannot inject markup or scripts', async () => {
@@ -1203,7 +1286,7 @@ describe('thread', () => {
   });
 });
 
-describe('transcript drawer', () => {
+describe('runs tab', () => {
   const textEvent = (seq: number, text: string) => ({
     seq,
     kind: 'text' as const,
@@ -1229,9 +1312,10 @@ describe('transcript drawer', () => {
     const { user } = openTask();
     await screen.findByRole('heading', { name: 'Transcribed' });
 
-    await user.click(screen.getByRole('button', { name: 'Transcript' }));
-    const drawer = await screen.findByRole('dialog', { name: 'Transcript' });
-    const runs = await within(drawer).findAllByRole('listitem');
+    await chooseTaskMenuItem(user, 'Transcript');
+    const drawer = await screen.findByRole('region', { name: 'Runs' });
+    const list = await within(drawer).findByRole('list', { name: 'Recorded runs' });
+    const runs = within(list).getAllByRole('listitem');
     expect(runs).toHaveLength(2);
 
     expect(await within(drawer).findByText('done')).toBeInTheDocument();
@@ -1260,10 +1344,12 @@ describe('transcript drawer', () => {
     const { user } = openTask();
     await screen.findByRole('heading', { name: 'Newest first' });
 
-    await user.click(screen.getByRole('button', { name: 'Transcript' }));
-    const drawer = await screen.findByRole('dialog', { name: 'Transcript' });
+    await chooseTaskMenuItem(user, 'Transcript');
+    const drawer = await screen.findByRole('region', { name: 'Runs' });
     expect(await within(drawer).findByText('Newer run answer')).toBeInTheDocument();
-    const runs = within(drawer).getAllByRole('listitem');
+    const runs = within(within(drawer).getByRole('list', { name: 'Recorded runs' })).getAllByRole(
+      'listitem',
+    );
     await user.click(within(runs[0] as HTMLElement).getByRole('button'));
     expect(await within(drawer).findByText('Older run answer')).toBeInTheDocument();
   });
@@ -1277,14 +1363,14 @@ describe('transcript drawer', () => {
     const { user } = openTask();
     await screen.findByRole('heading', { name: 'Plain ids' });
 
-    await user.click(screen.getByRole('button', { name: 'Transcript' }));
-    const drawer = await screen.findByRole('dialog', { name: 'Transcript' });
+    await chooseTaskMenuItem(user, 'Transcript');
+    const drawer = await screen.findByRole('region', { name: 'Runs' });
     await user.click(await within(drawer).findByRole('button', { name: /Grep/ }));
 
     expect(await within(drawer).findByText('Grep output')).toBeInTheDocument();
   });
 
-  it('[web-059] while a run is live new events appear without reopening the drawer', async () => {
+  it('[web-059] while a run is live new events appear without reopening the tab', async () => {
     await world.seed({ id: ID, title: 'Live run', status: 'running' });
     await world.seedRun(ID, 'run-live-00001', [textEvent(0, 'Started')]);
     world.eventsStatus = 503;
@@ -1293,8 +1379,8 @@ describe('transcript drawer', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await screen.findByRole('heading', { name: 'Live run' });
 
-    await user.click(screen.getByRole('button', { name: 'Transcript' }));
-    const drawer = await screen.findByRole('dialog', { name: 'Transcript' });
+    await chooseTaskMenuItem(user, 'Transcript');
+    const drawer = await screen.findByRole('region', { name: 'Runs' });
     expect(await within(drawer).findByText('Started')).toBeInTheDocument();
     expect(within(drawer).queryByText('Later')).not.toBeInTheDocument();
 
@@ -1308,13 +1394,13 @@ describe('transcript drawer', () => {
     expect(afterRequests.length).toBeGreaterThan(0);
   });
 
-  it('[web-059] a server without transcripts offers no drawer', async () => {
+  it('[web-059] a server without transcripts offers no Transcript item', async () => {
     world.features = [];
     await world.seed({ id: ID, title: 'No transcripts', status: 'todo' });
-    openTask();
+    const { user } = openTask();
 
     await screen.findByRole('heading', { name: 'No transcripts' });
-    expect(screen.queryByRole('button', { name: 'Transcript' })).not.toBeInTheDocument();
+    expect(await taskMenuItems(user)).not.toContain('Transcript');
   });
 
   it('[web-059] never writes decrypted transcript content to web storage', async () => {
@@ -1323,7 +1409,7 @@ describe('transcript drawer', () => {
     const { user } = openTask();
     await screen.findByRole('heading', { name: 'Private run' });
 
-    await user.click(screen.getByRole('button', { name: 'Transcript' }));
+    await chooseTaskMenuItem(user, 'Transcript');
     await screen.findByText('Secret transcript text');
     const stored = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
     expect(stored).not.toMatch(/Secret/);

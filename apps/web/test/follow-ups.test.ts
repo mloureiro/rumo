@@ -16,9 +16,9 @@ const PROPOSAL = { status: 'backlog', createdBy: 'agent', proposed: true } as co
 
 let world: TaskWorld;
 
-const openTask = () => {
+const openTask = (search = '') => {
   vi.stubGlobal('fetch', world.fetch);
-  return renderApp({ path: `/tasks/${ID}`, check: world.check, clock: frozenClock });
+  return renderApp({ path: `/tasks/${ID}${search}`, check: world.check, clock: frozenClock });
 };
 
 const followUp = async (
@@ -108,23 +108,26 @@ describe('the Follow-ups section', () => {
     }
   });
 
-  it('[web-466] the header keeps Follow-up of and no longer lists the follow-ups', async () => {
+  it('[web-466] Details keeps Follow-up of', async () => {
     await world.seed({ id: 'root', title: 'Root', status: 'needs-me' });
     world.parentOf.set(ID, 'root');
     await followUp('f1', 'First', { status: 'todo' });
     openTask();
 
     await rowOf('First');
-    const header = (await screen.findByRole('heading', { name: 'Kickstart' })).closest('header');
-    expect(header).toHaveTextContent('Follow-up of Root');
-    expect(header).not.toHaveTextContent('Follow-ups:');
+    const details = screen.getByRole('complementary', { name: 'Details' });
+    expect(details).toHaveTextContent('Follow-up of');
+    expect(within(details).getByRole('link', { name: 'Root' })).toHaveAttribute(
+      'href',
+      '/tasks/root',
+    );
   });
 
   it('[web-465] below 75em it is a closed line that says what it holds', async () => {
     media.phone = true;
     await followUp('f1', 'Working', { status: 'running' });
     await proposal('f2', 'Suggested');
-    const { user } = openTask();
+    const { user } = openTask('?tab=details');
 
     const line = await screen.findByRole('button', { name: /^Follow-ups/ });
     expect(line).toHaveAttribute('aria-expanded', 'false');

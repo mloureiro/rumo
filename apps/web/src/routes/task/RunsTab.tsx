@@ -5,9 +5,9 @@ import {
   type WireTranscriptRun,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
-import { Box, Code, Drawer, Stack, Text, UnstyledButton } from '@mantine/core';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Box, Code, Stack, Text, UnstyledButton } from '@mantine/core';
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
 
 import { callRoute } from '../../auth/api.js';
 import { Markdown } from '../../components/index.js';
@@ -198,46 +198,51 @@ function Events(props: {
   return <Items items={items} data={data} taskId={taskId} runId={runId} />;
 }
 
-export function TranscriptDrawer(props: {
+const byStart = (runs: readonly WireTranscriptRun[]): WireTranscriptRun[] =>
+  [...runs].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+
+export function useRuns(
+  data: TaskData,
+  taskId: string,
+  enabled: boolean,
+  polling: boolean,
+): UseQueryResult<WireTranscriptRun[]> {
+  const { clientOf } = useServers();
+  return useQuery({
+    queryKey: [...boardKey(data.serverId, data.keys.keyId), 'runs', taskId],
+    enabled,
+    refetchInterval: polling ? TRANSCRIPT_POLL_MS : false,
+    queryFn: async (): Promise<WireTranscriptRun[]> => {
+      const client = clientOf(data.serverId);
+      if (client === null) return [];
+      return byStart((await callRoute(client, clientTranscriptRunsRoute, { id: taskId })).runs);
+    },
+  });
+}
+
+export function RunsTab(props: {
   readonly data: TaskData;
   readonly taskId: string;
   readonly live: boolean;
-  readonly opened: boolean;
-  readonly onClose: () => void;
+  readonly runs: UseQueryResult<WireTranscriptRun[]>;
+  readonly chosen: string | null;
+  readonly onChoose: (runId: string) => void;
 }): ReactNode {
-  const { data, taskId, live, opened, onClose } = props;
-  const { clientOf } = useServers();
-  const [chosen, setChosen] = useState<string | null>(null);
-  const runs = useQuery({
-    queryKey: [...boardKey(data.serverId, data.keys.keyId), 'runs', taskId],
-    enabled: opened,
-    refetchInterval: live ? TRANSCRIPT_POLL_MS : false,
-    queryFn: async (): Promise<readonly WireTranscriptRun[]> => {
-      const client = clientOf(data.serverId);
-      if (client === null) return [];
-      return (await callRoute(client, clientTranscriptRunsRoute, { id: taskId })).runs;
-    },
-  });
-  const list = useMemo(
-    () => [...(runs.data ?? [])].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)),
-    [runs.data],
-  );
+  const { data, taskId, live, runs, chosen, onChoose } = props;
+  const list = runs.data ?? [];
   const known = chosen !== null && list.some((run) => run.id === chosen);
   const selected = known ? chosen : (list.at(-1)?.id ?? null);
 
-  useEffect(() => {
-    if (!opened) setChosen(null);
-  }, [opened]);
-
   return (
-    <Drawer opened={opened} onClose={onClose} position="right" size="lg" title="Transcript">
+    <Box component="section" aria-label="Runs" className="rumo-task-runs">
       <Stack gap="md">
+        {runs.isPending ? <Text size="sm">Loading the runs…</Text> : null}
         {runs.isError ? <Text size="sm">The runs could not be loaded.</Text> : null}
         {runs.isSuccess && list.length === 0 ? (
           <Text size="sm">This task has no recorded runs.</Text>
         ) : null}
         {list.length > 0 ? (
-          <Box component="ul" aria-label="Runs" m={0} p={0} style={{ listStyle: 'none' }}>
+          <Box component="ul" aria-label="Recorded runs" m={0} p={0} style={{ listStyle: 'none' }}>
             {list.map((run) => (
               <li key={run.id}>
                 <UnstyledButton
@@ -247,7 +252,7 @@ export function TranscriptDrawer(props: {
                   fz="sm"
                   aria-current={run.id === selected ? 'true' : undefined}
                   fw={run.id === selected ? 700 : 400}
-                  onClick={() => setChosen(run.id)}
+                  onClick={() => onChoose(run.id)}
                 >
                   {runLabel(run)}
                 </UnstyledButton>
@@ -265,6 +270,6 @@ export function TranscriptDrawer(props: {
           />
         )}
       </Stack>
-    </Drawer>
+    </Box>
   );
 }
