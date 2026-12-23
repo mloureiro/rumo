@@ -34,7 +34,8 @@ export function DetailPill(props: {
   const phone = usePhone();
   const listId = useId();
   const combobox = useCombobox({
-    onDropdownOpen: () => combobox.updateSelectedOptionIndex('active'),
+    onDropdownOpen: () =>
+      combobox.updateSelectedOptionIndex(options.findIndex((option) => option.value === value)),
     onDropdownClose: () => combobox.resetSelectedOption(),
   });
   const shown = optionLabel(options, value);

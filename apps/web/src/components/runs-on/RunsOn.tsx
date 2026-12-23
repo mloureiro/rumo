@@ -154,8 +154,20 @@ export function RunsOn(props: {
   const listId = useId();
   const lineId = useId();
   const typed = useRef({ text: '', at: 0 });
+  const directories = data.groups.flatMap((group) =>
+    group.listing.status === 'ready'
+      ? group.listing.directories.map((entry) => ({ ...entry, machine: group.machine }))
+      : [],
+  );
+  const isPinned = (machine: string, directoryId: string): boolean =>
+    value?.machine === machine && value.directoryId === directoryId;
+  const currentOptionIndex = (): number => {
+    if (value === null) return 0;
+    const at = directories.findIndex((entry) => isPinned(entry.machine, entry.id));
+    return at === -1 ? -1 : at + 1;
+  };
   const combobox = useCombobox({
-    onDropdownOpen: () => combobox.updateSelectedOptionIndex('active'),
+    onDropdownOpen: () => combobox.updateSelectedOptionIndex(currentOptionIndex()),
     onDropdownClose: () => combobox.resetSelectedOption(),
   });
 
@@ -180,10 +192,6 @@ export function RunsOn(props: {
   const consequence = consequenceOf(data.state, value, data.groups, unlistedPath, block);
   const offline = consequence.kind === 'pinned-offline';
   const interactive = data.state === 'ready';
-  const readyGroups = data.groups.filter((group) => group.listing.status === 'ready');
-  const paths = readyGroups.flatMap((group) =>
-    group.listing.status === 'ready' ? group.listing.directories.map((entry) => entry.path) : [],
-  );
   const unpinnable = interactive && data.groups.length === 0;
 
   const summary =
@@ -248,7 +256,10 @@ export function RunsOn(props: {
     if (entry.text === '' && event.key === ' ') return;
     entry.text = at - entry.at > TYPEAHEAD_RESET_MS ? event.key : `${entry.text}${event.key}`;
     entry.at = at;
-    const index = typeaheadMatch(paths, entry.text);
+    const index = typeaheadMatch(
+      directories.map((directory) => directory.path),
+      entry.text,
+    );
     if (index === null) return;
     event.preventDefault();
     combobox.selectOption(index + 1);
@@ -328,8 +339,7 @@ export function RunsOn(props: {
                   ) : null}
                   {group.listing.status === 'ready'
                     ? group.listing.directories.map((entry) => {
-                        const selected =
-                          value?.machine === group.machine && value.directoryId === entry.id;
+                        const selected = isPinned(group.machine, entry.id);
                         return (
                           <Combobox.Option
                             key={entry.id}
