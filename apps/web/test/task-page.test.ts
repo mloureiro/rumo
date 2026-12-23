@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { bindings, open, seal } from '@rumo/sealing';
 import {
@@ -407,6 +407,19 @@ describe('details', () => {
         { id: ID, autoDone: false },
       ]),
     );
+  });
+
+  it('[web-457] an arrow pressed as soon as the Priority list opens moves from the current value', async () => {
+    await world.seed({ id: ID, title: 'Arrow', status: 'todo' });
+    openTask();
+    await screen.findByRole('heading', { name: 'Arrow' });
+    const priority = await pill('Priority');
+
+    fireEvent.click(priority);
+    fireEvent.keyDown(priority, { key: 'ArrowDown', code: 'ArrowDown' });
+    fireEvent.keyDown(priority, { key: 'Enter', code: 'Enter' });
+
+    await waitFor(() => expect(world.priorities).toEqual([{ id: ID, priority: 'low' }]));
   });
 
   it('[web-113] a refused change shows Not saved beside the pill and keeps the server value', async () => {

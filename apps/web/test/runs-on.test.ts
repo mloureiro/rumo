@@ -1,6 +1,6 @@
 import { listClientDirectoriesRoute, listClientMachinesRoute } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createElement, useState, type ReactNode } from 'react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -448,6 +448,23 @@ describe('Runs on', () => {
     await user.keyboard('code{Enter}');
 
     expect(changes).toEqual([{ machine: 'laptop', directoryId: LAPTOP_CODE }]);
+  });
+
+  it('[web-457] an arrow pressed as soon as the list opens moves from the pinned directory', async () => {
+    const { user } = mount(MAC_MINI_RUMO);
+    const list = await openList(user);
+    await waitFor(() =>
+      expect(within(list).getByRole('option', { name: '~/code/rumo' })).toBeInTheDocument(),
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    const trigger = await pill();
+
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: 'ArrowDown', code: 'ArrowDown' });
+    fireEvent.keyDown(trigger, { key: 'Enter', code: 'Enter' });
+
+    expect(changes).toEqual([{ machine: 'mac-mini', directoryId: DIRECTORY_DOCS }]);
   });
 
   it('[web-111] closes the list on Escape without changing the value', async () => {
