@@ -1,6 +1,7 @@
 import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+import { GateCard } from '../components/GateCard.js';
 import { CaretLeft, Key, LockKey, LockSimpleOpen } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
@@ -54,7 +55,7 @@ function PassphraseForm(props: {
   };
   return (
     <form onSubmit={submit} aria-label="Unlock">
-      <Stack maw={420} mx="auto" p="md" gap="sm">
+      <Stack gap="sm">
         <Title order={1}>Enter your passphrase</Title>
         <Text>Your data is encrypted. Enter the passphrase to read it on this device.</Text>
         <PassphraseField
@@ -109,7 +110,7 @@ function RecoveryForm(props: { readonly owner: string; readonly onBack: () => vo
   };
   return (
     <form onSubmit={submit} aria-label="Recover with a recovery key">
-      <Stack maw={420} mx="auto" p="md" gap="sm">
+      <Stack gap="sm">
         <Title order={1}>Use your recovery key</Title>
         <Text>
           Choose a new passphrase. The recovery key opens your data only together with it.
@@ -154,10 +155,15 @@ function RecoveryForm(props: { readonly owner: string; readonly onBack: () => vo
 
 export function UnlockScreen(props: { readonly owner: string }): ReactNode {
   const [recovering, setRecovering] = useState(false);
+  const { active } = useServers();
   usePageTitle('Unlock');
-  return recovering ? (
-    <RecoveryForm owner={props.owner} onBack={() => setRecovering(false)} />
-  ) : (
-    <PassphraseForm owner={props.owner} onRecovery={() => setRecovering(true)} />
+  return (
+    <GateCard server={active}>
+      {recovering ? (
+        <RecoveryForm owner={props.owner} onBack={() => setRecovering(false)} />
+      ) : (
+        <PassphraseForm owner={props.owner} onRecovery={() => setRecovering(true)} />
+      )}
+    </GateCard>
   );
 }

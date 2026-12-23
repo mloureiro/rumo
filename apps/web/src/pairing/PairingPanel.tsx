@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { callRoute } from '../auth/api.js';
 import { WHEN_TOO_MANY } from '../auth/own-reasons.js';
+import { GateCard } from '../components/GateCard.js';
 import { Link } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
@@ -69,30 +70,32 @@ export function PairingPanel({ server }: { readonly server: ServerEntry }): Reac
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} aria-label="Pairing needed">
-      <Stack maw={420} mx="auto" p="md" gap="sm">
-        <Title order={1}>Pairing needed</Title>
-        <Text>
-          This server only accepts paired devices. Ask for a one-time pairing code on the server,
-          then enter it here.
-        </Text>
-        <TextInput
-          label="Pairing code"
-          placeholder="XXXX-XXXX"
-          value={code}
-          onChange={(event) => setCode(event.currentTarget.value)}
-          autoComplete="off"
-        />
-        {error === null ? null : <Notice tone="danger">{error}</Notice>}
-        <Button
-          type="submit"
-          loading={busy}
-          disabled={code.trim() === ''}
-          leftSection={<Link size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-        >
-          Pair
-        </Button>
-      </Stack>
-    </form>
+    <GateCard server={server}>
+      <form onSubmit={(event) => void submit(event)} aria-label="Pairing needed">
+        <Stack gap="sm">
+          <Title order={1}>Pairing needed</Title>
+          <Text>
+            This server only accepts paired devices. Ask for a one-time pairing code on the server,
+            then enter it here.
+          </Text>
+          <TextInput
+            label="Pairing code"
+            placeholder="XXXX-XXXX"
+            value={code}
+            onChange={(event) => setCode(event.currentTarget.value)}
+            autoComplete="off"
+          />
+          {error === null ? null : <Notice tone="danger">{error}</Notice>}
+          <Button
+            type="submit"
+            loading={busy}
+            disabled={code.trim() === ''}
+            leftSection={<Link size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          >
+            Pair
+          </Button>
+        </Stack>
+      </form>
+    </GateCard>
   );
 }
