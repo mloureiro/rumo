@@ -171,3 +171,66 @@ test.describe('the icon picker returns focus', () => {
     await expect(button).toBeFocused();
   });
 });
+
+async function closeBothWays(
+  dialog: Locator,
+  open: () => Promise<void>,
+  opener: Locator,
+  closer: Locator,
+): Promise<void> {
+  const ends = [async () => dialog.page().keyboard.press('Escape'), async () => closer.click()];
+  for (const end of ends) {
+    await open();
+    await expect(dialog.locator(':focus')).toHaveCount(1);
+    await end();
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+}
+
+test.describe('a dialog returns focus to what opened it', () => {
+  test('[web-454] New task opened from the header with the pointer returns focus to its button @desktop', async ({
+    page,
+  }) => {
+    await start(page, '/', 1280);
+    const opener = page.getByRole('button', { name: 'New task' });
+    const dialog = page.getByRole('dialog', { name: 'New task' });
+    await closeBothWays(
+      dialog,
+      () => opener.click(),
+      opener,
+      dialog.locator('.mantine-Modal-close'),
+    );
+  });
+
+  test('[web-454] Delete account opened with the pointer returns focus to its button @desktop', async ({
+    page,
+  }) => {
+    await start(page, '/settings/account', 1280);
+    const opener = page.getByRole('button', { name: 'Delete account' });
+    const dialog = page.getByRole('dialog', { name: 'Delete account?' });
+    await closeBothWays(
+      dialog,
+      () => opener.click(),
+      opener,
+      dialog.getByRole('button', { name: 'Cancel' }),
+    );
+  });
+
+  test('[web-455] at 375 px Edit prompt from the task menu returns focus to the menu button', async ({
+    page,
+  }) => {
+    await start(page, '/tasks/t1', 375);
+    const opener = page.getByRole('button', { name: 'Task actions menu' });
+    const dialog = page.getByRole('dialog', { name: 'Edit prompt' });
+    await closeBothWays(
+      dialog,
+      async () => {
+        await opener.click();
+        await page.getByRole('menuitem', { name: 'Edit prompt' }).click();
+      },
+      opener,
+      dialog.locator('.mantine-Modal-close'),
+    );
+  });
+});

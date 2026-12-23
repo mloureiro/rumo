@@ -10,7 +10,7 @@
 
 .rumo-icon-grid {
   flex: 1;
-  min-height: 0;
+  min-height: calc(2 * var(--rumo-control-h) + 3 * var(--rumo-space-1));
   max-height: calc(5 * var(--rumo-touch-target) + 4 * var(--rumo-space-1));
   padding: var(--rumo-space-1);
   overflow-y: auto;
@@ -26,6 +26,10 @@
 }
 
 @media (max-width: 74.99em) {
+  .rumo-icon-grid {
+    min-height: calc(2 * var(--rumo-touch-target) + 3 * var(--rumo-space-1));
+  }
+
   .rumo-icon-tile {
     height: var(--rumo-touch-target);
   }
@@ -37,4 +41,13 @@
 
 .rumo-icon-choices > .rumo-icon-grid {
   flex-shrink: 1;
+}
+
+.rumo-icon-picker {
+  scroll-padding-block: var(--rumo-space-2);
+}
+
+/* A scroller adds no padding after content that overflows a child, so the last row carries it. */
+.rumo-icon-picker .rumo-icon-choices > :last-child {
+  padding-bottom: var(--mantine-spacing-sm);
 }

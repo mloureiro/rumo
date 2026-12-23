@@ -15,15 +15,25 @@ export const dialogPortal = (): { target?: HTMLElement } => {
   return target === null ? {} : { target };
 };
 
+const followsHere = (event: MouseEvent): boolean =>
+  !event.defaultPrevented &&
+  event.button === 0 &&
+  !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
+
+const holdsFocusAbove = (button: Element): boolean =>
+  document.activeElement !== button && document.activeElement?.contains(button) === true;
+
 export function PageStart(): ReactNode {
   const status = useKeys().state.status;
   const previous = useRef(status);
   useEffect(() => {
     const onClick = (event: MouseEvent): void => {
-      const link = event.target instanceof Element ? event.target.closest('a[href^="/"]') : null;
-      if (link === null || event.defaultPrevented || event.button !== 0) return;
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      focusPageStart();
+      const target = event.target instanceof Element ? event.target : null;
+      const link = target?.closest('a[href^="/"]') ?? null;
+      const button = target?.closest('button') ?? null;
+      if (link !== null && followsHere(event)) focusPageStart();
+      // WebKit does not focus a pressed button, so a dialog it opens would return focus to the body.
+      else if (button !== null && holdsFocusAbove(button)) button.focus({ preventScroll: true });
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);

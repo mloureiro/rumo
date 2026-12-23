@@ -8,7 +8,15 @@ import { iconLabel } from '../components/icon-label.js';
 import { useCompactShell } from '../components/layout-tier.js';
 import { Smiley } from '../components/icons.js';
 
-const BOTTOM_BAR_PX = Number.parseInt(BOTTOM_BAR_HEIGHT, 10) + 8;
+const PAGE_MIN_HEIGHT = 280;
+
+function maxHeight(availableHeight: number, inDialog: boolean, compact: boolean): string {
+  if (inDialog) return `${availableHeight}px`;
+  if (compact) {
+    return `max(${PAGE_MIN_HEIGHT}px, calc(${availableHeight}px - ${BOTTOM_BAR_HEIGHT} - env(safe-area-inset-bottom)))`;
+  }
+  return `${Math.max(PAGE_MIN_HEIGHT, availableHeight)}px`;
+}
 
 function triggerLabel(value: string, name: string | undefined): string {
   if (name !== undefined) {
@@ -44,12 +52,16 @@ export function IconPicker(props: {
         flip: false,
         shift: true,
         size: {
+          padding: 8,
           apply({ availableHeight, elements }) {
+            const inDialog =
+              elements.reference instanceof Element &&
+              elements.reference.closest('[role="dialog"]') !== null;
             Object.assign(elements.floating.style, {
-              maxHeight: `${Math.max(280, availableHeight - (compact ? BOTTOM_BAR_PX : 0))}px`,
+              maxHeight: maxHeight(availableHeight, inDialog, compact),
               display: 'flex',
               flexDirection: 'column',
-              overflow: 'hidden',
+              overflow: 'hidden auto',
             });
           },
         },
@@ -66,11 +78,7 @@ export function IconPicker(props: {
             aria-haspopup="dialog"
             aria-expanded={opened}
             data-empty={props.value === '' ? '' : undefined}
-            onClick={(event) => {
-              // WebKit does not focus a clicked button, and the popover returns focus to what had it.
-              event.currentTarget.focus();
-              setOpened((current) => !current);
-            }}
+            onClick={() => setOpened((current) => !current)}
             onKeyDown={(event) => {
               if (event.key === 'Escape') setOpened(false);
             }}
@@ -81,6 +89,8 @@ export function IconPicker(props: {
       </Popover.Target>
       {/* Mantine's modal ignores Escape from a target carrying this attribute, so Escape closes only the picker. */}
       <Popover.Dropdown
+        className="rumo-icon-picker"
+        pb={0}
         onFocusCapture={(event) => {
           if (event.target instanceof HTMLElement) {
             event.target.setAttribute('data-mantine-stop-propagation', 'true');
