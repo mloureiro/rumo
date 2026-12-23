@@ -391,7 +391,12 @@ describe('the invocation of claude', () => {
   });
 
   it('[cli-096] passes the given rules to claude, on a resume too', () => {
-    const rules = boardRules({ id: 'taskAAAA', autoDone: false, restricted: false });
+    const rules = boardRules({
+      id: 'taskAAAA',
+      autoDone: false,
+      restricted: false,
+      startsFollowUps: false,
+    });
     for (const next of [run, { ...run, kind: 'resume' } as const]) {
       const { args } = claudeArguments({ ...base, run: next, rules });
       expect(args[args.indexOf('--append-system-prompt') + 1]).toBe(rules);
@@ -421,8 +426,26 @@ describe('the invocation of claude', () => {
 });
 
 describe('the board rules', () => {
-  const rules = (autoDone: boolean, restricted: boolean): string =>
-    boardRules({ id: 'taskAAAA', autoDone, restricted });
+  const rules = (autoDone: boolean, restricted: boolean, startsFollowUps = false): string =>
+    boardRules({ id: 'taskAAAA', autoDone, restricted, startsFollowUps });
+
+  it('[cli-121] with the switch off the follow-ups are proposals named with the Backlog link', () => {
+    const text = rules(false, false);
+    expect(text).toContain('follow-ups of this task are proposals');
+    expect(text).toContain("waits in Backlog for the user's Start");
+    expect(text).toContain('do not do the work of a proposal in this task unless your prompt asks');
+    expect(text).toContain('list each proposal with the Backlog link');
+    expect(text).not.toContain('start by themselves');
+  });
+
+  it('[cli-121] with the switch on the follow-ups start by themselves and are chained', () => {
+    const text = rules(false, false, true);
+    expect(text).toContain('follow-ups of this task start by themselves');
+    expect(text).toContain('--waits-for <id>');
+    expect(text).toContain('do not do their work in this task');
+    expect(text).toContain('list each follow-up with its link');
+    expect(text).not.toContain('are proposals');
+  });
 
   it('[cli-096] every run gets the id in its commands, the suggested reply and the question file shape', () => {
     for (const text of [rules(false, false), rules(true, true)]) {

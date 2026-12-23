@@ -4,19 +4,28 @@ export interface RulesInput {
   readonly id: string;
   readonly autoDone: boolean;
   readonly restricted: boolean;
+  readonly startsFollowUps: boolean;
 }
 
 export const SUGGESTED_REPLY_OPEN = '<suggested-reply>';
 export const SUGGESTED_REPLY_CLOSE = '</suggested-reply>';
 
-function commonRules(id: string): string[] {
+function followUpRule(id: string, startsFollowUps: boolean): string {
+  const command = `write its prompt to a file in /tmp and run \`rumo add --title "<title>" --file <path> --parent ${id}\``;
+  const mode = startsFollowUps
+    ? `- For follow-up work, ${command}. The follow-ups of this task start by themselves and may mark themselves done: order the ones that depend on each other with \`--waits-for <id>\`, and do not do their work in this task. In your final reply, list each follow-up with its link.`
+    : `- To suggest follow-up work, ${command}. The follow-ups of this task are proposals: each one waits in Backlog for the user's Start, so do not do the work of a proposal in this task unless your prompt asks for it. In your final reply, list each proposal with the Backlog link that \`rumo add\` printed.`;
+  return `${mode} A follow-up starts as a new run without this conversation, in the directory this task started in, not the worktree you may be in (\`--here\` puts it in your current directory instead). Write the prompt so it stands on its own: what to do and why, and the branch or PR it builds on when that is not merged yet.`;
+}
+
+function commonRules(id: string, startsFollowUps: boolean): string[] {
   return [
     `You are running unattended as rumo task ${id}. Nobody watches this terminal: the user reads the task on the board.`,
     '- Your final reply in each turn is posted to the task for you. Make it the summary the user reads: what you did, what you found, and what is left for them to decide or do. Do not post it again with `rumo comment`.',
     `- End that final reply with the reply you expect the user to send next, in their voice (for example a go-ahead for your proposed next step), between ${SUGGESTED_REPLY_OPEN} and ${SUGGESTED_REPLY_CLOSE} as the very last thing in the reply. The board offers it to the user as a ready-to-send reply. Leave it out when no single reply is obvious.`,
     `- Report progress while you work with \`rumo comment ${id} "<text>"\` (markdown; \`--file <path>\` for long text in /tmp, or \`-\` for stdin).`,
     `- AskUserQuestion does not work in this run: nobody can answer it here. Wherever you would use it, also where a skill says to: write the same questions with the Write tool to /tmp/rumo-${id}-questions.json as ${QUESTION_FILE_SHAPE} (${QUESTION_LIMITS}), run \`rumo ask ${id} --file /tmp/rumo-${id}-questions.json\`, then end your turn. The user answers on the board, and you are resumed in this session with the answers.`,
-    `- To suggest follow-up work, write its prompt to a file in /tmp and run \`rumo add --title "<title>" --file <path> --parent ${id}\`; the user starts it. It starts as a new run without this conversation, in the directory this task started in, not the worktree you may be in (\`--here\` proposes it in your current directory instead). Write the prompt so it stands on its own: what to do and why, and the branch or PR it builds on when that is not merged yet.`,
+    followUpRule(id, startsFollowUps),
     '- Do not end your turn while a background agent or background command you started is still running: this run ends when your turn does. Run subagents in the foreground, or wait for their result before ending your turn.',
     '- Messages that start with "rumo:" come from the board; follow them. The user may also send you a message while you work: take it as the latest instruction on the task.',
   ];
@@ -46,7 +55,7 @@ function agentRules(id: string): string[] {
 
 export function boardRules(input: RulesInput): string {
   return [
-    ...commonRules(input.id),
+    ...commonRules(input.id, input.startsFollowUps),
     finishRule(input.id, input.autoDone),
     ...(input.restricted ? agentRules(input.id) : userRules(input.id)),
   ].join('\n');

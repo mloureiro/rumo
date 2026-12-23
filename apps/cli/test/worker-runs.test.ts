@@ -2,7 +2,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { MAX_ACK_MESSAGES } from '@rumo/contract';
+import { FEATURES, MAX_ACK_MESSAGES } from '@rumo/contract';
 import { bindings, open as openEnvelope } from '@rumo/sealing';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -151,7 +151,13 @@ async function plain(stub: ApiStub, body: string, author = 'system', kind = 'eve
 
 async function setup(
   prompt: string,
-  options: { config?: string; env?: Record<string, string>; agent?: string; forkOf?: string } = {},
+  options: {
+    config?: string;
+    env?: Record<string, string>;
+    agent?: string;
+    forkOf?: string;
+    features?: readonly string[];
+  } = {},
 ) {
   const home = tmpDir();
   const log = path.join(home, 'claude.log');
@@ -159,6 +165,7 @@ async function setup(
   writeFileSync(script, FAKE_CLAUDE);
   const rigged = await rig({
     env: { ...PROCESS, FAKE_LOG: log, ...options.env },
+    ...(options.features === undefined ? {} : { board: { features: options.features } }),
     config: `machine: test-machine\ndirs:\n  - id: ${DIR}\n    path: ${home}\n${options.config ?? ''}`,
   });
   const base = buildContext(rigged.cli.test.rt, {});
@@ -340,6 +347,27 @@ describe('the suggested reply of a turn', () => {
     const rules = args()[args().indexOf('--append-system-prompt') + 1] ?? '';
     expect(rules).toContain(`rumo task ${TASK}`);
     expect(rules).toContain(`rumo move ${TASK} done`);
+  });
+
+  it.each([
+    {
+      server: 'with',
+      features: FEATURES,
+      asked: true,
+      mode: 'follow-ups of this task start by themselves',
+    },
+    {
+      server: 'without',
+      features: FEATURES.filter((feature) => feature !== 'follow-up-start'),
+      asked: undefined,
+      mode: 'follow-ups of this task are proposals',
+    },
+  ])('[cli-121] tells the run its follow-up mode $server follow-up-start', async (row) => {
+    const { stub, context, fast, args } = await setup('hello', { features: row.features });
+    stub.patch(TASK, { startsFollowUps: true });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(stub.bodies('get-task')[0]?.withFollowUpStart).toBe(row.asked);
+    expect(args()[args().indexOf('--append-system-prompt') + 1]).toContain(row.mode);
   });
 
   it('[cli-098] leaves a suggestion too long to seal out with a warning and still posts the reply', async () => {

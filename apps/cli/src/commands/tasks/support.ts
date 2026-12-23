@@ -10,8 +10,16 @@ export function session(ctx: Context): Promise<Session> {
   return openSession({ rt: ctx.rt, dirs: ctx.dirs, dryRun: ctx.dryRun });
 }
 
+function boardUrl(s: Session): string {
+  return s.url.replace(/\/+$/, '');
+}
+
 export function taskLink(s: Session, id: string): string {
-  return `${s.url.replace(/\/+$/, '')}/t/${id}`;
+  return `${boardUrl(s)}/t/${id}`;
+}
+
+export function backlogLink(s: Session): string {
+  return `${boardUrl(s)}/backlog`;
 }
 
 export function resolveTask(ctx: Context, s: Session, input: string): Promise<string> {

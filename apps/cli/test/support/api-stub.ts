@@ -318,7 +318,11 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
           return lean;
         }),
     }),
-    'get-task': (body) => taskOf(body.id as string),
+    'get-task': (body) => {
+      const task = { ...taskOf(body.id as string) };
+      if (body.withFollowUpStart !== true) delete task.startsFollowUps;
+      return task;
+    },
     'attach-session': (body) => {
       const task = taskOf(body.id as string);
       if (task.status === 'running') throw new Refusal(409, 'conflict', 'the task is running');
@@ -333,9 +337,12 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
       const created = !tasks.has(id);
       if (created) {
         if (key !== undefined) dedupe.set(key, id);
+        const parent = tasks.get(body.parentId as string);
+        const starts =
+          parent?.startsFollowUps === true && body.run !== undefined && body.run === parent.run;
         const draft = await baseTask({
           id,
-          status: (body.status as WireTask['status'] | undefined) ?? 'backlog',
+          status: (body.status as WireTask['status'] | undefined) ?? (starts ? 'todo' : 'backlog'),
           createdBy: (body.createdBy as WireTask['createdBy'] | undefined) ?? 'agent',
           notBefore: (body.notBefore as string | undefined) ?? null,
           priority: (body.priority as WireTask['priority'] | undefined) ?? 'normal',
@@ -637,7 +644,6 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
         throw new Refusal(409, 'conflict', NO_DIRECTORY_IN_PROJECT);
       }
       if (task.status !== 'todo') throw new Refusal(409, 'conflict', `the task is ${task.status}`);
-      if (task.createdBy === 'agent') throw new Refusal(409, 'conflict', 'an agent proposed this');
       if (task.notBefore !== null && Date.parse(task.notBefore) > Date.now()) {
         throw new Refusal(409, 'conflict', 'the task is not due yet');
       }

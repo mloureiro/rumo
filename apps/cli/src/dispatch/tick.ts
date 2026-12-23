@@ -66,7 +66,7 @@ function judge(env: TickEnv, task: OpenTask, active: ReadonlySet<string>): Verdi
       recheckAt: new Date(env.now().getTime() + STOPPING_RECHECK_MS),
     };
   }
-  if (wire.createdBy === 'agent') {
+  if (wire.createdBy === 'agent' && !env.s.supports('follow-up-start')) {
     return { kind: 'skip', why: 'proposed by an agent, not started by you' };
   }
   const unreadable = task.unreadable.filter((field) => field === 'input' || field === 'agent');

@@ -1,12 +1,33 @@
-import { updateTaskRoute } from '@rumo/contract';
+import { getTaskRoute, updateTaskRoute } from '@rumo/contract';
 
 import { EXIT, ReportedFailure, UsageError } from '../../errors.js';
 import { parseStatus } from '../../domain/rules.js';
 import { ApiError } from '../../transport/errors.js';
+import type { Session } from '../../transport/session.js';
 import { WatchStore } from '../../watch/store.js';
 import { publishWatches } from '../../watch/publish.js';
 import type { Context } from '../context.js';
-import { confirm, fenceOf, refuseInRun, resolveTask, session, taskLink } from './support.js';
+import {
+  backlogLink,
+  confirm,
+  fenceOf,
+  refuseInRun,
+  resolveTask,
+  session,
+  taskLink,
+} from './support.js';
+
+async function isProposal(s: Session, id: string): Promise<boolean> {
+  const task = await s.query(getTaskRoute, { id }).catch(() => null);
+  return task?.createdBy === 'agent' && task.status === 'backlog';
+}
+
+function proposalGuidance(s: Session): string {
+  const switchHint = s.supports('follow-up-start')
+    ? ' The user can also turn on "Agent may start its follow-ups" on the task it follows.'
+    : '';
+  return `it is a proposal and waits in Backlog for the user's Start: ${backlogLink(s)}. Tell the user it waits there. From inside a run, do not do its work in your own task.${switchHint}`;
+}
 
 export async function runMove(
   ctx: Context,
@@ -52,7 +73,11 @@ export async function runMove(
         `${id} was not moved: ${error.message}. From inside a run the board moves the run's task only while that run holds it. If you are that run, it was taken back or has ended: do not move it again, end your turn.`,
       );
     }
-    if (error.status === 403) throw new UsageError(`${id} was not moved: ${error.message}`);
+    if (error.status === 403) {
+      const reason =
+        status === 'todo' && (await isProposal(s, id)) ? proposalGuidance(s) : error.message;
+      throw new UsageError(`${id} was not moved: ${reason}`);
+    }
     throw error;
   }
   if (status === 'needs-me' && ctx.runTask === id && !ctx.dryRun) {

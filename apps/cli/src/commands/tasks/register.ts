@@ -206,7 +206,9 @@ export function registerTaskCommands(program: Command, withContext: WithContext)
   dryRun(
     program
       .command('add')
-      .description('Propose a follow-up task in Backlog; the file is its prompt')
+      .description(
+        'Add a follow-up task: a proposal in Backlog, or started when its task starts follow-ups; the file is its prompt',
+      )
       .requiredOption('--title <title>', "the task's title")
       .requiredOption('--file <path>', 'the prompt, a regular file in /tmp')
       .option('--parent <task>', `the task this follows from (${TASK_ARGUMENT})`)
