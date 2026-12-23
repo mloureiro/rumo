@@ -241,6 +241,7 @@ export interface WorkerTaskInput {
   readonly projectId?: string;
   readonly place?: { readonly machine: string; readonly directoryId: string };
   readonly autoDone?: boolean;
+  readonly startsFollowUps?: boolean;
   readonly when?: 'now' | 'backlog' | 'hold' | { readonly at: string };
 }
 
@@ -272,6 +273,7 @@ export async function createWorkerTask(
     autoDone: input.autoDone ?? true,
     ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
     ...(input.place === undefined ? {} : { place: input.place }),
+    ...(input.startsFollowUps === undefined ? {} : { startsFollowUps: input.startsFollowUps }),
   });
   return { id, title, prompt: input.prompt };
 }
