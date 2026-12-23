@@ -2,7 +2,8 @@
   display: flex;
   align-items: flex-start;
   gap: var(--rumo-space-2);
-  padding: var(--rumo-space-3);
+  padding: calc(var(--rumo-space-3) - 1px);
+  border: 1px solid transparent;
   border-radius: var(--rumo-radius-md);
   background: var(--rumo-surface-sunken);
   color: var(--rumo-text-strong);
@@ -25,15 +26,12 @@
   font-weight: 600;
 }
 
-.rumo-connection-banners .rumo-notice {
-  border-radius: 0;
-}
-
 .rumo-notice-title {
   font-weight: 600;
 }
 
 .rumo-notice[data-tone='danger'] {
+  border-color: color-mix(in oklab, var(--rumo-danger) 35%, transparent);
   background: var(--rumo-danger-subtle);
 }
 
@@ -42,6 +40,7 @@
 }
 
 .rumo-notice[data-tone='warn'] {
+  border-color: color-mix(in oklab, var(--rumo-warning) 40%, transparent);
   background: var(--rumo-warning-subtle);
 }
 

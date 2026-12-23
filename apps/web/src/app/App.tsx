@@ -78,26 +78,26 @@ export function App(props: AppProps): ReactNode {
       colorSchemeManager={colorSchemeManager}
     >
       <QueryClientProvider client={queryClient}>
-        <ServersProvider
-          registry={registry}
-          context={context}
-          {...(props.check === undefined ? {} : { check: props.check })}
-        >
-          <SessionProvider channel={channel}>
-            <EnvironmentProvider value={props.environment ?? defaultEnvironment}>
-              <KeysProvider
-                {...(props.inspectKeys === undefined ? {} : { inspect: props.inspectKeys })}
-                {...(props.kdf === undefined ? {} : { kdf: props.kdf })}
-              >
-                <ToastProvider hub={toastHub}>
-                  <ClockProvider clock={props.clock ?? Date.now}>
+        <ClockProvider clock={props.clock ?? Date.now}>
+          <ServersProvider
+            registry={registry}
+            context={context}
+            {...(props.check === undefined ? {} : { check: props.check })}
+          >
+            <SessionProvider channel={channel}>
+              <EnvironmentProvider value={props.environment ?? defaultEnvironment}>
+                <KeysProvider
+                  {...(props.inspectKeys === undefined ? {} : { inspect: props.inspectKeys })}
+                  {...(props.kdf === undefined ? {} : { kdf: props.kdf })}
+                >
+                  <ToastProvider hub={toastHub}>
                     <RouterProvider router={props.router} />
-                  </ClockProvider>
-                </ToastProvider>
-              </KeysProvider>
-            </EnvironmentProvider>
-          </SessionProvider>
-        </ServersProvider>
+                  </ToastProvider>
+                </KeysProvider>
+              </EnvironmentProvider>
+            </SessionProvider>
+          </ServersProvider>
+        </ClockProvider>
       </QueryClientProvider>
     </MantineProvider>
   );

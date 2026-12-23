@@ -1,5 +1,5 @@
 import { CONTRACT, MIN_SERVER } from '@rumo/contract';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { RumoBridge } from '../src/bridge/index.js';
@@ -46,6 +46,7 @@ const scripted = (
   };
 };
 
+const NOT_ANSWERING = 'localhost is not answering. Rumo retries on its own.';
 const noSleep = async (): Promise<void> => undefined;
 const paired = async (): Promise<boolean> => true;
 const unpaired = async (): Promise<boolean> => false;
@@ -163,14 +164,49 @@ describe('connection check states', () => {
   it('[web-091] a failed check while another server is up marks only the failed server', async () => {
     const down = { state: 'unreachable' } as const;
     renderApp({ check: checkReturning(down) });
-    expect(await screen.findByText('Not answering, retrying')).toBeInTheDocument();
+    expect(await screen.findByText(NOT_ANSWERING)).toBeInTheDocument();
   });
 
   it('[web-170] the not-answering banner is a status notice in the warning tone', async () => {
     renderApp({ check: checkReturning({ state: 'unreachable' }) });
-    const banner = (await screen.findByText('Not answering, retrying')).closest('[data-tone]');
+    const banner = (await screen.findByText(NOT_ANSWERING)).closest('[data-tone]');
     expect(banner).toHaveAttribute('data-tone', 'warn');
     expect(banner).toHaveAttribute('role', 'status');
+  });
+});
+
+describe('not-answering banner', () => {
+  it('[web-531] a server that never answered shows no last answer', async () => {
+    renderApp({ check: checkReturning({ state: 'unreachable' }) });
+    expect(await screen.findByText(NOT_ANSWERING)).toBeInTheDocument();
+    expect(screen.queryByText(/Last answer/)).not.toBeInTheDocument();
+  });
+
+  it('[web-531] a server that answered says when, and the banner goes once it is back', async () => {
+    let now = Date.parse('2026-01-01T10:00:00Z');
+    let healthy = true;
+    const check = vi.fn(async (): Promise<ConnectionState> =>
+      healthy ? { state: 'up', server: serverVersion() } : { state: 'unreachable' },
+    );
+    renderApp({ check, clock: () => now });
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    now += 8 * 60_000;
+    healthy = false;
+    window.dispatchEvent(new Event('focus'));
+    expect(await screen.findByText('Last answer 8 min ago')).toBeInTheDocument();
+    healthy = true;
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(screen.queryByText(NOT_ANSWERING)).not.toBeInTheDocument());
+  });
+
+  it('[web-531] two servers that are down have one banner each, under their names', async () => {
+    const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
+    await registry.add({ name: 'Second', address: 'https://second.example' });
+    renderApp({ check: checkReturning({ state: 'unreachable' }), registry });
+    expect(await screen.findByText(NOT_ANSWERING)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Second is not answering. Rumo retries on its own.'),
+    ).toBeInTheDocument();
   });
 });
 
@@ -214,7 +250,7 @@ describe('connection check retries', () => {
       check: flaky,
       registry: createBrowserRegistry({ pageOrigin: PAGE_ORIGIN }),
     });
-    expect(await screen.findByText('Not answering, retrying')).toBeInTheDocument();
+    expect(await screen.findByText(NOT_ANSWERING)).toBeInTheDocument();
     healthy = true;
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
   });

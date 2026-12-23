@@ -4,7 +4,7 @@ import { createTask } from '../src/fixtures/tasks.js';
 import { useBoard } from '../src/harness/playwright.js';
 import { seedAccount, unlockIfAsked } from '../src/steps/keys.js';
 
-const BANNER = /not answering,? retrying/i;
+const BANNER = /is not answering\. Rumo retries on its own/i;
 const OUTAGE_BUDGET_MS = 30_000;
 
 test.describe('connection check', () => {
