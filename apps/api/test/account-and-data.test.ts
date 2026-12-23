@@ -381,6 +381,7 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       app: FastifyInstance,
       table: AccountTable,
       snapshot?: string,
+      asked: { withFollowUpStart?: 'true' } = {},
     ): Promise<unknown[]> => {
       const rows: unknown[] = [];
       let cursor: string | undefined;
@@ -389,6 +390,7 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
           table,
           ...(cursor === undefined ? {} : { cursor }),
           ...(snapshot === undefined ? {} : { snapshot }),
+          ...asked,
         });
         const page = await call(app, `/api/client/account/export?${query.toString()}`);
         expect(page.status).toBe(200);
@@ -428,7 +430,7 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
     const moveAccount = async (): Promise<Moved> => {
       const tables: Moved['tables'] = [];
       for (const table of IMPORT_ORDER) {
-        const rows = await exportAll(sourceApp, table);
+        const rows = await exportAll(sourceApp, table, undefined, { withFollowUpStart: 'true' });
         if (rows.length === 0) continue;
         const answer = await call(destinationApp, '/api/client/account/import', {
           keyId: '0123456789abcdef',
@@ -500,6 +502,29 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       expect(exportedDirectory?.lastUsedAt).toBe('2026-03-02T11:30:00.000Z');
       const tasks = (await exportAll(sourceApp, 'task')) as { id: string; title: string }[];
       expect(tasks.find((row) => row.id === 't-parent')?.title).toBe(envelope('title-t-parent'));
+    });
+
+    it('[api-149] task rows carry the follow-up switch only when the export asks for it, live and from a snapshot', async () => {
+      const asked = { withFollowUpStart: 'true' } as const;
+      const snapshot = await takeSnapshot(sourceApp);
+      try {
+        for (const from of [undefined, snapshot]) {
+          const plain = (await exportAll(sourceApp, 'task', from)) as Record<string, unknown>[];
+          expect(plain.length).toBeGreaterThan(0);
+          expect(plain.filter((row) => 'startsFollowUps' in row)).toEqual([]);
+          const full = (await exportAll(sourceApp, 'task', from, asked)) as Record<
+            string,
+            unknown
+          >[];
+          expect(full.find((row) => row.id === 't-parent')?.startsFollowUps).toBe(true);
+          expect(full.filter((row) => !('startsFollowUps' in row))).toEqual([]);
+          expect(full).toEqual(
+            plain.map((row, at) => ({ ...row, startsFollowUps: full[at]!.startsFollowUps })),
+          );
+        }
+      } finally {
+        await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
+      }
     });
 
     it('[api-099] export follows its cursor across pages and refuses a cursor from another table', async () => {

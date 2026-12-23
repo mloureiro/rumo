@@ -92,7 +92,9 @@ interface Call {
   input: Record<string, unknown>;
 }
 
-const snapshotPage = (options: { failPage?: boolean; failRelease?: boolean } = {}) => {
+const snapshotPage = (
+  options: { failPage?: boolean; failRelease?: boolean; features?: readonly string[] } = {},
+) => {
   const calls: Call[] = [];
   const call = async (route: unknown, input: Record<string, unknown>) => {
     calls.push({ route, input });
@@ -108,7 +110,7 @@ const snapshotPage = (options: { failPage?: boolean; failRelease?: boolean } = {
   const page = {
     serverId: 'server',
     keys: {},
-    features: FEATURES,
+    features: options.features ?? FEATURES,
     base: [],
     call,
   } as unknown as Page;
@@ -155,6 +157,21 @@ describe('account export', () => {
     expect(releases[0]?.input).toEqual({ snapshot: SNAPSHOT_ID });
     expect(calls.at(-1)).toBe(releases[0]);
   });
+
+  it.each([
+    { features: FEATURES, asked: ['task'] },
+    { features: FEATURES.filter((feature) => feature !== 'follow-up-start'), asked: [] },
+  ])(
+    '[web-459] asks for the follow-up switch on the task reads $asked, only where the server offers it',
+    async ({ features, asked }) => {
+      const { page, calls } = snapshotPage({ features });
+      await buildAccountExport(page, 'owner', '1.0.0', new Date(0));
+
+      const asking = calls.filter((entry) => 'withFollowUpStart' in entry.input);
+      expect(asking.map((entry) => entry.input.table)).toEqual(asked);
+      expect(asking.every((entry) => entry.input.withFollowUpStart === 'true')).toBe(true);
+    },
+  );
 
   it('[web-330] releases the snapshot after a failed page and keeps the page error', async () => {
     const { page, calls } = snapshotPage({ failPage: true });

@@ -1,5 +1,5 @@
 import type { NoteText, Priority } from '@rumo/contract';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 
 import { directory, project, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
@@ -134,11 +134,19 @@ const setFollowUpStart = async (
     select id from walk
   )`;
   await tx.update(task).set({ startsFollowUps: on }).where(eq(task.id, current.id));
-  const below = await tx
-    .update(task)
-    .set({ startsFollowUps: on })
-    .where(descent)
-    .returning({ id: task.id, projectId: task.projectId });
+  const write = (rows: SQL | undefined) =>
+    tx
+      .update(task)
+      .set({ startsFollowUps: on })
+      .where(rows)
+      .returning({ id: task.id, projectId: task.projectId });
+  const below = await write(descent);
+  // A follow-up committed while a write waited on its parent's lock shows only to a later statement.
+  let missed: typeof below;
+  do {
+    missed = await write(and(descent, ne(task.startsFollowUps, on)));
+    below.push(...missed);
+  } while (missed.length > 0);
   touched.add(current.projectId);
   for (const row of below) touched.add(row.projectId);
   if (!on || below.length === 0) return;

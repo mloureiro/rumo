@@ -13,6 +13,11 @@ export const toExportRow = (spec: TableSpec, stored: Json): Json => {
   return row;
 };
 
+export const withoutFollowUpStart = (rows: readonly Json[]): Json[] =>
+  rows.map((row) =>
+    Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'startsFollowUps')),
+  );
+
 const isTimestamp = (column: AnyPgColumn | undefined): boolean => column?.dataType === 'date';
 
 // A file with no follow-up switch predates it: there an agent task that never ran was never started.

@@ -419,6 +419,12 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(route('client.account.snapshot-release').request, {}).success).toBe(false);
   });
 
+  it('[contract-026] the account export takes an optional flag that asks for the follow-up switch', () => {
+    const { request } = route('client.account.export');
+    expect(parse(request, { table: 'task', withFollowUpStart: 'true' }).success).toBe(true);
+    expect(parse(request, { table: 'task', withFollowUpStart: 'yes' }).success).toBe(false);
+  });
+
   it('[contract-003] account delete needs the signed-in name as confirmation', () => {
     const { request } = route('client.account.delete');
     expect(parse(request, {}).success).toBe(false);

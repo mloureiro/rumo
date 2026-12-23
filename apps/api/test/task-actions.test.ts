@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { directory, machine, note, project, task } from '../src/db/schema/index.js';
@@ -44,7 +44,7 @@ import {
 import { addNote } from '../src/modules/tasks/notes.js';
 import { claimTask } from './fixtures/runnable.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
-import { envelope, seedUser } from './integration/support.js';
+import { envelope, rowsOf, seedUser } from './integration/support.js';
 
 const refusal = async (work: Promise<unknown>): Promise<string> => {
   try {
@@ -891,6 +891,58 @@ describe.each(TARGETS)('task actions on $name', (target) => {
         settled.map((row) => ({ ...row, startsFollowUps: false })),
       );
     });
+
+    it.skipIf(target.name !== 'postgres').each([
+      { on: false, expected: { startsFollowUps: false, proposed: false, status: 'todo' } },
+      { on: true, expected: { startsFollowUps: true, proposed: false, status: 'todo' } },
+    ])(
+      '[api-145] a follow-up being created under a descendant while the switch is set to $on ends with that switch',
+      async ({ on, expected }) => {
+        const board = await newBoard();
+        const root = await board.add({ startsFollowUps: !on });
+        const below = await board.running('m1', { parentId: root.id, startsFollowUps: !on });
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        let inserted: () => void = () => undefined;
+        const created = new Promise<void>((resolve) => {
+          inserted = resolve;
+        });
+        const creating = board.use(async (tx) => {
+          await createTask(
+            tx,
+            {
+              id: 'racing',
+              title: envelope(),
+              input: envelope(),
+              createdBy: 'agent',
+              parentId: below.id,
+            },
+            { caller: { machine: 'm1', run: below.runId! } },
+          );
+          inserted();
+          await held;
+        });
+        await created;
+        const configuring = board.use((tx) =>
+          configureTask(tx, root.id, { startsFollowUps: on }, user),
+        );
+        const blocked = async () =>
+          (
+            await board.use((tx) =>
+              rowsOf(
+                tx,
+                sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+              ),
+            )
+          ).length > 0;
+        await expect.poll(blocked, { timeout: 5_000 }).toBe(true);
+        release();
+        await Promise.all([creating, configuring]);
+        expect(await board.use((tx) => getTask(tx, 'racing'))).toMatchObject(expected);
+      },
+    );
 
     it('[api-072] a started follow-up with a session can be forked', async () => {
       const board = await newBoard();

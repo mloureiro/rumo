@@ -410,6 +410,9 @@ export class PagesWorld extends TaskWorld {
           if (query.has('snapshot') && !this.features.includes('export-snapshot')) {
             return json(400, { error: { code: 'bad-request', message: 'Unrecognized key' } });
           }
+          if (query.has('withFollowUpStart') && !this.features.includes('follow-up-start')) {
+            return json(400, { error: { code: 'bad-request', message: 'Unrecognized key' } });
+          }
           await this.heldExport;
           const cursor = query.get('cursor');
           this.exportPages.set(table, [...(this.exportPages.get(table) ?? []), cursor ?? '']);

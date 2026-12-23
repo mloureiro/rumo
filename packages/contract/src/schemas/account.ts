@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { ACCOUNT_TABLES } from '../enums.js';
 import { keyIdString, MAX_ACCOUNT_IMPORT_ROWS } from '../limits.js';
+import { queryBoolean } from './query.js';
 
 const count = z.number().int().min(0);
 
@@ -32,6 +33,7 @@ export const accountExportQuery = z
     table: accountTable,
     cursor: z.string().min(1).max(1024).optional(),
     snapshot: accountSnapshotId.optional(),
+    withFollowUpStart: queryBoolean.optional(),
   })
   .strict();
 

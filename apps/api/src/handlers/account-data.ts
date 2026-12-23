@@ -12,8 +12,10 @@ import {
   snapshotPage,
   takeSnapshot,
   userKeyId,
+  withoutFollowUpStart,
 } from '../modules/board-export/index.js';
 import { announceRevoked, announceTaskChange } from '../modules/events/index.js';
+import { isTrue } from './tasks.js';
 
 export const accountDataHandlers: HandlerSet = ({ services }) => ({
   'client.account.summary': ({ principal }) =>
@@ -32,12 +34,16 @@ export const accountDataHandlers: HandlerSet = ({ services }) => ({
     for (const { id } of machines) await announceRevoked(services.events, principal.owner, id);
     return {};
   },
-  'client.account.export': ({ input, principal }) =>
-    services.database.withOwner(principal.owner, (tx) =>
+  'client.account.export': async ({ input, principal }) => {
+    const page = await services.database.withOwner(principal.owner, (tx) =>
       input.snapshot === undefined
         ? exportPage(tx, principal.owner, input.table, input.cursor)
         : snapshotPage(tx, principal.owner, input.snapshot, input.table, input.cursor),
-    ),
+    );
+    return isTrue(input.withFollowUpStart)
+      ? page
+      : { ...page, rows: withoutFollowUpStart(page.rows) };
+  },
   'client.account.snapshot': async ({ principal }) => ({
     snapshot: await services.database.withOwner(
       principal.owner,
