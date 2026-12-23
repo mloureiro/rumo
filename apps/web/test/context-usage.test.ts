@@ -40,8 +40,10 @@ const reading = async (data: string): Promise<UiRunContext> => ({
   ),
 });
 
-const used50k = (): Promise<UiRunContext> =>
-  reading(JSON.stringify({ used: 50_000, window: 200_000, windowReported: true, model: 'm' }));
+const used = (tokens: number): Promise<UiRunContext> =>
+  reading(JSON.stringify({ used: tokens, window: 200_000, windowReported: true, model: 'm' }));
+
+const used50k = (): Promise<UiRunContext> => used(50_000);
 
 const UNKNOWN_WINDOWS = [
   { name: 'a null window', body: { used: 85_208, window: null, model: 'm' } },
@@ -64,35 +66,23 @@ afterEach(() => {
 });
 
 describe('context usage on the card', () => {
-  it('[web-035] a running card shows a thin progress line with the percentage used', async () => {
-    world.features = ['context-usage'];
-    await world.seed({
-      id: ID,
-      title: 'Busy task',
-      status: 'running',
-      overrides: { context: await used50k() },
-    });
-    open('/');
+  it.each(['running', 'needs-me', 'done'] as const)(
+    '[web-035] a %s card says the share of the context from 80 %',
+    async (status) => {
+      world.features = ['context-usage'];
+      await world.seed({
+        id: ID,
+        title: 'Full task',
+        status,
+        overrides: { context: await used(170_000) },
+      });
+      open('/');
 
-    const line = await screen.findByRole('progressbar', { name: /context/i });
-    expect(line).toHaveAttribute('aria-valuenow', '25');
-  });
+      expect(await screen.findByText('85 % context')).toBeInTheDocument();
+    },
+  );
 
-  it('[web-035] a card outside Running shows no line', async () => {
-    world.features = ['context-usage'];
-    await world.seed({
-      id: ID,
-      title: 'Parked task',
-      status: 'todo',
-      overrides: { context: await used50k() },
-    });
-    open('/');
-
-    await screen.findByRole('link', { name: 'Parked task' });
-    expect(screen.queryByRole('progressbar', { name: /context/i })).not.toBeInTheDocument();
-  });
-
-  it('[web-035] a server without the feature keeps working and shows no line', async () => {
+  it('[web-035] a server without the feature keeps working and says nothing', async () => {
     world.features = [];
     await world.seed({
       id: ID,
@@ -103,10 +93,10 @@ describe('context usage on the card', () => {
     open('/');
 
     expect(await screen.findByRole('link', { name: 'Older server task' })).toBeInTheDocument();
-    expect(screen.queryByRole('progressbar', { name: /context/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/% context/)).not.toBeInTheDocument();
   });
 
-  it('[web-035] an unreadable reading shows no line and no error', async () => {
+  it('[web-035] an unreadable reading says nothing and no error', async () => {
     world.features = ['context-usage'];
     await world.seed({
       id: ID,
@@ -117,11 +107,11 @@ describe('context usage on the card', () => {
     open('/');
 
     expect(await screen.findByRole('link', { name: 'Garbled task' })).toBeInTheDocument();
-    expect(screen.queryByRole('progressbar', { name: /context/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/% context/)).not.toBeInTheDocument();
   });
 
   it.each(UNKNOWN_WINDOWS)(
-    '[web-414] a running card with $name shows no progress line',
+    '[web-414] a running card with $name says nothing about the context',
     async ({ body }) => {
       world.features = ['context-usage'];
       await world.seed({
@@ -133,7 +123,7 @@ describe('context usage on the card', () => {
       open('/');
 
       await screen.findByRole('link', { name: 'Unmeasured task' });
-      expect(screen.queryByRole('progressbar', { name: /context/i })).not.toBeInTheDocument();
+      expect(screen.queryByText(/% context/)).not.toBeInTheDocument();
     },
   );
 });

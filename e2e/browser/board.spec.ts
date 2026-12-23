@@ -7,7 +7,6 @@ import { settleFrames } from '../src/steps/polling.js';
 import {
   CLIENT_PATHS,
   POLL_TIMEOUT_MS,
-  BOARD_NAMES,
   UI_TIMEOUT_MS,
   backlogCard,
   backlogHandle,
@@ -259,7 +258,7 @@ test.describe('board with a running card', () => {
     auth: 'no-login',
   });
 
-  test('[web-035] a running card shows context usage as a thin line', async ({ page }) => {
+  test('[web-035] a running card says the share of its context from 80 %', async ({ page }) => {
     test.setTimeout(POLL_TIMEOUT_MS + 60_000);
     const account = await seedAccount(harness.board);
     const worker = await startWorker(harness.board, account);
@@ -270,7 +269,7 @@ test.describe('board with a running card', () => {
 
       const title = uniqueTitle('context card');
       const id = await createTitled(account, title, {
-        prompt: `${title}\n#stub: usage 80000\n#stub: sleep 30`,
+        prompt: `${title}\n#stub: usage 170000\n#stub: sleep 30`,
         status: 'todo',
       });
       await waitForStatus(account, id, 'running');
@@ -284,13 +283,9 @@ test.describe('board with a running card', () => {
         )
         .not.toBeNull();
 
-      const line = cardIn(page, 'running', title).getByRole('progressbar', {
-        name: BOARD_NAMES.context,
+      await expect(cardIn(page, 'running', title)).toContainText('85 % context', {
+        timeout: UI_TIMEOUT_MS,
       });
-      await expect(line).toBeVisible({ timeout: UI_TIMEOUT_MS });
-      const box = await line.boundingBox();
-      expect(box?.height ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(6);
-      expect(Number(await line.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
     } finally {
       await worker.stop();
     }

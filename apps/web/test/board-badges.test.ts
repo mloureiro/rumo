@@ -7,33 +7,12 @@ import {
   prStatesOf,
   pulses,
   tagsOf,
-  timeOf,
 } from '../src/routes/board/badges.js';
 import { countProposals, type Blocker, type BoardCard } from '../src/tasks/card-model.js';
 import { agoText, inText, spanText } from '../src/time/format.js';
 import { applyMove, groupByStatus, moveFor } from '../src/routes/board/columns.js';
-import { BoardWorld, FROZEN_NOW, hours, isoAt, minutes } from './board-world.js';
-
-const world = new BoardWorld();
-
-const cardOf = async (
-  overrides: Partial<UiTaskListItem>,
-  extra: Partial<Omit<BoardCard, 'task'>> = {},
-): Promise<BoardCard> => {
-  const seeded = await world.seed({ id: `t${world.tasks.length}`, title: 'x', overrides });
-  return {
-    task: seeded,
-    title: 'x',
-    icon: null,
-    labels: [],
-    note: null,
-    watches: 0,
-    context: null,
-    blockers: [],
-    proposals: 0,
-    ...extra,
-  };
-};
+import { FROZEN_NOW, hours, isoAt, minutes } from './board-world.js';
+import { cardOf } from './card-of.js';
 
 const blocker = (
   id: string,
@@ -274,70 +253,6 @@ describe('the mark of a task that waits for another', () => {
       { blockers: [blocker('a', 'Ship the API')] },
     );
     expect(tagsText(card)).toEqual(['slot: Waits for a slot', 'waits: Waits for Ship the API']);
-  });
-});
-
-describe('card time line', () => {
-  const timeOfCard = async (
-    overrides: Partial<UiTaskListItem>,
-    extra: Partial<Omit<BoardCard, 'task'>> = {},
-  ): Promise<string | null> => timeOf(await cardOf(overrides, extra), FROZEN_NOW);
-
-  it('[web-143] a blocked Todo card reads waits where an unblocked one reads queued, and a start time wins', async () => {
-    const blockers = [blocker('a', 'Ship the API')];
-    expect({
-      blocked: await timeOfCard({ status: 'todo' }, { blockers }),
-      unblocked: await timeOfCard({ status: 'todo' }),
-      blockedAndDelayed: await timeOfCard(
-        { status: 'todo', notBefore: isoAt(hours(2)) },
-        { blockers },
-      ),
-      blockedAndWoken: await timeOfCard({ status: 'todo', woken: true }, { blockers }),
-    }).toEqual({
-      blocked: 'waits',
-      unblocked: 'queued',
-      blockedAndDelayed: 'starts in 2 h',
-      blockedAndWoken: 'waits',
-    });
-  });
-
-  it('[web-036] says what the task is doing or waiting for, by column', async () => {
-    const lastNote = (minutesAgo: number): UiTaskListItem['lastNote'] => ({
-      createdAt: isoAt(-minutes(minutesAgo)),
-      preview: null,
-      author: 'agent',
-      kind: 'question',
-    });
-    const rendered = {
-      running: await timeOfCard({ status: 'running', lastActiveAt: isoAt(-minutes(3)) }),
-      runningSilent: await timeOfCard({ status: 'running' }),
-      stopping: await timeOfCard({ status: 'running', stopRequested: true }),
-      todoDelayed: await timeOfCard({ status: 'todo', notBefore: isoAt(hours(2)) }),
-      todoDelayPassed: await timeOfCard({ status: 'todo', notBefore: isoAt(-minutes(5)) }),
-      todoWoken: await timeOfCard({ status: 'todo', woken: true }),
-      waiting: await timeOfCard({ status: 'waiting', wakeAt: isoAt(minutes(25)) }),
-      waitingCheck: await timeOfCard({
-        status: 'waiting',
-        wakeAt: isoAt(minutes(2)),
-        waitCheck: true,
-      }),
-      waitingNoWake: await timeOfCard({ status: 'waiting', lastNote: lastNote(10) }),
-      needsMe: await timeOfCard({ status: 'needs-me', lastNote: lastNote(3) }),
-      doneNoDate: await timeOfCard({ status: 'done' }),
-    };
-    expect(rendered).toEqual({
-      running: 'active 3 min ago',
-      runningSilent: 'No activity yet',
-      stopping: 'Stopping',
-      todoDelayed: 'starts in 2 h',
-      todoDelayPassed: 'queued',
-      todoWoken: 'Woken',
-      waiting: 'wakes in 25 min',
-      waitingCheck: 'checks, wakes in 2 min',
-      waitingNoWake: '10 min ago',
-      needsMe: '3 min ago',
-      doneNoDate: null,
-    });
   });
 });
 

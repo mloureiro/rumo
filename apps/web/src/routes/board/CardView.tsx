@@ -1,7 +1,8 @@
-import { memo, type ReactNode } from 'react';
+import { memo, useCallback, type ReactNode } from 'react';
 
 import type { OfflineMachine } from '../../components/machines/index.js';
-import { useServers } from '../../servers/index.js';
+import { featuresOf, useServers } from '../../servers/index.js';
+import { isUnseen } from '../backlog/proposal-seen.js';
 import { CardFace } from './CardFace.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { canDragFrom, canDropOn } from './columns.js';
@@ -16,10 +17,20 @@ export interface CardViewProps {
   readonly offline: OfflineMachine | null;
 }
 
+export function useUnseenCard(): (card: BoardCard) => boolean {
+  const { connectionOf } = useServers();
+  return useCallback(
+    (card) =>
+      card.serverId !== undefined && isUnseen(card.task, featuresOf(connectionOf(card.serverId))),
+    [connectionOf],
+  );
+}
+
 function CardViewBase(props: CardViewProps): ReactNode {
   const { card, now, projectName, serverName, usageHoldUntil, offline } = props;
   const { active, select } = useServers();
   const { task } = card;
+  const isUnseenCard = useUnseenCard();
   const drag = useCardDrag(
     cardUid(card),
     task.status,
@@ -35,6 +46,7 @@ function CardViewBase(props: CardViewProps): ReactNode {
       serverName={serverName}
       usageHoldUntil={usageHoldUntil}
       offline={offline}
+      unseen={isUnseenCard(card)}
       articleRef={drag.setNodeRef}
       articleProps={{ style: drag.style, ...drag.listeners }}
       dragging={drag.isDragging}

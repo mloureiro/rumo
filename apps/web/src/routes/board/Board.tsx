@@ -43,6 +43,7 @@ import {
   type WidthKey,
 } from './column-state.js';
 import { CardFace } from './CardFace.js';
+import { useUnseenCard } from './CardView.js';
 import { ColumnRail } from './ColumnRail.js';
 import { ColumnView, type ColumnViewProps } from './ColumnView.js';
 import { ColumnWidthMenu } from './ColumnWidthMenu.js';
@@ -106,7 +107,9 @@ export function Board(props: {
 
   const projectNameFor = useCallback(
     (card: BoardCard): string | null => {
-      const names = sourceOf(card)?.projectNames ?? null;
+      const source = sourceOf(card);
+      if (source !== undefined && source.projectFilter !== null) return null;
+      const names = source?.projectNames ?? null;
       return names !== null && names.size > 1 ? (names.get(card.task.projectId) ?? null) : null;
     },
     [sourceOf],
@@ -115,6 +118,8 @@ export function Board(props: {
     (card: BoardCard): string | null => (several ? (sourceOf(card)?.serverName ?? null) : null),
     [several, sourceOf],
   );
+
+  const isUnseenCard = useUnseenCard();
 
   const usageHoldFor = useCallback(
     (card: BoardCard): number | null => {
@@ -371,6 +376,7 @@ export function Board(props: {
                     serverName={serverNameFor(card)}
                     usageHoldUntil={usageHoldFor(card)}
                     offline={offlineFor(card)}
+                    unseen={isUnseenCard(card)}
                     lifted
                   />
                 );

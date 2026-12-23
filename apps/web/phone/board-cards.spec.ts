@@ -45,6 +45,23 @@ async function boardWorld(): Promise<PhoneWorld> {
     },
   });
   await world.seed({
+    id: 'asks',
+    title: 'Asking card',
+    status: 'needs-me',
+    note: 'Should the importer keep the old identifiers when two of them collide across accounts, or renumber them all?',
+    overrides: {
+      projectId: PROJECT_LONG,
+      priority: 'high',
+      openQuestion: true,
+      lastNote: {
+        createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+        preview: null,
+        author: 'agent',
+        kind: 'question',
+      },
+    },
+  });
+  await world.seed({
     id: 'light',
     title: 'Light card',
     status: 'todo',
@@ -65,44 +82,50 @@ function card(page: Page, title: string): Locator {
   return page.locator('article.rumo-card', { has: page.getByRole('link', { name: title }) });
 }
 
-test('[web-125] a heavy card keeps its time on the where line at the row end on a desktop @desktop', async ({
+async function zonesFit(page: Page): Promise<void> {
+  const asking = card(page, 'Asking card');
+  const cardBox = await boxOf(asking);
+  const foot = asking.locator('.rumo-card-foot');
+  const name = foot.locator('.rumo-card-name > span').first();
+  await expect(name).toHaveText(LONG_PROJECT);
+  expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  const footBox = await boxOf(foot);
+  const age = await boxOf(foot.locator('.rumo-card-age'));
+  expect(Math.abs(age.x + age.width - (footBox.x + footBox.width))).toBeLessThan(1);
+  const why = asking.locator('.rumo-card-why-text');
+  const lineHeight = await why.evaluate((element) =>
+    parseFloat(getComputedStyle(element).lineHeight),
+  );
+  expect((await boxOf(why)).height).toBeLessThanOrEqual(2 * lineHeight + 1);
+  for (const part of await asking.locator(':scope > :visible').all()) {
+    const box = await boxOf(part);
+    expect(box.x).toBeGreaterThanOrEqual(cardBox.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+  }
+  const heavy = card(page, 'Heavy card');
+  const title = await boxOf(heavy.locator('.rumo-card-title > a'));
+  const prs = await boxOf(heavy.locator('.rumo-card-prs'));
+  expect(title.x + title.width).toBeLessThanOrEqual(prs.x + 0.5);
+  expect(Math.abs(title.y - prs.y)).toBeLessThan(8);
+}
+
+test('[web-125] a card keeps its three zones inside its width, names truncating, on a desktop @desktop', async ({
   page,
 }) => {
   await openBoard(page);
-  const row = card(page, 'Heavy card').locator('.rumo-card-meta');
-  const name = row.locator('.rumo-card-name').first();
-  await expect(name).toHaveText(LONG_PROJECT);
-  const nameWidth = (await boxOf(name)).width;
-  const nameScrollWidth = await name.evaluate((element) => element.scrollWidth);
-  expect(nameWidth).toBeGreaterThan(0);
-  expect(nameWidth).toBeLessThan(nameScrollWidth);
-  const where = await boxOf(row.locator('.rumo-card-where'));
-  const when = await boxOf(row.locator('.rumo-card-when'));
-  const rowBox = await boxOf(row);
-
-  expect(Math.abs(where.y + where.height / 2 - (when.y + when.height / 2))).toBeLessThan(4);
-  expect(where.x + where.width).toBeLessThanOrEqual(when.x + 0.5);
-  expect(Math.abs(when.x + when.width - (rowBox.x + rowBox.width))).toBeLessThan(1);
+  await zonesFit(page);
 });
 
 test.describe('at 768 by 900', () => {
   test.use({ viewport: { width: 768, height: 900 } });
 
-  test('[web-125] a light and a heavy card put the time under the where group, at the row end @desktop', async ({
-    page,
-  }) => {
+  test('[web-125] the zones still fit in a narrow column @desktop', async ({ page }) => {
     await openBoard(page);
-    for (const title of ['Light card', 'Heavy card']) {
-      const row = card(page, title).locator('.rumo-card-meta');
-      const cardBox = await boxOf(card(page, title));
-      const where = await boxOf(row.locator('.rumo-card-where'));
-      const when = await boxOf(row.locator('.rumo-card-when'));
-      const rowBox = await boxOf(row);
-
-      expect(where.y + where.height, title).toBeLessThanOrEqual(when.y + 0.5);
-      expect(Math.abs(when.x + when.width - (rowBox.x + rowBox.width)), title).toBeLessThan(1);
-      expect(where.x, title).toBeGreaterThanOrEqual(cardBox.x);
-      expect(where.x + where.width, title).toBeLessThanOrEqual(cardBox.x + cardBox.width);
-    }
+    await zonesFit(page);
   });
+});
+
+test('[web-125] the zones fit on a phone', async ({ page }) => {
+  await openBoard(page);
+  await zonesFit(page);
 });

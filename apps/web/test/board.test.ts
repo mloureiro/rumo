@@ -295,7 +295,7 @@ describe('card', () => {
     expect(known.innerHTML).not.toBe(unknown.innerHTML);
   });
 
-  it('[web-033] a running card shows icon, title, tags, machine, PR icons, project and when it was last active', async () => {
+  it('[web-033] a running card shows icon, title, PR icons, its activity with the machine, and the project', async () => {
     world.projects = [
       { id: '11111111-1111-4111-8111-111111111111', name: 'Home' },
       { id: '22222222-2222-4222-8222-222222222222', name: 'Work' },
@@ -330,14 +330,17 @@ describe('card', () => {
         .map((icon) => icon.getAttribute('aria-label')),
     ).toEqual(['PR open', 'PR merged', 'PR closed']);
     expect(within(card).getByText('+1')).toBeInTheDocument();
-    expect(within(card).getByText('active 3 min ago')).toBeInTheDocument();
-    expect(within(card).getByText('laptop · deep')).toBeInTheDocument();
-    expect(within(card).getByText('infra')).toBeInTheDocument();
+    expect(within(card).getByText('Active 3 min ago · laptop')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Ship the thing' })).toHaveAccessibleDescription(
+      'Active 3 min ago · laptop. Labels: infra.',
+    );
     expect(await within(card).findByText('Home')).toBeInTheDocument();
+    expect(within(card).queryByText('deep')).not.toBeInTheDocument();
+    expect(within(card).queryByText('infra')).not.toBeInTheDocument();
     expect(within(card).queryByText('Waiting for the build')).not.toBeInTheDocument();
   });
 
-  it('[web-120] only a live running card marks its time slot to pulse, with the text in its own element', async () => {
+  it('[web-120] only a live running card marks its reason to pulse, with the text in its own element', async () => {
     await world.seed({
       id: 'r1',
       title: 'Alive',
@@ -354,15 +357,15 @@ describe('card', () => {
     openBoard();
 
     const slotOf = async (title: string): Promise<Element | null> =>
-      cardNamed(await findTitle(title)).querySelector('.rumo-card-when');
+      cardNamed(await findTitle(title)).querySelector('.rumo-card-why');
     const alive = await slotOf('Alive');
     expect(alive).toHaveAttribute('data-pulse', 'true');
-    expect(alive?.querySelector('.rumo-card-when-text')).toHaveTextContent('active 3 min ago');
+    expect(alive?.querySelector('.rumo-card-why-text')).toHaveTextContent('Active 3 min ago');
     expect(await slotOf('Winding down')).not.toHaveAttribute('data-pulse');
-    expect(await slotOf('Queued')).not.toHaveAttribute('data-pulse');
+    expect(await slotOf('Queued')).toBeNull();
   });
 
-  it('[web-033] a Needs me card shows its last message and a question edge, and urgent and high badges come first', async () => {
+  it('[web-033] a Needs me card shows its last message and a question edge, and urgent and high badges show', async () => {
     await world.seed({
       id: 'n1',
       title: 'Pick a colour',
@@ -379,10 +382,12 @@ describe('card', () => {
     openBoard();
 
     const card = cardNamed(await findTitle('Pick a colour'));
-    expect(within(card).getByText('Which colour should the badge use?')).toBeInTheDocument();
-    expect(within(card).getByText('Question')).toBeInTheDocument();
+    expect(card.querySelector('.rumo-card-why-text')).toHaveTextContent(
+      'Which colour should the badge use?',
+    );
+    expect(card.querySelector('[data-reason="question"]')).toHaveAttribute('data-tone', 'needs-me');
     expect(card).toHaveAttribute('data-open-question', 'true');
-    expect(card.firstElementChild).toHaveTextContent('Urgent');
+    expect(within(card).getByText('Urgent')).toBeInTheDocument();
     expect(within(cardNamed('Quiet one')).queryByText('Low')).not.toBeInTheDocument();
   });
 
@@ -446,13 +451,12 @@ describe('pinned machine', () => {
     const mark = await within(card).findByRole('img', { name: 'offline' });
     const chip = mark.closest<HTMLElement>('[data-offline]');
     if (chip === null) throw new Error('no machine chip');
-    expect(chip).toHaveTextContent('laptop');
+    expect(chip).toHaveTextContent('laptop is offline');
     expect(chip).toHaveAttribute('tabindex', '0');
     const described = document.getElementById(chip.getAttribute('aria-describedby') ?? '');
     expect(described).toHaveTextContent(
       'laptop is offline, last seen 3 h ago. This task waits for it.',
     );
-    expect(within(card).queryByText('queued')).toBeInTheDocument();
     expect(card).not.toHaveAttribute('data-open-question');
 
     await user.hover(chip);
@@ -476,13 +480,12 @@ describe('pinned machine', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('[web-033] a pinned card shows its machine with no mark when the server has no machine presence', async () => {
+  it('[web-033] a pinned card says nothing about its machine when the server has no machine presence', async () => {
     await seedPinned();
     openBoard();
     const card = cardNamed(await findTitle('Needs the laptop'));
-    expect(within(card).getByText('laptop')).toBeInTheDocument();
+    expect(within(card).queryByText(/laptop is offline/)).not.toBeInTheDocument();
     expect(within(card).queryByRole('img', { name: 'offline' })).toBeNull();
-    expect(within(cardNamed('Any machine')).queryByText('laptop')).toBeNull();
     expect(world.machineQueries.length).toBeGreaterThan(0);
     expect(world.machineQueries.some((query) => query.includes('withPresence'))).toBe(false);
   });
@@ -510,7 +513,6 @@ describe('pinned machine', () => {
     openWithPresence();
 
     const card = cardNamed(await findTitle('Needs the laptop'));
-    await within(card).findByText('laptop');
     await waitFor(() => expect(world.eventStreamsOpened).toBeGreaterThan(0));
     const listsBefore = world.machineQueries.length;
     await act(async () => void (await vi.advanceTimersByTimeAsync(minutes(10))));
@@ -528,7 +530,6 @@ describe('pinned machine', () => {
     openWithPresence();
 
     const card = cardNamed(await findTitle('Needs the laptop'));
-    await within(card).findByText('laptop');
     await waitFor(() => expect(world.eventStreamsOpened).toBeGreaterThan(0));
     expect(within(card).queryByRole('img', { name: 'offline' })).toBeNull();
     await act(async () => void (await vi.advanceTimersByTimeAsync(minutes(6))));
@@ -880,11 +881,7 @@ describe('width states', () => {
 });
 
 describe('opening a card', () => {
-  const body = (title: string): HTMLElement => {
-    const meta = cardNamed(title).querySelector<HTMLElement>('.rumo-card-meta');
-    if (meta === null) throw new Error(`no body for ${title}`);
-    return meta;
-  };
+  const body = (title: string): HTMLElement => cardNamed(title);
 
   const location = (router: { state: { location: { pathname: string } } }): string =>
     router.state.location.pathname;

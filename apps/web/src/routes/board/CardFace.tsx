@@ -1,43 +1,34 @@
-import { Tooltip, VisuallyHidden } from '@mantine/core';
 import type { PrState } from '@rumo/contract';
-import { useMediaQuery } from '@mantine/hooks';
-import {
-  useId,
-  useRef,
-  useState,
-  type HTMLAttributes,
-  type MouseEvent,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import { useId, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import {
-  Desktop,
   GitMerge,
   GitPullRequest,
+  LockSimple,
   Prohibit,
+  Robot,
   Smiley,
-  WifiSlash,
+  Tag as TagIcon,
 } from '../../components/icons.js';
 import { IconGlyph } from '../../components/IconGlyph.js';
 import { iconLabel } from '../../components/icon-label.js';
-import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
+import type { OfflineMachine } from '../../components/machines/index.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
-import { priorityShown, prStatesOf, pulses, tagsOf, timeOf } from './badges.js';
+import { AUTO_COMPACT_PERCENT } from '../../tasks/context-model.js';
+import { UNREADABLE_TITLE, type BoardCard } from '../../tasks/card-model.js';
+import { ageOf, priorityShown, prStatesOf, pulses } from './badges.js';
+import { offlineSentence, reasonOf } from './card-reason.js';
 import './card.css';
+import { CardReasonLine } from './CardReason.js';
 import { Tag } from './Tag.js';
-import type { BoardCard } from '../../tasks/card-model.js';
-import { COARSE_QUERY } from './slice-open.js';
-import { ContextLine } from './ContextLine.js';
-import { agoText } from '../../time/format.js';
-import { useSyncedPulse } from './live-pulse.js';
 
 const INTERACTIVE = 'a, button, input, select, textarea, [tabindex]';
 
 const PR_ICONS = { open: GitPullRequest, merged: GitMerge, closed: Prohibit } as const;
 const PR_NAMES = { open: 'PR open', merged: 'PR merged', closed: 'PR closed' } as const;
+const AGE_LESS = ['running', 'waiting', 'todo'];
+const AGENT_STARTED = 'Started by agent';
 
 export interface CardFaceProps {
   readonly card: BoardCard;
@@ -46,6 +37,7 @@ export interface CardFaceProps {
   readonly serverName: string | null;
   readonly usageHoldUntil: number | null;
   readonly offline: OfflineMachine | null;
+  readonly unseen?: boolean;
   readonly articleRef?: Ref<HTMLElement>;
   readonly articleProps?: HTMLAttributes<HTMLElement>;
   readonly dragging?: boolean;
@@ -66,87 +58,51 @@ function PrIcon(props: { readonly state: PrState }): ReactNode {
   );
 }
 
-function OfflineChip(props: {
-  readonly machine: string;
-  readonly offline: OfflineMachine;
-  readonly now: number;
-}): ReactNode {
-  const { machine, offline, now } = props;
-  const id = useId();
-  const coarse = useMediaQuery(COARSE_QUERY, false, { getInitialValueInEffect: false });
-  const [tapped, setTapped] = useState(false);
-  const seen = offline.lastSeenAt === null ? 'never' : agoText(offline.lastSeenAt, now);
-  const text = `${machine} is offline, last seen ${seen}. This task waits for it.`;
+function Labels(props: { readonly labels: readonly string[] }): ReactNode {
+  const [first, ...rest] = props.labels;
+  if (first === undefined) return null;
   return (
-    <>
-      <Tooltip
-        label={text}
-        multiline
-        w={230}
-        withArrow
-        position="bottom-start"
-        color="var(--rumo-text-strong)"
-        events={{ hover: true, focus: true, touch: true }}
-        {...(coarse ? { opened: tapped } : {})}
-        styles={{
-          tooltip: {
-            color: 'var(--rumo-surface-raised)',
-            fontSize: 'var(--rumo-text-caption)',
-            fontWeight: 500,
-            lineHeight: 1.4,
-            boxShadow: 'var(--rumo-shadow-float)',
-          },
-        }}
-      >
-        <span
-          className="rumo-card-machine"
-          data-offline="true"
-          tabIndex={0}
-          aria-describedby={id}
-          onClick={() => setTapped((open) => !open)}
-          onBlur={() => setTapped(false)}
-        >
-          <WifiSlash size="var(--rumo-icon-sm)" weight="bold" role="img" aria-label="offline" />
-          <span>{machine}</span>
-        </span>
-      </Tooltip>
-      <VisuallyHidden id={id}>{text}</VisuallyHidden>
-    </>
-  );
-}
-
-function MachineChip(props: {
-  readonly card: BoardCard;
-  readonly offline: OfflineMachine | null;
-  readonly now: number;
-}): ReactNode {
-  const { card, offline, now } = props;
-  const { task } = card;
-  const running = task.status === 'running';
-  if (task.machine === null || !(running || isPinned(task))) return null;
-  if (offline !== null) return <OfflineChip machine={task.machine} offline={offline} now={now} />;
-  const name = running && task.lane !== null ? `${task.machine} · ${task.lane}` : task.machine;
-  return (
-    <span className="rumo-card-machine" title={running ? undefined : `Pinned to ${task.machine}`}>
-      <Desktop size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-      <span>{name}</span>
+    <span className="rumo-card-name" title={props.labels.join(', ')}>
+      <TagIcon size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+      <span>{first}</span>
+      {rest.length === 0 ? null : <span className="rumo-card-more">+{rest.length}</span>}
     </span>
   );
 }
+
+const sentence = (text: string): string => (/[.!?…]$/.test(text) ? text : `${text}.`);
 
 export function CardFace(props: CardFaceProps): ReactNode {
   const { card, now, projectName, serverName, usageHoldUntil, offline } = props;
   const { task } = card;
   const priority = priorityShown(card);
-  const tags = tagsOf(card, { now, usageHoldUntil });
   const prs = prStatesOf(card);
-  const time = timeOf(card, now);
-  const look = STATUS_LOOKS[task.status];
-  const Glyph = look.icon;
-  const preview = task.status === 'needs-me' ? card.note : null;
-  const pulsing = pulses(card, now);
-  const whenRef = useRef<HTMLSpanElement>(null);
-  useSyncedPulse(whenRef, pulsing);
+  const reason = reasonOf(card, { now, usageHoldUntil, offline });
+  const offlineNote =
+    offline === null || task.machine === null ? null : offlineSentence(task.machine, offline, now);
+  const age = AGE_LESS.includes(task.status) ? null : ageOf(card, now);
+  const percent = card.context?.limit?.percent ?? 0;
+  const contextFull = percent >= AUTO_COMPACT_PERCENT;
+  const agentStarted = task.createdBy === 'agent' && !task.proposed;
+  const described = [
+    reason === null ? null : reason.title,
+    offlineNote === reason?.title ? null : offlineNote,
+    card.labels.length === 0 ? null : `Labels: ${card.labels.join(', ')}`,
+  ]
+    .filter((part): part is string => part !== null)
+    .map(sentence)
+    .join(' ');
+  const descriptionId = useId();
+  const unreadable = card.title === UNREADABLE_TITLE;
+  const footed =
+    priority !== null ||
+    serverName !== null ||
+    projectName !== null ||
+    card.labels.length > 0 ||
+    contextFull ||
+    card.proposals > 0 ||
+    agentStarted ||
+    age !== null;
   const navigate = useNavigate();
   const { onOpen } = props;
   const open = (event: MouseEvent<HTMLElement>): void => {
@@ -172,13 +128,15 @@ export function CardFace(props: CardFaceProps): ReactNode {
       onClick={open}
       {...props.articleProps}
     >
-      {priority === null ? null : (
-        <div className="rumo-card-top">
-          <PriorityBadge priority={priority} />
-        </div>
-      )}
       <div className="rumo-card-title">
-        {card.icon === null ? null : (
+        {props.unseen === true ? (
+          <span className="rumo-card-unseen" role="img" aria-label="Not seen" title="Not seen" />
+        ) : null}
+        {unreadable ? (
+          <span className="rumo-card-emoji">
+            <LockSimple size="1em" weight="bold" aria-hidden="true" />
+          </span>
+        ) : card.icon === null ? null : (
           <span className="rumo-card-emoji" role="img" aria-label={iconLabel(card.icon)}>
             <IconGlyph
               value={card.icon}
@@ -186,57 +144,76 @@ export function CardFace(props: CardFaceProps): ReactNode {
             />
           </span>
         )}
-        <Link to={`/tasks/${task.id}`} draggable={false} onClick={props.onOpen}>
+        <Link
+          to={`/tasks/${task.id}`}
+          draggable={false}
+          onClick={props.onOpen}
+          data-unreadable={unreadable ? 'true' : undefined}
+          aria-describedby={described === '' ? undefined : descriptionId}
+        >
           {card.title}
         </Link>
-      </div>
-      {tags.length === 0 ? null : (
-        <div className="rumo-card-tags">
-          {tags.map((tag) => (
-            <Tag key={`${tag.kind}:${tag.label}`} tag={tag} />
-          ))}
-        </div>
-      )}
-      {preview === null ? null : <div className="rumo-card-preview">{preview}</div>}
-      {card.context?.limit ? <ContextLine limit={card.context.limit} /> : null}
-      <div className="rumo-card-meta">
-        <span className="rumo-card-where">
-          {projectName === null ? null : (
-            <span className="rumo-card-name" title={projectName}>
-              {projectName}
-            </span>
-          )}
-          {serverName === null ? null : (
-            <span className="rumo-card-name" title={serverName}>
-              {serverName}
-            </span>
-          )}
-          <MachineChip card={card} offline={offline} now={now} />
-          {prs.shown.length === 0 ? null : (
-            <span className="rumo-card-prs">
-              {prs.shown.map((state, index) => (
-                <PrIcon key={`${state}:${index}`} state={state} />
-              ))}
-              {prs.more === 0 ? null : <span className="rumo-card-more">+{prs.more}</span>}
-            </span>
-          )}
-        </span>
-        {time === null ? null : (
-          <span
-            ref={whenRef}
-            className="rumo-card-when"
-            data-live={task.status === 'running' ? 'true' : undefined}
-            data-pulse={pulsing ? 'true' : undefined}
-          >
-            <Glyph
-              size="var(--rumo-icon-sm)"
-              weight={look.weight === 'bold' ? 'regular' : look.weight}
-              aria-hidden="true"
-            />
-            <span className="rumo-card-when-text">{time}</span>
+        {prs.shown.length === 0 ? null : (
+          <span className="rumo-card-prs">
+            {prs.shown.map((state, index) => (
+              <PrIcon key={`${state}:${index}`} state={state} />
+            ))}
+            {prs.more === 0 ? null : <span className="rumo-card-more">+{prs.more}</span>}
           </span>
         )}
       </div>
+      {described === '' ? null : (
+        <span id={descriptionId} hidden>
+          {described}
+        </span>
+      )}
+      {reason === null ? null : (
+        <CardReasonLine
+          reason={reason}
+          twoLines={task.status === 'needs-me'}
+          offlineNote={offlineNote}
+          pulsing={pulses(card, now)}
+        />
+      )}
+      {!footed ? null : (
+        <div className="rumo-card-foot">
+          {priority === null ? null : <PriorityBadge priority={priority} />}
+          {serverName === null ? null : (
+            <span className="rumo-card-name" title={serverName}>
+              <span>{serverName}</span>
+            </span>
+          )}
+          {projectName === null ? (
+            <Labels labels={card.labels} />
+          ) : (
+            <span className="rumo-card-name" title={projectName}>
+              <span>{projectName}</span>
+            </span>
+          )}
+          {!contextFull ? null : (
+            <span
+              className="rumo-card-context"
+              title={`Context of the last run. Auto-compacts at ${AUTO_COMPACT_PERCENT} %.`}
+            >
+              {Math.floor(percent)} % context
+            </span>
+          )}
+          {card.proposals === 0 ? null : (
+            <Tag tag={{ kind: 'proposals', label: `${card.proposals} proposed` }} />
+          )}
+          {!agentStarted ? null : (
+            <span
+              className="rumo-card-agent"
+              role="img"
+              aria-label={AGENT_STARTED}
+              title="Created by its parent's agent and started without your Start"
+            >
+              <Robot size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            </span>
+          )}
+          {age === null ? null : <span className="rumo-card-age">{age}</span>}
+        </div>
+      )}
     </article>
   );
 }

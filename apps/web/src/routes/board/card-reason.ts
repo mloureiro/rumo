@@ -1,0 +1,144 @@
+import type { OfflineMachine } from '../../components/machines/index.js';
+import type { BoardCard } from '../../tasks/card-model.js';
+import { failureOf } from '../../tasks/failure.js';
+import { agoText, inText, parseTime } from '../../time/format.js';
+import { QUIET_AFTER_MS, waitsTagOf } from './badges.js';
+
+export type ReasonKind =
+  | 'question'
+  | 'failure'
+  | 'preview'
+  | 'stopping'
+  | 'silent'
+  | 'active'
+  | 'wakes'
+  | 'blocked'
+  | 'paused'
+  | 'usage-hold'
+  | 'slot'
+  | 'starts'
+  | 'offline';
+
+export type ReasonTone = 'needs-me' | 'danger' | 'warning' | 'running' | 'muted' | 'text';
+
+export type ReasonIcon =
+  | 'question'
+  | 'failure'
+  | 'blocked'
+  | 'pause'
+  | 'usage-hold'
+  | 'slot'
+  | 'clock'
+  | 'offline'
+  | 'dot';
+
+export interface CardReason {
+  readonly kind: ReasonKind;
+  readonly tone: ReasonTone;
+  readonly icon: ReasonIcon | null;
+  readonly text: string;
+  readonly title: string;
+  readonly more?: number;
+}
+
+export interface ReasonContext {
+  readonly now: number;
+  readonly usageHoldUntil: number | null;
+  readonly offline: OfflineMachine | null;
+}
+
+export const UNREADABLE_QUESTION = 'The question cannot be read';
+
+export const offlineSentence = (machine: string, offline: OfflineMachine, now: number): string => {
+  const seen = offline.lastSeenAt === null ? 'never' : agoText(offline.lastSeenAt, now);
+  return `${machine} is offline, last seen ${seen}. This task waits for it.`;
+};
+
+const reason = (
+  kind: ReasonKind,
+  tone: ReasonTone,
+  icon: ReasonIcon | null,
+  text: string,
+  title: string = text,
+): CardReason => ({ kind, tone, icon, text, title });
+
+function needsMeReason(card: BoardCard): CardReason | null {
+  const { task, note } = card;
+  if (task.openQuestion) {
+    return reason('question', 'needs-me', 'question', note ?? UNREADABLE_QUESTION);
+  }
+  const failure = failureOf(task.lastNote, task.status, note);
+  if (failure !== null) {
+    return reason('failure', 'danger', 'failure', failure.summary, failure.full);
+  }
+  return note === null ? null : reason('preview', 'text', null, note);
+}
+
+function runningReason(card: BoardCard, now: number): CardReason {
+  const { task } = card;
+  const on = task.machine === null ? '' : ` · ${task.machine}`;
+  if (task.stopRequested === true) return reason('stopping', 'muted', 'dot', `Stopping${on}`);
+  const activeAt = parseTime(task.lastActiveAt);
+  if (activeAt === null) return reason('active', 'running', 'dot', `No activity yet${on}`);
+  const text = `Active ${agoText(activeAt, now)}${on}`;
+  return now - activeAt < QUIET_AFTER_MS
+    ? reason('active', 'running', 'dot', text)
+    : reason('silent', 'warning', 'dot', text);
+}
+
+function waitingReason(card: BoardCard, now: number): CardReason | null {
+  const wakesAt = parseTime(card.task.wakeAt);
+  const wakesIn = wakesAt === null ? null : inText(wakesAt, now);
+  if (wakesIn === null) return null;
+  const text = card.task.waitCheck ? `Checks, wakes ${wakesIn}` : `Wakes ${wakesIn}`;
+  return reason('wakes', 'muted', 'clock', text);
+}
+
+function todoReason(card: BoardCard, context: ReasonContext): CardReason | null {
+  const { task } = card;
+  const { now, usageHoldUntil, offline } = context;
+  const waits = waitsTagOf(card);
+  if (waits !== null) {
+    return {
+      ...reason('blocked', 'danger', 'blocked', waits.label, waits.title),
+      ...(waits.more === undefined ? {} : { more: waits.more }),
+    };
+  }
+  if (task.status !== 'todo') return null;
+  if (task.paused) return reason('paused', 'muted', 'pause', 'Paused');
+  const holdEnds = usageHoldUntil === null ? null : inText(usageHoldUntil, now);
+  if (holdEnds !== null) {
+    return reason('usage-hold', 'warning', 'usage-hold', `Usage hold, ends ${holdEnds}`);
+  }
+  if (task.held === true) {
+    return reason(
+      'slot',
+      'muted',
+      'slot',
+      'Waits for a slot',
+      'Waits for a slot: its schedule runs at its limit of cards at once',
+    );
+  }
+  const startsAt = parseTime(task.notBefore);
+  const startsIn = startsAt === null ? null : inText(startsAt, now);
+  if (startsIn !== null) return reason('starts', 'muted', 'clock', `Starts ${startsIn}`);
+  if (offline !== null && task.machine !== null) {
+    return reason(
+      'offline',
+      'warning',
+      'offline',
+      `${task.machine} is offline`,
+      offlineSentence(task.machine, offline, now),
+    );
+  }
+  return null;
+}
+
+export function reasonOf(card: BoardCard, context: ReasonContext): CardReason | null {
+  const { status } = card.task;
+  if (status === 'needs-me') return needsMeReason(card);
+  if (status === 'running') return runningReason(card, context.now);
+  if (status === 'waiting') return waitingReason(card, context.now);
+  if (status === 'todo' || status === 'backlog') return todoReason(card, context);
+  return null;
+}

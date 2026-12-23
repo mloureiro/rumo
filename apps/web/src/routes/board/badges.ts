@@ -106,32 +106,6 @@ export function tagsOf(card: BoardCard, context: TagContext): TagSpec[] {
   return tags;
 }
 
-export function timeOf(card: BoardCard, now: number): string | null {
-  const { task } = card;
-  switch (task.status) {
-    case 'running': {
-      if (task.stopRequested === true) return 'Stopping';
-      const activeAt = parseTime(task.lastActiveAt);
-      return activeAt === null ? 'No activity yet' : `active ${agoText(activeAt, now)}`;
-    }
-    case 'todo': {
-      const startsAt = parseTime(task.notBefore);
-      const startsIn = startsAt === null ? null : inText(startsAt, now);
-      if (startsIn !== null) return `starts ${startsIn}`;
-      if (card.blockers.length > 0) return 'waits';
-      return task.woken ? 'Woken' : 'queued';
-    }
-    case 'waiting': {
-      const wakesAt = parseTime(task.wakeAt);
-      const wakesIn = wakesAt === null ? null : inText(wakesAt, now);
-      if (wakesIn !== null) return task.waitCheck ? `checks, wakes ${wakesIn}` : `wakes ${wakesIn}`;
-      return ageOf(card, now);
-    }
-    default:
-      return ageOf(card, now);
-  }
-}
-
 export const QUIET_AFTER_MS = 20 * 60_000;
 
 export function pulses(card: BoardCard, now: number): boolean {
@@ -141,7 +115,7 @@ export function pulses(card: BoardCard, now: number): boolean {
   return activeAt === null || now - activeAt < QUIET_AFTER_MS;
 }
 
-function ageOf(card: BoardCard, now: number): string | null {
+export function ageOf(card: BoardCard, now: number): string | null {
   const at = parseTime(card.task.lastNote?.createdAt ?? card.task.lastActiveAt);
   return at === null ? null : agoText(at, now);
 }
