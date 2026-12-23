@@ -187,7 +187,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await openAt(page, '/tasks/ask');
       const danger = await tokenValue(page, 'color', 'var(--rumo-danger)');
       const disabled = await tokenValue(page, 'color', 'var(--rumo-text-disabled)');
-      await page.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('button', { name: 'Task actions menu' }).click();
       const close = page.getByRole('menuitem', { name: 'Close' });
       await expect(close).toBeEnabled();
       expect(await computed(close, 'color')).toBe(danger);
@@ -199,7 +199,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       });
       await page.getByRole('textbox', { name: 'Reply' }).fill('Go on');
       await page.getByRole('button', { name: 'Send & continue' }).click();
-      await page.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('button', { name: 'Task actions menu' }).click();
       await expect(close).toBeDisabled();
       expect(await computed(close, 'color')).toBe(disabled);
       expect(await computed(close, 'opacity')).toBe('1');

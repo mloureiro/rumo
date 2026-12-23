@@ -787,7 +787,7 @@ for (const width of [375, 768]) {
       await expectTouchSized(page);
     });
 
-    test('[web-127] the Transcript drawer run selector and an expanded tool call meet the target', async ({
+    test('[web-127] the Runs tab run selector and an expanded tool call meet the target', async ({
       page,
     }) => {
       const world = await seededWorld();
@@ -802,8 +802,10 @@ for (const width of [375, 768]) {
       await openTask(page, 'Home chore');
       await page.getByRole('button', { name: 'Task actions menu' }).first().click();
       await page.getByRole('menuitem', { name: 'Transcript' }).click();
-      const drawer = page.getByRole('dialog', { name: 'Transcript' });
-      await expect(drawer.getByRole('list', { name: 'Runs' }).getByRole('button')).toHaveCount(2);
+      const drawer = page.getByRole('region', { name: 'Runs' });
+      await expect(
+        drawer.getByRole('list', { name: 'Recorded runs' }).getByRole('button'),
+      ).toHaveCount(2);
       const toolCall = drawer.getByRole('button', { name: /Read/ });
       await toolCall.click();
       await expect(drawer.getByText('Read output')).toBeVisible();
@@ -820,7 +822,7 @@ for (const width of [375, 768]) {
     test('[web-154] a Labels chip, a Waits for chip and both Add buttons are 44 px tall', async ({
       page,
     }) => {
-      await start(page, await chipsWorld(), '/tasks/chips');
+      await start(page, await chipsWorld(), '/tasks/chips?tab=details');
       await page.getByRole('button', { name: /^Details/ }).click();
       await page.getByRole('button', { name: /^Labels/ }).click();
       for (const control of chipControls(page)) {
@@ -832,6 +834,8 @@ for (const width of [375, 768]) {
     test('[web-127] a detail pill with its options open meets the target', async ({ page }) => {
       await start(page, await seededWorld());
       await openTask(page, 'Talk to me');
+      await page.getByRole('link', { name: 'Details' }).click();
+      await page.getByRole('button', { name: /^Details/ }).click();
       await page.getByRole('main').getByText('Normal', { exact: true }).first().click();
       await expect(page.getByRole('option', { name: 'Urgent' })).toBeVisible();
       await expectTouchSized(page);
@@ -889,6 +893,7 @@ for (const width of [375, 768]) {
     }) => {
       await start(page, await seededWorld());
       await openTask(page, 'Home chore');
+      await page.getByRole('link', { name: 'Details' }).click();
       await page.getByRole('button', { name: /^Details/ }).click();
       await expect(page.getByRole('textbox', { name: 'Lane' })).toBeVisible();
       await page.getByRole('button', { name: /^Labels/ }).click();
@@ -952,7 +957,7 @@ test.describe('the two kinds of chip', () => {
     test(`[web-234] New task's summary chip is 26 px tall and a task page label chip keeps its look${tag}`, async ({
       page,
     }) => {
-      await start(page, await chipsWorld(), '/tasks/chips');
+      await start(page, await chipsWorld(), '/tasks/chips?tab=details');
       await expect(page.getByRole('heading', { name: 'Chips' })).toBeVisible();
       const desktop = await page.evaluate(() => matchMedia('(min-width: 75em)').matches);
       const details = page.getByRole('button', { name: /^Details/ });
@@ -1001,7 +1006,7 @@ test.describe('targets at the desktop width', () => {
   test('[web-154] a Labels chip, a Waits for chip and both Add buttons keep the pill height @desktop', async ({
     page,
   }) => {
-    await start(page, await chipsWorld(), '/tasks/chips');
+    await start(page, await chipsWorld(), '/tasks/chips?tab=details');
     for (const control of chipControls(page)) {
       await expect(control).toBeVisible();
       expect((await control.boundingBox())?.height).toBe(28);

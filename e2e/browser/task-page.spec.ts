@@ -296,7 +296,7 @@ test.describe('task page on a running worker', () => {
     await openTask(page, w, task);
     const url = page.url();
 
-    await page.getByRole('heading', { name: task.title }).click();
+    await statusBadge(page).click();
     await page.keyboard.press('Backspace');
     await settleFrames(page);
     expect(page.url()).toBe(url);

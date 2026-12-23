@@ -65,7 +65,7 @@ async function dependencyWorld(): Promise<PhoneWorld> {
 
 async function openDetails(page: Page, path: string): Promise<void> {
   await serve(page.context(), await dependencyWorld());
-  await page.goto(path);
+  await page.goto(`${path}?tab=details`);
   await unlock(page);
   await page.getByRole('button', { name: /^Details/ }).click();
 }
@@ -75,7 +75,7 @@ const centre = async (locator: Locator): Promise<number> => {
   return (box?.y ?? 0) + (box?.height ?? 0) / 2;
 };
 
-test.describe('the task page header and prompt', () => {
+test.describe('the task page top and prompt', () => {
   test('[web-045] a one-line prompt followed by a note shows no Show full prompt', async ({
     page,
   }) => {
@@ -99,16 +99,16 @@ test.describe('the task page header and prompt', () => {
     }
   });
 
-  test('[web-037] shows the Add a task icon button at rest, level with the breadcrumb @desktop', async ({
+  test('[web-037] shows the Add a task icon button at rest, beside the back arrow @desktop', async ({
     page,
   }) => {
     await openPlain(page, { prompt: 'Do the thing' });
     const add = page.getByRole('button', { name: 'Add a task icon' });
     await page.mouse.move(0, 0);
     await expect(add).toHaveCSS('opacity', '1');
-    const crumb = await page.getByRole('navigation', { name: 'Breadcrumb' }).boundingBox();
+    const back = await page.getByRole('link', { name: 'Back to Board' }).boundingBox();
     const slot = await add.boundingBox();
-    expect(Math.abs((slot?.x ?? 99) - (crumb?.x ?? 0))).toBeLessThanOrEqual(8);
+    expect((slot?.x ?? 99) - ((back?.x ?? 0) + (back?.width ?? 0))).toBeLessThanOrEqual(8);
   });
 
   test('[web-156] the Follow-up of and Waits for links take the size of their line', async ({
@@ -125,12 +125,14 @@ test.describe('the task page header and prompt', () => {
         return [own, host === null ? '' : getComputedStyle(host).fontSize];
       }, line);
     };
-    const parent = page.locator('.rumo-task-related a');
-    const [parentOwn, parentLine] = await sizes(parent, '.rumo-task-related');
-    expect(parentOwn).toBe(parentLine);
     const waits = page.locator('.rumo-task-waits-entry a').first();
     const [waitsOwn, waitsLine] = await sizes(waits, '.rumo-task-waits');
     expect(waitsOwn).toBe(waitsLine);
+    await page.goto('/tasks/three?tab=details');
+    await page.getByRole('button', { name: /^Details/ }).click();
+    const parent = page.locator('.rumo-task-row a[href="/tasks/blocker-5"]');
+    const [parentOwn, parentLine] = await sizes(parent, '.rumo-task-row');
+    expect(parentOwn).toBe(parentLine);
   });
 });
 
@@ -147,7 +149,7 @@ test.describe('the Details rows below the desktop tier', () => {
     await expect(page.locator('.rumo-task-note.rumo-task-path')).toBeVisible();
     expect(Math.abs((await centre(runsOn)) - (await centre(pill)))).toBeLessThanOrEqual(1);
 
-    await page.goto('/tasks/four');
+    await page.goto('/tasks/four?tab=details');
     await page.getByRole('button', { name: /^Details/ }).click();
     const waits = page.locator('.rumo-task-row-label', { hasText: /^Waits for$/ });
     const first = page
