@@ -131,7 +131,10 @@
 }
 
 .rumo-list-new {
+  padding: 0 var(--rumo-space-2);
   color: var(--rumo-proposal);
+  background: var(--rumo-proposal-subtle);
+  border-radius: var(--rumo-radius-full);
   font-size: var(--rumo-text-caption);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
