@@ -275,7 +275,7 @@ export interface ForkInput {
 
 export const forkTask = async (tx: ScopedDatabase, input: ForkInput): Promise<TaskRow> => {
   const parent = await getTask(tx, input.parentId);
-  if (parent.proposed || parent.createdBy === 'agent')
+  if (parent.proposed)
     throw new ApiError('forbidden', 'an agent proposed this task; start it first');
   if (parent.closed) throw new ApiError('conflict', 'a closed task cannot be forked');
   if (parent.sessionId === null || parent.machine === null)

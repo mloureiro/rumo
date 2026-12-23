@@ -1,5 +1,5 @@
 import type { NoteText, Priority } from '@rumo/contract';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 import { directory, project, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
@@ -17,6 +17,7 @@ export interface TaskSettings {
   effort?: TaskRow['effort'] | undefined;
   lane?: string | null | undefined;
   autoDone?: boolean | undefined;
+  startsFollowUps?: boolean | undefined;
   icon?: string | null | undefined;
   labels?: string | null | undefined;
   place?: { directoryId: string; machine?: string | undefined } | null | undefined;
@@ -92,14 +93,84 @@ export const editPrompt = async (
   return row!;
 };
 
+const startProposal = async (
+  tx: ScopedDatabase,
+  proposal: TaskRow,
+  actor: Actor,
+): Promise<void> => {
+  await transitionTask(tx, proposal, {
+    to: 'todo',
+    by: 'user',
+    start: { as: 'agent' },
+    set: { autoDone: true },
+  });
+  await recordServerEvent(
+    tx,
+    proposal.id,
+    { type: 'moved', from: proposal.status, to: 'todo' },
+    actor.by,
+  );
+  await recordServerEvent(
+    tx,
+    proposal.parentId!,
+    { type: 'follow-up-started', id: proposal.id },
+    actor.by,
+  );
+};
+
+const setFollowUpStart = async (
+  tx: ScopedDatabase,
+  current: TaskRow,
+  on: boolean,
+  actor: Actor,
+  touched: Set<string>,
+): Promise<void> => {
+  const descent = sql`${task.id} in (
+    with recursive walk(id) as (
+      select t.id from task t where t.parent_id = ${current.id}
+      union
+      select t.id from task t join walk on t.parent_id = walk.id
+    )
+    select id from walk
+  )`;
+  await tx.update(task).set({ startsFollowUps: on }).where(eq(task.id, current.id));
+  const below = await tx
+    .update(task)
+    .set({ startsFollowUps: on })
+    .where(descent)
+    .returning({ id: task.id, projectId: task.projectId });
+  touched.add(current.projectId);
+  for (const row of below) touched.add(row.projectId);
+  if (!on || below.length === 0) return;
+  const waiting = await tx
+    .select()
+    .from(task)
+    .where(
+      and(
+        inArray(
+          task.id,
+          below.map((row) => row.id).filter((id) => id !== current.id),
+        ),
+        eq(task.proposed, true),
+        eq(task.closed, false),
+        eq(task.status, 'backlog'),
+      ),
+    )
+    .orderBy(asc(task.createdAt), asc(task.id))
+    .for('update');
+  for (const proposal of waiting) await startProposal(tx, proposal, actor);
+};
+
 export const configureTask = async (
   tx: ScopedDatabase,
   id: string,
   settings: TaskSettings,
   actor: Actor,
+  touched: Set<string> = new Set(),
 ): Promise<TaskRow> => {
   const current = await lockTask(tx, id);
   const { priority, model, effort, lane, autoDone, icon, labels, place, title } = settings;
+  const { startsFollowUps } = settings;
   if (title !== undefined && current.scheduleId !== null)
     throw new ApiError('conflict', 'a scheduled occurrence takes its title from its schedule');
   if (lane !== undefined && current.status === 'running')
@@ -133,6 +204,8 @@ export const configureTask = async (
     );
     set.priority = priority;
   }
+  if (startsFollowUps !== undefined)
+    await setFollowUpStart(tx, current, startsFollowUps, actor, touched);
   return transitionTask(tx, current, {
     place: priorityChanged ? 'bottom' : undefined,
     by: 'user',

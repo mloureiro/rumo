@@ -1,11 +1,20 @@
+import { randomUUID } from 'node:crypto';
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { project } from '../src/db/schema/index.js';
 import { HANDLER_SETS } from '../src/handlers/index.js';
 import { loadConfig } from '../src/modules/index.js';
 import { createMemoryEvents, type EventMessage } from '../src/modules/events/index.js';
 import { createServer } from '../src/server.js';
 import { createOpenStreams } from '../src/streams.js';
-import { CONTRACT_HEADERS, JSON_HEADERS, knownMachine, noLoginEnv } from './helpers.js';
+import {
+  CONTRACT_HEADERS,
+  JSON_HEADERS,
+  MACHINE_TOKEN,
+  knownMachine,
+  noLoginEnv,
+} from './helpers.js';
 import { envelope, seedUser } from './integration/support.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 
@@ -50,5 +59,36 @@ describe('task writes announce the project they changed', () => {
     expect(created.statusCode).toBe(200);
     expect(heard).toContainEqual({ kind: 'change', projectId });
     expect(heard).not.toContainEqual({ kind: 'change' });
+  });
+
+  it('[api-146] turning the switch on raises changed for every project a late start wrote to', async () => {
+    const otherProject = randomUUID();
+    await opened.database.withOwner('owner', (tx) =>
+      tx.insert(project).values({ id: otherProject, name: envelope(), position: 2 }),
+    );
+    const call = (side: 'client' | 'machine', command: string, payload: object) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/${side}/${command}`,
+        headers: {
+          ...JSON_HEADERS,
+          ...CONTRACT_HEADERS,
+          ...(side === 'machine' ? { authorization: `Bearer ${MACHINE_TOKEN}` } : {}),
+        },
+        payload,
+      });
+    const sealed = { title: envelope(41), input: envelope(42) };
+    await call('client', 'tasks/create', { id: 'switched', ...sealed, when: 'backlog' });
+    await call('machine', 'add-task', {
+      id: 'elsewhere',
+      ...sealed,
+      createdBy: 'agent',
+      parentId: 'switched',
+      projectId: otherProject,
+    });
+    heard.length = 0;
+    await call('client', 'tasks/configure', { id: 'switched', startsFollowUps: true });
+    expect(heard).toContainEqual({ kind: 'change', projectId });
+    expect(heard).toContainEqual({ kind: 'change', projectId: otherProject });
   });
 });

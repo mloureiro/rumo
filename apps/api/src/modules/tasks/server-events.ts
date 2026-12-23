@@ -19,6 +19,7 @@ export type ServerEvent =
   | { type: 'start-set'; at: Date }
   | { type: 'woken' }
   | { type: 'late-message' }
+  | { type: 'follow-up-started'; id: string }
   | { type: 'taken-back'; machine: string | null };
 
 export const formatServerEvent = (event: ServerEvent): string => {
@@ -45,6 +46,8 @@ export const formatServerEvent = (event: ServerEvent): string => {
       return 'Wait ended by you.';
     case 'late-message':
       return 'Your message reached the agent after its run ended; resuming with it.';
+    case 'follow-up-started':
+      return `Follow-up ${event.id} started by itself.`;
     case 'taken-back':
       return `Taken back from ${event.machine ?? 'its worker'}: no sign of life for ${TAKE_BACK_MINUTES} minutes.`;
   }

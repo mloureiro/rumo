@@ -180,6 +180,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
       'proposed',
       'proposalSeenAt',
       'epicId',
+      'startsFollowUps',
       'createdAt',
       'updatedAt',
     ),

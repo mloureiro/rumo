@@ -207,6 +207,44 @@ describe.each(TARGETS)('board import on $name', (target) => {
       });
     });
 
+    it('[api-148] a task row without the follow-up switch imports with it off, and an agent task there that never ran as a proposal', async () => {
+      const owner = 'ivo-import';
+      const agent = { createdBy: 'agent', parentId: null, legacyDirectory: null } as const;
+      const extras = [
+        { ...agent, id: 'old-never-ran' },
+        { ...agent, id: 'old-was-active', lastActiveAt: '2026-03-01T10:00:00.000Z' },
+        { ...agent, id: 'new-started', startsFollowUps: false },
+      ];
+      const records = syntheticRecords({ owner }).flatMap((entry) =>
+        entry.table === 'task' && entry.row.id === 't-beta'
+          ? [entry, ...extras.map((extra) => ({ ...entry, row: { ...entry.row, ...extra } }))]
+          : [entry],
+      );
+      await importFrom(database, records);
+      const stored = await database.withOwner(owner, (tx) =>
+        tx
+          .select({
+            id: schema.task.id,
+            status: schema.task.status,
+            proposed: schema.task.proposed,
+            startsFollowUps: schema.task.startsFollowUps,
+          })
+          .from(schema.task)
+          .where(inArray(schema.task.id, ['old-never-ran', 'old-was-active', 'new-started'])),
+      );
+      const row = (id: string, status: string, proposed: boolean) => ({
+        id,
+        status,
+        proposed,
+        startsFollowUps: false,
+      });
+      expect(stored.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+        row('new-started', 'todo', false),
+        row('old-never-ran', 'backlog', true),
+        row('old-was-active', 'todo', false),
+      ]);
+    });
+
     it('[api-123] refuses a target that already holds any of the owners and writes nothing', async () => {
       await importFrom(database, syntheticRecords({ owner: 'dave-import' }));
       const records = [
@@ -850,6 +888,13 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         );
       expect(await epicOf(source.database)).toBe(EPIC_ID);
       expect(await epicOf(destination.database)).toBe(EPIC_ID);
+      const [switched] = await destination.database.withOwner(owner, (tx) =>
+        tx
+          .select({ on: schema.task.startsFollowUps })
+          .from(schema.task)
+          .where(eq(schema.task.id, 't-parent')),
+      );
+      expect(switched?.on).toBe(true);
       const projects = await destination.database.withOwner(owner, (tx) =>
         tx.select().from(schema.project),
       );

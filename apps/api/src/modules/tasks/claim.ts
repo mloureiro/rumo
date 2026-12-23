@@ -42,8 +42,7 @@ const refusal = async (
 ): Promise<string | undefined> => {
   if (current.status !== 'todo') return `the task is ${current.status}, not todo`;
   if (current.closed) return 'the task is closed';
-  if (current.proposed || current.createdBy === 'agent')
-    return 'an agent proposed this task; the user has to start it first';
+  if (current.proposed) return 'an agent proposed this task; the user has to start it first';
   if (current.notBefore !== null && current.notBefore.getTime() > now.getTime())
     return 'the task is not due yet';
   if ((await unmetOf(tx, [current.id])).has(current.id)) return 'the task waits for another task';

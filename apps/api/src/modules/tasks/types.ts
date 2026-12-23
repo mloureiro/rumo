@@ -34,7 +34,7 @@ export interface Transition {
   by: TaskActor;
   place?: Edge | number | undefined;
   set?: TaskValues | undefined;
-  start?: { input: string } | undefined;
+  start?: { as: 'user'; input: string } | { as: 'agent' } | undefined;
   userStop?: boolean | undefined;
 }
 
@@ -62,12 +62,19 @@ export interface NewTask {
   head?: string | undefined;
   notBefore?: Date | undefined;
   waitsFor?: readonly string[] | undefined;
+  startsFollowUps?: boolean | undefined;
+}
+
+export interface RunProof {
+  machine: string;
+  run: string | undefined;
 }
 
 export interface NewTaskExtras {
   scheduleId?: string | undefined;
   forkOf?: string | undefined;
   place?: Edge | undefined;
+  caller?: RunProof | undefined;
 }
 
 export interface TaskPatchInput {

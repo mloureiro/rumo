@@ -56,18 +56,27 @@ export const createTaskHandlers =
 
       'machine.get-task': ({ input, principal, request }) =>
         database.withOwner(principal.owner, async (tx) => {
-          const [wire] = await presentWireTasks(tx, [await getTask(tx, input.id)]);
+          const row = await getTask(tx, input.id);
+          const [wire] = await presentWireTasks(tx, [row]);
           requireKnown(vocabulary, contractOf(request), [wire!]);
-          return wire!;
+          return input.withFollowUpStart === true
+            ? { ...wire!, startsFollowUps: row.startsFollowUps }
+            : wire!;
         }),
 
       'machine.add-task': ({ input, principal }) =>
-        write(principal.owner, async (tx) => {
-          const { notBefore, ...draft } = input;
-          const { task, created } = await createTask(tx, {
-            ...draft,
-            ...(notBefore === undefined ? {} : { notBefore: new Date(notBefore) }),
-          });
+        write(principal.owner, async (tx, touched) => {
+          const { notBefore, run, ...draft } = input;
+          const { task, created } = await createTask(
+            tx,
+            {
+              ...draft,
+              ...(notBefore === undefined ? {} : { notBefore: new Date(notBefore) }),
+            },
+            { caller: { machine: principal.machineId, run } },
+          );
+          if (task.parentId !== null && !task.proposed && task.createdBy === 'agent')
+            touched.add((await getTask(tx, task.parentId)).projectId);
           const [wire] = await presentWireTasks(tx, [task]);
           return { task: wire!, created };
         }),

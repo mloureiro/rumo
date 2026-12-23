@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,7 +29,11 @@ import {
   createPostgresDatabase,
   type PostgresDatabase,
 } from './targets.js';
-import { migrationsBeforeTheNewest, previousReleaseMigrations } from './previous-release.js';
+import {
+  migrationsBeforeTag,
+  migrationsBeforeTheNewest,
+  previousReleaseMigrations,
+} from './previous-release.js';
 import { envelope, rowsOf, seedUser } from './support.js';
 
 const postgresEnabled = POSTGRES_URL !== undefined;
@@ -369,6 +373,64 @@ describe('upgrade from the previous release', () => {
     const database = await openPgliteDatabase({ kind: 'pglite', dataDir });
     cleanups.push(() => database.close());
     await expectUpgraded(database);
+  });
+
+  it('[api-147] an agent task that never ran becomes a Backlog proposal, also under an admin that is no superuser', async () => {
+    const behind = migrationsBeforeTag(tempDir(), '0015_follow_up_start');
+    const database = await PGlite.create(join(tempDir(), 'db'));
+    cleanups.push(() => database.close());
+    await database.exec(`
+      create role board_app nologin;
+      create role board_admin createrole;
+      grant create on database postgres to board_admin;
+      alter schema public owner to board_admin;
+    `);
+    const migrateAsAdmin = async (migrationsFolder: string) => {
+      await database.exec('set role board_admin');
+      await migratePglite(drizzlePglite(database), { migrationsFolder });
+      await database.exec('reset role');
+    };
+    await migrateAsAdmin(behind!);
+    await seedPreviousRelease((statement) => database.exec(statement));
+    const columns = 'owner, id, title, input, position, project_id, created_by, status';
+    const row = (id: string, createdBy: string, status: string) =>
+      `'legacy', '${id}', '${envelope()}', '${envelope()}', 1, '00000000-0000-4000-8000-000000000001', '${createdBy}', '${status}'`;
+    const insert = (values: string, column = '', value = '') =>
+      database.exec(`insert into task (${columns}${column}) values (${values}${value})`);
+    await insert(row('never-ran', 'agent', 'todo'), ', not_before', ", '2030-01-01'");
+    await insert(row('in-backlog', 'agent', 'backlog'));
+    await insert(row('has-session', 'agent', 'todo'), ', session_id', `, '${randomUUID()}'`);
+    await insert(row('was-active', 'agent', 'todo'), ', last_active_at', ", '2026-01-01'");
+    await insert(row('closed', 'agent', 'todo'), ', closed', ', true');
+    await insert(row('finished', 'agent', 'done'));
+    await insert(row('own', 'user', 'todo'));
+
+    await migrateAsAdmin(join(import.meta.dirname, '..', '..', 'migrations'));
+
+    const { rows } = await database.query(
+      `select id, status, proposed, starts_follow_ups, not_before from task where id <> 'old-task' order by id`,
+    );
+    const kept = (id: string, status: string) => ({
+      id,
+      status,
+      proposed: false,
+      starts_follow_ups: false,
+      not_before: null,
+    });
+    const proposal = (id: string) => ({ ...kept(id, 'backlog'), proposed: true });
+    expect(rows).toEqual([
+      kept('closed', 'todo'),
+      kept('finished', 'done'),
+      kept('has-session', 'todo'),
+      proposal('in-backlog'),
+      proposal('never-ran'),
+      kept('own', 'todo'),
+      kept('was-active', 'todo'),
+    ]);
+    const forced = await database.query(
+      `select relforcerowsecurity from pg_class where relname = 'task'`,
+    );
+    expect(forced.rows).toEqual([{ relforcerowsecurity: true }]);
   });
 
   it.skipIf(!postgresEnabled)(

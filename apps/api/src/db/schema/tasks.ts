@@ -87,6 +87,7 @@ export const task = pgTable(
     proposed: boolean('proposed').notNull().default(false),
     proposalSeenAt: timestamp('proposal_seen_at', { withTimezone: true }),
     epicId: uuid('epic_id'),
+    startsFollowUps: boolean('starts_follow_ups').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

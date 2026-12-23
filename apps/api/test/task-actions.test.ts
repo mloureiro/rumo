@@ -19,12 +19,14 @@ import {
   forkTask,
   getTask,
   heartbeatTask,
+  listTasks,
   pauseTask,
   readNotes,
   readRunInbox,
   removeTaskPr,
   replyToTask,
   sendToTask,
+  setTaskClosed,
   setTaskPrStates,
   setTaskProject,
   setTaskWatches,
@@ -819,6 +821,108 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       expect((await board.use((tx) => getTask(tx, parent.id))).status).toBe('todo');
       const detail = await board.use((tx) => taskDetail(tx, parent.id));
       expect(detail.followUps.map((entry) => entry.id)).toEqual(['fork-1']);
+    });
+
+    it('[api-145] a proposal the claim refuses is claimed once the owner turns the switch of its parent on', async () => {
+      const board = await newBoard();
+      const parent = await board.running();
+      const input = envelope(70);
+      const proposal = await board.add({ createdBy: 'agent', parentId: parent.id, input });
+      expect(await refusal(board.use((tx) => claimTask(tx, proposal.id, 'm1')))).toBe('conflict');
+      await board.use((tx) => configureTask(tx, parent.id, { startsFollowUps: true }, user));
+      const claimed = await board.use((tx) => claimTask(tx, proposal.id, 'm1'));
+      expect(claimed).toMatchObject({ status: 'running', createdBy: 'agent', input });
+    });
+
+    it('[api-145] the switch reaches the whole descent, starting every open proposal in Backlog and nothing else', async () => {
+      const board = await newBoard();
+      await board.seedMachine('m1');
+      const directoryId = await board.seedDirectory('m1');
+      const root = await board.add();
+      const under = (parentId: string, extra: Partial<NewTask> = {}) =>
+        board.add({ createdBy: 'agent', parentId, ...extra });
+      const first = await under(root.id, { directoryId });
+      const second = await under(first.id);
+      const third = await under(second.id);
+      const discarded = await under(root.id);
+      await board.use((tx) => setTaskClosed(tx, discarded.id, true, user));
+      const own = await board.add({ parentId: root.id, status: 'backlog' });
+      const rows = async () =>
+        new Map(
+          (await board.use((tx) => listTasks(tx, { all: true }))).map((row) => [row.id, row]),
+        );
+      const started = async (id: string) =>
+        (await board.notesOf(id))
+          .map((entry) => entry.body)
+          .filter((body) => body.startsWith('Follow-up '));
+
+      const touched = new Set<string>();
+      await board.use((tx) => configureTask(tx, root.id, { startsFollowUps: true }, user, touched));
+
+      const after = await rows();
+      expect([...after.values()].map((row) => row.startsFollowUps)).toEqual(Array(6).fill(true));
+      for (const id of [first.id, second.id, third.id])
+        expect(after.get(id)).toMatchObject({
+          status: 'todo',
+          proposed: false,
+          autoDone: true,
+          createdBy: 'agent',
+          movedBy: 'user',
+        });
+      expect(after.get(first.id)).toMatchObject({ machine: 'm1', input: first.input });
+      expect(after.get(discarded.id)).toMatchObject({
+        status: 'backlog',
+        proposed: true,
+        autoDone: false,
+      });
+      expect(after.get(own.id)).toMatchObject({ status: 'backlog', autoDone: false });
+      expect(after.get(root.id)).toMatchObject({ status: 'todo', autoDone: false });
+      expect(await started(root.id)).toEqual([`Follow-up ${first.id} started by itself.`]);
+      expect(await started(first.id)).toEqual([`Follow-up ${second.id} started by itself.`]);
+      expect(await started(second.id)).toEqual([`Follow-up ${third.id} started by itself.`]);
+      expect((await board.notesOf(first.id)).map((entry) => entry.body)).toContain(
+        'Moved from backlog to todo.',
+      );
+      expect([...touched]).toEqual([board.projectId]);
+
+      const settled = [...after.values()].map((row) => ({ ...row, updatedAt: null }));
+      await board.use((tx) => configureTask(tx, root.id, { startsFollowUps: false }, user));
+      expect([...(await rows()).values()].map((row) => ({ ...row, updatedAt: null }))).toEqual(
+        settled.map((row) => ({ ...row, startsFollowUps: false })),
+      );
+    });
+
+    it('[api-072] a started follow-up with a session can be forked', async () => {
+      const board = await newBoard();
+      const parent = await board.running('m1', { startsFollowUps: true });
+      const directoryId = parent.directoryId!;
+      const { task: followUp } = await board.use((tx) =>
+        createTask(
+          tx,
+          {
+            id: 'followup',
+            title: envelope(),
+            input: envelope(),
+            createdBy: 'agent',
+            parentId: parent.id,
+            directoryId,
+          },
+          { caller: { machine: 'm1', run: parent.runId! } },
+        ),
+      );
+      await board.use((tx) =>
+        tx.update(task).set({ sessionId: randomUUID() }).where(eq(task.id, followUp.id)),
+      );
+      const forked = await board.use((tx) =>
+        forkTask(tx, {
+          id: 'forked',
+          parentId: followUp.id,
+          title: envelope(),
+          input: envelope(),
+          directoryId,
+        }),
+      );
+      expect(forked).toMatchObject({ status: 'todo', forkOf: followUp.id });
     });
 
     it('[api-072] fork is refused for a proposal, a closed parent and an agent mismatch', async () => {

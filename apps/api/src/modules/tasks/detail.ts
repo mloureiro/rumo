@@ -11,7 +11,7 @@ import { getTask } from './queries.js';
 export const taskDetail = async (
   tx: ScopedDatabase,
   id: string,
-  options: { withEpic?: boolean; withWaitsFor?: boolean } = {},
+  options: { withEpic?: boolean; withWaitsFor?: boolean; withFollowUpStart?: boolean } = {},
 ): Promise<UiTaskDetail> => {
   const current = await getTask(tx, id);
   const followUps = await tx
@@ -42,5 +42,6 @@ export const taskDetail = async (
     parent: parent === undefined ? null : shown[1]!,
     ...(options.withEpic === true ? { epicId: current.epicId } : {}),
     ...(blockers === undefined ? {} : { waitsFor: blockers }),
+    ...(options.withFollowUpStart === true ? { startsFollowUps: current.startsFollowUps } : {}),
   };
 };

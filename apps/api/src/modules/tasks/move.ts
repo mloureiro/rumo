@@ -69,14 +69,14 @@ export const moveTask = async (
   else if (lower !== undefined) position = lower - 1;
   else if (upper !== undefined) position = upper + 1;
   else position = await edgePosition(tx, current.projectId, input.status, 'bottom');
-  let start: { input: string } | undefined;
+  let start: { as: 'user'; input: string } | undefined;
   if (current.proposed && input.status === 'todo') {
     if (input.startInput === undefined)
       throw new ApiError(
         'bad-request',
         'starting a proposal needs its prompt sealed again as yours',
       );
-    start = { input: input.startInput };
+    start = { as: 'user', input: input.startInput };
   }
   const row = await transitionTask(
     tx,
