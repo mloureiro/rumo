@@ -30,6 +30,11 @@ export const DEPENDENCIES_FEATURE = 'dependencies';
 export const withWaitsFor = (features: readonly string[]): { withWaitsFor?: 'true' } =>
   features.includes(DEPENDENCIES_FEATURE) ? { withWaitsFor: 'true' } : {};
 
+export const FOLLOW_UP_FEATURE = 'follow-up-start';
+
+export const withFollowUpStart = (features: readonly string[]): { withFollowUpStart?: 'true' } =>
+  features.includes(FOLLOW_UP_FEATURE) ? { withFollowUpStart: 'true' } : {};
+
 export const listRequest = (
   features: readonly string[],
 ): {

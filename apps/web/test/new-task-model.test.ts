@@ -33,6 +33,12 @@ describe('More options', () => {
     ).toBe('Opus · High effort · Agent reviewer · Lane ui · Auto-done');
   });
 
+  it('[web-469] names the follow-up switch after auto-done and opens for it', () => {
+    const on = form({ autoDone: true, startsFollowUps: true });
+    expect(moreOptionsSummary(on)).toBe('Auto-done · Starts follow-ups');
+    expect(moreOptionsOpen(form({ startsFollowUps: true }), {})).toBe(true);
+  });
+
   it('[web-061] opens for any non-default value or a problem in it, and stays closed otherwise', () => {
     expect(moreOptionsOpen(form(), {})).toBe(false);
     expect(moreOptionsOpen(form({ labels: 'ui' }), {})).toBe(false);

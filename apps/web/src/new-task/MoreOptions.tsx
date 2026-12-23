@@ -23,6 +23,7 @@ import {
 } from './new-task-model.js';
 import { AutoDoneSwitch } from './AutoDoneSwitch.js';
 import { AgentPicker, LanePicker } from './pickers.js';
+import { StartsFollowUpsSwitch } from './StartsFollowUpsSwitch.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -44,6 +45,7 @@ export interface WaitsChoice {
 
 export function MoreOptions(props: {
   readonly form: NewTaskForm;
+  readonly offersFollowUps: boolean;
   readonly problems: FormProblems;
   readonly options: NewTaskOptions;
   readonly pinnedMachine: string | null;
@@ -51,7 +53,7 @@ export function MoreOptions(props: {
   readonly waits: WaitsChoice | null;
   readonly onChange: (change: Partial<NewTaskForm>) => void;
 }): ReactNode {
-  const { form, problems, options, pinnedMachine, epic, waits, onChange } = props;
+  const { form, offersFollowUps, problems, options, pinnedMachine, epic, waits, onChange } = props;
   const [chosen, setChosen] = useState(() => moreOptionsOpen(form, problems));
   const panelId = useId();
   const forced = problems.lane !== undefined || problems.agent !== undefined;
@@ -134,6 +136,12 @@ export function MoreOptions(props: {
                 checked={form.autoDone}
                 onChange={(autoDone) => onChange({ autoDone })}
               />
+              {offersFollowUps ? (
+                <StartsFollowUpsSwitch
+                  checked={form.startsFollowUps}
+                  onChange={(startsFollowUps) => onChange({ startsFollowUps })}
+                />
+              ) : null}
             </div>
           </fieldset>
           <fieldset>

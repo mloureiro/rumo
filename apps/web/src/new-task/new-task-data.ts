@@ -15,7 +15,7 @@ import { useKeys } from '../keys/index.js';
 import { featuresOf, useServers } from '../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../transport/client.js';
 import { fetchProjectEntries } from '../projects/fetch-projects.js';
-import { DEPENDENCIES_FEATURE, boardKey } from '../tasks/task-list.js';
+import { DEPENDENCIES_FEATURE, FOLLOW_UP_FEATURE, boardKey } from '../tasks/task-list.js';
 import { attempt } from '../tasks/card-model.js';
 import { parseSharedAgents } from '../tasks/agents-model.js';
 import { lanesOf, type Lane } from '../tasks/catalog-model.js';
@@ -36,6 +36,7 @@ export interface NewTaskOptions {
   readonly schedules: readonly Option[];
   readonly directoriesEnabled: boolean;
   readonly dependenciesEnabled: boolean;
+  readonly followUpStartEnabled: boolean;
   readonly create: (request: UiTaskCreate) => Promise<void>;
   readonly creating: boolean;
   readonly serverId: string;
@@ -140,6 +141,7 @@ export function useNewTaskOptions(): NewTaskOptions | null {
     schedules: schedules.data ?? [],
     directoriesEnabled: features.includes('directories'),
     dependenciesEnabled: features.includes(DEPENDENCIES_FEATURE),
+    followUpStartEnabled: features.includes(FOLLOW_UP_FEATURE),
     create: mutation.mutateAsync,
     creating: mutation.isPending,
   };
