@@ -13,7 +13,7 @@ const PAGE_MIN_HEIGHT = 280;
 function maxHeight(availableHeight: number, inDialog: boolean, compact: boolean): string {
   if (inDialog) return `${availableHeight}px`;
   if (compact) {
-    return `max(${PAGE_MIN_HEIGHT}px, calc(${availableHeight}px - ${BOTTOM_BAR_HEIGHT}))`;
+    return `max(${PAGE_MIN_HEIGHT}px, calc(${availableHeight}px - ${BOTTOM_BAR_HEIGHT} - env(safe-area-inset-bottom)))`;
   }
   return `${Math.max(PAGE_MIN_HEIGHT, availableHeight)}px`;
 }
