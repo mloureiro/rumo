@@ -170,10 +170,18 @@ function nextToolId(): string {
   return `toolu_stub_${toolCounter}`;
 }
 
-async function runBoardAsTool(args: readonly string[]): Promise<void> {
+const ADDED_LINE = /^(?:proposed|started) (\S+) /m;
+const LAST_ADDED = '{last-added}';
+let lastAdded: string | undefined;
+
+async function runBoardAsTool(given: readonly string[]): Promise<void> {
+  const args = given.map((value) =>
+    value === LAST_ADDED && lastAdded !== undefined ? lastAdded : value,
+  );
   const id = nextToolId();
   emit(toolUse(sessionId, id, 'Bash', { command: `rumo ${args.join(' ')}` }));
   const run = await runBoard(args);
+  lastAdded = ADDED_LINE.exec(run.output)?.[1] ?? lastAdded;
   log({ kind: 'rumo', args, code: run.code });
   emit(toolResult(sessionId, id, run.output));
 }

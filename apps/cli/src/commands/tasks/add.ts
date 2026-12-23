@@ -1,6 +1,12 @@
 import { realpathSync } from 'node:fs';
 
-import { MAX_TASK_DEPENDENCIES, addTaskRoute, taskId, type TaskDraft } from '@rumo/contract';
+import {
+  MAX_TASK_DEPENDENCIES,
+  addTaskRoute,
+  taskId,
+  type TaskDraft,
+  type WireTask,
+} from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 
 import { UsageError } from '../../errors.js';
@@ -22,7 +28,16 @@ import { readNoteFile } from '../../input/note-file.js';
 import type { Session } from '../../transport/session.js';
 import type { Context } from '../context.js';
 import { checkedProject } from './list.js';
-import { confirm, fetchTask, newTaskId, resolveTask, session, taskLink } from './support.js';
+import {
+  backlogLink,
+  confirm,
+  fenceOf,
+  fetchTask,
+  newTaskId,
+  resolveTask,
+  session,
+  taskLink,
+} from './support.js';
 
 export interface AddOptions {
   readonly title: string;
@@ -102,6 +117,37 @@ export async function place(
   return { directoryId: pick?.id ?? null, projectId: project };
 }
 
+interface Added {
+  readonly id: string;
+  readonly status: WireTask['status'] | undefined;
+  readonly waits: boolean;
+}
+
+function announce(ctx: Context, s: Session, added: Added, json: boolean): void {
+  const { id, status } = added;
+  const url = taskLink(s, id);
+  const proposal = status === 'backlog';
+  if (json) {
+    ctx.out(
+      JSON.stringify({ id, url, status, ...(proposal ? { backlogUrl: backlogLink(s) } : {}) }),
+    );
+    return;
+  }
+  if (status === undefined) return;
+  if (proposal) {
+    confirm(ctx, `proposed ${id} ${url}`);
+    confirm(ctx, `It waits in Backlog for the user's Start: ${backlogLink(s)}`);
+    return;
+  }
+  confirm(ctx, `started ${id} ${url}`);
+  confirm(
+    ctx,
+    added.waits
+      ? 'It is in Todo and starts once the tasks it waits for are done.'
+      : 'It is in Todo and starts by itself.',
+  );
+}
+
 export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
   const title = options.title.trim();
   if (title === '') throw new UsageError('--title needs a title');
@@ -167,12 +213,15 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
       ? {}
       : { labels: await seal(s.keys, bindings.labels({ task: id }), JSON.stringify(labels)) }),
   };
-  await s.command(addTaskRoute, draft);
-  if (options.json === true) {
-    ctx.out(JSON.stringify({ id, url: taskLink(s, id) }));
-    return;
-  }
-  confirm(ctx, `proposed ${id} ${taskLink(s, id)}`);
+  const proof =
+    parent !== undefined && s.supports('follow-up-start') ? fenceOf(ctx, parent.id) : {};
+  const answer = await s.command(addTaskRoute, { ...draft, ...proof });
+  announce(
+    ctx,
+    s,
+    { id, status: answer?.task.status, waits: waitsFor.length > 0 },
+    options.json === true,
+  );
 }
 
 async function fetchParent(

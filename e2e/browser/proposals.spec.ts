@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { newTaskId } from '../src/fixtures/tasks.js';
 import { useBoard } from '../src/harness/playwright.js';
 import {
   BOARD_NAMES,
@@ -9,8 +10,12 @@ import {
   RUN_TIMEOUT_MS,
   UI_TIMEOUT_MS,
   backlogCount,
+  boardLink,
+  card,
+  cardIn,
   createTitled,
   openBacklog,
+  openBoard,
   openTaskPage,
   openText,
   proposalRow,
@@ -28,20 +33,32 @@ const START_PROPOSAL = 'Start';
 const DISCARD_PROPOSAL = 'Discard';
 const UNDO_DISCARD = 'Undo';
 
+const FOLLOW_UPS_SWITCH = 'Agent may start its follow-ups';
+const STARTED_BY_AGENT = 'Started by agent';
+
 interface Proposal {
   readonly id: string;
   readonly title: string;
   readonly body: string;
+  readonly parentId: string;
+  readonly parentTitle: string;
 }
 
-async function proposeFromRun(account: Account, worker: Worker): Promise<Proposal> {
+async function proposeFromRun(
+  account: Account,
+  worker: Worker,
+  options: { readonly asFollowUp?: boolean } = {},
+): Promise<Proposal> {
   const title = uniqueTitle('proposal');
   const body = `proposal body ${uniqueTitle('text')}`;
   const file = worker.machine.tmp.path(`${title.replaceAll(' ', '-')}.md`);
   writeFileSync(file, `#stub: done\n${body}\n`);
   const parentTitle = uniqueTitle('proposer');
-  const parentId = await createTitled(account, parentTitle, {
-    prompt: `${parentTitle}\n#stub: rumo add --title "${title}" --file ${file}`,
+  const parentId = newTaskId();
+  const under = options.asFollowUp === true ? ` --parent ${parentId}` : '';
+  await createTitled(account, parentTitle, {
+    id: parentId,
+    prompt: `${parentTitle}\n#stub: rumo add --title "${title}" --file ${file}${under}`,
     status: 'todo',
   });
   await waitForStatus(account, parentId, 'needs-me');
@@ -50,7 +67,7 @@ async function proposeFromRun(account: Account, worker: Worker): Promise<Proposa
   for (const task of listed.tasks) {
     if (task.createdBy !== 'agent' || task.status !== 'backlog') continue;
     if ((await openText(account, task.id, 'title', task.title)) === title) {
-      return { id: task.id, title, body };
+      return { id: task.id, title, body, parentId, parentTitle };
     }
   }
   throw new Error(`the run did not propose "${title}"`);
@@ -243,5 +260,80 @@ test.describe('proposals', () => {
 
     await expect.poll(() => backlogCount(page), { timeout: UI_TIMEOUT_MS }).toBe(unseen - 1);
     await expect.poll(() => backlogCount(other), { timeout: POLL_TIMEOUT_MS }).toBe(unseen - 1);
+  });
+});
+
+test.describe('follow-up switch', () => {
+  const harness = useBoard({
+    parts: ['api', 'web', 'cli'],
+    features: ['machine-grant', 'follow-up-start'],
+    auth: 'no-login',
+  });
+  let worker: Worker | null = null;
+
+  test.beforeEach(async () => {
+    worker = await startWorker(harness.board, await seedAccount(harness.board));
+  });
+
+  test.afterEach(async () => {
+    await worker?.stop();
+    worker = null;
+  });
+
+  test("[api-056] [api-145] [web-459] [web-461] a follow-up waits as a proposal that the parent's card counts until the user turns the parent's switch on, and then a worker runs it", async ({
+    page,
+  }) => {
+    test.setTimeout(RUN_TIMEOUT_MS * 3);
+    const running = worker as Worker;
+    const account = await seedAccount(harness.board);
+    const followUp = await proposeFromRun(account, running, { asFollowUp: true });
+    const received = () =>
+      stdinMessages(running.stubLog()).some((message) => message.includes(followUp.body));
+
+    const tick = uniqueTitle('tick');
+    const tickId = await createTitled(account, tick, {
+      prompt: `${tick}\n#stub: done`,
+      status: 'todo',
+    });
+    await waitForStatus(account, tickId, 'needs-me');
+    expect(await statusOf(account, followUp.id)).toBe('backlog');
+    expect(received()).toBe(false);
+
+    await openBoard(page, account);
+    const parentCard = cardIn(page, 'needs-me', followUp.parentTitle);
+    const proposedMark = parentCard.getByRole('link', { name: '1 proposed, open Backlog' });
+    await expect(proposedMark).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    await expect(card(page, followUp.title)).toHaveCount(0);
+
+    await running.stop();
+    await parentCard.getByRole('link', { name: followUp.parentTitle }).click();
+    const section = page.getByRole('region', { name: 'Follow-ups' });
+    const row = section.getByRole('listitem').filter({ hasText: followUp.title });
+    await expect(row).toContainText('Proposed', { timeout: UI_TIMEOUT_MS });
+    const startsFollowUps = section.getByRole('switch', { name: FOLLOW_UPS_SWITCH });
+    await startsFollowUps.click();
+    await expect(startsFollowUps).toBeChecked({ timeout: UI_TIMEOUT_MS });
+    await expect(row).toContainText('Todo', { timeout: UI_TIMEOUT_MS });
+
+    await boardLink(page).click();
+    const started = cardIn(page, 'todo', followUp.title);
+    await expect(started).toContainText(STARTED_BY_AGENT, { timeout: UI_TIMEOUT_MS });
+    await expect(started.getByRole('link', { name: followUp.title })).toHaveAttribute(
+      'href',
+      `/tasks/${followUp.id}`,
+    );
+    await expect(proposedMark).toHaveCount(0);
+    expect(received()).toBe(false);
+
+    const listener = running.machine.start(['internal', 'listen']);
+    try {
+      await waitForStatus(account, followUp.id, 'needs-me');
+      expect(received()).toBe(true);
+      await expect(cardIn(page, 'needs-me', followUp.title)).toContainText(STARTED_BY_AGENT, {
+        timeout: UI_TIMEOUT_MS,
+      });
+    } finally {
+      await listener.stop();
+    }
   });
 });

@@ -133,6 +133,20 @@
   border-color: var(--rumo-status-needs-me-strong);
 }
 
+.rumo-tag[data-kind='proposals'] {
+  position: relative;
+  overflow: visible;
+  color: var(--rumo-proposal);
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--rumo-proposal-subtle);
+  border-color: var(--rumo-proposal-subtle);
+}
+
+.rumo-tag[data-kind='proposals']:hover {
+  text-decoration: underline;
+}
+
 .rumo-card-preview {
   display: -webkit-box;
   overflow: hidden;
@@ -305,6 +319,12 @@
 }
 
 @media (pointer: coarse) {
+  .rumo-tag[data-kind='proposals']::before {
+    position: absolute;
+    inset: -13px 0;
+    content: '';
+  }
+
   .rumo-card-machine[data-offline='true'] {
     min-height: var(--rumo-touch-target);
     margin-block: -13px;

@@ -19,6 +19,7 @@ import {
   NotePencil,
   PencilSimple,
   Question,
+  Robot,
   Scroll,
 } from '../../components/icons.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
@@ -265,6 +266,12 @@ export function TaskHeader(props: {
             Question
           </span>
         ) : null}
+        {task.createdBy === 'agent' && !task.proposed ? (
+          <span className="rumo-task-badge">
+            <Robot size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            Started by agent
+          </span>
+        ) : null}
         {byline === '' ? null : <span className="rumo-task-byline">{byline}</span>}
       </div>
       {view.parent === null ? null : (
@@ -281,19 +288,6 @@ export function TaskHeader(props: {
         failure={startFailure}
         onStartAnyway={onStartAnyway}
       />
-      {view.followUps.length === 0 ? null : (
-        <p className="rumo-task-related">
-          Follow-ups:{' '}
-          {view.followUps.map((followUp, index) => (
-            <span key={followUp.id}>
-              {index === 0 ? '' : ', '}
-              <Anchor inherit component={Link} to={`/tasks/${followUp.id}`}>
-                {followUp.title}
-              </Anchor>
-            </span>
-          ))}
-        </p>
-      )}
     </header>
   );
 }

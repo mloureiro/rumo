@@ -1,6 +1,7 @@
 import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
+import { FEATURES } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 import { describe, expect, it } from 'vitest';
 
@@ -355,6 +356,43 @@ describe('rumo move', () => {
   });
 });
 
+describe('rumo move of a proposal', () => {
+  const refusal = (url: string) =>
+    `taskAAAA was not moved: it is a proposal and waits in Backlog for the user's Start: ${url}/backlog. Tell the user it waits there. From inside a run, do not do its work in your own task.`;
+  const switchHint =
+    ' The user can also turn on "Agent may start its follow-ups" on the task it follows.';
+
+  it.each([
+    { server: 'with', features: FEATURES, hint: switchHint },
+    {
+      server: 'without',
+      features: FEATURES.filter((feature) => feature !== 'follow-up-start'),
+      hint: '',
+    },
+  ])(
+    '[cli-122] a refused move to todo says what to do, $server follow-up-start',
+    async ({ features, hint }) => {
+      const { stub, cli } = await rig({ board: { features } });
+      await stub.addTask({ id: 'taskAAAA', status: 'backlog', createdBy: 'agent' });
+      stub.forbid('update-task');
+      expect(await cli.run('move', 'taskAAAA', 'todo')).toBe(2);
+      expect(cli.stderr()).toBe(`rumo: ${refusal(stub.url)}${hint}\n`);
+    },
+  );
+
+  it.each([
+    { what: "a user's task", createdBy: 'user', status: 'backlog', to: 'todo' },
+    { what: 'a proposal moved elsewhere', createdBy: 'agent', status: 'backlog', to: 'done' },
+    { what: "an agent's started task", createdBy: 'agent', status: 'needs-me', to: 'todo' },
+  ] as const)('[cli-122] $what keeps the sentence of the server', async (row) => {
+    const { stub, cli } = await rig();
+    await stub.addTask({ id: 'taskAAAA', status: row.status, createdBy: row.createdBy });
+    stub.forbid('update-task');
+    expect(await cli.run('move', 'taskAAAA', row.to)).toBe(2);
+    expect(cli.stderr()).toBe('rumo: taskAAAA was not moved: not for you (403 forbidden)\n');
+  });
+});
+
 describe('rumo ask', () => {
   it('[cli-099] --help prints the shape of the question file and its limits', async () => {
     const { cli } = await rig();
@@ -488,13 +526,19 @@ describe('rumo add', () => {
   const projectA = uuid(10);
   const projectB = uuid(11);
 
-  async function withDirectories() {
+  const RUN = 'runAAAAAAAAAAAAAA';
+  const WITHOUT_FOLLOW_UP_START = FEATURES.filter((feature) => feature !== 'follow-up-start');
+
+  async function withDirectories(
+    options: { env?: Record<string, string>; features?: readonly string[] } = {},
+  ) {
     const first = tmpDir();
     const second = tmpDir();
     const elsewhere = tmpDir();
     const made = await rig({
       cwd: first,
-      env: { RUMO_TASK: 'parentAA', RUMO_START_DIR: first },
+      env: options.env ?? { RUMO_TASK: 'parentAA', RUMO_START_DIR: first },
+      ...(options.features === undefined ? {} : { board: { features: options.features } }),
       config: [
         'machine: test-machine',
         'dirs:',
@@ -547,7 +591,7 @@ describe('rumo add', () => {
         wire.input,
       ),
     ).toBe('follow-up body');
-    expect(cli.stdout()).toBe(`proposed ${wire.id} ${stub.url}/t/${wire.id}\n`);
+    expect(cli.stdout()).toContain(`proposed ${wire.id} ${stub.url}/t/${wire.id}\n`);
   });
 
   it('[cli-024] --project picks one of the allowed directories of that project', async () => {
@@ -645,7 +689,10 @@ describe('rumo add', () => {
     expect(
       JSON.parse(await stub.open(bindings.labels({ task: wire.id }), wire.labels ?? '')),
     ).toEqual(['bug', 'ui']);
-    expect(JSON.parse(cli.stdout())).toEqual({ id: wire.id, url: `${stub.url}/t/${wire.id}` });
+    expect(JSON.parse(cli.stdout())).toMatchObject({
+      id: wire.id,
+      url: `${stub.url}/t/${wire.id}`,
+    });
   });
 
   it('[cli-090] add --icon and set icon take a Phosphor icon and refuse a malformed one', async () => {
@@ -692,6 +739,89 @@ describe('rumo add', () => {
     ).toBe(0);
     const children = [...stub.tasks.values()].filter((task) => task.id !== 'parentAA');
     expect(children.map((task) => task.projectId).sort()).toEqual([projectA, projectB].sort());
+  });
+
+  const inOwnRun = { RUMO_TASK: 'parentAA', RUMO_RUN: RUN };
+
+  it.each([
+    { from: 'its own run', env: inOwnRun, parent: 'parentAA', features: FEATURES, sent: RUN },
+    {
+      from: 'a run of another task',
+      env: inOwnRun,
+      parent: 'otherAAA',
+      features: FEATURES,
+      sent: undefined,
+    },
+    { from: 'outside a run', env: {}, parent: 'parentAA', features: FEATURES, sent: undefined },
+    {
+      from: 'its own run against a server without follow-up-start',
+      env: inOwnRun,
+      parent: 'parentAA',
+      features: WITHOUT_FOLLOW_UP_START,
+      sent: undefined,
+    },
+  ])('[cli-118] add from $from sends run $sent', async ({ env, parent, features, sent }) => {
+    const { stub, cli } = await withDirectories({ env, features });
+    await stub.addTask({ id: 'otherAAA', projectId: projectA, directoryId: uuid(1) });
+    expect(await cli.run('add', '--title', 't', '--file', tmpFile('b'), '--parent', parent)).toBe(
+      0,
+    );
+    expect(stub.bodies('add-task').at(-1)?.run).toBe(sent);
+  });
+
+  describe('where the card landed', () => {
+    async function added(startsFollowUps: boolean, ...extra: string[]) {
+      const made = await withDirectories({ env: inOwnRun });
+      made.stub.patch('parentAA', { startsFollowUps, run: RUN });
+      await made.stub.addTask({ id: 'blockAAA', status: 'todo' });
+      const code = await made.cli.run(
+        'add',
+        '--title',
+        't',
+        '--file',
+        tmpFile('b'),
+        '--parent',
+        'parentAA',
+        ...extra,
+      );
+      expect(code).toBe(0);
+      const id = made.stub.bodies('add-task').at(-1)?.id as string;
+      return { ...made, id, url: `${made.stub.url}/t/${id}` };
+    }
+
+    const waiting = ['--waits-for', 'blockAAA'];
+
+    it('[cli-119] a proposal is said to wait in Backlog for the Start, with its link', async () => {
+      const { cli, stub, id, url } = await added(false);
+      expect(cli.stdout()).toBe(
+        `proposed ${id} ${url}\nIt waits in Backlog for the user's Start: ${stub.url}/backlog\n`,
+      );
+    });
+
+    it.each([
+      { extra: [], line: 'It is in Todo and starts by itself.' },
+      { extra: waiting, line: 'It is in Todo and starts once the tasks it waits for are done.' },
+    ])('[cli-119] a started follow-up prints "$line"', async ({ extra, line }) => {
+      const { cli, id, url } = await added(true, ...extra);
+      expect(cli.stdout()).toBe(`started ${id} ${url}\n${line}\n`);
+    });
+
+    it.each([
+      { starts: false, extra: [], status: 'backlog' },
+      { starts: true, extra: [], status: 'todo' },
+      { starts: true, extra: waiting, status: 'todo' },
+    ])(
+      '[cli-119] --json names the status $status and links the Backlog of a proposal only',
+      async ({ starts, extra, status }) => {
+        const { cli, stub, id, url } = await added(starts, '--json', ...extra);
+        expect(JSON.parse(cli.stdout())).toEqual({
+          id,
+          url,
+          status,
+          ...(starts ? {} : { backlogUrl: `${stub.url}/backlog` }),
+        });
+      },
+    );
   });
 
   describe('--waits-for', () => {

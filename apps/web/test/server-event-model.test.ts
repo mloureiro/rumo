@@ -30,6 +30,21 @@ describe('parseServerEvent()', () => {
     });
   });
 
+  it('[web-463] reads the note of a follow-up that started by itself', () => {
+    expect(parseServerEvent('Follow-up task_A-1 started by itself.')).toEqual({
+      type: 'follow-up-started',
+      id: 'task_A-1',
+    });
+  });
+
+  it.each([
+    'Follow-up not an id started by itself.',
+    'Follow-up _x started by itself.',
+    'Follow-up t1 started by itself',
+  ])('[web-463] leaves %j as plain text', (body) => {
+    expect(parseServerEvent(body)).toBeNull();
+  });
+
   it.each([
     'Moved from Todo to Running.',
     'Moved from todo to nowhere.',

@@ -51,6 +51,7 @@ export interface NewTaskForm {
   readonly lane: string;
   readonly agent: string;
   readonly autoDone: boolean;
+  readonly startsFollowUps: boolean;
   readonly when: WhenKind;
   readonly startAt: string;
   readonly repeat: RepeatKind;
@@ -86,6 +87,7 @@ export const emptyForm = (timezone: string = browserTimezone()): NewTaskForm => 
   lane: '',
   agent: '',
   autoDone: false,
+  startsFollowUps: false,
   when: 'now',
   startAt: '',
   repeat: 'interval',
@@ -130,6 +132,7 @@ export function restoreForm(raw: string | null, fallback: NewTaskForm = emptyFor
     lane: text('lane'),
     agent: text('agent'),
     autoDone: parsed.autoDone === true,
+    startsFollowUps: parsed.startsFollowUps === true,
     when: isOneOf(WHEN_KINDS, parsed.when) ? parsed.when : fallback.when,
     startAt: text('startAt'),
     repeat: isOneOf(REPEAT_KINDS, parsed.repeat) ? parsed.repeat : fallback.repeat,
@@ -308,6 +311,7 @@ export async function buildCreate(
     ...(form.effort === '' ? {} : { effort: form.effort }),
     ...(form.lane.trim() === '' ? {} : { lane: form.lane.trim() }),
     ...(form.autoDone ? { autoDone: true } : {}),
+    ...(form.startsFollowUps ? { startsFollowUps: true } : {}),
     ...(form.projectId === '' ? {} : { projectId: form.projectId }),
     when: when.when,
     ...(place === null ? {} : { place }),
@@ -374,7 +378,10 @@ export const titled = (value: string): string => value.charAt(0).toUpperCase() +
 
 export const MORE_OPTIONS_DEFAULTS = 'Model, effort, agent, lane and auto-done at their defaults';
 
-type MoreOptionsFields = Pick<NewTaskForm, 'model' | 'effort' | 'agent' | 'lane' | 'autoDone'>;
+type MoreOptionsFields = Pick<
+  NewTaskForm,
+  'model' | 'effort' | 'agent' | 'lane' | 'autoDone' | 'startsFollowUps'
+>;
 
 export function chosenEpic(
   epics: readonly { readonly id: string; readonly projectId: string }[],
@@ -404,6 +411,7 @@ export function moreOptionsSummary(
     form.agent === '' ? null : `Agent ${form.agent}`,
     form.lane === '' ? null : `Lane ${form.lane}`,
     form.autoDone ? 'Auto-done' : null,
+    form.startsFollowUps ? 'Starts follow-ups' : null,
   ].filter((part) => part !== null);
   return parts.length === 0 ? MORE_OPTIONS_DEFAULTS : parts.join(' · ');
 }
@@ -414,5 +422,6 @@ export const moreOptionsOpen = (form: MoreOptionsFields, problems: FormProblems)
   form.agent !== '' ||
   form.lane !== '' ||
   form.autoDone ||
+  form.startsFollowUps ||
   problems.lane !== undefined ||
   problems.agent !== undefined;

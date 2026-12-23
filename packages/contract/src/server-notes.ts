@@ -6,6 +6,7 @@ const oneOf = (values: readonly string[]): string => `(?:${values.join('|')})`;
 
 const STATUS = oneOf(TASK_STATUSES);
 const PRIORITY = oneOf(PRIORITIES);
+const TASK_ID = '[A-Za-z0-9][A-Za-z0-9_-]{0,63}';
 const ISO_TIME = '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z';
 
 export const SERVER_NOTE_BODIES = [
@@ -20,6 +21,7 @@ export const SERVER_NOTE_BODIES = [
   `Start time set to ${ISO_TIME}[.]`,
   'Wait ended by you[.]',
   'Your message reached the agent after its run ended\\x3b resuming with it[.]',
+  `Follow-up ${TASK_ID} started by itself[.]`,
   'Taken back from [^\\r\\n]{1,128}[^\\r\\n]{0,128}: no sign of life for [0-9]{1,4} minutes[.]',
   `${LEGACY_SERVER_NOTE_BODY.slice(0, -1)}[.]`,
 ] as const;

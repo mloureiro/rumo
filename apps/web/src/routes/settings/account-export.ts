@@ -11,6 +11,7 @@ import {
 import { IMPORT_ORDER } from '../../keys/account-import.js';
 import { offeredTables } from '../../keys/account-tables.js';
 import type { Page } from '../../pages/index.js';
+import { withFollowUpStart } from '../../tasks/task-list.js';
 
 const DOCUMENT_KINDS: Partial<Record<AccountTable, 'agents' | 'links' | 'titles' | 'settings'>> = {
   shared_agents: 'agents',
@@ -73,6 +74,7 @@ export async function buildAccountExport(
           table,
           ...(cursor === undefined ? {} : { cursor }),
           ...(snapshot === undefined ? {} : { snapshot }),
+          ...(table === 'task' ? withFollowUpStart(page.features) : {}),
         });
         rows.push(...answer.rows);
         cursor = answer.next ?? undefined;

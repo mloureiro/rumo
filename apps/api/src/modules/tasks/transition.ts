@@ -75,8 +75,10 @@ export const transitionTask = async (
     values.waitCheck = false;
   }
   if (change.start !== undefined) {
-    values.input = change.start.input;
-    values.createdBy = 'user';
+    if (change.start.as === 'user') {
+      values.input = change.start.input;
+      values.createdBy = 'user';
+    }
     values.proposed = false;
     if (current.directoryId !== null && current.machine === null) {
       const [home] = await tx

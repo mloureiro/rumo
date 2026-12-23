@@ -29,6 +29,7 @@ import {
 import type { Database } from '../src/modules/database/index.js';
 import { createMemoryEvents } from '../src/modules/events/index.js';
 import { bootOn, CLIENT_HEADERS } from './fixtures/board.js';
+import { expectHeldUntilStarted } from './fixtures/proposals.js';
 import {
   countsOf,
   envelope,
@@ -207,6 +208,54 @@ describe.each(TARGETS)('board import on $name', (target) => {
       });
     });
 
+    it('[api-148] a task row without the follow-up switch imports with it off, and an agent task there that never ran as a proposal', async () => {
+      const owner = 'ivo-import';
+      const agent = { createdBy: 'agent', parentId: null, legacyDirectory: null } as const;
+      const extras = [
+        { ...agent, id: 'old-never-ran' },
+        { ...agent, id: 'old-was-active', lastActiveAt: '2026-03-01T10:00:00.000Z' },
+        { ...agent, id: 'new-started', startsFollowUps: false },
+        { ...agent, id: 'old-closed', closed: true, closedAt: '2026-03-01T10:00:00.000Z' },
+      ];
+      const records = syntheticRecords({ owner }).flatMap((entry) =>
+        entry.table === 'task' && entry.row.id === 't-beta'
+          ? [entry, ...extras.map((extra) => ({ ...entry, row: { ...entry.row, ...extra } }))]
+          : [entry],
+      );
+      await importFrom(database, records);
+      const stored = await database.withOwner(owner, (tx) =>
+        tx
+          .select({
+            id: schema.task.id,
+            status: schema.task.status,
+            proposed: schema.task.proposed,
+            closed: schema.task.closed,
+            startsFollowUps: schema.task.startsFollowUps,
+          })
+          .from(schema.task)
+          .where(
+            inArray(
+              schema.task.id,
+              extras.map((extra) => extra.id),
+            ),
+          ),
+      );
+      const row = (id: string, status: string, proposed: boolean, closed = false) => ({
+        id,
+        status,
+        proposed,
+        closed,
+        startsFollowUps: false,
+      });
+      expect(stored.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+        row('new-started', 'todo', false),
+        row('old-closed', 'backlog', true, true),
+        row('old-never-ran', 'backlog', true),
+        row('old-was-active', 'todo', false),
+      ]);
+      await expectHeldUntilStarted(database, owner, 'old-closed');
+    });
+
     it('[api-123] refuses a target that already holds any of the owners and writes nothing', async () => {
       await importFrom(database, syntheticRecords({ owner: 'dave-import' }));
       const records = [
@@ -343,6 +392,7 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       app: FastifyInstance,
       table: AccountTable,
       snapshot?: string,
+      asked: { withFollowUpStart?: 'true' } = {},
     ): Promise<unknown[]> => {
       const rows: unknown[] = [];
       let cursor: string | undefined;
@@ -351,6 +401,7 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
           table,
           ...(cursor === undefined ? {} : { cursor }),
           ...(snapshot === undefined ? {} : { snapshot }),
+          ...asked,
         });
         const page = await call(app, `/api/client/account/export?${query.toString()}`);
         expect(page.status).toBe(200);
@@ -390,7 +441,7 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
     const moveAccount = async (): Promise<Moved> => {
       const tables: Moved['tables'] = [];
       for (const table of IMPORT_ORDER) {
-        const rows = await exportAll(sourceApp, table);
+        const rows = await exportAll(sourceApp, table, undefined, { withFollowUpStart: 'true' });
         if (rows.length === 0) continue;
         const answer = await call(destinationApp, '/api/client/account/import', {
           keyId: '0123456789abcdef',
@@ -462,6 +513,29 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       expect(exportedDirectory?.lastUsedAt).toBe('2026-03-02T11:30:00.000Z');
       const tasks = (await exportAll(sourceApp, 'task')) as { id: string; title: string }[];
       expect(tasks.find((row) => row.id === 't-parent')?.title).toBe(envelope('title-t-parent'));
+    });
+
+    it('[api-149] task rows carry the follow-up switch only when the export asks for it, live and from a snapshot', async () => {
+      const asked = { withFollowUpStart: 'true' } as const;
+      const snapshot = await takeSnapshot(sourceApp);
+      try {
+        for (const from of [undefined, snapshot]) {
+          const plain = (await exportAll(sourceApp, 'task', from)) as Record<string, unknown>[];
+          expect(plain.length).toBeGreaterThan(0);
+          expect(plain.filter((row) => 'startsFollowUps' in row)).toEqual([]);
+          const full = (await exportAll(sourceApp, 'task', from, asked)) as Record<
+            string,
+            unknown
+          >[];
+          expect(full.find((row) => row.id === 't-parent')?.startsFollowUps).toBe(true);
+          expect(full.filter((row) => !('startsFollowUps' in row))).toEqual([]);
+          expect(full).toEqual(
+            plain.map((row, at) => ({ ...row, startsFollowUps: full[at]!.startsFollowUps })),
+          );
+        }
+      } finally {
+        await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
+      }
     });
 
     it('[api-099] export follows its cursor across pages and refuses a cursor from another table', async () => {
@@ -850,6 +924,13 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         );
       expect(await epicOf(source.database)).toBe(EPIC_ID);
       expect(await epicOf(destination.database)).toBe(EPIC_ID);
+      const [switched] = await destination.database.withOwner(owner, (tx) =>
+        tx
+          .select({ on: schema.task.startsFollowUps })
+          .from(schema.task)
+          .where(eq(schema.task.id, 't-parent')),
+      );
+      expect(switched?.on).toBe(true);
       const projects = await destination.database.withOwner(owner, (tx) =>
         tx.select().from(schema.project),
       );

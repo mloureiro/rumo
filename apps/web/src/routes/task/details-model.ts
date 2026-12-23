@@ -89,6 +89,20 @@ export function pullRequestSummary(prs: readonly TaskPr[]): string {
 export const labelsSummary = (labels: readonly string[]): string =>
   labels.length === 0 ? 'None' : labels.join(', ');
 
+export function followUpsSummary(
+  total: number,
+  proposed: number,
+  startsByThemselves: boolean,
+): string {
+  if (total === 0) return startsByThemselves ? 'Start by themselves' : 'None';
+  const parts = [
+    String(total),
+    proposed > 0 ? `${proposed} proposed` : null,
+    startsByThemselves ? 'start by themselves' : null,
+  ];
+  return parts.filter((part) => part !== null).join(', ');
+}
+
 export const contextSummary = ({ used, limit }: ContextUsage): string =>
   limit === null ? `${tokensText(used)} tokens used` : `${limit.percent}% used`;
 

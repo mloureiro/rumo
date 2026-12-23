@@ -173,6 +173,8 @@ function Fields(props: {
         ? { machine: form.machine, directoryId: form.directoryId }
         : null;
   const place = directoryOf(runsOn.groups, candidate) === null ? null : candidate;
+  const offersFollowUps = options.followUpStartEnabled && form.when !== 'repeating';
+  const offered = { ...form, startsFollowUps: offersFollowUps && form.startsFollowUps };
   const problems = formProblems(form);
   const canCreate =
     form.prompt.trim() !== '' &&
@@ -186,9 +188,10 @@ function Fields(props: {
 
   const change = (next: Partial<NewTaskForm>): void => {
     const merged = { ...form, ...next };
+    const kept = merged.when === 'repeating' ? { ...merged, startsFollowUps: false } : merged;
     setPending(null);
     clear();
-    setRaw(isBlankForm(merged) ? '' : JSON.stringify(merged));
+    setRaw(isBlankForm(kept) ? '' : JSON.stringify(kept));
   };
 
   const choosePlace = (value: RunsOnValue): void => {
@@ -204,7 +207,7 @@ function Fields(props: {
       const request = await buildCreate(
         options.keys,
         {
-          ...form,
+          ...offered,
           projectId: sentProject(options.projects, projectId),
           directoryId: place?.directoryId ?? '',
           machine: place?.machine ?? '',
@@ -334,7 +337,8 @@ function Fields(props: {
             ) : null}
           </div>
           <MoreOptions
-            form={form}
+            form={offered}
+            offersFollowUps={offersFollowUps}
             problems={problems}
             options={options}
             pinnedMachine={place?.machine ?? null}

@@ -7,7 +7,7 @@ import { callRoute } from '../auth/api.js';
 import { useKeys } from '../keys/index.js';
 import { featuresOf, useServers } from '../servers/index.js';
 import type { ServerClient } from '../transport/client.js';
-import { decryptCard, resolveBlockers, type BoardCard } from './card-model.js';
+import { countProposals, decryptCard, resolveBlockers, type BoardCard } from './card-model.js';
 import { CONTEXT_FEATURE } from './context-model.js';
 import { ignoreChange, useEventStream, type StreamState } from './use-event-stream.js';
 
@@ -29,6 +29,11 @@ export const DEPENDENCIES_FEATURE = 'dependencies';
 
 export const withWaitsFor = (features: readonly string[]): { withWaitsFor?: 'true' } =>
   features.includes(DEPENDENCIES_FEATURE) ? { withWaitsFor: 'true' } : {};
+
+export const FOLLOW_UP_FEATURE = 'follow-up-start';
+
+export const withFollowUpStart = (features: readonly string[]): { withFollowUpStart?: 'true' } =>
+  features.includes(FOLLOW_UP_FEATURE) ? { withFollowUpStart: 'true' } : {};
 
 export const listRequest = (
   features: readonly string[],
@@ -97,7 +102,7 @@ export function useTaskListOwnedIf(owner: boolean): TaskList {
           serverId: scope,
         })),
       );
-      return resolveBlockers(cards);
+      return countProposals(resolveBlockers(cards));
     },
   });
   return { scope, keys, keyId, features, enabled, stream, clientRef, tasks };

@@ -215,7 +215,11 @@ export const syntheticRecords = (options: SyntheticOptions): BoardExportRecord[]
     ...machines.map((name) =>
       record('legacy_dirs', { machineName: name, document: envelope(`dirs-${name}`) }),
     ),
-    task('t-parent', { watches: envelope('watches'), watchStops: WATCH_STOPS }),
+    task('t-parent', {
+      watches: envelope('watches'),
+      watchStops: WATCH_STOPS,
+      startsFollowUps: true,
+    }),
     task('t-child', {
       parentId: 't-parent',
       machine: machines[0] as string,

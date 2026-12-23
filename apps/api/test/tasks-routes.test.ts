@@ -146,6 +146,50 @@ describe('task routes on pglite', () => {
     expect(started.json()).toMatchObject({ status: 'todo', proposed: false, createdBy: 'user' });
   });
 
+  const get = async (url: string) =>
+    (await app.inject({ method: 'GET', url, headers: CONTRACT_HEADERS })).json();
+  const draft = () => ({ title: envelope(), input: envelope() });
+
+  it('[api-146] tasks/create stores the switch, which each read carries only when asked for it', async () => {
+    await client('tasks/create', { id: 'switched-1', ...draft(), startsFollowUps: true });
+    const asked = await get('/api/client/tasks/get?id=switched-1&withFollowUpStart=true');
+    expect(asked.startsFollowUps).toBe(true);
+    const plain = await get('/api/client/tasks/get?id=switched-1');
+    expect(plain).not.toHaveProperty('startsFollowUps');
+    const wire = await machine('get-task', { id: 'switched-1', withFollowUpStart: true });
+    expect(wire.json().startsFollowUps).toBe(true);
+    expect((await machine('get-task', { id: 'switched-1' })).json()).not.toHaveProperty(
+      'startsFollowUps',
+    );
+  });
+
+  it('[api-146] tasks/create ignores the switch on a repeating task', async () => {
+    const created = await client('tasks/create', {
+      id: 'switched-repeat',
+      ...draft(),
+      startsFollowUps: true,
+      when: { every: 3_600_000 },
+    });
+    const { id } = created.json().task;
+    const detail = await get(`/api/client/tasks/get?id=${id}&withFollowUpStart=true`);
+    expect(detail.startsFollowUps).toBe(false);
+  });
+
+  it('[api-146] add-task starts a follow-up only for the run it names, and no machine command takes the switch', async () => {
+    await client('tasks/create', { id: 'parent-1', ...draft(), startsFollowUps: true });
+    const { run } = (await machine('claim-task', { id: 'parent-1', machine: 'machine-1' })).json();
+    const followUp = { ...draft(), createdBy: 'agent', parentId: 'parent-1' };
+    const unproven = await machine('add-task', { id: 'follow-1', ...followUp });
+    expect(unproven.json().task).toMatchObject({ status: 'backlog' });
+    const proven = await machine('add-task', { id: 'follow-2', ...followUp, run });
+    expect(proven.json().task).toMatchObject({ status: 'todo', autoDone: true });
+    expect(proven.json().task).not.toHaveProperty('startsFollowUps');
+    const added = await machine('add-task', { id: 'follow-3', ...draft(), startsFollowUps: true });
+    expect(added.statusCode).toBe(400);
+    const configured = await machine('configure-task', { id: 'follow-1', startsFollowUps: true });
+    expect(configured.statusCode).toBe(400);
+  });
+
   it('[api-063] a client drag into running is refused', async () => {
     const refused = await client('tasks/move', { id: 'ui-1', status: 'running' });
     expect(refused.statusCode).toBe(400);

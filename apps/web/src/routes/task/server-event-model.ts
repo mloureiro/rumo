@@ -1,8 +1,9 @@
-import { PRIORITIES, TASK_STATUSES, type Priority, type TaskStatus } from '@rumo/contract';
+import { PRIORITIES, TASK_STATUSES, taskId, type Priority, type TaskStatus } from '@rumo/contract';
 
 export type ServerEvent =
   | { readonly type: 'moved'; readonly from: TaskStatus; readonly to: TaskStatus }
-  | { readonly type: 'priority'; readonly from: Priority; readonly to: Priority };
+  | { readonly type: 'priority'; readonly from: Priority; readonly to: Priority }
+  | { readonly type: 'follow-up-started'; readonly id: string };
 
 const oneOf = (values: readonly string[]): string => `(${values.join('|')})`;
 
@@ -11,6 +12,7 @@ const PRIORITY_CHANGED = new RegExp(
   `^Priority ${oneOf(PRIORITIES)} → ${oneOf(PRIORITIES)}[.]$`,
   'u',
 );
+const FOLLOW_UP_STARTED = /^Follow-up (\S+) started by itself[.]$/u;
 
 export function parseServerEvent(body: string): ServerEvent | null {
   const moved = MOVED.exec(body);
@@ -25,5 +27,7 @@ export function parseServerEvent(body: string): ServerEvent | null {
   if (fromPriority !== undefined && toPriority !== undefined) {
     return { type: 'priority', from: fromPriority, to: toPriority };
   }
+  const started = taskId.safeParse(FOLLOW_UP_STARTED.exec(body)?.[1]);
+  if (started.success) return { type: 'follow-up-started', id: started.data };
   return null;
 }

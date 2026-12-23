@@ -805,6 +805,19 @@ describe('actions per status', () => {
     await waitFor(() => expect(world.commandsTo(wakeNowClientTaskRoute)).toEqual([{ id: ID }]));
   });
 
+  it('[web-462] a follow-up an agent created that is not proposed has the panel of its status', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Started',
+      status: 'todo',
+      overrides: { createdBy: 'agent', proposed: false },
+    });
+    openTask();
+
+    await panelButton('Comment');
+    expect(await panelButtonNames()).toEqual(['Comment']);
+  });
+
   it('[web-053] a Backlog task offers Move to Todo', async () => {
     await world.seed({ id: ID, title: 'Parked', status: 'backlog' });
     const { user } = openTask();

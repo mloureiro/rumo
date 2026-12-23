@@ -193,6 +193,62 @@ describe('new task form', () => {
     },
   );
 
+  const followUpSwitch = { name: 'Follow-ups' } as const;
+
+  it('[web-469] creates the task with the follow-up switch on', async () => {
+    world.features.push('follow-up-start');
+    const { user } = render();
+    const dialog = await openForm(user);
+    await user.type(promptOf(dialog), 'go');
+    await openMore(user, dialog);
+
+    const control = within(dialog).getByRole('switch', followUpSwitch);
+    expect(control).toHaveAccessibleDescription(/start without your Start/);
+    await user.click(control);
+    await user.click(createButton(dialog));
+
+    expect(await submitted()).toMatchObject({ startsFollowUps: true });
+  });
+
+  it('[web-469] a repeating task has no follow-up switch and drops the value set before', async () => {
+    world.features.push('follow-up-start');
+    const { user } = render();
+    const dialog = await openForm(user);
+    await openMore(user, dialog);
+    await user.click(within(dialog).getByRole('switch', followUpSwitch));
+
+    await chooseWhen(user, dialog, 'Repeating');
+    expect(within(dialog).queryByRole('switch', followUpSwitch)).toBeNull();
+    await chooseWhen(user, dialog, 'Now');
+    expect(within(dialog).getByRole('switch', followUpSwitch)).not.toBeChecked();
+
+    await user.click(within(dialog).getByRole('switch', followUpSwitch));
+    await chooseWhen(user, dialog, 'Repeating');
+    await user.type(promptOf(dialog), 'go');
+    await user.click(createButton(dialog));
+    expect(await submitted()).not.toHaveProperty('startsFollowUps');
+  });
+
+  it('[web-469] without the server feature there is no follow-up switch and a kept value is not sent', async () => {
+    world.features.push('follow-up-start');
+    const first = render();
+    const dialog = await openForm(first.user);
+    await first.user.type(promptOf(dialog), 'go');
+    await openMore(first.user, dialog);
+    await first.user.click(within(dialog).getByRole('switch', followUpSwitch));
+    first.unmount();
+
+    world.features = world.features.filter((feature) => feature !== 'follow-up-start');
+    const second = render();
+    const reopened = await openForm(second.user);
+    expect(within(reopened).queryByText(/Starts follow-ups/)).toBeNull();
+    await openMore(second.user, reopened);
+    expect(within(reopened).queryByRole('switch', followUpSwitch)).toBeNull();
+    await second.user.click(createButton(reopened));
+
+    expect(await submitted()).not.toHaveProperty('startsFollowUps');
+  });
+
   it('[web-061] sends every field sealed, with the prompt bound to the directory and agent', async () => {
     world.directories = [
       { id: DIRECTORY_REPO, path: '/work/repo' },

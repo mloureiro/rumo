@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 
-import { isEnvelope } from '@rumo/sealing';
+import { bindings, isEnvelope } from '@rumo/sealing';
 import { describe, expect, it } from 'vitest';
 
 import { setClockOffset } from '../src/harness/clock.js';
@@ -404,6 +405,72 @@ describe('worker runs', () => {
       expect(context).not.toMatch(new RegExp(`\\b${SUBAGENT_USAGE_TOKENS}\\b`));
     });
   });
+});
+
+describe('follow-up chain', () => {
+  const harness = useBoard({
+    parts: ['api', 'cli'],
+    features: [...FEATURES, 'follow-up-start', 'dependencies'],
+    auth: 'no-login',
+  });
+
+  it('[api-144] [cli-118] [cli-120] a switched task whose run adds two chained follow-ups has both run to Done with no action from the user', async () => {
+    await withWorker(harness.board, async ({ user, key, worker }) => {
+      const parent = `chain-parent-${randomUUID().slice(0, 8)}`;
+      const firstMarker = `chain-first-${randomUUID()}`;
+      const secondMarker = `chain-second-${randomUUID()}`;
+      const promptFile = (name: string, directives: readonly string[]): string => {
+        const file = harness.board.tmp.path(`${parent}-${name}.md`);
+        writeFileSync(file, `${directives.join('\n')}\n`);
+        return file;
+      };
+      const firstFile = promptFile('first', ['#stub: sleep 3', '#stub: move done', firstMarker]);
+      const secondFile = promptFile('second', ['#stub: move done', secondMarker]);
+      await createWorkerTask(user, key, {
+        id: parent,
+        prompt: [
+          `#stub: rumo add --title first --file ${firstFile} --parent ${parent}`,
+          `#stub: rumo add --title second --file ${secondFile} --parent ${parent} --waits-for {last-added}`,
+        ].join('\n'),
+        place: { machine: worker.name, directoryId: worker.directoryId },
+        startsFollowUps: true,
+      });
+      worker.listen();
+
+      const followUp = async (title: string) =>
+        pollUntil(
+          async () => {
+            for (const task of (await user.ok('client.tasks.list', {})).tasks) {
+              if (task.parentId !== parent) continue;
+              if ((await key.open(bindings.title({ task: task.id }), task.title)) === title) {
+                return task;
+              }
+            }
+            return null;
+          },
+          { timeoutMs: 45_000, what: `the follow-up "${title}"` },
+        );
+      const first = await followUp('first');
+      const second = await followUp('second');
+      await waitForStatus(user, first.id, 'done');
+      await waitForStatus(user, second.id, 'done');
+
+      const entries = worker.entries();
+      const received = (marker: string): StubEntry[] =>
+        entries.filter((entry) => entry.kind === 'stdin' && String(entry.text).includes(marker));
+      const firstMoved = entries.find(
+        (entry) =>
+          entry.kind === 'rumo' &&
+          (entry.args as string[]).join(' ') === `move ${first.id} done` &&
+          entry.code === 0,
+      );
+      expect(received(firstMarker)).toHaveLength(1);
+      expect(received(secondMarker)).toHaveLength(1);
+      expect(firstMoved).toBeDefined();
+      expect(received(secondMarker)[0]?.at).toBeGreaterThan(firstMoved?.at as number);
+      expect((await getTask(user, parent)).task.status).toBe('needs-me');
+    });
+  }, 120_000);
 });
 
 describe('listener', () => {

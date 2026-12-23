@@ -1,6 +1,6 @@
 import type { ServerServices } from '../context.js';
 import type { ScopedDatabase } from '../modules/database/index.js';
-import { announceTaskChange } from '../modules/events/index.js';
+import { announceChange, announceTaskChange } from '../modules/events/index.js';
 
 const projectIdOf = (result: unknown): string | undefined => {
   if (typeof result !== 'object' || result === null) return undefined;
@@ -11,8 +11,15 @@ const projectIdOf = (result: unknown): string | undefined => {
 
 export const taskWriter =
   ({ database, events }: ServerServices) =>
-  async <T>(owner: string, work: (tx: ScopedDatabase) => Promise<T>): Promise<T> => {
-    const result = await database.withOwner(owner, work);
-    await announceTaskChange(events, owner, projectIdOf(result));
+  async <T>(
+    owner: string,
+    work: (tx: ScopedDatabase, touched: Set<string>) => Promise<T>,
+  ): Promise<T> => {
+    const touched = new Set<string>();
+    const result = await database.withOwner(owner, (tx) => work(tx, touched));
+    const own = projectIdOf(result);
+    await announceTaskChange(events, owner, own);
+    for (const projectId of touched)
+      if (projectId !== own) await announceChange(events, owner, projectId);
     return result;
   };

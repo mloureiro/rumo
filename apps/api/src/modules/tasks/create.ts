@@ -5,8 +5,9 @@ import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { setWaitsFor } from '../dependencies/set-waits-for.js';
 import { edgePosition } from './positions.js';
-import { getTask } from './queries.js';
-import type { NewTask, NewTaskExtras, TaskRow } from './types.js';
+import { getTask, lockTask } from './queries.js';
+import { recordServerEvent } from './server-events.js';
+import type { NewTask, NewTaskExtras, RunProof, TaskRow } from './types.js';
 
 const DEFAULT_PRIORITY = 'normal';
 
@@ -57,14 +58,26 @@ const resolveEpic = async (
   return row.id;
 };
 
+const startsByItself = (parent: TaskRow | undefined, caller: RunProof | undefined): boolean =>
+  parent !== undefined &&
+  caller !== undefined &&
+  parent.startsFollowUps &&
+  parent.status === 'running' &&
+  parent.machine === caller.machine &&
+  parent.runId === caller.run;
+
 export const createTask = async (
   tx: ScopedDatabase,
   draft: NewTask,
   extras: NewTaskExtras = {},
 ): Promise<{ task: TaskRow; created: boolean }> => {
-  const parent = draft.parentId === undefined ? undefined : await getTask(tx, draft.parentId);
-  const proposed = draft.createdBy === 'agent';
-  const status = proposed ? 'backlog' : (draft.status ?? 'todo');
+  const byAgent = draft.createdBy === 'agent';
+  const read = byAgent ? lockTask : getTask;
+  const parent = draft.parentId === undefined ? undefined : await read(tx, draft.parentId);
+  const started = byAgent && startsByItself(parent, extras.caller);
+  const proposed = byAgent && !started;
+  const agentStatus = started ? 'todo' : 'backlog';
+  const status = byAgent ? agentStatus : (draft.status ?? 'todo');
   if (draft.notBefore !== undefined && status !== 'todo')
     throw new ApiError('bad-request', 'only a task in todo can have a start time');
   const projectId = await resolveProject(tx, draft.projectId, extras.scheduleId !== undefined);
@@ -82,7 +95,8 @@ export const createTask = async (
       model: draft.model ?? null,
       effort: draft.effort ?? null,
       requestedLane: draft.lane ?? null,
-      autoDone: draft.autoDone ?? false,
+      autoDone: started || (draft.autoDone ?? false),
+      startsFollowUps: (byAgent ? started : draft.startsFollowUps) ?? false,
       position: await edgePosition(tx, projectId, status, extras.place ?? 'bottom'),
       machine,
       projectId,
@@ -107,6 +121,13 @@ export const createTask = async (
   if (row) {
     if (draft.waitsFor !== undefined && draft.waitsFor.length > 0)
       await setWaitsFor(tx, row.id, draft.waitsFor);
+    if (started)
+      await recordServerEvent(
+        tx,
+        parent!.id,
+        { type: 'follow-up-started', id: row.id },
+        extras.caller!.machine,
+      );
     return { task: row, created: true };
   }
   const [existing] =

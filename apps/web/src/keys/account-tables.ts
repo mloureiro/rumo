@@ -44,7 +44,7 @@ const ROW_KEY_FEATURE: RowKeyFeatures = {
   epic: {},
   directory: { lastUsedAt: 'project-directories' },
   legacy_dirs: {},
-  task: { epicId: 'epics', proposalSeenAt: 'proposal-seen' },
+  task: { epicId: 'epics', proposalSeenAt: 'proposal-seen', startsFollowUps: 'follow-up-start' },
   task_dependency: {},
   task_pr: {},
   note: {},
@@ -61,6 +61,8 @@ const keyFeaturesOf = (record: BoardExportRecord): Readonly<Record<string, Featu
 const rowValues = (record: BoardExportRecord): Readonly<Record<string, unknown>> =>
   record.row as Record<string, unknown>;
 
+const isUnset = (value: unknown): boolean => value === null || value === false;
+
 const isOffered = (table: AccountTable, features: readonly string[]): boolean => {
   const needed = TABLE_FEATURE[table];
   return needed === null || features.includes(needed);
@@ -75,7 +77,7 @@ const valuedKeyFeatures = (records: readonly BoardExportRecord[]): ReadonlySet<F
       Object.entries(keyFeaturesOf(record))
         .filter(([key]) => {
           const value = rowValues(record)[key];
-          return value !== undefined && value !== null;
+          return value !== undefined && !isUnset(value);
         })
         .map(([, feature]) => feature),
     ),
@@ -101,7 +103,7 @@ export const withoutUnknownNullKeys = (
   records.map((record) => {
     const row = rowValues(record);
     const unknown = Object.entries(keyFeaturesOf(record))
-      .filter(([key, feature]) => !features.includes(feature) && row[key] === null)
+      .filter(([key, feature]) => !features.includes(feature) && isUnset(row[key]))
       .map(([key]) => key);
     if (unknown.length === 0) return record;
     return {

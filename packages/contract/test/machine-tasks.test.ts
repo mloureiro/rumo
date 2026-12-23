@@ -309,3 +309,25 @@ describe('machine commands: tasks, notes, pull requests, watches and run control
     expect(parse(response, { notes: [{ ...wireNote, author: 'bot' }] }).success).toBe(false);
   });
 });
+
+describe('follow-up start on the machine API', () => {
+  const parse = (name: Parameters<typeof routeByName>[0], request: unknown) =>
+    (routeByName(name)!.request as z.ZodType).safeParse(request).success;
+  const draft = { id: task, title: sealed, input: sealed };
+
+  it('[contract-023] no machine route accepts the switch', () => {
+    expect(parse('machine.add-task', draft)).toBe(true);
+    expect(parse('machine.add-task', { ...draft, startsFollowUps: true })).toBe(false);
+    expect(parse('machine.configure-task', { id: task, startsFollowUps: true })).toBe(false);
+  });
+
+  it('[contract-023] add-task takes the run id and get-task asks for the switch, which a task then carries', () => {
+    expect(parse('machine.add-task', { ...draft, run })).toBe(true);
+    expect(parse('machine.add-task', { ...draft, run: 'short' })).toBe(false);
+    expect(parse('machine.get-task', { id: task, withFollowUpStart: true })).toBe(true);
+    expect(parse('machine.get-task', { id: task, withFollowUpStart: false })).toBe(false);
+    const response = routeByName('machine.get-task')!.response as z.ZodType;
+    expect(response.safeParse(wireTask).success).toBe(true);
+    expect(response.safeParse({ ...wireTask, startsFollowUps: false }).success).toBe(true);
+  });
+});

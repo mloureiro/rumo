@@ -419,6 +419,12 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(route('client.account.snapshot-release').request, {}).success).toBe(false);
   });
 
+  it('[contract-026] the account export takes an optional flag that asks for the follow-up switch', () => {
+    const { request } = route('client.account.export');
+    expect(parse(request, { table: 'task', withFollowUpStart: 'true' }).success).toBe(true);
+    expect(parse(request, { table: 'task', withFollowUpStart: 'yes' }).success).toBe(false);
+  });
+
   it('[contract-003] account delete needs the signed-in name as confirmation', () => {
     const { request } = route('client.account.delete');
     expect(parse(request, {}).success).toBe(false);
@@ -506,6 +512,17 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(request, { ...epic, taskId: 'task-1' }).success).toBe(true);
     expect(parse(request, { ...epic, taskId: 'task-1', projectId: uuid }).success).toBe(false);
     expect(parse(request, epic).success).toBe(false);
+  });
+
+  it('[contract-023] follow-up start is a feature whose switch and reads are opt-in keys of the browser routes', () => {
+    expect(FEATURES).toContain('follow-up-start');
+    const create = route('client.tasks.create').request;
+    const draft = { id: 'task-1', title: sealed, input: sealed };
+    expect(parse(create, { ...draft, startsFollowUps: true }).success).toBe(true);
+    const configure = route('client.tasks.configure').request;
+    expect(parse(configure, { id: 'task-1', startsFollowUps: false }).success).toBe(true);
+    const get = route('client.tasks.get').request;
+    expect(parse(get, { id: 'task-1', withFollowUpStart: 'true' }).success).toBe(true);
   });
 
   it('[contract-003] passkey names are 1 to 200 characters', () => {

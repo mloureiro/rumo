@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { fencedTaskRef, taskRef } from '../../schemas/common.js';
-import { machineName, projectId } from '../../schemas/ids.js';
+import { machineName, projectId, runId } from '../../schemas/ids.js';
 import {
   promptEdit,
   taskConfig,
@@ -27,7 +27,7 @@ export const listTasksRoute = machineCommand('list-tasks', {
 });
 
 export const getTaskRoute = machineCommand('get-task', {
-  request: z.object(taskRef).strict(),
+  request: z.object({ ...taskRef, withFollowUpStart: z.literal(true).optional() }).strict(),
   response: wireTask,
   errors: ['not-found'],
 });
@@ -39,7 +39,7 @@ export const attachSessionRoute = machineCommand('attach-session', {
 });
 
 export const addTaskRoute = machineCommand('add-task', {
-  request: taskDraft,
+  request: z.object({ ...taskDraft.shape, run: runId.optional() }).strict(),
   response: z.object({ task: wireTask, created: z.boolean() }).strict(),
   errors: ['not-found', 'conflict'],
 });

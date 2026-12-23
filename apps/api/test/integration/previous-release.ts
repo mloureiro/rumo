@@ -69,17 +69,24 @@ export const previousReleaseMigrations = (workdir: string): PreviousRelease => {
   return { folder, source: tag };
 };
 
-export const migrationsBeforeTheNewest = (workdir: string): string | null => {
+const migrationsBefore = (workdir: string, pick: (tags: string[]) => number): string | null => {
   const journalPath = join(MIGRATIONS, 'meta', '_journal.json');
   const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
     entries: { tag: string }[];
   };
-  if (journal.entries.length < 2) return null;
-  const folder = join(workdir, 'history-minus-newest');
+  const at = pick(journal.entries.map((entry) => entry.tag));
+  if (at < 1) return null;
+  const folder = join(workdir, `history-before-${at}`);
   rmSync(folder, { recursive: true, force: true });
   cpSync(MIGRATIONS, folder, { recursive: true });
-  const newest = journal.entries.pop()!;
-  rmSync(join(folder, `${newest.tag}.sql`), { force: true });
+  for (const dropped of journal.entries.splice(at))
+    rmSync(join(folder, `${dropped.tag}.sql`), { force: true });
   writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify(journal, null, 2));
   return readdirSync(folder).length > 0 ? folder : null;
 };
+
+export const migrationsBeforeTheNewest = (workdir: string): string | null =>
+  migrationsBefore(workdir, (tags) => tags.length - 1);
+
+export const migrationsBeforeTag = (workdir: string, tag: string): string | null =>
+  migrationsBefore(workdir, (tags) => tags.indexOf(tag));

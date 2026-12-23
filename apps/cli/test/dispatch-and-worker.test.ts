@@ -12,6 +12,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
+import { FEATURES } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -278,9 +279,25 @@ describe('dispatch tick', () => {
     expect(ticksSeen(stub)).toBe(0);
   });
 
-  it('[cli-064] skips what is not for this machine and what a user did not start', async () => {
+  it.each([
+    { server: 'with', features: FEATURES, status: 'running' },
+    {
+      server: 'without',
+      features: FEATURES.filter((feature) => feature !== 'follow-up-start'),
+      status: 'todo',
+    },
+  ])(
+    '[cli-120] an agent task in Todo is $status after a tick $server follow-up-start',
+    async ({ features, status }) => {
+      const { stub, cli } = await rig({ env: PROCESS, board: { features } });
+      await stub.addTask({ id: 'agentAAA', status: 'todo', createdBy: 'agent' });
+      expect(await cli.run('internal', 'dispatch')).toBe(0);
+      expect(stub.tasks.get('agentAAA')?.status).toBe(status);
+    },
+  );
+
+  it('[cli-064] skips what is not for this machine', async () => {
     const { stub, cli } = await rig({ env: PROCESS });
-    await stub.addTask({ id: 'agentAAA', status: 'todo', createdBy: 'agent' });
     await stub.addTask({
       id: 'pinnedAA',
       status: 'todo',
@@ -291,10 +308,9 @@ describe('dispatch tick', () => {
     await stub.addTask({ id: 'readyAAA', status: 'todo' });
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(stub.tasks.get('readyAAA')?.status).toBe('running');
-    for (const id of ['agentAAA', 'pinnedAA', 'laterAAA']) {
+    for (const id of ['pinnedAA', 'laterAAA']) {
       expect(stub.tasks.get(id)?.status).toBe('todo');
     }
-    expect(cli.stdout()).toContain('SKIP agentAAA');
     expect(cli.stdout()).toContain('SKIP pinnedAA pinned to other');
   });
 

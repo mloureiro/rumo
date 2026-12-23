@@ -246,6 +246,7 @@ export const createTaskActionHandlers =
           const detail = await taskDetail(tx, input.id, {
             withEpic: isTrue(input.withEpic),
             withWaitsFor: isTrue(input.withWaitsFor),
+            withFollowUpStart: isTrue(input.withFollowUpStart),
           });
           requireKnown(vocabulary, contractOf(request), [
             detail.task,
@@ -300,9 +301,9 @@ export const createTaskActionHandlers =
         }),
 
       'client.tasks.configure': ({ input, principal, request }) =>
-        write(principal.owner, async (tx) => {
+        write(principal.owner, async (tx, touched) => {
           const { id, ...settings } = input;
-          const row = await configureTask(tx, id, settings, { by: principal.owner });
+          const row = await configureTask(tx, id, settings, { by: principal.owner }, touched);
           return uiOne(tx, request, row);
         }),
 

@@ -15,7 +15,7 @@ import {
   updateTask,
   type NewTask,
 } from '../src/modules/tasks/index.js';
-import { claimTask } from './fixtures/runnable.js';
+import { claimTask, seedDirectoryFor } from './fixtures/runnable.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 import { blind, envelope, seedUser, uniqueBlind } from './integration/support.js';
 
@@ -167,6 +167,114 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
         moveTask(tx, { id: proposal.id, status: 'todo', startInput: envelope(60) }, 'owner'),
       );
       expect(started.machine).toBe('m1');
+    });
+
+    const followUpOf = async (parent: {
+      startsFollowUps: boolean;
+      running: boolean;
+      caller: { machine: string; run?: 'proven' | 'wrong' };
+    }) => {
+      const board = await newBoard();
+      const directoryId = await board.use((tx) => seedDirectoryFor(tx, 'm1', board.projectId));
+      const { task: created } = await board.add({ startsFollowUps: parent.startsFollowUps });
+      const held = parent.running
+        ? await board.use((tx) => claimTask(tx, created.id, 'm1'))
+        : created;
+      const run = { proven: held.runId ?? 'no-run-to-prove-0', wrong: 'some-other-run-id-0' };
+      const caller = {
+        machine: parent.caller.machine,
+        run: parent.caller.run === undefined ? undefined : run[parent.caller.run],
+      };
+      const input = envelope(60);
+      const add = () =>
+        board.use((tx) =>
+          createTask(
+            tx,
+            {
+              id: 'child',
+              title: envelope(),
+              input,
+              createdBy: 'agent',
+              parentId: held.id,
+              directoryId,
+              dedupeKey: blind(),
+            },
+            { caller },
+          ),
+        );
+      const { task: child } = await add();
+      const notes = async () =>
+        (await board.use((tx) => tx.select().from(note).where(eq(note.taskId, held.id))))
+          .filter((entry) => entry.author === 'server')
+          .map((entry) => ({ body: entry.body, by: entry.by }));
+      return { board, child, input, add, notes };
+    };
+
+    it.each([
+      {
+        name: 'the switch off',
+        parent: { startsFollowUps: false, running: true, caller: { machine: 'm1', run: 'proven' } },
+        starts: false,
+      },
+      {
+        name: 'the switch on and the run proven',
+        parent: { startsFollowUps: true, running: true, caller: { machine: 'm1', run: 'proven' } },
+        starts: true,
+      },
+      {
+        name: 'the switch on and no run',
+        parent: { startsFollowUps: true, running: true, caller: { machine: 'm1' } },
+        starts: false,
+      },
+      {
+        name: 'the switch on and a wrong run',
+        parent: { startsFollowUps: true, running: true, caller: { machine: 'm1', run: 'wrong' } },
+        starts: false,
+      },
+      {
+        name: 'the switch on and the parent not running',
+        parent: { startsFollowUps: true, running: false, caller: { machine: 'm1', run: 'proven' } },
+        starts: false,
+      },
+      {
+        name: 'the switch on and the parent running on another machine',
+        parent: { startsFollowUps: true, running: true, caller: { machine: 'm2', run: 'proven' } },
+        starts: false,
+      },
+    ] as const)(
+      '[api-144] an agent follow-up of a task with $name starts by itself: $starts',
+      async ({ parent, starts }) => {
+        const { child, input, notes } = await followUpOf(parent);
+        expect(child).toMatchObject({
+          status: starts ? 'todo' : 'backlog',
+          proposed: !starts,
+          autoDone: starts,
+          startsFollowUps: starts,
+          machine: starts ? 'm1' : null,
+          createdBy: 'agent',
+          input,
+        });
+        expect(await notes()).toEqual(
+          starts ? [{ body: 'Follow-up child started by itself.', by: 'm1' }] : [],
+        );
+      },
+    );
+
+    it('[api-144] a repeated add of a started follow-up leaves one note', async () => {
+      const { add, notes } = await followUpOf({
+        startsFollowUps: true,
+        running: true,
+        caller: { machine: 'm1', run: 'proven' },
+      });
+      expect((await add()).created).toBe(false);
+      expect(await notes()).toHaveLength(1);
+    });
+
+    it('[api-144] a task the user creates never reads the switch of its parent', async () => {
+      const board = await newBoard();
+      const { task: parent } = await board.add({ startsFollowUps: true });
+      const { task: child } = await board.add({ parentId: parent.id });
+      expect(child.startsFollowUps).toBe(false);
     });
 
     it('[api-056] a proposal cannot be claimed while it waits in backlog', async () => {

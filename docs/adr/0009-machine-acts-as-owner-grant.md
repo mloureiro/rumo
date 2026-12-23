@@ -26,7 +26,9 @@ human-in-the-loop rules forbid (api-056).
 
 - A fresh install cannot use the user commands until the user grants them, and the CLI says how.
 - An agent on a granted machine could still act on other tasks; the grant is a deliberate choice per machine.
+- The owner can waive the Start for one task's follow-ups with the task's switch (api-144, api-145). That is the
+  owner's choice per task and not a machine right: no machine command sets the switch, with or without this grant.
 
 ## Rows affected
 
-cli-028 … cli-035, cli-084 (new), api-119 (new), web-105 (new).
+cli-028 … cli-035, cli-084 (new), api-119 (new), web-105 (new), api-144 … api-146.

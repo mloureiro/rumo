@@ -176,6 +176,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
         ))}
         {compact ? details : null}
         <Thread
+          followUps={view.followUps}
           entries={view.thread}
           now={now}
           prompt={

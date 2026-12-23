@@ -86,6 +86,7 @@ export const wireTask = z
     stopRequested: z.boolean().optional(),
     noteCount: z.number().int().min(0).optional(),
     movedBy: z.enum(TASK_ACTORS).optional(),
+    startsFollowUps: z.boolean().optional(),
   })
   .strict();
 

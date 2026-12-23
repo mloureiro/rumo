@@ -213,6 +213,7 @@ export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, stri
     proposed: FLAG,
     proposal_seen_at: TIME,
     epic_id: ID,
+    starts_follow_ups: FLAG,
     created_at: TIME,
     updated_at: TIME,
   },

@@ -125,6 +125,7 @@ export class TaskWorld extends BoardWorld {
   readonly commands: Command[] = [];
   readonly parentOf = new Map<string, string>();
   linkRules: string | null = null;
+  readonly startsFollowUps = new Set<string>();
   catalogs: { name: string; catalog: string }[] = [];
   failCommand: string | null = null;
   holdWrites: Promise<void> | null = null;
@@ -264,8 +265,13 @@ export class TaskWorld extends BoardWorld {
       return json(200, {
         task: taskOnly(task),
         thread: this.threads.get(task.id) ?? [],
-        followUps: [],
+        followUps: this.tasks
+          .filter((candidate) => this.parentOf.get(candidate.id) === task.id)
+          .map(taskOnly),
         parent: this.parentTask(task.id),
+        ...(query.get('withFollowUpStart') === 'true'
+          ? { startsFollowUps: this.startsFollowUps.has(task.id) }
+          : {}),
         ...(query.get('withEpic') === 'true' ? { epicId: task.epicId ?? null } : {}),
         ...(query.get('withWaitsFor') === 'true'
           ? {
@@ -449,6 +455,8 @@ export class TaskWorld extends BoardWorld {
           task.effort = (body?.effort as UiTaskListItem['effort']) ?? null;
         if ('lane' in (body ?? {})) task.requestedLane = (body?.lane as string | null) ?? null;
         if (typeof body?.autoDone === 'boolean') task.autoDone = body.autoDone;
+        if (body?.startsFollowUps === true) this.startsFollowUps.add(task.id);
+        if (body?.startsFollowUps === false) this.startsFollowUps.delete(task.id);
         if ('icon' in (body ?? {})) task.icon = (body?.icon as string | null) ?? null;
         if ('labels' in (body ?? {})) task.labels = (body?.labels as string | null) ?? null;
         if ('place' in (body ?? {})) {

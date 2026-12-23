@@ -42,6 +42,16 @@ describe('server note bodies', () => {
     expect(isServerNoteBody(body)).toBe(false);
   });
 
+  it('[contract-024] accepts the note that a follow-up started by itself, naming it by a task id', () => {
+    for (const id of ['t', 'Ab3_dEf-9xYz', 'a'.repeat(64)])
+      expect(isServerNoteBody(`Follow-up ${id} started by itself.`)).toBe(true);
+  });
+
+  it('[contract-024] refuses that note with anything but a task id in it', () => {
+    for (const id of ['', '-t', 'two words', 'a'.repeat(65), 't.1'])
+      expect(isServerNoteBody(`Follow-up ${id} started by itself.`)).toBe(false);
+  });
+
   it('exposes one pattern that stays free of quotes and semicolons for the database check', () => {
     expect(SERVER_NOTE_PATTERN).not.toMatch(/['";]/);
   });

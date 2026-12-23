@@ -22,6 +22,7 @@ export interface BoardCard {
   readonly watches: number;
   readonly context: ContextUsage | null;
   readonly blockers: readonly Blocker[];
+  readonly proposals: number;
 }
 
 export function resolveBlockers(cards: readonly BoardCard[]): BoardCard[] {
@@ -38,6 +39,21 @@ export function resolveBlockers(cards: readonly BoardCard[]): BoardCard[] {
           : { id, title: blocker.title, status: blocker.task.status };
       }),
     };
+  });
+}
+
+export const isOpenProposal = (task: Pick<UiTask, 'proposed' | 'status' | 'closed'>): boolean =>
+  task.proposed && task.status === 'backlog' && !task.closed;
+
+export function countProposals(cards: readonly BoardCard[]): BoardCard[] {
+  const counts = new Map<string, number>();
+  for (const { task } of cards) {
+    if (task.parentId === null || !isOpenProposal(task)) continue;
+    counts.set(task.parentId, (counts.get(task.parentId) ?? 0) + 1);
+  }
+  return cards.map((card) => {
+    const proposals = counts.get(card.task.id);
+    return proposals === undefined ? card : { ...card, proposals };
   });
 }
 
@@ -154,6 +170,7 @@ export async function decryptCard(
     watches: countWatches(watches),
     context,
     blockers: [],
+    proposals: 0,
   };
 }
 

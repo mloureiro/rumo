@@ -10,7 +10,7 @@ import {
 const task = (status: PanelTask['status'], extra: Partial<PanelTask> = {}): PanelTask => ({
   status,
   closed: false,
-  createdBy: 'user',
+  proposed: false,
   ...extra,
 });
 
@@ -96,7 +96,7 @@ const CASES: readonly Case[] = [
   },
   {
     name: 'a proposal starts with Discard and ends with Start',
-    input: { task: task('backlog', { createdBy: 'agent' }) },
+    input: { task: task('backlog', { proposed: true }) },
     start: ['discard'],
     more: [],
     hint: false,

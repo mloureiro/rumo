@@ -187,7 +187,10 @@ export async function runWorker(
   const describe = (error: unknown): string =>
     error instanceof Error ? error.message : String(error);
 
-  const wire = await s.query(getTaskRoute, { id: task });
+  const wire = await s.query(getTaskRoute, {
+    id: task,
+    ...(s.supports('follow-up-start') ? { withFollowUpStart: true as const } : {}),
+  });
   const opened = await openTask(s.keys, wire);
   if (wire.status !== 'running' || wire.machine !== s.machine) {
     throw new CliError(
@@ -277,7 +280,12 @@ export async function runWorker(
       model: wire.model,
       effort: wire.effort,
       hookCommand,
-      rules: boardRules({ id: task, autoDone: wire.autoDone, restricted: agent !== undefined }),
+      rules: boardRules({
+        id: task,
+        autoDone: wire.autoDone,
+        restricted: agent !== undefined,
+        startsFollowUps: wire.startsFollowUps === true,
+      }),
       home: ctx.rt.homedir,
       agent,
       agentsPath,

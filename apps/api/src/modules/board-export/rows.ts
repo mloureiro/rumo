@@ -13,9 +13,26 @@ export const toExportRow = (spec: TableSpec, stored: Json): Json => {
   return row;
 };
 
+export const withoutFollowUpStart = (rows: readonly Json[]): Json[] =>
+  rows.map((row) =>
+    Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'startsFollowUps')),
+  );
+
 const isTimestamp = (column: AnyPgColumn | undefined): boolean => column?.dataType === 'date';
 
-export const toInsertValues = (spec: TableSpec, owner: string, row: Json): Json => {
+// A file with no follow-up switch predates it: there an agent task that never ran was never started.
+const asProposal = (row: Json): Json =>
+  row.startsFollowUps === undefined &&
+  row.createdBy === 'agent' &&
+  row.proposed === false &&
+  (row.status === 'backlog' || row.status === 'todo') &&
+  row.sessionId === null &&
+  row.lastActiveAt === null
+    ? { ...row, proposed: true, status: 'backlog', notBefore: null }
+    : row;
+
+export const toInsertValues = (spec: TableSpec, owner: string, source: Json): Json => {
+  const row = spec.exported === 'task' ? asProposal(source) : source;
   const columns = columnsOf(spec);
   const values: Json = spec.exported === 'user' ? { username: owner } : { owner };
   for (const [exportKey, column] of spec.fields) {

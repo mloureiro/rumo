@@ -7,6 +7,8 @@ import type { Blocker, BoardCard } from '../../tasks/card-model.js';
 export type TagKind =
   | 'label'
   | 'question'
+  | 'proposals'
+  | 'started-by-agent'
   | 'auto-done'
   | 'proposed'
   | 'watches'
@@ -57,6 +59,14 @@ export function tagsOf(card: BoardCard, context: TagContext): TagSpec[] {
   const { now } = context;
   const tags: TagSpec[] = card.labels.map((label) => ({ kind: 'label', label }));
   if (task.openQuestion) tags.push({ kind: 'question', label: 'Question' });
+  if (card.proposals > 0) tags.push({ kind: 'proposals', label: `${card.proposals} proposed` });
+  if (task.createdBy === 'agent' && !task.proposed) {
+    tags.push({
+      kind: 'started-by-agent',
+      label: 'Started by agent',
+      title: "Created by its parent's agent and started without your Start",
+    });
+  }
   if (task.autoDone) {
     tags.push({
       kind: 'auto-done',
