@@ -39,7 +39,7 @@ export function LeaveGuardProvider(props: { readonly children: ReactNode }): Rea
       (currentLocation.pathname !== nextLocation.pathname ||
         currentLocation.search !== nextLocation.search);
     if (blocks && document.activeElement instanceof HTMLElement) {
-      returnTo.current = document.activeElement;
+      returnTo.current ??= document.activeElement;
     }
     return blocks;
   });
@@ -52,6 +52,7 @@ export function LeaveGuardProvider(props: { readonly children: ReactNode }): Rea
     if (!closed) return;
     if (returnTo.current?.isConnected === true) returnTo.current.focus({ preventScroll: true });
     else focusPageStart();
+    returnTo.current = null;
   }, [blocker.state]);
 
   useEffect(() => {

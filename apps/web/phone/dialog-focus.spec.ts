@@ -239,12 +239,12 @@ test.describe('Discard changes? returns focus', () => {
   test('[web-456] staying returns focus to the pressed link, and leaving puts it at the page start @desktop', async ({
     page,
   }) => {
-    await start(page, '/settings/links', 1280);
+    await start(page, '/settings/titles', 1280);
+    const settings = page.getByRole('navigation', { name: 'Settings' });
+    await settings.getByRole('link', { name: /^Links/ }).click();
     await page.getByRole('button', { name: 'Add rule' }).click();
     await page.getByLabel('Pattern 1').fill('A-1');
-    const link = page
-      .getByRole('navigation', { name: 'Settings' })
-      .getByRole('link', { name: /Titles/ });
+    const link = settings.getByRole('link', { name: /Titles/ });
     const dialog = page.getByRole('dialog', { name: 'Discard changes?' });
 
     await closeBothWays(
@@ -253,6 +253,23 @@ test.describe('Discard changes? returns focus', () => {
       link,
       dialog.getByRole('button', { name: 'Cancel' }),
     );
+
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    await link.click();
+    await expect(cancel).toBeFocused();
+    await page.evaluate(() => {
+      let pops = 0;
+      window.addEventListener('popstate', () => {
+        pops += 1;
+        document.body.dataset.pops = String(pops);
+      });
+    });
+    await page.goBack();
+    await expect(page.locator('body')).toHaveAttribute('data-pops', '2');
+    await expect(page).toHaveURL(/\/settings\/links$/);
+    await cancel.click();
+    await expect(dialog).toBeHidden();
+    await expect(link).toBeFocused();
 
     await link.click();
     await dialog.getByRole('button', { name: 'Discard changes' }).click();
