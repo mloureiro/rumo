@@ -45,7 +45,13 @@ import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
-import { POLL_MS, boardKey, withEpic, withWaitsFor } from '../../tasks/task-list.js';
+import {
+  POLL_MS,
+  boardKey,
+  withEpic,
+  withFollowUpStart,
+  withWaitsFor,
+} from '../../tasks/task-list.js';
 import { useStreamState } from '../../tasks/use-event-stream.js';
 import { fetchProjectNames } from '../../projects/fetch-projects.js';
 import { useEpics, type EpicActions, type EpicEntry } from '../../epics/index.js';
@@ -55,13 +61,16 @@ import {
   sealIcon,
   sealLabels,
   sealPromptAsUser,
+  type Blocker,
+  type InputShape,
 } from '../../tasks/card-model.js';
 import { lanesOf, skillsOf, type Lane, type Skill } from '../../tasks/catalog-model.js';
 import { sealAnswers, sealNote } from './compose.js';
 import { newTaskId } from '../../tasks/new-task-id.js';
 import type { Answer, Question } from './question-model.js';
 import { formatAnswers } from './question-model.js';
-import { decryptTask, type TaskView } from './task-model.js';
+import { decryptTask, unmetOf, type TaskView } from './task-model.js';
+import { START_LEAD } from '../backlog/backlog-actions.js';
 
 export interface DirectoryOption {
   readonly id: string;
@@ -71,6 +80,14 @@ export interface DirectoryOption {
 export interface ProjectOption {
   readonly id: string;
   readonly name: string;
+}
+
+export interface FollowUpProposal {
+  readonly id: string;
+  readonly title: string;
+  readonly text: string;
+  readonly shape: InputShape;
+  readonly blockers: readonly Blocker[];
 }
 
 export interface TaskData {
@@ -101,6 +118,7 @@ export interface TaskActions {
     effort?: Effort | null;
     lane?: string | null;
     autoDone?: boolean;
+    startsFollowUps?: boolean;
     place?: { machine: string; directoryId: string } | null;
   }): Promise<boolean>;
   setProject(projectId: string): Promise<boolean>;
@@ -120,6 +138,8 @@ export interface TaskActions {
   setClosed(closed: boolean): Promise<boolean>;
   move(status: 'backlog' | 'todo', startText?: string): Promise<boolean>;
   startAnyway(startText?: string): Promise<string | null>;
+  openFollowUp(followUpId: string): Promise<FollowUpProposal | string>;
+  startFollowUp(proposal: FollowUpProposal, text: string, anyway: boolean): Promise<string | null>;
   wakeNow(): Promise<boolean>;
   runNow(): Promise<boolean>;
   answer(
@@ -181,6 +201,7 @@ export function useTaskData(id: string): TaskData | null {
           id,
           ...withEpic(features),
           ...withWaitsFor(features),
+          ...withFollowUpStart(features),
         }),
       );
     },
@@ -465,6 +486,40 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
           id,
           ...(startInput === undefined ? {} : { startInput }),
         });
+      }),
+    openFollowUp: async (followUpId) => {
+      try {
+        const followUp = await decryptTask(
+          keys,
+          await callRoute(clientFor(), getClientTaskRoute, {
+            id: followUpId,
+            ...withWaitsFor(data.features),
+          }),
+        );
+        if (followUp.prompt === null || followUp.promptShape === null) {
+          return 'The prompt could not be opened.';
+        }
+        return {
+          id: followUpId,
+          title: followUp.title,
+          text: followUp.prompt,
+          shape: followUp.promptShape,
+          blockers: unmetOf(followUp),
+        };
+      } catch (error) {
+        return failureSentence(START_LEAD, error);
+      }
+    },
+    startFollowUp: (proposal, text, anyway) =>
+      send(START_LEAD, async (client) => {
+        const startInput = await sealPromptAsUser(keys, proposal.id, proposal.shape, text);
+        return anyway
+          ? callRoute(client, startAnywayClientTaskRoute, { id: proposal.id, startInput })
+          : callRoute(client, moveClientTaskRoute, {
+              id: proposal.id,
+              status: 'todo',
+              startInput,
+            });
       }),
     wakeNow: () => command((client) => callRoute(client, wakeNowClientTaskRoute, { id })),
     runNow: () =>

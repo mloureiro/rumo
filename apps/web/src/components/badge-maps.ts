@@ -11,6 +11,7 @@ import {
   Clock,
   Flame,
   PauseCircle,
+  Sparkle,
   StopCircle,
   WarningCircle,
 } from './icons.js';
@@ -55,6 +56,14 @@ export const STATUS_LOOKS: Readonly<Record<BadgeStatus, BadgeLook>> = {
   closed: quiet('backlog', 'Closed', Archive),
   paused: quiet('backlog', 'Paused', PauseCircle),
   ended: quiet('backlog', 'Ended', StopCircle),
+};
+
+export const PROPOSED_LOOK: BadgeLook = {
+  label: 'Proposed',
+  icon: Sparkle,
+  weight: 'fill',
+  color: 'var(--rumo-proposal)',
+  background: 'var(--rumo-proposal-subtle)',
 };
 
 export const PRIORITY_LABELS: Readonly<Record<Priority, string>> = {

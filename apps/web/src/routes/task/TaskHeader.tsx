@@ -288,19 +288,6 @@ export function TaskHeader(props: {
         failure={startFailure}
         onStartAnyway={onStartAnyway}
       />
-      {view.followUps.length === 0 ? null : (
-        <p className="rumo-task-related">
-          Follow-ups:{' '}
-          {view.followUps.map((followUp, index) => (
-            <span key={followUp.id}>
-              {index === 0 ? '' : ', '}
-              <Anchor inherit component={Link} to={`/tasks/${followUp.id}`}>
-                {followUp.title}
-              </Anchor>
-            </span>
-          ))}
-        </p>
-      )}
     </header>
   );
 }

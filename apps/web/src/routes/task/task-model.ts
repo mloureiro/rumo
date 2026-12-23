@@ -34,8 +34,10 @@ export interface ThreadEntry {
   readonly suggestion: string | null;
 }
 
-export interface RelatedTask {
-  readonly id: string;
+export interface RelatedTask extends Pick<
+  UiTask,
+  'id' | 'status' | 'proposed' | 'createdBy' | 'closed'
+> {
   readonly title: string;
 }
 
@@ -66,6 +68,7 @@ export interface TaskView {
   readonly watches: readonly TaskWatch[];
   readonly thread: readonly ThreadEntry[];
   readonly followUps: readonly RelatedTask[];
+  readonly startsFollowUps: boolean | undefined;
   readonly parent: RelatedTask | null;
   readonly dependencies: readonly Dependency[];
   readonly alerts: readonly string[];
@@ -148,7 +151,8 @@ export function parseWatches(
 
 async function relatedOf(keys: Keys, task: UiTask): Promise<RelatedTask> {
   const title = await attemptTaskField(keys, 'title', task, task.title);
-  return { id: task.id, title: title ?? UNREADABLE_TITLE };
+  const { id, status, proposed, createdBy, closed } = task;
+  return { id, status, proposed, createdBy, closed, title: title ?? UNREADABLE_TITLE };
 }
 
 async function dependencyOf(keys: Keys, task: UiTask): Promise<Dependency> {
@@ -260,6 +264,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
     watches,
     thread,
     followUps,
+    startsFollowUps: detail.startsFollowUps,
     parent,
     dependencies: [
       ...dependencies.filter((dependency) => !dependency.met),

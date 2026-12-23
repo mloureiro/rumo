@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   contextSummary,
   detailsSummary,
+  followUpsSummary,
   labelsSummary,
   laneOptions,
   placeTarget,
@@ -127,4 +128,20 @@ describe('contextSummary()', () => {
     );
     expect(contextSummary({ used: 85_208, limit: null })).toBe('85.2k tokens used');
   });
+});
+
+describe('followUpsSummary()', () => {
+  it.each([
+    [0, 0, false, 'None'],
+    [0, 0, true, 'Start by themselves'],
+    [4, 0, false, '4'],
+    [3, 2, false, '3, 2 proposed'],
+    [4, 0, true, '4, start by themselves'],
+    [3, 2, true, '3, 2 proposed, start by themselves'],
+  ])(
+    '[web-465] %s follow-ups with %s open proposals and the switch %s read %s',
+    (total, proposed, on, expected) => {
+      expect(followUpsSummary(total, proposed, on)).toBe(expected);
+    },
+  );
 });

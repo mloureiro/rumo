@@ -12,7 +12,9 @@ import {
   GitPullRequest,
   Plus,
   SlidersHorizontal,
+  Sparkle,
   Tag,
+  TreeStructure,
   Warning,
   WifiSlash,
   X,
@@ -33,14 +35,18 @@ import {
   NewEpicDialog,
   newEpicAction,
 } from '../../epics/index.js';
-import { DEPENDENCIES_FEATURE, EPICS_FEATURE } from '../../tasks/task-list.js';
+import { isOpenProposal } from '../../tasks/card-model.js';
+import { DEPENDENCIES_FEATURE, EPICS_FEATURE, FOLLOW_UP_FEATURE } from '../../tasks/task-list.js';
 import { PullRequestList, WatchList } from './Attachments.js';
 import { ContextBar, useContextUsage } from './ContextBar.js';
+import { DetailRow } from './DetailRow.js';
+import { FollowUps } from './FollowUps.js';
 import {
   DEFAULT_VALUE,
   contextSummary,
   detailsSummary,
   effortOptions,
+  followUpsSummary,
   isEffort,
   labelsSummary,
   laneOptions,
@@ -104,29 +110,6 @@ function Section(props: {
         {open ? children : null}
       </div>
     </section>
-  );
-}
-
-function Row(props: {
-  readonly label?: string;
-  readonly marks: SaveMarks;
-  readonly name: string;
-  readonly children: ReactNode;
-  readonly note?: ReactNode;
-}): ReactNode {
-  return (
-    <div className="rumo-task-row" data-wide={props.label === undefined ? '' : undefined}>
-      {props.label === undefined ? null : (
-        <span className="rumo-task-row-label">{props.label}</span>
-      )}
-      <div className="rumo-task-row-value">
-        <div className="rumo-task-row-control">
-          {props.children}
-          <SaveMark marks={props.marks} name={props.name} />
-        </div>
-        {props.note}
-      </div>
-    </div>
   );
 }
 
@@ -289,6 +272,9 @@ export function TaskDetails(props: {
     place(next);
   };
 
+  const followUpCount = view.followUps.length;
+  const openProposals = view.followUps.filter(isOpenProposal).length;
+
   const waitsOffered = data.features.includes(DEPENDENCIES_FEATURE);
   const changeWaits = (ids: readonly string[], refusal: string | null): void => {
     void marks.apply('waits', async () => {
@@ -306,7 +292,7 @@ export function TaskDetails(props: {
   const body = (
     <>
       {projectOptions.length === 0 ? null : (
-        <Row label="Project" marks={marks} name="project">
+        <DetailRow label="Project" marks={marks} name="project">
           <DetailPill
             label="Project"
             value={task.projectId}
@@ -315,10 +301,10 @@ export function TaskDetails(props: {
             icon={() => <FolderSimple size={ICON} weight="bold" aria-hidden="true" />}
             onPick={(value) => void marks.apply('project', () => actions.setProject(value))}
           />
-        </Row>
+        </DetailRow>
       )}
       {!epicsOffered ? null : (
-        <Row label="Epic" marks={marks} name="epic">
+        <DetailRow label="Epic" marks={marks} name="epic">
           <DetailPill
             label="Epic"
             value={view.epicId ?? DEFAULT_VALUE}
@@ -346,10 +332,10 @@ export function TaskDetails(props: {
               )
             }
           />
-        </Row>
+        </DetailRow>
       )}
       {!waitsOffered ? null : (
-        <Row label="Waits for" marks={marks} name="waits">
+        <DetailRow label="Waits for" marks={marks} name="waits">
           <WaitsForControl
             chips={waitsFor}
             busy={saving('waits')}
@@ -373,10 +359,10 @@ export function TaskDetails(props: {
               )
             }
           />
-        </Row>
+        </DetailRow>
       )}
       {data.features.includes('directories') ? (
-        <Row
+        <DetailRow
           label="Runs on"
           marks={marks}
           name="runs-on"
@@ -393,9 +379,9 @@ export function TaskDetails(props: {
             keepUnlisted={{ path: pinnedPath }}
             onChange={chooseRunsOn}
           />
-        </Row>
+        </DetailRow>
       ) : null}
-      <Row label="Model" marks={marks} name="model">
+      <DetailRow label="Model" marks={marks} name="model">
         <DetailPill
           label="Model"
           value={task.model ?? DEFAULT_VALUE}
@@ -403,8 +389,8 @@ export function TaskDetails(props: {
           saving={saving('model')}
           onPick={(value) => configure('model', { model: value === DEFAULT_VALUE ? null : value })}
         />
-      </Row>
-      <Row label="Effort" marks={marks} name="effort">
+      </DetailRow>
+      <DetailRow label="Effort" marks={marks} name="effort">
         <DetailPill
           label="Effort"
           value={task.effort ?? DEFAULT_VALUE}
@@ -412,8 +398,8 @@ export function TaskDetails(props: {
           saving={saving('effort')}
           onPick={(value) => configure('effort', { effort: isEffort(value) ? value : null })}
         />
-      </Row>
-      <Row
+      </DetailRow>
+      <DetailRow
         label="Lane"
         marks={marks}
         name="lane"
@@ -435,8 +421,8 @@ export function TaskDetails(props: {
             onPick={(value) => configure('lane', { lane: value === DEFAULT_VALUE ? null : value })}
           />
         )}
-      </Row>
-      <Row marks={marks} name="autoDone">
+      </DetailRow>
+      <DetailRow marks={marks} name="autoDone">
         <Switch
           className="rumo-task-switch"
           label="Agent may mark it done"
@@ -447,7 +433,7 @@ export function TaskDetails(props: {
             configure('autoDone', { autoDone: event.currentTarget.checked });
           }}
         />
-      </Row>
+      </DetailRow>
     </>
   );
 
@@ -478,6 +464,27 @@ export function TaskDetails(props: {
           {body}
         </div>
       </Section>
+      {!data.features.includes(FOLLOW_UP_FEATURE) && followUpCount === 0 ? null : (
+        <Section
+          name="Follow-ups"
+          icon={<TreeStructure size={ICON} weight="bold" aria-hidden="true" />}
+          summary={followUpsSummary(followUpCount, openProposals, view.startsFollowUps === true)}
+          summaryIcon={
+            openProposals === 0 ? null : (
+              <Sparkle
+                className="rumo-followups-sparkle"
+                size="var(--rumo-icon-sm)"
+                weight="fill"
+                aria-hidden="true"
+              />
+            )
+          }
+          {...(followUpCount === 0 ? {} : { count: followUpCount })}
+          compact={compact}
+        >
+          <FollowUps view={view} data={data} actions={actions} marks={marks} />
+        </Section>
+      )}
       {view.prs.length === 0 ? null : (
         <Section
           name="Pull requests"

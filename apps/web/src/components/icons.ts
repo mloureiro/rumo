@@ -87,6 +87,7 @@ import { Swatches as RawSwatches } from '@phosphor-icons/react/dist/csr/Swatches
 import { Tag as RawTag } from '@phosphor-icons/react/dist/csr/Tag';
 import { TextAa as RawTextAa } from '@phosphor-icons/react/dist/csr/TextAa';
 import { Trash as RawTrash } from '@phosphor-icons/react/dist/csr/Trash';
+import { TreeStructure as RawTreeStructure } from '@phosphor-icons/react/dist/csr/TreeStructure';
 import { Tray as RawTray } from '@phosphor-icons/react/dist/csr/Tray';
 import { User as RawUser } from '@phosphor-icons/react/dist/csr/User';
 import { UserCircle as RawUserCircle } from '@phosphor-icons/react/dist/csr/UserCircle';
@@ -200,6 +201,7 @@ export const Swatches = tokenSizedIcon(RawSwatches);
 export const Tag = tokenSizedIcon(RawTag);
 export const TextAa = tokenSizedIcon(RawTextAa);
 export const Trash = tokenSizedIcon(RawTrash);
+export const TreeStructure = tokenSizedIcon(RawTreeStructure);
 export const Tray = tokenSizedIcon(RawTray);
 export const User = tokenSizedIcon(RawUser);
 export const UserCircle = tokenSizedIcon(RawUserCircle);
