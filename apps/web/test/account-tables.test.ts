@@ -76,6 +76,21 @@ describe('account tables', () => {
     );
   });
 
+  it('[web-458] a follow-up switch that is on needs the feature, and one that is off is left out for a server without it', () => {
+    const on = task({ startsFollowUps: true });
+    const off = task({ startsFollowUps: false });
+
+    expect(unofferedFeatures(tables, [on], ['epics', 'proposal-seen'])).toEqual([
+      'follow-up-start',
+    ]);
+    expect(unofferedFeatures(tables, [off], [])).toEqual([]);
+    expect(withoutUnknownNullKeys([off], [])[0]?.row).not.toHaveProperty('startsFollowUps');
+    expect(withoutUnknownNullKeys([off], ['follow-up-start'])[0]?.row).toHaveProperty(
+      'startsFollowUps',
+      false,
+    );
+  });
+
   const directoryRow = (overrides: Record<string, unknown>) => {
     const record = accountRecord('directory');
     return parseBoardExportLine(

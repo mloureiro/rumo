@@ -508,6 +508,17 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(request, epic).success).toBe(false);
   });
 
+  it('[contract-023] follow-up start is a feature whose switch and reads are opt-in keys of the browser routes', () => {
+    expect(FEATURES).toContain('follow-up-start');
+    const create = route('client.tasks.create').request;
+    const draft = { id: 'task-1', title: sealed, input: sealed };
+    expect(parse(create, { ...draft, startsFollowUps: true }).success).toBe(true);
+    const configure = route('client.tasks.configure').request;
+    expect(parse(configure, { id: 'task-1', startsFollowUps: false }).success).toBe(true);
+    const get = route('client.tasks.get').request;
+    expect(parse(get, { id: 'task-1', withFollowUpStart: 'true' }).success).toBe(true);
+  });
+
   it('[contract-003] passkey names are 1 to 200 characters', () => {
     const { request } = route('client.passkeys.rename');
     expect(parse(request, { id: 'abc', name: 'a'.repeat(200) }).success).toBe(true);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.0
+
+The `follow-up-start` feature marks a server that can start the follow-ups a task's agent creates. A task has a switch, `startsFollowUps`, set only by the browser: `tasks/create` and `tasks/configure` take it, and no machine command does, so the strict `add-task` and `configure-task` requests refuse it. `add-task` takes an optional `run`, the id of the calling run, which lets the server start a follow-up of the task that run holds. `get-task` answers `startsFollowUps` only when the request sets `withFollowUpStart`, and `tasks/get` only with `withFollowUpStart=true`; without them both answers keep the 1.12 shape. One more server note body is accepted, `Follow-up <task id> started by itself.`. `BoardExport` task rows accept an optional `startsFollowUps`, so an older export still imports. A client sends any of these only when the server advertises `follow-up-start`, because an older server refuses the unknown key. The contract level stays 1.
+
 ## 1.12.0
 
 The `epics-without-task` feature marks a server that can create an epic with no task. `epics/create` takes exactly one of `taskId` or `projectId`: with `projectId` the epic is made empty in that project, an unknown project or another owner's answers `not-found`, and an archived one answers `conflict`. A client sends `projectId` only when the server advertises the feature, because an older server refuses the unknown key. A request with `taskId` is unchanged. The contract level stays 1.

@@ -29,6 +29,7 @@ export const FEATURE_LABELS = {
   'project-directories': 'project directories',
   'export-snapshot': 'account export snapshots',
   'epics-without-task': 'epics created without a task',
+  'follow-up-start': 'follow-ups that start by themselves',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

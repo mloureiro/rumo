@@ -110,6 +110,7 @@ export const uiTaskDetail = z
     parent: uiTask.nullable(),
     epicId: epicId.nullable().optional(),
     waitsFor: z.array(uiTask).max(MAX_TASK_DEPENDENCIES).optional(),
+    startsFollowUps: z.boolean().optional(),
   })
   .strict();
 
@@ -161,6 +162,7 @@ export const uiTaskCreate = z
     projectId: projectId.optional(),
     epicId: epicId.optional(),
     waitsFor: taskDependencies.optional(),
+    startsFollowUps: z.boolean().optional(),
     when: createWhen.optional(),
     place: place.optional(),
     agent: sealedField('agent').optional(),
@@ -183,6 +185,7 @@ const configureFields = {
   effort: effort.nullable().optional(),
   lane: laneName.nullable().optional(),
   autoDone: z.boolean().optional(),
+  startsFollowUps: z.boolean().optional(),
   icon: sealedField('icon').nullable().optional(),
   labels: sealedField('labels').nullable().optional(),
   place: place.nullable().optional(),

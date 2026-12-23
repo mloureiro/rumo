@@ -60,6 +60,7 @@ export const getClientTaskRoute = clientQuery('tasks/get', {
       ...taskRef,
       withEpic: queryBoolean.optional(),
       withWaitsFor: queryBoolean.optional(),
+      withFollowUpStart: queryBoolean.optional(),
     })
     .strict(),
   response: uiTaskDetail,

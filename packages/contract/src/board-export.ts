@@ -237,6 +237,7 @@ const taskRow = z
     proposed: z.boolean(),
     proposalSeenAt: nullable(exportTime).optional(),
     epicId: nullable(epicId).optional(),
+    startsFollowUps: z.boolean().optional(),
     createdAt: exportTime,
     updatedAt: exportTime,
   })

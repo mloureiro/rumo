@@ -95,7 +95,7 @@ const TABLE_NEEDS: Readonly<Record<string, string>> = {
 };
 
 const ROW_KEY_NEEDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  task: { epicId: 'epics', proposalSeenAt: 'proposal-seen' },
+  task: { epicId: 'epics', proposalSeenAt: 'proposal-seen', startsFollowUps: 'follow-up-start' },
 };
 
 const WORLD_SNAPSHOT = '6f1c1f0e-6f0e-4c1b-9d55-0a7d2f6c9a11';
