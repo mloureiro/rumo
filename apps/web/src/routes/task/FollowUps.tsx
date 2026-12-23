@@ -43,7 +43,7 @@ function FollowUpRow(props: {
           to={`/tasks/${followUp.id}`}
           title={followUp.title}
         >
-          {followUp.title}
+          <span className="rumo-followup-title-text">{followUp.title}</span>
         </Anchor>
         {isOpenProposal(followUp) ? (
           <Button

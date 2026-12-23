@@ -1049,11 +1049,20 @@ p.rumo-task-line {
 }
 
 .rumo-followup-title {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   flex: 1;
   min-width: 0;
+}
+
+.rumo-followup-title-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .rumo-task-page[data-compact] .rumo-followup-line {
@@ -1061,7 +1070,7 @@ p.rumo-task-line {
 }
 
 .rumo-task-page[data-compact] .rumo-followup-title {
-  line-height: var(--rumo-touch-target);
+  min-height: var(--rumo-touch-target);
 }
 
 .rumo-followups-sparkle {

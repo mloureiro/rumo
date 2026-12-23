@@ -23,6 +23,10 @@
     min-height: var(--rumo-touch-target);
   }
 
+  .mantine-Switch-body:has(.mantine-Switch-description) {
+    align-items: flex-start;
+  }
+
   .rumo-detail-pill,
   .rumo-project-pill,
   .rumo-runs-on-pill,
