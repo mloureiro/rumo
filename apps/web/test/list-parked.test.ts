@@ -27,9 +27,11 @@ const B_ORIGIN = 'https://b.example';
 
 let world: TaskWorld;
 
-const openBacklog = (target: TaskWorld = world) => {
+const PARKED = '/list?status=proposals,backlog';
+
+const openParked = (target: TaskWorld = world) => {
   vi.stubGlobal('fetch', target.fetch);
-  return renderApp({ path: '/backlog', check: target.check, clock: frozenClock });
+  return renderApp({ path: PARKED, check: target.check, clock: frozenClock });
 };
 
 const proposal = (id: string, title: string, overrides: Record<string, unknown> = {}) =>
@@ -47,7 +49,7 @@ const parked = (id: string, title: string, overrides: Record<string, unknown> = 
 const rowOf = async (name: string | RegExp): Promise<HTMLElement> =>
   screen.findByRole('listitem', { name });
 
-const proposedSection = () => screen.findByRole('region', { name: /^Proposed by agents/ });
+const proposedSection = () => screen.findByRole('region', { name: /^Proposed by agents \d+/ });
 const backlogSection = () => screen.findByRole('region', { name: /^Backlog \d+/ });
 
 beforeEach(() => {
@@ -64,7 +66,7 @@ describe('sections', () => {
     await proposal('p1', 'Add a retry budget');
     await proposal('p2', 'Cover the login path');
     await parked('b1', 'Write a changelog generator');
-    openBacklog();
+    openParked();
 
     const proposed = await proposedSection();
     expect(within(proposed).getByRole('heading', { name: 'Proposed by agents' })).toBeVisible();
@@ -72,14 +74,13 @@ describe('sections', () => {
     const backlog = await backlogSection();
     expect(within(backlog).getAllByRole('listitem')).toHaveLength(1);
     expect(within(backlog).getByText('By priority, then your order')).toBeVisible();
-    expect(within(proposed).queryByRole('button', { name: /^Reorder/ })).not.toBeInTheDocument();
   });
 
   it('[web-110] marks unseen proposals with a dot and a not-seen name, and counts them', async () => {
     await proposal('p1', 'Unseen one');
     await proposal('p2', 'Unseen two');
     await proposal('p3', 'Seen one', { proposalSeenAt: isoAt(-minutes(5)) });
-    openBacklog();
+    openParked();
 
     expect(await rowOf('Unseen one, not seen')).toBeVisible();
     expect(await rowOf('Seen one')).toBeVisible();
@@ -89,7 +90,7 @@ describe('sections', () => {
 
   it('[web-110] asks the server for the seen state and marks nothing on load', async () => {
     await proposal('p1', 'Unseen one');
-    openBacklog();
+    openParked();
     await rowOf('Unseen one, not seen');
 
     expect(world.listQueries.every((query) => query.includes('withProposalSeen=true'))).toBe(true);
@@ -100,7 +101,7 @@ describe('sections', () => {
     world.features = [];
     await proposal('p1', 'Proposal one');
     await proposal('p2', 'Proposal two');
-    const { user } = openBacklog();
+    const { user } = openParked();
 
     expect(await rowOf('Proposal one')).toBeVisible();
     expect(world.listQueries.every((query) => !query.includes('withProposalSeen'))).toBe(true);
@@ -118,7 +119,7 @@ describe('sections', () => {
     await world.seed({ id: 'parent', title: 'Migrate the export', status: 'running' });
     await proposal('p1', 'With a parent', { parentId: 'parent' });
     await proposal('p2', 'Without a parent');
-    openBacklog();
+    openParked();
 
     const withParent = await rowOf(/^With a parent/);
     expect(within(withParent).getByRole('link', { name: 'Migrate the export' })).toHaveAttribute(
@@ -132,30 +133,29 @@ describe('sections', () => {
 
   it('[web-110] a proposal row offers Discard then Start, in that order', async () => {
     await proposal('p1', 'Proposed work');
-    openBacklog();
+    openParked();
 
     const row = await rowOf('Proposed work, not seen');
-    expect(Array.from(row.querySelectorAll('button')).map((button) => button.textContent)).toEqual([
-      'Discard',
-      'Start',
-    ]);
+    expect(
+      Array.from(row.querySelectorAll('button[data-action]')).map((button) => button.textContent),
+    ).toEqual(['Discard', 'Start']);
     expect(within(row).queryByRole('button', { name: /^Review/ })).toBeNull();
   });
 
-  it('[web-110] uses the shorter heading and age on a phone', async () => {
+  it('[web-110] says how long ago a proposal was made, on a phone too', async () => {
     media.phone = true;
     await proposal('p1', 'Phone proposal');
-    openBacklog();
+    openParked();
 
     const proposed = await proposedSection();
-    expect(within(proposed).getByRole('heading', { name: 'Proposed' })).toBeVisible();
-    expect(within(proposed).getByText('· 20 min')).toBeVisible();
+    expect(within(proposed).getByRole('heading', { name: 'Proposed by agents' })).toBeVisible();
+    expect(within(proposed).getByText('20 min ago')).toBeVisible();
   });
 });
 
 describe('empty states', () => {
   it('[web-110] with nothing at all, explains Backlog and opens New task with When: Backlog', async () => {
-    const { user } = openBacklog();
+    const { user } = openParked();
 
     expect(await screen.findByRole('heading', { name: 'Nothing parked yet' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'New backlog task' }));
@@ -165,33 +165,36 @@ describe('empty states', () => {
 
   it('[web-110] with proposals and nothing parked, the Backlog section says so', async () => {
     await proposal('p1', 'Only a proposal');
-    openBacklog();
+    openParked();
 
     const backlog = await screen.findByRole('region', { name: 'Backlog 0' });
-    expect(within(backlog).getByText(/^Nothing parked\. Park a task here/)).toBeVisible();
+    expect(within(backlog).getByRole('button', { name: 'New task in Backlog' })).toBeEnabled();
   });
 
   it('[web-110] shows the order caption only while something is parked', async () => {
     await proposal('p1', 'Only a proposal');
-    openBacklog();
+    openParked();
     await screen.findByRole('region', { name: 'Backlog 0' });
 
     expect(screen.queryByText('By priority, then your order')).not.toBeInTheDocument();
   });
 
-  it('[web-110] hides the Proposed section while there are no proposals', async () => {
+  it('[web-472] a shown group with no proposals says so', async () => {
     await parked('b1', 'Plain task');
-    openBacklog();
+    openParked();
 
     await backlogSection();
-    expect(screen.queryByRole('region', { name: /^Proposed/ })).not.toBeInTheDocument();
+    const proposed = await screen.findByRole('region', { name: 'Proposed by agents 0' });
+    expect(
+      within(proposed).getByText("No proposals. An agent's follow-up tasks land here."),
+    ).toBeVisible();
   });
 });
 
 describe('Start', () => {
   it('[web-030] shows the editable prompt before anything moves and marks the proposal seen', async () => {
     await proposal('p1', 'Proposed work');
-    const { user } = openBacklog();
+    const { user } = openParked();
 
     await user.click(
       within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Start' }),
@@ -209,7 +212,7 @@ describe('Start', () => {
   it('[web-030] on a server that lists tasks without prompts, fetches the prompt when starting', async () => {
     world.features = [SEEN, LEAN_LIST_FEATURE];
     await proposal('p1', 'Proposed work');
-    const { user } = openBacklog();
+    const { user } = openParked();
     await rowOf('Proposed work, not seen');
     expect(world.listQueries.every((query) => query.includes('withoutInput=true'))).toBe(true);
 
@@ -225,7 +228,7 @@ describe('Start', () => {
 
   it('[web-030] confirming starts the proposal with the prompt sealed as the user', async () => {
     await proposal('p1', 'Proposed work');
-    const { user } = openBacklog();
+    const { user } = openParked();
     await user.click(
       within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Start' }),
     );
@@ -253,7 +256,7 @@ describe('Start', () => {
 
   it("[web-129] the dialog's footer reads Cancel then Start and Cancel closes it without moving", async () => {
     await proposal('p1', 'Proposed work');
-    const { user } = openBacklog();
+    const { user } = openParked();
     await user.click(
       within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Start' }),
     );
@@ -280,7 +283,7 @@ describe('Start', () => {
 
   it('[web-030] closing the prompt leaves the proposal in Backlog, already seen', async () => {
     await proposal('p1', 'Proposed work');
-    const { user } = openBacklog();
+    const { user } = openParked();
     await user.click(
       within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Start' }),
     );
@@ -302,7 +305,7 @@ describe('Discard', () => {
   it('[web-110] closes the proposal without asking and it leaves the page', async () => {
     await proposal('p1', 'Doomed');
     await proposal('p2', 'Kept');
-    const { user } = openBacklog();
+    const { user } = openParked();
 
     await user.click(
       within(await rowOf('Doomed, not seen')).getByRole('button', { name: 'Discard' }),
@@ -321,7 +324,7 @@ describe('Discard', () => {
   it('[web-110] [web-347] shows a failure with its icon under the row and keeps the proposal', async () => {
     await proposal('p1', 'Stubborn');
     world.failCommand = setClosedClientTaskRoute.path;
-    const { user } = openBacklog();
+    const { user } = openParked();
 
     await user.click(
       within(await rowOf('Stubborn, not seen')).getByRole('button', { name: 'Discard' }),
@@ -338,7 +341,7 @@ describe('Discard', () => {
 
   it('[web-311] with the list failing, a refused Discard keeps the refresh warning beside the row failure', async () => {
     await proposal('p1', 'Stubborn');
-    const { user } = openBacklog();
+    const { user } = openParked();
     const row = await rowOf('Stubborn, not seen');
     world.listStatus = 503;
     await act(async () => world.push('changed'));
@@ -365,7 +368,7 @@ describe('Discard', () => {
   it('[web-230] shows a refused Start under the row and in a toast', async () => {
     await proposal('p1', 'Stubborn');
     world.failCommand = moveClientTaskRoute.path;
-    const { user } = openBacklog();
+    const { user } = openParked();
     await user.click(
       within(await rowOf('Stubborn, not seen')).getByRole('button', { name: 'Start' }),
     );
@@ -382,59 +385,39 @@ describe('Discard', () => {
 });
 
 describe('focus after a row leaves', () => {
-  it('[web-110] moves to the same action of the row that takes its place, else the previous row', async () => {
+  const undoButton = () => screen.findByRole('button', { name: 'Undo' });
+
+  it('[web-477] goes to the Undo of the confirmation that takes the row place', async () => {
     await proposal('p1', 'First');
-    await proposal('p2', 'Second', { proposalSeenAt: isoAt(-minutes(5)) });
-    await proposal('p3', 'Third');
-    const { user } = openBacklog();
+    await proposal('p2', 'Second');
+    const { user } = openParked();
 
     await user.click(
       within(await rowOf('First, not seen')).getByRole('button', { name: 'Discard' }),
     );
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole('listitem', { name: 'Second' })).getByRole('button', {
-          name: 'Discard',
-        }),
-      ).toHaveFocus(),
-    );
 
-    await user.click(
-      within(await rowOf('Third, not seen')).getByRole('button', { name: 'Discard' }),
-    );
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole('listitem', { name: 'Second' })).getByRole('button', {
-          name: 'Discard',
-        }),
-      ).toHaveFocus(),
-    );
+    const undo = await undoButton();
+    await waitFor(() => expect(undo).toHaveFocus());
   });
 
-  it("[web-110] after Start on a seen proposal, focus is on the next proposal's Start", async () => {
-    const seen = { proposalSeenAt: isoAt(-minutes(5)) };
-    await proposal('p1', 'First', seen);
-    await proposal('p2', 'Second', seen);
-    const { user } = openBacklog();
+  it('[web-477] goes to the Undo after Start', async () => {
+    await proposal('p1', 'First', { proposalSeenAt: isoAt(-minutes(5)) });
+    const { user } = openParked();
     await user.click(within(await rowOf('First')).getByRole('button', { name: 'Start' }));
-    const dialog = await screen.findByRole('dialog');
 
-    await user.click(within(dialog).getByRole('button', { name: 'Start' }));
-
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole('listitem', { name: 'Second' })).getByRole('button', {
-          name: 'Start',
-        }),
-      ).toHaveFocus(),
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start' }),
     );
+
+    const undo = await undoButton();
+    await waitFor(() => expect(undo).toHaveFocus());
   });
 
   it("[web-110] keeps focus on the failed row's own action when Discard fails", async () => {
     await proposal('p1', 'First');
     await proposal('p2', 'Second');
     world.failCommand = setClosedClientTaskRoute.path;
-    const { user } = openBacklog();
+    const { user } = openParked();
 
     await user.click(
       within(await rowOf('First, not seen')).getByRole('button', { name: 'Discard' }),
@@ -448,7 +431,7 @@ describe('focus after a row leaves', () => {
   it("[web-110] keeps focus on the failed row's own action when Move to Todo fails", async () => {
     await parked('b1', 'Alpha');
     await parked('b2', 'Bravo');
-    const { user } = openBacklog();
+    const { user } = openParked();
     await screen.findByRole('listitem', { name: 'Alpha' });
     const answer = world.fetch;
     vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) =>
@@ -479,21 +462,9 @@ describe('focus after a row leaves', () => {
     );
   });
 
-  it('[web-110] moves to the next section heading when the section empties', async () => {
-    await proposal('p1', 'Only one', { proposalSeenAt: isoAt(-minutes(5)) });
-    await parked('b1', 'Parked');
-    const { user } = openBacklog();
-
-    await user.click(within(await rowOf('Only one')).getByRole('button', { name: 'Discard' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Backlog', level: 2 })).toHaveFocus(),
-    );
-  });
-
   it('[web-110] Mark all seen leaves focus on the Proposed heading', async () => {
     await proposal('p1', 'Unseen one');
-    const { user } = openBacklog();
+    const { user } = openParked();
     await rowOf('Unseen one, not seen');
 
     await user.click(
@@ -511,7 +482,7 @@ describe('Mark all seen', () => {
     await proposal('p1', 'Unseen one');
     await proposal('p2', 'Unseen two');
     await proposal('p3', 'Seen one', { proposalSeenAt: isoAt(-minutes(5)) });
-    const { user } = openBacklog();
+    const { user } = openParked();
     await rowOf('Unseen one, not seen');
 
     await user.click(
@@ -527,7 +498,7 @@ describe('Mark all seen', () => {
   it('[web-230] [web-347] a refused mark says so with an icon beside the button and in a toast, and keeps the proposals new', async () => {
     await proposal('p1', 'Unseen one');
     world.failCommand = markProposalsSeenClientTaskRoute.path;
-    const { user } = openBacklog();
+    const { user } = openParked();
     await rowOf('Unseen one, not seen');
 
     await user.click(
@@ -561,7 +532,7 @@ describe('Mark all seen', () => {
       status: 'backlog',
       overrides: { proposed: true, projectId: PROJECT_ALPHA },
     });
-    const { user } = openBacklog(projects as unknown as TaskWorld);
+    const { user } = openParked(projects as unknown as TaskWorld);
     await user.click(await screen.findByRole('button', { name: /^Project: / }));
     await user.click(await screen.findByRole('menuitem', { name: /^Alpha( \d+ open tasks?)?$/ }));
     await rowOf(/^Alpha proposal/);
@@ -593,7 +564,7 @@ describe('Mark all seen', () => {
 describe('Move to Todo', () => {
   it('[web-110] moves the parked task to Todo', async () => {
     await parked('b1', 'Ready now');
-    const { user } = openBacklog();
+    const { user } = openParked();
 
     await user.click(
       within(await screen.findByRole('listitem', { name: /Ready now/ })).getByRole('button', {
@@ -615,7 +586,7 @@ describe('Undo', () => {
     await proposal('p1', 'First one');
     await proposal('p2', 'Doomed');
     await proposal('p3', 'Third one');
-    const { user } = openBacklog();
+    const { user } = openParked();
 
     await user.click(
       within(await rowOf('Doomed, not seen')).getByRole('button', { name: 'Discard' }),
@@ -654,7 +625,7 @@ describe('Undo', () => {
     await parked('b1', 'Above');
     await parked('b2', 'Middle');
     await parked('b3', 'Below');
-    const { user } = openBacklog();
+    const { user } = openParked();
 
     await user.click(within(await rowOf('Middle')).getByRole('button', { name: 'Move to Todo' }));
 
@@ -674,7 +645,7 @@ describe('Undo', () => {
   it('[web-126] a second row action replaces the notice', async () => {
     await proposal('p1', 'Gone first');
     await proposal('p2', 'Gone second');
-    const { user } = openBacklog();
+    const { user } = openParked();
 
     await user.click(
       within(await rowOf('Gone first, not seen')).getByRole('button', { name: 'Discard' }),
@@ -694,7 +665,7 @@ describe('Undo', () => {
 
   it('[web-126] a failed Undo shows the error in the notice and keeps Undo', async () => {
     await proposal('p1', 'Stuck');
-    const { user } = openBacklog();
+    const { user } = openParked();
     await user.click(
       within(await rowOf('Stuck, not seen')).getByRole('button', { name: 'Discard' }),
     );
@@ -712,7 +683,7 @@ describe('Undo', () => {
 
   it('[web-230] a failed Undo of a move says so in the notice and in a toast', async () => {
     await parked('b1', 'Ready now');
-    const { user } = openBacklog();
+    const { user } = openParked();
     await user.click(
       within(await rowOf('Ready now')).getByRole('button', { name: 'Move to Todo' }),
     );
@@ -725,9 +696,9 @@ describe('Undo', () => {
     expect(toastOf()).toHaveTextContent(MOVE_RUNNING);
   });
 
-  it('[web-126] Move to Todo from the Start dialog leaves the same notice', async () => {
+  it('[web-126] Start from the dialog leaves a notice whose Undo parks the task', async () => {
     await proposal('p1', 'Reviewed');
-    const { user } = openBacklog();
+    const { user } = openParked();
     await user.click(
       within(await rowOf('Reviewed, not seen')).getByRole('button', { name: 'Start' }),
     );
@@ -735,7 +706,7 @@ describe('Undo', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start' }),
     );
 
-    const line = await noticeLine('Reviewed moved to Todo.');
+    const line = await noticeLine('Reviewed started. It is in Todo.');
     await user.click(within(line).getByRole('button', { name: 'Undo' }));
 
     await waitFor(() => expect(world.moves.at(-1)).toEqual({ id: 'p1', status: 'backlog' }));
@@ -755,14 +726,13 @@ describe('reorder', () => {
   };
   const handle = (title: string) => screen.findByRole('button', { name: `Reorder ${title}` });
 
-  it('[web-029] every parked row has a handle named after it and proposals have none', async () => {
+  it('[web-479] every parked row and proposal has a handle named after it', async () => {
     await proposal('p1', 'Proposed');
     await seedRows();
-    openBacklog();
+    openParked();
 
     expect(await handle('Alpha')).toBeVisible();
-    expect(screen.getAllByRole('button', { name: /^Reorder / })).toHaveLength(4);
-    expect(screen.queryByRole('button', { name: 'Reorder Proposed' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Reorder / })).toHaveLength(5);
   });
 
   describe('with the pointer', () => {
@@ -772,9 +742,9 @@ describe('reorder', () => {
     beforeEach(() => {
       const original = HTMLElement.prototype.getBoundingClientRect;
       HTMLElement.prototype.getBoundingClientRect = function layout(this: HTMLElement): DOMRect {
-        const row = this.closest<HTMLElement>("li[data-kind='parked']");
+        const row = this.closest<HTMLElement>("li[data-kind='backlog']");
         if (row === null) return original.call(this);
-        const index = [...document.querySelectorAll("li[data-kind='parked']")].indexOf(row);
+        const index = [...document.querySelectorAll("li[data-kind='backlog']")].indexOf(row);
         const top = 100 + index * ROW_HEIGHT;
         return {
           x: 0,
@@ -797,7 +767,7 @@ describe('reorder', () => {
 
     it('[web-029] dragging a handle onto a row of the same priority sends the anchors', async () => {
       await seedRows();
-      openBacklog();
+      openParked();
       const alpha = await handle('Alpha');
       const charlie = await rowOf('Charlie');
 
@@ -809,7 +779,7 @@ describe('reorder', () => {
 
     it('[web-029] dropping onto a row of another priority sends nothing', async () => {
       await seedRows();
-      openBacklog();
+      openParked();
       const alpha = await handle('Alpha');
       const urgent = await rowOf('Urgent task');
 
@@ -821,7 +791,7 @@ describe('reorder', () => {
 
   it('[web-029] Space, arrow down, Space moves the row one place down and announces it', async () => {
     await seedRows();
-    const { user } = openBacklog();
+    const { user } = openParked();
     (await handle('Alpha')).focus();
 
     await user.keyboard(' ');
@@ -845,7 +815,7 @@ describe('reorder', () => {
   it('[web-230] [web-347] a refused reorder says so with an icon under the row and in a toast', async () => {
     await seedRows();
     world.failCommand = moveClientTaskRoute.path;
-    const { user } = openBacklog();
+    const { user } = openParked();
     (await handle('Alpha')).focus();
 
     await user.keyboard(' ');
@@ -860,7 +830,7 @@ describe('reorder', () => {
 
   it('[web-029] moving the last row of a priority up sends only its lower neighbour', async () => {
     await seedRows();
-    const { user } = openBacklog();
+    const { user } = openParked();
     (await handle('Bravo')).focus();
 
     await user.keyboard(' {ArrowUp} ');
@@ -871,7 +841,7 @@ describe('reorder', () => {
 
   it('[web-029] Escape puts the row back and sends nothing', async () => {
     await seedRows();
-    const { user } = openBacklog();
+    const { user } = openParked();
     (await handle('Alpha')).focus();
 
     await user.keyboard(' {ArrowDown}{Escape}');
@@ -882,7 +852,7 @@ describe('reorder', () => {
 
   it('[web-029] a row never lands across a priority change', async () => {
     await seedRows();
-    const { user } = openBacklog();
+    const { user } = openParked();
     (await handle('Urgent task')).focus();
 
     await user.keyboard(' {ArrowDown} ');
@@ -922,7 +892,7 @@ describe('several servers', () => {
     const check: ConnectionCheck = async (server, transport) =>
       (server.id === added.entry.id ? b : a).check(server, transport);
     const { user } = renderApp({
-      path: '/backlog',
+      path: PARKED,
       registry,
       check,
       inspectKeys: alreadyUnlocked,

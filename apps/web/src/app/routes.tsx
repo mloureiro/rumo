@@ -7,6 +7,7 @@ import {
   BacklogPage,
   BoardPage,
   ClosedPage,
+  ListPage,
   NotFoundPage,
   SETTINGS_SECTIONS,
   SettingsIndex,
@@ -35,6 +36,7 @@ export const appRoutes = createRoutesFromElements(
     </Route>
     <Route element={<Shell />}>
       <Route index element={<BoardPage />} />
+      <Route path="list" element={<ListPage />} />
       <Route path="backlog" element={<BacklogPage />} />
       <Route path="automation" element={<AutomationPage />} />
       <Route path="schedules" element={<SchedulesRedirect />} />

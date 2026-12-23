@@ -1,0 +1,228 @@
+import { useDraggable, useDroppable } from '@dnd-kit/core';
+import { useRef, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
+import { Link } from 'react-router';
+
+import { FormFailure } from '../../components/FormFailure.js';
+import { iconLabel } from '../../components/icon-label.js';
+import { DotsSixVertical, Robot, Smiley } from '../../components/icons.js';
+import { IconGlyph } from '../../components/IconGlyph.js';
+import type { OfflineMachine } from '../../components/machines/index.js';
+import { PriorityBadge } from '../../components/PriorityBadge.js';
+import { StatusBadge } from '../../components/StatusBadge.js';
+import { cardUid, type BoardCard } from '../../tasks/card-model.js';
+import { agoText, parseTime } from '../../time/format.js';
+import { priorityShown, prStatesOf, pulses, tagsOf } from '../board/badges.js';
+import { useCardOpen } from '../board/card-open.js';
+import '../board/card.css';
+import { PrIcon } from '../board/CardFace.js';
+import { useSyncedPulse } from '../board/live-pulse.js';
+import { Tag } from '../board/Tag.js';
+import type { ListKey } from './list-filter.js';
+import type { LandingSide } from './list-reorder.js';
+import './list.css';
+import { timeOf } from './list-time.js';
+import { MachineMark } from './MachineMark.js';
+import { useOpenOnServer } from './row-open.js';
+
+export interface ProposalOrigin {
+  readonly id: string;
+  readonly title: string;
+}
+
+export interface ListRowProps {
+  readonly card: BoardCard;
+  readonly group: ListKey;
+  readonly now: number;
+  readonly phone: boolean;
+  readonly unseen: boolean;
+  readonly serverName: string | null;
+  readonly projectName: string | null;
+  readonly origin: ProposalOrigin | null;
+  readonly usageHoldUntil: number | null;
+  readonly offline: OfflineMachine | null;
+  readonly error: string | null;
+  readonly actions: ReactNode;
+}
+
+interface FaceProps extends ListRowProps {
+  readonly handle: ReactNode;
+  readonly rowRef?: Ref<HTMLLIElement>;
+  readonly landing?: LandingSide | null;
+  readonly dragging?: boolean;
+  readonly picked?: boolean;
+  readonly lifted?: boolean;
+}
+
+const AGED: Readonly<Partial<Record<ListKey, 'createdAt' | 'updatedAt'>>> = {
+  proposals: 'createdAt',
+  backlog: 'createdAt',
+  closed: 'updatedAt',
+};
+
+const timeText = (card: BoardCard, group: ListKey, now: number): string | null => {
+  const field = AGED[group];
+  if (field === undefined) return timeOf(card, now);
+  const at = parseTime(card.task[field]);
+  return at === null ? null : agoText(at, now);
+};
+
+function Meta(props: ListRowProps): ReactNode {
+  const { card, group, now, origin, offline } = props;
+  const onOpen = useOpenOnServer(card);
+  const tags = tagsOf(card, { now, usageHoldUntil: props.usageHoldUntil }).filter(
+    (tag) => group !== 'proposals' || tag.kind !== 'proposed',
+  );
+  const time = timeText(card, group, now);
+  const whenRef = useRef<HTMLSpanElement>(null);
+  const pulsing = group === 'running' && pulses(card, now);
+  useSyncedPulse(whenRef, pulsing);
+  return (
+    <div className="rumo-list-meta">
+      {props.serverName === null ? null : <span>{props.serverName}</span>}
+      {group !== 'proposals' ? null : (
+        <span className="rumo-list-origin">
+          <Robot size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+          {origin === null ? (
+            'Proposed by an agent'
+          ) : (
+            <>
+              Agent of
+              <Link to={`/tasks/${origin.id}`} onClick={onOpen}>
+                {origin.title}
+              </Link>
+            </>
+          )}
+        </span>
+      )}
+      {props.projectName === null ? null : <span>{props.projectName}</span>}
+      {group === 'closed' ? <StatusBadge status={card.task.status} /> : null}
+      <MachineMark card={card} offline={offline} now={now} />
+      {tags.map((tag) => (
+        <Tag key={`${tag.kind}:${tag.label}`} tag={tag} />
+      ))}
+      {time === null ? null : (
+        <span
+          ref={whenRef}
+          className="rumo-list-when"
+          data-live={group === 'running' ? 'true' : undefined}
+          data-pulse={pulsing ? 'true' : undefined}
+        >
+          <span className="rumo-list-when-text">{time}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function ListRowFace(props: FaceProps): ReactNode {
+  const { card, group, unseen } = props;
+  const priority = priorityShown(card);
+  const prs = prStatesOf(card);
+  const onOpen = useOpenOnServer(card);
+  const open = useCardOpen(card.task.id, onOpen);
+  const preview = group === 'needs-me' ? card.note : null;
+  return (
+    <li
+      ref={props.rowRef}
+      className="rumo-list-row"
+      data-row={cardUid(card)}
+      data-kind={group}
+      aria-label={unseen ? `${card.title}, not seen` : card.title}
+      data-phone={props.phone ? 'true' : undefined}
+      data-unseen={unseen ? 'true' : undefined}
+      data-landing={props.landing ?? undefined}
+      data-dragging={props.dragging === true ? 'true' : undefined}
+      data-picked={props.picked === true ? 'true' : undefined}
+      data-lifted={props.lifted === true ? 'true' : undefined}
+      onClick={open}
+    >
+      <div className="rumo-list-top">
+        {props.handle}
+        <div className="rumo-list-body">
+          <div className="rumo-list-title">
+            <span className="rumo-list-name">
+              {unseen ? <span className="rumo-list-dot" aria-hidden="true" /> : null}
+              {card.icon === null ? null : (
+                <span className="rumo-list-emoji" role="img" aria-label={iconLabel(card.icon)}>
+                  <IconGlyph
+                    value={card.icon}
+                    fallback={<Smiley size="1em" weight="bold" aria-hidden="true" />}
+                  />
+                </span>
+              )}
+              <Link
+                to={`/tasks/${card.task.id}`}
+                onClick={onOpen}
+                data-unseen={unseen ? 'true' : undefined}
+              >
+                {card.title}
+              </Link>
+            </span>
+            {priority === null ? null : <PriorityBadge priority={priority} />}
+            {prs.shown.length === 0 ? null : (
+              <span className="rumo-card-prs">
+                {prs.shown.map((state, index) => (
+                  <PrIcon key={`${state}:${index}`} state={state} />
+                ))}
+                {prs.more === 0 ? null : <span className="rumo-card-more">+{prs.more}</span>}
+              </span>
+            )}
+          </div>
+          {preview === null ? null : <p className="rumo-list-preview">{preview}</p>}
+          <Meta {...props} />
+        </div>
+        {props.actions === null ? null : <div className="rumo-list-actions">{props.actions}</div>}
+      </div>
+      <FormFailure reason={props.error} />
+    </li>
+  );
+}
+
+export function ListHandle(props: { readonly lifted?: boolean }): ReactNode {
+  return (
+    <span
+      className={props.lifted === true ? 'rumo-list-handle' : 'rumo-list-handle-slot'}
+      aria-hidden="true"
+    >
+      {props.lifted === true ? <DotsSixVertical size="var(--rumo-icon-md)" weight="bold" /> : null}
+    </span>
+  );
+}
+
+export function ReorderableRow(
+  props: ListRowProps & {
+    readonly landing: LandingSide | null;
+    readonly picked: boolean;
+    readonly onKeyDown: KeyboardEventHandler<HTMLElement>;
+    readonly onBlur: () => void;
+  },
+): ReactNode {
+  const { onKeyDown, onBlur, ...face } = props;
+  const uid = cardUid(face.card);
+  const drag = useDraggable({ id: uid });
+  const drop = useDroppable({ id: uid });
+  return (
+    <ListRowFace
+      {...face}
+      dragging={drag.isDragging}
+      rowRef={(node) => {
+        drag.setNodeRef(node);
+        drop.setNodeRef(node);
+      }}
+      handle={
+        <button
+          type="button"
+          ref={drag.setActivatorNodeRef}
+          className="rumo-list-handle"
+          aria-label={`Reorder ${face.card.title}`}
+          aria-pressed={face.picked}
+          onKeyDown={onKeyDown}
+          onBlur={onBlur}
+          {...drag.listeners}
+        >
+          <DotsSixVertical size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+        </button>
+      }
+    />
+  );
+}

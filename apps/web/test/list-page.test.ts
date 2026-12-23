@@ -1,0 +1,573 @@
+import {
+  doneClientTaskRoute,
+  listClientTasksRoute,
+  moveClientTaskRoute,
+  setClosedClientTaskRoute,
+  takeBackClientTaskRoute,
+} from '@rumo/contract';
+import { bindings, seal } from '@rumo/sealing';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
+import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
+import { dragCard } from './board-drag.js';
+import { toastOf } from './page-helpers.js';
+import { PagesWorld } from './pages-world.js';
+import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
+import { media } from './setup.js';
+
+const B_ORIGIN = 'https://b.example';
+const GROUPS = [
+  'Proposed by agents',
+  'Backlog',
+  'Todo',
+  'Running',
+  'Waiting',
+  'Needs me',
+  'Done',
+  'Closed',
+];
+
+let world: PagesWorld;
+
+const openList = (path = '/list') => {
+  vi.stubGlobal('fetch', world.fetch);
+  return renderApp({ path, check: world.check, clock: frozenClock });
+};
+
+const rowOf = (name: string | RegExp): Promise<HTMLElement> =>
+  screen.findByRole('listitem', { name });
+
+const group = (name: string): Promise<HTMLElement> =>
+  screen.findByRole('region', { name: new RegExp(`^${name}( \\d+)?$`) });
+
+const chip = (name: string): HTMLElement =>
+  within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', {
+    name: new RegExp(`^${name}( ?\\d+)?$`),
+  });
+
+const chips = (): Promise<HTMLElement> => screen.findByRole('group', { name: 'Filters' });
+
+const pressedChips = (): (string | null)[] =>
+  within(screen.getByRole('group', { name: 'Filters' }))
+    .getAllByRole('button', { pressed: true })
+    .map((button) => button.textContent);
+
+const closedRequests = (): string[] =>
+  world.taskLists.filter((query) => query.includes('closed=true'));
+
+const shownGroups = (): string[] =>
+  screen
+    .getAllByRole('region')
+    .map((region) => region.getAttribute('aria-label')?.replace(/ \d+$/, '') ?? '')
+    .filter((name) => GROUPS.includes(name));
+
+beforeEach(() => {
+  world = new PagesWorld({ session: 'not-required' });
+  world.features = ['proposal-seen'];
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('the address and the chips', () => {
+  it('[web-471] a chip puts its status in the address, chips add up and All clears them', async () => {
+    const { user, router } = openList();
+    await chips();
+
+    await user.click(chip('Backlog'));
+    expect(router.state.location.search).toBe('?status=backlog');
+    expect(pressedChips()).toEqual(['Backlog']);
+
+    await user.click(chip('Todo'));
+    expect(router.state.location.search).toBe('?status=backlog%2Ctodo');
+    expect(shownGroups()).toEqual(['Backlog', 'Todo']);
+
+    await user.click(chip('All'));
+    expect(router.state.location.search).toBe('');
+    expect(pressedChips()).toEqual(['All']);
+  });
+
+  it('[web-471] Back from a task returns to the same filtered view', async () => {
+    await world.seed({ id: 't1', title: 'Queued', status: 'todo' });
+    const { user, router } = openList();
+    await chips();
+    await user.click(chip('Todo'));
+
+    await user.click(await screen.findByRole('link', { name: 'Queued' }));
+    expect(router.state.location.pathname).toBe('/tasks/t1');
+    await act(() => router.navigate(-1));
+
+    await chips();
+    expect(router.state.location.search).toBe('?status=todo');
+    expect(pressedChips()).toEqual(['Todo1']);
+  });
+
+  it('[web-471] drops an unknown status from the address and keeps another parameter on a chip', async () => {
+    const { user, router } = openList('/list?status=blocked,done&x=1');
+    await chips();
+    expect(pressedChips()).toEqual(['Done']);
+
+    await user.click(chip('Done'));
+
+    expect(router.state.location.search).toBe('?x=1');
+  });
+});
+
+describe('groups', () => {
+  it('[web-472] shows all eight in order, each empty one with its sentence or its add box', async () => {
+    openList();
+    await group('Closed');
+    await screen.findByText('There are no closed tasks.');
+
+    expect(shownGroups()).toEqual(GROUPS);
+    expect(screen.getByRole('button', { name: 'New task in Backlog' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'New task in Todo' })).toBeEnabled();
+    for (const sentence of [
+      "No proposals. An agent's follow-up tasks land here.",
+      'No agent is running. A task starts here when a worker takes it.',
+      'No tasks.',
+      'Nothing needs you. A task lands here when its agent finishes or asks a question.',
+      'Finished tasks land here.',
+    ]) {
+      expect(screen.getByText(sentence)).toBeVisible();
+    }
+  });
+
+  it('[web-473] asks for closed tasks only while the Closed group shows, over one open-task poll', async () => {
+    await world.seed({ id: 't1', title: 'Queued', status: 'todo' });
+    const { user } = openList('/list?status=todo');
+    await rowOf('Queued');
+
+    expect(closedRequests()).toEqual([]);
+    expect(world.taskLists).toHaveLength(1);
+
+    await user.click(chip('Closed'));
+    await screen.findByText('There are no closed tasks.');
+    expect(closedRequests()).toHaveLength(1);
+  });
+
+  it('[web-473] counts closed tasks on their chip once they are loaded', async () => {
+    await world.seed({
+      id: 'c1',
+      title: 'Gone',
+      status: 'done',
+      overrides: { closed: true },
+    });
+    const { user } = openList('/list?status=todo');
+    await chips();
+    expect(chip('Closed').textContent).toBe('Closed');
+
+    await user.click(chip('Closed'));
+
+    await waitFor(() => expect(chip('Closed').textContent).toBe('Closed1'));
+  });
+});
+
+describe('rows', () => {
+  it('[web-474] a proposal names its parent and project; a closed row its status', async () => {
+    world.features = ['proposal-seen', 'projects'];
+    world.projects = [
+      { id: '11111111-1111-4111-8111-111111111111', name: 'Home' },
+      { id: '22222222-2222-4222-8222-222222222222', name: 'Work' },
+    ];
+    await world.seed({ id: 'parent', title: 'The plan', status: 'running' });
+    await world.seed({
+      id: 'p1',
+      title: 'Follow-up',
+      status: 'backlog',
+      overrides: { proposed: true, createdBy: 'agent', parentId: 'parent' },
+    });
+    await world.seed({
+      id: 'c1',
+      title: 'Old',
+      status: 'waiting',
+      overrides: { closed: true, updatedAt: isoAt(-minutes(5)) },
+    });
+    openList();
+
+    const proposalRow = await rowOf('Follow-up, not seen');
+    expect(proposalRow).toHaveTextContent('Agent of');
+    expect(within(proposalRow).getByRole('link', { name: 'The plan' })).toBeVisible();
+    await waitFor(() => expect(proposalRow).toHaveTextContent('Home'));
+    expect(proposalRow).not.toHaveTextContent('Proposed');
+    const closedRow = await rowOf('Old');
+    expect(closedRow).toHaveTextContent('Waiting');
+    expect(closedRow).toHaveTextContent('5 min ago');
+  });
+
+  it('[web-474] a needs-me row shows the last message and a click on its empty space opens the task', async () => {
+    await world.seed({
+      id: 'n1',
+      title: 'Asked',
+      status: 'needs-me',
+      note: 'Which database?',
+      overrides: { openQuestion: true },
+    });
+    const { user, router } = openList('/list?status=needs-me');
+
+    const row = await rowOf('Asked');
+    expect(within(row).getByText('Which database?')).toBeVisible();
+    expect(within(row).getByText('Question')).toBeVisible();
+    await user.click(within(row).getByText('Which database?'));
+
+    expect(router.state.location.pathname).toBe('/tasks/n1');
+  });
+});
+
+describe('row actions', () => {
+  it('[web-475] Move to Todo is disabled, saying why, when the task cannot be read here', async () => {
+    const task = await world.seed({ id: 'b1', title: 'x', status: 'backlog' });
+    task.title = await seal(await OWNER_KEYS, bindings.title({ task: 'other' }), 'x');
+    openList('/list?status=backlog');
+
+    const row = await rowOf('Unreadable task');
+    expect(within(row).getByRole('button', { name: 'Move to Todo' })).toBeDisabled();
+    expect(within(row).getByText('The prompt cannot be read here.')).toBeVisible();
+  });
+
+  it('[web-475] only a quiet running task offers Take back, which asks first', async () => {
+    await world.seed({
+      id: 'r1',
+      title: 'Quiet one',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(30)) },
+    });
+    await world.seed({
+      id: 'r2',
+      title: 'Busy one',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(1)) },
+    });
+    const { user } = openList('/list?status=running');
+
+    expect(
+      within(await rowOf('Busy one')).queryByRole('button', { name: 'Take back' }),
+    ).not.toBeInTheDocument();
+    await user.click(within(await rowOf('Quiet one')).getByRole('button', { name: 'Take back' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(world.commandsTo(takeBackClientTaskRoute)).toEqual([]);
+    await user.click(within(dialog).getByRole('button', { name: 'Take back' }));
+
+    await waitFor(() => expect(world.commandsTo(takeBackClientTaskRoute)).toEqual([{ id: 'r1' }]));
+  });
+
+  it('[web-475] [web-476] Reopen returns a closed task to its status and says where it is', async () => {
+    await world.seed({
+      id: 'c1',
+      title: 'Bring me back',
+      status: 'done',
+      overrides: { closed: true },
+    });
+    const { user } = openList('/list?status=done,closed');
+
+    await user.click(within(await rowOf('Bring me back')).getByRole('button', { name: 'Reopen' }));
+
+    expect(world.commandsTo(setClosedClientTaskRoute)).toEqual([{ id: 'c1', closed: false }]);
+    const closed = await group('Closed');
+    expect(await within(closed).findByRole('status')).toHaveTextContent(
+      'Bring me back reopened. It is in Done.',
+    );
+    expect(within(closed).queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    expect(
+      await within(await group('Done')).findByRole('link', { name: 'Bring me back' }),
+    ).toBeVisible();
+  });
+
+  it('[web-476] Move to Todo of a task that resumes says it went to the top', async () => {
+    await world.seed({
+      id: 'b1',
+      title: 'Half done',
+      status: 'backlog',
+      overrides: { next: 'resume' },
+    });
+    const { user } = openList('/list?status=backlog');
+
+    await user.click(
+      within(await rowOf('Half done')).getByRole('button', { name: 'Move to Todo' }),
+    );
+
+    expect(
+      await screen.findByText('moved to Todo. It is at the top of Todo, resuming.'),
+    ).toBeVisible();
+  });
+
+  it('[web-478] a refused Reopen shows its sentence on the row and in a toast, and the row stays', async () => {
+    await world.seed({
+      id: 'c1',
+      title: 'Stuck',
+      status: 'done',
+      overrides: { closed: true },
+    });
+    world.failCommand = setClosedClientTaskRoute.path;
+    const { user } = openList('/list?status=closed');
+
+    await user.click(within(await rowOf('Stuck')).getByRole('button', { name: 'Reopen' }));
+
+    const sentence = 'The task could not be reopened. It is running: wait until it reports back.';
+    expect(await within(await rowOf('Stuck')).findByText(sentence)).toBeVisible();
+    expect(toastOf()).toHaveTextContent(sentence);
+  });
+
+  it('[web-478] a refused Take back shows its sentence on the row and in a toast', async () => {
+    await world.seed({
+      id: 'r1',
+      title: 'Quiet one',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(30)) },
+    });
+    world.failCommand = takeBackClientTaskRoute.path;
+    const { user } = openList('/list?status=running');
+    await user.click(within(await rowOf('Quiet one')).getByRole('button', { name: 'Take back' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Take back' }),
+    );
+
+    const sentence =
+      'The task could not be taken back. The server refused it in its current state.';
+    expect(await within(await rowOf('Quiet one')).findByText(sentence)).toBeVisible();
+    expect(toastOf()).toHaveTextContent(sentence);
+  });
+});
+
+describe('focus after a row without a confirmation leaves', () => {
+  it('[web-477] goes to the next row title, and to the group head after the last', async () => {
+    for (const [id, title, at] of [
+      ['c1', 'Newer', 1],
+      ['c2', 'Older', 2],
+    ] as const) {
+      await world.seed({
+        id,
+        title,
+        status: 'done',
+        overrides: { closed: true, updatedAt: isoAt(-minutes(at)) },
+      });
+    }
+    const { user } = openList('/list?status=closed');
+
+    await user.click(within(await rowOf('Newer')).getByRole('button', { name: 'Reopen' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Older' })).toHaveFocus());
+
+    await user.click(within(await rowOf('Older')).getByRole('button', { name: 'Reopen' }));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 2, name: 'Closed' })).toHaveFocus(),
+    );
+  });
+});
+
+describe('reorder outside Backlog', () => {
+  const todo = (id: string, title: string, overrides: Record<string, unknown> = {}) =>
+    world.seed({ id, title, status: 'todo', overrides });
+
+  it('[web-479] Space, arrow down, Space moves a Todo row among its peers', async () => {
+    await todo('a', 'Alpha');
+    await todo('b', 'Bravo');
+    const { user } = openList('/list?status=todo');
+    (await screen.findByRole('button', { name: 'Reorder Alpha' })).focus();
+
+    await user.keyboard(' {ArrowDown} ');
+
+    await waitFor(() => expect(world.moves).toEqual([{ id: 'a', status: 'todo', afterId: 'b' }]));
+  });
+
+  it('[web-479] a Todo row that resumes is not moved past one that starts afresh', async () => {
+    await todo('a', 'Resumes', { next: 'resume' });
+    await todo('b', 'Fresh');
+    const { user } = openList('/list?status=todo');
+    (await screen.findByRole('button', { name: 'Reorder Resumes' })).focus();
+
+    await user.keyboard(' {ArrowDown} ');
+
+    expect(screen.getByText('Resumes, position 1 of 2')).toBeInTheDocument();
+    expect(world.moves).toEqual([]);
+  });
+
+  it('[web-479] the other groups have no handle', async () => {
+    await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
+    openList('/list?status=done');
+    await rowOf('Finished');
+
+    expect(screen.queryByRole('button', { name: /^Reorder/ })).not.toBeInTheDocument();
+  });
+
+  it('[web-479] dragging a proposal onto another sends its anchors and keeps it proposed', async () => {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function layout(this: HTMLElement): DOMRect {
+      const row = this.closest<HTMLElement>("li[data-kind='proposals']");
+      if (row === null) return original.call(this);
+      const top =
+        100 + [...document.querySelectorAll("li[data-kind='proposals']")].indexOf(row) * 56;
+      return {
+        x: 0,
+        y: top,
+        top,
+        left: 0,
+        width: 600,
+        height: 56,
+        right: 600,
+        bottom: top + 56,
+        toJSON: () => ({}),
+      };
+    };
+    for (const [id, title] of [
+      ['p1', 'One'],
+      ['p2', 'Two'],
+    ] as const) {
+      await world.seed({ id, title, status: 'backlog', overrides: { proposed: true } });
+    }
+    openList('/list?status=proposals');
+
+    await dragCard(
+      await screen.findByRole('button', { name: 'Reorder One' }),
+      await rowOf('Two, not seen'),
+    );
+
+    await waitFor(() =>
+      expect(world.moves).toEqual([{ id: 'p1', status: 'backlog', afterId: 'p2' }]),
+    );
+    HTMLElement.prototype.getBoundingClientRect = original;
+  });
+});
+
+describe('Needs me', () => {
+  it('[web-480] shows the signals above the group only when Needs me is the filter', async () => {
+    world.features = ['proposal-seen', 'machine-presence'];
+    world.onlineWithinSeconds = 60;
+    world.machines = [{ name: 'mini', clientStatus: 'current', lastSeenAt: isoAt(-minutes(180)) }];
+    await world.seed({
+      id: 'p1',
+      title: 'An idea',
+      status: 'backlog',
+      overrides: { proposed: true },
+    });
+    await world.seed({
+      id: 't1',
+      title: 'Export',
+      status: 'todo',
+      overrides: {
+        machine: 'mini',
+        directoryId: '4f8d9a50-0000-4000-8000-000000000001',
+      },
+    });
+    await world.seed({
+      id: 'r1',
+      title: 'Index',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(32)) },
+    });
+    await world.seed({ id: 'n1', title: 'Answer me', status: 'needs-me' });
+    const { user } = openList('/list?status=needs-me');
+
+    const signals = await screen.findByRole('list', { name: 'Signals' });
+    expect(within(signals).getByRole('link', { name: '1 proposal not seen' })).toHaveAttribute(
+      'href',
+      '/list?status=proposals',
+    );
+    await waitFor(() =>
+      expect(signals).toHaveTextContent('mini is offline, last seen 3 h ago. Export waits for it.'),
+    );
+    expect(signals).toHaveTextContent('Index has been silent for 32 min.');
+    expect(within(signals).getByRole('button', { name: 'Take back' })).toBeEnabled();
+
+    await user.click(chip('All'));
+    expect(screen.queryByRole('list', { name: 'Signals' })).not.toBeInTheDocument();
+  });
+
+  it('[web-481] with nothing needing you, says so, what runs now and the next wake-up', async () => {
+    world.features = ['schedules'];
+    await world.seed({
+      id: 'r1',
+      title: 'Index',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(1)) },
+    });
+    await world.seedSchedule({ id: '66666666-6666-4666-8666-666666666661', title: 'Triage' });
+    openList('/list?status=needs-me');
+
+    expect(await screen.findByRole('heading', { name: 'Nothing needs you.' })).toBeVisible();
+    expect(
+      within(screen.getByRole('list', { name: 'Running now' })).getByRole('link', {
+        name: 'Index',
+      }),
+    ).toBeVisible();
+    const wake = await screen.findByRole('list', { name: 'Next wake-up' });
+    expect(wake).toHaveTextContent('Next wake-up:Triagein 1 h');
+  });
+
+  it('[web-482] Move merged to Done sits in the Needs me head and moves only merged tasks', async () => {
+    const pr = await seal(await OWNER_KEYS, bindings.pr('any'), 'https://x.example/pull/1');
+    await world.seed({
+      id: 'n1',
+      title: 'Merged one',
+      status: 'needs-me',
+      overrides: { prs: [{ id: 'pr', pr, state: 'merged' }] },
+    });
+    await world.seed({ id: 'n2', title: 'Still open', status: 'needs-me' });
+    const { user } = openList('/list?status=needs-me');
+
+    await user.click(await screen.findByRole('button', { name: 'Move merged to Done (1)' }));
+
+    await waitFor(() => expect(world.doneIds).toEqual(['n1']));
+    expect(world.commandsTo(doneClientTaskRoute).length).toBeLessThanOrEqual(1);
+    expect(screen.getByRole('heading', { level: 2, name: 'Needs me' })).toHaveFocus();
+  });
+});
+
+describe('loading and several servers', () => {
+  it('[web-481] shows three placeholder lines in each shown group while loading', async () => {
+    vi.stubGlobal('fetch', (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+      String(input).includes(listClientTasksRoute.path)
+        ? new Promise<Response>(() => undefined)
+        : world.fetch(input as string, init),
+    );
+    renderApp({ path: '/list?status=todo,done', check: world.check, clock: frozenClock });
+
+    const todo = await screen.findByRole('region', { name: 'Todo' });
+    expect(todo).toHaveAttribute('aria-busy', 'true');
+    expect(todo.querySelectorAll('.rumo-list-skeleton')).toHaveLength(3);
+  });
+
+  it('[web-483] rows of two servers show together, each naming its server', async () => {
+    media.phone = false;
+    const a = new PagesWorld({ session: 'not-required' });
+    await a.seed({ id: 'a1', title: 'On A', status: 'todo' });
+    const b = new PagesWorld({ session: 'not-required' });
+    await b.seed({ id: 'b1', title: 'On B', status: 'todo' });
+    const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
+    const added = await registry.add({ name: 'Server B', address: B_ORIGIN });
+    if (!added.ok) throw new Error('the server was not added');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL, init?: RequestInit) =>
+        (new URL(String(input), PAGE_ORIGIN).origin === B_ORIGIN ? b : a).fetch(input, init),
+      ),
+    );
+    const check: ConnectionCheck = async (server, transport) =>
+      (server.id === added.entry.id ? b : a).check(server, transport);
+    renderApp({
+      path: '/list?status=todo',
+      registry,
+      check,
+      inspectKeys: alreadyUnlocked,
+      clock: frozenClock,
+    });
+
+    expect(await rowOf('On B')).toHaveTextContent('Server B');
+    expect(await rowOf('On A')).toBeVisible();
+    expect(screen.getAllByRole('group', { name: 'Filters' })).toHaveLength(1);
+  });
+});
+
+it('[web-478] a refused Move to Todo keeps the row with its sentence and a toast', async () => {
+  await world.seed({ id: 'b1', title: 'Parked', status: 'backlog' });
+  world.failCommand = moveClientTaskRoute.path;
+  const { user } = openList('/list?status=backlog');
+
+  await user.click(within(await rowOf('Parked')).getByRole('button', { name: 'Move to Todo' }));
+
+  const sentence = 'The task could not be moved. It is running: wait until it reports back.';
+  expect(await within(await rowOf('Parked')).findByText(sentence)).toBeVisible();
+  expect(toastOf()).toHaveTextContent(sentence);
+});

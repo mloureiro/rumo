@@ -49,7 +49,7 @@ afterEach(async () => {
 });
 
 describe('the proposals of a card', () => {
-  it('[web-459] [web-460] the card links to Backlog with its count, and following the mark does not open the card', async () => {
+  it('[web-459] [web-460] the card links to the proposals in List with its count, and following the mark does not open the card', async () => {
     await world.seed({ id: 'p1', title: 'Parent', status: 'todo' });
     for (const id of ['c1', 'c2']) {
       await world.seed({
@@ -61,9 +61,10 @@ describe('the proposals of a card', () => {
     }
     const { user, router } = openBoard();
 
-    await user.click(await screen.findByRole('link', { name: '2 proposed, open Backlog' }));
+    await user.click(await screen.findByRole('link', { name: '2 proposed, open them in List' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/backlog'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/list'));
+    expect(router.state.location.search).toBe('?status=proposals');
   });
 });
 

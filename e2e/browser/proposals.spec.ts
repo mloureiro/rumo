@@ -301,7 +301,7 @@ test.describe('follow-up switch', () => {
 
     await openBoard(page, account);
     const parentCard = cardIn(page, 'needs-me', followUp.parentTitle);
-    const proposedMark = parentCard.getByRole('link', { name: '1 proposed, open Backlog' });
+    const proposedMark = parentCard.getByRole('link', { name: '1 proposed, open them in List' });
     await expect(proposedMark).toBeVisible({ timeout: UI_TIMEOUT_MS });
     await expect(card(page, followUp.title)).toHaveCount(0);
 

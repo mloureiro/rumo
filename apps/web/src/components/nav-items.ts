@@ -11,6 +11,8 @@ export interface NavItem {
   readonly setApart?: boolean;
 }
 
+export const MULTI_SERVER_PATHS: readonly string[] = ['/', '/list', '/backlog'];
+
 export const SETTINGS_PATH = '/settings';
 
 export const NAV_ITEMS: readonly NavItem[] = [
