@@ -25,9 +25,9 @@ export type PolishState =
 
 const APPLIES_IN: readonly string[] = ['backlog', 'needs-me'];
 
-export type PanelTask = Pick<UiTask, 'closed' | 'createdBy' | 'status'>;
+export type PanelTask = Pick<UiTask, 'closed' | 'proposed' | 'status'>;
 
-export const isProposal = (task: PanelTask): boolean => task.createdBy === 'agent';
+export const isProposal = (task: PanelTask): boolean => task.proposed;
 
 export function panelKind(task: PanelTask): PanelKind {
   if (task.closed) return 'closed';

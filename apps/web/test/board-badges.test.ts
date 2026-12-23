@@ -9,7 +9,7 @@ import {
   tagsOf,
   timeOf,
 } from '../src/routes/board/badges.js';
-import type { Blocker, BoardCard } from '../src/tasks/card-model.js';
+import { countProposals, type Blocker, type BoardCard } from '../src/tasks/card-model.js';
 import { agoText, inText, spanText } from '../src/time/format.js';
 import { applyMove, groupByStatus, moveFor } from '../src/routes/board/columns.js';
 import { BoardWorld, FROZEN_NOW, hours, isoAt, minutes } from './board-world.js';
@@ -30,6 +30,7 @@ const cardOf = async (
     watches: 0,
     context: null,
     blockers: [],
+    proposals: 0,
     ...extra,
   };
 };
@@ -165,6 +166,46 @@ describe('card tags under a frozen clock', () => {
       'pause: Paused',
       'lane: deep',
     ]);
+  });
+});
+
+describe('the marks of follow-ups', () => {
+  const proposal = { status: 'backlog', createdBy: 'agent', proposed: true } as const;
+
+  it.each([
+    ['a card with no children', {}, [], []],
+    ['two open proposals', {}, [proposal, proposal], ['proposals: 2 proposed']],
+    [
+      'one open and one discarded proposal',
+      {},
+      [proposal, { ...proposal, closed: true }],
+      ['proposals: 1 proposed'],
+    ],
+    [
+      'a proposal already started',
+      {},
+      [{ status: 'todo', createdBy: 'agent', proposed: false }],
+      [],
+    ],
+    [
+      'a card an agent created that is not proposed, between Question and Auto-done',
+      { createdBy: 'agent', openQuestion: true, autoDone: true },
+      [proposal],
+      [
+        'question: Question',
+        'proposals: 1 proposed',
+        'started-by-agent: Started by agent',
+        'auto-done: Auto-done',
+      ],
+    ],
+  ] as const)('[web-459] [web-461] %s', async (_name, own, children, expected) => {
+    const parent = await cardOf({ status: 'todo', ...own });
+    const cards = [parent];
+    for (const child of children) {
+      cards.push(await cardOf({ ...child, parentId: parent.task.id }));
+    }
+    const [counted] = countProposals(cards);
+    expect(counted === undefined ? [] : tagsText(counted)).toEqual(expected);
   });
 });
 

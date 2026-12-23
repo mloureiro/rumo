@@ -264,7 +264,9 @@ export class TaskWorld extends BoardWorld {
       return json(200, {
         task: taskOnly(task),
         thread: this.threads.get(task.id) ?? [],
-        followUps: [],
+        followUps: this.tasks
+          .filter((candidate) => this.parentOf.get(candidate.id) === task.id)
+          .map(taskOnly),
         parent: this.parentTask(task.id),
         ...(query.get('withEpic') === 'true' ? { epicId: task.epicId ?? null } : {}),
         ...(query.get('withWaitsFor') === 'true'

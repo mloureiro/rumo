@@ -19,6 +19,7 @@ import {
   NotePencil,
   PencilSimple,
   Question,
+  Robot,
   Scroll,
 } from '../../components/icons.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
@@ -263,6 +264,12 @@ export function TaskHeader(props: {
           <span className="rumo-task-badge">
             <Question size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
             Question
+          </span>
+        ) : null}
+        {task.createdBy === 'agent' && !task.proposed ? (
+          <span className="rumo-task-badge">
+            <Robot size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            Started by agent
           </span>
         ) : null}
         {byline === '' ? null : <span className="rumo-task-byline">{byline}</span>}

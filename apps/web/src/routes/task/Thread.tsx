@@ -6,7 +6,7 @@ import { agoText, parseTime } from '../../time/format.js';
 import type { PolishRewrite, PolishState } from './action-model.js';
 import { alignNewest, keepNewestAligned } from './scroll-newest.js';
 import { ServerEventText } from './ServerEventText.js';
-import { describeValue, type ThreadEntry } from './task-model.js';
+import { describeValue, type RelatedTask, type ThreadEntry } from './task-model.js';
 
 export interface PolishSupport {
   stateOf(entry: ThreadEntry): PolishState;
@@ -135,8 +135,9 @@ function NoteView(props: {
   readonly now: number;
   readonly polish: PolishSupport | null;
   readonly questionShownInForm: boolean;
+  readonly followUps: readonly RelatedTask[];
 }): ReactNode {
-  const { entry, now, polish, questionShownInForm } = props;
+  const { entry, now, polish, questionShownInForm, followUps } = props;
   const { note } = entry;
   const kind = KIND_LABELS[note.kind];
   const delivery = deliveryLabel(entry);
@@ -166,7 +167,7 @@ function NoteView(props: {
           This note could not be read.
         </Text>
       ) : event ? (
-        <ServerEventText body={entry.body} />
+        <ServerEventText body={entry.body} followUps={followUps} />
       ) : note.kind === 'polish' && polish !== null ? (
         <PolishBody entry={entry} polish={polish} />
       ) : (
@@ -242,6 +243,7 @@ function PromptEntry(props: {
 
 export function Thread(props: {
   readonly entries: readonly ThreadEntry[];
+  readonly followUps: readonly RelatedTask[];
   readonly now: number;
   readonly prompt: {
     readonly author: string;
@@ -251,7 +253,7 @@ export function Thread(props: {
   readonly polish?: PolishSupport | null;
   readonly openQuestionNoteId?: string | null;
 }): ReactNode {
-  const { entries, now, prompt, polish = null, openQuestionNoteId = null } = props;
+  const { entries, followUps, now, prompt, polish = null, openQuestionNoteId = null } = props;
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   useEffect(() => {
@@ -286,6 +288,7 @@ export function Thread(props: {
             now={now}
             polish={polish}
             questionShownInForm={entry.note.id === openQuestionNoteId}
+            followUps={followUps}
           />
         ))}
         <div ref={end} />

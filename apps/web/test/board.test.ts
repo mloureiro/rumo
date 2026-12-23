@@ -48,6 +48,25 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+describe('the proposals of a card', () => {
+  it('[web-459] [web-460] the card links to Backlog with its count, and following the mark does not open the card', async () => {
+    await world.seed({ id: 'p1', title: 'Parent', status: 'todo' });
+    for (const id of ['c1', 'c2']) {
+      await world.seed({
+        id,
+        title: id,
+        status: 'backlog',
+        overrides: { createdBy: 'agent', proposed: true, parentId: 'p1' },
+      });
+    }
+    const { user, router } = openBoard();
+
+    await user.click(await screen.findByRole('link', { name: '2 proposed, open Backlog' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/backlog'));
+  });
+});
+
 describe('columns and counts', () => {
   it('[web-027] the board shows the tracks Todo, Running over Waiting, Needs me and Done with counts and no Backlog', async () => {
     await world.seed({ id: 'b1', title: 'In backlog', status: 'backlog' });

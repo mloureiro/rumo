@@ -311,6 +311,38 @@ describe('prompt in the thread', () => {
   });
 });
 
+describe('follow-ups that started by themselves', () => {
+  it.each([
+    ['a started follow-up', { createdBy: 'agent', proposed: false }, true],
+    ['a proposal', { createdBy: 'agent', proposed: true }, false],
+    ["a user's task", { createdBy: 'user', proposed: false }, false],
+  ] as const)('[web-461] the status line of %s', async (_name, overrides, marked) => {
+    await world.seed({ id: ID, title: 'Card', status: 'todo', overrides });
+    openTask();
+
+    await screen.findByRole('heading', { name: 'Card' });
+
+    expect(screen.queryByText('Started by agent') !== null).toBe(marked);
+  });
+
+  it('[web-463] the thread entry links a known follow-up by its title and shows the id of an unknown one', async () => {
+    await world.seed({ id: ID, title: 'Parent', status: 'needs-me' });
+    await world.seed({ id: 'f1', title: 'Add the table', status: 'todo' });
+    world.parentOf.set('f1', ID);
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'server', kind: 'event', body: 'Follow-up f1 started by itself.' },
+      { id: 'n2', author: 'server', kind: 'event', body: 'Follow-up gone9 started by itself.' },
+    ]);
+    openTask();
+
+    const thread = await screen.findByRole('region', { name: 'Thread' });
+    const link = await within(thread).findByRole('link', { name: 'Add the table' });
+    expect(link).toHaveAttribute('href', '/tasks/f1');
+    expect(link.parentElement).toHaveTextContent('Follow-up Add the table started by itself.');
+    expect(within(thread).getByText('Follow-up gone9 started by itself.')).toBeInTheDocument();
+  });
+});
+
 describe('seen state of a proposal', () => {
   const seed = (overrides: Record<string, unknown>) =>
     world.seed({ id: ID, title: 'Proposed work', status: 'backlog', overrides });
