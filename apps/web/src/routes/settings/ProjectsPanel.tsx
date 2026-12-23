@@ -275,11 +275,7 @@ function ServerProjects(props: {
         variant="default"
         color="var(--rumo-accent-text)"
         leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
-        onClick={() => {
-          // WebKit does not focus a clicked button, and the dialog returns focus to what had it.
-          newButton.current?.focus();
-          setCreating(true);
-        }}
+        onClick={() => setCreating(true)}
       >
         New project
       </Button>

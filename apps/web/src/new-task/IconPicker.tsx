@@ -78,11 +78,7 @@ export function IconPicker(props: {
             aria-haspopup="dialog"
             aria-expanded={opened}
             data-empty={props.value === '' ? '' : undefined}
-            onClick={(event) => {
-              // WebKit does not focus a clicked button, and the popover returns focus to what had it.
-              event.currentTarget.focus();
-              setOpened((current) => !current);
-            }}
+            onClick={() => setOpened((current) => !current)}
             onKeyDown={(event) => {
               if (event.key === 'Escape') setOpened(false);
             }}
