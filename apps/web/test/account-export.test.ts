@@ -162,7 +162,7 @@ describe('account export', () => {
     { features: FEATURES, asked: ['task'] },
     { features: FEATURES.filter((feature) => feature !== 'follow-up-start'), asked: [] },
   ])(
-    '[web-459] asks for the follow-up switch on the task reads $asked, only where the server offers it',
+    '[web-470] asks for the follow-up switch on the task reads $asked, only where the server offers it',
     async ({ features, asked }) => {
       const { page, calls } = snapshotPage({ features });
       await buildAccountExport(page, 'owner', '1.0.0', new Date(0));

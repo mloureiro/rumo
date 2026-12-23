@@ -25,7 +25,6 @@ const asProposal = (row: Json): Json =>
   row.startsFollowUps === undefined &&
   row.createdBy === 'agent' &&
   row.proposed === false &&
-  row.closed === false &&
   (row.status === 'backlog' || row.status === 'todo') &&
   row.sessionId === null &&
   row.lastActiveAt === null

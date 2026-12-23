@@ -249,7 +249,7 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
           status: starts ? 'todo' : 'backlog',
           proposed: !starts,
           autoDone: starts,
-          startsFollowUps: parent.startsFollowUps,
+          startsFollowUps: starts,
           machine: starts ? 'm1' : null,
           createdBy: 'agent',
           input,

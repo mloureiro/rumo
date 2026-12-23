@@ -96,7 +96,7 @@ export const createTask = async (
       effort: draft.effort ?? null,
       requestedLane: draft.lane ?? null,
       autoDone: started || (draft.autoDone ?? false),
-      startsFollowUps: (byAgent ? parent?.startsFollowUps : draft.startsFollowUps) ?? false,
+      startsFollowUps: (byAgent ? started : draft.startsFollowUps) ?? false,
       position: await edgePosition(tx, projectId, status, extras.place ?? 'bottom'),
       machine,
       projectId,

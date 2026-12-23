@@ -22,6 +22,7 @@ import {
   type Database,
 } from '../../src/modules/database/index.js';
 import { startServer } from '../../src/start.js';
+import { expectHeldUntilStarted } from '../fixtures/proposals.js';
 import {
   APP_PASSWORD,
   POSTGRES_URL,
@@ -377,8 +378,8 @@ describe('upgrade from the previous release', () => {
 
   it('[api-147] an agent task that never ran becomes a Backlog proposal, also under an admin that is no superuser', async () => {
     const behind = migrationsBeforeTag(tempDir(), '0015_follow_up_start');
-    const database = await PGlite.create(join(tempDir(), 'db'));
-    cleanups.push(() => database.close());
+    const dataDir = join(tempDir(), 'db');
+    const database = await PGlite.create(dataDir);
     await database.exec(`
       create role board_app nologin;
       create role board_admin createrole;
@@ -419,7 +420,7 @@ describe('upgrade from the previous release', () => {
     });
     const proposal = (id: string) => ({ ...kept(id, 'backlog'), proposed: true });
     expect(rows).toEqual([
-      kept('closed', 'todo'),
+      proposal('closed'),
       kept('finished', 'done'),
       kept('has-session', 'todo'),
       proposal('in-backlog'),
@@ -431,6 +432,11 @@ describe('upgrade from the previous release', () => {
       `select relforcerowsecurity from pg_class where relname = 'task'`,
     );
     expect(forced.rows).toEqual([{ relforcerowsecurity: true }]);
+    await database.close();
+
+    const upgraded = await openPgliteDatabase({ kind: 'pglite', dataDir });
+    cleanups.push(() => upgraded.close());
+    await expectHeldUntilStarted(upgraded, 'legacy', 'closed');
   });
 
   it.skipIf(!postgresEnabled)(

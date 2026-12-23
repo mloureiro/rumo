@@ -29,6 +29,7 @@ import {
 import type { Database } from '../src/modules/database/index.js';
 import { createMemoryEvents } from '../src/modules/events/index.js';
 import { bootOn, CLIENT_HEADERS } from './fixtures/board.js';
+import { expectHeldUntilStarted } from './fixtures/proposals.js';
 import {
   countsOf,
   envelope,
@@ -214,6 +215,7 @@ describe.each(TARGETS)('board import on $name', (target) => {
         { ...agent, id: 'old-never-ran' },
         { ...agent, id: 'old-was-active', lastActiveAt: '2026-03-01T10:00:00.000Z' },
         { ...agent, id: 'new-started', startsFollowUps: false },
+        { ...agent, id: 'old-closed', closed: true, closedAt: '2026-03-01T10:00:00.000Z' },
       ];
       const records = syntheticRecords({ owner }).flatMap((entry) =>
         entry.table === 'task' && entry.row.id === 't-beta'
@@ -227,22 +229,31 @@ describe.each(TARGETS)('board import on $name', (target) => {
             id: schema.task.id,
             status: schema.task.status,
             proposed: schema.task.proposed,
+            closed: schema.task.closed,
             startsFollowUps: schema.task.startsFollowUps,
           })
           .from(schema.task)
-          .where(inArray(schema.task.id, ['old-never-ran', 'old-was-active', 'new-started'])),
+          .where(
+            inArray(
+              schema.task.id,
+              extras.map((extra) => extra.id),
+            ),
+          ),
       );
-      const row = (id: string, status: string, proposed: boolean) => ({
+      const row = (id: string, status: string, proposed: boolean, closed = false) => ({
         id,
         status,
         proposed,
+        closed,
         startsFollowUps: false,
       });
       expect(stored.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
         row('new-started', 'todo', false),
+        row('old-closed', 'backlog', true, true),
         row('old-never-ran', 'backlog', true),
         row('old-was-active', 'todo', false),
       ]);
+      await expectHeldUntilStarted(database, owner, 'old-closed');
     });
 
     it('[api-123] refuses a target that already holds any of the owners and writes nothing', async () => {
