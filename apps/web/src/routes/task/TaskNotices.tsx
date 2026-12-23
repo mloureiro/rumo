@@ -12,17 +12,20 @@ function Occurrence(props: { readonly scheduleId: string }): ReactNode {
   const schedule = useSchedules(null)?.schedules?.find(
     (candidate) => candidate.wire.id === props.scheduleId,
   );
-  if (schedule === undefined) return null;
   return (
     <div className="rumo-task-notice" role="note">
       <p>
         <ArrowsClockwise size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" /> Occurrence
         of{' '}
-        <Anchor inherit component={Link} to="/automation">
-          {schedule.title}
-        </Anchor>
+        {schedule === undefined ? (
+          'a repeating task'
+        ) : (
+          <Anchor inherit component={Link} to="/automation">
+            {schedule.title}
+          </Anchor>
+        )}
       </p>
-      <p>{repeatText(schedule.wire)}</p>
+      {schedule === undefined ? null : <p>{repeatText(schedule.wire)}</p>}
     </div>
   );
 }

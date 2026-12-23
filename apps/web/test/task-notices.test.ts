@@ -55,4 +55,21 @@ describe('notices in the conversation', () => {
     );
     expect(within(thread).getByText(/^every /i)).toBeInTheDocument();
   });
+
+  it('[web-517] still says a task repeats where the schedule cannot be listed', async () => {
+    const world = await seed({ scheduleId: 's1' }, 'todo');
+    world.features = [];
+
+    const thread = await open(world);
+
+    expect(await within(thread).findByText(/Occurrence\s+of a repeating task/)).toBeInTheDocument();
+  });
+
+  it('[web-517] names the lane a running task is in beside the Lane setting', async () => {
+    const world = await seed({ lane: 'quick' }, 'running');
+
+    await open(world);
+
+    expect(screen.getByText('Running in lane quick')).toBeInTheDocument();
+  });
 });

@@ -445,7 +445,16 @@ export function TaskDetails(props: {
         label="Lane"
         marks={marks}
         name="lane"
-        note={running ? <p className="rumo-task-note">Locked while the task is running</p> : null}
+        note={
+          running ? (
+            <>
+              {task.lane === null ? null : (
+                <p className="rumo-task-note">Running in lane {task.lane}</p>
+              )}
+              <p className="rumo-task-note">Locked while the task is running</p>
+            </>
+          ) : null
+        }
       >
         {lanes === null ? (
           <LaneField
