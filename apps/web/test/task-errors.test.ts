@@ -27,6 +27,11 @@ describe('failureOf()', () => {
       [note('system'), 'needs-me', "Claude's usage limit on buildbox is reached."],
       "Claude's usage limit on buildbox is reached.",
     ],
+    [
+      'a note with no line break, cut at its first sentence without code marks',
+      [note('system'), 'needs-me', '`claude` exited with code 1. Run it again.'],
+      'claude exited with code 1.',
+    ],
     ['a stop by the owner', [note('system'), 'needs-me', 'Stopped by you.'], null],
     ['a take-back by the server', [note('server'), 'needs-me', TAKEN_BACK], TAKEN_BACK],
     ['another server event', [note('server'), 'needs-me', 'Marked done.'], null],
@@ -37,14 +42,15 @@ describe('failureOf()', () => {
   ];
   for (const [name, input, reason] of cases) {
     it(`[web-512] reads ${name}`, () => {
-      expect(failureOf(...input)?.reason ?? null).toBe(reason);
+      expect(failureOf(...input)?.sentence ?? null).toBe(reason);
     });
   }
 
   it('[web-512] keeps the whole text and names the machine of each kind of failure', () => {
     expect(failureOf(note('system'), 'needs-me', FAILED)).toMatchObject({
-      text: FAILED,
+      full: FAILED,
       machine: 'buildbox',
+      at: null,
     });
     expect(failureOf(note('server'), 'needs-me', TAKEN_BACK)?.machine).toBe('laptop');
   });

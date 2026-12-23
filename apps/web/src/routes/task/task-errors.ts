@@ -1,4 +1,4 @@
-import { failureOf, type RunFailure } from '../../tasks/failure.js';
+import { failureOf } from '../../tasks/failure.js';
 import { parseTime } from '../../time/format.js';
 import { parseServerEvent } from './server-event-model.js';
 import type { TaskView, ThreadEntry } from './task-model.js';
@@ -21,14 +21,14 @@ const tellsNothingOfTheRun = ({ note, body }: ThreadEntry): boolean => {
 export function runErrorOf(view: TaskView): TaskError | null {
   const last = view.thread.findLast((entry) => !tellsNothingOfTheRun(entry));
   if (view.task.closed || last === undefined) return null;
-  const failure: RunFailure | null = failureOf(last.note, view.task.status, last.body);
+  const failure = failureOf(last.note, view.task.status, last.body);
   if (failure === null) return null;
   return {
     source: 'run',
-    sentence: failure.reason,
+    sentence: failure.sentence,
     machine: failure.machine,
-    at: parseTime(last.note.createdAt),
-    detail: failure.text,
+    at: parseTime(failure.at),
+    detail: failure.full,
   };
 }
 

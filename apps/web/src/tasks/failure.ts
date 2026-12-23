@@ -1,30 +1,38 @@
 import type { TaskStatus, UiThreadNote } from '@rumo/contract';
 
-const STOPPED_BY_YOU = 'Stopped by you.';
+// The text the CLI worker writes when the owner stops a run: it arrives like a failure report and is not one.
+export const STOPPED_BY_OWNER = 'Stopped by you.';
+
 const TAKEN_BACK = /^Taken back from (.+?): /u;
 
-export type FailureNote = Pick<UiThreadNote, 'author' | 'kind' | 'by'>;
+export type FailureNote = Pick<UiThreadNote, 'author' | 'kind'> &
+  Partial<Pick<UiThreadNote, 'by' | 'createdAt'>>;
 
-export interface RunFailure {
-  readonly reason: string;
-  readonly text: string;
+export interface Failure {
+  readonly sentence: string;
+  readonly full: string;
   readonly machine: string | null;
+  readonly at: string | null;
 }
 
-const firstParagraph = (text: string): string => (text.split(/\n\s*\n/u)[0] ?? '').trim();
+const firstSentence = (text: string): string => {
+  const line = text.split('\n')[0] ?? '';
+  return (/^.*?[.!?](?=\s|$)/u.exec(line)?.[0] ?? line).replaceAll('`', '');
+};
 
 export function failureOf(
-  note: FailureNote,
+  note: FailureNote | null,
   status: TaskStatus,
   text: string | null,
-): RunFailure | null {
-  if (status !== 'needs-me' || note.kind !== 'event' || text === null) return null;
-  const takenBack = note.author === 'server' ? TAKEN_BACK.exec(text) : null;
-  if (takenBack !== null) {
-    return { reason: firstParagraph(text), text, machine: takenBack[1] ?? null };
-  }
-  if (note.author === 'system' && text.trim() !== STOPPED_BY_YOU) {
-    return { reason: firstParagraph(text), text, machine: note.by ?? null };
+): Failure | null {
+  if (status !== 'needs-me' || note === null || note.kind !== 'event') return null;
+  const full = text?.trim() ?? '';
+  if (full === '') return null;
+  const failure = { sentence: firstSentence(full), full, at: note.createdAt ?? null };
+  const takenBack = note.author === 'server' ? TAKEN_BACK.exec(full) : null;
+  if (takenBack !== null) return { ...failure, machine: takenBack[1] ?? null };
+  if (note.author === 'system' && full !== STOPPED_BY_OWNER) {
+    return { ...failure, machine: note.by ?? null };
   }
   return null;
 }
