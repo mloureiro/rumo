@@ -7,7 +7,7 @@ import { bindings, open } from '@rumo/sealing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { markSeen } from '../src/routes/backlog/proposal-seen.js';
+import { markSeen } from '../src/routes/list/proposal-seen.js';
 import { LEAN_LIST_FEATURE } from '../src/tasks/task-list.js';
 import type { ServerClient } from '../src/transport/client.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';

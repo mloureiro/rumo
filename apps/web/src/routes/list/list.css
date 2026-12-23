@@ -1,0 +1,60 @@
+.rumo-list-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rumo-space-3);
+  min-height: var(--rumo-touch-target);
+  padding: var(--rumo-space-2) var(--rumo-space-3);
+  color: var(--rumo-surface-page);
+  background: var(--rumo-text-strong);
+  border-radius: var(--rumo-radius-lg);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+}
+
+.rumo-list-notice[data-failed='true'] {
+  color: var(--rumo-danger);
+  background: var(--rumo-surface-raised);
+  border: 1px solid var(--rumo-border-subtle);
+}
+
+.rumo-list-notice-body {
+  display: flex;
+  align-items: center;
+  gap: var(--rumo-space-2);
+  min-width: 0;
+}
+
+.rumo-list-notice-icon {
+  flex: none;
+}
+
+.rumo-list-notice-text {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--rumo-space-1);
+  min-width: 0;
+}
+
+.rumo-list-notice-title {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rumo-list-notice > .mantine-Button-root {
+  flex: none;
+  min-height: var(--rumo-touch-target);
+}
+
+.rumo-list-notice > .mantine-Button-root:focus-visible {
+  outline-color: var(--rumo-surface-page);
+}
+
+.rumo-list-notice[data-failed='true'] > .mantine-Button-root:focus-visible {
+  outline-color: var(--rumo-focus-ring);
+}

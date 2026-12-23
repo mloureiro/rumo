@@ -18,6 +18,7 @@ export interface ReorderRow {
   readonly serverId: string | undefined;
   readonly priority: Priority;
   readonly title: string;
+  readonly band?: string;
 }
 
 export interface Anchors {
@@ -38,25 +39,20 @@ export interface KeyResult {
 
 export type LandingSide = 'before' | 'after';
 
+const samePeers = (left: ReorderRow, right: ReorderRow): boolean =>
+  left.serverId === right.serverId && left.priority === right.priority && left.band === right.band;
+
 export function canDrop(rows: readonly ReorderRow[], from: number, to: number): boolean {
   const moving = rows[from];
   const target = rows[to];
-  return (
-    from !== to &&
-    moving !== undefined &&
-    target !== undefined &&
-    moving.priority === target.priority &&
-    moving.serverId === target.serverId
-  );
+  return from !== to && moving !== undefined && target !== undefined && samePeers(moving, target);
 }
 
 export function anchorsFor(rows: readonly ReorderRow[], from: number, to: number): Anchors | null {
   const moving = rows[from];
   const target = rows[to];
   if (moving === undefined || target === undefined || !canDrop(rows, from, to)) return null;
-  const peers = rows.filter(
-    (row) => row.serverId === moving.serverId && row.priority === moving.priority,
-  );
+  const peers = rows.filter((row) => samePeers(row, moving));
   const next = peers.filter((row) => row !== moving);
   next.splice(peers.indexOf(target), 0, moving);
   const at = next.indexOf(moving);
@@ -71,9 +67,7 @@ export function anchorsFor(rows: readonly ReorderRow[], from: number, to: number
 export function neighboursOf(rows: readonly ReorderRow[], uid: string): Anchors {
   const moving = rows.find((row) => row.uid === uid);
   if (moving === undefined) return {};
-  const peers = rows.filter(
-    (row) => row.serverId === moving.serverId && row.priority === moving.priority,
-  );
+  const peers = rows.filter((row) => samePeers(row, moving));
   const at = peers.indexOf(moving);
   const above = peers[at - 1];
   const below = peers[at + 1];
@@ -89,7 +83,7 @@ const stepFrom = (rows: readonly ReorderRow[], from: number, at: number, step: 1
   for (let index = at + step; index >= 0 && index < rows.length; index += step) {
     const candidate = rows[index];
     if (candidate === undefined || candidate.priority !== moving.priority) break;
-    if (candidate.serverId === moving.serverId) return index;
+    if (samePeers(candidate, moving)) return index;
   }
   return at;
 };
@@ -130,7 +124,7 @@ interface KeyDrag {
   readonly state: KeyState;
 }
 
-export interface BacklogReorder {
+export interface ListReorder {
   readonly dndProps: Omit<DndContextProps, 'children'>;
   readonly draggingUid: string | null;
   readonly pickedUid: string | null;
@@ -140,10 +134,10 @@ export interface BacklogReorder {
   readonly said: string;
 }
 
-export function useBacklogReorder(
+export function useListReorder(
   rows: readonly ReorderRow[],
   onMove: (row: ReorderRow, anchors: Anchors) => void,
-): BacklogReorder {
+): ListReorder {
   const sensors = useSensors(useSensor(PointerTypeSensor));
   const [pointer, setPointer] = useState<PointerDrag | null>(null);
   const [keys, setKeys] = useState<KeyDrag | null>(null);

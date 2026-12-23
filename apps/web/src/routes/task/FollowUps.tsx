@@ -12,7 +12,7 @@ import {
   STARTS_FOLLOW_UPS_LABEL,
 } from '../../new-task/StartsFollowUpsSwitch.js';
 import { isOpenProposal } from '../../tasks/card-model.js';
-import { useMarkSeen } from '../backlog/proposal-seen.js';
+import { useMarkSeen } from '../list/proposal-seen.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { DetailRow } from './DetailRow.js';
 import type { FollowUpProposal, TaskActions, TaskData } from './task-data.js';

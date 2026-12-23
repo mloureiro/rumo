@@ -5,7 +5,6 @@ import {
   Alarm,
   Archive,
   ArrowCounterClockwise,
-  ArrowUDownLeft,
   ArrowUUpLeft,
   ChatText,
   Check,
@@ -20,7 +19,7 @@ import {
   X,
 } from '../../components/icons.js';
 import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
-import { ConfirmDialog, FormFailure, usePhone } from '../../components/index.js';
+import { FormFailure, TakeBack, usePhone } from '../../components/index.js';
 import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { SAVED_MS } from '../../components/save-marks.js';
 import { useDraft, useDraftStore } from '../../drafts/index.js';
@@ -67,37 +66,6 @@ interface ActionSpec {
 const glyph = (Icon: typeof Stop): ReactNode => (
   <Icon size={ICON} weight="bold" aria-hidden="true" />
 );
-
-function TakeBack(props: { readonly onConfirm: () => void; readonly machine: string | null }) {
-  const [asking, setAsking] = useState(false);
-  return (
-    <>
-      <Button
-        variant="subtle"
-        color="var(--rumo-danger)"
-        size="compact-sm"
-        leftSection={glyph(ArrowUDownLeft)}
-        onClick={() => setAsking(true)}
-      >
-        Take back
-      </Button>
-      <ConfirmDialog
-        opened={asking}
-        title="Take the task back?"
-        onClose={() => setAsking(false)}
-        confirmLabel="Take back"
-        confirmIcon={glyph(ArrowUDownLeft)}
-        onConfirm={() => {
-          setAsking(false);
-          props.onConfirm();
-        }}
-      >
-        The agent has been quiet for a while, so {props.machine ?? 'its worker'} may be off. The
-        task moves to Needs me. If the worker is still alive, its result is dropped.
-      </ConfirmDialog>
-    </>
-  );
-}
 
 function MoreMenu(props: {
   readonly specs: readonly (readonly [PanelActionId, ActionSpec])[];
@@ -367,7 +335,11 @@ export function ActionPanel(props: {
             back here when it is done or has a question.
           </p>
           {quiet ? (
-            <TakeBack machine={task.machine} onConfirm={() => void run(actions.takeBack)} />
+            <TakeBack
+              size="compact-sm"
+              machine={task.machine}
+              onConfirm={() => void run(actions.takeBack)}
+            />
           ) : null}
         </div>
       );

@@ -24,18 +24,20 @@ import {
   type BoardCard,
   type OpenedPrompt,
 } from '../../tasks/card-model.js';
-import { DISCARD_LEAD, MOVE_LEAD, START_LEAD, useBacklogActions } from './backlog-actions.js';
+import { DISCARD_LEAD, MOVE_LEAD, START_LEAD, useListActions } from '../list/list-actions.js';
 import {
   neighboursOf,
-  useBacklogReorder,
+  useListReorder,
   type Anchors,
   type ReorderRow,
-} from './backlog-reorder.js';
+} from '../list/list-reorder.js';
+import { ListNotice } from '../list/ListNotice.js';
+import { isUnseen, useMarkSeen } from '../list/proposal-seen.js';
 import './backlog.css';
-import { BacklogNotice, type NoticeKind } from './BacklogNotice.js';
 import { BacklogRow, BacklogRowFace, StaticHandle } from './BacklogRow.js';
 import { ProposalRow, type ProposalOrigin } from './ProposalRow.js';
-import { isUnseen, useMarkSeen } from './proposal-seen.js';
+
+type NoticeKind = 'discarded' | 'moved';
 
 interface FocusAfter {
   readonly uid: string;
@@ -123,7 +125,7 @@ function BacklogView(props: {
   const { enabled, open } = useNewTask();
   const promptOf = usePromptOf();
   const markSeen = useMarkSeen();
-  const actions = useBacklogActions();
+  const actions = useListActions();
   const [pending, setPending] = useState<Pending | null>(null);
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
   const { failure, report, clear } = useFailure<string>();
@@ -347,7 +349,7 @@ function BacklogView(props: {
     },
     [parked, sourceOf, run, actions],
   );
-  const reorder = useBacklogReorder(rows, onMove);
+  const reorder = useListReorder(rows, onMove);
   const lifted = parked.find((card) => cardUid(card) === reorder.draggingUid);
 
   const newBacklogTask = (
@@ -405,10 +407,10 @@ function BacklogView(props: {
   const withNotice = (section: Notice['section'], items: ReactNode[]): ReactNode[] => {
     if (notice === null || notice.section !== section) return items;
     const line = (
-      <BacklogNotice
+      <ListNotice
         key="notice"
         title={notice.title}
-        kind={notice.kind}
+        text={notice.kind === 'discarded' ? 'discarded. It is in Closed.' : 'moved to Todo.'}
         error={failureOf(NOTICE_KEY)}
         busy={notice.busy}
         onUndo={() => void undo()}

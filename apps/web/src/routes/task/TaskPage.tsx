@@ -9,7 +9,7 @@ import {
   useSaveMarks,
 } from '../../components/index.js';
 import { offlineMachine, useMachinePresence } from '../../components/machines/index.js';
-import { useMarkSeen } from '../backlog/proposal-seen.js';
+import { useMarkSeen } from '../list/proposal-seen.js';
 import { BoardAlert } from '../board/index.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { useNow } from '../../time/clock.js';

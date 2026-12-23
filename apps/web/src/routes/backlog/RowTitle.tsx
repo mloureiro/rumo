@@ -1,23 +1,15 @@
-import { useCallback, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { iconLabel } from '../../components/icon-label.js';
 import { Smiley } from '../../components/icons.js';
 import { IconGlyph } from '../../components/IconGlyph.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
-import { useServers } from '../../servers/index.js';
+import { useOpenOnServer } from '../list/row-open.js';
 import { priorityShown, waitsTagOf } from '../board/badges.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { agoText, parseTime, spanText } from '../../time/format.js';
 import { Tag } from '../board/Tag.js';
-
-export function useOpenOnServer(card: BoardCard): () => void {
-  const { active, select } = useServers();
-  const { serverId } = card;
-  return useCallback(() => {
-    if (serverId !== undefined && serverId !== active?.id) select(serverId);
-  }, [serverId, active?.id, select]);
-}
 
 export function ageOf(card: BoardCard, now: number, ago: boolean): string {
   const at = parseTime(card.task.createdAt);

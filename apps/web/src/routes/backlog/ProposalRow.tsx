@@ -6,7 +6,8 @@ import { FormFailure } from '../../components/FormFailure.js';
 import { Play, Robot, X } from '../../components/icons.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import './backlog.css';
-import { RowTitle, ageOf, useOpenOnServer } from './RowTitle.js';
+import { useOpenOnServer } from '../list/row-open.js';
+import { RowTitle, ageOf } from './RowTitle.js';
 
 export interface ProposalOrigin {
   readonly id: string;

@@ -6,7 +6,7 @@ import { FormFailure } from '../../components/FormFailure.js';
 import { Circle, DotsSixVertical } from '../../components/icons.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import './backlog.css';
-import type { LandingSide } from './backlog-reorder.js';
+import type { LandingSide } from '../list/list-reorder.js';
 import { RowTitle, ageOf } from './RowTitle.js';
 
 interface FaceProps {
