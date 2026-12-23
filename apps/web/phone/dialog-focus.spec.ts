@@ -234,3 +234,29 @@ test.describe('a dialog returns focus to what opened it', () => {
     );
   });
 });
+
+test.describe('Discard changes? returns focus', () => {
+  test('[web-456] staying returns focus to the pressed link, and leaving puts it at the page start @desktop', async ({
+    page,
+  }) => {
+    await start(page, '/settings/links', 1280);
+    await page.getByRole('button', { name: 'Add rule' }).click();
+    await page.getByLabel('Pattern 1').fill('A-1');
+    const link = page
+      .getByRole('navigation', { name: 'Settings' })
+      .getByRole('link', { name: /Titles/ });
+    const dialog = page.getByRole('dialog', { name: 'Discard changes?' });
+
+    await closeBothWays(
+      dialog,
+      () => link.click(),
+      link,
+      dialog.getByRole('button', { name: 'Cancel' }),
+    );
+
+    await link.click();
+    await dialog.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(page).toHaveURL(/\/settings\/titles$/);
+    await expect(page.locator('#page-start')).toBeFocused();
+  });
+});

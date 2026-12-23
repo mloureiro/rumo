@@ -12,6 +12,7 @@ import { useBlocker } from 'react-router';
 
 import { ConfirmDialog } from './ConfirmDialog.js';
 import { ArrowCounterClockwise } from './icons.js';
+import { focusPageStart } from './page-start.js';
 
 interface LeaveGuard {
   readonly unsaved: string | null;
@@ -31,12 +32,27 @@ export function LeaveGuardProvider(props: { readonly children: ReactNode }): Rea
     setUnsaved(label);
   }, []);
   const value = useMemo<LeaveGuard>(() => ({ unsaved, setUnsaved: register }), [unsaved, register]);
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
+  const returnTo = useRef<HTMLElement | null>(null);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    const blocks =
       unsaved !== null &&
       (currentLocation.pathname !== nextLocation.pathname ||
-        currentLocation.search !== nextLocation.search),
-  );
+        currentLocation.search !== nextLocation.search);
+    if (blocks && document.activeElement instanceof HTMLElement) {
+      returnTo.current = document.activeElement;
+    }
+    return blocks;
+  });
+  const previousState = useRef(blocker.state);
+
+  // Mantine's focus return can record the dialog's own Cancel, which its trap focuses first.
+  useEffect(() => {
+    const closed = previousState.current === 'blocked' && blocker.state !== 'blocked';
+    previousState.current = blocker.state;
+    if (!closed) return;
+    if (returnTo.current?.isConnected === true) returnTo.current.focus({ preventScroll: true });
+    else focusPageStart();
+  }, [blocker.state]);
 
   useEffect(() => {
     if (unsaved === null) return undefined;
@@ -57,6 +73,7 @@ export function LeaveGuardProvider(props: { readonly children: ReactNode }): Rea
           <ArrowCounterClockwise size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
         }
         onConfirm={() => {
+          returnTo.current = null;
           discard.current?.();
           discard.current = null;
           setUnsaved(null);
@@ -67,6 +84,10 @@ export function LeaveGuardProvider(props: { readonly children: ReactNode }): Rea
       </ConfirmDialog>
     </LeaveGuardContext.Provider>
   );
+}
+
+export function useHasUnsavedEdits(): boolean {
+  return useContext(LeaveGuardContext).unsaved !== null;
 }
 
 export function useUnsavedEdits(label: string | null, onDiscard?: () => void): void {

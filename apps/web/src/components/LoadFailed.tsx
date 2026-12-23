@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'rea
 
 import { ArrowsClockwise } from './icons.js';
 import { Notice } from './Notice.js';
-import { focusPageStart } from './PageStart.js';
+import { focusPageStart } from './page-start.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
