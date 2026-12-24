@@ -668,8 +668,15 @@ describe('actions on a running task', () => {
     world.task(ID).lastActiveAt = quietSince(minutes(21));
     await act(async () => world.push('changed'));
 
-    await user.click(await screen.findByRole('button', { name: 'Take back' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Take the task back?' });
+    const takeBack = await screen.findByRole('button', { name: 'Take back' });
+    await waitFor(
+      async () => {
+        await user.click(takeBack);
+        screen.getByRole('dialog', { name: 'Take the task back?' });
+      },
+      { timeout: 2000 },
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Take the task back?' });
     expect(world.commandsTo(takeBackClientTaskRoute)).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: 'Take back' }));
     await waitFor(() => expect(world.commandsTo(takeBackClientTaskRoute)).toEqual([{ id: ID }]));
@@ -768,8 +775,13 @@ describe('actions in Needs me and Done', () => {
     expect(world.commandsTo(replyClientTaskRoute)[0]).toMatchObject({ id: ID, resume: true });
 
     await user.type(box, 'just a note');
-    await user.click(await panelButton('Comment'));
-    await waitFor(() => expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(2));
+    await waitFor(
+      async () => {
+        await user.click(await panelButton('Comment'));
+        expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(2);
+      },
+      { timeout: 2000 },
+    );
     expect(world.commandsTo(replyClientTaskRoute)[1]).toMatchObject({ id: ID, resume: false });
   });
 
@@ -1360,6 +1372,15 @@ describe('focus after an action in the box', () => {
       ).not.toBeInTheDocument(),
     );
     expect(await replyBox()).not.toHaveFocus();
+  });
+
+  it('[web-058] on a phone returns to the field after an action pressed by key', async () => {
+    const { user } = await finished(true);
+    (await panelButton('Mark done')).focus();
+
+    await user.keyboard('{Enter}');
+
+    await waitFor(async () => expect(await replyBox()).toHaveFocus());
   });
 });
 

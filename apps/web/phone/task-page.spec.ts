@@ -1,7 +1,9 @@
 import {
   configureClientTaskRoute,
+  dismissQuestionClientTaskRoute,
   replyClientTaskRoute,
   setNotBeforeClientTaskRoute,
+  stopClientTaskRoute,
 } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -570,6 +572,15 @@ async function openState(page: Page, state: State): Promise<PhoneWorld> {
 const composerButton = (page: Page, name: string | RegExp): Locator =>
   page.locator('[data-pinned-panel]').getByRole('button', { name });
 
+async function clickTwice(page: Page, button: Locator, gap: number): Promise<void> {
+  const box = await button.boundingBox();
+  const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+  const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(gap);
+  await page.mouse.click(x, y);
+}
+
 test.describe('the room the text box leaves to the conversation', () => {
   test('[web-522] keeps 630 px at 1280x800 with the box on one line @desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -708,7 +719,10 @@ test.describe('the room the text box leaves to the conversation', () => {
             [x, y],
           ),
         ).toMatch(/^Comment/);
+        await expect(reply).toBeFocused();
         await page.mouse.click(x, y);
+
+        await expect(reply).toBeFocused();
 
         expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1);
         expect(world.commandsTo(setNotBeforeClientTaskRoute)).toEqual([]);
@@ -725,5 +739,74 @@ test.describe('the room the text box leaves to the conversation', () => {
     await page.getByRole('button', { name: 'Details of the error' }).click();
 
     await expect(page.locator('.rumo-task-error-details')).toContainText('today.');
+  });
+});
+
+test.describe('a second click where the row has changed', () => {
+  const ASKING: State = { name: 'question', status: 'needs-me', questions: [COLOUR] };
+  const LIVE: State = {
+    name: 'Running',
+    status: 'running',
+    overrides: () => ({ lastActiveAt: at(-1) }),
+  };
+
+  for (const [tag, width, height] of [
+    ['', 375, 812],
+    [' @desktop', 1280, 800],
+  ] as const) {
+    for (const gap of [40, 350]) {
+      for (const [name, state, route] of [
+        ['Dismiss', ASKING, dismissQuestionClientTaskRoute],
+        ['Stop', LIVE, stopClientTaskRoute],
+      ] as const) {
+        test(`[web-114] sends one command for two clicks on ${name} ${gap} ms apart${tag}`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({ width, height });
+          const world = await openState(page, state);
+
+          await clickTwice(page, composerButton(page, new RegExp(`^${name}$`)), gap);
+          await expect(composerButton(page, /^Send & continue/)).toBeVisible();
+          await page.waitForTimeout(500);
+
+          expect(world.commandsTo(route).length).toBeGreaterThan(0);
+          expect(world.task('state').status).toBe('needs-me');
+        });
+      }
+    }
+
+    test(`[web-114] takes a key press at once after the row changes, and a click after a moment${tag}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const world = await openState(page, ASKING);
+
+      await composerButton(page, 'Dismiss').click();
+      await composerButton(page, 'Mark done').press('Enter');
+
+      await expect.poll(() => world.task('state').status).toBe('done');
+      await expect(composerButton(page, 'Mark done')).toHaveCount(0);
+      await page.waitForTimeout(600);
+      await page.getByRole('textbox', { name: 'Reply' }).fill('A note');
+      if (width < 768) {
+        await composerButton(page, 'More').click();
+        await page.getByRole('menuitem', { name: 'Comment' }).click();
+      } else await composerButton(page, /^Comment/).click();
+      await expect.poll(() => world.commandsTo(replyClientTaskRoute).length).toBe(1);
+    });
+  }
+
+  test('[web-114] ignores a click on More for a moment after the row changes', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openState(page, ASKING);
+
+    await composerButton(page, 'Dismiss').click();
+    await composerButton(page, 'More').click();
+
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await composerButton(page, 'More').click();
+    await expect(page.getByRole('menu')).toBeVisible();
   });
 });

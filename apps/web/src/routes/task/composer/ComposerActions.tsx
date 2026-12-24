@@ -1,5 +1,5 @@
 import { Button, Menu } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 
 import { DotsThree } from '../../../components/icons.js';
 import { TakeBackDialog } from '../../../components/index.js';
@@ -24,6 +24,7 @@ export function ComposerActions(props: {
   readonly machine: string | null;
   readonly phone: boolean;
   readonly onPress: () => void;
+  readonly onActivate: (event: MouseEvent) => void;
 }): ReactNode {
   const { layout, specs, phone } = props;
   const [takingBack, setTakingBack] = useState(false);
@@ -58,6 +59,7 @@ export function ComposerActions(props: {
         disabled={spec.disabled}
         title={spec.title}
         onPointerDown={props.onPress}
+        onClickCapture={props.onActivate}
         onClick={() => press(id)}
       >
         {spec.label}
@@ -75,6 +77,7 @@ export function ComposerActions(props: {
               className="rumo-composer-more"
               aria-label="More"
               onPointerDown={props.onPress}
+              onClickCapture={props.onActivate}
             >
               <DotsThree size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
             </Button>
@@ -86,6 +89,7 @@ export function ComposerActions(props: {
                 leftSection={specs[id].icon}
                 {...(DANGER.includes(id) ? { color: 'var(--rumo-danger)' } : {})}
                 disabled={specs[id].disabled}
+                onClickCapture={props.onActivate}
                 onClick={() => press(id)}
               >
                 {specs[id].label}
