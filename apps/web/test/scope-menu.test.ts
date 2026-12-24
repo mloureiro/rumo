@@ -433,7 +433,9 @@ describe('scope menu', () => {
     await waitFor(async () =>
       expect(await scopePill()).toHaveAccessibleName('Scope: Server B, Alpha, Launch'),
     );
-    expect(await screen.findByText('Alpha in the epic')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Alpha in the epic', { ignore: '.rumo-epic-root-title' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Alpha outside the epic')).toBeNull();
   });
 

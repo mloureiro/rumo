@@ -56,12 +56,8 @@ async function addTask(
   return id;
 }
 
-function strip(page: Page): Locator {
-  return page.getByRole('region', { name: 'Epic summary' });
-}
-
-function count(page: Page, status: string): Locator {
-  return strip(page).locator(`li[data-status="${status}"] .rumo-epic-number`);
+function epicLine(page: Page): Locator {
+  return page.getByRole('region', { name: 'Chosen epic' });
 }
 
 async function expectChosenEpic(page: Page, label: string): Promise<void> {
@@ -79,9 +75,9 @@ async function createInDialog(page: Page, name: string): Promise<void> {
 
 async function expectEmptyEpic(page: Page, name: string): Promise<void> {
   await expectChosenEpic(page, name);
-  await expect(strip(page).getByRole('heading', { name })).toBeVisible();
+  await expect(epicLine(page).getByRole('button', { name: 'Close epic' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'No open tasks in this epic' })).toBeVisible();
-  await expect(strip(page).locator('li[data-status]')).toHaveCount(0);
+  await expect(epicLine(page).getByRole('link')).toHaveCount(0);
 }
 
 test.describe('epics', () => {
@@ -91,7 +87,7 @@ test.describe('epics', () => {
     auth: 'no-login',
   });
 
-  test('[web-139] [web-140] [web-141] [web-410] [web-412] [api-129] [api-143] an epic is created from the header of a project that has none, and another from the page of a task with follow-ups, which filters the board to the tree with the strip counting its cards', async ({
+  test('[web-139] [web-141] [web-566] [web-410] [web-412] [api-129] [api-143] an epic is created from the header of a project that has none, and another from the page of a task with follow-ups, which filters the board to the tree and links its root task', async ({
     page,
   }) => {
     const account = await seedAccount(harness.board);
@@ -128,16 +124,12 @@ test.describe('epics', () => {
     await expectEmptyEpic(page, headerEpic);
     await chooseEpic(page, treeEpic);
 
-    await expect(strip(page).getByRole('heading', { name: treeEpic })).toBeVisible({
+    await expect(epicLine(page).getByRole('link', { name: rootTitle })).toBeVisible({
       timeout: UI_TIMEOUT_MS,
     });
     await expect(cardIn(page, 'todo', rootTitle)).toBeVisible();
     await expect(cardIn(page, 'needs-me', grandchildTitle)).toBeVisible();
     await expect(card(page, outsiderTitle)).toHaveCount(0);
     await expect(page.getByRole('article')).toHaveCount(3);
-    await expect(count(page, 'todo')).toHaveText('1');
-    await expect(count(page, 'needs-me')).toHaveText('1');
-    await expect(count(page, 'backlog')).toHaveText('1');
-    await expect(strip(page).locator('li[data-status]')).toHaveCount(3);
   });
 });

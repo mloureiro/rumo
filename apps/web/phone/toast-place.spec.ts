@@ -278,7 +278,7 @@ for (const tag of ['', ' @desktop']) {
       expect(Math.abs(bar.y - (toast.y + toast.height) - GAP)).toBeLessThanOrEqual(1);
     });
 
-    test(`[web-376] a refused epic rename puts the toast clear of the title, the field and the line${tag}`, async ({
+    test(`[web-376] a refused epic rename puts the toast clear of the field and the line${tag}`, async ({
       page,
     }) => {
       const world = await epicWorld();
@@ -286,12 +286,11 @@ for (const tag of ['', ' @desktop']) {
       await chooseProjectStarting(page, 'A project');
       await chooseEpicStarting(page, 'Go live soon');
       await page
-        .getByRole('region', { name: 'Epic summary' })
-        .getByRole('button', { name: 'More' })
+        .getByRole('region', { name: 'Chosen epic' })
+        .getByRole('button', { name: 'Rename' })
         .click();
-      await page.getByRole('menuitem', { name: 'Rename' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Rename epic' });
-      const field = dialog.getByRole('textbox', { name: 'Epic name' });
+      const line = page.getByRole('region', { name: 'Chosen epic' });
+      const field = line.getByRole('textbox', { name: 'Epic name' });
       await expect(field).toBeFocused();
       world.failEpicWrites = true;
       await field.fill('Go live');
@@ -301,7 +300,6 @@ for (const tag of ['', ' @desktop']) {
       await settled(page);
       const sentence = await toastSentence(page);
       const toast = await boxOf(toastOf(page));
-      expect(overlap(toast, await boxOf(dialog.locator('.mantine-Modal-title')))).toBe(false);
       expect(overlap(toast, await boxOf(field))).toBe(false);
       expect(overlap(toast, await lineSaying(page, sentence))).toBe(false);
     });
@@ -325,10 +323,9 @@ for (const tag of ['', ' @desktop']) {
       await chooseProjectStarting(page, 'A project');
       await chooseEpicStarting(page, 'Go live soon');
       await page
-        .getByRole('region', { name: 'Epic summary' })
-        .getByRole('button', { name: 'More' })
+        .getByRole('region', { name: 'Chosen epic' })
+        .getByRole('button', { name: 'Delete' })
         .click();
-      await page.getByRole('menuitem', { name: 'Delete epic' }).click();
       const dialog = page.getByRole('dialog', { name: 'Delete epic' });
       world.failEpicWrites = true;
       await dialog.getByRole('button', { name: 'Delete epic' }).click();

@@ -13,6 +13,7 @@ export interface EpicEntry {
   readonly name: string | null;
   readonly icon: string | null;
   readonly closed: boolean;
+  readonly closedAt: string | null;
   readonly createdAt: string;
 }
 
@@ -42,6 +43,7 @@ export async function fetchEpicEntries(client: ServerClient, keys: Keys): Promis
         name,
         icon: icon === null || icon === '' ? null : icon,
         closed: epic.closedAt !== null,
+        closedAt: epic.closedAt,
         createdAt: epic.createdAt,
       };
     }),

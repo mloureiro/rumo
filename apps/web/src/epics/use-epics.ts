@@ -18,10 +18,14 @@ export type NewEpic = { id: string; name: string; icon: string | null } & (
   { taskId: string; projectId?: never } | { projectId: string; taskId?: never }
 );
 
+export interface EpicChanges {
+  readonly name?: string;
+  readonly icon?: string | null;
+}
+
 export interface EpicActions {
   create(input: NewEpic): Promise<void>;
-  rename(id: string, name: string): Promise<void>;
-  setIcon(id: string, icon: string | null): Promise<void>;
+  update(id: string, changes: EpicChanges): Promise<void>;
   close(id: string): Promise<void>;
   reopen(id: string): Promise<void>;
   remove(id: string): Promise<void>;
@@ -68,17 +72,13 @@ export function useEpics(): EpicsData | null {
       await list.refetch();
       await changed();
     },
-    rename: async (id, name) => {
+    update: async (id, { name, icon }) => {
       await page.call(updateClientEpicRoute, {
         id,
-        name: await seal(keys, bindings.epicName(id), name),
-      });
-      await changed();
-    },
-    setIcon: async (id, icon) => {
-      await page.call(updateClientEpicRoute, {
-        id,
-        icon: icon === null ? null : await seal(keys, bindings.epicIcon(id), icon),
+        ...(name === undefined ? {} : { name: await seal(keys, bindings.epicName(id), name) }),
+        ...(icon === undefined
+          ? {}
+          : { icon: icon === null ? null : await seal(keys, bindings.epicIcon(id), icon) }),
       });
       await changed();
     },

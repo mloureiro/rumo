@@ -159,28 +159,6 @@ describe('the mark on the board', () => {
     expect(within(waiting).getByText('Waits for Cleanup chore')).toBeInTheDocument();
   });
 
-  it('[web-144] the strip counts the blocked tasks of the chosen epic apart from the statuses', async () => {
-    const { user } = render('/');
-    await chooseLaunch(user);
-
-    const summary = await screen.findByRole('region', { name: 'Epic summary' });
-    const counts = within(summary).getByRole('list', { name: 'Tasks by status' });
-    const items = within(counts)
-      .getAllByRole('listitem')
-      .map((item) => item.textContent);
-    expect(items.at(-1)).toBe('Blocked3');
-    expect(items.slice(0, -1)).toEqual(['Todo3', 'Backlog1']);
-  });
-
-  it('[web-144] the strip shows no Blocked count while nothing in the epic waits', async () => {
-    world.dependencies.clear();
-    const { user } = render('/');
-    await chooseLaunch(user);
-
-    const summary = await screen.findByRole('region', { name: 'Epic summary' });
-    expect(within(summary).queryByText('Blocked')).not.toBeInTheDocument();
-  });
-
   it('[web-143] moving a blocked card is allowed and no control on the row is disabled', async () => {
     render('/list?status=proposals%2Cbacklog');
     const row = await screen.findByRole('listitem', { name: 'Launch parked and waiting' });
