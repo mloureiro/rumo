@@ -183,7 +183,7 @@ export function ListRowFace(props: FaceProps): ReactNode {
           {preview === null ? null : <p className="rumo-list-preview">{preview}</p>}
           <Meta {...props} />
         </div>
-        {props.actions === null ? null : <div className="rumo-list-actions">{props.actions}</div>}
+        {props.actions}
       </div>
       <FormFailure reason={props.error} />
     </li>

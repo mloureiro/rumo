@@ -1,47 +1,23 @@
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { Button, VisuallyHidden } from '@mantine/core';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-import {
-  ArrowCounterClockwise,
-  CheckCircle,
-  Checks,
-  Circle,
-  Play,
-  X,
-} from '../../components/icons.js';
-import { failureSentence, LoadFailed, TakeBack, usePhone } from '../../components/index.js';
+import { CheckCircle, Checks } from '../../components/icons.js';
+import { LoadFailed, usePhone } from '../../components/index.js';
 import { offlineMachine } from '../../components/machines/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
-import {
-  UNREADABLE_TITLE,
-  cardUid,
-  sealPromptAsUser,
-  type BoardCard,
-  type OpenedPrompt,
-} from '../../tasks/card-model.js';
+import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { newestFirst } from '../../tasks/closed-cards.js';
 import { useNow } from '../../time/clock.js';
-import { ServerUnavailable } from '../../transport/client.js';
 import { canTakeBack } from '../task/action-model.js';
-import { usePromptOf } from '../board/board-data.js';
 import type { SourceData } from '../board/BoardSources.js';
 import { BoardAlert, REFRESH_WARNING } from '../board/Board.js';
 import { EmptyColumnBox } from '../board/EmptyColumnBox.js';
 import { useMoveMerged } from '../board/move-merged.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
-import {
-  DISCARD_LEAD,
-  MOVE_LEAD,
-  REOPEN_LEAD,
-  START_LEAD,
-  TAKE_BACK_LEAD,
-  useListActions,
-} from './list-actions.js';
 import { LIST_KEYS, shownKeys, type ListKey } from './list-filter.js';
-import { groupOf, groupsOf } from './list-groups.js';
-import { neighboursOf, useListReorder, type Anchors, type ReorderRow } from './list-reorder.js';
+import { groupsOf } from './list-groups.js';
 import { GROUP_WORDS } from './list-words.js';
 import '../board/board.css';
 import './list.css';
@@ -56,38 +32,18 @@ import {
   type ListRowProps,
   type ProposalOrigin,
 } from './ListRow.js';
+import { ListRowActions } from './ListRowActions.js';
 import { ListSignals, RunningNow, type OfflineSignal } from './ListSignals.js';
 import { NextWakeUp } from './NextWakeUp.js';
 import { isUnseen, useMarkSeen } from './proposal-seen.js';
-import { NOTICE_KEY, useListWrites, type Leaving } from './use-list-writes.js';
+import { useGroupReorder } from './use-group-reorder.js';
+import { useListCommands } from './use-list-commands.js';
+import { NOTICE_KEY, useListWrites } from './use-list-writes.js';
 
 const SEEN_KEY = 'seen';
 const MERGED_KEY = 'merged';
 const MARK_SEEN_FAILED = "Couldn't mark the proposals as seen.";
-const PROMPT_UNREADABLE = 'The prompt cannot be read here.';
 const ICON = 'var(--rumo-icon-md)';
-
-interface Pending {
-  readonly card: BoardCard;
-  readonly source: SourceData;
-  readonly prompt: OpenedPrompt;
-}
-
-const bandOf = (card: BoardCard, now: number): string => {
-  if (card.task.status !== 'todo') return '';
-  const due = card.task.notBefore;
-  if (due !== null && Date.parse(due) > now) return cardUid(card);
-  return card.task.next === 'resume' ? 'resume' : 'fresh';
-};
-
-const reorderRowOf = (card: BoardCard, now: number): ReorderRow => ({
-  uid: cardUid(card),
-  id: card.task.id,
-  serverId: card.serverId,
-  priority: card.task.priority,
-  title: card.title,
-  band: bandOf(card, now),
-});
 
 export function ListView(props: {
   readonly sources: readonly SourceData[];
@@ -100,10 +56,7 @@ export function ListView(props: {
   const now = useNow();
   const phone = usePhone();
   const { active, connectionOf, select } = useServers();
-  const promptOf = usePromptOf();
   const markSeen = useMarkSeen();
-  const actions = useListActions();
-  const [pending, setPending] = useState<Pending | null>(null);
 
   const open = useMemo(() => sources.flatMap((source) => source.cards ?? []), [sources]);
   const closed = useMemo(() => {
@@ -169,125 +122,8 @@ export function ListView(props: {
     return null;
   };
 
-  const leavingOf = (card: BoardCard, group: ListKey, action: string): Leaving => ({
-    uid: cardUid(card),
-    group,
-    action,
-    index: cardsOf(group).findIndex((other) => cardUid(other) === cardUid(card)),
-  });
-
-  const write = (
-    card: BoardCard,
-    lead: string,
-    task: (source: SourceData) => Promise<string | null>,
-  ): void => {
-    void run(cardUid(card), async () => {
-      const source = sourceOf(card);
-      return source === undefined ? failureSentence(lead, new ServerUnavailable()) : task(source);
-    });
-  };
-
-  const anchorsOf = (card: BoardCard, group: ListKey): Anchors =>
-    neighboursOf(
-      cardsOf(group).map((other) => reorderRowOf(other, now)),
-      cardUid(card),
-    );
-
-  const openStart = (card: BoardCard): void => {
-    write(card, START_LEAD, async (source) => {
-      const prompt = await promptOf(source, card).catch(() => null);
-      if (prompt === null) return 'The prompt could not be opened.';
-      markSeen(source, [card.task.id]).catch(() => undefined);
-      setPending({ card, source, prompt });
-      return null;
-    });
-  };
-
-  const start = (text: string, anyway = false): void => {
-    if (pending === null) return;
-    const { card, source, prompt } = pending;
-    setPending(null);
-    const leaving = leavingOf(card, 'proposals', 'start');
-    const anchors = anchorsOf(card, 'proposals');
-    leave(leaving);
-    write(card, START_LEAD, async () => {
-      try {
-        const startInput = await sealPromptAsUser(source.keys, card.task.id, prompt.shape, text);
-        const failure = anyway
-          ? await actions.startAnyway(source, card.task.id, startInput)
-          : await actions.move(source, { id: card.task.id, status: 'todo', startInput });
-        if (failure === null) {
-          announce(card, leaving, {
-            text: 'started. It is in Todo.',
-            href: null,
-            undo: () => actions.move(source, { id: card.task.id, status: 'backlog', ...anchors }),
-          });
-        }
-        return failure;
-      } catch (error) {
-        return failureSentence(START_LEAD, error);
-      }
-    });
-  };
-
-  const discard = (card: BoardCard): void => {
-    const leaving = leavingOf(card, 'proposals', 'discard');
-    const anchors = anchorsOf(card, 'proposals');
-    leave(leaving);
-    write(card, DISCARD_LEAD, async (source) => {
-      const failure = await actions.close(source, card.task.id);
-      if (failure === null) {
-        announce(card, leaving, {
-          text: 'discarded. It is in Closed.',
-          href: null,
-          undo: () => actions.reopen(source, card, anchors),
-        });
-      }
-      return failure;
-    });
-  };
-
-  const moveToTodo = (card: BoardCard): void => {
-    const leaving = leavingOf(card, 'backlog', 'move');
-    const anchors = anchorsOf(card, 'backlog');
-    leave(leaving);
-    write(card, MOVE_LEAD, async (source) => {
-      const failure = await actions.move(source, { id: card.task.id, status: 'todo' });
-      if (failure === null) {
-        announce(card, leaving, {
-          text:
-            card.task.next === 'resume'
-              ? 'moved to Todo. It is at the top of Todo, resuming.'
-              : 'moved to Todo.',
-          href: null,
-          undo: () => actions.move(source, { id: card.task.id, status: 'backlog', ...anchors }),
-        });
-      }
-      return failure;
-    });
-  };
-
-  const reopen = (card: BoardCard): void => {
-    const leaving = leavingOf(card, 'closed', 'reopen');
-    leave(leaving);
-    write(card, REOPEN_LEAD, async (source) => {
-      const failure = await actions.reopenClosed(source, card);
-      if (failure === null) {
-        const landing = groupOf({ ...card, task: { ...card.task, closed: false } });
-        announce(card, leaving, {
-          text: `reopened. It is in ${GROUP_WORDS[landing].name}.`,
-          href: `/tasks/${card.task.id}`,
-          undo: null,
-        });
-      }
-      return failure;
-    });
-  };
-
-  const takeBack = (card: BoardCard): void => {
-    leave(leavingOf(card, 'running', 'take-back'));
-    write(card, TAKE_BACK_LEAD, (source) => actions.takeBack(source, card.task.id));
-  };
+  const commands = useListCommands({ now, sourceOf, cardsOf, run, leave, announce });
+  const { pending, takeBack } = commands;
 
   const merged = useMoveMerged(
     cardsOf('needs-me'),
@@ -321,93 +157,10 @@ export function ListView(props: {
     [],
   );
 
-  const useGroupReorder = (key: 'proposals' | 'backlog' | 'todo') => {
-    const cards = cardsOf(key);
-    const rows = cards.map((card) => reorderRowOf(card, now));
-    return useListReorder(rows, (row, anchors) => {
-      const card = cards.find((candidate) => cardUid(candidate) === row.uid);
-      if (card === undefined) return;
-      write(card, MOVE_LEAD, (source) =>
-        actions.move(source, {
-          id: card.task.id,
-          status: key === 'todo' ? 'todo' : 'backlog',
-          ...anchors,
-        }),
-      );
-    });
-  };
   const reorders = {
-    proposals: useGroupReorder('proposals'),
-    backlog: useGroupReorder('backlog'),
-    todo: useGroupReorder('todo'),
-  };
-
-  const actionsOf = (card: BoardCard, group: ListKey): ReactNode => {
-    const busy = working.has(cardUid(card));
-    if (group === 'proposals') {
-      return (
-        <>
-          <Button
-            variant="subtle"
-            color="var(--rumo-danger)"
-            leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
-            data-action="discard"
-            disabled={busy}
-            onClick={() => discard(card)}
-          >
-            Discard
-          </Button>
-          <Button
-            variant="default"
-            leftSection={<Play size={ICON} weight="bold" aria-hidden="true" />}
-            data-action="start"
-            aria-disabled={busy || undefined}
-            {...(busy ? { 'data-disabled': true } : {})}
-            onClick={() => {
-              if (!busy) openStart(card);
-            }}
-          >
-            Start
-          </Button>
-        </>
-      );
-    }
-    if (group === 'backlog') {
-      const unreadable = card.title === UNREADABLE_TITLE;
-      return (
-        <>
-          {unreadable ? <span className="rumo-list-why">{PROMPT_UNREADABLE}</span> : null}
-          <Button
-            variant="default"
-            leftSection={<Circle size={ICON} weight="bold" aria-hidden="true" />}
-            data-action="move"
-            disabled={busy || unreadable}
-            onClick={() => moveToTodo(card)}
-          >
-            Move to Todo
-          </Button>
-        </>
-      );
-    }
-    if (group === 'running' && canTakeBack(card.task, now)) {
-      return (
-        <TakeBack machine={card.task.machine} disabled={busy} onConfirm={() => takeBack(card)} />
-      );
-    }
-    if (group === 'closed') {
-      return (
-        <Button
-          variant="default"
-          leftSection={<ArrowCounterClockwise size={ICON} weight="bold" aria-hidden="true" />}
-          data-action="reopen"
-          disabled={busy}
-          onClick={() => reopen(card)}
-        >
-          Reopen
-        </Button>
-      );
-    }
-    return null;
+    proposals: useGroupReorder('proposals', cardsOf('proposals'), now, commands.moveAmong),
+    backlog: useGroupReorder('backlog', cardsOf('backlog'), now, commands.moveAmong),
+    todo: useGroupReorder('todo', cardsOf('todo'), now, commands.moveAmong),
   };
 
   const rowProps = (card: BoardCard, group: ListKey): ListRowProps => {
@@ -428,7 +181,15 @@ export function ListView(props: {
       usageHoldUntil: usageHoldOf(card),
       offline: offlineOf(card),
       error: failureOf(cardUid(card)),
-      actions: actionsOf(card, group),
+      actions: (
+        <ListRowActions
+          card={card}
+          group={group}
+          now={now}
+          busy={working.has(cardUid(card))}
+          commands={commands}
+        />
+      ),
     };
   };
 
@@ -633,9 +394,9 @@ export function ListView(props: {
                 blockers: pending.card.blockers,
               }
         }
-        onClose={() => setPending(null)}
-        onStart={(text) => start(text)}
-        onStartAnyway={(text) => start(text, true)}
+        onClose={commands.cancelStart}
+        onStart={(text) => commands.start(text)}
+        onStartAnyway={(text) => commands.start(text, true)}
         onOpenTask={() => {
           if (pending !== null) openOnServer(pending.card);
         }}
