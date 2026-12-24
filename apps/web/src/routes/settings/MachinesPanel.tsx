@@ -22,6 +22,8 @@ import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
 import {
   addedOn,
   countsLine,
+  currentWindows,
+  runningText,
   needsAction,
   presenceWord,
   windowText,
@@ -75,7 +77,10 @@ function MachineRow(props: {
     machine.clientVersion === null ? 'No CLI reported' : `CLI ${machine.clientVersion}`,
     ...(since === null ? [`Added ${addedOn(machine.createdAt)}`] : [since]),
     ...countsLine(counts),
-    ...(usage?.windows.map(windowText) ?? []),
+  ];
+  const load = [
+    ...runningText(counts.running),
+    ...currentWindows(usage?.windows ?? [], now).map(windowText),
     ...(grants && machine.grant ? ['May act as me'] : []),
   ];
   return (
@@ -91,6 +96,9 @@ function MachineRow(props: {
             ) : null}
           </span>
           <span className="rumo-machine-facts">{facts.join(' · ')}</span>
+          {load.length === 0 ? null : (
+            <span className="rumo-machine-facts rumo-machine-load">{load.join(' · ')}</span>
+          )}
         </span>
         <CaretRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
       </Link>

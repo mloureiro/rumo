@@ -89,7 +89,7 @@ describe('Settings › Projects', () => {
     expect(within(await rowOf('Bravo')).queryByText(/open task/)).not.toBeInTheDocument();
     const archived = await screen.findByRole('list', { name: /^Archived projects of / });
     expect(within(archived).getByText('Old API')).toBeInTheDocument();
-    expect(within(archived).getByText(/^Archived \w/)).toBeInTheDocument();
+    expect(within(archived).getByText(/^Archived \d{1,2} \w+ 2026$/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Archived' }).parentElement).toHaveTextContent('1');
   });
 
@@ -796,5 +796,12 @@ describe('the project page actions', () => {
     for (const name of ['Rename', 'Archive', 'Delete']) {
       expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
     }
+  });
+
+  it('[web-579] the page of the default project carries its Default badge once it has a name', async () => {
+    world.rows = world.rows.map((row) => (row.isDefault ? { ...row, name: 'Home' } : row));
+    openPage(PROJECT_HOME_ID);
+
+    expect(await screen.findByText('Default')).toBeInTheDocument();
   });
 });

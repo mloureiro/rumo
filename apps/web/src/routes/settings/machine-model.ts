@@ -36,6 +36,9 @@ export interface MachineCounts {
   readonly running: number | null;
 }
 
+export const runningText = (running: number | null): readonly string[] =>
+  running === null || running === 0 ? [] : [`${running} running`];
+
 export function countsLine(counts: MachineCounts): readonly string[] {
   const parts: string[] = [];
   if (counts.directories === 0) parts.push('No directories');
@@ -46,7 +49,6 @@ export function countsLine(counts: MachineCounts): readonly string[] {
   if (counts.pinned !== null && counts.pinned > 0) {
     parts.push(plural(counts.pinned, 'pinned schedule', 'pinned schedules'));
   }
-  if (counts.running !== null && counts.running > 0) parts.push(`${counts.running} running`);
   return parts;
 }
 
@@ -82,6 +84,12 @@ export const usageWindows = (text: string | null): readonly UsageWindow[] => {
     return [];
   }
 };
+
+export const currentWindows = (
+  windows: readonly UsageWindow[],
+  now: number,
+): readonly UsageWindow[] =>
+  windows.filter((window) => window.resetsAt === null || window.resetsAt > now);
 
 export const windowText = (window: UsageWindow): string => `${window.label} ${window.percent}%`;
 

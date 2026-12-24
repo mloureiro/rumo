@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { listClientSchedulesRoute } from '@rumo/contract';
 import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { frozenClock, isoAt, minutes } from './board-world.js';
+import { FROZEN_NOW, frozenClock, isoAt, minutes } from './board-world.js';
 import { inPlace, toastOf } from './page-helpers.js';
 import { PASSPHRASE, PagesWorld } from './pages-world.js';
 import { media } from './setup.js';
@@ -772,25 +772,78 @@ describe('the machine page skills and lanes', () => {
 });
 
 describe('what a machine shows about its load', () => {
-  const published = (resetsAt: string): string =>
+  const published = (fiveHour: string, sevenDay: string = isoAt(minutes(4320))): string =>
     JSON.stringify({
       held: 0,
       windows: {
-        fiveHour: { percent: 62, resetsAt },
-        sevenDay: { percent: 41, resetsAt: isoAt(-minutes(5)) },
+        fiveHour: { percent: 62, resetsAt: fiveHour },
+        sevenDay: { percent: 41, resetsAt: sevenDay },
       },
     });
+  const past = isoAt(-minutes(5));
+  const bars = async (): Promise<(string | null)[]> =>
+    within(await screen.findByRole('list', { name: 'Usage' }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
 
-  it('[web-578] shows a bar per usage window with the time of a reset still to come', async () => {
+  it('[web-578] shows a bar per usage window with the time of its reset', async () => {
     world.usageTexts.set('mac-mini', published(isoAt(minutes(180))));
     render('/settings/machines/mac-mini');
 
-    const usage = await screen.findByRole('list', { name: 'Usage' });
-    expect(
-      within(usage)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual(['5-hour 62% · resets in 3 h', 'Weekly 41%']);
+    const [first, second] = await bars();
+    expect(first).toBe('5-hour 62% · resets in 3 h');
+    expect(second).toMatch(/^Weekly 41% · resets /);
+  });
+
+  it('[web-578] leaves out a window past its reset, on the page and on the list', async () => {
+    world.usageTexts.set('mac-mini', published(isoAt(minutes(180)), past));
+    const { router } = render('/settings/machines/mac-mini');
+
+    expect(await bars()).toEqual(['5-hour 62% · resets in 3 h']);
+
+    await router.navigate('/settings/machines');
+    const mini = within(await screen.findByRole('link', { name: /^mac-mini/ }));
+    expect(await mini.findByText('5-hour 62%')).toBeInTheDocument();
+    expect(mini.queryByText(/Weekly/)).not.toBeInTheDocument();
+  });
+
+  it('[web-578] shows no Usage when no window is current', async () => {
+    world.usageTexts.set('mac-mini', published(past, past));
+    world.usageTexts.set('laptop', published(isoAt(minutes(180))));
+    const { router } = render('/settings/machines');
+
+    const laptop = within(await screen.findByRole('link', { name: /^laptop/ }));
+    await laptop.findByText(/5-hour 62%/);
+    const mini = within(screen.getByRole('link', { name: /^mac-mini/ }));
+    expect(mini.queryByText(/5-hour|Weekly/)).not.toBeInTheDocument();
+
+    await router.navigate('/settings/machines/mac-mini');
+    await screen.findByRole('heading', { name: 'Status' });
+    expect(screen.queryByText('Usage')).not.toBeInTheDocument();
+    expect(screen.queryByText(/62|41/)).not.toBeInTheDocument();
+  });
+
+  it('[web-578] drops a window when its reset passes with the page open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let now = FROZEN_NOW;
+    world.usageTexts.set('mac-mini', published(isoAt(minutes(1))));
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ path: '/settings/machines/mac-mini', check: world.check, clock: () => now });
+    expect(await bars()).toHaveLength(2);
+
+    now += minutes(2);
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(await bars()).toEqual([expect.stringMatching(/^Weekly 41%/)]);
+    vi.useRealTimers();
+  });
+
+  it('[web-578] a phone shows the same usage', async () => {
+    media.phone = true;
+    world.usageTexts.set('mac-mini', published(isoAt(minutes(180)), past));
+    render('/settings/machines/mac-mini');
+
+    expect(await bars()).toEqual(['5-hour 62% · resets in 3 h']);
   });
 
   it('[web-578] keeps the line when the published usage has no share', async () => {
@@ -815,7 +868,7 @@ describe('what a machine shows about its load', () => {
     const mini = within(await screen.findByRole('link', { name: /^mac-mini/ }));
     await waitFor(() =>
       expect(
-        mini.getByText(/ · 1 running · 5-hour 62% · Weekly 41% · May act as me$/),
+        mini.getByText('1 running · 5-hour 62% · Weekly 41% · May act as me'),
       ).toBeInTheDocument(),
     );
     const laptop = within(screen.getByRole('link', { name: /^laptop/ }));

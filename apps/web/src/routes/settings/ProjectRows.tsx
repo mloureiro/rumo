@@ -13,14 +13,14 @@ import {
   projectPageHref,
   type ProjectEntry,
 } from '../../projects/index.js';
-import { dayText, parseTime } from '../../time/format.js';
 
+import { addedOn } from './machine-model.js';
 import { ProjectControls, ProjectGlyphPicker } from './ProjectControls.js';
 import type { ProjectControlProps } from './use-project-management.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
-const DEFAULT_LOOK: BadgeLook = {
+export const DEFAULT_LOOK: BadgeLook = {
   label: 'Default',
   icon: Star,
   weight: 'bold',
@@ -42,8 +42,7 @@ export const directoryCount = (count: number | undefined): string | null =>
       : `${count} ${count === 1 ? 'directory' : 'directories'}`;
 
 export const archivedText = (archivedAt: string | null): string => {
-  const at = parseTime(archivedAt);
-  return at === null ? 'Archived' : `Archived ${dayText(at)}`;
+  return archivedAt === null ? 'Archived' : `Archived ${addedOn(archivedAt)}`;
 };
 
 const unreadable = (project: ProjectEntry): boolean =>

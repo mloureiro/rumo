@@ -1685,3 +1685,13 @@ a.rumo-settings-row-title:hover {
 .rumo-project-page .rumo-settings-head > .rumo-project-actions {
   flex-wrap: wrap;
 }
+
+.rumo-machine-facts.rumo-machine-load {
+  color: var(--rumo-text);
+}
+
+.rumo-settings[data-compact]
+  .rumo-project-page
+  .rumo-settings-head:has(> .mantine-ActionIcon-root) {
+  flex-direction: row;
+}

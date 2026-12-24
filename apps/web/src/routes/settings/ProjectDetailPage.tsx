@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 
 import { CaretRight } from '../../components/icons.js';
 import { LoadingShape, Notice, usePhone } from '../../components/index.js';
+import { LookBadge } from '../../components/LookBadge.js';
 import { SaveMark } from '../../components/save-marks.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { PROJECTS_BASE, useProjects, type ProjectsData } from '../../projects/index.js';
@@ -11,7 +12,7 @@ import { ProjectDirectoriesSection } from './ProjectDirectoriesSection.js';
 import { ProjectControls, ProjectGlyphPicker } from './ProjectControls.js';
 import { ProjectDeleteDialog } from './ProjectDeleteDialog.js';
 import { useReturnToProjects } from './project-return.js';
-import { ProjectRenameForm, StaticGlyph, archivedText } from './ProjectRows.js';
+import { DEFAULT_LOOK, ProjectRenameForm, StaticGlyph, archivedText } from './ProjectRows.js';
 import { useProjectDirectories } from './project-detail-data.js';
 import { SETTINGS_SECTIONS, type SettingsSection } from './settings-sections.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
@@ -84,6 +85,7 @@ function ProjectDetail(props: {
         }
         titleEnd={
           <>
+            {project.isDefault && project.name !== null ? <LookBadge look={DEFAULT_LOOK} /> : null}
             {project.archived ? (
               <span className="rumo-settings-count-text">{archivedText(project.archivedAt)}</span>
             ) : null}

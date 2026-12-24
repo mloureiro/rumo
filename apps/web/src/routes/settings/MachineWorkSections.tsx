@@ -90,13 +90,13 @@ export function MachineTasksSection(props: {
                   {card.title}
                 </Link>
                 <span className="rumo-settings-row-meta">
+                  <StatusBadge status={card.task.status} />
                   <span>
                     {taskNote(card, offlineMachine(card.task, seen, onlineWithinSeconds, now), now)}
                   </span>
+                  <PriorityBadge priority={card.task.priority} />
                 </span>
               </div>
-              <PriorityBadge priority={card.task.priority} />
-              <StatusBadge status={card.task.status} />
             </li>
           ))}
         </ul>

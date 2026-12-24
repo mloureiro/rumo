@@ -873,7 +873,7 @@
   font-size: var(--rumo-text-caption);
 }
 
-.rumo-auto-limits {
+.rumo-auto-detail .rumo-auto-limits {
   display: flex;
   flex-wrap: wrap;
   gap: var(--rumo-space-1) var(--rumo-space-3);

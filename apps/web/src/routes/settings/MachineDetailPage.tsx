@@ -36,7 +36,13 @@ import {
   useReloadPresence,
 } from './machine-detail-data.js';
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
-import { addedOn, presenceWord, windowText, type UsageWindow } from './machine-model.js';
+import {
+  addedOn,
+  currentWindows,
+  presenceWord,
+  windowText,
+  type UsageWindow,
+} from './machine-model.js';
 import { MACHINES_BASE, SETTINGS_SECTIONS } from './settings-sections.js';
 import { Unavailable } from './settings-parts.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
@@ -62,7 +68,7 @@ const cliNotice = (name: string, status: MachineState): string | null =>
       : null;
 
 const resetText = (at: number | null, now: number): string => {
-  if (at === null || at <= now) return '';
+  if (at === null) return '';
   return ` · resets ${at - now < DAY_MS ? inText(at, now) : eventTimeText(at, now)}`;
 };
 
@@ -99,6 +105,8 @@ function StatusBlock(props: {
   const marks = useSaveMarks();
   const { word, since } = presenceWord(present, now);
   const phone = usePhone();
+  const windows = currentWindows(usage?.windows ?? [], now);
+  const lines = usage !== undefined && usage.windows.length === 0 ? usage.lines : [];
   return (
     <section
       className="rumo-settings-section rumo-settings-card"
@@ -173,15 +181,11 @@ function StatusBlock(props: {
             <dd>{addedOn(machine.createdAt)}</dd>
           </>
         )}
-        {phone || usage === undefined || usage.lines.length + usage.windows.length === 0 ? null : (
+        {windows.length + lines.length === 0 ? null : (
           <>
             <dt>Usage</dt>
             <dd>
-              {usage.windows.length === 0 ? (
-                usage.lines.join(', ')
-              ) : (
-                <UsageBars windows={usage.windows} now={now} />
-              )}
+              {windows.length === 0 ? lines.join(', ') : <UsageBars windows={windows} now={now} />}
             </dd>
           </>
         )}
