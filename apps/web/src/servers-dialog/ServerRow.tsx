@@ -2,6 +2,7 @@ import { Badge, Button, Text, TextInput } from '@mantine/core';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { ArrowSquareOut, Check, PencilSimple, PlugsConnected, Trash } from '../components/icons.js';
+import { useKeys } from '../keys/index.js';
 import {
   BLANK_NAME_MESSAGE,
   describeConnection,
@@ -27,10 +28,10 @@ export interface RowNotice {
   readonly retry?: () => void;
 }
 
-const signInWord = (view: ConnectionView): string | null => {
-  if (!('server' in view)) return null;
-  if (view.server.session === 'valid') return 'Signed in';
-  return view.server.session === 'not-required' ? 'No sign-in' : null;
+export const signInWord = (view: ConnectionView, name: string | null): string | null => {
+  if (view.state !== 'up') return null;
+  if (view.server.session === 'valid') return name === null ? 'Signed in' : `Signed in as ${name}`;
+  return view.server.requestSignature ? 'Paired, no sign-in' : 'No sign-in needed';
 };
 
 export function ServerRow(props: {
@@ -51,7 +52,11 @@ export function ServerRow(props: {
   const view = connectionOf(server.id);
   const connecting = view.state === 'checking';
   const stateWord = serverStateWord(view);
-  const signIn = signInWord(view);
+  const { state: keys } = useKeys();
+  const signIn = signInWord(
+    view,
+    active?.id === server.id && keys.status === 'unlocked' ? keys.keys.owner : null,
+  );
   const row = useRef<HTMLLIElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const renameField = useRef<HTMLInputElement>(null);

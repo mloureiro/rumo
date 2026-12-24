@@ -18,6 +18,14 @@ export interface RuleOrder {
   readonly rowRef: (node: HTMLElement | null) => void;
 }
 
+// dnd-kit's own announcements name a rule by its position key; the reorder hook already says the move.
+const SILENT = {
+  onDragStart: () => undefined,
+  onDragOver: () => undefined,
+  onDragEnd: () => undefined,
+  onDragCancel: () => undefined,
+};
+
 const positionOf = (name: string, position: number, total: number): string =>
   `${name} is ${position} of ${total}.`;
 
@@ -140,7 +148,7 @@ export function OrderedRules<Rule>(props: {
 
   const lifted = reorder.draggingUid === null ? undefined : rows[Number(reorder.draggingUid)];
   return (
-    <DndContext {...reorder.dndProps}>
+    <DndContext {...reorder.dndProps} accessibility={{ announcements: SILENT }}>
       {rules.map((rule, index) => (
         <OrderedRule
           key={index}

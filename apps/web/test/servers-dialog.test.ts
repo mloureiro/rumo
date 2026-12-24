@@ -11,9 +11,11 @@ import {
   type ConnectionCheck,
   type ServerRegistry,
 } from '../src/servers/index.js';
+import { signInWord } from '../src/servers-dialog/ServerRow.js';
 import { testAddress } from '../src/servers-dialog/test-address.js';
 import { serverNamespace } from '../src/storage/index.js';
 import { BoardWorld, frozenClock } from './board-world.js';
+import { serverVersion } from './versions.js';
 import { nativeBridge } from './fake-board.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import {
@@ -755,7 +757,7 @@ describe('the Servers page', () => {
     const row = () => within(screen.getByRole('list', { name: 'Servers' })).getByRole('listitem');
     await waitFor(() => expect(row()).toHaveTextContent('Online'));
     expect(row()).toHaveTextContent('Current');
-    expect(row()).toHaveTextContent('No sign-in');
+    expect(row()).toHaveTextContent('No sign-in needed');
   });
 
   it('[web-538] adds, renames, tests and removes a server', async () => {
@@ -805,6 +807,7 @@ describe('several servers on one board', () => {
       readonly b?: BoardWorld;
       readonly a?: BoardWorld;
       readonly inspect?: (serverId: string, bId: string) => 'unlocked' | 'locked';
+      readonly path?: string;
     } = {},
   ): Promise<Setup> => {
     const a = options.a ?? home;
@@ -825,9 +828,32 @@ describe('several servers on one board', () => {
       options.inspect?.(input.serverId, bId) === 'locked'
         ? { status: 'locked', owner: 'owner', keyId: 'k' }
         : alreadyUnlocked(input);
-    const view = renderApp({ registry, check, inspectKeys: inspect, clock: frozenClock });
+    const view = renderApp({
+      registry,
+      check,
+      inspectKeys: inspect,
+      clock: frozenClock,
+      ...(options.path === undefined ? {} : { path: options.path }),
+    });
     return { user: view.user, b, bId };
   };
+
+  it('[web-538] names who is signed in on the current server only', async () => {
+    const signedIn: ConnectionCheck = async () => ({
+      state: 'up',
+      server: serverVersion({ session: 'valid' }),
+    });
+    const b = new BoardWorld({ session: 'not-required' });
+    Object.assign(home, { check: signedIn });
+    Object.assign(b, { check: signedIn });
+    await openTwo({ b, path: '/settings/servers' });
+
+    const rows = () =>
+      within(screen.getByRole('list', { name: 'Servers' })).getAllByRole('listitem');
+    await waitFor(() => expect(rows()[0]).toHaveTextContent('Signed in as owner'));
+    expect(rows()[1]).toHaveTextContent('Signed in');
+    expect(rows()[1]).not.toHaveTextContent('Signed in as');
+  });
 
   it('[web-086] the board shows the tasks of several servers together, each card naming its server', async () => {
     await home.seed({ id: 'a1', title: 'Task on A', status: 'todo' });
@@ -909,5 +935,26 @@ describe('several servers on one board', () => {
     await openTwo({ b });
     await screen.findByRole('link', { name: 'Task on B' });
     expect(screen.getAllByRole('article')).toHaveLength(2);
+  });
+});
+
+describe('how a server row is signed in', () => {
+  const up = (overrides: Record<string, unknown>) =>
+    ({ state: 'up', server: serverVersion(overrides) }) as const;
+  const paired = { signIn: [], requestSignature: true, scheduling: true, feeds: true };
+
+  it.each([
+    ['a named session', up({ session: 'valid' }), 'Ada', 'Signed in as Ada'],
+    ['a session with no name', up({ session: 'valid' }), null, 'Signed in'],
+    ['pairing alone', up({ modules: paired }), 'Ada', 'Paired, no sign-in'],
+    ['neither', up({}), 'Ada', 'No sign-in needed'],
+    [
+      'a server that is not up',
+      { state: 'needs-pairing', server: serverVersion({ modules: paired }) } as const,
+      null,
+      null,
+    ],
+  ])('[web-538] %s', (_case, view, name, line) => {
+    expect(signInWord(view, name)).toBe(line);
   });
 });

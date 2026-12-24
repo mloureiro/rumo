@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 
 import { Kanban } from '../../components/icons.js';
+import { usePhone } from '../../components/index.js';
 import { Segments } from '../../new-task/index.js';
 import {
   COLUMN_NAMES,
@@ -25,7 +26,9 @@ const nameOf = (key: WidthKey): string =>
 
 export function StatusEmphasis(): ReactNode {
   const { states, set } = useColumnStates();
+  const phone = usePhone();
   const heading = useId();
+  if (phone) return null;
   return (
     <SettingsSection id={heading} icon={Kanban} title="Status emphasis" help={EMPHASIS_LEAD}>
       <ul className="rumo-emphasis-rows">

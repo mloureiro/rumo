@@ -1,5 +1,5 @@
 import { Button, Switch } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { currentBridge } from '../../bridge/index.js';
 import { Bell, BellSlash, CheckCircle, Info } from '../../components/icons.js';
@@ -88,24 +88,33 @@ export function NotificationsPanel(): ReactNode {
   const error = failure?.sentence ?? null;
   const asking = useFailure();
   const [requested, setRequested] = useState<boolean | null>(null);
+  const toggle = useRef<HTMLInputElement>(null);
   if (data === null) return null;
   if (!data.offered) return <Unavailable>{NO_SETTINGS}</Unavailable>;
   const enabled =
     data.settings !== undefined && settingAt(data.settings, NOTIFICATIONS_SETTING) === true;
   const native = currentBridge() !== null;
 
-  const askBrowser = (): Promise<void> =>
-    Notification.requestPermission().then((answer) => setPermission(answer));
+  const askBrowser = (): Promise<NotificationPermission> =>
+    Notification.requestPermission().then((answer) => {
+      setPermission(answer);
+      return answer;
+    });
 
   const allow = (): void => {
     asking.clear();
-    void askBrowser().catch((cause: unknown) => asking.report(failureSentence(ASK_FAILED, cause)));
+    void askBrowser()
+      .then((answer) => {
+        // The button that asked goes away with the answer and would take the focus with it.
+        if (answer !== 'default') toggle.current?.focus();
+      })
+      .catch((cause: unknown) => asking.report(failureSentence(ASK_FAILED, cause)));
   };
 
   const change = (next: boolean): void => {
     clear();
     setRequested(next);
-    const ask =
+    const ask: Promise<unknown> =
       next && !native && permission === 'default' && typeof Notification !== 'undefined'
         ? askBrowser()
         : Promise.resolve();
@@ -120,6 +129,7 @@ export function NotificationsPanel(): ReactNode {
       <p className="rumo-settings-note">{NOTIFICATIONS_LEAD}</p>
       <div className="rumo-settings-card">
         <Switch
+          ref={toggle}
           size="md"
           label="Notify me when a task needs me"
           checked={requested ?? enabled}
@@ -132,11 +142,13 @@ export function NotificationsPanel(): ReactNode {
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
       </div>
       <div className="rumo-settings-card">
-        <PermissionLine
-          native={native}
-          permission={permission}
-          onAllow={enabled && requested === null ? allow : null}
-        />
+        <div role="status">
+          <PermissionLine
+            native={native}
+            permission={permission}
+            onAllow={enabled && requested === null ? allow : null}
+          />
+        </div>
         {asking.failure === null ? null : <Notice tone="danger">{asking.failure.sentence}</Notice>}
       </div>
     </div>

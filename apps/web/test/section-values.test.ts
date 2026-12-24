@@ -52,9 +52,9 @@ describe('the values of the Settings index', () => {
     [
       'projects and an archived one',
       projectsValue([{ archived: false }, { archived: false }, { archived: true }]),
-      '2 projects, 1 archived',
+      '3 projects, 1 archived',
     ],
-    ['only archived projects', projectsValue([{ archived: true }]), '1 archived'],
+    ['only archived projects', projectsValue([{ archived: true }]), '1 project, 1 archived'],
     ['a count while loading or not offered', countValue(undefined, 'rule', 'rules'), null],
     ['a count of zero', countValue(0, 'rule', 'rules'), null],
     ['a count of one', countValue(1, 'rule', 'rules'), '1 rule'],
@@ -68,7 +68,7 @@ describe('the values of the Settings index', () => {
         { name: 'Home', word: 'Online' },
         { name: 'Work', word: 'Signed out' },
       ]),
-      'Home: Online, Work: Signed out',
+      'Home Online · Work Signed out',
     ],
   ])('[web-537] %s', (_case, value, shown) => {
     expect(value).toBe(shown);

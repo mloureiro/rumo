@@ -61,7 +61,7 @@ function SaveState(props: {
       </span>
     );
   }
-  if (version === 0) return null;
+  if (version === 0) return <span className="rumo-rules-state">No changes to save.</span>;
   return (
     <span className="rumo-rules-state" data-tone="ok">
       <CheckCircle size={ICON} weight="fill" aria-hidden="true" />

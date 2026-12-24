@@ -132,7 +132,7 @@ describe('Settings routes', () => {
       expect(row('Notifications')).toHaveTextContent('Off');
       expect(row('Theme')).toHaveTextContent(/Aubergine · \w+/);
       expect(row('Machines')).toHaveTextContent('2 machines');
-      expect(row('Servers')).toHaveTextContent('localhost: Online');
+      expect(row('Servers')).toHaveTextContent('localhost Online');
       expect(row('Versions')).toHaveTextContent(/Client .+, server .+/);
     });
     expect(row('Links')).toHaveTextContent(/^Links$/);

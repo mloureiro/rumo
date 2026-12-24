@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { THEME_NOT_OFFERED } from '../src/routes/settings/ThemePanel.js';
 import { BoardWorld, frozenClock } from './board-world.js';
 import { renderApp } from './render.js';
+import { media } from './setup.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,5 +41,18 @@ describe('Status emphasis on the Theme page', () => {
     await user.click(choice('Needs me', 'Full'));
     await act(() => router.navigate('/'));
     expect(await screen.findByRole('button', { name: 'Narrow Needs me' })).toBeInTheDocument();
+  });
+});
+
+describe('Status emphasis on a phone', () => {
+  it('[web-539] is not offered, since the phone board shows one column at a time', async () => {
+    media.phone = true;
+    const world = new BoardWorld({ session: 'not-required' });
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ path: '/settings/theme', check: world.check, clock: frozenClock });
+
+    await screen.findByText(THEME_NOT_OFFERED);
+    expect(screen.queryByRole('heading', { name: 'Status emphasis' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Todo' })).toBeNull();
   });
 });

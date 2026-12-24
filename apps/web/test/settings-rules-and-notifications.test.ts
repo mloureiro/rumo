@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { dragCard, settleAfterDrag } from './board-drag.js';
 import { frozenClock } from './board-world.js';
 import { inPlace, openSettings, toastOf } from './page-helpers.js';
 import { nativeBridge } from './fake-board.js';
@@ -152,13 +153,15 @@ describe('Settings › Links', () => {
     expect(toastOf()).toHaveTextContent('The link rules could not be saved.');
   });
 
-  it('[web-072] shows no save line until a version is stored or an edit is made', async () => {
+  it('[web-072] says there is nothing to save until a version is stored or an edit is made', async () => {
     const { user } = render();
     await openSettings(user, 'Links');
     await screen.findByText('There are no link rules.');
+    expect(screen.getByText('No changes to save.')).toBeInTheDocument();
     expect(screen.queryByText(/all changes saved/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add rule' }));
     expect(await screen.findByText(/Fix 1 rule to save/)).toBeInTheDocument();
+    expect(screen.queryByText('No changes to save.')).not.toBeInTheDocument();
   });
 
   it('[web-119] a stored document that is not JSON shows the load failure instead of crashing', async () => {
@@ -413,6 +416,17 @@ describe('Settings › Titles', () => {
       await waitFor(() => expect(patterns()).toEqual(['^one', '^two', '^three']));
     });
 
+    it('[web-541] announces a dragged rule by no internal key', async () => {
+      await openTitles();
+      await dragCard(
+        screen.getByRole('button', { name: 'Reorder ^one' }),
+        screen.getByRole('button', { name: 'Reorder ^two' }),
+      );
+      await settleAfterDrag();
+
+      expect(document.body).not.toHaveTextContent(/draggable item \d|droppable area/i);
+    });
+
     it('[web-541] gives link rules no grip and no order menu', async () => {
       await world.setDocument(
         'links',
@@ -463,7 +477,9 @@ describe('Settings › Notifications', () => {
     expect(requestPermission).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Allow in this browser' }));
-    expect(await screen.findByText('This browser shows them.')).toBeInTheDocument();
+    const line = await screen.findByText('This browser shows them.');
+    expect(line.closest('[role="status"]')).not.toBeNull();
+    expect(screen.getByRole('switch', { name: 'Notify me when a task needs me' })).toHaveFocus();
     expect(requestPermission).toHaveBeenCalledTimes(1);
     expect(allowButton()).toBeNull();
   });

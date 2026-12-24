@@ -58,7 +58,7 @@ export const projectsValue = (
   if (projects === undefined) return null;
   const archived = projects.filter((project) => project.archived).length;
   return listed([
-    countValue(projects.length - archived, 'project', 'projects'),
+    countValue(projects.length, 'project', 'projects'),
     archived === 0 ? null : `${archived} archived`,
   ]);
 };
@@ -67,5 +67,6 @@ export const serversValue = (
   servers: readonly { readonly name: string; readonly word: string | null }[] | undefined,
 ): string | null => {
   if (servers === undefined || servers.some((server) => server.word === null)) return null;
-  return listed(servers.map((server) => `${server.name}: ${server.word}`));
+  if (servers.length === 0) return null;
+  return servers.map((server) => `${server.name} ${server.word}`).join(' · ');
 };

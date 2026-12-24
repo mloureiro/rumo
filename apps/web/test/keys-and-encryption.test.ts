@@ -613,6 +613,30 @@ describe('Settings › Encryption', () => {
     return view;
   };
 
+  it('[web-004] Lock on the page removes the stored keys and asks for the passphrase', async () => {
+    const { user } = await openSettings(new KeyBoard());
+    expect(await storedKeys()).toBeDefined();
+    await user.click(await screen.findByRole('button', { name: 'Lock' }));
+
+    expect(await screen.findByLabelText('Passphrase')).toBeInTheDocument();
+    expect(await storedKeys()).toBeUndefined();
+  });
+
+  it('[web-230] a failed Lock on the page shows its reason in the card', async () => {
+    const remove = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+      throw new Error('The stored keys could not be removed.');
+    });
+    try {
+      const { user } = await openSettings(new KeyBoard());
+      await user.click(await screen.findByRole('button', { name: 'Lock' }));
+
+      const card = screen.getByRole('region', { name: 'Unlocked on this device' });
+      expect(await within(card).findByRole('alert')).toHaveTextContent('Locking failed.');
+    } finally {
+      remove.mockRestore();
+    }
+  });
+
   const fillChange = async (
     user: ReturnType<typeof open>['user'],
     current: string,

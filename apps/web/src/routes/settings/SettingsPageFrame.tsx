@@ -42,7 +42,7 @@ export function SettingsPageFrame(props: {
               <span>{tag.text}</span>
             </p>
           )}
-          {lead === null ? null : <p className="rumo-settings-lead">{lead}</p>}
+          {lead === null ? null : <p className="rumo-settings-page-lead">{lead}</p>}
         </div>
         {action}
       </header>
