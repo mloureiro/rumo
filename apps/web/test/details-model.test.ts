@@ -1,13 +1,13 @@
+import type { TaskStatus } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
 
 import {
   contextSummary,
-  detailsSummary,
-  followUpsSummary,
-  labelsSummary,
   laneOptions,
+  lockLine,
   placeTarget,
   pullRequestSummary,
+  settingsLocks,
   trimLabel,
 } from '../src/routes/task/details-model.js';
 import type { Lane } from '../src/tasks/catalog-model.js';
@@ -20,46 +20,6 @@ const pr = (state: TaskPr['state']): TaskPr => ({
   label: 'pr',
   url: null,
   state,
-});
-
-describe('detailsSummary()', () => {
-  it('names the machine, the model and the effort', () => {
-    expect(detailsSummary({ machine: 'laptop', model: 'opus', effort: 'high' }, null)).toBe(
-      'laptop, Opus, high effort',
-    );
-  });
-
-  it('leaves out what is default and falls back to Any machine', () => {
-    expect(detailsSummary({ machine: null, model: null, effort: null }, null)).toBe('Any machine');
-    expect(detailsSummary({ machine: 'laptop', model: null, effort: 'low' }, null)).toBe(
-      'laptop, low effort',
-    );
-  });
-
-  it('shows a model outside the aliases by its value', () => {
-    expect(detailsSummary({ machine: null, model: 'claude-x', effort: null }, null)).toBe(
-      'Any machine, claude-x',
-    );
-  });
-});
-
-describe('detailsSummary() with an offline machine', () => {
-  it('writes offline after the machine and keeps the rest', () => {
-    expect(
-      detailsSummary({ machine: 'laptop', model: 'opus', effort: 'high' }, { lastSeenAt: 1_000 }),
-    ).toBe('laptop offline, Opus, high effort');
-  });
-});
-
-describe('detailsSummary() with tasks waited for', () => {
-  it('[web-146] ends with how many tasks it waits for and says nothing at zero', () => {
-    const task = { machine: 'laptop', model: 'opus', effort: 'high' } as const;
-    expect(detailsSummary(task, null, 2)).toBe('laptop, Opus, high effort, waits for 2');
-    expect(detailsSummary(task, { lastSeenAt: 1_000 }, 1)).toBe(
-      'laptop offline, Opus, high effort, waits for 1',
-    );
-    expect(detailsSummary(task, null, 0)).toBe('laptop, Opus, high effort');
-  });
 });
 
 describe('pullRequestSummary()', () => {
@@ -109,11 +69,6 @@ describe('small texts', () => {
     expect(placeTarget(null, null)).toBe('any machine');
   });
 
-  it('lists label names or None', () => {
-    expect(labelsSummary(['a', 'b'])).toBe('a, b');
-    expect(labelsSummary([])).toBe('None');
-  });
-
   it('rejects an empty or repeated new label and trims the rest', () => {
     expect(trimLabel('  ', ['a'])).toBeNull();
     expect(trimLabel('a', ['a'])).toBeNull();
@@ -130,18 +85,28 @@ describe('contextSummary()', () => {
   });
 });
 
-describe('followUpsSummary()', () => {
-  it.each([
-    [0, 0, false, 'None'],
-    [0, 0, true, 'Start by themselves'],
-    [4, 0, false, '4'],
-    [3, 2, false, '3, 2 proposed'],
-    [4, 0, true, '4, start by themselves'],
-    [3, 2, true, '3, 2 proposed, start by themselves'],
-  ])(
-    '[web-465] %s follow-ups with %s open proposals and the switch %s read %s',
-    (total, proposed, on, expected) => {
-      expect(followUpsSummary(total, proposed, on)).toBe(expected);
-    },
-  );
+describe('the lock line', () => {
+  const line = (status: TaskStatus, scheduleId: string | null = null): string | null =>
+    lockLine(settingsLocks({ status, scheduleId }).filter((lock) => lock.field !== 'agent'));
+
+  it('[web-519] says nothing while every setting may change', () => {
+    expect(line('todo')).toBeNull();
+  });
+
+  it('[web-519] names one locked setting', () => {
+    expect(line('todo', 's1')).toBe('Project: A schedule’s task stays in its schedule’s project.');
+  });
+
+  it('[web-519] names several settings once under their shared reason', () => {
+    expect(line('running', 's1')).toBe(
+      'Project, Running on, Lane: Locked while the task is running.',
+    );
+    expect(line('waiting')).toBe('Project, Runs on: Locked while the task is waiting.');
+  });
+
+  it('[web-519] gives each different reason its own sentence', () => {
+    expect(lockLine(settingsLocks({ status: 'waiting', scheduleId: null }))).toBe(
+      'Project, Runs on: Locked while the task is waiting. Agent: Chosen when the task was created.',
+    );
+  });
 });

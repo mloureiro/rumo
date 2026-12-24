@@ -691,7 +691,7 @@ describe('details', () => {
     openTask('busy');
     await screen.findByRole('heading', { name: 'Busy' });
     expect(screen.getByRole('textbox', { name: 'Lane' })).toBeDisabled();
-    expect(screen.getByText('Locked while the task is running')).toBeInTheDocument();
+    expect(screen.getByText(/Lane: Locked while the task is running\./)).toBeInTheDocument();
   });
 
   it('[web-038] lane is a pill listing the pinned machine lanes, or every machine lanes when unpinned', async () => {
@@ -775,7 +775,7 @@ describe('details', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('[web-038] the compact Details row names its values and opens in place', async () => {
+  it('[web-038] below 75em the Details tab shows every setting at once', async () => {
     media.phone = true;
     await world.seed({
       id: ID,
@@ -784,34 +784,24 @@ describe('details', () => {
       labels: ['x', 'y'],
       overrides: { machine: 'laptop', model: 'opus', effort: 'high' },
     });
-    const { user } = openDetails();
+    openDetails();
 
-    const row = await screen.findByRole('button', { name: /^Details/ });
-    expect(row).toHaveTextContent('laptop, Opus, high effort');
-    expect(row).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('combobox', { name: /^Model/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /^Labels/ })).toHaveTextContent('x, y');
-
-    await user.click(row);
-
-    expect(row).toHaveAttribute('aria-expanded', 'true');
+    const details = await screen.findByRole('region', { name: 'Details' });
     expect(await pill('Model')).toBeInTheDocument();
+    expect(within(details).getByRole('region', { name: 'Labels' })).toHaveTextContent('x');
+    expect(within(details).queryByRole('button', { name: /^Details/ })).toBeNull();
   });
 });
 
-describe('the compact Details row for a task pinned to an offline machine', () => {
+describe('the Details tab of a task pinned to an offline machine', () => {
   const seedPinned = (machine: string): Promise<unknown> =>
     world.seed({
       id: ID,
       title: 'Pinned',
       status: 'todo',
-      overrides: {
-        machine,
-        directoryId: DIRECTORY_REPO,
-        model: 'opus',
-        effort: 'high',
-      },
+      overrides: { machine, directoryId: DIRECTORY_REPO },
     });
+  const runsOn = () => screen.findByRole('combobox', { name: 'Runs on: laptop /work/repo' });
 
   beforeEach(() => {
     world.features = [...world.features, 'machine-presence'];
@@ -822,14 +812,14 @@ describe('the compact Details row for a task pinned to an offline machine', () =
   it.each([
     ['phone', 375],
     ['tablet', 800],
-  ])('[web-121] marks the %s row with a red offline icon', async (_tier, width) => {
+  ])('[web-121] marks the %s Runs on row with the offline icon', async (_tier, width) => {
     media.width = width;
     await seedPinned('laptop');
     openDetails();
 
-    const row = await screen.findByRole('button', { name: /^Details/ });
-    await waitFor(() => expect(within(row).getByRole('img', { name: 'offline' })).toBeVisible());
-    expect(row).toHaveTextContent('laptop offline, Opus, high effort');
+    const pinned = await runsOn();
+    await waitFor(() => expect(pinned.querySelector('[data-offline]')).not.toBeNull());
+    expect(screen.getAllByText(/laptop is offline, last seen/).length).toBeGreaterThan(0);
   });
 
   it('[web-121] shows no mark while the machine is online', async () => {
@@ -838,10 +828,10 @@ describe('the compact Details row for a task pinned to an offline machine', () =
     await seedPinned('laptop');
     openDetails();
 
-    const row = await screen.findByRole('button', { name: /^Details/ });
+    const pinned = await runsOn();
     await waitFor(() => expect(world.machineQueries.length).toBeGreaterThan(0));
-    expect(within(row).queryByRole('img', { name: 'offline' })).toBeNull();
-    expect(row).toHaveTextContent('laptop, Opus, high effort');
+    expect(pinned.querySelector('[data-offline]')).toBeNull();
+    expect(screen.queryByText(/is offline/)).toBeNull();
   });
 });
 
@@ -1082,7 +1072,7 @@ describe('pull request states', () => {
     expect(within(section).queryByText(/draft|check/i)).toBeNull();
   });
 
-  it('[web-040] the compact row counts the three states and leaves out the empty ones', async () => {
+  it('[web-040] the group heading counts the three states and leaves out the empty ones', async () => {
     media.phone = true;
     await world.seed({
       id: ID,
@@ -1098,9 +1088,8 @@ describe('pull request states', () => {
     });
     openDetails();
 
-    expect(await screen.findByRole('button', { name: /^Pull requests/ })).toHaveTextContent(
-      '2 open, 1 closed',
-    );
+    const group = await screen.findByRole('region', { name: 'Pull requests' });
+    expect(within(group).getByText('2 open, 1 closed')).toBeInTheDocument();
   });
 });
 
@@ -1323,6 +1312,27 @@ describe('thread', () => {
     expect(scrolled).toHaveBeenCalledTimes(2);
   });
 
+  it('[web-045] leaves the view alone for a note that arrives while the reader is higher up', async () => {
+    await world.seed({ id: ID, title: 'Long thread', status: 'running' });
+    await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'First note' }]);
+    const scrolled = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView');
+    openTask();
+    await screen.findByText('First note');
+    await waitFor(() =>
+      expect(world.fetch.mock.calls.some(([url]) => String(url).includes('events'))).toBe(true),
+    );
+    const column = document.querySelector('[data-thread-scroll]') as HTMLElement;
+    Object.defineProperty(column, 'scrollHeight', { configurable: true, value: 2000 });
+    Object.defineProperty(column, 'clientHeight', { configurable: true, value: 500 });
+    fireEvent.scroll(column);
+
+    await world.seedNotes(ID, [{ id: 'n2', author: 'agent', body: 'Second note' }]);
+    await act(async () => world.push('changed'));
+
+    expect(await screen.findByText('Second note')).toBeInTheDocument();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
   it('[web-045] never writes decrypted task content to web storage', async () => {
     await world.seed({
       id: ID,
@@ -1336,6 +1346,72 @@ describe('thread', () => {
     await screen.findByText('Secret note');
     const stored = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
     expect(stored).not.toMatch(/Secret/);
+  });
+});
+
+describe('the Details column', () => {
+  const show = () => screen.findByRole('button', { name: /^Show details/ });
+
+  it('[web-520] collapses to a named bar, stays so after a reload and opens again', async () => {
+    await world.seed({ id: ID, title: 'Collapsible', status: 'todo' });
+    const first = openTask();
+    await first.user.click(await screen.findByRole('button', { name: 'Hide details' }));
+
+    expect(await show()).toHaveAccessibleName('Show details');
+    expect(await show()).toHaveFocus();
+    expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull();
+    first.unmount();
+
+    const again = openTask();
+    await again.user.click(await show());
+
+    expect(await screen.findByRole('region', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide details' })).toHaveFocus();
+  });
+
+  it('[web-519] locks what a running task cannot change and says why once', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Busy',
+      status: 'running',
+      overrides: { machine: 'laptop', directoryId: DIRECTORY_REPO, lane: 'main' },
+    });
+    openTask();
+
+    expect(
+      await screen.findByText(/^Project, Running on, Lane: Locked while the task is running\./),
+    ).toBeInTheDocument();
+    expect(await pill('Project')).toBeDisabled();
+    expect(screen.queryByRole('combobox', { name: /^Runs on/ })).toBeNull();
+    const settings = screen.getByRole('region', { name: 'Settings' });
+    expect(within(settings).getByTitle('/work/repo')).toBeInTheDocument();
+    expect(within(settings).getByText('Running in lane main')).toBeInTheDocument();
+    expect(
+      within(settings).getByText('Model and Effort apply at the next run.'),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-521] names the task it was forked from and links the newest run', async () => {
+    await world.seed({ id: 'source', title: 'The source', status: 'done' });
+    await world.seed({
+      id: ID,
+      title: 'Forked',
+      status: 'needs-me',
+      overrides: { forkOf: 'source' },
+    });
+    await world.seedRun(ID, 'run-first-0001', []);
+    await world.seedRun(ID, 'run-second-0002', []);
+    const { user } = openTask();
+
+    const relations = await screen.findByRole('region', { name: 'Relations' });
+    expect(await within(relations).findByRole('link', { name: 'The source' })).toHaveAttribute(
+      'href',
+      '/tasks/source',
+    );
+    const latest = await screen.findByRole('region', { name: 'Latest run' });
+    await user.click(within(latest).getByRole('link', { name: /^Run 2/ }));
+
+    expect(await screen.findByRole('region', { name: 'Runs' })).toBeInTheDocument();
   });
 });
 

@@ -58,6 +58,7 @@ export interface TaskView {
   readonly title: string;
   readonly icon: string | null;
   readonly epicId: string | null;
+  readonly agent: string | null;
   readonly labels: readonly string[];
   readonly prompt: string | null;
   readonly promptShape: InputShape | null;
@@ -197,6 +198,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
     parent,
     parentPrompt,
     dependencies,
+    agent,
   ] = await Promise.all([
     attemptTaskField(keys, 'title', task, task.title),
     attemptTaskField(keys, 'icon', task, task.icon),
@@ -210,6 +212,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
     detail.parent === null ? Promise.resolve(null) : relatedOf(keys, detail.parent),
     detail.parent === null ? Promise.resolve(null) : openPrompt(keys, detail.parent),
     Promise.all((detail.waitsFor ?? []).map((blocker) => dependencyOf(keys, blocker))),
+    attemptTaskField(keys, 'agent', task, task.agent),
   ]);
 
   const alerts: string[] = [];
@@ -254,6 +257,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
     title: title ?? UNREADABLE_TITLE,
     icon: icon === null || icon === '' ? null : icon,
     epicId: detail.epicId ?? null,
+    agent,
     labels: parseLabels(labels),
     prompt: prompt?.text ?? null,
     promptShape: prompt?.shape ?? null,

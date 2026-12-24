@@ -490,6 +490,7 @@ describe('link rules', () => {
 
 describe('pinned panel', () => {
   it('[web-048] is a region pinned to the bottom of the page, its body the scroll area', async () => {
+    media.width = 768;
     await world.seed({ id: ID, title: 'Pinned', status: 'needs-me' });
     openTask();
 
@@ -521,6 +522,17 @@ describe('pinned panel', () => {
     },
   );
 
+  it('[web-048] on a desktop it is a row under the scrolling conversation, not an overlay', async () => {
+    await world.seed({ id: ID, title: 'Pinned', status: 'needs-me' });
+    openTask();
+
+    const region = await panel();
+    expect(region.style.position).toBe('');
+    expect(region.style.maxHeight).toBe('50dvh');
+    expect(region.closest('[data-thread-scroll]')).toBeNull();
+    expect(document.querySelector('[data-thread-scroll]')).not.toBeNull();
+  });
+
   it('[web-049] rises above the on-screen keyboard and stays within half of what is visible', async () => {
     const listeners = new Map<string, () => void>();
     const viewport = {
@@ -531,6 +543,7 @@ describe('pinned panel', () => {
     };
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    media.width = 768;
     await world.seed({ id: ID, title: 'Keyboard', status: 'needs-me' });
     openTask();
     const region = await panel();

@@ -68,7 +68,6 @@ async function openDetails(page: Page, path: string): Promise<void> {
   await serve(page.context(), await dependencyWorld());
   await page.goto(`${path}?tab=details`);
   await unlock(page);
-  await page.getByRole('button', { name: /^Details/ }).click();
 }
 
 const centre = async (locator: Locator): Promise<number> => {
@@ -130,7 +129,6 @@ test.describe('the task page top and prompt', () => {
     const [waitsOwn, waitsLine] = await sizes(waits, '.rumo-task-waits');
     expect(waitsOwn).toBe(waitsLine);
     await page.goto('/tasks/three?tab=details');
-    await page.getByRole('button', { name: /^Details/ }).click();
     const parent = page.locator('.rumo-task-row a[href="/tasks/blocker-5"]');
     const [parentOwn, parentLine] = await sizes(parent, '.rumo-task-row');
     expect(parentOwn).toBe(parentLine);
@@ -202,7 +200,6 @@ test.describe('the Details rows below the desktop tier', () => {
     expect(Math.abs((await centre(runsOn)) - (await centre(pill)))).toBeLessThanOrEqual(1);
 
     await page.goto('/tasks/four?tab=details');
-    await page.getByRole('button', { name: /^Details/ }).click();
     const waits = page.locator('.rumo-task-row-label', { hasText: /^Waits for$/ });
     const first = page
       .getByRole('group', { name: 'Waits for tasks' })
@@ -244,5 +241,46 @@ test.describe('a focused control and the pinned composer', () => {
     await page.getByRole('textbox', { name: 'Reply' }).focus();
     await expect(page.getByRole('textbox', { name: 'Reply' })).toBeFocused();
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  });
+});
+
+test.describe('the task page on a desktop', () => {
+  async function openThread(page: Page, body: string): Promise<void> {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const world = new PhoneWorld();
+    await world.seed({ id: 'thread', title: 'Ship the status badge', status: 'needs-me' });
+    await world.seedNotes('thread', [{ id: 'n1', author: 'agent', body }]);
+    await serve(page.context(), world);
+    await page.goto('/tasks/thread');
+    await unlock(page);
+    await expect(page.getByRole('region', { name: 'Task actions' })).toBeVisible();
+  }
+
+  const gapBelowComposer = async (page: Page): Promise<number> => {
+    const box = await page.locator('[data-pinned-panel]').boundingBox();
+    return 800 - ((box?.y ?? 0) + (box?.height ?? 0));
+  };
+
+  test('[web-522] scrolls the conversation alone under a top line that stays @desktop', async ({
+    page,
+  }) => {
+    await openThread(page, paragraphs(40));
+    const column = page.locator('[data-thread-scroll]');
+    const title = page.getByRole('heading', { level: 1 });
+    const before = await title.boundingBox();
+    await expect.poll(() => column.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await column.evaluate((element) => element.scrollTo(0, 0));
+
+    expect((await title.boundingBox())?.y).toBe(before?.y);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
+    expect(await gapBelowComposer(page)).toBeLessThanOrEqual(16);
+  });
+
+  test('[web-522] keeps the reply box at the bottom under a short thread @desktop', async ({
+    page,
+  }) => {
+    await openThread(page, 'Done.');
+
+    expect(await gapBelowComposer(page)).toBeLessThanOrEqual(16);
   });
 });

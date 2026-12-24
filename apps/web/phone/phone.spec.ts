@@ -823,8 +823,6 @@ for (const width of [375, 768]) {
       page,
     }) => {
       await start(page, await chipsWorld(), '/tasks/chips?tab=details');
-      await page.getByRole('button', { name: /^Details/ }).click();
-      await page.getByRole('button', { name: /^Labels/ }).click();
       for (const control of chipControls(page)) {
         await expect(control).toBeVisible();
         expect((await control.boundingBox())?.height).toBe(44);
@@ -835,7 +833,6 @@ for (const width of [375, 768]) {
       await start(page, await seededWorld());
       await openTask(page, 'Talk to me');
       await page.getByRole('link', { name: 'Details' }).click();
-      await page.getByRole('button', { name: /^Details/ }).click();
       await page.getByRole('main').getByText('Normal', { exact: true }).first().click();
       await expect(page.getByRole('option', { name: 'Urgent' })).toBeVisible();
       await expectTouchSized(page);
@@ -894,9 +891,7 @@ for (const width of [375, 768]) {
       await start(page, await seededWorld());
       await openTask(page, 'Home chore');
       await page.getByRole('link', { name: 'Details' }).click();
-      await page.getByRole('button', { name: /^Details/ }).click();
       await expect(page.getByRole('textbox', { name: 'Lane' })).toBeVisible();
-      await page.getByRole('button', { name: /^Labels/ }).click();
       const add = page.getByRole('button', { name: 'Add', exact: true });
       await expect(add).toBeVisible();
       await expectTouchSized(page);
@@ -960,11 +955,6 @@ test.describe('the two kinds of chip', () => {
       await start(page, await chipsWorld(), '/tasks/chips?tab=details');
       await expect(page.getByRole('heading', { name: 'Chips' })).toBeVisible();
       const desktop = await page.evaluate(() => matchMedia('(min-width: 75em)').matches);
-      const details = page.getByRole('button', { name: /^Details/ });
-      if (await details.isVisible()) {
-        await details.click();
-        await page.getByRole('button', { name: /^Labels/ }).click();
-      }
       const label = page.getByRole('button', { name: 'Remove label alpha' }).locator('..');
       await expect(label).toBeVisible();
       expect(

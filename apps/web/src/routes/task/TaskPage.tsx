@@ -26,7 +26,7 @@ import {
   type PolishRewrite,
 } from './action-model.js';
 import { useTaskActions, useTaskData, type TaskData } from './task-data.js';
-import { TaskDetails } from './TaskDetails.js';
+import { DetailsSidebar } from './details/index.js';
 import { ErrorLine } from './ErrorLine.js';
 import { RunsTab, useRuns } from './RunsTab.js';
 import { TaskNotices } from './TaskNotices.js';
@@ -45,20 +45,22 @@ const isEditable = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
-function useConversationPlace(shown: boolean): void {
+function useConversationPlace(shown: boolean, column: HTMLElement | null): void {
   const place = useRef<number | null>(null);
   useLayoutEffect(() => {
+    const scroller = column ?? document.documentElement;
     if (!shown) {
-      document.documentElement.scrollTop = 0;
+      scroller.scrollTop = 0;
       return undefined;
     }
-    if (place.current !== null) document.documentElement.scrollTop = place.current;
+    if (place.current !== null) scroller.scrollTop = place.current;
+    const source = column ?? window;
     const remember = (): void => {
-      place.current = window.scrollY;
+      place.current = scroller.scrollTop;
     };
-    window.addEventListener('scroll', remember, { passive: true });
-    return () => window.removeEventListener('scroll', remember);
-  }, [shown]);
+    source.addEventListener('scroll', remember, { passive: true });
+    return () => source.removeEventListener('scroll', remember);
+  }, [shown, column]);
 }
 
 function TaskBody(props: { readonly id: string; readonly data: TaskData }): ReactNode {
@@ -87,7 +89,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const tab = tabOf(params.get(TAB_PARAM), { runs: hasTranscripts, details: compact });
   const live = view !== undefined && LIVE_STATUSES.includes(view.task.status);
   const runs = useRuns(data, id, hasTranscripts, live && tab === 'runs');
-  useConversationPlace(tab === 'conversation');
+  const [column, setColumn] = useState<HTMLDivElement | null>(null);
+  useConversationPlace(tab === 'conversation', compact ? null : column);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const restoreFocus = useRef(false);
   const unmetCount = view === undefined ? 0 : unmetOf(view).length;
@@ -180,7 +183,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const openRuns = (runId?: string): void =>
     void navigate({ search: tabSearch(params, 'runs', runId) });
   const details = (
-    <TaskDetails
+    <DetailsSidebar
       view={view}
       data={data}
       actions={actions}
@@ -190,6 +193,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       compact={compact}
       projectName={projectName}
       offline={offline}
+      runs={runs.data ?? []}
+      params={params}
       now={now}
     />
   );
@@ -243,52 +248,58 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       </div>
       <div className="rumo-task-body">
         <div className="rumo-task-main">
-          <div className="rumo-task-conversation" hidden={tab !== 'conversation'}>
-            <Thread
-              notices={
-                <TaskNotices
-                  view={view}
-                  resumes={resumeSentence(view, now, offline !== null)}
-                  onStartAnyway={async () => {
-                    if (proposal) setStarting(true);
-                    else await startAnyway();
-                  }}
-                />
-              }
-              followUps={view.followUps}
-              entries={view.thread}
-              owner={data.keys.owner}
-              now={now}
-              prompt={
-                view.prompt === null
-                  ? null
-                  : {
-                      author: PROMPT_AUTHORS[view.task.createdBy],
-                      text: view.prompt,
-                      at: created,
-                    }
-              }
-              polish={polish}
-              openQuestionNoteId={
-                formQuestion === null || formQuestion.questions === null
-                  ? null
-                  : formQuestion.noteId
-              }
-            />
+          <div
+            className="rumo-task-scroll"
+            ref={setColumn}
+            data-thread-scroll={compact ? undefined : ''}
+          >
+            <div className="rumo-task-conversation" hidden={tab !== 'conversation'}>
+              <Thread
+                notices={
+                  <TaskNotices
+                    view={view}
+                    resumes={resumeSentence(view, now, offline !== null)}
+                    onStartAnyway={async () => {
+                      if (proposal) setStarting(true);
+                      else await startAnyway();
+                    }}
+                  />
+                }
+                followUps={view.followUps}
+                entries={view.thread}
+                owner={data.keys.owner}
+                now={now}
+                prompt={
+                  view.prompt === null
+                    ? null
+                    : {
+                        author: PROMPT_AUTHORS[view.task.createdBy],
+                        text: view.prompt,
+                        at: created,
+                      }
+                }
+                polish={polish}
+                openQuestionNoteId={
+                  formQuestion === null || formQuestion.questions === null
+                    ? null
+                    : formQuestion.noteId
+                }
+              />
+            </div>
+            {tab === 'runs' ? (
+              <RunsTab
+                data={data}
+                taskId={id}
+                live={live}
+                runs={runs}
+                chosen={params.get(RUN_PARAM)}
+                now={now}
+                onChoose={openRuns}
+                onClose={() => void navigate({ search: tabSearch(params, 'conversation') })}
+              />
+            ) : null}
+            {tab === 'details' ? details : null}
           </div>
-          {tab === 'runs' ? (
-            <RunsTab
-              data={data}
-              taskId={id}
-              live={live}
-              runs={runs}
-              chosen={params.get(RUN_PARAM)}
-              now={now}
-              onChoose={openRuns}
-              onClose={() => void navigate({ search: tabSearch(params, 'conversation') })}
-            />
-          ) : null}
-          {tab === 'details' ? details : null}
           <ActionPanel
             view={view}
             actions={actions}
@@ -297,11 +308,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
             onStartProposal={() => setStarting(true)}
           />
         </div>
-        {compact ? null : (
-          <aside className="rumo-task-aside" aria-label="Details">
-            {details}
-          </aside>
-        )}
+        {compact ? null : details}
       </div>
       <ForkDialog
         taskId={id}

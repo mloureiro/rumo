@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Markdown } from '../../components/index.js';
 import { agoText, parseTime } from '../../time/format.js';
 import type { PolishRewrite, PolishState } from './action-model.js';
-import { alignNewest, keepNewestAligned } from './scroll-newest.js';
+import { alignNewest, isAtEnd, keepNewestAligned, scrollerOf } from './scroll-newest.js';
 import { ThreadEvent } from './ThreadEvent.js';
 import { describeValue, type RelatedTask, type ThreadEntry } from './task-model.js';
 
@@ -254,11 +254,23 @@ export function Thread(props: {
   const { entries, followUps, now, prompt, polish = null, openQuestionNoteId = null } = props;
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
+  const atEnd = useRef(true);
+  useEffect(() => {
+    const remember = (): void => {
+      const target = end.current;
+      if (target !== null && target.closest('[hidden]') === null) {
+        atEnd.current = isAtEnd(scrollerOf(target));
+      }
+    };
+    const options = { capture: true, passive: true };
+    document.addEventListener('scroll', remember, options);
+    return () => document.removeEventListener('scroll', remember, options);
+  }, []);
   useEffect(() => {
     const target = end.current;
     const before = seen.current;
     seen.current = entries.length;
-    if (entries.length <= before || target === null) return undefined;
+    if (entries.length <= before || target === null || !atEnd.current) return undefined;
     alignNewest(target);
     return before === 0 ? keepNewestAligned(target) : undefined;
   }, [entries.length]);

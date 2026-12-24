@@ -12,6 +12,7 @@ export const LIMIT_REASON = 'A task can wait for twenty tasks at most.';
 export interface WaitsChip {
   readonly id: string;
   readonly title: string;
+  readonly mark?: ReactNode;
 }
 
 export function WaitsForControl(props: {
@@ -37,6 +38,7 @@ export function WaitsForControl(props: {
       <ul className="rumo-chip-list">
         {chips.map((chip) => (
           <li key={chip.id} className="rumo-chip">
+            {chip.mark}
             <span className="rumo-chip-text" data-chip-title="" title={chip.title}>
               {chip.title}
             </span>

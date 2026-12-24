@@ -39,7 +39,12 @@ export const TRANSCRIPT_POLL_MS = 3_000;
 const ICON = 'var(--rumo-icon-md)';
 const TEXT_ICONS = { text: Robot, thinking: Eye, note: ChatText } as const;
 
-const runMeta = (run: WireTranscriptRun, started: number | null, now: number, live: boolean) =>
+export const runMeta = (
+  run: WireTranscriptRun,
+  started: number | null,
+  now: number,
+  live: boolean,
+) =>
   [
     run.machine,
     started === null ? null : `started ${agoText(started, now)}`,
