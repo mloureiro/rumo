@@ -268,6 +268,7 @@ export function RunsTab(props: {
   readonly live: boolean;
   readonly runs: UseQueryResult<WireTranscriptRun[]>;
   readonly chosen: string | null;
+  readonly named: boolean;
   readonly now: number;
   readonly onChoose: (runId: string) => void;
   readonly onClose: () => void;
@@ -279,7 +280,11 @@ export function RunsTab(props: {
   const selected = known ? chosen : newest;
 
   return (
-    <Box component="section" aria-label="Runs" className="rumo-task-runs">
+    <Box
+      component="section"
+      aria-label={props.named ? 'Runs' : undefined}
+      className="rumo-task-runs"
+    >
       <Stack gap="sm">
         {runs.isPending ? <Text size="sm">Loading the runs…</Text> : null}
         {runs.isError ? <Text size="sm">The runs could not be loaded.</Text> : null}

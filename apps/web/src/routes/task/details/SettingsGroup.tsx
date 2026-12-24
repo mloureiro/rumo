@@ -24,6 +24,7 @@ import { isOpenProposal } from '../../../tasks/card-model.js';
 import { EPICS_FEATURE } from '../../../tasks/task-list.js';
 import { DetailRow } from '../DetailRow.js';
 import {
+  ANY_LANE,
   DEFAULT_AGENT,
   DEFAULT_VALUE,
   UNREADABLE_AGENT,
@@ -42,7 +43,8 @@ import type { TaskView } from '../task-model.js';
 import { DetailsGroup } from './DetailsGroup.js';
 import { LabelsEditor } from './LabelsEditor.js';
 import { LaneField } from './LaneField.js';
-import { Locked, LockMark } from './Locked.js';
+import { LockedValue } from './LockedValue.js';
+import { LockMark } from './LockMark.js';
 import { PlaceRow } from './PlaceRow.js';
 
 const ICON = 'var(--rumo-icon-md)';
@@ -133,7 +135,7 @@ export function SettingsGroup(props: {
         </DetailRow>
         {projectOptions.length === 0 ? null : (
           <DetailRow label="Project" marks={marks} name="project">
-            <Locked reason={reasonOf('project')}>
+            {reasonOf('project') === undefined ? (
               <DetailPill
                 label="Project"
                 value={task.projectId}
@@ -142,7 +144,14 @@ export function SettingsGroup(props: {
                 icon={() => <FolderSimple size={ICON} weight="bold" aria-hidden="true" />}
                 onPick={(value) => void marks.apply('project', () => actions.setProject(value))}
               />
-            </Locked>
+            ) : (
+              <LockedValue
+                reason={reasonOf('project')}
+                icon={<FolderSimple size={ICON} weight="bold" aria-hidden="true" />}
+              >
+                {projectOptions.find((option) => option.value === task.projectId)?.label}
+              </LockedValue>
+            )}
           </DetailRow>
         )}
         {!epicsOffered ? null : (
@@ -187,7 +196,7 @@ export function SettingsGroup(props: {
             lockedReason={reasonOf('place')}
           />
         ) : null}
-        <DetailRow label="Model, effort" marks={marks} name="model">
+        <DetailRow label="Model" marks={marks} name="model">
           <DetailPill
             label="Model"
             value={task.model ?? DEFAULT_VALUE}
@@ -207,12 +216,11 @@ export function SettingsGroup(props: {
           <SaveMark marks={marks} name="effort" />
         </DetailRow>
         <DetailRow label="Agent" marks={marks} name="agent">
-          <span className="rumo-details-value" title={reasonOf('agent')}>
+          <LockedValue reason={reasonOf('agent')}>
             {task.agent === null || task.agent === undefined
               ? DEFAULT_AGENT
               : (view.agent ?? UNREADABLE_AGENT)}
-            <LockMark />
-          </span>
+          </LockedValue>
         </DetailRow>
         <DetailRow
           label="Lane"
@@ -224,26 +232,24 @@ export function SettingsGroup(props: {
             ) : null
           }
         >
-          <Locked reason={reasonOf('lane')}>
-            {lanes === null ? (
-              <LaneField
-                value={task.requestedLane}
-                disabled={running}
-                onCommit={(lane) => configure('lane', { lane })}
-              />
-            ) : (
-              <DetailPill
-                label="Lane"
-                value={task.requestedLane ?? DEFAULT_VALUE}
-                options={lanes}
-                disabled={running}
-                saving={saving('lane')}
-                onPick={(value) =>
-                  configure('lane', { lane: value === DEFAULT_VALUE ? null : value })
-                }
-              />
-            )}
-          </Locked>
+          {reasonOf('lane') !== undefined ? (
+            <LockedValue reason={reasonOf('lane')}>{task.requestedLane ?? ANY_LANE}</LockedValue>
+          ) : lanes === null ? (
+            <LaneField
+              value={task.requestedLane}
+              onCommit={(lane) => configure('lane', { lane })}
+            />
+          ) : (
+            <DetailPill
+              label="Lane"
+              value={task.requestedLane ?? DEFAULT_VALUE}
+              options={lanes}
+              saving={saving('lane')}
+              onPick={(value) =>
+                configure('lane', { lane: value === DEFAULT_VALUE ? null : value })
+              }
+            />
+          )}
         </DetailRow>
         <DetailRow label="Auto-done" marks={marks} name="autoDone">
           <Switch

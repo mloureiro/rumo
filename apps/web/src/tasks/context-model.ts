@@ -47,5 +47,7 @@ export async function readContext(
   }
 }
 
-export const tokensText = (tokens: number): string =>
-  tokens >= 1000 ? `${Math.round(tokens / 100) / 10}k`.replace('.0k', 'k') : String(tokens);
+export const tokensText = (tokens: number): string => {
+  if (tokens >= 1_000_000) return `${Math.round(tokens / 100_000) / 10}M`;
+  return tokens >= 1000 ? `${Math.round(tokens / 100) / 10}k` : String(tokens);
+};

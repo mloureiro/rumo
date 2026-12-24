@@ -163,7 +163,7 @@ describe('context usage on the task page', () => {
     await world.seed({ id: ID, title: 'Big window task', status: 'needs-me' });
     open(`/tasks/${ID}`);
 
-    expect(await screen.findByText('85.2k of 1000k, 8.5%')).toBeInTheDocument();
+    expect(await screen.findByText('85.2k of 1M, 8.5%')).toBeInTheDocument();
   });
 
   it.each(UNKNOWN_WINDOWS)(

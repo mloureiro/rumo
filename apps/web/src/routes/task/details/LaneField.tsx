@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 
 export function LaneField(props: {
   readonly value: string | null;
-  readonly disabled: boolean;
   readonly onCommit: (lane: string | null) => void;
 }): ReactNode {
   const [draft, setDraft] = useState<string | null>(null);
@@ -17,7 +16,6 @@ export function LaneField(props: {
       className="rumo-task-input"
       aria-label="Lane"
       value={draft ?? props.value ?? ''}
-      disabled={props.disabled}
       placeholder="Any lane"
       onChange={(event) => setDraft(event.currentTarget.value)}
       onBlur={commit}

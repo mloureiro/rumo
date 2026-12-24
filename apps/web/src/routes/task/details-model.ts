@@ -29,7 +29,7 @@ export const priorityOptions = (): readonly PillOption[] =>
   PRIORITIES.map((priority) => ({ value: priority, label: titled(priority) }));
 
 export const effortOptions = (): readonly PillOption[] => [
-  { value: DEFAULT_VALUE, label: 'Default' },
+  { value: DEFAULT_VALUE, label: 'Default effort' },
   ...EFFORTS.map((effort) => ({ value: effort, label: titled(effort) })),
 ];
 

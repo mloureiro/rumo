@@ -8,7 +8,7 @@ import { DetailRow } from '../DetailRow.js';
 import { ANY_MACHINE_TEXT, placeTarget } from '../details-model.js';
 import type { TaskActions, TaskData } from '../task-data.js';
 import type { TaskView } from '../task-model.js';
-import { Locked, LockMark } from './Locked.js';
+import { LockedValue } from './LockedValue.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -36,6 +36,7 @@ export function PlaceRow(props: {
       : (data.directories.find((directory) => directory.id === directoryId)?.path ?? null);
   const pinnedPath = pathOf(task.directoryId) ?? view.legacyDirectory;
   const legacyOnly = task.directoryId === null ? view.legacyDirectory : null;
+  const locked = lockedReason !== undefined;
 
   const place = (next: RunsOnValue): void =>
     void marks.apply('runs-on', () => actions.configure({ place: next }));
@@ -56,22 +57,26 @@ export function PlaceRow(props: {
         marks={marks}
         name="runs-on"
         note={
-          running && pinnedPath !== null ? (
+          locked && pinnedPath !== null ? (
             <p className="rumo-task-note rumo-details-path" title={pinnedPath}>
               <bdi dir="ltr">{pinnedPath}</bdi>
             </p>
-          ) : !running && legacyOnly !== null ? (
+          ) : !locked && legacyOnly !== null ? (
             <p className="rumo-task-note rumo-task-path">{legacyOnly}</p>
           ) : null
         }
       >
-        {running ? (
-          <span className="rumo-details-value" title={lockedReason}>
-            {task.machine === null ? (
-              <Shuffle size={ICON} weight="bold" aria-hidden="true" />
-            ) : (
-              <Desktop size={ICON} weight="bold" aria-hidden="true" />
-            )}
+        {locked ? (
+          <LockedValue
+            reason={lockedReason}
+            icon={
+              task.machine === null ? (
+                <Shuffle size={ICON} weight="bold" aria-hidden="true" />
+              ) : (
+                <Desktop size={ICON} weight="bold" aria-hidden="true" />
+              )
+            }
+          >
             {task.machine ?? ANY_MACHINE_TEXT}
             {offline === null ? null : (
               <>
@@ -84,18 +89,16 @@ export function PlaceRow(props: {
                 offline
               </>
             )}
-            <LockMark />
-          </span>
+          </LockedValue>
         ) : (
-          <Locked reason={lockedReason}>
-            <RunsOn
-              value={value}
-              projectId={task.projectId}
-              projectLabel={projectName ?? 'this project'}
-              keepUnlisted={{ path: pinnedPath }}
-              onChange={choose}
-            />
-          </Locked>
+          <RunsOn
+            value={value}
+            projectId={task.projectId}
+            projectLabel={projectName ?? 'this project'}
+            keepUnlisted={{ path: pinnedPath }}
+            onChange={choose}
+            hidePinnedLine
+          />
         )}
       </DetailRow>
       <ConfirmDialog

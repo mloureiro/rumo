@@ -147,7 +147,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('[web-149] a control that cannot be used draws its label and icon in the disabled text colour at full opacity @desktop', async ({
       page,
     }) => {
-      await serve(page.context(), await controlsWorld());
+      const world = await controlsWorld();
+      await serve(page.context(), world);
       const expectDisabled = async (control: Locator): Promise<void> => {
         await expect(control).toBeVisible();
         const disabled = await tokenValue(page, 'color', 'var(--rumo-text-disabled)');
@@ -160,11 +161,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
       await moveTo(page, '/tasks/busy');
       await expect(page.getByRole('heading', { name: 'Busy task' })).toBeVisible();
-      const lane = page.getByRole('combobox', { name: /^Lane:/ });
-      await expectDisabled(lane);
-      expect(await computed(lane.locator('svg.rumo-detail-pill-caret'), 'color')).toBe(
+      let release: () => void = () => undefined;
+      world.holdWrites = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.getByRole('combobox', { name: /^Model:/ }).click();
+      await page.getByRole('option', { name: 'Opus' }).click();
+      const model = page.getByRole('combobox', { name: /^Model:/ });
+      await expectDisabled(model);
+      expect(await computed(model.locator('svg.rumo-detail-pill-caret'), 'color')).toBe(
         await tokenValue(page, 'color', 'var(--rumo-text-disabled)'),
       );
+      release();
 
       await moveTo(page, '/list');
       const row = page.getByRole('listitem', { name: /^Blocked proposal/ });

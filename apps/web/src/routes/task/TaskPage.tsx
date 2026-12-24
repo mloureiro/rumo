@@ -253,6 +253,9 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
             ref={setColumn}
             data-thread-scroll={compact ? undefined : ''}
             tabIndex={compact ? undefined : 0}
+            {...(compact
+              ? {}
+              : { role: 'region', 'aria-label': tab === 'runs' ? 'Runs' : 'Conversation' })}
           >
             <div className="rumo-task-conversation" hidden={tab !== 'conversation'}>
               <Thread
@@ -294,6 +297,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
                 live={live}
                 runs={runs}
                 chosen={params.get(RUN_PARAM)}
+                named={compact}
                 now={now}
                 onChoose={openRuns}
                 onClose={() => void navigate({ search: tabSearch(params, 'conversation') })}

@@ -690,7 +690,10 @@ describe('details', () => {
     });
     openTask('busy');
     await screen.findByRole('heading', { name: 'Busy' });
-    expect(screen.getByRole('textbox', { name: 'Lane' })).toBeDisabled();
+    expect(screen.queryByRole('textbox', { name: 'Lane' })).toBeNull();
+    expect(
+      screen.getAllByTitle('Locked while the task is running').map((value) => value.textContent),
+    ).toContain('main');
     expect(screen.getByText(/Lane: Locked while the task is running\./)).toBeInTheDocument();
   });
 
@@ -1381,14 +1384,48 @@ describe('the Details column', () => {
     expect(
       await screen.findByText(/^Project, Running on, Lane: Locked while the task is running\./),
     ).toBeInTheDocument();
-    expect(await pill('Project')).toBeDisabled();
-    expect(screen.queryByRole('combobox', { name: /^Runs on/ })).toBeNull();
+    for (const name of [/^Project/, /^Runs on/, /^Lane/]) {
+      expect(screen.queryByRole('combobox', { name })).toBeNull();
+    }
     const settings = screen.getByRole('region', { name: 'Settings' });
+    const locked = within(settings).getAllByTitle('Locked while the task is running');
+    expect(locked.map((value) => value.textContent)).toEqual(['Home', 'laptop', 'Any lane']);
     expect(within(settings).getByTitle('/work/repo')).toBeInTheDocument();
     expect(within(settings).getByText('Running in lane main')).toBeInTheDocument();
     expect(
       within(settings).getByText('Model and Effort apply at the next run.'),
     ).toBeInTheDocument();
+  });
+
+  it('[web-519] a waiting task shows where it runs as text with its folder', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Parked',
+      status: 'waiting',
+      overrides: { machine: 'laptop', directoryId: DIRECTORY_REPO },
+    });
+    openTask();
+
+    const settings = await screen.findByRole('region', { name: 'Settings' });
+    expect(within(settings).queryByRole('combobox', { name: /^Runs on/ })).toBeNull();
+    expect(within(settings).getByText('Runs on')).toBeInTheDocument();
+    expect(await within(settings).findByTitle('/work/repo')).toBeInTheDocument();
+  });
+
+  it('[web-522] the conversation column is named for what it shows', async () => {
+    world.features = ['transcripts'];
+    await world.seed({ id: ID, title: 'Named', status: 'needs-me' });
+    await world.seedRun(ID, 'run-first-0001', []);
+    const { user } = openTask();
+
+    expect(await screen.findByRole('region', { name: 'Conversation' })).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
+    await user.click(screen.getByRole('link', { name: /^Runs/ }));
+
+    expect(await screen.findByRole('region', { name: 'Runs' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getAllByRole('region', { name: 'Runs' })).toHaveLength(1);
   });
 
   it('[web-521] names the task it was forked from and links the newest run', async () => {
