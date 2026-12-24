@@ -1,5 +1,7 @@
 import { PRIORITIES, TASK_STATUSES, taskId, type Priority, type TaskStatus } from '@rumo/contract';
 
+import { isWakeText } from '../../tasks/failure.js';
+
 export type ServerEvent =
   | { readonly type: 'moved'; readonly from: TaskStatus; readonly to: TaskStatus }
   | { readonly type: 'priority'; readonly from: Priority; readonly to: Priority }
@@ -45,6 +47,7 @@ export type EventKind =
   | 'rerun'
   | 'clock'
   | 'woken'
+  | 'watch'
   | 'resumed'
   | 'other';
 
@@ -69,5 +72,6 @@ export function eventKindOf(author: string, body: string): EventKind {
   if (author === 'server') return known?.[1] ?? 'other';
   if (body.trim() === 'Stopped by you.') return 'stop';
   if (WORKER_PAUSE.test(body)) return 'pause';
+  if (isWakeText(body)) return 'watch';
   return 'failure';
 }

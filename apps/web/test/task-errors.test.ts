@@ -39,6 +39,8 @@ describe('failureOf()', () => {
     ['a system comment', [note('system', 'comment'), 'needs-me', 'Started.'], null],
     ['a pause of a queued task', [note('system'), 'todo', 'Paused on buildbox.'], null],
     ['an unreadable note', [note('system'), 'needs-me', null], null],
+    ['a watch event', [note('system'), 'needs-me', 'rumo: watch ci ended\n\ndone'], null],
+    ['the end of a wait', [note('system'), 'needs-me', 'rumo: wait over: its time ran out.'], null],
   ];
   for (const [name, input, reason] of cases) {
     it(`[web-512] reads ${name}`, () => {
@@ -119,6 +121,8 @@ describe('eventKindOf()', () => {
     ['system', 'Stopped by you.', 'stop'],
     ['system', 'Paused on laptop: its quick lane needed the slot.', 'pause'],
     ['system', FAILED, 'failure'],
+    ['system', 'rumo: watch ci timed out', 'watch'],
+    ['system', 'rumo: wait over: its time ran out.', 'watch'],
   ] as const;
   for (const [author, body, kind] of cases) {
     it(`[web-515] marks "${body.slice(0, 30)}" from the ${author}`, () => {

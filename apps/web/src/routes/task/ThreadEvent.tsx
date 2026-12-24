@@ -18,6 +18,7 @@ import {
   Check,
   CheckCircle,
   Clock,
+  Eye,
   GitBranch,
   PaperPlaneRight,
   Pause,
@@ -41,6 +42,7 @@ const ICONS: Readonly<Record<Exclude<EventKind, { readonly moved: unknown }>, ty
   rerun: ArrowCounterClockwise,
   clock: Clock,
   woken: Alarm,
+  watch: Eye,
   resumed: PaperPlaneRight,
   other: Check,
 };
@@ -128,7 +130,8 @@ export function ThreadEvent(props: {
   const kind = eventKindOf(note.author, body ?? '');
   const [open, setOpen] = useState(false);
   const restId = useId();
-  const full = kind === 'failure' ? (body?.trim() ?? '') : '';
+  const long = kind === 'failure' || kind === 'watch';
+  const full = long ? (body?.trim() ?? '') : '';
   const rest = restOfNote(full);
   return (
     <article
