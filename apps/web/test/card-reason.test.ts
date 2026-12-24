@@ -217,7 +217,6 @@ describe('a failed run told from the last note', () => {
     ],
     ['the owner stopping the run', system, 'needs-me', STOPPED_BY_OWNER, null],
     ['a take-back by the server', server, 'needs-me', takenBack, takenBack],
-    // The list sends no text for a server note, so a card cannot show a take-back.
     ['a server note with no text', server, 'needs-me', null, null],
     ['another server event', server, 'needs-me', 'Marked done.', null],
     ['an agent comment', { author: 'agent', kind: 'comment' }, 'needs-me', 'I failed.', null],

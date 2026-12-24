@@ -30,6 +30,8 @@ export const DEPENDENCIES_FEATURE = 'dependencies';
 export const withWaitsFor = (features: readonly string[]): { withWaitsFor?: 'true' } =>
   features.includes(DEPENDENCIES_FEATURE) ? { withWaitsFor: 'true' } : {};
 
+export const SERVER_NOTE_FEATURE = 'server-note-text';
+
 export const FOLLOW_UP_FEATURE = 'follow-up-start';
 
 export const withFollowUpStart = (features: readonly string[]): { withFollowUpStart?: 'true' } =>
@@ -42,11 +44,13 @@ export const listRequest = (
   withProposalSeen?: 'true';
   withEpic?: 'true';
   withWaitsFor?: 'true';
+  withServerNote?: 'true';
 } => ({
   ...leanList(features),
   ...(features.includes(PROPOSAL_SEEN_FEATURE) ? { withProposalSeen: 'true' as const } : {}),
   ...withEpic(features),
   ...withWaitsFor(features),
+  ...(features.includes(SERVER_NOTE_FEATURE) ? { withServerNote: 'true' as const } : {}),
 });
 
 export const boardKey = (serverId: string, keyId: string) => ['board', serverId, keyId] as const;

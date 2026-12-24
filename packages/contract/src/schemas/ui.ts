@@ -71,8 +71,13 @@ export const uiTaskListItem = uiTask
         preview: sealedField('note.preview').nullable(),
         author: z.enum(WIRE_NOTE_AUTHORS),
         kind: z.enum(NOTE_KINDS),
+        serverText: z.string().max(maxEnvelopeLength('note.body')).optional(),
       })
       .strict()
+      .refine((note) => note.serverText === undefined || note.author === 'server', {
+        path: ['serverText'],
+        message: 'only a server note is sent as plain text',
+      })
       .nullable(),
     context: uiRunContext.nullable(),
     proposalSeenAt: isoTime.nullable().optional(),

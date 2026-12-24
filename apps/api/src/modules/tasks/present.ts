@@ -1,5 +1,5 @@
 import type { UiTaskListItem, WireTask, WireTaskPr } from '@rumo/contract';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { note, taskPr, transcriptEvent, transcriptRun } from '../../db/schema/index.js';
 import type { ScopedDatabase } from '../database/index.js';
@@ -122,7 +122,12 @@ export const presentUiTasks = async (
 export const presentListItems = async (
   tx: ScopedDatabase,
   rows: readonly TaskRow[],
-  options: { withProposalSeen?: boolean; withEpic?: boolean; withWaitsFor?: boolean } = {},
+  options: {
+    withProposalSeen?: boolean;
+    withEpic?: boolean;
+    withWaitsFor?: boolean;
+    withServerNote?: boolean;
+  } = {},
 ): Promise<UiTaskListItem[]> => {
   const tasks = await presentUiTasks(tx, rows);
   if (rows.length === 0) return [];
@@ -140,6 +145,7 @@ export const presentListItems = async (
       preview: note.preview,
       author: note.author,
       kind: note.kind,
+      serverText: sql<string | null>`case when ${note.author} = 'server' then ${note.body} end`,
     })
     .from(note)
     .where(
@@ -170,6 +176,9 @@ export const presentListItems = async (
               preview: last.preview,
               author: last.author,
               kind: last.kind,
+              ...(options.withServerNote === true && last.serverText !== null
+                ? { serverText: last.serverText }
+                : {}),
             },
       context: contexts.get(entry.id) ?? null,
     };

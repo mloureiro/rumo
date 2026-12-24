@@ -2,7 +2,9 @@
 
 ## 1.14.0
 
-The `cross-project-order` feature marks a server that orders across projects: `tasks/move` honours `afterId` and `beforeId` of a task of any project of the same account, where an older server ignores a neighbour of another project and places the card at the end of its own project's order. A neighbour in another status, unknown or of another account is still ignored. `droppedPriority`, the priority a card takes from where it is dropped, is exported, so a client can say before a drop what the server will do. No request or answer changes shape. The contract level stays 1.
+The `cross-project-order` feature marks a server that orders across projects: `tasks/move` honours `afterId` and `beforeId` of a task of any project of the same account, where an older server ignores a neighbour of another project and places the card at the end of its own project's order. A neighbour in another status, unknown or of another account is still ignored. `droppedPriority`, the priority a card takes from where it is dropped, is exported, so a client can say before a drop what the server will do. No request or answer changes shape.
+
+The `server-note-text` feature marks a server that can send the text of its own notes in a task list, so a card can say why the server took its task back. `tasks/list` takes an optional `withServerNote`, and with `withServerNote=true` the `lastNote` of a task whose last note has the author `server` carries `serverText`, that note's plain text. Every other author's text is sealed and is never put there, and the schema refuses `serverText` for them. A request without the flag gets the 1.13 shape, so an older client keeps parsing it, and a client sets the flag only when the server advertises the feature, because an older server refuses the unknown key. The contract level stays 1.
 
 ## 1.13.0
 

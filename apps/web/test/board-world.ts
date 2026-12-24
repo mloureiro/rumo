@@ -222,8 +222,16 @@ export class BoardWorld extends FakeBoard {
       const withWaits =
         new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get('withWaitsFor') ===
         'true';
+      const withServerNote =
+        new URL(this.current.pathWithQuery, 'http://localhost').searchParams.get(
+          'withServerNote',
+        ) === 'true';
       const shaped = (task: UiTaskListItem): UiTaskListItem => {
         const copy = { ...task };
+        if (!withServerNote && copy.lastNote?.serverText !== undefined) {
+          copy.lastNote = { ...copy.lastNote };
+          delete copy.lastNote.serverText;
+        }
         if (lean) delete copy.input;
         if (!withSeen) delete copy.proposalSeenAt;
         if (withWaits) copy.waitsFor = this.unmetOf(task.id);

@@ -671,6 +671,43 @@ describe('needs me', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  const takenBack = 'Taken back from mac: no sign of life for 20 minutes.';
+  const seedServerNote = (id: string, title: string, serverText: string) =>
+    world.seed({
+      id,
+      title,
+      status: 'needs-me',
+      overrides: {
+        lastNote: {
+          createdAt: isoAt(-minutes(5)),
+          preview: null,
+          author: 'server',
+          kind: 'event',
+          serverText,
+        },
+      },
+    });
+
+  it('[web-501] a card whose task the server took back says so in red, and no other server note shows on a card', async () => {
+    world.features = ['server-note-text'];
+    await seedServerNote('gone', 'Lost its worker', takenBack);
+    await seedServerNote('dragged', 'Only moved', 'Moved from todo to needs-me.');
+    openBoard();
+
+    const reason = await screen.findByText(takenBack);
+    expect(reason.closest('[data-reason="failure"]')).toHaveAttribute('data-tone', 'danger');
+    expect(screen.queryByText('Moved from todo to needs-me.')).not.toBeInTheDocument();
+  });
+
+  it('[web-501] sends no new key and shows no reason against a server without server note text', async () => {
+    await seedServerNote('gone', 'Lost its worker', takenBack);
+    openBoard();
+
+    expect(await screen.findByText('Lost its worker')).toBeInTheDocument();
+    expect(world.listQueries.some((query) => query.includes('withServerNote'))).toBe(false);
+    expect(screen.queryByText(takenBack)).not.toBeInTheDocument();
+  });
+
   it('[web-311] with the list failing, a refused Move merged to Done keeps the refresh warning beside the danger notice', async () => {
     const merged = { id: 'pr', pr: await sealPr(), state: 'merged' as const };
     await world.seed({

@@ -7,6 +7,7 @@ import {
   MACHINE_STATES,
   listClientMachinesRoute,
   routeByName,
+  uiTaskListItem,
   type AnyRoute,
 } from '../src/index.js';
 
@@ -423,6 +424,20 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     const { request } = route('client.account.export');
     expect(parse(request, { table: 'task', withFollowUpStart: 'true' }).success).toBe(true);
     expect(parse(request, { table: 'task', withFollowUpStart: 'yes' }).success).toBe(false);
+  });
+
+  it('[contract-028] a task list takes an optional flag for the server note text, which only a server note may carry', () => {
+    expect(FEATURES).toContain('server-note-text');
+    const { request } = route('client.tasks.list');
+    expect(parse(request, { withServerNote: 'true' }).success).toBe(true);
+    expect(parse(request, { withServerNote: 'yes' }).success).toBe(false);
+    const { lastNote } = uiTaskListItem.shape;
+    const last = { createdAt: time, preview: null, kind: 'event' };
+    const serverText = 'Taken back from mac: no sign of life for 20 minutes.';
+    expect(lastNote.safeParse({ ...last, author: 'server' }).success).toBe(true);
+    expect(lastNote.safeParse({ ...last, author: 'server', serverText }).success).toBe(true);
+    for (const author of ['user', 'agent', 'system'])
+      expect(lastNote.safeParse({ ...last, author, serverText }).success).toBe(false);
   });
 
   it('[contract-003] account delete needs the signed-in name as confirmation', () => {

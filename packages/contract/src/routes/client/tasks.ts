@@ -48,6 +48,7 @@ export const listClientTasksRoute = clientQuery('tasks/list', {
       withProposalSeen: queryBoolean.optional(),
       withEpic: queryBoolean.optional(),
       withWaitsFor: queryBoolean.optional(),
+      withServerNote: queryBoolean.optional(),
     })
     .strict(),
   response: z.object({ tasks: z.array(uiTaskListItem) }).strict(),

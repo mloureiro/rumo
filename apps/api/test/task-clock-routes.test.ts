@@ -102,6 +102,56 @@ describe('task routes read the server clock', () => {
     expect(taken.statusCode).toBe(200);
   });
 
+  const listed = async (query: string) => {
+    const answer = await app.inject({
+      method: 'GET',
+      url: `/api/client/tasks/list?${query}`,
+      headers: CONTRACT_HEADERS,
+    });
+    const tasks = answer.json().tasks as { id: string; lastNote: Record<string, unknown> | null }[];
+    return new Map(tasks.map((entry) => [entry.id, entry.lastNote]));
+  };
+
+  const takeBack = async (id: string) => {
+    clock.set(new Date());
+    await post('machine', 'add-task', { id, title: envelope(41), input: envelope(42) });
+    await post('machine', 'claim-task', { id, machine: 'machine-1' });
+    clock.set(new Date(Date.now() + 21 * 60_000));
+    await post('client', 'tasks/take-back', { id });
+  };
+
+  it('[api-151] the list carries the text of a take-back when asked, and never the text of a sealed note', async () => {
+    await takeBack('told-take-back');
+    await post('machine', 'add-task', {
+      id: 'told-sealed',
+      title: envelope(41),
+      input: envelope(42),
+    });
+    const added = await post('machine', 'add-note', {
+      id: 'told-sealed',
+      author: 'agent',
+      kind: 'comment',
+      body: envelope(43),
+    });
+    expect(added.statusCode).toBe(200);
+
+    const notes = await listed('withServerNote=true');
+    expect(notes.get('told-take-back')).toMatchObject({
+      author: 'server',
+      serverText: 'Taken back from machine-1: no sign of life for 20 minutes.',
+    });
+    expect(notes.get('told-sealed')).toMatchObject({ author: 'agent' });
+    expect(notes.get('told-sealed')).not.toHaveProperty('serverText');
+  });
+
+  it('[api-152] a list that does not ask keeps the last note without its text', async () => {
+    await takeBack('untold-take-back');
+    for (const query of ['', 'withServerNote=false']) {
+      const note = (await listed(query)).get('untold-take-back');
+      expect(Object.keys(note ?? {}).sort()).toEqual(['author', 'createdAt', 'kind', 'preview']);
+    }
+  });
+
   it('[api-119] a machine take-back with the grant judges the quiet time on the server clock', async () => {
     clock.set(new Date());
     await post('machine', 'add-task', {
