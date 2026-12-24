@@ -303,7 +303,9 @@ test.describe('follow-up switch', () => {
     const parentCard = cardIn(page, 'needs-me', followUp.parentTitle);
     const proposedMark = parentCard.getByRole('link', { name: '1 proposed, open them in List' });
     await expect(proposedMark).toBeVisible({ timeout: UI_TIMEOUT_MS });
-    await expect(card(page, followUp.title)).toHaveCount(0);
+    await expect(
+      page.getByRole('region', { name: /^proposals/i }).getByRole('article'),
+    ).toContainText(followUp.title);
 
     await running.stop();
     await parentCard.getByRole('link', { name: followUp.parentTitle }).click();

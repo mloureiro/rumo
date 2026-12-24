@@ -129,7 +129,7 @@ test.describe('epics', () => {
     await expect(cardIn(page, 'todo', rootTitle)).toBeVisible();
     await expect(cardIn(page, 'needs-me', grandchildTitle)).toBeVisible();
     await expect(card(page, outsiderTitle)).toHaveCount(0);
-    await expect(page.getByRole('article')).toHaveCount(2);
+    await expect(page.getByRole('article')).toHaveCount(3);
     await expect(count(page, 'todo')).toHaveText('1');
     await expect(count(page, 'needs-me')).toHaveText('1');
     await expect(count(page, 'backlog')).toHaveText('1');

@@ -455,6 +455,9 @@ export async function persistedMouseDrag(
 }
 
 const HOLD_MS = 600;
+// WebKit reports a mouse move at the last mouse position shortly after a scroll, which would
+// cancel a touch hold that has already started.
+const SCROLL_SETTLE_MS = 300;
 const TOUCH_STEPS = 16;
 
 export async function touchDrag(
@@ -465,6 +468,7 @@ export async function touchDrag(
 ): Promise<void> {
   const from = await pointIn(source, 'center');
   const to = await visiblePointIn(page, target, where);
+  await page.waitForTimeout(SCROLL_SETTLE_MS);
   const path = Array.from({ length: TOUCH_STEPS + 1 }, (_, step) => ({
     x: from.x + ((to.x - from.x) * step) / TOUCH_STEPS,
     y: from.y + ((to.y - from.y) * step) / TOUCH_STEPS,

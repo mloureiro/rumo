@@ -190,7 +190,7 @@ test.describe('client app sessions through the native bridge', () => {
       const other = host.seedServer({ name: 'Other server', url: UNREACHABLE_URL });
       await seedNamespace(client.page, other.id, 'other server marker');
 
-      await client.page.getByRole('button', { name: /new task/i }).click();
+      await client.page.getByRole('button', { name: 'New task', exact: true }).click();
       await client.page.getByLabel(/^prompt$/i).fill('a draft that dies with the session');
       await expect
         .poll(() => localKeysWithPrefix(client.page, `ab:${serverId}:`), { timeout: UI_TIMEOUT_MS })
