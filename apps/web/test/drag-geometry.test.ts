@@ -157,21 +157,56 @@ describe('what a held card is over', () => {
       place(page.querySelector('.rumo-board-track')!, rect(0, 52, 260, 560));
       place(page.querySelector('section')!, rect(0, 52, 260, 400));
       place(page.querySelector('nav')!, rect(0, 700, 768, 60));
+      page.querySelector('main')!.style.overflow = 'auto';
       under('main');
     };
 
-    it.each([
-      { scrolls: 'the page', board: scrolledPage, stacked: true },
-      { scrolls: 'the board', board: scroller, stacked: false },
-    ])(
-      '[web-573] keeps the target below the last box and over the bar when $scrolls scrolls',
-      ({ board: draw, stacked }) => {
-        draw();
+    const CLOSED: DragTarget = { ...PREVIOUS, box: 'closed' };
+    const boards = [
+      { scrolls: 'the page', board: scrolledPage, stacked: true, scroller: 'html' },
+      { scrolls: 'the board', board: scroller, stacked: false, scroller: 'main' },
+    ];
+    const sized = (selector: string, scrollHeight: number, scrollTop: number): void => {
+      const element = document.querySelector(selector)!;
+      Object.defineProperties(element, {
+        scrollHeight: { configurable: true, value: scrollHeight },
+        clientHeight: { configurable: true, value: 700 },
+        scrollTop: { configurable: true, value: scrollTop },
+      });
+    };
 
-        expect(targetAt({ x: 100, y: 660 }, 'none', PREVIOUS, stacked)).toBe(PREVIOUS);
-        expect(targetAt({ x: 100, y: 730 }, 'none', PREVIOUS, stacked)).toBe(PREVIOUS);
-      },
-    );
+    afterEach(() => {
+      for (const key of ['scrollHeight', 'clientHeight', 'scrollTop']) {
+        Reflect.deleteProperty(document.documentElement, key);
+      }
+    });
+
+    describe.each(boards)('when $scrolls scrolls', ({ board: draw, stacked, scroller: by }) => {
+      it.each([
+        { length: 'at its end', height: 1400, top: 700, kept: true },
+        { length: 'not at its end', height: 1400, top: 300, kept: false },
+        { length: 'too short to scroll', height: 700, top: 0, kept: false },
+      ])(
+        '[web-573] keeps Closed below the last box only on a board $length',
+        ({ height, top, kept }) => {
+          draw();
+          sized(by, height, top);
+
+          expect(targetAt({ x: 100, y: 660 }, 'none', CLOSED, stacked)).toBe(kept ? CLOSED : null);
+        },
+      );
+
+      it.each([
+        { length: 'that scrolls', height: 1400, box: CLOSED, kept: true },
+        { length: 'too short to scroll', height: 700, box: CLOSED, kept: false },
+        { length: 'too short to scroll', height: 700, box: PREVIOUS, kept: true },
+      ])('[web-573] over the bar of a board $length, holding $box.box', ({ height, box, kept }) => {
+        draw();
+        sized(by, height, 0);
+
+        expect(targetAt({ x: 100, y: 730 }, 'none', box, stacked)).toBe(kept ? box : null);
+      });
+    });
   });
 
   it('[web-573] leaves a point between sections without a target', () => {

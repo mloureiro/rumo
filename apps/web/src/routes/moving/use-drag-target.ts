@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { usePhone } from '../../components/layout-tier.js';
 import { bottomBarTop, inSection } from './drag-geometry.js';
 import type { MoveBox } from './drag-plan.js';
+import { reachOf } from './edge-scroll.js';
 import { translationOf } from './use-make-room.js';
 
 export interface DragTarget {
@@ -46,6 +47,8 @@ const belowEverything = ({ y }: Point): boolean => {
   return areas.length > 0 && areas.every((area) => y > area.bottom);
 };
 
+const boardReach = () => reachOf(document.querySelector('[data-drop]'));
+
 export function targetAt(
   at: Point,
   lifted: string,
@@ -53,7 +56,10 @@ export function targetAt(
   stacked = false,
 ): DragTarget | null {
   const bar = bottomBarTop();
-  if (bar !== null && at.y >= bar) return previous;
+  if (bar !== null && at.y >= bar) {
+    // A board with nothing to scroll has no reason to be held over the bar, and Closed there ends a task.
+    return previous?.box === 'closed' && !boardReach().scrolls ? null : previous;
+  }
   const point = stacked ? inSection(at, dropRects('[data-drop]')) : at;
   const stack = stackAt(point);
   if (stack[0]?.closest('.rumo-drop-place')) return previous;
@@ -64,7 +70,7 @@ export function targetAt(
     .find((element) => element !== null);
   const box = (found?.dataset['drop'] ?? track?.dataset['dropDefault']) as MoveBox | undefined;
   // At the end of the scroll a held card can rest under the last box, with nowhere left to scroll.
-  if (box === undefined) return belowEverything(point) ? previous : null;
+  if (box === undefined) return belowEverything(point) && boardReach().atEnd ? previous : null;
   const end = found === undefined || found === null || found.dataset['dropEnd'] !== undefined;
   const cards = [...(found?.querySelectorAll<HTMLElement>('[data-card]') ?? [])].filter(
     (card) => card.dataset['card'] !== lifted,

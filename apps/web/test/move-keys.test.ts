@@ -19,6 +19,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const openBoard = async (first = 'First') => {
@@ -85,6 +86,39 @@ describe('moving a card by the keyboard', () => {
     await waitFor(() => expect(grip('Second')).toHaveFocus());
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
+
+  it.each([
+    { view: 'the board', path: '/' },
+    { view: 'List', path: '/list' },
+  ])(
+    '[web-572] keeps the card or its landing place in view on $view, stepping back too',
+    async ({ path }) => {
+      await seedTodo();
+      vi.stubGlobal('fetch', world.fetch);
+      const scrolled: Element[] = [];
+      vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        scrolled.push(this);
+      });
+      const { user } = renderApp({ path, check: world.check, clock: frozenClock });
+      await screen.findByRole('link', { name: 'Second' });
+      focus(title('Second'));
+      const card = title('Second').closest('[data-card]');
+
+      await user.keyboard(' ');
+      for (const [key, shown] of [
+        ['{ArrowDown}', place],
+        ['{ArrowUp}', () => card],
+        ['{ArrowUp}', place],
+        ['{ArrowDown}', () => card],
+      ] as const) {
+        scrolled.length = 0;
+        await user.keyboard(key);
+        expect(scrolled.at(-1)).toBe(shown());
+      }
+    },
+  );
 
   it('[web-571] Escape writes nothing', async () => {
     await seedTodo();

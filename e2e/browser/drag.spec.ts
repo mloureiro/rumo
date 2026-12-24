@@ -215,6 +215,24 @@ const boxUnder = (page: Page, { x, y }: { readonly x: number; readonly y: number
     { x, y },
   );
 
+type Recording = typeof globalThis & { shifted?: unknown[] };
+
+const recordShifts = (page: Page) =>
+  page.evaluate(() => {
+    const shifted: unknown[] = [];
+    (window as Recording).shifted = shifted;
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (keyframes, options) {
+      if (this.matches('[data-card]:not([data-lifted])')) {
+        shifted.push((options as KeyframeAnimationOptions).duration);
+      }
+      return animate.call(this, keyframes, options);
+    };
+  });
+
+const recordedShifts = (page: Page) =>
+  page.evaluate(() => [...new Set((window as Recording).shifted)]);
+
 const shifting = (page: Page) =>
   page.evaluate(() =>
     document
@@ -281,10 +299,18 @@ test.describe('what a drag shows', () => {
       const { titles } = await queued(page, 3);
       const first = await centreOf(cardIn(page, 'todo', titles[0]!));
       await holdOver(page, titles[2]!, await centreOf(cardIn(page, 'todo', titles[2]!)));
+      const label = page.locator('.rumo-drag-label');
+      await expect(label).toContainText('3 of 3');
+      const card = cardIn(page, 'todo', titles[0]!);
+      const before = (await card.boundingBox())!.y;
+      await recordShifts(page);
 
       await page.mouse.move(first.x, first.y);
 
-      expect([...new Set(await shifting(page))]).toEqual(shifts);
+      await expect(label).toContainText('1 of 3');
+      await expect.poll(async () => (await card.boundingBox())!.y).toBeGreaterThan(before);
+      expect(await recordedShifts(page)).toEqual(shifts);
+      if (motion === 'reduce') expect(await shifting(page)).toEqual([]);
       await page.mouse.up();
     });
   }
@@ -439,13 +465,24 @@ test.describe('what a drag shows', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 500 });
+    await page.clock.install();
     const { account, titles } = await queued(page, 9);
     const moved = titles[8]!;
-    await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
+    const main = page.locator('main');
+    await main.evaluate((board) => board.scrollTo(0, board.scrollHeight));
+    const scrolled = await main.evaluate((board) => board.scrollTop);
 
     const name = await centreOf(columnHead(page, 'done'));
+    // The 350 ms the name is waited on pass by this clock alone, however slow the browser is.
+    await page.clock.pauseAt(new Date(Date.now() + 10_000));
     await holdOver(page, moved, name);
+    await expect(page.locator('.rumo-drag-label')).toHaveText(
+      'Done · Newest first: it lands on top',
+    );
+    await page.clock.runFor(300);
+    expect(await main.evaluate((board) => board.scrollTop)).toBe(scrolled);
     await page.mouse.up();
+    await page.clock.resume();
 
     await expect
       .poll(async () => {
@@ -537,10 +574,18 @@ test.describe('what a drag shows', () => {
         .toBeLessThanOrEqual(hint!.y);
 
       for (let step = 0; step < 8; step += 1) await page.keyboard.press('ArrowUp');
+      await expect(place).toHaveCount(0);
       const header = await page.locator('.rumo-header').boundingBox();
+      const picked = page.locator('[data-card][data-picked="true"]');
       await expect
-        .poll(async () => (await place.boundingBox())!.y)
+        .poll(async () => (await picked.boundingBox())!.y)
         .toBeGreaterThanOrEqual(header!.y + header!.height);
+      await expect
+        .poll(async () => {
+          const box = await picked.boundingBox();
+          return box!.y + box!.height;
+        })
+        .toBeLessThanOrEqual(hint!.y);
       await page.keyboard.press('Escape');
     });
   }

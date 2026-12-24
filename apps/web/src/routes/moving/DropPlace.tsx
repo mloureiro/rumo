@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import type { LabelText } from './move-words.js';
 import './moving.css';
@@ -29,8 +29,16 @@ export function DropPlace(props: {
 }
 
 export function StaticLabel(props: { readonly label: LabelText }): ReactNode {
+  const element = useRef<HTMLDivElement>(null);
+  const text = props.label.lines.join('\n');
+  // Before the cards are set moving into place, so that the scroll goes to where the card ends up.
+  useLayoutEffect(() => {
+    element.current
+      ?.closest('[data-card]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [text]);
   return (
-    <div className="rumo-drag-label" data-tone={props.label.tone}>
+    <div ref={element} className="rumo-drag-label" data-tone={props.label.tone}>
       {props.label.lines.map((line) => (
         <span key={line}>{line}</span>
       ))}
