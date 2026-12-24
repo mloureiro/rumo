@@ -80,7 +80,7 @@ const timeText = (card: BoardCard, group: ListKey, now: number): string | null =
 
 function Meta(props: ListRowProps): ReactNode {
   const { card, group, now, origin, offline } = props;
-  const onOpen = useOpenOnServer(card);
+  const openOnServer = useOpenOnServer();
   const tags = tagsOf(card, { now, usageHoldUntil: props.usageHoldUntil })
     .filter((tag) => group !== 'proposals' || tag.kind !== 'proposed')
     .sort((left, right) => holdRank(left) - holdRank(right));
@@ -99,7 +99,7 @@ function Meta(props: ListRowProps): ReactNode {
           ) : (
             <>
               Agent of
-              <Link to={`/tasks/${origin.id}`} onClick={onOpen}>
+              <Link to={`/tasks/${origin.id}`} onClick={() => openOnServer(card)}>
                 {origin.title}
               </Link>
             </>
@@ -130,7 +130,8 @@ export function ListRowFace(props: FaceProps): ReactNode {
   const { card, group, unseen } = props;
   const priority = priorityShown(card);
   const prs = prStatesOf(card);
-  const onOpen = useOpenOnServer(card);
+  const openOnServer = useOpenOnServer();
+  const onOpen = (): void => openOnServer(card);
   const open = useCardOpen(card.task.id, onOpen);
   const preview = group === 'needs-me' ? card.note : null;
   return (

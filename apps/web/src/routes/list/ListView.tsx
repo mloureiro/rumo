@@ -36,6 +36,7 @@ import { ListRowActions } from './ListRowActions.js';
 import { ListSignals, RunningNow, type OfflineSignal } from './ListSignals.js';
 import { NextWakeUp } from './NextWakeUp.js';
 import { isUnseen, useMarkSeen } from './proposal-seen.js';
+import { useOpenOnServer } from './row-open.js';
 import { useGroupReorder } from './use-group-reorder.js';
 import { useListCommands } from './use-list-commands.js';
 import { NOTICE_KEY, useListWrites } from './use-list-writes.js';
@@ -55,7 +56,8 @@ export function ListView(props: {
   const { sources, several, filter } = props;
   const now = useNow();
   const phone = usePhone();
-  const { active, connectionOf, select } = useServers();
+  const { connectionOf } = useServers();
+  const openOnServer = useOpenOnServer();
   const markSeen = useMarkSeen();
 
   const open = useMemo(() => sources.flatMap((source) => source.cards ?? []), [sources]);
@@ -94,10 +96,6 @@ export function ListView(props: {
     !card.task.closed &&
     isUnseen(card.task, featuresOf(connectionOf(card.serverId)));
   const unseen = cardsOf('proposals').filter(unseenOf);
-
-  const openOnServer = (card: BoardCard): void => {
-    if (card.serverId !== undefined && card.serverId !== active?.id) select(card.serverId);
-  };
 
   const originOf = (card: BoardCard): ProposalOrigin | null => {
     const parent = [...open, ...closed].find(
