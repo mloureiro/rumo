@@ -5,13 +5,12 @@ interface Inset {
   readonly height: number | null;
 }
 
-const UNZOOMED_SCALE_LIMIT = 1.01;
-
 const readInset = (): Inset => {
   const viewport = window.visualViewport as VisualViewport | null | undefined;
-  if (viewport === null || viewport === undefined || viewport.scale > UNZOOMED_SCALE_LIMIT) {
-    return { bottom: 0, height: null };
-  }
+  if (viewport === null || viewport === undefined) return { bottom: 0, height: null };
+  // iPhone Safari zooms in on a focused field under 16 px, so a keyboard can be open on a zoomed page.
+  const unzoomed = viewport.height * viewport.scale;
+  if (window.innerHeight - unzoomed <= viewport.scale) return { bottom: 0, height: unzoomed };
   return {
     bottom: Math.max(0, Math.round(window.innerHeight - viewport.offsetTop - viewport.height)),
     height: viewport.height,

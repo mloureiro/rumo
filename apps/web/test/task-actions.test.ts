@@ -538,6 +538,7 @@ describe('pinned panel', () => {
     const viewport = {
       height: 800,
       offsetTop: 0,
+      scale: 1,
       addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
       removeEventListener: (type: string) => listeners.delete(type),
     };
@@ -555,31 +556,36 @@ describe('pinned panel', () => {
 
     await waitFor(() => expect(region.style.bottom).toBe('360px'));
     expect(region.style.maxHeight).toBe('220px');
+
+    viewport.offsetTop = 40;
+    act(() => listeners.get('scroll')?.());
+
+    await waitFor(() => expect(region.style.bottom).toBe('320px'));
   });
 
-  it('[web-049] takes a pinch zoom for no keyboard, and a scale a hair above 1 for no zoom', async () => {
+  it('[web-049] follows a keyboard on a zoomed page and takes a zoom alone for no keyboard', async () => {
     const listeners = new Map<string, () => void>();
     const viewport = {
-      height: 440,
+      height: 319,
       offsetTop: 0,
-      scale: 1.000001,
+      scale: 1.14,
       addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
       removeEventListener: (type: string) => listeners.delete(type),
     };
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 664 });
     media.width = 768;
     await world.seed({ id: ID, title: 'Zoom', status: 'needs-me' });
     openTask();
     const region = await panel();
-    expect(region.style.bottom).toBe('360px');
+    expect(region.style.bottom).toBe('345px');
+    expect(region.style.maxHeight).toBe('159px');
 
-    viewport.scale = 3;
-    viewport.height = 267;
+    Object.assign(viewport, { scale: 3, height: 221, offsetTop: 200 });
     act(() => listeners.get('resize')?.());
 
     await waitFor(() => expect(region.style.bottom).toBe('0px'));
-    expect(region.style.maxHeight).toBe('50dvh');
+    expect(region.style.maxHeight).toBe('331px');
   });
 });
 
