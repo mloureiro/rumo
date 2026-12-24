@@ -243,10 +243,12 @@ describe('the error line', () => {
     const line = await screen.findByRole('alert');
     expect(line).toHaveTextContent('The agent stopped with an error on buildbox: boom.');
     expect(document.querySelector('.rumo-toasts [role="alert"]')).toBeNull();
-    const details = screen.getByRole('button', { name: 'Details' });
+    const details = screen.getByRole('button', { name: 'Details of the error' });
     expect(details).toHaveAttribute('aria-expanded', 'false');
     await user.click(details);
-    expect(screen.getByText(/Exit code 1\./, { selector: 'pre' })).toBeVisible();
+    expect(
+      screen.getByText(/Exit code 1\./, { selector: '.rumo-task-error-details pre' }),
+    ).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Re-run fresh' }));
     await waitFor(() => expect(world.commandsTo(rerunClientTaskRoute)).toEqual([{ id: ID }]));
@@ -266,6 +268,33 @@ describe('the error line', () => {
 
     await user.click(screen.getByRole('button', { name: 'Dismiss the error' }));
     expect(sentence()[0]).toHaveTextContent('boom.');
+  });
+
+  it.each([
+    ['on a desktop leaves out the sentence the line shows', 1280, 'Exit code 1.'],
+    ['below 75em holds the whole note', 768, FAILED],
+  ])('[web-510] Details %s', async (_what, width, note) => {
+    media.width = width;
+    await seedFailed();
+    const { user } = openTask();
+
+    await user.click(await screen.findByRole('button', { name: 'Details of the error' }));
+
+    expect(document.querySelector('.rumo-task-error-details pre')?.textContent).toBe(note);
+  });
+
+  it('[web-510] Details holds the other error once, with its own action', async () => {
+    await seedFailed();
+    world.failCommand = rerunClientTaskRoute.path;
+    const { user } = openTask();
+
+    await user.click(await screen.findByRole('button', { name: 'Re-run fresh' }));
+    await user.click(await screen.findByRole('button', { name: 'Details of the error' }));
+
+    const details = document.querySelector<HTMLElement>('.rumo-task-error-details') as HTMLElement;
+    expect(details.textContent?.match(/boom\./g)).toHaveLength(1);
+    expect(within(details).getByRole('button', { name: 'Re-run fresh' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });
 

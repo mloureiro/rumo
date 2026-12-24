@@ -233,6 +233,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
         <ErrorLine
           errors={errors}
           now={now}
+          compact={compact}
           phone={phone}
           busy={actions.busy}
           onRerun={rerun}

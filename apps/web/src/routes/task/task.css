@@ -7,6 +7,18 @@
   --task-head-h: 90px;
 }
 
+.rumo-task-page[data-compact]:has(.rumo-task-error) {
+  --task-head-h: 93px;
+}
+
+.rumo-task-page[data-phone] {
+  --task-head-h: var(--rumo-space-12);
+}
+
+.rumo-task-page[data-phone]:has(.rumo-task-error) {
+  --task-head-h: 93px;
+}
+
 .rumo-task-head {
   position: sticky;
   top: 0;
@@ -273,9 +285,28 @@
   margin-inline-start: auto;
 }
 
-.rumo-task-page[data-compact] .rumo-task-error-line > button,
-.rumo-task-page[data-compact] .rumo-task-error-actions > button {
+.rumo-task-page[data-compact] .rumo-task-error-line {
   min-height: var(--rumo-touch-target);
+}
+
+.rumo-task-page[data-compact] .rumo-task-slim-button {
+  position: relative;
+  height: var(--rumo-space-8);
+  min-height: var(--rumo-space-8);
+  overflow: visible;
+}
+
+.rumo-task-page[data-compact] .rumo-task-slim-button::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: var(--rumo-touch-target);
+  transform: translateY(-50%);
+}
+
+.rumo-task-error-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 
 .rumo-task-error-details {
@@ -1323,10 +1354,10 @@ p.rumo-task-line {
   }
 
   :root:has(.rumo-task-error) {
-    --task-toast-clear: 90px;
+    --task-toast-clear: 93px;
   }
 
   :root:has(.rumo-task-page[data-phone] .rumo-task-error) {
-    --task-toast-clear: 125px;
+    --task-toast-clear: 138px;
   }
 }

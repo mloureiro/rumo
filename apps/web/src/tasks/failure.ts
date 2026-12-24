@@ -15,10 +15,14 @@ export interface Failure {
   readonly at: string | null;
 }
 
-const firstSentence = (text: string): string => {
+const headOf = (text: string): string => {
   const line = text.split('\n')[0] ?? '';
-  return (/^.*?[.!?](?=\s|$)/u.exec(line)?.[0] ?? line).replaceAll('`', '');
+  return /^.*?[.!?](?=\s|$)/u.exec(line)?.[0] ?? line;
 };
+
+export const firstSentence = (text: string): string => headOf(text).replaceAll('`', '');
+
+export const restOfNote = (text: string): string => text.slice(headOf(text).length).trim();
 
 export function failureOf(
   note: FailureNote | null,
