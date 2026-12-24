@@ -29,7 +29,7 @@ import {
   type Priority,
 } from '@rumo/contract';
 import { bindings, seal, type Keys } from '@rumo/sealing';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { notifyManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
@@ -368,16 +368,21 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
   ): Promise<boolean> => {
     panelFailure.clear();
     setAgain(null);
-    return panel.mutateAsync(call).then(
-      () => true,
-      (error: unknown) => {
-        panelFailure.report(
-          failureSentence(lead, error),
-          !UNANSWERED.includes(failureKindOf(error)),
-        );
-        return false;
-      },
-    );
+    // Queued behind the refetched task's own notice to the screen, so it settles after that render.
+    const shown = () => new Promise<void>((resolve) => notifyManager.schedule(resolve));
+    return panel
+      .mutateAsync(call)
+      .finally(shown)
+      .then(
+        () => true,
+        (error: unknown) => {
+          panelFailure.report(
+            failureSentence(lead, error),
+            !UNANSWERED.includes(failureKindOf(error)),
+          );
+          return false;
+        },
+      );
   };
   const apply = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
     setting.mutateAsync(call).then(

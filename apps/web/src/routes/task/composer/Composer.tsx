@@ -130,6 +130,7 @@ export function Composer(props: {
     if (event.detail > 0 && performance.now() < ignorePressUntil.current) event.stopPropagation();
     else pressedByKey.current = event.detail === 0;
   };
+  const held = busy || actions.busy;
   const suggestion = state === 'needsMe' ? currentSuggestion(view) : null;
   const answerable =
     asked !== null && !asked.changed && canSubmit(asked.questions, asked.choices, message);
@@ -207,7 +208,7 @@ export function Composer(props: {
   ): ComposerActionSpecs[ComposerActionId] => ({
     label,
     icon,
-    disabled: !hasText || busy,
+    disabled: !hasText || held,
     ...(hasText ? {} : { title: NEEDS_TEXT }),
     run: () => send(call),
   });
@@ -219,7 +220,7 @@ export function Composer(props: {
   ): ComposerActionSpecs[ComposerActionId] => ({
     label,
     icon,
-    disabled: busy || reason !== null,
+    disabled: held || reason !== null,
     ...(reason === null ? {} : { title: reason }),
     run: call,
   });
@@ -274,7 +275,7 @@ export function Composer(props: {
     submitAnswer: {
       label: 'Submit answer',
       icon: glyph(PaperPlaneRight),
-      disabled: !answerable || busy,
+      disabled: !answerable || held,
       ...(unanswered === null ? {} : { title: unanswered }),
       run: () => {
         if (asked !== null) submit(asked.noteId, asked.read, asked.clear);

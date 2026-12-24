@@ -4,6 +4,7 @@ import {
   dismissQuestionClientTaskRoute,
   editClientTaskRoute,
   forkClientTaskRoute,
+  getClientTaskRoute,
   replyClientTaskRoute,
   rerunClientTaskRoute,
   sendClientTaskRoute,
@@ -16,7 +17,8 @@ import {
   type UiTaskListItem,
 } from '@rumo/contract';
 import { bindings, open, seal } from '@rumo/sealing';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { notifyManager } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SAVED_MS } from '../src/components/save-marks.js';
@@ -116,6 +118,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  notifyManager.setScheduler((callback) => setTimeout(callback, 0));
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -1971,5 +1974,154 @@ describe('reply box', () => {
     const stored = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
     expect(stored).toContain('Typed draft text');
     expect(stored).not.toMatch(/Hidden decrypted/);
+  });
+});
+
+describe('the box between a command and the refreshed task', () => {
+  const HELD_MS = 50;
+  const holdRendering = () =>
+    notifyManager.setScheduler((callback) => setTimeout(callback, HELD_MS));
+  const boxButton = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('.rumo-composer-actions button')].find(
+      (button) => labelOf(button) === name,
+    );
+  const pressWhenBack = (name: string, press: (button: HTMLButtonElement) => void) => {
+    const seen = { back: 0, held: false };
+    const observer = new MutationObserver(() => {
+      const button = boxButton(name);
+      if (button === undefined) return;
+      if (button.disabled) seen.held = true;
+      else if (seen.held) {
+        seen.held = false;
+        seen.back += 1;
+        press(button);
+      }
+    });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+    return { seen, stop: () => observer.disconnect() };
+  };
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, HELD_MS * 4)));
+  const live = () => world.seed({ id: ID, title: 'Busy', status: 'running' });
+  const gate = () => {
+    let open = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return { held, open };
+  };
+  const plain = [
+    ['Stop', stopClientTaskRoute, live],
+    ['Dismiss', dismissQuestionClientTaskRoute, () => seedQuestion()],
+  ] as const;
+  const ways = [
+    ['pointer', (button: HTMLButtonElement) => fireEvent.click(button, { detail: 1 })],
+    ['key', (button: HTMLButtonElement) => fireEvent.click(button, { detail: 0 })],
+  ] as const;
+
+  for (const [name, route, seed] of plain) {
+    for (const [way, press] of ways) {
+      it(`[web-114] ${name} stays unusable until the new state shows, by ${way}`, async () => {
+        await seed();
+        const { user } = openTask();
+        const button = await panelButton(name);
+        holdRendering();
+        const watched = pressWhenBack(name, press);
+        await user.click(button);
+
+        await waitFor(() => expect(boxButton(name)).toBeUndefined());
+        await settle();
+        watched.stop();
+        expect(watched.seen.back).toBe(0);
+        expect(world.commandsTo(route)).toHaveLength(1);
+      });
+    }
+  }
+
+  it('[web-114] the submit key sends nothing more before the new state shows', async () => {
+    await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
+    const { user } = openTask();
+    const box = await replyBox();
+    await user.type(box, 'first');
+    holdRendering();
+    const watched = pressWhenBack('Send & continue', () =>
+      fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true }),
+    );
+    await user.click(await panelButton('Send & continue'));
+    fireEvent.change(box, { target: { value: 'second' } });
+
+    await waitFor(() => expect(boxButton('Send & continue')).toBeUndefined());
+    await settle();
+    watched.stop();
+    expect(watched.seen.back).toBe(0);
+    expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1);
+    expect(box).toHaveValue('second');
+  });
+
+  it('[web-145] Start anyway is unusable while it runs', async () => {
+    world.features = ['dependencies'];
+    await world.seed({ id: 'blocker', title: 'Blocker', status: 'todo' });
+    await world.seed({ id: ID, title: 'Waiting', status: 'todo' });
+    world.dependencies.set(ID, ['blocker']);
+    const { user } = openTask();
+    const release = gate();
+    await panelButton('Start anyway');
+    world.holdWrites = release.held;
+    await user.click(await panelButton('Start anyway'));
+
+    await waitFor(() => expect(boxButton('Start anyway')).toBeDisabled());
+    await act(async () => release.open());
+  });
+
+  it('[web-050] [web-513] a refused command gives the buttons and Try again back', async () => {
+    await live();
+    world.failCommand = stopClientTaskRoute.path;
+    const { user } = openTask();
+    await user.click(await panelButton('Stop'));
+
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    await waitFor(() => expect(boxButton('Stop')).toBeEnabled());
+    expect(again).toBeEnabled();
+  });
+
+  const unchanged = [
+    ['the refreshed task is the same as before', () => undefined],
+    ['the refetch fails', () => void (world.failReads = true)],
+  ] as const;
+
+  for (const [label, arrange] of unchanged) {
+    it(`[web-050] the buttons come back when ${label}`, async () => {
+      await live();
+      const { user } = openTask();
+      await user.type(await replyBox(), 'more');
+      arrange();
+      await user.click(await panelButton('Send'));
+
+      await waitFor(() => expect(world.commandsTo(sendClientTaskRoute)).toHaveLength(1));
+      await waitFor(() => expect(boxButton('Stop')).toBeEnabled(), { timeout: 8000 });
+      await waitFor(() => expect(replyBox()).resolves.toHaveValue(''));
+    }, 15_000);
+  }
+
+  it('[web-050] the buttons wait for a refetch that replaces ours, then come back', async () => {
+    await live();
+    const { user } = openTask();
+    await panelButton('Stop');
+    const reads = () =>
+      world.requests.filter((request) => request.startsWith(`GET ${getClientTaskRoute.path}`))
+        .length;
+    const release = gate();
+    world.holdReads = release.held;
+    const before = reads();
+    await user.click(await panelButton('Stop'));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    const ours = reads();
+    await act(async () => world.push('changed'));
+    await waitFor(() => expect(reads()).toBeGreaterThan(ours));
+    await settle();
+    expect(boxButton('Stop')).toBeDisabled();
+
+    await act(async () => release.open());
+    await waitFor(() => expect(boxButton('Mark done')).toBeEnabled());
+    expect(boxButton('Stop')).toBeUndefined();
   });
 });

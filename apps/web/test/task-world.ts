@@ -129,6 +129,8 @@ export class TaskWorld extends BoardWorld {
   catalogs: { name: string; catalog: string }[] = [];
   failCommand: string | null = null;
   holdWrites: Promise<void> | null = null;
+  holdReads: Promise<void> | null = null;
+  failReads = false;
   readonly failedSettings: Record<string, unknown>[] = [];
 
   private parentTask(id: string): Record<string, unknown> | null {
@@ -258,6 +260,8 @@ export class TaskWorld extends BoardWorld {
     if (method === 'POST' && this.holdWrites !== null) await this.holdWrites;
     const query = new URL(route, 'http://localhost').searchParams;
     if (method === 'GET' && path === getClientTaskRoute.path) {
+      if (this.holdReads !== null) await this.holdReads;
+      if (this.failReads) return json(500, { error: { code: 'internal', message: 'down' } });
       const task = this.tasks.find((candidate) => candidate.id === query.get('id'));
       if (task === undefined) {
         return json(404, { error: { code: 'not-found', message: 'no task' } });
