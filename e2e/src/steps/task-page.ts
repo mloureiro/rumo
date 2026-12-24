@@ -386,8 +386,10 @@ export async function expectBadge(page: Page, status: TaskStatus): Promise<void>
   });
 }
 
+// The compatibility matrix also runs these journeys against a client where the question is a form.
 export function questionForm(page: Page): Locator {
-  return page.getByRole('group', { name: NAMES.questionForm });
+  const name = { name: NAMES.questionForm };
+  return page.getByRole('group', name).or(page.getByRole('form', name));
 }
 
 export function runsTab(page: Page): Locator {

@@ -14,6 +14,7 @@ import {
 
 import { call } from '../client/contract-client.js';
 import { accountTab, unlockedShell } from './account-menu.js';
+import { questionForm } from './task-page.js';
 import { chooseProject, projectPill } from './project-menu.js';
 import { postgresAllowedIn } from '../fixtures/boards.js';
 import { approveHandoff, unlockInPage, unlockPassphraseField } from '../fixtures/browser.js';
@@ -49,7 +50,6 @@ export const NAMES = {
   reply: 'Reply',
   send: 'Send',
   statusBadge: 'Task status',
-  questionForm: 'Question',
   submitAnswer: 'Submit answer',
 } as const;
 
@@ -394,10 +394,6 @@ export function sendButton(page: Page): Locator {
 
 export function statusBadge(page: Page): Locator {
   return page.getByRole('status', { name: NAMES.statusBadge });
-}
-
-export function questionForm(page: Page): Locator {
-  return page.getByRole('group', { name: NAMES.questionForm });
 }
 
 export async function expectFitsViewport(page: Page): Promise<void> {
