@@ -1,5 +1,5 @@
 import { Button, Modal, type ModalProps } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { WarningCircle } from './icons.js';
 import { usePhone } from './layout-tier.js';
@@ -26,6 +26,15 @@ export function ConfirmDialog(props: {
   readonly children: ReactNode;
 }): ReactNode {
   const sheet = useConfirmSheet();
+  const confirm = useRef<HTMLButtonElement>(null);
+  const wasBusy = useRef(false);
+  const busy = props.busy === true;
+  // Chromium drops the focus of a button that turns disabled and does not give it back.
+  useEffect(() => {
+    const returned = wasBusy.current && !busy;
+    wasBusy.current = busy;
+    if (returned && document.activeElement === document.body) confirm.current?.focus();
+  }, [busy]);
   return (
     <Modal opened={props.opened} onClose={props.onClose} title={props.title} {...sheet}>
       <p className="rumo-confirm">{props.children}</p>
@@ -41,9 +50,10 @@ export function ConfirmDialog(props: {
           Cancel
         </Button>
         <Button
+          ref={confirm}
           variant="subtle"
           color="var(--rumo-danger)"
-          loading={props.busy === true}
+          loading={busy}
           leftSection={props.confirmIcon}
           onClick={props.onConfirm}
         >

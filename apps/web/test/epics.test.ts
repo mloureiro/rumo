@@ -1,13 +1,15 @@
 import {
+  closeClientEpicRoute,
   createClientEpicRoute,
   createClientTaskRoute,
   deleteClientEpicRoute,
   getClientTaskRoute,
+  listClientTasksRoute,
   setEpicClientTaskRoute,
   updateClientEpicRoute,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -86,8 +88,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const render = (path = '/') => {
-  vi.stubGlobal('fetch', world.fetch);
+const render = (path = '/', fetch = world.fetch) => {
+  vi.stubGlobal('fetch', fetch);
   return renderApp({ path, check: world.check, clock: frozenClock });
 };
 
@@ -111,8 +113,8 @@ const pickClosedEpic = async (user: UserEvent, project: string, name: string): P
   await scopeNaming(project, name);
 };
 
-const inAlphaWithLaunch = async (path = '/') => {
-  const app = render(path);
+const inAlphaWithLaunch = async (path = '/', fetch = world.fetch) => {
+  const app = render(path, fetch);
   await chooseProject(app.user, 'Alpha');
   await chooseEpic(app.user, 'Launch');
   return app;
@@ -332,13 +334,13 @@ describe('the header menu with every epic closed', () => {
     ]);
   });
 });
-const rootUnder = async (rootId: string): Promise<void> => {
+const rootUnder = async (rootId: string, closed = false): Promise<void> => {
   await world.seed({
     id: rootId,
     title: 'Plan the launch',
     status: 'done',
     icon: '🧭',
-    overrides: inAlpha(EPIC_LAUNCH),
+    overrides: { ...inAlpha(EPIC_LAUNCH), closed },
   });
   for (const task of world.tasks) {
     if (task.epicId === EPIC_LAUNCH && task.id !== rootId) task.parentId = rootId;
@@ -351,6 +353,32 @@ const launchRow = () => world.epicRows.find((row) => row.id === EPIC_LAUNCH);
 
 const opened = async (name: string): Promise<string> =>
   open(await OWNER_KEYS, bindings.epicName(EPIC_LAUNCH), name);
+
+const holdable = () => {
+  const gates = new Map<string, Promise<void>>();
+  return {
+    fetch: vi.fn(async (input: string | URL, init?: RequestInit) => {
+      for (const [path, gate] of gates) if (String(input).includes(path)) await gate;
+      return world.fetch(input, init);
+    }),
+    hold: (path: string): (() => void) => {
+      let open = (): void => undefined;
+      gates.set(
+        path,
+        new Promise<void>((resolve) => {
+          open = resolve;
+        }),
+      );
+      return () => {
+        gates.delete(path);
+        open();
+      };
+    },
+  };
+};
+
+const settle = (): Promise<void> =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
 
 const startRename = async (user: UserEvent): Promise<HTMLInputElement> => {
   await user.click(within(await epicLine()).getByRole('button', { name: 'Rename' }));
@@ -368,6 +396,7 @@ describe('the epic line', () => {
     const { user } = await inAlphaWithLaunch();
     const link = await within(await epicLine()).findByRole('link', { name: 'Plan the launch' });
     expect(link).toHaveAttribute('href', '/tasks/r0');
+    expect(link).toHaveAttribute('title', 'Plan the launch');
     expect(await actionNames()).toEqual(['Rename', 'Delete', 'Close epic']);
     expect((await epicLine()).textContent).not.toMatch(/Alpha|🚀|Launch(?! )/);
 
@@ -395,6 +424,18 @@ describe('the epic line', () => {
     await user.click(within(main).getByRole('link', { name: 'List' }));
     expect(await screen.findByText('Launch parked')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();
+  });
+
+  it('[web-566] a closed root is linked once Closed is loaded, not before', async () => {
+    await rootUnder('r0', true);
+    const { user } = await inAlphaWithLaunch();
+    expect(await screen.findByText('Launch todo')).toBeInTheDocument();
+    expect(within(await epicLine()).queryByRole('link')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Open Closed' }));
+    expect(
+      await within(await epicLine()).findByRole('link', { name: 'Plan the launch' }),
+    ).toHaveAttribute('href', '/tasks/r0');
   });
 
   it('[web-567] saves the name and the icon picked in Rename in one sealed request', async () => {
@@ -530,6 +571,51 @@ describe('the epic line', () => {
     expect(toastOf()).toHaveTextContent(sentence);
   });
 
+  it('[web-567] while a save is in flight nothing can cancel it, retype it or send it again', async () => {
+    const gates = holdable();
+    const { user } = await inAlphaWithLaunch('/', gates.fetch);
+    const release = gates.hold(updateClientEpicRoute.path);
+    const field = await startRename(user);
+    await user.clear(field);
+    await user.type(field, 'Go live{Enter}');
+
+    const line = await epicLine();
+    expect(within(line).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await user.type(field, '{Escape}');
+    expect(field).toBeInTheDocument();
+    await user.type(field, ' soon{Enter}');
+    expect(field).toHaveValue('Go live');
+    fireEvent.submit(field.closest('form') as HTMLFormElement);
+    release();
+
+    expect(
+      await screen.findByRole('button', { name: 'Scope: Alpha, Go live' }),
+    ).toBeInTheDocument();
+    await settle();
+    expect(epicUpdates()).toHaveLength(1);
+  });
+
+  it('[web-567] a close that ends while a later save is in flight leaves the save locked', async () => {
+    const gates = holdable();
+    const { user } = await inAlphaWithLaunch('/', gates.fetch);
+    const releaseClose = gates.hold(closeClientEpicRoute.path);
+    await user.click(within(await epicLine()).getByRole('button', { name: 'Close epic' }));
+    const releaseSave = gates.hold(updateClientEpicRoute.path);
+    const field = await startRename(user);
+    await user.clear(field);
+    await user.type(field, 'Go live{Enter}');
+
+    releaseClose();
+    await waitFor(() => expect(launchRow()?.closed).toBe(true));
+    await settle();
+    const line = await epicLine();
+    expect(within(line).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    releaseSave();
+    expect(
+      await screen.findByRole('button', { name: 'Scope: Alpha, Go live' }),
+    ).toBeInTheDocument();
+  });
+
   it('[web-568] Close epic turns into Reopen with the closed date and open count, and the filter stays', async () => {
     const { user } = await inAlphaWithLaunch();
     const button = (name: string) =>
@@ -591,6 +677,34 @@ describe('the epic line', () => {
     expect(screen.getByText('Launch todo')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();
     expect(world.writes.map((write) => write.path)).toContain(deleteClientEpicRoute.path);
+    await waitFor(async () => expect(await scopePill()).toHaveFocus());
+  });
+
+  const deleteWhileBoardRefetches = async () => {
+    const gates = holdable();
+    const app = await inAlphaWithLaunch('/', gates.fetch);
+    await app.user.click(within(await epicLine()).getByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete epic' });
+    const release = gates.hold(listClientTasksRoute.path);
+    await app.user.click(within(dialog).getByRole('button', { name: 'Delete epic' }));
+    await scopeNaming('Alpha');
+    return { ...app, release };
+  };
+
+  it('[web-568] an epic chosen while the board refetches after Delete stays chosen', async () => {
+    const { user, release } = await deleteWhileBoardRefetches();
+    await chooseEpic(user, 'Cleanup');
+    release();
+    await settle();
+
+    expect(await scopeNaming('Alpha', 'Cleanup')).toBeInTheDocument();
+  });
+
+  it('[web-568] the scope pill takes focus after Delete when the line left before the board refetched', async () => {
+    const { release } = await deleteWhileBoardRefetches();
+    release();
+
+    await waitFor(async () => expect(await scopePill()).toHaveFocus());
   });
 
   it('[web-230] [web-346] a failed close and reopen say so under the line and in a toast', async () => {

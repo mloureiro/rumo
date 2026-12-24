@@ -17,6 +17,7 @@ import { useProjects } from '../projects/use-projects.js';
 import { ServerScope, featuresOf, useServers } from '../servers/index.js';
 import { EPICS_FEATURE } from '../tasks/task-list.js';
 import { ITEM_SELECTOR, currentRowOf, focusRow } from './focus-row.js';
+import { SCOPE_PILL_CLASS } from './focus-scope-pill.js';
 import { ALL_SERVERS_LABEL, SCOPE_LABEL, SOME_PROJECTS_LABEL, scopeParts } from './scope-model.js';
 import './scope.css';
 import {
@@ -243,7 +244,7 @@ export function ScopeMenu(): ReactNode {
   const target = (
     <UnstyledButton
       ref={pill}
-      className="rumo-scope-pill"
+      className={SCOPE_PILL_CLASS}
       aria-label={`${SCOPE_LABEL}: ${parts.join(', ')}`}
       aria-haspopup="dialog"
       aria-expanded={open}

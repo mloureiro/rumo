@@ -10,6 +10,9 @@ import { useLayoutTier } from '../components/layout-tier.js';
 import { LookBadge } from '../components/LookBadge.js';
 import { failureSentence } from '../components/request-failure.js';
 import { useFailure } from '../components/use-failure.js';
+import { focusScopePill } from '../scope/focus-scope-pill.js';
+import { useServers } from '../servers/index.js';
+import { epicFilterStore } from '../storage/index.js';
 import { useClosedCards } from '../tasks/closed-cards.js';
 import { useTaskList } from '../tasks/task-list.js';
 import { dayText, parseTime } from '../time/format.js';
@@ -62,7 +65,7 @@ function RootLink(props: { readonly epicId: string }): ReactNode {
   return (
     <p className="rumo-epic-root">
       <span className="rumo-epic-root-label">Root task</span>
-      <Link className="rumo-epic-root-link" to={`/tasks/${root.task.id}`}>
+      <Link className="rumo-epic-root-link" to={`/tasks/${root.task.id}`} title={root.title}>
         {root.icon === null ? null : (
           <span aria-hidden="true">
             <IconGlyph value={root.icon} fallback={null} />
@@ -77,6 +80,8 @@ function RootLink(props: { readonly epicId: string }): ReactNode {
 function Line(props: { readonly epic: EpicEntry; readonly actions: EpicActions }): ReactNode {
   const { epic, actions } = props;
   const { choose } = useEpicFilter();
+  const serverId = useServers().active?.id ?? null;
+  const section = useRef<HTMLElement>(null);
   const tier = useLayoutTier();
   const phone = tier === 'phone';
   const [renaming, setRenaming] = useState(false);
@@ -95,7 +100,7 @@ function Line(props: { readonly epic: EpicEntry; readonly actions: EpicActions }
       report(failureSentence(FAILURES[doing], cause), doing);
       return false;
     } finally {
-      setBusy(null);
+      setBusy((held) => (held === doing ? null : held));
     }
   };
 
@@ -134,11 +139,15 @@ function Line(props: { readonly epic: EpicEntry; readonly actions: EpicActions }
     const done = await run('delete', () => actions.remove(epic.id));
     if (!done) return;
     setConfirming(false);
+    const chosen = serverId === null ? null : epicFilterStore(serverId).read();
+    if (chosen !== null && chosen.epicId !== epic.id) return;
+    if (section.current !== null || document.activeElement === document.body) focusScopePill();
     choose(null);
   };
 
   return (
     <section
+      ref={section}
       className="rumo-epic-line"
       aria-label="Chosen epic"
       data-tier={tier}

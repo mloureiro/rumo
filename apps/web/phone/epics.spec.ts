@@ -146,7 +146,7 @@ test.describe('the epic line', () => {
     for (const row of rows) expect(Math.abs(row - (rows[0] ?? 0))).toBeLessThanOrEqual(1);
     expect(await sidewaysOverflow(page)).toBe(0);
 
-    await page.setViewportSize({ width: 768, height: 500 });
+    await page.setViewportSize({ width: 768, height: 420 });
     const main = page.getByRole('main');
     const before = await line.boundingBox();
     const scrolled = await main.evaluate((node) => {
@@ -191,6 +191,29 @@ test.describe('the epic line', () => {
     const box = await newTask.boundingBox();
     if (box === null) throw new Error('New task has no box');
     expect(box.x + box.width).toBeLessThanOrEqual(1280);
+  });
+
+  test('[web-568] a refused Delete leaves the focus on the button that asked for it', async ({
+    page,
+  }) => {
+    const world = await seededWorld();
+    await serve(page.context(), world);
+    await page.goto('/');
+    await unlock(page);
+    await expect(page.getByRole('main')).toBeVisible();
+    await chooseEpicOf(page);
+    await page
+      .getByRole('region', { name: 'Chosen epic' })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Delete epic' });
+    const confirm = dialog.getByRole('button', { name: 'Delete epic' });
+    world.failEpicWrites = true;
+    await confirm.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(confirm).toBeFocused();
   });
 
   test('[web-374] a confirmation failure box keeps its icon square and on the first line when the sentence wraps', async ({
