@@ -6,7 +6,6 @@ export interface Segment<T extends string> {
   readonly value: T;
   readonly label: string;
   readonly icon: ReactNode;
-  readonly tone?: 'urgent' | 'high';
 }
 
 export function Segments<T extends string>(props: {
@@ -30,7 +29,6 @@ export function Segments<T extends string>(props: {
           key={option.value}
           className="rumo-segment"
           data-checked={option.value === value ? '' : undefined}
-          data-tone={option.tone}
         >
           <input
             type="radio"

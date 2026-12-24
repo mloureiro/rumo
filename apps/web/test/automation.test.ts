@@ -244,6 +244,7 @@ describe('Automation schedules', () => {
     const audit = within((await screen.findByText('Nightly audit')).closest('li') as HTMLElement);
     expect(audit.getByText('mac-mini')).toBeInTheDocument();
     expect(audit.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Nightly audit',
       'Delete',
       'Edit',
       'Pause',

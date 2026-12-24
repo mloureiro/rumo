@@ -1,8 +1,11 @@
 import { Button } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import {
   CalendarDots,
+  CaretDown,
+  CaretRight,
   Clock,
   Desktop,
   FolderOpen,
@@ -35,6 +38,7 @@ import type { SchedulesData } from './schedule-data.js';
 import { placeOf, repeatText, type ScheduleView } from './schedule-model.js';
 
 export const NO_SCHEDULES = 'There are no schedules.';
+export const UNREADABLE_PROMPT = 'The prompt cannot be read here.';
 export const SCHEDULES_UNAVAILABLE = notOffered('schedules');
 
 const ICON = 'var(--rumo-icon-md)';
@@ -81,20 +85,36 @@ function ScheduleRow(props: {
 }): ReactNode {
   const { view, now } = props;
   const { wire } = view;
+  const [open, setOpen] = useState(false);
+  const regionId = useId();
   const next = inText(parseTime(wire.nextRunAt) ?? 0, now);
   return (
     <li className="rumo-auto-row">
       <div className="rumo-auto-main">
         <div className="rumo-auto-title">
-          <span className="rumo-auto-name">{view.title}</span>
+          <button
+            type="button"
+            className="rumo-feed-toggle"
+            aria-expanded={open}
+            aria-controls={open ? regionId : undefined}
+            aria-label={`${open ? 'Hide' : 'Show'} details of ${view.title}`}
+            onClick={() => setOpen((current) => !current)}
+          >
+            {open ? (
+              <CaretDown size={ICON} weight="bold" aria-hidden="true" />
+            ) : (
+              <CaretRight size={ICON} weight="bold" aria-hidden="true" />
+            )}
+            <span className="rumo-auto-name">{view.title}</span>
+          </button>
           <PriorityBadge priority={wire.priority} />
           {wire.paused ? <StatusBadge status="paused" /> : null}
           {wire.ended ? <StatusBadge status="ended" /> : null}
         </div>
         <div className="rumo-auto-meta">
-          <span>{repeatText(wire)}</span>
+          <span className="rumo-auto-rule">{repeatText(wire)}</span>
           {next === null || wire.paused || wire.ended ? null : (
-            <span>
+            <span className="rumo-auto-next">
               <Clock size={ICON} weight="bold" aria-hidden="true" />
               Next run {next}
             </span>
@@ -139,6 +159,22 @@ function ScheduleRow(props: {
         </Button>
       </div>
       <FormFailure reason={props.failure} />
+      {open ? (
+        <div
+          id={regionId}
+          role="region"
+          aria-label={`Details of ${view.title}`}
+          className="rumo-auto-detail"
+        >
+          {wire.occurrenceTaskId === null ? null : (
+            <Link to={`/tasks/${wire.occurrenceTaskId}`} className="rumo-run-link">
+              Current task
+            </Link>
+          )}
+          <span className="rumo-auto-detail-label">Prompt</span>
+          <p>{view.prompt ?? UNREADABLE_PROMPT}</p>
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -239,7 +275,13 @@ export function SchedulesSection(props: {
       ) : null}
       {loading ? <div className="rumo-auto-skeleton" aria-hidden="true" /> : null}
       {shown === 0 ? null : (
-        <div className="rumo-auto-list">
+        <div className="rumo-auto-list rumo-auto-table">
+          <div className="rumo-auto-columns" aria-hidden="true">
+            <span>Schedule</span>
+            <span>Rule</span>
+            <span>Runs on</span>
+            <span>Next run</span>
+          </div>
           {groups.map((group) => (
             <div key={group.kind}>
               {machine === null ? null : (

@@ -168,7 +168,9 @@ test.describe('New task', () => {
 });
 
 test.describe('Edit schedule', () => {
-  test('[web-131] the Priority segments fill the dialog width on a phone', async ({ page }) => {
+  test('[web-131] the Priority pill is touch-sized inside the dialog on a phone', async ({
+    page,
+  }) => {
     const world = new PhoneWorld();
     await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
     await world.seedSchedule({ id: 'sched-1', title: 'Nightly build' });
@@ -178,12 +180,9 @@ test.describe('Edit schedule', () => {
     await unlock(page);
     await page.getByRole('button', { name: 'Edit' }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Edit schedule' });
-    const group = dialog.getByRole('radiogroup', { name: 'Priority' });
-    await expect(group).toBeVisible();
-
-    const groupBox = await group.boundingBox();
-    const titleBox = await dialog.getByLabel('Title').boundingBox();
-    expect(Math.abs((groupBox?.width ?? 0) - (titleBox?.width ?? -1))).toBeLessThanOrEqual(1);
+    const pill = dialog.getByRole('combobox', { name: /^Priority: / });
+    await expect(pill).toBeVisible();
+    expect((await pill.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );

@@ -1,6 +1,7 @@
 .rumo-auto {
   --auto-machine-w: 11rem;
   --auto-action-w: 7rem;
+  --auto-actions-w: 19rem;
   --auto-skeleton-h: calc(var(--rumo-touch-target) + var(--rumo-space-3));
   display: flex;
   flex-direction: column;
@@ -285,6 +286,39 @@
 
 .rumo-auto-row:has(> .rumo-auto-machine) {
   grid-template-columns: minmax(0, 1fr) var(--auto-machine-w) auto;
+}
+
+.rumo-auto-columns {
+  display: none;
+}
+
+.rumo-auto-detail {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: var(--rumo-space-1);
+  padding: var(--rumo-space-3);
+  background: var(--rumo-surface-sunken);
+  border-radius: var(--rumo-radius-md);
+}
+
+.rumo-auto-detail-label {
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+  font-weight: 600;
+}
+
+.rumo-auto-detail p {
+  margin: 0;
+  color: var(--rumo-text-body);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.rumo-auto-detail > .rumo-run-link {
+  align-self: flex-start;
 }
 
 .rumo-auto-row > .rumo-form-failure {
@@ -643,15 +677,8 @@
     min-height: var(--rumo-touch-target);
   }
 
-  .rumo-auto-dialog .rumo-segments {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    width: 100%;
-  }
-
-  .rumo-auto-dialog .rumo-segment {
+  .rumo-auto-dialog .rumo-detail-pill {
     min-height: var(--rumo-touch-target);
-    padding: 0 var(--rumo-space-1);
   }
 
   .rumo-auto-dialog .mantine-Modal-close {
@@ -709,5 +736,100 @@
     display: inline-flex;
     align-items: center;
     min-height: var(--rumo-pill-h-coarse);
+  }
+}
+
+@media (min-width: 62em) {
+  .rumo-auto-columns,
+  .rumo-auto-table .rumo-auto-row {
+    grid-template-columns:
+      minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.9fr)
+      var(--auto-actions-w);
+    column-gap: var(--rumo-space-3);
+  }
+
+  .rumo-auto-columns {
+    display: grid;
+    padding: var(--rumo-space-2) var(--rumo-space-4);
+    border-bottom: 1px solid var(--rumo-border-subtle);
+    color: var(--rumo-text-muted);
+    font-size: var(--rumo-text-caption);
+    font-weight: 600;
+  }
+
+  .rumo-auto-table .rumo-auto-row {
+    grid-template-areas:
+      'title rule machine next actions'
+      'title rule path next actions';
+    row-gap: 0;
+  }
+
+  .rumo-auto-table .rumo-auto-main,
+  .rumo-auto-table .rumo-auto-meta {
+    display: contents;
+  }
+
+  .rumo-auto-table .rumo-auto-title {
+    grid-area: title;
+  }
+
+  .rumo-auto-table .rumo-auto-rule {
+    grid-area: rule;
+  }
+
+  .rumo-auto-table .rumo-auto-machine {
+    grid-area: machine;
+  }
+
+  .rumo-auto-table .rumo-auto-path {
+    grid-area: path;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .rumo-auto-table .rumo-auto-next {
+    grid-area: next;
+  }
+
+  .rumo-auto-table .rumo-auto-actions {
+    grid-area: actions;
+  }
+
+  .rumo-auto-table .rumo-auto-rule,
+  .rumo-auto-table .rumo-auto-path,
+  .rumo-auto-table .rumo-auto-next {
+    color: var(--rumo-text-muted);
+    font-size: var(--rumo-text-caption);
+    line-height: var(--rumo-text-caption-line);
+  }
+
+  .rumo-auto-table .rumo-auto-rule,
+  .rumo-auto-table .rumo-auto-next {
+    display: flex;
+    align-items: center;
+    gap: var(--rumo-space-1);
+  }
+}
+
+@media (max-width: 47.99em) {
+  .rumo-auto-table.rumo-auto-table {
+    display: flex;
+    flex-direction: column;
+    gap: var(--rumo-space-2);
+    overflow: visible;
+    background: transparent;
+    border: 0;
+  }
+
+  .rumo-auto-table ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--rumo-space-2);
+  }
+
+  .rumo-auto-table .rumo-auto-row.rumo-auto-row {
+    background: var(--rumo-surface-raised);
+    border: 1px solid var(--rumo-border-subtle);
+    border-radius: var(--rumo-radius-lg);
   }
 }

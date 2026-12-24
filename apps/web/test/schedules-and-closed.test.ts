@@ -76,6 +76,27 @@ describe('Automation page, schedules', () => {
     await waitFor(() => expect(world.schedules[0]?.paused).toBe(false));
   });
 
+  it('[web-542] a schedule opens to its prompt and its current task from its name', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
+    const current = '99999999-9999-4999-8999-999999999999';
+    world.schedules = world.schedules.map((entry) => ({ ...entry, occurrenceTaskId: current }));
+    const { user } = render('/automation');
+    const row = within(await rowOf('Nightly build'));
+    expect(screen.queryByText('build it')).not.toBeInTheDocument();
+
+    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+
+    const details = within(row.getByRole('region', { name: 'Details of Nightly build' }));
+    expect(details.getByText('build it')).toBeInTheDocument();
+    expect(details.getByRole('link', { name: 'Current task' })).toHaveAttribute(
+      'href',
+      `/tasks/${current}`,
+    );
+
+    await user.click(row.getByRole('button', { name: 'Hide details of Nightly build' }));
+    expect(screen.queryByText('build it')).not.toBeInTheDocument();
+  });
+
   it('[web-067] deletes a schedule only after the confirmation', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
@@ -180,20 +201,21 @@ describe('Automation page, schedules', () => {
     expect(await screen.findByText('Nightly build v2')).toBeInTheDocument();
   });
 
-  it('[web-131] picks the priority from the segments and sends it', async () => {
+  it('[web-131] picks the priority from the pill and sends it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
     await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog'));
 
-    const group = dialog.getByRole('radiogroup', { name: 'Priority' });
+    await user.click(dialog.getByRole('combobox', { name: 'Priority: Normal' }));
+    const list = await screen.findByRole('listbox', { name: 'Priority' });
     expect(
-      within(group)
-        .getAllByRole('radio')
-        .map((radio) => radio.parentElement?.textContent),
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
     ).toEqual(['Urgent', 'High', 'Normal', 'Low']);
-    expect(within(group).getByRole('radio', { name: 'Normal' })).toBeChecked();
-    await user.click(within(group).getByRole('radio', { name: 'High' }));
+    await user.click(within(list).getByRole('option', { name: 'High' }));
+    expect(dialog.getByRole('combobox', { name: 'Priority: High' })).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
 
     await waitFor(() =>

@@ -330,14 +330,6 @@
   outline-offset: -2px;
 }
 
-.rumo-segment[data-tone='urgent'] svg {
-  color: var(--rumo-priority-urgent);
-}
-
-.rumo-segment[data-tone='high'] svg {
-  color: var(--rumo-priority-high);
-}
-
 .rumo-segment[data-checked] {
   background: var(--rumo-accent-subtle-raised);
   box-shadow: inset 0 0 0 1px var(--rumo-accent);
