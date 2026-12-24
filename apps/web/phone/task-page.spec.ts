@@ -828,13 +828,18 @@ test.describe('an answer chip pressed away from the conversation', () => {
   };
 
   for (const [tag, width, height, tabs] of [
-    ['', 375, 812, ['runs', 'details']],
+    ['', 375, 812, ['conversation', 'runs', 'details']],
     [' @desktop', 1280, 800, ['runs']],
   ] as const) {
     for (const tab of tabs) {
       test(`[web-528] shows and focuses the card from the ${tab} tab${tag}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await openState(page, FOUR, `?tab=${tab}`);
+
+        if (tab === 'conversation') {
+          await page.keyboard.press('End');
+          await expect(page.getByRole('group', { name: 'Dd?' })).toBeInViewport();
+        }
 
         await composerButton(page, /^Aa:/).click();
 
@@ -853,6 +858,17 @@ test.describe('an answer chip pressed away from the conversation', () => {
           return Math.min(box.bottom, panel?.top ?? 0) - Math.max(box.top, above);
         });
         expect(shown).toBeGreaterThanOrEqual(150);
+        const covered = await card.getByRole('heading', { name: 'Aa?' }).evaluate((title) => {
+          const box = title.getBoundingClientRect();
+          const above = Math.max(
+            ...['.rumo-task-top', '.rumo-task-tabs'].map(
+              (selector) => document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0,
+            ),
+          );
+          const panel = document.querySelector('[data-pinned-panel]')?.getBoundingClientRect();
+          return Math.max(above - box.top, box.bottom - (panel?.top ?? 0));
+        });
+        expect(covered).toBeLessThanOrEqual(0);
       });
     }
   }

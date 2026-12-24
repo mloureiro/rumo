@@ -146,7 +146,9 @@
 
 .rumo-task-page[data-compact]
   .rumo-task-main
-  :is(a[href], button, input, select, textarea, [tabindex]):not([data-pinned-panel] *) {
+  :is(a[href], button, input, select, textarea, [tabindex], .rumo-task-question-block):not(
+    [data-pinned-panel] *
+  ) {
   scroll-margin-top: calc(var(--task-head-h) + var(--rumo-space-2));
   scroll-margin-bottom: calc(var(--panel-covered, 0px) + var(--rumo-space-2));
 }
