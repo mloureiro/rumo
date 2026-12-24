@@ -94,6 +94,7 @@ const openTwo = async (silent = false, path = '/', onB = ON_B) => {
   const first = mount();
   return {
     ...first,
+    other,
     reload: () => {
       first.unmount();
       return mount();
@@ -434,6 +435,64 @@ describe('scope menu', () => {
     );
     expect(await screen.findByText('Alpha in the epic')).toBeInTheDocument();
     expect(screen.queryByText('Alpha outside the epic')).toBeNull();
+  });
+
+  const narrowBToAlpha = async () => {
+    const app = await openTwo(false, '/', [
+      ...ON_B,
+      {
+        id: 'x2',
+        title: 'Alpha on B',
+        status: 'todo',
+        overrides: { projectId: PROJECT_ALPHA },
+      },
+    ]);
+    await screen.findByText('On B');
+    const menu = await openScope(app.user);
+    const projects = await column(menu, 'Project');
+    await pickRow(
+      app.user,
+      await within(projects).findByRole('group', { name: 'Server B' }),
+      'Alpha',
+    );
+    await closeScope(app.user);
+    await chooseServer(app.user, 'All servers');
+    await waitFor(() => expect(screen.queryByText('On B')).toBeNull());
+    return app;
+  };
+
+  it('[web-565] a project archived elsewhere stops narrowing its server under All servers', async () => {
+    const { other, reload } = await narrowBToAlpha();
+    other.rows = other.rows.map((row) =>
+      row.id === PROJECT_ALPHA ? { ...row, archived: true } : row,
+    );
+    const { user } = reload();
+    expect(await screen.findByText('On B')).toBeInTheDocument();
+    await waitFor(async () =>
+      expect(await scopePill()).toHaveAccessibleName('Scope: All servers, All projects'),
+    );
+    const projects = await column(await openScope(user), 'Project');
+    const group = await within(projects).findByRole('group', { name: 'Server B' });
+    expect(
+      await within(group).findByRole('button', { name: rowNamed('All projects') }),
+    ).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('[web-565] a server whose project list failed keeps its choice', async () => {
+    const { other, reload } = await narrowBToAlpha();
+    const answer = other.fetch;
+    let listed = 0;
+    other.fetch = async (input, init) => {
+      if (new URL(String(input), B_ORIGIN).pathname !== listClientProjectsRoute.path)
+        return answer(input, init);
+      listed += 1;
+      return new Response('boom', { status: 500 });
+    };
+    reload();
+    await waitFor(() => expect(listed).toBeGreaterThan(0));
+    expect(await screen.findByText('Alpha on B')).toBeInTheDocument();
+    expect(screen.queryByText('On B')).toBeNull();
+    expect(await scopePill()).toHaveAccessibleName('Scope: All servers, Some projects');
   });
 
   it('[web-560] on a phone the scope is a sheet with a close button that returns to the pill', async () => {
