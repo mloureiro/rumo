@@ -1,27 +1,38 @@
-import type { TaskStatus, UiTaskListItem } from '@rumo/contract';
+import type { TaskStatus, UiThreadNote } from '@rumo/contract';
 
 // The text the CLI worker writes when the owner stops a run: it arrives like a failure report and is not one.
 export const STOPPED_BY_OWNER = 'Stopped by you.';
 
+const TAKEN_BACK = /^Taken back from (.+?): /u;
+
+export type FailureNote = Pick<UiThreadNote, 'author' | 'kind'> &
+  Partial<Pick<UiThreadNote, 'by' | 'createdAt'>>;
+
 export interface Failure {
-  readonly summary: string;
+  readonly sentence: string;
   readonly full: string;
+  readonly machine: string | null;
+  readonly at: string | null;
 }
 
 const firstSentence = (text: string): string => {
   const line = text.split('\n')[0] ?? '';
-  return /^.*?[.!?](?=\s|$)/.exec(line)?.[0] ?? line;
+  return (/^.*?[.!?](?=\s|$)/u.exec(line)?.[0] ?? line).replaceAll('`', '');
 };
 
 export function failureOf(
-  lastNote: Pick<NonNullable<UiTaskListItem['lastNote']>, 'author' | 'kind'> | null,
+  note: FailureNote | null,
   status: TaskStatus,
-  preview: string | null,
+  text: string | null,
 ): Failure | null {
-  if (status !== 'needs-me' || lastNote?.author !== 'system' || lastNote.kind !== 'event') {
-    return null;
+  if (status !== 'needs-me' || note === null || note.kind !== 'event') return null;
+  const full = text?.trim() ?? '';
+  if (full === '') return null;
+  const failure = { sentence: firstSentence(full), full, at: note.createdAt ?? null };
+  const takenBack = note.author === 'server' ? TAKEN_BACK.exec(full) : null;
+  if (takenBack !== null) return { ...failure, machine: takenBack[1] ?? null };
+  if (note.author === 'system' && full !== STOPPED_BY_OWNER) {
+    return { ...failure, machine: note.by ?? null };
   }
-  const full = preview?.trim() ?? '';
-  if (full === '' || full === STOPPED_BY_OWNER) return null;
-  return { summary: firstSentence(full).replaceAll('`', ''), full };
+  return null;
 }

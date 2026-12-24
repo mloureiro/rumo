@@ -80,7 +80,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
   const reason = reasonOf(card, { now, usageHoldUntil, offline });
   const offlineNote =
     offline === null || task.machine === null ? null : offlineSentence(task.machine, offline, now);
-  const age = AGE_LESS.includes(task.status) ? null : ageOf(card, now);
+  const age = !task.closed && AGE_LESS.includes(task.status) ? null : ageOf(card, now);
   const percent = card.context?.limit?.percent ?? 0;
   const contextFull = percent >= AUTO_COMPACT_PERCENT;
   const agentStarted = task.createdBy === 'agent' && !task.proposed;

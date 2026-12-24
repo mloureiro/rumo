@@ -69,7 +69,7 @@ function needsMeReason(card: BoardCard): CardReason | null {
   }
   const failure = failureOf(task.lastNote, task.status, note);
   if (failure !== null) {
-    return reason('failure', 'danger', 'failure', failure.summary, failure.full);
+    return reason('failure', 'danger', 'failure', failure.sentence, failure.full);
   }
   return note === null ? null : reason('preview', 'text', null, note);
 }
@@ -94,9 +94,22 @@ function waitingReason(card: BoardCard, now: number): CardReason | null {
   return reason('wakes', 'muted', 'clock', text);
 }
 
+function offlineReason(card: BoardCard, context: ReasonContext): CardReason | null {
+  const { machine } = card.task;
+  const { now, offline } = context;
+  if (offline === null || machine === null) return null;
+  return reason(
+    'offline',
+    'warning',
+    'offline',
+    `${machine} is offline`,
+    offlineSentence(machine, offline, now),
+  );
+}
+
 function todoReason(card: BoardCard, context: ReasonContext): CardReason | null {
   const { task } = card;
-  const { now, usageHoldUntil, offline } = context;
+  const { now, usageHoldUntil } = context;
   const waits = waitsTagOf(card);
   if (waits !== null) {
     return {
@@ -104,7 +117,7 @@ function todoReason(card: BoardCard, context: ReasonContext): CardReason | null 
       ...(waits.more === undefined ? {} : { more: waits.more }),
     };
   }
-  if (task.status !== 'todo') return null;
+  if (task.status !== 'todo') return offlineReason(card, context);
   if (task.paused) return reason('paused', 'muted', 'pause', 'Paused');
   const holdEnds = usageHoldUntil === null ? null : inText(usageHoldUntil, now);
   if (holdEnds !== null) {
@@ -122,20 +135,12 @@ function todoReason(card: BoardCard, context: ReasonContext): CardReason | null 
   const startsAt = parseTime(task.notBefore);
   const startsIn = startsAt === null ? null : inText(startsAt, now);
   if (startsIn !== null) return reason('starts', 'muted', 'clock', `Starts ${startsIn}`);
-  if (offline !== null && task.machine !== null) {
-    return reason(
-      'offline',
-      'warning',
-      'offline',
-      `${task.machine} is offline`,
-      offlineSentence(task.machine, offline, now),
-    );
-  }
-  return null;
+  return offlineReason(card, context);
 }
 
 export function reasonOf(card: BoardCard, context: ReasonContext): CardReason | null {
-  const { status } = card.task;
+  const { status, closed } = card.task;
+  if (closed) return null;
   if (status === 'needs-me') return needsMeReason(card);
   if (status === 'running') return runningReason(card, context.now);
   if (status === 'waiting') return waitingReason(card, context.now);

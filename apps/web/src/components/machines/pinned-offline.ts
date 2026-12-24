@@ -2,7 +2,7 @@ import type { UiTaskListItem } from '@rumo/contract';
 
 export type PinnedTask = Pick<
   UiTaskListItem,
-  'status' | 'machine' | 'directoryId' | 'legacyDirectory' | 'next' | 'sessionId'
+  'status' | 'closed' | 'machine' | 'directoryId' | 'legacyDirectory' | 'next' | 'sessionId'
 >;
 
 export interface SeenMachine {
@@ -26,7 +26,8 @@ export function offlineMachine(
   onlineWithinSeconds: number | null,
   now: number,
 ): OfflineMachine | null {
-  if (task.status !== 'todo' || !isPinned(task) || onlineWithinSeconds === null) return null;
+  const startable = !task.closed && (task.status === 'todo' || task.status === 'backlog');
+  if (!startable || !isPinned(task) || onlineWithinSeconds === null) return null;
   const machine = machines.find((candidate) => candidate.name === task.machine);
   if (machine === undefined) return null;
   const online =

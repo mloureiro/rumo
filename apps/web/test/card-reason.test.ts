@@ -117,11 +117,23 @@ const ROWS: readonly Row[] = [
     context: { offline },
     reason: 'warning offline: mac is offline',
   },
+  {
+    name: 'offline, in Backlog',
+    task: { status: 'backlog', machine: 'mac' },
+    context: { offline },
+    reason: 'warning offline: mac is offline',
+  },
   { name: 'nothing stops a Todo card', task: { status: 'todo' }, reason: null },
   {
     name: 'a Done card says nothing',
     task: { status: 'done' },
     card: { note: 'All done', blockers },
+    reason: null,
+  },
+  {
+    name: 'a closed card says nothing, whatever status it kept',
+    task: { status: 'needs-me', closed: true, lastNote: failureNote },
+    card: { note: 'The run failed.', blockers },
     reason: null,
   },
   {
@@ -185,6 +197,8 @@ describe('the one reason of a card', () => {
 
 describe('a failed run told from the last note', () => {
   const system = { author: 'system', kind: 'event' } as const;
+  const server = { author: 'server', kind: 'event' } as const;
+  const takenBack = 'Taken back from laptop: no sign of life for 20 minutes.';
 
   it.each([
     [
@@ -195,25 +209,36 @@ describe('a failed run told from the last note', () => {
       'The agent stopped with an error on mac: boom.',
     ],
     [
-      'a limit the worker enforced',
+      'a usage limit',
       system,
       'needs-me',
-      'Stopped: the agent made no tool call for 30 minutes.',
-      'Stopped: the agent made no tool call for 30 minutes.',
+      "Claude's usage limit on mac is reached.",
+      "Claude's usage limit on mac is reached.",
     ],
     ['the owner stopping the run', system, 'needs-me', STOPPED_BY_OWNER, null],
-    // A take-back is a server note: the list carries no text for it, like any other server event.
-    [
-      'a task taken back by the server',
-      { author: 'server', kind: 'event' },
-      'needs-me',
-      null,
-      null,
-    ],
+    ['a take-back by the server', server, 'needs-me', takenBack, takenBack],
+    // The list sends no text for a server note, so a card cannot show a take-back.
+    ['a server note with no text', server, 'needs-me', null, null],
+    ['another server event', server, 'needs-me', 'Marked done.', null],
     ['an agent comment', { author: 'agent', kind: 'comment' }, 'needs-me', 'I failed.', null],
+    ['a system comment', { author: 'system', kind: 'comment' }, 'needs-me', 'Started.', null],
     ['a pause, which lands in Todo', system, 'todo', 'Paused to free the lane.', null],
-    ['a note that cannot be read', system, 'needs-me', null, null],
-  ] as const)('[web-491] %s', (_name, note, status, preview, summary) => {
-    expect(failureOf(note, status, preview)?.summary ?? null).toBe(summary);
+    ['a task with no note', null, 'needs-me', 'Boom.', null],
+  ] as const)('[web-491] %s', (_name, note, status, text, sentence) => {
+    expect(failureOf(note, status, text)?.sentence ?? null).toBe(sentence);
+  });
+
+  it('[web-491] keeps the whole note, the machine of each kind and when it was written', () => {
+    const text = 'The `claude` run failed on mac. Run it again.\n\nThe log is on mac.';
+    const at = isoAt(0);
+
+    expect(failureOf({ ...system, by: 'mac', createdAt: at }, 'needs-me', text)).toEqual({
+      sentence: 'The claude run failed on mac.',
+      full: text,
+      machine: 'mac',
+      at,
+    });
+    expect(failureOf(system, 'needs-me', text)).toMatchObject({ machine: null, at: null });
+    expect(failureOf({ ...server, by: 'board' }, 'needs-me', takenBack)?.machine).toBe('laptop');
   });
 });

@@ -71,6 +71,11 @@ describe('the three zones of a card', () => {
     expect(screen.queryByText('2 h ago') !== null).toBe(shown);
   });
 
+  it('[web-492] a closed card shows its age, whatever status it kept', async () => {
+    show({ card: await cardOf({ status: 'todo', closed: true, lastNote }) });
+    expect(screen.getByText('2 h ago')).toBeInTheDocument();
+  });
+
   it('[web-492] a parent links to its proposals, an agent-started card has its mark and an unseen one its dot', async () => {
     const card = await cardOf({ status: 'todo', createdBy: 'agent' }, { proposals: 2 });
     show({ card, unseen: true });
