@@ -3,6 +3,7 @@ import { Loader, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import { GateCard } from '../components/GateCard.js';
 import { usePageTitle } from '../components/page-title.js';
 import { failureSentence, type OwnReasons } from '../components/request-failure.js';
 import { useServers } from '../servers/index.js';
@@ -24,17 +25,16 @@ const RETURN_REASONS: OwnReasons = {
 };
 
 export function ReturnPage({ kind }: { readonly kind: PendingSignIn['kind'] }): ReactNode {
-  const { ready, clientOf } = useServers();
+  const { ready, servers, clientOf } = useServers();
   const session = useSession();
   const navigate = useNavigate();
   const location = useLocation();
   const started = useRef(false);
   usePageTitle('Signing in');
 
-  const client = (() => {
-    const pending = readPending(kind);
-    return pending === null ? null : clientOf(pending.serverId);
-  })();
+  const pendingServerId = readPending(kind)?.serverId ?? null;
+  const server = servers.find((entry) => entry.id === pendingServerId) ?? null;
+  const client = pendingServerId === null ? null : clientOf(pendingServerId);
 
   useEffect(() => {
     if (!ready || started.current) return;
@@ -78,10 +78,12 @@ export function ReturnPage({ kind }: { readonly kind: PendingSignIn['kind'] }): 
   }, [ready, client, kind, location.search, navigate, session]);
 
   return (
-    <Stack align="center" p="xl" role="status" aria-label="Signing in">
-      <Title order={1}>Signing in</Title>
-      <Loader />
-      <Text c="dimmed">Finishing the sign-in.</Text>
-    </Stack>
+    <GateCard server={server}>
+      <Stack align="center" role="status" aria-label="Signing in">
+        <Title order={1}>Signing in</Title>
+        <Loader />
+        <Text c="dimmed">Finishing the sign-in.</Text>
+      </Stack>
+    </GateCard>
   );
 }

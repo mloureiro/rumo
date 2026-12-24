@@ -1,7 +1,8 @@
 import { Stack, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import type { ConnectionView } from '../servers/index.js';
+import { useServers, type ConnectionView } from '../servers/index.js';
+import { GateCard } from './GateCard.js';
 import { usePageTitle } from './page-title.js';
 
 interface PanelContent {
@@ -21,11 +22,14 @@ export const panelFor = (view: ConnectionView): PanelContent | null => {
 };
 
 export function ServerStatePanel({ content }: { readonly content: PanelContent }): ReactNode {
+  const { active } = useServers();
   usePageTitle(content.title);
   return (
-    <Stack role="region" aria-label={content.title} p="md">
-      <Title order={1}>{content.title}</Title>
-      <Text>{content.text}</Text>
-    </Stack>
+    <GateCard server={active}>
+      <Stack role="region" aria-label={content.title} gap="sm">
+        <Title order={1}>{content.title}</Title>
+        <Text>{content.text}</Text>
+      </Stack>
+    </GateCard>
   );
 }

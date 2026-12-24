@@ -57,7 +57,7 @@ export const STATUS_LABELS = {
   needsMe: 'Needs me',
 } as const;
 
-export const NOT_ANSWERING = /not answering,? retrying/i;
+export const NOT_ANSWERING = /is not answering\. Rumo retries on its own/i;
 export const UI_TIMEOUT_MS = 15_000;
 export const RUN_TIMEOUT_MS = 60_000;
 export const START_TIMEOUT_MS = 180_000;

@@ -1,7 +1,8 @@
-import { Button, Checkbox, Group, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Checkbox, Stack, Text, Textarea, Title } from '@mantine/core';
 import type { Keys } from '@rumo/sealing';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+import { GateCard } from '../components/GateCard.js';
 import { ArrowRight, Check, Copy, UploadSimple } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
@@ -29,33 +30,32 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
   const [failure, setFailure] = useState<string | null>(null);
   const { state, copy } = useCopy(props.created.recoveryKey);
   return (
-    <Stack role="region" aria-label="Save your recovery key" maw={480} mx="auto" p="md" gap="sm">
+    <Stack role="region" aria-label="Save your recovery key" gap="sm">
       <Title order={1}>Your recovery key</Title>
-      <Text>
+      <Notice tone="warn">
         This key is shown once. It is the only way back in if you forget the passphrase, so keep it
         somewhere safe.
-      </Text>
-      <Group wrap="nowrap" align="flex-end" gap="sm">
-        <TextInput
-          label="Recovery key"
-          value={props.created.recoveryKey}
-          readOnly
-          style={{ flex: 1 }}
-        />
-        <Button
-          variant="default"
-          leftSection={
-            state === 'copied' ? (
-              <Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-            ) : (
-              <Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-            )
-          }
-          onClick={copy}
-        >
-          Copy key
-        </Button>
-      </Group>
+      </Notice>
+      <Textarea
+        className="rumo-gate-key"
+        label="Recovery key"
+        value={props.created.recoveryKey}
+        readOnly
+        autosize
+      />
+      <Button
+        variant="default"
+        leftSection={
+          state === 'copied' ? (
+            <Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+          ) : (
+            <Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+          )
+        }
+        onClick={copy}
+      >
+        Copy key
+      </Button>
       {state === 'refused' ? (
         <Notice tone="danger">
           The browser did not allow copying. Select the key and copy it.
@@ -98,8 +98,20 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
   const [importing, setImporting] = useState(false);
   usePageTitle('Set up encryption');
 
-  if (created !== null) return <RecoveryStep created={created} />;
-  if (importing) return <ImportExport owner={props.owner} onBack={() => setImporting(false)} />;
+  if (created !== null) {
+    return (
+      <GateCard server={active}>
+        <RecoveryStep created={created} />
+      </GateCard>
+    );
+  }
+  if (importing) {
+    return (
+      <GateCard server={active}>
+        <ImportExport owner={props.owner} onBack={() => setImporting(false)} />
+      </GateCard>
+    );
+  }
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -125,53 +137,55 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} aria-label="Set up encryption">
-      <Stack maw={480} mx="auto" p="md" gap="sm">
-        <Title order={1}>Set up encryption</Title>
-        <Text>
-          Everything you write is encrypted on this device before it reaches the server. Choose a
-          passphrase to protect the key.
-        </Text>
-        <PassphraseField
-          label="Passphrase"
-          value={passphrase}
-          onChange={setPassphrase}
-          autoComplete="new-password"
-        />
-        <PassphraseField
-          label="Confirm passphrase"
-          value={confirmation}
-          onChange={setConfirmation}
-          autoComplete="new-password"
-        />
-        <Checkbox
-          label="This is the first time I set up encryption for this account"
-          checked={firstTime}
-          onChange={(event) => setFirstTime(event.currentTarget.checked)}
-        />
-        {error === null ? null : <Notice tone="danger">{error}</Notice>}
-        <Button
-          type="submit"
-          loading={busy}
-          disabled={!firstTime}
-          leftSection={<ArrowRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-        >
-          Continue
-        </Button>
-        {inApp ? (
-          <Text c="dimmed">{SETUP_IMPORT_NOT_IN_APP}</Text>
-        ) : (
+    <GateCard server={active}>
+      <form onSubmit={(event) => void submit(event)} aria-label="Set up encryption">
+        <Stack gap="sm">
+          <Title order={1}>Set up encryption</Title>
+          <Text>
+            Everything you write is encrypted on this device before it reaches the server. Choose a
+            passphrase to protect the key.
+          </Text>
+          <PassphraseField
+            label="Passphrase"
+            value={passphrase}
+            onChange={setPassphrase}
+            autoComplete="new-password"
+          />
+          <PassphraseField
+            label="Confirm passphrase"
+            value={confirmation}
+            onChange={setConfirmation}
+            autoComplete="new-password"
+          />
+          <Checkbox
+            label="This is the first time I set up encryption for this account"
+            checked={firstTime}
+            onChange={(event) => setFirstTime(event.currentTarget.checked)}
+          />
+          {error === null ? null : <Notice tone="danger">{error}</Notice>}
           <Button
-            variant="subtle"
-            leftSection={
-              <UploadSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-            }
-            onClick={() => setImporting(true)}
+            type="submit"
+            loading={busy}
+            disabled={!firstTime}
+            leftSection={<ArrowRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
           >
-            Import an account export instead
+            Continue
           </Button>
-        )}
-      </Stack>
-    </form>
+          {inApp ? (
+            <Text c="dimmed">{SETUP_IMPORT_NOT_IN_APP}</Text>
+          ) : (
+            <Button
+              variant="subtle"
+              leftSection={
+                <UploadSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              }
+              onClick={() => setImporting(true)}
+            >
+              Import an account export instead
+            </Button>
+          )}
+        </Stack>
+      </form>
+    </GateCard>
   );
 }

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { GateCard } from '../components/GateCard.js';
 import { ShieldCheck } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { ServerStatePanel, panelFor } from '../components/ServerStatePanel.js';
@@ -44,17 +45,23 @@ export function ApprovePage(): ReactNode {
   const shownCode = params.get('flow') === null ? code : (described.data?.code ?? null);
 
   if (active === null || view === null || view.state === 'checking') {
-    return <Text p="md">Checking the server.</Text>;
+    return (
+      <GateCard server={active}>
+        <Text>Checking the server.</Text>
+      </GateCard>
+    );
   }
   const panel = panelFor(view);
   if (panel !== null) return <ServerStatePanel content={panel} />;
 
   if (code === null || flow === null) {
     return (
-      <Stack p="md" maw={420} mx="auto">
-        <Title order={1}>Approve sign-in</Title>
-        <Notice tone="danger">This link has no code. Start the sign-in again.</Notice>
-      </Stack>
+      <GateCard server={active}>
+        <Stack gap="sm">
+          <Title order={1}>Approve sign-in</Title>
+          <Notice tone="danger">This link has no code. Start the sign-in again.</Notice>
+        </Stack>
+      </GateCard>
     );
   }
 
@@ -84,37 +91,39 @@ export function ApprovePage(): ReactNode {
   };
 
   return (
-    <Stack p="md" maw={420} mx="auto" role="region" aria-label="Approve sign-in">
-      <Title order={1}>Approve sign-in</Title>
-      {approved ? (
-        <Text role="status">Approved. The other browser is now signed in.</Text>
-      ) : (
-        <>
-          <Text>
-            Another browser asks to sign in to {active.name}. Approve only if it shows this code.
-          </Text>
-          {shownCode === null ? null : (
-            <Code fz="xl" fw={700}>
-              {shownCode}
-            </Code>
-          )}
-          {described.isError ? (
-            <Notice tone="danger">
-              {failureSentence(NOT_LOADED, described.error, CODE_REASONS)}
-            </Notice>
-          ) : null}
-          {failure === null ? null : <Notice tone="danger">{failure}</Notice>}
-          <Button
-            disabled={shownCode === null}
-            leftSection={
-              <ShieldCheck size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-            }
-            onClick={() => void approve()}
-          >
-            Approve
-          </Button>
-        </>
-      )}
-    </Stack>
+    <GateCard server={active}>
+      <Stack gap="sm" role="region" aria-label="Approve sign-in">
+        <Title order={1}>Approve sign-in</Title>
+        {approved ? (
+          <Text role="status">Approved. The other browser is now signed in.</Text>
+        ) : (
+          <>
+            <Text>
+              Another browser asks to sign in to {active.name}. Approve only if it shows this code.
+            </Text>
+            {shownCode === null ? null : (
+              <Code fz="xl" fw={700} ta="center">
+                {shownCode}
+              </Code>
+            )}
+            {described.isError ? (
+              <Notice tone="danger">
+                {failureSentence(NOT_LOADED, described.error, CODE_REASONS)}
+              </Notice>
+            ) : null}
+            {failure === null ? null : <Notice tone="danger">{failure}</Notice>}
+            <Button
+              disabled={shownCode === null}
+              leftSection={
+                <ShieldCheck size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              }
+              onClick={() => void approve()}
+            >
+              Approve
+            </Button>
+          </>
+        )}
+      </Stack>
+    </GateCard>
   );
 }

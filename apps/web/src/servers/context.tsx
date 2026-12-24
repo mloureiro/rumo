@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { serverNamespace } from '../storage/index.js';
+import { useClock } from '../time/clock.js';
 import { createServerClient, type ServerClient } from '../transport/client.js';
 import type { Transport } from '../transport/types.js';
 import { checkConnection, type ConnectionState, type ConnectionView } from './connection.js';
@@ -31,6 +32,7 @@ export interface ServersValue {
   select(serverId: string | null): void;
   readonly transportContext: TransportContext;
   hasAnswered(serverId: string): boolean;
+  lastAnswerAt(serverId: string): number | null;
   recheck(serverId: string): void;
   clientOf(serverId: string): ServerClient | null;
   connectionOf(serverId: string): ConnectionView;
@@ -146,8 +148,10 @@ export function ServersProvider(props: ServersProviderProps): ReactNode {
   const [results, setResults] = useState<Record<string, ConnectionState>>({});
   const [unknownKeys, setUnknownKeys] = useState<Record<string, true>>({});
   const [answered, setAnswered] = useState<Record<string, true>>({});
+  const [answeredAt, setAnsweredAt] = useState<Record<string, number>>({});
   const [nonces, setNonces] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<string | null>(null);
+  const clock = useClock();
   const signing = useRef<Record<string, boolean>>({});
 
   const check = useMemo<ConnectionCheck>(
@@ -171,12 +175,16 @@ export function ServersProvider(props: ServersProviderProps): ReactNode {
     return built;
   }, [servers, context]);
 
-  const onResult = useCallback((serverId: string, result: ConnectionState) => {
-    signing.current[serverId] = 'server' in result && result.server.requestSignature;
-    setResults((previous) => ({ ...previous, [serverId]: result }));
-    if (result.state === 'up') setAnswered((previous) => ({ ...previous, [serverId]: true }));
-    if (result.state === 'signed-out') serverNamespace(serverId).local.clear();
-  }, []);
+  const onResult = useCallback(
+    (serverId: string, result: ConnectionState) => {
+      signing.current[serverId] = 'server' in result && result.server.requestSignature;
+      setResults((previous) => ({ ...previous, [serverId]: result }));
+      if (result.state === 'up') setAnswered((previous) => ({ ...previous, [serverId]: true }));
+      if ('server' in result) setAnsweredAt((previous) => ({ ...previous, [serverId]: clock() }));
+      if (result.state === 'signed-out') serverNamespace(serverId).local.clear();
+    },
+    [clock],
+  );
 
   const onWake = useCallback(
     (serverId: string) =>
@@ -198,6 +206,7 @@ export function ServersProvider(props: ServersProviderProps): ReactNode {
       select: setSelected,
       transportContext: context,
       hasAnswered: (serverId) => answered[serverId] === true,
+      lastAnswerAt: (serverId) => answeredAt[serverId] ?? null,
       recheck: onWake,
       clientOf: (serverId) => {
         const transport = transports[serverId];
@@ -248,6 +257,7 @@ export function ServersProvider(props: ServersProviderProps): ReactNode {
     results,
     unknownKeys,
     answered,
+    answeredAt,
     transports,
     registry,
     refresh,

@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
+import { GateCard } from '../components/GateCard.js';
 import { ArrowSquareOut, Fingerprint, ShieldCheck, UserPlus } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
@@ -150,89 +151,97 @@ export function SignInPage(props: SignInPageProps): ReactNode {
   const methodAction = (own: () => Promise<void>): (() => void) =>
     viaHandoff ? () => void startHandoff() : () => void own();
 
+  const filled = (primary: boolean): 'filled' | 'default' =>
+    primary && !signingUp ? 'filled' : 'default';
+  const passkey =
+    offered?.passkeys === true && (sameOrigin || viaHandoff) ? (
+      <>
+        <Button
+          variant={filled(passkeyPrimary)}
+          leftSection={<MethodIcon as={Fingerprint} />}
+          disabled={sameOrigin && !webauthn}
+          aria-describedby={sameOrigin && !webauthn ? 'passkey-unavailable' : undefined}
+          onClick={methodAction(signInWithPasskey)}
+        >
+          {PASSKEY_LABEL}
+        </Button>
+        {sameOrigin && !webauthn ? (
+          <Text id="passkey-unavailable" size="sm" c="dimmed">
+            {PASSKEY_UNAVAILABLE}
+          </Text>
+        ) : null}
+      </>
+    ) : null;
+
   return (
-    <Stack role="region" aria-label="Sign in" maw={420} mx="auto" p="md" gap="sm">
-      <Title order={1}>{signedOut ? 'Signed out' : 'Sign in'}</Title>
-      {signedOut ? <Text>Your session ended. Sign in to continue.</Text> : null}
-      {intro}
-      {error === null ? null : <Notice tone="danger">{error}</Notice>}
-      {config.isError ? <Text c="dimmed">The sign-in methods could not be loaded.</Text> : null}
-      {offered?.passkeys === true && (sameOrigin || viaHandoff) ? (
-        <>
+    <GateCard server={server}>
+      <Stack role="region" aria-label="Sign in" gap="sm">
+        <Title order={1}>{signedOut ? 'Signed out' : 'Sign in'}</Title>
+        {signedOut ? <Text>Your session ended. Sign in to continue.</Text> : null}
+        {intro}
+        {error === null ? null : <Notice tone="danger">{error}</Notice>}
+        {config.isError ? <Text c="dimmed">The sign-in methods could not be loaded.</Text> : null}
+        {passkeyPrimary ? null : passkey}
+        {offered?.oidc != null && (sameOrigin || viaHandoff) ? (
           <Button
-            variant={passkeyPrimary ? 'filled' : 'default'}
-            leftSection={<MethodIcon as={Fingerprint} />}
-            disabled={sameOrigin && !webauthn}
-            aria-describedby={sameOrigin && !webauthn ? 'passkey-unavailable' : undefined}
-            onClick={methodAction(signInWithPasskey)}
+            variant="default"
+            leftSection={<MethodIcon as={ShieldCheck} />}
+            onClick={methodAction(() => startRedirect(authOidcStartRoute))}
           >
-            {PASSKEY_LABEL}
+            {offered.oidc.label}
           </Button>
-          {sameOrigin && !webauthn ? (
-            <Text id="passkey-unavailable" size="sm" c="dimmed">
-              {PASSKEY_UNAVAILABLE}
-            </Text>
-          ) : null}
-        </>
-      ) : null}
-      {offered?.oidc != null && (sameOrigin || viaHandoff) ? (
-        <Button
-          variant="default"
-          leftSection={<MethodIcon as={ShieldCheck} />}
-          onClick={methodAction(() => startRedirect(authOidcStartRoute))}
-        >
-          {offered.oidc.label}
-        </Button>
-      ) : null}
-      {offered?.saml != null && (sameOrigin || viaHandoff) ? (
-        <Button
-          variant="default"
-          leftSection={<MethodIcon as={ShieldCheck} />}
-          onClick={methodAction(() => startRedirect(authSamlStartRoute))}
-        >
-          {offered.saml.label}
-        </Button>
-      ) : null}
-      {allowHandoff ? (
-        <Button
-          variant={passkeyPrimary ? 'default' : 'filled'}
-          leftSection={<MethodIcon as={ArrowSquareOut} />}
-          onClick={() => void startHandoff()}
-        >
-          {HANDOFF_LABEL}
-        </Button>
-      ) : null}
-      {handoff !== null && channel !== null ? (
-        <HandoffWaiting
-          server={server}
-          channel={channel}
-          handoff={handoff}
-          requestSignature={requestSignature}
-          onSignedIn={() => session.signedIn(server.id)}
-          onFailed={(message) => {
-            setHandoff(null);
-            setFailure(message);
-          }}
-        />
-      ) : null}
-      {offered?.signup === true && offered.passkeys && sameOrigin && client !== null ? (
-        signingUp ? (
-          <SignUpForm
-            client={client}
-            serverId={server.id}
+        ) : null}
+        {offered?.saml != null && (sameOrigin || viaHandoff) ? (
+          <Button
+            variant="default"
+            leftSection={<MethodIcon as={ShieldCheck} />}
+            onClick={methodAction(() => startRedirect(authSamlStartRoute))}
+          >
+            {offered.saml.label}
+          </Button>
+        ) : null}
+        {allowHandoff ? (
+          <Button
+            variant={filled(!passkeyPrimary)}
+            leftSection={<MethodIcon as={ArrowSquareOut} />}
+            onClick={() => void startHandoff()}
+          >
+            {HANDOFF_LABEL}
+          </Button>
+        ) : null}
+        {passkeyPrimary ? passkey : null}
+        {handoff !== null && channel !== null ? (
+          <HandoffWaiting
+            server={server}
+            channel={channel}
+            handoff={handoff}
             requestSignature={requestSignature}
             onSignedIn={() => session.signedIn(server.id)}
+            onFailed={(message) => {
+              setHandoff(null);
+              setFailure(message);
+            }}
           />
-        ) : (
-          <Button
-            variant="subtle"
-            leftSection={<MethodIcon as={UserPlus} />}
-            onClick={() => setSigningUp(true)}
-          >
-            Create account
-          </Button>
-        )
-      ) : null}
-    </Stack>
+        ) : null}
+        {offered?.signup === true && offered.passkeys && sameOrigin && client !== null ? (
+          signingUp ? (
+            <SignUpForm
+              client={client}
+              serverId={server.id}
+              requestSignature={requestSignature}
+              onSignedIn={() => session.signedIn(server.id)}
+            />
+          ) : (
+            <Button
+              variant="subtle"
+              leftSection={<MethodIcon as={UserPlus} />}
+              onClick={() => setSigningUp(true)}
+            >
+              Create account
+            </Button>
+          )
+        ) : null}
+      </Stack>
+    </GateCard>
   );
 }

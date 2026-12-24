@@ -1,0 +1,16 @@
+.rumo-connection-banners .rumo-notice {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  padding: var(--rumo-space-3) var(--rumo-space-4);
+  overflow-wrap: anywhere;
+}
+
+.rumo-connection-text {
+  font-weight: 600;
+}
+
+.rumo-connection-last {
+  margin-inline-start: var(--rumo-space-2);
+  color: var(--rumo-text);
+  white-space: nowrap;
+}

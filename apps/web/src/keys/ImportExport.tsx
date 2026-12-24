@@ -36,7 +36,7 @@ function SkippedResult(props: { readonly result: Skipped }): ReactNode {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <Stack role="region" aria-label="Import an account export" maw={480} mx="auto" p="md" gap="sm">
+    <Stack role="region" aria-label="Import an account export" gap="sm">
       <Title order={1}>Import an account export</Title>
       <Notice tone="warn">{totalsSentence(props.result.totals)}</Notice>
       <Text>
@@ -164,7 +164,7 @@ export function ImportExport(props: {
 
   return (
     <form ref={form} onSubmit={(event) => void submit(event)} aria-label="Import an account export">
-      <Stack maw={480} mx="auto" p="md" gap="sm">
+      <Stack gap="sm">
         <Title order={1}>Import an account export</Title>
         <Text>
           Choose the export file and enter the passphrase it was protected with. Your key and your
