@@ -461,6 +461,41 @@ test.describe('what a drag shows', () => {
     });
   }
 
+  for (const { width, shown } of [
+    { width: 768, shown: 'of 12' },
+    { width: 375, shown: 'Closes the task' },
+  ]) {
+    test(`[web-573] a card held at the edge keeps its label where the board ends at ${width} px`, async ({
+      page,
+    }) => {
+      const { titles } = await queued(page, 12, width);
+      const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+      const first = await centreOf(cardIn(page, 'todo', titles[0]!));
+      const held = { x: first.x, y: bar.y - 6 };
+
+      await holdOver(page, titles[0]!, held);
+      await page.waitForFunction(
+        () => {
+          const main = document.querySelector('main')!;
+          const board = /auto|scroll/.test(getComputedStyle(main).overflowY)
+            ? main
+            : document.documentElement;
+          return (
+            board.scrollTop > 0 && board.scrollTop >= board.scrollHeight - board.clientHeight - 1
+          );
+        },
+        undefined,
+        { timeout: UI_TIMEOUT_MS },
+      );
+
+      await expect(page.locator('.rumo-drag-label'), await evidenceAt(page, held)).toContainText(
+        shown,
+      );
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+    });
+  }
+
   test('[web-573] a card held on a pinned column name does not push the board away', async ({
     page,
   }) => {
@@ -542,6 +577,8 @@ test.describe('what a drag shows', () => {
   }) => {
     const { titles } = await queued(page, 12, 375);
     const card = cardIn(page, 'todo', titles[0]!);
+    // A card the key hint would cover is scrolled clear of it, which is not what this is about.
+    await card.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await card.getByRole('link', { name: titles[0]! }).focus();
     const before = await page.evaluate(() => window.scrollY);
 

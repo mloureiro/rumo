@@ -42,35 +42,63 @@ const dropRects = (selector: string): DOMRect[] =>
     .filter((element) => element.closest('[data-lifted]') === null)
     .map((element) => element.getBoundingClientRect());
 
-const belowEverything = ({ y }: Point): boolean => {
+const underEverything = ({ x, y }: Point, stacked: boolean): boolean => {
   const areas = dropRects('[data-drop], .rumo-board-track');
-  return areas.length > 0 && areas.every((area) => y > area.bottom);
+  return (
+    areas.length > 0 &&
+    areas.every((area) => y > area.bottom) &&
+    (stacked || areas.some((area) => x >= area.left && x <= area.right))
+  );
 };
 
 const boardReach = () => reachOf(document.querySelector('[data-drop]'));
 
-export function targetAt(
+export interface Aim {
+  readonly target: DragTarget | null;
+  readonly kept: DragTarget | null;
+}
+
+export const NO_AIM: Aim = { target: null, kept: null };
+
+const shownAim = (target: DragTarget | null): Aim => ({ target, kept: null });
+
+// The edge scroll takes a held card past the last box a little before the board ends.
+function aimUnder(before: Aim, released: boolean): Aim {
+  const { scrolls, atEnd } = boardReach();
+  const held = before.target ?? before.kept;
+  if (!scrolls) return NO_AIM;
+  if (!atEnd) return { target: null, kept: held };
+  // A release brings back nothing that was not on screen.
+  return shownAim(released ? before.target : held);
+}
+
+export function aimAt(
   at: Point,
   lifted: string,
-  previous: DragTarget | null,
+  before: Aim,
   stacked = false,
-): DragTarget | null {
+  released = false,
+): Aim {
   const bar = bottomBarTop();
   if (bar !== null && at.y >= bar) {
+    if (before.kept !== null) return aimUnder(before, released);
     // A board with nothing to scroll has no reason to be held over the bar, and Closed there ends a task.
-    return previous?.box === 'closed' && !boardReach().scrolls ? null : previous;
+    return before.target?.box === 'closed' && !boardReach().scrolls
+      ? NO_AIM
+      : shownAim(before.target);
   }
   const point = stacked ? inSection(at, dropRects('[data-drop]')) : at;
   const stack = stackAt(point);
-  if (stack[0]?.closest('.rumo-drop-place')) return previous;
+  if (stack[0]?.closest('.rumo-drop-place')) return shownAim(before.target);
   const track = stack[0]?.closest<HTMLElement>('.rumo-board-track') ?? null;
   const within = track === null ? stack : stack.filter((element) => track.contains(element));
   const found = within
     .map((element) => element.closest<HTMLElement>('[data-drop]'))
     .find((element) => element !== null);
   const box = (found?.dataset['drop'] ?? track?.dataset['dropDefault']) as MoveBox | undefined;
-  // At the end of the scroll a held card can rest under the last box, with nowhere left to scroll.
-  if (box === undefined) return belowEverything(point) && boardReach().atEnd ? previous : null;
+  if (box === undefined) {
+    return underEverything(point, stacked) ? aimUnder(before, released) : NO_AIM;
+  }
   const end = found === undefined || found === null || found.dataset['dropEnd'] !== undefined;
   const cards = [...(found?.querySelectorAll<HTMLElement>('[data-card]') ?? [])].filter(
     (card) => card.dataset['card'] !== lifted,
@@ -79,13 +107,13 @@ export function targetAt(
     const bounds = card.getBoundingClientRect();
     return bounds.top - translationOf(card) + bounds.height / 2 <= point.y;
   });
-  return {
+  return shownAim({
     box,
     index: end ? null : above.length,
     track: track?.dataset['widthKey'] ?? null,
     rail: found?.classList.contains('rumo-rail') === true,
     rest: found?.classList.contains('rumo-track-rest') === true,
-  };
+  });
 }
 
 const same = (left: DragTarget | null, right: DragTarget | null): boolean =>
@@ -109,16 +137,17 @@ export function useDragTarget(): DragTracking {
   const [lifted, setLifted] = useState<string | null>(null);
   const [target, setTarget] = useState<DragTarget | null>(null);
   const point = useRef<Point | null>(null);
-  const shown = useRef<DragTarget | null>(null);
+  const aim = useRef<Aim>(NO_AIM);
   const active = useRef<string | null>(null);
   const phone = usePhone();
 
   const look = useCallback(
     (released: boolean): void => {
       if (active.current === null || point.current === null) return;
-      const next = targetAt(point.current, active.current, shown.current, phone);
-      if (!released && same(next, shown.current)) return;
-      shown.current = next;
+      const before = aim.current;
+      aim.current = aimAt(point.current, active.current, before, phone, released);
+      const next = aim.current.target;
+      if (!released && same(next, before.target)) return;
       if (!released) {
         setTarget(next);
         return;
@@ -164,14 +193,14 @@ export function useDragTarget(): DragTracking {
   const start = useCallback((uid: string, from: Point | null): void => {
     active.current = uid;
     point.current = from;
-    shown.current = null;
+    aim.current = NO_AIM;
     setTarget(null);
     setLifted(uid);
   }, []);
 
   const stop = useCallback((): void => {
     active.current = null;
-    shown.current = null;
+    aim.current = NO_AIM;
     setTarget(null);
     setLifted(null);
   }, []);
