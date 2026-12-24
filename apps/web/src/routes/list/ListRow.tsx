@@ -1,4 +1,5 @@
 import { useDraggable } from '@dnd-kit/core';
+import { VisuallyHidden } from '@mantine/core';
 import { useRef, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router';
 
@@ -20,6 +21,8 @@ import {
   type TagSpec,
 } from '../board/badges.js';
 import { useCardOpen } from '../board/card-open.js';
+import { reasonOf } from '../board/card-reason.js';
+import { CardReasonLine } from '../board/CardReason.js';
 import { useListOrigin } from '../../tasks/task-origin.js';
 import '../board/card.css';
 import { PrIcon } from '../board/CardFace.js';
@@ -142,6 +145,11 @@ export function ListRowFace(props: FaceProps): ReactNode {
   const origin = useListOrigin();
   const open = useCardOpen(card.task.id, onOpen, origin);
   const preview = group === 'needs-me' ? card.note : null;
+  const reason =
+    group === 'needs-me'
+      ? reasonOf(card, { now: props.now, usageHoldUntil: props.usageHoldUntil, offline: null })
+      : null;
+  const failure = reason?.kind === 'failure' ? reason : null;
   return (
     <li
       ref={props.rowRef}
@@ -192,7 +200,14 @@ export function ListRowFace(props: FaceProps): ReactNode {
               </span>
             )}
           </div>
-          {preview === null ? null : <p className="rumo-list-preview">{preview}</p>}
+          {failure !== null ? (
+            <>
+              <VisuallyHidden>Run failed: </VisuallyHidden>
+              <CardReasonLine reason={failure} twoLines offlineNote={null} pulsing={false} />
+            </>
+          ) : preview === null ? null : (
+            <p className="rumo-list-preview">{preview}</p>
+          )}
           <Meta {...props} />
         </div>
         {props.actions}

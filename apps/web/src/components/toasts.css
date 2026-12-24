@@ -52,14 +52,20 @@
   box-shadow: var(--rumo-shadow-float);
 }
 
-.rumo-toasts .rumo-toast-action {
+.rumo-toasts .rumo-toast-actions {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--rumo-space-2);
   margin-block: -3px;
 }
 
 @media (pointer: coarse) {
+  .rumo-toasts .rumo-toast-actions {
+    margin-block: -12px;
+  }
+
   .rumo-toasts .rumo-toast-action {
     min-height: var(--rumo-touch-target);
-    margin-block: -12px;
   }
 }

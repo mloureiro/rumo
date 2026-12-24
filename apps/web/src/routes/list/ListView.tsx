@@ -182,7 +182,7 @@ export function ListView(props: {
     mover,
     report,
     clear,
-    ownBoxOnly: true,
+    outsideOwnBox: (from) => `Here a row only changes place inside ${GROUP_WORDS[from].name}.`,
   });
   const planned = lifting.planned;
   const place = planned !== null && planned.kind !== 'refuse' ? planned : null;
@@ -327,7 +327,6 @@ export function ListView(props: {
       <Fragment key={key}>
         <ListGroup
           group={key}
-          drop={reorder !== null}
           count={loadingOf(key) ? null : cardsOf(key).length}
           phone={phone}
           unseen={key === 'proposals' ? unseen.length : 0}
@@ -335,6 +334,7 @@ export function ListView(props: {
           failure={failureOf(key === 'proposals' ? SEEN_KEY : key === 'needs-me' ? MERGED_KEY : '')}
           notice={key === 'closed' ? closedNotices : null}
           empty={emptyOf(key)}
+          dragging={lifting.uid !== null}
         >
           {rowsFor(key)}
         </ListGroup>

@@ -5,6 +5,7 @@ import { CaretDown, CaretRight, CheckCircle } from '../../components/icons.js';
 import { LoadFailed } from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { DropPlace } from '../moving/DropPlace.js';
+import { useMakeRoom } from '../moving/use-make-room.js';
 import './board.css';
 import { BOX_LOOKS, type BoardBox } from './boxes.js';
 import { CardView } from './CardView.js';
@@ -40,6 +41,7 @@ export interface ColumnViewProps {
   readonly refusal?: string | null;
   readonly place?: { readonly index: number; readonly height: number } | null;
   readonly lifted?: string | null;
+  readonly dragging?: boolean;
   readonly errorFor?: (card: BoardCard) => string | null;
 }
 
@@ -85,6 +87,8 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   );
   const merged = props.mergedCount ?? 0;
   const moving = props.movingMerged !== undefined;
+  const body = useRef<HTMLDivElement>(null);
+  useMakeRoom(body, props.dragging === true);
   const head = useRef<HTMLElement | null>(null);
   const setHead = useCallback((node: HTMLElement | null) => {
     head.current = node;
@@ -155,7 +159,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
       )}
       {refusal === null ? null : <p className="rumo-col-refusal">{refusal}</p>}
       {collapsed ? null : (
-        <div className="rumo-col-body">
+        <div ref={body} className="rumo-col-body">
           {merged === 0 && !moving ? null : (
             <Button
               ref={leaveButton}

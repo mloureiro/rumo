@@ -21,6 +21,8 @@ export interface PlanCard {
   readonly notBefore: string | null;
 }
 
+export type DropAt = number | null | 'own';
+
 export interface MovingCard extends PlanCard {
   readonly box: MoveBox;
 }
@@ -135,7 +137,7 @@ const segmentOf = (
 export function planMove(
   moving: MovingCard,
   box: MoveBox,
-  index: number | null,
+  index: DropAt,
   cards: readonly PlanCard[],
   options: PlanOptions,
 ): MovePlan {
@@ -151,7 +153,7 @@ export function planMove(
   return planPlace(
     moving,
     box === 'todo' ? 'todo' : box === 'proposals' ? 'proposals' : 'backlog',
-    (index ?? others.length) - segment.start,
+    index === 'own' ? index : (index ?? others.length) - segment.start,
     segment,
     others.length + 1,
     cards.filter((card) => card.serverId === moving.serverId),
@@ -162,7 +164,7 @@ export function planMove(
 function planPlace(
   moving: MovingCard,
   box: PlacedBox,
-  requested: number,
+  requested: number | 'own',
   segment: Segment,
   total: number,
   current: readonly PlanCard[],
@@ -178,7 +180,10 @@ function planPlace(
   const bandAt = (card: PlanCard): Band => bandOf(card, status, options.now);
   const start = own.filter((card) => compareBands(bandAt(card), band) < 0).length;
   const peers = own.filter((card) => compareBands(bandAt(card), band) === 0);
-  const asked = clamp(requested, 0, own.length);
+  const asked =
+    requested === 'own'
+      ? start + peers.filter((card) => rankOf(card.priority) <= rankOf(moving.priority)).length
+      : clamp(requested, 0, own.length);
   const slot = clamp(asked, start, start + peers.length);
   const above = own[asked - 1];
   const stopped =

@@ -6,7 +6,9 @@ import { useBoard } from '../src/harness/playwright.js';
 import {
   UI_TIMEOUT_MS,
   column,
+  columnHead,
   openBoard,
+  rail,
   seedAccount,
   uniqueTitle,
   type Account,
@@ -25,6 +27,7 @@ interface Row {
   readonly mover: string;
   readonly from: Box;
   readonly above?: string;
+  readonly bar?: true;
   readonly place: string;
 }
 
@@ -132,6 +135,14 @@ const ROWS: readonly Row[] = [
     above: 'n2',
     place: '2 of 3',
   },
+  {
+    name: 'on the Todo bar before it opens',
+    todo: 'h1 n2 l3',
+    mover: 'n9',
+    from: 'backlog',
+    bar: true,
+    place: '3 of 4',
+  },
 ];
 
 test.describe('the place a drag shows', () => {
@@ -193,13 +204,22 @@ test.describe('the place a drag shows', () => {
           timeout: UI_TIMEOUT_MS,
         });
 
+      if (row.bar === true) {
+        await columnHead(page, 'todo').hover();
+        await column(page, 'todo').getByRole('button', { name: 'Collapse Todo' }).click();
+      }
+
       const from = await boxOf(page, mover.title);
       await page.mouse.move(from.x + from.width / 2, from.y + 10);
       await page.mouse.down();
       await page.mouse.move(from.x + from.width / 2 + 8, from.y + 18, { steps: 4 });
       const label = page.locator('.rumo-drag-label');
       await expect(async () => {
-        if (row.above === undefined) {
+        if (row.bar === true) {
+          await page.mouse.move(from.x + from.width / 2, from.y + 18);
+          const closed = await rail(page, 'todo').boundingBox();
+          await page.mouse.move(closed!.x + closed!.width / 2, closed!.y + 20, { steps: 4 });
+        } else if (row.above === undefined) {
           const rest = await column(page, 'todo').boundingBox();
           await page.mouse.move(rest!.x + rest!.width / 2, rest!.y + rest!.height - 4, {
             steps: 8,

@@ -17,7 +17,7 @@
   display: flex;
   flex-direction: column;
   width: max-content;
-  max-width: min(280px, 80vw);
+  max-width: min(280px, 100vw - 16px);
   padding: var(--rumo-space-1) var(--rumo-space-2);
   color: var(--rumo-text-on-accent);
   font-size: var(--rumo-text-caption);

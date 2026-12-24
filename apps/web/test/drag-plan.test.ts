@@ -5,6 +5,7 @@ import {
   ONLY_WORKER,
   PROPOSAL_ONLY,
   planMove,
+  type DropAt,
   type MoveBox,
   type MovePlan,
   type MovingCard,
@@ -54,7 +55,7 @@ interface Case {
   readonly from?: MoveBox;
   readonly box?: MoveBox;
   readonly list: string;
-  readonly at: number | null;
+  readonly at: DropAt;
   readonly says: string;
   readonly after?: string;
   readonly before?: string;
@@ -191,6 +192,34 @@ const PLACES: readonly Case[] = [
   },
 ];
 
+const NO_PLACE_NAMED: readonly Case[] = [
+  {
+    name: 'the end of the normal cards',
+    mover: 'n9',
+    list: 'h1 n2 l3',
+    at: 'own',
+    says: '3 of 4 · stays Normal',
+    after: 'n2',
+    before: 'l3',
+  },
+  {
+    name: 'the top when nothing is as high',
+    mover: 'h9',
+    list: 'n1 l2',
+    at: 'own',
+    says: '1 of 3 · stays High',
+    before: 'n1',
+  },
+  {
+    name: 'the end of a box of higher cards',
+    mover: 'l9',
+    list: 'h1 n2',
+    at: 'own',
+    says: '3 of 3 · stays Low',
+    after: 'n2',
+  },
+];
+
 const OLD_SERVER: readonly Case[] = [
   {
     name: 'names the place when its own project alone fixes it',
@@ -238,6 +267,10 @@ describe('planMove', () => {
   };
 
   it.each(PLACES)('[web-502] $name', (row) => run(row, options));
+
+  it.each(NO_PLACE_NAMED)('[web-506] a move that names no place goes to $name', (row) =>
+    run(row, options),
+  );
 
   it.each(OLD_SERVER)('[web-507] with an older server $name', (row) => run(row, oldServer));
 

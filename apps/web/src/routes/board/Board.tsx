@@ -98,14 +98,13 @@ const dropStatusOf = (track: readonly BoardBox[]): TaskStatus | undefined =>
 
 const isStatus = (box: BoardBox): box is TaskStatus => box !== 'proposals' && box !== 'closed';
 
-function TrackRest(props: { readonly status: TaskStatus; readonly over: boolean }): ReactNode {
+function TrackRest(props: { readonly status: TaskStatus }): ReactNode {
   return (
     <div
       className="rumo-track-rest"
       data-rest={props.status}
       data-drop={props.status}
       data-drop-end="true"
-      data-over={props.over ? 'true' : undefined}
     />
   );
 }
@@ -239,6 +238,7 @@ export function Board(props: {
       offlineFor={offlineFor}
       errorFor={errorFor}
       lifted={placeShown ? lifting.uid : null}
+      dragging={lifting.uid !== null}
       over={target?.box === box && planned !== null && planned.kind !== 'refuse'}
       refusal={target?.box === box && planned?.kind === 'refuse' ? planned.reason : null}
       place={
@@ -331,13 +331,7 @@ export function Board(props: {
     const stored = widthOf(track);
     const width = stored === 'rail' && peeked === key ? 'peek' : stored;
     const dropStatus = dropStatusOf(track);
-    const rest =
-      dropStatus === undefined ? null : (
-        <TrackRest
-          status={dropStatus}
-          over={target?.rest === true && target.track === key && planned?.kind !== 'refuse'}
-        />
-      );
+    const rest = dropStatus === undefined ? null : <TrackRest status={dropStatus} />;
     const change = (next: ColumnState): void => {
       if (next === 'rail') refocus.current = `[data-width-key="${key}"] .rumo-rail`;
       columns.set(key, next);

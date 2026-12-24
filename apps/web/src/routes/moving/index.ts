@@ -1,6 +1,7 @@
 export { planMove, ONLY_AGENT, ONLY_WORKER, PROPOSAL_ONLY } from './drag-plan.js';
 export type {
   Anchors,
+  DropAt,
   MoveBox,
   MovePlan,
   MovingCard,
@@ -13,6 +14,7 @@ export { labelOf, movedSentence, STOPPED_LINES } from './move-words.js';
 export type { LabelText, MoveNames } from './move-words.js';
 export { DropPlace } from './DropPlace.js';
 export { DragLabel } from './DragLabel.js';
+export { useMakeRoom } from './use-make-room.js';
 export { useDragTarget } from './use-drag-target.js';
 export type { DragTarget, DragTracking, Point } from './use-drag-target.js';
 export { useMove, CROSS_PROJECT_FEATURE, UNDO_TOAST_MS } from './use-move.js';

@@ -225,9 +225,10 @@ export const optimistic = async (
   key: readonly unknown[],
   change: (cards: BoardCard[]) => BoardCard[],
 ): Promise<BoardCard[] | undefined> => {
-  await queryClient.cancelQueries({ queryKey: key });
+  const cancelled = queryClient.cancelQueries({ queryKey: key });
   const previous = queryClient.getQueryData<BoardCard[]>(key);
   if (previous !== undefined) writeCards(queryClient, key, change(previous));
+  await cancelled;
   return previous;
 };
 

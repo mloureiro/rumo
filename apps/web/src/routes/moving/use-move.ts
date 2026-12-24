@@ -25,6 +25,7 @@ import { ServerUnavailable } from '../../transport/client.js';
 import {
   planMove,
   type Anchors,
+  type DropAt,
   type MoveBox,
   type MovePlan,
   type PlacePlan,
@@ -59,7 +60,7 @@ export interface PendingStart {
 }
 
 export interface Mover {
-  plan(card: BoardCard, box: MoveBox, index: number | null, boxes: BoxGroups): MovePlan;
+  plan(card: BoardCard, box: MoveBox, index: DropAt, boxes: BoxGroups): MovePlan;
   namesFor(card: BoardCard): MoveNames;
   move(card: BoardCard, plan: MovePlan, boxes: BoxGroups): Promise<void>;
   readonly pending: PendingStart | null;
@@ -76,12 +77,16 @@ const planCardOf = (card: BoardCard): PlanCard => ({
   notBefore: card.task.notBefore,
 });
 
-// Leaving Todo drops the pause and the start time, which moving back cannot restore: it would start at once.
-const losesHold = (card: BoardCard, box: MoveBox, now: number): boolean =>
-  boxOf(card) === 'todo' &&
-  box !== 'todo' &&
-  box !== 'closed' &&
-  (card.task.paused || (card.task.notBefore !== null && Date.parse(card.task.notBefore) > now));
+// The server drops the pause and the start time on leaving Todo, and the open question on leaving Needs me.
+const cannotUndo = (card: BoardCard, box: MoveBox, now: number): boolean => {
+  const from = boxOf(card);
+  if (box === from || box === 'closed') return false;
+  if (from === 'needs-me') return card.task.openQuestion;
+  return (
+    from === 'todo' &&
+    (card.task.paused || (card.task.notBefore !== null && Date.parse(card.task.notBefore) > now))
+  );
+};
 
 export function useMove(context: MoveContext): Mover {
   const { sourceOf, servers, report, clear } = context;
@@ -95,7 +100,7 @@ export function useMove(context: MoveContext): Mover {
   const [pending, setPending] = useState<PendingStart | null>(null);
 
   const plan = useCallback(
-    (card: BoardCard, box: MoveBox, index: number | null, boxes: BoxGroups): MovePlan =>
+    (card: BoardCard, box: MoveBox, index: DropAt, boxes: BoxGroups): MovePlan =>
       planMove({ ...planCardOf(card), box: boxOf(card) }, box, index, boxes[box].map(planCardOf), {
         now,
         servers,
@@ -319,7 +324,7 @@ export function useMove(context: MoveContext): Mover {
       card.task.id,
       sentence,
       { box: planned.box, priority },
-      losesHold(card, planned.box, now) ? null : () => undoMove(source, card, planned, origin),
+      cannotUndo(card, planned.box, now) ? null : () => undoMove(source, card, planned, origin),
     );
   };
 

@@ -116,8 +116,10 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
       <Notice
         tone={toast.tone}
         action={
-          <>
-            {action === undefined ? null : (
+          action === undefined ? (
+            <DismissButton onDismiss={() => hub.dismiss(toast.id)} />
+          ) : (
+            <div className="rumo-toast-actions">
               <Button
                 variant="subtle"
                 size="compact-sm"
@@ -133,9 +135,9 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
               >
                 {action.label}
               </Button>
-            )}
-            <DismissButton onDismiss={() => hub.dismiss(toast.id)} />
-          </>
+              <DismissButton onDismiss={() => hub.dismiss(toast.id)} />
+            </div>
+          )
         }
       >
         {toast.message}

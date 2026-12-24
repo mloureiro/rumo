@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { MoveBox } from './drag-plan.js';
+import { translationOf } from './use-make-room.js';
 
 export interface DragTarget {
   readonly box: MoveBox;
@@ -53,7 +54,7 @@ export function targetAt(
   );
   const above = cards.filter((card) => {
     const bounds = card.getBoundingClientRect();
-    return bounds.top + bounds.height / 2 <= point.y;
+    return bounds.top - translationOf(card) + bounds.height / 2 <= point.y;
   });
   return {
     box,

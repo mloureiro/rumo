@@ -235,6 +235,33 @@ describe('rows', () => {
   });
 });
 
+describe('a take-back in the List', () => {
+  it('[web-501] marks the sentence with the failure icon the board uses', async () => {
+    const takenBack = 'Taken back from mac: no sign of life for 20 minutes.';
+    world.features = ['server-note-text'];
+    await world.seed({
+      id: 'n1',
+      title: 'Lost its worker',
+      status: 'needs-me',
+      overrides: {
+        lastNote: {
+          createdAt: isoAt(-minutes(5)),
+          preview: null,
+          author: 'server',
+          kind: 'event',
+          serverText: takenBack,
+        },
+      },
+    });
+    openList('/list?status=needs-me');
+
+    const reason = (await screen.findByText(takenBack)).closest('[data-reason="failure"]');
+
+    expect(reason).toHaveAttribute('data-tone', 'danger');
+    expect(reason?.querySelector('svg')).not.toBeNull();
+  });
+});
+
 describe('the meta line', () => {
   it('[web-485] puts what holds the task back before its other tags', async () => {
     world.features = ['dependencies'];

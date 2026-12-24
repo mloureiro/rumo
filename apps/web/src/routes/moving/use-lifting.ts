@@ -16,6 +16,18 @@ interface Held extends Lifted {
   readonly from: MoveBox;
 }
 
+interface Landing {
+  readonly uid: string;
+  readonly height: number;
+  readonly plan: MovePlan;
+  readonly order: string;
+}
+
+const orderOf = (boxes: BoxGroups): string =>
+  Object.values(boxes)
+    .map((cards) => cards.map((card) => `${cardUid(card)} ${card.task.priority}`).join())
+    .join('|');
+
 export interface Lifting {
   readonly uid: string | null;
   readonly height: number;
@@ -34,18 +46,24 @@ export function useLifting(options: {
   readonly mover: Mover;
   readonly report: (sentence: string, uid: string) => void;
   readonly clear: () => void;
-  readonly ownBoxOnly?: boolean;
+  readonly outsideOwnBox?: (from: MoveBox) => string;
 }): Lifting {
-  const { cards, boxes, mover, report, clear, ownBoxOnly = false } = options;
+  const { cards, boxes, mover, report, clear, outsideOwnBox } = options;
   const [held, setHeld] = useState<Held | null>(null);
   const tracking = useDragTarget();
   const { target, start, stop, refresh } = tracking;
+  const [landing, setLanding] = useState<Landing | null>(null);
+  // The list reaches its readers a task after the drop writes it, and a frame can be drawn in between.
+  if (landing !== null && landing.order !== orderOf(boxes)) setLanding(null);
 
   const card = held === null ? undefined : cards.find((one) => cardUid(one) === held.uid);
-  const planned =
-    card === undefined || target === null || (ownBoxOnly && target.box !== held?.from)
-      ? null
-      : mover.plan(card, target.box, target.index, boxes);
+  const planned = ((): MovePlan | null => {
+    if (held === null || card === undefined || target === null) return null;
+    if (outsideOwnBox !== undefined && target.box !== held.from) {
+      return { kind: 'refuse', box: target.box, reason: outsideOwnBox(held.from) };
+    }
+    return mover.plan(card, target.box, target.rail ? 'own' : target.index, boxes);
+  })();
   const plannedRef = useRef<MovePlan | null>(null);
   plannedRef.current = planned;
 
@@ -72,23 +90,28 @@ export function useLifting(options: {
   }, [lost, held, report]);
 
   return {
-    uid: held?.uid ?? null,
-    height: held?.height ?? 0,
+    uid: held?.uid ?? landing?.uid ?? null,
+    height: held?.height ?? landing?.height ?? 0,
     card,
     target,
-    planned,
+    planned: planned ?? landing?.plan ?? null,
     refresh,
     onStart: (lifted) => {
       const picked = cards.find((one) => cardUid(one) === lifted.uid);
       if (picked === undefined) return;
       clear();
+      setLanding(null);
       setHeld({ ...lifted, title: picked.title, from: boxOf(picked) });
       start(lifted.uid, lifted.point);
     },
     onDrop: () => {
       const shown = plannedRef.current;
       release();
-      if (shown !== null && card !== undefined) void mover.move(card, shown, boxes);
+      if (shown === null || card === undefined || held === null) return;
+      if (shown.kind !== 'refuse' && shown.writes) {
+        setLanding({ uid: held.uid, height: held.height, plan: shown, order: orderOf(boxes) });
+      }
+      void mover.move(card, shown, boxes).finally(() => setLanding(null));
     },
     onCancel: release,
   };

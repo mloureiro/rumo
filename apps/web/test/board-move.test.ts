@@ -140,6 +140,28 @@ describe('moving a card on the board', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    { asked: 'an open question', openQuestion: true, undo: 0 },
+    { asked: 'no open question', openQuestion: false, undo: 1 },
+  ])(
+    '[web-504] offers $undo Undo for a card with $asked moved out of Needs me',
+    async ({ openQuestion, undo }) => {
+      await world.seed({
+        id: 't1',
+        title: 'Asked',
+        status: 'needs-me',
+        overrides: { openQuestion },
+      });
+      openBoard();
+      await screen.findByRole('link', { name: 'Asked' });
+
+      await dragCard(cardNamed('Asked'), columnNamed(DONE));
+
+      expect(await moveToast()).toHaveTextContent('Asked moved to Done.');
+      expect(screen.queryAllByRole('button', { name: 'Undo' })).toHaveLength(undo);
+    },
+  );
+
   it('[web-505] puts a refused card back, says why on it and in the toast, and offers no Undo', async () => {
     await seedRaise();
     world.refusedMoves = 'The task changed.';

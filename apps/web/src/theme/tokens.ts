@@ -145,6 +145,7 @@ export const tokens = {
   duration: {
     intent: 80,
     'drag-intent': 250,
+    shift: 160,
     fast: 120,
     base: 200,
     spin: 900,

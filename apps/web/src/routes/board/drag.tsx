@@ -16,6 +16,17 @@ export const TOUCH_HOLD_MS = 250;
 export const TOUCH_TOLERANCE_PX = 8;
 export const MOUSE_DISTANCE_PX = 6;
 
+const SCROLL_ZONE_PX = 48;
+const SCROLL_STEP_PX = 10;
+const FRAME_MS = 16;
+
+// The library takes the zone as a share of the scrolling box, which is about the window.
+const edgeScroll = () => ({
+  acceleration: SCROLL_STEP_PX,
+  interval: FRAME_MS,
+  threshold: { x: SCROLL_ZONE_PX / window.innerWidth, y: SCROLL_ZONE_PX / window.innerHeight },
+});
+
 const CLICK_AFTER_DROP_CAP_MS = 1000;
 let releaseSwallow: (() => void) | null = null;
 
@@ -75,6 +86,16 @@ const liftedOf = (event: DragStartEvent): Lifted => {
   };
 };
 
+// WebKit lays the page out while a reordered card is still out of it, and clamps the scroll to that height.
+function holdPageHeight(from: EventTarget | null): () => void {
+  const page = from instanceof Element ? from.closest<HTMLElement>('main > *') : null;
+  if (page === null) return () => undefined;
+  page.style.minHeight = `${page.offsetHeight}px`;
+  return () => {
+    page.style.minHeight = '';
+  };
+}
+
 export function BoardDnd(props: {
   readonly onStart: (lifted: Lifted) => void;
   readonly onDrop: () => void;
@@ -84,6 +105,7 @@ export function BoardDnd(props: {
   readonly children: ReactNode;
 }): ReactNode {
   const dragging = useRef(false);
+  const releaseHeight = useRef<() => void>(() => undefined);
   const sensors = useSensors(useSensor(PointerTypeSensor));
 
   useEffect(() => {
@@ -99,6 +121,8 @@ export function BoardDnd(props: {
 
   const ended = (end: () => void): void => {
     dragging.current = false;
+    const release = releaseHeight.current;
+    requestAnimationFrame(() => requestAnimationFrame(release));
     swallowNextClick();
     end();
   };
@@ -106,9 +130,10 @@ export function BoardDnd(props: {
   return (
     <DndContext
       sensors={sensors}
-      autoScroll={props.scrolls === false ? false : { threshold: { x: 0.1, y: 0.2 } }}
+      autoScroll={props.scrolls === false ? false : edgeScroll()}
       onDragStart={(event) => {
         dragging.current = true;
+        releaseHeight.current = holdPageHeight(event.activatorEvent.target);
         props.onStart(liftedOf(event));
       }}
       onDragEnd={() => ended(props.onDrop)}

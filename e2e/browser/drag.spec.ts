@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { bindings } from '@rumo/sealing';
 
 import { enrolledMachine } from '../src/fixtures/machines.js';
@@ -173,5 +173,174 @@ test.describe('dragging a card', () => {
       status: 'backlog',
       proposed: true,
     });
+  });
+});
+
+const centreOf = async (locator: Locator) => {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error('no box');
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+const shifting = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter(({ effect }) =>
+        (effect as KeyframeEffect | null)?.target?.matches('[data-card]:not([data-lifted])'),
+      )
+      .map(({ effect }) => effect?.getTiming().duration),
+  );
+
+test.describe('what a drag shows', () => {
+  const harness = useBoard({
+    parts: ['api', 'web', 'cli'],
+    features: ['projects', 'cross-project-order'],
+    auth: 'no-login',
+  });
+
+  const queued = async (page: Page, count: number, width?: number) => {
+    if (width !== undefined) await page.setViewportSize({ width, height: 760 });
+    const account = await seedAccount(harness.board);
+    for (const task of (await account.user.ok('client.tasks.list', {})).tasks)
+      await account.user.ok('client.tasks.set-closed', { id: task.id, closed: true });
+    const titles = Array.from({ length: count }, (_, index) => uniqueTitle(`row ${index}`));
+    for (const title of titles) await todo(account, title);
+    await openBoard(page, account);
+    await expect(cardIn(page, 'todo', titles.at(-1)!)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    return { account, titles };
+  };
+
+  test('[web-502] the space for the card is the only dashed accent box', async ({ page }) => {
+    const { titles } = await queued(page, 3);
+
+    const fill = () =>
+      column(page, 'todo').evaluate((element) => getComputedStyle(element).backgroundColor);
+    const resting = await fill();
+
+    await holdOver(page, titles[2]!, await centreOf(cardIn(page, 'todo', titles[0]!)));
+    await expect(page.locator('.rumo-drag-label')).toBeVisible();
+
+    expect(await fill()).toBe(resting);
+
+    const dashed = await page.evaluate(() => {
+      const accent = getComputedStyle(document.querySelector('.rumo-drop-place')!).borderTopColor;
+      return [...document.querySelectorAll('main *')]
+        .filter((element) => {
+          const style = getComputedStyle(element);
+          return (
+            (style.outlineStyle === 'dashed' && style.outlineColor === accent) ||
+            (style.borderTopStyle === 'dashed' && style.borderTopColor === accent)
+          );
+        })
+        .map((element) => element.className);
+    });
+    expect(dashed).toEqual(['rumo-drop-place']);
+    await page.mouse.up();
+  });
+
+  for (const { motion, shifts } of [
+    { motion: 'no-preference', shifts: [160] },
+    { motion: 'reduce', shifts: [] },
+  ] as const) {
+    test(`[web-502] the other cards make room with motion set to ${motion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      const { titles } = await queued(page, 3);
+      const first = await centreOf(cardIn(page, 'todo', titles[0]!));
+      await holdOver(page, titles[2]!, await centreOf(cardIn(page, 'todo', titles[2]!)));
+
+      await page.mouse.move(first.x, first.y);
+
+      expect([...new Set(await shifting(page))]).toEqual(shifts);
+      await page.mouse.up();
+    });
+  }
+
+  test('[web-502] a dropped card is never drawn back where it came from', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    const { titles } = await queued(page, 9);
+    const moved = titles[8]!;
+    await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
+    await holdOver(page, moved, await centreOf(cardIn(page, 'todo', titles[6]!)));
+    const space = await page.locator('.rumo-drop-place').boundingBox();
+    await page.evaluate((title) => {
+      const frames: number[] = [];
+      const started = performance.now();
+      const look = (): void => {
+        const card = [...document.querySelectorAll('.rumo-board article')].find(
+          (one) => one.textContent?.includes(title) === true && !one.closest('[data-lifted]'),
+        );
+        const box = card?.getBoundingClientRect();
+        if (box !== undefined && box.height > 0) frames.push(Math.round(box.top));
+        if (performance.now() - started < 1000) requestAnimationFrame(look);
+        else document.body.dataset['frames'] = JSON.stringify(frames);
+      };
+      requestAnimationFrame(look);
+    }, moved);
+
+    await page.mouse.up();
+
+    await expect(page.locator('body')).toHaveAttribute('data-frames', /\d/);
+    const frames = JSON.parse(
+      (await page.locator('body').getAttribute('data-frames'))!,
+    ) as number[];
+    expect([...new Set(frames)]).toEqual([Math.round(space!.y)]);
+  });
+
+  test('[web-502] the label stays inside the window over the Closed bar', async ({ page }) => {
+    const { titles } = await queued(page, 1);
+    const box = await cardIn(page, 'todo', titles[0]!).boundingBox();
+    const bar = await centreOf(page.getByRole('button', { name: 'Open Closed' }));
+    await page.mouse.move(box!.x + 4, box!.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + 14, box!.y + 18, { steps: 4 });
+    await page.mouse.move(bar.x, bar.y, { steps: 16 });
+    const label = page.locator('.rumo-drag-label');
+    await expect(label).toHaveText('Closed · Closes the task');
+
+    await expect
+      .poll(async () => {
+        const shown = await label.boundingBox();
+        return shown!.x + shown!.width;
+      })
+      .toBeLessThanOrEqual(page.viewportSize()!.width - 8);
+    await page.keyboard.press('Escape');
+  });
+
+  test('[web-509] a row held outside its group says it only moves inside it', async ({ page }) => {
+    const { titles } = await queued(page, 2);
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'List' })
+      .click();
+    const handle = page.getByRole('button', { name: `Reorder ${titles[0]!}` });
+    await handle.waitFor();
+    const from = await centreOf(handle);
+    const outside = await centreOf(page.getByRole('region', { name: /^Running/ }));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 8, from.y + 8, { steps: 4 });
+
+    await page.mouse.move(outside.x, outside.y, { steps: 16 });
+
+    await expect(page.locator('.rumo-drag-label')).toHaveText(
+      'Here a row only changes place inside Todo.',
+    );
+    await page.mouse.up();
+  });
+
+  test('[web-504] Undo and Dismiss share a line in the toast on a phone', async ({ page }) => {
+    const { titles } = await queued(page, 2, 375);
+    await persistedMouseDrag(
+      page,
+      cardIn(page, 'todo', titles[1]!),
+      cardIn(page, 'todo', titles[0]!),
+      'top',
+    );
+
+    const undo = await centreOf(page.getByRole('button', { name: 'Undo' }));
+    const dismiss = await centreOf(page.getByRole('button', { name: 'Dismiss' }));
+
+    expect(Math.abs(undo.y - dismiss.y)).toBeLessThanOrEqual(1);
   });
 });
