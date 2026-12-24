@@ -12,11 +12,12 @@
     "release": "node scripts/release.ts",
     "release:check": "node scripts/release-check.ts",
     "build:binary": "cargo build --manifest-path src-tauri/Cargo.toml --locked -p rumo-server && cargo build --manifest-path src-tauri/Cargo.toml --locked -p rumo-server-core --bin stub_child",
-    "test": "vitest run && pnpm run test:rust",
+    "test": "vitest run && pnpm run test:cargo",
     "typecheck": "tsc --noEmit && cargo check --manifest-path src-tauri/Cargo.toml --locked",
     "format:check:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml --all --check",
     "lint:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings",
-    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "test:cargo": "cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "test:rust": "pnpm --filter @rumo/contract run build && pnpm run test:cargo",
     "shell:check": "cargo clippy --manifest-path src-tauri/Cargo.toml --locked -p rumo-server --all-targets -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked -p rumo-server"
   },
   "dependencies": {

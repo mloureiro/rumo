@@ -18,7 +18,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check . && pnpm -r --if-present run format:check:rust",
     "typecheck": "pnpm -r --workspace-concurrency=4 run typecheck",
-    "test": "pnpm -r --workspace-concurrency=4 run test"
+    "test": "pnpm --filter @rumo/contract run build && pnpm -r --workspace-concurrency=4 run test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
