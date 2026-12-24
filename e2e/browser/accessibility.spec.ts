@@ -236,6 +236,18 @@ const PAGES: readonly PageUnderTest[] = [
     },
   },
   {
+    name: 'list',
+    open: async (page, world) => {
+      const title = uniqueMarker('a11y-list');
+      await newTask(world, { prompt: title, title, status: 'needs-me' });
+      await openBoard(page, world);
+      await navigate(page, NAMES.list);
+      await expect(page.getByRole('list', { name: 'Needs me' }).getByText(title)).toBeVisible({
+        timeout: UI_TIMEOUT_MS,
+      });
+    },
+  },
+  {
     name: 'new task',
     open: async (page, world) => {
       await openBoard(page, world);

@@ -34,6 +34,7 @@ import { featureSkipReason, partSkipReason, recordSkip } from '../harness/skip.j
 
 export const NAMES = {
   board: /^board$/i,
+  list: /^list$/i,
   settings: /^settings$/i,
   automation: /^automation$/i,
   newTask: /^new task$/i,
