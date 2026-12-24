@@ -7,8 +7,8 @@ import { addedOn } from './machine-model.js';
 
 const muted = {
   weight: 'bold',
-  color: 'var(--rumo-status-backlog)',
-  background: 'var(--rumo-status-backlog-subtle)',
+  color: 'var(--rumo-status-closed)',
+  background: 'var(--rumo-status-closed-subtle)',
 } as const;
 
 export const DEVICE_KIND_LOOKS: Readonly<Record<DeviceKind, BadgeLook>> = {
