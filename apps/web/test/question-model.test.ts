@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  canSubmit,
   missingAnswerText,
+  restoreAnswerDraft,
+  serializeAnswerDraft,
   unansweredIndexes,
   type Choice,
   type Question,
@@ -36,13 +39,53 @@ describe('unansweredIndexes()', () => {
   });
 });
 
+describe('canSubmit()', () => {
+  const none = { picks: [], other: '' };
+  const picked = { picks: ['Red'], other: '' };
+  const several = { picks: ['Red', 'Blue'], other: '' };
+  const typed = { picks: [], other: 'Teal' };
+  const two = [
+    { header: 'A', question: 'A?', multiSelect: false, options: [] },
+    { header: 'B', question: 'B?', multiSelect: true, options: [] },
+  ];
+
+  it.each([
+    ['every question picked', [picked, several], '', true],
+    ['an Other text for one', [picked, typed], '', true],
+    ['a question left open', [picked, none], '', false],
+    ['a note alone', [none, none], 'Do neither', true],
+    ['a note and some picks', [picked, none], 'and this', true],
+    ['a note of spaces', [picked, none], '   ', false],
+  ] as const)('[web-527] reads %s', (_name, choices, note, expected) => {
+    expect(canSubmit(two, choices, note)).toBe(expected);
+  });
+});
+
 describe('missingAnswerText()', () => {
   it.each([
-    [1, [], ''],
-    [1, [0], 'Pick an answer'],
-    [3, [1], 'Question 2 has no answer'],
-    [3, [0, 2], '2 questions have no answer'],
-  ] as const)('%i questions, missing %j', (count, missing, expected) => {
-    expect(missingAnswerText(count, missing)).toBe(expected);
+    [[0], '1 question not answered.'],
+    [[0, 2], '2 questions not answered.'],
+  ] as const)('counts the missing %j', (missing, expected) => {
+    expect(missingAnswerText(missing)).toBe(expected);
+  });
+});
+
+describe('answer drafts', () => {
+  const asked = [question(false), question(true)];
+
+  it('[web-058] restores the typed answers of a draft saved with a note', () => {
+    const saved = JSON.stringify({ others: ['', 'mine'], note: 'left unsent' });
+
+    expect(restoreAnswerDraft(asked, saved)).toEqual([
+      { picks: [], other: '' },
+      { picks: [], other: 'mine' },
+    ]);
+  });
+
+  it('[web-058] saves only the typed answers', () => {
+    expect(serializeAnswerDraft([{ picks: ['A'], other: '' }])).toBe('');
+    expect(JSON.parse(serializeAnswerDraft([{ picks: [], other: 'mine' }]))).toEqual({
+      others: ['mine'],
+    });
   });
 });

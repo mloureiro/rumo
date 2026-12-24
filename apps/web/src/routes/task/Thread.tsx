@@ -122,7 +122,7 @@ function PolishBody(props: {
       </Text>
       <Markdown>{state.rewrite.prompt}</Markdown>
       <Group>
-        <Button size="xs" onClick={() => polish.apply(entry, state.rewrite)}>
+        <Button size="xs" variant="default" onClick={() => polish.apply(entry, state.rewrite)}>
           Apply polished prompt
         </Button>
       </Group>
@@ -134,9 +134,9 @@ function NoteView(props: {
   readonly entry: ThreadEntry;
   readonly now: number;
   readonly polish: PolishSupport | null;
-  readonly questionShownInForm: boolean;
+  readonly card: ReactNode;
 }): ReactNode {
-  const { entry, now, polish, questionShownInForm } = props;
+  const { entry, now, polish, card } = props;
   const { note } = entry;
   const kind = KIND_LABELS[note.kind];
   const delivery = deliveryLabel(entry);
@@ -156,21 +156,19 @@ function NoteView(props: {
           <span className="rumo-task-entry-time">{agoText(created, now)}</span>
         )}
       </div>
-      {questionShownInForm ? (
-        <Text size="sm" c="dimmed">
-          The question is below.
-        </Text>
-      ) : entry.body === null ? (
-        <Text size="sm" c="dimmed">
-          This note could not be read.
-        </Text>
-      ) : note.kind === 'polish' && polish !== null ? (
-        <PolishBody entry={entry} polish={polish} />
-      ) : (
-        <Markdown>{entry.body}</Markdown>
-      )}
-      {questionShownInForm || entry.questions === null ? null : (
-        <Questions source={entry.questions} />
+      {card ?? (
+        <>
+          {entry.body === null ? (
+            <Text size="sm" c="dimmed">
+              This note could not be read.
+            </Text>
+          ) : note.kind === 'polish' && polish !== null ? (
+            <PolishBody entry={entry} polish={polish} />
+          ) : (
+            <Markdown>{entry.body}</Markdown>
+          )}
+          {entry.questions === null ? null : <Questions source={entry.questions} />}
+        </>
       )}
       {entry.answers === null ? null : (
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
@@ -239,6 +237,8 @@ function PromptEntry(props: {
 
 export function Thread(props: {
   readonly shown: boolean;
+  readonly wantedCard: string | null;
+  readonly onCardReached: () => void;
   readonly entries: readonly ThreadEntry[];
   readonly followUps: readonly RelatedTask[];
   readonly now: number;
@@ -248,26 +248,49 @@ export function Thread(props: {
     readonly at: number | null;
   } | null;
   readonly polish?: PolishSupport | null;
-  readonly openQuestionNoteId?: string | null;
+  readonly openQuestion?: { readonly noteId: string; readonly card: ReactNode } | null;
   readonly owner: string;
   readonly notices?: ReactNode;
 }): ReactNode {
   const { shown, entries, followUps, now, prompt, polish = null } = props;
-  const { openQuestionNoteId = null } = props;
+  const { wantedCard, onCardReached } = props;
+  const { openQuestion = null } = props;
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const atEnd = useRef(true);
   useEffect(() => {
-    const remember = (): void => {
+    const remember = (event: Event): void => {
       const target = end.current;
-      if (target !== null && target.closest('[hidden]') === null) {
-        atEnd.current = isAtEnd(scrollerOf(target));
-      }
+      if (target === null || target.closest('[hidden]') !== null) return;
+      const scroller = scrollerOf(target);
+      const source = event.target instanceof Element ? event.target : document.documentElement;
+      if (source === scroller) atEnd.current = isAtEnd(scroller);
     };
     const options = { capture: true, passive: true };
     document.addEventListener('scroll', remember, options);
     return () => document.removeEventListener('scroll', remember, options);
   }, []);
+  useEffect(() => {
+    const target = end.current;
+    const box = target?.closest('.rumo-task-main')?.querySelector('[data-pinned-panel]');
+    if (!shown || target === null || box === null || box === undefined) return undefined;
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current) alignNewest(target);
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [shown]);
+  // Runs before the newest entry is aligned, so that a wanted card keeps its place.
+  useEffect(() => {
+    if (!shown || wantedCard === null) return;
+    const card = document.getElementById(wantedCard);
+    if (card !== null) {
+      card.scrollIntoView({ block: 'nearest' });
+      card.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
+      atEnd.current = isAtEnd(scrollerOf(card));
+    }
+    onCardReached();
+  }, [shown, wantedCard, onCardReached]);
   useEffect(() => {
     const target = end.current;
     if (!shown || target === null) return undefined;
@@ -311,7 +334,7 @@ export function Thread(props: {
               entry={entry}
               now={now}
               polish={polish}
-              questionShownInForm={entry.note.id === openQuestionNoteId}
+              card={entry.note.id === openQuestion?.noteId ? openQuestion.card : null}
             />
           ),
         )}

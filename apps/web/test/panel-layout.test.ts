@@ -1,131 +1,199 @@
 import { describe, expect, it } from 'vitest';
 
+import { taskMenuActions, type MenuActionId } from '../src/routes/task/action-model.js';
 import {
-  panelLayout,
-  taskMenuActions,
-  type MenuActionId,
-  type PanelActionId,
-  type PanelLayoutInput,
-  type PanelTask,
-} from '../src/routes/task/action-model.js';
+  composerLayout,
+  composerState,
+  type ComposerActionId,
+  type ComposerState,
+  type ComposerStateInput,
+} from '../src/routes/task/composer/composer-layout.js';
 
-const task = (status: PanelTask['status'], extra: Partial<PanelTask> = {}): PanelTask => ({
+type StateTask = ComposerStateInput['task'];
+
+const task = (status: StateTask['status'], extra: Partial<StateTask> = {}): StateTask => ({
   status,
   closed: false,
   proposed: false,
+  next: 'fresh',
   ...extra,
 });
 
-interface Case {
-  readonly name: string;
-  readonly input: Partial<PanelLayoutInput> & { readonly task: PanelTask };
-  readonly start?: readonly PanelActionId[];
-  readonly more: readonly PanelActionId[];
-  readonly hint: boolean;
-  readonly end: readonly PanelActionId[];
+type Ids = readonly ComposerActionId[];
+
+interface Line {
+  readonly state: ComposerState;
+  readonly placeholder: string;
+  readonly desktop: Ids;
+  readonly menu: Ids;
+  readonly phone: Ids;
+  readonly written?: ComposerActionId;
 }
 
-const CASES: readonly Case[] = [
+const NOTE = 'Add a note to this task…';
+const LIVE = 'Message the running agent…';
+const REPLY = 'Reply to the agent…';
+
+const LINES: readonly Line[] = [
   {
-    name: 'a Needs me task',
-    input: { task: task('needs-me') },
-    more: [],
-    hint: true,
-    end: ['comment', 'markDone', 'sendAndContinue'],
+    state: 'needsMe',
+    placeholder: REPLY,
+    desktop: ['comment', 'markDone', 'sendAndContinue'],
+    menu: ['comment'],
+    phone: ['markDone', 'sendAndContinue'],
   },
   {
-    name: 'a Needs me task on a phone moves Comment into More and drops the hint',
-    input: { task: task('needs-me'), phone: true },
-    more: ['comment'],
-    hint: false,
-    end: ['markDone', 'sendAndContinue'],
+    state: 'done',
+    placeholder: REPLY,
+    desktop: ['comment', 'sendAndContinue'],
+    menu: ['comment'],
+    phone: ['sendAndContinue'],
   },
   {
-    name: 'a running task',
-    input: { task: task('running') },
-    more: [],
-    hint: true,
-    end: ['comment', 'stop', 'stopAndSend', 'send'],
+    state: 'question',
+    placeholder: 'Answer in your own words, or add a note…',
+    desktop: ['dismiss', 'submitAnswer'],
+    menu: [],
+    phone: ['dismiss', 'submitAnswer'],
   },
   {
-    name: 'a running task on a phone keeps Stop and Comment in More',
-    input: { task: task('running'), phone: true },
-    more: ['comment', 'stop'],
-    hint: false,
-    end: ['stopAndSend', 'send'],
+    state: 'running',
+    placeholder: LIVE,
+    desktop: ['comment', 'stop', 'stopAndSend', 'takeBack', 'send'],
+    menu: ['comment', 'stopAndSend', 'takeBack'],
+    phone: ['stop', 'send'],
   },
   {
-    name: 'a Backlog task',
-    input: { task: task('backlog') },
-    more: [],
-    hint: false,
-    end: ['comment', 'moveToTodo'],
+    state: 'stopping',
+    placeholder: LIVE,
+    desktop: ['comment', 'stop', 'stopAndSend', 'takeBack', 'send'],
+    menu: ['comment', 'stopAndSend', 'takeBack'],
+    phone: ['stop', 'send'],
   },
   {
-    name: 'a queued Todo task makes Comment the primary',
-    input: { task: task('todo') },
-    more: [],
-    hint: false,
-    end: ['comment'],
+    state: 'waiting',
+    placeholder: REPLY,
+    desktop: ['comment', 'sendAndContinue', 'wakeNow'],
+    menu: ['comment'],
+    phone: ['sendAndContinue', 'wakeNow'],
+    written: 'sendAndContinue',
   },
   {
-    name: 'a delayed Todo task',
-    input: { task: task('todo'), delayed: true },
-    more: [],
-    hint: false,
-    end: ['comment', 'runNow'],
+    state: 'todoResuming',
+    placeholder: 'Add a note. The task resumes with the message already queued.',
+    desktop: ['comment'],
+    menu: [],
+    phone: ['comment'],
   },
   {
-    name: 'a waiting task',
-    input: { task: task('waiting') },
-    more: [],
-    hint: false,
-    end: ['comment', 'sendAndContinue', 'wakeNow'],
+    state: 'todoBlocked',
+    placeholder: NOTE,
+    desktop: ['comment', 'startAnyway'],
+    menu: [],
+    phone: ['comment', 'startAnyway'],
+    written: 'comment',
   },
   {
-    name: 'a waiting task on a phone moves Comment into More',
-    input: { task: task('waiting'), phone: true },
-    more: ['comment'],
-    hint: false,
-    end: ['sendAndContinue', 'wakeNow'],
+    state: 'todoBlockedDelayed',
+    placeholder: NOTE,
+    desktop: ['comment', 'runNow', 'startAnyway'],
+    menu: [],
+    phone: ['comment', 'runNow', 'startAnyway'],
+    written: 'comment',
   },
   {
-    name: 'a proposal starts with Discard and ends with Start',
-    input: { task: task('backlog', { proposed: true }) },
-    start: ['discard'],
-    more: [],
-    hint: false,
-    end: ['comment', 'start'],
+    state: 'todoDelayed',
+    placeholder: NOTE,
+    desktop: ['comment', 'runNow'],
+    menu: [],
+    phone: ['comment', 'runNow'],
+    written: 'comment',
+  },
+  { state: 'todo', placeholder: NOTE, desktop: ['comment'], menu: [], phone: ['comment'] },
+  {
+    state: 'backlog',
+    placeholder: NOTE,
+    desktop: ['comment', 'moveToTodo'],
+    menu: [],
+    phone: ['comment', 'moveToTodo'],
+    written: 'comment',
   },
   {
-    name: 'a closed task',
-    input: { task: task('done', { closed: true }) },
-    more: [],
-    hint: false,
-    end: ['reopen'],
+    state: 'proposal',
+    placeholder: NOTE,
+    desktop: ['discard', 'comment', 'start'],
+    menu: [],
+    phone: ['discard', 'comment', 'start'],
+    written: 'comment',
+  },
+  {
+    state: 'closed',
+    placeholder: 'Write to the agent. Sending reopens the task…',
+    desktop: ['reopenAndSend', 'reopen'],
+    menu: [],
+    phone: ['reopenAndSend', 'reopen'],
+    written: 'reopenAndSend',
+  },
+  {
+    state: 'closedProposal',
+    placeholder: NOTE,
+    desktop: ['comment', 'reopen'],
+    menu: [],
+    phone: ['comment', 'reopen'],
+    written: 'comment',
   },
 ];
 
-describe('panelLayout()', () => {
-  for (const entry of CASES) {
-    it(`[web-114] lays out ${entry.name}`, () => {
-      const layout = panelLayout({
-        delayed: false,
-        phone: false,
-        ...entry.input,
-      });
+describe('composerLayout()', () => {
+  it.each(LINES)('[web-114] lays out $state on a desktop and on a phone', (line) => {
+    const lay = (phone: boolean, hasText: boolean) =>
+      composerLayout(line.state, { phone, hasText, quiet: true });
+    const shown = (phone: boolean) => {
+      const layout = lay(phone, false);
+      return [...layout.start, ...layout.end];
+    };
 
-      expect(layout).toEqual({
-        start: entry.start ?? [],
-        more: entry.more,
-        hint: entry.hint,
-        end: entry.end,
-      });
-    });
-  }
+    expect(lay(false, false)).toMatchObject({ placeholder: line.placeholder, menu: [] });
+    expect(shown(false)).toEqual(line.desktop);
+    expect(lay(true, false).menu).toEqual(line.menu);
+    expect(shown(true)).toEqual(line.phone);
+    expect(lay(false, false).primary).toBe(line.desktop.at(-1));
+    const written = lay(false, true);
+    expect(written.primary).toBe(line.written ?? line.desktop.at(-1));
+    expect([...written.start, ...written.end]).toEqual(line.desktop);
+  });
+
+  it('[web-050] offers Take back only once the run has been quiet', () => {
+    const layout = composerLayout('running', { phone: false, hasText: false, quiet: false });
+
+    expect(layout.end).toEqual(['comment', 'stop', 'stopAndSend', 'send']);
+  });
 });
 
-const MENUS: readonly (readonly [string, PanelTask, boolean, readonly MenuActionId[]])[] = [
+describe('composerState()', () => {
+  const resting = { question: false, blocked: false, delayed: false };
+  it.each([
+    ['needsMe', {}, task('needs-me')],
+    ['done', {}, task('done')],
+    ['question', { question: true }, task('needs-me')],
+    ['running', {}, task('running')],
+    ['stopping', {}, task('running', { stopRequested: true })],
+    ['waiting', {}, task('waiting')],
+    ['todo', {}, task('todo')],
+    ['todoResuming', {}, task('todo', { next: 'resume' })],
+    ['todoBlocked', { blocked: true }, task('todo', { next: 'resume' })],
+    ['todoBlockedDelayed', { blocked: true, delayed: true }, task('todo')],
+    ['todoDelayed', { delayed: true }, task('todo')],
+    ['backlog', { blocked: true }, task('backlog')],
+    ['proposal', {}, task('backlog', { proposed: true })],
+    ['closed', {}, task('running', { closed: true })],
+    ['closedProposal', {}, task('backlog', { closed: true, proposed: true })],
+  ] as const)('[web-114] reads %s', (state, flags, input) => {
+    expect(composerState({ ...resting, ...flags, task: input })).toBe(state);
+  });
+});
+
+const MENUS: readonly (readonly [string, StateTask, boolean, readonly MenuActionId[]])[] = [
   ['needs me', task('needs-me'), false, ['markDone', 'rerun', 'moveToBacklog', 'close']],
   ['done', task('done'), false, ['rerun', 'moveToBacklog', 'close']],
   ['running', task('running'), false, ['stop']],

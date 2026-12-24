@@ -28,6 +28,7 @@ export const NAMES = {
   comment: 'Comment',
   takeBack: 'Take back',
   sendAndContinue: 'Send & continue',
+  reopenAndSend: 'Reopen & send',
   markDone: 'Mark done',
   rerunFresh: 'Re-run fresh',
   moveToBacklog: 'Move to Backlog',
@@ -39,8 +40,6 @@ export const NAMES = {
   forkTitle: 'Title',
   skillList: 'Skills',
   questionForm: 'Question',
-  questionNote: 'Note',
-  questionNoteToggle: 'Add a note for the agent',
   questionOther: 'Other',
   submitAnswer: 'Submit answer',
   dismissQuestion: 'Dismiss',
@@ -309,6 +308,15 @@ async function openMore(page: Page): Promise<void> {
   await actionPanel(page).getByRole('button', { name: NAMES.more, exact: true }).click();
 }
 
+// The box ignores a click that lands just after its buttons changed, so a click can have to be repeated.
+export async function sendFromBox(page: Page, name: string): Promise<void> {
+  const box = replyBox(page);
+  await expect(async () => {
+    if ((await box.inputValue()) !== '') await panelButton(page, name).click({ timeout: 1_000 });
+    await expect(box).toHaveValue('', { timeout: 2_000 });
+  }).toPass();
+}
+
 const TOP_MENU_ACTIONS: ReadonlySet<string> = new Set([
   NAMES.rerunFresh,
   NAMES.moveToBacklog,
@@ -378,8 +386,10 @@ export async function expectBadge(page: Page, status: TaskStatus): Promise<void>
   });
 }
 
+// The compatibility matrix also runs these journeys against a client where the question is a form.
 export function questionForm(page: Page): Locator {
-  return page.getByRole('form', { name: NAMES.questionForm });
+  const name = { name: NAMES.questionForm };
+  return page.getByRole('group', name).or(page.getByRole('form', name));
 }
 
 export function runsTab(page: Page): Locator {

@@ -362,7 +362,7 @@ describe('the task page', () => {
     ]);
     expect(links[0]).toHaveAttribute('href', '/tasks/open1');
     expect(line).toHaveTextContent(
-      'Waits for Migrate the export Running, Abandoned work Closed, Cut the release DoneStarts by itself when done.Start anyway',
+      'Waits for Migrate the export Running, Abandoned work Closed, Cut the release DoneStarts by itself when done.',
     );
   });
 
@@ -377,8 +377,8 @@ describe('the task page', () => {
 
   it('[web-145] Start anyway starts the task in one click and the line goes', async () => {
     const { user } = render('/tasks/w1');
-    const line = await screen.findByRole('group', { name: 'Waits for' });
-    await user.click(within(line).getByRole('button', { name: 'Start anyway' }));
+    const box = await screen.findByRole('region', { name: 'Task actions' });
+    await user.click(await within(box).findByRole('button', { name: 'Start anyway' }));
 
     await waitFor(() => expect(world.startedAnyway).toEqual([{ id: 'w1' }]));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Waits for' })).toBeNull());
@@ -386,8 +386,8 @@ describe('the task page', () => {
 
   it('[web-145] focus moves to the title when a keyboard Start anyway removes the button', async () => {
     const { user } = render('/tasks/w1');
-    const line = await screen.findByRole('group', { name: 'Waits for' });
-    within(line).getByRole('button', { name: 'Start anyway' }).focus();
+    const box = await screen.findByRole('region', { name: 'Task actions' });
+    (await within(box).findByRole('button', { name: 'Start anyway' })).focus();
     await user.keyboard('{Enter}');
 
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Waits for' })).toBeNull());
@@ -398,16 +398,18 @@ describe('the task page', () => {
 
   it('[web-145] [web-392] a refusal shows in the error line and in a toast with its reason, and the notice stays', async () => {
     const { user } = render('/tasks/w1');
-    const line = await screen.findByRole('group', { name: 'Waits for' });
+    const box = await screen.findByRole('region', { name: 'Task actions' });
+    const start = await within(box).findByRole('button', { name: 'Start anyway' });
     world.failCommand = startAnywayClientTaskRoute.path;
-    await user.click(within(line).getByRole('button', { name: 'Start anyway' }));
+    await user.click(start);
 
     const sentence = 'The task could not be started. The server refused it in its current state.';
     await waitFor(() =>
       expect(document.querySelector('.rumo-task-error-sentence')).toHaveTextContent(sentence),
     );
     expect(toastOf()).toHaveTextContent(sentence);
-    expect(within(line).getByRole('button', { name: 'Start anyway' })).toBeEnabled();
+    expect(within(box).getByRole('button', { name: 'Start anyway' })).toBeEnabled();
+    expect(screen.getByRole('group', { name: 'Waits for' })).toBeInTheDocument();
   });
 
   it('[web-145] a running task lists what it waited for with no Start anyway', async () => {

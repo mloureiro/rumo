@@ -48,7 +48,7 @@ export type { BadgeLook, BadgeStatus } from './badge-maps.js';
 export { PriorityBadge } from './PriorityBadge.js';
 export { StatusBadge } from './StatusBadge.js';
 export { ConfirmDialog } from './ConfirmDialog.js';
-export { TakeBack } from './TakeBack.js';
+export { TakeBack, TakeBackDialog } from './TakeBack.js';
 export { DetailPill } from './DetailPill.js';
 export { PriorityPill } from './PriorityPill.js';
 export { optionLabel } from './pill-option.js';

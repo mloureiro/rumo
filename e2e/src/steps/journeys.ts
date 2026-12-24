@@ -14,6 +14,7 @@ import {
 
 import { call } from '../client/contract-client.js';
 import { accountTab, unlockedShell } from './account-menu.js';
+import { questionForm } from './task-page.js';
 import { chooseProject, projectPill } from './project-menu.js';
 import { postgresAllowedIn } from '../fixtures/boards.js';
 import { approveHandoff, unlockInPage, unlockPassphraseField } from '../fixtures/browser.js';
@@ -49,7 +50,6 @@ export const NAMES = {
   reply: 'Reply',
   send: 'Send',
   statusBadge: 'Task status',
-  questionForm: 'Question',
   submitAnswer: 'Submit answer',
 } as const;
 
@@ -396,10 +396,6 @@ export function statusBadge(page: Page): Locator {
   return page.getByRole('status', { name: NAMES.statusBadge });
 }
 
-export function questionForm(page: Page): Locator {
-  return page.getByRole('form', { name: NAMES.questionForm });
-}
-
 export async function expectFitsViewport(page: Page): Promise<void> {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -582,7 +578,7 @@ export async function answerJourney(page: Page, world: JourneyWorld): Promise<vo
     .getByRole('group', { name: COLOUR_QUESTION.question })
     .getByRole('radio', { name: /Red/ })
     .check();
-  await form.getByRole('button', { name: NAMES.submitAnswer }).click();
+  await actionPanel(page).getByRole('button', { name: NAMES.submitAnswer }).click();
   await expect
     .poll(
       async () => (await world.user.ok('client.tasks.get', { id: task.id })).task.openQuestion,

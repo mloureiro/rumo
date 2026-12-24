@@ -45,7 +45,7 @@ export function WaitsLine(props: {
         ))}
       </span>
       {waiting ? <span className="rumo-task-waits-note">{note}</span> : null}
-      {waiting ? (
+      {waiting && status !== 'todo' ? (
         <Button
           variant="default"
           loading={busy}
