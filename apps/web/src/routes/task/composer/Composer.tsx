@@ -87,7 +87,7 @@ export function Composer(props: {
     pressedFromField.current = document.activeElement === field.current;
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (acted === 0) return;
     const active = document.activeElement;
     const lost =

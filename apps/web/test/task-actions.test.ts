@@ -2057,6 +2057,29 @@ describe('the box between a command and the refreshed task', () => {
     expect(box).toHaveValue('second');
   });
 
+  it('[web-114] Mark done keeps the focus it is given as soon as it is usable after Dismiss', async () => {
+    await seedQuestion();
+    world.task(ID).status = 'needs-me';
+    const { user } = openTask();
+    const dismiss = await panelButton('Dismiss');
+    const focused: HTMLButtonElement[] = [];
+    const observer = new MutationObserver(() => {
+      const button = boxButton('Mark done');
+      if (button === undefined || button.disabled || focused.length > 0) return;
+      button.focus();
+      focused.push(button);
+    });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+    await user.click(dismiss);
+    await waitFor(() => expect(focused).toHaveLength(1));
+    observer.disconnect();
+    await settle();
+
+    expect(focused[0]).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(world.task(ID).status).toBe('done'));
+  });
+
   it('[web-145] Start anyway is unusable while it runs', async () => {
     world.features = ['dependencies'];
     await world.seed({ id: 'blocker', title: 'Blocker', status: 'todo' });

@@ -782,6 +782,7 @@ test.describe('a second click where the row has changed', () => {
       const world = await openState(page, ASKING);
 
       await composerButton(page, 'Dismiss').click();
+      await expect(composerButton(page, 'Mark done')).toBeEnabled();
       await composerButton(page, 'Mark done').press('Enter');
 
       await expect.poll(() => world.task('state').status).toBe('done');
