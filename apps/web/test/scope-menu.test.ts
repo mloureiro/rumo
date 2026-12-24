@@ -480,14 +480,15 @@ describe('scope menu', () => {
 
   it('[web-565] a server whose project list failed keeps its choice', async () => {
     const { other, reload } = await narrowBToAlpha();
-    const answer = other.fetch;
+    const answer = other.fetch.getMockImplementation();
+    if (answer === undefined) throw new Error('the server has no answers');
     let listed = 0;
-    other.fetch = async (input, init) => {
+    other.fetch.mockImplementation(async (input, init) => {
       if (new URL(String(input), B_ORIGIN).pathname !== listClientProjectsRoute.path)
         return answer(input, init);
       listed += 1;
       return new Response('boom', { status: 500 });
-    };
+    });
     reload();
     await waitFor(() => expect(listed).toBeGreaterThan(0));
     expect(await screen.findByText('Alpha on B')).toBeInTheDocument();
