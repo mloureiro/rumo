@@ -8,6 +8,7 @@ import {
   ConfirmDialog,
   FormFailure,
   LoadFailed,
+  LoadingShape,
   SaveMark,
   failureSentence,
   useFailure,
@@ -277,9 +278,7 @@ export function MachineDetailPage(): ReactNode {
         {presence.failed ? (
           <LoadFailed onRetry={reloadPresence}>The machines could not be loaded.</LoadFailed>
         ) : null}
-        {presence.machines === undefined && !presence.failed ? (
-          <div className="rumo-settings-skeleton" aria-hidden="true" />
-        ) : null}
+        {presence.machines === undefined && !presence.failed ? <LoadingShape shape="card" /> : null}
         {presence.machines === undefined ? null : (
           <div className="rumo-settings-empty">
             <p>No machine named {name}.</p>

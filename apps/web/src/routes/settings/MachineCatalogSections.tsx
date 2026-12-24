@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 
 import '../../components/chips.css';
 import { Rows, TerminalWindow } from '../../components/icons.js';
-import { LoadFailed, loadFailed } from '../../components/index.js';
+import { LoadFailed, LoadingShape, loadFailed } from '../../components/index.js';
 import { useMachineCatalogs, type MachineCatalogs } from '../../components/machines/index.js';
 import { catalogOf, type Catalog } from '../../tasks/catalog-model.js';
 import { SettingsSection } from './settings-parts.js';
@@ -30,7 +30,7 @@ function Body(props: {
   readonly children: (catalog: Catalog) => ReactNode;
 }): ReactNode {
   const { shown } = props;
-  if (shown === 'loading') return <p className="rumo-settings-note">Loading…</p>;
+  if (shown === 'loading') return <LoadingShape shape="rows" />;
   if (shown === 'unreadable') return <p className="rumo-settings-note">{CATALOG_UNREADABLE}</p>;
   if (props.empty(shown)) return <p className="rumo-settings-note">{props.none}</p>;
   return props.children(shown);

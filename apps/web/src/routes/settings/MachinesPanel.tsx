@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { CaretRight, Desktop, Plus } from '../../components/icons.js';
-import { LoadFailed } from '../../components/index.js';
+import { LoadFailed, LoadingShape } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { MACHINE_NOT_IN_APP, useMachineActions, type IssueRequest } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
@@ -133,9 +133,7 @@ export function MachinesPanel(): ReactNode {
         </div>
       ) : null}
       {presence.failed ? <LoadFailed onRetry={retry}>{MACHINES_FAILED}</LoadFailed> : null}
-      {presence.machines === undefined && !presence.failed ? (
-        <div className="rumo-settings-skeleton" aria-hidden="true" />
-      ) : null}
+      {presence.machines === undefined && !presence.failed ? <LoadingShape shape="rows" /> : null}
       {presence.machines?.length === 0 ? <p className="rumo-settings-note">{NO_MACHINES}</p> : null}
       {presence.machines === undefined || presence.machines.length === 0 ? null : (
         <ul className="rumo-machine-list" aria-label="Machines">

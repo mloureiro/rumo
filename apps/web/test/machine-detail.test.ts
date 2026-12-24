@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { listClientSchedulesRoute } from '@rumo/contract';
 import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -277,6 +278,28 @@ describe('the machine page feeds and schedules', () => {
     await user.click(await screen.findByRole('link', { name: 'All feeds on Automation' }));
 
     await waitFor(() => expect(location()).toBe('/automation?view=feeds'));
+  });
+
+  it('[web-546] says the pinned schedules are loading until they answer', async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = world.fetch.getMockImplementation();
+    world.fetch.mockImplementation(async (input, init) => {
+      if (new URL(String(input), 'http://localhost').pathname === listClientSchedulesRoute.path) {
+        await held;
+      }
+      return answer?.(input, init) ?? new Response(null, { status: 500 });
+    });
+    render('/settings/machines/mac-mini');
+
+    const schedules = await screen.findByRole('region', { name: 'Schedules pinned here' });
+    expect(within(schedules).getByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByText(/^No schedule is pinned/)).not.toBeInTheDocument();
+
+    release();
+    await waitFor(() => expect(within(schedules).queryByText('Loading…')).not.toBeInTheDocument());
   });
 
   it('[web-347] pinned schedules that cannot be loaded say so with an icon', async () => {

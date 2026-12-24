@@ -1,0 +1,24 @@
+.rumo-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rumo-space-2);
+  visibility: hidden;
+  animation: rumo-loading-appear 0s linear 1s forwards;
+}
+
+.rumo-loading-block {
+  height: calc(var(--rumo-touch-target) + var(--rumo-space-3));
+  border-radius: var(--rumo-radius-md);
+  background: var(--rumo-surface-sunken);
+}
+
+.rumo-loading[data-shape='card'] > .rumo-loading-block {
+  height: calc(var(--rumo-space-12) * 2);
+  border-radius: var(--rumo-radius-lg);
+}
+
+@keyframes rumo-loading-appear {
+  to {
+    visibility: visible;
+  }
+}

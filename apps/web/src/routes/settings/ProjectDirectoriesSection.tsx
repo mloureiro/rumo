@@ -13,7 +13,13 @@ import {
   WarningCircle,
   WifiSlash,
 } from '../../components/icons.js';
-import { FormFailure, LoadFailed, failureSentence, useFailure } from '../../components/index.js';
+import {
+  FormFailure,
+  LoadFailed,
+  LoadingShape,
+  failureSentence,
+  useFailure,
+} from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import type { DeclaredDirectory } from '../../projects/declared-directories.js';
 import {
@@ -294,7 +300,7 @@ export function ProjectDirectoriesSection(props: {
       {data.failed ? (
         <LoadFailed onRetry={data.retry}>{PROJECT_DIRECTORIES_FAILED}</LoadFailed>
       ) : null}
-      {loading ? <div className="rumo-settings-skeleton" aria-hidden="true" /> : null}
+      {loading ? <LoadingShape shape="rows" /> : null}
       {directories?.length === 0 ? (
         <div className="rumo-settings-empty">
           <p>{noDirectoryYet(props.project)}</p>

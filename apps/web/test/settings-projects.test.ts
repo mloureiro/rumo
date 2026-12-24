@@ -434,10 +434,11 @@ describe('Settings › Projects states', () => {
     intercept((url) => (url.pathname === listClientProjectsRoute.path ? pending : null));
     render();
 
-    await waitFor(() => expect(document.querySelector('.rumo-settings-skeleton')).not.toBeNull());
+    expect(await screen.findByText('Loading…')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: /^Projects of / })).not.toBeInTheDocument();
     release(await (answer?.('/api/client/projects/list', {}) ?? failing()));
     expect(await screen.findByRole('list', { name: /^Projects of / })).toBeInTheDocument();
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
   });
 
   it('[web-083] a failed load offers Try again and recovers', async () => {

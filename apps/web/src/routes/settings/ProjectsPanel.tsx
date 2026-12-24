@@ -2,7 +2,7 @@ import { Button } from '@mantine/core';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { Archive, CloudSlash, HardDrives, Plus } from '../../components/icons.js';
-import { LoadFailed } from '../../components/index.js';
+import { LoadFailed, LoadingShape } from '../../components/index.js';
 import { useKeys } from '../../keys/index.js';
 import { usePage } from '../../pages/index.js';
 import {
@@ -56,7 +56,7 @@ function ProjectsBody(props: {
     return data.failed ? (
       <LoadFailed onRetry={data.retry}>{PROJECTS_FAILED}</LoadFailed>
     ) : (
-      <div className="rumo-settings-skeleton" aria-hidden="true" />
+      <LoadingShape shape="rows" />
     );
   }
 

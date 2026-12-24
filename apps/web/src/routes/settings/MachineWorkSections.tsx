@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import {
   FormFailure,
   LoadFailed,
+  LoadingShape,
   PriorityBadge,
   StatusBadge,
   loadFailed,
@@ -243,6 +244,9 @@ export function MachineSchedulesSection(props: {
           </Link>
         )}
       </div>
+      {data !== null && data.offered && !data.failed && data.schedules === undefined ? (
+        <LoadingShape shape="rows" />
+      ) : null}
       {data !== null && data.offered && pinned?.length === 0 ? (
         <p className="rumo-settings-note">{NO_PINNED}</p>
       ) : null}

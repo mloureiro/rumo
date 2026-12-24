@@ -18,7 +18,13 @@ import {
   WarningCircle,
   WifiSlash,
 } from '../../components/icons.js';
-import { FormFailure, LoadFailed, StatusBadge, usePhone } from '../../components/index.js';
+import {
+  FormFailure,
+  LoadFailed,
+  LoadingShape,
+  StatusBadge,
+  usePhone,
+} from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import {
   machineHref,
@@ -299,9 +305,7 @@ export function FeedList(props: {
       {data.failed ? (
         <LoadFailed onRetry={data.retry}>The feeds could not be loaded.</LoadFailed>
       ) : null}
-      {data.machines === undefined && !data.failed ? (
-        <div className="rumo-auto-skeleton" aria-hidden="true" />
-      ) : null}
+      {data.machines === undefined && !data.failed ? <LoadingShape shape="rows" /> : null}
       {data.machines !== undefined && groups.length === 0 ? empty : null}
       {groups.length === 0 ? null : (
         <div className="rumo-auto-list">

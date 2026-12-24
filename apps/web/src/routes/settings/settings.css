@@ -310,12 +310,6 @@
   font-size: var(--rumo-text-caption);
 }
 
-.rumo-settings-skeleton {
-  height: 5.5rem;
-  border-radius: var(--rumo-radius-lg);
-  background: var(--rumo-surface-sunken);
-}
-
 .rumo-settings-empty {
   display: flex;
   flex-direction: column;

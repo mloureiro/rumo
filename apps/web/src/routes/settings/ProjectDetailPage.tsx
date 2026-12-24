@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { CaretRight } from '../../components/icons.js';
-import { Notice, usePhone } from '../../components/index.js';
+import { LoadingShape, Notice, usePhone } from '../../components/index.js';
 import { SaveMark } from '../../components/save-marks.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { PROJECTS_BASE, useProjects, type ProjectsData } from '../../projects/index.js';
@@ -37,7 +37,7 @@ function MissingProject(props: {
         <Notice tone="danger">The projects could not be loaded.</Notice>
       ) : null}
       {projects !== null && projects.projects === undefined && !projects.failed ? (
-        <div className="rumo-settings-skeleton" aria-hidden="true" />
+        <LoadingShape shape="card" />
       ) : null}
       {projects === null || projects.projects !== undefined ? (
         <div className="rumo-settings-empty">

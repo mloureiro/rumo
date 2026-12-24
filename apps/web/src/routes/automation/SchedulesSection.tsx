@@ -20,6 +20,7 @@ import {
 import {
   FormFailure,
   LoadFailed,
+  LoadingShape,
   PriorityBadge,
   StatusBadge,
   failureSentence,
@@ -335,7 +336,7 @@ export function SchedulesSection(props: {
       {data?.schedules !== undefined && shown === 0 && machine === null ? (
         <p className="rumo-auto-note">{project === null ? NO_SCHEDULES : noSchedulesIn(project)}</p>
       ) : null}
-      {loading ? <div className="rumo-auto-skeleton" aria-hidden="true" /> : null}
+      {loading ? <LoadingShape shape="rows" /> : null}
       {shown === 0 ? null : (
         <div className="rumo-auto-list rumo-auto-table">
           <div className="rumo-auto-columns" aria-hidden="true">

@@ -2,7 +2,6 @@
   --auto-machine-w: 11rem;
   --auto-action-w: 7rem;
   --auto-actions-w: 19rem;
-  --auto-skeleton-h: calc(var(--rumo-touch-target) + var(--rumo-space-3));
   display: flex;
   flex-direction: column;
   gap: var(--rumo-space-6);
@@ -148,12 +147,6 @@
 .rumo-auto-head-end {
   flex: none;
   margin-inline-start: auto;
-}
-
-.rumo-auto-skeleton {
-  height: var(--auto-skeleton-h);
-  background: var(--rumo-surface-sunken);
-  border-radius: var(--rumo-radius-md);
 }
 
 .rumo-auto-path {

@@ -4,6 +4,7 @@ import { FolderOpen, FolderSimple } from '../../components/icons.js';
 import {
   DetailPill,
   LoadFailed,
+  LoadingShape,
   SaveMark,
   useFailure,
   useSaveMarks,
@@ -106,9 +107,7 @@ export function MachineDirectoriesSection(props: {
         </p>
       ) : null}
       {failed ? <LoadFailed onRetry={retry}>{DIRECTORIES_FAILED}</LoadFailed> : null}
-      {offered && directories === undefined && !failed ? (
-        <div className="rumo-settings-skeleton" aria-hidden="true" />
-      ) : null}
+      {offered && directories === undefined && !failed ? <LoadingShape shape="rows" /> : null}
       {directories?.length === 0 ? (
         <div className="rumo-settings-empty">
           <p>{NO_DIRECTORIES}</p>
