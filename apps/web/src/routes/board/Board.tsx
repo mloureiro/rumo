@@ -264,7 +264,9 @@ export function Board(props: {
     const selector = refocus.current;
     if (selector === null) return;
     refocus.current = null;
-    tracksRef.current?.querySelector<HTMLElement>(selector)?.focus();
+    const target = tracksRef.current?.querySelector<HTMLElement>(selector);
+    target?.focus();
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [columns.states]);
 
   const jump = (box: BoardBox): void => {
@@ -377,12 +379,14 @@ export function Board(props: {
         {sources.map((source) => (
           <CliBanner key={source.serverId} data={source} />
         ))}
+        {waitingForSetup || guideArriving || guide !== null ? null : setup === null ||
+          setup.next === null ||
+          several ? null : (
+          <SetupPointer next={setup.next} />
+        )}
       </div>
       {waitingForSetup || guideArriving ? null : guide === null ? (
         <>
-          {setup === null || setup.next === null || several ? null : (
-            <SetupPointer next={setup.next} />
-          )}
           {emptyBoard ? (
             epicFiltered ? (
               <BoardEpicEmpty />

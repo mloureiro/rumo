@@ -1,6 +1,8 @@
+import { bindings, seal } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { PROJECT_HOME_ID } from '../test/projects-world.js';
+import { OWNER_KEYS } from '../test/board-world.js';
+import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
 async function open(page: Page): Promise<PhoneWorld> {
@@ -106,4 +108,161 @@ test('[web-500] a card dropped on the widened column does not land in the column
 
   await expect.poll(() => widthOf(box)).toBeLessThan(narrow + 1);
   expect(world.moves).toHaveLength(0);
+});
+
+async function openTwoProjects(page: Page): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  await world.seedProjects([
+    { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
+    { id: PROJECT_ALPHA, name: 'Alpha', icon: null, isDefault: false },
+  ]);
+  for (let index = 0; index < 10; index += 1) {
+    await world.seed({
+      id: `idea-${index}`,
+      title: `Parked idea ${index}`,
+      status: 'backlog',
+      overrides: { projectId: PROJECT_ALPHA },
+    });
+  }
+  await world.seed({ id: 'only', title: 'The only finished task', status: 'done' });
+  for (let index = 0; index < 30; index += 1) {
+    await world.seed({ id: `queued-${index}`, title: `Queued task ${index}`, status: 'todo' });
+  }
+  await world.seed({
+    id: 'merged',
+    title: 'Merged and waiting',
+    status: 'needs-me',
+    overrides: {
+      prs: [
+        {
+          id: 'v',
+          pr: await seal(await OWNER_KEYS, bindings.pr('v'), 'https://example.test/pr/1'),
+          state: 'merged',
+        },
+      ],
+    },
+  });
+  await serve(page.context(), world);
+  await page.goto('/');
+  await unlock(page);
+  await expect(page.getByRole('link', { name: 'Parked idea 0', exact: true })).toBeAttached();
+  return world;
+}
+
+const titleAt = (page: Page, x: number, y: number): Promise<string | null> =>
+  page.evaluate(
+    ([left, top]) =>
+      document.elementFromPoint(left!, top!)?.closest('article')?.querySelector('a')?.textContent ??
+      null,
+    [x, y],
+  );
+
+test('[web-500] the card under the pointer stays under it when its column widens @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  await openTwoProjects(page);
+  const box = page.locator('[data-width-key="backlog"] > .rumo-track-body');
+  const narrow = await widthOf(box);
+  const low = await page.locator('article', { hasText: 'Parked idea 7' }).boundingBox();
+  if (low === null) throw new Error('the card is not laid out');
+  const x = low.x + 60;
+  const y = low.y + low.height / 2;
+  const before = await titleAt(page, x, y);
+
+  await page.mouse.move(x, y);
+  await expect.poll(() => widthOf(box)).toBeGreaterThan(narrow + 130);
+
+  expect(before).toBe('Parked idea 7');
+  expect(await titleAt(page, x, y)).toBe(before);
+});
+
+test.describe('by touch on a tablet', () => {
+  test.use({ hasTouch: true, viewport: { width: 768, height: 1400 } });
+
+  test('[web-500] a second tap at the same place opens the card first tapped @desktop', async ({
+    page,
+  }) => {
+    await openTwoProjects(page);
+    const box = page.locator('[data-width-key="backlog"] > .rumo-track-body');
+    const narrow = await widthOf(box);
+    const card = await page.locator('article', { hasText: 'Parked idea 4' }).boundingBox();
+    if (card === null) throw new Error('the card is not laid out');
+    const x = card.x + 60;
+    const y = card.y + 14;
+    expect(await titleAt(page, x, y)).toBe('Parked idea 4');
+
+    await page.touchscreen.tap(x, y);
+    await expect.poll(() => widthOf(box)).toBeGreaterThan(narrow + 130);
+    await page.touchscreen.tap(x, y);
+
+    await expect(page).toHaveURL(/\/tasks\/idea-4$/);
+  });
+});
+
+for (const width of [768, 1280]) {
+  test(`[web-108] a column opened from its bar is whole inside the window at ${width} px @desktop`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openTwoProjects(page);
+    const opensWhole = async (bar: string): Promise<void> => {
+      await page.getByRole('button', { name: `Open ${bar}`, exact: true }).click();
+      const focused = page.locator('.rumo-col-head:focus');
+      await expect(focused).toBeVisible();
+      const track = page.locator('.rumo-board-track', { has: focused });
+      await expect
+        .poll(async () => {
+          const found = await track.boundingBox();
+          return found === null ? null : found.x >= 0 && found.x + found.width <= width;
+        }, bar)
+        .toBe(true);
+    };
+
+    await opensWhole('Closed');
+    for (const label of ['Backlog', 'Running', 'Needs me', 'Done']) {
+      await page.getByRole('button', { name: `Collapse ${label}` }).dispatchEvent('click');
+    }
+    for (const bar of ['Proposals and Backlog', 'Running', 'Needs me', 'Done']) {
+      await opensWhole(bar);
+    }
+  });
+}
+
+test('[web-495] the set-up line stays in place while the board scrolls sideways @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 800 });
+  await openTwoProjects(page);
+  const line = page.getByRole('link', { name: 'Continue set-up' });
+  const before = await xOf(line);
+
+  await page.locator('main').evaluate((main) => main.scrollTo(main.scrollWidth, 0));
+
+  expect(await xOf(line)).toBe(before);
+});
+
+test('[web-496] a jump lands the section name just under the header', async ({ page }) => {
+  await openTwoProjects(page);
+
+  await page
+    .getByRole('navigation', { name: 'Sections' })
+    .getByRole('button', { name: /^Todo/ })
+    .click();
+
+  await expect
+    .poll(async () => {
+      const header = await page.locator('.rumo-header').boundingBox();
+      const head = await headOf(page, 'todo').boundingBox();
+      return Math.abs((head?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0)));
+    })
+    .toBeLessThan(2);
+});
+
+test('[web-495] Move merged to Done is a full touch target on a phone', async ({ page }) => {
+  await openTwoProjects(page);
+
+  const button = await page.getByRole('button', { name: /Move merged to Done/ }).boundingBox();
+
+  expect(button?.height).toBeGreaterThanOrEqual(44);
 });

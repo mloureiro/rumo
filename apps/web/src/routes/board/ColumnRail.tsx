@@ -59,7 +59,7 @@ export function ColumnRail(props: {
               <span className="rumo-rail-count">{section.count}</span>
             )}
             {section.unseen === 0 ? null : (
-              <span className="rumo-rail-unseen">{section.unseen}</span>
+              <span className="rumo-rail-unseen">{section.unseen} new</span>
             )}
           </span>
         );

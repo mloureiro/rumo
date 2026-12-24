@@ -882,6 +882,7 @@ describe('width states', () => {
     });
     await world.seed({ id: 'r1', title: 'Running now', status: 'running' });
     await world.seed({ id: 'w1', title: 'Waiting on CI', status: 'waiting' });
+    world.features = [...world.features, 'proposal-seen'];
     const { user } = openBoard();
     await findTitle('Running now');
 
@@ -891,6 +892,8 @@ describe('width states', () => {
     expect(
       screen.getByRole('button', { name: 'Open Proposals and Backlog' }),
     ).toHaveAccessibleDescription(/^Proposals: 1 task.*; Backlog: 1 task$/);
+    const bar = screen.getByRole('button', { name: 'Open Proposals and Backlog' });
+    expect(within(bar).getByText('1 new')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Open Running and Waiting' }),
     ).toHaveAccessibleDescription('Running: 1 task; Waiting: 1 task');
