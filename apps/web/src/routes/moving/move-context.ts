@@ -11,7 +11,6 @@ export interface CardKeys {
   onBlur(event: FocusEvent<HTMLElement>): void;
 }
 
-// Kept the same for the life of the page, so that a card does not render again when another moves.
 export interface CardControls {
   keysFor(card: BoardCard): CardKeys;
   menuOpened(card: BoardCard): void;
