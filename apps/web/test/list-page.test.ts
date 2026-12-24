@@ -240,6 +240,39 @@ describe('the meta line', () => {
   });
 });
 
+describe('the machine on a row', () => {
+  it('[web-474] names the machine and lane of a running task and marks a pinned machine that is offline', async () => {
+    world.features = ['machine-presence'];
+    world.onlineWithinSeconds = 60;
+    world.machines = [{ name: 'mini', clientStatus: 'current', lastSeenAt: isoAt(-minutes(180)) }];
+    await world.seed({
+      id: 't1',
+      title: 'Export',
+      status: 'todo',
+      overrides: { machine: 'mini', directoryId: '4f8d9a50-0000-4000-8000-000000000001' },
+    });
+    await world.seed({
+      id: 'r1',
+      title: 'Index',
+      status: 'running',
+      overrides: { machine: 'laptop', lane: 'main', lastActiveAt: isoAt(-minutes(3)) },
+    });
+    openList('/list?status=todo,running');
+
+    const running = await rowOf('Index');
+    expect(running).toHaveTextContent('laptop · main');
+    expect(running).toHaveTextContent('active 3 min ago');
+    await waitFor(async () =>
+      expect(
+        within(await rowOf('Export')).getByRole('img', { name: 'offline' }),
+      ).toBeInTheDocument(),
+    );
+    expect(await rowOf('Export')).toHaveTextContent(
+      'mini is offline, last seen 3 h ago. This task waits for it.',
+    );
+  });
+});
+
 describe('row actions', () => {
   it('[web-475] Move to Todo is disabled, saying why, when the task cannot be read here', async () => {
     const task = await world.seed({ id: 'b1', title: 'x', status: 'backlog' });
