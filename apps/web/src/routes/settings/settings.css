@@ -1,6 +1,6 @@
 .rumo-settings {
   display: grid;
-  grid-template-columns: 13.5rem minmax(0, 1fr);
+  grid-template-columns: 13.75rem minmax(0, 1fr);
   gap: var(--rumo-space-8);
   align-items: start;
   max-width: 72rem;
@@ -78,7 +78,7 @@
 .rumo-settings-link[aria-current='page'] {
   background: var(--rumo-accent-subtle);
   color: var(--rumo-accent-text);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .rumo-settings-link[aria-current='page']::before {
@@ -143,7 +143,7 @@
   line-height: var(--rumo-text-body-line);
 }
 
-.rumo-settings-row-blurb {
+.rumo-settings-row-value {
   color: var(--rumo-text-muted);
   font-size: var(--rumo-text-caption);
   line-height: var(--rumo-text-caption-line);
@@ -176,6 +176,13 @@
   flex-direction: column;
   gap: var(--rumo-space-1);
   min-width: 0;
+}
+
+.rumo-settings-lead {
+  margin: 0;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
 }
 
 .rumo-settings-scope {
@@ -1219,4 +1226,25 @@ a.rumo-settings-row-title:hover {
   border: 1px solid var(--rumo-border-subtle);
   border-radius: var(--rumo-radius-lg);
   background: var(--rumo-surface-raised);
+}
+
+.rumo-settings-content {
+  max-width: 47.5rem;
+}
+
+.rumo-emphasis-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rumo-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rumo-emphasis-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rumo-space-2);
 }

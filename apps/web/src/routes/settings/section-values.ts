@@ -1,0 +1,71 @@
+import type { DeviceKind } from '@rumo/contract';
+
+import type { Permission } from '../../components/index.js';
+
+const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+const listed = (parts: readonly (string | null)[]): string | null => {
+  const present = parts.filter((part) => part !== null);
+  return present.length === 0 ? null : present.join(', ');
+};
+
+export const countValue = (n: number | undefined, one: string, many: string): string | null =>
+  n === undefined || n === 0 ? null : counted(n, one, many);
+
+export const accountValue = (name: string, passkeys: number | undefined): string | null =>
+  passkeys === undefined
+    ? null
+    : [name, countValue(passkeys, 'passkey', 'passkeys')]
+        .filter((part) => part !== null)
+        .join(' · ');
+
+export const devicesValue = (
+  devices: readonly { readonly kind: DeviceKind }[] | undefined,
+): string | null => {
+  if (devices === undefined) return null;
+  const of = (kind: DeviceKind): number => devices.filter((device) => device.kind === kind).length;
+  return listed([
+    countValue(of('session'), 'sign-in', 'sign-ins'),
+    countValue(of('paired'), 'paired app', 'paired apps'),
+    countValue(of('machine'), 'machine', 'machines'),
+  ]);
+};
+
+const PERMISSION_SHORT: Readonly<Record<Permission, string | null>> = {
+  granted: null,
+  default: 'not allowed in this browser yet',
+  denied: 'blocked in this browser',
+  unsupported: 'this browser cannot show them',
+};
+
+export const notificationsValue = (
+  enabled: boolean | undefined,
+  permission: Permission,
+  native: boolean,
+): string | null => {
+  if (enabled === undefined) return null;
+  if (!enabled) return 'Off';
+  const short = native ? null : PERMISSION_SHORT[permission];
+  return short === null ? 'On' : `On · ${short}`;
+};
+
+export const themeValue = (theme: string | null, scheme: string): string | null =>
+  theme === null ? null : `${theme} · ${scheme}`;
+
+export const projectsValue = (
+  projects: readonly { readonly archived: boolean }[] | undefined,
+): string | null => {
+  if (projects === undefined) return null;
+  const archived = projects.filter((project) => project.archived).length;
+  return listed([
+    countValue(projects.length - archived, 'project', 'projects'),
+    archived === 0 ? null : `${archived} archived`,
+  ]);
+};
+
+export const serversValue = (
+  servers: readonly { readonly name: string; readonly word: string | null }[] | undefined,
+): string | null => {
+  if (servers === undefined || servers.some((server) => server.word === null)) return null;
+  return listed(servers.map((server) => `${server.name}: ${server.word}`));
+};

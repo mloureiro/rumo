@@ -1,4 +1,4 @@
-import { listClientDevicesRoute, revokeClientDeviceRoute, type UiDevice } from '@rumo/contract';
+import { revokeClientDeviceRoute, type UiDevice } from '@rumo/contract';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 
@@ -18,9 +18,9 @@ import { useServers } from '../../servers/index.js';
 import { loadSigningKey, removeSigningKey } from '../../signing/index.js';
 import { useNow } from '../../time/clock.js';
 import { DEVICE_KIND_LOOKS, THIS_DEVICE_LOOK, usageMeta } from './account-model.js';
+import { useDevices } from './device-data.js';
 import { RowAction, SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
 
-export const DEVICES_FEATURE = 'devices';
 export const NO_DEVICES = 'This server does not manage devices.';
 export const DEVICES_FAILED = 'The devices could not be loaded.';
 export const DEVICES_LEAD =
@@ -29,24 +29,10 @@ export const DEVICES_LEAD =
 const ICON = 'var(--rumo-icon-md)';
 
 export function DevicesPanel(): ReactNode {
-  const { active, clientOf, connectionOf, recheck } = useServers();
+  const { clientOf, recheck } = useServers();
   const now = useNow();
   const [revoking, setRevoking] = useState<UiDevice | null>(null);
-  const serverId = active?.id ?? null;
-  const view = serverId === null ? null : connectionOf(serverId);
-  const offered =
-    view !== null && 'server' in view && view.server.server.features.includes(DEVICES_FEATURE);
-
-  const devices = useQuery({
-    queryKey: ['devices', serverId],
-    queryFn: () =>
-      callRoute(
-        clientOf(serverId as string) as NonNullable<ReturnType<typeof clientOf>>,
-        listClientDevicesRoute,
-        {},
-      ),
-    enabled: serverId !== null && offered,
-  });
+  const { serverId, offered, query: devices } = useDevices();
 
   const own = useQuery({
     queryKey: ['own-signing-key', serverId],

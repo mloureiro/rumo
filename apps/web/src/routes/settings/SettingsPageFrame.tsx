@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 
 import { useCompactShell, usePageTitle } from '../../components/index.js';
-import type { SettingsSection } from './settings-sections.js';
+import { SCOPE_TAGS, type SettingsSection } from './settings-sections.js';
 
 export function SettingsPageFrame(props: {
   readonly section: SettingsSection;
   readonly title?: string;
   readonly titleIcon?: ReactNode;
-  readonly scope?: string | null;
+  readonly lead?: string | null;
   readonly crumb?: ReactNode;
   readonly titleEnd?: ReactNode;
   readonly action?: ReactNode;
@@ -16,7 +16,8 @@ export function SettingsPageFrame(props: {
   const { section, crumb, titleEnd, action, children } = props;
   const title = props.title ?? section.label;
   const compact = useCompactShell();
-  const ScopeIcon = section.scopeIcon;
+  const lead = props.lead === undefined ? section.lead : props.lead;
+  const tag = props.lead === undefined && section.scope !== null ? SCOPE_TAGS[section.scope] : null;
   usePageTitle(title);
   return (
     <div className="rumo-settings-page">
@@ -35,12 +36,13 @@ export function SettingsPageFrame(props: {
               {titleEnd}
             </div>
           )}
-          {props.scope === null ? null : (
+          {tag === null ? null : (
             <p className="rumo-settings-scope">
-              <ScopeIcon size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-              <span>{props.scope ?? section.scope}</span>
+              <tag.icon size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              <span>{tag.text}</span>
             </p>
           )}
+          {lead === null ? null : <p className="rumo-settings-lead">{lead}</p>}
         </div>
         {action}
       </header>

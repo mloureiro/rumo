@@ -16,19 +16,42 @@ import {
   UserCircle,
 } from '../../components/icons.js';
 import { PROJECTS_BASE } from '../../projects/index.js';
+import {
+  useAccountValue,
+  useAgentsValue,
+  useDevicesValue,
+  useEncryptionValue,
+  useLinksValue,
+  useMachinesValue,
+  useNotificationsValue,
+  useProjectsValue,
+  useServersValue,
+  useThemeValue,
+  useTitlesValue,
+} from './section-value-hooks.js';
+import { useVersionsLine } from './versions-line.js';
 
 export const SETTINGS_BASE = '/settings';
 
 export type SettingsGroup = 'Account' | 'Projects' | 'Board rules' | 'Machines' | 'About';
 
+export type SettingsScope = 'account' | 'device';
+
+export const SCOPE_TAGS: Readonly<
+  Record<SettingsScope, { readonly text: string; readonly icon: Icon }>
+> = {
+  account: { text: 'Follows your account.', icon: UserCircle },
+  device: { text: 'This device only.', icon: Desktop },
+};
+
 export interface SettingsSection {
   readonly path: string;
   readonly label: string;
   readonly group: SettingsGroup;
-  readonly blurb: string;
-  readonly scope: string;
-  readonly scopeIcon: Icon;
+  readonly scope: SettingsScope | null;
+  readonly lead: string | null;
   readonly icon: Icon;
+  readonly useValue: () => string | null;
 }
 
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
@@ -44,110 +67,109 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     path: 'account',
     label: 'Account',
     group: 'Account',
-    blurb: 'Passkeys, export, import, delete',
-    scope: 'Your account on this server.',
-    scopeIcon: UserCircle,
+    scope: 'account',
+    lead: null,
     icon: User,
+    useValue: useAccountValue,
   },
   {
     path: 'encryption',
     label: 'Encryption',
     group: 'Account',
-    blurb: 'Your passphrase',
-    scope: "Your account's key. Every browser, app and machine that opens your data relies on it.",
-    scopeIcon: UserCircle,
+    scope: 'account',
+    lead: "Your account's key. Every browser, app and machine that opens your data relies on it.",
     icon: LockSimple,
+    useValue: useEncryptionValue,
   },
   {
     path: 'devices',
     label: 'Devices',
     group: 'Account',
-    blurb: 'Browsers, apps and machines it accepts',
-    scope: 'Your account on this server: browser sign-ins, paired apps and machines.',
-    scopeIcon: UserCircle,
+    scope: 'account',
+    lead: null,
     icon: Devices,
+    useValue: useDevicesValue,
   },
   {
     path: 'notifications',
     label: 'Notifications',
     group: 'Account',
-    blurb: 'When a task needs you',
-    scope: 'Follows your account. Each browser keeps its own permission.',
-    scopeIcon: UserCircle,
+    scope: 'account',
+    lead: null,
     icon: Bell,
+    useValue: useNotificationsValue,
   },
   {
     path: 'theme',
     label: 'Theme',
     group: 'Account',
-    blurb: 'Colours, light and dark',
-    scope:
-      'The theme follows your account to every device. Light, dark or system is kept by each device.',
-    scopeIcon: UserCircle,
+    scope: null,
+    lead: 'The theme follows your account to every device. Light, dark or system is kept by each device.',
     icon: Swatches,
+    useValue: useThemeValue,
   },
   {
     path: 'projects',
     label: 'Projects',
     group: 'Projects',
-    blurb: 'Rename, icon, archive, delete',
-    scope: 'Your account on this server. The project pill in the header picks from this list.',
-    scopeIcon: UserCircle,
+    scope: 'account',
+    lead: 'The project pill in the header picks from this list.',
     icon: FolderSimple,
+    useValue: useProjectsValue,
   },
   {
     path: 'links',
     label: 'Links',
     group: 'Board rules',
-    blurb: 'Turn ticket numbers into links',
-    scope: 'Your account: one set for every project. Only your browsers read it.',
-    scopeIcon: UserCircle,
+    scope: 'account',
+    lead: 'One set for every project. Only your browsers read it.',
     icon: LinkSimple,
+    useValue: useLinksValue,
   },
   {
     path: 'titles',
     label: 'Titles',
     group: 'Board rules',
-    blurb: 'Title, icon and labels from a pattern',
-    scope: 'Your account: one set for every project, applied to new tasks.',
-    scopeIcon: UserCircle,
+    scope: 'account',
+    lead: 'One set for every project, applied to new tasks.',
     icon: TextAa,
+    useValue: useTitlesValue,
   },
   {
     path: 'agents',
     label: 'Agents',
     group: 'Board rules',
-    blurb: 'Shared by all your machines',
-    scope: "Shared by all your machines. Pushed from a machine's config; read-only here.",
-    scopeIcon: Desktop,
+    scope: 'account',
+    lead: "Shared by all your machines. Pushed from a machine's config; read-only here.",
     icon: Robot,
+    useValue: useAgentsValue,
   },
   {
     path: 'machines',
     label: 'Machines',
     group: 'Machines',
-    blurb: 'Each machine, its directories and feeds',
-    scope: 'One row per machine of your account. Open one to see what belongs to it.',
-    scopeIcon: Desktop,
+    scope: null,
+    lead: 'One row per machine of your account. Open one to see what belongs to it.',
     icon: Desktop,
+    useValue: useMachinesValue,
   },
   {
     path: 'servers',
     label: 'Servers',
     group: 'Machines',
-    blurb: 'The servers this browser connects to',
-    scope: 'The servers this browser connects to.',
-    scopeIcon: Desktop,
+    scope: 'device',
+    lead: 'The servers this browser connects to.',
     icon: HardDrives,
+    useValue: useServersValue,
   },
   {
     path: 'versions',
     label: 'Versions',
     group: 'About',
-    blurb: 'This browser and this server',
-    scope: 'This browser and this server.',
-    scopeIcon: Info,
+    scope: null,
+    lead: 'This browser and this server.',
     icon: Info,
+    useValue: useVersionsLine,
   },
 ];
 

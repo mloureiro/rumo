@@ -1,40 +1,16 @@
-import { sharedClientAgentsRoute } from '@rumo/contract';
-import { bindings, open } from '@rumo/sealing';
-import { useQuery } from '@tanstack/react-query';
 import { Fragment, type ReactNode } from 'react';
 
 import { Robot } from '../../components/icons.js';
 import { LoadFailed, loadFailed } from '../../components/index.js';
-import { usePage } from '../../pages/index.js';
 import { notOffered } from '../../servers/index.js';
-import { parseSharedAgents, type SharedAgent } from '../../tasks/agents-model.js';
 import { SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
+import { useSharedAgents } from './shared-agents-data.js';
 
 export const NO_SHARED_AGENTS = 'No shared agents have been pushed yet.';
 export const AGENTS_UNAVAILABLE = notOffered('shared-agents');
 
 export function AgentsPanel(): ReactNode {
-  const page = usePage();
-  const offered = page?.features.includes('shared-agents') === true;
-  const agents = useQuery({
-    queryKey: [...(page?.base ?? []), 'shared-agents'],
-    enabled: page !== null && offered,
-    queryFn: async (): Promise<SharedAgent[] | 'unreadable'> => {
-      if (page === null) return [];
-      const { document } = await page.call(sharedClientAgentsRoute, {});
-      if (document === null) return [];
-      try {
-        const text = await open(
-          page.keys,
-          bindings.sharedAgents(document.version),
-          document.document,
-        );
-        return [...parseSharedAgents(text)];
-      } catch {
-        return 'unreadable';
-      }
-    },
-  });
+  const { page, offered, query: agents } = useSharedAgents();
   if (page !== null && !offered) return <Unavailable>{AGENTS_UNAVAILABLE}</Unavailable>;
   if (loadFailed(agents) || agents.data === 'unreadable') {
     return (
