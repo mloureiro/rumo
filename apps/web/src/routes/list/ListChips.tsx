@@ -16,9 +16,13 @@ export function ListChips(props: {
   const widths = Object.values(counts).join();
   useEffect(() => {
     if (first === undefined) return;
-    row.current
-      ?.querySelector<HTMLElement>(`[data-chip='${first}']`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const chips = row.current;
+    const chip = chips?.querySelector<HTMLElement>(`[data-chip='${first}']`);
+    if (!chips || !chip) return;
+    const shown = chips.getBoundingClientRect();
+    const box = chip.getBoundingClientRect();
+    if (box.left < shown.left) chips.scrollLeft -= Math.ceil(shown.left - box.left);
+    else if (box.right > shown.right) chips.scrollLeft += Math.ceil(box.right - shown.right);
   }, [first, widths]);
   return (
     <div className="rumo-list-chips" role="group" aria-label="Filters" ref={row}>

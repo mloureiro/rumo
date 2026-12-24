@@ -396,3 +396,53 @@ test.describe('the List rows and confirmation on a phone', () => {
     expect(title.x - content.x).toBeLessThanOrEqual(32.5);
   });
 });
+
+async function inChipRow(chip: Locator): Promise<boolean> {
+  return chip.evaluate((node) => {
+    const row = node.parentElement?.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    if (row === undefined) throw new Error('no chip row');
+    return box.left >= row.left - 0.5 && box.right <= row.right + 0.5;
+  });
+}
+
+test.describe('the List chips on a phone', () => {
+  test('[web-471] a new count on another chip leaves a scrolled, filtered list where it is', async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    for (let index = 0; index < 30; index += 1) {
+      await world.seed({ id: `parked-${index}`, title: `Parked ${index}`, status: 'backlog' });
+    }
+    await openListOn(page, '/list?status=backlog', world);
+    await expect(page.getByRole('link', { name: 'Parked 29' })).toBeAttached();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(0);
+
+    await world.seed({ id: 'queued', title: 'Queued', status: 'todo' });
+    const todo = page
+      .getByRole('group', { name: 'Filters' })
+      .getByRole('button', { name: /^Todo/ });
+    await expect(todo).toHaveText('Todo1', { timeout: 15_000 });
+
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  });
+
+  test('[web-471] brings the chosen chip into view sideways, on load and when chosen', async ({
+    page,
+  }) => {
+    await openListOn(page, '/list?status=closed', new PhoneWorld());
+    const row = page.getByRole('group', { name: 'Filters' });
+    const closed = row.getByRole('button', { name: /^Closed/ });
+    await expect.poll(() => inChipRow(closed)).toBe(true);
+
+    await row.getByRole('button', { name: 'All' }).dispatchEvent('click');
+    await row.evaluate((node) => node.scrollTo({ left: 0 }));
+    expect(await inChipRow(closed)).toBe(false);
+    await closed.dispatchEvent('click');
+
+    await expect.poll(() => inChipRow(closed)).toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+});
