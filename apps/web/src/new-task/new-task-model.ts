@@ -16,8 +16,9 @@ import { bindings, seal, type Keys, type Origin } from '@rumo/sealing';
 
 import { inputBinding, serializeLabels } from '../tasks/card-model.js';
 import type { Lane } from '../tasks/catalog-model.js';
+import { eventTimeText } from '../time/format.js';
 
-export const WHEN_KINDS = ['now', 'later', 'repeating', 'backlog'] as const;
+export const WHEN_KINDS = ['now', 'backlog', 'later', 'repeating'] as const;
 export type WhenKind = (typeof WHEN_KINDS)[number];
 
 export const WHEN_LABELS: Record<WhenKind, string> = {
@@ -267,6 +268,27 @@ export function buildWhen(form: NewTaskForm): WhenResult {
     ok: true,
     when: { after: { scheduleId: form.afterId, delayMs: delay * 60_000 }, ...common },
   };
+}
+
+const STARTS_NEXT = 'The next free worker starts it.';
+const ALSO_WAITS = 'It also waits for another task.';
+
+export function whenSentence(form: NewTaskForm, waitsFor: number, now: number): string | null {
+  const start = localTime(form.startAt);
+  const at = start === null ? null : eventTimeText(Date.parse(start), now);
+  const waits = waitsFor > 0 ? ` ${ALSO_WAITS}` : '';
+  switch (form.when) {
+    case 'now':
+      return `${STARTS_NEXT}${waits}`;
+    case 'backlog':
+      return 'Parked. No worker takes it until you move it to Todo.';
+    case 'later':
+      return at === null ? null : `Goes to Todo and starts ${at}.${waits}`;
+    case 'repeating':
+      return at === null
+        ? 'Creates a schedule.'
+        : `Creates a schedule. Its first task starts ${at}.`;
+  }
 }
 
 export function formProblems(form: NewTaskForm): FormProblems {

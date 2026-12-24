@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { CaretDown, Check, FolderSimple } from '../components/icons.js';
 import { useCompactShell, usePhone } from '../components/layout-tier.js';
+import '../components/confirm-and-pills.css';
 import '../projects/project-menu.css';
 import type { ProjectOption } from './new-task-data.js';
 
@@ -24,6 +25,7 @@ export function ProjectPill(props: {
           aria-label={`Project: ${current?.label ?? 'none'}`}
           data-compact={phone ? '' : undefined}
         >
+          <span className="rumo-pill-name">Project</span>{' '}
           <FolderSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
           <span className="rumo-project-pill-label">{current?.label ?? 'No project'}</span>
           <CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />

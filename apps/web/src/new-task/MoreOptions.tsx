@@ -10,7 +10,7 @@ import {
   type PillOption,
   type WaitsChip,
 } from '../components/index.js';
-import { CaretDown, CaretRight, Cpu, SlidersHorizontal, Tag } from '../components/icons.js';
+import { CaretDown, CaretRight, Cpu, Tag } from '../components/icons.js';
 import { EpicGlyph, type EpicEntry } from '../epics/index.js';
 import type { NewTaskOptions } from './new-task-data.js';
 import {
@@ -63,34 +63,35 @@ export function MoreOptions(props: {
 
   return (
     <section className="rumo-more" aria-label="More options">
-      <button
-        type="button"
-        className="rumo-more-head"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setChosen(!open)}
-      >
-        <SlidersHorizontal size={ICON} weight="bold" aria-hidden="true" />
-        More options
-        <Caret size={ICON} weight="bold" aria-hidden="true" />
-      </button>
-      {open ? null : (
-        <div className="rumo-more-summary">
-          {labels.map((label) => (
-            <span key={label} className="rumo-more-chip">
-              <Tag size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-              {label}
+      <div className="rumo-more-bar">
+        <button
+          type="button"
+          className="rumo-more-head"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          onClick={() => setChosen(!open)}
+        >
+          <Caret size={ICON} weight="bold" aria-hidden="true" />
+          More options
+        </button>
+        {open ? null : (
+          <div className="rumo-more-summary">
+            {labels.map((label) => (
+              <span key={label} className="rumo-more-chip">
+                <Tag size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+                {label}
+              </span>
+            ))}
+            <span className="rumo-more-text">
+              {moreOptionsSummary(
+                form,
+                epic === null ? null : epic.label,
+                waits === null ? 0 : waits.chips.length,
+              )}
             </span>
-          ))}
-          <span className="rumo-more-text">
-            {moreOptionsSummary(
-              form,
-              epic === null ? null : epic.label,
-              waits === null ? 0 : waits.chips.length,
-            )}
-          </span>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
       {open ? (
         <div id={panelId} className="rumo-more-groups">
           <fieldset>
@@ -147,41 +148,43 @@ export function MoreOptions(props: {
           <fieldset>
             <legend>
               <Tag size={ICON} weight="bold" aria-hidden="true" />
-              Organise
+              What it belongs to
             </legend>
-            {epic === null ? null : (
-              <Input.Wrapper className="rumo-more-epic" label="Epic">
-                <div>
-                  <DetailPill
-                    label="Epic"
-                    value={epic.value}
-                    options={epic.choices}
-                    icon={(value) => (
-                      <EpicGlyph epic={epic.entries.find((entry) => entry.id === value)} />
-                    )}
-                    {...(epic.action === undefined ? {} : { action: epic.action })}
-                    onPick={epic.onPick}
+            <div className="rumo-more-stack">
+              <TagsInput
+                label="Labels"
+                placeholder={labels.length === 0 ? 'Add a label, Enter to keep it' : undefined}
+                value={labels}
+                onChange={(next) => onChange({ labels: next.join(', ') })}
+              />
+              {epic === null ? null : (
+                <Input.Wrapper label="Epic">
+                  <div>
+                    <DetailPill
+                      label="Epic"
+                      value={epic.value}
+                      options={epic.choices}
+                      icon={(value) => (
+                        <EpicGlyph epic={epic.entries.find((entry) => entry.id === value)} />
+                      )}
+                      {...(epic.action === undefined ? {} : { action: epic.action })}
+                      onPick={epic.onPick}
+                    />
+                  </div>
+                </Input.Wrapper>
+              )}
+              {waits === null ? null : (
+                <Input.Wrapper label="Waits for">
+                  <WaitsForControl
+                    chips={waits.chips}
+                    scope={waits.scope}
+                    busy={false}
+                    onAdd={waits.onAdd}
+                    onRemove={waits.onRemove}
                   />
-                </div>
-              </Input.Wrapper>
-            )}
-            {waits === null ? null : (
-              <Input.Wrapper className="rumo-more-epic" label="Waits for">
-                <WaitsForControl
-                  chips={waits.chips}
-                  scope={waits.scope}
-                  busy={false}
-                  onAdd={waits.onAdd}
-                  onRemove={waits.onRemove}
-                />
-              </Input.Wrapper>
-            )}
-            <TagsInput
-              label="Labels"
-              placeholder={labels.length === 0 ? 'Add a label, Enter to keep it' : undefined}
-              value={labels}
-              onChange={(next) => onChange({ labels: next.join(', ') })}
-            />
+                </Input.Wrapper>
+              )}
+            </div>
           </fieldset>
         </div>
       ) : null}

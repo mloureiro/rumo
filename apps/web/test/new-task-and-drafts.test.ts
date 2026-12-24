@@ -124,6 +124,14 @@ const titleOf = (dialog: HTMLElement) => within(dialog).getByRole('textbox', { n
 const chooseWhen = (user: UserEvent, dialog: HTMLElement, label: string) =>
   user.click(within(dialog).getByRole('radio', { name: label }));
 
+const priorityPill = (dialog: HTMLElement) =>
+  within(dialog).getByRole('combobox', { name: /^Priority: / });
+
+const pickPriority = async (user: UserEvent, dialog: HTMLElement, label: string): Promise<void> => {
+  await user.click(priorityPill(dialog));
+  await user.click(await screen.findByRole('option', { name: label }));
+};
+
 const runsOnPill = (dialog: HTMLElement) =>
   within(dialog).getByRole('combobox', { name: /^Runs on: / });
 
@@ -265,7 +273,7 @@ describe('new task form', () => {
     await user.click(form.getByRole('button', { name: 'Add a task icon' }));
     await user.click(await form.findByRole('button', { name: /🚀/ }));
     await pinTo(user, dialog, '/work/docs');
-    await user.click(form.getByRole('radio', { name: 'High' }));
+    await pickPriority(user, dialog, 'High');
     await openMore(user, dialog);
     await user.type(form.getByRole('combobox', { name: 'Labels' }), 'bug{Enter}ui{Enter}');
     await user.selectOptions(form.getByLabelText('Model'), 'Opus');
@@ -392,18 +400,22 @@ describe('new task form', () => {
     expect(within(reopened).getByLabelText('Model')).toHaveValue('opus');
   });
 
-  it('[web-062] When offers Now, Later, Repeating and Backlog, and Now and Backlog send their kind', async () => {
+  it('[web-062] When offers Now, Backlog, Later and Repeating, and Now and Backlog send their kind', async () => {
     const { user } = render();
     const dialog = await openForm(user);
     expect(
       within(within(dialog).getByRole('radiogroup', { name: 'When' }))
         .getAllByRole('radio')
         .map((radio) => radio.getAttribute('value')),
-    ).toEqual(['now', 'later', 'repeating', 'backlog']);
+    ).toEqual(['now', 'backlog', 'later', 'repeating']);
     expect(within(dialog).getByRole('radio', { name: 'Now' })).toBeChecked();
     await user.type(promptOf(dialog), 'go');
 
+    expect(within(dialog).getByText('The next free worker starts it.')).toBeInTheDocument();
     await chooseWhen(user, dialog, 'Backlog');
+    expect(
+      within(dialog).getByText('Parked. No worker takes it until you move it to Todo.'),
+    ).toBeInTheDocument();
     await user.click(createButton(dialog));
     expect((await submitted()).when).toBe('backlog');
   });
@@ -594,7 +606,7 @@ describe('new task form', () => {
 
     expect(promptOf(reopened)).toHaveValue('old draft');
     expect(within(reopened).getByRole('radio', { name: 'Now' })).toBeChecked();
-    expect(within(reopened).getByRole('radio', { name: 'Urgent' })).toBeChecked();
+    expect(priorityPill(reopened)).toHaveAccessibleName('Priority: Urgent');
     await waitFor(() => expect(runsOnPill(reopened)).toHaveAccessibleName('Runs on: Any machine'));
     await second.user.click(createButton(reopened));
     const sent = await submitted();
@@ -602,12 +614,40 @@ describe('new task form', () => {
     expect(sent).not.toHaveProperty('place');
   });
 
+  it('[web-533] the first row draws each name inside its pill and keeps the accessible names', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+    const pills = [
+      [priorityPill(dialog), 'Priority', 'Priority: Normal'],
+      [within(dialog).getByRole('button', { name: /^Project: / }), 'Project', 'Project: Home'],
+      [runsOnPill(dialog), 'Runs on', 'Runs on: Any machine'],
+    ] as const;
+
+    for (const [element, name, label] of pills) {
+      expect(element).toHaveTextContent(new RegExp(`^${name}`));
+      expect(element).toHaveAccessibleName(label);
+    }
+  });
+
+  it('[web-061] from the middle tier up the footer has Cancel, which closes and keeps the draft', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+    await user.type(promptOf(dialog), 'keep');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const header = within(screen.getByRole('banner')).getByRole('button', { name: 'New task' });
+    expect(promptOf(await openForm(user, header))).toHaveValue('keep');
+    expect(world.created).toEqual([]);
+  });
+
   it('[web-061] on a phone the dialog is full screen with Cancel, a sticky Create task and no key hint', async () => {
     media.phone = true;
     const { user } = render();
     const dialog = await openForm(user);
 
-    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
     expect(within(dialog).queryByText('Ctrl')).toBeNull();
     expect(createButton(dialog).closest('.rumo-new-task-foot')).not.toBeNull();
 
@@ -637,6 +677,21 @@ describe('last directory', () => {
     await submitted();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   };
+
+  it('[web-532] a remembered folder on a refused machine is Any machine and blocks Create with the reason', async () => {
+    const first = render();
+    await create(first.user);
+    first.unmount();
+    world.machines = [{ name: 'laptop', clientStatus: 'incompatible', clientVersion: '0.7.4' }];
+
+    const { user } = render();
+    const dialog = await openForm(user);
+    await user.type(promptOf(dialog), 'go');
+
+    await waitFor(() => expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: Any machine'));
+    expect(runsOnPill(dialog)).toHaveAccessibleDescription(/no longer accepts CLI 0\.7\.4/);
+    expect(createButton(dialog)).toBeDisabled();
+  });
 
   const lastKey = (): string | undefined =>
     Object.keys(localStorage).find((key) => key.includes(':last-directory:'));
@@ -1019,7 +1074,7 @@ describe('drafts', () => {
     const form = within(dialog);
     await first.user.type(promptOf(dialog), 'keep me');
     await first.user.type(titleOf(dialog), 'Kept title');
-    await first.user.click(form.getByRole('radio', { name: 'Urgent' }));
+    await pickPriority(first.user, dialog, 'Urgent');
     await chooseWhen(first.user, dialog, 'Backlog');
     await openMore(first.user, dialog);
     await first.user.type(
@@ -1032,7 +1087,9 @@ describe('drafts', () => {
     const reopened = within(await openForm(second.user));
     expect(reopened.getByRole('textbox', { name: 'Prompt' })).toHaveValue('keep me');
     expect(reopened.getByRole('textbox', { name: /^Title/ })).toHaveValue('Kept title');
-    expect(reopened.getByRole('radio', { name: 'Urgent' })).toBeChecked();
+    expect(reopened.getByRole('combobox', { name: /^Priority: / })).toHaveAccessibleName(
+      'Priority: Urgent',
+    );
     expect(reopened.getByRole('radio', { name: 'Backlog' })).toBeChecked();
     expect(reopened.getByText('later')).toBeInTheDocument();
     expect(reopened.getByText('soon')).toBeInTheDocument();

@@ -9,6 +9,7 @@ import {
   emptyForm,
   moreOptionsOpen,
   moreOptionsSummary,
+  whenSentence,
   type NewTaskForm,
 } from '../src/new-task/new-task-model.js';
 import { attemptTaskField, openPrompt } from '../src/tasks/card-model.js';
@@ -53,6 +54,24 @@ describe('More options', () => {
     }
     expect(moreOptionsOpen(form(), { lane: 'bad' })).toBe(true);
     expect(moreOptionsOpen(form(), { agent: 'bad' })).toBe(true);
+  });
+});
+
+describe('whenSentence()', () => {
+  const now = new Date('2026-12-01T08:00').getTime();
+  const at = '2026-12-01T09:30';
+  const time = new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  it.each([
+    [{ when: 'now' }, 0, 'The next free worker starts it.'],
+    [{ when: 'now' }, 1, 'The next free worker starts it. It also waits for another task.'],
+    [{ when: 'backlog' }, 1, 'Parked. No worker takes it until you move it to Todo.'],
+    [{ when: 'later' }, 0, null],
+    [{ when: 'later', startAt: at }, 0, `Goes to Todo and starts ${time}.`],
+    [{ when: 'repeating' }, 0, 'Creates a schedule.'],
+    [{ when: 'repeating', startAt: at }, 0, `Creates a schedule. Its first task starts ${time}.`],
+  ] as const)('[web-062] %o waiting for %i', (change, waitsFor, sentence) => {
+    expect(whenSentence(form(change), waitsFor, now)).toBe(sentence);
   });
 });
 

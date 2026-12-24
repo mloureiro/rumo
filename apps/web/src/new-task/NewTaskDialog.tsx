@@ -1,4 +1,4 @@
-import { Button, Modal, Textarea, TextInput } from '@mantine/core';
+import { Modal } from '@mantine/core';
 import {
   useEffect,
   useMemo,
@@ -9,16 +9,13 @@ import {
   type ReactNode,
 } from 'react';
 
-import { FormFailure } from '../components/FormFailure.js';
-import { Plus } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
 import { dialogPortal } from '../components/PageStart.js';
-import { isSubmitKey, submitKeys } from '../components/platform.js';
+import { isSubmitKey } from '../components/platform.js';
 import { useFailure } from '../components/use-failure.js';
 import {
   directoryOf,
   placeBlock,
-  RunsOn,
   useRunsOnData,
   type RunsOnValue,
 } from '../components/runs-on/index.js';
@@ -34,7 +31,8 @@ import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
 import { newTaskId } from '../tasks/new-task-id.js';
 import { ServerUnavailable } from '../transport/client.js';
-import { IconPicker } from './IconPicker.js';
+import { FirstRow } from './FirstRow.js';
+import { Footer } from './Footer.js';
 import { failureSentence, type WaitsChip } from '../components/index.js';
 import { MoreOptions, type EpicChoice, type WaitsChoice } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
@@ -48,15 +46,13 @@ import {
   type NewTaskPreset,
 } from './new-task-model.js';
 import './new-task.css';
-import { PrioritySegments } from './PrioritySegments.js';
-import { ProjectPill } from './ProjectPill.js';
+import { PromptField } from './PromptField.js';
+import { TitleRow } from './TitleRow.js';
 import { WhenFields } from './WhenFields.js';
 
 const DRAFT_NAME = 'new';
 
 const UNREADABLE_HINT = 'The task may have been created: check the board.';
-
-const DRAFT_NOTE = 'Unsent text is kept as a draft on this device.';
 
 function chosenProject(
   projects: readonly ProjectOption[],
@@ -72,17 +68,6 @@ function chosenProject(
 
 const sentProject = (projects: readonly ProjectOption[], projectId: string): string =>
   projects.find((project) => project.isDefault)?.id === projectId ? '' : projectId;
-
-function CreateHint(): ReactNode {
-  const [modifier, enter] = submitKeys();
-  return (
-    <span className="rumo-new-task-hint">
-      <kbd>{modifier}</kbd>
-      <kbd>{enter}</kbd>
-      creates. {DRAFT_NOTE}
-    </span>
-  );
-}
 
 function Fields(props: {
   readonly options: NewTaskOptions;
@@ -172,7 +157,8 @@ function Fields(props: {
       : form.directoryId !== '' && form.machine !== ''
         ? { machine: form.machine, directoryId: form.directoryId }
         : null;
-  const place = directoryOf(runsOn.groups, candidate) === null ? null : candidate;
+  const found = directoryOf(runsOn.groups, candidate);
+  const place = found === null || found.group.refused !== undefined ? null : candidate;
   const offersFollowUps = options.followUpStartEnabled && form.when !== 'repeating';
   const offered = { ...form, startsFollowUps: offersFollowUps && form.startsFollowUps };
   const problems = formProblems(form);
@@ -245,18 +231,6 @@ function Fields(props: {
     void submit();
   };
 
-  const create = (
-    <Button
-      type="submit"
-      disabled={!canCreate}
-      loading={submitting}
-      fullWidth={phone}
-      leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-    >
-      Create task
-    </Button>
-  );
-
   return (
     <>
       <form
@@ -266,76 +240,49 @@ function Fields(props: {
         onKeyDown={onKeyDown}
       >
         <div className="rumo-new-task-fields">
-          <Textarea
+          <PromptField
             ref={promptRef}
-            label="Prompt"
-            autosize
-            minRows={phone ? 3 : 4}
-            maxRows={14}
             value={form.prompt}
-            onChange={(event) => change({ prompt: event.currentTarget.value })}
-            data-autofocus
+            onChange={(prompt) => change({ prompt })}
           />
-          <div className="rumo-new-task-title">
-            <IconPicker
-              value={form.icon}
-              recent={recentIcons.icons}
-              onChange={(icon) => {
-                change({ icon });
-                recentIcons.record(icon);
-              }}
-            />
-            <TextInput
-              label={
-                <>
-                  Title <span className="rumo-new-task-optional">(optional)</span>
-                </>
-              }
-              placeholder="First line of the prompt"
-              value={form.title}
-              onChange={(event) => change({ title: event.currentTarget.value })}
-            />
-          </div>
-          <div className="rumo-quick">
-            <span className="rumo-quick-label">When</span>
-            <WhenFields
-              form={form}
-              problems={problems}
-              schedules={options.schedules}
-              onChange={change}
-            />
-            <span className="rumo-quick-label">Priority</span>
-            <PrioritySegments value={form.priority} onChange={(priority) => change({ priority })} />
-            {options.projects.length > 0 ? (
-              <>
-                <span className="rumo-quick-label">Project</span>
-                <div>
-                  <ProjectPill
-                    projects={options.projects}
-                    value={projectId}
-                    onChange={(next) => {
-                      setEpicPick('');
-                      change({ projectId: next, directoryId: null, machine: '' });
-                    }}
-                  />
-                </div>
-              </>
-            ) : null}
-            {options.directoriesEnabled ? (
-              <>
-                <span className="rumo-quick-label" data-top="">
-                  Runs on
-                </span>
-                <RunsOn
-                  value={candidate}
-                  projectId={projectId}
-                  projectLabel={projectLabel}
-                  onChange={choosePlace}
-                  onLeave={onCreated}
-                />
-              </>
-            ) : null}
-          </div>
+          <TitleRow
+            icon={form.icon}
+            recentIcons={recentIcons.icons}
+            title={form.title}
+            prompt={form.prompt}
+            onIcon={(icon) => {
+              change({ icon });
+              recentIcons.record(icon);
+            }}
+            onTitle={(title) => change({ title })}
+          />
+          <FirstRow
+            priority={form.priority}
+            onPriority={(priority) => change({ priority })}
+            projects={options.projects}
+            projectId={projectId}
+            onProject={(next) => {
+              setEpicPick('');
+              change({ projectId: next, directoryId: null, machine: '' });
+            }}
+            place={
+              options.directoriesEnabled
+                ? {
+                    value: candidate,
+                    projectLabel,
+                    onChange: choosePlace,
+                    onLeave: onCreated,
+                  }
+                : null
+            }
+          />
+          <WhenFields
+            form={form}
+            problems={problems}
+            schedules={options.schedules}
+            waitsFor={waitsChoice === null ? 0 : waitsChoice.chips.length}
+            onChange={change}
+          />
           <MoreOptions
             form={offered}
             offersFollowUps={offersFollowUps}
@@ -347,21 +294,13 @@ function Fields(props: {
             onChange={change}
           />
         </div>
-        <div className="rumo-new-task-foot">
-          {phone ? (
-            <>
-              {create}
-              <FormFailure reason={failure?.sentence ?? null} />
-              <span className="rumo-new-task-note">{DRAFT_NOTE}</span>
-            </>
-          ) : (
-            <>
-              <CreateHint />
-              {create}
-              <FormFailure reason={failure?.sentence ?? null} />
-            </>
-          )}
-        </div>
+        <Footer
+          phone={phone}
+          canCreate={canCreate}
+          submitting={submitting}
+          failure={failure?.sentence ?? null}
+          onCancel={onCreated}
+        />
       </form>
       <NewEpicDialog
         opened={creatingEpic}
@@ -404,7 +343,7 @@ export function NewTaskDialog(props: {
       title="New task"
       centered={!phone}
       fullScreen={phone}
-      {...(phone ? {} : { size: 600, yOffset: 'calc(var(--rumo-header-h) + var(--rumo-space-4))' })}
+      {...(phone ? {} : { size: 720, yOffset: 'calc(var(--rumo-header-h) + var(--rumo-space-4))' })}
       classNames={{
         content: 'rumo-new-task-modal',
         header: 'rumo-new-task-header',
