@@ -2,7 +2,6 @@ import {
   removeClientScheduleRoute,
   setPausedClientScheduleRoute,
   updateClientScheduleRoute,
-  listClientTasksRoute,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -140,18 +139,13 @@ describe('Automation page, schedules', () => {
   it('[web-542] a task list that could not be loaded is said in the opened schedule, with Try again', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     await world.seed({ id: 'n1', title: 'Build today', overrides: { scheduleId: FIRST } });
-    let down = true;
-    const answer = world.fetch;
-    world.fetch = async (input, init) =>
-      down && String(input).includes(listClientTasksRoute.path)
-        ? new Response('{"error":{"code":"internal","message":"down"}}', { status: 500 })
-        : answer(input, init);
+    world.failing.add('task-list');
     const { user } = render('/automation');
     const row = within(await rowOf('Nightly build'));
     await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
 
     expect(await row.findByText('The tasks could not be loaded.')).toBeInTheDocument();
-    down = false;
+    world.failing.delete('task-list');
     await user.click(row.getByRole('button', { name: 'Try again' }));
 
     expect(await row.findByRole('link', { name: 'Build today' })).toBeInTheDocument();

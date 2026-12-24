@@ -1,4 +1,3 @@
-import { listClientTasksRoute } from '@rumo/contract';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -599,16 +598,11 @@ describe('the machine page tasks', () => {
       status: 'running',
       overrides: { machine: 'mac-mini' },
     });
-    let down = true;
-    const answer = world.fetch;
-    world.fetch = async (input, init) =>
-      down && String(input).includes(listClientTasksRoute.path)
-        ? new Response('{"error":{"code":"internal","message":"down"}}', { status: 500 })
-        : answer(input, init);
+    world.failing.add('task-list');
     const { user } = render('/settings/machines/mac-mini');
 
     expect(await screen.findByText('The tasks could not be loaded.')).toBeInTheDocument();
-    down = false;
+    world.failing.delete('task-list');
     await user.click(within(here()!).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('link', { name: 'Busy' })).toBeInTheDocument();

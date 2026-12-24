@@ -138,6 +138,7 @@ export class PagesWorld extends TaskWorld {
     | 'schedule-remove'
     | 'account-delete'
     | 'schedules-list'
+    | 'task-list'
     | 'closed-list'
     | 'feeds-list'
     | 'directories-list'
@@ -310,6 +311,7 @@ export class PagesWorld extends TaskWorld {
         }
         case listClientTasksRoute.path: {
           this.taskLists.push(this.current.pathWithQuery);
+          if (this.failing.has('task-list')) return unanswered();
           const closedIncluded = query.get('closed') === 'true';
           if (closedIncluded && this.failing.has('closed-list')) return unanswered();
           const project = query.get('project');
