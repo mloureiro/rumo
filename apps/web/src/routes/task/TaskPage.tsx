@@ -252,6 +252,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
             className="rumo-task-scroll"
             ref={setColumn}
             data-thread-scroll={compact ? undefined : ''}
+            tabIndex={compact ? undefined : 0}
           >
             <div className="rumo-task-conversation" hidden={tab !== 'conversation'}>
               <Thread

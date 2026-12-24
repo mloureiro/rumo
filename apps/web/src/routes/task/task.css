@@ -92,6 +92,10 @@
     padding: var(--rumo-space-4) var(--rumo-space-4) var(--rumo-space-3);
   }
 
+  .rumo-task-page:not([data-compact]) .rumo-task-scroll:focus-visible {
+    outline-offset: calc(var(--rumo-focus-ring-width) * -1);
+  }
+
   .rumo-task-page:not([data-compact]) .rumo-task-main > [data-pinned-panel] {
     width: calc(100% - 2 * var(--rumo-space-4));
   }

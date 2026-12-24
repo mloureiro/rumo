@@ -67,7 +67,7 @@ export function PinnedPanel(props: {
       data-pinned-panel
       className="rumo-task-panel"
       style={{
-        ...(floating ? { position: 'sticky', bottom, zIndex: 20 } : {}),
+        ...(floating ? { position: 'sticky', bottom, zIndex: 20 } : { marginBottom: bottom }),
         display: 'flex',
         flexDirection: 'column',
         gap: 'var(--mantine-spacing-xs)',
