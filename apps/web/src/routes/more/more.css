@@ -5,7 +5,9 @@
 
 .rumo-account-page-title {
   margin: 0 0 var(--rumo-space-3);
+  color: var(--rumo-text-strong);
   font-size: var(--rumo-text-title);
+  font-weight: 600;
 }
 
 .rumo-account-page-rows {

@@ -3,7 +3,7 @@ import { useId, type ReactNode, type Ref } from 'react';
 
 import { Check } from '../components/icons.js';
 import { NavCount } from '../components/NavCount.js';
-import { NO_COUNTS, type NavCounts } from '../components/nav-counts.js';
+import { NO_COUNTS, spokenProposals, type NavCounts } from '../components/nav-counts.js';
 import { Notice } from '../components/Notice.js';
 import { RetryButton } from '../components/LoadFailed.js';
 
@@ -38,6 +38,7 @@ export function ScopeRow(props: {
   readonly open?: number | null;
   readonly counts?: NavCounts;
   readonly tone?: 'action';
+  readonly whole?: boolean;
   readonly expanded?: boolean;
   readonly trailing?: ReactNode;
   readonly onClick: () => void;
@@ -48,7 +49,7 @@ export function ScopeRow(props: {
     status?.text,
     open === null || open === 0 ? null : `${open} open ${open === 1 ? 'task' : 'tasks'}`,
     counts.needsMe === 0 ? null : `${counts.needsMe} need you`,
-    counts.proposals === 0 ? null : `${counts.proposals} new proposals`,
+    counts.proposals === 0 ? null : spokenProposals(counts.proposals),
   ]
     .filter((part) => part !== null && part !== undefined)
     .join(', ');
@@ -58,6 +59,8 @@ export function ScopeRow(props: {
       className="rumo-scope-row"
       data-scope-item=""
       data-tone={props.tone}
+      data-whole={props.whole === true ? '' : undefined}
+      title={props.whole === true || props.tone === 'action' ? undefined : label}
       data-autofocus={(current && props.autoFocus === true) || undefined}
       aria-current={current ? 'true' : undefined}
       aria-expanded={props.expanded}

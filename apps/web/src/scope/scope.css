@@ -178,11 +178,19 @@
 }
 
 .rumo-scope-name {
+  display: -webkit-box;
   flex: 1 1 0;
-  min-width: 6ch;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-width: 12ch;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.rumo-scope-row[data-whole] > .rumo-scope-name {
+  display: block;
+  min-width: max-content;
 }
 
 .rumo-scope-marks {
@@ -228,6 +236,14 @@
 
 .rumo-scope-failure .rumo-notice {
   flex-wrap: wrap;
+}
+
+.rumo-scope-failure .rumo-notice-text {
+  flex-basis: calc(100% - var(--rumo-icon-md) - var(--rumo-space-2));
+}
+
+.rumo-scope-failure .rumo-notice > button {
+  margin-left: calc(var(--rumo-icon-md) + var(--rumo-space-2));
 }
 
 .rumo-scope-disclosure {

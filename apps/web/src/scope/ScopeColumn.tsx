@@ -40,6 +40,7 @@ export type ScopeLevel = 'server' | 'project' | 'epic';
 export interface ColumnFocus {
   readonly initial: ScopeLevel;
   readonly pending: ScopeLevel | null;
+  readonly opening: boolean;
   want(level: ScopeLevel): void;
   done(): void;
 }
@@ -87,7 +88,7 @@ export function ServerColumn(props: {
   const report = useCallback<Report>((serverId, next) => {
     setReported((current) => ({ ...current, [serverId]: next }));
   }, []);
-  const box = useFocusWhen<HTMLElement>(focus.pending === 'server', true, focus.done);
+  const box = useFocusWhen<HTMLElement>(focus.pending === 'server', true, focus);
   const rows = serverRows(
     servers.map((server) => ({
       id: server.id,
@@ -115,6 +116,7 @@ export function ServerColumn(props: {
           label={row.label}
           glyph={<HardDrives size="var(--rumo-icon-md)" weight="bold" />}
           current={row.current}
+          whole={row.id === null}
           autoFocus={focus.initial === 'server'}
           status={row.link === null ? null : STATUS[row.link]}
           counts={row.counts}
@@ -138,13 +140,14 @@ interface ProjectGroupProps {
   readonly server: ServerEntry;
   readonly headed: boolean;
   readonly takesFocus: boolean;
+  readonly inView: boolean;
   readonly focus: ColumnFocus;
   readonly onPicked: () => void;
   readonly onCreate: () => void;
 }
 
 function ProjectGroup(props: ProjectGroupProps): ReactNode {
-  const { server, headed, takesFocus, focus, onPicked, onCreate } = props;
+  const { server, headed, takesFocus, inView, focus, onPicked, onCreate } = props;
   const { servers, connectionOf, select } = useServers();
   const data = useProjects();
   const { tasks, features } = useTaskList();
@@ -155,11 +158,7 @@ function ProjectGroup(props: ProjectGroupProps): ReactNode {
   const failed = data !== null && projects === undefined && (data.failed || retried);
   const silent = linkOf(connectionOf(server.id)) === 'silent';
   const ready = data === null ? silent : projects !== undefined || (data.failed && !retried);
-  const box = useFocusWhen<HTMLDivElement>(
-    takesFocus && focus.pending === 'project',
-    ready,
-    focus.done,
-  );
+  const box = useFocusWhen<HTMLDivElement>(takesFocus && focus.pending === 'project', ready, focus);
   if (data === null && !silent) return null;
   const retry = (): void => {
     if (data === null) return;
@@ -206,7 +205,8 @@ function ProjectGroup(props: ProjectGroupProps): ReactNode {
                   <ProjectGlyph icon={row.icon} />
                 )
               }
-              current={row.current}
+              current={inView && row.current}
+              whole={row.id === null}
               autoFocus={takesFocus && focus.initial === 'project'}
               open={row.open}
               counts={row.counts}
@@ -232,7 +232,7 @@ export function ProjectColumn(props: {
   readonly onCreate: (serverId: string) => void;
 }): ReactNode {
   const { focus, onPicked, onCreate } = props;
-  const { servers, active } = useServers();
+  const { servers, active, viewed } = useServers();
   return (
     <ScopeColumn title="Project">
       {servers.map((server) => (
@@ -241,6 +241,7 @@ export function ProjectColumn(props: {
             server={server}
             headed={servers.length > 1}
             takesFocus={server.id === active?.id}
+            inView={viewed.some((entry) => entry.id === server.id)}
             focus={focus}
             onPicked={() => onPicked(server.id)}
             onCreate={() => onCreate(server.id)}
@@ -275,7 +276,7 @@ export function EpicColumn(props: {
   const epics = data?.epics;
   const failed = data !== null && epics === undefined && (data.failed || retried);
   const ready = projectId === null || epics !== undefined || (data?.failed === true && !retried);
-  const box = useFocusWhen<HTMLElement>(focus.pending === 'epic', ready, focus.done);
+  const box = useFocusWhen<HTMLElement>(focus.pending === 'epic', ready, focus);
   if (data === null) return null;
   const project = projects?.projects?.find((entry) => entry.id === projectId);
   const column = epicColumn({
@@ -292,6 +293,7 @@ export function EpicColumn(props: {
       label={entry.label}
       glyph={<EpicGlyph epic={entry.epic} />}
       current={entry.current}
+      whole={entry.id === null}
       autoFocus={focus.initial === 'epic'}
       open={entry.open}
       counts={entry.counts}

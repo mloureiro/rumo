@@ -30,9 +30,24 @@ export function choiceStands(
   );
 }
 
-export const useEpicFilter = (): EpicFilterValue => {
+function useRegistry(): Registry {
   const registry = useContext(EpicFilterContext);
   if (registry === null) throw new Error('useEpicFilter needs an EpicFilterProvider');
+  return registry;
+}
+
+export function useClearEpicChoices(): (serverIds: readonly string[]) => void {
+  const registry = useRegistry();
+  return useCallback(
+    (serverIds) => {
+      for (const serverId of serverIds) registry.choose(serverId, null);
+    },
+    [registry],
+  );
+}
+
+export const useEpicFilter = (): EpicFilterValue => {
+  const registry = useRegistry();
   const serverId = useServers().active?.id ?? null;
   const { projectId } = useProjectFilter();
   const epics = useEpics()?.epics;

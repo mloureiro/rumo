@@ -13,15 +13,36 @@ const scrollerOf = (row: HTMLElement): HTMLElement | null => {
   return null;
 };
 
+const topOf = (box: Element): number =>
+  box.querySelector('header')?.getBoundingClientRect().bottom ?? box.getBoundingClientRect().top;
+
 export function focusRow(row: HTMLElement): void {
   row.focus({ preventScroll: true });
   const box = scrollerOf(row);
-  if (box === null) return;
-  const inside = box.getBoundingClientRect();
+  if (box === null || row.closest('header') !== null) return;
+  const top = topOf(box);
+  const bottom = box.getBoundingClientRect().bottom;
   const at = row.getBoundingClientRect();
-  if (at.bottom > inside.bottom) box.scrollTop += at.bottom - inside.bottom;
-  else if (at.top < inside.top) box.scrollTop -= inside.top - at.top;
+  if (at.bottom > bottom) box.scrollTop += at.bottom - bottom;
+  else if (at.top < top) box.scrollTop -= top - at.top;
 }
+
+function placeInSheet(row: HTMLElement, heading: Element | null): void {
+  const box = scrollerOf(row);
+  if (box === null || box.matches('[data-scope-column]')) return;
+  const top = topOf(box);
+  if (heading !== null) {
+    box.scrollTop += heading.getBoundingClientRect().top - top;
+    return;
+  }
+  const at = row.getBoundingClientRect();
+  box.scrollTop += (at.top + at.bottom) / 2 - (top + box.getBoundingClientRect().bottom) / 2;
+}
+
+const headingOf = (box: Element, row: Element): Element | null =>
+  box.contains(row) && box.previousElementSibling?.tagName !== 'H2'
+    ? box
+    : row.closest('[data-scope-column]');
 
 export const currentRowOf = (box: Element): HTMLElement | null =>
   box.querySelector<HTMLElement>('[data-scope-item][aria-current="true"]') ??
@@ -30,19 +51,24 @@ export const currentRowOf = (box: Element): HTMLElement | null =>
 export function useFocusWhen<E extends HTMLElement>(
   wanted: boolean,
   ready: boolean,
-  done: () => void,
+  focus: { readonly opening: boolean; done(): void },
 ): RefObject<E | null> {
   const box = useRef<E>(null);
-  const finish = useRef(done);
-  finish.current = done;
+  const latest = useRef(focus);
+  latest.current = focus;
   useEffect(() => {
     if (!wanted || !ready || box.current === null) return;
+    const menu = box.current.closest('.rumo-scope-menu');
     const row =
       currentRowOf(box.current) ??
-      box.current.closest('.rumo-scope-menu')?.querySelector<HTMLElement>(ITEM_SELECTOR) ??
+      menu?.querySelector<HTMLElement>('[data-scope-item][aria-current="true"]') ??
+      menu?.querySelector<HTMLElement>(ITEM_SELECTOR) ??
       null;
-    if (row !== null) focusRow(row);
-    finish.current();
+    if (row !== null) {
+      focusRow(row);
+      placeInSheet(row, latest.current.opening ? null : headingOf(box.current, row));
+    }
+    latest.current.done();
   }, [wanted, ready]);
   return box;
 }

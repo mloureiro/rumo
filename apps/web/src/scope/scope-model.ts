@@ -7,6 +7,7 @@ import type { BoardCard } from '../tasks/card-model.js';
 export const SCOPE_LABEL = 'Scope';
 export const ALL_SERVERS_LABEL = 'All servers';
 export const ALL_PROJECTS_LABEL = 'All projects';
+export const SOME_PROJECTS_LABEL = 'Some projects';
 export const ALL_EPICS_LABEL = 'All epics';
 export const NO_PROJECT_NOTE = 'Choose a project to see its epics.';
 

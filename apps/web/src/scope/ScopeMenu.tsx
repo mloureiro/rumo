@@ -1,22 +1,23 @@
 import { Modal, Popover, UnstyledButton } from '@mantine/core';
-import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLocation, useNavigationType } from 'react-router';
 
 import { CaretDown, FolderSimple } from '../components/icons.js';
 import { IconGlyph } from '../components/IconGlyph.js';
 import { usePhone } from '../components/layout-tier.js';
+import { isNewTaskKey, useNewTask } from '../components/new-task.js';
 import { EpicGlyph } from '../epics/EpicGlyph.js';
-import { useEpicFilter } from '../epics/epic-filter.js';
+import { useClearEpicChoices, useEpicFilter } from '../epics/epic-filter.js';
 import { NewEpicDialog } from '../epics/NewEpicDialog.js';
 import { useEpics } from '../epics/use-epics.js';
 import { newProjectId } from '../projects/new-project-id.js';
 import { NewProjectDialog } from '../projects/NewProjectDialog.js';
-import { useProjectFilter } from '../projects/project-filter.js';
+import { useProjectChoices, useProjectFilter } from '../projects/project-filter.js';
 import { useProjects } from '../projects/use-projects.js';
 import { ServerScope, featuresOf, useServers } from '../servers/index.js';
 import { EPICS_FEATURE } from '../tasks/task-list.js';
 import { ITEM_SELECTOR, currentRowOf, focusRow } from './focus-row.js';
-import { ALL_SERVERS_LABEL, SCOPE_LABEL, scopeParts } from './scope-model.js';
+import { ALL_SERVERS_LABEL, SCOPE_LABEL, SOME_PROJECTS_LABEL, scopeParts } from './scope-model.js';
 import './scope.css';
 import {
   EpicColumn,
@@ -79,21 +80,53 @@ export function ScopeMenu(): ReactNode {
   const epics = useEpics();
   const { projectId } = useProjectFilter();
   const { epicId, choose } = useEpicFilter();
+  const projectChoiceOf = useProjectChoices();
+  const clearEpics = useClearEpicChoices();
+  const { enabled: canCompose } = useNewTask();
   const phone = usePhone();
-  const { pathname } = useLocation();
+  const { pathname, key: entry } = useLocation();
+  const navigation = useNavigationType();
   const [opened, setOpened] = useState(false);
+  const [opening, setOpening] = useState(true);
   const [initial, setInitial] = useState<ScopeLevel>('project');
   const [pending, setPending] = useState<ScopeLevel | null>(null);
   const [creating, setCreating] = useState<{ readonly projectOn: string | null } | null>(null);
   const pill = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  if (projects === null && servers.length <= 1) return null;
-
   const several = servers.length > 1;
-  const single = viewed.length === 1;
   const unscoped = UNSCOPED_PATHS.some((path) => path.test(pathname));
   const blocked = unscoped && !several;
   const open = opened && !blocked;
+
+  useEffect(() => {
+    if (navigation !== 'POP') return;
+    setOpened(false);
+    setPending(null);
+  }, [entry, navigation]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      const dialog = menu.current?.closest('[role="dialog"]');
+      if (event.key === 'Tab' && dialog) {
+        event.preventDefault();
+        const next = tabStop(dialog, event.target as HTMLElement, event.shiftKey);
+        if (next !== undefined) focusRow(next);
+      }
+      if (canCompose && isNewTaskKey(event)) {
+        pill.current?.focus({ preventScroll: true });
+        setOpened(false);
+        setPending(null);
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [open, canCompose]);
+
+  if (projects === null && servers.length <= 1) return null;
+
+  const single = viewed.length === 1;
+  const all = several && selection === null;
 
   const project = projects?.projects?.find((entry) => entry.id === projectId && !entry.archived);
   const epic = epics?.epics?.find((entry) => entry.id === epicId);
@@ -102,10 +135,12 @@ export function ScopeMenu(): ReactNode {
     : selection === null
       ? ALL_SERVERS_LABEL
       : (active?.name ?? null);
+  const narrowed = all && viewed.some((server) => projectChoiceOf(server.id) !== null);
+  const someProjects = narrowed ? SOME_PROJECTS_LABEL : null;
   const parts = scopeParts({
     server: serverName,
-    project: project?.label ?? null,
-    epic: epic?.label ?? null,
+    project: all ? someProjects : (project?.label ?? null),
+    epic: all ? null : (epic?.label ?? null),
   });
   const silent = viewed.some((server) => linkOf(connectionOf(server.id)) === 'silent');
   const offersEpics = (serverId: string): boolean =>
@@ -121,6 +156,7 @@ export function ScopeMenu(): ReactNode {
     const level = deepest();
     setInitial(level);
     setPending(level);
+    setOpening(true);
     setOpened(true);
   };
   const close = (): void => {
@@ -132,10 +168,15 @@ export function ScopeMenu(): ReactNode {
     close();
     setCreating({ projectOn });
   };
+  const want = (level: ScopeLevel): void => {
+    setOpening(false);
+    setPending(level);
+  };
   const focus: ColumnFocus = {
     initial,
     pending,
-    want: setPending,
+    opening,
+    want,
     done: () => setPending(null),
   };
 
@@ -145,12 +186,6 @@ export function ScopeMenu(): ReactNode {
       event.preventDefault();
       event.stopPropagation();
       close();
-      return;
-    }
-    if (event.key === 'Tab' && !phone && menu.current !== null) {
-      event.preventDefault();
-      const next = tabStop(menu.current, event.target as HTMLElement, event.shiftKey);
-      if (next !== undefined) focusRow(next);
       return;
     }
     const row = (event.target as HTMLElement).closest<HTMLElement>(ITEM_SELECTOR);
@@ -176,7 +211,8 @@ export function ScopeMenu(): ReactNode {
             focus={focus}
             onPick={(serverId) => {
               select(serverId);
-              setPending('project');
+              if (serverId === null) clearEpics(servers.map((server) => server.id));
+              want('project');
             }}
           />
         ) : null}
@@ -184,7 +220,7 @@ export function ScopeMenu(): ReactNode {
           <ProjectColumn
             focus={focus}
             onPicked={(serverId) => {
-              if (offersEpics(serverId)) setPending('epic');
+              if (offersEpics(serverId)) want('epic');
             }}
             onCreate={create}
           />
@@ -233,7 +269,7 @@ export function ScopeMenu(): ReactNode {
               </span>
             )}
             <span className="rumo-scope-level" data-level={level}>
-              {level === 'project' && project !== undefined && project.icon !== null ? (
+              {level === 'project' && !all && project !== undefined && project.icon !== null ? (
                 <span className="rumo-detail-pill-emoji" aria-hidden="true">
                   <IconGlyph
                     value={project.icon}
@@ -258,7 +294,14 @@ export function ScopeMenu(): ReactNode {
       {phone ? (
         <>
           {target}
-          <Modal opened={open} onClose={close} title={SCOPE_LABEL} fullScreen returnFocus={false}>
+          <Modal
+            opened={open}
+            onClose={close}
+            title={SCOPE_LABEL}
+            fullScreen
+            returnFocus={false}
+            trapFocus={false}
+          >
             {columns}
           </Modal>
         </>

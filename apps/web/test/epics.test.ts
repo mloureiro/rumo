@@ -169,7 +169,7 @@ describe('epic pill and filter', () => {
     expect(await rowNames(epics)).toEqual([
       'All epics',
       'Cleanup, 1 open task',
-      expect.stringMatching(/^Launch, \d+ open tasks, 1 need you, 1 new proposals$/),
+      expect.stringMatching(/^Launch, \d+ open tasks, 1 need you, 1 new proposal$/),
       'Closed · 1',
     ]);
     expect(within(epics).queryByRole('button', { name: /^Retired/ })).not.toBeInTheDocument();

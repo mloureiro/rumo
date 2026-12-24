@@ -37,6 +37,11 @@ const isTyping = (target: EventTarget | null): boolean => {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 };
 
+export const isNewTaskKey = (event: KeyboardEvent): boolean =>
+  event.key === 'c' &&
+  !(event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) &&
+  !isTyping(event.target);
+
 export function NewTaskProvider(props: {
   readonly enabled: boolean;
   readonly children: ReactNode;
@@ -63,15 +68,13 @@ export function NewTaskProvider(props: {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (!enabled || event.key !== 'c' || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.defaultPrevented || isTyping(event.target)) return;
+      if (!enabled || !isNewTaskKey(event)) return;
       event.preventDefault();
-      setPreset(null);
-      setOpened(true);
+      open();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [enabled]);
+  }, [enabled, open]);
 
   useEffect(() => {
     if (currentBridge()?.kind !== 'client-app') return undefined;
