@@ -308,6 +308,29 @@ describe('a usage hold on a row', () => {
   });
 });
 
+describe('a row held by two machines', () => {
+  it('[web-490] says the earlier end', async () => {
+    const usage = (resetsAt: string): string =>
+      JSON.stringify({
+        reached: ['fiveHour'],
+        windows: { fiveHour: { resetsAt } },
+        heldTasks: ['t1'],
+      });
+    world.machines = [
+      { name: 'laptop', clientStatus: 'current' },
+      { name: 'mini', clientStatus: 'current' },
+    ];
+    world.usageTexts.set('laptop', usage(isoAt(minutes(300))));
+    world.usageTexts.set('mini', usage(isoAt(minutes(120))));
+    await world.seed({ id: 't1', title: 'Held back', status: 'todo' });
+    openList('/list?status=todo');
+
+    await waitFor(async () =>
+      expect(await rowOf('Held back')).toHaveTextContent('Usage hold, ends in 2 h'),
+    );
+  });
+});
+
 describe('the machine on a row', () => {
   it('[web-474] names the machine and lane of a running task and marks a pinned machine that is offline', async () => {
     world.features = ['machine-presence'];

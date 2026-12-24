@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { usageHolds } from '../src/components/machines/index.js';
+import { usageHoldUntil, usageHolds, type HeldTask } from '../src/components/machines/index.js';
 
 const golden = JSON.parse(
   readFileSync(join(process.cwd(), '../cli/test/fixtures/usage-document.json'), 'utf8'),
@@ -55,4 +55,67 @@ describe('the holds of a usage document', () => {
       expect(usageHolds(text).size).toBe(0);
     },
   );
+});
+
+const now = Date.parse('2026-11-25T12:00:00.000Z');
+const past = now - 60_000;
+
+const unpinned: HeldTask = {
+  id: 't1',
+  status: 'todo',
+  closed: false,
+  machine: null,
+  directoryId: null,
+  legacyDirectory: null,
+  next: 'fresh',
+  sessionId: null,
+};
+const pinned: HeldTask = { ...unpinned, machine: 'mini', directoryId: 'd1' };
+
+const machine = (name: string, until?: number) => ({
+  name,
+  heldUntil: new Map(until === undefined ? [] : [['t1', until]]),
+});
+
+describe('the hold of a task across machines', () => {
+  it.each([
+    {
+      name: 'ends at the earliest of two holds',
+      task: unpinned,
+      machines: [machine('laptop', later), machine('mini', earlier)],
+      until: earlier,
+    },
+    {
+      name: 'skips a past end on the first machine for a live one on the second',
+      task: unpinned,
+      machines: [machine('laptop', past), machine('mini', later)],
+      until: later,
+    },
+    {
+      name: 'is absent when every end has passed',
+      task: unpinned,
+      machines: [machine('laptop', past), machine('mini', now)],
+      until: null,
+    },
+    {
+      name: 'of a pinned task is the hold of its own machine',
+      task: pinned,
+      machines: [machine('laptop', earlier), machine('mini', later)],
+      until: later,
+    },
+    {
+      name: 'of a pinned task is absent when only another machine holds it',
+      task: pinned,
+      machines: [machine('laptop', earlier), machine('mini')],
+      until: null,
+    },
+    {
+      name: 'of a task that only names a machine counts every machine',
+      task: { ...unpinned, machine: 'mini' },
+      machines: [machine('laptop', earlier), machine('mini', later)],
+      until: earlier,
+    },
+  ])('[web-490] $name', ({ task, machines, until }) => {
+    expect(usageHoldUntil(task, machines, now)).toBe(until);
+  });
 });

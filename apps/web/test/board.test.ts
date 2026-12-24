@@ -89,6 +89,27 @@ describe('a usage hold', () => {
     await waitFor(() => expect(cardNamed('Held')).toHaveTextContent('Usage hold, ends in 6 h'));
     expect(cardNamed('Free')).not.toHaveTextContent('Usage hold');
   });
+
+  it('[web-490] a card held by two machines says the earlier end', async () => {
+    const usageOf = async (name: string, resetsAt: string) =>
+      seal(
+        await OWNER_KEYS,
+        bindings.machineDocument('machine.usage', name),
+        JSON.stringify({
+          reached: ['fiveHour'],
+          windows: { fiveHour: { resetsAt } },
+          heldTasks: ['t1'],
+        }),
+      );
+    world.machines = [
+      { name: 'laptop', clientStatus: 'current', usage: await usageOf('laptop', isoAt(hours(5))) },
+      { name: 'mini', clientStatus: 'current', usage: await usageOf('mini', isoAt(hours(2))) },
+    ];
+    await world.seed({ id: 't1', title: 'Held', status: 'todo' });
+    openBoard();
+
+    await waitFor(() => expect(cardNamed('Held')).toHaveTextContent('Usage hold, ends in 2 h'));
+  });
 });
 
 describe('the proposals of a card', () => {

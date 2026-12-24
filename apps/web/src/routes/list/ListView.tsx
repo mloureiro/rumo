@@ -3,7 +3,7 @@ import { Fragment, useCallback, useMemo, type ReactNode } from 'react';
 
 import { CheckCircle, Checks } from '../../components/icons.js';
 import { LoadFailed, usePhone } from '../../components/index.js';
-import { offlineMachine } from '../../components/machines/index.js';
+import { offlineMachine, usageHoldUntil } from '../../components/machines/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { newestFirst } from '../../tasks/closed-cards.js';
@@ -126,13 +126,8 @@ export function ListView(props: {
       : offlineMachine(card.task, source.machines, source.onlineWithinSeconds, now);
   };
 
-  const usageHoldOf = (card: BoardCard): number | null => {
-    for (const machine of sourceOf(card)?.machines ?? []) {
-      const until = machine.heldUntil.get(card.task.id);
-      if (until !== undefined) return until;
-    }
-    return null;
-  };
+  const usageHoldOf = (card: BoardCard): number | null =>
+    usageHoldUntil(card.task, sourceOf(card)?.machines ?? [], now);
 
   const merged = useMoveMerged(
     cardsOf('needs-me'),

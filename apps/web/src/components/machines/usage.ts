@@ -1,4 +1,7 @@
+import type { UiTaskListItem } from '@rumo/contract';
+
 import { parseTime } from '../../time/format.js';
+import { isPinned, type PinnedTask } from './pinned-offline.js';
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -35,4 +38,26 @@ export function usageHolds(text: string | null): ReadonlyMap<string, number> {
   const until = Math.max(...resets);
   for (const id of usage.heldTasks) if (typeof id === 'string') holds.set(id, until);
   return holds;
+}
+
+export type HeldTask = PinnedTask & Pick<UiTaskListItem, 'id'>;
+
+export interface HoldingMachine {
+  readonly name: string;
+  readonly heldUntil: ReadonlyMap<string, number>;
+}
+
+export function usageHoldUntil(
+  task: HeldTask,
+  machines: readonly HoldingMachine[],
+  now: number,
+): number | null {
+  const startsOn = isPinned(task)
+    ? machines.filter((machine) => machine.name === task.machine)
+    : machines;
+  const ends = startsOn
+    .map((machine) => machine.heldUntil.get(task.id))
+    .filter((until) => until !== undefined)
+    .filter((until) => until > now);
+  return ends.length === 0 ? null : Math.min(...ends);
 }
