@@ -1,4 +1,8 @@
-import { listClientDirectoriesRoute, listClientMachinesRoute } from '@rumo/contract';
+import {
+  advertisedCliClientMachinesRoute,
+  listClientDirectoriesRoute,
+  listClientMachinesRoute,
+} from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createElement, useState, type ReactNode } from 'react';
@@ -23,6 +27,8 @@ class RunsOnWorld extends TaskWorld {
   readonly failing = new Set<string>();
   readonly used = new Set<string>();
   failMachines = false;
+  versionToInstall: string | null = '0.10.2';
+  versionAsked = 0;
 
   protected override async answer(
     method: string,
@@ -31,6 +37,10 @@ class RunsOnWorld extends TaskWorld {
   ): Promise<Response> {
     if (method === 'GET' && path === listClientMachinesRoute.path && this.failMachines) {
       return json(500, { error: { code: 'unavailable', message: 'down' } });
+    }
+    if (method === 'GET' && path === advertisedCliClientMachinesRoute.path) {
+      this.versionAsked += 1;
+      return json(200, { version: this.versionToInstall });
     }
     if (method === 'GET' && path === listClientDirectoriesRoute.path) {
       const query = new URL(this.current.pathWithQuery, 'http://localhost').searchParams;
@@ -475,5 +485,77 @@ describe('Runs on', () => {
 
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     expect(changes).toEqual([]);
+  });
+});
+
+describe('a refused machine in Runs on', () => {
+  const REASON = 'This server no longer accepts CLI 0.7.4. Install 0.10.2 on mac-mini.';
+  const refuse = (clientVersion: string | undefined = '0.7.4'): void => {
+    world.machines = [
+      { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
+      {
+        name: 'mac-mini',
+        clientStatus: 'incompatible',
+        lastSeenAt: isoAt(-minutes(2)),
+        ...(clientVersion === undefined ? {} : { clientVersion }),
+      },
+    ];
+  };
+
+  it('[web-532] lists its folders disabled, each with the reason, and typing skips them', async () => {
+    refuse();
+    world.byMachine.set('laptop', [{ id: LAPTOP_CODE, path: '~/workspace/zulu' }]);
+    const { user } = mount();
+    const list = await openList(user);
+
+    await waitFor(() => expect(within(list).getAllByText(REASON)).toHaveLength(2));
+    const refused = within(list).getByRole('option', { name: /^~\/workspace\/rumo ?This server/ });
+    expect(refused).toHaveAttribute('data-combobox-disabled');
+    await user.keyboard('workspace{Enter}');
+
+    expect(changes).toEqual([{ machine: 'laptop', directoryId: LAPTOP_CODE }]);
+  });
+
+  it('[web-532] a value on it becomes Any machine', async () => {
+    refuse();
+    mount(MAC_MINI_RUMO);
+
+    await waitFor(() => expect(changes).toEqual([null]));
+    expect(await pill()).toHaveAccessibleName('Runs on: Any machine');
+  });
+
+  it.each([
+    ['a listed folder', DIRECTORY_REPO, '~/workspace/rumo'],
+    ['a folder outside the project', LAPTOP_CODE, '~/elsewhere'],
+  ])('[web-532] with keepUnlisted %s stays shown with the reason', async (_, directoryId, path) => {
+    refuse();
+    mount({ machine: 'mac-mini', directoryId }, 'Work', { path });
+
+    const trigger = await screen.findByRole('combobox', { name: `Runs on: mac-mini ${path}` });
+
+    await waitFor(() => expect(describedBy(trigger)).toBe(REASON));
+    expect(changes).toEqual([]);
+  });
+
+  it('[web-532] blocks Any machine with the reason when every machine with a folder is refused', async () => {
+    refuse();
+    world.byMachine.delete('laptop');
+    mount();
+
+    const trigger = await pill();
+
+    await waitFor(() => expect(describedBy(trigger)).toBe(REASON));
+    expect(document.getElementById(trigger.getAttribute('aria-describedby') ?? '')).toHaveAttribute(
+      'data-tone',
+      'danger',
+    );
+  });
+
+  it('[web-532] asks for the version to install only when a machine is refused', async () => {
+    const { user } = mount();
+    const list = await openList(user);
+    await within(list).findByRole('option', { name: '~/workspace/rumo' });
+
+    expect(world.versionAsked).toBe(0);
   });
 });

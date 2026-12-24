@@ -9,11 +9,10 @@ import {
   CaretDown,
   Check,
   Desktop,
-  FolderSimple,
   Info,
-  Plugs,
   Shuffle,
   Warning,
+  WarningCircle,
   WifiSlash,
 } from '../icons.js';
 import { usePhone } from '../layout-tier.js';
@@ -87,10 +86,24 @@ function Line(props: {
           </span>
         </p>
       );
+    case 'pinned-refused':
+      return (
+        <p id={id} className="rumo-runs-on-line" data-tone="warning">
+          <Warning size={ICON} weight="bold" aria-hidden="true" />
+          <span>{consequence.sentence}</span>
+        </p>
+      );
+    case 'any-refused':
+      return (
+        <p id={id} className="rumo-runs-on-line" data-tone="danger">
+          <WarningCircle size={ICON} weight="bold" aria-hidden="true" />
+          <span>{consequence.sentence}</span>
+        </p>
+      );
     case 'no-machine':
       return (
-        <p id={id} className="rumo-runs-on-line" data-tone="info">
-          <Plugs size={ICON} weight="bold" aria-hidden="true" />
+        <p id={id} className="rumo-runs-on-line" data-tone="danger">
+          <WarningCircle size={ICON} weight="bold" aria-hidden="true" />
           <span>
             {NO_MACHINE_LINE}{' '}
             <Link to={SETUP_HREF} className="rumo-runs-on-link" onClick={props.onLeave}>
@@ -115,8 +128,8 @@ function Line(props: {
       );
     case 'no-directory':
       return (
-        <p id={id} className="rumo-runs-on-line" data-tone="info">
-          <FolderSimple size={ICON} weight="bold" aria-hidden="true" />
+        <p id={id} className="rumo-runs-on-line" data-tone="danger">
+          <WarningCircle size={ICON} weight="bold" aria-hidden="true" />
           <span>
             {props.projectLabel} has no directory yet.{' '}
             <Link
@@ -132,8 +145,8 @@ function Line(props: {
       );
     case 'any-untakeable':
       return (
-        <p id={id} className="rumo-runs-on-line" data-tone="warning">
-          <Warning size={ICON} weight="bold" aria-hidden="true" />
+        <p id={id} className="rumo-runs-on-line" data-tone="danger">
+          <WarningCircle size={ICON} weight="bold" aria-hidden="true" />
           <span>{ANY_UNTAKEABLE_LINE}</span>
         </p>
       );
@@ -148,16 +161,25 @@ export function RunsOn(props: {
   readonly keepUnlisted?: { readonly path: string | null };
   readonly onLeave?: () => void;
   readonly hidePinnedLine?: boolean;
+  readonly named?: boolean;
 }): ReactNode {
-  const { value, projectId, projectLabel, onChange, keepUnlisted, onLeave } = props;
+  const { value: stored, projectId, projectLabel, onChange, keepUnlisted, onLeave } = props;
   const data = useRunsOnData(projectId);
+  const value =
+    keepUnlisted === undefined && stored !== null && data.refusals.has(stored.machine)
+      ? null
+      : stored;
   const phone = usePhone();
   const listId = useId();
   const lineId = useId();
   const typed = useRef({ text: '', at: 0 });
   const directories = data.groups.flatMap((group) =>
     group.listing.status === 'ready'
-      ? group.listing.directories.map((entry) => ({ ...entry, machine: group.machine }))
+      ? group.listing.directories.map((entry) => ({
+          ...entry,
+          machine: group.machine,
+          refused: group.refused,
+        }))
       : [],
   );
   const isPinned = (machine: string, directoryId: string): boolean =>
@@ -176,12 +198,12 @@ export function RunsOn(props: {
     if (
       keepUnlisted === undefined &&
       data.loaded &&
-      resolveRunsOn(value, data.groups, true) === null &&
-      value !== null
+      resolveRunsOn(stored, data.groups, true) === null &&
+      stored !== null
     ) {
       onChange(null);
     }
-  }, [keepUnlisted, data.loaded, data.groups, value, onChange]);
+  }, [keepUnlisted, data.loaded, data.groups, stored, onChange]);
 
   if (data.state === 'unsupported') return null;
 
@@ -190,8 +212,18 @@ export function RunsOn(props: {
   const unlistedPath =
     unlisted === null ? undefined : (keepUnlisted?.path ?? `a directory outside ${projectLabel}`);
   const block = placeBlock(data, found === null && unlisted === null ? null : value);
-  const consequence = consequenceOf(data.state, value, data.groups, unlistedPath, block);
-  const offline = consequence.kind === 'pinned-offline';
+  const consequence = consequenceOf(
+    data.state,
+    value,
+    data.groups,
+    unlisted === null || unlistedPath === undefined
+      ? undefined
+      : { path: unlistedPath, refused: data.refusals.get(unlisted.machine) },
+    block,
+  );
+  const offline =
+    consequence.kind === 'pinned-offline' ||
+    (consequence.kind === 'pinned-refused' && found?.group.online === false);
   const interactive = data.state === 'ready';
   const lineShown = !(props.hidePinnedLine === true && consequence.kind === 'pinned');
   const unpinnable = interactive && data.groups.length === 0;
@@ -205,6 +237,7 @@ export function RunsOn(props: {
   const outside = unlisted !== null && keepUnlisted?.path == null;
   const pillMachine = found?.group.machine ?? unlisted?.machine ?? null;
   const pillPath = found?.directory.path ?? unlistedPath ?? null;
+  const pillName = props.named === true ? <span className="rumo-pill-name">Runs on</span> : null;
   const pillBody =
     pillMachine === null || pillPath === null ? (
       <>
@@ -258,19 +291,22 @@ export function RunsOn(props: {
     if (entry.text === '' && event.key === ' ') return;
     entry.text = at - entry.at > TYPEAHEAD_RESET_MS ? event.key : `${entry.text}${event.key}`;
     entry.at = at;
-    const index = typeaheadMatch(
-      directories.map((directory) => directory.path),
+    const choosable = directories.filter((directory) => directory.refused === undefined);
+    const position = typeaheadMatch(
+      choosable.map((directory) => directory.path),
       entry.text,
     );
-    if (index === null) return;
+    const match = position === null ? undefined : choosable[position];
+    if (match === undefined) return;
     event.preventDefault();
-    combobox.selectOption(index + 1);
+    combobox.selectOption(directories.indexOf(match) + 1);
   };
 
   return (
     <div className="rumo-runs-on" data-phone={phone ? '' : undefined}>
       {data.state === 'no-machine' ? (
         <div className="rumo-runs-on-pill" data-inert="" aria-describedby={lineId}>
+          {pillName}
           <Shuffle size={ICON} weight="bold" aria-hidden="true" />
           <span className="rumo-runs-on-machine">{ANY_MACHINE}</span>
         </div>
@@ -296,6 +332,7 @@ export function RunsOn(props: {
               onClick={() => combobox.toggleDropdown()}
               onKeyDown={typeahead}
             >
+              {pillName}
               {pillBody}
               <CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
             </button>
@@ -349,8 +386,16 @@ export function RunsOn(props: {
                             active={selected}
                             aria-selected={selected}
                             className="rumo-runs-on-option"
+                            disabled={group.refused !== undefined}
                           >
-                            <span className="rumo-runs-on-path">{entry.path}</span>
+                            {group.refused === undefined ? (
+                              <span className="rumo-runs-on-path">{entry.path}</span>
+                            ) : (
+                              <span className="rumo-runs-on-option-text">
+                                <span className="rumo-runs-on-path">{entry.path}</span>
+                                <span className="rumo-runs-on-description">{group.refused}</span>
+                              </span>
+                            )}
                             {selected ? (
                               <Check size={ICON} weight="bold" aria-hidden="true" />
                             ) : null}

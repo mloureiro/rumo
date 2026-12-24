@@ -1,6 +1,6 @@
-import { listClientDirectoriesRoute } from '@rumo/contract';
+import { advertisedCliClientMachinesRoute, listClientDirectoriesRoute } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 
 import { callRoute } from '../../auth/api.js';
@@ -12,9 +12,11 @@ import { featuresOf, useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
 import { useMachinePresence } from '../machines/index.js';
 import {
+  allRefused,
   anyMachineCanTake,
   groupsOf,
   hasDirectory,
+  refusalOf,
   type MachineDirectories,
   type RunsOnDirectory,
   type RunsOnGroup,
@@ -28,6 +30,8 @@ export interface RunsOnData {
   readonly now: number;
   readonly hasDirectory: boolean;
   readonly anyMachineCanTake: boolean;
+  readonly allRefused: string | undefined;
+  readonly refusals: ReadonlyMap<string, string>;
 }
 
 const UNREADABLE_DIRECTORY = 'Unreadable directory';
@@ -54,7 +58,26 @@ export function useRunsOnData(projectId: string): RunsOnData {
   const machines = presence.machines?.map((entry) => ({
     name: entry.machine.name,
     lastSeenAt: entry.lastSeenAt,
+    clientStatus: entry.machine.clientStatus,
+    clientVersion: entry.machine.clientVersion,
   }));
+
+  const advertised = useQuery({
+    queryKey: [...base, 'advertised-cli'],
+    enabled:
+      enabled && machines?.some((machine) => machine.clientStatus === 'incompatible') === true,
+    queryFn: async (): Promise<string | null> => {
+      const client = clientRef.current;
+      if (client === null) return null;
+      return (await callRoute(client, advertisedCliClientMachinesRoute, {})).version;
+    },
+  });
+  const versionToInstall = advertised.data ?? null;
+  const refusals = new Map<string, string>();
+  for (const machine of machines ?? []) {
+    const refused = refusalOf(machine, versionToInstall);
+    if (refused !== undefined) refusals.set(machine.name, refused);
+  }
 
   const names = machines?.map((machine) => machine.name) ?? [];
   const listings = useQueries({
@@ -94,9 +117,20 @@ export function useRunsOnData(projectId: string): RunsOnData {
           : { status: 'ready', directories: listing.data },
     );
   });
-  const groups = groupsOf(machines ?? [], byMachine, presence.onlineWithinSeconds, now);
+  const groups = groupsOf(
+    machines ?? [],
+    byMachine,
+    presence.onlineWithinSeconds,
+    now,
+    versionToInstall,
+  );
 
-  const open = { hasDirectory: true, anyMachineCanTake: true };
+  const open = {
+    hasDirectory: true,
+    anyMachineCanTake: true,
+    allRefused: undefined,
+    refusals,
+  };
   if (!known || keys === null) return { state: 'loading', groups: [], loaded: false, now, ...open };
   if (!supported) return { state: 'unsupported', groups: [], loaded: true, now, ...open };
   if (presence.failed) {
@@ -111,5 +145,7 @@ export function useRunsOnData(projectId: string): RunsOnData {
     now,
     hasDirectory: hasDirectory(groups),
     anyMachineCanTake: withLastUsed ? anyMachineCanTake(groups) : true,
+    allRefused: allRefused(groups),
+    refusals,
   };
 }

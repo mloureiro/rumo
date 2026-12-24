@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  allRefused,
   anyMachineCanTake,
   consequenceOf,
   hasDirectory,
   placeBlock,
+  refusalOf,
   groupsOf,
   isOnline,
   resolveRunsOn,
@@ -15,6 +17,7 @@ import {
 } from '../src/components/runs-on/runs-on-model.js';
 
 const NOW = 1_000_000_000;
+const CURRENT = { clientStatus: 'current', clientVersion: '0.10.2' } as const;
 const ready = (...paths: string[]): MachineDirectories => ({
   status: 'ready',
   directories: paths.map((path, index) => ({ id: `${path}#${index}`, path })),
@@ -37,7 +40,7 @@ describe('groupsOf', () => {
     { name: 'a-offline', lastSeenAt: NOW - 3_600_000 },
     { name: 'c-online', lastSeenAt: NOW - 2000 },
     { name: 'empty', lastSeenAt: NOW },
-  ];
+  ].map((machine) => ({ ...machine, ...CURRENT }));
   const listings = new Map<string, MachineDirectories>([
     ['b-online', ready('/z', '/a')],
     ['a-offline', ready('/x')],
@@ -55,7 +58,7 @@ describe('groupsOf', () => {
 
   it('[web-111] keeps a machine whose directories are loading or failed', () => {
     const groups = groupsOf(
-      [{ name: 'm', lastSeenAt: null }],
+      [{ name: 'm', lastSeenAt: null, ...CURRENT }],
       new Map<string, MachineDirectories>([['m', { status: 'failed' }]]),
       null,
       NOW,
@@ -202,6 +205,7 @@ describe('placeBlock', () => {
     loaded: true,
     hasDirectory: true,
     anyMachineCanTake: true,
+    allRefused: undefined,
   } as const;
   const pinned = { machine: 'a', directoryId: 'd' };
 
@@ -240,6 +244,14 @@ describe('placeBlock', () => {
       null,
       null,
     ],
+    ['every machine refused on Any machine', { ...facts, allRefused: 'no' }, null, 'any-refused'],
+    [
+      'every machine refused, ahead of Any machine nobody can take',
+      { ...facts, allRefused: 'no', anyMachineCanTake: false },
+      null,
+      'any-refused',
+    ],
+    ['a pinned place with every machine refused', { ...facts, allRefused: 'no' }, pinned, null],
   ] as const)('%s blocks as %s', (_, given, value, expected) => {
     expect(placeBlock(given, value)).toBe(expected);
   });
@@ -253,6 +265,57 @@ describe('placeBlock', () => {
     });
     expect(consequenceOf('no-machine', null, [], undefined, 'no-directory')).toEqual({
       kind: 'no-machine',
+    });
+  });
+});
+
+describe('a refused machine', () => {
+  const HOUR = 3_600_000;
+  const sentence = 'This server no longer accepts CLI 0.7.4. Install 0.10.2 on old.';
+  const machine = (
+    name: string,
+    clientStatus: 'current' | 'outdated' | 'unknown' | 'incompatible',
+    lastSeenAt = NOW,
+  ) => ({ name, clientStatus, clientVersion: '0.7.4', lastSeenAt });
+  const listed = (...names: string[]) =>
+    new Map<string, MachineDirectories>(names.map((name) => [name, ready(`/${name}`)]));
+  const groupsFor = (...machines: ReturnType<typeof machine>[]) =>
+    groupsOf(machines, listed(...machines.map((entry) => entry.name)), 270, NOW, '0.10.2');
+
+  it.each([
+    ['current', 'current', NOW, undefined],
+    ['outdated', 'outdated', NOW, undefined],
+    ['never reported', 'unknown', NOW, undefined],
+    ['refused', 'incompatible', NOW, sentence],
+    ['offline', 'current', NOW - HOUR, undefined],
+    ['refused and offline', 'incompatible', NOW - HOUR, sentence],
+  ] as const)('[web-532] a machine that is %s', (_, status, seen, refused) => {
+    const groups = groupsFor(machine('old', status, seen));
+    const value = { machine: 'old', directoryId: '/old#0' };
+
+    expect(groups[0]?.refused).toBe(refused);
+    expect(resolveRunsOn(value, groups, true)).toBe(refused === undefined ? value : null);
+  });
+
+  it.each([
+    [null, '0.10.2', "This server no longer accepts this machine's CLI. Install 0.10.2 on old."],
+    ['0.7.4', null, 'This server no longer accepts CLI 0.7.4. Update the CLI on old.'],
+  ])('[web-532] with version %s and install %s says what it knows', (version, install, said) => {
+    expect(
+      refusalOf({ name: 'old', clientStatus: 'incompatible', clientVersion: version }, install),
+    ).toBe(said);
+  });
+
+  it('[web-532] Any machine leaves a refused machine out, and says why when all are refused', () => {
+    const one = groupsFor(machine('old', 'incompatible'), machine('new', 'current'));
+    const all = groupsFor(machine('old', 'incompatible'));
+
+    expect([anyMachineCanTake(one), allRefused(one)]).toEqual([true, undefined]);
+    expect([anyMachineCanTake(all), allRefused(all)]).toEqual([false, sentence]);
+    expect(allRefused([])).toBeUndefined();
+    expect(consequenceOf('ready', null, all, undefined, 'any-refused')).toEqual({
+      kind: 'any-refused',
+      sentence,
     });
   });
 });

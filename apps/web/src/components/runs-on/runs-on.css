@@ -109,6 +109,10 @@ button.rumo-runs-on-pill[aria-expanded='true'] {
   color: var(--rumo-warning);
 }
 
+.rumo-runs-on-line[data-tone='danger'] {
+  color: var(--rumo-danger);
+}
+
 .rumo-runs-on-line strong {
   color: var(--rumo-text-strong);
   font-weight: 600;
@@ -171,6 +175,12 @@ button.rumo-runs-on-pill[aria-expanded='true'] {
   .rumo-runs-on-option {
     min-height: var(--rumo-touch-target);
   }
+}
+
+.rumo-runs-on-option[data-combobox-disabled] {
+  opacity: 1;
+  color: var(--rumo-text-disabled);
+  cursor: default;
 }
 
 .rumo-runs-on-option[aria-selected='true'] {
