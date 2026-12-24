@@ -117,7 +117,9 @@ describe('phone Account page', () => {
     media.phone = false;
     const { router } = open({ session: 'valid' });
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings'));
-    expect(await screen.findByRole('navigation', { name: 'All pages' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('navigation', { name: 'All pages' })).toBeInTheDocument(),
+    );
   });
 });
 

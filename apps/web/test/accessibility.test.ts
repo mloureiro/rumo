@@ -202,7 +202,7 @@ describe('axe checks on every page', () => {
 
   it('[web-080] the Settings index beside the side list has no violations', async () => {
     render('/settings');
-    await screen.findByRole('navigation', { name: 'All pages' });
+    await screen.findByText('Unlocked');
     expect(await violations()).toEqual([]);
   }, 30_000);
 
