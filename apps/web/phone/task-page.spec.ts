@@ -1,3 +1,4 @@
+import { configureClientTaskRoute } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -133,6 +134,57 @@ test.describe('the task page top and prompt', () => {
     const parent = page.locator('.rumo-task-row a[href="/tasks/blocker-5"]');
     const [parentOwn, parentLine] = await sizes(parent, '.rumo-task-row');
     expect(parentOwn).toBe(parentLine);
+  });
+});
+
+test.describe('renaming on a phone', () => {
+  test.use({ viewport: { width: 375, height: 700 } });
+
+  async function openFailed(page: Page): Promise<PhoneWorld> {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'failed', title: 'Ship the status badge', status: 'needs-me' });
+    await world.seedNotes('failed', [
+      { id: 'n1', author: 'agent', body: paragraphs(12) },
+      { id: 'n2', author: 'system', kind: 'event', body: 'The agent stopped with an error.' },
+    ]);
+    await serve(page.context(), world);
+    await page.goto('/tasks/failed');
+    await unlock(page);
+    await expect(page.getByRole('alert')).toContainText('The agent stopped with an error.');
+    return world;
+  }
+
+  test('[web-518] gives the title field the width of Back and the icon, and Cancel brings them back', async ({
+    page,
+  }) => {
+    await openFailed(page);
+    await page.getByRole('button', { name: 'Ship the status badge' }).click();
+
+    const field = await page.getByRole('textbox', { name: 'Title' }).boundingBox();
+    expect(field?.width ?? 0).toBeGreaterThanOrEqual(190);
+    await expect(page.getByRole('link', { name: 'Back to Board' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Add a task icon' })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('link', { name: 'Back to Board' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a task icon' })).toBeVisible();
+  });
+
+  test('[web-518] keeps a refused rename clear of the error line on a scrolled page', async ({
+    page,
+  }) => {
+    const world = await openFailed(page);
+    world.failCommand = configureClientTaskRoute.path;
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.getByRole('button', { name: 'Ship the status badge' }).click();
+    await page.getByRole('textbox', { name: 'Title' }).fill('New name');
+    await page.getByRole('button', { name: 'Save title' }).click();
+
+    const message = page.locator('.rumo-task-rename-error');
+    await expect(message).toBeVisible();
+    const own = await message.boundingBox();
+    const line = await page.locator('.rumo-task-error').boundingBox();
+    expect((own?.y ?? 0) + (own?.height ?? 0)).toBeLessThanOrEqual(line?.y ?? 0);
   });
 });
 

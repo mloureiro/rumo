@@ -204,6 +204,30 @@
   display: none;
 }
 
+.rumo-task-page[data-phone]
+  .rumo-task-top[data-renaming]
+  > :is(.rumo-task-back, .rumo-new-task-icon) {
+  display: none;
+}
+
+.rumo-task-page[data-phone] .rumo-task-head:has(.rumo-task-rename-error):has(.rumo-task-error) {
+  position: sticky;
+  top: 0;
+  display: block;
+}
+
+.rumo-task-page[data-phone]
+  .rumo-task-head:has(.rumo-task-rename-error):has(.rumo-task-error)
+  > :is(.rumo-task-top, .rumo-task-error) {
+  position: static;
+}
+
+.rumo-task-page[data-phone]
+  .rumo-task-head:has(.rumo-task-rename-error):has(.rumo-task-error)
+  > .rumo-task-tabs {
+  display: none;
+}
+
 .rumo-task-page[data-compact] .rumo-task-rename-field {
   flex: 1 1 0;
   min-width: 0;
