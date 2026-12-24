@@ -179,11 +179,12 @@
 
 .rumo-scope-name {
   display: -webkit-box;
-  flex: 1 1 0;
+  flex: 1 1 auto;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  min-width: 12ch;
+  min-width: 0;
+  max-width: calc(100% - var(--rumo-icon-lg) - var(--rumo-space-2));
   overflow: hidden;
   overflow-wrap: anywhere;
 }

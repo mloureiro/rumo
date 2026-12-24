@@ -20,7 +20,7 @@ const EPIC_NAME = 'An epic name that is forty letters long!';
 const extraProject = (at: number): string =>
   `77777777-7777-4777-8777-${String(at).padStart(12, '0')}`;
 
-async function start(page: Page, width: number, many = 0): Promise<void> {
+async function start(page: Page, width: number, many = 0, busy = false): Promise<void> {
   const world = new PhoneWorld();
   world.features = ['projects', 'epics', 'epics-without-task'];
   await world.seedProjects([
@@ -49,6 +49,15 @@ async function start(page: Page, width: number, many = 0): Promise<void> {
     status: 'todo',
     overrides: { projectId: PROJECT, epicId: EPIC },
   });
+  if (busy) {
+    await world.seed({ id: 'ask', title: 'Answer me', status: 'needs-me' });
+    await world.seed({
+      id: 'idea',
+      title: 'A proposal',
+      status: 'backlog',
+      overrides: { proposed: true, createdBy: 'agent' },
+    });
+  }
   await page.setViewportSize({ width, height: 812 });
   await serve(page.context(), world);
   await page.goto('/');
@@ -165,6 +174,11 @@ test('[web-560] on a phone a chosen project brings its epics to the top, and the
   await expect(menu.getByRole('button', { name: 'All epics' })).toBeFocused();
   expect(Math.abs(((await column.boundingBox())?.y ?? 0) - (await headerBottom()))).toBeLessThan(4);
 
+  await menu.getByRole('button', { name: new RegExp(`^${PROJECT_NAME}`) }).click();
+  await expect(menu.getByRole('button', { name: 'All epics' })).toBeFocused();
+  const short = menu.getByRole('region', { name: `Epic · ${PROJECT_NAME}` });
+  expect(Math.abs(((await short.boundingBox())?.y ?? 0) - (await headerBottom()))).toBeLessThan(4);
+
   await menu.getByRole('button', { name: 'Close dialog' }).click();
   await expect(menu).toHaveCount(0);
   await chooseProject(page, 'Side 22');
@@ -218,7 +232,17 @@ test('[web-564] a name takes two lines before it is cut, and All projects is nev
     }));
   expect((await size(long)).lines).toBeGreaterThan(1.5);
   expect((await size(projects.getByRole('button', { name: /^All projects/ }))).cut).toBe(false);
+
   const width = (await projects.boundingBox())?.width ?? 0;
   expect(width).toBeGreaterThanOrEqual(200);
   expect(width).toBeLessThanOrEqual(240);
+});
+
+test('[web-564] the counts of a short name stay beside it', async ({ page }) => {
+  await start(page, 1280, 0, true);
+  await chooseProject(page, 'Default');
+  const menu = await openScope(page);
+  const row = menu.getByRole('button', { name: /^Default,/ });
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  expect((await row.boundingBox())?.height).toBeLessThan(40);
 });

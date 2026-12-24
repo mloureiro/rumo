@@ -27,12 +27,22 @@ export function focusRow(row: HTMLElement): void {
   else if (at.top < top) box.scrollTop -= top - at.top;
 }
 
+function scrollHeadingUp(box: Element, heading: Element, top: number): void {
+  const menu = heading.closest<HTMLElement>('.rumo-scope-menu');
+  if (menu === null) return;
+  menu.style.paddingBottom = '';
+  const distance = heading.getBoundingClientRect().top - top;
+  const room = box.scrollHeight - box.clientHeight - box.scrollTop;
+  if (distance > room) menu.style.paddingBottom = `${Math.ceil(distance - room)}px`;
+  box.scrollTop += distance;
+}
+
 function placeInSheet(row: HTMLElement, heading: Element | null): void {
   const box = scrollerOf(row);
   if (box === null || box.matches('[data-scope-column]')) return;
   const top = topOf(box);
   if (heading !== null) {
-    box.scrollTop += heading.getBoundingClientRect().top - top;
+    scrollHeadingUp(box, heading, top);
     return;
   }
   const at = row.getBoundingClientRect();
