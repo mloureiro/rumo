@@ -80,9 +80,9 @@ describe('the three zones of a card', () => {
     const card = await cardOf({ status: 'todo', createdBy: 'agent' }, { proposals: 2 });
     show({ card, unseen: true });
 
-    expect(screen.getByRole('link', { name: '2 proposed, open Backlog' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '2 proposed, open them in List' })).toHaveAttribute(
       'href',
-      '/backlog',
+      '/list?status=proposals',
     );
     expect(screen.getByRole('img', { name: 'Started by agent' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Not seen' })).toBeInTheDocument();
