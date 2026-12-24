@@ -9,7 +9,7 @@
 .rumo-loading-block {
   height: calc(var(--rumo-touch-target) + var(--rumo-space-3));
   border-radius: var(--rumo-radius-md);
-  background: var(--rumo-surface-sunken);
+  background: var(--rumo-border-subtle);
 }
 
 .rumo-loading[data-shape='card'] > .rumo-loading-block {

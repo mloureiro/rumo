@@ -245,7 +245,7 @@ export function MachineSchedulesSection(props: {
         )}
       </div>
       {data !== null && data.offered && !data.failed && data.schedules === undefined ? (
-        <LoadingShape shape="rows" />
+        <LoadingShape shape="card" />
       ) : null}
       {data !== null && data.offered && pinned?.length === 0 ? (
         <p className="rumo-settings-note">{NO_PINNED}</p>

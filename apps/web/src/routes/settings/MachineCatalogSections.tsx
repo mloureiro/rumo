@@ -30,7 +30,7 @@ function Body(props: {
   readonly children: (catalog: Catalog) => ReactNode;
 }): ReactNode {
   const { shown } = props;
-  if (shown === 'loading') return <LoadingShape shape="rows" />;
+  if (shown === 'loading') return <LoadingShape shape="card" />;
   if (shown === 'unreadable') return <p className="rumo-settings-note">{CATALOG_UNREADABLE}</p>;
   if (props.empty(shown)) return <p className="rumo-settings-note">{props.none}</p>;
   return props.children(shown);
