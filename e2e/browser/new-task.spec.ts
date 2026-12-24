@@ -361,9 +361,7 @@ async function editors(account: Account): Promise<Editor[]> {
         return other;
       },
       submit: async (page) => {
-        await questionForm(page)
-          .getByRole('button', { name: TASK_PAGE.submitAnswer, exact: true })
-          .click();
+        await panelButton(page, TASK_PAGE.submitAnswer).click();
       },
       afterSend: async (page) => {
         await goToTask(page, askTitle);

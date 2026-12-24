@@ -410,7 +410,7 @@ export async function runScenario(input: ScenarioInput): Promise<ScenarioResult>
   await questionPanel
     .getByRole('textbox', { name: TASK_PAGE.questionOther, exact: true })
     .fill(answer);
-  await questionPanel.getByRole('button', { name: TASK_PAGE.submitAnswer, exact: true }).click();
+  await panelButton(page, TASK_PAGE.submitAnswer).click();
   await settle(
     user,
     taskId,

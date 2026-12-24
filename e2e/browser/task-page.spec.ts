@@ -416,8 +416,9 @@ test.describe('task page panel in Needs me and Done', () => {
   }) => {
     const w = await world.get();
     const task = await taskIn(w, 'needs-me', 'reopen by writing');
-    await w.user.ok('client.tasks.set-closed', { id: task.id, closed: true });
     await openTask(page, w, task);
+    await w.user.ok('client.tasks.set-closed', { id: task.id, closed: true });
+    await expect(panelButton(page, NAMES.reopenAndSend)).toBeVisible();
 
     await replyBox(page).fill('pick this up again');
     await panelButton(page, NAMES.reopenAndSend).click();
