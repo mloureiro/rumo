@@ -81,6 +81,8 @@
   --rumo-info-subtle: #e3eeff;
   --rumo-status-backlog: #655868;
   --rumo-status-backlog-subtle: #efebf0;
+  --rumo-status-closed: #655868;
+  --rumo-status-closed-subtle: #efebf0;
   --rumo-status-todo: #3b5d96;
   --rumo-status-todo-subtle: #e3eeff;
   --rumo-status-waiting: #58519e;
@@ -165,6 +167,8 @@
   --rumo-info-subtle: #273347;
   --rumo-status-backlog: #c4b9c7;
   --rumo-status-backlog-subtle: #363137;
+  --rumo-status-closed: #c4b9c7;
+  --rumo-status-closed-subtle: #363137;
   --rumo-status-todo: #a3bfed;
   --rumo-status-todo-subtle: #273347;
   --rumo-status-waiting: #b7b6f4;
@@ -249,6 +253,8 @@
   --rumo-info-subtle: #e4eff5;
   --rumo-status-backlog: #665b53;
   --rumo-status-backlog-subtle: #f0ece9;
+  --rumo-status-closed: #665b53;
+  --rumo-status-closed-subtle: #f0ece9;
   --rumo-status-todo: #416276;
   --rumo-status-todo-subtle: #e4eff5;
   --rumo-status-waiting: #6e4993;
@@ -333,6 +339,8 @@
   --rumo-info-subtle: #243037;
   --rumo-status-backlog: #c5bcb5;
   --rumo-status-backlog-subtle: #312d2a;
+  --rumo-status-closed: #c5bcb5;
+  --rumo-status-closed-subtle: #312d2a;
   --rumo-status-todo: #a8c2d2;
   --rumo-status-todo-subtle: #243037;
   --rumo-status-waiting: #cab0eb;
@@ -417,6 +425,8 @@
   --rumo-info-subtle: #e1effe;
   --rumo-status-backlog: #526259;
   --rumo-status-backlog-subtle: #e9eeeb;
+  --rumo-status-closed: #526259;
+  --rumo-status-closed-subtle: #e9eeeb;
   --rumo-status-todo: #32618e;
   --rumo-status-todo-subtle: #e1effe;
   --rumo-status-waiting: #694b96;
@@ -501,6 +511,8 @@
   --rumo-info-subtle: #202f3f;
   --rumo-status-backlog: #b4c1ba;
   --rumo-status-backlog-subtle: #2a2f2c;
+  --rumo-status-closed: #b4c1ba;
+  --rumo-status-closed-subtle: #2a2f2c;
   --rumo-status-todo: #9fc2e7;
   --rumo-status-todo-subtle: #202f3f;
   --rumo-status-waiting: #c6b2ee;
@@ -585,6 +597,8 @@
   --rumo-info-subtle: #dcf1fa;
   --rumo-status-backlog: #615d54;
   --rumo-status-backlog-subtle: #eeedea;
+  --rumo-status-closed: #615d54;
+  --rumo-status-closed-subtle: #eeedea;
   --rumo-status-todo: #0c6785;
   --rumo-status-todo-subtle: #dcf1fa;
   --rumo-status-waiting: #6b46a0;
@@ -669,6 +683,8 @@
   --rumo-info-subtle: #162f39;
   --rumo-status-backlog: #c1bdb6;
   --rumo-status-backlog-subtle: #2d2b28;
+  --rumo-status-closed: #c1bdb6;
+  --rumo-status-closed-subtle: #2d2b28;
   --rumo-status-todo: #92c7df;
   --rumo-status-todo-subtle: #162f39;
   --rumo-status-waiting: #c7aff5;
@@ -753,6 +769,8 @@
   --rumo-info-subtle: #dcf2f4;
   --rumo-status-backlog: #685a55;
   --rumo-status-backlog-subtle: #f0ecea;
+  --rumo-status-closed: #685a55;
+  --rumo-status-closed-subtle: #f0ecea;
   --rumo-status-todo: #086a73;
   --rumo-status-todo-subtle: #dcf2f4;
   --rumo-status-waiting: #176490;
@@ -837,6 +855,8 @@
   --rumo-info-subtle: #1b3538;
   --rumo-status-backlog: #c6bbb7;
   --rumo-status-backlog-subtle: #342f2d;
+  --rumo-status-closed: #c6bbb7;
+  --rumo-status-closed-subtle: #342f2d;
   --rumo-status-todo: #92c9cf;
   --rumo-status-todo-subtle: #1b3538;
   --rumo-status-waiting: #93c5e8;
@@ -921,6 +941,8 @@
   --rumo-info-subtle: #f1f3f5;
   --rumo-status-backlog: #7048e8;
   --rumo-status-backlog-subtle: #f3f0ff;
+  --rumo-status-closed: #535b69;
+  --rumo-status-closed-subtle: #eff1f5;
   --rumo-status-todo: #5c6370;
   --rumo-status-todo-subtle: #f1f3f5;
   --rumo-status-waiting: #007b8e;
@@ -1005,6 +1027,8 @@
   --rumo-info-subtle: #262a31;
   --rumo-status-backlog: #a994f7;
   --rumo-status-backlog-subtle: #2a2342;
+  --rumo-status-closed: #a7aebb;
+  --rumo-status-closed-subtle: #191c22;
   --rumo-status-todo: #a7aebb;
   --rumo-status-todo-subtle: #262a31;
   --rumo-status-waiting: #5cc7d6;
@@ -1089,6 +1113,8 @@
   --rumo-info-subtle: #e2f1fe;
   --rumo-status-backlog: #5f5a54;
   --rumo-status-backlog-subtle: #ece9e4;
+  --rumo-status-closed: #5f5a54;
+  --rumo-status-closed-subtle: #ece9e4;
   --rumo-status-todo: #295f8a;
   --rumo-status-todo-subtle: #e2f1fe;
   --rumo-status-waiting: #6c4494;
@@ -1173,6 +1199,8 @@
   --rumo-info-subtle: #172836;
   --rumo-status-backlog: #b0aaa3;
   --rumo-status-backlog-subtle: #292623;
+  --rumo-status-closed: #b0aaa3;
+  --rumo-status-closed-subtle: #292623;
   --rumo-status-todo: #8cbde8;
   --rumo-status-todo-subtle: #172836;
   --rumo-status-waiting: #c9aaee;
@@ -1257,6 +1285,8 @@
   --rumo-info-subtle: #e6efff;
   --rumo-status-backlog: #605a52;
   --rumo-status-backlog-subtle: #ebe7e1;
+  --rumo-status-closed: #605a52;
+  --rumo-status-closed-subtle: #ebe7e1;
   --rumo-status-todo: #3b5993;
   --rumo-status-todo-subtle: #e6efff;
   --rumo-status-waiting: #6c4494;
@@ -1341,6 +1371,8 @@
   --rumo-info-subtle: #1d2638;
   --rumo-status-backlog: #b0aaa1;
   --rumo-status-backlog-subtle: #2c2824;
+  --rumo-status-closed: #b0aaa1;
+  --rumo-status-closed-subtle: #2c2824;
   --rumo-status-todo: #9cb8eb;
   --rumo-status-todo-subtle: #1d2638;
   --rumo-status-waiting: #c9aaee;
@@ -1425,6 +1457,8 @@
   --rumo-info-subtle: #e2f1fe;
   --rumo-status-backlog: #605954;
   --rumo-status-backlog-subtle: #ede8e5;
+  --rumo-status-closed: #605954;
+  --rumo-status-closed-subtle: #ede8e5;
   --rumo-status-todo: #295f8a;
   --rumo-status-todo-subtle: #e2f1fe;
   --rumo-status-waiting: #6c4494;
@@ -1509,6 +1543,8 @@
   --rumo-info-subtle: #172836;
   --rumo-status-backlog: #b1a9a3;
   --rumo-status-backlog-subtle: #2a2523;
+  --rumo-status-closed: #b1a9a3;
+  --rumo-status-closed-subtle: #2a2523;
   --rumo-status-todo: #8cbde8;
   --rumo-status-todo-subtle: #172836;
   --rumo-status-waiting: #c9aaee;
@@ -1593,6 +1629,8 @@
   --rumo-info-subtle: #e2f1fe;
   --rumo-status-backlog: #665f58;
   --rumo-status-backlog-subtle: #ece7df;
+  --rumo-status-closed: #665f58;
+  --rumo-status-closed-subtle: #ece7df;
   --rumo-status-todo: #336288;
   --rumo-status-todo-subtle: #e2f1fe;
   --rumo-status-waiting: #6c4c8f;
@@ -1677,6 +1715,8 @@
   --rumo-info-subtle: #263541;
   --rumo-status-backlog: #b6b0a9;
   --rumo-status-backlog-subtle: #37322e;
+  --rumo-status-closed: #b6b0a9;
+  --rumo-status-closed-subtle: #37322e;
   --rumo-status-todo: #98c3e8;
   --rumo-status-todo-subtle: #263541;
   --rumo-status-waiting: #cbafed;

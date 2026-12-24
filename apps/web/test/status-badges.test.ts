@@ -4,6 +4,7 @@ import { render as renderNode, screen, within } from '@testing-library/react';
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { STATUS_LOOKS } from '../src/components/badge-maps.js';
 import { PriorityBadge, StatusBadge, type BadgeStatus } from '../src/components/index.js';
 import { frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
@@ -51,6 +52,15 @@ describe('badges', () => {
       unmount();
     }
   });
+
+  it.each(['closed', 'paused', 'ended'] as const)(
+    '[web-107] %s takes the closed tone, apart from the Backlog one',
+    (status) => {
+      expect(STATUS_LOOKS[status].color).toBe('var(--rumo-status-closed)');
+      expect(STATUS_LOOKS[status].background).toBe('var(--rumo-status-closed-subtle)');
+      expect(STATUS_LOOKS.backlog.color).toBe('var(--rumo-status-backlog)');
+    },
+  );
 
   it('[web-107] the status badge never upper-cases its label', () => {
     inMantine(createElement(StatusBadge, { status: 'needs-me' }));

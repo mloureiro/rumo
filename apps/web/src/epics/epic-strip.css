@@ -204,8 +204,8 @@ a.rumo-epic-count-body:hover {
   width: var(--rumo-badge-h);
   height: var(--rumo-badge-h);
   border-radius: var(--rumo-radius-full);
-  background: var(--rumo-status-backlog-subtle);
-  color: var(--rumo-status-backlog);
+  background: var(--rumo-status-closed-subtle);
+  color: var(--rumo-status-closed);
 }
 
 .rumo-epic-strip[data-tier='phone'] .rumo-epic-row {

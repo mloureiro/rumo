@@ -264,7 +264,7 @@ function contrast(foreground: string, background: string): number {
 
 type Pair = readonly [foreground: string, background: string, floor: number, use: string];
 
-const STATUSES = ['backlog', 'todo', 'waiting', 'running', 'done'] as const;
+const STATUSES = ['backlog', 'closed', 'todo', 'waiting', 'running', 'done'] as const;
 
 const PAIRS: Pair[] = [
   ['text-strong', 'surface-page', 4.5, 'Headings on the page'],
@@ -308,8 +308,8 @@ const PAIRS: Pair[] = [
       `status-${status}`,
       `status-${status}-subtle`,
       4.5,
-      status === 'backlog'
-        ? 'Backlog and Paused badge label on its tint'
+      status === 'closed'
+        ? 'Closed, Paused and Ended badge label on its tint'
         : `${status} label on its tint`,
     ],
     [`status-${status}`, 'surface-raised', 4.5, `${status} label or time on a card`],
