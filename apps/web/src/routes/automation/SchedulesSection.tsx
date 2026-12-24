@@ -23,12 +23,15 @@ import {
   PriorityBadge,
   StatusBadge,
   failureSentence,
+  loadFailed,
   useFailure,
   useNewTask,
 } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import { directoryOf, useRunsOnData } from '../../components/runs-on/index.js';
 import { notOffered } from '../../servers/index.js';
+import { useTaskList } from '../../tasks/task-list.js';
+import type { BoardCard } from '../../tasks/card-model.js';
 import { inText, parseTime } from '../../time/format.js';
 import type { ScheduleGroup } from './automation-model.js';
 import { scheduleCount } from './automation-model.js';
@@ -42,6 +45,7 @@ export const UNREADABLE_PROMPT = 'The prompt cannot be read here.';
 export const SCHEDULES_UNAVAILABLE = notOffered('schedules');
 
 const ICON = 'var(--rumo-icon-md)';
+const TASKS_FAILED = 'The tasks could not be loaded.';
 
 function MachineEnd(props: {
   readonly machine: string | null;
@@ -78,6 +82,9 @@ function ScheduleRow(props: {
   readonly showMachine: boolean;
   readonly info: PresentMachine | undefined;
   readonly path: string | null;
+  readonly tasks: readonly BoardCard[];
+  readonly tasksFailed: boolean;
+  readonly onRetryTasks: () => void;
   readonly failure: string | null;
   readonly onPause: () => void;
   readonly onEdit: () => void;
@@ -88,6 +95,9 @@ function ScheduleRow(props: {
   const [open, setOpen] = useState(false);
   const regionId = useId();
   const next = inText(parseTime(wire.nextRunAt) ?? 0, now);
+  const current = props.tasks.some((card) => card.task.id === wire.occurrenceTaskId)
+    ? null
+    : wire.occurrenceTaskId;
   return (
     <li className="rumo-auto-row">
       <div className="rumo-auto-main">
@@ -166,10 +176,28 @@ function ScheduleRow(props: {
           aria-label={`Details of ${view.title}`}
           className="rumo-auto-detail"
         >
-          {wire.occurrenceTaskId === null ? null : (
-            <Link to={`/tasks/${wire.occurrenceTaskId}`} className="rumo-run-link">
+          {current === null ? null : (
+            <Link to={`/tasks/${current}`} className="rumo-run-link">
               Current task
             </Link>
+          )}
+          {props.tasksFailed ? (
+            <LoadFailed onRetry={props.onRetryTasks}>{TASKS_FAILED}</LoadFailed>
+          ) : null}
+          {props.tasks.length === 0 ? null : (
+            <>
+              <span className="rumo-auto-detail-label">Tasks</span>
+              <ul className="rumo-auto-tasks" aria-label={`Tasks of ${view.title}`}>
+                {props.tasks.map((card) => (
+                  <li key={card.task.id}>
+                    <StatusBadge status={card.task.status} />
+                    <Link to={`/tasks/${card.task.id}`} className="rumo-run-link">
+                      {card.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           <span className="rumo-auto-detail-label">Prompt</span>
           <p>{view.prompt ?? UNREADABLE_PROMPT}</p>
@@ -221,6 +249,7 @@ export function SchedulesSection(props: {
   const { failure: pauseFailure, report, clear } = useFailure<string>();
   const { enabled, open } = useNewTask();
   const places = useRunsOnData('');
+  const { tasks } = useTaskList();
   const pause = (view: ScheduleView): void => {
     clear();
     void data
@@ -304,6 +333,11 @@ export function SchedulesSection(props: {
                     showMachine={group.kind === 'all'}
                     info={infoOf(view.wire.machine)}
                     path={directoryOf(places.groups, placeOf(view.wire))?.directory.path ?? null}
+                    tasks={(tasks.data ?? []).filter(
+                      (card) => card.task.scheduleId === view.wire.id,
+                    )}
+                    tasksFailed={loadFailed(tasks)}
+                    onRetryTasks={() => void tasks.refetch()}
                     failure={pauseFailure?.key === view.wire.id ? pauseFailure.sentence : null}
                     onPause={() => pause(view)}
                     onEdit={() => setEditing(view)}

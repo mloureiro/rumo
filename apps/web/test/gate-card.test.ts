@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createBrowserRegistry,
+  createNativeRegistry,
   type ConnectionState,
   type ServerEntry,
 } from '../src/servers/index.js';
+import type { RumoBridge } from '../src/bridge/types.js';
 import { PAGE_ORIGIN, checkReturning, renderApp, serverVersion } from './render.js';
 
 const gates: readonly (readonly [string, ConnectionState, string])[] = [
@@ -68,5 +70,20 @@ describe('first screen with no server', () => {
     await user.type(within(dialog).getByLabelText('Address'), PAGE_ORIGIN);
     await user.click(within(dialog).getByRole('button', { name: 'Add server' }));
     await waitFor(() => expect(panel()).not.toBeInTheDocument());
+  });
+
+  it("[web-548] says no server is open in the client app's All servers window, with no button", async () => {
+    const bridge = { kind: 'client-app', listServers: async () => [] } as unknown as RumoBridge;
+    renderApp({
+      registry: createNativeRegistry(bridge),
+      context: { pageOrigin: PAGE_ORIGIN, bridge },
+    });
+
+    const panel = within(await screen.findByRole('region', { name: 'No servers are open' }));
+    expect(
+      panel.getByText('Open a server from the Servers window. Its tasks then show here.'),
+    ).toBeInTheDocument();
+    expect(panel.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add one to get started.')).not.toBeInTheDocument();
   });
 });

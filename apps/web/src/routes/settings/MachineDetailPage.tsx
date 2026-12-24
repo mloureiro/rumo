@@ -22,7 +22,11 @@ import { useProjects } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
 import { MachineDirectoriesSection } from './MachineDirectoriesSection.js';
-import { MachineFeedsSection, MachineSchedulesSection } from './MachineWorkSections.js';
+import {
+  MachineFeedsSection,
+  MachineSchedulesSection,
+  MachineTasksSection,
+} from './MachineWorkSections.js';
 import {
   useMachineDirectories,
   useMachineUsage,
@@ -306,6 +310,7 @@ export function MachineDetailPage(): ReactNode {
         grants={actions.grants}
         onGrant={(grant) => actions.setGrant(name, grant)}
       />
+      <MachineTasksSection machine={name} />
       <MachineDirectoriesSection machine={name} projects={projects} />
       <MachineFeedsSection
         machine={name}

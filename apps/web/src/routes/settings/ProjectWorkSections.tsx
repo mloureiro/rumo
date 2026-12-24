@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { CalendarDots, Flag, FolderSimple } from '../../components/icons.js';
-import { IconGlyph } from '../../components/IconGlyph.js';
+import { ArrowRight, CalendarDots, Stack } from '../../components/icons.js';
+import { LoadFailed, StatusBadge } from '../../components/index.js';
 import { countNav } from '../../components/nav-counts.js';
-import { useEpicFilter, useEpics, type EpicEntry } from '../../epics/index.js';
+import { EpicGlyph, useEpicFilter, useEpics, type EpicEntry } from '../../epics/index.js';
 import { useProjectFilter } from '../../projects/index.js';
 import { epicColumn } from '../../scope/scope-model.js';
 import { useServers } from '../../servers/index.js';
@@ -15,6 +15,8 @@ import { addedOn } from './machine-model.js';
 import { SettingsSection } from './settings-parts.js';
 
 const ICON = 'var(--rumo-icon-md)';
+const EPICS_FAILED = 'The epics could not be loaded.';
+const SCHEDULES_FAILED = 'The schedules could not be loaded.';
 
 const OPEN_STATUSES = LIST_KEYS.filter((key) => key !== 'closed');
 
@@ -73,10 +75,9 @@ function EpicItem(props: {
   readonly epic: EpicEntry;
   readonly meta: readonly string[];
 }): ReactNode {
-  const folder = <Flag size={ICON} weight="bold" aria-hidden="true" />;
   return (
     <li className="rumo-settings-row-item">
-      {props.epic.icon === null ? folder : <IconGlyph value={props.epic.icon} fallback={folder} />}
+      <EpicGlyph epic={props.epic} />
       <div className="rumo-settings-row-body">
         <span className="rumo-settings-row-title">{props.epic.label}</span>
         {props.meta.length === 0 ? null : (
@@ -104,22 +105,26 @@ export function ProjectEpicsSection(props: { readonly projectId: string }): Reac
   const rows = [...column.open, ...column.closed].flatMap((row) =>
     row.epic === undefined ? [] : [{ ...row, epic: row.epic }],
   );
-  if (rows.length === 0) return null;
+  const failed = data?.failed === true;
+  if (rows.length === 0 && !failed) return null;
   return (
-    <SettingsSection id="rumo-project-epics" icon={Flag} title="Epics">
-      <ul className="rumo-settings-rows" aria-label="Epics">
-        {rows.map((row) => (
-          <EpicItem
-            key={row.epic.id}
-            epic={row.epic}
-            meta={
-              row.epic.closedAt === null
-                ? openCounts(tasks.data === undefined ? 0 : (row.open ?? 0), row.counts.needsMe)
-                : [`Closed ${addedOn(row.epic.closedAt)}`]
-            }
-          />
-        ))}
-      </ul>
+    <SettingsSection id="rumo-project-epics" icon={Stack} title="Epics">
+      {failed ? <LoadFailed onRetry={data.retry}>{EPICS_FAILED}</LoadFailed> : null}
+      {rows.length === 0 ? null : (
+        <ul className="rumo-settings-rows" aria-label="Epics">
+          {rows.map((row) => (
+            <EpicItem
+              key={row.epic.id}
+              epic={row.epic}
+              meta={
+                row.epic.closedAt === null
+                  ? openCounts(tasks.data === undefined ? 0 : (row.open ?? 0), row.counts.needsMe)
+                  : [`Closed ${addedOn(row.epic.closedAt)}`]
+              }
+            />
+          ))}
+        </ul>
+      )}
     </SettingsSection>
   );
 }
@@ -131,7 +136,8 @@ export function ProjectSchedulesSection(props: {
   const data = useSchedules(props.projectId);
   const show = useShowProject(props.projectId);
   const schedules = data?.schedules ?? [];
-  if (schedules.length === 0) return null;
+  const failed = data?.failed === true;
+  if (schedules.length === 0 && !failed) return null;
   return (
     <SettingsSection
       id="rumo-project-schedules"
@@ -141,23 +147,31 @@ export function ProjectSchedulesSection(props: {
         props.archived ? undefined : (
           <Link className="rumo-settings-link-end" to="/automation" onClick={show}>
             Open in Automation
+            <ArrowRight size={ICON} weight="bold" aria-hidden="true" />
           </Link>
         )
       }
     >
-      <ul className="rumo-settings-rows" aria-label="Schedules">
-        {schedules.map((view) => (
-          <li key={view.wire.id} className="rumo-settings-row-item">
-            <FolderSimple size={ICON} weight="bold" aria-hidden="true" />
-            <div className="rumo-settings-row-body">
-              <span className="rumo-settings-row-title">{view.title}</span>
-              <span className="rumo-settings-row-meta">
-                <span>{repeatText(view.wire)}</span>
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {failed ? <LoadFailed onRetry={data.retry}>{SCHEDULES_FAILED}</LoadFailed> : null}
+      {schedules.length === 0 ? null : (
+        <ul className="rumo-settings-rows" aria-label="Schedules">
+          {schedules.map((view) => (
+            <li key={view.wire.id} className="rumo-settings-row-item">
+              <CalendarDots size={ICON} weight="bold" aria-hidden="true" />
+              <div className="rumo-settings-row-body">
+                <div className="rumo-settings-row-head">
+                  <span className="rumo-settings-row-title">{view.title}</span>
+                  {view.wire.paused ? <StatusBadge status="paused" /> : null}
+                  {view.wire.ended ? <StatusBadge status="ended" /> : null}
+                </div>
+                <span className="rumo-settings-row-meta">
+                  <span>{repeatText(view.wire)}</span>
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </SettingsSection>
   );
 }

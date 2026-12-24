@@ -340,18 +340,6 @@
   color: inherit;
 }
 
-.rumo-segment[data-checked][data-tone='urgent'] {
-  background: var(--rumo-priority-urgent);
-  box-shadow: none;
-  color: var(--rumo-text-on-priority-urgent);
-}
-
-.rumo-segment[data-checked][data-tone='high'] {
-  background: var(--rumo-priority-high-subtle);
-  box-shadow: inset 0 0 0 1px var(--rumo-priority-high);
-  color: var(--rumo-priority-high);
-}
-
 .rumo-new-task[data-phone] .rumo-segments {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

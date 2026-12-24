@@ -1,3 +1,4 @@
+import { listClientTasksRoute } from '@rumo/contract';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -554,5 +555,62 @@ describe('the drilled header for a machine that does not exist', () => {
     expect(await screen.findByText('No machine named nowhere.')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'nowhere' })).not.toBeInTheDocument();
     expect(screen.getAllByText('Machines').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the machine page tasks', () => {
+  const here = (): HTMLElement | null => screen.queryByRole('region', { name: 'Tasks here' });
+
+  it('[web-549] lists the running, todo and waiting tasks of that machine, running first', async () => {
+    const seeds = [
+      { id: 't1', title: 'Queued', status: 'todo', machine: 'mac-mini' },
+      { id: 'w1', title: 'Parked', status: 'waiting', machine: 'mac-mini' },
+      { id: 'r1', title: 'Busy', status: 'running', machine: 'mac-mini' },
+      { id: 'b1', title: 'Someday', status: 'backlog', machine: 'mac-mini' },
+      { id: 'o1', title: 'Elsewhere', status: 'running', machine: 'laptop' },
+    ] as const;
+    for (const { machine, ...seed } of seeds) {
+      await world.seed({ ...seed, overrides: { machine } });
+    }
+    render('/settings/machines/mac-mini');
+
+    const list = await screen.findByRole('list', { name: 'Tasks here' });
+    expect(
+      within(list)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Busy', 'Queued', 'Parked']);
+    expect(within(list).getByRole('link', { name: 'Busy' })).toHaveAttribute('href', '/tasks/r1');
+  });
+
+  it('[web-549] shows no card when the machine has no such task', async () => {
+    await world.seed({ id: 'o1', title: 'Elsewhere', status: 'running' });
+    render('/settings/machines/mac-mini');
+
+    expect(await screen.findByRole('region', { name: 'Status' })).toBeInTheDocument();
+    await waitFor(() => expect(world.taskLists.length).toBeGreaterThan(0));
+    expect(here()).not.toBeInTheDocument();
+  });
+
+  it('[web-549] says when the tasks could not be loaded, and Try again loads them', async () => {
+    await world.seed({
+      id: 'r1',
+      title: 'Busy',
+      status: 'running',
+      overrides: { machine: 'mac-mini' },
+    });
+    let down = true;
+    const answer = world.fetch;
+    world.fetch = async (input, init) =>
+      down && String(input).includes(listClientTasksRoute.path)
+        ? new Response('{"error":{"code":"internal","message":"down"}}', { status: 500 })
+        : answer(input, init);
+    const { user } = render('/settings/machines/mac-mini');
+
+    expect(await screen.findByText('The tasks could not be loaded.')).toBeInTheDocument();
+    down = false;
+    await user.click(within(here()!).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('link', { name: 'Busy' })).toBeInTheDocument();
   });
 });

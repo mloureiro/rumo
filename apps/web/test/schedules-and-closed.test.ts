@@ -2,6 +2,7 @@ import {
   removeClientScheduleRoute,
   setPausedClientScheduleRoute,
   updateClientScheduleRoute,
+  listClientTasksRoute,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -95,6 +96,66 @@ describe('Automation page, schedules', () => {
 
     await user.click(row.getByRole('button', { name: 'Hide details of Nightly build' }));
     expect(screen.queryByText('build it')).not.toBeInTheDocument();
+  });
+
+  it('[web-542] an opened schedule lists its own tasks, and Current task only when that task is not among them', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    await world.seedSchedule({ id: SECOND, title: 'Weekly report' });
+    await world.seed({
+      id: 'n1',
+      title: 'Build today',
+      status: 'running',
+      overrides: { scheduleId: FIRST },
+    });
+    await world.seed({ id: 'w1', title: 'Report today', overrides: { scheduleId: SECOND } });
+    await world.seed({ id: 'x1', title: 'Unrelated chore' });
+    world.schedules = world.schedules.map((entry) =>
+      entry.id === FIRST ? { ...entry, occurrenceTaskId: 'n1' } : entry,
+    );
+    const { user } = render('/automation');
+    const row = within(await rowOf('Nightly build'));
+
+    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+
+    const list = within(await row.findByRole('list', { name: 'Tasks of Nightly build' }));
+    expect(list.getAllByRole('link').map((link) => link.textContent)).toEqual(['Build today']);
+    expect(list.getByRole('link')).toHaveAttribute('href', '/tasks/n1');
+    expect(list.getByText('Running')).toBeInTheDocument();
+    expect(row.queryByRole('link', { name: 'Current task' })).not.toBeInTheDocument();
+  });
+
+  it('[web-542] an opened schedule with no task in the list shows no task heading', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    await world.seed({ id: 'x1', title: 'Unrelated chore' });
+    const { user } = render('/automation');
+    const row = within(await rowOf('Nightly build'));
+
+    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+
+    await waitFor(() => expect(world.taskLists.length).toBeGreaterThan(0));
+    expect(row.queryByText('Tasks')).not.toBeInTheDocument();
+    expect(row.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('[web-542] a task list that could not be loaded is said in the opened schedule, with Try again', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    await world.seed({ id: 'n1', title: 'Build today', overrides: { scheduleId: FIRST } });
+    let down = true;
+    const answer = world.fetch;
+    world.fetch = async (input, init) =>
+      down && String(input).includes(listClientTasksRoute.path)
+        ? new Response('{"error":{"code":"internal","message":"down"}}', { status: 500 })
+        : answer(input, init);
+    const { user } = render('/automation');
+    const row = within(await rowOf('Nightly build'));
+    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+
+    expect(await row.findByText('The tasks could not be loaded.')).toBeInTheDocument();
+    down = false;
+    await user.click(row.getByRole('button', { name: 'Try again' }));
+
+    expect(await row.findByRole('link', { name: 'Build today' })).toBeInTheDocument();
+    expect(row.queryByText('The tasks could not be loaded.')).not.toBeInTheDocument();
   });
 
   it('[web-067] deletes a schedule only after the confirmation', async () => {

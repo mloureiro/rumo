@@ -170,7 +170,7 @@ export function ProjectRow(props: {
     directoryCount(props.directories),
   ].filter((part): part is string => part !== null);
   return (
-    <li className="rumo-project-row">
+    <li className="rumo-project-row" data-menu={phone ? '' : undefined}>
       <span className="rumo-project-glyph" data-focus={`glyph:${id}`}>
         <IconPicker
           value={project.icon ?? ''}

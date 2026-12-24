@@ -100,6 +100,35 @@ describe('the project page', () => {
   });
 });
 
+describe('the project page cards', () => {
+  it('[web-544] says a paused schedule is paused', async () => {
+    world.schedules = world.schedules.map((entry) => ({ ...entry, paused: true }));
+    render(`/settings/projects/${PROJECT_ALPHA}`);
+
+    const schedules = within(await screen.findByRole('list', { name: 'Schedules' }));
+    expect(schedules.getByText('Paused')).toBeInTheDocument();
+  });
+
+  it('[web-544] keeps a card that could not be loaded, and Try again loads it', async () => {
+    world.failEpicList = true;
+    world.failing.add('schedules-list');
+    const { user } = render(`/settings/projects/${PROJECT_ALPHA}`);
+
+    const epics = within(await screen.findByRole('region', { name: 'Epics' }));
+    const schedules = within(await screen.findByRole('region', { name: 'Schedules' }));
+    expect(epics.getByText('The epics could not be loaded.')).toBeInTheDocument();
+    expect(schedules.getByText('The schedules could not be loaded.')).toBeInTheDocument();
+
+    world.failEpicList = false;
+    world.failing.delete('schedules-list');
+    await user.click(epics.getByRole('button', { name: 'Try again' }));
+    await user.click(schedules.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('list', { name: 'Epics' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Schedules' })).toBeInTheDocument();
+  });
+});
+
 describe('the projects list on a phone', () => {
   it('[web-544] keeps Rename, Archive and Delete in a row menu', async () => {
     media.phone = true;

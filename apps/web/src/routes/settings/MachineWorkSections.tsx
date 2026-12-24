@@ -1,13 +1,20 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { FormFailure, useCompactShell } from '../../components/index.js';
+import {
+  FormFailure,
+  LoadFailed,
+  StatusBadge,
+  loadFailed,
+  useCompactShell,
+} from '../../components/index.js';
 import {
   ArrowRight,
   CalendarDots,
   CaretRight,
   Clock,
   FolderOpen,
+  Kanban,
   Repeat,
   Rss,
 } from '../../components/icons.js';
@@ -20,14 +27,48 @@ import {
   useFeeds,
   type ScheduleView,
 } from '../automation/index.js';
+import { useTaskList } from '../../tasks/task-list.js';
 import { inText, parseTime } from '../../time/format.js';
 import type { MachineDirectory } from './machine-detail-data.js';
 import { usePinnedSchedules } from './machine-detail-data.js';
+import { SettingsSection } from './settings-parts.js';
 
 export const NO_PINNED =
   'No schedule is pinned to this machine. Unpinned schedules run on any machine.';
 
 const ICON = 'var(--rumo-icon-md)';
+
+const TASK_ORDER = ['running', 'todo', 'waiting'] as const;
+
+export function MachineTasksSection(props: { readonly machine: string }): ReactNode {
+  const { tasks } = useTaskList();
+  const failed = loadFailed(tasks);
+  const here = TASK_ORDER.flatMap((status) =>
+    (tasks.data ?? []).filter(
+      (card) => card.task.machine === props.machine && card.task.status === status,
+    ),
+  );
+  if (here.length === 0 && !failed) return null;
+  return (
+    <SettingsSection id="rumo-machine-tasks" icon={Kanban} title="Tasks here">
+      {failed ? (
+        <LoadFailed onRetry={() => void tasks.refetch()}>The tasks could not be loaded.</LoadFailed>
+      ) : null}
+      {here.length === 0 ? null : (
+        <ul className="rumo-settings-rows" aria-label="Tasks here">
+          {here.map((card) => (
+            <li key={card.task.id} className="rumo-settings-row-item">
+              <Link className="rumo-machine-task" to={`/tasks/${card.task.id}`}>
+                {card.title}
+              </Link>
+              <StatusBadge status={card.task.status} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </SettingsSection>
+  );
+}
 
 export function MachineFeedsSection(props: {
   readonly machine: string;
@@ -110,6 +151,8 @@ function PinnedRow(props: {
               <Repeat size={ICON} weight="bold" aria-hidden="true" />
               {repeatText(wire)}
             </span>
+            {wire.paused ? <StatusBadge status="paused" /> : null}
+            {wire.ended ? <StatusBadge status="ended" /> : null}
             {next === null ? null : (
               <span>
                 <Clock size={ICON} weight="bold" aria-hidden="true" />
