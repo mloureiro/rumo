@@ -704,7 +704,7 @@ describe('actions on a running task', () => {
     expect(box).toHaveValue('will be refused');
 
     world.failCommand = null;
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(world.commandsTo(sendClientTaskRoute)).toHaveLength(2));
     frozen.mockRestore();
     expect(errorLine()).toBeNull();
