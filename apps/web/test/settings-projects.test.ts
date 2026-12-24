@@ -17,6 +17,7 @@ import { OWNER_KEYS, frozenClock } from './board-world.js';
 import { inPlace, rowOf, toastOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
+import { media } from './setup.js';
 import { DIRECTORY_REPO } from './task-world.js';
 
 const TASK_HOME = '88888888-8888-4888-8888-888888888881';
@@ -256,9 +257,7 @@ describe('Settings › Projects', () => {
     const archived = await screen.findByRole('list', { name: /^Archived projects of / });
     expect(within(archived).getByText('Bravo')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(
-      within(archived).queryByRole('button', { name: 'Rename Bravo' }),
-    ).not.toBeInTheDocument();
+    expect(within(archived).getByRole('button', { name: 'Rename Bravo' })).toBeEnabled();
 
     await user.click(within(archived).getByRole('button', { name: 'Unarchive Bravo' }));
     await waitFor(() => expect(writesTo(unarchiveClientProjectRoute.path)).toHaveLength(1));
@@ -709,5 +708,92 @@ describe('Settings › Projects keyboard and busy behaviour', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Unarchive Old API' })).toHaveFocus(),
     );
+  });
+});
+
+describe('the project page actions', () => {
+  const openPage = (id: string) => render(`/settings/projects/${id}`);
+  const button = (name: string) => screen.findByRole('button', { name });
+
+  it('[web-579] the default project offers no Archive and no Delete', async () => {
+    openPage(PROJECT_HOME_ID);
+
+    expect(await screen.findByRole('button', { name: /^Rename / })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Archive|Delete) / })).not.toBeInTheDocument();
+  });
+
+  it('[web-579] Archive and Unarchive keep the page and show the new state', async () => {
+    const { user, router } = openPage(PROJECT_BRAVO);
+
+    await user.click(await button('Archive Bravo'));
+
+    await waitFor(async () => expect(await button('Unarchive Bravo')).toHaveFocus());
+    expect(screen.getByText(/^Archived \w/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change icon for Bravo' })).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/settings/projects/${PROJECT_BRAVO}`);
+
+    await user.click(await button('Unarchive Bravo'));
+    await waitFor(async () => expect(await button('Archive Bravo')).toHaveFocus());
+    expect(writesTo(unarchiveClientProjectRoute.path)).toHaveLength(1);
+  });
+
+  it('[web-579] a refused archive says it was not saved on the page', async () => {
+    const { user } = openPage(PROJECT_BRAVO);
+    const archive = await button('Archive Bravo');
+    world.rows = world.rows.filter((row) => row.id !== PROJECT_BRAVO);
+    await user.click(archive);
+
+    expect(await inPlace('Not saved. Try again.')).toBeInTheDocument();
+  });
+
+  it('[web-579] Rename on the page saves the sealed name and returns to the button', async () => {
+    const { user } = openPage(PROJECT_BRAVO);
+    await user.click(await button('Rename Bravo'));
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    expect(field).toHaveValue('Bravo');
+    await user.clear(field);
+    await user.type(field, 'Delta{Enter}');
+
+    await waitFor(async () => expect(await button('Rename Delta')).toHaveFocus());
+    const sent = writesTo(updateClientProjectRoute.path)[0]?.body ?? {};
+    expect(
+      await open(await OWNER_KEYS, bindings.projectName(PROJECT_BRAVO), String(sent.name)),
+    ).toBe('Delta');
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+  });
+
+  it('[web-579] Delete confirms, goes to the list and focuses a neighbouring row', async () => {
+    const { user, router } = openPage(PROJECT_BRAVO);
+    await user.click(await button('Delete Bravo'));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Bravo?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete project' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/projects'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Change icon for Alpha' })).toHaveFocus(),
+    );
+  });
+
+  it('[web-579] a refused delete keeps the confirmation open on the page', async () => {
+    const { user, router } = openPage(PROJECT_BRAVO);
+    await user.click(await button('Delete Bravo'));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Bravo?' });
+    world.rows = world.rows.filter((row) => row.id !== PROJECT_BRAVO);
+    await user.click(within(dialog).getByRole('button', { name: 'Delete project' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The project could not be deleted. It no longer exists on this server.',
+    );
+    expect(router.state.location.pathname).toBe(`/settings/projects/${PROJECT_BRAVO}`);
+  });
+
+  it('[web-579] a phone keeps the actions of the page in one menu', async () => {
+    media.phone = true;
+    const { user } = openPage(PROJECT_BRAVO);
+    await user.click(await button('Actions of Bravo'));
+
+    for (const name of ['Rename', 'Archive', 'Delete']) {
+      expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
+    }
   });
 });

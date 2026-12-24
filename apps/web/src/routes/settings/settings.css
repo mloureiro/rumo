@@ -1683,3 +1683,11 @@ a.rumo-settings-row-title:hover {
   height: 100%;
   background: var(--rumo-accent);
 }
+
+.rumo-project-page {
+  display: contents;
+}
+
+.rumo-project-page .rumo-settings-head > .rumo-project-actions {
+  flex-wrap: wrap;
+}
