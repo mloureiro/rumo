@@ -342,6 +342,21 @@ describe('follow-ups that started by themselves', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ['Woken.', {}],
+    ['Paused to free its slot.', { paused: true }],
+  ])('[web-494] a woken task in Todo reads "%s"', async (line, overrides) => {
+    await world.seed({
+      id: ID,
+      title: 'Nightly',
+      status: 'todo',
+      overrides: { woken: true, ...overrides },
+    });
+    openTask();
+
+    expect(await screen.findByText(new RegExp(`^${line}`))).toBeInTheDocument();
+  });
+
   it('[web-463] the thread entry links a known follow-up by its title and shows the id of an unknown one', async () => {
     await world.seed({ id: ID, title: 'Parent', status: 'needs-me' });
     await world.seed({ id: 'f1', title: 'Add the table', status: 'todo' });

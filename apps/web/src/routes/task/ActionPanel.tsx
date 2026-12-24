@@ -394,6 +394,8 @@ export function ActionPanel(props: {
             </>
           ) : task.paused ? (
             'Paused to free its slot.'
+          ) : task.woken ? (
+            'Woken.'
           ) : (
             'Queued.'
           )}{' '}
