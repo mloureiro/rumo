@@ -13,7 +13,6 @@ import {
 } from '../../components/icons.js';
 import { failureSentence, LoadFailed, TakeBack, usePhone } from '../../components/index.js';
 import { offlineMachine } from '../../components/machines/index.js';
-import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import { featuresOf, useServers } from '../../servers/index.js';
 import {
   UNREADABLE_TITLE,
@@ -41,7 +40,7 @@ import {
   useListActions,
 } from './list-actions.js';
 import { LIST_KEYS, shownKeys, type ListKey } from './list-filter.js';
-import { groupsOf } from './list-groups.js';
+import { groupOf, groupsOf } from './list-groups.js';
 import { neighboursOf, useListReorder, type Anchors, type ReorderRow } from './list-reorder.js';
 import { GROUP_WORDS } from './list-words.js';
 import '../board/board.css';
@@ -274,8 +273,9 @@ export function ListView(props: {
     write(card, REOPEN_LEAD, async (source) => {
       const failure = await actions.reopenClosed(source, card);
       if (failure === null) {
+        const landing = groupOf({ ...card, task: { ...card.task, closed: false } });
         announce(card, leaving, {
-          text: `reopened. It is in ${STATUS_LOOKS[card.task.status].label}.`,
+          text: `reopened. It is in ${GROUP_WORDS[landing].name}.`,
           href: `/tasks/${card.task.id}`,
           undo: null,
         });

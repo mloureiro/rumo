@@ -332,6 +332,26 @@ describe('row actions', () => {
     ).toBeVisible();
   });
 
+  it('[web-476] a reopened proposal says it is in Proposed by agents, where its row goes', async () => {
+    await world.seed({
+      id: 'p1',
+      title: 'Old idea',
+      status: 'backlog',
+      overrides: { closed: true, proposed: true, createdBy: 'agent' },
+    });
+    const { user } = openList('/list?status=proposals,closed');
+
+    await user.click(within(await rowOf('Old idea')).getByRole('button', { name: 'Reopen' }));
+
+    const closed = await group('Closed');
+    expect(await within(closed).findByRole('status')).toHaveTextContent(
+      'Old idea reopened. It is in Proposed by agents.',
+    );
+    expect(
+      await within(await group('Proposed by agents')).findByRole('link', { name: 'Old idea' }),
+    ).toBeVisible();
+  });
+
   it('[web-476] Move to Todo of a task that resumes says it went to the top', async () => {
     await world.seed({
       id: 'b1',
