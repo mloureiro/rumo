@@ -322,12 +322,14 @@ export function Board(props: {
         ) : (
           <div className="rumo-track-body">
             {track.map((box) =>
-              columnFor(
-                box,
-                box === first
+              columnFor(box, {
+                ...(box === first
                   ? { actions: <ColumnActions column={key} state={width} onChange={change} /> }
-                  : {},
-              ),
+                  : {}),
+                ...(box === track.at(-1) && dropStatus !== undefined
+                  ? { rest: <TrackRest status={dropStatus} /> }
+                  : {}),
+              }),
             )}
           </div>
         )}

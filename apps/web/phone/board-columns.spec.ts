@@ -27,6 +27,27 @@ const xOf = async (locator: Locator): Promise<number> => (await locator.bounding
 const widthOf = async (locator: Locator): Promise<number> =>
   (await locator.boundingBox())?.width ?? -1;
 
+const bodyOf = (page: Page, column: string): Locator =>
+  page.locator(`.rumo-col[data-column="${column}"] .rumo-col-body`);
+
+const bottomOf = async (locator: Locator): Promise<number> => {
+  const box = await locator.boundingBox();
+  return box === null ? -1 : box.y + box.height;
+};
+
+const paintUnderLastCard = (page: Page, column: string): Promise<number> =>
+  page.locator(`.rumo-col[data-column="${column}"]`).evaluate((section) => {
+    const painted = [section, section.querySelector('.rumo-col-body')!].filter((element) => {
+      const style = getComputedStyle(element);
+      return style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.backgroundImage !== 'none';
+    });
+    const cards = [...section.querySelectorAll('article')];
+    return (
+      Math.max(...painted.map((element) => element.getBoundingClientRect().bottom)) -
+      cards.at(-1)!.getBoundingClientRect().bottom
+    );
+  });
+
 const rightOf = async (locator: Locator): Promise<number> =>
   Math.round((await xOf(locator)) + (await widthOf(locator)));
 
@@ -78,7 +99,7 @@ for (const way of ['pointer', 'keyboard'] as const) {
     const neighbourX = await xOf(neighbour);
     const neighbourWidth = await widthOf(neighbour);
 
-    if (way === 'pointer') await box.hover();
+    if (way === 'pointer') await box.locator('article').hover();
     else {
       await page.getByRole('link', { name: 'Parked task' }).focus();
       await page.keyboard.press(`Shift+${tab}`);
@@ -245,6 +266,11 @@ test('[web-499] a short column keeps its name while the board scrolls, and takes
   await expect(headOf(page, 'backlog')).toBeInViewport({ ratio: 1 });
   await expect(headOf(page, 'needs-me')).toBeInViewport({ ratio: 1 });
 
+  for (const column of ['done', 'backlog', 'needs-me']) {
+    await expect(bodyOf(page, column)).not.toBeInViewport();
+    expect(await paintUnderLastCard(page, column)).toBeLessThan(12);
+  }
+
   const card = await page.locator('article', { hasText: 'Queued task 29' }).boundingBox();
   const head = await headOf(page, 'needs-me').boundingBox();
   if (card === null || head === null) throw new Error('the board is not laid out');
@@ -256,24 +282,34 @@ test('[web-499] a short column keeps its name while the board scrolls, and takes
   await expect.poll(() => world.moves.map((move) => move.status)).toEqual(['needs-me']);
 });
 
-test('[web-499] on a board of short columns each one reaches the bottom without a scroll @desktop', async ({
+test('[web-499] on a board of short columns each box ends at its last card and nothing scrolls @desktop', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, 1);
 
-  const { overflow, shortOfBottom } = await page.locator('main').evaluate((main) => {
-    const bottom =
-      main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom);
-    const done = main.querySelector('.rumo-col[data-column="done"]')!.getBoundingClientRect();
-    return {
-      overflow: main.scrollHeight - main.clientHeight,
-      shortOfBottom: Math.round(bottom - done.bottom),
-    };
-  });
+  expect(await paintUnderLastCard(page, 'todo')).toBeLessThan(12);
+  expect(await paintUnderLastCard(page, 'backlog')).toBeLessThan(12);
+  expect(await page.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)).toBe(
+    0,
+  );
+});
 
-  expect(overflow).toBe(0);
-  expect(shortOfBottom).toBe(0);
+test('[web-500] under the last card of a widened column the neighbour takes the click @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await open(page);
+  const box = page.locator('[data-width-key="backlog"] > .rumo-track-body');
+  const narrow = await widthOf(box);
+  await box.locator('article').hover();
+  await expect.poll(() => widthOf(box)).toBeGreaterThan(narrow + 130);
+  const x = (await xOf(box)) + narrow + 60;
+  const y = (await bottomOf(bodyOf(page, 'backlog'))) + 60;
+
+  await page.mouse.click(x, y);
+
+  await expect(page).toHaveURL(/\/tasks\/queued-\d+$/);
 });
 
 for (const width of [768, 1280]) {

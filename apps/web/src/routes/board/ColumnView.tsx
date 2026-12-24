@@ -36,6 +36,7 @@ export interface ColumnViewProps {
   readonly collapsed?: boolean;
   readonly onToggle?: () => void;
   readonly actions?: ReactNode;
+  readonly rest?: ReactNode;
 }
 
 function Heading(props: {
@@ -170,6 +171,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
           )}
         </div>
       )}
+      {props.rest}
     </section>
   );
 }
