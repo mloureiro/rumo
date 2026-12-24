@@ -32,7 +32,13 @@ const isTyping = (target: EventTarget | null): boolean =>
 
 const overlayOpen = (): boolean => document.querySelector('[role="dialog"]') !== null;
 
-export interface QuestionFormProps {
+export interface Submission {
+  readonly questions: readonly Question[];
+  readonly answers: readonly Answer[];
+  readonly note: string;
+}
+
+interface QuestionFormProps {
   readonly noteId: string;
   readonly questions: readonly Question[];
   readonly source: string;
@@ -40,11 +46,7 @@ export interface QuestionFormProps {
   readonly handover: string;
   readonly focusNote: boolean;
   readonly busy: boolean;
-  readonly onSubmit: (
-    questions: readonly Question[],
-    answers: readonly Answer[],
-    note: string,
-  ) => void;
+  readonly onSubmit: (read: () => Submission | null) => void;
   readonly onDismiss: () => void;
 }
 
@@ -130,8 +132,16 @@ function Fields(props: QuestionFormProps): ReactNode {
     if (!question.multiSelect && index < questions.length - 1) setActive(index + 1);
   };
 
+  const onScreen = useRef<Submission | null>(null);
+  useEffect(() => {
+    onScreen.current = ready ? { questions, answers: toAnswers(choices), note } : null;
+    return () => {
+      onScreen.current = null;
+    };
+  });
+
   const submit = (): void => {
-    if (ready && !busy) props.onSubmit(questions, toAnswers(choices), note);
+    if (ready && !busy) props.onSubmit(() => onScreen.current);
   };
 
   const latest = useRef({ pick, submit, active });

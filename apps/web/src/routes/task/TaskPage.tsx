@@ -354,7 +354,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
         onClose={() => setStarting(false)}
         onStart={(text) => {
           setStarting(false);
-          void actions.move('todo', text);
+          void attempt(() => actions.move('todo', text));
         }}
         onStartAnyway={(text) => {
           setStarting(false);

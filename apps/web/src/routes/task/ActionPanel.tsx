@@ -130,13 +130,20 @@ export function ActionPanel(props: {
     return () => clearTimeout(timer);
   }, [sent, questionOpen]);
 
-  const run = async (call: () => Promise<boolean>, clear = false): Promise<void> => {
-    const sent = written.current;
+  const run = async (
+    call: (text: string) => Promise<boolean>,
+    sendsText = false,
+  ): Promise<void> => {
+    const text = written.current;
+    if (sendsText && text.trim() === '') {
+      actions.dismissFailure();
+      return;
+    }
     setBusy(true);
     try {
-      const done = await call();
-      if (!done) actions.offerRetry(() => void run(call, clear));
-      else if (clear && written.current === sent) setMessage('');
+      const done = await call(text);
+      if (!done) actions.offerRetry(() => void run(call, sendsText));
+      else if (sendsText && written.current === text) setMessage('');
     } finally {
       setBusy(false);
     }
@@ -179,9 +186,19 @@ export function ActionPanel(props: {
             focusNote={handover?.focus ?? false}
             busy={busy}
             draftName={answerDraftName(task.id, question.noteId)}
-            onSubmit={(questions, answers, note) =>
+            onSubmit={(read) =>
               void run(async () => {
-                const delivered = await actions.answer(question.noteId, questions, answers, note);
+                const answer = read();
+                if (answer === null) {
+                  actions.dismissFailure();
+                  return true;
+                }
+                const delivered = await actions.answer(
+                  question.noteId,
+                  answer.questions,
+                  answer.answers,
+                  answer.note,
+                );
                 if (delivered) {
                   drafts?.clear(answerDraftName(task.id, question.noteId));
                   setSent(true);
@@ -206,9 +223,9 @@ export function ActionPanel(props: {
 
   const primary = (): void => {
     if (!hasText || busy) return;
-    if (kind === 'running') void run(() => actions.send(message), true);
-    else if (kind === 'reply' && !proposal) void run(() => actions.reply(message, true), true);
-    else void run(() => actions.reply(message, false), true);
+    if (kind === 'running') void run((text) => actions.send(text), true);
+    else if (kind === 'reply' && !proposal) void run((text) => actions.reply(text, true), true);
+    else void run((text) => actions.reply(text, false), true);
   };
 
   const specs: Readonly<Record<PanelActionId, ActionSpec>> = {
@@ -216,7 +233,7 @@ export function ActionPanel(props: {
       label: 'Comment',
       icon: glyph(ChatText),
       disabled: !hasText || busy,
-      run: () => void run(() => actions.reply(message, false), true),
+      run: () => void run((text) => actions.reply(text, false), true),
     },
     send: { label: 'Send', icon: glyph(PaperPlaneRight), disabled: !hasText || busy, run: primary },
     sendAndContinue: {
@@ -229,7 +246,7 @@ export function ActionPanel(props: {
       label: 'Stop & send',
       icon: glyph(Stop),
       disabled: !hasText || busy,
-      run: () => void run(() => actions.stop(message), true),
+      run: () => void run((text) => actions.stop(text), true),
     },
     stop: {
       label: 'Stop',

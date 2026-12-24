@@ -30,7 +30,7 @@ import {
 } from '@rumo/contract';
 import { bindings, seal, type Keys } from '@rumo/sealing';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
@@ -361,12 +361,13 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
       (error: unknown) => failureSentence(lead, error, own),
     );
   const panelFailure = useFailure<boolean>();
-  const again = useRef<(() => void) | null>(null);
+  const [again, setAgain] = useState<(() => void) | null>(null);
   const command = (
     call: (client: ServerClient) => Promise<unknown>,
     lead = NOTHING_CHANGED,
   ): Promise<boolean> => {
     panelFailure.clear();
+    setAgain(null);
     return panel.mutateAsync(call).then(
       () => true,
       (error: unknown) => {
@@ -401,12 +402,15 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
     failure:
       panelFailure.failure === null
         ? null
-        : { sentence: panelFailure.failure.sentence, retriable: panelFailure.failure.key },
+        : {
+            sentence: panelFailure.failure.sentence,
+            retriable: panelFailure.failure.key && again !== null,
+          },
     busy: panel.isPending,
     offerRetry: (retry) => {
-      again.current = retry;
+      setAgain(() => retry);
     },
-    retry: () => again.current?.(),
+    retry: () => again?.(),
     dismissFailure: panelFailure.clear,
     rename: async (title) =>
       send(

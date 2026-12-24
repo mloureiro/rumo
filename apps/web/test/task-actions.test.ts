@@ -655,6 +655,43 @@ describe('actions on a running task', () => {
     expect(world.commandsTo(sendClientTaskRoute)).toHaveLength(2);
     await waitFor(() => expect(box).toHaveValue(''));
   });
+
+  it('[web-513] Try again sends the text as edited since the refusal, then empties the box', async () => {
+    world.failCommand = sendClientTaskRoute.path;
+    await world.seed({ id: ID, title: 'Busy', status: 'running' });
+    const { user } = openTask();
+    const box = await replyBox();
+    await user.type(box, 'first wording');
+    await user.click(await panelButton('Send'));
+    const again = await screen.findByRole('button', { name: 'Try again' });
+
+    await user.clear(box);
+    await user.type(box, 'second wording');
+    world.failCommand = null;
+    await user.click(again);
+
+    await waitFor(() => expect(box).toHaveValue(''));
+    const sent = world.commandsTo(sendClientTaskRoute);
+    expect(sent).toHaveLength(2);
+    expect((await noteText(ID, sent[1]?.message)).body).toBe('second wording');
+  });
+
+  it('[web-513] Try again with the box emptied since sends nothing and drops the error', async () => {
+    world.failCommand = sendClientTaskRoute.path;
+    await world.seed({ id: ID, title: 'Busy', status: 'running' });
+    const { user } = openTask();
+    const box = await replyBox();
+    await user.type(box, 'first wording');
+    await user.click(await panelButton('Send'));
+    const again = await screen.findByRole('button', { name: 'Try again' });
+
+    await user.clear(box);
+    world.failCommand = null;
+    await user.click(again);
+
+    await waitFor(() => expect(errorLine()).toBeNull());
+    expect(world.commandsTo(sendClientTaskRoute)).toHaveLength(1);
+  });
 });
 
 describe('actions in Needs me and Done', () => {
@@ -881,6 +918,55 @@ describe('actions per status', () => {
       expect(world.commandsTo(setClosedClientTaskRoute)).toEqual([{ id: ID, closed: true }]),
     );
     expect(screen.queryByRole('button', { name: 'Send & continue' })).not.toBeInTheDocument();
+  });
+
+  const seedProposal = () =>
+    world.seed({
+      id: ID,
+      title: 'Proposed',
+      status: 'backlog',
+      prompt: 'Do the thing',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+
+  const startFromDialog = async (user: ReturnType<typeof renderApp>['user']) => {
+    await user.click(await panelButton('Start'));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Start' }));
+  };
+
+  it('[web-513] a refused Start of a proposal is started again by Try again', async () => {
+    await seedProposal();
+    world.refusedMoves = 'The task changed.';
+    const { user } = openTask();
+    await startFromDialog(user);
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    expect(world.moves).toEqual([]);
+
+    world.refusedMoves = null;
+    await user.click(again);
+
+    await waitFor(() => expect(world.moves).toHaveLength(1));
+    expect(world.moves[0]).toMatchObject({ status: 'todo', startInput: expect.any(String) });
+  });
+
+  it('[web-513] Try again after a refused Discard and then a refused Start starts and does not discard', async () => {
+    await seedProposal();
+    world.failCommand = setClosedClientTaskRoute.path;
+    const { user } = openTask();
+    await user.click(await panelButton('Discard'));
+    await screen.findByRole('button', { name: 'Try again' });
+
+    world.failCommand = null;
+    world.refusedMoves = 'The task changed.';
+    await startFromDialog(user);
+    await waitFor(() => expect(errorLine()).toHaveTextContent('Nothing was changed.'));
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    world.refusedMoves = null;
+    await user.click(again);
+
+    await waitFor(() => expect(world.moves).toHaveLength(1));
+    expect(world.commandsTo(setClosedClientTaskRoute)).toHaveLength(1);
   });
 
   it('[web-053] a closed task offers Reopen only', async () => {
@@ -1349,6 +1435,32 @@ describe('questions', () => {
       await vi.advanceTimersByTimeAsync(SAVED_MS + 100);
     });
     expect(screen.queryByText('Answer sent.')).not.toBeInTheDocument();
+  });
+
+  it('[web-513] Try again sends the pick and note on screen, not the refused ones', async () => {
+    await seedQuestion();
+    world.failCommand = answerClientTaskRoute.path;
+    const { user } = openTask();
+    const question = await form();
+    await user.click(within(question).getByRole('button', { name: 'Submit answer' }));
+    const again = await screen.findByRole('button', { name: 'Try again' });
+
+    await user.click(within(question).getByRole('radio', { name: /Green/ }));
+    await user.click(within(question).getByRole('button', { name: 'Add a note for the agent' }));
+    await user.type(within(question).getByRole('textbox', { name: 'Note' }), 'changed my mind');
+    world.failCommand = null;
+    await user.click(again);
+
+    await screen.findByText('Answer sent.');
+    const sent = world.commandsTo(answerClientTaskRoute);
+    expect(sent).toHaveLength(2);
+    const answers = await open(
+      await OWNER_KEYS,
+      bindings.note({ field: 'note.answers', taskId: ID, author: 'user', kind: 'answer' }),
+      String(sent[1]?.answers),
+    );
+    expect(JSON.parse(answers)).toEqual([{ picks: ['Green'], other: null }]);
+    expect((await noteText(ID, sent[1]?.message, 'answer')).body).toContain('changed my mind');
   });
 
   it('[web-055] number keys pick the option at that position', async () => {
