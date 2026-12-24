@@ -42,13 +42,7 @@
 
 /* iPhone Safari zooms the page when a focused field's text is under 16 px. */
 @media (max-width: 47.99em) {
-  :root
-    :is(
-      .mantine-Input-input:not(.rumo-reply-input),
-      .rumo-task-input,
-      .rumo-epic-input,
-      .rumo-project-input
-    ) {
+  :root :is(.mantine-Input-input, .rumo-task-input, .rumo-epic-input, .rumo-project-input) {
     font-size: var(--rumo-text-body);
   }
 }

@@ -5,8 +5,7 @@ import { PhoneWorld, serve, unlock } from './world.js';
 
 const FIELDS = 'input:not([type="radio"], [type="checkbox"], [type="hidden"]), textarea, select';
 
-async function start(page: Page, path: string): Promise<void> {
-  const world = new PhoneWorld();
+async function start(page: Page, path: string, world = new PhoneWorld()): Promise<void> {
   await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
   await serve(page.context(), world);
   await page.goto(path);
@@ -49,6 +48,18 @@ test.describe('text fields', () => {
     await expectAtLeast16(await encryptionForm(page));
     await page.goto('/');
     await expectAtLeast16(await openNewTask(page));
+  });
+
+  test('[web-536] the reply box of a task is at least 16 px at 375', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const world = new PhoneWorld();
+    await world.seed({ id: 'reply', title: 'Waits for a reply', status: 'needs-me' });
+    await start(page, '/tasks/reply', world);
+    const reply = page.getByRole('textbox', { name: 'Reply' });
+    await expect(reply).toBeVisible();
+    expect(
+      await reply.evaluate((field) => Number.parseFloat(getComputedStyle(field).fontSize)),
+    ).toBeGreaterThanOrEqual(16);
   });
 
   test('[web-536] a desktop keeps the smaller size of its text fields @desktop', async ({
