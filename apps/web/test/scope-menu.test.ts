@@ -1,5 +1,5 @@
 import { listClientEpicsRoute, listClientProjectsRoute } from '@rumo/contract';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
@@ -237,6 +237,46 @@ describe('scope menu', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Scope' })).toBeNull());
     expect(await scopePill()).toHaveFocus();
+  });
+
+  it('[web-553] an arrow pressed as the menu opens is not undone by a later autofocus', async () => {
+    const { user } = render();
+    await screen.findByText('Home chore');
+    await pickRow(user, await column(await openScope(user), 'Project'), 'Alpha');
+    await within(await column(screen.getByRole('dialog', { name: 'Scope' }), /^Epic/)).findByRole(
+      'button',
+      { name: 'All epics' },
+    );
+    await closeScope(user);
+    const pill = await scopePill();
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.click(pill);
+      const menu = screen.getByRole('dialog', { name: 'Scope' });
+      const current = within(menu).getByRole('button', { name: rowNamed('Alpha') });
+      expect(current).toHaveFocus();
+      fireEvent.keyDown(current, { key: 'ArrowRight' });
+      act(() => void vi.runAllTimers());
+      expect(within(menu).getByRole('button', { name: 'All epics' })).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('[web-553] Tab stays inside the menu', async () => {
+    const { user } = render();
+    await screen.findByText('Home chore');
+    const menu = await openScope(user);
+    const project = await column(menu, 'Project');
+    const last = await within(project).findByRole('button', { name: 'New project…' });
+    last.focus();
+    await user.tab();
+    expect(menu.contains(document.activeElement)).toBe(true);
+    const first = document.activeElement as HTMLElement;
+    await user.tab({ shift: true });
+    expect(last).toHaveFocus();
+    expect(first).not.toBe(last);
   });
 
   it('[web-554] a project or epic list that fails says so in its column with Try again', async () => {

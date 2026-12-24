@@ -51,6 +51,13 @@ function rowFor(menu: Element, row: HTMLElement, key: string): HTMLElement | und
   return next === undefined ? undefined : (currentRowOf(next) ?? undefined);
 }
 
+function tabStop(menu: Element, from: Element, back: boolean): HTMLElement | undefined {
+  const stops = [...menu.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+  const at = stops.indexOf(from as HTMLElement);
+  if (at < 0) return back ? stops.at(-1) : stops[0];
+  return stops[(at + (back ? -1 : 1) + stops.length) % stops.length];
+}
+
 function CreateProject(props: {
   readonly opened: boolean;
   readonly onClose: () => void;
@@ -138,6 +145,12 @@ export function ScopeMenu(): ReactNode {
       event.preventDefault();
       event.stopPropagation();
       close();
+      return;
+    }
+    if (event.key === 'Tab' && !phone && menu.current !== null) {
+      event.preventDefault();
+      const next = tabStop(menu.current, event.target as HTMLElement, event.shiftKey);
+      if (next !== undefined) focusRow(next);
       return;
     }
     const row = (event.target as HTMLElement).closest<HTMLElement>(ITEM_SELECTOR);
@@ -257,7 +270,6 @@ export function ScopeMenu(): ReactNode {
           withRoles={false}
           closeOnEscape={false}
           returnFocus={false}
-          trapFocus
           shadow="md"
         >
           <Popover.Target>{target}</Popover.Target>

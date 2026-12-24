@@ -37,7 +37,10 @@ export function useFocusWhen<E extends HTMLElement>(
   finish.current = done;
   useEffect(() => {
     if (!wanted || !ready || box.current === null) return;
-    const row = currentRowOf(box.current);
+    const row =
+      currentRowOf(box.current) ??
+      box.current.closest('.rumo-scope-menu')?.querySelector<HTMLElement>(ITEM_SELECTOR) ??
+      null;
     if (row !== null) focusRow(row);
     finish.current();
   }, [wanted, ready]);

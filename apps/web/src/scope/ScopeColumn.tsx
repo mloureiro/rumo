@@ -153,13 +153,13 @@ function ProjectGroup(props: ProjectGroupProps): ReactNode {
   const [busy, setBusy] = useState(false);
   const projects = data?.projects;
   const failed = data !== null && projects === undefined && (data.failed || retried);
-  const ready = data === null || projects !== undefined || (data.failed && !retried);
+  const silent = linkOf(connectionOf(server.id)) === 'silent';
+  const ready = data === null ? silent : projects !== undefined || (data.failed && !retried);
   const box = useFocusWhen<HTMLDivElement>(
     takesFocus && focus.pending === 'project',
     ready,
     focus.done,
   );
-  const silent = linkOf(connectionOf(server.id)) === 'silent';
   if (data === null && !silent) return null;
   const retry = (): void => {
     if (data === null) return;
