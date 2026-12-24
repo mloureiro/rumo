@@ -20,12 +20,15 @@ const EPIC_NAME = 'An epic name that is forty letters long!';
 const extraProject = (at: number): string =>
   `77777777-7777-4777-8777-${String(at).padStart(12, '0')}`;
 
+const EMPTY_PROJECT_NAME = 'A side project with no task in it';
+
 async function start(page: Page, width: number, many = 0, busy = 0): Promise<void> {
   const world = new PhoneWorld();
   world.features = ['projects', 'epics', 'epics-without-task'];
   await world.seedProjects([
     { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
     { id: PROJECT, name: PROJECT_NAME, icon: '🌱', isDefault: false },
+    { id: extraProject(999), name: EMPTY_PROJECT_NAME, icon: null, isDefault: false },
     ...Array.from({ length: many }, (_, at) => ({
       id: extraProject(at),
       name: `Side ${at + 10}`,
@@ -265,3 +268,16 @@ for (const width of [768, 1280]) {
     ).toBeLessThan(2);
   });
 }
+
+test('[web-564] a check alone beside a long name sits on its first line', async ({ page }) => {
+  await start(page, 1280);
+  await chooseProject(page, EMPTY_PROJECT_NAME);
+  const menu = await openScope(page);
+  const row = menu.getByRole('button', { name: EMPTY_PROJECT_NAME });
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  const name = await row.locator('.rumo-scope-name').boundingBox();
+  const check = await row.locator('.rumo-scope-marks svg').boundingBox();
+  if (name === null || check === null) throw new Error('the row is not on screen');
+  expect(name.height).toBeGreaterThan(30);
+  expect(check.y + check.height / 2).toBeLessThan(name.y + name.height / 2);
+});

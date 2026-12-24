@@ -202,6 +202,15 @@
   margin-left: auto;
 }
 
+.rumo-scope-name:has(+ .rumo-scope-marks > svg:only-child) {
+  flex-basis: 0;
+}
+
+.rumo-scope-name + .rumo-scope-marks:has(> svg:only-child) {
+  align-self: flex-start;
+  margin-top: calc(var(--rumo-space-1) / 2);
+}
+
 .rumo-scope-row[data-whole] > .rumo-scope-marks {
   gap: calc(var(--rumo-space-1) / 2);
 }
