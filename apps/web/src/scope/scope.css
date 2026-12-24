@@ -202,6 +202,14 @@
   margin-left: auto;
 }
 
+.rumo-scope-row[data-whole] > .rumo-scope-marks {
+  gap: calc(var(--rumo-space-1) / 2);
+}
+
+.rumo-scope-row[data-whole] .rumo-nav-count {
+  padding-inline: var(--rumo-space-1);
+}
+
 .rumo-scope-open {
   color: var(--rumo-text-muted);
   font-size: var(--rumo-text-caption);

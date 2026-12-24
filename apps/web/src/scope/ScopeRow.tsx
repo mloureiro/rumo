@@ -44,6 +44,8 @@ export function ScopeRow(props: {
   readonly onClick: () => void;
 }): ReactNode {
   const { label, current = false, status = null, open = null, counts = NO_COUNTS } = props;
+  const check = <Check size="var(--rumo-icon-md)" weight="bold" />;
+  const checkAsGlyph = current && props.whole === true;
   const name = [
     label,
     status?.text,
@@ -68,7 +70,7 @@ export function ScopeRow(props: {
       onClick={props.onClick}
     >
       <span className="rumo-scope-glyph" aria-hidden="true">
-        {props.glyph}
+        {checkAsGlyph ? check : props.glyph}
       </span>
       <span className="rumo-scope-name">{label}</span>
       <span className="rumo-scope-marks" aria-hidden="true">
@@ -80,7 +82,7 @@ export function ScopeRow(props: {
         {open === null || open === 0 ? null : <span className="rumo-scope-open">{open}</span>}
         <NavCount kind="needs-me" count={counts.needsMe} />
         <NavCount kind="proposals" count={counts.proposals} />
-        {current ? <Check size="var(--rumo-icon-md)" weight="bold" /> : null}
+        {current && !checkAsGlyph ? check : null}
         {props.trailing}
       </span>
     </button>

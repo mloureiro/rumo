@@ -20,7 +20,7 @@ const EPIC_NAME = 'An epic name that is forty letters long!';
 const extraProject = (at: number): string =>
   `77777777-7777-4777-8777-${String(at).padStart(12, '0')}`;
 
-async function start(page: Page, width: number, many = 0, busy = false): Promise<void> {
+async function start(page: Page, width: number, many = 0, busy = 0): Promise<void> {
   const world = new PhoneWorld();
   world.features = ['projects', 'epics', 'epics-without-task'];
   await world.seedProjects([
@@ -49,11 +49,11 @@ async function start(page: Page, width: number, many = 0, busy = false): Promise
     status: 'todo',
     overrides: { projectId: PROJECT, epicId: EPIC },
   });
-  if (busy) {
-    await world.seed({ id: 'ask', title: 'Answer me', status: 'needs-me' });
+  for (let at = 0; at < busy; at += 1) {
+    await world.seed({ id: `ask-${at}`, title: `Answer me ${at}`, status: 'needs-me' });
     await world.seed({
-      id: 'idea',
-      title: 'A proposal',
+      id: `idea-${at}`,
+      title: `A proposal ${at}`,
       status: 'backlog',
       overrides: { proposed: true, createdBy: 'agent' },
     });
@@ -239,10 +239,29 @@ test('[web-564] a name takes two lines before it is cut, and All projects is nev
 });
 
 test('[web-564] the counts of a short name stay beside it', async ({ page }) => {
-  await start(page, 1280, 0, true);
+  await start(page, 1280, 0, 1);
   await chooseProject(page, 'Default');
   const menu = await openScope(page);
   const row = menu.getByRole('button', { name: /^Default,/ });
   await expect(row).toHaveAttribute('aria-current', 'true');
   expect((await row.boundingBox())?.height).toBeLessThan(40);
 });
+
+for (const width of [768, 1280]) {
+  test(`[web-564] at ${width} px the counts of All projects stay on its line, so the list does not move`, async ({
+    page,
+  }) => {
+    await start(page, width, 0, 12);
+    const menu = await openScope(page);
+    const row = menu.getByRole('button', { name: /^All projects,/ });
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    const centre = (part: string) =>
+      row
+        .locator(part)
+        .boundingBox()
+        .then((box) => (box === null ? 0 : box.y + box.height / 2));
+    expect(
+      Math.abs((await centre('.rumo-scope-name')) - (await centre('.rumo-scope-marks'))),
+    ).toBeLessThan(2);
+  });
+}
