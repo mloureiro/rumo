@@ -12,7 +12,7 @@ let world: PagesWorld;
 
 const render = () => {
   vi.stubGlobal('fetch', world.fetch);
-  return renderApp({ path: '/settings', check: world.check, clock: frozenClock });
+  return renderApp({ path: '/settings/machines', check: world.check, clock: frozenClock });
 };
 
 beforeEach(() => {

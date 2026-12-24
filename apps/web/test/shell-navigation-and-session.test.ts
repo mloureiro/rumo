@@ -373,7 +373,7 @@ describe('page titles', () => {
     expect(document.title).toBe('List · Rumo');
     await user.click(screen.getByRole('link', { name: 'Settings' }));
     expect(await screen.findByRole('navigation', { name: 'Settings' })).toBeInTheDocument();
-    expect(document.title).toBe('Machines · Rumo');
+    expect(document.title).toBe('Settings · Rumo');
   });
 
   it('[web-018] an unknown address says so in the title', async () => {

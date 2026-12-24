@@ -332,3 +332,21 @@ test('[web-076] Copy for a bug report ends where the Versions table ends @deskto
     locator.evaluate((element) => element.getBoundingClientRect().right);
   expect(Math.abs((await right(button)) - (await right(table)))).toBeLessThanOrEqual(1);
 });
+
+test('[web-117] the Settings index values line up in one column beside the side list @desktop', async ({
+  page,
+}) => {
+  const world = new PhoneWorld();
+  world.machines = [{ name: 'old-box', clientStatus: 'outdated' }];
+  await start(page, world);
+  await page.getByRole('banner').first().getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('navigation', { name: 'Settings' })).toBeVisible();
+  const values = page
+    .getByRole('navigation', { name: 'All pages' })
+    .locator('.rumo-settings-row-value');
+  await expect.poll(() => values.count()).toBeGreaterThan(2);
+  const lefts = await values.evaluateAll((found) =>
+    found.map((value) => value.getBoundingClientRect().left),
+  );
+  expect(new Set(lefts).size).toBe(1);
+});

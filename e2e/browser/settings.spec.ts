@@ -99,7 +99,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       .or(page.getByRole('row').filter({ hasText: name }))
       .first();
 
-  test('[web-117] /settings lands on Machines and older ?tab= and feeds links reach their pages', async ({
+  test('[web-117] /settings shows the index and older ?tab= and feeds links reach their pages', async ({
     browser,
   }) => {
     const { user, key } = await prepare();
@@ -111,8 +111,8 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       }, path);
 
     await follow('/settings');
-    await expect(page).toHaveURL(/\/settings\/machines$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Machines' })).toBeVisible();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 
     await follow('/settings?tab=devices');
     await expect(page).toHaveURL(/\/settings\/devices$/);

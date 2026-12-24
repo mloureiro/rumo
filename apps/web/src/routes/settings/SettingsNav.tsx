@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 
 import { CaretRight } from '../../components/icons.js';
+import { useCompactShell } from '../../components/index.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { NavCount } from '../../components/NavCount.js';
 import { useServers } from '../../servers/index.js';
@@ -26,11 +27,14 @@ function IndexValue(props: { readonly useValue: () => string | null }): ReactNod
 function Row(props: {
   readonly section: SettingsSection;
   readonly index: boolean;
+  readonly columns: boolean;
   readonly attention: number;
 }): ReactNode {
-  const { section, index, attention } = props;
+  const { section, index, columns, attention } = props;
   const Glyph = section.icon;
   const to = settingsHref(section);
+  const count =
+    section.path === 'machines' ? <NavCount kind="attention" count={attention} /> : null;
   return (
     <NavLink to={to} className={index ? 'rumo-settings-row' : 'rumo-settings-link'}>
       {({ isActive }) => (
@@ -43,8 +47,9 @@ function Row(props: {
           <span className="rumo-settings-row-text">
             <span className="rumo-settings-row-label">{section.label}</span>
             {index ? <IndexValue useValue={section.useValue} /> : null}
+            {columns ? count : null}
           </span>
-          {section.path === 'machines' ? <NavCount kind="attention" count={attention} /> : null}
+          {columns ? null : count}
           {index ? (
             <CaretRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
           ) : null}
@@ -59,14 +64,24 @@ export function SettingsNav(props: { readonly variant?: 'side' | 'index' }): Rea
   const versions = useVersionsLine();
   const attention = useNeedAction();
   const { active } = useServers();
+  const compact = useCompactShell();
+  const besideSideList = index && !compact;
   return (
     <nav
       className="rumo-settings-nav"
       data-variant={index ? 'index' : 'side'}
-      aria-label="Settings"
+      data-columns={besideSideList ? '' : undefined}
+      aria-label={besideSideList ? 'All pages' : 'Settings'}
     >
       {index ? (
-        <h1 className="rumo-settings-title">Settings</h1>
+        <div className="rumo-settings-index-head">
+          <h1 className="rumo-settings-title">Settings</h1>
+          {besideSideList && active !== null ? (
+            <p className="rumo-settings-server">
+              {active.name} · <span>{active.url.replace(/\/$/, '')}</span>
+            </p>
+          ) : null}
+        </div>
       ) : (
         <p className="rumo-settings-title">
           {active === null ? 'Settings' : `Settings · ${active.name}`}
@@ -77,7 +92,13 @@ export function SettingsNav(props: { readonly variant?: 'side' | 'index' }): Rea
           <h2 className="rumo-settings-group-label">{group}</h2>
           <div className="rumo-settings-group-rows">
             {SETTINGS_SECTIONS.filter((section) => section.group === group).map((section) => (
-              <Row key={section.path} section={section} index={index} attention={attention} />
+              <Row
+                key={section.path}
+                section={section}
+                index={index}
+                columns={besideSideList}
+                attention={attention}
+              />
             ))}
           </div>
         </section>

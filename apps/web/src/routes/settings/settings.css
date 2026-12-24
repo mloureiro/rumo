@@ -149,6 +149,41 @@
   line-height: var(--rumo-text-caption-line);
 }
 
+.rumo-settings-nav[data-columns] {
+  max-width: 47.5rem;
+}
+
+.rumo-settings-nav[data-columns] .rumo-settings-title {
+  padding: 0;
+}
+
+.rumo-settings-server {
+  margin: var(--rumo-space-1) 0 0;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+}
+
+.rumo-settings-server > span {
+  font-family: var(--rumo-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.rumo-settings-nav[data-columns] .rumo-settings-row-text {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--rumo-space-3);
+}
+
+.rumo-settings-nav[data-columns] .rumo-settings-row-label {
+  flex: 0 0 10rem;
+}
+
+.rumo-settings-nav[data-columns] .rumo-settings-row-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .rumo-settings-versions {
   margin: 0;
   padding: 0 var(--rumo-space-3);

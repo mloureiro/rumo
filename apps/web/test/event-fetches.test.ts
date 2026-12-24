@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
 import { BoardWorld, frozenClock } from './board-world.js';
+import { openSettings } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
 import { chooseProject, chooseServer, openScope, rowNamed } from './scope.js';
@@ -147,7 +148,7 @@ describe('one change event, one fetch', () => {
     expect(await screen.findByText('Home chore')).toBeInTheDocument();
     await chooseProject(user, 'Alpha');
     await user.click(screen.getByRole('link', { name: 'Settings' }));
-    await user.click(await screen.findByRole('link', { name: /^Projects/ }));
+    await openSettings(user, 'Projects');
     await user.click(await screen.findByRole('button', { name: 'Rename Alpha' }));
     const field = await screen.findByRole('textbox', { name: 'Name' });
     await user.clear(field);

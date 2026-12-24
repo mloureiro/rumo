@@ -116,7 +116,8 @@ describe('phone Account page', () => {
   it('[web-557] on a desktop the address goes to Settings', async () => {
     media.phone = false;
     const { router } = open({ session: 'valid' });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/settings/machines'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'));
+    expect(await screen.findByRole('navigation', { name: 'All pages' })).toBeInTheDocument();
   });
 });
 
