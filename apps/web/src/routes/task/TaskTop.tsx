@@ -129,7 +129,7 @@ export function TaskTop(props: {
       )}
       <StatusBadge
         className="rumo-task-state"
-        status={task.status}
+        status={task.closed ? 'closed' : task.status}
         role="status"
         aria-label="Task status"
       />

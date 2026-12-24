@@ -194,6 +194,16 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     />
   );
 
+  const tabs = (
+    <TaskTabs
+      tab={tab}
+      params={params}
+      entries={view.thread.length}
+      runs={hasTranscripts ? { count: runs.data?.length ?? null } : null}
+      details={compact}
+    />
+  );
+
   return (
     <div
       className="rumo-task-page"
@@ -207,15 +217,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           actions={actions}
           marks={marks}
           busy={actions.busy}
-          tabs={
-            <TaskTabs
-              tab={tab}
-              params={params}
-              entries={view.thread.length}
-              runs={hasTranscripts ? { count: runs.data?.length ?? null } : null}
-              details={compact}
-            />
-          }
+          tabs={phone ? null : tabs}
           menu={{
             onMarkDone: menuRun('markDone', actions.done),
             onEditPrompt: canEditPrompt(view) ? () => setEditing(true) : null,
@@ -227,6 +229,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
             onClose: menuRun('close', () => actions.setClosed(true)),
           }}
         />
+        {phone ? tabs : null}
         <ErrorLine
           errors={errors}
           now={now}

@@ -124,6 +124,7 @@
 
 .rumo-task-hidden,
 .rumo-task-page[data-compact] .rumo-task-tag > span,
+.rumo-task-page[data-phone] .rumo-task-tag,
 .rumo-task-page[data-phone] .rumo-task-state .mantine-Badge-label {
   position: absolute;
   width: 1px;
@@ -167,9 +168,12 @@
 }
 
 .rumo-task-page[data-phone] .rumo-task-top {
-  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 25;
   gap: var(--rumo-space-1);
-  padding: var(--rumo-space-1) var(--rumo-space-2) 0;
+  padding: 0 var(--rumo-space-2);
+  background: var(--rumo-surface-page);
 }
 
 .rumo-task-page[data-phone] .rumo-task-title {
@@ -177,9 +181,32 @@
 }
 
 .rumo-task-page[data-phone] .rumo-task-tabs {
-  order: 1;
-  flex: 1 0 100%;
   margin: 0;
+  padding: 0 var(--rumo-space-2);
+  border-bottom: 1px solid var(--rumo-border-subtle);
+}
+
+.rumo-task-page[data-compact]
+  .rumo-task-top[data-renaming]
+  > :is(.rumo-task-state, .rumo-task-tag, .rumo-task-menu, .rumo-task-tabs) {
+  display: none;
+}
+
+.rumo-task-page[data-compact] .rumo-task-rename-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.rumo-task-page[data-compact] .rumo-task-rename {
+  flex-wrap: wrap;
+}
+
+.rumo-task-page[data-phone] .rumo-task-rename-actions {
+  gap: var(--rumo-space-1);
+}
+
+.rumo-task-page[data-phone] .rumo-task-rename-actions > button {
+  padding-inline: var(--rumo-space-2);
 }
 
 .rumo-task-page[data-phone] .rumo-task-tab {
@@ -204,7 +231,7 @@
 
 .rumo-task-page[data-phone] .rumo-task-error {
   position: sticky;
-  top: 0;
+  top: var(--rumo-space-12);
   z-index: 25;
 }
 
@@ -431,6 +458,7 @@
 }
 
 .rumo-task-page[data-compact] .rumo-task-details-body {
+  width: 100%;
   max-width: 820px;
   margin-inline: auto;
   gap: 0;
