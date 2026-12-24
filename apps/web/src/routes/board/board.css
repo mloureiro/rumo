@@ -198,7 +198,7 @@
 
 .rumo-col[data-column='closed'],
 .rumo-rail [data-box='closed'] {
-  --col-tone: var(--rumo-status-backlog);
+  --col-tone: var(--rumo-status-closed);
 }
 
 .rumo-col[data-layout='section'] {
