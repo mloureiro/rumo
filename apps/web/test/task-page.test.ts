@@ -86,6 +86,22 @@ describe('header and breadcrumb', () => {
     expect(screen.getByText('Created by you, 2 h ago')).toBeInTheDocument();
   });
 
+  it('[web-037] a task link in the CLI form /t/<id> opens the task page', async () => {
+    await world.seed({ id: ID, title: 'Ship the badge', status: 'todo' });
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ path: `/t/${ID}`, check: world.check, clock: frozenClock });
+
+    expect(await screen.findByRole('heading', { name: 'Ship the badge' })).toBeInTheDocument();
+  });
+
+  it('[web-037] titles the page after the task', async () => {
+    await world.seed({ id: ID, title: 'Ship the badge', status: 'todo' });
+    openTask();
+
+    await screen.findByRole('heading', { name: 'Ship the badge' });
+    expect(document.title).toBe('Ship the badge · Rumo');
+  });
+
   it('[web-037] renaming seals the new title for the task and shows it', async () => {
     await world.seed({ id: ID, title: 'Old name', status: 'todo' });
     const { user } = openTask();
