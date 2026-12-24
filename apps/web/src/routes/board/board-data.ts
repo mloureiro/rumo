@@ -11,7 +11,11 @@ import { openPrompt, type BoardCard, type OpenedPrompt } from '../../tasks/card-
 import { closedKey } from '../../tasks/closed-cards.js';
 import { EPICS_FEATURE, boardKey, tasksKey, useTaskList } from '../../tasks/task-list.js';
 import type { StreamState } from '../../tasks/use-event-stream.js';
-import { MACHINE_PRESENCE_FEATURE, PRESENCE_REFRESH_MS } from '../../components/machines/index.js';
+import {
+  MACHINE_PRESENCE_FEATURE,
+  PRESENCE_REFRESH_MS,
+  usageHolds,
+} from '../../components/machines/index.js';
 import { parseTime } from '../../time/format.js';
 import { applyMove } from './columns.js';
 import { useEpicFilter } from '../../epics/epic-filter.js';
@@ -31,21 +35,6 @@ interface MachineSnapshot {
   readonly machines: readonly BoardMachine[];
   readonly onlineWithinSeconds: number | null;
 }
-
-const parseHolds = (text: string | null): ReadonlyMap<string, number> => {
-  const holds = new Map<string, number>();
-  if (text === null) return holds;
-  try {
-    const parsed = JSON.parse(text) as { held?: unknown; until?: unknown };
-    const until = typeof parsed.until === 'string' ? parseTime(parsed.until) : null;
-    if (Array.isArray(parsed.held) && until !== null) {
-      for (const id of parsed.held) if (typeof id === 'string') holds.set(id, until);
-    }
-  } catch {
-    return holds;
-  }
-  return holds;
-};
 
 async function openText(keys: Keys, binding: ReturnType<typeof bindings.title>, envelope: string) {
   try {
@@ -102,7 +91,7 @@ export function useBoardData(): BoardData | null {
             name: machine.name,
             incompatible: machine.clientStatus === 'incompatible',
             lastSeenAt: parseTime(machine.lastSeenAt),
-            heldUntil: parseHolds(
+            heldUntil: usageHolds(
               machine.usage === null
                 ? null
                 : await openText(

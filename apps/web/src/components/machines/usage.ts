@@ -1,0 +1,38 @@
+import { parseTime } from '../../time/format.js';
+
+type Fields = Readonly<Record<string, unknown>>;
+
+const isFields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export function parseUsage(text: string | null): Fields | null {
+  if (text === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return isFields(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+const resetOf = (windows: unknown, name: unknown): number | null => {
+  if (!isFields(windows) || typeof name !== 'string') return null;
+  const window = windows[name];
+  return isFields(window) && typeof window.resetsAt === 'string'
+    ? parseTime(window.resetsAt)
+    : null;
+};
+
+export function usageHolds(text: string | null): ReadonlyMap<string, number> {
+  const holds = new Map<string, number>();
+  const usage = parseUsage(text);
+  if (usage === null || !Array.isArray(usage.reached) || !Array.isArray(usage.heldTasks)) {
+    return holds;
+  }
+  const resets = usage.reached.map((name: unknown) => resetOf(usage.windows, name));
+  if (resets.length === 0 || !resets.every((reset) => reset !== null)) return holds;
+  // The CLI holds a task while any window is over its limit, so the last reset is what frees it.
+  const until = Math.max(...resets);
+  for (const id of usage.heldTasks) if (typeof id === 'string') holds.set(id, until);
+  return holds;
+}

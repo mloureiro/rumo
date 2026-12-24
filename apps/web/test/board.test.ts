@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
   act,
   cleanup,
@@ -66,6 +69,26 @@ afterEach(async () => {
   if (vi.isFakeTimers()) await vi.runOnlyPendingTimersAsync();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+const usageDocumentOfCli = (): string =>
+  readFileSync(join(process.cwd(), '../cli/test/fixtures/usage-document.json'), 'utf8');
+
+describe('a usage hold', () => {
+  it('[web-490] a Todo card held by the usage document of a machine says when the hold ends', async () => {
+    const sealed = await seal(
+      await OWNER_KEYS,
+      bindings.machineDocument('machine.usage', 'laptop'),
+      usageDocumentOfCli(),
+    );
+    world.machines = [{ name: 'laptop', clientStatus: 'current', usage: sealed }];
+    await world.seed({ id: 't1', title: 'Held', status: 'todo' });
+    await world.seed({ id: 't2', title: 'Free', status: 'todo' });
+    openBoard();
+
+    await waitFor(() => expect(cardNamed('Held')).toHaveTextContent('Usage hold, ends in 6 h'));
+    expect(cardNamed('Free')).not.toHaveTextContent('Usage hold');
+  });
 });
 
 describe('the proposals of a card', () => {

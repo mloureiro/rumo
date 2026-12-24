@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
   doneClientTaskRoute,
   listClientTasksRoute,
@@ -279,6 +282,27 @@ describe('the meta line', () => {
     await waitFor(async () =>
       expect((await rowOf('Held back')).textContent).toMatch(
         /Question.*Waits for The blocker.*frontend.*Auto-done/,
+      ),
+    );
+  });
+});
+
+describe('a usage hold on a row', () => {
+  it('[web-485] a Todo row held by a machine says so after what it waits for', async () => {
+    world.features = ['dependencies', 'proposal-seen'];
+    world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+    world.usageTexts.set(
+      'laptop',
+      readFileSync(join(process.cwd(), '../cli/test/fixtures/usage-document.json'), 'utf8'),
+    );
+    await world.seed({ id: 'b0', title: 'The blocker', status: 'running' });
+    await world.seed({ id: 't1', title: 'Held back', status: 'todo', labels: ['frontend'] });
+    world.dependencies.set('t1', ['b0']);
+    openList('/list?status=todo');
+
+    await waitFor(async () =>
+      expect((await rowOf('Held back')).textContent).toMatch(
+        /Waits for The blocker.*Usage hold, ends in 6 h.*frontend/,
       ),
     );
   });

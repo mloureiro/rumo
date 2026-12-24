@@ -1,0 +1,22 @@
+{
+  "fiveHourPercent": 97,
+  "sevenDayPercent": 93,
+  "held": 1,
+  "open": 1,
+  "limits": { "fiveHour": 80, "sevenDay": 90, "priority": "high" },
+  "windows": {
+    "fiveHour": {
+      "percent": 97,
+      "resetsAt": "2026-11-25T14:00:00.000Z",
+      "seenAt": "2026-11-25T12:00:00.000Z"
+    },
+    "sevenDay": {
+      "percent": 93,
+      "resetsAt": "2026-11-25T18:00:00.000Z",
+      "seenAt": "2026-11-25T12:00:00.000Z"
+    }
+  },
+  "reached": ["fiveHour", "sevenDay"],
+  "heldTasks": ["t1"],
+  "openTasks": ["r1"]
+}

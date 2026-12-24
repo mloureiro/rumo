@@ -28,7 +28,7 @@ import {
   planStarts,
   type LaneRun,
 } from '../src/dispatch/plan.js';
-import { reachedWindows } from '../src/dispatch/usage.js';
+import { reachedWindows, usageDocument } from '../src/dispatch/usage.js';
 import { feedIdOf } from '../src/feeds/ids.js';
 import { readFeedState } from '../src/feeds/store.js';
 import { createRunFiles, systemProcessOps } from '../src/shutdown/index.js';
@@ -180,6 +180,23 @@ describe('usage windows', () => {
       'fiveHour',
     ]);
     expect(reachedWindows({ limits: { ...limits, fiveHour: 95 }, usage, now })).toEqual([]);
+  });
+
+  it('[cli-068] the usage document keeps the shape the web client is tested against', () => {
+    const now = new Date('2026-11-25T12:00:00.000Z');
+    const seenAt = now.toISOString();
+    const limits = { fiveHour: 80, sevenDay: 90, priority: 'high' } as const;
+    const stored = {
+      fiveHour: { utilization: 0.97, resetsAt: '2026-11-25T14:00:00.000Z', seenAt },
+      sevenDay: { utilization: 0.93, resetsAt: '2026-11-25T18:00:00.000Z', seenAt },
+    };
+    const reached = reachedWindows({ limits, usage: stored, now });
+    const document = usageDocument({ limits, stored, reached, held: ['t1'], open: ['r1'] });
+    const golden = readFileSync(
+      path.join(import.meta.dirname, 'fixtures/usage-document.json'),
+      'utf8',
+    );
+    expect(document).toBe(JSON.stringify(JSON.parse(golden)));
   });
 });
 
