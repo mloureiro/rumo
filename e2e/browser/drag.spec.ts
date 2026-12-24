@@ -6,6 +6,7 @@ import { newTaskId } from '../src/fixtures/tasks.js';
 import { useBoard } from '../src/harness/playwright.js';
 import {
   UI_TIMEOUT_MS,
+  backlogColumn,
   cardIn,
   column,
   columnHead,
@@ -470,14 +471,15 @@ test.describe('what a drag shows', () => {
       page,
     }) => {
       const { account, titles } = await queued(page, 12, width);
-      let moved = titles[0]!;
+      let lifted = cardIn(page, 'todo', titles[0]!);
       if (from === 'backlog') {
-        moved = uniqueTitle('parked');
-        await createTitled(account, moved, { prompt: moved, status: 'backlog' });
-        await expect(cardIn(page, from, moved)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+        const parked = uniqueTitle('parked');
+        await createTitled(account, parked, { prompt: parked, status: 'backlog' });
+        lifted = backlogColumn(page).getByRole('article').filter({ hasText: parked });
+        await expect(lifted).toBeVisible({ timeout: UI_TIMEOUT_MS });
       }
       const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
-      const card = await centreOf(cardIn(page, from, moved));
+      const card = await centreOf(lifted);
       const column = await centreOf(cardIn(page, 'todo', titles[0]!));
       const held = { x: column.x, y: bar.y - 6 };
 
