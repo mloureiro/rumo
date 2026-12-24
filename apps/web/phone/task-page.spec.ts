@@ -701,8 +701,14 @@ test.describe('the room the text box leaves to the conversation', () => {
         await expect(reply).toHaveValue('');
         await expect(composerButton(page, /^Comment/)).toBeDisabled();
         await expect(composerButton(page, /^(Run now|Move to Todo)$/)).toBeEnabled();
+        expect(
+          await page.evaluate(
+            ([left, top]) =>
+              document.elementFromPoint(left ?? 0, top ?? 0)?.closest('button')?.textContent,
+            [x, y],
+          ),
+        ).toMatch(/^Comment/);
         await page.mouse.click(x, y);
-        await page.waitForTimeout(500);
 
         expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1);
         expect(world.commandsTo(setNotBeforeClientTaskRoute)).toEqual([]);
