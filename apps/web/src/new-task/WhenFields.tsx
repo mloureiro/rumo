@@ -2,12 +2,14 @@ import { NativeSelect, SimpleGrid, Stack, Textarea, TextInput } from '@mantine/c
 import type { ReactNode } from 'react';
 
 import { CalendarBlank, CircleDashed, Play, Repeat } from '../components/icons.js';
+import { useNow } from '../time/clock.js';
 import type { Option } from './new-task-data.js';
 import {
   INTERVAL_UNITS,
   REPEAT_KINDS,
   WHEN_KINDS,
   WHEN_LABELS,
+  whenSentence,
   type FormProblems,
   type IntervalUnit,
   type NewTaskForm,
@@ -41,21 +43,27 @@ export function WhenFields(props: {
   readonly form: NewTaskForm;
   readonly problems: FormProblems;
   readonly schedules: readonly Option[];
+  readonly waitsFor: number;
   readonly onChange: (change: Partial<NewTaskForm>) => void;
 }): ReactNode {
-  const { form, problems, schedules, onChange } = props;
+  const { form, problems, schedules, waitsFor, onChange } = props;
+  const sentence = whenSentence(form, waitsFor, useNow());
   const repeating = form.when === 'repeating';
   const kinds = REPEAT_KINDS.filter((kind) => kind !== 'after' || schedules.length > 0);
   return (
     <Stack gap="xs">
-      <Segments
-        label="When"
-        grid
-        value={form.when}
-        options={WHEN_SEGMENTS}
-        onChange={(when) => onChange({ when })}
-      />
-      {form.when === 'later' || repeating ? (
+      <div className="rumo-when">
+        <span className="rumo-field-label">When</span>
+        <Segments
+          label="When"
+          grid
+          value={form.when}
+          options={WHEN_SEGMENTS}
+          onChange={(when) => onChange({ when })}
+        />
+      </div>
+      {sentence === null ? null : <p className="rumo-when-sentence">{sentence}</p>}
+      {form.when === 'later' || (repeating && form.repeat !== 'after') ? (
         <TextInput
           label={repeating ? 'First run (optional)' : 'Start at'}
           type="datetime-local"

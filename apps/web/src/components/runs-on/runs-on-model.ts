@@ -1,3 +1,5 @@
+import type { MachineState } from '@rumo/contract';
+
 export type RunsOnValue = {
   readonly machine: string;
   readonly directoryId: string;
@@ -6,6 +8,8 @@ export type RunsOnValue = {
 export interface RunsOnMachine {
   readonly name: string;
   readonly lastSeenAt: number | null;
+  readonly clientStatus: MachineState;
+  readonly clientVersion: string | null;
 }
 
 export interface RunsOnDirectory {
@@ -24,6 +28,23 @@ export interface RunsOnGroup {
   readonly lastSeenAt: number | null;
   readonly online: boolean | null;
   readonly listing: MachineDirectories;
+  readonly refused?: string;
+}
+
+export function refusalOf(
+  machine: Pick<RunsOnMachine, 'name' | 'clientStatus' | 'clientVersion'>,
+  versionToInstall: string | null,
+): string | undefined {
+  if (machine.clientStatus !== 'incompatible') return undefined;
+  const refused =
+    machine.clientVersion === null
+      ? "This server no longer accepts this machine's CLI."
+      : `This server no longer accepts CLI ${machine.clientVersion}.`;
+  const fix =
+    versionToInstall === null
+      ? `Update the CLI on ${machine.name}.`
+      : `Install ${versionToInstall} on ${machine.name}.`;
+  return `${refused} ${fix}`;
 }
 
 export const isOnline = (
@@ -39,12 +60,15 @@ export function groupsOf(
   listings: ReadonlyMap<string, MachineDirectories>,
   onlineWithinSeconds: number | null,
   now: number,
+  versionToInstall: string | null = null,
 ): readonly RunsOnGroup[] {
   const groups: RunsOnGroup[] = [];
   for (const machine of machines) {
     const listing = listings.get(machine.name) ?? { status: 'loading' as const };
     if (listing.status === 'ready' && listing.directories.length === 0) continue;
+    const refused = refusalOf(machine, versionToInstall);
     groups.push({
+      ...(refused === undefined ? {} : { refused }),
       machine: machine.name,
       lastSeenAt: machine.lastSeenAt,
       online:
@@ -85,6 +109,7 @@ export function resolveRunsOn(
 ): RunsOnValue {
   if (stored === null || !loaded) return stored;
   const group = groups.find((candidate) => candidate.machine === stored.machine);
+  if (group?.refused !== undefined) return null;
   if (group?.listing.status === 'failed') return stored;
   return directoryOf(groups, stored) === null ? null : stored;
 }
@@ -98,22 +123,28 @@ export type Consequence =
       readonly path: string;
       readonly lastSeenAt: number | null;
     }
+  | { readonly kind: 'pinned-refused'; readonly sentence: string }
+  | { readonly kind: 'any-refused'; readonly sentence: string }
   | { readonly kind: 'no-machine' }
   | { readonly kind: 'machines-failed' }
   | { readonly kind: 'no-directory' }
   | { readonly kind: 'any-untakeable' };
 
-export type PlaceBlock = 'no-machine' | 'no-directory' | 'any-untakeable';
+export type PlaceBlock = 'no-machine' | 'no-directory' | 'any-refused' | 'any-untakeable';
 
 export const hasDirectory = (groups: readonly RunsOnGroup[]): boolean => groups.length > 0;
 
 export const anyMachineCanTake = (groups: readonly RunsOnGroup[]): boolean =>
   groups.some(
     (group) =>
-      group.listing.status !== 'ready' ||
-      group.listing.directories.length === 1 ||
-      group.listing.directories.some((directory) => directory.lastUsedAt != null),
+      group.refused === undefined &&
+      (group.listing.status !== 'ready' ||
+        group.listing.directories.length === 1 ||
+        group.listing.directories.some((directory) => directory.lastUsedAt != null)),
   );
+
+export const allRefused = (groups: readonly RunsOnGroup[]): string | undefined =>
+  groups.every((group) => group.refused !== undefined) ? groups[0]?.refused : undefined;
 
 export function placeBlock(
   facts: {
@@ -121,12 +152,14 @@ export function placeBlock(
     readonly loaded: boolean;
     readonly hasDirectory: boolean;
     readonly anyMachineCanTake: boolean;
+    readonly allRefused: string | undefined;
   },
   value: RunsOnValue,
 ): PlaceBlock | null {
   if (facts.state === 'no-machine') return 'no-machine';
   if (facts.state !== 'ready' || !facts.loaded) return null;
   if (!facts.hasDirectory) return 'no-directory';
+  if (value === null && facts.allRefused !== undefined) return 'any-refused';
   if (value === null && !facts.anyMachineCanTake) return 'any-untakeable';
   return null;
 }
@@ -137,26 +170,34 @@ export function consequenceOf(
   state: RunsOnState,
   value: RunsOnValue,
   groups: readonly RunsOnGroup[],
-  unlistedPath?: string,
+  unlisted?: { readonly path: string; readonly refused?: string | undefined },
   block: PlaceBlock | null = null,
 ): Consequence {
   if (state === 'no-machine') return { kind: 'no-machine' };
   if (state === 'machines-failed') return { kind: 'machines-failed' };
-  if (block !== null) return { kind: block };
+  const refusedEverywhere = block === 'any-refused' ? allRefused(groups) : undefined;
+  if (refusedEverywhere !== undefined) {
+    return { kind: 'any-refused', sentence: refusedEverywhere };
+  }
+  if (block !== null && block !== 'any-refused') return { kind: block };
   const found = directoryOf(groups, value);
-  if (found === null && value !== null && unlistedPath !== undefined) {
+  if (found === null && value !== null && unlisted !== undefined) {
+    if (unlisted.refused !== undefined) {
+      return { kind: 'pinned-refused', sentence: unlisted.refused };
+    }
     const group = groups.find((candidate) => candidate.machine === value.machine);
     return group?.online === false
       ? {
           kind: 'pinned-offline',
           machine: value.machine,
-          path: unlistedPath,
+          path: unlisted.path,
           lastSeenAt: group.lastSeenAt,
         }
-      : { kind: 'pinned', machine: value.machine, path: unlistedPath };
+      : { kind: 'pinned', machine: value.machine, path: unlisted.path };
   }
   if (found === null) return { kind: 'any' };
   const { group, directory } = found;
+  if (group.refused !== undefined) return { kind: 'pinned-refused', sentence: group.refused };
   return group.online === false
     ? {
         kind: 'pinned-offline',

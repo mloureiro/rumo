@@ -14,6 +14,7 @@ export {
   usePhone,
 } from './layout-tier.js';
 export type { LayoutTier } from './layout-tier.js';
+export { useViewportInset } from './viewport-inset.js';
 export { ProductMark } from './ProductMark.js';
 export { settingsBlocked, useShellState } from './shell-state.js';
 export { ConnectionBanners } from './ConnectionBanners.js';
@@ -49,6 +50,7 @@ export { StatusBadge } from './StatusBadge.js';
 export { ConfirmDialog } from './ConfirmDialog.js';
 export { TakeBack } from './TakeBack.js';
 export { DetailPill } from './DetailPill.js';
+export { PriorityPill } from './PriorityPill.js';
 export { optionLabel } from './pill-option.js';
 export type { PillAction, PillOption } from './pill-option.js';
 export { NOT_SAVED, SAVED_MS, SaveMark, useSaveMarks } from './save-marks.js';

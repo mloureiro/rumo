@@ -39,6 +39,16 @@
   flex: none;
 }
 
+.rumo-pill-name {
+  flex: none;
+  color: var(--rumo-text-muted);
+  font-weight: 400;
+}
+
+.rumo-detail-pill[data-tone] .rumo-pill-name {
+  color: inherit;
+}
+
 .rumo-detail-pill-text {
   min-width: 0;
   overflow: hidden;
@@ -133,6 +143,14 @@
 
 .rumo-detail-pill-option > svg {
   flex: none;
+}
+
+.rumo-detail-pill-option svg[data-priority='urgent'] {
+  color: var(--rumo-priority-urgent);
+}
+
+.rumo-detail-pill-option svg[data-priority='high'] {
+  color: var(--rumo-priority-high);
 }
 
 .rumo-detail-pill-emoji {

@@ -33,6 +33,7 @@ import {
   newTaskDialog,
   openMoreOptions,
   pickAnyMachine,
+  pickPriority,
   pickRunsOn,
   setAutoDone,
 } from '../src/steps/new-task-dialog.js';
@@ -137,7 +138,7 @@ test.describe('new task form', () => {
       await dialog.getByRole('button', { name: /^add a task icon$/i }).click();
       await page.getByRole('button', { name: values.icon }).first().click();
       await pickRunsOn(page, worker.machine.name, projectDirectory);
-      await dialog.getByRole('radio', { name: 'High', exact: true }).check();
+      await pickPriority(page, 'High');
       await openMoreOptions(page);
       await typeLabel(page, values.label);
       await dialog.getByLabel('Model', { exact: true }).selectOption({ label: 'Opus' });

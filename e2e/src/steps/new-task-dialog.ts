@@ -31,6 +31,13 @@ export async function pickRunsOn(page: Page, machine: string, directory: string)
   await expect(trigger).toHaveAccessibleName(`Runs on: ${machine} ${directory}`);
 }
 
+export async function pickPriority(page: Page, priority: string): Promise<void> {
+  const trigger = newTaskDialog(page).getByRole('combobox', { name: /^priority:/i });
+  await trigger.click();
+  await page.getByRole('option', { name: priority, exact: true }).click();
+  await expect(trigger).toHaveAccessibleName(`Priority: ${priority}`);
+}
+
 export async function pickAnyMachine(page: Page): Promise<void> {
   const trigger = newTaskDialog(page).getByRole('combobox', { name: NEW_TASK_FIELDS.runsOn });
   await expect(trigger).toBeEnabled({ timeout: UI_TIMEOUT_MS });

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_HOME_ID } from '../test/projects-world.js';
+import { DIRECTORY_REPO, PROJECT_WORK } from '../test/task-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
 interface Look {
@@ -9,9 +10,18 @@ interface Look {
   readonly label: string;
 }
 
-async function start(page: Page): Promise<void> {
+async function start(page: Page, project?: string, folder?: string): Promise<void> {
   const world = new PhoneWorld();
-  await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  if (folder !== undefined) {
+    world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+    world.directories = [{ id: DIRECTORY_REPO, path: folder, machine: 'laptop' }];
+  }
+  await world.seedProjects([
+    { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
+    ...(project === undefined
+      ? []
+      : [{ id: PROJECT_WORK, name: project, icon: null, isDefault: false }]),
+  ]);
   await world.seed({ id: 'task-talk', title: 'Talk to me', status: 'needs-me' });
   await world.seedNotes('task-talk', [{ id: 'n1', author: 'agent', body: 'Ready for you' }]);
   await serve(page.context(), world);
@@ -75,6 +85,86 @@ test.describe('disabled filled buttons', () => {
       expect(dialog.background).toBe(await resolved(page, '--rumo-accent'));
     });
   }
+});
+
+test.describe('New task', () => {
+  test('[web-533] on a phone the first row is one pill per line, with Create task in view', async ({
+    page,
+  }) => {
+    await start(page);
+    const create = await openNewTask(page);
+    const dialog = page.getByRole('dialog', { name: 'New task' });
+    const pills = [
+      dialog.getByRole('combobox', { name: /^Priority: / }),
+      dialog.getByRole('button', { name: /^Project: / }),
+    ];
+
+    const boxes = await Promise.all(pills.map((pill) => pill.boundingBox()));
+
+    const [priority, project] = boxes;
+    expect(project?.y).toBeGreaterThanOrEqual((priority?.y ?? 0) + (priority?.height ?? 0));
+    expect(project?.x).toBe(priority?.x);
+    await expect(create).toBeInViewport({ ratio: 1 });
+  });
+
+  test('[web-533] on a phone the project pill shows its whole name', async ({ page }) => {
+    await start(page, 'Rumo mobile app');
+    await openNewTask(page);
+    const dialog = page.getByRole('dialog', { name: 'New task' });
+
+    await dialog.getByRole('button', { name: /^Project: / }).click();
+    await page.getByRole('menuitem', { name: 'Rumo mobile app' }).click();
+
+    const clipped = await dialog
+      .getByText('Rumo mobile app', { exact: true })
+      .evaluate((label) => label.scrollWidth - label.clientWidth);
+    expect(clipped).toBe(0);
+  });
+
+  test('[web-533] on a phone a long last folder ends inside the Runs on pill', async ({ page }) => {
+    await start(page, undefined, '/work/rumo-application-repository-checkout');
+    await openNewTask(page);
+    const dialog = page.getByRole('dialog', { name: 'New task' });
+    await dialog.getByRole('combobox', { name: /^Runs on: / }).click();
+    await page
+      .getByRole('listbox', { name: 'Runs on' })
+      .getByRole('option', { name: '/work/rumo-application-repository-checkout' })
+      .click();
+    const chosen = dialog.getByRole('combobox', { name: /^Runs on: laptop/ });
+
+    const tail = await chosen.locator('.rumo-runs-on-path-tail').boundingBox();
+    const path = await chosen.locator('.rumo-runs-on-path').boundingBox();
+
+    expect((tail?.x ?? 0) + (tail?.width ?? 0)).toBeLessThanOrEqual(
+      (path?.x ?? 0) + (path?.width ?? 0) + 0.5,
+    );
+  });
+
+  test('[web-533] on a phone Create task rises above a keyboard that only covers the page', async ({
+    page,
+  }) => {
+    await start(page);
+    const create = await openNewTask(page);
+    const keyboard = 320;
+
+    await page.evaluate((covered) => {
+      const viewport = window.visualViewport;
+      if (viewport === null) return;
+      Object.defineProperty(viewport, 'height', {
+        configurable: true,
+        get: () => window.innerHeight - covered,
+      });
+      viewport.dispatchEvent(new Event('resize'));
+    }, keyboard);
+
+    const visible = (page.viewportSize()?.height ?? 0) - keyboard;
+    await expect
+      .poll(async () => {
+        const box = await create.boundingBox();
+        return (box?.y ?? Infinity) + (box?.height ?? 0);
+      })
+      .toBeLessThanOrEqual(visible);
+  });
 });
 
 test.describe('Edit schedule', () => {
