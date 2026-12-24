@@ -65,9 +65,10 @@
 
 @media (max-width: 47.99em), (pointer: coarse) {
   .rumo-grip {
-    width: 40px;
-    height: 40px;
-    margin-block: -9px;
+    width: var(--rumo-touch-target);
+    height: var(--rumo-touch-target);
+    margin-block: -11px;
+    margin-inline-end: -8px;
   }
 }
 
@@ -113,10 +114,21 @@
   bottom: calc(var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-2));
 }
 
-/* A card scrolled to by the keyboard must clear the bar and the hint, in the board's own scroller too. */
-:root:has(.rumo-phone-nav) #root:has(.rumo-board-tracks) > main,
-:root:has(.rumo-key-hint) #root:has(.rumo-board-tracks) > main {
+/* A card scrolled to by the keyboard must clear the bar, in the board's own scroller too. */
+:root:has(.rumo-phone-nav) #root:has(.rumo-board-tracks) > main {
   scroll-padding-bottom: calc(
     var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-8)
   );
+}
+
+/* Room for the hint on two lines above the bar: a phone scrolls its window, a wider board its main. */
+:root:has(.rumo-phone-nav):has(.rumo-key-hint),
+:root:has(.rumo-key-hint) #root:has(.rumo-board-tracks) > main {
+  scroll-padding-bottom: calc(
+    var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + 2 * var(--rumo-space-8)
+  );
+}
+
+:root:has(.rumo-phone-nav):has(.rumo-key-hint) :is(.rumo-board-page, .rumo-list) {
+  padding-bottom: calc(2 * var(--rumo-space-8));
 }

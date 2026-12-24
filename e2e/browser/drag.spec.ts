@@ -182,6 +182,39 @@ const centreOf = async (locator: Locator) => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
+const evidenceAt = async (page: Page, { x, y }: { readonly x: number; readonly y: number }) =>
+  JSON.stringify(
+    await page.evaluate(
+      (pointer) => {
+        const boxOf = (element: Element) => {
+          const { top, bottom } = element.getBoundingClientRect();
+          return `${element.getAttribute('data-drop') ?? element.className} ${top}..${bottom}`;
+        };
+        return {
+          pointer,
+          scrollY: window.scrollY,
+          mainScrollTop: document.querySelector('main')?.scrollTop,
+          height: window.innerHeight,
+          lifted: document.querySelector('[data-lifted]') !== null,
+          under: document.elementsFromPoint(pointer.x, pointer.y).slice(0, 6).map(boxOf),
+          boxes: [...document.querySelectorAll('[data-drop], .rumo-phone-nav')].map(boxOf),
+        };
+      },
+      { x, y },
+    ),
+  );
+
+const boxUnder = (page: Page, { x, y }: { readonly x: number; readonly y: number }) =>
+  page.evaluate(
+    (pointer) =>
+      document
+        .elementsFromPoint(pointer.x, pointer.y)
+        .filter((element) => element.closest('[data-lifted]') === null)
+        .map((element) => element.closest('[data-drop]')?.getAttribute('data-drop'))
+        .find((box) => box !== undefined),
+    { x, y },
+  );
+
 const shifting = (page: Page) =>
   page.evaluate(() =>
     document
@@ -315,15 +348,18 @@ test.describe('what a drag shows', () => {
       .click();
     const handle = page.getByRole('button', { name: `Move ${titles[0]!}` });
     await handle.waitFor();
+    const running = page.getByRole('region', { name: /^Running/ });
+    await running.evaluate((section) => section.scrollIntoView({ block: 'center' }));
     const from = await centreOf(handle);
-    const outside = await centreOf(page.getByRole('region', { name: /^Running/ }));
+    const outside = await centreOf(running);
+    expect(await boxUnder(page, outside), await evidenceAt(page, outside)).toBe('running');
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(from.x + 8, from.y + 8, { steps: 4 });
 
     await page.mouse.move(outside.x, outside.y, { steps: 16 });
 
-    await expect(page.locator('.rumo-drag-label')).toHaveText(
+    await expect(page.locator('.rumo-drag-label'), await evidenceAt(page, outside)).toHaveText(
       'Here a row only changes place inside Todo.',
     );
     await page.mouse.up();
@@ -370,14 +406,23 @@ test.describe('what a drag shows', () => {
       const first = await centreOf(cardIn(page, 'todo', titles[0]!));
 
       await holdOver(page, titles[0]!, { x: first.x, y: bar!.y - 6 });
-      await expect
-        .poll(async () => (await last.boundingBox())!.y, { timeout: UI_TIMEOUT_MS })
-        .toBeLessThan(bar!.y - 48);
+      await page.waitForFunction(
+        ({ title, limit }) =>
+          [...document.querySelectorAll('[data-card]:not([data-lifted])')].some(
+            (card) =>
+              card.textContent!.includes(title) && card.getBoundingClientRect().bottom < limit,
+          ),
+        { title: titles.at(-1)!, limit: bar!.y - 48 },
+        { polling: 'raf', timeout: UI_TIMEOUT_MS },
+      );
+      await page.mouse.move(first.x, bar!.y - 120);
+      const over = await centreOf(last);
+      await page.mouse.move(over.x, over.y);
       const label = page.locator('.rumo-drag-label');
-      await expect(label).toContainText('of 12');
+      await expect(label, await evidenceAt(page, over)).toContainText('of 12');
       const shown = await label.textContent();
-      await page.mouse.move(first.x, bar!.y + 20, { steps: 4 });
-      await expect(label).toHaveText(shown!);
+      await page.mouse.move(over.x, bar!.y + 20);
+      await expect(label, await evidenceAt(page, { x: over.x, y: bar!.y + 20 })).toHaveText(shown!);
       await page.mouse.up();
 
       await expect
@@ -471,20 +516,31 @@ test.describe('what a drag shows', () => {
     await expect(card.getByRole('button', { name: `Move ${titles[0]!}` })).toBeFocused();
   });
 
-  for (const width of [375, 1280]) {
+  for (const width of [375, 768, 1280]) {
     test(`[web-572] the place shown by the keyboard is clear of the hint at ${width} px`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 500 });
       const { titles } = await queued(page, 9, width);
+      await page.setViewportSize({ width, height: 500 });
       await cardIn(page, 'todo', titles[0]!).getByRole('link', { name: titles[0]! }).focus();
 
       await page.keyboard.press(' ');
       for (let step = 0; step < 8; step += 1) await page.keyboard.press('ArrowDown');
 
-      const place = await page.locator('.rumo-drop-place').boundingBox();
+      const place = page.locator('.rumo-drop-place');
       const hint = await page.locator('.rumo-key-hint').boundingBox();
-      expect(place!.y + place!.height).toBeLessThanOrEqual(hint!.y);
+      await expect
+        .poll(async () => {
+          const box = await place.boundingBox();
+          return box!.y + box!.height;
+        })
+        .toBeLessThanOrEqual(hint!.y);
+
+      for (let step = 0; step < 8; step += 1) await page.keyboard.press('ArrowUp');
+      const header = await page.locator('.rumo-header').boundingBox();
+      await expect
+        .poll(async () => (await place.boundingBox())!.y)
+        .toBeGreaterThanOrEqual(header!.y + header!.height);
       await page.keyboard.press('Escape');
     });
   }
@@ -496,8 +552,8 @@ test.describe('what a drag shows', () => {
     const grip = page.getByRole('button', { name: `Move ${titles[0]!}` });
     const box = await grip.boundingBox();
 
-    expect(box!.width).toBeGreaterThanOrEqual(40);
-    expect(box!.height).toBeGreaterThanOrEqual(40);
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
     await grip.click();
     await expect(page.getByRole('menuitem', { name: 'Move to bottom' })).toBeVisible();
   });

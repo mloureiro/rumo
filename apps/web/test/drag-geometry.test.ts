@@ -124,6 +124,56 @@ describe('what a held card is over', () => {
     },
   );
 
+  describe('at the end of the scroll', () => {
+    const under = (selector: string): void => {
+      Object.defineProperty(document, 'elementsFromPoint', {
+        configurable: true,
+        value: () => [...document.querySelectorAll(selector)],
+      });
+    };
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'elementsFromPoint');
+    });
+
+    const scrolledPage = (): void => {
+      const page = add(
+        '<section data-drop="done"></section><section data-drop="closed"></section>' +
+          '<nav class="rumo-phone-nav"></nav>',
+      );
+      const [done, closed] = page.querySelectorAll('section');
+      place(done!, rect(17, -300, 341, 700));
+      place(closed!, rect(17, 412, 341, 200));
+      place(page.querySelector('nav')!, rect(0, 700, 375, 60));
+      under('body');
+    };
+
+    const scroller = (): void => {
+      const page = add(
+        '<main><div class="rumo-board-track" data-drop-default="done">' +
+          '<section data-drop="done" data-drop-end="true"></section></div></main>' +
+          '<nav class="rumo-phone-nav"></nav>',
+      );
+      place(page.querySelector('.rumo-board-track')!, rect(0, 52, 260, 560));
+      place(page.querySelector('section')!, rect(0, 52, 260, 400));
+      place(page.querySelector('nav')!, rect(0, 700, 768, 60));
+      under('main');
+    };
+
+    it.each([
+      { scrolls: 'the page', board: scrolledPage, stacked: true },
+      { scrolls: 'the board', board: scroller, stacked: false },
+    ])(
+      '[web-573] keeps the target below the last box and over the bar when $scrolls scrolls',
+      ({ board: draw, stacked }) => {
+        draw();
+
+        expect(targetAt({ x: 100, y: 660 }, 'none', PREVIOUS, stacked)).toBe(PREVIOUS);
+        expect(targetAt({ x: 100, y: 730 }, 'none', PREVIOUS, stacked)).toBe(PREVIOUS);
+      },
+    );
+  });
+
   it('[web-573] leaves a point between sections without a target', () => {
     const section = { top: 100, bottom: 600, left: 17, right: 358 };
 

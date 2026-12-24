@@ -36,10 +36,15 @@ const stackAt = (point: Point): Element[] => {
   );
 };
 
-const sectionRects = (): DOMRect[] =>
-  [...document.querySelectorAll('[data-drop]')]
+const dropRects = (selector: string): DOMRect[] =>
+  [...document.querySelectorAll(selector)]
     .filter((element) => element.closest('[data-lifted]') === null)
     .map((element) => element.getBoundingClientRect());
+
+const belowEverything = ({ y }: Point): boolean => {
+  const areas = dropRects('[data-drop], .rumo-board-track');
+  return areas.length > 0 && areas.every((area) => y > area.bottom);
+};
 
 export function targetAt(
   at: Point,
@@ -49,7 +54,7 @@ export function targetAt(
 ): DragTarget | null {
   const bar = bottomBarTop();
   if (bar !== null && at.y >= bar) return previous;
-  const point = stacked ? inSection(at, sectionRects()) : at;
+  const point = stacked ? inSection(at, dropRects('[data-drop]')) : at;
   const stack = stackAt(point);
   if (stack[0]?.closest('.rumo-drop-place')) return previous;
   const track = stack[0]?.closest<HTMLElement>('.rumo-board-track') ?? null;
@@ -58,7 +63,8 @@ export function targetAt(
     .map((element) => element.closest<HTMLElement>('[data-drop]'))
     .find((element) => element !== null);
   const box = (found?.dataset['drop'] ?? track?.dataset['dropDefault']) as MoveBox | undefined;
-  if (box === undefined) return null;
+  // At the end of the scroll a held card can rest under the last box, with nowhere left to scroll.
+  if (box === undefined) return belowEverything(point) ? previous : null;
   const end = found === undefined || found === null || found.dataset['dropEnd'] !== undefined;
   const cards = [...(found?.querySelectorAll<HTMLElement>('[data-card]') ?? [])].filter(
     (card) => card.dataset['card'] !== lifted,
