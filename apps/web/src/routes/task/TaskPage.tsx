@@ -260,6 +260,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           >
             <div className="rumo-task-conversation" hidden={tab !== 'conversation'}>
               <Thread
+                shown={tab === 'conversation'}
                 notices={
                   <TaskNotices
                     view={view}

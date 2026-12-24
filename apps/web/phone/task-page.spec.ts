@@ -89,6 +89,26 @@ test.describe('the task page top and prompt', () => {
     await expect(page.getByRole('button', { name: 'Show full prompt' })).toBeVisible();
   });
 
+  for (const viewport of ['', ' @desktop']) {
+    test(`[web-045] a task opened on another tab shows the newest entry in the conversation${viewport}`, async ({
+      page,
+    }) => {
+      const world = new PhoneWorld();
+      await world.seed({ id: 'long', title: 'Long task', status: 'running' });
+      await world.seedNotes('long', [
+        { id: 'n1', author: 'agent', body: paragraphs(30) },
+        { id: 'n2', author: 'agent', body: 'The newest note' },
+      ]);
+      await serve(page.context(), world);
+      await page.goto(`/tasks/long?tab=${viewport === '' ? 'details' : 'runs'}`);
+      await unlock(page);
+
+      await page.getByRole('link', { name: /^Conversation/ }).click();
+
+      await expect(page.getByText('The newest note')).toBeInViewport();
+    });
+  }
+
   test('[web-037] sizes the items of the Task menu at the touch target', async ({ page }) => {
     await openPlain(page, { prompt: 'Do the thing' });
     await page.getByRole('button', { name: 'Task actions menu' }).click();

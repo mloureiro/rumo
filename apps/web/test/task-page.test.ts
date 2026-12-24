@@ -1373,6 +1373,28 @@ describe('thread', () => {
     expect(scrolled).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['runs', 1280],
+    ['details', 375],
+  ])(
+    '[web-045] a task opened on the %s tab shows the newest entry when the conversation is first shown',
+    async (tab, width) => {
+      media.width = width;
+      media.phone = width < 768;
+      await world.seed({ id: ID, title: 'Elsewhere', status: 'running' });
+      await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'First note' }]);
+      const scrolled = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView');
+      const { user } = openTask(ID, `?tab=${tab}`);
+      const nav = await screen.findByRole('navigation', { name: 'Task views' });
+      await screen.findByText('First note');
+      expect(scrolled).not.toHaveBeenCalled();
+
+      await user.click(within(nav).getByRole('link', { name: /^Conversation/ }));
+
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+    },
+  );
+
   it('[web-045] never writes decrypted task content to web storage', async () => {
     await world.seed({
       id: ID,

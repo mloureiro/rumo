@@ -238,6 +238,7 @@ function PromptEntry(props: {
 }
 
 export function Thread(props: {
+  readonly shown: boolean;
   readonly entries: readonly ThreadEntry[];
   readonly followUps: readonly RelatedTask[];
   readonly now: number;
@@ -251,7 +252,8 @@ export function Thread(props: {
   readonly owner: string;
   readonly notices?: ReactNode;
 }): ReactNode {
-  const { entries, followUps, now, prompt, polish = null, openQuestionNoteId = null } = props;
+  const { shown, entries, followUps, now, prompt, polish = null } = props;
+  const { openQuestionNoteId = null } = props;
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const atEnd = useRef(true);
@@ -268,12 +270,13 @@ export function Thread(props: {
   }, []);
   useEffect(() => {
     const target = end.current;
+    if (!shown || target === null) return undefined;
     const before = seen.current;
     seen.current = entries.length;
-    if (entries.length <= before || target === null || !atEnd.current) return undefined;
+    if (entries.length <= before || !atEnd.current) return undefined;
     alignNewest(target);
     return before === 0 ? keepNewestAligned(target) : undefined;
-  }, [entries.length]);
+  }, [shown, entries.length]);
   return (
     <Box component="section" aria-label="Thread">
       <Stack gap="xs">
