@@ -87,7 +87,10 @@ export function MachineDirectoriesSection(props: {
     projects?.find((project) => project.id === id)?.label ?? 'that project';
 
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-machine-directories">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-machine-directories"
+    >
       <div className="rumo-settings-section-head">
         <FolderOpen size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-directories">Directories</h2>

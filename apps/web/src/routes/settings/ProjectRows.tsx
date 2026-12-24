@@ -1,4 +1,4 @@
-import { ActionIcon, Button } from '@mantine/core';
+import { ActionIcon, Button, Menu } from '@mantine/core';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -8,12 +8,15 @@ import {
   ArrowUUpLeft,
   CaretRight,
   Check,
+  DotsThree,
   FolderSimple,
   PencilSimple,
   Star,
   Trash,
 } from '../../components/icons.js';
+import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
 import { IconGlyph } from '../../components/IconGlyph.js';
+import { usePhone } from '../../components/layout-tier.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { SaveMark, type SaveMarks } from '../../components/save-marks.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
@@ -158,6 +161,7 @@ export function ProjectRow(props: {
 }): ReactNode {
   const { project, marks } = props;
   const { id, label } = project;
+  const phone = usePhone();
   const recentIcons = useRecentIcons();
   const named = project.name !== null;
   const meta = [
@@ -198,45 +202,87 @@ export function ProjectRow(props: {
           </span>
         )}
       </div>
-      <div className="rumo-project-actions">
-        {project.isDefault ? null : (
-          <Button
-            variant="subtle"
-            color="var(--rumo-danger)"
-            size="compact-sm"
-            leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
-            aria-label={`Delete ${label}`}
-            loading={props.checking}
-            data-focus={`delete:${id}`}
-            onClick={props.onDelete}
-          >
-            Delete
-          </Button>
-        )}
-        {project.isDefault ? null : (
+      {phone ? (
+        <Menu position="bottom-end" width={200}>
+          <Menu.Target>
+            <ActionIcon
+              variant="subtle"
+              color="var(--rumo-text-muted)"
+              size={44}
+              aria-label={`Actions of ${label}`}
+              loading={props.checking || props.archiving}
+              data-more={id}
+            >
+              <DotsThree size={ICON} weight="bold" aria-hidden="true" />
+            </ActionIcon>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item
+              leftSection={<PencilSimple size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={props.onRename}
+            >
+              Rename
+            </Menu.Item>
+            {project.isDefault ? null : (
+              <Menu.Item
+                leftSection={<Archive size={ICON} weight="bold" aria-hidden="true" />}
+                onClick={props.onArchive}
+              >
+                Archive
+              </Menu.Item>
+            )}
+            {project.isDefault ? null : (
+              <Menu.Item
+                {...DANGER_MENU_ITEM}
+                leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+                onClick={props.onDelete}
+              >
+                Delete
+              </Menu.Item>
+            )}
+          </Menu.Dropdown>
+        </Menu>
+      ) : (
+        <div className="rumo-project-actions">
+          {project.isDefault ? null : (
+            <Button
+              variant="subtle"
+              color="var(--rumo-danger)"
+              size="compact-sm"
+              leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+              aria-label={`Delete ${label}`}
+              loading={props.checking}
+              data-focus={`delete:${id}`}
+              onClick={props.onDelete}
+            >
+              Delete
+            </Button>
+          )}
+          {project.isDefault ? null : (
+            <Button
+              variant="default"
+              size="compact-sm"
+              leftSection={<Archive size={ICON} weight="bold" aria-hidden="true" />}
+              aria-label={`Archive ${label}`}
+              loading={props.archiving}
+              data-focus={`archive:${id}`}
+              onClick={props.onArchive}
+            >
+              Archive
+            </Button>
+          )}
           <Button
             variant="default"
             size="compact-sm"
-            leftSection={<Archive size={ICON} weight="bold" aria-hidden="true" />}
-            aria-label={`Archive ${label}`}
-            loading={props.archiving}
-            data-focus={`archive:${id}`}
-            onClick={props.onArchive}
+            leftSection={<PencilSimple size={ICON} weight="bold" aria-hidden="true" />}
+            aria-label={`Rename ${label}`}
+            data-focus={`rename:${id}`}
+            onClick={props.onRename}
           >
-            Archive
+            Rename
           </Button>
-        )}
-        <Button
-          variant="default"
-          size="compact-sm"
-          leftSection={<PencilSimple size={ICON} weight="bold" aria-hidden="true" />}
-          aria-label={`Rename ${label}`}
-          data-focus={`rename:${id}`}
-          onClick={props.onRename}
-        >
-          Rename
-        </Button>
-      </div>
+        </div>
+      )}
       <OpenProject project={project} />
     </li>
   );

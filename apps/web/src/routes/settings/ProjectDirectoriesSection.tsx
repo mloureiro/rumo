@@ -230,7 +230,10 @@ export function ProjectDirectoriesSection(props: {
     ) : null;
 
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-project-directories">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-project-directories"
+    >
       <div className="rumo-settings-section-head">
         <FolderOpen size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-project-directories">Directories</h2>

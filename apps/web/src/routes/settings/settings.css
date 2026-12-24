@@ -1560,3 +1560,34 @@ a.rumo-settings-row-title:hover {
 .rumo-settings[data-compact] .rumo-account-counts {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+
+.rumo-project-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rumo-space-4);
+  margin: 0;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-project-counts a {
+  color: var(--rumo-accent-text);
+  font-weight: 600;
+}
+
+.rumo-settings[data-compact] .rumo-project-counts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--rumo-touch-target);
+}
+
+.rumo-settings-card > .rumo-dir-table,
+.rumo-settings-card > .rumo-machine-facts-grid,
+.rumo-settings-card > .rumo-pinned-list,
+.rumo-settings-card > .rumo-auto-list {
+  width: calc(100% + var(--rumo-space-4) * 2);
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: transparent;
+  margin-inline: calc(var(--rumo-space-4) * -1);
+}

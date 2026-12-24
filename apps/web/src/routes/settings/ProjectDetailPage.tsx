@@ -10,6 +10,11 @@ import { ProjectDirectoriesSection } from './ProjectDirectoriesSection.js';
 import { useProjectDirectories } from './project-detail-data.js';
 import { SETTINGS_SECTIONS } from './settings-sections.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
+import {
+  ProjectCounts,
+  ProjectEpicsSection,
+  ProjectSchedulesSection,
+} from './ProjectWorkSections.js';
 
 export const PROJECT_SCOPE = 'This project: the folders its tasks run in, on every machine.';
 
@@ -66,6 +71,7 @@ export function ProjectDetailPage(): ReactNode {
         </nav>
       }
     >
+      <ProjectCounts projectId={id} archived={project.archived} />
       <ProjectDirectoriesSection
         projectId={id}
         project={project.label}
@@ -74,6 +80,8 @@ export function ProjectDetailPage(): ReactNode {
         projects={projects?.projects}
         now={now}
       />
+      <ProjectEpicsSection projectId={id} />
+      <ProjectSchedulesSection projectId={id} archived={project.archived} />
     </SettingsPageFrame>
   );
 }

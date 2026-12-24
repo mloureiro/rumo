@@ -39,7 +39,10 @@ export function MachineFeedsSection(props: {
   const data = useFeeds();
   const count = data?.machines?.find((group) => group.name === machine)?.feeds.length;
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-machine-feeds">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-machine-feeds"
+    >
       <div className="rumo-settings-section-head">
         <Rss size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-feeds">Feeds on this machine</h2>
@@ -142,7 +145,10 @@ export function MachineSchedulesSection(props: {
     return [project, path].filter((part) => part !== undefined).join(' › ') || null;
   };
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-machine-schedules">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-machine-schedules"
+    >
       <div className="rumo-settings-section-head">
         <CalendarDots size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-schedules">Schedules pinned here</h2>

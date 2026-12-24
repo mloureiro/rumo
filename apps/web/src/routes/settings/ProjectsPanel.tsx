@@ -71,7 +71,9 @@ function ProjectsBody(props: {
       setFocus(null);
       return;
     }
-    const holder = scope.current?.querySelector<HTMLElement>(`[data-focus="${focus}"]`);
+    const holder =
+      scope.current?.querySelector<HTMLElement>(`[data-focus="${focus}"]`) ??
+      scope.current?.querySelector<HTMLElement>(`[data-more="${focus.split(':')[1]}"]`);
     const target = holder?.matches('button') ? holder : holder?.querySelector('button');
     if (target === null || target === undefined) return;
     target.focus();

@@ -66,7 +66,10 @@ function StatusBlock(props: {
   const { word, since } = presenceWord(present, now);
   const phone = usePhone();
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-machine-status">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-machine-status"
+    >
       <div className="rumo-settings-section-head">
         <Pulse size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-status">Status</h2>
@@ -173,7 +176,10 @@ function RevokeBlock(props: {
     clear();
   };
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-machine-revoke">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-machine-revoke"
+    >
       <div className="rumo-settings-section-head">
         <Prohibit size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-revoke">Revoke machine</h2>
