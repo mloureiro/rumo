@@ -426,7 +426,12 @@ test.describe('task page panel in Needs me and Done', () => {
 
     await waitForStatus(w, task.id, 'todo');
     expect((await taskOf(w, task.id)).closed).toBe(false);
-    await expect.poll(() => userNotesOf(w, task.id)).toContain('pick this up again');
+    await expect
+      .poll(async () => {
+        const notes = await userNotesOf(w, task.id);
+        return notes.filter((note) => note === 'pick this up again').length;
+      })
+      .toBe(1);
   });
 
   test('[web-113] a Details pill applies on pick, shows Saved and the server keeps the value', async ({
