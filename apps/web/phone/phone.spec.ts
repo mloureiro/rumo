@@ -495,6 +495,29 @@ test.describe('the middle tier at 768 px', () => {
   });
 });
 
+test.describe('the schedules table', () => {
+  test('[web-542] a schedule directory sits under its machine without overlap @desktop', async ({
+    page,
+  }) => {
+    const world = await seededWorld();
+    world.directories = [{ id: DIRECTORY_REPO, path: '~/workspace/rumo', machine: 'laptop' }];
+    await world.seedSchedule({
+      id: 'sched-1',
+      title: 'Nightly build',
+      machine: 'laptop',
+      directoryId: DIRECTORY_REPO,
+    });
+    await start(page, world, '/automation');
+    await expect(page.locator('.rumo-auto-path').first()).toBeVisible();
+    const path = await page.locator('.rumo-auto-path').first().boundingBox();
+    const machine = await page.locator('.rumo-auto-machine').first().boundingBox();
+    expect(Math.abs((path?.x ?? Number.NaN) - (machine?.x ?? 0))).toBeLessThanOrEqual(1);
+    expect((machine?.y ?? Number.NaN) + (machine?.height ?? 0)).toBeLessThanOrEqual(
+      (path?.y ?? 0) + 1,
+    );
+  });
+});
+
 test.describe('the running liveness pulse', () => {
   async function runningWorld(): Promise<PhoneWorld> {
     const world = new PhoneWorld();
@@ -926,10 +949,18 @@ for (const width of [375, 768]) {
 
     test('[web-138] the project rename field meets the target', async ({ page }) => {
       await start(page, await seededWorld(), '/settings/projects');
-      await page
-        .getByRole('button', { name: /^rename /i })
-        .first()
-        .click();
+      if (width === 375) {
+        await page
+          .getByRole('button', { name: /^actions of /i })
+          .first()
+          .click();
+        await page.getByRole('menuitem', { name: 'Rename' }).click();
+      } else {
+        await page
+          .getByRole('button', { name: /^rename /i })
+          .first()
+          .click();
+      }
       await expect(page.locator('input.rumo-project-input')).toBeVisible();
       await expectTouchSized(page);
     });

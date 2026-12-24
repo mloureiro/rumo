@@ -1,6 +1,6 @@
 import { listClientDirectoriesRoute } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
-import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { loadFailed } from '../../components/index.js';
 import { machinePresenceKey, type UiMachine } from '../../components/machines/index.js';
@@ -102,14 +102,16 @@ export function useMachineUsages(
 ): ReadonlyMap<string, MachineUsage> {
   const page = usePage();
   const published = machines.filter((machine) => machine.usage !== null);
+  const base = page?.base ?? [];
   const usages = useQuery({
     queryKey: [
-      ...(page?.base ?? []),
+      ...base,
       'machine-usage',
       ...published.map((machine) => [machine.name, machine.usage]),
     ],
     enabled: page !== null && published.length > 0,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) =>
+      base.every((part, at) => query?.queryKey[at] === part) ? previous : undefined,
     queryFn: async (): Promise<ReadonlyMap<string, MachineUsage>> => {
       if (page === null) return new Map();
       const opened = await Promise.all(
@@ -125,5 +127,10 @@ export function useMachineUsages(
       return new Map(opened);
     },
   });
-  return usages.data ?? new Map();
+  return new Map(
+    published.flatMap(({ name }) => {
+      const usage = usages.data?.get(name);
+      return usage === undefined ? [] : [[name, usage]];
+    }),
+  );
 }

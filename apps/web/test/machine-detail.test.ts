@@ -15,6 +15,8 @@ import {
 } from '../src/machines/index.js';
 import { nativeBridge } from './fake-board.js';
 import { renderApp } from './render.js';
+import { column, openScope, pickRow } from './scope.js';
+import { openTwoServers } from './two-servers.js';
 import { DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
 
 const DOTFILES = '33333333-3333-4333-8333-333333333334';
@@ -896,5 +898,48 @@ describe('what a machine shows about its load', () => {
     expect(running).toHaveTextContent('High');
     expect(parked).toHaveTextContent('Paused');
     expect(parked).not.toHaveTextContent(/High|Urgent|Normal/);
+  });
+});
+
+describe('usage kept from a previous answer', () => {
+  const published = JSON.stringify({
+    windows: { fiveHour: { percent: 62, resetsAt: isoAt(minutes(180)) } },
+  });
+  const share = (): HTMLElement | null => screen.queryByText(/62%/);
+
+  it('[web-578] goes when the token is reissued and the machine publishes none', async () => {
+    await world.seedKeySetup();
+    world.usageTexts.set('mac-mini', published);
+    const { user } = render('/settings/machines/mac-mini');
+    await screen.findByText(/62%/);
+
+    await user.click(screen.getByRole('button', { name: 'Reissue token' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Passphrase'), PASSPHRASE);
+    world.usageTexts.clear();
+    await user.click(dialog.getByRole('button', { name: 'Reissue token' }));
+
+    await waitFor(() => expect(share()).not.toBeInTheDocument());
+  });
+
+  it('[web-578] does not cross to another server with a machine of the same name', async () => {
+    const { user } = await openTwoServers(
+      '/settings/machines',
+      { id: 'b1', title: 'On B', status: 'todo' },
+      async (a, b) => {
+        for (const each of [a, b]) {
+          each.features = ['machine-presence'];
+          each.machines = [{ name: 'mac-mini', clientStatus: 'current' }];
+        }
+        b.machines = [...b.machines, { name: 'only-on-b', clientStatus: 'current' }];
+        a.usageTexts.set('mac-mini', published);
+      },
+    );
+    await screen.findByText(/62%/);
+
+    await pickRow(user, await column(await openScope(user), 'Server'), 'Server B');
+
+    await screen.findByRole('link', { name: /^only-on-b/ });
+    expect(share()).not.toBeInTheDocument();
   });
 });
