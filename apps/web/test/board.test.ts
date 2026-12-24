@@ -34,6 +34,7 @@ import {
 import { inPlace, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { TaskWorld } from './task-world.js';
+import { openTwoServers } from './two-servers.js';
 
 const COLUMN = {
   backlog: /^backlog/i,
@@ -1021,6 +1022,40 @@ describe('closed tasks', () => {
       within(columnNamed(COLUMN.closed)).getByRole('button', { name: /again|retry/i }),
     );
     await findTitle('Closed last');
+  });
+  it('[web-497] that one of several servers cannot load name that server and keep the others', async () => {
+    const { user, b } = await openTwoServers(
+      '/',
+      { id: 'b1', title: 'Shut on B', status: 'done', overrides: { closed: true } },
+      async (a, other) => {
+        await a.seed({
+          id: 'a2',
+          title: 'Shut on A',
+          status: 'done',
+          overrides: { closed: true },
+        });
+        other.failing.add('closed-list');
+      },
+    );
+    await findTitle('On A');
+
+    await user.click(screen.getByRole('button', { name: 'Open Closed' }));
+
+    const failed = await screen.findByText(
+      'The closed tasks of Server B could not be loaded.',
+      {},
+      { timeout: 10_000 },
+    );
+    const closed = columnNamed(COLUMN.closed);
+    expect(closed).toContainElement(failed);
+    expect(within(closed).getAllByRole('alert')).toHaveLength(1);
+    expect(cardNamed('Shut on A')).toBeVisible();
+
+    b.failing.delete('closed-list');
+    await user.click(within(closed).getByRole('button', { name: 'Try again' }));
+
+    await findTitle('Shut on B');
+    expect(failed).not.toBeInTheDocument();
   });
 });
 
