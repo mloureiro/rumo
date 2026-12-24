@@ -4,7 +4,7 @@ import {
   setClosedClientTaskRoute,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { markSeen } from '../src/routes/list/proposal-seen.js';
@@ -663,6 +663,20 @@ describe('Undo', () => {
     ).toBe(false);
   });
 
+  it('[web-126] a move by the grip replaces the notice of an earlier action', async () => {
+    await parked('b1', 'Above');
+    await parked('b2', 'Middle');
+    const { user } = openParked();
+    await user.click(within(await rowOf('Middle')).getByRole('button', { name: 'Move to Todo' }));
+    await noticeLine('Middle moved to Todo.');
+
+    await user.click(await screen.findByRole('button', { name: 'Move Above' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Done' }));
+
+    await waitFor(() => expect(world.moves.at(-1)).toEqual({ id: 'b1', status: 'done' }));
+    expect(screen.queryByText(/moved to Todo\./)).not.toBeInTheDocument();
+  });
+
   it('[web-126] a failed Undo shows the error in the notice and keeps Undo', async () => {
     await proposal('p1', 'Stuck');
     const { user } = openParked();
@@ -909,6 +923,58 @@ describe('reorder', () => {
     await waitFor(() =>
       expect(world.moves).toEqual([{ id: 'u1', status: 'backlog', afterId: 'a1', beforeId: 'b1' }]),
     );
+  });
+});
+
+describe('a lifted row that stops being movable', () => {
+  const RUNNING = "Couldn't move Alpha. It is running: wait until it reports back.";
+  const lift = async (): Promise<void> => {
+    await world.seed({ id: 'a1', title: 'Alpha', status: 'todo' });
+    vi.stubGlobal('fetch', world.fetch);
+    const { user } = renderApp({ path: '/list', check: world.check, clock: frozenClock });
+    (await screen.findByRole('button', { name: 'Move Alpha' })).focus();
+    await user.keyboard(' ');
+  };
+  const takenByAWorker = async (): Promise<void> => {
+    world.tasks.find((task) => task.id === 'a1')!.status = 'running';
+    await act(async () => world.push('changed'));
+  };
+
+  it('[web-572] cannot be moved once it reaches a group whose rows have no grip', async () => {
+    await lift();
+
+    world.tasks.find((task) => task.id === 'a1')!.status = 'needs-me';
+    await act(async () => world.push('changed'));
+
+    expect(
+      await screen.findByText("Couldn't move Alpha. It is no longer on this board.", {
+        selector: '.rumo-toasts *',
+      }),
+    ).toBeInTheDocument();
+    expect(document.querySelector('.rumo-key-hint')).toBeNull();
+    expect(world.moves).toHaveLength(0);
+  });
+
+  it('[web-572] is let go by the keyboard with the reason a card of the board gives', async () => {
+    await lift();
+
+    await takenByAWorker();
+
+    expect(await screen.findByText(RUNNING, { selector: '.rumo-toasts *' })).toBeInTheDocument();
+    expect(document.querySelector('.rumo-key-hint')).toBeNull();
+  });
+
+  it('[web-509] is let go by the pointer with the same reason', async () => {
+    await world.seed({ id: 'a1', title: 'Alpha', status: 'todo' });
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ path: '/list', check: world.check, clock: frozenClock });
+    const grip = await screen.findByRole('button', { name: 'Move Alpha' });
+    fireEvent.pointerDown(grip, { clientX: 10, clientY: 10, button: 0, isPrimary: true });
+    fireEvent.pointerMove(grip, { clientX: 10, clientY: 40, buttons: 1, isPrimary: true });
+
+    await takenByAWorker();
+
+    expect(await screen.findByText(RUNNING, { selector: '.rumo-toasts *' })).toBeInTheDocument();
   });
 });
 

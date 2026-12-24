@@ -88,9 +88,13 @@ export function originAnchors(plan: Mover['plan'], card: BoardCard, boxes: BoxGr
   return origin.kind === 'place' ? origin.anchors : {};
 }
 
-// The server drops the pause and the start time on leaving Todo, and the open question on leaving Needs me.
+const ENDS_WATCHES: readonly MoveBox[] = ['backlog', 'done', 'closed'];
+
+// The server drops the pause and the start time on leaving Todo, the open question on leaving Needs me,
+// and the watches on reaching Backlog or Done or on closing.
 const cannotUndo = (card: BoardCard, box: MoveBox, now: number): boolean => {
   const from = boxOf(card);
+  if (card.watches > 0 && ENDS_WATCHES.includes(box)) return true;
   if (box === from || box === 'closed') return false;
   if (from === 'needs-me') return card.task.openQuestion;
   return (

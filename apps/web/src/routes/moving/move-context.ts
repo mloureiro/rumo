@@ -14,7 +14,6 @@ export interface CardKeys {
 export interface CardControls {
   keysFor(card: BoardCard): CardKeys;
   menuOpened(card: BoardCard): void;
-  menuClosed(): void;
 }
 
 export interface MenuControls {

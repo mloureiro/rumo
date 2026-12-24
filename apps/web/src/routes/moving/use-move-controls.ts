@@ -41,8 +41,8 @@ export function useMoveControls(
     },
   };
 
-  const latest = useRef({ keyboard, follow, release: focus.release });
-  latest.current = { keyboard, follow, release: focus.release };
+  const latest = useRef({ keyboard, follow });
+  latest.current = { keyboard, follow };
   const card = useRef<CardControls>({
     keysFor: (moving) => ({
       onKeyDownCapture: (event) => latest.current.keyboard.onKeyDown(moving, event),
@@ -56,7 +56,6 @@ export function useMoveControls(
       latest.current.keyboard.cancel();
       latest.current.follow(moving);
     },
-    menuClosed: () => latest.current.release(),
   }).current;
 
   return { keyboard, card, menu, follow };

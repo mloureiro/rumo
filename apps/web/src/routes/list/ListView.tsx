@@ -9,6 +9,7 @@ import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { newestFirst } from '../../tasks/closed-cards.js';
 import { useNow } from '../../time/clock.js';
 import { canTakeBack } from '../task/action-model.js';
+import { canDragFrom } from '../board/columns.js';
 import type { SourceData } from '../board/BoardSources.js';
 import { BoardAlert, REFRESH_WARNING } from '../board/Board.js';
 import { EmptyColumnBox } from '../board/EmptyColumnBox.js';
@@ -87,7 +88,7 @@ export function ListView(props: {
     if (key === 'closed' ? closedKnown : !loading) counts[key] = cardsOf(key).length;
   }
 
-  const { working, failureOf, report, clear, notice, run, leave, announce, undo } =
+  const { working, failureOf, report, clear, dropMessages, notice, run, leave, announce, undo } =
     useListWrites(all);
 
   const sourceOf = useCallback(
@@ -160,8 +161,7 @@ export function ListView(props: {
   );
 
   const servers = useMemo(() => sources.map((source) => source.serverId), [sources]);
-  const mover = useMove({ sourceOf, servers, report, clear });
-  const reorderable = [...cardsOf('proposals'), ...cardsOf('backlog'), ...cardsOf('todo')];
+  const mover = useMove({ sourceOf, servers, report, clear: dropMessages });
   const boxes = useMemo(() => {
     const rowsOf = (key: ListKey): BoardCard[] => [
       ...(all.find((group) => group.key === key)?.cards ?? []),
@@ -173,8 +173,12 @@ export function ListView(props: {
       todo: rowsOf('todo'),
     };
   }, [open, all]);
+  // A row is let go once it reaches a group with no grip, where its keys and its drag are gone.
+  const liftable = open.filter(
+    (card) => !canDragFrom(card.task.status) || LIST_BOXES.some((box) => box === boxOf(card)),
+  );
   const lifting = useLifting({
-    cards: reorderable,
+    cards: liftable,
     boxes,
     mover,
     report,
@@ -191,7 +195,7 @@ export function ListView(props: {
   });
   const { pending, takeBack } = commands;
   const controls = useMoveControls({
-    cards: reorderable,
+    cards: liftable,
     boxes,
     mover,
     order: LIST_BOXES,

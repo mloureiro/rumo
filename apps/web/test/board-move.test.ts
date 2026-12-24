@@ -162,6 +162,21 @@ describe('moving a card on the board', () => {
     },
   );
 
+  it.each(['Done', 'Closed'])(
+    '[web-504] offers no Undo for a move to %s that ends the watches of a task',
+    async (box) => {
+      await world.seed({ id: 't1', title: 'Watcher', status: 'needs-me', watches: ['ci'] });
+      const { user } = openBoard();
+      await screen.findByRole('link', { name: 'Watcher' });
+
+      await user.click(screen.getByRole('button', { name: 'Move Watcher' }));
+      await user.click(await screen.findByRole('menuitem', { name: box }));
+
+      await moveToast();
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    },
+  );
+
   it('[web-505] puts a refused card back, says why on it and in the toast, and offers no Undo', async () => {
     await seedRaise();
     world.refusedMoves = 'The task changed.';
