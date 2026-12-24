@@ -27,6 +27,9 @@ const xOf = async (locator: Locator): Promise<number> => (await locator.bounding
 const widthOf = async (locator: Locator): Promise<number> =>
   (await locator.boundingBox())?.width ?? -1;
 
+const rightOf = async (locator: Locator): Promise<number> =>
+  Math.round((await xOf(locator)) + (await widthOf(locator)));
+
 test('[web-499] the board scrolls as one and the column names stay in view @desktop', async ({
   page,
 }) => {
@@ -273,18 +276,23 @@ test('[web-499] on a board of short columns each one reaches the bottom without 
   expect(shortOfBottom).toBe(0);
 });
 
-test('[web-495] the set-up line stays in place while the board scrolls sideways @desktop', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 768, height: 800 });
-  await openTwoProjects(page);
-  const line = page.getByRole('link', { name: 'Continue set-up' });
-  const before = await xOf(line);
+for (const width of [768, 1280]) {
+  test(`[web-495] the set-up line stays in place and ends where the board ends at ${width} px @desktop`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openTwoProjects(page);
+    const line = page.getByRole('link', { name: 'Continue set-up' });
+    const before = await xOf(line);
 
-  await page.locator('main').evaluate((main) => main.scrollTo(main.scrollWidth, 0));
+    await page.locator('main').evaluate((main) => main.scrollTo(main.scrollWidth, 0));
 
-  expect(await xOf(line)).toBe(before);
-});
+    expect(await xOf(line)).toBe(before);
+    expect(await rightOf(page.locator('.rumo-board-above'))).toBe(
+      await rightOf(page.locator('.rumo-board-tracks')),
+    );
+  });
+}
 
 test('[web-496] a jump lands the section name just under the header', async ({ page }) => {
   await openTwoProjects(page);

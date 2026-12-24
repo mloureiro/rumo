@@ -147,7 +147,6 @@
     position: sticky;
     left: 0;
     width: 100cqw;
-    max-width: calc(100cqw - 2 * var(--mantine-spacing-md));
   }
 }
 
