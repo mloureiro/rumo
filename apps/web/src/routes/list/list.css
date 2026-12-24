@@ -545,6 +545,7 @@
   min-height: var(--rumo-touch-target);
 }
 
+.rumo-list-notice:not([data-failed='true']) .rumo-list-notice-title,
 .rumo-list-notice:not([data-failed='true']) > .mantine-Button-root {
   --rumo-focus-ring: var(--rumo-surface-page);
 }

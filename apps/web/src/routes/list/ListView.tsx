@@ -361,8 +361,11 @@ export function ListView(props: {
             variant="default"
             leftSection={<Play size={ICON} weight="bold" aria-hidden="true" />}
             data-action="start"
-            disabled={busy}
-            onClick={() => openStart(card)}
+            aria-disabled={busy || undefined}
+            {...(busy ? { 'data-disabled': true } : {})}
+            onClick={() => {
+              if (!busy) openStart(card);
+            }}
           >
             Start
           </Button>

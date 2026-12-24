@@ -1,6 +1,8 @@
+import { getClientTaskRoute, listClientTasksRoute } from '@rumo/contract';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { tokens } from '../src/theme/tokens.js';
+import { json } from '../test/fake-board.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
@@ -229,6 +231,78 @@ async function openListOn(page: Page, path: string, world: PhoneWorld): Promise<
   await unlock(page);
 }
 
+async function expectPageRing(page: Page, control: Locator): Promise<void> {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+    const ring = await control.evaluate((node) => ({
+      style: getComputedStyle(node).outlineStyle,
+      colour: getComputedStyle(node).outlineColor,
+    }));
+    expect(ring).toEqual({
+      style: 'solid',
+      colour: await tokenColour(page, '--rumo-surface-page'),
+    });
+  }
+}
+
+class UnsentPromptWorld extends PhoneWorld {
+  taskLoads = 0;
+  private release: () => void = () => undefined;
+  private readonly held = new Promise<void>((resolve) => {
+    this.release = resolve;
+  });
+
+  answerTaskLoad(): void {
+    this.release();
+  }
+
+  protected override async answer(
+    method: string,
+    path: string,
+    body: Record<string, unknown> | null,
+  ): Promise<Response> {
+    if (path === getClientTaskRoute.path) {
+      this.taskLoads += 1;
+      await this.held;
+    }
+    const answer = await super.answer(method, path, body);
+    if (path !== listClientTasksRoute.path) return answer;
+    const list = (await answer.json()) as { tasks: Record<string, unknown>[] };
+    for (const task of list.tasks) delete task.input;
+    return json(200, list);
+  }
+}
+
+test.describe('the Start dialog of a proposal row', () => {
+  test('[web-454] Start keeps focus while its prompt loads, ignores a second press and gets focus back on Escape', async ({
+    page,
+  }) => {
+    const world = new UnsentPromptWorld();
+    await world.seed({
+      id: 'idea',
+      title: 'An idea',
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    await openListOn(page, '/list?status=proposals', world);
+    const startButton = page.getByRole('button', { name: 'Start' });
+
+    await startButton.click();
+    await expect(startButton).toHaveAttribute('aria-disabled', 'true');
+    await expect(startButton).toBeFocused();
+    await page.keyboard.press('Enter');
+    world.answerTaskLoad();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    expect(world.taskLoads).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(startButton).toBeFocused();
+  });
+});
+
 test.describe('the List rows and confirmation on a phone', () => {
   test('[web-489] Undo in the confirmation row draws its focus ring in the page colour, in light and dark', async ({
     page,
@@ -244,18 +318,22 @@ test.describe('the List rows and confirmation on a phone', () => {
     const undo = page.getByRole('button', { name: 'Undo' });
     await expect(undo).toBeFocused();
 
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme });
-      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
-      const ring = await undo.evaluate((node) => ({
-        style: getComputedStyle(node).outlineStyle,
-        colour: getComputedStyle(node).outlineColor,
-      }));
-      expect(ring).toEqual({
-        style: 'solid',
-        colour: await tokenColour(page, '--rumo-surface-page'),
-      });
-    }
+    await expectPageRing(page, undo);
+  });
+
+  test('[web-489] the title link in the confirmation row draws its focus ring in the page colour, in light and dark', async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'shut', title: 'Shut', status: 'done', overrides: { closed: true } });
+    await openListOn(page, '/list?status=closed', world);
+    await page.getByRole('button', { name: 'Reopen' }).click();
+    const link = page.getByRole('status').getByRole('link', { name: 'Shut' });
+    await expect(link).toBeVisible();
+    await page.keyboard.press('Tab');
+    await link.focus();
+
+    await expectPageRing(page, link);
   });
 
   test('[web-481] the icon of the idle line sits beside its sentence', async ({ page }) => {
