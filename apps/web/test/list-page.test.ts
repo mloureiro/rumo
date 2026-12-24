@@ -88,6 +88,26 @@ describe('the address and the chips', () => {
     expect(pressedChips()).toEqual(['All']);
   });
 
+  it('[web-471] two chips chosen before a render act one after the other', async () => {
+    const { router } = openList('/list?status=closed');
+    await chips();
+    const [all, backlog, todo, closed] = ['All', 'Backlog', 'Todo', 'Closed'].map(chip);
+
+    act(() => {
+      all?.click();
+      closed?.click();
+    });
+    await waitFor(() => expect(router.state.location.search).toBe('?status=closed'));
+
+    act(() => {
+      backlog?.click();
+      todo?.click();
+    });
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?status=backlog%2Ctodo%2Cclosed'),
+    );
+  });
+
   it('[web-471] Back from a task returns to the same filtered view', async () => {
     await world.seed({ id: 't1', title: 'Queued', status: 'todo' });
     const { user, router } = openList();

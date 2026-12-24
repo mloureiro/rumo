@@ -1,5 +1,5 @@
 import { VisuallyHidden } from '@mantine/core';
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { usePageTitle } from '../../components/index.js';
@@ -22,8 +22,13 @@ export function ListPage(): ReactNode {
   const value = params.get(STATUS_PARAM);
   const filter = useMemo(() => parseFilter(value), [value]);
   const shown = useMemo(() => shownKeys(filter), [filter]);
+  const chosen = useRef(filter);
+  useLayoutEffect(() => {
+    chosen.current = filter;
+  }, [filter]);
   const show = useCallback(
-    (next: readonly ListKey[]): void =>
+    (next: readonly ListKey[]): void => {
+      chosen.current = [...next];
       setParams(
         (current) => {
           const changed = new URLSearchParams(current);
@@ -33,7 +38,8 @@ export function ListPage(): ReactNode {
           return changed;
         },
         { replace: true },
-      ),
+      );
+    },
     [setParams],
   );
   return (
@@ -47,7 +53,7 @@ export function ListPage(): ReactNode {
             sources={sources}
             several={several}
             filter={filter}
-            onToggle={(key) => show(toggleFilter(filter, key))}
+            onToggle={(key) => show(toggleFilter(chosen.current, key))}
             onClear={() => show([])}
           />
         )}

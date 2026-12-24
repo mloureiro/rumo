@@ -438,7 +438,9 @@ test.describe('the List chips on a phone', () => {
     const closed = row.getByRole('button', { name: /^Closed/ });
     await expect.poll(() => inChipRow(closed)).toBe(true);
 
-    await row.getByRole('button', { name: 'All' }).dispatchEvent('click');
+    const all = row.getByRole('button', { name: 'All' });
+    await all.dispatchEvent('click');
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
     await row.evaluate((node) => node.scrollTo({ left: 0 }));
     expect(await inChipRow(closed)).toBe(false);
     await closed.dispatchEvent('click');
