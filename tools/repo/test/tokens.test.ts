@@ -264,7 +264,7 @@ function contrast(foreground: string, background: string): number {
 
 type Pair = readonly [foreground: string, background: string, floor: number, use: string];
 
-const STATUSES = ['backlog', 'todo', 'waiting', 'running', 'done'] as const;
+const STATUSES = ['backlog', 'closed', 'todo', 'waiting', 'running', 'done'] as const;
 
 const PAIRS: Pair[] = [
   ['text-strong', 'surface-page', 4.5, 'Headings on the page'],
@@ -308,8 +308,8 @@ const PAIRS: Pair[] = [
       `status-${status}`,
       `status-${status}-subtle`,
       4.5,
-      status === 'backlog'
-        ? 'Backlog and Paused badge label on its tint'
+      status === 'closed'
+        ? 'Closed, Paused and Ended badge label on its tint'
         : `${status} label on its tint`,
     ],
     [`status-${status}`, 'surface-raised', 4.5, `${status} label or time on a card`],
@@ -329,7 +329,7 @@ const PAIRS: Pair[] = [
   ['priority-urgent', 'status-needs-me-subtle', 3, 'Urgent fill against the Needs me tint'],
   ['priority-high', 'priority-high-subtle', 4.5, 'High badge label on its tint'],
   ['priority-high', 'surface-raised', 4.5, 'High badge on raised'],
-  ['pr-open', 'surface-raised', 3, 'Open pull request on raised'],
+  ['pr-open', 'surface-raised', 4.5, 'Open pull request on raised'],
   ['pr-merged', 'surface-raised', 4.5, 'Merged pull request on raised'],
   ['pr-merged', 'surface-sunken', 4.5, 'Merged pull request on sunken'],
   ['proposal', 'proposal-subtle', 4.5, 'Proposals count on its tint'],

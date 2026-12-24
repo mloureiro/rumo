@@ -81,6 +81,8 @@
   --rumo-info-subtle: #e3eeff;
   --rumo-status-backlog: #655868;
   --rumo-status-backlog-subtle: #efebf0;
+  --rumo-status-closed: #655868;
+  --rumo-status-closed-subtle: #efebf0;
   --rumo-status-todo: #3b5d96;
   --rumo-status-todo-subtle: #e3eeff;
   --rumo-status-waiting: #58519e;
@@ -136,6 +138,8 @@
     --rumo-info-subtle: #273347;
     --rumo-status-backlog: #c4b9c7;
     --rumo-status-backlog-subtle: #363137;
+    --rumo-status-closed: #c4b9c7;
+    --rumo-status-closed-subtle: #363137;
     --rumo-status-todo: #a3bfed;
     --rumo-status-todo-subtle: #273347;
     --rumo-status-waiting: #b7b6f4;

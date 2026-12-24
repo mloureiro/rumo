@@ -4,9 +4,12 @@ import { render as renderNode, screen, within } from '@testing-library/react';
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { STATUS_LOOKS } from '../src/components/badge-maps.js';
 import { PriorityBadge, StatusBadge, type BadgeStatus } from '../src/components/index.js';
 import { frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
+import { DEVICE_KIND_LOOKS } from '../src/routes/settings/account-model.js';
+import { PRESENCE_LOOKS } from '../src/routes/settings/machine-looks.js';
 import { renderApp } from './render.js';
 import { theme } from '../src/theme/index.js';
 import { PROJECT_HOME, TaskWorld } from './task-world.js';
@@ -50,6 +53,26 @@ describe('badges', () => {
       expect(icons[0]).toHaveAttribute('aria-hidden', 'true');
       unmount();
     }
+  });
+
+  it.each(['closed', 'paused', 'ended'] as const)(
+    '[web-107] %s takes the closed tone, apart from the Backlog one',
+    (status) => {
+      expect(STATUS_LOOKS[status].color).toBe('var(--rumo-status-closed)');
+      expect(STATUS_LOOKS[status].background).toBe('var(--rumo-status-closed-subtle)');
+      expect(STATUS_LOOKS.backlog.color).toBe('var(--rumo-status-backlog)');
+    },
+  );
+
+  it.each([
+    PRESENCE_LOOKS.Offline,
+    PRESENCE_LOOKS['Never seen'],
+    DEVICE_KIND_LOOKS.session,
+    DEVICE_KIND_LOOKS.paired,
+    DEVICE_KIND_LOOKS.machine,
+  ])('[web-107] the quiet $label mark takes the closed tone', (look) => {
+    expect(look.color).toBe('var(--rumo-status-closed)');
+    expect(look.background).toBe('var(--rumo-status-closed-subtle)');
   });
 
   it('[web-107] the status badge never upper-cases its label', () => {

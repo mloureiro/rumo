@@ -60,10 +60,13 @@
 }
 
 [data-tone='backlog'] > svg,
-[data-tone='backlog'] .rumo-list-head-icon,
+[data-tone='backlog'] .rumo-list-head-icon {
+  color: var(--rumo-status-backlog);
+}
+
 [data-tone='closed'] > svg,
 [data-tone='closed'] .rumo-list-head-icon {
-  color: var(--rumo-status-backlog);
+  color: var(--rumo-status-closed);
 }
 
 [data-tone='todo'] > svg,

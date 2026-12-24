@@ -11,8 +11,8 @@ const quiet = (status: string): Pick<BadgeLook, 'color' | 'background'> => ({
 
 export const PRESENCE_LOOKS: Readonly<Record<PresenceWord, BadgeLook>> = {
   Online: { label: 'Online', icon: Circle, weight: 'fill', ...quiet('done') },
-  Offline: { label: 'Offline', icon: WifiSlash, weight: 'bold', ...quiet('backlog') },
-  'Never seen': { label: 'Never seen', icon: Question, weight: 'bold', ...quiet('backlog') },
+  Offline: { label: 'Offline', icon: WifiSlash, weight: 'bold', ...quiet('closed') },
+  'Never seen': { label: 'Never seen', icon: Question, weight: 'bold', ...quiet('closed') },
 };
 
 const needsAction = {

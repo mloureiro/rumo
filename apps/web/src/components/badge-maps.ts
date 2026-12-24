@@ -53,9 +53,9 @@ export const STATUS_LOOKS: Readonly<Record<BadgeStatus, BadgeLook>> = {
     background: 'var(--rumo-status-needs-me)',
   },
   done: quiet('done', 'Done', CheckCircle, 'fill'),
-  closed: quiet('backlog', 'Closed', Archive),
-  paused: quiet('backlog', 'Paused', PauseCircle),
-  ended: quiet('backlog', 'Ended', StopCircle),
+  closed: quiet('closed', 'Closed', Archive),
+  paused: quiet('closed', 'Paused', PauseCircle),
+  ended: quiet('closed', 'Ended', StopCircle),
 };
 
 export const PROPOSED_LOOK: BadgeLook = {

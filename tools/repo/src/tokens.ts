@@ -292,7 +292,7 @@ const ACCENT_ANCHOR: Record<Scheme, number> = { light: 6, dark: 5 };
 function accentRamp([L, C, H]: Oklch, anchor: number): Oklch[] {
   const anchorProfile = ACCENT_PROFILE[anchor]!;
   return ACCENT_PROFILE.map((profile, index) => {
-    if (index === anchor) return triple(L, C, H);
+    if (index === anchor) return [L, C, H];
     const lightness =
       index < anchor
         ? lerp(0.97, L, index / anchor)
@@ -321,7 +321,7 @@ function grayRamp(role: (name: string) => Oklch): Oklch[] {
     between(muted, text, 0.5, 0.38),
     text,
     role('text-strong'),
-  ].map(([l, c, h]) => triple(l, c, h));
+  ];
 }
 
 function darkRamp(role: (name: string) => Oklch): Oklch[] {
@@ -341,8 +341,8 @@ function darkRamp(role: (name: string) => Oklch): Oklch[] {
     raised,
     role('surface-page'),
     sunken,
-    [Math.max(0.1, sunken[0] - 0.03), sunken[1], sunken[2]],
-  ].map(([l, c, h]) => triple(l, c, h));
+    triple(Math.max(0.1, sunken[0] - 0.03), sunken[1], sunken[2]),
+  ];
 }
 
 const hexes = (steps: Oklch[]): string[] => steps.map(oklchToHex);
