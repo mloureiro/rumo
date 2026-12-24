@@ -6,6 +6,21 @@
   border-radius: var(--rumo-radius-md);
 }
 
+/* A space shorter than the empty box it replaces moves the box's edge from under the pointer. */
+.rumo-col[data-empty='true'] .rumo-col-body > .rumo-drop-place {
+  min-height: 72px;
+}
+
+.rumo-col[data-empty='true']:is([data-column='todo'], [data-column='backlog'])
+  .rumo-col-body
+  > .rumo-drop-place {
+  min-height: 84px;
+}
+
+.rumo-col[data-layout='section'][data-empty='true'] .rumo-col-body > .rumo-drop-place {
+  margin: var(--rumo-space-2);
+}
+
 .rumo-lifted {
   position: relative;
 }

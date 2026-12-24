@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -76,13 +79,17 @@ describe('where a held card scrolls the board', () => {
 
   it('[web-573] waits over a column name before it scrolls the board away', () => {
     vi.useFakeTimers();
-    const page = add('<main style="overflow: auto"><h2 class="rumo-col-head">Done</h2></main>');
+    const page = add(
+      '<main style="overflow: auto"><h2 class="rumo-col-head">Done</h2></main>' +
+        '<div class="overlay"><div class="rumo-lifted" data-lifted="true"></div></div>',
+    );
     const main = page.querySelector('main')!;
     const name = page.querySelector('h2')!;
     place(main, rect(0, 52, 768, 784));
+    // The drag library wraps the held card in a box of its own, which is under the pointer too.
     Object.defineProperty(document, 'elementsFromPoint', {
       configurable: true,
-      value: () => [name],
+      value: () => [...page.querySelectorAll('.rumo-lifted, .overlay'), name],
     });
     const stop = startEdgeScroll(name, { x: 300, y: 200 }, () => true);
     main.scrollTop = 500;
@@ -95,6 +102,39 @@ describe('where a held card scrolls the board', () => {
     expect(main.scrollTop).toBeLessThan(500);
     stop();
     Reflect.deleteProperty(document, 'elementsFromPoint');
+  });
+});
+
+describe('the space for a card in an empty box', () => {
+  const sheet = (path: string): string => readFileSync(join(process.cwd(), 'src', path), 'utf8');
+  const declared = (css: string, selector: string, property: string): string | undefined =>
+    css
+      .split('}')
+      .find((rule) =>
+        rule
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .trim()
+          .startsWith(selector),
+      )
+      ?.match(new RegExp(`\\s${property}: ([^;]+);`))?.[1];
+
+  it.each([
+    {
+      box: 'a box that says it is empty',
+      empty: ['.rumo-empty-box {', 'min-height'],
+      space: ".rumo-col[data-empty='true'] .rumo-col-body",
+    },
+    {
+      box: 'a box with a plus',
+      empty: ['.rumo-empty-box-add {', 'height'],
+      space: ".rumo-col[data-empty='true']:is",
+    },
+  ])('[web-573] is no shorter than $box', ({ empty, space }) => {
+    const [selector, property] = empty;
+    const replaced = declared(sheet('routes/board/board.css'), selector!, property!);
+
+    expect(replaced).toMatch(/px$/);
+    expect(declared(sheet('routes/moving/moving.css'), space, 'min-height')).toBe(replaced);
   });
 });
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { usePhone } from '../../components/layout-tier.js';
-import { bottomBarTop, inSection } from './drag-geometry.js';
+import { bottomBarTop, inSection, outsideHeldCard } from './drag-geometry.js';
 import type { MoveBox } from './drag-plan.js';
 import { reachOf } from './edge-scroll.js';
 import { translationOf } from './use-make-room.js';
@@ -31,10 +31,7 @@ const stackAt = (point: Point): Element[] => {
     hit === undefined
       ? [...document.querySelectorAll('[data-drop]')].filter((element) => contains(element, point))
       : hit.call(document, point.x, point.y);
-  return under.filter(
-    (element) =>
-      element.closest('[data-lifted]') === null && element.querySelector('[data-lifted]') === null,
-  );
+  return under.filter(outsideHeldCard);
 };
 
 const dropRects = (selector: string): DOMRect[] =>

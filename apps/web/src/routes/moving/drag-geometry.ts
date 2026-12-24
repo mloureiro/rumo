@@ -64,6 +64,10 @@ export function inSection(point: Point, sections: readonly Area[]): Point {
   return { x: (section.left + section.right) / 2, y: point.y };
 }
 
+// The drag library wraps the held card in an element of its own, so what contains it is skipped as well.
+export const outsideHeldCard = (element: Element): boolean =>
+  element.closest('[data-lifted]') === null && element.querySelector('[data-lifted]') === null;
+
 export const headerBottom = (): number =>
   document.querySelector('.rumo-header')?.getBoundingClientRect().bottom ?? 0;
 

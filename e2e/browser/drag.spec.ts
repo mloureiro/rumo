@@ -298,7 +298,8 @@ test.describe('what a drag shows', () => {
     test(`[web-502] the other cards make room with motion set to ${motion}`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: motion });
       const { titles } = await queued(page, 3);
-      const first = await centreOf(cardIn(page, 'todo', titles[0]!));
+      const top = (await cardIn(page, 'todo', titles[0]!).boundingBox())!;
+      const first = { x: top.x + top.width / 2, y: top.y + top.height / 4 };
       await holdOver(page, titles[2]!, await centreOf(cardIn(page, 'todo', titles[2]!)));
       const label = page.locator('.rumo-drag-label');
       await expect(label).toContainText('3 of 3');
@@ -486,6 +487,10 @@ test.describe('what a drag shows', () => {
       await page.mouse.move(card.x, card.y);
       await page.mouse.down();
       await page.mouse.move(card.x + 8, card.y + 8, { steps: 4 });
+      await expect(
+        page.locator('[data-card][data-lifted]'),
+        await evidenceAt(page, card),
+      ).toBeVisible();
       await page.mouse.move(held.x, held.y, { steps: 16 });
       await page.waitForFunction(
         () => {

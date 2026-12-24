@@ -5,6 +5,7 @@ import {
   headWaitOver,
   headerBottom,
   intentOf,
+  outsideHeldCard,
   visibleArea,
   type Area,
   type Intent,
@@ -44,7 +45,7 @@ export function reachOf(from: Element | null): { scrolls: boolean; bottom: numbe
 const columnNameAt = ({ x, y }: Point): Element | null => {
   const hit = (document as Partial<Pick<Document, 'elementsFromPoint'>>).elementsFromPoint;
   const under = hit?.call(document, x, y) ?? [];
-  const top = under.find((element) => element.closest('[data-lifted]') === null);
+  const top = under.find(outsideHeldCard);
   return top?.closest('.rumo-col-head') ?? null;
 };
 
