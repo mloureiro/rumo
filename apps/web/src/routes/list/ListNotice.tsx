@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { ArrowUUpLeft, Check, WarningCircle } from '../../components/icons.js';
+import { useListOrigin } from '../../tasks/task-origin.js';
 import './list.css';
 
 export function ListNotice(props: {
@@ -15,6 +16,7 @@ export function ListNotice(props: {
   readonly onOpen?: () => void;
 }): ReactNode {
   const { title, text, error, busy, onUndo, href, onOpen } = props;
+  const origin = useListOrigin();
   const Glyph = error === null ? Check : WarningCircle;
   return (
     <li
@@ -35,7 +37,7 @@ export function ListNotice(props: {
               {href === undefined ? (
                 <span className="rumo-list-notice-title">{title}</span>
               ) : (
-                <Link className="rumo-list-notice-title" to={href} onClick={onOpen}>
+                <Link className="rumo-list-notice-title" to={href} state={origin} onClick={onOpen}>
                   {title}
                 </Link>
               )}{' '}

@@ -757,3 +757,20 @@ it('[web-478] a refused Move to Todo keeps the row with its sentence and a toast
   expect(await within(await rowOf('Parked')).findByText(sentence)).toBeVisible();
   expect(toastOf()).toHaveTextContent(sentence);
 });
+
+describe('going back from a task', () => {
+  it.each([
+    ['its title', (row: HTMLElement) => within(row).getByRole('link', { name: 'Ship the badge' })],
+    ['the rest of its row', (row: HTMLElement) => row],
+  ])('[web-037] a task opened from List by %s leads back to it as filtered', async (_name, at) => {
+    await world.seed({ id: 't1', title: 'Ship the badge', status: 'needs-me' });
+    const { user, router } = openList('/list?status=needs-me');
+
+    await user.click(at(await rowOf('Ship the badge')));
+    await user.click(await screen.findByRole('link', { name: /^Conversation/ }));
+    const back = await screen.findByRole('link', { name: 'Back to List' });
+    await user.click(back);
+
+    expect(router.state.location).toMatchObject({ pathname: '/list', search: '?status=needs-me' });
+  });
+});

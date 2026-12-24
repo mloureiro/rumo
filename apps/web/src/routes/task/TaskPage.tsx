@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
   LinkRulesProvider,
@@ -71,6 +71,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const compact = useCompactShell();
   const phone = usePhone();
   const navigate = useNavigate();
+  const state: unknown = useLocation().state;
   const [params] = useSearchParams();
   const marks = useSaveMarks();
   const presence = useMachinePresence();
@@ -181,7 +182,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     refreshFailed: data.failure !== null,
   });
   const openRuns = (runId?: string): void =>
-    void navigate({ search: tabSearch(params, 'runs', runId) });
+    void navigate({ search: tabSearch(params, 'runs', runId) }, { state });
   const details = (
     <DetailsSidebar
       view={view}
@@ -300,7 +301,9 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
                 named={compact}
                 now={now}
                 onChoose={openRuns}
-                onClose={() => void navigate({ search: tabSearch(params, 'conversation') })}
+                onClose={() =>
+                  void navigate({ search: tabSearch(params, 'conversation') }, { state })
+                }
               />
             ) : null}
             {tab === 'details' ? details : null}

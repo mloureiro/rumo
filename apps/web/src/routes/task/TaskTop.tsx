@@ -1,11 +1,12 @@
 import { Button } from '@mantine/core';
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { SaveMark, StatusBadge, useFailure, type SaveMarks } from '../../components/index.js';
 import { ArrowLeft, Question, Robot } from '../../components/icons.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
 import { useRecentIcons } from '../../pages/index.js';
+import { backTarget } from '../../tasks/task-origin.js';
 import '../../new-task/new-task.css';
 import type { TaskActions } from './task-data.js';
 import { TaskMenu, type TaskMenuItems } from './TaskMenu.js';
@@ -85,6 +86,7 @@ export function TaskTop(props: {
   const [renaming, setRenaming] = useState(false);
   const renamed = useRef(false);
   const recentIcons = useRecentIcons();
+  const back = backTarget(useLocation().state);
   useEffect(() => {
     if (renaming || !renamed.current) return;
     renamed.current = false;
@@ -97,7 +99,11 @@ export function TaskTop(props: {
 
   return (
     <header className="rumo-task-top" data-renaming={renaming ? '' : undefined}>
-      <Link to="/" className="rumo-task-icon-button rumo-task-back" aria-label="Back to Board">
+      <Link
+        to={back.to}
+        className="rumo-task-icon-button rumo-task-back"
+        aria-label={`Back to ${back.name}`}
+      >
         <ArrowLeft size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
       </Link>
       <IconPicker

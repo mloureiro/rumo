@@ -20,6 +20,7 @@ import {
   type TagSpec,
 } from '../board/badges.js';
 import { useCardOpen } from '../board/card-open.js';
+import { useListOrigin } from '../../tasks/task-origin.js';
 import '../board/card.css';
 import { PrIcon } from '../board/CardFace.js';
 import { useSyncedPulse } from '../board/live-pulse.js';
@@ -80,6 +81,7 @@ const timeText = (card: BoardCard, group: ListKey, now: number): string | null =
 
 function Meta(props: ListRowProps): ReactNode {
   const { card, group, now, origin, offline } = props;
+  const listOrigin = useListOrigin();
   const openOnServer = useOpenOnServer();
   const tags = tagsOf(card, { now, usageHoldUntil: props.usageHoldUntil })
     .filter((tag) => group !== 'proposals' || tag.kind !== 'proposed')
@@ -99,7 +101,11 @@ function Meta(props: ListRowProps): ReactNode {
           ) : (
             <>
               Agent of
-              <Link to={`/tasks/${origin.id}`} onClick={() => openOnServer(card)}>
+              <Link
+                to={`/tasks/${origin.id}`}
+                state={listOrigin}
+                onClick={() => openOnServer(card)}
+              >
                 {origin.title}
               </Link>
             </>
@@ -132,7 +138,8 @@ export function ListRowFace(props: FaceProps): ReactNode {
   const prs = prStatesOf(card);
   const openOnServer = useOpenOnServer();
   const onOpen = (): void => openOnServer(card);
-  const open = useCardOpen(card.task.id, onOpen);
+  const origin = useListOrigin();
+  const open = useCardOpen(card.task.id, onOpen, origin);
   const preview = group === 'needs-me' ? card.note : null;
   return (
     <li
@@ -165,6 +172,7 @@ export function ListRowFace(props: FaceProps): ReactNode {
               )}
               <Link
                 to={`/tasks/${card.task.id}`}
+                state={origin}
                 onClick={onOpen}
                 data-unseen={unseen ? 'true' : undefined}
               >

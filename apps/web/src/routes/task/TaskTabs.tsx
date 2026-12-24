@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 export type TaskTab = 'conversation' | 'runs' | 'details';
 
@@ -32,9 +32,11 @@ export function TaskTabs(props: {
   readonly details: boolean;
 }): ReactNode {
   const { tab, params, entries, runs, details } = props;
+  const state: unknown = useLocation().state;
   const link = (to: TaskTab, name: string, count: number | null): ReactNode => (
     <Link
       to={{ search: tabSearch(params, to) }}
+      state={state}
       className="rumo-task-tab"
       aria-current={tab === to ? 'page' : undefined}
     >
