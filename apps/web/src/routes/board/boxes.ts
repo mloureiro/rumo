@@ -1,4 +1,4 @@
-import { TASK_STATUSES, type TaskStatus } from '@rumo/contract';
+import type { TaskStatus } from '@rumo/contract';
 
 import { STATUS_LOOKS, type BadgeLook } from '../../components/badge-maps.js';
 import { Sparkle } from '../../components/icons.js';
@@ -34,11 +34,16 @@ export const boxOf = (card: BoardCard): BoardBox => {
 };
 
 export function groupByBox(cards: readonly BoardCard[]): Record<BoardBox, BoardCard[]> {
-  const boxes: readonly BoardBox[] = ['proposals', ...TASK_STATUSES, 'closed'];
-  const groups = Object.fromEntries(boxes.map((box) => [box, []])) as unknown as Record<
-    BoardBox,
-    BoardCard[]
-  >;
+  const groups: Record<BoardBox, BoardCard[]> = {
+    proposals: [],
+    backlog: [],
+    todo: [],
+    running: [],
+    waiting: [],
+    'needs-me': [],
+    done: [],
+    closed: [],
+  };
   for (const card of cards) groups[boxOf(card)].push(card);
   return groups;
 }
