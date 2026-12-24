@@ -1294,10 +1294,92 @@ p.rumo-task-line {
   min-height: var(--rumo-touch-target);
 }
 
+.rumo-task-runs-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rumo-space-2);
+}
+
+.rumo-task-runs-list {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rumo-transcript-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rumo-space-1) var(--rumo-space-2);
+  padding-block: var(--rumo-space-1);
+  color: var(--rumo-accent-text);
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-transcript-run[aria-current='true'] {
+  color: var(--rumo-text-strong);
+}
+
+.rumo-transcript-quiet {
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-transcript-event {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rumo-space-2);
+  font-size: var(--rumo-text-small);
+  line-height: var(--rumo-text-small-line);
+}
+
+.rumo-transcript-event > svg {
+  flex: none;
+  height: 1lh;
+  color: var(--rumo-text-muted);
+}
+
+.rumo-transcript-event > div,
+.rumo-transcript-event > p {
+  min-width: 0;
+}
+
+.rumo-transcript-event > div > :first-child {
+  margin-top: 0;
+}
+
+.rumo-transcript-event > div > :last-child {
+  margin-bottom: 0;
+}
+
+.rumo-transcript-tag {
+  flex: none;
+  padding: 0 var(--rumo-space-2);
+  border-radius: var(--rumo-radius-sm);
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+}
+
+.rumo-transcript-event > code {
+  min-width: 0;
+  font-family: var(--rumo-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.rumo-transcript-subagent {
+  margin-inline-start: var(--rumo-space-6);
+  padding-inline-start: var(--rumo-space-3);
+  border-inline-start: 2px solid var(--rumo-border-subtle);
+}
+
 @media (max-width: 74.99em) {
   .rumo-transcript-run,
   .rumo-transcript-tool {
     display: flex;
+    align-content: center;
     align-items: center;
     min-height: var(--rumo-touch-target);
     text-align: start;

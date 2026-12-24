@@ -71,6 +71,7 @@ import { Question as RawQuestion } from '@phosphor-icons/react/dist/csr/Question
 import { Pulse as RawPulse } from '@phosphor-icons/react/dist/csr/Pulse';
 import { Repeat as RawRepeat } from '@phosphor-icons/react/dist/csr/Repeat';
 import { Robot as RawRobot } from '@phosphor-icons/react/dist/csr/Robot';
+import { TerminalWindow as RawTerminalWindow } from '@phosphor-icons/react/dist/csr/TerminalWindow';
 import { Rss as RawRss } from '@phosphor-icons/react/dist/csr/Rss';
 import { Scroll as RawScroll } from '@phosphor-icons/react/dist/csr/Scroll';
 import { ShieldCheck as RawShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck';
@@ -187,6 +188,7 @@ export const Question = tokenSizedIcon(RawQuestion);
 export const Pulse = tokenSizedIcon(RawPulse);
 export const Repeat = tokenSizedIcon(RawRepeat);
 export const Robot = tokenSizedIcon(RawRobot);
+export const TerminalWindow = tokenSizedIcon(RawTerminalWindow);
 export const Rss = tokenSizedIcon(RawRss);
 export const Scroll = tokenSizedIcon(RawScroll);
 export const ShieldCheck = tokenSizedIcon(RawShieldCheck);

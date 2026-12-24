@@ -283,7 +283,9 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
               live={live}
               runs={runs}
               chosen={params.get(RUN_PARAM)}
+              now={now}
               onChoose={openRuns}
+              onClose={() => void navigate({ search: tabSearch(params, 'conversation') })}
             />
           ) : null}
           {tab === 'details' ? details : null}
