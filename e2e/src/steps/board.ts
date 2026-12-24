@@ -60,13 +60,13 @@ const PROPOSED_SECTION_NAME = /^proposed by agents/i;
 export type RailStatus = Exclude<BoardStatus, 'waiting'>;
 
 const RAIL_NAMES: Record<RailStatus, RegExp> = {
-  todo: /^show the todo column/i,
-  running: /^show (running|the running column)/i,
-  'needs-me': /^show the needs me column/i,
-  done: /^show the done column/i,
+  todo: /^open todo$/i,
+  running: /^open running/i,
+  'needs-me': /^open needs me$/i,
+  done: /^open done$/i,
 };
 
-export type WidthKey = 'todo' | 'running' | 'needsMe' | 'done';
+export type WidthKey = 'backlog' | 'todo' | 'running' | 'needsMe' | 'done' | 'closed';
 
 export interface Account {
   readonly user: BoardUser;

@@ -1,5 +1,5 @@
 import { MIN_CLIENT } from '@rumo/contract';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import { enrolledMachine } from '../src/fixtures/machines.js';
 import { useBoard } from '../src/harness/playwright.js';
@@ -33,11 +33,6 @@ import {
 
 const REFRESH_FAILURE = /refresh|could(n.t| not)|unable|failed|not answering|retry/i;
 const DESKTOP_VIEWPORT = { width: 1280, height: 800 };
-
-async function chooseWidth(page: Page, menu: string, choice: string): Promise<void> {
-  await page.getByRole('button', { name: menu }).click();
-  await page.getByRole('menuitemradio', { name: choice }).click();
-}
 
 async function boxOf(target: Locator): Promise<{ x: number; width: number }> {
   const box = await target.boundingBox();
@@ -192,11 +187,11 @@ test.describe('board', () => {
     },
   );
 
-  test('[web-108] a column set to Hidden or Slice is kept after a reload and an open slice slides over its neighbours', async ({
+  test('[web-108] a column collapsed or half-hidden is kept after a reload and a half-hidden one widens over its neighbours', async ({
     page,
   }) => {
     const account = await seedAccount(harness.board);
-    const todo = uniqueTitle('hidden todo');
+    const todo = uniqueTitle('collapsed todo');
     const waiting = uniqueTitle('needs me beside');
     await createTitled(account, todo, { prompt: todo, status: 'todo' });
     await createTitled(account, waiting, { prompt: waiting, status: 'needs-me' });
@@ -204,27 +199,28 @@ test.describe('board', () => {
     await openBoard(page, account);
     await expect(cardIn(page, 'needs-me', waiting)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 
-    await chooseWidth(page, 'Todo column width', 'Hidden');
+    await page.getByRole('button', { name: 'Collapse Todo' }).click();
     await expect(rail(page, 'todo')).toBeVisible();
-    await chooseWidth(page, 'Running and Waiting width', 'Slice, opens on hover');
+    await page.getByRole('button', { name: 'Narrow Running' }).click();
     await expect(column(page, 'todo')).toHaveCount(0);
 
     await reopenBoard(page, account);
     await expect(rail(page, 'todo')).toBeVisible({ timeout: UI_TIMEOUT_MS });
-    const closed = await boxOf(column(page, 'running'));
-    const needsMe = await boxOf(column(page, 'needs-me'));
-    expect(closed.width).toBeLessThan(needsMe.width / 2);
-
-    await column(page, 'running').hover();
-    const boardEdge = (await boxOf(rail(page, 'todo'))).x;
+    await page.mouse.move(0, 0);
     await expect
       .poll(async () => (await boxOf(column(page, 'running'))).width)
-      .toBeGreaterThan(closed.width * 2);
+      .toBeLessThan((await boxOf(column(page, 'needs-me'))).width / 2);
+    const closed = await boxOf(column(page, 'running'));
+    const needsMe = await boxOf(column(page, 'needs-me'));
+
+    await column(page, 'running').hover();
     await expect
-      .poll(async () => (await boxOf(column(page, 'running'))).x)
-      .toBeCloseTo(boardEdge, 0);
+      .poll(async () => (await boxOf(column(page, 'running'))).width)
+      .toBeGreaterThan(closed.width * 1.5);
     const open = await boxOf(column(page, 'running'));
+    expect(open.x).toBeCloseTo(closed.x, 0);
     expect(open.x + open.width).toBeGreaterThan(needsMe.x);
+    expect(await boxOf(column(page, 'needs-me'))).toEqual(needsMe);
   });
 
   test('[web-032] a banner names a machine whose CLI is no longer accepted', async ({ page }) => {
