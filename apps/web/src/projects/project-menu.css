@@ -41,14 +41,6 @@
   text-overflow: ellipsis;
 }
 
-.rumo-project-emoji {
-  flex: none;
-  min-width: calc(var(--rumo-icon-md) + var(--rumo-space-1));
-  font-size: var(--rumo-icon-md);
-  line-height: 1;
-  text-align: center;
-}
-
 .rumo-project-menu {
   max-width: calc(100vw - 16px);
   max-height: min(70vh, 560px);

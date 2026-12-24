@@ -63,7 +63,6 @@ export const useEpicFilter = (): EpicFilterValue => {
 
 export function EpicFilterProvider(props: { readonly children: ReactNode }): ReactNode {
   const [chosen, setChosen] = useState<Readonly<Record<string, EpicChoice | null>>>({});
-  // Read here, above every ServerScope, which shows its subtree one server only.
   const narrows = useServers().viewed.length === 1;
   const registry = useMemo<Registry>(
     () => ({
