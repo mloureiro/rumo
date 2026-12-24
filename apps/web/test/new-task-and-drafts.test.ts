@@ -498,6 +498,13 @@ describe('new task form', () => {
     await waitFor(() =>
       expect(within(form.getByLabelText('Repeat')).getAllByRole('option')).toHaveLength(3),
     );
+    fireEvent.change(form.getByLabelText('First run (optional)'), {
+      target: { value: '2027-01-04T08:00' },
+    });
+    await user.selectOptions(form.getByLabelText('Repeat'), 'After another schedule');
+    expect(form.queryByLabelText('First run (optional)')).not.toBeInTheDocument();
+    await user.selectOptions(form.getByLabelText('Repeat'), 'Every interval');
+    expect(form.getByLabelText('First run (optional)')).toHaveValue('2027-01-04T08:00');
     await user.selectOptions(form.getByLabelText('Repeat'), 'After another schedule');
     await user.selectOptions(await form.findByLabelText('Run after'), 'Nightly build');
     await user.clear(form.getByLabelText('Delay (minutes)'));

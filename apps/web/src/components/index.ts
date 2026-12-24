@@ -14,6 +14,7 @@ export {
   usePhone,
 } from './layout-tier.js';
 export type { LayoutTier } from './layout-tier.js';
+export { useViewportInset } from './viewport-inset.js';
 export { ProductMark } from './ProductMark.js';
 export { settingsBlocked, useShellState } from './shell-state.js';
 export { ConnectionBanners } from './ConnectionBanners.js';

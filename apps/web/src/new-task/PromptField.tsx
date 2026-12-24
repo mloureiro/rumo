@@ -15,6 +15,7 @@ export function PromptField(props: {
       minRows={6}
       value={props.value}
       onChange={(event) => props.onChange(event.currentTarget.value)}
+      placeholder="What should the agent do?"
       data-autofocus
     />
   );

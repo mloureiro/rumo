@@ -7,6 +7,7 @@ import {
   buildCreate,
   chosenEpic,
   emptyForm,
+  formProblems,
   moreOptionsOpen,
   moreOptionsSummary,
   whenSentence,
@@ -70,8 +71,26 @@ describe('whenSentence()', () => {
     [{ when: 'later', startAt: at }, 0, `Goes to Todo and starts ${time}.`],
     [{ when: 'repeating' }, 0, 'Creates a schedule.'],
     [{ when: 'repeating', startAt: at }, 0, `Creates a schedule. Its first task starts ${time}.`],
+    [
+      { when: 'repeating', repeat: 'crons', startAt: at },
+      0,
+      `Creates a schedule. Its first task starts at the first cron time from ${time}.`,
+    ],
+    [
+      { when: 'repeating', repeat: 'after', startAt: at },
+      0,
+      'Creates a schedule. Its first task starts after the schedule you pick.',
+    ],
   ] as const)('[web-062] %o waiting for %i', (change, waitsFor, sentence) => {
     expect(whenSentence(form(change), waitsFor, now)).toBe(sentence);
+  });
+});
+
+describe('formProblems()', () => {
+  it('[web-062] does not judge the First run that After another schedule hides', () => {
+    const after = form({ when: 'repeating', repeat: 'after', afterId: 's1', startAt: 'nonsense' });
+
+    expect(formProblems(after)).toEqual({});
   });
 });
 

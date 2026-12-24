@@ -221,7 +221,9 @@ export function buildWhen(form: NewTaskForm): WhenResult {
   ) {
     problems.atMost = `At most is between 1 and ${MAX_SCHEDULE_CONCURRENT}`;
   }
-  if (form.startAt !== '' && start === null) problems.startAt = 'The start time is not valid';
+  if (form.repeat !== 'after' && form.startAt !== '' && start === null) {
+    problems.startAt = 'The start time is not valid';
+  }
   const common = {
     ...(times === null ? {} : { times }),
     ...(atMost === null ? {} : { maxConcurrent: atMost }),
@@ -285,10 +287,16 @@ export function whenSentence(form: NewTaskForm, waitsFor: number, now: number): 
     case 'later':
       return at === null ? null : `Goes to Todo and starts ${at}.${waits}`;
     case 'repeating':
-      return at === null
-        ? 'Creates a schedule.'
-        : `Creates a schedule. Its first task starts ${at}.`;
+      return `Creates a schedule.${firstTaskSentence(form.repeat, at)}`;
   }
+}
+
+function firstTaskSentence(repeat: RepeatKind, at: string | null): string {
+  if (repeat === 'after') return ' Its first task starts after the schedule you pick.';
+  if (at === null) return '';
+  return repeat === 'crons'
+    ? ` Its first task starts at the first cron time from ${at}.`
+    : ` Its first task starts ${at}.`;
 }
 
 export function formProblems(form: NewTaskForm): FormProblems {

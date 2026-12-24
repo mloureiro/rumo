@@ -33,7 +33,7 @@ import { newTaskId } from '../tasks/new-task-id.js';
 import { ServerUnavailable } from '../transport/client.js';
 import { FirstRow } from './FirstRow.js';
 import { Footer } from './Footer.js';
-import { failureSentence, type WaitsChip } from '../components/index.js';
+import { failureSentence, type WaitsChip, useViewportInset } from '../components/index.js';
 import { MoreOptions, type EpicChoice, type WaitsChoice } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
 import {
@@ -159,6 +159,7 @@ function Fields(props: {
         : null;
   const found = directoryOf(runsOn.groups, candidate);
   const place = found === null || found.group.refused !== undefined ? null : candidate;
+  const { bottom: keyboard } = useViewportInset();
   const offersFollowUps = options.followUpStartEnabled && form.when !== 'repeating';
   const offered = { ...form, startsFollowUps: offersFollowUps && form.startsFollowUps };
   const problems = formProblems(form);
@@ -236,6 +237,7 @@ function Fields(props: {
       <form
         className="rumo-new-task"
         data-phone={phone ? '' : undefined}
+        style={phone ? { paddingBottom: keyboard } : undefined}
         onSubmit={onSubmit}
         onKeyDown={onKeyDown}
       >

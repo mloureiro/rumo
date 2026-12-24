@@ -392,7 +392,9 @@
 }
 
 .rumo-first-row .rumo-project-pill.rumo-new-task-pill {
+  gap: var(--rumo-space-2);
   max-width: 100%;
+  padding-inline-start: var(--rumo-space-3);
 }
 
 .rumo-new-task-pill > svg {

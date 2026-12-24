@@ -63,7 +63,7 @@ export function WhenFields(props: {
         />
       </div>
       {sentence === null ? null : <p className="rumo-when-sentence">{sentence}</p>}
-      {form.when === 'later' || repeating ? (
+      {form.when === 'later' || (repeating && form.repeat !== 'after') ? (
         <TextInput
           label={repeating ? 'First run (optional)' : 'Start at'}
           type="datetime-local"
