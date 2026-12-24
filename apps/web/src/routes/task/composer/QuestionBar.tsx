@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import type { AnswerState } from '../use-answer.js';
 import { questionCardId } from '../question-model.js';
@@ -8,6 +8,15 @@ export function QuestionBar(props: {
   readonly onReveal: () => void;
 }): ReactNode {
   const { noteId, questions, choices } = props.answer;
+  const chips = questions.map((_, index) => {
+    const choice = choices[index] ?? { picks: [], other: '' };
+    return [...choice.picks, choice.other.trim()].filter((part) => part !== '').join(', ');
+  });
+  const firstEmpty = chips.indexOf('');
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.children[firstEmpty]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [firstEmpty]);
   const goTo = (index: number): void => {
     props.onReveal();
     requestAnimationFrame(() => {
@@ -17,12 +26,9 @@ export function QuestionBar(props: {
     });
   };
   return (
-    <ul className="rumo-composer-chips" aria-label="Your answers">
+    <ul ref={list} className="rumo-composer-chips" aria-label="Your answers">
       {questions.map((question, index) => {
-        const choice = choices[index] ?? { picks: [], other: '' };
-        const given = [...choice.picks, choice.other.trim()]
-          .filter((part) => part !== '')
-          .join(', ');
+        const given = chips[index] ?? '';
         return (
           <li key={index}>
             <button

@@ -122,7 +122,7 @@ function PolishBody(props: {
       </Text>
       <Markdown>{state.rewrite.prompt}</Markdown>
       <Group>
-        <Button size="xs" onClick={() => polish.apply(entry, state.rewrite)}>
+        <Button size="xs" variant="default" onClick={() => polish.apply(entry, state.rewrite)}>
           Apply polished prompt
         </Button>
       </Group>

@@ -160,7 +160,7 @@ describe('composerLayout()', () => {
     expect(lay(false, false).primary).toBe(line.desktop.at(-1));
     const written = lay(false, true);
     expect(written.primary).toBe(line.written ?? line.desktop.at(-1));
-    expect(written.end.at(-1)).toBe(written.primary);
+    expect([...written.start, ...written.end]).toEqual(line.desktop);
   });
 
   it('[web-050] offers Take back only once the run has been quiet', () => {

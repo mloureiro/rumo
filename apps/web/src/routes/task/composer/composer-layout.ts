@@ -124,6 +124,7 @@ export function composerState(input: ComposerStateInput): ComposerState {
 
 export interface ComposerLayout {
   readonly placeholder: string;
+  readonly offered: readonly ComposerActionId[];
   readonly menu: readonly ComposerActionId[];
   readonly start: readonly ComposerActionId[];
   readonly end: readonly ComposerActionId[];
@@ -145,9 +146,10 @@ export function composerLayout(
   const shown = offered.filter((id) => !menu.includes(id));
   return {
     placeholder,
+    offered,
     menu,
     start: shown.filter((id) => AT_START.includes(id)),
-    end: [...shown.filter((id) => !AT_START.includes(id) && id !== primary), primary],
+    end: shown.filter((id) => !AT_START.includes(id)),
     sender,
     primary,
   };

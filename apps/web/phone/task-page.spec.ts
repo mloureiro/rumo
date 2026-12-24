@@ -1,4 +1,8 @@
-import { configureClientTaskRoute } from '@rumo/contract';
+import {
+  configureClientTaskRoute,
+  replyClientTaskRoute,
+  setNotBeforeClientTaskRoute,
+} from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -483,6 +487,89 @@ const conversationRoom = (page: Page): Promise<number> =>
 
 const FAILED = 'The agent stopped with an error.';
 
+const at = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
+
+const COLOUR = {
+  header: 'Colour',
+  question: 'Which colour should the badge use?',
+  multiSelect: false,
+  options: [{ label: 'Red' }, { label: 'Blue', recommended: true }],
+};
+const SCOPE = {
+  header: 'Scope',
+  question: 'How far should the change reach?',
+  multiSelect: true,
+  options: [{ label: 'Narrow' }, { label: 'Wide' }],
+};
+
+interface State {
+  readonly name: string;
+  readonly status: 'needs-me' | 'running' | 'waiting' | 'todo' | 'backlog';
+  readonly overrides?: () => Record<string, unknown>;
+  readonly questions?: readonly unknown[];
+}
+
+const QUIET: State = {
+  name: 'Running with no activity',
+  status: 'running',
+  overrides: () => ({ lastActiveAt: at(-45) }),
+};
+const STOPPING: State = {
+  name: 'Stopping',
+  status: 'running',
+  overrides: () => ({ stopRequested: true, lastActiveAt: at(-1) }),
+};
+const WAITING: State = {
+  name: 'Waiting',
+  status: 'waiting',
+  overrides: () => ({ wakeAt: at(90) }),
+};
+const DELAYED: State = {
+  name: 'delayed Todo',
+  status: 'todo',
+  overrides: () => ({ notBefore: at(600) }),
+};
+const BACKLOG: State = { name: 'Backlog', status: 'backlog' };
+
+async function openState(page: Page, state: State): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  world.machines = [{ name: 'laptop', clientStatus: 'current', checksIn: true }];
+  world.onlineWithinSeconds = 270;
+  await world.seed({
+    id: 'state',
+    title: 'Ship the status badge',
+    status: state.status,
+    prompt: 'Make the status badge use the status palette.',
+    overrides: {
+      machine: 'laptop',
+      ...(state.questions === undefined ? {} : { openQuestion: true }),
+      ...state.overrides?.(),
+    },
+  });
+  await world.seedNotes('state', [
+    { id: 'n1', author: 'agent', body: paragraphs(30) },
+    ...(state.questions === undefined
+      ? []
+      : [
+          {
+            id: 'q1',
+            author: 'agent' as const,
+            kind: 'question' as const,
+            body: 'Questions',
+            questions: state.questions,
+          },
+        ]),
+  ]);
+  await serve(page.context(), world);
+  await page.goto('/tasks/state');
+  await unlock(page);
+  await expect(page.getByRole('textbox', { name: 'Reply' })).toBeVisible();
+  return world;
+}
+
+const composerButton = (page: Page, name: string | RegExp): Locator =>
+  page.locator('[data-pinned-panel]').getByRole('button', { name });
+
 test.describe('the room the text box leaves to the conversation', () => {
   test('[web-522] keeps 630 px at 1280x800 with the box on one line @desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -499,6 +586,37 @@ test.describe('the room the text box leaves to the conversation', () => {
 
     const box = await page.locator('[data-pinned-panel]').boundingBox();
     expect(box?.height ?? 0).toBeLessThanOrEqual(64);
+  });
+
+  test('[web-524] keeps the Running placeholder on one line at 768x1024 @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await openState(page, { ...STOPPING, overrides: () => ({ lastActiveAt: at(-1) }) });
+
+    const box = await page.locator('[data-pinned-panel]').boundingBox();
+    expect(box?.height ?? 0).toBeLessThanOrEqual(64);
+  });
+
+  test('[web-114] centres one line of text in the field on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openState(page, BACKLOG);
+    const reply = page.getByRole('textbox', { name: 'Reply' });
+    await reply.fill('One line');
+
+    const spare = await reply.evaluate((field) => {
+      const style = getComputedStyle(field);
+      const px = (value: string): number => Number.parseFloat(value);
+      return (
+        field.getBoundingClientRect().height -
+        px(style.borderTopWidth) -
+        px(style.borderBottomWidth) -
+        px(style.paddingTop) -
+        px(style.paddingBottom) -
+        px(style.lineHeight)
+      );
+    });
+    expect(Math.abs(spare)).toBeLessThanOrEqual(1);
   });
 
   for (const [name, error, room] of [
@@ -535,6 +653,62 @@ test.describe('the room the text box leaves to the conversation', () => {
         })
         .toBe(true);
     });
+  }
+
+  for (const [tag, width, height, room] of [
+    ['', 375, 812, 601],
+    [' @desktop', 1280, 800, 630],
+  ] as const) {
+    for (const state of [QUIET, STOPPING, WAITING, DELAYED]) {
+      test(`[web-522] keeps ${room} px at ${width}x${height} in ${state.name}${tag}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        await openState(page, state);
+
+        expect(await conversationRoom(page)).toBeGreaterThanOrEqual(room);
+      });
+    }
+
+    test(`[web-522] leaves half of ${width}x${height} to the conversation under a question${tag}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openState(page, { name: 'question', status: 'needs-me', questions: [COLOUR, SCOPE] });
+      await expect(page.getByRole('group', { name: 'Question' })).toBeVisible();
+
+      expect(await conversationRoom(page)).toBeGreaterThanOrEqual(height / 2);
+    });
+  }
+
+  for (const [tag, width, height] of [
+    ['', 375, 812],
+    [' @desktop', 1280, 800],
+  ] as const) {
+    for (const state of [DELAYED, BACKLOG]) {
+      test(`[web-114] sends one comment for two clicks on the same spot in ${state.name}${tag}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        const world = await openState(page, state);
+        const reply = page.getByRole('textbox', { name: 'Reply' });
+        await reply.fill('A note');
+        const comment = await composerButton(page, /^Comment/).boundingBox();
+        const x = (comment?.x ?? 0) + (comment?.width ?? 0) / 2;
+        const y = (comment?.y ?? 0) + (comment?.height ?? 0) / 2;
+
+        await page.mouse.click(x, y);
+        await expect(reply).toHaveValue('');
+        await expect(composerButton(page, /^Comment/)).toBeDisabled();
+        await expect(composerButton(page, /^(Run now|Move to Todo)$/)).toBeEnabled();
+        await page.mouse.click(x, y);
+        await page.waitForTimeout(500);
+
+        expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1);
+        expect(world.commandsTo(setNotBeforeClientTaskRoute)).toEqual([]);
+        expect(world.task('state').status).toBe(state.status);
+      });
+    }
   }
 
   test('[web-513] gives a cut error sentence its Details at 1280 px @desktop', async ({ page }) => {

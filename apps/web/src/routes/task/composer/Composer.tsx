@@ -1,3 +1,4 @@
+import { VisuallyHidden } from '@mantine/core';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
@@ -39,6 +40,7 @@ const FIELD_SHARE = 0.38;
 const NEEDS_TEXT = 'Write a message first';
 const PROMPT_UNREADABLE = 'The prompt cannot be read here.';
 const ALREADY_STOPPING = 'Already stopping';
+const REASONS: readonly string[] = [PROMPT_UNREADABLE, ALREADY_STOPPING];
 
 const glyph = (Icon: typeof Stop): ReactNode => (
   <Icon size={ICON} weight="bold" aria-hidden="true" />
@@ -68,6 +70,23 @@ export function Composer(props: {
   const measured = useCallback((next: boolean) => setTall(next), []);
   const written = useRef(message);
   written.current = message;
+  const field = useRef<HTMLTextAreaElement>(null);
+  const pressedFromField = useRef(false);
+  const [acted, setActed] = useState(0);
+  const pressed = (): void => {
+    pressedFromField.current = document.activeElement === field.current;
+  };
+
+  useEffect(() => {
+    if (acted === 0) return;
+    const active = document.activeElement;
+    const lost =
+      active === null ||
+      active === document.body ||
+      active.matches(':disabled') ||
+      active.closest('.rumo-composer-actions') !== null;
+    if (lost) field.current?.focus({ preventScroll: true });
+  }, [acted]);
 
   const open = openQuestionOf(view);
   const asked = open === null || open.questions === null ? null : answer;
@@ -96,11 +115,17 @@ export function Composer(props: {
     consumesText = false,
   ): Promise<void> => {
     const text = written.current;
+    const refocus = !phone || pressedFromField.current || document.activeElement === field.current;
+    pressedFromField.current = false;
     setBusy(true);
     try {
       const done = await call(text);
-      if (!done) actions.offerRetry(() => void run(call, consumesText));
-      else if (consumesText && written.current === text) setMessage('');
+      if (!done) {
+        actions.offerRetry(() => void run(call, consumesText));
+        return;
+      }
+      if (consumesText && written.current === text) setMessage('');
+      if (refocus) setActed((count) => count + 1);
     } finally {
       setBusy(false);
     }
@@ -132,6 +157,12 @@ export function Composer(props: {
       }
       return delivered;
     }, true);
+
+  const missing =
+    asked === null || answerable || asked.changed
+      ? []
+      : unansweredIndexes(asked.questions, asked.choices);
+  const unanswered = missing.length === 0 ? null : missingAnswerText(missing);
 
   const textual = (
     label: string,
@@ -208,6 +239,7 @@ export function Composer(props: {
       label: 'Submit answer',
       icon: glyph(PaperPlaneRight),
       disabled: !answerable || busy,
+      ...(unanswered === null ? {} : { title: unanswered }),
       run: () => {
         if (asked !== null) submit(asked.noteId, asked.read, asked.clear);
       },
@@ -233,16 +265,12 @@ export function Composer(props: {
   }, [questionOpen]);
 
   const reasons = new Map<string, string[]>();
-  for (const id of [...layout.menu, ...layout.start, ...layout.end]) {
+  for (const id of layout.offered) {
     const { title, label } = specs[id];
-    if (title !== undefined && title !== NEEDS_TEXT) {
+    if (title !== undefined && REASONS.includes(title)) {
       reasons.set(title, [...(reasons.get(title) ?? []), label]);
     }
   }
-  const missing =
-    asked === null || answerable || asked.changed
-      ? []
-      : unansweredIndexes(asked.questions, asked.choices);
 
   return (
     <PinnedPanel label="Task actions" inset={inset}>
@@ -253,6 +281,7 @@ export function Composer(props: {
         <div className="rumo-composer-row" data-stacked={phone || tall ? '' : undefined}>
           <div className="rumo-composer-field" data-panel-body>
             <ReplyField
+              field={field}
               value={message}
               onChange={setMessage}
               onSubmit={primary}
@@ -266,7 +295,13 @@ export function Composer(props: {
             />
           </div>
           <div className="rumo-composer-actions" data-panel-foot>
-            <ComposerActions layout={layout} specs={specs} machine={task.machine} phone={phone} />
+            <ComposerActions
+              layout={layout}
+              specs={specs}
+              machine={task.machine}
+              phone={phone}
+              onPress={pressed}
+            />
           </div>
         </div>
         <StatusLine view={view} state={state} offline={offline} now={now} />
@@ -281,11 +316,7 @@ export function Composer(props: {
             {labels.join(', ')}: {reason}
           </p>
         ))}
-        {asked === null || missing.length === 0 ? null : (
-          <p className="rumo-composer-note" role="status">
-            {missingAnswerText(missing)}
-          </p>
-        )}
+        {unanswered === null ? null : <VisuallyHidden role="status">{unanswered}</VisuallyHidden>}
         {sent && asked === null ? (
           <p className="rumo-composer-note" role="status">
             <Check size={ICON} weight="bold" aria-hidden="true" />

@@ -382,7 +382,9 @@ describe('polish', () => {
   it('[web-046] applying a polish note asks first and then replaces the parent title and prompt', async () => {
     await seedPolish();
     const { user } = openTask();
-    await user.click(await screen.findByRole('button', { name: 'Apply polished prompt' }));
+    const apply = await screen.findByRole('button', { name: 'Apply polished prompt' });
+    expect(apply).toHaveAttribute('data-variant', 'default');
+    await user.click(apply);
     const dialog = await screen.findByRole('dialog', { name: 'Apply the polished prompt?' });
     expect(within(dialog).getByText('Sharper title')).toBeInTheDocument();
     expect(world.commandsTo(applyPolishClientTaskRoute)).toEqual([]);
@@ -1297,6 +1299,105 @@ describe('submit key and hint by platform', () => {
   });
 });
 
+describe('focus after an action in the box', () => {
+  const finished = async (phone = false) => {
+    media.phone = phone;
+    await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
+    return openTask();
+  };
+
+  it('[web-058] returns to the text field after a button sends the message', async () => {
+    const { user } = await finished();
+    await user.type(await replyBox(), 'noted');
+
+    await user.click(await panelButton('Comment'));
+
+    await waitFor(async () => expect(await replyBox()).toHaveValue(''));
+    await waitFor(async () => expect(await replyBox()).toHaveFocus());
+  });
+
+  it('[web-058] returns to the text field after an action without text', async () => {
+    const { user } = await finished();
+
+    await user.click(await panelButton('Mark done'));
+
+    await waitFor(async () => expect(await replyBox()).toHaveFocus());
+  });
+
+  it('[web-058] leaves focus on the button when the action is refused', async () => {
+    world.failCommand = replyClientTaskRoute.path;
+    const { user } = await finished();
+    await user.type(await replyBox(), 'noted');
+    const comment = await panelButton('Comment');
+
+    await user.click(comment);
+
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(await replyBox()).not.toHaveFocus();
+  });
+
+  it('[web-058] on a phone returns to the field only when the field had focus', async () => {
+    const { user } = await finished(true);
+    await user.type(await replyBox(), 'typed here');
+
+    await user.click(await panelButton('Send & continue'));
+
+    await waitFor(async () => expect(await replyBox()).toHaveValue(''));
+    await waitFor(async () => expect(await replyBox()).toHaveFocus());
+  });
+
+  it('[web-058] on a phone leaves the keyboard closed when the field was not in use', async () => {
+    const { user } = await finished(true);
+
+    await user.click(await panelButton('Mark done'));
+
+    await waitFor(() => expect(world.task(ID).status).toBe('done'));
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('region', { name: 'Task actions' })).queryByRole('button', {
+          name: 'Mark done',
+        }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(await replyBox()).not.toHaveFocus();
+  });
+});
+
+describe('a stopping run', () => {
+  it.each([
+    ['desktop', false],
+    ['phone', true],
+  ])('[web-050] names Stop before Stop & send on a %s', async (_, phone) => {
+    media.phone = phone;
+    await world.seed({
+      id: ID,
+      title: 'Stopping',
+      status: 'running',
+      overrides: { stopRequested: true },
+    });
+    openTask();
+
+    expect(await panel()).toHaveTextContent('Stop, Stop & send: Already stopping');
+  });
+});
+
+describe('the key hint on Send', () => {
+  it.each([
+    ['while the run is active', 1, true],
+    ['while Take back is offered', 45, false],
+  ])('[web-050] is on Send %s only when nothing else needs the room', async (_, quiet, hinted) => {
+    await world.seed({
+      id: ID,
+      title: 'Busy',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(minutes(-quiet)) },
+    });
+    openTask();
+
+    expect((await panelButton('Send')).querySelector('kbd') !== null).toBe(hinted);
+  });
+});
+
 describe('an open question in the box', () => {
   it('[web-114] ends with Dismiss and a filled Submit answer', async () => {
     await seedQuestion();
@@ -1503,15 +1604,51 @@ describe('questions', () => {
     const submit = (await boxed()).getByRole('button', { name: 'Submit answer' });
 
     expect(submit).toBeDisabled();
-    expect((await boxed()).getByText('1 question not answered.')).toBeInTheDocument();
+    expect(submit).toHaveAttribute('title', '1 question not answered.');
+    expect((await boxed()).getByRole('status')).toHaveTextContent('1 question not answered.');
+    expect((await boxed()).getByRole('status')).toHaveClass('mantine-VisuallyHidden-root');
 
     await user.click(within(question).getByRole('radio', { name: /Blue/ }));
     expect((await boxed()).getByText('2 questions not answered.')).toBeInTheDocument();
+    expect((await boxed()).queryByText(/Submit answer:/)).not.toBeInTheDocument();
 
     await user.click(within(question).getByRole('radio', { name: /Red/ }));
     await user.click(within(question).getByRole('radio', { name: /Wide/ }));
     expect(submit).toBeEnabled();
+    expect(submit).not.toHaveAttribute('title');
     expect((await boxed()).queryByText(/not answered\./)).not.toBeInTheDocument();
+  });
+
+  it('[web-528] brings the first unanswered entry into view', async () => {
+    await seedQuestion([COLOUR, SCOPE]);
+    const scrolled = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView');
+    const { user } = openTask();
+    const question = await form();
+    const entries = within((await boxed()).getByRole('list', { name: 'Your answers' }));
+    const shown = () =>
+      scrolled.mock.contexts.filter((element) => (element as HTMLElement).tagName === 'LI').at(-1);
+    await waitFor(() => expect(shown()).toHaveTextContent('Scope: Not answered'));
+
+    await user.click(within(question).getByRole('radio', { name: /Blue/ }));
+
+    await waitFor(() => expect(shown()).toBe(entries.getAllByRole('listitem')[0]));
+  });
+
+  it('[web-055] keeps the picks and the note when the answer is refused', async () => {
+    await seedQuestion([COLOUR, SCOPE]);
+    world.failCommand = answerClientTaskRoute.path;
+    const { user } = openTask();
+    const question = await form();
+    await user.click(within(question).getByRole('radio', { name: /Red/ }));
+    await user.click(screen.getByRole('radio', { name: /Wide/ }));
+    await user.type(await replyBox(), 'mind the contrast');
+
+    await user.click((await boxed()).getByRole('button', { name: 'Submit answer' }));
+    await screen.findByRole('button', { name: 'Try again' });
+
+    expect(within(question).getByRole('radio', { name: /Red/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Wide/ })).toBeChecked();
+    expect(await replyBox()).toHaveValue('mind the contrast');
   });
 
   it('[web-055] a multiple choice question with nothing picked blocks Submit answer', async () => {

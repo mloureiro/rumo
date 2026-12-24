@@ -1,5 +1,12 @@
 import { Box, Text, Textarea, UnstyledButton } from '@mantine/core';
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
 import { isSubmitKey } from '../../../components/platform.js';
 import { matchSkills, slashTokenAt, type Skill } from '../../../tasks/catalog-model.js';
@@ -15,9 +22,9 @@ export function ReplyField(props: {
   readonly suggestion: string | null;
   readonly skills: readonly Skill[];
   readonly maxHeight: string;
+  readonly field: RefObject<HTMLTextAreaElement | null>;
 }): ReactNode {
-  const { value, onChange, onSubmit, onTall, suggestion, skills } = props;
-  const field = useRef<HTMLTextAreaElement>(null);
+  const { value, onChange, onSubmit, onTall, suggestion, skills, field } = props;
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -36,7 +43,7 @@ export function ReplyField(props: {
     if (value === '' || shortened) tallAt.current = null;
     else if (since === null && wraps) tallAt.current = value.length;
     onTall(tallAt.current !== null);
-  }, [value, onTall]);
+  }, [value, onTall, field]);
 
   const choose = (skill: Skill): void => {
     if (token === null) return;

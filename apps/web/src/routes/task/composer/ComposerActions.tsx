@@ -23,10 +23,12 @@ export function ComposerActions(props: {
   readonly specs: ComposerActionSpecs;
   readonly machine: string | null;
   readonly phone: boolean;
+  readonly onPress: () => void;
 }): ReactNode {
   const { layout, specs, phone } = props;
   const [takingBack, setTakingBack] = useState(false);
   const [modifier, enter] = submitKeys();
+  const hinted = !phone && !layout.offered.includes('takeBack');
   const press = (id: ComposerActionId): void => {
     if (id === 'takeBack') setTakingBack(true);
     else specs[id].run();
@@ -46,7 +48,7 @@ export function ComposerActions(props: {
         {...tone}
         leftSection={spec.icon}
         rightSection={
-          filled && id === layout.sender && !phone ? (
+          filled && id === layout.sender && hinted ? (
             <kbd className="rumo-composer-key" aria-hidden="true">
               {modifier}
               {enter}
@@ -55,6 +57,7 @@ export function ComposerActions(props: {
         }
         disabled={spec.disabled}
         title={spec.title}
+        onPointerDown={props.onPress}
         onClick={() => press(id)}
       >
         {spec.label}
@@ -67,7 +70,12 @@ export function ComposerActions(props: {
       {layout.menu.length === 0 ? null : (
         <Menu position="top-start" withinPortal>
           <Menu.Target>
-            <Button variant="default" className="rumo-composer-more" aria-label="More">
+            <Button
+              variant="default"
+              className="rumo-composer-more"
+              aria-label="More"
+              onPointerDown={props.onPress}
+            >
               <DotsThree size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
             </Button>
           </Menu.Target>
