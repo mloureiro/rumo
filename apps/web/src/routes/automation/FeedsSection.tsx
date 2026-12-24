@@ -30,9 +30,9 @@ import {
   machineHref,
   useMachinePresence,
   type PresentMachine,
+  CLI_LOOKS,
 } from '../../components/machines/index.js';
 import { notOffered } from '../../servers/index.js';
-import { CLI_LOOKS } from '../settings/machine-looks.js';
 import { agoText, spanText } from '../../time/format.js';
 import { feedCount, feedGroups, lastRunSummary } from './automation-model.js';
 import { ACTION_LABEL, type FeedsData } from './feed-data.js';

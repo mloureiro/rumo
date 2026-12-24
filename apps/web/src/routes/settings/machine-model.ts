@@ -92,6 +92,3 @@ export const currentWindows = (
   windows.filter((window) => window.resetsAt === null || window.resetsAt > now);
 
 export const windowText = (window: UsageWindow): string => `${window.label} ${window.percent}%`;
-
-export const addedOn = (iso: string): string =>
-  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

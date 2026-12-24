@@ -7,7 +7,11 @@ import { LoadFailed, LoadingShape } from '../../components/index.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { MACHINE_NOT_IN_APP, useMachineActions, type IssueRequest } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
-import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
+import {
+  useMachinePresence,
+  type PresentMachine,
+  CLI_LOOKS,
+} from '../../components/machines/index.js';
 import { useFeeds, useSchedules } from '../automation/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
 import { useNow } from '../../time/clock.js';
@@ -18,9 +22,8 @@ import {
   useReloadPresence,
   type MachineUsage,
 } from './machine-detail-data.js';
-import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
+import { PRESENCE_LOOKS } from './machine-looks.js';
 import {
-  addedOn,
   countsLine,
   currentWindows,
   runningText,
@@ -31,6 +34,7 @@ import {
 } from './machine-model.js';
 import { machineHref } from './settings-sections.js';
 import { Unavailable } from './settings-parts.js';
+import { addedOn } from '../../time/format.js';
 
 export const NO_MACHINES = 'No machines are set up.';
 export const MACHINES_FAILED = 'The machines could not be loaded.';

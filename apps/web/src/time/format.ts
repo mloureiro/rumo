@@ -32,3 +32,6 @@ export const eventTimeText = (at: number, now: number): string => {
 };
 
 export const fullDateText = (at: number): string => new Date(at).toLocaleString();
+
+export const addedOn = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

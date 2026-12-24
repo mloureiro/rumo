@@ -2,7 +2,7 @@ import { Button } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 
-import type { ServerEntry } from '../servers/index.js';
+import { useServers, type ServerEntry } from '../servers/index.js';
 import { ServersDialog } from '../servers-dialog/index.js';
 import { HardDrives } from './icons.js';
 import './gate.css';
@@ -10,14 +10,14 @@ import './gate.css';
 export function GateCard(props: {
   readonly server: ServerEntry | null;
   readonly children: ReactNode;
-  readonly withoutServersControl?: boolean;
 }): ReactNode {
   const { server } = props;
-  const [serversOpened, servers] = useDisclosure(false);
+  const [serversOpened, dialog] = useDisclosure(false);
+  const { servers } = useServers();
   return (
     <>
       <div className="rumo-gate">
-        {props.withoutServersControl === true ? null : (
+        {servers.length === 0 ? null : (
           <div className="rumo-gate-head">
             {server === null ? null : (
               <p className="rumo-gate-server">
@@ -33,7 +33,7 @@ export function GateCard(props: {
               leftSection={
                 <HardDrives size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
               }
-              onClick={servers.open}
+              onClick={dialog.open}
             >
               Servers…
             </Button>
@@ -41,7 +41,7 @@ export function GateCard(props: {
         )}
         {props.children}
       </div>
-      <ServersDialog opened={serversOpened} onClose={servers.close} />
+      <ServersDialog opened={serversOpened} onClose={dialog.close} />
     </>
   );
 }

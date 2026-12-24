@@ -14,9 +14,9 @@ import {
   type ProjectEntry,
 } from '../../projects/index.js';
 
-import { addedOn } from './machine-model.js';
 import { ProjectControls, ProjectGlyphPicker } from './ProjectControls.js';
 import type { ProjectControlProps } from './use-project-management.js';
+import { addedOn } from '../../time/format.js';
 
 const ICON = 'var(--rumo-icon-md)';
 

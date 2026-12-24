@@ -20,7 +20,7 @@ export function NoServersPanel(): ReactNode {
   usePageTitle(title);
   if (clientApp) {
     return (
-      <GateCard server={null} withoutServersControl>
+      <GateCard server={null}>
         <Stack role="region" aria-label={title} gap="sm">
           <Title order={1}>{title}</Title>
           <Text>Open a server from the Servers window. Its tasks then show here.</Text>
@@ -29,7 +29,7 @@ export function NoServersPanel(): ReactNode {
     );
   }
   return (
-    <GateCard server={null} withoutServersControl>
+    <GateCard server={null}>
       <Stack role="region" aria-label={TITLE} gap="sm">
         <Title order={1}>{TITLE}</Title>
         <Text>Add one to get started.</Text>

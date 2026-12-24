@@ -1,3 +1,4 @@
+export { CLI_LOOKS, quiet } from './cli-looks.js';
 export {
   MACHINE_PRESENCE_FEATURE,
   PRESENCE_REFRESH_MS,

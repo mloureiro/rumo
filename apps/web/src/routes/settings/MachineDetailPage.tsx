@@ -18,10 +18,14 @@ import {
 import { LookBadge } from '../../components/LookBadge.js';
 import { REISSUE_NOT_IN_APP, useMachineActions } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
-import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
+import {
+  useMachinePresence,
+  type PresentMachine,
+  CLI_LOOKS,
+} from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
-import { eventTimeText, inText } from '../../time/format.js';
+import { eventTimeText, inText, addedOn } from '../../time/format.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
 import { MachineCatalogSections } from './MachineCatalogSections.js';
 import { MachineDirectoriesSection } from './MachineDirectoriesSection.js';
@@ -35,14 +39,8 @@ import {
   useMachineUsages,
   useReloadPresence,
 } from './machine-detail-data.js';
-import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
-import {
-  addedOn,
-  currentWindows,
-  presenceWord,
-  windowText,
-  type UsageWindow,
-} from './machine-model.js';
+import { PRESENCE_LOOKS } from './machine-looks.js';
+import { currentWindows, presenceWord, windowText, type UsageWindow } from './machine-model.js';
 import { MACHINES_BASE, SETTINGS_SECTIONS } from './settings-sections.js';
 import { Unavailable } from './settings-parts.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';

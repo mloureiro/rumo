@@ -12,8 +12,8 @@ import { useServers } from '../../servers/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
 import { repeatText, useSchedules } from '../automation/index.js';
 import { LIST_KEYS, STATUS_PARAM, formatFilter, type ListKey } from '../list/list-filter.js';
-import { addedOn } from './machine-model.js';
 import { SettingsSection } from './settings-parts.js';
+import { addedOn } from '../../time/format.js';
 
 const ICON = 'var(--rumo-icon-md)';
 const EPICS_FAILED = 'The epics could not be loaded.';
