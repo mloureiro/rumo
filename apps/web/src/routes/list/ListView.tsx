@@ -313,7 +313,9 @@ export function ListView(props: {
   const leaveMerged = useCallback(
     (node: HTMLButtonElement | null) => () => {
       if (node !== null && node === document.activeElement) {
-        document.querySelector<HTMLElement>("[data-heading='needs-me']")?.focus();
+        queueMicrotask(() =>
+          document.querySelector<HTMLElement>("[data-heading='needs-me']")?.focus(),
+        );
       }
     },
     [],
@@ -449,12 +451,13 @@ export function ListView(props: {
     const line = (
       <ListNotice
         key="notice"
-        title={notice.title}
+        title={notice.card.title}
         text={notice.text}
         error={failureOf(NOTICE_KEY)}
         busy={notice.busy}
         {...(notice.undo === null ? {} : { onUndo: () => void undo() })}
         {...(notice.href === null ? {} : { href: notice.href })}
+        onOpen={() => openOnServer(notice.card)}
       />
     );
     const at = Math.min(Math.max(notice.index, 0), items.length);
@@ -473,15 +476,7 @@ export function ListView(props: {
         </LoadFailed>
       );
     }
-    if (key === 'needs-me' && nothingNeeded) {
-      return (
-        <div className="rumo-list-blank">
-          <h3>Nothing needs you.</h3>
-          <p>A task lands here when its agent finishes or asks a question.</p>
-        </div>
-      );
-    }
-    return <p className="rumo-list-empty">{GROUP_WORDS[key].empty}</p>;
+    return <div className="rumo-empty-box">{GROUP_WORDS[key].empty}</div>;
   };
 
   const headActionOf = (key: ListKey): ReactNode => {
@@ -517,6 +512,16 @@ export function ListView(props: {
   };
 
   const groupView = (key: ListKey): ReactNode => {
+    if (key === 'needs-me' && nothingNeeded && merged.moving === undefined) {
+      return (
+        <div key={key} className="rumo-list-blank">
+          <h2 tabIndex={-1} data-heading={key}>
+            Nothing needs you.
+          </h2>
+          <p>A task lands here when its agent finishes or asks a question.</p>
+        </div>
+      );
+    }
     const action = headActionOf(key);
     const view = (
       <ListGroup

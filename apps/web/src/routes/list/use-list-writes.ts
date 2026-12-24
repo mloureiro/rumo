@@ -9,7 +9,7 @@ export interface Notice {
   readonly uid: string;
   readonly group: ListKey;
   readonly index: number;
-  readonly title: string;
+  readonly card: BoardCard;
   readonly text: string;
   readonly href: string | null;
   readonly action: string;
@@ -75,7 +75,7 @@ export function useListWrites(groups: readonly ListGroupCards[]) {
   }, []);
 
   const announce = useCallback((card: BoardCard, leaving: Leaving, announced: Announced): void => {
-    setNotice({ ...leaving, ...announced, title: card.title, busy: false });
+    setNotice({ ...leaving, ...announced, card, busy: false });
   }, []);
 
   const undo = async (): Promise<void> => {

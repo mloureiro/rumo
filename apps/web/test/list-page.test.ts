@@ -11,9 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
-import { dragCard } from './board-drag.js';
+import { dragCard, settleAfterDrag } from './board-drag.js';
 import { toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
+import type { SeedTask } from './board-world.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
 import { media } from './setup.js';
 
@@ -217,6 +218,28 @@ describe('rows', () => {
   });
 });
 
+describe('the meta line', () => {
+  it('[web-485] puts what holds the task back before its other tags', async () => {
+    world.features = ['dependencies'];
+    await world.seed({ id: 'b0', title: 'The blocker', status: 'running' });
+    await world.seed({
+      id: 'b1',
+      title: 'Held back',
+      status: 'backlog',
+      labels: ['frontend'],
+      overrides: { openQuestion: true, autoDone: true },
+    });
+    world.dependencies.set('b1', ['b0']);
+    openList('/list?status=backlog');
+
+    await waitFor(async () =>
+      expect((await rowOf('Held back')).textContent).toMatch(
+        /Question.*Waits for The blocker.*frontend.*Auto-done/,
+      ),
+    );
+  });
+});
+
 describe('row actions', () => {
   it('[web-475] Move to Todo is disabled, saying why, when the task cannot be read here', async () => {
     const task = await world.seed({ id: 'b1', title: 'x', status: 'backlog' });
@@ -332,6 +355,44 @@ describe('row actions', () => {
   });
 });
 
+describe('focus after a refused Take back from a signal', () => {
+  it('[web-477] stays on the signal button', async () => {
+    await world.seed({
+      id: 'r1',
+      title: 'Quiet one',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(30)) },
+    });
+    world.failCommand = takeBackClientTaskRoute.path;
+    let answer = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    vi.stubGlobal('fetch', async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      if (String(input).includes(takeBackClientTaskRoute.path)) await held;
+      return world.fetch(input as string, init);
+    });
+    const { user } = renderApp({
+      path: '/list?status=needs-me',
+      check: world.check,
+      clock: frozenClock,
+    });
+    const takeBack = async (): Promise<HTMLElement> =>
+      within(await screen.findByRole('list', { name: 'Signals' })).getByRole('button', {
+        name: 'Take back',
+      });
+
+    await user.click(await takeBack());
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Take back' }),
+    );
+
+    await act(async () => answer());
+    await screen.findAllByText(/could not be taken back/);
+    await waitFor(async () => expect(await takeBack()).toHaveFocus());
+  });
+});
+
 describe('focus after a row without a confirmation leaves', () => {
   it('[web-477] goes to the next row title, and to the group head after the last', async () => {
     for (const [id, title, at] of [
@@ -427,6 +488,7 @@ describe('reorder outside Backlog', () => {
     await waitFor(() =>
       expect(world.moves).toEqual([{ id: 'p1', status: 'backlog', afterId: 'p2' }]),
     );
+    await settleAfterDrag();
     HTMLElement.prototype.getBoundingClientRect = original;
   });
 });
@@ -494,6 +556,24 @@ describe('Needs me', () => {
     ).toBeVisible();
     const wake = await screen.findByRole('list', { name: 'Next wake-up' });
     expect(wake).toHaveTextContent('Next wake-up:Triagein 1 h');
+    expect(screen.queryByRole('heading', { name: 'Needs me' })).not.toBeInTheDocument();
+  });
+
+  it('[web-481] moving the last merged task leaves focus on Nothing needs you.', async () => {
+    const pr = await seal(await OWNER_KEYS, bindings.pr('any'), 'https://x.example/pull/1');
+    await world.seed({
+      id: 'n1',
+      title: 'Merged one',
+      status: 'needs-me',
+      overrides: { prs: [{ id: 'pr', pr, state: 'merged' }] },
+    });
+    const { user } = openList('/list?status=needs-me');
+
+    await user.click(await screen.findByRole('button', { name: 'Move merged to Done (1)' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Nothing needs you.' })).toHaveFocus(),
+    );
   });
 
   it('[web-482] Move merged to Done sits in the Needs me head and moves only merged tasks', async () => {
@@ -515,6 +595,32 @@ describe('Needs me', () => {
   });
 });
 
+const openTwoServers = async (path: string, onB: SeedTask) => {
+  media.phone = false;
+  const a = new PagesWorld({ session: 'not-required' });
+  await a.seed({ id: 'a1', title: 'On A', status: 'todo' });
+  const b = new PagesWorld({ session: 'not-required' });
+  await b.seed(onB);
+  const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
+  const added = await registry.add({ name: 'Server B', address: B_ORIGIN });
+  if (!added.ok) throw new Error('the server was not added');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string | URL, init?: RequestInit) =>
+      (new URL(String(input), PAGE_ORIGIN).origin === B_ORIGIN ? b : a).fetch(input, init),
+    ),
+  );
+  const check: ConnectionCheck = async (server, transport) =>
+    (server.id === added.entry.id ? b : a).check(server, transport);
+  return renderApp({
+    path,
+    registry,
+    check,
+    inspectKeys: alreadyUnlocked,
+    clock: frozenClock,
+  });
+};
+
 describe('loading and several servers', () => {
   it('[web-481] shows three placeholder lines in each shown group while loading', async () => {
     vi.stubGlobal('fetch', (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
@@ -530,33 +636,26 @@ describe('loading and several servers', () => {
   });
 
   it('[web-483] rows of two servers show together, each naming its server', async () => {
-    media.phone = false;
-    const a = new PagesWorld({ session: 'not-required' });
-    await a.seed({ id: 'a1', title: 'On A', status: 'todo' });
-    const b = new PagesWorld({ session: 'not-required' });
-    await b.seed({ id: 'b1', title: 'On B', status: 'todo' });
-    const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
-    const added = await registry.add({ name: 'Server B', address: B_ORIGIN });
-    if (!added.ok) throw new Error('the server was not added');
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: string | URL, init?: RequestInit) =>
-        (new URL(String(input), PAGE_ORIGIN).origin === B_ORIGIN ? b : a).fetch(input, init),
-      ),
-    );
-    const check: ConnectionCheck = async (server, transport) =>
-      (server.id === added.entry.id ? b : a).check(server, transport);
-    renderApp({
-      path: '/list?status=todo',
-      registry,
-      check,
-      inspectKeys: alreadyUnlocked,
-      clock: frozenClock,
-    });
+    await openTwoServers('/list?status=todo', { id: 'b1', title: 'On B', status: 'todo' });
 
     expect(await rowOf('On B')).toHaveTextContent('Server B');
     expect(await rowOf('On A')).toBeVisible();
     expect(screen.getAllByRole('group', { name: 'Filters' })).toHaveLength(1);
+  });
+
+  it("[web-484] the link to a reopened task opens it on the task's own server", async () => {
+    const { user, router } = await openTwoServers('/list?status=closed', {
+      id: 'b1',
+      title: 'Shut on B',
+      status: 'done',
+      overrides: { closed: true },
+    });
+    await user.click(within(await rowOf('Shut on B')).getByRole('button', { name: 'Reopen' }));
+
+    await user.click(await screen.findByRole('link', { name: 'Shut on B' }));
+
+    expect(router.state.location.pathname).toBe('/tasks/b1');
+    expect(await screen.findByRole('heading', { name: 'Shut on B' })).toBeVisible();
   });
 });
 

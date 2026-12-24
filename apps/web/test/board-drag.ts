@@ -94,3 +94,8 @@ export async function dragCard(
     fireEvent.pointerUp(document, pointer({ ...base, buttons: 0, clientX: to.x, clientY: y }));
   });
 }
+
+const DND_KIT_SWALLOWS_CLICKS_MS = 50;
+
+export const settleAfterDrag = (): Promise<void> =>
+  act(() => new Promise((resolve) => setTimeout(resolve, DND_KIT_SWALLOWS_CLICKS_MS + 10)));

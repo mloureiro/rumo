@@ -11,7 +11,14 @@ import { PriorityBadge } from '../../components/PriorityBadge.js';
 import { StatusBadge } from '../../components/StatusBadge.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { agoText, parseTime } from '../../time/format.js';
-import { priorityShown, prStatesOf, pulses, tagsOf } from '../board/badges.js';
+import {
+  priorityShown,
+  prStatesOf,
+  pulses,
+  tagsOf,
+  type TagKind,
+  type TagSpec,
+} from '../board/badges.js';
 import { useCardOpen } from '../board/card-open.js';
 import '../board/card.css';
 import { PrIcon } from '../board/CardFace.js';
@@ -53,6 +60,11 @@ interface FaceProps extends ListRowProps {
   readonly lifted?: boolean;
 }
 
+const HOLDS_BACK: readonly TagKind[] = ['question', 'waits', 'usage-hold'];
+
+const holdRank = ({ kind }: TagSpec): number =>
+  HOLDS_BACK.includes(kind) ? HOLDS_BACK.indexOf(kind) : HOLDS_BACK.length;
+
 const AGED: Readonly<Partial<Record<ListKey, 'createdAt' | 'updatedAt'>>> = {
   proposals: 'createdAt',
   backlog: 'createdAt',
@@ -69,9 +81,9 @@ const timeText = (card: BoardCard, group: ListKey, now: number): string | null =
 function Meta(props: ListRowProps): ReactNode {
   const { card, group, now, origin, offline } = props;
   const onOpen = useOpenOnServer(card);
-  const tags = tagsOf(card, { now, usageHoldUntil: props.usageHoldUntil }).filter(
-    (tag) => group !== 'proposals' || tag.kind !== 'proposed',
-  );
+  const tags = tagsOf(card, { now, usageHoldUntil: props.usageHoldUntil })
+    .filter((tag) => group !== 'proposals' || tag.kind !== 'proposed')
+    .sort((left, right) => holdRank(left) - holdRank(right));
   const time = timeText(card, group, now);
   const whenRef = useRef<HTMLSpanElement>(null);
   const pulsing = group === 'running' && pulses(card, now);

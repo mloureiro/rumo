@@ -48,7 +48,7 @@ export function ListSignals(props: {
     <ul className="rumo-list-signals" aria-label="Signals">
       {unseen === 0 ? null : (
         <li className="rumo-list-signal">
-          <Sparkle size={ICON} weight="bold" aria-hidden="true" />
+          <Sparkle size={ICON} weight="fill" aria-hidden="true" />
           <Link to="/list?status=proposals">
             {unseen === 1 ? '1 proposal not seen' : `${unseen} proposals not seen`}
           </Link>
@@ -65,7 +65,12 @@ export function ListSignals(props: {
         </li>
       ))}
       {silent.map((card) => (
-        <li key={cardUid(card)} className="rumo-list-signal" data-signal="silent">
+        <li
+          key={cardUid(card)}
+          className="rumo-list-signal"
+          data-signal="silent"
+          data-row={cardUid(card)}
+        >
           <Clock size={ICON} weight="bold" aria-hidden="true" />
           <span>
             <TaskLink card={card} onOpen={onOpen} /> has been silent for {quietMinutes(card, now)}{' '}
