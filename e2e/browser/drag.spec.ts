@@ -360,6 +360,66 @@ test.describe('what a drag shows', () => {
     await expect(page.getByText(`${titles[8]!} is 7 of 9 in Todo.`)).toBeVisible();
   });
 
+  for (const width of [768, 375]) {
+    test(`[web-573] a card held just above the bottom bar scrolls the board at ${width} px`, async ({
+      page,
+    }) => {
+      const { account, titles } = await queued(page, 12, width);
+      const bar = await page.getByRole('navigation', { name: 'Main' }).boundingBox();
+      const last = cardIn(page, 'todo', titles.at(-1)!);
+      const first = await centreOf(cardIn(page, 'todo', titles[0]!));
+
+      await holdOver(page, titles[0]!, { x: first.x, y: bar!.y - 6 });
+      await expect
+        .poll(async () => (await last.boundingBox())!.y, { timeout: UI_TIMEOUT_MS })
+        .toBeLessThan(bar!.y - 48);
+      const label = page.locator('.rumo-drag-label');
+      await expect(label).toContainText('of 12');
+      const shown = await label.textContent();
+      await page.mouse.move(first.x, bar!.y + 20, { steps: 4 });
+      await expect(label).toHaveText(shown!);
+      await page.mouse.up();
+
+      await expect
+        .poll(async () => {
+          const { tasks } = await account.user.ok('client.tasks.list', {});
+          return tasks.filter((task) => task.status === 'todo').length;
+        })
+        .toBe(12);
+      await expect(page.getByText(shown!.split(' · ')[0]!, { exact: false })).toBeVisible();
+    });
+  }
+
+  test('[web-573] a card held on a pinned column name does not push the board away', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    const { account, titles } = await queued(page, 9);
+    const moved = titles[8]!;
+    await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
+
+    const name = await centreOf(columnHead(page, 'done'));
+    await holdOver(page, moved, name);
+    await page.mouse.up();
+
+    await expect
+      .poll(async () => {
+        const { tasks } = await account.user.ok('client.tasks.list', {});
+        return tasks.filter((task) => task.status === 'done').length;
+      })
+      .toBeGreaterThan(0);
+  });
+
+  test('[web-573] a phone side margin names the section at that height', async ({ page }) => {
+    const { titles } = await queued(page, 3, 375);
+    const second = await centreOf(cardIn(page, 'todo', titles[1]!));
+
+    await holdOver(page, titles[2]!, { x: 8, y: second.y });
+
+    await expect(page.locator('.rumo-drag-label')).toContainText('of 3');
+    await page.mouse.up();
+  });
+
   test('[web-504] Undo and Dismiss share a line in the toast on a phone', async ({ page }) => {
     const { titles } = await queued(page, 2, 375);
     await persistedMouseDrag(

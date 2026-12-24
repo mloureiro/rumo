@@ -10,22 +10,12 @@ import {
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+import { startEdgeScroll } from '../moving/edge-scroll.js';
 import type { Point } from '../moving/index.js';
 
 export const TOUCH_HOLD_MS = 250;
 export const TOUCH_TOLERANCE_PX = 8;
 export const MOUSE_DISTANCE_PX = 6;
-
-const SCROLL_ZONE_PX = 48;
-const SCROLL_STEP_PX = 10;
-const FRAME_MS = 16;
-
-// The library takes the zone as a share of the scrolling box, which is about the window.
-const edgeScroll = () => ({
-  acceleration: SCROLL_STEP_PX,
-  interval: FRAME_MS,
-  threshold: { x: SCROLL_ZONE_PX / window.innerWidth, y: SCROLL_ZONE_PX / window.innerHeight },
-});
 
 const CLICK_AFTER_DROP_CAP_MS = 1000;
 let releaseSwallow: (() => void) | null = null;
@@ -33,7 +23,7 @@ let releaseSwallow: (() => void) | null = null;
 function swallowNextClick(): void {
   releaseSwallow?.();
   const swallow = (event: MouseEvent): void => {
-    if (!(event.target instanceof Element) || event.target.closest('article') === null) return;
+    if (!(event.target instanceof Element) || event.target.closest('[data-card]') === null) return;
     event.preventDefault();
     event.stopPropagation();
     releaseSwallow?.();
@@ -104,6 +94,9 @@ export function BoardDnd(props: {
 }): ReactNode {
   const dragging = useRef(false);
   const releaseHeight = useRef<() => void>(() => undefined);
+  const stopScrolling = useRef<() => void>(() => undefined);
+  const scrollAllowed = useRef(true);
+  scrollAllowed.current = props.scrolls !== false;
   const sensors = useSensors(useSensor(PointerTypeSensor));
 
   useEffect(() => {
@@ -113,12 +106,14 @@ export function BoardDnd(props: {
     window.addEventListener('touchmove', hold, { passive: false });
     return () => {
       window.removeEventListener('touchmove', hold);
+      stopScrolling.current();
       releaseSwallow?.();
     };
   }, []);
 
   const ended = (end: () => void): void => {
     dragging.current = false;
+    stopScrolling.current();
     const release = releaseHeight.current;
     requestAnimationFrame(() => requestAnimationFrame(release));
     swallowNextClick();
@@ -128,11 +123,17 @@ export function BoardDnd(props: {
   return (
     <DndContext
       sensors={sensors}
-      autoScroll={props.scrolls === false ? false : edgeScroll()}
+      autoScroll={false}
       onDragStart={(event) => {
         dragging.current = true;
         releaseHeight.current = holdPageHeight(event.activatorEvent.target);
-        props.onStart(liftedOf(event));
+        const lifted = liftedOf(event);
+        stopScrolling.current = startEdgeScroll(
+          event.activatorEvent.target,
+          lifted.point,
+          () => scrollAllowed.current,
+        );
+        props.onStart(lifted);
       }}
       onDragEnd={() => ended(props.onDrop)}
       onDragCancel={() => ended(props.onCancel)}

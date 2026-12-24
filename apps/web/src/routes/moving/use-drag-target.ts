@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { usePhone } from '../../components/layout-tier.js';
+import { bottomBarTop, inSection } from './drag-geometry.js';
 import type { MoveBox } from './drag-plan.js';
 import { translationOf } from './use-make-room.js';
 
@@ -34,11 +36,20 @@ const stackAt = (point: Point): Element[] => {
   );
 };
 
+const sectionRects = (): DOMRect[] =>
+  [...document.querySelectorAll('[data-drop]')]
+    .filter((element) => element.closest('[data-lifted]') === null)
+    .map((element) => element.getBoundingClientRect());
+
 export function targetAt(
-  point: Point,
+  at: Point,
   lifted: string,
   previous: DragTarget | null,
+  stacked = false,
 ): DragTarget | null {
+  const bar = bottomBarTop();
+  if (bar !== null && at.y >= bar) return previous;
+  const point = stacked ? inSection(at, sectionRects()) : at;
   const stack = stackAt(point);
   if (stack[0]?.closest('.rumo-drop-place')) return previous;
   const track = stack[0]?.closest<HTMLElement>('.rumo-board-track') ?? null;
@@ -88,20 +99,24 @@ export function useDragTarget(): DragTracking {
   const point = useRef<Point | null>(null);
   const shown = useRef<DragTarget | null>(null);
   const active = useRef<string | null>(null);
+  const phone = usePhone();
 
-  const look = useCallback((released: boolean): void => {
-    if (active.current === null || point.current === null) return;
-    const next = targetAt(point.current, active.current, shown.current);
-    if (!released && same(next, shown.current)) return;
-    shown.current = next;
-    if (!released) {
-      setTarget(next);
-      return;
-    }
-    // Rendering the start moves the page, and a later look would replace what was under the release.
-    active.current = null;
-    flushSync(() => setTarget(next));
-  }, []);
+  const look = useCallback(
+    (released: boolean): void => {
+      if (active.current === null || point.current === null) return;
+      const next = targetAt(point.current, active.current, shown.current, phone);
+      if (!released && same(next, shown.current)) return;
+      shown.current = next;
+      if (!released) {
+        setTarget(next);
+        return;
+      }
+      // Rendering the start moves the page, and a later look would replace what was under the release.
+      active.current = null;
+      flushSync(() => setTarget(next));
+    },
+    [phone],
+  );
 
   useEffect(() => {
     const at = (event: PointerEvent): void => {
