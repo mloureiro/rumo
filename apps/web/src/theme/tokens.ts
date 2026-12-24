@@ -244,12 +244,12 @@ export const THEMES = [
     id: 'p0',
     name: 'Indigo',
     dots: {
-      light: ['#f5f7f9', '#161b22', '#3d5abd', '#f8ac3d', '#206b38'],
-      dark: ['#0c1325', '#f0f2f4', '#4f6dcc', '#f5ae4b', '#8bcd99'],
+      light: ['#f6f7f9', '#1a1e26', '#4263eb', '#e8590c', '#007b57'],
+      dark: ['#14161b', '#e9ebef', '#7b93ff', '#ff922b', '#4fd1a5'],
     },
     paint: {
-      light: { page: '#f5f7f9', border: '#81878d', ink: '#161b22' },
-      dark: { page: '#0c1325', border: '#717fa4', ink: '#f0f2f4' },
+      light: { page: '#f6f7f9', border: '#858b95', ink: '#1a1e26' },
+      dark: { page: '#14161b', border: '#636a78', ink: '#e9ebef' },
     },
   },
   {
