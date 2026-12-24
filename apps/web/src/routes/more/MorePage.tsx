@@ -43,7 +43,11 @@ function LockRow(): ReactNode {
   const { busy, failure, lock } = useLock();
   return (
     <li>
-      <UnstyledButton className="rumo-account-page-row" aria-disabled={busy || undefined} onClick={lock}>
+      <UnstyledButton
+        className="rumo-account-page-row"
+        aria-disabled={busy || undefined}
+        onClick={lock}
+      >
         <LockSimple size={icon} weight="bold" aria-hidden="true" />
         Lock
       </UnstyledButton>
