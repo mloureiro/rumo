@@ -295,12 +295,12 @@ test.describe('phone journeys', () => {
     const world = await seededWorld();
     await start(page, world);
     await openTask(page, 'Ask me');
-    const form = page.getByRole('form', { name: 'Question' });
+    const form = page.getByRole('group', { name: 'Question' });
     await form
       .getByRole('group', { name: COLOUR.question })
       .getByRole('radio', { name: /Red/ })
       .check();
-    await form.getByRole('button', { name: 'Submit answer' }).click();
+    await page.getByRole('button', { name: 'Submit answer' }).click();
     await expect.poll(() => world.commands.length).toBeGreaterThan(0);
   });
 
@@ -739,7 +739,7 @@ for (const width of [375, 768]) {
       expect(await undersizedTargets(page)).toEqual([]);
       await page.goBack();
       await openTask(page, 'Ask me');
-      await expect(page.getByRole('form', { name: 'Question' })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Question' })).toBeVisible();
       expect(await undersizedTargets(page)).toEqual([]);
     });
 

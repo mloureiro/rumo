@@ -397,7 +397,7 @@ export function statusBadge(page: Page): Locator {
 }
 
 export function questionForm(page: Page): Locator {
-  return page.getByRole('form', { name: NAMES.questionForm });
+  return page.getByRole('group', { name: NAMES.questionForm });
 }
 
 export async function expectFitsViewport(page: Page): Promise<void> {
@@ -582,7 +582,7 @@ export async function answerJourney(page: Page, world: JourneyWorld): Promise<vo
     .getByRole('group', { name: COLOUR_QUESTION.question })
     .getByRole('radio', { name: /Red/ })
     .check();
-  await form.getByRole('button', { name: NAMES.submitAnswer }).click();
+  await actionPanel(page).getByRole('button', { name: NAMES.submitAnswer }).click();
   await expect
     .poll(
       async () => (await world.user.ok('client.tasks.get', { id: task.id })).task.openQuestion,

@@ -28,6 +28,7 @@ export const NAMES = {
   comment: 'Comment',
   takeBack: 'Take back',
   sendAndContinue: 'Send & continue',
+  reopenAndSend: 'Reopen & send',
   markDone: 'Mark done',
   rerunFresh: 'Re-run fresh',
   moveToBacklog: 'Move to Backlog',
@@ -39,8 +40,6 @@ export const NAMES = {
   forkTitle: 'Title',
   skillList: 'Skills',
   questionForm: 'Question',
-  questionNote: 'Note',
-  questionNoteToggle: 'Add a note for the agent',
   questionOther: 'Other',
   submitAnswer: 'Submit answer',
   dismissQuestion: 'Dismiss',
@@ -379,7 +378,7 @@ export async function expectBadge(page: Page, status: TaskStatus): Promise<void>
 }
 
 export function questionForm(page: Page): Locator {
-  return page.getByRole('form', { name: NAMES.questionForm });
+  return page.getByRole('group', { name: NAMES.questionForm });
 }
 
 export function runsTab(page: Page): Locator {

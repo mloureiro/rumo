@@ -452,3 +452,66 @@ test.describe('the Model row in Details', () => {
     });
   }
 });
+
+async function openLongThread(page: Page, error: string | null): Promise<void> {
+  const world = new PhoneWorld();
+  await world.seed({ id: 'long', title: 'Long thread', status: 'needs-me' });
+  await world.seedNotes('long', [
+    { id: 'n1', author: 'agent', body: paragraphs(30) },
+    ...(error === null
+      ? []
+      : [{ id: 'n2', author: 'system' as const, kind: 'event' as const, body: error }]),
+  ]);
+  await serve(page.context(), world);
+  await page.goto('/tasks/long');
+  await unlock(page);
+  await expect(page.getByRole('textbox', { name: 'Reply' })).toBeVisible();
+}
+
+const conversationRoom = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const column = document.querySelector('[data-thread-scroll]');
+    if (column !== null) return column.clientHeight;
+    const panel = document.querySelector('[data-pinned-panel]')?.getBoundingClientRect();
+    const above = Math.max(
+      ...['.rumo-task-top', '.rumo-task-error', '.rumo-task-tabs'].map(
+        (selector) => document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0,
+      ),
+    );
+    return Math.round((panel?.top ?? 0) - above);
+  });
+
+const FAILED = 'The agent stopped with an error.';
+
+test.describe('the room the text box leaves to the conversation', () => {
+  test('[web-522] keeps 630 px at 1280x800 with the box on one line @desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openLongThread(page, null);
+
+    expect(await conversationRoom(page)).toBeGreaterThanOrEqual(630);
+    const box = await page.locator('[data-pinned-panel]').boundingBox();
+    expect(box?.height ?? 0).toBeLessThanOrEqual(56);
+  });
+
+  for (const [name, error, room] of [
+    ['no error', null, 601],
+    ['an error line', FAILED, 556],
+  ] as const) {
+    test(`[web-524] keeps ${room} px at 375x812 with ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await openLongThread(page, error);
+
+      expect(await conversationRoom(page)).toBeGreaterThanOrEqual(room);
+    });
+  }
+
+  test('[web-513] gives a cut error sentence its Details at 1280 px @desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const sentence = `The agent stopped with an error ${'in the workspace root '.repeat(14)}today.`;
+    await openLongThread(page, sentence);
+
+    await page.getByRole('button', { name: 'Details of the error' }).click();
+
+    await expect(page.locator('.rumo-task-error-details')).toContainText('today.');
+  });
+});

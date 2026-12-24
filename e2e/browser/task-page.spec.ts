@@ -264,7 +264,7 @@ test.describe('task page on a running worker', () => {
     }
   });
 
-  test('[web-058] typed reply text moves into the note of a question that arrives', async ({
+  test('[web-058] typed reply text stays as the note of a question that arrives', async ({
     page,
   }) => {
     const w = await world.get();
@@ -278,9 +278,10 @@ test.describe('task page on a running worker', () => {
       const draft = 'draft that belongs with the answer';
       await typeInto(replyBox(page), draft);
 
-      const form = page.getByRole('form', { name: NAMES.questionForm });
+      const form = page.getByRole('group', { name: NAMES.questionForm });
       await expect(form).toBeVisible({ timeout: 60_000 });
-      await expect(form.getByRole('textbox', { name: NAMES.questionNote })).toHaveValue(draft);
+      await expect(panelButton(page, NAMES.submitAnswer)).toBeVisible();
+      await expect(replyBox(page)).toHaveValue(draft);
     } finally {
       await releaseTask(w, task.id);
     }
@@ -355,6 +356,9 @@ const PANEL_CASES: readonly PanelCase[] = [
   },
 ];
 
+const offeredIn = (state: 'needs-me' | 'done'): readonly PanelCase[] =>
+  PANEL_CASES.filter((action) => state === 'needs-me' || action.name !== NAMES.markDone);
+
 test.describe('task page panel in Needs me and Done', () => {
   test.describe.configure({ timeout: 120_000 });
   const harness = useBoard({ parts: ['api', 'web', 'cli'], features: FEATURES, auth: 'no-login' });
@@ -379,12 +383,12 @@ test.describe('task page panel in Needs me and Done', () => {
       const task = await taskIn(w, state, 'offers');
       await openTask(page, w, task);
       await expectBadge(page, state);
-      for (const action of PANEL_CASES) {
+      for (const action of offeredIn(state)) {
         await expectPanelAction(page, action.name);
       }
     });
 
-    for (const action of PANEL_CASES) {
+    for (const action of offeredIn(state)) {
       const outcome = state === 'done' ? action.done : action.needsMe;
       const closed = outcome.closed === true;
       const title = `[web-051] in ${label} ${action.name} ${describeOutcome(state, outcome)}`;
@@ -392,10 +396,6 @@ test.describe('task page panel in Needs me and Done', () => {
         const w = await world.get();
         const task = await taskIn(w, state, action.name);
         await openTask(page, w, task);
-        if (action.name === NAMES.markDone && state === 'done') {
-          await expect(panelButton(page, action.name)).toBeDisabled();
-          return;
-        }
         if (action.text) await replyBox(page).fill(ACTION_TEXT);
         await panelAction(page, action.name);
         if (action.name === NAMES.comment) {
@@ -410,6 +410,22 @@ test.describe('task page panel in Needs me and Done', () => {
       });
     }
   }
+
+  test('[web-529] writing to a closed task and Reopen & send reopens it with the text', async ({
+    page,
+  }) => {
+    const w = await world.get();
+    const task = await taskIn(w, 'needs-me', 'reopen by writing');
+    await w.user.ok('client.tasks.set-closed', { id: task.id, closed: true });
+    await openTask(page, w, task);
+
+    await replyBox(page).fill('pick this up again');
+    await panelButton(page, NAMES.reopenAndSend).click();
+
+    await waitForStatus(w, task.id, 'todo');
+    expect((await taskOf(w, task.id)).closed).toBe(false);
+    await expect.poll(() => userNotesOf(w, task.id)).toContain('pick this up again');
+  });
 
   test('[web-113] a Details pill applies on pick, shows Saved and the server keeps the value', async ({
     page,

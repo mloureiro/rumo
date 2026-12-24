@@ -70,9 +70,8 @@ test.describe('questions with a running worker', () => {
       .getByRole('group', { name: SCOPE_QUESTION.question })
       .getByRole('textbox', { name: NAMES.questionOther })
       .fill(OTHER_ANSWER);
-    await form.getByRole('button', { name: NAMES.questionNoteToggle }).click();
-    await form.getByRole('textbox', { name: NAMES.questionNote }).fill(ANSWER_NOTE);
-    await form.getByRole('button', { name: NAMES.submitAnswer }).click();
+    await replyBox(page).fill(ANSWER_NOTE);
+    await panelButton(page, NAMES.submitAnswer).click();
 
     await expectQuestionClosed(w, task.id);
     await expectStdinContaining(w, 'Red', seen);
@@ -80,11 +79,26 @@ test.describe('questions with a running worker', () => {
     await expectStdinContaining(w, ANSWER_NOTE, seen);
   });
 
+  test('[web-527] an answer of text alone reaches the agent', async ({ page }) => {
+    const w = await world.get();
+    const task = await askingTask(w, 'text-only-marker-10', [COLOUR_QUESTION]);
+    const seen = stubStdin(w.stubLog).length;
+    await openTask(page, w, task);
+    await questionForm(page).getByRole('radio', { name: /Blue/ }).click();
+
+    await replyBox(page).fill(OTHER_ANSWER);
+    await panelButton(page, NAMES.submitAnswer).click();
+
+    await expectQuestionClosed(w, task.id);
+    await expectStdinContaining(w, OTHER_ANSWER, seen);
+    await expectStdinContaining(w, '(none)', seen);
+  });
+
   test('[api-069] the user dismisses a question and the run carries on', async ({ page }) => {
     const w = await world.get();
     const task = await askingTask(w, 'dismiss-marker-2', [COLOUR_QUESTION]);
     await openTask(page, w, task);
-    await questionForm(page).getByRole('button', { name: NAMES.dismissQuestion }).click();
+    await panelButton(page, NAMES.dismissQuestion).click();
 
     await expectQuestionClosed(w, task.id);
     await waitForStatus(w, task.id, 'needs-me');
@@ -133,9 +147,7 @@ test.describe('questions with a running worker', () => {
       await openTask(page, w, task);
       const form = questionForm(page);
       await expect(form).toBeVisible();
-      await expect(form.getByRole('button', { name: NAMES.submitAnswer })).toBeInViewport({
-        ratio: 1,
-      });
+      await expect(panelButton(page, NAMES.submitAnswer)).toBeInViewport({ ratio: 1 });
       await expect(thread(page).getByRole('listitem')).toHaveCount(0);
     } finally {
       await releaseTask(w, task.id);
