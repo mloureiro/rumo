@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -284,6 +284,17 @@ export function SchedulesSection(props: {
   const { enabled, open } = useNewTask();
   const places = useRunsOnData('');
   const { tasks } = useTaskList();
+  const tasksBySchedule = useMemo(() => {
+    const grouped = new Map<string, BoardCard[]>();
+    for (const card of tasks.data ?? []) {
+      const id = card.task.scheduleId;
+      if (id === null) continue;
+      const listed = grouped.get(id);
+      if (listed === undefined) grouped.set(id, [card]);
+      else listed.push(card);
+    }
+    return grouped;
+  }, [tasks.data]);
   const pause = (view: ScheduleView): void => {
     clear();
     void data
@@ -371,9 +382,7 @@ export function SchedulesSection(props: {
                     showMachine={group.kind === 'all'}
                     info={infoOf(view.wire.machine)}
                     path={directoryOf(places.groups, placeOf(view.wire))?.directory.path ?? null}
-                    tasks={(tasks.data ?? []).filter(
-                      (card) => card.task.scheduleId === view.wire.id,
-                    )}
+                    tasks={tasksBySchedule.get(view.wire.id) ?? []}
                     tasksFailed={loadFailed(tasks)}
                     onRetryTasks={() => void tasks.refetch()}
                     failure={pauseFailure?.key === view.wire.id ? pauseFailure.sentence : null}

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { ArrowRight, CalendarDots, Stack } from '../../components/icons.js';
@@ -97,6 +97,15 @@ function EpicItem(props: {
 export function ProjectEpicsSection(props: { readonly projectId: string }): ReactNode {
   const data = useEpics();
   const { tasks } = useTaskList();
+  const blocked = useMemo(() => {
+    const counted = new Map<string, number>();
+    for (const card of tasks.data ?? []) {
+      const id = card.task.epicId;
+      if (!id || waitsTagOf(card) === null) continue;
+      counted.set(id, (counted.get(id) ?? 0) + 1);
+    }
+    return counted;
+  }, [tasks.data]);
   const column = epicColumn({
     projectId: props.projectId,
     epics: data?.epics ?? [],
@@ -110,9 +119,6 @@ export function ProjectEpicsSection(props: { readonly projectId: string }): Reac
   const closed = rowsOf(column.closed);
   const failed = data?.failed === true;
   if (open.length === 0 && closed.length === 0 && !failed) return null;
-  const blockedIn = (epicId: string): number =>
-    (tasks.data ?? []).filter((card) => card.task.epicId === epicId && waitsTagOf(card) !== null)
-      .length;
   return (
     <SettingsSection id="rumo-project-epics" icon={Stack} title="Epics" count={open.length}>
       {failed ? <LoadFailed onRetry={data.retry}>{EPICS_FAILED}</LoadFailed> : null}
@@ -125,7 +131,7 @@ export function ProjectEpicsSection(props: { readonly projectId: string }): Reac
               meta={openCounts(
                 tasks.data === undefined ? 0 : (row.open ?? 0),
                 row.counts.needsMe,
-                blockedIn(row.epic.id),
+                blocked.get(row.epic.id) ?? 0,
               )}
             />
           ))}
