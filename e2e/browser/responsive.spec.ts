@@ -63,12 +63,12 @@ test.describe('phone viewport journeys on a no-login board', () => {
   });
 
   test(
-    '[web-001] the bottom bar carries the navigation and Settings at the phone viewport @phone',
+    '[web-001] the bottom bar carries the navigation and Account at the phone viewport @phone',
     { tag: '@phone-only' },
     async ({ page }) => {
       await openBoard(page, await world.get());
       const bar = page.getByRole('navigation', { name: 'Main' });
-      await expect(bar.getByRole('link')).toHaveText([/^Board/, 'List', 'Automation', 'Settings']);
+      await expect(bar.getByRole('link')).toHaveText([/^Board/, 'List', 'Automation', 'Account']);
       await bar.getByRole('link', { name: 'List' }).click();
       await expect(page.getByRole('heading', { name: 'List', level: 1 })).toBeAttached();
       await expect(bar.getByRole('link', { name: 'List' })).toHaveAttribute('aria-current', 'page');

@@ -9,7 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { OWNER_KEYS } from '../test/board-world.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { DIRECTORY_REPO } from '../test/task-world.js';
-import { PhoneWorld, serve, unlock } from './world.js';
+import { PhoneWorld, serve, unlock, chooseProjectStarting, chooseEpicStarting } from './world.js';
 
 const GAP = 16;
 
@@ -283,10 +283,8 @@ for (const tag of ['', ' @desktop']) {
     }) => {
       const world = await epicWorld();
       await start(page, world);
-      await page.getByRole('button', { name: /^Project: / }).click();
-      await page.getByRole('menuitem', { name: /^A project/ }).click();
-      await page.getByRole('button', { name: /^Epic: / }).click();
-      await page.getByRole('menuitem', { name: /^Go live soon/ }).click();
+      await chooseProjectStarting(page, 'A project');
+      await chooseEpicStarting(page, 'Go live soon');
       await page
         .getByRole('region', { name: 'Epic summary' })
         .getByRole('button', { name: 'More' })
@@ -324,10 +322,8 @@ for (const tag of ['', ' @desktop']) {
     }) => {
       const world = await epicWorld();
       await start(page, world);
-      await page.getByRole('button', { name: /^Project: / }).click();
-      await page.getByRole('menuitem', { name: /^A project/ }).click();
-      await page.getByRole('button', { name: /^Epic: / }).click();
-      await page.getByRole('menuitem', { name: /^Go live soon/ }).click();
+      await chooseProjectStarting(page, 'A project');
+      await chooseEpicStarting(page, 'Go live soon');
       await page
         .getByRole('region', { name: 'Epic summary' })
         .getByRole('button', { name: 'More' })

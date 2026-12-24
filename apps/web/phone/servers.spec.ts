@@ -8,6 +8,9 @@ import {
   serve,
   serveOther,
   unlock,
+  scopePill,
+  openScope,
+  closeScope,
 } from './world.js';
 
 const B_ORIGIN = 'https://b.example';
@@ -59,7 +62,7 @@ test.describe('several servers', () => {
     await expect(card(page, 'Task on A')).toContainText('127.0.0.1');
   });
 
-  test('[web-086] the board shows one server at a time through the server filter @desktop', async ({
+  test('[web-086] the board shows one server at a time through the scope menu @desktop', async ({
     page,
   }) => {
     await serve(page.context(), await worldWith('Task on A'));
@@ -71,13 +74,15 @@ test.describe('several servers', () => {
     await unlock(page);
     await expect(card(page, 'Task on B')).toBeVisible();
 
-    const filter = page.getByRole('combobox', { name: /^server: /i });
-    await filter.click();
-    await page.getByRole('option', { name: 'Server B' }).click();
+    const menu = await openScope(page);
+    const servers = menu.getByRole('region', { name: 'Server' });
+    await servers.getByRole('button', { name: /^Server B/ }).click();
+    await closeScope(page);
     await expect(card(page, 'Task on B')).toBeVisible();
     await expect(card(page, 'Task on A')).toHaveCount(0);
-    await filter.click();
-    await page.getByRole('option', { name: /^all servers$/i }).click();
+    await openScope(page);
+    await servers.getByRole('button', { name: /^All servers/ }).click();
+    await closeScope(page);
     await expect(card(page, 'Task on A')).toBeVisible();
   });
 
@@ -120,7 +125,7 @@ test.describe('several servers', () => {
     await expect(card(page, 'Task on A')).toBeVisible();
   });
 
-  test('the header keeps one row at 375 with two servers, the server filter an icon and the project pill in full', async ({
+  test('[web-550] the header keeps one row at 375 with two servers, the scope pill beside New task', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -133,28 +138,13 @@ test.describe('several servers', () => {
     await unlock(page);
     await expect(card(page, 'Task on B')).toBeVisible();
 
-    const filter = page.getByRole('combobox', { name: 'Server: All servers' });
-    const project = page.getByRole('button', { name: /^Project: / });
-    const account = page.getByRole('button', { name: 'Account', exact: true });
+    const pill = scopePill(page);
     const newTask = page.getByRole('button', { name: /^new task$/i });
-    await expect(filter).toHaveText('');
-    const box = await filter.boundingBox();
-    expect(box?.width).toBe(44);
-    expect(box?.height).toBe(44);
-    const surface = (node: Element) => {
-      const style = getComputedStyle(node);
-      return [style.backgroundColor, style.borderTopColor, style.borderTopWidth];
-    };
-    expect(await filter.evaluate(surface)).toEqual(await project.evaluate(surface));
-
-    const label = project.locator('.rumo-project-pill-label');
-    expect(await label.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
-      0,
-    );
-    const tops = await Promise.all(
-      [filter, project, account, newTask].map(async (control) => (await control.boundingBox())?.y),
-    );
-    for (const top of tops) expect(Math.abs((top ?? 0) - (tops[0] ?? 0))).toBeLessThanOrEqual(8);
+    await expect(pill).toHaveAccessibleName('Scope: All servers, All projects');
+    const boxes = await Promise.all([pill, newTask].map((control) => control.boundingBox()));
+    for (const box of boxes) expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs((boxes[0]?.y ?? 0) - (boxes[1]?.y ?? 0))).toBeLessThanOrEqual(8);
+    expect((boxes[0]?.x ?? 0) + (boxes[0]?.width ?? 0)).toBeLessThanOrEqual(boxes[1]?.x ?? 0);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );

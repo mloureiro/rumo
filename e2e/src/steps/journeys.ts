@@ -13,7 +13,7 @@ import {
 } from '@playwright/test';
 
 import { call } from '../client/contract-client.js';
-import { unlockedShell } from './account-menu.js';
+import { accountTab, unlockedShell } from './account-menu.js';
 import { chooseProject, projectPill } from './project-menu.js';
 import { postgresAllowedIn } from '../fixtures/boards.js';
 import { approveHandoff, unlockInPage, unlockPassphraseField } from '../fixtures/browser.js';
@@ -626,6 +626,8 @@ export async function automationJourney(page: Page, world: JourneyWorld): Promis
 
 export async function settingsJourney(page: Page, world: JourneyWorld): Promise<void> {
   await openBoard(page, world);
+  const tab = accountTab(page);
+  if (await tab.isVisible()) await tab.click();
   await navigate(page, NAMES.settings);
   await page
     .getByRole('navigation', { name: 'Settings' })

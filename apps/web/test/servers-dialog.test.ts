@@ -18,7 +18,6 @@ import { nativeBridge } from './fake-board.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { chooseFromAccountMenu, openSettings } from './page-helpers.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp, versionDocument } from './render.js';
-import { media } from './setup.js';
 import { chooseServer, openScope, rowNamed } from './scope.js';
 
 const B_ORIGIN = 'https://b.example';

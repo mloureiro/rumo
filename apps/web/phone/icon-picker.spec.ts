@@ -1,7 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
-import { PhoneWorld, serve, unlock } from './world.js';
+import {
+  PhoneWorld,
+  serve,
+  unlock,
+  chooseProject,
+  openNewEpicFromScope,
+  openNewProjectFromScope,
+} from './world.js';
 
 async function start(page: Page, width: number, height: number, path = '/'): Promise<void> {
   await page.setViewportSize({ width, height });
@@ -17,16 +24,13 @@ async function start(page: Page, width: number, height: number, path = '/'): Pro
 }
 
 async function openNewProject(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /^Project: / }).click();
-  await page.getByRole('menuitem', { name: 'New project…' }).click();
+  await openNewProjectFromScope(page);
   return page.getByRole('dialog', { name: 'New project' });
 }
 
 async function openNewEpic(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /^Project: / }).click();
-  await page.getByRole('menuitem', { name: /^Alpha/ }).click();
-  await page.getByRole('button', { name: /^Epic: / }).click();
-  await page.getByRole('menuitem', { name: 'New epic…' }).click();
+  await chooseProject(page, 'Alpha');
+  await openNewEpicFromScope(page);
   return page.getByRole('dialog', { name: 'New epic' });
 }
 

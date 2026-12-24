@@ -1,6 +1,6 @@
 import { FEATURES, getClientKeysRoute, meRoute } from '@rumo/contract';
 import { wrapSlot, type KeySetup } from '@rumo/sealing';
-import { expect, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { expect, type BrowserContext, type Page, type Route, type Locator } from '@playwright/test';
 
 import { OWNER_KEYS } from '../test/board-world.js';
 import { json } from '../test/fake-board.js';
@@ -85,8 +85,79 @@ export async function unlock(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: /^unlock$/i })).toHaveCount(0);
 }
 
+export const scopePill = (page: Page): Locator => page.getByRole('button', { name: /^Scope: / });
+
+export const scopeMenu = (page: Page): Locator => page.getByRole('dialog', { name: 'Scope' });
+
+const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const scopeRow = (column: Locator, name: string): Locator =>
+  column.getByRole('button', { name: new RegExp(`^${literal(name)}(,|$)`) });
+
+export async function openScope(page: Page): Promise<Locator> {
+  await scopePill(page).click();
+  const menu = scopeMenu(page);
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+export async function closeScope(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(scopeMenu(page)).toHaveCount(0);
+}
+
+export async function chooseProject(page: Page, name: string): Promise<void> {
+  const menu = await openScope(page);
+  await scopeRow(menu.getByRole('region', { name: 'Project' }), name).click();
+  await closeScope(page);
+}
+
+export async function chooseEpic(page: Page, name: string): Promise<void> {
+  const menu = await openScope(page);
+  await scopeRow(menu.getByRole('region', { name: /^Epic/ }), name).click();
+  await expect(scopeMenu(page)).toHaveCount(0);
+}
+
+export async function chooseProjectStarting(page: Page, start: string): Promise<void> {
+  const menu = await openScope(page);
+  await menu
+    .getByRole('region', { name: 'Project' })
+    .getByRole('button', { name: new RegExp(`^${literal(start)}`) })
+    .click();
+  await closeScope(page);
+}
+
+export async function chooseEpicStarting(page: Page, start: string): Promise<void> {
+  const menu = await openScope(page);
+  await menu
+    .getByRole('region', { name: /^Epic/ })
+    .getByRole('button', { name: new RegExp(`^${literal(start)}`) })
+    .click();
+  await expect(scopeMenu(page)).toHaveCount(0);
+}
+
+export async function openNewProjectFromScope(page: Page): Promise<void> {
+  const menu = await openScope(page);
+  await menu.getByRole('button', { name: 'New project…' }).click();
+}
+
+export async function openNewEpicFromScope(page: Page): Promise<void> {
+  const menu = await openScope(page);
+  await menu.getByRole('button', { name: 'New epic…' }).click();
+}
+
 export async function openServersDialog(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  const button = page.getByRole('button', { name: 'Account', exact: true });
+  const tab = page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Account', exact: true });
+  await expect(button.or(tab).first()).toBeVisible();
+  if (await tab.isVisible()) {
+    await tab.click();
+    await page.getByRole('button', { name: /^Servers, \d+$/ }).click();
+    return;
+  }
+  await button.click();
   await expect(page.getByRole('menu')).toBeVisible();
   const entry = page.getByRole('menuitem', { name: 'Servers…' });
   if (await entry.isVisible()) {
@@ -106,7 +177,7 @@ export async function openServersDialog(page: Page): Promise<void> {
 export async function closeServersDialog(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Servers' })).toHaveCount(0);
-  if (new URL(page.url()).pathname.startsWith('/settings')) {
+  if (/^\/(settings|more)(\/|$)/.test(new URL(page.url()).pathname)) {
     await page.getByRole('link', { name: 'Board' }).first().click();
     await expect(page).toHaveURL((url) => url.pathname === '/');
   }

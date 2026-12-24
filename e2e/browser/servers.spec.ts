@@ -6,12 +6,12 @@ import { type BoardPair } from '../src/fixtures/boards.js';
 import { DEFAULT_PASSPHRASE } from '../src/fixtures/keys.js';
 import { createTask } from '../src/fixtures/tasks.js';
 import { ACCOUNT_NAMES } from '../src/steps/account-menu.js';
+import { chooseServer } from '../src/steps/project-menu.js';
 import {
   SERVER_UI,
   addServer,
   cancelRemoveButtonOf,
   cardOf,
-  chooseOption,
   closeServerList,
   confirmRemoveButtonOf,
   holdsKeys,
@@ -28,7 +28,6 @@ import {
   seedAccount,
   serverEntry,
   serverEntryAt,
-  serverFilter,
   serverList,
   serverRow,
   typeDraft,
@@ -170,7 +169,7 @@ test.describe('several servers in one client', () => {
     const { entryA, entryB, entryAgain } = await openWithServers(page, pair, { again: true });
     if (entryB === null || entryAgain === null) throw new Error('the entries were not added');
     const draft = `draft ${randomBytes(4).toString('hex')}`;
-    await chooseOption(page, serverFilter(page), entryA.name);
+    await chooseServer(page, entryA.name);
     await typeDraft(page, draft);
     await expect
       .poll(async () => (await localValuesContaining(page, draft)).length)
@@ -221,13 +220,13 @@ test.describe('several servers in one client', () => {
     const { pair } = harness;
     const world = await worldOf(pair);
     const { entryA } = await openWithServers(page, pair, { again: false });
-    await chooseOption(page, serverFilter(page), NAME_B);
+    await chooseServer(page, NAME_B);
     await expect(cardOf(page, world.titleB)).toBeVisible();
     await expect(cardOf(page, world.titleA)).toHaveCount(0);
-    await chooseOption(page, serverFilter(page), entryA.name);
+    await chooseServer(page, entryA.name);
     await expect(cardOf(page, world.titleA)).toBeVisible();
     await expect(cardOf(page, world.titleB)).toHaveCount(0);
-    await chooseOption(page, serverFilter(page), SERVER_UI.allServers);
+    await chooseServer(page, SERVER_UI.allServers);
     await expect(cardOf(page, world.titleA)).toBeVisible();
     await expect(cardOf(page, world.titleB)).toBeVisible();
   });
