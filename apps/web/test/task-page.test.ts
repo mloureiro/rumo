@@ -470,18 +470,38 @@ describe('follow-ups that started by themselves', () => {
     });
     openTask();
 
-    await screen.findByRole('heading', { name: 'Nightly' });
-
-    expect(screen.getByText('Repeat')).toBeInTheDocument();
-    expect(
-      await screen.findByText(/Running on mac, lane deep, in another lane's slot/),
-    ).toBeInTheDocument();
+    const settings = await screen.findByRole('region', { name: 'Settings' });
+    expect(within(settings).getByText('Running in lane deep')).toBeInTheDocument();
+    const notes = screen.getAllByRole('note').map((note) => note.textContent.trim());
+    expect(notes).toContain('Occurrence of a repeating task');
+    expect(notes).toContain("Running in another lane's slot.");
   });
 
   it.each([
-    ['Woken.', {}],
-    ['Paused to free its slot.', { paused: true }],
-  ])('[web-494] a woken task in Todo reads "%s"', async (line, overrides) => {
+    ['nothing else to say', {}, 'Woken. The next free worker starts it.'],
+    [
+      'a session to resume',
+      { next: 'resume', machine: 'mac' },
+      "Woken. The next run resumes the agent's session on mac.",
+    ],
+  ] as const)('[web-494] a woken task in Todo with %s says so', async (_name, overrides, text) => {
+    await world.seed({
+      id: ID,
+      title: 'Nightly',
+      status: 'todo',
+      overrides: { woken: true, ...overrides },
+    });
+    openTask();
+
+    expect(await screen.findByText(text)).toHaveAttribute('role', 'note');
+    expect(screen.getAllByText(/Woken/)).toHaveLength(1);
+  });
+
+  it.each([
+    ['a pause', { paused: true }, 'Paused to free its slot.'],
+    ['a delay', { notBefore: isoAt(minutes(90)) }, 'Delayed until'],
+    ['a schedule slot', { held: true }, 'Queued.'],
+  ] as const)('[web-494] %s wins over Woken', async (_name, overrides, line) => {
     await world.seed({
       id: ID,
       title: 'Nightly',
@@ -491,6 +511,7 @@ describe('follow-ups that started by themselves', () => {
     openTask();
 
     expect(await screen.findByText(new RegExp(`^${line}`))).toBeInTheDocument();
+    expect(screen.queryByText(/Woken/)).toBeNull();
   });
 
   it('[web-463] the thread entry links a known follow-up by its title and shows the id of an unknown one', async () => {

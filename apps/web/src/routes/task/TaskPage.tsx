@@ -21,7 +21,7 @@ import {
   canFork,
   openQuestionOf,
   polishState,
-  resumeSentence,
+  startNotice,
   taskMenuActions,
   type PolishRewrite,
 } from './action-model.js';
@@ -262,7 +262,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
                 notices={
                   <TaskNotices
                     view={view}
-                    resumes={resumeSentence(view, now, offline !== null)}
+                    starts={startNotice(view, now, offline)}
                     onStartAnyway={async () => {
                       if (proposal) setStarting(true);
                       else await startAnyway();

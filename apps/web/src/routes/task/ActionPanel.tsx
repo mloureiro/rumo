@@ -30,7 +30,7 @@ import {
   openQuestionOf,
   panelKind,
   panelLayout,
-  resumeSentence,
+  startNotice,
   untilText,
   type PanelActionId,
 } from './action-model.js';
@@ -202,7 +202,7 @@ export function ActionPanel(props: {
   const quiet = canTakeBack(task, now);
   const suggestion = kind === 'reply' ? currentSuggestion(view) : null;
   const layout = panelLayout({ task, delayed: delayedUntil !== null, phone });
-  const resumes = resumeSentence(view, now, offline !== null) !== null;
+  const noticed = startNotice(view, now, offline) !== null;
 
   const primary = (): void => {
     if (!hasText || busy) return;
@@ -298,8 +298,6 @@ export function ActionPanel(props: {
         <div className="rumo-task-line">
           <p>
             Running{task.machine === null ? '' : ` on ${task.machine}`}
-            {task.lane === null ? '' : `, lane ${task.lane}`}
-            {task.borrowed ? ", in another lane's slot" : ''}
             {lastActive === null ? '' : `, last active ${agoText(lastActive, now)}`}. It reports
             back here when it is done or has a question.
           </p>
@@ -319,7 +317,7 @@ export function ActionPanel(props: {
       );
     }
     const waitsOnly = waitsForTask && delayedUntil === null && !task.paused;
-    if (kind === 'todo' && !waitsOnly && !resumes) {
+    if (kind === 'todo' && !waitsOnly && !noticed) {
       return (
         <p className="rumo-task-line">
           {delayedUntil !== null ? (
@@ -329,8 +327,6 @@ export function ActionPanel(props: {
             </>
           ) : task.paused ? (
             'Paused to free its slot.'
-          ) : task.woken ? (
-            'Woken.'
           ) : (
             'Queued.'
           )}{' '}

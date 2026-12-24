@@ -1,9 +1,11 @@
 import type { UiTask } from '@rumo/contract';
 
+import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { QUIET_AFTER_MS } from '../board/badges.js';
+import { queuedReason } from '../board/card-reason.js';
 import { parseTime } from '../../time/format.js';
 import { parseQuestions, type Question } from './question-model.js';
-import type { TaskView, ThreadEntry } from './task-model.js';
+import { unmetOf, type TaskView, type ThreadEntry } from './task-model.js';
 
 export type PanelKind = 'closed' | 'running' | 'backlog' | 'todo' | 'reply';
 
@@ -129,6 +131,24 @@ export function resumeSentence(
     view.dependencies.every((dependency) => dependency.met);
   if (!resumes) return null;
   return `The next run resumes the agent's session${task.machine === null ? '' : ` on ${task.machine}`}.`;
+}
+
+export function startNotice(
+  view: Pick<TaskView, 'task' | 'dependencies'>,
+  now: number,
+  offline: OfflineMachine | null,
+): string | null {
+  const { task } = view;
+  const resumes = resumeSentence(view, now, offline !== null);
+  const woken =
+    panelKind(task) === 'todo' &&
+    !isProposal(task) &&
+    task.woken &&
+    queuedReason({ task, blockers: unmetOf(view) }, { now, offline, usageHoldUntil: null }) ===
+      null;
+  if (!woken) return resumes;
+  const starts = isPinned(task) ? `${task.machine} starts it.` : 'The next free worker starts it.';
+  return `Woken. ${resumes ?? starts}`;
 }
 
 export function canEditPrompt(view: TaskView): boolean {

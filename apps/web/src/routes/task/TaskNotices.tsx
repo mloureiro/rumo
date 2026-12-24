@@ -32,10 +32,10 @@ function Occurrence(props: { readonly scheduleId: string }): ReactNode {
 
 export function TaskNotices(props: {
   readonly view: TaskView;
-  readonly resumes: string | null;
+  readonly starts: string | null;
   readonly onStartAnyway: () => Promise<void>;
 }): ReactNode {
-  const { view, resumes } = props;
+  const { view, starts } = props;
   const { task } = view;
   return (
     <>
@@ -54,9 +54,9 @@ export function TaskNotices(props: {
         </div>
       )}
       {task.scheduleId === null ? null : <Occurrence scheduleId={task.scheduleId} />}
-      {resumes === null ? null : (
+      {starts === null ? null : (
         <p className="rumo-task-notice" role="note">
-          {resumes}
+          {starts}
         </p>
       )}
       {task.status === 'running' && task.borrowed ? (

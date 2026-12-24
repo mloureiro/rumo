@@ -94,7 +94,12 @@ function waitingReason(card: BoardCard, now: number): CardReason | null {
   return reason('wakes', 'muted', 'clock', text);
 }
 
-function offlineReason(card: BoardCard, context: ReasonContext): CardReason | null {
+export interface QueuedCard {
+  readonly task: Pick<BoardCard['task'], 'status' | 'paused' | 'held' | 'notBefore' | 'machine'>;
+  readonly blockers: BoardCard['blockers'];
+}
+
+function offlineReason(card: QueuedCard, context: ReasonContext): CardReason | null {
   const { machine } = card.task;
   const { now, offline } = context;
   if (offline === null || machine === null) return null;
@@ -107,7 +112,7 @@ function offlineReason(card: BoardCard, context: ReasonContext): CardReason | nu
   );
 }
 
-function todoReason(card: BoardCard, context: ReasonContext): CardReason | null {
+export function queuedReason(card: QueuedCard, context: ReasonContext): CardReason | null {
   const { task } = card;
   const { now, usageHoldUntil } = context;
   const waits = waitsTagOf(card);
@@ -144,6 +149,6 @@ export function reasonOf(card: BoardCard, context: ReasonContext): CardReason | 
   if (status === 'needs-me') return needsMeReason(card);
   if (status === 'running') return runningReason(card, context.now);
   if (status === 'waiting') return waitingReason(card, context.now);
-  if (status === 'todo' || status === 'backlog') return todoReason(card, context);
+  if (status === 'todo' || status === 'backlog') return queuedReason(card, context);
   return null;
 }
