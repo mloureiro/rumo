@@ -76,6 +76,9 @@ async function start(page: Page, width: number, many = 0, busy = 0): Promise<voi
   await expect(page.getByRole('main')).toBeVisible();
 }
 
+const useFallbackFonts = (page: Page) =>
+  page.addStyleTag({ content: "* { font-family: Arial, 'Liberation Sans' !important; }" });
+
 async function chooseBoth(page: Page): Promise<void> {
   await chooseProject(page, PROJECT_NAME);
   await chooseEpic(page, EPIC_NAME);
@@ -251,6 +254,7 @@ test('[web-564] a name takes two lines before it is cut, and All projects is nev
 
 test('[web-564] the counts of a short name stay beside it', async ({ page }) => {
   await start(page, 1280, 0, 1);
+  await useFallbackFonts(page);
   await chooseProject(page, 'Default');
   const menu = await openScope(page);
   const row = menu.getByRole('button', { name: /^Default,/ });
@@ -263,6 +267,7 @@ for (const width of [768, 1280]) {
     page,
   }) => {
     await start(page, width, 0, 12);
+    await useFallbackFonts(page);
     const menu = await openScope(page);
     const row = menu.getByRole('button', { name: /^All projects,/ });
     await expect(row).toHaveAttribute('aria-current', 'true');
