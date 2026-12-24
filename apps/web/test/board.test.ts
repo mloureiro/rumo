@@ -1053,7 +1053,7 @@ describe('closed tasks', () => {
     const closed = columnNamed(COLUMN.closed);
     expect(closed).toContainElement(failed);
     expect(within(closed).getAllByRole('alert')).toHaveLength(1);
-    expect(cardNamed('Shut on A')).toBeVisible();
+    expect(cardNamed(await findTitle('Shut on A'))).toBeVisible();
 
     b.failing.delete('closed-list');
     await user.click(within(closed).getByRole('button', { name: 'Try again' }));
