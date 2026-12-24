@@ -361,6 +361,8 @@ export function ActionPanel(props: {
         <div className="rumo-task-line">
           <p>
             Running{task.machine === null ? '' : ` on ${task.machine}`}
+            {task.lane === null ? '' : `, lane ${task.lane}`}
+            {task.borrowed ? ", in another lane's slot" : ''}
             {lastActive === null ? '' : `, last active ${agoText(lastActive, now)}`}. It reports
             back here when it is done or has a question.
           </p>
@@ -392,6 +394,8 @@ export function ActionPanel(props: {
             </>
           ) : task.paused ? (
             'Paused to free its slot.'
+          ) : task.woken ? (
+            'Woken.'
           ) : (
             'Queued.'
           )}{' '}

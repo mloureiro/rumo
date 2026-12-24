@@ -19,6 +19,7 @@ import {
   NotePencil,
   PencilSimple,
   Question,
+  Repeat,
   Robot,
   Scroll,
 } from '../../components/icons.js';
@@ -266,6 +267,12 @@ export function TaskHeader(props: {
             Question
           </span>
         ) : null}
+        {task.scheduleId === null ? null : (
+          <span className="rumo-task-badge">
+            <Repeat size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            Repeat
+          </span>
+        )}
         {task.createdBy === 'agent' && !task.proposed ? (
           <span className="rumo-task-badge">
             <Robot size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />

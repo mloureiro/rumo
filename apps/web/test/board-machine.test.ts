@@ -80,7 +80,10 @@ describe('pinned machine offline', () => {
     ).toBeNull();
   });
 
-  it('[web-033] marks only a pinned task that is waiting in Todo for its machine', async () => {
+  it('[web-033] marks only an open pinned task in Todo or Backlog', async () => {
+    expect(await offline(60, WINDOW_SECONDS, await pinned('backlog'))).not.toBeNull();
+    const closed = { ...(await pinned('backlog')), closed: true };
+    expect(await offline(60, WINDOW_SECONDS, closed)).toBeNull();
     expect(await offline(60, WINDOW_SECONDS, await pinned('running'))).toBeNull();
     expect(await offline(60, WINDOW_SECONDS, await pinned('done'))).toBeNull();
     expect(

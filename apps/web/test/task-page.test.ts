@@ -325,6 +325,38 @@ describe('follow-ups that started by themselves', () => {
     expect(screen.queryByText('Started by agent') !== null).toBe(marked);
   });
 
+  it('[web-494] the page still says what the card no longer does: it repeats, and its lane and borrowed slot', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Nightly',
+      status: 'running',
+      overrides: { scheduleId: 'sched1', machine: 'mac', lane: 'deep', borrowed: true },
+    });
+    openTask();
+
+    await screen.findByRole('heading', { name: 'Nightly' });
+
+    expect(screen.getByText('Repeat')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Running on mac, lane deep, in another lane's slot/),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Woken.', {}],
+    ['Paused to free its slot.', { paused: true }],
+  ])('[web-494] a woken task in Todo reads "%s"', async (line, overrides) => {
+    await world.seed({
+      id: ID,
+      title: 'Nightly',
+      status: 'todo',
+      overrides: { woken: true, ...overrides },
+    });
+    openTask();
+
+    expect(await screen.findByText(new RegExp(`^${line}`))).toBeInTheDocument();
+  });
+
   it('[web-463] the thread entry links a known follow-up by its title and shows the id of an unknown one', async () => {
     await world.seed({ id: ID, title: 'Parent', status: 'needs-me' });
     await world.seed({ id: 'f1', title: 'Add the table', status: 'todo' });

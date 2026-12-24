@@ -38,7 +38,6 @@ export const BOARD_NAMES = {
   other: 'Other',
   submitAnswer: 'Submit answer',
   start: /^(start|confirm|move to todo)/i,
-  context: /context/i,
 } as const;
 
 export type BoardStatus = Exclude<TaskStatus, 'backlog'>;

@@ -512,23 +512,25 @@ test.describe('the running liveness pulse', () => {
   const animationOf = (locator: Locator): Promise<string> =>
     locator.evaluate((element) => getComputedStyle(element).animationName);
 
-  test('a running card pulses its time and holds still under reduced motion', async ({ page }) => {
+  test('a running card pulses its activity line and holds still under reduced motion', async ({
+    page,
+  }) => {
     await start(page, await runningWorld());
-    const text = page.locator('.rumo-card-when[data-pulse="true"] > .rumo-card-when-text').first();
+    const text = page.locator('.rumo-card-why[data-pulse="true"] > .rumo-card-why-text').first();
     await expect(text).toBeVisible();
     expect(await animationOf(text)).toBe('rumo-live-pulse');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await animationOf(text)).toBe('none');
   });
 
-  test('glyph and text pulse together and every running card shares one phase @desktop', async ({
+  test('dot and text pulse together and every running card shares one phase @desktop', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await start(page, await runningWorld());
-    const slots = page.locator('.rumo-card-when[data-pulse="true"]');
+    const slots = page.locator('.rumo-card-why[data-pulse="true"]');
     await expect(slots).toHaveCount(2);
-    for (const part of ['svg', '.rumo-card-when-text']) {
+    for (const part of ['.rumo-card-dot', '.rumo-card-why-text']) {
       expect(await animationOf(slots.first().locator(`> ${part}`))).toBe('rumo-live-pulse');
     }
     const starts = await page.evaluate(() =>
@@ -540,7 +542,7 @@ test.describe('the running liveness pulse', () => {
     expect(starts).toHaveLength(4);
     expect(new Set(starts).size).toBe(1);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    expect(await animationOf(slots.first().locator('> svg'))).toBe('none');
+    expect(await animationOf(slots.first().locator('> .rumo-card-dot'))).toBe('none');
   });
 
   test('pulses that start after reduced motion turns off join the shared phase @desktop', async ({
@@ -549,7 +551,7 @@ test.describe('the running liveness pulse', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await start(page, await runningWorld());
-    await expect(page.locator('.rumo-card-when[data-pulse="true"]')).toHaveCount(2);
+    await expect(page.locator('.rumo-card-why[data-pulse="true"]')).toHaveCount(2);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect
       .poll(() =>

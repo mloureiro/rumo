@@ -317,7 +317,9 @@ test.describe('follow-up switch', () => {
 
     await boardLink(page).click();
     const started = cardIn(page, 'todo', followUp.title);
-    await expect(started).toContainText(STARTED_BY_AGENT, { timeout: UI_TIMEOUT_MS });
+    await expect(started.getByRole('img', { name: STARTED_BY_AGENT })).toBeVisible({
+      timeout: UI_TIMEOUT_MS,
+    });
     await expect(started.getByRole('link', { name: followUp.title })).toHaveAttribute(
       'href',
       `/tasks/${followUp.id}`,
@@ -329,9 +331,9 @@ test.describe('follow-up switch', () => {
     try {
       await waitForStatus(account, followUp.id, 'needs-me');
       expect(received()).toBe(true);
-      await expect(cardIn(page, 'needs-me', followUp.title)).toContainText(STARTED_BY_AGENT, {
-        timeout: UI_TIMEOUT_MS,
-      });
+      await expect(
+        cardIn(page, 'needs-me', followUp.title).getByRole('img', { name: STARTED_BY_AGENT }),
+      ).toBeVisible({ timeout: UI_TIMEOUT_MS });
     } finally {
       await listener.stop();
     }

@@ -1,0 +1,38 @@
+import type { TaskStatus, UiThreadNote } from '@rumo/contract';
+
+// The text the CLI worker writes when the owner stops a run: it arrives like a failure report and is not one.
+export const STOPPED_BY_OWNER = 'Stopped by you.';
+
+const TAKEN_BACK = /^Taken back from (.+?): /u;
+
+export type FailureNote = Pick<UiThreadNote, 'author' | 'kind'> &
+  Partial<Pick<UiThreadNote, 'by' | 'createdAt'>>;
+
+export interface Failure {
+  readonly sentence: string;
+  readonly full: string;
+  readonly machine: string | null;
+  readonly at: string | null;
+}
+
+const firstSentence = (text: string): string => {
+  const line = text.split('\n')[0] ?? '';
+  return (/^.*?[.!?](?=\s|$)/u.exec(line)?.[0] ?? line).replaceAll('`', '');
+};
+
+export function failureOf(
+  note: FailureNote | null,
+  status: TaskStatus,
+  text: string | null,
+): Failure | null {
+  if (status !== 'needs-me' || note === null || note.kind !== 'event') return null;
+  const full = text?.trim() ?? '';
+  if (full === '') return null;
+  const failure = { sentence: firstSentence(full), full, at: note.createdAt ?? null };
+  const takenBack = note.author === 'server' ? TAKEN_BACK.exec(full) : null;
+  if (takenBack !== null) return { ...failure, machine: takenBack[1] ?? null };
+  if (note.author === 'system' && full !== STOPPED_BY_OWNER) {
+    return { ...failure, machine: note.by ?? null };
+  }
+  return null;
+}

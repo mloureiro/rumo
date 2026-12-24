@@ -157,9 +157,7 @@ export async function decryptCard(
           }),
           task.lastNote.preview,
         ),
-    withContext && task.status === 'running'
-      ? readContext(keys, task.id, task.context)
-      : Promise.resolve(null),
+    withContext && !task.closed ? readContext(keys, task.id, task.context) : Promise.resolve(null),
   ]);
   return {
     task,
