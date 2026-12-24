@@ -313,8 +313,32 @@ describe('events in the conversation', () => {
     const thread = await screen.findByRole('region', { name: 'Thread' });
     const event = await within(thread).findByRole('article', { name: 'Server note' });
     expect(event.textContent).toMatch(
-      new RegExp(`^Moved from Backlog to Todo\\.${who} · [^·]*\\d{1,2}:\\d{2}`),
+      new RegExp(`^Moved from Backlog to Todo${who} · [^·]*\\d{1,2}:\\d{2}`),
     );
+  });
+
+  it('[web-515] a failure shows its first sentence and the rest behind Show details', async () => {
+    await world.seed({ id: ID, title: 'Broke', status: 'needs-me' });
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'system', kind: 'event', body: 'Boom on buildbox.\n\nExit code 1.' },
+    ]);
+    const { user } = openTask();
+
+    const thread = await screen.findByRole('region', { name: 'Thread' });
+    const event = await within(thread).findByRole('article', { name: /note$/ });
+    expect(event).toHaveTextContent(/^Boom on buildbox · /);
+    expect(within(event).getByText('Exit code 1.')).not.toBeVisible();
+    await user.click(within(event).getByRole('button', { name: 'Show details' }));
+    expect(within(event).getByText('Exit code 1.')).toBeVisible();
+  });
+});
+
+describe('a closed task', () => {
+  it('[web-514] says Closed in its top line whatever its status', async () => {
+    await world.seed({ id: ID, title: 'Shut', status: 'done', overrides: { closed: true } });
+    openTask();
+
+    expect(await screen.findByRole('status', { name: 'Task status' })).toHaveTextContent('Closed');
   });
 });
 
@@ -482,8 +506,8 @@ describe('follow-ups that started by themselves', () => {
     const thread = await screen.findByRole('region', { name: 'Thread' });
     const link = await within(thread).findByRole('link', { name: 'Add the table' });
     expect(link).toHaveAttribute('href', '/tasks/f1');
-    expect(link.parentElement).toHaveTextContent('Follow-up Add the table started by itself.');
-    expect(within(thread).getByText('Follow-up gone9 started by itself.')).toBeInTheDocument();
+    expect(link.parentElement).toHaveTextContent('Follow-up Add the table started by itself ·');
+    expect(within(thread).getByText(/^Follow-up gone9 started by itself/)).toBeInTheDocument();
   });
 });
 
@@ -1254,9 +1278,9 @@ describe('thread', () => {
 
     const thread = await screen.findByRole('region', { name: 'Thread' });
     const [move, priority] = await within(thread).findAllByRole('article', { name: 'Server note' });
-    expect(move).toHaveTextContent('Moved from Needs me to Todo.');
+    expect(move).toHaveTextContent('Moved from Needs me to Todo ·');
     expect(move?.querySelector('b')).toHaveTextContent('Todo');
-    expect(priority).toHaveTextContent('Priority Normal → Urgent.');
+    expect(priority).toHaveTextContent('Priority Normal → Urgent ·');
     expect(priority?.querySelectorAll('.mantine-Badge-root')).toHaveLength(1);
   });
 

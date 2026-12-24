@@ -810,6 +810,10 @@ span.rumo-task-pr-link {
   line-height: var(--rumo-text-caption-line);
 }
 
+.rumo-task-event:has(.rumo-task-event-text .mantine-Badge-root) {
+  line-height: var(--rumo-badge-h);
+}
+
 .rumo-task-event-text {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -823,6 +827,39 @@ span.rumo-task-pr-link {
 .rumo-task-event-icon {
   display: inline-flex;
   flex: none;
+  align-items: center;
+  height: 1lh;
+}
+
+.rumo-task-event-text .mantine-Badge-root {
+  vertical-align: top;
+}
+
+.rumo-task-event-more {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rumo-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rumo-task-page[data-compact] .rumo-task-event-more::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: var(--rumo-touch-target);
+  transform: translateY(-50%);
+}
+
+.rumo-task-event-rest {
+  margin: var(--rumo-space-1) 0 0;
+  font-family: var(--rumo-font-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .rumo-task-event-icon[data-tone='todo'] {
