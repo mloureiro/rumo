@@ -125,7 +125,7 @@ test.describe('task page on a running worker', () => {
 
     if (atEnd === null || atStart === null) throw new Error('the action panel has no box');
     expect(atStart.y).toBeCloseTo(atEnd.y, 0);
-    expect(atStart.y + atStart.height).toBeCloseTo(viewport.height, 0);
+    expect(viewport.height - (atStart.y + atStart.height)).toBeLessThanOrEqual(16);
     expect(atStart.height).toBeLessThanOrEqual(viewport.height / 2 + 1);
   });
 

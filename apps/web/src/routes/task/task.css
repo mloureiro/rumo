@@ -1115,6 +1115,7 @@ p.rumo-task-line {
 
 .rumo-transcript-run {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--rumo-space-1) var(--rumo-space-2);
