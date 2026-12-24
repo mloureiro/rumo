@@ -341,6 +341,31 @@ describe('Automation views', () => {
   });
 });
 
+describe('Automation empty states', () => {
+  it('[web-115] a failed refresh of the feeds shows the error, never the note that a machine has none', async () => {
+    render('/automation?view=feeds&machine=studio');
+    await screen.findByRole('heading', { name: 'studio has no feeds' });
+
+    world.failing.add('feeds-list');
+
+    expect(
+      await screen.findByText('The feeds could not be loaded.', {}, { timeout: 8_000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'studio has no feeds' })).not.toBeInTheDocument();
+  }, 20_000);
+});
+
+describe('Automation schedule empty sentences', () => {
+  it('[web-115] names the project that has no schedules, and says nothing under the note of a machine', async () => {
+    world.schedules = world.schedules.filter((schedule) => schedule.projectId !== PROJECT_WORK);
+    const { user } = render('/automation');
+    await screen.findByText('Nightly audit');
+    await chooseProject(user, 'Work');
+    expect(await screen.findByText(/^No schedules in Work\./)).toBeInTheDocument();
+    expect(screen.queryByText('There are no schedules.')).not.toBeInTheDocument();
+  });
+});
+
 describe('Automation schedules', () => {
   it('[web-067] a row ends with its machine, offline in words, then Delete, Edit and Pause or Resume', async () => {
     render('/automation');

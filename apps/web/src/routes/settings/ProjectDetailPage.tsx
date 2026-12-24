@@ -16,7 +16,7 @@ import {
   ProjectSchedulesSection,
 } from './ProjectWorkSections.js';
 
-export const PROJECT_SCOPE = 'This project: its directories, epics and schedules.';
+export const PROJECT_SCOPE = 'This project: the folders its tasks run in, on every machine.';
 
 const PROJECTS = SETTINGS_SECTIONS.find((section) => section.path === 'projects');
 

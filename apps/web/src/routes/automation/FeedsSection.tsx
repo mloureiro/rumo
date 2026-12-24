@@ -328,6 +328,12 @@ export function FeedsSection(props: {
           <span className="rumo-auto-count">{feedCount(groups, machine)}</span>
         )}
       </div>
+      {data?.offered === false ? null : (
+        <p className="rumo-auto-caption">
+          Defined in each machine’s <code>config.yaml</code>, so read-only here. Pause and Run now
+          reach the machine on its next check.
+        </p>
+      )}
       {projectSelected ? <p className="rumo-auto-caption">{PROJECT_NOTE}</p> : null}
       <FeedList data={data} machine={machine} now={now} />
     </section>

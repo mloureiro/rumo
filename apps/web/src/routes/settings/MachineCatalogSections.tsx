@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 
 import '../../components/chips.css';
-import { ListBullets, TerminalWindow } from '../../components/icons.js';
+import { Rows, TerminalWindow } from '../../components/icons.js';
 import { LoadFailed, loadFailed } from '../../components/index.js';
 import { useMachineCatalogs, type MachineCatalogs } from '../../components/machines/index.js';
 import { catalogOf, type Catalog } from '../../tasks/catalog-model.js';
@@ -73,7 +73,7 @@ export function MachineCatalogSections(props: { readonly machine: string }): Rea
               }
             </Body>
           </SettingsSection>
-          <SettingsSection id="rumo-machine-lanes" icon={ListBullets} title="Lanes">
+          <SettingsSection id="rumo-machine-lanes" icon={Rows} title="Lanes">
             <Body
               shown={shown}
               empty={(catalog) => catalog.lanes.length === 0}

@@ -41,6 +41,8 @@ import type { SchedulesData } from './schedule-data.js';
 import { placeOf, repeatText, type ScheduleView } from './schedule-model.js';
 
 export const NO_SCHEDULES = 'There are no schedules.';
+export const noSchedulesIn = (project: string): string =>
+  `No schedules in ${project}. A schedule repeats a task you wrote. Create one with New task and Repeating.`;
 export const UNREADABLE_PROMPT = 'The prompt cannot be read here.';
 export const SCHEDULES_UNAVAILABLE = notOffered('schedules');
 
@@ -299,8 +301,8 @@ export function SchedulesSection(props: {
       {data?.failed === true ? (
         <LoadFailed onRetry={data.retry}>The schedules could not be loaded.</LoadFailed>
       ) : null}
-      {data?.schedules !== undefined && shown === 0 ? (
-        <p className="rumo-auto-note">{NO_SCHEDULES}</p>
+      {data?.schedules !== undefined && shown === 0 && machine === null ? (
+        <p className="rumo-auto-note">{project === null ? NO_SCHEDULES : noSchedulesIn(project)}</p>
       ) : null}
       {loading ? <div className="rumo-auto-skeleton" aria-hidden="true" /> : null}
       {shown === 0 ? null : (

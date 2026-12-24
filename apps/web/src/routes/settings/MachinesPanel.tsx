@@ -8,7 +8,7 @@ import { LookBadge } from '../../components/LookBadge.js';
 import { MACHINE_NOT_IN_APP, useMachineActions, type IssueRequest } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
-import { FEEDS_HREF, useFeeds, useSchedules } from '../automation/index.js';
+import { useFeeds, useSchedules } from '../automation/index.js';
 import { useNow } from '../../time/clock.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
 import { useDirectoryCounts, useReloadPresence } from './machine-detail-data.js';
@@ -91,7 +91,7 @@ export function MachinesPanel(): ReactNode {
         <p>
           Machines run the agents. Each one signs in with its own token, shown once when you add or
           reissue it. Feeds and schedules across every machine are on{' '}
-          <Link to={FEEDS_HREF}>Automation</Link>.
+          <Link to="/automation">Automation</Link>.
         </p>
         {inApp ? null : (
           <Button

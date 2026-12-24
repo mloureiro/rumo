@@ -1637,5 +1637,9 @@ a.rumo-settings-row-title:hover {
 }
 
 .rumo-chip-list > .rumo-catalog-lane {
+  height: auto;
+  min-height: var(--rumo-pill-h);
   padding-inline-end: var(--rumo-space-3);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }

@@ -41,16 +41,6 @@ describe('Settings › Machines', () => {
     expect(screen.queryByText('gone')).not.toBeInTheDocument();
   });
 
-  it('[web-574] the sentence about feeds and schedules links to the Feeds view', async () => {
-    const { user } = render();
-    await openSettings(user, 'Machines');
-
-    await rowOf('laptop');
-    expect(
-      within(screen.getByRole('main')).getByRole('link', { name: 'Automation' }),
-    ).toHaveAttribute('href', '/automation?view=feeds');
-  });
-
   it('[web-538] the machines page holds no Servers section, which has its own page', async () => {
     const { user } = render();
     await openSettings(user, 'Machines');

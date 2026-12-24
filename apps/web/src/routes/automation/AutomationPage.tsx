@@ -97,7 +97,7 @@ export function AutomationPage(): ReactNode {
   const noteShown =
     machine !== null &&
     (view === 'feeds'
-      ? shownFeeds?.length === 0
+      ? shownFeeds?.length === 0 && feeds?.failed !== true
       : schedules?.schedules !== undefined && hasNoPinned(groups));
   const hasAny = groups.some((group) => group.kind === 'any');
 

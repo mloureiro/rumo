@@ -51,12 +51,9 @@
 }
 
 .rumo-auto-filter label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-small);
+  font-weight: 600;
 }
 
 .rumo-auto-filter .mantine-Select-root {
@@ -677,16 +674,6 @@
 
   .rumo-auto-filter {
     align-self: stretch;
-  }
-
-  .rumo-auto-filter label {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-    color: var(--rumo-text-body);
-    font-size: var(--rumo-text-small);
   }
 
   .rumo-auto-row,
