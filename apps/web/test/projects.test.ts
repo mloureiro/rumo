@@ -6,6 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frozenClock } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
+import {
+  chooseProject as choose,
+  closeScope,
+  column,
+  openScope,
+  rowNamed,
+  scopePill as pill,
+} from './scope.js';
 import { media } from './setup.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO } from './task-world.js';
 
@@ -50,19 +58,11 @@ const render = (path = '/') => {
   return renderApp({ path, check: world.check, clock: frozenClock });
 };
 
-const pill = async (): Promise<HTMLElement> => screen.findByRole('button', { name: /^Project: / });
+const openProjects = async (user: UserEvent): Promise<HTMLElement> =>
+  column(await openScope(user), 'Project');
 
-const named = (name: string): RegExp => new RegExp(`^${name}( \\d+ open tasks?)?$`);
-
-const openMenu = async (user: UserEvent): Promise<HTMLElement> => {
-  await user.click(await pill());
-  return screen.findByRole('menu');
-};
-
-const choose = async (user: UserEvent, name: string): Promise<void> => {
-  const menu = await openMenu(user);
-  await user.click(await within(menu).findByRole('menuitem', { name: named(name) }));
-};
+const row = (inColumn: HTMLElement, name: string): HTMLElement =>
+  within(inColumn).getByRole('button', { name: rowNamed(name) });
 
 const writesTo = (path: string) => world.writes.filter((write) => write.path === path);
 
@@ -181,25 +181,18 @@ describe('project menu', () => {
   it('[web-082] the header menu lists the projects with their open task counts and picking one narrows the board', async () => {
     const { user } = render();
     await screen.findByText('Home chore');
-    const menu = await openMenu(user);
-    expect(await within(menu).findByRole('menuitem', { name: named('Alpha') })).toHaveTextContent(
-      '1',
-    );
-    expect(within(menu).getByRole('menuitem', { name: named('Bravo') })).toBeInTheDocument();
-    expect(within(menu).getByRole('menuitem', { name: named('Default') })).toBeInTheDocument();
-    expect(within(menu).getByRole('menuitem', { name: named('All projects') })).toHaveTextContent(
-      '3',
-    );
+    const projects = await openProjects(user);
+    await within(projects).findByRole('button', { name: rowNamed('Alpha') });
+    expect(row(projects, 'Alpha')).toHaveTextContent('1');
+    expect(row(projects, 'Bravo')).toBeInTheDocument();
+    expect(row(projects, 'Default')).toBeInTheDocument();
+    expect(row(projects, 'All projects')).toHaveTextContent('3');
 
-    await user.click(within(menu).getByRole('menuitem', { name: named('Bravo') }));
+    await user.click(row(projects, 'Bravo'));
     await waitFor(() => expect(screen.queryByText('Alpha chore')).not.toBeInTheDocument());
     expect(screen.getByText('Bravo chore')).toBeInTheDocument();
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    const reopened = await openMenu(user);
-    expect(within(reopened).getByRole('menuitem', { name: named('Bravo') })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    await closeScope(user);
+    expect(row(await openProjects(user), 'Bravo')).toHaveAttribute('aria-current', 'true');
   });
 
   it('[web-082] the dropdown is a picker: one item per live project, no row actions, no archived group', async () => {
@@ -212,14 +205,14 @@ describe('project menu', () => {
     });
     const { user } = render();
     await screen.findByText('Home chore');
-    const menu = await openMenu(user);
-    await within(menu).findByRole('menuitem', { name: named('Bravo') });
-    const names = within(menu)
-      .getAllByRole('menuitem')
-      .map((item) => item.querySelector('[data-menu-item-label]')?.textContent);
+    const projects = await openProjects(user);
+    await within(projects).findByRole('button', { name: rowNamed('Bravo') });
+    const names = within(projects)
+      .getAllByRole('button')
+      .map((item) => item.querySelector('.rumo-scope-name')?.textContent);
     expect(names).toEqual(['All projects', 'Default', 'Alpha', 'Bravo', 'New project…']);
-    expect(within(menu).queryByRole('menuitem', { name: /^Project actions for / })).toBeNull();
-    expect(within(menu).queryByText('Archived')).toBeNull();
+    expect(within(projects).queryByRole('button', { name: /^Project actions for / })).toBeNull();
+    expect(within(projects).queryByText('Archived')).toBeNull();
   });
 
   it('[web-082] the sidebar, the Menu drawer and the Project combobox are gone', async () => {
@@ -266,28 +259,29 @@ describe('project menu', () => {
     expect(await pill()).toBeDisabled();
   });
 
-  it('[web-082] on a phone the pill opens the same menu above the bottom bar', async () => {
+  it('[web-082] on a phone the pill opens the same menu as a sheet', async () => {
     media.phone = true;
     const { user } = render();
-    const menu = await openMenu(user);
-    expect(await within(menu).findByRole('menuitem', { name: named('Bravo') })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+    const projects = await openProjects(user);
+    expect(
+      await within(projects).findByRole('button', { name: rowNamed('Bravo') }),
+    ).toBeInTheDocument();
   });
 
-  it('[web-082] a server without projects shows no project pill', async () => {
+  it('[web-082] a server without projects shows no scope pill', async () => {
     world.features = ['schedules'];
     media.phone = true;
     render();
     await screen.findByRole('navigation', { name: 'Main' });
-    expect(screen.queryByRole('button', { name: /^Project: / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Scope: / })).not.toBeInTheDocument();
   });
 });
 
 describe('project management', () => {
   it('[web-083] a project is created from the dropdown and appears in it', async () => {
     const { user } = render();
-    const menu = await openMenu(user);
-    await user.click(await within(menu).findByRole('menuitem', { name: 'New project…' }));
+    const projects = await openProjects(user);
+    await user.click(await within(projects).findByRole('button', { name: 'New project…' }));
     const dialog = await screen.findByRole('dialog', { name: 'New project' });
     await user.type(within(dialog).getByLabelText('Name'), 'Charlie');
     await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
@@ -295,14 +289,14 @@ describe('project management', () => {
     await waitFor(() => expect(writesTo(createClientProjectRoute.path)).toHaveLength(1));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(
-      await within(await openMenu(user)).findByRole('menuitem', { name: named('Charlie') }),
+      await within(await openProjects(user)).findByRole('button', { name: rowNamed('Charlie') }),
     ).toBeInTheDocument();
   });
 
   it('[web-083] Create waits for a name', async () => {
     const { user } = render();
-    const menu = await openMenu(user);
-    await user.click(await within(menu).findByRole('menuitem', { name: 'New project…' }));
+    const projects = await openProjects(user);
+    await user.click(await within(projects).findByRole('button', { name: 'New project…' }));
     const dialog = await screen.findByRole('dialog', { name: 'New project' });
     expect(within(dialog).getByRole('button', { name: 'Create project' })).toBeDisabled();
     await user.type(within(dialog).getByLabelText('Name'), '   ');
@@ -313,11 +307,11 @@ describe('project management', () => {
 describe('default project', () => {
   it('[web-106] a project with no name shows Default in the menu and on its cards', async () => {
     const { user } = render();
-    const menu = await openMenu(user);
+    const projects = await openProjects(user);
     expect(
-      await within(menu).findByRole('menuitem', { name: named('Default') }),
+      await within(projects).findByRole('button', { name: rowNamed('Default') }),
     ).toBeInTheDocument();
-    await user.keyboard('{Escape}');
+    await closeScope(user);
     const card = (await screen.findByText('Home chore')).closest('article');
     expect(card).not.toBeNull();
     expect(within(card as HTMLElement).getByText('Default')).toBeInTheDocument();

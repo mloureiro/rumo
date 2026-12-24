@@ -56,10 +56,6 @@
   overflow-y: auto;
 }
 
-.rumo-project-menu [role='group'] {
-  display: block;
-}
-
 .rumo-project-item {
   min-width: 0;
   min-height: 36px;
@@ -84,27 +80,5 @@
 }
 
 .rumo-project-item[data-current] svg {
-  color: inherit;
-}
-
-.rumo-project-count {
-  color: var(--rumo-text-muted);
-  font-size: var(--rumo-text-caption);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-.rumo-project-new {
-  min-height: 36px;
-  color: var(--rumo-accent-text);
-  font-size: var(--rumo-text-small);
-  font-weight: 600;
-}
-
-.rumo-project-menu[data-compact] .rumo-project-new {
-  min-height: var(--rumo-touch-target);
-}
-
-.rumo-project-new svg {
   color: inherit;
 }

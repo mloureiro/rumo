@@ -15,6 +15,7 @@ import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { inPlace, toastOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
+import { chooseEpic, chooseProject } from './scope.js';
 
 const EPIC_LAUNCH = '55555555-5555-4555-8555-555555555551';
 const EPIC_CLEANUP = '55555555-5555-4555-8555-555555555552';
@@ -139,14 +140,8 @@ describe('the mark on the board', () => {
   });
 
   const chooseLaunch = async (user: UserEvent): Promise<void> => {
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(
-      await within(await screen.findByRole('menu')).findByRole('menuitem', { name: /^Alpha/ }),
-    );
-    await user.click(await screen.findByRole('button', { name: /^Epic: / }));
-    await user.click(
-      await within(await screen.findByRole('menu')).findByRole('menuitem', { name: /^Launch/ }),
-    );
+    await chooseProject(user, 'Alpha');
+    await chooseEpic(user, 'Launch');
   };
 
   const cardOf = async (title: string): Promise<HTMLElement> => {

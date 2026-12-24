@@ -12,6 +12,7 @@ import { openSettings } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
+import { openScope } from './scope.js';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const TASK = '99999999-9999-4999-8999-999999999991';
@@ -116,14 +117,13 @@ describe('axe checks on every page', () => {
     expect(await violations()).toEqual([]);
   }, 30_000);
 
-  it('[web-080] the phone board with its bottom bar and the project menu have no violations', async () => {
+  it('[web-080] the phone board with its bottom bar and the scope sheet have no violations', async () => {
     media.phone = true;
     const { user } = render('/');
     await screen.findByText('Ship the badge');
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     expect(await violations()).toEqual([]);
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await screen.findByRole('menu');
+    await openScope(user);
     expect(await violations(OPEN_MENU_RULES)).toEqual([]);
   }, 30_000);
 

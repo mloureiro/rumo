@@ -41,13 +41,3 @@ export function countByStatus(
     }),
   );
 }
-
-export function needsMeByEpic(cards: readonly Counted[] | undefined): ReadonlyMap<string, number> {
-  const counts = new Map<string, number>();
-  for (const { task } of cards ?? []) {
-    if (task.status === 'needs-me' && task.epicId !== undefined && task.epicId !== null) {
-      counts.set(task.epicId, (counts.get(task.epicId) ?? 0) + 1);
-    }
-  }
-  return counts;
-}

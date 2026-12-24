@@ -1,0 +1,298 @@
+import { listClientEpicsRoute, listClientProjectsRoute } from '@rumo/contract';
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
+import { frozenClock, type SeedTask } from './board-world.js';
+import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
+import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
+import { closeScope, column, openScope, pickRow, rowNamed, scopePill } from './scope.js';
+import { media } from './setup.js';
+
+const EPIC_LAUNCH = '55555555-5555-4555-8555-555555555551';
+const EPIC_RETIRED = '55555555-5555-4555-8555-555555555553';
+const B_ORIGIN = 'https://b.example';
+
+const seeded = async (tasks: readonly SeedTask[]): Promise<ProjectsWorld> => {
+  const world = new ProjectsWorld({ session: 'not-required' });
+  world.features = ['projects', 'epics', 'epics-without-task', 'proposal-seen'];
+  await world.seedProjects([
+    { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
+    { id: PROJECT_ALPHA, name: 'Alpha', icon: null, isDefault: false },
+    { id: PROJECT_BRAVO, name: 'Bravo', icon: null, isDefault: false },
+  ]);
+  world.epicRows = [
+    { id: EPIC_LAUNCH, projectId: PROJECT_ALPHA, name: 'Launch', icon: null, closed: false },
+    { id: EPIC_RETIRED, projectId: PROJECT_ALPHA, name: 'Retired', icon: null, closed: true },
+  ];
+  world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+  for (const task of tasks) await world.seed(task);
+  return world;
+};
+
+const TASKS: readonly SeedTask[] = [
+  { id: 'h1', title: 'Home chore', status: 'todo' },
+  {
+    id: 'a1',
+    title: 'Alpha needs me',
+    status: 'needs-me',
+    overrides: { projectId: PROJECT_ALPHA, epicId: EPIC_LAUNCH },
+  },
+  {
+    id: 'b1',
+    title: 'Bravo idea',
+    status: 'backlog',
+    overrides: { projectId: PROJECT_BRAVO, proposed: true, createdBy: 'agent' },
+  },
+];
+
+let world: ProjectsWorld;
+
+beforeEach(async () => {
+  media.phone = false;
+  world = await seeded(TASKS);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const render = (path = '/') => {
+  vi.stubGlobal('fetch', world.fetch);
+  return renderApp({ path, check: world.check, clock: frozenClock });
+};
+
+const openTwo = async (silent = false, path = '/') => {
+  const other = await seeded([{ id: 'x1', title: 'On B', status: 'needs-me' }]);
+  const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
+  const added = await registry.add({ name: 'Server B', address: B_ORIGIN });
+  if (!added.ok) throw new Error('the server was not added');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string | URL, init?: RequestInit) =>
+      (new URL(String(input), PAGE_ORIGIN).origin === B_ORIGIN ? other : world).fetch(input, init),
+    ),
+  );
+  const check: ConnectionCheck = async (server, transport) => {
+    if (server.id !== added.entry.id) return world.check(server, transport);
+    return silent ? { state: 'unreachable' } : other.check(server, transport);
+  };
+  return renderApp({ path, registry, check, inspectKeys: alreadyUnlocked, clock: frozenClock });
+};
+
+const names = (inColumn: HTMLElement): (string | null)[] =>
+  within(inColumn)
+    .getAllByRole('button')
+    .map((row) => row.getAttribute('aria-label') ?? row.textContent);
+
+describe('scope pill', () => {
+  it('[web-550] one pill names the project and the epic, and no server with only one', async () => {
+    const { user } = render();
+    expect(await scopePill()).toHaveAccessibleName('Scope: All projects');
+    const menu = await openScope(user);
+    await pickRow(user, await column(menu, 'Project'), 'Alpha');
+    await pickRow(user, await column(menu, /^Epic/), 'Launch');
+    expect(await scopePill()).toHaveAccessibleName('Scope: Alpha, Launch');
+    expect(await scopePill()).toHaveTextContent('Alpha›Launch');
+    expect(screen.queryByRole('button', { name: /^(Server|Project|Epic): / })).toBeNull();
+  });
+
+  it('[web-550] with several servers the pill starts with All servers or the chosen one', async () => {
+    const { user } = await openTwo();
+    await waitFor(async () =>
+      expect(await scopePill()).toHaveAccessibleName('Scope: All servers, All projects'),
+    );
+    await pickRow(user, await column(await openScope(user), 'Server'), 'Server B');
+    await waitFor(async () =>
+      expect(await scopePill()).toHaveAccessibleName('Scope: Server B, All projects'),
+    );
+  });
+});
+
+describe('scope menu', () => {
+  it('[web-551] one server has a project and an epic column with what waits in each', async () => {
+    const { user } = render();
+    await screen.findByText('Home chore');
+    const menu = await openScope(user);
+    expect(within(menu).queryByRole('region', { name: 'Server' })).toBeNull();
+    const projects = await column(menu, 'Project');
+    await within(projects).findByRole('button', { name: rowNamed('Alpha') });
+    expect(names(projects)).toEqual([
+      'All projects, 3 open tasks, 1 need you, 1 new proposals',
+      'Default, 1 open task',
+      'Alpha, 1 open task, 1 need you',
+      'Bravo, 1 open task, 1 new proposals',
+      'New project…',
+    ]);
+    expect(await column(menu, /^Epic/)).toHaveTextContent('Choose a project to see its epics.');
+    expect(menu).toHaveTextContent('Filters Board, List and Automation.');
+
+    await pickRow(user, projects, 'Alpha');
+    const epics = await column(menu, 'Epic · Alpha');
+    await within(epics).findByRole('button', { name: rowNamed('Launch') });
+    expect(names(epics)).toEqual([
+      'All epics',
+      'Launch, 1 open task, 1 need you',
+      'Closed · 1',
+      'New epic…',
+    ]);
+    expect(epics).toHaveTextContent('Epics filter the board and the list.');
+    await user.click(within(epics).getByRole('button', { name: 'Closed · 1' }));
+    expect(within(epics).getByRole('button', { name: 'Retired' })).toBeInTheDocument();
+  });
+
+  it('[web-551] several servers say whether each answers, and a silent one shows no count', async () => {
+    const { user } = await openTwo(true);
+    await screen.findByText('Home chore');
+    const servers = await column(await openScope(user), 'Server');
+    await waitFor(() =>
+      expect(names(servers)).toEqual([
+        'All servers, 1 need you, 1 new proposals',
+        'localhost, Online, 1 need you, 1 new proposals',
+        'Server B, Not answering, retrying',
+      ]),
+    );
+  });
+
+  it('[web-551] a server without epics has no third column and asks for none', async () => {
+    world.features = ['projects'];
+    const { user } = render();
+    await screen.findByText('Home chore');
+    const menu = await openScope(user);
+    await column(menu, 'Project');
+    expect(within(menu).queryByRole('region', { name: /^Epic/ })).toBeNull();
+    expect(world.epicLists).toBe(0);
+  });
+
+  it('[web-552] a server or a project keeps the menu open on the next column, an epic closes it', async () => {
+    const { user } = await openTwo();
+    await screen.findByText('On B');
+    const menu = await openScope(user);
+    await pickRow(user, await column(menu, 'Server'), 'localhost');
+    const projects = await column(menu, 'Project');
+    const own = await within(projects).findByRole('group', { name: 'localhost' });
+    await waitFor(() =>
+      expect(within(own).getByRole('button', { name: rowNamed('All projects') })).toHaveFocus(),
+    );
+    await pickRow(user, own, 'Alpha');
+    const epics = await column(menu, 'Epic · Alpha');
+    await waitFor(() =>
+      expect(within(epics).getByRole('button', { name: 'All epics' })).toHaveFocus(),
+    );
+    await user.click(await within(epics).findByRole('button', { name: rowNamed('Launch') }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Scope' })).toBeNull());
+    expect(await scopePill()).toHaveFocus();
+  });
+
+  it('[web-552] a project of a server the choice leaves out is still offered', async () => {
+    const { user } = await openTwo();
+    await screen.findByText('On B');
+    const menu = await openScope(user);
+    await pickRow(user, await column(menu, 'Server'), 'localhost');
+    await waitFor(() => expect(screen.queryByText('On B')).toBeNull());
+    const projects = await column(menu, 'Project');
+    const other = await within(projects).findByRole('group', { name: 'Server B' });
+    await pickRow(user, other, 'Bravo');
+    await waitFor(async () =>
+      expect(await scopePill()).toHaveAccessibleName('Scope: Server B, Bravo'),
+    );
+  });
+
+  it('[web-552] a project of another server switches to that server', async () => {
+    const { user } = await openTwo();
+    await screen.findByText('On B');
+    const projects = await column(await openScope(user), 'Project');
+    const group = await within(projects).findByRole('group', { name: 'Server B' });
+    await pickRow(user, group, 'Alpha');
+    await waitFor(async () =>
+      expect(await scopePill()).toHaveAccessibleName('Scope: Server B, Alpha'),
+    );
+    await waitFor(() => expect(screen.queryByText('Home chore')).toBeNull());
+  });
+
+  it('[web-553] the menu opens on the current row and moves with the arrows, Home and End, and Escape returns to the pill', async () => {
+    const { user } = render();
+    await screen.findByText('Home chore');
+    await pickRow(user, await column(await openScope(user), 'Project'), 'Alpha');
+    await closeScope(user);
+    (await scopePill()).focus();
+
+    await user.keyboard('{Enter}');
+    const menu = await screen.findByRole('dialog', { name: 'Scope' });
+    const row = (name: string) => within(menu).getByRole('button', { name: rowNamed(name) });
+    await waitFor(() => expect(row('Alpha')).toHaveFocus());
+    expect(row('Alpha')).toHaveAttribute('aria-current', 'true');
+    await user.keyboard('{ArrowDown}');
+    expect(row('Bravo')).toHaveFocus();
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(row('Default')).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(row('New project…')).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(row('All projects')).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(row('All epics')).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(row('Alpha')).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Scope' })).toBeNull());
+    expect(await scopePill()).toHaveFocus();
+  });
+
+  it('[web-554] a project or epic list that fails says so in its column with Try again', async () => {
+    let failing = [listClientProjectsRoute.path, listClientEpicsRoute.path] as string[];
+    const answer = world.fetch.getMockImplementation();
+    world.fetch.mockImplementation(async (input, init) => {
+      const { pathname } = new URL(String(input), PAGE_ORIGIN);
+      if (failing.includes(pathname)) return new Response('boom', { status: 500 });
+      return answer?.(input, init) ?? new Response(null, { status: 500 });
+    });
+    const { user } = render();
+    await screen.findByText('Home chore');
+    const menu = await openScope(user);
+    const projects = await column(menu, 'Project');
+    expect(await within(projects).findByRole('alert')).toHaveTextContent(
+      'The projects could not be loaded.',
+    );
+    failing = [listClientEpicsRoute.path];
+    await user.click(within(projects).getByRole('button', { name: 'Try again' }));
+    await pickRow(user, projects, 'Alpha');
+    const epics = await column(menu, 'Epic · Alpha');
+    expect(await within(epics).findByRole('alert')).toHaveTextContent(
+      'The epics could not be loaded.',
+    );
+    failing = [];
+    await user.click(within(epics).getByRole('button', { name: 'Try again' }));
+    expect(
+      await within(epics).findByRole('button', { name: rowNamed('Launch') }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(epics).getByRole('button', { name: 'All epics' })).toHaveFocus(),
+    );
+  });
+
+  it('[web-555] on Settings one server disables the pill', async () => {
+    render('/settings');
+    expect(await scopePill()).toBeDisabled();
+  });
+
+  it('[web-555] on Settings several servers can still be switched, without project or epic', async () => {
+    const { user } = await openTwo(false, '/settings');
+    await waitFor(async () => expect(await scopePill()).toBeEnabled());
+    const menu = await openScope(user);
+    await column(menu, 'Server');
+    expect(within(menu).queryByRole('region', { name: 'Project' })).toBeNull();
+    expect(within(menu).queryByRole('region', { name: /^Epic/ })).toBeNull();
+  });
+
+  it('[web-560] on a phone the scope is a sheet with a close button that returns to the pill', async () => {
+    media.phone = true;
+    const { user } = render();
+    await screen.findByText('Home chore');
+    const sheet = await openScope(user);
+    await column(sheet, 'Project');
+    await user.click(within(sheet).getByRole('button', { name: 'Close dialog' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Scope' })).toBeNull());
+    expect(await scopePill()).toHaveFocus();
+  });
+});

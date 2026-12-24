@@ -16,6 +16,15 @@ import { OWNER_KEYS, frozenClock, type SeedTask } from './board-world.js';
 import { inPlace, toastOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
+import {
+  chooseEpic,
+  chooseProject,
+  closeScope,
+  column,
+  openScope,
+  pickRow,
+  scopePill,
+} from './scope.js';
 import { media } from './setup.js';
 
 const EPIC_LAUNCH = '55555555-5555-4555-8555-555555555551';
@@ -83,25 +92,28 @@ const render = (path = '/') => {
   return renderApp({ path, check: world.check, clock: frozenClock });
 };
 
-const named = (name: string): RegExp => new RegExp(`^${name}( \\d+ open tasks?)?$`);
+const scopeNaming = (...parts: string[]): Promise<HTMLElement> =>
+  screen.findByRole('button', { name: `Scope: ${parts.join(', ')}` });
 
-const chooseProject = async (user: UserEvent, name: string): Promise<void> => {
-  await user.click(await screen.findByRole('button', { name: /^Project: / }));
-  const menu = await screen.findByRole('menu');
-  await user.click(await within(menu).findByRole('menuitem', { name: named(name) }));
+const openEpics = async (user: UserEvent, project: string): Promise<HTMLElement> =>
+  column(await openScope(user), `Epic · ${project}`);
+
+const rowNames = async (inColumn: HTMLElement): Promise<(string | null)[]> => {
+  await within(inColumn).findByRole('button', { name: 'All epics' });
+  return within(inColumn)
+    .getAllByRole('button')
+    .map((row) => row.getAttribute('aria-label'));
 };
 
-const epicPill = (): Promise<HTMLElement> => screen.findByRole('button', { name: /^Epic: / });
-
-const chooseEpic = async (user: UserEvent, name: string): Promise<void> => {
-  await user.click(await epicPill());
-  const menu = await screen.findByRole('menu');
-  await user.click(await within(menu).findByRole('menuitem', { name: new RegExp(`^${name}\\b`) }));
+const pickClosedEpic = async (user: UserEvent, project: string, name: string): Promise<void> => {
+  const epics = await openEpics(user, project);
+  await user.click(await within(epics).findByRole('button', { name: /^Closed/ }));
+  await pickRow(user, epics, name);
+  await scopeNaming(project, name);
 };
 
 const inAlphaWithLaunch = async (path = '/') => {
   const app = render(path);
-  await screen.findByRole('button', { name: /^Project: / });
   await chooseProject(app.user, 'Alpha');
   await chooseEpic(app.user, 'Launch');
   return app;
@@ -111,24 +123,22 @@ const strip = async (): Promise<HTMLElement> =>
   screen.findByRole('region', { name: 'Epic summary' });
 
 describe('epic pill and filter', () => {
-  it('[web-139] [web-410] against a server that cannot create an epic without a task, the pill shows only for a project that has an epic and offers no New epic', async () => {
+  it('[web-139] [web-410] against a server that cannot create an epic without a task, the column offers no New epic', async () => {
     const { user } = render();
     await screen.findByText('Home chore');
-    expect(screen.queryByRole('button', { name: /^Epic: / })).not.toBeInTheDocument();
-
     await chooseProject(user, 'Bravo');
     await waitFor(() => expect(screen.queryByText('Home chore')).not.toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: /^Epic: / })).not.toBeInTheDocument();
+    expect(await rowNames(await openEpics(user, 'Bravo'))).toEqual(['All epics']);
+    await closeScope(user);
 
     await chooseProject(user, 'Alpha');
-    await user.click(await screen.findByRole('button', { name: 'Epic: All epics' }));
-    const menu = await screen.findByRole('menu');
-    expect(within(menu).queryByRole('menuitem', { name: NEW_EPIC })).not.toBeInTheDocument();
+    const epics = await openEpics(user, 'Alpha');
+    expect(await rowNames(epics)).not.toContain(NEW_EPIC);
   });
 
   it('[web-139] picking an epic narrows the cards and the choice is kept as a project and epic id pair only', async () => {
     const first = render();
-    await screen.findByRole('button', { name: /^Project: / });
+    await scopePill();
     await chooseProject(first.user, 'Alpha');
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
     await chooseEpic(first.user, 'Launch');
@@ -137,7 +147,7 @@ describe('epic pill and filter', () => {
     expect(screen.getByText('Launch needs me')).toBeInTheDocument();
     expect(screen.getByText('Launch todo')).toBeInTheDocument();
     expect(screen.queryByText('Alpha loose needs me')).not.toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Epic: Launch' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
 
     const keys = Object.keys(localStorage).filter((key) => FILTER_KEY.test(key));
     expect(keys).toHaveLength(1);
@@ -146,32 +156,31 @@ describe('epic pill and filter', () => {
     first.unmount();
 
     render();
-    expect(await screen.findByRole('button', { name: 'Epic: Launch' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
     expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument();
   });
 
   it('[web-139] the menu lists All epics, open epics with what needs me and a collapsed Closed group', async () => {
     const { user } = render();
-    await screen.findByRole('button', { name: /^Project: / });
+    await screen.findByText('Home chore');
     await chooseProject(user, 'Alpha');
-    await user.click(await epicPill());
-    const menu = await screen.findByRole('menu');
+    const epics = await openEpics(user, 'Alpha');
 
-    const items = within(menu).getAllByRole('menuitem');
-    expect(items).toHaveLength(4);
-    expect(items[0]).toHaveAccessibleName('All epics');
-    expect(items[1]).toHaveAccessibleName('Cleanup');
-    expect(items[2]).toHaveAccessibleName('Launch 1 need you');
-    expect(items[3]).toHaveAccessibleName('Closed · 1');
-    expect(within(menu).queryByRole('menuitem', { name: /^Retired/ })).not.toBeInTheDocument();
-    expect(within(menu).getByRole('menuitem', { name: 'All epics' })).toHaveAttribute(
+    expect(await rowNames(epics)).toEqual([
+      'All epics',
+      'Cleanup, 1 open task',
+      expect.stringMatching(/^Launch, \d+ open tasks, 1 need you, 1 new proposals$/),
+      'Closed · 1',
+    ]);
+    expect(within(epics).queryByRole('button', { name: /^Retired/ })).not.toBeInTheDocument();
+    expect(within(epics).getByRole('button', { name: 'All epics' })).toHaveAttribute(
       'aria-current',
       'true',
     );
 
-    await user.click(within(menu).getByRole('menuitem', { name: 'Closed · 1' }));
-    await user.click(await within(menu).findByRole('menuitem', { name: 'Retired' }));
-    expect(await screen.findByRole('button', { name: 'Epic: Retired' })).toBeInTheDocument();
+    await user.click(within(epics).getByRole('button', { name: 'Closed · 1' }));
+    await pickRow(user, epics, 'Retired');
+    expect(await scopeNaming('Alpha', 'Retired')).toBeInTheDocument();
   });
 
   it('[web-139] the List page follows the chosen epic, its closed tasks included', async () => {
@@ -182,7 +191,7 @@ describe('epic pill and filter', () => {
     expect(screen.getByText('Launch proposal')).toBeInTheDocument();
     expect(await screen.findByText('Launch closed task')).toBeInTheDocument();
     expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Epic: Launch' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
   });
 
   it('[web-139] a chosen epic deleted elsewhere falls back to all epics and leaves nothing stored', async () => {
@@ -191,26 +200,29 @@ describe('epic pill and filter', () => {
     world.epicRows = world.epicRows.filter((row) => row.id !== EPIC_LAUNCH);
     world.push('changed');
 
-    expect(await screen.findByRole('button', { name: 'Epic: All epics' })).toBeInTheDocument();
+    expect(await scopeNaming('Alpha')).toBeInTheDocument();
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
     expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toEqual([]);
   });
 
-  it('[web-139] with the epic list failing every card shows, no pill or strip renders and the choice is kept', async () => {
+  it('[web-139] with the epic list failing every card shows, no strip renders, the column says so and the choice is kept', async () => {
     const first = await inAlphaWithLaunch();
     first.unmount();
     world.failEpicList = true;
     const asked = world.epicLists;
-    render();
+    const { user } = render();
 
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
     await waitFor(() => expect(world.epicLists).toBeGreaterThan(asked));
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByText('Launch todo')).toBeInTheDocument();
     expect(screen.getByText('Alpha loose needs me')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Epic: / })).not.toBeInTheDocument();
+    expect(await scopeNaming('Alpha')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
     expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toHaveLength(1);
+    expect(await within(await openEpics(user, 'Alpha')).findByRole('alert')).toHaveTextContent(
+      'The epics could not be loaded.',
+    );
   });
 
   it('[web-139] while the epic list loads nothing is narrowed and the filter, pill and strip arrive together when it lands', async () => {
@@ -220,10 +232,10 @@ describe('epic pill and filter', () => {
     render();
 
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Epic: / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Scope: Alpha, Launch' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
 
-    expect(await screen.findByRole('button', { name: 'Epic: Launch' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument());
     expect(await strip()).toBeInTheDocument();
   });
@@ -231,10 +243,11 @@ describe('epic pill and filter', () => {
   it('[web-139] against a server without epics no control renders and no request asks for them', async () => {
     world.features = ['projects'];
     const { user } = render();
-    await screen.findByRole('button', { name: /^Project: / });
+    await scopePill();
     await chooseProject(user, 'Alpha');
     await screen.findByText('Cleanup todo');
-    expect(screen.queryByRole('button', { name: /^Epic: / })).not.toBeInTheDocument();
+    const menu = await openScope(user);
+    expect(within(menu).queryByRole('region', { name: /^Epic/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
     expect(world.taskLists.some((path) => path.includes('withEpic'))).toBe(false);
   });
@@ -256,22 +269,18 @@ describe('New epic from the header', () => {
     const { user } = render();
     await screen.findByText('Home chore');
     await chooseProject(user, 'Bravo');
-    await user.click(await screen.findByRole('button', { name: 'Epic: All epics' }));
-    const menu = await screen.findByRole('menu');
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.textContent),
-    ).toEqual(['All epics', NEW_EPIC]);
-    expect(menu.querySelectorAll('.mantine-Menu-divider')).toHaveLength(1);
+    const epics = await openEpics(user, 'Bravo');
+    expect(await rowNames(epics)).toEqual(['All epics', NEW_EPIC]);
 
-    await user.click(within(menu).getByRole('menuitem', { name: NEW_EPIC }));
+    await user.click(within(epics).getByRole('button', { name: NEW_EPIC }));
     const dialog = await newEpicDialog();
     await user.click(within(dialog).getByRole('button', { name: 'Add an epic icon' }));
     await user.click(await within(dialog).findByRole('button', { name: /🚀/ }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Payments{Enter}');
 
-    expect(await screen.findByRole('button', { name: 'Epic: Payments' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Scope: Bravo, Payments' }),
+    ).toBeInTheDocument();
     expect(within(await strip()).getByText('Payments')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument();
     const [write] = epicCreates();
@@ -293,36 +302,35 @@ describe('New epic from the header', () => {
     ).toBe('🚀');
   });
 
-  it('[web-410] New epic is the last item after the epics, and All projects shows no pill', async () => {
+  it('[web-410] New epic is the last item after the epics, and All projects offers none', async () => {
     offerEpicsWithoutTask();
     const { user } = render();
     await screen.findByText('Home chore');
-    expect(screen.queryByRole('button', { name: /^Epic: / })).not.toBeInTheDocument();
+    const menu = await openScope(user);
+    expect(await column(menu, 'Epic')).toHaveTextContent('Choose a project to see its epics.');
+    expect(within(menu).queryByRole('button', { name: NEW_EPIC })).not.toBeInTheDocument();
+    await closeScope(user);
     await chooseProject(user, 'Alpha');
-    await user.click(await epicPill());
-    const menu = await screen.findByRole('menu');
 
-    expect(within(menu).getAllByRole('menuitem').at(-1)).toHaveAccessibleName(NEW_EPIC);
-    expect(within(menu).getAllByRole('menuitem')).toHaveLength(5);
+    const names = await rowNames(await openEpics(user, 'Alpha'));
+    expect(names.at(-1)).toBe(NEW_EPIC);
+    expect(names).toHaveLength(5);
   });
 });
 
 describe('the header menu with every epic closed', () => {
-  it('[web-410] puts one divider between All epics and the Closed group', async () => {
+  it('[web-410] keeps All epics, the Closed group and New epic', async () => {
     offerEpicsWithoutTask();
     world.epicRows = world.epicRows.filter((row) => row.closed);
     const { user } = render();
     await screen.findByText('Home chore');
     await chooseProject(user, 'Alpha');
-    await user.click(await epicPill());
-    const menu = await screen.findByRole('menu');
 
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.textContent),
-    ).toEqual(['All epics', 'Closed · 1', NEW_EPIC]);
-    expect(menu.querySelectorAll('.mantine-Menu-divider')).toHaveLength(2);
+    expect(await rowNames(await openEpics(user, 'Alpha'))).toEqual([
+      'All epics',
+      'Closed · 1',
+      NEW_EPIC,
+    ]);
   });
 });
 
@@ -359,7 +367,7 @@ describe('epic summary strip', () => {
     expect(world.writes.map((write) => write.path)).toContain(closeClientEpicRoute.path);
     expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.closed).toBe(true);
     expect(within(await strip()).getByText('Closed')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Epic: Launch' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
     expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument();
 
     await user.click(last());
@@ -380,7 +388,7 @@ describe('epic summary strip', () => {
     expect(world.epicRows).toHaveLength(3);
     await user.click(within(dialog).getByRole('button', { name: 'Delete epic' }));
 
-    expect(await screen.findByRole('button', { name: 'Epic: All epics' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Scope: Alpha' })).toBeInTheDocument();
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
     expect(screen.getByText('Launch todo')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
@@ -405,7 +413,9 @@ describe('epic summary strip', () => {
     await user.clear(again);
     await user.type(again, 'Go live{Enter}');
 
-    expect(await screen.findByRole('button', { name: 'Epic: Go live' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Scope: Alpha, Go live' }),
+    ).toBeInTheDocument();
     const write = world.writes.find((entry) => entry.path === updateClientEpicRoute.path);
     expect(String(write?.body.name)).not.toContain('Go live');
     expect(
@@ -805,11 +815,7 @@ describe('the epic in New task', () => {
 
   it('[web-142] preselects a closed epic chosen in the header, marks it closed and keeps offering it after another is picked', async () => {
     const { user } = await inAlphaWithLaunch();
-    await user.click(await epicPill());
-    const menu = await screen.findByRole('menu');
-    await user.click(within(menu).getByRole('menuitem', { name: 'Closed · 1' }));
-    await user.click(await within(menu).findByRole('menuitem', { name: 'Retired' }));
-    await screen.findByRole('button', { name: 'Epic: Retired' });
+    await pickClosedEpic(user, 'Alpha', 'Retired');
 
     const dialog = await openNewTask(user);
     expect(within(dialog).getByText('Epic Retired')).toBeInTheDocument();
@@ -839,13 +845,9 @@ describe('the epic in New task', () => {
       closed: true,
     });
     const { user } = render();
-    await screen.findByRole('button', { name: /^Project: / });
+    await screen.findByText('Home chore');
     await chooseProject(user, 'Bravo');
-    await user.click(await epicPill());
-    const menu = await screen.findByRole('menu');
-    await user.click(await within(menu).findByRole('menuitem', { name: /^Closed/ }));
-    await user.click(await within(menu).findByRole('menuitem', { name: 'Shelved' }));
-    await screen.findByRole('button', { name: 'Epic: Shelved' });
+    await pickClosedEpic(user, 'Bravo', 'Shelved');
 
     const dialog = await openNewTask(user);
     await openMore(user, dialog);
@@ -863,11 +865,7 @@ describe('the epic in New task', () => {
 
   it('[web-142] sends the closed epic chosen in the header', async () => {
     const { user } = await inAlphaWithLaunch();
-    await user.click(await epicPill());
-    const menu = await screen.findByRole('menu');
-    await user.click(within(menu).getByRole('menuitem', { name: 'Closed · 1' }));
-    await user.click(await within(menu).findByRole('menuitem', { name: 'Retired' }));
-    await screen.findByRole('button', { name: 'Epic: Retired' });
+    await pickClosedEpic(user, 'Alpha', 'Retired');
 
     const dialog = await openNewTask(user);
     expect((await created(user, dialog)).epicId).toBe(EPIC_RETIRED);
@@ -906,7 +904,7 @@ describe('the epic in New task', () => {
     const { user } = render();
     await screen.findByText('Home chore');
     await chooseProject(user, 'Bravo');
-    await epicPill();
+    await scopeNaming('Bravo');
     const dialog = await openNewTask(user);
 
     await createEpicFrom(user, dialog, 'Epic: No epic');
@@ -931,7 +929,7 @@ describe('the epic in New task', () => {
     const { user } = renderApp({ path: '/', check: world.check, clock: frozenClock });
     await screen.findByText('Home chore');
     await chooseProject(user, 'Bravo');
-    await epicPill();
+    await scopeNaming('Bravo');
     const dialog = await openNewTask(user);
     await openMore(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Create task' }));
@@ -974,10 +972,9 @@ describe('the epic in New task', () => {
       expect(screen.queryByRole('dialog', { name: 'New task' })).not.toBeInTheDocument(),
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Epic: Launch' }));
-    expect(
-      within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Payments' }),
-    ).toBeInTheDocument();
+    await scopeNaming('Alpha', 'Launch');
+    const epics = await openEpics(user, 'Alpha');
+    expect(within(epics).getByRole('button', { name: 'Payments' })).toBeInTheDocument();
   });
 
   it('[web-142] changing the project in the dialog drops the epic and it does not come back', async () => {

@@ -17,6 +17,7 @@ import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
 import { DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
+import { chooseProject } from './scope.js';
 
 const LAPTOP_CODE = '77777777-7777-4777-8777-777777777777';
 const CREATED_ONE = '88888888-8888-4888-8888-888888888881';
@@ -203,8 +204,7 @@ describe('Automation machine filter', () => {
     expect(await screen.findByText('Work report')).toBeInTheDocument();
     expect(screen.queryByText('Feeds are not filtered by project.')).not.toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(await screen.findByRole('menuitem', { name: /^Work( \d+ open tasks?)?$/ }));
+    await chooseProject(user, 'Work');
 
     await waitFor(() => expect(screen.queryByText('Nightly audit')).not.toBeInTheDocument());
     expect(await screen.findByText('Work report')).toBeInTheDocument();

@@ -22,6 +22,14 @@ export type ConnectionView = ConnectionState | { readonly state: 'checking' };
 
 export type ConnectionStateName = ConnectionState['state'];
 
+const SILENT_STATES: ReadonlySet<ConnectionView['state']> = new Set([
+  'unreachable',
+  'timeout',
+  'server-error',
+]);
+
+export const isNotAnswering = (view: ConnectionView): boolean => SILENT_STATES.has(view.state);
+
 export interface CheckOptions {
   readonly transport: Transport;
   readonly hasBoundKey: () => Promise<boolean>;

@@ -12,6 +12,7 @@ import { toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { DIRECTORY_REPO, PROJECT_WORK } from './task-world.js';
+import { chooseProject } from './scope.js';
 
 const FIRST = '66666666-6666-4666-8666-666666666661';
 const SECOND = '66666666-6666-4666-8666-666666666662';
@@ -54,8 +55,7 @@ describe('Automation page, schedules', () => {
     expect(await screen.findByText('Nightly build')).toBeInTheDocument();
     expect(await screen.findByText('Weekly report')).toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(await screen.findByRole('menuitem', { name: /^Work( \d+ open tasks?)?$/ }));
+    await chooseProject(user, 'Work');
 
     await waitFor(() => expect(screen.queryByText('Nightly build')).not.toBeInTheDocument());
     expect(await screen.findByText('Weekly report')).toBeInTheDocument();

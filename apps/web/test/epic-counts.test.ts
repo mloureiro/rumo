@@ -2,12 +2,7 @@ import type { TaskStatus } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
 
 import { choiceStands } from '../src/epics/epic-filter.js';
-import {
-  STRIP_ORDER,
-  countBlocked,
-  countByStatus,
-  needsMeByEpic,
-} from '../src/epics/epic-counts.js';
+import { STRIP_ORDER, countBlocked, countByStatus } from '../src/epics/epic-counts.js';
 
 const card = (status: TaskStatus, epicId?: string | null) => ({
   task: { status, ...(epicId === undefined ? {} : { epicId }) },
@@ -38,22 +33,6 @@ describe('epic counts', () => {
       .reverse()
       .map((status) => card(status, 'e1'));
     expect([...countByStatus(cards, 'e1').keys()]).toEqual(STRIP_ORDER);
-  });
-
-  it('[web-140] counts what needs me per epic across several epics and ignores tasks outside any epic', () => {
-    const cards = [
-      card('needs-me', 'e1'),
-      card('needs-me', 'e1'),
-      card('needs-me', 'e2'),
-      card('todo', 'e2'),
-      card('needs-me'),
-      card('needs-me', null),
-    ];
-    expect([...needsMeByEpic(cards)]).toEqual([
-      ['e1', 2],
-      ['e2', 1],
-    ]);
-    expect(needsMeByEpic(undefined).size).toBe(0);
   });
 });
 

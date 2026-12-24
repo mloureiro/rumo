@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
 
-import { useServers, type ServerEntry } from '../servers/index.js';
+import { isNotAnswering, useServers, type ServerEntry } from '../servers/index.js';
 import { useNow } from '../time/clock.js';
 import { agoText } from '../time/format.js';
 import { Notice } from './Notice.js';
 import './connection-banners.css';
-
-const DOWN_STATES = new Set(['unreachable', 'timeout', 'server-error']);
 
 function LastAnswer({ at }: { readonly at: number }): ReactNode {
   const now = useNow();
@@ -38,7 +36,7 @@ function DownBanner({ server }: { readonly server: ServerEntry }): ReactNode {
 
 export function ConnectionBanners(): ReactNode {
   const { servers, connectionOf } = useServers();
-  const down = servers.filter((server) => DOWN_STATES.has(connectionOf(server.id).state));
+  const down = servers.filter((server) => isNotAnswering(connectionOf(server.id)));
   if (down.length === 0) return null;
   return (
     <div className="rumo-connection-banners">
