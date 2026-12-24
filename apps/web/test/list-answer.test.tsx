@@ -1,0 +1,473 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  answerClientTaskRoute,
+  dismissQuestionClientTaskRoute,
+  getClientTaskRoute,
+  replyClientTaskRoute,
+  rerunClientTaskRoute,
+} from '@rumo/contract';
+import { bindings, open, seal } from '@rumo/sealing';
+import { useState, type ReactNode } from 'react';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { Toasts } from '../src/components/index.js';
+import { ListAnswer } from '../src/routes/list/ListAnswer.js';
+import { createBrowserRegistry, useServers, type ConnectionCheck } from '../src/servers/index.js';
+import { POLL_MS } from '../src/tasks/task-list.js';
+import { OWNER_KEYS, frozenClock } from './board-world.js';
+import { toastOf } from './page-helpers.js';
+import { PAGE_ORIGIN, renderApp } from './render.js';
+import { media } from './setup.js';
+import { TaskWorld } from './task-world.js';
+
+const ID = 't1';
+const PANEL_ID = 'answer-panel';
+const B_ORIGIN = 'https://b.example';
+const QUESTIONS = [
+  {
+    header: 'Colour',
+    question: 'Which colour?',
+    options: [{ label: 'Red' }, { label: 'Blue' }],
+  },
+];
+
+let world: TaskWorld;
+
+interface Spies {
+  readonly onOpenTask: () => void;
+  readonly onClose: () => void;
+}
+
+function Harness(props: Spies & { readonly taskId: string; readonly serverName: string | null }) {
+  const { servers, active } = useServers();
+  const [open, setOpen] = useState(true);
+  const server =
+    props.serverName === null
+      ? servers[0]
+      : servers.find((candidate) => candidate.name === props.serverName);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen((current) => !current)}>
+        Toggle
+      </button>
+      {server === undefined ? null : (
+        <p>{server.id === active?.id ? 'Server is current' : 'Server is not current'}</p>
+      )}
+      {server !== undefined && open ? (
+        <ListAnswer
+          server={server}
+          taskId={props.taskId}
+          title="Ship it"
+          offline={null}
+          panelId={PANEL_ID}
+          onOpenTask={props.onOpenTask}
+          onClose={props.onClose}
+        />
+      ) : null}
+      <Toasts />
+    </>
+  );
+}
+
+const routerFor = (element: ReactNode) =>
+  createMemoryRouter(
+    [
+      { path: '/list', element },
+      { path: '/tasks/:id', element: <p>Task page</p> },
+    ],
+    { initialEntries: ['/list?status=needs-me'] },
+  );
+
+const spies = () => ({ onOpenTask: vi.fn<() => void>(), onClose: vi.fn<() => void>() });
+
+const mount = (taskId = ID) => {
+  vi.stubGlobal('fetch', world.fetch);
+  const calls = spies();
+  const view = renderApp({
+    router: routerFor(<Harness taskId={taskId} serverName={null} {...calls} />),
+    check: world.check,
+    clock: frozenClock,
+  });
+  return { ...view, ...calls };
+};
+
+const panel = (): Promise<HTMLElement> => screen.findByRole('region', { name: 'Answer Ship it' });
+const replyBox = (): Promise<HTMLElement> => screen.findByRole('textbox', { name: 'Reply' });
+const taskReads = (of: TaskWorld = world): number =>
+  of.requests.filter((request) => request.startsWith(`GET ${getClientTaskRoute.path}`)).length;
+const sentence = (): string | null | undefined =>
+  document.querySelector('.rumo-task-error-sentence')?.textContent;
+
+const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+const seedQuestion = async (of: TaskWorld = world, id = ID) => {
+  await of.seed({ id, title: 'Ship it', status: 'needs-me', overrides: { openQuestion: true } });
+  await of.seedNotes(id, [
+    { id: 'm1', author: 'agent', body: 'Before the question', ageMinutes: 40 },
+    { id: 'q1', author: 'agent', kind: 'question', body: 'Asked', questions: QUESTIONS },
+  ]);
+};
+
+const answerSent = async (of: TaskWorld, id: string) => {
+  const [command] = of.commandsTo(answerClientTaskRoute);
+  const message = command?.message as { body: string };
+  return {
+    questionNoteId: command?.questionNoteId,
+    text: await open(
+      await OWNER_KEYS,
+      bindings.note({ field: 'note.body', taskId: id, author: 'user', kind: 'answer' }),
+      message.body,
+    ),
+  };
+};
+
+beforeEach(() => {
+  world = new TaskWorld({ session: 'not-required' });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('the first load of the answer panel', () => {
+  it('says it is loading, with no box yet', async () => {
+    await seedQuestion();
+    world.holdReads = new Promise<void>(() => undefined);
+    mount();
+
+    expect(await screen.findByText('Loading the task…')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open task' })).toBeInTheDocument();
+  });
+
+  it('says that a task is not found', async () => {
+    mount('missing');
+
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent('Task not found');
+    expect(within(await panel()).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('says that the task could not be loaded', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await seedQuestion();
+    world.failReads = true;
+    mount();
+
+    await advance(5000);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the task.');
+  });
+
+  it('scrolls itself into view once, and not again on a poll', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const scrolled: Element[] = [];
+    vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      scrolled.push(this);
+    });
+    world.eventsStatus = 500;
+    await seedQuestion();
+    mount();
+    await screen.findByRole('radio', { name: /Red/ });
+    const before = taskReads();
+
+    await advance(POLL_MS * 2);
+
+    expect(taskReads()).toBeGreaterThan(before);
+    expect(scrolled.filter((element) => element.id === PANEL_ID)).toHaveLength(1);
+  });
+});
+
+describe('what the answer panel shows', () => {
+  it('shows the cards of an open question, without the message before it', async () => {
+    await seedQuestion();
+    mount();
+
+    const found = await panel();
+    expect(await within(found).findByRole('radio', { name: /Red/ })).toBeInTheDocument();
+    expect(within(found).queryByText('Before the question')).not.toBeInTheDocument();
+    expect(found).toHaveAttribute('id', PANEL_ID);
+    expect(found).toHaveAttribute('tabindex', '-1');
+    expect(within(found).getByRole('region', { name: 'Task actions' })).toHaveClass(
+      'rumo-composer',
+    );
+  });
+
+  it('shows an unreadable question with its Dismiss, the last message and the reply box', async () => {
+    await seedQuestion();
+    const question = world.threads.get(ID)?.[1] as { questions: string };
+    question.questions = await seal(await OWNER_KEYS, bindings.title({ task: ID }), 'other');
+    const { user } = mount();
+
+    expect(await screen.findByText('The question cannot be read')).toBeInTheDocument();
+    expect(screen.getByText('Before the question')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send & continue' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() =>
+      expect(world.commandsTo(dismissQuestionClientTaskRoute)).toEqual([
+        { id: ID, questionNoteId: 'q1' },
+      ]),
+    );
+  });
+
+  it('shows the newest comment of the agent in full, as Markdown, when nothing is asked', async () => {
+    await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'agent', body: 'An older message', ageMinutes: 50 },
+      { id: 'n2', author: 'agent', body: 'Done it.\n\nThe **last** paragraph', ageMinutes: 40 },
+      { id: 'n3', author: 'user', body: 'A note of mine', ageMinutes: 30 },
+    ]);
+    mount();
+
+    expect((await screen.findByText('last')).tagName).toBe('STRONG');
+    expect(screen.getByText('Done it.')).toBeInTheDocument();
+    expect(screen.queryByText('An older message')).not.toBeInTheDocument();
+    expect(screen.queryByText('A note of mine')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('says so when the newest comment cannot be read', async () => {
+    await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
+    await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'x' }]);
+    const note = world.threads.get(ID)?.[0] as { body: string };
+    note.body = await seal(await OWNER_KEYS, bindings.title({ task: ID }), 'wrong binding');
+    mount();
+
+    expect(await screen.findByText('This note could not be read.')).toBeInTheDocument();
+  });
+
+  it('says why the run failed and offers Re-run fresh', async () => {
+    await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
+    await world.seedNotes(ID, [
+      {
+        id: 'n1',
+        author: 'system',
+        kind: 'event',
+        body: 'The agent stopped with an error on buildbox: boom.',
+        by: 'buildbox',
+      },
+    ]);
+    const { user } = mount();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('boom.');
+    await user.click(screen.getByRole('button', { name: 'Re-run fresh' }));
+    await waitFor(() => expect(world.commandsTo(rerunClientTaskRoute)).toEqual([{ id: ID }]));
+  });
+});
+
+describe('answering in the panel', () => {
+  it('sends the pick and the text to the open question', async () => {
+    await seedQuestion();
+    const { user } = mount();
+
+    await user.click(await screen.findByRole('radio', { name: /Blue/ }));
+    await user.type(await replyBox(), 'and quickly');
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }));
+
+    await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1));
+    expect(await answerSent(world, ID)).toEqual({
+      questionNoteId: 'q1',
+      text: '- Colour: Which colour? → Blue\n\nand quickly',
+    });
+  });
+
+  it('sends a reply when nothing is asked', async () => {
+    await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
+    const { user } = mount();
+
+    await user.type(await replyBox(), 'carry on');
+    await user.click(screen.getByRole('button', { name: 'Send & continue' }));
+
+    await waitFor(() =>
+      expect(world.commandsTo(replyClientTaskRoute)).toMatchObject([{ id: ID, resume: true }]),
+    );
+  });
+
+  it('keeps the panel and the text when the answer is refused, and Try again sends it', async () => {
+    await seedQuestion();
+    world.failCommand = answerClientTaskRoute.path;
+    const { user } = mount();
+
+    await user.click(await screen.findByRole('radio', { name: /Blue/ }));
+    await user.type(await replyBox(), 'and quickly');
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }));
+
+    await waitFor(() => expect(sentence()).toContain('Nothing was changed.'));
+    expect(toastOf()).toHaveTextContent('Nothing was changed.');
+    expect(await replyBox()).toHaveValue('and quickly');
+    expect(screen.getByRole('radio', { name: /Blue/ })).toBeChecked();
+
+    world.failCommand = null;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(2));
+    await waitFor(async () => expect(await replyBox()).toHaveValue(''));
+    expect(sentence()).toBeUndefined();
+  });
+
+  it('takes the submit key only while focus is inside the panel', async () => {
+    await seedQuestion();
+    const { user } = mount();
+    const pick = await screen.findByRole('radio', { name: /Blue/ });
+    await user.click(pick);
+
+    act(() => screen.getByRole('button', { name: 'Toggle' }).focus());
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    act(() => (document.activeElement as HTMLElement).blur());
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(0);
+
+    act(() => pick.focus());
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1));
+  });
+
+  it('keeps the text as a draft while it is closed', async () => {
+    await seedQuestion();
+    const { user } = mount();
+    await user.type(await replyBox(), 'half an answer');
+
+    await user.click(screen.getByRole('button', { name: 'Toggle' }));
+    expect(screen.queryByRole('textbox', { name: 'Reply' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Toggle' }));
+
+    expect(await replyBox()).toHaveValue('half an answer');
+  });
+
+  it('stops reading the task once it is closed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    world.eventsStatus = 500;
+    await seedQuestion();
+    mount();
+    await screen.findByRole('radio', { name: /Red/ });
+    const open = taskReads();
+    await advance(POLL_MS * 2);
+    expect(taskReads()).toBeGreaterThan(open);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+    await advance(0);
+    const closed = taskReads();
+    await advance(POLL_MS * 3);
+
+    expect(taskReads()).toBe(closed);
+  });
+});
+
+describe('leaving the panel', () => {
+  it('tells its owner when Open task is followed, and goes to the task page', async () => {
+    await seedQuestion();
+    const { user, router, onOpenTask } = mount();
+    await screen.findByRole('radio', { name: /Red/ });
+
+    await user.click(screen.getByRole('link', { name: 'Open task' }));
+
+    expect(onOpenTask).toHaveBeenCalledTimes(1);
+    expect(router.state.location.pathname).toBe(`/tasks/${ID}`);
+    expect(router.state.location.state).toEqual({ listSearch: '?status=needs-me' });
+  });
+
+  it('closes on Esc from the text field', async () => {
+    await seedQuestion();
+    const { user, onClose } = mount();
+
+    await user.click(await replyBox());
+    await user.keyboard('{Escape}');
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Esc for the skill list first', async () => {
+    world.catalogs = [
+      { name: 'laptop', catalog: JSON.stringify({ skills: [{ name: 'review' }] }) },
+    ];
+    await world.seed({
+      id: ID,
+      title: 'Ship it',
+      status: 'needs-me',
+      overrides: { machine: 'laptop' },
+    });
+    const { user, onClose } = mount();
+    const box = await replyBox();
+    await waitFor(() => expect(world.requests.some((r) => r.includes('catalogs'))).toBe(true));
+    await user.type(box, '/');
+    await screen.findByRole('listbox', { name: 'Skills' });
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox', { name: 'Skills' })).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores Esc while text is being composed', async () => {
+    await seedQuestion();
+    const { onClose } = mount();
+
+    fireEvent.keyDown(await replyBox(), { key: 'Escape', isComposing: true });
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('ignores Esc from a menu that is outside the panel in the document', async () => {
+    media.phone = true;
+    await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
+    const { user, container, onClose } = mount();
+    await user.click(await screen.findByRole('button', { name: 'More' }));
+    const menu = await screen.findByRole('menu');
+    const home = menu.parentElement as HTMLElement;
+
+    // Mantine renders its portals in place under test, so the menu is moved out by hand.
+    container.append(menu);
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    home.append(menu);
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('a task of a server that is not current', () => {
+  const mountOnB = async () => {
+    const other = new TaskWorld({ session: 'not-required' });
+    await seedQuestion(other, 'b1');
+    const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
+    const added = await registry.add({ name: 'Server B', address: B_ORIGIN });
+    if (!added.ok) throw new Error('the server was not added');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL, init?: RequestInit) =>
+        (new URL(String(input), PAGE_ORIGIN).origin === B_ORIGIN ? other : world).fetch(
+          input,
+          init,
+        ),
+      ),
+    );
+    const check: ConnectionCheck = async (server, transport) =>
+      (server.id === added.entry.id ? other : world).check(server, transport);
+    const calls = spies();
+    const view = renderApp({
+      router: routerFor(<Harness taskId="b1" serverName="Server B" {...calls} />),
+      registry,
+      check,
+      clock: frozenClock,
+    });
+    return { ...view, ...calls, other };
+  };
+
+  it('reads and answers it there, and leaves the current server as it was', async () => {
+    const { user, other } = await mountOnB();
+
+    await user.click(await screen.findByRole('radio', { name: /Blue/ }));
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }));
+
+    await waitFor(() => expect(other.commandsTo(answerClientTaskRoute)).toHaveLength(1));
+    expect(taskReads(world)).toBe(0);
+    expect(world.commands).toEqual([]);
+    expect(screen.getByText('Server is not current')).toBeInTheDocument();
+  });
+});

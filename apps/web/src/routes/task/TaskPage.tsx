@@ -18,7 +18,6 @@ import {
 } from '../../components/index.js';
 import { offlineMachine, useMachinePresence } from '../../components/machines/index.js';
 import { useMarkSeen } from '../list/proposal-seen.js';
-import { BoardAlert } from '../board/index.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { useNow } from '../../time/clock.js';
 import { parseTime } from '../../time/format.js';
@@ -40,6 +39,7 @@ import { DetailsSidebar } from './details/index.js';
 import { ErrorLine } from './ErrorLine.js';
 import { RunsTab, useRuns } from './RunsTab.js';
 import { TaskNotices } from './TaskNotices.js';
+import { TaskNotLoaded } from './TaskNotLoaded.js';
 import { RUN_PARAM, TAB_PARAM, TaskTabs, tabOf, tabSearch } from './TaskTabs.js';
 import { TaskTop } from './TaskTop.js';
 import { runErrorOf, taskErrors } from './task-errors.js';
@@ -140,20 +140,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     [view],
   );
 
-  if (data.notFound) {
-    return (
-      <BoardAlert tone="danger" title="Task not found">
-        This task does not exist or was removed.
-      </BoardAlert>
-    );
-  }
-  if (view === undefined) {
-    return data.failure === null ? (
-      <p className="rumo-task-loading">Loading the task…</p>
-    ) : (
-      <BoardAlert tone="danger">{data.failure}</BoardAlert>
-    );
-  }
+  if (data.notFound || view === undefined) return <TaskNotLoaded data={data} />;
 
   const projectName =
     data.projects.find((project) => project.id === view.task.projectId)?.name ?? null;
