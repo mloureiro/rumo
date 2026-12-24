@@ -493,6 +493,14 @@ test.describe('the room the text box leaves to the conversation', () => {
     expect(box?.height ?? 0).toBeLessThanOrEqual(56);
   });
 
+  test('[web-524] keeps the box on one line at 768x1024 @desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await openLongThread(page, null);
+
+    const box = await page.locator('[data-pinned-panel]').boundingBox();
+    expect(box?.height ?? 0).toBeLessThanOrEqual(64);
+  });
+
   for (const [name, error, room] of [
     ['no error', null, 601],
     ['an error line', FAILED, 556],
