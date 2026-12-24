@@ -1411,7 +1411,7 @@ describe('the Details column', () => {
     const settings = screen.getByRole('region', { name: 'Settings' });
     const locked = within(settings).getAllByTitle('Locked while the task is running');
     expect(locked.map((value) => value.textContent)).toEqual(['Home', 'laptop', 'Any lane']);
-    expect(within(settings).getByTitle('/work/repo')).toBeInTheDocument();
+    expect(await within(settings).findByTitle('/work/repo')).toBeInTheDocument();
     expect(within(settings).getByText('Running in lane main')).toBeInTheDocument();
     expect(
       within(settings).getByText('Model and Effort apply at the next run.'),

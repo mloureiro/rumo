@@ -292,7 +292,7 @@ test.describe('the task page on a desktop', () => {
   });
 });
 
-const LONG_PATH = '/Users/owner/workspace/projects/status-badge-svc';
+const LONG_PATH = '/work/shared/workspace/projects/status-badge-svc';
 
 async function openPinned(page: Page): Promise<void> {
   const world = new PhoneWorld();
