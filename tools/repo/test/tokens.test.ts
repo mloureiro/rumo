@@ -329,7 +329,7 @@ const PAIRS: Pair[] = [
   ['priority-urgent', 'status-needs-me-subtle', 3, 'Urgent fill against the Needs me tint'],
   ['priority-high', 'priority-high-subtle', 4.5, 'High badge label on its tint'],
   ['priority-high', 'surface-raised', 4.5, 'High badge on raised'],
-  ['pr-open', 'surface-raised', 3, 'Open pull request on raised'],
+  ['pr-open', 'surface-raised', 4.5, 'Open pull request on raised'],
   ['pr-merged', 'surface-raised', 4.5, 'Merged pull request on raised'],
   ['pr-merged', 'surface-sunken', 4.5, 'Merged pull request on sunken'],
   ['proposal', 'proposal-subtle', 4.5, 'Proposals count on its tint'],
