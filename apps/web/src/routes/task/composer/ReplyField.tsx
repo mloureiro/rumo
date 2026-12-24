@@ -1,31 +1,42 @@
-import { Box, Kbd, Text, Textarea, UnstyledButton } from '@mantine/core';
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Box, Text, Textarea, UnstyledButton } from '@mantine/core';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { matchSkills, slashTokenAt, type Skill } from '../../tasks/catalog-model.js';
-import { isSubmitKey } from '../../components/platform.js';
+import { isSubmitKey } from '../../../components/platform.js';
+import { matchSkills, slashTokenAt, type Skill } from '../../../tasks/catalog-model.js';
 
-export interface ReplyBoxProps {
+const ONE_LINE_MAX_PX = 44;
+
+export function ReplyField(props: {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly onSubmit: () => void;
+  readonly onTall: (tall: boolean) => void;
   readonly placeholder: string;
   readonly suggestion: string | null;
   readonly skills: readonly Skill[];
-  readonly minRows?: number;
-}
-
-export function ReplyBox(props: ReplyBoxProps): ReactNode {
-  const { value, onChange, onSubmit, placeholder, suggestion, skills } = props;
+  readonly maxHeight: string;
+}): ReactNode {
+  const { value, onChange, onSubmit, onTall, suggestion, skills } = props;
   const field = useRef<HTMLTextAreaElement>(null);
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
+  const tallAt = useRef<number | null>(null);
 
   const token = slashTokenAt(value, caret);
   const matches = token === null ? [] : matchSkills(skills, token.query);
   const listed = token !== null && matches.length > 0 && dismissed !== `${token.start}:${value}`;
   const selected = Math.min(active, Math.max(0, matches.length - 1));
   const ghost = value === '' && suggestion !== null;
+
+  useLayoutEffect(() => {
+    const since = tallAt.current;
+    const wraps = (field.current?.offsetHeight ?? 0) > ONE_LINE_MAX_PX;
+    const shortened = since !== null && value.length < since && !value.includes('\n');
+    if (value === '' || shortened) tallAt.current = null;
+    else if (since === null && wraps) tallAt.current = value.length;
+    onTall(tallAt.current !== null);
+  }, [value, onTall]);
 
   const choose = (skill: Skill): void => {
     if (token === null) return;
@@ -69,7 +80,7 @@ export function ReplyBox(props: ReplyBoxProps): ReactNode {
   };
 
   return (
-    <Box>
+    <>
       {listed ? (
         <Box
           role="listbox"
@@ -118,11 +129,11 @@ export function ReplyBox(props: ReplyBoxProps): ReactNode {
         ref={field}
         aria-label="Reply"
         classNames={{ input: 'rumo-reply-input' }}
+        styles={{ input: { maxHeight: props.maxHeight } }}
         autosize
-        minRows={props.minRows ?? 2}
-        maxRows={10}
+        minRows={1}
         value={value}
-        placeholder={ghost ? suggestion : placeholder}
+        placeholder={ghost ? suggestion : props.placeholder}
         onChange={(event) => {
           onChange(event.currentTarget.value);
           setCaret(event.currentTarget.selectionStart);
@@ -131,11 +142,6 @@ export function ReplyBox(props: ReplyBoxProps): ReactNode {
         onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
         onKeyDown={onKeyDown}
       />
-      {ghost ? (
-        <Text size="xs" c="dimmed" mt={2}>
-          <Kbd size="xs">Tab</Kbd> accepts the agent&apos;s suggested reply
-        </Text>
-      ) : null}
-    </Box>
+    </>
   );
 }

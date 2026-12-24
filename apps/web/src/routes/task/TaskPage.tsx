@@ -14,7 +14,6 @@ import { BoardAlert } from '../board/index.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { useNow } from '../../time/clock.js';
 import { parseTime } from '../../time/format.js';
-import { ActionPanel } from './ActionPanel.js';
 import { useNeedsMeAttention } from './attention.js';
 import {
   canEditPrompt,
@@ -25,6 +24,9 @@ import {
   taskMenuActions,
   type PolishRewrite,
 } from './action-model.js';
+import { Composer } from './composer/index.js';
+import { QuestionCards, UnreadableQuestion } from './QuestionCards.js';
+import { useAnswer } from './use-answer.js';
 import { useTaskActions, useTaskData, type TaskData } from './task-data.js';
 import { DetailsSidebar } from './details/index.js';
 import { ErrorLine } from './ErrorLine.js';
@@ -81,6 +83,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const [polishing, setPolishing] = useState<{ rewrite: PolishRewrite; noteId: string } | null>(
     null,
   );
+  const question = view === undefined ? null : openQuestionOf(view);
+  const answer = useAnswer(id, question);
   usePageTitle(view?.title ?? 'Task');
   useNeedsMeAttention(view?.task.status);
   const markSeen = useMarkSeen();
@@ -143,7 +147,6 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
 
   const projectName =
     data.projects.find((project) => project.id === view.task.projectId)?.name ?? null;
-  const formQuestion = openQuestionOf(view);
   const created = parseTime(view.task.createdAt);
   const offline = offlineMachine(
     view.task,
@@ -181,6 +184,11 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     run: runErrorOf(view),
     refreshFailed: data.failure !== null,
   });
+  const reveal = (): void => {
+    if (tab !== 'conversation') {
+      void navigate({ search: tabSearch(params, 'conversation') }, { state });
+    }
+  };
   const openRuns = (runId?: string): void =>
     void navigate({ search: tabSearch(params, 'runs', runId) }, { state });
   const details = (
@@ -285,10 +293,21 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
                       }
                 }
                 polish={polish}
-                openQuestionNoteId={
-                  formQuestion === null || formQuestion.questions === null
+                openQuestion={
+                  question === null
                     ? null
-                    : formQuestion.noteId
+                    : {
+                        noteId: question.noteId,
+                        card:
+                          question.questions === null ? (
+                            <UnreadableQuestion
+                              busy={actions.busy}
+                              onDismiss={() => void attempt(() => actions.dismiss(question.noteId))}
+                            />
+                          ) : answer === null ? null : (
+                            <QuestionCards answer={answer} />
+                          ),
+                      }
                 }
               />
             </div>
@@ -309,12 +328,15 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
             ) : null}
             {tab === 'details' ? details : null}
           </div>
-          <ActionPanel
+          <Composer
             view={view}
             actions={actions}
+            answer={answer}
             offline={offline}
             skills={data.skills}
             onStartProposal={() => setStarting(true)}
+            onStartAnyway={() => void startAnyway()}
+            onReveal={reveal}
           />
         </div>
         {compact ? null : details}

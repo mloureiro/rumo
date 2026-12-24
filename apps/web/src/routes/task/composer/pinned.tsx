@@ -1,15 +1,17 @@
-import { Paper } from '@mantine/core';
 import { useEffect, useRef, type ReactNode } from 'react';
 
-import { useCompactShell, useViewportInset } from '../../components/index.js';
+import { useCompactShell, type useViewportInset } from '../../../components/index.js';
 
 const COVERED = '--panel-covered';
 
+export type Inset = ReturnType<typeof useViewportInset>;
+
 export function PinnedPanel(props: {
   readonly label: string;
+  readonly inset: Inset;
   readonly children: ReactNode;
 }): ReactNode {
-  const { bottom, height } = useViewportInset();
+  const { bottom, height } = props.inset;
   const floating = useCompactShell();
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -26,40 +28,18 @@ export function PinnedPanel(props: {
     };
   }, [bottom, floating]);
   return (
-    <Paper
+    <section
       ref={panelRef}
-      component="section"
       aria-label={props.label}
-      withBorder
-      p="sm"
       data-pinned-panel
-      className="rumo-task-panel"
+      className="rumo-composer"
       style={{
         ...(floating ? { position: 'sticky', bottom, zIndex: 20 } : { marginBottom: bottom }),
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--mantine-spacing-xs)',
-        maxHeight: height === null ? '50dvh' : `${Math.floor(height / 2)}px`,
         overflow: 'hidden',
+        maxHeight: height === null ? '50dvh' : `${Math.floor(height / 2)}px`,
       }}
     >
       {props.children}
-    </Paper>
-  );
-}
-
-export function PanelBody(props: { readonly children: ReactNode }): ReactNode {
-  return (
-    <div className="rumo-task-panel-body" data-panel-body>
-      {props.children}
-    </div>
-  );
-}
-
-export function PanelFoot(props: { readonly children: ReactNode }): ReactNode {
-  return (
-    <div className="rumo-task-panel-foot" data-panel-foot>
-      {props.children}
-    </div>
+    </section>
   );
 }

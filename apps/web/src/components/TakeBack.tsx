@@ -6,6 +6,27 @@ import { ArrowUDownLeft } from './icons.js';
 
 const icon = <ArrowUDownLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />;
 
+export function TakeBackDialog(props: {
+  readonly opened: boolean;
+  readonly machine: string | null;
+  readonly onClose: () => void;
+  readonly onConfirm: () => void;
+}): ReactNode {
+  return (
+    <ConfirmDialog
+      opened={props.opened}
+      title="Take the task back?"
+      onClose={props.onClose}
+      confirmLabel="Take back"
+      confirmIcon={icon}
+      onConfirm={props.onConfirm}
+    >
+      The agent has been quiet for a while, so {props.machine ?? 'its worker'} may be off. The task
+      moves to Needs me. If the worker is still alive, its result is dropped.
+    </ConfirmDialog>
+  );
+}
+
 export function TakeBack(props: {
   readonly machine: string | null;
   readonly onConfirm: () => void;
@@ -26,20 +47,15 @@ export function TakeBack(props: {
       >
         Take back
       </Button>
-      <ConfirmDialog
+      <TakeBackDialog
         opened={asking}
-        title="Take the task back?"
+        machine={props.machine}
         onClose={() => setAsking(false)}
-        confirmLabel="Take back"
-        confirmIcon={icon}
         onConfirm={() => {
           setAsking(false);
           props.onConfirm();
         }}
-      >
-        The agent has been quiet for a while, so {props.machine ?? 'its worker'} may be off. The
-        task moves to Needs me. If the worker is still alive, its result is dropped.
-      </ConfirmDialog>
+      />
     </>
   );
 }

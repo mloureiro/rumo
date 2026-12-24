@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { Link, useLocation } from 'react-router';
 
 import { SaveMark, StatusBadge, useFailure, type SaveMarks } from '../../components/index.js';
-import { ArrowLeft, Question, Robot } from '../../components/icons.js';
+import { ArrowLeft, Question, Robot, Sparkle } from '../../components/icons.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
 import { useRecentIcons } from '../../pages/index.js';
 import { backTarget } from '../../tasks/task-origin.js';
@@ -144,6 +144,12 @@ export function TaskTop(props: {
         <span className="rumo-task-badge rumo-task-tag" title="Question">
           <Question size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
           <span>Question</span>
+        </span>
+      ) : null}
+      {task.proposed ? (
+        <span className="rumo-task-badge rumo-task-tag" title="Proposed by an agent">
+          <Sparkle size="var(--rumo-icon-sm)" weight="fill" aria-hidden="true" />
+          <span>Proposed</span>
         </span>
       ) : null}
       {task.createdBy === 'agent' && !task.proposed ? (

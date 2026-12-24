@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
   ArrowCounterClockwise,
@@ -32,7 +32,19 @@ export function ErrorLine(props: {
   const { errors, now, compact, phone, busy, onRerun, onRetry } = props;
   const [open, setOpen] = useState(false);
   const detailsId = useId();
+  const sentence = useRef<HTMLParagraphElement>(null);
+  const [cut, setCut] = useState(false);
   const [first, ...others] = errors;
+  const shown = first?.sentence;
+  useLayoutEffect(() => {
+    const element = sentence.current;
+    if (compact || element === null) return undefined;
+    const measure = (): void => setCut(element.scrollWidth > element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [compact, shown]);
   if (first === undefined) return null;
 
   const actionOf = (error: TaskError): ReactNode => {
@@ -73,13 +85,13 @@ export function ErrorLine(props: {
   const meta = metaOf(first, now);
   const action = actionOf(first);
   const rest = first.detail === null ? '' : restOfNote(first.detail);
-  const expandable = compact || others.length > 0 || rest !== '';
+  const expandable = compact || others.length > 0 || rest !== '' || cut;
 
   return (
     <div className="rumo-task-error">
       <div className="rumo-task-error-line">
         <WarningCircle size={ICON} weight="bold" aria-hidden="true" />
-        <p className="rumo-task-error-sentence" role="alert" title={first.sentence}>
+        <p ref={sentence} className="rumo-task-error-sentence" role="alert" title={first.sentence}>
           {first.sentence}
         </p>
         {meta === '' || compact ? null : <span className="rumo-task-error-meta">{meta}</span>}
@@ -117,9 +129,11 @@ export function ErrorLine(props: {
               {meta === '' ? null : <p>{meta}</p>}
               {first.detail === null ? <p>{first.sentence}</p> : note(first.detail)}
             </>
-          ) : rest === '' ? null : (
+          ) : rest !== '' ? (
             note(rest)
-          )}
+          ) : cut ? (
+            <p>{first.sentence}</p>
+          ) : null}
           {phone ? below(action) : null}
           {others.map((error) => (
             <div key={error.source} className="rumo-task-error-other">

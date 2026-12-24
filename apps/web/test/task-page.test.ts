@@ -516,7 +516,7 @@ describe('follow-ups that started by themselves', () => {
   it.each([
     ['a pause', { paused: true }, 'Paused to free its slot.'],
     ['a delay', { notBefore: isoAt(minutes(90)) }, 'Delayed until'],
-    ['a schedule slot', { held: true }, 'Queued.'],
+    ['a schedule slot', { held: true }, 'Waits for a slot:'],
   ] as const)('[web-494] %s wins over Woken', async (_name, overrides, line) => {
     await world.seed({
       id: ID,

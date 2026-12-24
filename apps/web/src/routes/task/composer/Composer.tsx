@@ -1,0 +1,298 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+
+import {
+  Alarm,
+  ArrowUDownLeft,
+  ArrowUUpLeft,
+  ChatText,
+  Check,
+  CheckCircle,
+  Circle,
+  LockSimple,
+  PaperPlaneRight,
+  Play,
+  Stop,
+  X,
+} from '../../../components/icons.js';
+import { usePhone, useViewportInset } from '../../../components/index.js';
+import type { OfflineMachine } from '../../../components/machines/index.js';
+import { isSubmitKey } from '../../../components/platform.js';
+import { SAVED_MS } from '../../../components/save-marks.js';
+import { useDraft } from '../../../drafts/index.js';
+import type { Skill } from '../../../tasks/catalog-model.js';
+import { useNow } from '../../../time/clock.js';
+import { parseTime } from '../../../time/format.js';
+import { canTakeBack, currentSuggestion, openQuestionOf } from '../action-model.js';
+import { canSubmit, missingAnswerText, unansweredIndexes } from '../question-model.js';
+import type { TaskActions } from '../task-data.js';
+import { unmetOf, type TaskView } from '../task-model.js';
+import type { AnswerState } from '../use-answer.js';
+import { composerLayout, composerState, type ComposerActionId } from './composer-layout.js';
+import { ComposerActions, type ComposerActionSpecs } from './ComposerActions.js';
+import { PinnedPanel } from './pinned.js';
+import { QuestionBar } from './QuestionBar.js';
+import { ReplyField } from './ReplyField.js';
+import { StatusLine } from './StatusLine.js';
+
+const ICON = 'var(--rumo-icon-md)';
+const FIELD_SHARE = 0.38;
+const NEEDS_TEXT = 'Write a message first';
+const PROMPT_UNREADABLE = 'The prompt cannot be read here.';
+const ALREADY_STOPPING = 'Already stopping';
+
+const glyph = (Icon: typeof Stop): ReactNode => (
+  <Icon size={ICON} weight="bold" aria-hidden="true" />
+);
+
+const overlayOpen = (): boolean => document.querySelector('[role="dialog"]') !== null;
+
+export function Composer(props: {
+  readonly view: TaskView;
+  readonly actions: TaskActions;
+  readonly answer: AnswerState | null;
+  readonly skills: readonly Skill[];
+  readonly offline: OfflineMachine | null;
+  readonly onStartProposal: () => void;
+  readonly onStartAnyway: () => void;
+  readonly onReveal: () => void;
+}): ReactNode {
+  const { view, actions, answer, skills, offline } = props;
+  const { task } = view;
+  const now = useNow(10_000);
+  const phone = usePhone();
+  const inset = useViewportInset();
+  const [message, setMessage] = useDraft(`reply:${task.id}`);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [tall, setTall] = useState(false);
+  const measured = useCallback((next: boolean) => setTall(next), []);
+  const written = useRef(message);
+  written.current = message;
+
+  const open = openQuestionOf(view);
+  const asked = open?.questions == null ? null : answer;
+  const notBefore = parseTime(task.notBefore);
+  const state = composerState({
+    task,
+    question: asked !== null,
+    blocked: unmetOf(view).length > 0,
+    delayed: notBefore !== null && notBefore > now,
+  });
+  const hasText = message.trim() !== '';
+  const layout = composerLayout(state, { phone, hasText, quiet: canTakeBack(task, now) });
+  const suggestion = state === 'needsMe' ? currentSuggestion(view) : null;
+  const answerable =
+    asked !== null && !asked.changed && canSubmit(asked.questions, asked.choices, message);
+
+  const questionOpen = asked !== null;
+  useEffect(() => {
+    if (!sent || questionOpen) return undefined;
+    const timer = setTimeout(() => setSent(false), SAVED_MS);
+    return () => clearTimeout(timer);
+  }, [sent, questionOpen]);
+
+  const run = async (
+    call: (text: string) => Promise<boolean>,
+    consumesText = false,
+  ): Promise<void> => {
+    const text = written.current;
+    setBusy(true);
+    try {
+      const done = await call(text);
+      if (!done) actions.offerRetry(() => void run(call, consumesText));
+      else if (consumesText && written.current === text) setMessage('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const send = (call: (text: string) => Promise<boolean>): void =>
+    void run((text) => {
+      if (text.trim() !== '') return call(text);
+      actions.dismissFailure();
+      return Promise.resolve(true);
+    }, true);
+
+  const submit = (noteId: string, read: AnswerState['read'], clear: () => void): void =>
+    void run(async (text) => {
+      const answered = read(noteId, text);
+      if (answered === null) {
+        actions.dismissFailure();
+        return false;
+      }
+      const delivered = await actions.answer(
+        noteId,
+        answered.questions,
+        answered.answers,
+        answered.note,
+      );
+      if (delivered) {
+        clear();
+        setSent(true);
+      }
+      return delivered;
+    }, true);
+
+  const textual = (
+    label: string,
+    icon: ReactNode,
+    call: (text: string) => Promise<boolean>,
+  ): ComposerActionSpecs[ComposerActionId] => ({
+    label,
+    icon,
+    disabled: !hasText || busy,
+    ...(hasText ? {} : { title: NEEDS_TEXT }),
+    run: () => send(call),
+  });
+  const plain = (
+    label: string,
+    icon: ReactNode,
+    call: () => void,
+    reason: string | null = null,
+  ): ComposerActionSpecs[ComposerActionId] => ({
+    label,
+    icon,
+    disabled: busy || reason !== null,
+    ...(reason === null ? {} : { title: reason }),
+    run: call,
+  });
+  const command = (call: () => Promise<boolean>) => (): void => void run(call);
+  const stopping = state === 'stopping' ? ALREADY_STOPPING : null;
+  const stopAndSend = textual('Stop & send', glyph(Stop), (text) => actions.stop(text));
+
+  const specs: ComposerActionSpecs = {
+    comment: textual('Comment', glyph(ChatText), (text) => actions.reply(text, false)),
+    send: textual('Send', glyph(PaperPlaneRight), (text) => actions.send(text)),
+    sendAndContinue: textual('Send & continue', glyph(PaperPlaneRight), (text) =>
+      actions.reply(text, true),
+    ),
+    reopenAndSend: textual('Reopen & send', glyph(PaperPlaneRight), (text) =>
+      actions.reply(text, true),
+    ),
+    stopAndSend:
+      stopping === null ? stopAndSend : { ...stopAndSend, disabled: true, title: stopping },
+    stop: plain(
+      'Stop',
+      glyph(Stop),
+      command(() => actions.stop()),
+      stopping,
+    ),
+    takeBack: plain('Take back', glyph(ArrowUDownLeft), command(actions.takeBack)),
+    markDone: plain('Mark done', glyph(CheckCircle), command(actions.done)),
+    wakeNow: plain('Wake now', glyph(Alarm), command(actions.wakeNow)),
+    runNow: plain('Run now', glyph(Play), command(actions.runNow)),
+    startAnyway: plain('Start anyway', glyph(Play), props.onStartAnyway),
+    moveToTodo: plain(
+      'Move to Todo',
+      glyph(Circle),
+      command(() => actions.move('todo')),
+      view.prompt === null ? PROMPT_UNREADABLE : null,
+    ),
+    start: plain('Start', glyph(Play), props.onStartProposal),
+    discard: plain(
+      'Discard',
+      glyph(X),
+      command(() => actions.setClosed(true)),
+    ),
+    reopen: plain(
+      'Reopen',
+      glyph(ArrowUUpLeft),
+      command(() => actions.setClosed(false)),
+    ),
+    dismiss: plain(
+      'Dismiss',
+      glyph(X),
+      command(() => actions.dismiss(asked?.noteId ?? '')),
+    ),
+    submitAnswer: {
+      label: 'Submit answer',
+      icon: glyph(PaperPlaneRight),
+      disabled: !answerable || busy,
+      run: () => {
+        if (asked !== null) submit(asked.noteId, asked.read, asked.clear);
+      },
+    },
+  };
+
+  const primary = (): void => {
+    const sender = specs[layout.sender];
+    if (!sender.disabled) sender.run();
+  };
+
+  const latest = useRef(primary);
+  latest.current = primary;
+  useEffect(() => {
+    if (!questionOpen) return undefined;
+    const onKey = (event: KeyboardEvent): void => {
+      if (overlayOpen() || event.defaultPrevented || !isSubmitKey(event)) return;
+      event.preventDefault();
+      latest.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [questionOpen]);
+
+  const reasons = new Map<string, string[]>();
+  for (const id of [...layout.menu, ...layout.start, ...layout.end]) {
+    const { title, label } = specs[id];
+    if (title !== undefined && title !== NEEDS_TEXT) {
+      reasons.set(title, [...(reasons.get(title) ?? []), label]);
+    }
+  }
+  const missing =
+    asked === null || answerable || asked.changed
+      ? []
+      : unansweredIndexes(asked.questions, asked.choices);
+
+  return (
+    <PinnedPanel label="Task actions" inset={inset}>
+      <div className="rumo-composer-inner">
+        {asked === null || asked.changed ? null : (
+          <QuestionBar answer={asked} onReveal={props.onReveal} />
+        )}
+        <div className="rumo-composer-row" data-stacked={phone || tall ? '' : undefined}>
+          <div className="rumo-composer-field" data-panel-body>
+            <ReplyField
+              value={message}
+              onChange={setMessage}
+              onSubmit={primary}
+              onTall={measured}
+              placeholder={layout.placeholder}
+              suggestion={suggestion}
+              skills={skills}
+              maxHeight={
+                inset.height === null ? '38dvh' : `${Math.floor(inset.height * FIELD_SHARE)}px`
+              }
+            />
+          </div>
+          <div className="rumo-composer-actions" data-panel-foot>
+            <ComposerActions layout={layout} specs={specs} machine={task.machine} phone={phone} />
+          </div>
+        </div>
+        <StatusLine view={view} state={state} offline={offline} now={now} />
+        {suggestion === null || message !== '' || phone ? null : (
+          <p className="rumo-composer-note">
+            <kbd className="rumo-composer-key">Tab</kbd> accepts the agent&apos;s suggested reply
+          </p>
+        )}
+        {[...reasons].map(([reason, labels]) => (
+          <p key={reason} className="rumo-composer-note">
+            <LockSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            {labels.join(', ')}: {reason}
+          </p>
+        ))}
+        {asked === null || missing.length === 0 ? null : (
+          <p className="rumo-composer-note" role="status">
+            {missingAnswerText(missing)}
+          </p>
+        )}
+        {sent && asked === null ? (
+          <p className="rumo-composer-note" role="status">
+            <Check size={ICON} weight="bold" aria-hidden="true" />
+            Answer sent.
+          </p>
+        ) : null}
+      </div>
+    </PinnedPanel>
+  );
+}

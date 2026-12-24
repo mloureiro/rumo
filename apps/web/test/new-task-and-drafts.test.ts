@@ -1052,25 +1052,22 @@ describe('drafts', () => {
   };
 
   const otherField = async () =>
-    within(await screen.findByRole('form', { name: 'Question' })).findByRole('textbox', {
+    within(await screen.findByRole('group', { name: 'Question' })).findByRole('textbox', {
       name: 'Other',
     });
 
-  it('[web-064] a question Other and Note survive a reload and clear on submit', async () => {
+  it('[web-064] a question Other and note survive a reload and clear on submit', async () => {
     await seedQuestion();
     const first = openTask();
     await first.user.type(await otherField(), 'something teal');
-    const open = within(await screen.findByRole('form', { name: 'Question' }));
-    await first.user.click(open.getByRole('button', { name: 'Add a note for the agent' }));
-    await first.user.type(await open.findByRole('textbox', { name: 'Note' }), 'a side note');
+    await first.user.type(await replyBox(), 'a side note');
     first.unmount();
 
     const second = openTask();
-    const question = await screen.findByRole('form', { name: 'Question' });
     expect(await otherField()).toHaveValue('something teal');
-    expect(within(question).getByRole('textbox', { name: 'Note' })).toHaveValue('a side note');
+    expect(await replyBox()).toHaveValue('a side note');
 
-    await second.user.click(within(question).getByRole('button', { name: 'Submit answer' }));
+    await second.user.click(screen.getByRole('button', { name: 'Submit answer' }));
     await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1));
     await waitFor(() => expect(draftKeys()).toEqual([]));
   });

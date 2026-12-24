@@ -145,7 +145,7 @@ describe('axe checks on every page', () => {
       { id: 'q1', author: 'agent', kind: 'question', body: 'Questions', questions: [COLOUR] },
     ]);
     render('/tasks/99999999-9999-4999-8999-999999999992');
-    await screen.findByRole('form', { name: 'Question' });
+    await screen.findByRole('group', { name: 'Question' });
     expect(await violations()).toEqual([]);
   }, 30_000);
 

@@ -15,7 +15,7 @@ import {
   type TaskStatus,
   type UiTaskListItem,
 } from '@rumo/contract';
-import { bindings, open } from '@rumo/sealing';
+import { bindings, open, seal } from '@rumo/sealing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,11 +39,21 @@ const openTask = (id = ID) => {
 const panel = () => screen.findByRole('region', { name: 'Task actions' });
 const errorLine = () => document.querySelector('.rumo-task-error-sentence');
 const replyBox = async () => within(await panel()).findByRole('textbox', { name: 'Reply' });
+const labelOf = (button: HTMLElement): string =>
+  [...button.querySelectorAll('kbd')].reduce(
+    (label, key) => label.replace(key.textContent ?? '', ''),
+    button.textContent ?? '',
+  );
+const filledNames = async () =>
+  within(await panel())
+    .getAllByRole('button')
+    .filter((button) => button.getAttribute('data-variant') === 'filled')
+    .map(labelOf);
 const panelButton = async (name: string) => within(await panel()).findByRole('button', { name });
 const panelButtonNames = async () =>
   within(await panel())
     .getAllByRole('button')
-    .map((button) => button.getAttribute('aria-label') ?? button.textContent ?? '');
+    .map((button) => button.getAttribute('aria-label') ?? labelOf(button));
 const openMore = async (user: ReturnType<typeof renderApp>['user']) =>
   user.click(await panelButton('More'));
 const moreItemNames = async () =>
@@ -731,7 +741,7 @@ describe('actions in Needs me and Done', () => {
       await world.seed({ id: ID, title: 'Finished', status });
       const { user } = openTask();
 
-      for (const name of ['Send & continue', 'Mark done', 'Comment']) {
+      for (const name of ['Send & continue', 'Comment']) {
         expect(await panelButton(name)).toBeVisible();
       }
       expect(await taskMenuItems(user)).toEqual(
@@ -739,7 +749,9 @@ describe('actions in Needs me and Done', () => {
       );
       expect(within(await panel()).queryByRole('button', { name: 'More' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
-      if (status === 'done') expect(await panelButton('Mark done')).toBeDisabled();
+      expect(within(await panel()).queryByRole('button', { name: 'Mark done' }) === null).toBe(
+        status === 'done',
+      );
     });
   }
 
@@ -898,6 +910,49 @@ describe('actions per status', () => {
     expect(await panelButtonNames()).toEqual(['Comment']);
   });
 
+  it('[web-529] Reopen & send on a closed task is one reply with resume that carries the text', async () => {
+    await world.seed({ id: ID, title: 'Closed', status: 'done', overrides: { closed: true } });
+    const { user } = openTask();
+    expect(await panelButton('Reopen & send')).toBeDisabled();
+
+    await user.type(await replyBox(), 'one more thing');
+    await user.click(await panelButton('Reopen & send'));
+
+    await waitFor(() => expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1));
+    const [sent] = world.commandsTo(replyClientTaskRoute);
+    expect(sent).toMatchObject({ id: ID, resume: true });
+    expect((await noteText(ID, sent?.message)).body).toBe('one more thing');
+    expect(world.commandsTo(setClosedClientTaskRoute)).toEqual([]);
+  });
+
+  it('[web-529] a closed proposal offers no Reopen & send', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Discarded',
+      status: 'backlog',
+      overrides: { closed: true, createdBy: 'agent', proposed: true },
+    });
+    openTask();
+
+    await panelButton('Reopen');
+    expect(await panelButtonNames()).toEqual(['Comment', 'Reopen']);
+  });
+
+  it('[web-053] an unreadable prompt disables Move to Todo and says why', async () => {
+    await world.seed({ id: ID, title: 'Parked', status: 'backlog' });
+    world.task(ID).input = await seal(
+      await OWNER_KEYS,
+      bindings.title({ task: ID }),
+      'sealed for another field',
+    );
+    openTask();
+
+    expect(await panelButton('Move to Todo')).toBeDisabled();
+    expect(
+      within(await panel()).getByText('Move to Todo: The prompt cannot be read here.'),
+    ).toBeVisible();
+  });
+
   it('[web-053] a Backlog task offers Move to Todo', async () => {
     await world.seed({ id: ID, title: 'Parked', status: 'backlog' });
     const { user } = openTask();
@@ -1012,12 +1067,6 @@ describe('actions per status', () => {
 });
 
 describe('action panel groups', () => {
-  const filledNames = async () =>
-    within(await panel())
-      .getAllByRole('button')
-      .filter((button) => button.getAttribute('data-variant') === 'filled')
-      .map((button) => button.textContent);
-
   it('[web-114] the reply row reads Comment, Mark done, Send & continue with only the last filled, disabled or not', async () => {
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     openTask();
@@ -1063,6 +1112,25 @@ describe('action panel groups', () => {
 
     expect(await panelButtonNames()).toEqual(['Discard', 'Comment', 'Start']);
     expect(await filledNames()).toEqual(['Start']);
+    expect(screen.getByTitle('Proposed by an agent')).toHaveTextContent('Proposed');
+  });
+
+  it('[web-050] on a phone Take back asks first from the dots menu', async () => {
+    media.phone = true;
+    await world.seed({
+      id: ID,
+      title: 'Quiet',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(30)) },
+    });
+    const { user } = openTask();
+    await openMore(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Take back' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Take the task back?' });
+    expect(world.commandsTo(takeBackClientTaskRoute)).toEqual([]);
+    await user.click(within(dialog).getByRole('button', { name: 'Take back' }));
+    await waitFor(() => expect(world.commandsTo(takeBackClientTaskRoute)).toHaveLength(1));
   });
 
   it('[web-114] a queued Todo task has Comment as its filled primary', async () => {
@@ -1190,10 +1258,8 @@ describe('submit key and hint by platform', () => {
     stubPlatform('MacIntel');
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
-    const hint = within(await panel())
-      .getByText('sends')
-      .closest('.rumo-task-hint');
-    expect(hint?.textContent).toBe('⌘⏎sends');
+    const send = await panelButton('Send & continue');
+    expect(send.querySelector('kbd')?.textContent).toBe('⌘⏎');
 
     await user.type(await replyBox(), 'with the command key');
     await user.keyboard('{Control>}{Enter}{/Control}');
@@ -1206,10 +1272,8 @@ describe('submit key and hint by platform', () => {
     stubPlatform('Linux x86_64');
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
-    const hint = within(await panel())
-      .getByText('sends')
-      .closest('.rumo-task-hint');
-    expect(hint?.textContent).toBe('CtrlEntersends');
+    const send = await panelButton('Send & continue');
+    expect(send.querySelector('kbd')?.textContent).toBe('CtrlEnter');
 
     await user.type(await replyBox(), 'with control');
     await user.keyboard('{Meta>}{Enter}{/Meta}');
@@ -1218,14 +1282,13 @@ describe('submit key and hint by platform', () => {
     await sendsAndContinues();
   });
 
-  it('[web-114] the question form follows the platform too', async () => {
+  it('[web-114] an open question follows the platform too', async () => {
     stubPlatform('MacIntel');
     await seedQuestion();
     const { user } = openTask();
-    const question = await screen.findByRole('form', { name: 'Question' });
-    expect(within(question).getByText('sends').closest('.rumo-task-hint')?.textContent).toBe(
-      '⌘⏎sends',
-    );
+    await screen.findByRole('group', { name: 'Question' });
+    const submit = await panelButton('Submit answer');
+    expect(submit.querySelector('kbd')?.textContent).toBe('⌘⏎');
 
     await user.keyboard('{Control>}{Enter}{/Control}');
     expect(world.commandsTo(answerClientTaskRoute)).toEqual([]);
@@ -1234,44 +1297,64 @@ describe('submit key and hint by platform', () => {
   });
 });
 
-describe('question form note', () => {
-  it('[web-114] the note starts closed, opens from its toggle and ends with Dismiss and a filled Submit answer', async () => {
+describe('an open question in the box', () => {
+  it('[web-114] ends with Dismiss and a filled Submit answer', async () => {
     await seedQuestion();
-    const { user } = openTask();
-    const question = await screen.findByRole('form', { name: 'Question' });
+    openTask();
+    await screen.findByRole('group', { name: 'Question' });
 
-    expect(within(question).queryByRole('textbox', { name: 'Note' })).not.toBeInTheDocument();
-    expect(within(question).getByText('Number keys pick an option.')).toBeVisible();
-    const toggle = within(question).getByRole('button', { name: 'Add a note for the agent' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await user.click(toggle);
-
-    expect(await within(question).findByRole('textbox', { name: 'Note' })).toHaveFocus();
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const buttons = within(question).getAllByRole('button');
-    expect(buttons.slice(-2).map((button) => button.textContent)).toEqual([
-      'Dismiss',
-      'Submit answer',
-    ]);
-    expect(buttons.at(-1)).toHaveAttribute('data-variant', 'filled');
+    expect(await panelButtonNames()).toEqual(['Colour: Blue', 'Dismiss', 'Submit answer']);
+    expect(await filledNames()).toEqual(['Submit answer']);
   });
 
-  it('[web-114] a note that holds text stays open and its toggle does not hide it', async () => {
-    await seedQuestion();
+  it('[web-527] an answer of text alone leaves the picks empty and sends the text as the note', async () => {
+    await seedQuestion([SCOPE]);
     const { user } = openTask();
-    const question = await screen.findByRole('form', { name: 'Question' });
-    await user.click(within(question).getByRole('button', { name: 'Add a note for the agent' }));
-    await user.type(await within(question).findByRole('textbox', { name: 'Note' }), 'keep me');
-    await user.click(within(question).getByRole('button', { name: 'Add a note for the agent' }));
+    await screen.findByRole('group', { name: 'Question' });
+    expect(await panelButton('Submit answer')).toBeDisabled();
 
-    expect(within(question).getByRole('textbox', { name: 'Note' })).toHaveValue('keep me');
+    await user.type(await replyBox(), 'Neither, keep it as it is');
+    await user.click(await panelButton('Submit answer'));
+
+    await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1));
+    const [sent] = world.commandsTo(answerClientTaskRoute);
+    const answers = await open(
+      await OWNER_KEYS,
+      bindings.note({ field: 'note.answers', taskId: ID, author: 'user', kind: 'answer' }),
+      String(sent?.answers),
+    );
+    expect(JSON.parse(answers)).toEqual([{ picks: [], other: null }]);
+    expect((await noteText(ID, sent?.message, 'answer')).body).toContain(
+      'Neither, keep it as it is',
+    );
+    await waitFor(async () => expect(await replyBox()).toHaveValue(''));
   });
 
-  it('[web-114] an unreadable question offers Dismiss alone as the filled action', async () => {
+  it('[web-528] the summary follows each pick and a chip goes to its card', async () => {
+    await seedQuestion([COLOUR, SCOPE]);
+    const { user } = openTask();
+    const question = await screen.findByRole('group', { name: 'Question' });
+    const summary = within(await panel()).getByRole('list', { name: 'Your answers' });
+    expect(
+      within(summary)
+        .getAllByRole('button')
+        .map((chip) => chip.textContent),
+    ).toEqual(['Colour: Blue', 'Scope: Not answered']);
+
+    await user.click(within(question).getByRole('radio', { name: /Wide/ }));
+    expect(within(summary).getByRole('button', { name: 'Scope: Wide' })).toBeInTheDocument();
+
+    await user.click(within(summary).getByRole('button', { name: 'Scope: Wide' }));
+    await waitFor(() =>
+      expect(within(question).getByRole('radio', { name: /Narrow/ })).toHaveFocus(),
+    );
+  });
+
+  it('[web-114] an unreadable question offers Dismiss in its card, over the box of the status', async () => {
     await world.seed({
       id: ID,
       title: 'Unreadable',
-      status: 'running',
+      status: 'needs-me',
       overrides: { openQuestion: true },
     });
     await world.seedNotes(ID, [
@@ -1280,8 +1363,8 @@ describe('question form note', () => {
     const { user } = openTask();
 
     expect(await screen.findByText('The question cannot be read')).toBeVisible();
-    expect(await panelButtonNames()).toEqual(['Dismiss']);
-    await user.click(await panelButton('Dismiss'));
+    expect(await panelButtonNames()).toEqual(['Comment', 'Mark done', 'Send & continue']);
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(world.commandsTo(dismissQuestionClientTaskRoute)).toHaveLength(1));
   });
 });
@@ -1364,7 +1447,8 @@ describe('skills list', () => {
 });
 
 describe('questions', () => {
-  const form = () => screen.findByRole('form', { name: 'Question' });
+  const form = () => screen.findByRole('group', { name: 'Question' });
+  const boxed = async () => within(await panel());
 
   it('[web-055] shows the form with the recommended option preselected', async () => {
     await seedQuestion();
@@ -1374,19 +1458,17 @@ describe('questions', () => {
     expect(within(question).getByRole('radio', { name: /Blue/ })).toBeChecked();
     expect(within(question).getByRole('radio', { name: /Red/ })).not.toBeChecked();
     expect(within(question).getByRole('radio', { name: /Green/ })).not.toBeChecked();
-    expect(screen.queryByRole('textbox', { name: 'Reply' })).not.toBeInTheDocument();
   });
 
-  it('[web-048] the question form keeps Submit answer and Dismiss in the fixed foot of its form', async () => {
+  it('[web-048] a question keeps Submit answer and Dismiss in the fixed foot of the box', async () => {
     await seedQuestion([COLOUR, SCOPE]);
     openTask();
     const question = await form();
 
-    const foot = question.querySelector('[data-panel-foot]');
-    const body = question.querySelector('[data-panel-body]');
-    expect(foot).toContainElement(within(question).getByRole('button', { name: 'Submit answer' }));
-    expect(foot).toContainElement(within(question).getByRole('button', { name: 'Dismiss' }));
-    expect(body).toContainElement(within(question).getByRole('group', { name: SCOPE.question }));
+    const foot = (await panel()).querySelector('[data-panel-foot]');
+    expect(foot).toContainElement(await panelButton('Submit answer'));
+    expect(foot).toContainElement(await panelButton('Dismiss'));
+    expect(within(question).getByRole('group', { name: SCOPE.question })).toBeInTheDocument();
   });
 
   it('[web-055] shows the options once, in the form, while the question is open', async () => {
@@ -1409,8 +1491,8 @@ describe('questions', () => {
     await form();
 
     const thread = screen.getByRole('region', { name: 'Thread' });
-    expect(within(thread).queryByText(/A warm colour/)).not.toBeInTheDocument();
-    expect(within(thread).getByText('The question is below.')).toBeInTheDocument();
+    expect(within(thread).getAllByText(/A warm colour/)).toHaveLength(1);
+    expect(within(thread).queryByText(/Which colour should the badge use\?/)).toBeInTheDocument();
     expect(within(await form()).getByText(/A warm colour/)).toBeInTheDocument();
   });
 
@@ -1418,20 +1500,18 @@ describe('questions', () => {
     await seedQuestion([COLOUR, SCOPE]);
     const { user } = openTask();
     const question = await form();
-    const submit = within(question).getByRole('button', { name: 'Submit answer' });
+    const submit = (await boxed()).getByRole('button', { name: 'Submit answer' });
 
     expect(submit).toBeDisabled();
-    expect(within(question).getByText('Question 2 has no answer')).toBeInTheDocument();
-    expect(within(question).queryByText('sends')).not.toBeInTheDocument();
+    expect((await boxed()).getByText('1 question not answered.')).toBeInTheDocument();
 
     await user.click(within(question).getByRole('radio', { name: /Blue/ }));
-    expect(within(question).getByText('2 questions have no answer')).toBeInTheDocument();
+    expect((await boxed()).getByText('2 questions not answered.')).toBeInTheDocument();
 
     await user.click(within(question).getByRole('radio', { name: /Red/ }));
     await user.click(within(question).getByRole('radio', { name: /Wide/ }));
     expect(submit).toBeEnabled();
-    expect(within(question).queryByText(/no answer/)).not.toBeInTheDocument();
-    expect(within(question).getByText('sends')).toBeInTheDocument();
+    expect((await boxed()).queryByText(/not answered\./)).not.toBeInTheDocument();
   });
 
   it('[web-055] a multiple choice question with nothing picked blocks Submit answer', async () => {
@@ -1446,22 +1526,22 @@ describe('questions', () => {
     const { user } = openTask();
     const question = await form();
 
-    expect(within(question).getByRole('button', { name: 'Submit answer' })).toBeDisabled();
-    expect(within(question).getByText('Pick an answer')).toBeInTheDocument();
+    expect((await boxed()).getByRole('button', { name: 'Submit answer' })).toBeDisabled();
+    expect((await boxed()).getByText('1 question not answered.')).toBeInTheDocument();
     await user.type(within(question).getByRole('textbox', { name: 'Other' }), 'Both');
-    expect(within(question).getByRole('button', { name: 'Submit answer' })).toBeEnabled();
+    expect((await boxed()).getByRole('button', { name: 'Submit answer' })).toBeEnabled();
   });
 
-  it('[web-055] says Answer sent. in the next panel and drops it after the saved delay', async () => {
+  it('[web-055] says Answer sent. in the box and drops it after the saved delay', async () => {
     await seedQuestion();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { user } = openTask();
-    const question = await form();
-    await user.click(within(question).getByRole('button', { name: 'Submit answer' }));
+    await form();
+    await user.click((await boxed()).getByRole('button', { name: 'Submit answer' }));
 
     const sent = await screen.findByText('Answer sent.');
     const region = await panel();
-    expect(region.querySelector('[data-panel-foot]')).toContainElement(sent);
+    expect(region).toContainElement(sent);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SAVED_MS + 100);
     });
@@ -1473,12 +1553,11 @@ describe('questions', () => {
     world.failCommand = answerClientTaskRoute.path;
     const { user } = openTask();
     const question = await form();
-    await user.click(within(question).getByRole('button', { name: 'Submit answer' }));
+    await user.click((await boxed()).getByRole('button', { name: 'Submit answer' }));
     const again = await screen.findByRole('button', { name: 'Try again' });
 
     await user.click(within(question).getByRole('radio', { name: /Green/ }));
-    await user.click(within(question).getByRole('button', { name: 'Add a note for the agent' }));
-    await user.type(within(question).getByRole('textbox', { name: 'Note' }), 'changed my mind');
+    await user.type(await replyBox(), 'changed my mind');
     world.failCommand = null;
     await user.click(again);
 
@@ -1516,8 +1595,7 @@ describe('questions', () => {
         name: /Wide/,
       }),
     );
-    await user.click(within(question).getByRole('button', { name: 'Add a note for the agent' }));
-    await user.type(within(question).getByRole('textbox', { name: 'Note' }), 'thanks');
+    await user.type(await replyBox(), 'thanks');
     await user.keyboard('{Control>}{Enter}{/Control}');
 
     await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1));
@@ -1550,7 +1628,7 @@ describe('questions', () => {
       }),
       'Only the intro',
     );
-    await user.click(within(question).getByRole('button', { name: 'Submit answer' }));
+    await user.click((await boxed()).getByRole('button', { name: 'Submit answer' }));
 
     await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1));
     const sent = world.commandsTo(answerClientTaskRoute)[0] ?? {};
@@ -1578,7 +1656,7 @@ describe('questions', () => {
     const question = await form();
     expect(within(question).getByRole('checkbox', { name: /Footer/ })).toBeChecked();
     await user.click(within(question).getByRole('checkbox', { name: /Body/ }));
-    await user.click(within(question).getByRole('button', { name: 'Submit answer' }));
+    await user.click((await boxed()).getByRole('button', { name: 'Submit answer' }));
 
     await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1));
     const answers = await open(
@@ -1592,7 +1670,7 @@ describe('questions', () => {
   it('[web-055] Dismiss drops the question without an answer', async () => {
     await seedQuestion();
     const { user } = openTask();
-    await user.click(within(await form()).getByRole('button', { name: 'Dismiss' }));
+    await user.click((await boxed()).getByRole('button', { name: 'Dismiss' }));
 
     await waitFor(() =>
       expect(world.commandsTo(dismissQuestionClientTaskRoute)).toEqual([
@@ -1620,7 +1698,7 @@ describe('questions', () => {
     await user.click(within(question).getByRole('radio', { name: /Blue/ }));
 
     expect(within(question).getByRole('radio', { name: /Blue/ })).not.toBeChecked();
-    expect(within(question).getByRole('button', { name: 'Submit answer' })).toBeDisabled();
+    expect((await boxed()).getByRole('button', { name: 'Submit answer' })).toBeDisabled();
   });
 
   it('[web-057] replaces the form with a notice when the server swaps the questions', async () => {
@@ -1642,7 +1720,7 @@ describe('questions', () => {
     await user.click(screen.getByRole('button', { name: 'Show the changed questions' }));
     const changed = await form();
     expect(within(changed).getByRole('group', { name: SCOPE.question })).toBeInTheDocument();
-    expect(within(changed).getByRole('button', { name: 'Submit answer' })).toBeDisabled();
+    expect((await boxed()).getByRole('button', { name: 'Submit answer' })).toBeDisabled();
   });
 
   it('[web-057] a question this browser cannot read can only be dismissed', async () => {
@@ -1687,7 +1765,7 @@ describe('reply box', () => {
     expect((after as HTMLTextAreaElement).selectionStart).toBe(5);
   });
 
-  it('[web-058] moves typed text into the note of a question that arrives', async () => {
+  it('[web-058] keeps the typed text as the note of a question that arrives', async () => {
     await world.seed({ id: ID, title: 'Asks later', status: 'running' });
     const { user } = openTask();
     await user.type(await replyBox(), 'draft that belongs with the answer');
@@ -1698,11 +1776,9 @@ describe('reply box', () => {
     ]);
     await act(async () => world.push('changed'));
 
-    const question = await screen.findByRole('form', { name: 'Question' });
-    expect(within(question).getByRole('textbox', { name: 'Note' })).toHaveValue(
-      'draft that belongs with the answer',
-    );
-    expect(within(question).getByRole('textbox', { name: 'Note' })).toHaveFocus();
+    await screen.findByRole('group', { name: 'Question' });
+    expect(await replyBox()).toHaveValue('draft that belongs with the answer');
+    expect(await replyBox()).toHaveFocus();
   });
 
   it('[web-058] Backspace outside a text field is not left to the browser, inside it still deletes', async () => {

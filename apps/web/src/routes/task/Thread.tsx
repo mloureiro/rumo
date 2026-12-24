@@ -134,9 +134,9 @@ function NoteView(props: {
   readonly entry: ThreadEntry;
   readonly now: number;
   readonly polish: PolishSupport | null;
-  readonly questionShownInForm: boolean;
+  readonly card: ReactNode;
 }): ReactNode {
-  const { entry, now, polish, questionShownInForm } = props;
+  const { entry, now, polish, card } = props;
   const { note } = entry;
   const kind = KIND_LABELS[note.kind];
   const delivery = deliveryLabel(entry);
@@ -156,21 +156,19 @@ function NoteView(props: {
           <span className="rumo-task-entry-time">{agoText(created, now)}</span>
         )}
       </div>
-      {questionShownInForm ? (
-        <Text size="sm" c="dimmed">
-          The question is below.
-        </Text>
-      ) : entry.body === null ? (
-        <Text size="sm" c="dimmed">
-          This note could not be read.
-        </Text>
-      ) : note.kind === 'polish' && polish !== null ? (
-        <PolishBody entry={entry} polish={polish} />
-      ) : (
-        <Markdown>{entry.body}</Markdown>
-      )}
-      {questionShownInForm || entry.questions === null ? null : (
-        <Questions source={entry.questions} />
+      {card ?? (
+        <>
+          {entry.body === null ? (
+            <Text size="sm" c="dimmed">
+              This note could not be read.
+            </Text>
+          ) : note.kind === 'polish' && polish !== null ? (
+            <PolishBody entry={entry} polish={polish} />
+          ) : (
+            <Markdown>{entry.body}</Markdown>
+          )}
+          {entry.questions === null ? null : <Questions source={entry.questions} />}
+        </>
       )}
       {entry.answers === null ? null : (
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
@@ -248,12 +246,12 @@ export function Thread(props: {
     readonly at: number | null;
   } | null;
   readonly polish?: PolishSupport | null;
-  readonly openQuestionNoteId?: string | null;
+  readonly openQuestion?: { readonly noteId: string; readonly card: ReactNode } | null;
   readonly owner: string;
   readonly notices?: ReactNode;
 }): ReactNode {
   const { shown, entries, followUps, now, prompt, polish = null } = props;
-  const { openQuestionNoteId = null } = props;
+  const { openQuestion = null } = props;
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const atEnd = useRef(true);
@@ -311,7 +309,7 @@ export function Thread(props: {
               entry={entry}
               now={now}
               polish={polish}
-              questionShownInForm={entry.note.id === openQuestionNoteId}
+              card={entry.note.id === openQuestion?.noteId ? openQuestion.card : null}
             />
           ),
         )}

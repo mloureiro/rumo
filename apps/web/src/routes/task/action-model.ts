@@ -39,27 +39,6 @@ export function panelKind(task: PanelTask): PanelKind {
   return 'reply';
 }
 
-export type PanelActionId =
-  | 'comment'
-  | 'stop'
-  | 'stopAndSend'
-  | 'send'
-  | 'sendAndContinue'
-  | 'markDone'
-  | 'moveToTodo'
-  | 'runNow'
-  | 'wakeNow'
-  | 'start'
-  | 'discard'
-  | 'reopen';
-
-export interface PanelLayout {
-  readonly start: readonly PanelActionId[];
-  readonly more: readonly PanelActionId[];
-  readonly hint: boolean;
-  readonly end: readonly PanelActionId[];
-}
-
 export type MenuActionId = 'markDone' | 'stop' | 'rerun' | 'moveToBacklog' | 'close';
 
 export function taskMenuActions(task: PanelTask, stoppable: boolean): readonly MenuActionId[] {
@@ -70,48 +49,6 @@ export function taskMenuActions(task: PanelTask, stoppable: boolean): readonly M
   if (open && (kind === 'running' || task.status === 'waiting')) return ['stop'];
   if (open && kind === 'todo' && stoppable) return ['stop'];
   return [];
-}
-
-export interface PanelLayoutInput {
-  readonly task: PanelTask;
-  readonly delayed: boolean;
-  readonly phone: boolean;
-}
-
-export function panelLayout(input: PanelLayoutInput): PanelLayout {
-  const { task, delayed, phone } = input;
-  const kind = panelKind(task);
-  if (kind === 'closed') return { start: [], more: [], hint: false, end: ['reopen'] };
-  if (isProposal(task)) {
-    return { start: ['discard'], more: [], hint: false, end: ['comment', 'start'] };
-  }
-  if (kind === 'running') {
-    return phone
-      ? { start: [], more: ['comment', 'stop'], hint: false, end: ['stopAndSend', 'send'] }
-      : { start: [], more: [], hint: true, end: ['comment', 'stop', 'stopAndSend', 'send'] };
-  }
-  if (kind === 'backlog') {
-    return { start: [], more: [], hint: false, end: ['comment', 'moveToTodo'] };
-  }
-  if (kind === 'todo') {
-    return {
-      start: [],
-      more: [],
-      hint: false,
-      end: delayed ? ['comment', 'runNow'] : ['comment'],
-    };
-  }
-  if (task.status === 'waiting') {
-    return phone
-      ? { start: [], more: ['comment'], hint: false, end: ['sendAndContinue', 'wakeNow'] }
-      : { start: [], more: [], hint: false, end: ['comment', 'sendAndContinue', 'wakeNow'] };
-  }
-  return {
-    start: [],
-    more: phone ? ['comment'] : [],
-    hint: !phone,
-    end: [...(phone ? [] : (['comment'] as const)), 'markDone', 'sendAndContinue'],
-  };
 }
 
 export function resumeSentence(

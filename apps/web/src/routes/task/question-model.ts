@@ -98,12 +98,17 @@ export const unansweredIndexes = (
     return choice !== undefined && isAnswered(choice) ? [] : [index];
   });
 
-export function missingAnswerText(questionCount: number, missing: readonly number[]): string {
-  const [first] = missing;
-  if (first === undefined) return '';
-  if (missing.length > 1) return `${missing.length} questions have no answer`;
-  return questionCount === 1 ? 'Pick an answer' : `Question ${first + 1} has no answer`;
-}
+export const canSubmit = (
+  questions: readonly Question[],
+  choices: readonly Choice[],
+  note: string,
+): boolean => note.trim() !== '' || unansweredIndexes(questions, choices).length === 0;
+
+export const missingAnswerText = (missing: readonly number[]): string =>
+  `${missing.length} ${missing.length === 1 ? 'question' : 'questions'} not answered.`;
+
+export const questionCardId = (noteId: string, index: number): string =>
+  `question-${noteId}-${index}`;
 
 export function toAnswers(picks: readonly Choice[]): readonly Answer[] {
   return picks.map((pick) => ({
