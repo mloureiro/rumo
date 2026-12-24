@@ -469,15 +469,18 @@ export function ListView(props: {
 
   const emptyOf = (key: ListKey): ReactNode => {
     if (key === 'backlog' || key === 'todo') return <EmptyColumnBox status={key} over={false} />;
-    if (key === 'closed' && closedFailed.length > 0) {
-      return (
-        <LoadFailed onRetry={() => closedFailed.forEach((source) => source.closed.retry())}>
-          The closed tasks could not be loaded.
-        </LoadFailed>
-      );
-    }
+    if (key === 'closed' && closedFailed.some((source) => source.closed.cards === undefined))
+      return null;
     return <div className="rumo-empty-box">{GROUP_WORDS[key].empty}</div>;
   };
+
+  const closedNotices = closedFailed.map((source) => (
+    <LoadFailed key={source.serverId} onRetry={source.closed.retry}>
+      {several
+        ? `The closed tasks of ${source.serverName} could not be loaded.`
+        : 'The closed tasks could not be loaded.'}
+    </LoadFailed>
+  ));
 
   const headActionOf = (key: ListKey): ReactNode => {
     if (key === 'proposals' && unseen.length > 0) {
@@ -532,6 +535,7 @@ export function ListView(props: {
         unseen={key === 'proposals' ? unseen.length : 0}
         {...(action === undefined ? {} : { action })}
         failure={failureOf(key === 'proposals' ? SEEN_KEY : key === 'needs-me' ? MERGED_KEY : '')}
+        notice={key === 'closed' ? closedNotices : null}
         empty={emptyOf(key)}
       >
         {rowsFor(key)}

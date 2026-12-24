@@ -595,12 +595,17 @@ describe('Needs me', () => {
   });
 });
 
-const openTwoServers = async (path: string, onB: SeedTask) => {
+const openTwoServers = async (
+  path: string,
+  onB: SeedTask,
+  prepare: (a: PagesWorld, b: PagesWorld) => Promise<unknown> = async () => undefined,
+) => {
   media.phone = false;
   const a = new PagesWorld({ session: 'not-required' });
   await a.seed({ id: 'a1', title: 'On A', status: 'todo' });
   const b = new PagesWorld({ session: 'not-required' });
   await b.seed(onB);
+  await prepare(a, b);
   const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
   const added = await registry.add({ name: 'Server B', address: B_ORIGIN });
   if (!added.ok) throw new Error('the server was not added');
@@ -612,13 +617,14 @@ const openTwoServers = async (path: string, onB: SeedTask) => {
   );
   const check: ConnectionCheck = async (server, transport) =>
     (server.id === added.entry.id ? b : a).check(server, transport);
-  return renderApp({
+  const view = renderApp({
     path,
     registry,
     check,
     inspectKeys: alreadyUnlocked,
     clock: frozenClock,
   });
+  return { ...view, b };
 };
 
 describe('loading and several servers', () => {
@@ -641,6 +647,34 @@ describe('loading and several servers', () => {
     expect(await rowOf('On B')).toHaveTextContent('Server B');
     expect(await rowOf('On A')).toBeVisible();
     expect(screen.getAllByRole('group', { name: 'Filters' })).toHaveLength(1);
+  });
+
+  it('[web-488] names the server whose closed tasks could not be loaded and keeps the rows of the other', async () => {
+    const { user, b } = await openTwoServers(
+      '/list?status=closed',
+      { id: 'b1', title: 'Shut on B', status: 'done', overrides: { closed: true } },
+      async (a, other) => {
+        await a.seed({
+          id: 'a2',
+          title: 'Shut on A',
+          status: 'done',
+          overrides: { closed: true },
+        });
+        other.failing.add('closed-list');
+      },
+    );
+
+    const sentence = await screen.findByText('The closed tasks of Server B could not be loaded.');
+    const closed = await group('Closed');
+    expect(closed).toContainElement(sentence);
+    expect(within(closed).getByRole('link', { name: 'Shut on A' })).toBeVisible();
+    expect(within(closed).getAllByRole('alert')).toHaveLength(1);
+
+    b.failing.delete('closed-list');
+    await user.click(within(closed).getByRole('button', { name: 'Try again' }));
+
+    expect(await within(closed).findByRole('link', { name: 'Shut on B' })).toBeVisible();
+    expect(sentence).not.toBeInTheDocument();
   });
 
   it("[web-484] the link to a reopened task opens it on the task's own server", async () => {

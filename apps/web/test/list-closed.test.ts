@@ -94,6 +94,35 @@ describe('the Closed group', () => {
     expect(screen.queryByText('The closed tasks could not be loaded.')).not.toBeInTheDocument();
   });
 
+  it('[web-232] a closed list that fails to refresh says so above the rows it already has', async () => {
+    for (const [index, title] of ['Stays closed', 'Comes back'].entries()) {
+      await world.seedTask({
+        id: `77777777-7777-4777-8777-77777777777${index}`,
+        title,
+        status: 'done',
+        overrides: { closed: true },
+      });
+    }
+    const { user } = render(CLOSED);
+    const leaving = await rowOf('Comes back');
+
+    world.failing.add('closed-list');
+    await user.click(within(leaving).getByRole('button', { name: 'Reopen' }));
+
+    const sentence = await screen.findByText('The closed tasks could not be loaded.');
+    const group = screen.getByRole('region', { name: /^Closed/ });
+    const row = within(group).getByRole('link', { name: 'Stays closed' });
+    expect(group).toContainElement(sentence);
+    expect(sentence.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    world.failing.delete('closed-list');
+    await user.click(within(group).getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('The closed tasks could not be loaded.')).not.toBeInTheDocument(),
+    );
+  });
+
   it('[web-068] says so when nothing is closed', async () => {
     render(CLOSED);
     expect(await screen.findByText('There are no closed tasks.')).toBeInTheDocument();

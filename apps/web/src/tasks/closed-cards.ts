@@ -21,7 +21,7 @@ export const newestFirst = (left: BoardCard, right: BoardCard): number =>
 export interface ClosedCards {
   readonly cards: readonly BoardCard[] | undefined;
   readonly failed: boolean;
-  retry(): void;
+  retry(): Promise<unknown>;
 }
 
 export function useClosedCards(enabled: boolean): ClosedCards {
@@ -60,6 +60,6 @@ export function useClosedCards(enabled: boolean): ClosedCards {
   );
   const failed = loadFailed(closed);
   const { refetch } = closed;
-  const retry = useCallback(() => void refetch(), [refetch]);
+  const retry = useCallback(() => refetch(), [refetch]);
   return useMemo(() => ({ cards, failed, retry }), [cards, failed, retry]);
 }

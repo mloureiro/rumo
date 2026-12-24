@@ -50,6 +50,7 @@ export function ListGroup(props: {
         )}
       </div>
       <FormFailure reason={props.failure} />
+      {props.notice}
       {loading ? (
         <ul className="rumo-list-rows" aria-hidden="true">
           {SKELETONS.map((line) => (
