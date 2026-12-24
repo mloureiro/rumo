@@ -1,8 +1,12 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { ConnectionState } from '../src/servers/index.js';
-import { checkReturning, renderApp, serverVersion } from './render.js';
+import {
+  createBrowserRegistry,
+  type ConnectionState,
+  type ServerEntry,
+} from '../src/servers/index.js';
+import { PAGE_ORIGIN, checkReturning, renderApp, serverVersion } from './render.js';
 
 const gates: readonly (readonly [string, ConnectionState, string])[] = [
   ['sign-in', { state: 'signed-out', server: serverVersion() }, 'Sign in'],
@@ -26,4 +30,43 @@ describe('gate card', () => {
       expect(await screen.findByRole('list', { name: 'Servers' })).toBeInTheDocument();
     },
   );
+});
+
+describe('first screen with no server', () => {
+  it('[web-548] offers Add server outside Settings once the list is read, and gives way to the added server', async () => {
+    localStorage.setItem('ab:servers', '[]');
+    const stored = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
+    let release = (): void => {};
+    const read = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const registry = {
+      ...stored,
+      list: async (): Promise<ServerEntry[]> => {
+        await read;
+        return stored.list();
+      },
+    };
+    const { user, router } = renderApp({ registry, path: '/settings/servers' });
+    const panel = (): HTMLElement | null =>
+      screen.queryByRole('region', { name: 'No servers yet' });
+
+    await screen.findAllByRole('link', { name: 'Board' });
+    expect(panel()).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('button', { name: 'Add server' })).toBeInTheDocument();
+    expect(panel()).not.toBeInTheDocument();
+
+    await router.navigate('/list');
+    await waitFor(() => expect(panel()).toBeInTheDocument());
+    expect(screen.getByText('Add one to get started.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Servers…' })).not.toBeInTheDocument();
+
+    await user.click(within(panel()!).getByRole('button', { name: 'Add server' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add server' });
+    await user.type(within(dialog).getByLabelText('Name'), 'Home');
+    await user.type(within(dialog).getByLabelText('Address'), PAGE_ORIGIN);
+    await user.click(within(dialog).getByRole('button', { name: 'Add server' }));
+    await waitFor(() => expect(panel()).not.toBeInTheDocument());
+  });
 });

@@ -404,3 +404,17 @@ test('[web-538] at 375 a Servers row keeps its buttons on one line', async ({ pa
     expect(new Set(tops).size).toBe(1);
   }
 });
+
+test.describe('no server', () => {
+  test('[web-548] with no server the first screen offers Add server and opens its dialog', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => localStorage.setItem('ab:servers', '[]'));
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'No servers yet' })).toBeVisible();
+    await expect(page.getByText('Add one to get started.')).toBeVisible();
+    await page.getByRole('button', { name: 'Add server' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add server' })).toBeVisible();
+  });
+});
