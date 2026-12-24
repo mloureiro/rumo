@@ -117,4 +117,16 @@ describe('the three zones of a card', () => {
     expect(line).toHaveAccessibleDescription(`Waits for Ship (Running). ${sentence}`);
     expect(screen.queryByRole('img', { name: 'offline' })).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['Question: Retry?', { openQuestion: true }, 'Retry?'],
+    [
+      'Run failed: The run failed.',
+      { lastNote: { ...lastNote, author: 'system', kind: 'event' } },
+      'The run failed.',
+    ],
+  ] as const)('[web-493] the description says "%s"', async (spoken, task, note) => {
+    show({ card: await cardOf({ status: 'needs-me', ...task }, { note }) });
+    expect(screen.getByRole('link', { name: 'x' })).toHaveAccessibleDescription(spoken);
+  });
 });

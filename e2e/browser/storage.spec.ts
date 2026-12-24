@@ -47,7 +47,7 @@ test.describe('web storage holds volatile state only', () => {
     const card = cardOf(page, journey.title);
     await expect(card).toBeVisible({ timeout: UI_TIMEOUT_MS });
     await expect(card.getByRole('img', { name: journey.icon })).toBeVisible();
-    await expect(card.getByText(journey.label)).toBeVisible();
+    await expect(card.getByText(journey.label, { exact: true })).toBeVisible();
 
     await openNotificationSettings(page);
     await expect(page.getByRole('switch', { name: JOURNEY_NAMES.notifications })).toBeChecked();

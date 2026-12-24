@@ -117,13 +117,13 @@ function todoReason(card: BoardCard, context: ReasonContext): CardReason | null 
       ...(waits.more === undefined ? {} : { more: waits.more }),
     };
   }
-  if (task.status !== 'todo') return offlineReason(card, context);
-  if (task.paused) return reason('paused', 'muted', 'pause', 'Paused');
+  const queued = task.status === 'todo';
+  if (queued && task.paused) return reason('paused', 'muted', 'pause', 'Paused');
   const holdEnds = usageHoldUntil === null ? null : inText(usageHoldUntil, now);
-  if (holdEnds !== null) {
+  if (queued && holdEnds !== null) {
     return reason('usage-hold', 'warning', 'usage-hold', `Usage hold, ends ${holdEnds}`);
   }
-  if (task.held === true) {
+  if (queued && task.held === true) {
     return reason(
       'slot',
       'muted',
@@ -134,7 +134,7 @@ function todoReason(card: BoardCard, context: ReasonContext): CardReason | null 
   }
   const startsAt = parseTime(task.notBefore);
   const startsIn = startsAt === null ? null : inText(startsAt, now);
-  if (startsIn !== null) return reason('starts', 'muted', 'clock', `Starts ${startsIn}`);
+  if (queued && startsIn !== null) return reason('starts', 'muted', 'clock', `Starts ${startsIn}`);
   return offlineReason(card, context);
 }
 

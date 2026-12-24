@@ -18,7 +18,7 @@ import { PriorityBadge } from '../../components/PriorityBadge.js';
 import { AUTO_COMPACT_PERCENT } from '../../tasks/context-model.js';
 import { UNREADABLE_TITLE, type BoardCard } from '../../tasks/card-model.js';
 import { ageOf, priorityShown, prStatesOf, pulses } from './badges.js';
-import { offlineSentence, reasonOf } from './card-reason.js';
+import { offlineSentence, reasonOf, type ReasonKind } from './card-reason.js';
 import './card.css';
 import { CardReasonLine } from './CardReason.js';
 import { Tag } from './Tag.js';
@@ -29,6 +29,10 @@ const PR_ICONS = { open: GitPullRequest, merged: GitMerge, closed: Prohibit } as
 const PR_NAMES = { open: 'PR open', merged: 'PR merged', closed: 'PR closed' } as const;
 const AGE_LESS = ['running', 'waiting', 'todo'];
 const AGENT_STARTED = 'Started by agent';
+const SPOKEN_KINDS: Partial<Record<ReasonKind, string>> = {
+  question: 'Question: ',
+  failure: 'Run failed: ',
+};
 
 export interface CardFaceProps {
   readonly card: BoardCard;
@@ -85,7 +89,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
   const contextFull = percent >= AUTO_COMPACT_PERCENT;
   const agentStarted = task.createdBy === 'agent' && !task.proposed;
   const described = [
-    reason === null ? null : reason.title,
+    reason === null ? null : `${SPOKEN_KINDS[reason.kind] ?? ''}${reason.title}`,
     offlineNote === reason?.title ? null : offlineNote,
     card.labels.length === 0 ? null : `Labels: ${card.labels.join(', ')}`,
   ]
