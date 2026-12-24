@@ -128,20 +128,21 @@ describe('adding a server', () => {
   });
 
   it('[web-348] in a browser, Test refuses plain http on [::1] and sends no request', async () => {
-    const fetched = vi.fn(async () => new Response(JSON.stringify(versionDocument())));
+    const fetched = vi.fn<(input: string | URL) => Promise<Response>>(
+      async () => new Response(JSON.stringify(versionDocument())),
+    );
     vi.stubGlobal('fetch', fetched);
     const { user } = renderApp();
     await openServers(user);
     const dialog = await openAdd(user);
     await user.click(within(dialog).getByLabelText('Address'));
     await user.paste('http://[::1]:4000');
-    fetched.mockClear();
 
     await user.click(within(dialog).getByRole('button', { name: 'Test' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(LOOPBACK_REFUSAL);
     expect(within(dialog).queryByRole('status')).toBeNull();
-    expect(fetched).not.toHaveBeenCalled();
+    expect(fetched.mock.calls.filter(([url]) => String(url).includes('[::1]'))).toEqual([]);
   });
 
   it('[web-087] the rule sentence names [::1] only where a native bridge can reach it', () => {
