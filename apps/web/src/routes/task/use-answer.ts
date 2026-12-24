@@ -57,7 +57,7 @@ const hold = (taskId: string, asked: Asked, drafts: DraftStore | null): Held => 
   choices: restoreAnswerDraft(
     asked.questions,
     drafts?.read(answerDraftName(taskId, asked.noteId), asked.source) ?? null,
-  ).choices,
+  ),
 });
 
 export function useAnswer(taskId: string, question: OpenQuestion | null): AnswerState | null {
@@ -71,7 +71,7 @@ export function useAnswer(taskId: string, question: OpenQuestion | null): Answer
   useEffect(() => {
     if (held === null) return;
     const name = answerDraftName(taskId, held.noteId);
-    const serialized = serializeAnswerDraft(held.choices, '');
+    const serialized = serializeAnswerDraft(held.choices);
     if (serialized === '') drafts?.clear(name);
     else drafts?.write(name, serialized, held.source);
   }, [drafts, taskId, held]);

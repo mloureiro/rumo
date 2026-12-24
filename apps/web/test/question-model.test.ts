@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   canSubmit,
   missingAnswerText,
+  restoreAnswerDraft,
+  serializeAnswerDraft,
   unansweredIndexes,
   type Choice,
   type Question,
@@ -65,5 +67,25 @@ describe('missingAnswerText()', () => {
     [[0, 2], '2 questions not answered.'],
   ] as const)('counts the missing %j', (missing, expected) => {
     expect(missingAnswerText(missing)).toBe(expected);
+  });
+});
+
+describe('answer drafts', () => {
+  const asked = [question(false), question(true)];
+
+  it('[web-058] restores the typed answers of a draft saved with a note', () => {
+    const saved = JSON.stringify({ others: ['', 'mine'], note: 'left unsent' });
+
+    expect(restoreAnswerDraft(asked, saved)).toEqual([
+      { picks: [], other: '' },
+      { picks: [], other: 'mine' },
+    ]);
+  });
+
+  it('[web-058] saves only the typed answers', () => {
+    expect(serializeAnswerDraft([{ picks: ['A'], other: '' }])).toBe('');
+    expect(JSON.parse(serializeAnswerDraft([{ picks: [], other: 'mine' }]))).toEqual({
+      others: ['mine'],
+    });
   });
 });
