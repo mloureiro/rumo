@@ -2,10 +2,11 @@ import { Switch } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import type { OfflineMachine } from '../../../components/machines/index.js';
-import { ArrowDown, ArrowUp, Equals, Flame, FolderSimple } from '../../../components/icons.js';
+import { FolderSimple } from '../../../components/icons.js';
 import {
   DetailPill,
   optionLabel,
+  PriorityPill,
   SaveMark,
   type PillOption,
   type SaveMarks,
@@ -31,11 +32,9 @@ import {
   UNREADABLE_AGENT,
   effortOptions,
   isEffort,
-  isPriority,
   laneOptions,
   lockLine,
   modelOptions,
-  priorityOptions,
   settingsLocks,
   type LockedField,
 } from '../details-model.js';
@@ -52,13 +51,6 @@ const ICON = 'var(--rumo-icon-md)';
 const FOLLOW_UPS_MARK = 'followUps';
 const ALSO_STARTS = 'Turning it on also starts the proposals already under this task.';
 const NEXT_RUN_NOTE = 'Model and Effort apply at the next run.';
-
-const PRIORITY_ICONS = {
-  urgent: Flame,
-  high: ArrowUp,
-  normal: Equals,
-  low: ArrowDown,
-} as const;
 
 export function SettingsGroup(props: {
   readonly view: TaskView;
@@ -113,26 +105,10 @@ export function SettingsGroup(props: {
     >
       <div className="rumo-task-rows" data-phone={phone ? '' : undefined}>
         <DetailRow label="Priority" marks={marks} name="priority">
-          <DetailPill
-            label="Priority"
+          <PriorityPill
             value={task.priority}
-            options={priorityOptions()}
             saving={saving('priority')}
-            icon={(value) => {
-              const Glyph = isPriority(value) ? PRIORITY_ICONS[value] : Equals;
-              return (
-                <Glyph
-                  size={ICON}
-                  weight={value === 'urgent' ? 'fill' : 'bold'}
-                  data-priority={value}
-                  aria-hidden="true"
-                />
-              );
-            }}
-            tone={(value) => (value === 'urgent' || value === 'high' ? value : undefined)}
-            onPick={(value) => {
-              if (isPriority(value)) void marks.apply('priority', () => actions.setPriority(value));
-            }}
+            onPick={(priority) => void marks.apply('priority', () => actions.setPriority(priority))}
           />
         </DetailRow>
         {projectOptions.length === 0 ? null : (

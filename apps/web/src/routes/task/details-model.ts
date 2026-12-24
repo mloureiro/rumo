@@ -1,11 +1,4 @@
-import {
-  EFFORTS,
-  MODEL_ALIASES,
-  PRIORITIES,
-  type Effort,
-  type Priority,
-  type TaskStatus,
-} from '@rumo/contract';
+import { EFFORTS, MODEL_ALIASES, type Effort, type TaskStatus } from '@rumo/contract';
 
 import type { PillOption } from '../../components/pill-option.js';
 import type { Lane } from '../../tasks/catalog-model.js';
@@ -24,9 +17,6 @@ export const SCHEDULE_LOCK = 'A schedule’s task stays in its schedule’s proj
 export const AGENT_LOCK = 'Chosen when the task was created';
 
 export const titled = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
-
-export const priorityOptions = (): readonly PillOption[] =>
-  PRIORITIES.map((priority) => ({ value: priority, label: titled(priority) }));
 
 export const effortOptions = (): readonly PillOption[] => [
   { value: DEFAULT_VALUE, label: 'Default effort' },
@@ -87,9 +77,6 @@ export function placeTarget(machine: string | null, path: string | null): string
   if (machine === null) return 'any machine';
   return path === null ? machine : `${machine} · ${path}`;
 }
-
-export const isPriority = (value: string): value is Priority =>
-  (PRIORITIES as readonly string[]).includes(value);
 
 export const isEffort = (value: string): value is Effort =>
   (EFFORTS as readonly string[]).includes(value);

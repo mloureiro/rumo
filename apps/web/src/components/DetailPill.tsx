@@ -19,6 +19,7 @@ export function DetailPill(props: {
   readonly icon?: (value: string) => ReactNode;
   readonly tone?: (value: string) => string | undefined;
   readonly action?: PillAction;
+  readonly named?: boolean;
 }): ReactNode {
   const {
     label,
@@ -30,6 +31,7 @@ export function DetailPill(props: {
     icon,
     tone,
     action,
+    named = false,
   } = props;
   const phone = usePhone();
   const listId = useId();
@@ -67,6 +69,7 @@ export function DetailPill(props: {
             if (!saving) combobox.toggleDropdown();
           }}
         >
+          {named ? <span className="rumo-pill-name">{label}</span> : null}
           {icon?.(value)}
           <span className="rumo-detail-pill-text">{shown}</span>
           <span className="rumo-detail-pill-end" data-saving={saving ? '' : undefined}>

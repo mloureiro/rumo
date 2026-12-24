@@ -1123,14 +1123,6 @@ p.rumo-task-line {
   --switch-thumb-bg: var(--rumo-surface-raised);
 }
 
-.rumo-detail-pill-option svg[data-priority='urgent'] {
-  color: var(--rumo-priority-urgent);
-}
-
-.rumo-detail-pill-option svg[data-priority='high'] {
-  color: var(--rumo-priority-high);
-}
-
 .rumo-task-page[data-compact] .rumo-task-text-action {
   min-height: var(--rumo-touch-target);
 }
