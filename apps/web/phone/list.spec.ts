@@ -330,6 +330,7 @@ test.describe('the List rows and confirmation on a phone', () => {
     await page.getByRole('button', { name: 'Reopen' }).click();
     const link = page.getByRole('status').getByRole('link', { name: 'Shut' });
     await expect(link).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Closed' })).toBeFocused();
     await page.keyboard.press('Tab');
     await link.focus();
 
