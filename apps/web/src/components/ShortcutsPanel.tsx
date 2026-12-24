@@ -16,7 +16,7 @@ const web = (): readonly Shortcut[] => [
   { name: 'Pick an answer', keys: ['1–9'] },
   { name: 'Accept the suggested reply', keys: ['Tab'] },
   { name: 'Skills', keys: ['/'] },
-  { name: 'Move a task', keys: ['Space', '↑↓←→'] },
+  { name: 'Move a task in the List', keys: ['Space', '↑↓'] },
 ];
 
 const desktopApp = (): readonly Shortcut[] => {
