@@ -5,6 +5,7 @@ import {
   PhoneWorld,
   chooseEpic,
   chooseProject,
+  closeScope,
   openScope,
   scopeMenu,
   scopePill,
@@ -38,6 +39,13 @@ async function start(page: Page, width: number, many = 0, busy = 0): Promise<voi
   ]);
   world.epicRows = [
     { id: EPIC, projectId: PROJECT, name: EPIC_NAME, icon: null, closed: false },
+    ...[1, 2].map((at) => ({
+      id: `66666666-6666-4666-8666-66666666666${at}`,
+      projectId: PROJECT,
+      name: `Done step ${at}`,
+      icon: null,
+      closed: true,
+    })),
     ...Array.from({ length: many }, (_, at) => ({
       id: `55555555-5555-4555-8555-${String(at).padStart(12, '0')}`,
       projectId: extraProject(0),
@@ -281,3 +289,31 @@ test('[web-564] a check alone beside a long name sits on its first line', async 
   expect(name.height).toBeGreaterThan(30);
   expect(check.y + check.height / 2).toBeLessThan(name.y + name.height / 2);
 });
+
+for (const width of [375, 768, 1280]) {
+  test(`[web-564] at ${width} px a mark alone sits at the middle of a one-line row`, async ({
+    page,
+  }) => {
+    await start(page, width);
+    const offCentre = async (row: Locator) => {
+      const name = await row.locator('.rumo-scope-name').boundingBox();
+      const mark = await row.locator('.rumo-scope-marks svg').boundingBox();
+      if (name === null || mark === null) throw new Error('the row is not on screen');
+      return Math.abs(name.y + name.height / 2 - (mark.y + mark.height / 2));
+    };
+    await chooseProject(page, 'Default');
+    let menu = await openScope(page);
+    const chosen = menu.getByRole('button', { name: 'Default', exact: true });
+    await expect(chosen).toHaveAttribute('aria-current', 'true');
+    await expect(async () => expect(await offCentre(chosen)).toBeLessThan(2)).toPass({
+      timeout: 2_000,
+    });
+    await closeScope(page);
+    await chooseProject(page, PROJECT_NAME);
+    menu = await openScope(page);
+    const closed = menu.getByRole('button', { name: 'Closed · 2' });
+    await expect(async () => expect(await offCentre(closed)).toBeLessThan(2)).toPass({
+      timeout: 2_000,
+    });
+  });
+}
