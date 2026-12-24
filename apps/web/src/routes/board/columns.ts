@@ -1,53 +1,12 @@
-import { TASK_STATUSES, type TaskStatus } from '@rumo/contract';
+import type { TaskStatus } from '@rumo/contract';
 
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
-
-export const COLUMN_LABELS: Record<TaskStatus, string> = {
-  backlog: 'Backlog',
-  todo: 'Todo',
-  running: 'Running',
-  waiting: 'Waiting',
-  'needs-me': 'Needs me',
-  done: 'Done',
-};
-
-export const BOARD_TRACKS: readonly (readonly TaskStatus[])[] = [
-  ['todo'],
-  ['running', 'waiting'],
-  ['needs-me'],
-  ['done'],
-];
-
-export const PHONE_SECTIONS: readonly TaskStatus[] = [
-  'needs-me',
-  'running',
-  'waiting',
-  'todo',
-  'done',
-];
-
-export function withoutIdleWaiting(
-  tracks: readonly (readonly TaskStatus[])[],
-  groups: Readonly<Record<TaskStatus, readonly BoardCard[]>>,
-): (readonly TaskStatus[])[] {
-  return tracks.map((track) =>
-    track.filter((status) => status !== 'waiting' || groups.waiting.length > 0),
-  );
-}
 
 export const DROP_STATUSES: readonly TaskStatus[] = ['backlog', 'todo', 'needs-me', 'done'];
 export const DRAG_STATUSES: readonly TaskStatus[] = DROP_STATUSES;
 
 export const canDropOn = (status: TaskStatus): boolean => DROP_STATUSES.includes(status);
 export const canDragFrom = (status: TaskStatus): boolean => DRAG_STATUSES.includes(status);
-
-export function groupByStatus(cards: readonly BoardCard[]): Record<TaskStatus, BoardCard[]> {
-  const groups = Object.fromEntries(
-    TASK_STATUSES.map((status) => [status, []]),
-  ) as unknown as Record<TaskStatus, BoardCard[]>;
-  for (const card of cards) groups[card.task.status].push(card);
-  return groups;
-}
 
 export interface MoveRequest {
   readonly id: string;
@@ -99,12 +58,6 @@ export function moveFor(
     ...(last === undefined ? {} : { afterId: cardUid(last) }),
   };
 }
-
-export const EMPTY_LINES: Readonly<Partial<Record<TaskStatus, string>>> = {
-  running: 'No agent is running. A task starts here when a worker takes it.',
-  'needs-me': 'Nothing needs you. A task lands here when its agent finishes or asks a question.',
-  done: 'Finished tasks land here.',
-};
 
 export const DROP_LINES: Readonly<Partial<Record<TaskStatus, string>>> = {
   todo: 'Drop here to queue it',

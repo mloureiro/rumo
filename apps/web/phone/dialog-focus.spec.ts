@@ -193,7 +193,7 @@ test.describe('a dialog returns focus to what opened it', () => {
     page,
   }) => {
     await start(page, '/', 1280);
-    const opener = page.getByRole('button', { name: 'New task' });
+    const opener = page.getByRole('button', { name: 'New task', exact: true });
     const dialog = page.getByRole('dialog', { name: 'New task' });
     await closeBothWays(
       dialog,

@@ -60,13 +60,13 @@ const PROPOSED_SECTION_NAME = /^proposed by agents/i;
 export type RailStatus = Exclude<BoardStatus, 'waiting'>;
 
 const RAIL_NAMES: Record<RailStatus, RegExp> = {
-  todo: /^show the todo column/i,
-  running: /^show (running|the running column)/i,
-  'needs-me': /^show the needs me column/i,
-  done: /^show the done column/i,
+  todo: /^open todo$/i,
+  running: /^open running/i,
+  'needs-me': /^open needs me$/i,
+  done: /^open done$/i,
 };
 
-export type WidthKey = 'todo' | 'running' | 'needsMe' | 'done';
+export type WidthKey = 'backlog' | 'todo' | 'running' | 'needsMe' | 'done' | 'closed';
 
 export interface Account {
   readonly user: BoardUser;
@@ -186,6 +186,10 @@ export async function openTaskPage(page: Page, account: Account, id: string): Pr
 
 export function column(page: Page, status: BoardStatus): Locator {
   return page.getByRole('region', { name: COLUMN_NAMES[status] });
+}
+
+export function columnHead(page: Page, status: BoardStatus): Locator {
+  return column(page, status).locator('.rumo-col-head');
 }
 
 export function rail(page: Page, status: RailStatus): Locator {
@@ -455,6 +459,9 @@ export async function persistedMouseDrag(
 }
 
 const HOLD_MS = 600;
+// WebKit reports a mouse move at the last mouse position shortly after a scroll, which would
+// cancel a touch hold that has already started.
+const SCROLL_SETTLE_MS = 300;
 const TOUCH_STEPS = 16;
 
 export async function touchDrag(
@@ -465,6 +472,7 @@ export async function touchDrag(
 ): Promise<void> {
   const from = await pointIn(source, 'center');
   const to = await visiblePointIn(page, target, where);
+  await page.waitForTimeout(SCROLL_SETTLE_MS);
   const path = Array.from({ length: TOUCH_STEPS + 1 }, (_, step) => ({
     x: from.x + ((to.x - from.x) * step) / TOUCH_STEPS,
     y: from.y + ((to.y - from.y) * step) / TOUCH_STEPS,

@@ -9,16 +9,13 @@ import { bindings, seal } from '@rumo/sealing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { dragCard, settleAfterDrag } from './board-drag.js';
 import { toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
-import type { SeedTask } from './board-world.js';
-import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
-import { media } from './setup.js';
+import { renderApp } from './render.js';
+import { openTwoServers } from './two-servers.js';
 
-const B_ORIGIN = 'https://b.example';
 const GROUPS = [
   'Proposed by agents',
   'Backlog',
@@ -647,38 +644,6 @@ describe('Needs me', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Needs me' })).toHaveFocus();
   });
 });
-
-const openTwoServers = async (
-  path: string,
-  onB: SeedTask,
-  prepare: (a: PagesWorld, b: PagesWorld) => Promise<unknown> = async () => undefined,
-) => {
-  media.phone = false;
-  const a = new PagesWorld({ session: 'not-required' });
-  await a.seed({ id: 'a1', title: 'On A', status: 'todo' });
-  const b = new PagesWorld({ session: 'not-required' });
-  await b.seed(onB);
-  await prepare(a, b);
-  const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
-  const added = await registry.add({ name: 'Server B', address: B_ORIGIN });
-  if (!added.ok) throw new Error('the server was not added');
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: string | URL, init?: RequestInit) =>
-      (new URL(String(input), PAGE_ORIGIN).origin === B_ORIGIN ? b : a).fetch(input, init),
-    ),
-  );
-  const check: ConnectionCheck = async (server, transport) =>
-    (server.id === added.entry.id ? b : a).check(server, transport);
-  const view = renderApp({
-    path,
-    registry,
-    check,
-    inspectKeys: alreadyUnlocked,
-    clock: frozenClock,
-  });
-  return { ...view, b };
-};
 
 describe('loading and several servers', () => {
   it('[web-481] shows three placeholder lines in each shown group while loading', async () => {

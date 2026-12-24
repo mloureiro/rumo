@@ -1,73 +1,83 @@
 import { Button } from '@mantine/core';
-import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useRef, type ReactNode } from 'react';
 
-import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import { CaretDown, CaretRight, CheckCircle } from '../../components/icons.js';
+import { LoadFailed } from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
-import { StatusBadge } from '../../components/StatusBadge.js';
 import './board.css';
+import { BOX_LOOKS, type BoardBox } from './boxes.js';
 import { CardView } from './CardView.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
-import { COLUMN_LABELS, canDropOn } from './columns.js';
+import { canDropOn } from './columns.js';
 import { useColumnDrop } from './drag.js';
 import { EmptyColumnBox } from './EmptyColumnBox.js';
 
+export interface LoadFailure {
+  readonly key: string;
+  readonly message: string;
+  readonly retry: () => Promise<unknown>;
+}
+
 export interface ColumnViewProps {
-  readonly status: TaskStatus;
+  readonly box: BoardBox;
   readonly cards: readonly BoardCard[];
   readonly now: number;
   readonly projectNameFor: (card: BoardCard) => string | null;
   readonly serverNameFor: (card: BoardCard) => string | null;
   readonly usageHoldFor: (card: BoardCard) => number | null;
   readonly offlineFor: (card: BoardCard) => OfflineMachine | null;
+  readonly unseen?: number;
   readonly mergedCount?: number;
   readonly onMoveMerged?: () => void;
   readonly movingMerged?: number;
   readonly loading?: boolean;
+  readonly failures?: readonly LoadFailure[];
   readonly layout?: 'column' | 'section';
   readonly collapsed?: boolean;
   readonly onToggle?: () => void;
-  readonly control?: ReactNode;
+  readonly actions?: ReactNode;
+  readonly rest?: ReactNode;
 }
 
 function Heading(props: {
-  readonly status: TaskStatus;
+  readonly box: BoardBox;
   readonly count: number | null;
-  readonly tinted: boolean;
+  readonly unseen: number;
 }): ReactNode {
-  const { status, count, tinted } = props;
-  const look = STATUS_LOOKS[status];
+  const { box, count, unseen } = props;
+  const look = BOX_LOOKS[box];
   const Glyph = look.icon;
   return (
     <>
-      {tinted ? (
-        <StatusBadge status={status} />
-      ) : (
-        <>
-          <Glyph
-            className="rumo-col-icon"
-            size="var(--rumo-icon-md)"
-            weight={look.weight}
-            aria-hidden="true"
-          />
-          <span className="rumo-col-label">{COLUMN_LABELS[status]}</span>
-        </>
-      )}
+      <Glyph
+        className="rumo-col-icon"
+        size="var(--rumo-icon-md)"
+        weight={look.weight}
+        aria-hidden="true"
+      />
+      <span className="rumo-col-label">{look.label}</span>
       {count === null ? null : <span className="rumo-col-count">{count}</span>}
+      {unseen === 0 ? null : <span className="rumo-col-new">{unseen} new</span>}
     </>
   );
 }
 
 export function ColumnView(props: ColumnViewProps): ReactNode {
-  const { status, cards, now, projectNameFor, serverNameFor, usageHoldFor, offlineFor } = props;
+  const { box, cards, now, projectNameFor, serverNameFor, usageHoldFor, offlineFor } = props;
   const layout = props.layout ?? 'column';
   const loading = props.loading === true;
-  const drop = useColumnDrop(status, canDropOn(status));
-  const tinted = status === 'needs-me' && cards.length > 0;
+  const failures = props.failures ?? [];
+  const label = BOX_LOOKS[box].label;
+  const status = box === 'proposals' || box === 'closed' ? null : box;
+  const drop = useColumnDrop(status ?? 'running', status !== null && canDropOn(status), box);
   const collapsible = props.onToggle !== undefined;
   const collapsed = collapsible && props.collapsed === true;
-  const heading = <Heading status={status} count={loading ? null : cards.length} tinted={tinted} />;
+  const unknown = box === 'closed' && (collapsed || (failures.length > 0 && cards.length === 0));
+  const counted = !loading && !unknown;
+  const tinted = box === 'needs-me' && cards.length > 0;
+  const heading = (
+    <Heading box={box} count={counted ? cards.length : null} unseen={props.unseen ?? 0} />
+  );
   const merged = props.mergedCount ?? 0;
   const moving = props.movingMerged !== undefined;
   const head = useRef<HTMLElement | null>(null);
@@ -76,19 +86,21 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   }, []);
   const leaveButton = useCallback(
     (node: HTMLButtonElement | null) => () => {
-      if (node !== null && node === document.activeElement) head.current?.focus();
+      if (node === null || node !== document.activeElement) return;
+      head.current?.focus();
+      head.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     },
     [],
   );
+  const Caret = collapsed ? CaretRight : CaretDown;
   return (
     <section
-      aria-label={loading ? COLUMN_LABELS[status] : `${COLUMN_LABELS[status]} ${cards.length}`}
-      aria-busy={loading ? 'true' : undefined}
+      aria-label={counted ? `${label} ${cards.length}` : label}
+      aria-busy={loading && !collapsed ? 'true' : undefined}
       ref={drop.setNodeRef}
       className="rumo-col"
-      data-column={status}
+      data-column={box}
       data-layout={layout}
-      data-variant={status === 'waiting' ? 'waiting' : undefined}
       data-tinted={tinted ? 'true' : undefined}
       data-over={drop.isOver ? 'true' : undefined}
       data-empty={!loading && cards.length === 0 ? 'true' : undefined}
@@ -102,52 +114,28 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
           onClick={props.onToggle}
         >
           {heading}
-          {collapsed ? (
-            <CaretRight
-              className="rumo-col-caret"
-              size="var(--rumo-icon-md)"
-              weight="bold"
-              aria-hidden="true"
-            />
-          ) : (
-            <CaretDown
-              className="rumo-col-caret"
-              size="var(--rumo-icon-md)"
-              weight="bold"
-              aria-hidden="true"
-            />
-          )}
+          <Caret
+            className="rumo-col-caret"
+            size="var(--rumo-icon-md)"
+            weight="bold"
+            aria-hidden="true"
+          />
         </button>
       ) : (
         <div ref={setHead} className="rumo-col-head" tabIndex={-1}>
           {heading}
-          {props.control}
+          {props.actions}
         </div>
       )}
       {collapsed ? null : (
         <div className="rumo-col-body">
-          {loading ? (
-            <div className="rumo-col-skeleton" aria-hidden="true" />
-          ) : cards.length === 0 ? (
-            <EmptyColumnBox status={status} over={drop.isOver} />
-          ) : (
-            cards.map((card) => (
-              <CardView
-                key={cardUid(card)}
-                card={card}
-                now={now}
-                projectName={projectNameFor(card)}
-                serverName={serverNameFor(card)}
-                usageHoldUntil={usageHoldFor(card)}
-                offline={offlineFor(card)}
-              />
-            ))
-          )}
           {merged === 0 && !moving ? null : (
             <Button
               ref={leaveButton}
+              className="rumo-col-merged"
               variant="subtle"
               size="compact-sm"
+              fullWidth
               leftSection={
                 <CheckCircle size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
               }
@@ -160,8 +148,31 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
               Move merged to Done ({props.movingMerged ?? merged})
             </Button>
           )}
+          {failures.map((failure) => (
+            <LoadFailed key={failure.key} onRetry={failure.retry}>
+              {failure.message}
+            </LoadFailed>
+          ))}
+          {loading ? (
+            <div className="rumo-col-skeleton" aria-hidden="true" />
+          ) : cards.length > 0 ? (
+            cards.map((card) => (
+              <CardView
+                key={cardUid(card)}
+                card={card}
+                now={now}
+                projectName={projectNameFor(card)}
+                serverName={serverNameFor(card)}
+                usageHoldUntil={usageHoldFor(card)}
+                offline={offlineFor(card)}
+              />
+            ))
+          ) : failures.length > 0 ? null : (
+            <EmptyColumnBox box={box} over={drop.isOver} />
+          )}
         </div>
       )}
+      {props.rest}
     </section>
   );
 }

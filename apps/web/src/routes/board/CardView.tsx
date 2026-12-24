@@ -5,6 +5,7 @@ import { featuresOf, useServers } from '../../servers/index.js';
 import { isUnseen } from '../list/proposal-seen.js';
 import { CardFace } from './CardFace.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
+import { boxOf } from './boxes.js';
 import { canDragFrom, canDropOn } from './columns.js';
 import { useCardDrag } from './drag.js';
 
@@ -21,7 +22,9 @@ export function useUnseenCard(): (card: BoardCard) => boolean {
   const { connectionOf } = useServers();
   return useCallback(
     (card) =>
-      card.serverId !== undefined && isUnseen(card.task, featuresOf(connectionOf(card.serverId))),
+      card.serverId !== undefined &&
+      !card.task.closed &&
+      isUnseen(card.task, featuresOf(connectionOf(card.serverId))),
     [connectionOf],
   );
 }
@@ -31,11 +34,13 @@ function CardViewBase(props: CardViewProps): ReactNode {
   const { active, select } = useServers();
   const { task } = card;
   const isUnseenCard = useUnseenCard();
+  const box = boxOf(card);
+  const movable = box !== 'proposals' && box !== 'closed';
   const drag = useCardDrag(
     cardUid(card),
     task.status,
-    canDragFrom(task.status),
-    canDropOn(task.status),
+    movable && canDragFrom(task.status),
+    movable && canDropOn(task.status),
   );
 
   return (

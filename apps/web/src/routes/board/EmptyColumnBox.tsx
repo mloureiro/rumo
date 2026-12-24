@@ -1,27 +1,27 @@
-import type { TaskStatus } from '@rumo/contract';
 import type { ReactNode } from 'react';
 
 import { Plus } from '../../components/icons.js';
 import { useNewTask } from '../../components/index.js';
-import { DROP_LINES, EMPTY_LINES } from './columns.js';
+import { boxLabel, EMPTY_LINES, type BoardBox } from './boxes.js';
+import { DROP_LINES } from './columns.js';
 
 export function EmptyColumnBox(props: {
-  readonly status: TaskStatus;
+  readonly box: BoardBox;
   readonly over: boolean;
 }): ReactNode {
-  const { status, over } = props;
+  const { box, over } = props;
   const { enabled, open } = useNewTask();
-  const dropLine = over ? DROP_LINES[status] : undefined;
+  const dropLine = over && box !== 'proposals' && box !== 'closed' ? DROP_LINES[box] : undefined;
 
-  if (status === 'todo' || status === 'backlog') {
+  if (box === 'todo' || box === 'backlog') {
     return (
       <button
         type="button"
         className="rumo-empty-box rumo-empty-box-add"
         data-over={over ? 'true' : undefined}
         disabled={!enabled}
-        aria-label={status === 'todo' ? 'New task in Todo' : 'New task in Backlog'}
-        onClick={() => open({ when: status === 'todo' ? 'now' : 'backlog' })}
+        aria-label={`New task in ${boxLabel(box)}`}
+        onClick={() => open({ when: box === 'todo' ? 'now' : 'backlog' })}
       >
         {dropLine === undefined ? (
           <Plus size={36} weight="bold" aria-hidden="true" />
@@ -34,7 +34,7 @@ export function EmptyColumnBox(props: {
 
   return (
     <div className="rumo-empty-box" data-over={over ? 'true' : undefined}>
-      {dropLine ?? EMPTY_LINES[status] ?? 'No tasks.'}
+      {dropLine ?? EMPTY_LINES[box]}
     </div>
   );
 }

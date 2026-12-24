@@ -1,11 +1,20 @@
 import { Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 
 import { DismissButton, Notice, useFailure } from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
 import { useBoardActions, type BoardData } from './board-data.js';
+import type { SourceData } from './BoardSources.js';
+import {
+  BOARD_TRACKS,
+  groupByBox,
+  PHONE_SECTIONS,
+  withoutIdleWaiting,
+  type BoardBox,
+} from './boxes.js';
 import { moveSentence, useMoveMerged } from './move-merged.js';
 import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
@@ -20,31 +29,17 @@ import {
 } from '../../setup/index.js';
 import { SetupGuide } from '../setup/index.js';
 import { useNow } from '../../time/clock.js';
-import {
-  BOARD_TRACKS,
-  PHONE_SECTIONS,
-  canDropOn,
-  groupByStatus,
-  moveFor,
-  withoutIdleWaiting,
-  type DropTarget,
-  type MoveRequest,
-} from './columns.js';
-import {
-  trackSizes,
-  useColumnStates,
-  widthKeyOf,
-  type ColumnState,
-  type WidthKey,
-} from './column-state.js';
+import { newestFirst } from '../../tasks/closed-cards.js';
+import { canDropOn, moveFor, type DropTarget, type MoveRequest } from './columns.js';
+import { trackSize, useColumnStates, widthKeyOf, type ColumnState } from './column-state.js';
+import { ColumnActions } from './ColumnActions.js';
 import { CardFace } from './CardFace.js';
 import { useUnseenCard } from './CardView.js';
 import { ColumnRail } from './ColumnRail.js';
-import { ColumnView, type ColumnViewProps } from './ColumnView.js';
-import { ColumnWidthMenu } from './ColumnWidthMenu.js';
-import { BoardDnd } from './drag.js';
+import { ColumnView, type ColumnViewProps, type LoadFailure } from './ColumnView.js';
+import { BoardDnd, useColumnDrop } from './drag.js';
+import { SectionJumps } from './SectionJumps.js';
 import { useSliceOpen } from './slice-open.js';
-import { useSliceShift } from './slice-shift.js';
 
 export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
@@ -73,23 +68,50 @@ export function CliBanner(props: { readonly data: BoardData }): ReactNode {
   );
 }
 
+export interface ExpandedSections {
+  readonly done: boolean;
+  readonly closed: boolean;
+}
+
+const dropStatusOf = (track: readonly BoardBox[]): TaskStatus | undefined =>
+  track.filter(isStatus).find(canDropOn);
+
+const isStatus = (box: BoardBox): box is TaskStatus => box !== 'proposals' && box !== 'closed';
+
+function TrackRest(props: { readonly status: TaskStatus }): ReactNode {
+  const drop = useColumnDrop(props.status, true, `${props.status}:rest`);
+  return (
+    <div
+      ref={drop.setNodeRef}
+      className="rumo-track-rest"
+      data-rest={props.status}
+      data-over={drop.isOver ? 'true' : undefined}
+    />
+  );
+}
+
 export function Board(props: {
-  readonly sources: readonly BoardData[];
+  readonly sources: readonly SourceData[];
   readonly showServers?: boolean;
+  readonly expanded: ExpandedSections;
+  readonly onExpand: (section: keyof ExpandedSections, open: boolean) => void;
 }): ReactNode {
   const { sources } = props;
   const actions = useBoardActions();
   const now = useNow();
   const tier = useLayoutTier();
   const [dragging, setDragging] = useState(false);
-  const [doneOpen, setDoneOpen] = useState(false);
   const { failure: moveFailure, report, clear } = useFailure();
   const columns = useColumnStates();
   const slices = useSliceOpen(dragging);
   const tracksRef = useRef<HTMLDivElement>(null);
   const several = props.showServers === true || sources.length > 1;
   const cards = useMemo(() => sources.flatMap((source) => source.cards ?? []), [sources]);
-  const groups = useMemo(() => groupByStatus(cards), [cards]);
+  const closed = useMemo(() => {
+    const listed = sources.flatMap((source) => source.closed.cards ?? []);
+    return sources.length > 1 ? [...listed].sort(newestFirst) : listed;
+  }, [sources]);
+  const groups = useMemo(() => ({ ...groupByBox(cards), closed }), [cards, closed]);
   const sourceOf = useCallback(
     (card: BoardCard): BoardData | undefined =>
       sources.find((source) => source.serverId === card.serverId) ?? sources[0],
@@ -162,18 +184,32 @@ export function Board(props: {
 
   const loading = sources.every((source) => source.cards === undefined);
   const settled = sources.every((source) => source.cards !== undefined);
-  const columnFor = (status: TaskStatus, extra: Partial<ColumnViewProps> = {}): ReactNode => (
+  const unseen = groups.proposals.filter(isUnseenCard).length;
+  const closedFailures: readonly LoadFailure[] = sources
+    .filter((source) => source.closed.failed)
+    .map((source) => ({
+      key: source.serverId,
+      message: several
+        ? `The closed tasks of ${source.serverName} could not be loaded.`
+        : 'The closed tasks could not be loaded.',
+      retry: source.closed.retry,
+    }));
+  const closedLoading =
+    closedFailures.length === 0 && sources.every((source) => source.closed.cards === undefined);
+  const columnFor = (box: BoardBox, extra: Partial<ColumnViewProps> = {}): ReactNode => (
     <ColumnView
-      key={status}
-      status={status}
-      cards={groups[status]}
+      key={box}
+      box={box}
+      cards={groups[box]}
       now={now}
-      loading={loading}
+      loading={box === 'closed' ? closedLoading : loading}
       projectNameFor={projectNameFor}
       serverNameFor={serverNameFor}
       usageHoldFor={usageHoldFor}
       offlineFor={offlineFor}
-      {...(status === 'needs-me'
+      {...(box === 'proposals' ? { unseen } : {})}
+      {...(box === 'closed' ? { failures: closedFailures } : {})}
+      {...(box === 'needs-me'
         ? {
             mergedCount: merged.count,
             onMoveMerged: () => void merged.run(),
@@ -219,48 +255,103 @@ export function Board(props: {
   });
   const guideArriving =
     guideAllowed && setup.guided && emptyBoard && unfiltered && !guideShown && refreshing;
-  const desktop = tier === 'desktop';
+  const phone = tier === 'phone';
   const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
-  const keyOf = (track: readonly TaskStatus[]): WidthKey | null => {
-    const first = track[0];
-    return desktop && first !== undefined ? widthKeyOf(first) : null;
-  };
-  const widthOf = (track: readonly TaskStatus[]): ColumnState => {
-    const key = keyOf(track);
-    return key === null ? 'full' : columns.states[key];
-  };
-  useSliceShift(
-    tracksRef,
-    [tier, emptyBoard, waitingForSetup, guide !== null, ...tracks.map(widthOf)].join(','),
-  );
+  const widthOf = (track: readonly BoardBox[]): ColumnState =>
+    columns.states[widthKeyOf(track[0] as BoardBox)];
 
-  const controlFor = (status: TaskStatus, key: WidthKey | null): ReactNode =>
-    key === null || status === 'waiting' ? undefined : (
-      <ColumnWidthMenu
-        column={key}
-        current={columns.states[key]}
-        onChange={(next) => columns.set(key, next)}
-        onOpenChange={(open) => slices.hold(key, open)}
-      />
+  const refocus = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const selector = refocus.current;
+    if (selector === null) return;
+    refocus.current = null;
+    const target = tracksRef.current?.querySelector<HTMLElement>(selector);
+    target?.focus();
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [columns.states]);
+
+  const jump = (box: BoardBox): void => {
+    if (box === 'done') flushSync(() => props.onExpand('done', true));
+    const section = document.querySelector<HTMLElement>(
+      `.rumo-board-sections [data-column="${box}"]`,
     );
+    section?.querySelector<HTMLElement>('.rumo-col-head')?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: 'start' });
+  };
+
+  const phoneSection = (box: BoardBox): ReactNode => {
+    if (box !== 'done' && box !== 'closed') return columnFor(box, { layout: 'section' });
+    return columnFor(box, {
+      layout: 'section',
+      collapsed: !props.expanded[box],
+      onToggle: () => props.onExpand(box, !props.expanded[box]),
+    });
+  };
+
+  const trackView = (track: readonly BoardBox[]): ReactNode => {
+    const first = track[0] as BoardBox;
+    const key = widthKeyOf(first);
+    const width = widthOf(track);
+    const dropStatus = dropStatusOf(track);
+    const change = (next: ColumnState): void => {
+      if (next === 'rail') refocus.current = `[data-width-key="${key}"] .rumo-rail`;
+      columns.set(key, next);
+    };
+    return (
+      <div
+        key={key}
+        className="rumo-board-track"
+        data-width={width}
+        data-width-key={key}
+        data-grows={key === 'needsMe' || key === 'done' || key === 'closed' ? 'left' : 'right'}
+        data-open={width === 'slice' && slices.isOpen(key) ? 'true' : undefined}
+        onClickCapture={width === 'slice' ? (event) => slices.tap(key, event) : undefined}
+      >
+        {width === 'rail' ? (
+          <ColumnRail
+            sections={track.map((box) => ({
+              box,
+              count: box === 'closed' || loading ? null : groups[box].length,
+              unseen: box === 'proposals' ? unseen : 0,
+            }))}
+            drop={dropStatus ?? first}
+            onRestore={() => {
+              refocus.current = `[data-width-key="${key}"] .rumo-col-head`;
+              columns.restore(key);
+            }}
+          />
+        ) : (
+          <div className="rumo-track-body">
+            {track.map((box) =>
+              columnFor(box, {
+                ...(box === first
+                  ? { actions: <ColumnActions column={key} state={width} onChange={change} /> }
+                  : {}),
+                ...(box === track.at(-1) && dropStatus !== undefined
+                  ? { rest: <TrackRest status={dropStatus} /> }
+                  : {}),
+              }),
+            )}
+          </div>
+        )}
+        {width !== 'rail' || dropStatus === undefined ? null : <TrackRest status={dropStatus} />}
+      </div>
+    );
+  };
 
   const body = ((): ReactNode => {
-    if (tier === 'phone') {
+    if (phone) {
+      const sections = withoutIdleWaiting([PHONE_SECTIONS], groups)[0] ?? [];
       return (
-        <div className="rumo-board-sections">
-          {withoutIdleWaiting([PHONE_SECTIONS], groups)[0]?.map((status) =>
-            columnFor(
-              status,
-              status === 'done'
-                ? {
-                    layout: 'section',
-                    collapsed: !doneOpen,
-                    onToggle: () => setDoneOpen(!doneOpen),
-                  }
-                : { layout: 'section' },
-            ),
-          )}
-        </div>
+        <>
+          <SectionJumps
+            sections={sections
+              .filter((box) => box !== 'closed')
+              .map((box) => ({ box, count: loading ? null : groups[box].length }))}
+            onJump={jump}
+          />
+          <div className="rumo-board-sections">{sections.map(phoneSection)}</div>
+        </>
       );
     }
     return (
@@ -268,64 +359,37 @@ export function Board(props: {
         ref={tracksRef}
         className="rumo-board-tracks"
         data-tier={tier}
-        style={
-          desktop ? { '--board-columns': trackSizes(tracks.map(widthOf)).join(' ') } : undefined
-        }
+        data-dragging={dragging ? 'true' : undefined}
+        style={{ '--board-columns': tracks.map((track) => trackSize(widthOf(track))).join(' ') }}
         {...(tier === 'tablet' ? { tabIndex: 0, role: 'region', 'aria-label': 'Board' } : {})}
       >
-        {tracks.map((track) => {
-          const key = keyOf(track);
-          const width = widthOf(track);
-          const first = track[0];
-          return (
-            <div
-              key={track.join('+')}
-              className="rumo-board-track"
-              data-paired={track.length > 1 ? 'true' : undefined}
-              data-width={desktop ? width : undefined}
-              data-width-key={key ?? undefined}
-              data-open={
-                key !== null && width === 'slice' && slices.isOpen(key) ? 'true' : undefined
-              }
-              onClickCapture={
-                key !== null && width === 'slice' ? (event) => slices.tap(key, event) : undefined
-              }
-            >
-              {width === 'rail' && key !== null && first !== undefined ? (
-                <ColumnRail
-                  status={first}
-                  count={groups[first].length}
-                  waiting={groups.waiting.length}
-                  onRestore={() => columns.restore(key)}
-                />
-              ) : (
-                track.map((status) => columnFor(status, { control: controlFor(status, key) }))
-              )}
-            </div>
-          );
-        })}
+        {tracks.map(trackView)}
       </Box>
     );
   })();
 
   return (
-    <Stack gap="sm">
-      {moveFailure === null ? null : (
-        <Notice tone="danger" action={<DismissButton onDismiss={clear} />}>
-          {moveFailure.sentence}
-        </Notice>
-      )}
-      {sources.some((source) => source.refreshFailed) ? (
-        <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
-      ) : null}
-      {sources.map((source) => (
-        <CliBanner key={source.serverId} data={source} />
-      ))}
+    <Stack gap="sm" className="rumo-board-stack">
+      <div className="rumo-board-above">
+        {moveFailure === null ? null : (
+          <Notice tone="danger" action={<DismissButton onDismiss={clear} />}>
+            {moveFailure.sentence}
+          </Notice>
+        )}
+        {sources.some((source) => source.refreshFailed) ? (
+          <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
+        ) : null}
+        {sources.map((source) => (
+          <CliBanner key={source.serverId} data={source} />
+        ))}
+        {waitingForSetup || guideArriving || guide !== null ? null : setup === null ||
+          setup.next === null ||
+          several ? null : (
+          <SetupPointer next={setup.next} />
+        )}
+      </div>
       {waitingForSetup || guideArriving ? null : guide === null ? (
         <>
-          {setup === null || setup.next === null || several ? null : (
-            <SetupPointer next={setup.next} />
-          )}
           {emptyBoard ? (
             epicFiltered ? (
               <BoardEpicEmpty />

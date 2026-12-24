@@ -459,10 +459,12 @@ test.describe('a code block in the conversation', () => {
 test.describe('the middle tier at 768 px', () => {
   test.use({ viewport: { width: 768, height: 900 } });
 
-  test('the Needs me column is whole inside the viewport @desktop', async ({ page }) => {
+  test('the Needs me column is reached whole by scrolling the board sideways @desktop', async ({
+    page,
+  }) => {
     await start(page, await seededWorld());
     const column = page.getByRole('region', { name: /^Needs me/ });
-    await expect(column).toBeVisible();
+    await column.evaluate((node) => node.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
     const box = await column.boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(768);
   });

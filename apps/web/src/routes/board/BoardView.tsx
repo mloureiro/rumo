@@ -1,18 +1,36 @@
 import { Title, VisuallyHidden } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 
-import { Board } from './Board.js';
+import { useLayoutTier } from '../../components/layout-tier.js';
+import { Board, type ExpandedSections } from './Board.js';
 import { BoardSources } from './BoardSources.js';
+import { useColumnStates } from './column-state.js';
+
+const COLLAPSED_SECTIONS: ExpandedSections = { done: false, closed: false };
 
 export function BoardView(props: { readonly heading: string }): ReactNode {
+  const tier = useLayoutTier();
+  const { states } = useColumnStates();
+  const [expanded, setExpanded] = useState(COLLAPSED_SECTIONS);
+  const expand = useCallback(
+    (section: keyof ExpandedSections, open: boolean) =>
+      setExpanded((current) => ({ ...current, [section]: open })),
+    [],
+  );
+  const withClosed = tier === 'phone' ? expanded.closed : states.closed !== 'rail';
   return (
     <>
       <VisuallyHidden>
         <Title order={1}>{props.heading}</Title>
       </VisuallyHidden>
-      <BoardSources>
+      <BoardSources withClosed={withClosed}>
         {(sources, several) => (
-          <Board sources={sources} {...(several ? { showServers: true } : {})} />
+          <Board
+            sources={sources}
+            expanded={expanded}
+            onExpand={expand}
+            {...(several ? { showServers: true } : {})}
+          />
         )}
       </BoardSources>
     </>
