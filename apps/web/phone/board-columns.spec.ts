@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PROJECT_HOME_ID } from '../test/projects-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
-async function open(page: Page): Promise<void> {
+async function open(page: Page): Promise<PhoneWorld> {
   const world = new PhoneWorld();
   await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
   await world.seed({ id: 'parked', title: 'Parked task', status: 'backlog' });
@@ -14,6 +14,7 @@ async function open(page: Page): Promise<void> {
   await page.goto('/');
   await unlock(page);
   await expect(page.getByRole('link', { name: 'Parked task' })).toBeVisible();
+  return world;
 }
 
 const headOf = (page: Page, column: string): Locator =>
@@ -84,3 +85,25 @@ for (const way of ['pointer', 'keyboard'] as const) {
     expect(await widthOf(neighbour)).toBe(neighbourWidth);
   });
 }
+
+test('[web-500] a card dropped on the widened column does not land in the column under it @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  const world = await open(page);
+  const box = page.locator('[data-width-key="backlog"] > .rumo-track-body');
+  const narrow = await widthOf(box);
+  const card = await page.locator('article', { hasText: 'Queued task 1' }).first().boundingBox();
+  const column = await box.boundingBox();
+  if (card === null || column === null) throw new Error('the board is not laid out');
+
+  await page.mouse.move(card.x + 40, card.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(column.x + column.width / 2, column.y + 60, { steps: 10 });
+  await expect.poll(() => widthOf(box)).toBeGreaterThan(narrow + 130);
+  await page.mouse.move(column.x + column.width + 60, column.y + 60, { steps: 5 });
+  await page.mouse.up();
+
+  await expect.poll(() => widthOf(box)).toBeLessThan(narrow + 1);
+  expect(world.moves).toHaveLength(0);
+});

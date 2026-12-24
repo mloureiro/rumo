@@ -68,6 +68,13 @@ const collide: CollisionDetection = (args) => {
           .elementsFromPoint(args.pointerCoordinates.x, args.pointerCoordinates.y)
           .filter((element) => element.closest('[data-lifted]') === null)
       : [];
+  const track = stack
+    .map((element) => element.closest('.rumo-board-track'))
+    .find((found) => found !== null);
+  const uncovered = (hit: (typeof hits)[number]): boolean => {
+    const node = hit.data?.droppableContainer.node.current;
+    return track === undefined || (node !== null && node !== undefined && track.contains(node));
+  };
   const depth = (hit: (typeof hits)[number]): number => {
     const node = hit.data?.droppableContainer.node.current;
     const found =
@@ -76,8 +83,9 @@ const collide: CollisionDetection = (args) => {
   };
   const rank = (hit: (typeof hits)[number]): number =>
     depth(hit) * 2 + (typeOf(hit) === 'card' ? 0 : 1);
-  const cards = hits.filter((hit) => typeOf(hit) === 'card' && hit.id !== args.active.id);
-  const columns = hits.filter((hit) => typeOf(hit) === 'column');
+  const reachable = hits.filter(uncovered);
+  const cards = reachable.filter((hit) => typeOf(hit) === 'card' && hit.id !== args.active.id);
+  const columns = reachable.filter((hit) => typeOf(hit) === 'column');
   if (stack.length > 0) return [...cards, ...columns].sort((a, b) => rank(a) - rank(b));
   return cards.length > 0 ? cards : columns;
 };
