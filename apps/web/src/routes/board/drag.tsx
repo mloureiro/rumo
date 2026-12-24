@@ -8,7 +8,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { createPortal } from 'react-dom';
 
 import type { Point } from '../moving/index.js';
 
@@ -55,8 +55,6 @@ export class PointerTypeSensor extends PointerSensor {
     const touch = (props.event as PointerEvent).pointerType === 'touch';
     super({
       ...props,
-      // A release can be queued right behind the move that starts the drag, before React has rendered it.
-      onStart: (coordinates) => flushSync(() => props.onStart(coordinates)),
       options: {
         ...props.options,
         activationConstraint: touch

@@ -94,8 +94,13 @@ export function useDragTarget(): DragTracking {
     const next = targetAt(point.current, active.current, shown.current);
     if (!released && same(next, shown.current)) return;
     shown.current = next;
-    if (released) flushSync(() => setTarget(next));
-    else setTarget(next);
+    if (!released) {
+      setTarget(next);
+      return;
+    }
+    // Rendering the start moves the page, and a later look would replace what was under the release.
+    active.current = null;
+    flushSync(() => setTarget(next));
   }, []);
 
   useEffect(() => {
@@ -106,7 +111,8 @@ export function useDragTarget(): DragTracking {
       at(event);
       look(false);
     };
-    // Captured, to run before the drag library's own listener reads what the drop does.
+    // A release can be queued behind a move React has not rendered: this renders it before the drag
+    // library's own listener ends the drag.
     const release = (event: PointerEvent): void => {
       at(event);
       look(true);

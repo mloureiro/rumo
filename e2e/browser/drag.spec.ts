@@ -329,6 +329,37 @@ test.describe('what a drag shows', () => {
     await page.mouse.up();
   });
 
+  test('[web-509] a row dropped in the task that lifts it lands under the release', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    const { titles } = await queued(page, 9);
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'List' })
+      .click();
+    const handle = page.getByRole('button', { name: `Reorder ${titles[8]!}` });
+    const target = page.getByRole('listitem').filter({ hasText: titles[6]! });
+    await target.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+    const to = await centreOf(target);
+
+    await handle.evaluate((grip, end) => {
+      const box = grip.getBoundingClientRect();
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      const send = (type: string, clientY: number, buttons = 1): void => {
+        const init = { bubbles: true, pointerId: 1, isPrimary: true, button: 0, buttons };
+        grip.dispatchEvent(new PointerEvent(type, { ...init, clientX: x, clientY }));
+      };
+      send('pointerdown', y);
+      send('pointermove', y - 10);
+      send('pointermove', end);
+      send('pointerup', end, 0);
+    }, to.y - 8);
+
+    await expect(page.getByText(`${titles[8]!} is 7 of 9 in Todo.`)).toBeVisible();
+  });
+
   test('[web-504] Undo and Dismiss share a line in the toast on a phone', async ({ page }) => {
     const { titles } = await queued(page, 2, 375);
     await persistedMouseDrag(
