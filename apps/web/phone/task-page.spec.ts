@@ -111,7 +111,7 @@ test.describe('the task page top and prompt', () => {
     expect((slot?.x ?? 99) - ((back?.x ?? 0) + (back?.width ?? 0))).toBeLessThanOrEqual(8);
   });
 
-  test('[web-156] the Follow-up of and Waits for links take the size of their line', async ({
+  test('[web-156] the Waits for link takes the size of its line and Follow-up of the small text size', async ({
     page,
   }) => {
     await serve(page.context(), await dependencyWorld());
@@ -130,8 +130,15 @@ test.describe('the task page top and prompt', () => {
     expect(waitsOwn).toBe(waitsLine);
     await page.goto('/tasks/three?tab=details');
     const parent = page.locator('.rumo-task-row a[href="/tasks/blocker-5"]');
-    const [parentOwn, parentLine] = await sizes(parent, '.rumo-task-row');
-    expect(parentOwn).toBe(parentLine);
+    await expect(parent).toBeVisible();
+    const small = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.fontSize = 'var(--rumo-text-small)';
+      const size = getComputedStyle(probe).fontSize;
+      probe.remove();
+      return size;
+    });
+    await expect(parent).toHaveCSS('font-size', small);
   });
 });
 
@@ -282,5 +289,91 @@ test.describe('the task page on a desktop', () => {
     await openThread(page, 'Done.');
 
     expect(await gapBelowComposer(page)).toBeLessThanOrEqual(16);
+  });
+});
+
+const LONG_PATH = '/Users/owner/workspace/projects/status-badge-svc';
+
+async function openPinned(page: Page): Promise<void> {
+  const world = new PhoneWorld();
+  world.features = [...world.features, 'directories'];
+  world.machines = [{ name: 'laptop', clientStatus: 'current', checksIn: true }];
+  world.onlineWithinSeconds = 270;
+  world.directories = [{ id: DIRECTORY_REPO, path: LONG_PATH, machine: 'laptop' }];
+  await world.seed({
+    id: 'pinned',
+    title: 'Pinned task',
+    status: 'todo',
+    overrides: { machine: 'laptop', directoryId: DIRECTORY_REPO },
+  });
+  await serve(page.context(), world);
+  await page.goto('/tasks/pinned?tab=details');
+  await unlock(page);
+  await expect(page.getByRole('combobox', { name: /^Runs on: laptop/ })).toBeVisible();
+}
+
+const overflowOf = (locator: Locator): Promise<number> =>
+  locator.evaluate((element) => element.scrollWidth - element.clientWidth);
+
+test.describe('a long folder path in Details', () => {
+  test('[web-523] stays inside Details and the page on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openPinned(page);
+
+    expect(await overflowOf(page.locator('.rumo-details'))).toBeLessThanOrEqual(0);
+    expect(await overflowOf(page.locator('html'))).toBeLessThanOrEqual(0);
+  });
+
+  test('[web-523] stays inside the Details column @desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openPinned(page);
+
+    expect(await overflowOf(page.locator('aside.rumo-details'))).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe('a short thread below the desktop tier', () => {
+  for (const [width, height] of [
+    [375, 812],
+    [768, 1024],
+  ] as const) {
+    test(`[web-524] keeps the reply box at the bottom of a ${width} px screen`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openPlain(page, { prompt: 'Do the thing' });
+
+      const box = await page.locator('[data-pinned-panel]').boundingBox();
+      expect(height - ((box?.y ?? 0) + (box?.height ?? 0))).toBeLessThanOrEqual(16);
+    });
+  }
+});
+
+test.describe('a long error on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('[web-525] shows two lines of the sentence in a line of 45 px', async ({ page }) => {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'failed', title: 'Ship the status badge', status: 'needs-me' });
+    await world.seedNotes('failed', [
+      {
+        id: 'n1',
+        author: 'system',
+        kind: 'event',
+        body: 'The agent stopped with an error because the test runner exited with code 1 after three attempts in the workspace root.',
+      },
+    ]);
+    await serve(page.context(), world);
+    await page.goto('/tasks/failed');
+    await unlock(page);
+
+    const sentence = page.locator('.rumo-task-error-sentence');
+    await expect(sentence).toBeVisible();
+    const lines = await sentence.evaluate(
+      (element) => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight),
+    );
+    expect(Math.round(lines)).toBe(2);
+    const line = await page.locator('.rumo-task-error').boundingBox();
+    expect(Math.round(line?.height ?? 0)).toBeLessThanOrEqual(45);
   });
 });
