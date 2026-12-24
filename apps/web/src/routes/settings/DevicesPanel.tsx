@@ -68,43 +68,47 @@ export function DevicesPanel(): ReactNode {
   const listFailed = loadFailed(devices);
   return (
     <div className="rumo-settings-block">
-      <p className="rumo-settings-note">{DEVICES_LEAD}</p>
-      {listFailed ? (
-        <LoadFailed onRetry={() => devices.refetch()}>{DEVICES_FAILED}</LoadFailed>
-      ) : null}
-      {list === undefined && !listFailed ? (
-        <div className="rumo-settings-skeleton" aria-hidden="true" />
-      ) : null}
-      {list === undefined || list.length === 0 ? null : (
-        <SettingsRows label="Devices">
-          {list.map((device) => {
-            const look = DEVICE_KIND_LOOKS[device.kind];
-            return (
-              <SettingsRow
-                key={device.keyId}
-                label={device.label}
-                lead={look.icon}
-                title={device.label}
-                badges={
-                  <>
-                    <LookBadge look={look} />
-                    {device.keyId === own.data ? <LookBadge look={THIS_DEVICE_LOOK} /> : null}
-                  </>
-                }
-                meta={usageMeta(device.createdAt, device.lastUsedAt, now)}
-                end={
-                  <RowAction
-                    name={device.label}
-                    label="Revoke"
-                    icon={<Prohibit size={ICON} weight="bold" aria-hidden="true" />}
-                    onClick={() => setRevoking(device)}
-                  />
-                }
-              />
-            );
-          })}
-        </SettingsRows>
-      )}
+      <div className="rumo-settings-sheet">
+        <div className="rumo-settings-sheet-body">
+          <p className="rumo-settings-note">{DEVICES_LEAD}</p>
+          {listFailed ? (
+            <LoadFailed onRetry={() => devices.refetch()}>{DEVICES_FAILED}</LoadFailed>
+          ) : null}
+          {list === undefined && !listFailed ? (
+            <div className="rumo-settings-skeleton" aria-hidden="true" />
+          ) : null}
+        </div>
+        {list === undefined || list.length === 0 ? null : (
+          <SettingsRows label="Devices">
+            {list.map((device) => {
+              const look = DEVICE_KIND_LOOKS[device.kind];
+              return (
+                <SettingsRow
+                  key={device.keyId}
+                  label={device.label}
+                  lead={look.icon}
+                  title={device.label}
+                  badges={
+                    <>
+                      <LookBadge look={look} />
+                      {device.keyId === own.data ? <LookBadge look={THIS_DEVICE_LOOK} /> : null}
+                    </>
+                  }
+                  meta={usageMeta(device.createdAt, device.lastUsedAt, now)}
+                  end={
+                    <RowAction
+                      name={device.label}
+                      label="Revoke"
+                      icon={<Prohibit size={ICON} weight="bold" aria-hidden="true" />}
+                      onClick={() => setRevoking(device)}
+                    />
+                  }
+                />
+              );
+            })}
+          </SettingsRows>
+        )}
+      </div>
       <ConfirmDialog
         opened={revoking !== null}
         title={self ? 'Revoke this device?' : `Revoke ${revoking?.label ?? 'device'}?`}

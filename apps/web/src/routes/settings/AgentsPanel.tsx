@@ -27,46 +27,52 @@ export function AgentsPanel(): ReactNode {
   }
   return (
     <div className="rumo-settings-block">
-      <p className="rumo-settings-note">
-        Change one with <code>rumo agents push &lt;name&gt;</code> on any machine; remove one with{' '}
-        <code>rumo agents rm --board &lt;name&gt;</code>. One push replaces the set for every
-        machine.
-      </p>
-      {agents.data === undefined ? (
-        <div className="rumo-settings-skeleton" aria-hidden="true" />
-      ) : null}
-      {agents.data?.length === 0 ? (
-        <div className="rumo-settings-empty">
-          <p>
-            <strong>{NO_SHARED_AGENTS}</strong>
-          </p>
+      <div className="rumo-settings-sheet">
+        <div className="rumo-settings-sheet-body">
           <p className="rumo-settings-note">
-            Push one from a machine and every machine can run it:{' '}
-            <code>rumo agents push &lt;name&gt;</code>
+            Change one with <code>rumo agents push &lt;name&gt;</code> on any machine; remove one
+            with <code>rumo agents rm --board &lt;name&gt;</code>. One push replaces the set for
+            every machine.
           </p>
-        </div>
-      ) : null}
-      {agents.data === undefined || agents.data.length === 0 ? null : (
-        <SettingsRows label="Shared agents">
-          {agents.data.map((agent) => (
-            <SettingsRow key={agent.name} label={agent.name} lead={Robot} title={agent.name}>
-              <p className="rumo-agent-description">
-                {agent.description ?? <span className="rumo-settings-muted">No description.</span>}
+          {agents.data === undefined ? (
+            <div className="rumo-settings-skeleton" aria-hidden="true" />
+          ) : null}
+          {agents.data?.length === 0 ? (
+            <div className="rumo-settings-empty">
+              <p>
+                <strong>{NO_SHARED_AGENTS}</strong>
               </p>
-              {agent.facts.length === 0 ? null : (
-                <dl className="rumo-settings-fact-grid">
-                  {agent.facts.map((fact) => (
-                    <Fragment key={fact.label}>
-                      <dt>{fact.label}</dt>
-                      <dd>{fact.label === 'Model' ? <code>{fact.value}</code> : fact.value}</dd>
-                    </Fragment>
-                  ))}
-                </dl>
-              )}
-            </SettingsRow>
-          ))}
-        </SettingsRows>
-      )}
+              <p className="rumo-settings-note">
+                Push one from a machine and every machine can run it:{' '}
+                <code>rumo agents push &lt;name&gt;</code>
+              </p>
+            </div>
+          ) : null}
+        </div>
+        {agents.data === undefined || agents.data.length === 0 ? null : (
+          <SettingsRows label="Shared agents">
+            {agents.data.map((agent) => (
+              <SettingsRow key={agent.name} label={agent.name} lead={Robot} title={agent.name}>
+                <p className="rumo-agent-description">
+                  {agent.description ?? (
+                    <span className="rumo-settings-muted">No description.</span>
+                  )}
+                </p>
+                {agent.facts.length === 0 ? null : (
+                  <dl className="rumo-settings-fact-grid">
+                    {agent.facts.map((fact) => (
+                      <Fragment key={fact.label}>
+                        <dt>{fact.label}</dt>
+                        <dd>{fact.label === 'Model' ? <code>{fact.value}</code> : fact.value}</dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                )}
+              </SettingsRow>
+            ))}
+          </SettingsRows>
+        )}
+      </div>
     </div>
   );
 }

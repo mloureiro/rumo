@@ -1,0 +1,45 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { PROJECT_HOME_ID } from '../test/projects-world.js';
+import { PhoneWorld, serve, unlock } from './world.js';
+
+const RULES = ['^one', '^two', '^three'].map((pattern) => ({ pattern, labels: ['x'] }));
+
+async function openTitles(page: Page): Promise<void> {
+  const world = new PhoneWorld();
+  world.features = [...world.features, 'title-rules'];
+  await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  await world.setDocument('titles', JSON.stringify({ version: 1, rules: RULES }), 2);
+  await serve(page.context(), world);
+  await page.goto('/settings/titles');
+  await unlock(page);
+  await expect(page.getByRole('textbox', { name: 'Pattern 1' })).toBeVisible();
+}
+
+test('[web-541] dragging a rule by its grip onto another changes the order @desktop', async ({
+  page,
+}) => {
+  await openTitles(page);
+  const grip = page.getByRole('button', { name: 'Reorder ^three' });
+  const from = await grip.boundingBox();
+  const to = await page.getByRole('region', { name: 'Rule 1' }).boundingBox();
+  if (from === null || to === null) throw new Error('no layout');
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 20, from.y - 20, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 20 });
+  await page.mouse.up();
+
+  await expect(page.getByRole('textbox', { name: 'Pattern 1' })).toHaveValue('^three');
+  await expect(page.getByRole('button', { name: 'Save rules' })).toBeEnabled();
+});
+
+test('[web-541] the grip and the menu of a rule are 44 px targets at 375', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openTitles(page);
+  for (const name of ['Reorder ^two', 'Actions of ^two']) {
+    const box = await page.getByRole('button', { name }).boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+});

@@ -131,12 +131,14 @@ export interface ListReorder {
   landingOf(uid: string): LandingSide | null;
   onKeyDown(uid: string): (event: KeyboardEvent<HTMLElement>) => void;
   onBlur(uid: string): () => void;
+  move(from: number, to: number): void;
   readonly said: string;
 }
 
 export function useListReorder(
   rows: readonly ReorderRow[],
   onMove: (row: ReorderRow, anchors: Anchors) => void,
+  say: (title: string, position: number, total: number) => string = announcement,
 ): ListReorder {
   const sensors = useSensors(useSensor(PointerTypeSensor));
   const [pointer, setPointer] = useState<PointerDrag | null>(null);
@@ -150,9 +152,9 @@ export function useListReorder(
       const anchors = anchorsFor(rows, from, to);
       if (row === undefined || anchors === null) return;
       onMove(row, anchors);
-      setSaid(announcement(row.title, to + 1, rows.length));
+      setSaid(say(row.title, to + 1, rows.length));
     },
-    [rows, onMove],
+    [rows, onMove, say],
   );
 
   const dndProps = useMemo(
@@ -188,11 +190,10 @@ export function useListReorder(
       event.preventDefault();
       setKeys(result.state === null ? null : { uid, state: result.state });
       if (result.commit !== null) commit(result.commit.from, result.commit.to);
-      else if (result.state !== null)
-        setSaid(announcement(row.title, result.state.at + 1, rows.length));
-      else setSaid(announcement(row.title, index + 1, rows.length));
+      else if (result.state !== null) setSaid(say(row.title, result.state.at + 1, rows.length));
+      else setSaid(say(row.title, index + 1, rows.length));
     },
-    [rows, keys, indexOf, commit],
+    [rows, keys, indexOf, commit, say],
   );
 
   const onBlur = useCallback(
@@ -235,6 +236,7 @@ export function useListReorder(
     landingOf,
     onKeyDown,
     onBlur,
+    move: commit,
     said,
   };
 }

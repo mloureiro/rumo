@@ -39,6 +39,7 @@ const KIND: RulesKind<TitleRuleDraft> = {
   ),
   blank: BLANK,
   problem: titleProblem,
+  ordered: { nameOf: (rule, index) => rule.pattern || `rule ${index + 1}` },
   isBlank: (rule) =>
     rule.pattern === '' && rule.title === '' && rule.icon === '' && rule.labels === '',
 };

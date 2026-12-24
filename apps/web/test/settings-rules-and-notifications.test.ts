@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { frozenClock } from './board-world.js';
 import { inPlace, openSettings, toastOf } from './page-helpers.js';
+import { nativeBridge } from './fake-board.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { CONFLICT_TEXT } from '../src/routes/settings/use-rules-document.js';
@@ -237,20 +238,22 @@ describe('Settings › Titles', () => {
     expect(screen.getByLabelText('Labels 1')).toHaveValue('bug');
     expect(screen.getByLabelText('Ignore case 1')).toBeChecked();
 
-    await user.click(screen.getByLabelText('Try it'));
+    const sample = screen.getByLabelText('Try it');
+    const tryIt = within(sample.closest('section') as HTMLElement);
+    await user.click(sample);
     await user.paste('Bug: login fails');
-    expect(await screen.findByRole('status')).toHaveTextContent(
+    expect(await tryIt.findByRole('status')).toHaveTextContent(
       'Title: Fix login fails. Icon: 🐛. Labels: bug.',
     );
     await user.click(screen.getByRole('button', { name: 'Icon 1' }));
     await user.click(screen.getByRole('radio', { name: 'Icons' }));
     await user.click(screen.getByRole('button', { name: 'Bug' }));
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent(
+      expect(tryIt.getByRole('status')).toHaveTextContent(
         'Title: Fix login fails. Icon: Bug. Labels: bug.',
       ),
     );
-    expect(screen.getByRole('status')).not.toHaveTextContent('ph:');
+    expect(tryIt.getByRole('status')).not.toHaveTextContent('ph:');
     await user.clear(screen.getByLabelText('Try it'));
     await user.paste('feature: dark mode');
     expect(await screen.findByText('No rule matches this title.')).toBeInTheDocument();
@@ -317,6 +320,111 @@ describe('Settings › Titles', () => {
     expect(await screen.findByText('Set a title, an icon or labels.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save rules' })).toBeDisabled();
   });
+
+  describe('order', () => {
+    const TITLES = ['^one', '^two', '^three'].map((pattern) => ({ pattern, labels: ['x'] }));
+    const patterns = () =>
+      screen.getAllByLabelText(/^Pattern \d+$/).map((field) => (field as HTMLInputElement).value);
+    const savedPatterns = () =>
+      (
+        JSON.parse(world.documentWrites[0]?.text ?? '{}') as { rules: { pattern: string }[] }
+      ).rules.map((rule) => rule.pattern);
+
+    const openTitles = async () => {
+      await world.setDocument('titles', JSON.stringify({ version: 1, rules: TITLES }), 2);
+      const rendered = render();
+      await openSettings(rendered.user, 'Titles');
+      await screen.findByLabelText('Pattern 1');
+      return rendered;
+    };
+
+    const menuMove = async (
+      user: ReturnType<typeof render>['user'],
+      pattern: string,
+      item: 'Move up' | 'Move down',
+    ) => {
+      await user.click(screen.getByRole('button', { name: `Actions of ${pattern}` }));
+      await user.click(await screen.findByRole('menuitem', { name: new RegExp(item) }));
+    };
+
+    it('[web-541] moves a rule from its menu, saves the order and shows it after a reload', async () => {
+      const { user, unmount } = await openTitles();
+      expect(screen.getByRole('button', { name: 'Save rules' })).toBeDisabled();
+
+      await menuMove(user, '^three', 'Move up');
+      expect(patterns()).toEqual(['^one', '^three', '^two']);
+      expect(screen.getByText('^three is 2 of 3.')).toHaveAttribute('aria-live', 'polite');
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Actions of ^three' })).toHaveFocus(),
+      );
+      await user.click(screen.getByRole('button', { name: 'Save rules' }));
+      await waitFor(() => expect(world.documentWrites).toHaveLength(1));
+      expect(savedPatterns()).toEqual(['^one', '^three', '^two']);
+      await waitFor(() => expect(world.documents.titles?.version).toBe(3));
+
+      unmount();
+      const again = render();
+      await openSettings(again.user, 'Titles');
+      await screen.findByLabelText('Pattern 1');
+      expect(patterns()).toEqual(['^one', '^three', '^two']);
+    });
+
+    it('[web-541] says why the first rule cannot move up and the last cannot move down', async () => {
+      const { user } = await openTitles();
+      await user.click(screen.getByRole('button', { name: 'Actions of ^one' }));
+      const up = await screen.findByRole('menuitem', { name: /Move up/ });
+      expect(up).toBeDisabled();
+      expect(up).toHaveTextContent('Already first.');
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'Actions of ^three' }));
+      const down = await screen.findByRole('menuitem', { name: /Move down/ });
+      expect(down).toBeDisabled();
+      expect(down).toHaveTextContent('Already last.');
+    });
+
+    it('[web-541] moves a rule with the keyboard on its grip and keeps the focus on it', async () => {
+      const { user } = await openTitles();
+      screen.getByRole('button', { name: 'Reorder ^one' }).focus();
+      await user.keyboard(' {ArrowDown}{ArrowDown} ');
+      expect(patterns()).toEqual(['^two', '^three', '^one']);
+      expect(screen.getByText('^one is 3 of 3.')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Reorder ^one' })).toHaveFocus(),
+      );
+    });
+
+    it('[web-541] keeps the new order through a version conflict, and Discard restores the saved one', async () => {
+      const { user } = await openTitles();
+      world.documents.titles = { text: JSON.stringify({ version: 1, rules: [] }), version: 3 };
+      await menuMove(user, '^one', 'Move down');
+      await user.click(screen.getByRole('button', { name: 'Save rules' }));
+      await inPlace(CONFLICT_TEXT);
+      expect(patterns()).toEqual(['^two', '^one', '^three']);
+
+      world.documents.titles = { text: JSON.stringify({ version: 1, rules: TITLES }), version: 3 };
+      await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+      await user.click(
+        within(await screen.findByRole('dialog', { name: 'Discard your changes?' })).getByRole(
+          'button',
+          { name: 'Discard changes' },
+        ),
+      );
+      await waitFor(() => expect(patterns()).toEqual(['^one', '^two', '^three']));
+    });
+
+    it('[web-541] gives link rules no grip and no order menu', async () => {
+      await world.setDocument(
+        'links',
+        linkDocument([{ pattern: 'A-(\\d+)', url: 'https://a.test/$1' }]),
+        1,
+      );
+      const { user } = render();
+      await openSettings(user, 'Links');
+      await screen.findByLabelText('Pattern 1');
+      expect(screen.queryByRole('button', { name: /^(Reorder|Actions of) / })).toBeNull();
+    });
+  });
 });
 
 describe('Settings › Notifications', () => {
@@ -337,6 +445,55 @@ describe('Settings › Notifications', () => {
     vi.stubGlobal('Notification', FakeNotification);
     return { requestPermission, shown };
   };
+
+  const openNotifications = async (enabled: boolean) => {
+    await world.setDocument('settings', JSON.stringify({ notifications: { desktop: enabled } }), 1);
+    const rendered = render();
+    await openSettings(rendered.user, 'Notifications');
+    const box = await screen.findByRole('switch', { name: 'Notify me when a task needs me' });
+    await waitFor(() => expect(box).toBeEnabled());
+    return rendered;
+  };
+  const allowButton = () => screen.queryByRole('button', { name: 'Allow in this browser' });
+
+  it('[web-540] asks a browser that was never asked only when Allow in this browser is pressed', async () => {
+    const { requestPermission } = grant('default');
+    const { user } = await openNotifications(true);
+    expect(screen.getByText('This browser has not been asked yet.')).toBeInTheDocument();
+    expect(requestPermission).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Allow in this browser' }));
+    expect(await screen.findByText('This browser shows them.')).toBeInTheDocument();
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    expect(allowButton()).toBeNull();
+  });
+
+  it.each([
+    ['granted', true, 'granted' as const, 'This browser shows them.'],
+    ['refused', true, 'denied' as const, /blocks notifications for this site/],
+    ['off and never asked', false, 'default' as const, /It asks when you turn them on/],
+  ])('[web-540] offers no button when the browser is %s', async (_, enabled, permission, line) => {
+    grant(permission);
+    await openNotifications(enabled);
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(allowButton()).toBeNull();
+  });
+
+  it('[web-540] offers no button in a browser that cannot show notifications', async () => {
+    vi.stubGlobal('Notification', undefined);
+    await openNotifications(true);
+    expect(screen.getByText(/cannot show notifications/)).toBeInTheDocument();
+    expect(allowButton()).toBeNull();
+  });
+
+  it('[web-540] offers no button inside the Rumo app', async () => {
+    const { requestPermission } = grant('default');
+    vi.stubGlobal('rumoBridge', nativeBridge(world));
+    await openNotifications(true);
+    expect(screen.getByText('The Rumo app shows them.')).toBeInTheDocument();
+    expect(allowButton()).toBeNull();
+    expect(requestPermission).not.toHaveBeenCalled();
+  });
 
   it('[web-073] turning notifications on asks for the permission and stores the setting on the server', async () => {
     await world.setDocument('settings', JSON.stringify({ icons: { recent: ['🚀'] } }), 5);

@@ -1,8 +1,8 @@
-import { Switch } from '@mantine/core';
+import { Button, Switch } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { currentBridge } from '../../bridge/index.js';
-import { BellSlash, CheckCircle, Info } from '../../components/icons.js';
+import { Bell, BellSlash, CheckCircle, Info } from '../../components/icons.js';
 import {
   Notice,
   failureSentence,
@@ -18,6 +18,8 @@ export const NO_SETTINGS = notOffered('settings-document');
 export const NOTIFICATIONS_LEAD =
   'A notification when a task needs you and this window is not in front.';
 export const NOTIFICATIONS_SAVE_FAILED = 'The setting could not be saved.';
+export const NOT_ASKED = 'This browser has not been asked yet.';
+export const ASK_FAILED = 'This browser could not be asked.';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -32,8 +34,9 @@ const PERMISSION_TEXT: Readonly<Record<Permission, string | null>> = {
 function PermissionLine(props: {
   readonly native: boolean;
   readonly permission: Permission;
+  readonly onAllow: (() => void) | null;
 }): ReactNode {
-  const { native, permission } = props;
+  const { native, permission, onAllow } = props;
   if (native || permission === 'granted') {
     return (
       <p className="rumo-settings-inline-note" data-tone="ok">
@@ -52,6 +55,24 @@ function PermissionLine(props: {
     );
   }
   if (permission === 'unsupported') return <Unavailable icon={BellSlash}>{text}</Unavailable>;
+  if (onAllow !== null) {
+    return (
+      <div className="rumo-settings-allow">
+        <p className="rumo-settings-inline-note">
+          <Info size={ICON} weight="bold" aria-hidden="true" />
+          {NOT_ASKED}
+        </p>
+        <Button
+          variant="default"
+          color="var(--rumo-accent-text)"
+          leftSection={<Bell size={ICON} weight="bold" aria-hidden="true" />}
+          onClick={onAllow}
+        >
+          Allow in this browser
+        </Button>
+      </div>
+    );
+  }
   return (
     <p className="rumo-settings-inline-note">
       <Info size={ICON} weight="bold" aria-hidden="true" />
@@ -65,6 +86,7 @@ export function NotificationsPanel(): ReactNode {
   const [permission, setPermission] = useNotificationPermission();
   const { failure, report, clear } = useFailure();
   const error = failure?.sentence ?? null;
+  const asking = useFailure();
   const [requested, setRequested] = useState<boolean | null>(null);
   if (data === null) return null;
   if (!data.offered) return <Unavailable>{NO_SETTINGS}</Unavailable>;
@@ -72,12 +94,20 @@ export function NotificationsPanel(): ReactNode {
     data.settings !== undefined && settingAt(data.settings, NOTIFICATIONS_SETTING) === true;
   const native = currentBridge() !== null;
 
+  const askBrowser = (): Promise<void> =>
+    Notification.requestPermission().then((answer) => setPermission(answer));
+
+  const allow = (): void => {
+    asking.clear();
+    void askBrowser().catch((cause: unknown) => asking.report(failureSentence(ASK_FAILED, cause)));
+  };
+
   const change = (next: boolean): void => {
     clear();
     setRequested(next);
     const ask =
       next && !native && permission === 'default' && typeof Notification !== 'undefined'
-        ? Notification.requestPermission().then((answer) => setPermission(answer))
+        ? askBrowser()
         : Promise.resolve();
     void ask
       .then(() => data.set(NOTIFICATIONS_SETTING, next))
@@ -99,8 +129,15 @@ export function NotificationsPanel(): ReactNode {
         <p className="rumo-settings-note">
           The setting follows you to your other devices. Each browser keeps its own permission.
         </p>
-        <PermissionLine native={native} permission={permission} />
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
+      </div>
+      <div className="rumo-settings-card">
+        <PermissionLine
+          native={native}
+          permission={permission}
+          onAllow={enabled && requested === null ? allow : null}
+        />
+        {asking.failure === null ? null : <Notice tone="danger">{asking.failure.sentence}</Notice>}
       </div>
     </div>
   );

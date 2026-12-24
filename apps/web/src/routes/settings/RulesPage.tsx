@@ -18,9 +18,11 @@ import {
   type RulesEditor,
   type RulesLoad,
 } from './use-rules-document.js';
+import { OrderedRules, type RuleOrder } from './OrderedRules.js';
 import { Unavailable } from './settings-parts.js';
 
 export const SAVE_FAILED_TEXT = 'The rules could not be saved.';
+export const ORDER_LEAD = 'The first rule that matches wins. Drag a rule to change the order.';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -36,6 +38,7 @@ export interface RulesKind<Rule> {
   readonly blank: Rule;
   readonly problem: (rule: Rule) => string | null;
   readonly isBlank: (rule: Rule) => boolean;
+  readonly ordered?: { readonly nameOf: (rule: Rule, index: number) => string };
 }
 
 function SaveState(props: {
@@ -158,64 +161,88 @@ function Editor<Rule extends { readonly ignoreCase: boolean }>(props: {
   };
   const update = (index: number, change: Partial<Rule>): void =>
     editor.change(rules.map((rule, at) => (at === index ? { ...rule, ...change } : rule)));
+  const card = (rule: Rule, index: number, order: RuleOrder | null): ReactNode => {
+    const number = index + 1;
+    return (
+      <section
+        key={index}
+        ref={order?.rowRef}
+        className="rumo-rule"
+        aria-label={`Rule ${number}`}
+        data-changed={changed(index, rule) ? '' : undefined}
+        data-ordered={order === null ? undefined : ''}
+        data-dragging={order?.dragging === true ? '' : undefined}
+        data-landing={order?.landing ?? undefined}
+      >
+        {order?.grip}
+        <div className="rumo-rule-fields">
+          {props.fields(
+            rule,
+            index,
+            (change) => update(index, change),
+            kind.isBlank(rule) ? null : (problems[index] ?? null),
+          )}
+        </div>
+        <div className="rumo-rule-foot">
+          <Checkbox
+            label="Ignore case"
+            aria-label={`Ignore case ${number}`}
+            checked={rule.ignoreCase}
+            onChange={(event) =>
+              update(index, { ignoreCase: event.currentTarget.checked } as Partial<Rule>)
+            }
+          />
+          <div className="rumo-rule-actions">
+            <Button
+              variant="subtle"
+              color="var(--rumo-danger)"
+              aria-label={`Remove rule ${number}`}
+              leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={() => editor.change(rules.filter((_, at) => at !== index))}
+            >
+              Remove
+            </Button>
+            {order?.menu}
+          </div>
+        </div>
+      </section>
+    );
+  };
   return (
     <div className="rumo-settings-block">
-      <p className="rumo-settings-note">{kind.lead}</p>
-      {rules.length === 0 ? (
-        <div className="rumo-settings-empty">
-          <p>
-            <strong>{kind.emptyTitle}</strong>
-          </p>
-          <p className="rumo-settings-note">{kind.emptyHint}</p>
+      <div className="rumo-settings-sheet">
+        <div className="rumo-settings-sheet-body">
+          <p className="rumo-settings-note">{kind.lead}</p>
+          {kind.ordered === undefined ? null : <p className="rumo-settings-note">{ORDER_LEAD}</p>}
         </div>
-      ) : null}
-      {rules.map((rule, index) => {
-        const number = index + 1;
-        return (
-          <section
-            key={index}
-            className="rumo-rule"
-            aria-label={`Rule ${number}`}
-            data-changed={changed(index, rule) ? '' : undefined}
-          >
-            <div className="rumo-rule-fields">
-              {props.fields(
-                rule,
-                index,
-                (change) => update(index, change),
-                kind.isBlank(rule) ? null : (problems[index] ?? null),
-              )}
+        {rules.length === 0 ? (
+          <div className="rumo-settings-sheet-body">
+            <div className="rumo-settings-empty">
+              <p>
+                <strong>{kind.emptyTitle}</strong>
+              </p>
+              <p className="rumo-settings-note">{kind.emptyHint}</p>
             </div>
-            <div className="rumo-rule-foot">
-              <Checkbox
-                label="Ignore case"
-                aria-label={`Ignore case ${number}`}
-                checked={rule.ignoreCase}
-                onChange={(event) =>
-                  update(index, { ignoreCase: event.currentTarget.checked } as Partial<Rule>)
-                }
-              />
-              <Button
-                variant="subtle"
-                color="var(--rumo-danger)"
-                aria-label={`Remove rule ${number}`}
-                leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
-                onClick={() => editor.change(rules.filter((_, at) => at !== index))}
-              >
-                Remove
-              </Button>
-            </div>
-          </section>
-        );
-      })}
-      <RulesFooter
-        kind={kind}
-        editor={editor}
-        version={load.loaded.version}
-        invalid={invalid}
-        saved={props.saved}
-      />
-      {props.extra(rules)}
+          </div>
+        ) : null}
+        {kind.ordered === undefined ? (
+          rules.map((rule, index) => card(rule, index, null))
+        ) : (
+          <OrderedRules rules={rules} nameOf={kind.ordered.nameOf} onReorder={editor.change}>
+            {card}
+          </OrderedRules>
+        )}
+        <div className="rumo-settings-sheet-body">{props.extra(rules)}</div>
+        <div className="rumo-settings-sheet-body">
+          <RulesFooter
+            kind={kind}
+            editor={editor}
+            version={load.loaded.version}
+            invalid={invalid}
+            saved={props.saved}
+          />
+        </div>
+      </div>
     </div>
   );
 }

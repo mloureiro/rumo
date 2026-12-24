@@ -79,13 +79,15 @@ export function EncryptionPanel(): ReactNode {
     <form
       onSubmit={(event) => void submit(event)}
       aria-label="Encryption"
-      className="rumo-settings-block rumo-settings-form"
+      className="rumo-settings-block rumo-settings-sheet"
     >
-      <p className="rumo-settings-note">
-        The passphrase protects the key that encrypts your data. Other devices need the new one the
-        next time they open this server. Key id <code>{state.keys.keyId.slice(0, 8)}</code>.
-      </p>
-      <div className="rumo-settings-form-card">
+      <div className="rumo-settings-sheet-body">
+        <p className="rumo-settings-note">
+          The passphrase protects the key that encrypts your data. Other devices need the new one
+          the next time they open this server. Key id <code>{state.keys.keyId.slice(0, 8)}</code>.
+        </p>
+      </div>
+      <div className="rumo-settings-sheet-body rumo-settings-fields">
         {done ? <Notice tone="ok">{PASSPHRASE_CHANGED}</Notice> : null}
         {failure === null ? null : <Notice tone="danger">{failure.sentence}</Notice>}
         <PassphraseField
