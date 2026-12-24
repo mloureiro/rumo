@@ -7,7 +7,7 @@ import { IconGlyph } from '../components/IconGlyph.js';
 import { usePhone } from '../components/layout-tier.js';
 import { isNewTaskKey, useNewTask } from '../components/new-task.js';
 import { EpicGlyph } from '../epics/EpicGlyph.js';
-import { useClearEpicChoices, useEpicFilter } from '../epics/epic-filter.js';
+import { useEpicFilter } from '../epics/epic-filter.js';
 import { NewEpicDialog } from '../epics/NewEpicDialog.js';
 import { useEpics } from '../epics/use-epics.js';
 import { newProjectId } from '../projects/new-project-id.js';
@@ -81,7 +81,6 @@ export function ScopeMenu(): ReactNode {
   const { projectId } = useProjectFilter();
   const { epicId, choose } = useEpicFilter();
   const projectChoiceOf = useProjectChoices();
-  const clearEpics = useClearEpicChoices();
   const { enabled: canCompose } = useNewTask();
   const phone = usePhone();
   const { pathname, key: entry } = useLocation();
@@ -211,7 +210,6 @@ export function ScopeMenu(): ReactNode {
             focus={focus}
             onPick={(serverId) => {
               select(serverId);
-              if (serverId === null) clearEpics(servers.map((server) => server.id));
               want('project');
             }}
           />

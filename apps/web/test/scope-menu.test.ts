@@ -89,7 +89,16 @@ const openTwo = async (silent = false, path = '/', onB = ON_B) => {
     if (server.id !== added.entry.id) return world.check(server, transport);
     return silent ? { state: 'unreachable' } : other.check(server, transport);
   };
-  return renderApp({ path, registry, check, inspectKeys: alreadyUnlocked, clock: frozenClock });
+  const mount = () =>
+    renderApp({ path, registry, check, inspectKeys: alreadyUnlocked, clock: frozenClock });
+  const first = mount();
+  return {
+    ...first,
+    reload: () => {
+      first.unmount();
+      return mount();
+    },
+  };
 };
 
 const names = (inColumn: HTMLElement): (string | null)[] =>
@@ -383,14 +392,20 @@ describe('scope menu', () => {
     expect(last).toHaveFocus();
   });
 
-  it('[web-562] All servers reads Some projects while one is narrowed, and clears each epic but no project', async () => {
-    const { user } = await openTwo(false, '/', [
+  it('[web-562] with several servers in view no epic narrows, and each server keeps its own', async () => {
+    const { user, reload } = await openTwo(false, '/', [
       ...ON_B,
       {
         id: 'x2',
         title: 'Alpha outside the epic',
         status: 'needs-me',
         overrides: { projectId: PROJECT_ALPHA },
+      },
+      {
+        id: 'x3',
+        title: 'Alpha in the epic',
+        status: 'todo',
+        overrides: { projectId: PROJECT_ALPHA, epicId: EPIC_LAUNCH },
       },
     ]);
     await screen.findByText('On B');
@@ -408,10 +423,17 @@ describe('scope menu', () => {
     expect(await screen.findByText('Alpha outside the epic')).toBeInTheDocument();
     expect(screen.queryByText('On B')).toBeNull();
 
-    await chooseServer(user, 'Server B');
+    const reloaded = reload();
+    expect(await screen.findByText('Alpha outside the epic')).toBeInTheDocument();
+    expect(screen.getByText('Alpha in the epic')).toBeInTheDocument();
+    expect(await scopePill()).toHaveAccessibleName('Scope: All servers, Some projects');
+
+    await chooseServer(reloaded.user, 'Server B');
     await waitFor(async () =>
-      expect(await scopePill()).toHaveAccessibleName('Scope: Server B, Alpha'),
+      expect(await scopePill()).toHaveAccessibleName('Scope: Server B, Alpha, Launch'),
     );
+    expect(await screen.findByText('Alpha in the epic')).toBeInTheDocument();
+    expect(screen.queryByText('Alpha outside the epic')).toBeNull();
   });
 
   it('[web-560] on a phone the scope is a sheet with a close button that returns to the pill', async () => {
