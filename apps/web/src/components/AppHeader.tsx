@@ -7,7 +7,7 @@ import { AccountMenu } from './AccountMenu.js';
 import './app-header.css';
 import { useDrilledHeader, type DrilledHeader } from './drilled-header.js';
 import { CaretLeft, GearSix } from './icons.js';
-import { useCompactShell } from './layout-tier.js';
+import { useCompactShell, usePhone } from './layout-tier.js';
 import { NAV_ITEMS, SETTINGS_PATH } from './nav-items.js';
 import { NewTaskButton } from './new-task.js';
 import { ProductMark } from './ProductMark.js';
@@ -85,6 +85,7 @@ function useHeaderHeight(): RefObject<HTMLDivElement | null> {
 
 export function AppHeader(): ReactNode {
   const compact = useCompactShell();
+  const phone = usePhone();
   const drilled = useDrilledHeader();
   const { reduced } = useShellState();
   const headerRef = useHeaderHeight();
@@ -135,7 +136,7 @@ export function AppHeader(): ReactNode {
       )}
       <Group gap="xs" wrap="nowrap">
         {compact ? null : <SettingsGear />}
-        <AccountMenu />
+        {phone ? null : <AccountMenu />}
         <NewTaskButton />
       </Group>
     </Group>

@@ -1,6 +1,6 @@
 export { AccountMenu } from './AccountMenu.js';
 export { AppHeader } from './AppHeader.js';
-export { MULTI_SERVER_PATHS, NAV_ITEMS } from './nav-items.js';
+export { MORE_PATH, MULTI_SERVER_PATHS, NAV_ITEMS, SETTINGS_PATH } from './nav-items.js';
 export { NavCountsProvider } from './NavCountsProvider.js';
 export { useNavCounts } from './nav-counts.js';
 export { BOTTOM_BAR_HEIGHT, useBottomBar } from './bottom-bar.js';
@@ -65,3 +65,6 @@ export { IconGlyph } from './IconGlyph.js';
 export { ICONS, iconLabel } from './icon-label.js';
 export { CodeBox } from './CodeBox.js';
 export { SheetBar } from './SheetBar.js';
+export { useAccount } from './use-account.js';
+export { useSignOut } from './use-sign-out.js';
+export { COLOUR_SCHEME_CHOICES, useColourSchemeChoice } from './colour-scheme-choice.js';

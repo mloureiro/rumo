@@ -1,29 +1,19 @@
 import { Menu } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { FormFailure } from '../components/FormFailure.js';
 import { LockSimple } from '../components/icons.js';
-import { useFailure } from '../components/use-failure.js';
-import { useKeys } from './KeysProvider.js';
+import { useLock } from './use-lock.js';
 
 export function LockMenuItem(props: { readonly onDone: () => void }): ReactNode {
-  const { lock } = useKeys();
-  const { failure, note, clear } = useFailure();
-  const [busy, setBusy] = useState(false);
+  const { busy, failure, lock } = useLock(props.onDone);
   return (
     <>
       <Menu.Item
         closeMenuOnClick={false}
         leftSection={<LockSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
         {...(busy ? { 'aria-disabled': true, 'data-disabled': true } : {})}
-        onClick={() => {
-          if (busy) return;
-          setBusy(true);
-          clear();
-          lock()
-            .then(props.onDone, () => note('Locking failed.'))
-            .finally(() => setBusy(false));
-        }}
+        onClick={lock}
       >
         Lock
       </Menu.Item>

@@ -2,26 +2,21 @@ import { ActionIcon, Button, Group, Menu, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useState, type ReactNode } from 'react';
 
-import { LockMenuItem, useKeys } from '../keys/index.js';
-import { useServers } from '../servers/index.js';
+import { LockMenuItem } from '../keys/index.js';
 import { ServersDialog } from '../servers-dialog/index.js';
 import { ColorSchemeItems } from './ColorSchemeItems.js';
-import { CaretDown, HardDrives, UserCircle } from './icons.js';
+import { CaretDown, HardDrives, Keyboard, UserCircle } from './icons.js';
 import { useCompactShell } from './layout-tier.js';
-import { settingsBlocked } from './shell-state.js';
+import { ShortcutsPanel } from './ShortcutsPanel.js';
 import { SignOutMenuItem } from './SignOutMenuItem.js';
+import { useAccount } from './use-account.js';
 
 export function AccountMenu(): ReactNode {
-  const { active, connectionOf } = useServers();
-  const { state } = useKeys();
   const [serversOpened, servers] = useDisclosure(false);
+  const [shortcutsOpened, shortcuts] = useDisclosure(false);
   const [menuOpened, setMenuOpened] = useState(false);
   const closeMenu = (): void => setMenuOpened(false);
-  const view = active === null ? null : connectionOf(active.id);
-  const signedInTo =
-    view?.state === 'up' && view.server.session === 'valid' ? (active?.name ?? null) : null;
-  const unlocked = state.status === 'unlocked';
-  const blocked = settingsBlocked(view, state.status);
+  const { signedInTo, unlocked, blocked } = useAccount();
   const compact = useCompactShell();
   return (
     <>
@@ -45,7 +40,7 @@ export function AccountMenu(): ReactNode {
             <Menu.Label>
               Signed in to{' '}
               <Text component="span" inherit fw={600} c="var(--rumo-text-strong)">
-                {signedInTo}
+                {signedInTo.name}
               </Text>
             </Menu.Label>
           )}
@@ -63,12 +58,26 @@ export function AccountMenu(): ReactNode {
             </>
           ) : null}
           <ColorSchemeItems />
+          {compact ? null : (
+            <>
+              <Menu.Divider />
+              <Menu.Item
+                leftSection={
+                  <Keyboard size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+                }
+                onClick={shortcuts.open}
+              >
+                Keyboard shortcuts
+              </Menu.Item>
+            </>
+          )}
           {unlocked || signedInTo !== null ? <Menu.Divider /> : null}
           {unlocked ? <LockMenuItem onDone={closeMenu} /> : null}
           {signedInTo === null ? null : <SignOutMenuItem onDone={closeMenu} />}
         </Menu.Dropdown>
       </Menu>
       <ServersDialog opened={serversOpened} onClose={servers.close} />
+      <ShortcutsPanel opened={shortcutsOpened} onClose={shortcuts.close} />
     </>
   );
 }

@@ -6,6 +6,7 @@ import {
   AutomationPage,
   BoardPage,
   ListPage,
+  MorePage,
   NotFoundPage,
   SETTINGS_SECTIONS,
   SettingsIndex,
@@ -61,6 +62,7 @@ export const appRoutes = createRoutesFromElements(
         <Route path="feeds" element={<Navigate to="/automation" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
+      <Route path="more" element={<MorePage />} />
       <Route path="setup" element={<SetupPage />} />
       <Route path="tasks/:id" element={<TaskPage />} />
       <Route path="t/:id" element={<TaskLink />} />

@@ -156,7 +156,7 @@ describe('Settings on a phone', () => {
       const header = screen.getByRole('heading', { level: 1, name: 'Devices' }).closest('header');
       expect(header).not.toBeNull();
       expect(within(header as HTMLElement).getByRole('link', { name: 'Settings' })).toBeTruthy();
-      expect(within(header as HTMLElement).getByRole('button', { name: 'Account' })).toBeTruthy();
+      expect(within(header as HTMLElement).queryByRole('button', { name: 'Account' })).toBeNull();
       expect(within(header as HTMLElement).queryByRole('link', { name: /^Rumo/ })).toBeNull();
     });
 

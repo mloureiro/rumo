@@ -14,6 +14,7 @@ import {
   DrilledHeaderProvider,
   ErrorBoundaryPanel,
   LeaveGuardProvider,
+  MORE_PATH,
   MULTI_SERVER_PATHS,
   NavCountsProvider,
   NewTaskProvider,
@@ -36,6 +37,7 @@ function Content(): ReactNode {
   const environment = useEnvironment();
   const location = useLocation();
   const { state } = useKeys();
+  const { reduced } = useShellState();
   const view = active === null ? null : connectionOf(active.id);
   if (viewed.length > 1 && MULTI_SERVER_PATHS.includes(location.pathname)) {
     return (
@@ -51,6 +53,13 @@ function Content(): ReactNode {
       </KeyGate>
     </ErrorBoundaryPanel>
   );
+  if (location.pathname === MORE_PATH && !reduced) {
+    return (
+      <ErrorBoundaryPanel onReload={environment.reload} resetKey={location.pathname}>
+        <Outlet />
+      </ErrorBoundaryPanel>
+    );
+  }
   if (!settingsBlocked(view, state.status)) return routed;
   if (active !== null && view?.state === 'signed-out') {
     return <SignInPage server={active} signedOut={hasAnswered(active.id)} />;

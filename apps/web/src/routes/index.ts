@@ -1,6 +1,7 @@
 export { AutomationPage } from './automation/index.js';
 export { BoardPage } from './board/index.js';
 export { ListPage } from './list/index.js';
+export { MorePage } from './more/index.js';
 export { NotFoundPage } from './not-found/index.js';
 export {
   SETTINGS_SECTIONS,

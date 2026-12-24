@@ -79,7 +79,7 @@ describe('header and navigation', () => {
   });
 
   it.each([375, 768])(
-    '[web-001] at %i px a bottom bar carries the navigation and Settings, and there is no Menu button',
+    '[web-001] at %i px a bottom bar carries the navigation and Account, and there is no Menu button',
     async (width) => {
       media.width = width;
       const { user } = renderApp();
@@ -89,7 +89,7 @@ describe('header and navigation', () => {
         within(nav)
           .getAllByRole('link')
           .map((link) => link.textContent),
-      ).toEqual(['Board', 'List', 'Automation', 'Settings']);
+      ).toEqual(['Board', 'List', 'Automation', 'Account']);
       expect(screen.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
       expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute(
         'aria-current',
@@ -175,7 +175,7 @@ describe('Account menu', () => {
     const rows = Array.from(menu.querySelectorAll('[role^="menuitem"]')).map(
       (item) => item.textContent,
     );
-    expect(rows).toEqual(['Light', 'Dark', 'System', 'Lock', 'Sign out']);
+    expect(rows).toEqual(['Light', 'Dark', 'System', 'Keyboard shortcuts', 'Lock', 'Sign out']);
     expect(within(menu).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
       'aria-checked',
       'true',
