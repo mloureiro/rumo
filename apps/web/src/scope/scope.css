@@ -250,6 +250,7 @@
 }
 
 @media (max-width: 74.99em) {
+  .rumo-scope-pill,
   .rumo-scope-row {
     min-height: var(--rumo-touch-target);
   }

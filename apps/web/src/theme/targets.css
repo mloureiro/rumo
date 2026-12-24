@@ -29,7 +29,6 @@
 
   .rumo-detail-pill,
   .rumo-project-pill,
-  .rumo-scope-pill,
   .rumo-runs-on-pill,
   .rumo-segments .rumo-segment {
     min-height: var(--rumo-touch-target);
