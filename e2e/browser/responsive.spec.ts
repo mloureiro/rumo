@@ -28,6 +28,9 @@ import {
   useWorld,
 } from '../src/steps/journeys.js';
 import { signedInUser } from '../src/fixtures/users.js';
+import { accountTab } from '../src/steps/account-menu.js';
+import { BOARD_NAMES, UI_TIMEOUT_MS, signedInAccount, unlockIfAsked } from '../src/steps/board.js';
+import { sessionStateOf } from '../src/steps/sign-in.js';
 
 test.describe('phone viewport journeys on a no-login board', () => {
   test.describe.configure({ timeout: 180_000 });
@@ -136,4 +139,32 @@ test.describe('phone viewport sign-in on a login board', () => {
     const approver = await signedInUser(board);
     await signInJourney(page, browser, board, approver);
   });
+
+  test(
+    '[web-561] signing out from the Account page on a phone ends the session on the server @phone',
+    { tag: '@phone-only' },
+    async ({ page, context }) => {
+      const board = login.value;
+      const account = await signedInAccount(board);
+      const cookie = account.user.sessionCookie();
+      if (cookie === null) throw new Error('the user holds no session cookie');
+      await context.addCookies([cookie]);
+      await page.goto(board.url);
+      await unlockIfAsked(page, account.key.passphrase);
+
+      await accountTab(page).click();
+      const main = page.getByRole('main');
+      await expect(main.getByText(/^signed in to/i)).toContainText(new URL(board.url).host);
+      await main.getByRole('button', { name: BOARD_NAMES.signOut }).click();
+
+      const signInAgain = page.getByRole('button', { name: /^sign in with your browser$/i });
+      await expect(signInAgain).toBeVisible({ timeout: UI_TIMEOUT_MS });
+      await expect
+        .poll(() => sessionStateOf(board, `${cookie.name}=${cookie.value}`))
+        .not.toBe('valid');
+      await page.reload();
+      await expect(signInAgain).toBeVisible({ timeout: UI_TIMEOUT_MS });
+      await expect(accountTab(page)).toHaveCount(0);
+    },
+  );
 });
