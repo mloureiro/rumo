@@ -76,6 +76,7 @@ export function ComposerActions(props: {
               <Menu.Item
                 key={id}
                 leftSection={specs[id].icon}
+                {...(DANGER.includes(id) ? { color: 'var(--rumo-danger)' } : {})}
                 disabled={specs[id].disabled}
                 onClick={() => press(id)}
               >

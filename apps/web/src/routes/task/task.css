@@ -821,6 +821,8 @@
 }
 
 .rumo-composer-field {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 260px;
   min-width: 0;
   min-height: 0;
@@ -832,8 +834,19 @@
   flex: 1 1 auto;
 }
 
+.rumo-composer-field .mantine-Textarea-root,
+.rumo-composer-field .mantine-Input-wrapper {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .rumo-composer .rumo-reply-input {
   min-height: var(--rumo-composer-control);
+}
+
+.rumo-composer .rumo-reply-input:focus-visible {
+  outline-offset: calc(var(--rumo-focus-ring-width) * -1 - 1px);
 }
 
 .rumo-composer-actions {
@@ -910,7 +923,7 @@
 
 .rumo-composer {
   --rumo-composer-pad: var(--rumo-space-2);
-  --rumo-composer-control: 34px;
+  --rumo-composer-control: 36px;
   --rumo-composer-chip: 24px;
 }
 

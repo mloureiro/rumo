@@ -505,6 +505,30 @@ test.describe('the room the text box leaves to the conversation', () => {
     });
   }
 
+  for (const [tag, width, height] of [
+    ['', 375, 812],
+    [' @desktop', 1280, 800],
+  ] as const) {
+    test(`[web-522] keeps the newest entry in view while the box grows${tag}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openLongThread(page, null);
+      const last = page.getByText('Paragraph 30:', { exact: false });
+      await expect(last).toBeInViewport({ ratio: 1 });
+
+      await page
+        .getByRole('textbox', { name: 'Reply' })
+        .fill(Array.from({ length: 12 }, (_, line) => `line ${line}`).join('\n'));
+
+      await expect
+        .poll(async () => {
+          const entry = await last.boundingBox();
+          const box = await page.locator('[data-pinned-panel]').boundingBox();
+          return (entry?.y ?? 0) + (entry?.height ?? 0) <= (box?.y ?? 0);
+        })
+        .toBe(true);
+    });
+  }
+
   test('[web-513] gives a cut error sentence its Details at 1280 px @desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const sentence = `The agent stopped with an error ${'in the workspace root '.repeat(14)}today.`;

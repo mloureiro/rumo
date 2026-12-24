@@ -256,16 +256,27 @@ export function Thread(props: {
   const seen = useRef(0);
   const atEnd = useRef(true);
   useEffect(() => {
-    const remember = (): void => {
+    const remember = (event: Event): void => {
       const target = end.current;
-      if (target !== null && target.closest('[hidden]') === null) {
-        atEnd.current = isAtEnd(scrollerOf(target));
-      }
+      if (target === null || target.closest('[hidden]') !== null) return;
+      const scroller = scrollerOf(target);
+      const source = event.target instanceof Element ? event.target : document.documentElement;
+      if (source === scroller) atEnd.current = isAtEnd(scroller);
     };
     const options = { capture: true, passive: true };
     document.addEventListener('scroll', remember, options);
     return () => document.removeEventListener('scroll', remember, options);
   }, []);
+  useEffect(() => {
+    const target = end.current;
+    const box = target?.closest('.rumo-task-main')?.querySelector('[data-pinned-panel]');
+    if (!shown || target === null || box === null || box === undefined) return undefined;
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current) alignNewest(target);
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [shown]);
   useEffect(() => {
     const target = end.current;
     if (!shown || target === null) return undefined;

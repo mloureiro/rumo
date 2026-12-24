@@ -70,7 +70,7 @@ export function Composer(props: {
   written.current = message;
 
   const open = openQuestionOf(view);
-  const asked = open?.questions == null ? null : answer;
+  const asked = open === null || open.questions === null ? null : answer;
   const notBefore = parseTime(task.notBefore);
   const state = composerState({
     task,
