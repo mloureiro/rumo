@@ -601,7 +601,7 @@ describe('the liveness of a run', () => {
 
 describe('a machine that sleeps', () => {
   it('[cli-073] a jump of the clock is not inactivity and does not tell the board the agent was active', async () => {
-    const { stub, context, entries, fast } = await setup('#hold quiet', {
+    const { stub, context, entries, fast } = await setup('#unread quiet', {
       config: 'inactivityMinutes: 1\n',
     });
     let offset = 0;
