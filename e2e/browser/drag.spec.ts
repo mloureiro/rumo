@@ -461,19 +461,30 @@ test.describe('what a drag shows', () => {
     });
   }
 
-  for (const { width, shown } of [
-    { width: 768, shown: 'of 12' },
-    { width: 375, shown: 'Closes the task' },
-  ]) {
+  for (const { width, from, shown } of [
+    // From another column, so the space it takes makes the tallest one, and the board, a card taller.
+    { width: 768, from: 'backlog', shown: 'of 13' },
+    { width: 375, from: 'todo', shown: 'Closes the task' },
+  ] as const) {
     test(`[web-573] a card held at the edge keeps its label where the board ends at ${width} px`, async ({
       page,
     }) => {
-      const { titles } = await queued(page, 12, width);
+      const { account, titles } = await queued(page, 12, width);
+      let moved = titles[0]!;
+      if (from === 'backlog') {
+        moved = uniqueTitle('parked');
+        await createTitled(account, moved, { prompt: moved, status: 'backlog' });
+        await expect(cardIn(page, from, moved)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+      }
       const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
-      const first = await centreOf(cardIn(page, 'todo', titles[0]!));
-      const held = { x: first.x, y: bar.y - 6 };
+      const card = await centreOf(cardIn(page, from, moved));
+      const column = await centreOf(cardIn(page, 'todo', titles[0]!));
+      const held = { x: column.x, y: bar.y - 6 };
 
-      await holdOver(page, titles[0]!, held);
+      await page.mouse.move(card.x, card.y);
+      await page.mouse.down();
+      await page.mouse.move(card.x + 8, card.y + 8, { steps: 4 });
+      await page.mouse.move(held.x, held.y, { steps: 16 });
       await page.waitForFunction(
         () => {
           const main = document.querySelector('main')!;
@@ -488,9 +499,17 @@ test.describe('what a drag shows', () => {
         { timeout: UI_TIMEOUT_MS },
       );
 
-      await expect(page.locator('.rumo-drag-label'), await evidenceAt(page, held)).toContainText(
-        shown,
-      );
+      const label = page.locator('.rumo-drag-label');
+      await expect(label, await evidenceAt(page, held)).toContainText(shown);
+      const read = await page.evaluate(async () => {
+        const texts = new Set<string>();
+        for (let frame = 0; frame < 60; frame += 1) {
+          await new Promise(requestAnimationFrame);
+          texts.add(document.querySelector('.rumo-drag-label')?.textContent ?? 'no label');
+        }
+        return [...texts];
+      });
+      expect(read, await evidenceAt(page, held)).toHaveLength(1);
       await page.keyboard.press('Escape');
       await page.mouse.up();
     });

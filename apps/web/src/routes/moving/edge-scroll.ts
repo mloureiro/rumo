@@ -28,21 +28,18 @@ const scrollerOf = (from: Element | null): Element => {
   return document.scrollingElement ?? document.documentElement;
 };
 
-export interface Reach {
-  readonly scrolls: boolean;
-  readonly atEnd: boolean;
-}
-
-export function reachOf(from: Element | null): Reach {
-  const { scrollHeight, clientHeight, scrollTop } = scrollerOf(from);
-  const room = scrollHeight - clientHeight;
-  return { scrolls: room >= 1, atEnd: room >= 1 && scrollTop >= room - 1 };
-}
-
 const areaOf = (scroller: Element): Area =>
   scroller === (document.scrollingElement ?? document.documentElement)
     ? { top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight }
     : scroller.getBoundingClientRect();
+
+export function reachOf(from: Element | null): { scrolls: boolean; bottom: number } {
+  const scroller = scrollerOf(from);
+  return {
+    scrolls: scroller.scrollHeight - scroller.clientHeight >= 1,
+    bottom: areaOf(scroller).bottom,
+  };
+}
 
 const columnNameAt = ({ x, y }: Point): Element | null => {
   const hit = (document as Partial<Pick<Document, 'elementsFromPoint'>>).elementsFromPoint;

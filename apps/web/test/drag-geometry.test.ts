@@ -9,14 +9,7 @@ import {
   visibleArea,
 } from '../src/routes/moving/drag-geometry.js';
 import { startEdgeScroll } from '../src/routes/moving/edge-scroll.js';
-import { NO_AIM, aimAt, type Aim, type DragTarget } from '../src/routes/moving/use-drag-target.js';
-
-const targetAt = (
-  at: { readonly x: number; readonly y: number },
-  lifted: string,
-  previous: DragTarget | null,
-  stacked = false,
-): DragTarget | null => aimAt(at, lifted, { target: previous, kept: null }, stacked).target;
+import { targetAt, type DragTarget } from '../src/routes/moving/use-drag-target.js';
 
 const WINDOW = { top: 0, left: 0, right: 768, bottom: 900 };
 const EVERY_WAY = { up: true, down: true, left: true, right: true };
@@ -165,6 +158,7 @@ describe('what a held card is over', () => {
       place(page.querySelector('section')!, rect(0, 52, 260, 400));
       place(page.querySelector('nav')!, rect(0, 700, 768, 60));
       page.querySelector('main')!.style.overflow = 'auto';
+      place(page.querySelector('main')!, rect(0, 0, 768, 760));
       under('main');
     };
 
@@ -191,7 +185,6 @@ describe('what a held card is over', () => {
     describe.each(boards)('when $scrolls scrolls', ({ board: draw, stacked, scroller: by }) => {
       it.each([
         { length: 'at its end', height: 1400, top: 700, kept: true },
-        { length: 'not at its end', height: 1400, top: 300, kept: false },
         { length: 'too short to scroll', height: 700, top: 0, kept: false },
       ])(
         '[web-573] keeps Closed below the last box only on a board $length',
@@ -202,6 +195,16 @@ describe('what a held card is over', () => {
           expect(targetAt({ x: 100, y: 660 }, 'none', CLOSED, stacked)).toBe(kept ? CLOSED : null);
         },
       );
+
+      it('[web-573] keeps nothing under the window while the board has further to go', () => {
+        draw();
+        document.querySelector('.rumo-phone-nav')!.remove();
+        sized(by, 1400, 0);
+        const last = [...document.querySelectorAll('[data-drop], .rumo-board-track')].at(-1)!;
+        place(last, rect(0, 412, 341, 600));
+
+        expect(targetAt({ x: 100, y: 1100 }, 'none', CLOSED, stacked)).toBeNull();
+      });
 
       it.each([
         { length: 'that scrolls', height: 1400, box: CLOSED, kept: true },
@@ -231,10 +234,10 @@ describe('a card held at the edge while the board scrolls to its end', () => {
     { scrolls: 'the board', stacked: false },
   ];
   let scroller: Element;
-  let aim: Aim;
-  let stop: () => void;
+  let target: DragTarget | null;
+  let stop = (): void => undefined;
 
-  const draw = (stacked: boolean, room: number, scrolls = true): void => {
+  const draw = (stacked: boolean, room: number, grows = 0): void => {
     const page = add(
       `<main${stacked ? '' : ' style="overflow: auto"'}>` +
         '<section data-drop="done"></section><section data-drop="closed"></section></main>' +
@@ -242,24 +245,28 @@ describe('a card held at the edge while the board scrolls to its end', () => {
     );
     scroller = stacked ? document.documentElement : page.querySelector('main')!;
     if (!stacked) place(scroller, rect(0, 0, 768, 760));
+    target = null;
     let top = 0;
+    const extra = (): number => (target === null ? 0 : grows);
+    const scrolled = (): number => (top = Math.min(top, room + extra()));
     Object.defineProperties(scroller, {
-      scrollHeight: { configurable: true, value: scrolls ? 1000 + room : 700 },
-      clientHeight: { configurable: true, value: scrolls ? 1000 : 700 },
+      scrollHeight: { configurable: true, get: () => 1000 + room + extra() },
+      clientHeight: { configurable: true, value: 1000 },
       scrollTop: {
         configurable: true,
-        get: () => top,
+        get: scrolled,
         set: (value: number) => {
-          top = Math.min(Math.max(value, 0), room);
+          top = Math.max(value, 0);
+          scrolled();
         },
       },
     });
     const [done, closed] = page.querySelectorAll('section');
-    const moving = (element: Element, from: number, height: number): void => {
-      element.getBoundingClientRect = () => new DOMRect(17, from - top, 341, height);
+    const moving = (element: Element, from: number, height: () => number): void => {
+      element.getBoundingClientRect = () => new DOMRect(17, from - scrolled(), 341, height());
     };
-    moving(done!, END + room - 500, 300);
-    moving(closed!, END + room - 188, 188);
+    moving(done!, END + room - 500, () => 300);
+    moving(closed!, END + room - 188, () => 188 + extra());
     place(page.querySelector('nav')!, rect(0, BAR, 768, 60));
     Object.defineProperty(document, 'elementsFromPoint', {
       configurable: true,
@@ -271,24 +278,22 @@ describe('a card held at the edge while the board scrolls to its end', () => {
     });
   };
 
-  const look = (at: { x: number; y: number }, stacked: boolean, released = false): Aim => {
-    aim = aimAt(at, 'none', aim, stacked, released);
-    return aim;
+  const look = (at: { x: number; y: number }, stacked: boolean): DragTarget | null => {
+    target = targetAt(at, 'none', target, stacked);
+    return target;
   };
 
   const hold = (at: { x: number; y: number }, stacked: boolean): void => {
-    aim = NO_AIM;
     stop = startEdgeScroll(document.querySelector('section'), { x: at.x, y: 300 }, () => true);
     document.dispatchEvent(new PointerEvent('pointermove', { clientX: at.x, clientY: at.y }));
     look(at, stacked);
   };
 
-  const scrollFor = (ticks: number, at: { x: number; y: number }, stacked: boolean): void => {
-    for (let tick = 0; tick < ticks; tick += 1) {
+  const framesOf = (count: number, at: { x: number; y: number }, stacked: boolean) =>
+    Array.from({ length: count }, () => {
       vi.advanceTimersByTime(16);
-      look(at, stacked);
-    }
-  };
+      return look(at, stacked)?.box ?? null;
+    });
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -303,73 +308,68 @@ describe('a card held at the edge while the board scrolls to its end', () => {
   });
 
   describe.each(boards)('when $scrolls scrolls', ({ stacked }) => {
-    it.each([6, 12, 20])(
+    it.each([1, 6, 12, 20])(
       '[web-573] ends on the last box from ten starts, held %i px above the bar',
       (above) => {
         const at = { x: 100, y: BAR - above };
         const ends = Array.from({ length: 10 }, (_, start) => {
           document.body.replaceChildren();
           draw(stacked, 200 + start * 7);
-          scroller.scrollTop = 0;
           hold(at, stacked);
-          scrollFor(80, at, stacked);
+          framesOf(80, at, stacked);
           stop();
-          return [scroller.scrollTop, aim.target?.box];
+          return [scroller.scrollTop, target?.box];
         });
 
         expect(ends).toEqual(Array.from({ length: 10 }, (_, start) => [200 + start * 7, 'closed']));
       },
     );
 
-    const at = { x: 100, y: BAR - 6 };
-    const underNotAtEnd = (): void => {
-      draw(stacked, 205);
-      hold(at, stacked);
-      for (let tick = 0; tick < 80 && aim.kept === null; tick += 1) scrollFor(1, at, stacked);
-    };
+    it.each([1, 6, 12, 20])(
+      '[web-573] settles on a board a card taller while it has a target, held %i px above the bar',
+      (above) => {
+        const at = { x: 100, y: BAR - above };
+        const settled = Array.from({ length: 10 }, (_, start) => {
+          document.body.replaceChildren();
+          draw(stacked, 200 + start * 7, 88);
+          hold(at, stacked);
+          const last = framesOf(1000, at, stacked).slice(500);
+          stop();
+          return [...new Set(last)];
+        });
 
-    it('[web-573] shows nothing and writes nothing when let go before the end', () => {
-      underNotAtEnd();
-
-      expect(aim.target).toBeNull();
-      expect(aim.kept?.box).toBe('closed');
-      expect(look(at, stacked, true).target).toBeNull();
-    });
-
-    it('[web-573] brings back nothing at a release that was never shown', () => {
-      underNotAtEnd();
-      vi.advanceTimersByTime(320);
-
-      expect(look(at, stacked, true).target).toBeNull();
-    });
+        expect(settled).toEqual(Array.from({ length: 10 }, () => ['closed']));
+      },
+    );
 
     it.each([
       { to: 'a gap', x: 100, y: 10 },
       { to: 'a side', x: 5, y: BAR - 200 },
-    ])('[web-573] forgets the target once the card has gone to $to', (away) => {
-      underNotAtEnd();
-      look(away, false);
-      expect(aim).toEqual(NO_AIM);
-      vi.advanceTimersByTime(320);
+    ])('[web-573] has nothing under the last box after $to', (away) => {
+      draw(stacked, 205);
+      scroller.scrollTop = 205;
+      const at = { x: 100, y: BAR - 6 };
+      target = { box: 'closed', index: 0, track: null, rail: false, rest: false };
 
-      expect(look(at, stacked).target).toBeNull();
+      expect(look(away, false)).toBeNull();
+      expect(look(at, stacked)).toBeNull();
     });
 
     it.each([
-      { length: 'a short', scrolls: false, box: null },
-      { length: 'a scrolling', scrolls: true, box: 'closed' },
-    ])('[web-573] with Closed last on $length board', ({ scrolls, box }) => {
-      draw(stacked, scrolls ? 205 : 0, scrolls);
+      { length: 'a short', room: 0, box: null },
+      { length: 'a scrolling', room: 205, box: 'closed' },
+    ])('[web-573] with Closed last on $length board', ({ room, box }) => {
+      draw(stacked, room);
       scroller.scrollTop = 100;
       const over = { x: 100, y: 620 };
       hold(over, stacked);
-      expect(aim.target?.box).toBe('closed');
+      expect(target?.box).toBe('closed');
 
-      document.dispatchEvent(new PointerEvent('pointermove', { clientX: 100, clientY: at.y }));
-      look(at, stacked);
-      scrollFor(80, at, stacked);
+      const at = { x: 100, y: BAR - 6 };
+      document.dispatchEvent(new PointerEvent('pointermove', { clientX: at.x, clientY: at.y }));
+      framesOf(80, at, stacked);
 
-      expect(aim.target?.box ?? null).toBe(box);
+      expect(target?.box ?? null).toBe(box);
     });
   });
 });
