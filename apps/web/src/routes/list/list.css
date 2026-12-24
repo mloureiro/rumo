@@ -193,6 +193,10 @@
   border-color: var(--rumo-border-strong);
 }
 
+.rumo-list-row[data-away='true'] {
+  display: none;
+}
+
 .rumo-list-row[data-dragging='true'] {
   opacity: 0.4;
 }

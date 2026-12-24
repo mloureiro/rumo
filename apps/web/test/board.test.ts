@@ -730,7 +730,7 @@ describe('needs me', () => {
     expect(cardsIn(columnNamed(COLUMN.needsMe))).toEqual(['Merged one']);
   });
 
-  it('[web-230] a refused drag puts the card back and names it in the board notice and in the toast', async () => {
+  it('[web-230] a refused drag puts the card back and says why on it and in the toast', async () => {
     await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
     world.refusedMoves = 'The task changed.';
     openBoard();
@@ -739,8 +739,8 @@ describe('needs me', () => {
     await dragCard(cardNamed('Mover'), columnNamed(COLUMN.done));
 
     const notice = await inPlace(/move Mover\./);
-    const box = notice.closest('[data-tone="danger"]') as HTMLElement;
-    expect(box).toHaveTextContent(DRAG_REFUSED);
+    expect(cardNamed('Mover')).toContainElement(notice);
+    expect(notice).toHaveTextContent(DRAG_REFUSED);
     expect(toastOf()).toHaveTextContent(DRAG_REFUSED);
     await waitFor(() => expect(cardsIn(columnNamed(COLUMN.todo))).toEqual(['Mover']));
   });
@@ -1101,7 +1101,7 @@ describe('closed tasks', () => {
 });
 
 describe('proposals on the board', () => {
-  it('[web-498] a proposal shows in its box and cannot be dragged, while a parked task moves', async () => {
+  it('[web-498] a proposal shows in its box and only Todo takes it, while a parked task moves', async () => {
     await world.seed({
       id: 'p1',
       title: 'Proposed one',
@@ -1112,7 +1112,7 @@ describe('proposals on the board', () => {
     openBoard();
     await findTitle('Parked');
 
-    await dragCard(cardNamed('Proposed one'), columnNamed(COLUMN.todo));
+    await dragCard(cardNamed('Proposed one'), columnNamed(COLUMN.done));
     expect(world.moves).toHaveLength(0);
     await dragCard(cardNamed('Parked'), columnNamed(COLUMN.proposals));
     expect(world.moves).toHaveLength(0);
@@ -1213,11 +1213,11 @@ describe('drag and drop', () => {
     await dragCard(cardNamed('Mover'), columnNamed(COLUMN.done));
 
     await waitFor(() => expect(world.moves).toHaveLength(1));
-    expect(world.moves[0]).toMatchObject({ id: 't1', status: 'done', afterId: 'd1' });
+    expect(world.moves[0]).toEqual({ id: 't1', status: 'done' });
     await waitFor(() => expect(cardsIn(columnNamed(COLUMN.done))).toEqual(['Done one', 'Mover']));
   });
 
-  it('[web-029] a card dropped on an empty box lands in that column and the box shows what the drop does', async () => {
+  it('[web-029] a card dropped on an empty box lands in that column', async () => {
     await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
     openBoard();
     await findTitle('Mover');

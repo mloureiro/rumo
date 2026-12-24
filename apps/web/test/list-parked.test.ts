@@ -742,6 +742,7 @@ describe('reorder', () => {
       const original = HTMLElement.prototype.getBoundingClientRect;
       HTMLElement.prototype.getBoundingClientRect = function layout(this: HTMLElement): DOMRect {
         const row = this.closest<HTMLElement>("li[data-kind='backlog']");
+        if (row === null && this.dataset.drop === 'backlog') return new DOMRect(0, 0, 600, 600);
         if (row === null) return original.call(this);
         const index = [...document.querySelectorAll("li[data-kind='backlog']")].indexOf(row);
         const top = 100 + index * ROW_HEIGHT;
@@ -788,15 +789,22 @@ describe('reorder', () => {
       expect(world.moves[0]).toEqual({ id: 'a1', status: 'backlog', afterId: 'c1' });
     });
 
-    it('[web-029] dropping onto a row of another priority sends nothing', async () => {
+    it('[web-509] dropping onto a row of a higher priority raises the dragged one', async () => {
       await seedRows();
       openParked();
       const alpha = await handle('Alpha');
       const urgent = await rowOf('Urgent task');
 
-      await dragCard(alpha, urgent);
+      await dragCard(alpha, urgent, { at: 'top' });
 
-      expect(world.moves).toHaveLength(0);
+      await waitFor(() =>
+        expect(world.moves).toEqual([{ id: 'a1', status: 'backlog', beforeId: 'u1' }]),
+      );
+      await waitFor(() =>
+        expect(document.querySelector('.rumo-toasts')).toHaveTextContent(
+          'Alpha is 1 of 4 in Backlog, now Urgent.',
+        ),
+      );
     });
   });
 

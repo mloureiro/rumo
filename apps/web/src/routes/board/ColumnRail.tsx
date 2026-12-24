@@ -2,8 +2,6 @@ import { useId, type ReactNode } from 'react';
 
 import './board.css';
 import { BOX_LOOKS, type BoardBox } from './boxes.js';
-import { canDropOn } from './columns.js';
-import { useColumnDrop } from './drag.js';
 
 export interface RailSection {
   readonly box: BoardBox;
@@ -20,11 +18,11 @@ const summaryOf = ({ box, count, unseen }: RailSection): string | null => {
 export function ColumnRail(props: {
   readonly sections: readonly RailSection[];
   readonly drop: BoardBox;
+  readonly over?: boolean;
+  readonly refusing?: boolean;
   readonly onRestore: () => void;
 }): ReactNode {
   const { sections, drop: box } = props;
-  const status = box === 'proposals' || box === 'closed' ? null : box;
-  const drop = useColumnDrop(status ?? 'running', status !== null && canDropOn(status), box);
   const tinted = sections.some((section) => section.box === 'needs-me' && section.count !== 0);
   const summaryId = useId();
   const summary = sections
@@ -34,13 +32,15 @@ export function ColumnRail(props: {
   return (
     <button
       type="button"
-      ref={drop.setNodeRef}
       className="rumo-rail"
       aria-label={`Open ${sections.map((section) => BOX_LOOKS[section.box].label).join(' and ')}`}
       aria-describedby={summary === '' ? undefined : summaryId}
       data-column={box}
       data-tinted={tinted ? 'true' : undefined}
-      data-over={drop.isOver ? 'true' : undefined}
+      data-drop={box}
+      data-drop-end="true"
+      data-over={props.over === true ? 'true' : undefined}
+      data-refusing={props.refusing === true ? 'true' : undefined}
       onClick={props.onRestore}
     >
       {sections.map((section) => {

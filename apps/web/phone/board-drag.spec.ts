@@ -26,8 +26,8 @@ test('[web-029] dragging a card onto Done at 1280 does not scroll the page sidew
   await page.mouse.down();
   await page.mouse.move(from.x + 40, from.y + 30, { steps: 4 });
   await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 20 });
-  await expect(done.getByText('Drop here to mark it done')).toBeVisible();
-  const lifted = page.locator('[data-lifted="true"]');
+  await expect(page.getByText('Done · Newest first: it lands on top')).toBeVisible();
+  const lifted = page.locator('article[data-lifted="true"]');
   await expect(lifted).toHaveCount(1);
   expect(await lifted.evaluate((element) => element.closest('.rumo-board') === null)).toBe(true);
   const scrolled = await page.evaluate(() => window.scrollX);

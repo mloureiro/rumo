@@ -9,11 +9,9 @@ import { useCallback, useMemo } from 'react';
 
 import { callRoute } from '../../auth/api.js';
 import { failureSentence, WHEN_RUNNING, type OwnReasons } from '../../components/index.js';
-import { useServers } from '../../servers/index.js';
-import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
-import { optimistic, writeCards, type BoardSource } from '../board/board-data.js';
+import type { ServerClient } from '../../transport/client.js';
+import { useTaskWrite, type BoardSource } from '../board/board-data.js';
 import { closedKey } from '../../tasks/closed-cards.js';
-import { tasksKey } from '../../tasks/task-list.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { applyMove, type MoveRequest } from '../board/columns.js';
 import type { Anchors } from './list-reorder.js';
@@ -47,8 +45,8 @@ export interface ListActions {
 }
 
 export function useListActions(): ListActions {
-  const { clientOf } = useServers();
   const queryClient = useQueryClient();
+  const write = useTaskWrite();
   const apply = useCallback(
     async (
       source: BoardSource,
@@ -56,24 +54,10 @@ export function useListActions(): ListActions {
       change: (cards: BoardCard[]) => BoardCard[],
       words: Words,
     ): Promise<string | null> => {
-      const client = clientOf(source.serverId);
-      if (client === null) return failureSentence(words.lead, new ServerUnavailable());
-      const key = tasksKey(source.serverId, source.keys.keyId);
-      const previous = await optimistic(queryClient, key, change);
-      try {
-        await call(client);
-        return null;
-      } catch (error) {
-        if (previous !== undefined) writeCards(queryClient, key, previous);
-        return failureSentence(words.lead, error, words.own);
-      } finally {
-        void queryClient.invalidateQueries({ queryKey: key });
-        void queryClient.invalidateQueries({
-          queryKey: closedKey(source.serverId, source.keys.keyId),
-        });
-      }
+      const failed = await write(source, call, change);
+      return failed === null ? null : failureSentence(words.lead, failed.cause, words.own);
     },
-    [clientOf, queryClient],
+    [write],
   );
   return useMemo(
     () => ({

@@ -11,7 +11,7 @@ import {
 import { countProposals, type Blocker, type BoardCard } from '../src/tasks/card-model.js';
 import { agoText, inText, spanText } from '../src/time/format.js';
 import { groupByBox } from '../src/routes/board/boxes.js';
-import { applyMove, moveFor } from '../src/routes/board/columns.js';
+import { applyMove } from '../src/routes/board/columns.js';
 import { FROZEN_NOW, hours, isoAt, minutes } from './board-world.js';
 import { cardOf } from './card-of.js';
 
@@ -351,17 +351,5 @@ describe('column helpers', () => {
     expect(
       groupByBox(applyMove(all, { id: 'c', status: 'todo' })).todo.map((card) => card.task.id),
     ).toEqual(['a', 'b', 'c']);
-    expect(moveFor('a', { status: 'todo', overCard: 'a', before: true }, all)).toBeNull();
-    expect(
-      moveFor('c', { status: 'todo', overCard: null, before: false }, [a, b] as BoardCard[]),
-    ).toEqual({
-      id: 'c',
-      status: 'todo',
-      afterId: 'b',
-    });
-    expect(moveFor('c', { status: 'todo', overCard: null, before: false }, [])).toEqual({
-      id: 'c',
-      status: 'todo',
-    });
   });
 });

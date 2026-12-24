@@ -1,0 +1,40 @@
+.rumo-drop-place {
+  flex: none;
+  list-style: none;
+  background: var(--rumo-accent-subtle);
+  border: 2px dashed var(--rumo-accent);
+  border-radius: var(--rumo-radius-md);
+}
+
+.rumo-lifted {
+  position: relative;
+}
+
+.rumo-drag-label {
+  position: absolute;
+  bottom: calc(100% + var(--rumo-space-2));
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(280px, 80vw);
+  padding: var(--rumo-space-1) var(--rumo-space-2);
+  color: var(--rumo-text-on-accent);
+  font-size: var(--rumo-text-caption);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--rumo-text-caption-line);
+  background: var(--rumo-accent);
+  border-radius: var(--rumo-radius-sm);
+  box-shadow: var(--rumo-shadow-float);
+}
+
+.rumo-drag-label > span + span {
+  font-weight: 500;
+}
+
+.rumo-drag-label[data-tone='danger'] {
+  color: var(--rumo-text-strong);
+  background: var(--rumo-danger-subtle);
+  border: 1px solid var(--rumo-danger);
+}

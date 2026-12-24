@@ -1,16 +1,5 @@
-import {
-  pointerWithin,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragOverEvent,
-  type DndContextProps,
-  type DragStartEvent,
-} from '@dnd-kit/core';
 import type { Priority } from '@rumo/contract';
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
-
-import { PointerTypeSensor, releasedOver } from '../board/drag.js';
+import { useCallback, useState, type KeyboardEvent } from 'react';
 
 export interface ReorderRow {
   readonly uid: string;
@@ -114,19 +103,12 @@ export function keyStep(
 export const announcement = (title: string, position: number, total: number): string =>
   `${title}, position ${position} of ${total}`;
 
-interface PointerDrag {
-  readonly uid: string;
-  readonly over: string | null;
-}
-
 interface KeyDrag {
   readonly uid: string;
   readonly state: KeyState;
 }
 
 export interface ListReorder {
-  readonly dndProps: Omit<DndContextProps, 'children'>;
-  readonly draggingUid: string | null;
   readonly pickedUid: string | null;
   landingOf(uid: string): LandingSide | null;
   onKeyDown(uid: string): (event: KeyboardEvent<HTMLElement>) => void;
@@ -140,8 +122,6 @@ export function useListReorder(
   onMove: (row: ReorderRow, anchors: Anchors) => void,
   say: (title: string, position: number, total: number) => string = announcement,
 ): ListReorder {
-  const sensors = useSensors(useSensor(PointerTypeSensor));
-  const [pointer, setPointer] = useState<PointerDrag | null>(null);
   const [keys, setKeys] = useState<KeyDrag | null>(null);
   const [said, setSaid] = useState('');
   const indexOf = useCallback((uid: string) => rows.findIndex((row) => row.uid === uid), [rows]);
@@ -155,29 +135,6 @@ export function useListReorder(
       setSaid(say(row.title, to + 1, rows.length));
     },
     [rows, onMove, say],
-  );
-
-  const dndProps = useMemo(
-    () => ({
-      sensors,
-      collisionDetection: pointerWithin,
-      autoScroll: { threshold: { x: 0, y: 0.2 } },
-      onDragStart: (event: DragStartEvent) =>
-        setPointer({ uid: String(event.active.id), over: null }),
-      onDragOver: (event: DragOverEvent) =>
-        setPointer((current) =>
-          current === null
-            ? current
-            : { uid: current.uid, over: event.over === null ? null : String(event.over.id) },
-        ),
-      onDragEnd: (event: DragEndEvent) => {
-        setPointer(null);
-        const over = releasedOver(event);
-        if (over !== undefined) commit(indexOf(String(event.active.id)), indexOf(String(over.id)));
-      },
-      onDragCancel: () => setPointer(null),
-    }),
-    [sensors, commit, indexOf],
   );
 
   const onKeyDown = useCallback(
@@ -201,26 +158,7 @@ export function useListReorder(
     [],
   );
 
-  const dragging = pointer !== null;
-  useEffect(() => {
-    if (!dragging) return undefined;
-    const hold = (event: TouchEvent): void => {
-      if (event.cancelable) event.preventDefault();
-    };
-    window.addEventListener('touchmove', hold, { passive: false });
-    return () => window.removeEventListener('touchmove', hold);
-  }, [dragging]);
-
   const landingOf = (uid: string): LandingSide | null => {
-    if (pointer !== null) {
-      const from = indexOf(pointer.uid);
-      const to = pointer.over === null ? -1 : indexOf(pointer.over);
-      return pointer.over === uid && canDrop(rows, from, to)
-        ? to > from
-          ? 'after'
-          : 'before'
-        : null;
-    }
     if (keys === null || keys.state.at === keys.state.from) return null;
     return rows[keys.state.at]?.uid === uid
       ? keys.state.at > keys.state.from
@@ -230,8 +168,6 @@ export function useListReorder(
   };
 
   return {
-    dndProps,
-    draggingUid: pointer?.uid ?? null,
     pickedUid: keys?.uid ?? null,
     landingOf,
     onKeyDown,

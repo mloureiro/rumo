@@ -1,9 +1,4 @@
-import {
-  doneClientTaskRoute,
-  getClientTaskRoute,
-  listClientMachinesRoute,
-  moveClientTaskRoute,
-} from '@rumo/contract';
+import { doneClientTaskRoute, getClientTaskRoute, listClientMachinesRoute } from '@rumo/contract';
 import { bindings, open, type Keys } from '@rumo/sealing';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
@@ -13,11 +8,12 @@ import { callRoute } from '../../auth/api.js';
 import { useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import { openPrompt, type BoardCard, type OpenedPrompt } from '../../tasks/card-model.js';
+import { closedKey } from '../../tasks/closed-cards.js';
 import { EPICS_FEATURE, boardKey, tasksKey, useTaskList } from '../../tasks/task-list.js';
 import type { StreamState } from '../../tasks/use-event-stream.js';
 import { MACHINE_PRESENCE_FEATURE, PRESENCE_REFRESH_MS } from '../../components/machines/index.js';
 import { parseTime } from '../../time/format.js';
-import { applyMove, type MoveRequest } from './columns.js';
+import { applyMove } from './columns.js';
 import { useEpicFilter } from '../../epics/epic-filter.js';
 import { fetchProjectNames } from '../../projects/fetch-projects.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
@@ -206,10 +202,6 @@ export function usePromptOf(): (
 }
 
 export interface BoardActions {
-  move(
-    source: BoardSource,
-    move: MoveRequest & { startInput?: string },
-  ): Promise<MoveFailure | null>;
   done(source: BoardSource, id: string): Promise<MoveFailure | null>;
 }
 
@@ -239,6 +231,38 @@ export const optimistic = async (
   return previous;
 };
 
+export type TaskWrite = (
+  source: BoardSource,
+  call: (client: ServerClient) => Promise<unknown>,
+  change: (cards: BoardCard[]) => BoardCard[],
+) => Promise<MoveFailure | null>;
+
+export function useTaskWrite(): TaskWrite {
+  const { clientOf } = useServers();
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (source, call, change) => {
+      const client = clientOf(source.serverId);
+      if (client === null) return { cause: new ServerUnavailable() };
+      const key = tasksKey(source.serverId, source.keys.keyId);
+      const previous = await optimistic(queryClient, key, change);
+      try {
+        await call(client);
+        return null;
+      } catch (cause) {
+        if (previous !== undefined) writeCards(queryClient, key, previous);
+        return { cause };
+      } finally {
+        void queryClient.invalidateQueries({ queryKey: key });
+        void queryClient.invalidateQueries({
+          queryKey: closedKey(source.serverId, source.keys.keyId),
+        });
+      }
+    },
+    [clientOf, queryClient],
+  );
+}
+
 interface Rollback {
   readonly key: readonly unknown[];
   readonly previous: BoardCard[] | undefined;
@@ -257,19 +281,6 @@ export function useBoardActions(): BoardActions {
     if (context?.previous !== undefined) writeCards(queryClient, context.key, context.previous);
   };
 
-  const move = useMutation({
-    meta: INLINE_ERROR,
-    mutationFn: (input: { source: BoardSource; move: MoveRequest & { startInput?: string } }) =>
-      callRoute(clientFor(input.source), moveClientTaskRoute, input.move),
-    onMutate: async (input): Promise<Rollback> => {
-      const key = keyOf(input.source);
-      return {
-        key,
-        previous: await optimistic(queryClient, key, (cards) => applyMove(cards, input.move)),
-      };
-    },
-    onError: (_error, _input, context) => rollback(context),
-  });
   const done = useMutation({
     meta: INLINE_ERROR,
     mutationFn: (input: { source: BoardSource; id: string }) =>
@@ -286,11 +297,6 @@ export function useBoardActions(): BoardActions {
     onError: (_error, _input, context) => rollback(context),
   });
   return {
-    move: (source, request) =>
-      move.mutateAsync({ source, move: request }).then(
-        () => null,
-        (cause: unknown) => ({ cause }),
-      ),
     done: (source, id) =>
       done.mutateAsync({ source, id }).then(
         () => null,

@@ -1,6 +1,6 @@
 import type { TaskStatus } from '@rumo/contract';
 
-import { cardUid, type BoardCard } from '../../tasks/card-model.js';
+import { type BoardCard } from '../../tasks/card-model.js';
 
 export const DROP_STATUSES: readonly TaskStatus[] = ['backlog', 'todo', 'needs-me', 'done'];
 export const DRAG_STATUSES: readonly TaskStatus[] = DROP_STATUSES;
@@ -26,41 +26,3 @@ export function applyMove(cards: readonly BoardCard[], move: MoveRequest): Board
   rest.splice(move.beforeId === undefined ? at + 1 : at, 0, moved);
   return rest;
 }
-
-export interface DropTarget {
-  readonly status: TaskStatus;
-  readonly overCard: string | null;
-  readonly before: boolean;
-}
-
-export function moveFor(
-  activeId: string,
-  target: DropTarget,
-  columnCards: readonly BoardCard[],
-): MoveRequest | null {
-  if (target.overCard === activeId) return null;
-  if (target.overCard !== null) {
-    const others = columnCards.filter((card) => cardUid(card) !== activeId);
-    const at = others.findIndex((card) => cardUid(card) === target.overCard);
-    const above = target.before ? others[at - 1] : others[at];
-    const below = target.before ? others[at] : others[at + 1];
-    return {
-      id: activeId,
-      status: target.status,
-      ...(above === undefined || at < 0 ? {} : { afterId: cardUid(above) }),
-      ...(below === undefined || at < 0 ? {} : { beforeId: cardUid(below) }),
-    };
-  }
-  const last = [...columnCards].reverse().find((card) => cardUid(card) !== activeId);
-  return {
-    id: activeId,
-    status: target.status,
-    ...(last === undefined ? {} : { afterId: cardUid(last) }),
-  };
-}
-
-export const DROP_LINES: Readonly<Partial<Record<TaskStatus, string>>> = {
-  todo: 'Drop here to queue it',
-  'needs-me': 'Drop here to ask for your review',
-  done: 'Drop here to mark it done',
-};

@@ -9,8 +9,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { Button } from '@mantine/core';
 
 import { DismissButton } from './DismissButton.js';
+import { ArrowCounterClockwise } from './icons.js';
 import { DESKTOP_QUERY } from './layout-tier.js';
 import { Notice } from './Notice.js';
 import { chooseSlot, type Box, type Slot } from './toast-slot.js';
@@ -22,7 +24,12 @@ export type ToastLife = 'brief' | 'lasting';
 
 export type ToastTone = 'danger' | 'ok';
 
-export interface Toast {
+export interface ToastExtra {
+  readonly action?: { readonly label: string; readonly run: () => void };
+  readonly durationMs?: number;
+}
+
+export interface Toast extends ToastExtra {
   readonly id: number;
   readonly message: string;
   readonly life: ToastLife;
@@ -31,6 +38,7 @@ export interface Toast {
 
 export interface ToastHub {
   push(message: string, life: ToastLife, tone?: ToastTone): void;
+  confirm(message: string, extra?: ToastExtra): number;
   dismiss(id: number): void;
   subscribe(listener: () => void): () => void;
   snapshot(): readonly Toast[];
@@ -41,13 +49,24 @@ export const createToastHub = (): ToastHub => {
   let nextId = 1;
   const listeners = new Set<() => void>();
   const emit = (): void => listeners.forEach((listener) => listener());
+  const add = (
+    message: string,
+    life: ToastLife,
+    tone: ToastTone,
+    extra: ToastExtra = {},
+  ): number => {
+    const id = nextId;
+    const others = toasts.filter((toast) => toast.life !== 'brief');
+    toasts = [...others, { ...extra, id, message, life, tone }];
+    nextId += 1;
+    emit();
+    return id;
+  };
   return {
     push: (message, life, tone = 'danger') => {
-      const others = toasts.filter((toast) => toast.life !== 'brief');
-      toasts = [...others, { id: nextId, message, life, tone }];
-      nextId += 1;
-      emit();
+      add(message, life, tone);
     },
+    confirm: (message, extra = {}) => add(message, 'brief', 'ok', extra),
     dismiss: (id) => {
       toasts = toasts.filter((toast) => toast.id !== id);
       emit();
@@ -80,9 +99,10 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
 
   useEffect(() => {
     if (toast.life !== 'brief' || held) return undefined;
-    const timer = setTimeout(() => hub.dismiss(toast.id), BRIEF_TOAST_MS);
+    const timer = setTimeout(() => hub.dismiss(toast.id), toast.durationMs ?? BRIEF_TOAST_MS);
     return () => clearTimeout(timer);
-  }, [toast.id, toast.life, held, hub]);
+  }, [toast.id, toast.life, toast.durationMs, held, hub]);
+  const { action } = toast;
 
   return (
     <div
@@ -93,7 +113,31 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusInside(false);
       }}
     >
-      <Notice tone={toast.tone} action={<DismissButton onDismiss={() => hub.dismiss(toast.id)} />}>
+      <Notice
+        tone={toast.tone}
+        action={
+          <>
+            {action === undefined ? null : (
+              <Button
+                variant="subtle"
+                size="compact-sm"
+                className="rumo-toast-action"
+                leftSection={
+                  <ArrowCounterClockwise
+                    size="var(--rumo-icon-md)"
+                    weight="bold"
+                    aria-hidden="true"
+                  />
+                }
+                onClick={action.run}
+              >
+                {action.label}
+              </Button>
+            )}
+            <DismissButton onDismiss={() => hub.dismiss(toast.id)} />
+          </>
+        }
+      >
         {toast.message}
       </Notice>
     </div>

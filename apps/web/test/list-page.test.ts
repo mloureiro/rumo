@@ -527,6 +527,7 @@ describe('reorder outside Backlog', () => {
     const original = HTMLElement.prototype.getBoundingClientRect;
     HTMLElement.prototype.getBoundingClientRect = function layout(this: HTMLElement): DOMRect {
       const row = this.closest<HTMLElement>("li[data-kind='proposals']");
+      if (row === null && this.dataset.drop === 'proposals') return new DOMRect(0, 0, 600, 600);
       if (row === null) return original.call(this);
       const top =
         100 + [...document.querySelectorAll("li[data-kind='proposals']")].indexOf(row) * 56;

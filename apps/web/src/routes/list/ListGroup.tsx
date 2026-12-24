@@ -15,6 +15,7 @@ export function ListGroup(props: {
   readonly action?: ReactNode;
   readonly failure: string | null;
   readonly notice?: ReactNode;
+  readonly drop?: boolean;
   readonly empty: ReactNode;
   readonly children: readonly ReactNode[];
 }): ReactNode {
@@ -26,6 +27,7 @@ export function ListGroup(props: {
     <section
       className="rumo-list-group"
       data-group={group}
+      data-drop={props.drop === true ? group : undefined}
       data-tone={group}
       aria-label={loading ? name : `${name} ${count}`}
       aria-busy={loading ? 'true' : undefined}

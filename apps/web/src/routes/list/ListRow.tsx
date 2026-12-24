@@ -1,4 +1,4 @@
-import { useDraggable, useDroppable } from '@dnd-kit/core';
+import { useDraggable } from '@dnd-kit/core';
 import { useRef, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router';
 
@@ -59,6 +59,7 @@ interface FaceProps extends ListRowProps {
   readonly dragging?: boolean;
   readonly picked?: boolean;
   readonly lifted?: boolean;
+  readonly away?: boolean;
 }
 
 const HOLDS_BACK: readonly TagKind[] = ['question', 'waits', 'usage-hold'];
@@ -146,6 +147,8 @@ export function ListRowFace(props: FaceProps): ReactNode {
       ref={props.rowRef}
       className="rumo-list-row"
       data-row={cardUid(card)}
+      data-card={cardUid(card)}
+      data-away={props.away === true ? 'true' : undefined}
       data-kind={group}
       aria-label={unseen ? `${card.title}, not seen` : card.title}
       data-phone={props.phone ? 'true' : undefined}
@@ -214,6 +217,7 @@ export function ReorderableRow(
   props: ListRowProps & {
     readonly landing: LandingSide | null;
     readonly picked: boolean;
+    readonly away: boolean;
     readonly onKeyDown: KeyboardEventHandler<HTMLElement>;
     readonly onBlur: () => void;
   },
@@ -221,15 +225,11 @@ export function ReorderableRow(
   const { onKeyDown, onBlur, ...face } = props;
   const uid = cardUid(face.card);
   const drag = useDraggable({ id: uid });
-  const drop = useDroppable({ id: uid });
   return (
     <ListRowFace
       {...face}
       dragging={drag.isDragging}
-      rowRef={(node) => {
-        drag.setNodeRef(node);
-        drop.setNodeRef(node);
-      }}
+      rowRef={drag.setNodeRef}
       handle={
         <button
           type="button"

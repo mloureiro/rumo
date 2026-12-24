@@ -51,3 +51,15 @@
 .rumo-toasts .rumo-notice {
   box-shadow: var(--rumo-shadow-float);
 }
+
+.rumo-toasts .rumo-toast-action {
+  flex: none;
+  margin-block: -3px;
+}
+
+@media (pointer: coarse) {
+  .rumo-toasts .rumo-toast-action {
+    min-height: var(--rumo-touch-target);
+    margin-block: -12px;
+  }
+}

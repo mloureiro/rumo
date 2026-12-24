@@ -7,6 +7,9 @@ import {
   markProposalsSeenClientTaskRoute,
   moveClientTaskRoute,
   startAnywayClientTaskRoute,
+  setClosedClientTaskRoute,
+  droppedPriority,
+  type Priority,
   clientEventsRoute,
   type TaskStatus,
   type UiTaskListItem,
@@ -110,6 +113,7 @@ export class BoardWorld extends FakeBoard {
   eventStreamsOpened = 0;
   readonly moves: Record<string, unknown>[] = [];
   readonly configures: Record<string, unknown>[] = [];
+  readonly closings: Record<string, unknown>[] = [];
   readonly doneIds: string[] = [];
   readonly seenCalls: string[][] = [];
   readonly dependencies = new Map<string, string[]>();
@@ -318,8 +322,17 @@ export class BoardWorld extends FakeBoard {
       const task = this.tasks.find((candidate) => candidate.id === body?.id);
       if (task === undefined)
         return json(404, { error: { code: 'not-found', message: 'no task' } });
+      if (typeof body?.priority === 'string') task.priority = body.priority as Priority;
       if ('icon' in (body ?? {})) task.icon = (body?.icon as string | null) ?? null;
       if ('labels' in (body ?? {})) task.labels = (body?.labels as string | null) ?? null;
+      return json(200, wireOf(task));
+    }
+    if (method === 'POST' && path === setClosedClientTaskRoute.path) {
+      this.closings.push(body ?? {});
+      const task = this.tasks.find((candidate) => candidate.id === body?.id);
+      if (task === undefined)
+        return json(404, { error: { code: 'not-found', message: 'no task' } });
+      task.closed = body?.closed === true;
       return json(200, wireOf(task));
     }
     if (method === 'POST' && path === doneClientTaskRoute.path) {
@@ -363,6 +376,13 @@ export class BoardWorld extends FakeBoard {
       moving.createdBy = 'user';
     }
     moving.status = body.status as TaskStatus;
+    const neighbour = (id: unknown) =>
+      this.tasks.find((task) => task.id === id && task.status === moving.status);
+    moving.priority = droppedPriority(
+      moving.priority,
+      neighbour(body.afterId)?.priority,
+      neighbour(body.beforeId)?.priority,
+    );
     this.tasks.splice(index, 1);
     const anchorId = (body.beforeId ?? body.afterId) as string | undefined;
     const anchor = this.tasks.findIndex((candidate) => candidate.id === anchorId);
