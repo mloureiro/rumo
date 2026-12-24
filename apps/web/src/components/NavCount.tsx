@@ -3,12 +3,13 @@ import type { ReactNode } from 'react';
 
 import './nav-count.css';
 import { Sparkle, Warning } from './icons.js';
+import { spokenProposals } from './nav-counts.js';
 
 export type NavCountKind = 'needs-me' | 'proposals';
 
 const SPOKEN = {
   'needs-me': (count: number) => `${count} need you`,
-  proposals: (count: number) => `${count} new proposals`,
+  proposals: spokenProposals,
   attention: (count: number) => `${count} need attention`,
 } as const;
 

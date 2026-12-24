@@ -15,9 +15,16 @@ interface Registry {
 
 const ProjectFilterContext = createContext<Registry | null>(null);
 
-export const useProjectFilter = (): ProjectFilterValue => {
+function useRegistry(): Registry {
   const registry = useContext(ProjectFilterContext);
   if (registry === null) throw new Error('useProjectFilter needs a ProjectFilterProvider');
+  return registry;
+}
+
+export const useProjectChoices = (): ((serverId: string) => string | null) => useRegistry().of;
+
+export const useProjectFilter = (): ProjectFilterValue => {
+  const registry = useRegistry();
   const serverId = useServers().active?.id ?? null;
   const projectId = serverId === null ? null : registry.of(serverId);
   const choose = useCallback(

@@ -5,6 +5,7 @@ import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/inde
 import { BoardWorld, frozenClock } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
+import { chooseProject, chooseServer, openScope, rowNamed } from './scope.js';
 
 const B_ORIGIN = 'https://b.example';
 const TASK = '99999999-9999-4999-8999-999999999991';
@@ -62,14 +63,15 @@ describe('one change event, one fetch', () => {
     expect(await requestsAfterEvent(world)).toBe(1);
   });
 
-  it('fetches the task list once with the project menu open', async () => {
+  it('fetches the task list once with the scope menu open', async () => {
     const world = await projectsWorld();
     vi.stubGlobal('fetch', world.fetch);
     const { user } = renderApp({ check: world.check, clock: frozenClock });
     expect(await screen.findByText('Home chore')).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    const menu = await screen.findByRole('menu');
-    expect(await within(menu).findByRole('menuitem', { name: /^Alpha/ })).toBeInTheDocument();
+    const menu = await openScope(user);
+    expect(
+      await within(menu).findByRole('button', { name: rowNamed('Alpha') }),
+    ).toBeInTheDocument();
     await settled(world);
     expect(await requestsAfterEvent(world)).toBe(1);
   });
@@ -98,7 +100,7 @@ describe('one change event, one fetch', () => {
     expect(fromB).toBe(1);
   });
 
-  it('[web-082] refreshes a server the filter excludes, once, while its group of the project menu is open', async () => {
+  it('[web-082] refreshes a server the filter excludes, once, while its group of the scope menu is open', async () => {
     const a = await projectsWorld();
     const b = new ProjectsWorld({ session: 'not-required' });
     b.features = ['projects'];
@@ -125,26 +127,25 @@ describe('one change event, one fetch', () => {
       clock: frozenClock,
     });
     expect(await screen.findByText('Home chore')).toBeInTheDocument();
-    await user.click(await screen.findByRole('combobox', { name: /^Server: / }));
-    await user.click(await screen.findByRole('option', { name: 'localhost' }));
+    await chooseServer(user, 'localhost');
     await waitFor(() => expect(screen.queryByText('B chore')).toBeNull());
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    const menu = await screen.findByRole('menu');
+    const menu = await openScope(user);
     const groupB = await within(menu).findByRole('group', { name: 'Server B' });
-    expect(await within(groupB).findByRole('menuitem', { name: /^Bravo/ })).toBeInTheDocument();
+    expect(
+      await within(groupB).findByRole('button', { name: rowNamed('Bravo') }),
+    ).toBeInTheDocument();
     await settled(b);
     const listsBefore = b.projectLists;
     expect(await requestsAfterEvent(b)).toBe(1);
     expect(b.projectLists).toBeGreaterThan(listsBefore);
   });
 
-  it('[web-082] shows a project renamed on Settings in the pill and the open dropdown without a reload', async () => {
+  it('[web-082] shows a project renamed on Settings in the pill and the open menu without a reload', async () => {
     const world = await projectsWorld();
     vi.stubGlobal('fetch', world.fetch);
     const { user } = renderApp({ check: world.check, clock: frozenClock });
     expect(await screen.findByText('Home chore')).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(await screen.findByRole('menuitem', { name: /^Alpha/ }));
+    await chooseProject(user, 'Alpha');
     await user.click(screen.getByRole('link', { name: 'Settings' }));
     await user.click(await screen.findByRole('link', { name: /^Projects/ }));
     await user.click(await screen.findByRole('button', { name: 'Rename Alpha' }));
@@ -153,11 +154,12 @@ describe('one change event, one fetch', () => {
     await user.type(field, 'Alpha prime');
     await user.click(screen.getByRole('button', { name: 'Save name' }));
     expect(await screen.findByRole('button', { name: 'Rename Alpha prime' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Project: Alpha prime' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Scope: Alpha prime' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Rumo, board' }));
-    await user.click(await screen.findByRole('button', { name: 'Project: Alpha prime' }));
-    const menu = await screen.findByRole('menu');
-    expect(await within(menu).findByRole('menuitem', { name: /^Alpha prime/ })).toBeInTheDocument();
-    expect(within(menu).queryByRole('menuitem', { name: /^Alpha( \d+ open tasks?)?$/ })).toBeNull();
+    const menu = await openScope(user);
+    expect(
+      await within(menu).findByRole('button', { name: rowNamed('Alpha prime') }),
+    ).toBeInTheDocument();
+    expect(within(menu).queryByRole('button', { name: rowNamed('Alpha') })).toBeNull();
   });
 });

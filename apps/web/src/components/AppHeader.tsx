@@ -2,14 +2,12 @@ import { ActionIcon, Group } from '@mantine/core';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 
-import { EpicMenu } from '../epics/index.js';
-import { ProjectMenu } from '../projects/index.js';
-import { ServerFilterSelect } from '../servers-dialog/index.js';
+import { ScopeMenu } from '../scope/index.js';
 import { AccountMenu } from './AccountMenu.js';
 import './app-header.css';
 import { useDrilledHeader, type DrilledHeader } from './drilled-header.js';
 import { CaretLeft, GearSix } from './icons.js';
-import { useCompactShell } from './layout-tier.js';
+import { useCompactShell, usePhone } from './layout-tier.js';
 import { NAV_ITEMS, SETTINGS_PATH } from './nav-items.js';
 import { NewTaskButton } from './new-task.js';
 import { ProductMark } from './ProductMark.js';
@@ -87,6 +85,7 @@ function useHeaderHeight(): RefObject<HTMLDivElement | null> {
 
 export function AppHeader(): ReactNode {
   const compact = useCompactShell();
+  const phone = usePhone();
   const drilled = useDrilledHeader();
   const { reduced } = useShellState();
   const headerRef = useHeaderHeight();
@@ -121,17 +120,13 @@ export function AppHeader(): ReactNode {
       ) : compact ? (
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
           <ProductMark compact />
-          <ServerFilterSelect />
-          <ProjectMenu />
-          <EpicMenu />
+          <ScopeMenu />
         </Group>
       ) : (
         <Group gap="md" wrap="nowrap" align="stretch" style={{ alignSelf: 'stretch', minWidth: 0 }}>
           <Group gap="md" wrap="nowrap" style={{ minWidth: 0 }}>
             <ProductMark />
-            <ServerFilterSelect />
-            <ProjectMenu />
-            <EpicMenu />
+            <ScopeMenu />
           </Group>
           <span className="rumo-nav-separator" aria-hidden="true" />
           <Group component="nav" aria-label="Main" gap={0} wrap="nowrap" align="stretch">
@@ -141,7 +136,7 @@ export function AppHeader(): ReactNode {
       )}
       <Group gap="xs" wrap="nowrap">
         {compact ? null : <SettingsGear />}
-        <AccountMenu />
+        {phone ? null : <AccountMenu />}
         <NewTaskButton />
       </Group>
     </Group>

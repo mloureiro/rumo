@@ -88,6 +88,26 @@ describe('the address and the chips', () => {
     expect(pressedChips()).toEqual(['All']);
   });
 
+  it('[web-471] two chips chosen before a render act one after the other', async () => {
+    const { router } = openList('/list?status=closed');
+    await chips();
+    const [all, backlog, todo, closed] = ['All', 'Backlog', 'Todo', 'Closed'].map(chip);
+
+    act(() => {
+      all?.click();
+      closed?.click();
+    });
+    await waitFor(() => expect(router.state.location.search).toBe('?status=closed'));
+
+    act(() => {
+      backlog?.click();
+      todo?.click();
+    });
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?status=backlog%2Ctodo%2Cclosed'),
+    );
+  });
+
   it('[web-471] Back from a task returns to the same filtered view', async () => {
     await world.seed({ id: 't1', title: 'Queued', status: 'todo' });
     const { user, router } = openList();
@@ -685,7 +705,7 @@ describe('loading and several servers', () => {
     const sentence = await screen.findByText('The closed tasks of Server B could not be loaded.');
     const closed = await group('Closed');
     expect(closed).toContainElement(sentence);
-    expect(within(closed).getByRole('link', { name: 'Shut on A' })).toBeVisible();
+    expect(await within(closed).findByRole('link', { name: 'Shut on A' })).toBeVisible();
     expect(within(closed).getAllByRole('alert')).toHaveLength(1);
 
     b.failing.delete('closed-list');

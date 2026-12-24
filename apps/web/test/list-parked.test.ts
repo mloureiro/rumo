@@ -18,6 +18,7 @@ import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
 import { media } from './setup.js';
 import { TaskWorld } from './task-world.js';
+import { chooseProject } from './scope.js';
 
 const DISCARD_RUNNING =
   'The task could not be discarded. It is running: wait until it reports back.';
@@ -532,8 +533,7 @@ describe('Mark all seen', () => {
       overrides: { proposed: true, projectId: PROJECT_ALPHA },
     });
     const { user } = openParked(projects as unknown as TaskWorld);
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(await screen.findByRole('menuitem', { name: /^Alpha( \d+ open tasks?)?$/ }));
+    await chooseProject(user, 'Alpha');
     await rowOf(/^Alpha proposal/);
 
     await user.click(

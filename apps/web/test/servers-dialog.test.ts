@@ -18,7 +18,7 @@ import { nativeBridge } from './fake-board.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { chooseFromAccountMenu, openSettings } from './page-helpers.js';
 import { PAGE_ORIGIN, alreadyUnlocked, renderApp, versionDocument } from './render.js';
-import { media } from './setup.js';
+import { chooseServer, openScope, rowNamed } from './scope.js';
 
 const B_ORIGIN = 'https://b.example';
 const ADDRESS_RULE = 'Use https. Plain http is accepted only for localhost and 127.0.0.1.';
@@ -783,41 +783,19 @@ describe('several servers on one board', () => {
     expect(cardB).toHaveTextContent('Server B');
   });
 
-  it('[web-086] the server filter shows one server at a time and All servers brings both back', async () => {
+  it('[web-086] the Server column shows one server at a time and All servers brings both back', async () => {
     await home.seed({ id: 'a1', title: 'Task on A', status: 'todo' });
     const b = new BoardWorld({ session: 'not-required' });
     await b.seed({ id: 'b1', title: 'Task on B', status: 'todo' });
     const { user } = await openTwo({ b });
     await screen.findByRole('link', { name: 'Task on B' });
 
-    const choose = async (name: string): Promise<void> => {
-      await user.click(screen.getByRole('combobox', { name: /^Server: / }));
-      await user.click(await screen.findByRole('option', { name }));
-    };
-    await choose('Server B');
+    await chooseServer(user, 'Server B');
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Task on A' })).toBeNull());
     expect(screen.getByRole('link', { name: 'Task on B' })).toBeInTheDocument();
-    await choose('All servers');
+    await chooseServer(user, 'All servers');
     expect(await screen.findByRole('link', { name: 'Task on A' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Task on B' })).toBeInTheDocument();
-  });
-
-  it('the server filter shows its value at desktop width and is named by it', async () => {
-    await openTwo();
-
-    const filter = await screen.findByRole('combobox', { name: 'Server: All servers' });
-    expect(filter).toHaveTextContent('All servers');
-  });
-
-  it('the server filter is an icon with no text on a phone and its name follows the chosen server', async () => {
-    media.width = 375;
-    const { user } = await openTwo();
-
-    const filter = await screen.findByRole('combobox', { name: 'Server: All servers' });
-    expect(filter).toHaveTextContent('');
-    await user.click(filter);
-    await user.click(await screen.findByRole('option', { name: 'Server B' }));
-    expect(await screen.findByRole('combobox', { name: 'Server: Server B' })).toHaveTextContent('');
   });
 
   it('[web-085] each server has its own sign-in state: one board shows while another asks for its passphrase', async () => {
@@ -828,7 +806,7 @@ describe('several servers on one board', () => {
     expect(await screen.findByRole('link', { name: 'Task on A' })).toBeInTheDocument();
   });
 
-  it('[web-086] the project menu groups the projects by server and choosing one opens that server', async () => {
+  it('[web-086] the Project column groups the projects by server and choosing one opens that server', async () => {
     const a = new ProjectsWorld({ session: 'not-required' });
     const b = new ProjectsWorld({ session: 'not-required' });
     a.features = ['projects'];
@@ -850,19 +828,18 @@ describe('several servers on one board', () => {
     });
     const { user } = await openTwo({ a, b });
 
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    const menu = await screen.findByRole('menu');
+    const menu = await openScope(user);
     const groupA = await within(menu).findByRole('group', { name: 'localhost' });
     const groupB = await within(menu).findByRole('group', { name: 'Server B' });
     expect(
-      await within(groupA).findByRole('menuitem', { name: /^Alpha( \d+ open tasks?)?$/ }),
+      await within(groupA).findByRole('button', { name: rowNamed('Alpha') }),
     ).toBeInTheDocument();
     expect(
-      await within(groupB).findByRole('menuitem', { name: /^Bravo( \d+ open tasks?)?$/ }),
+      await within(groupB).findByRole('button', { name: rowNamed('Bravo') }),
     ).toBeInTheDocument();
-    expect(within(groupA).queryByRole('menuitem', { name: /^Bravo/ })).toBeNull();
+    expect(within(groupA).queryByRole('button', { name: rowNamed('Bravo') })).toBeNull();
 
-    await user.click(within(groupB).getByRole('menuitem', { name: /^Bravo( \d+ open tasks?)?$/ }));
+    await user.click(within(groupB).getByRole('button', { name: rowNamed('Bravo') }));
     expect(await screen.findByRole('link', { name: 'Task on B' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Task on A' })).toBeNull());
   });

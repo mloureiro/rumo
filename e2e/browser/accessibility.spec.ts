@@ -297,7 +297,7 @@ const PAGES: readonly PageUnderTest[] = [
       await navigate(page, NAMES.settings);
       await expect(page).toHaveURL(/settings/i, { timeout: UI_TIMEOUT_MS });
       await expect(page.getByRole('main')).toBeVisible({ timeout: UI_TIMEOUT_MS });
-      await expect(page.getByRole('button', { name: /^Project: / })).toBeDisabled({
+      await expect(page.getByRole('button', { name: /^Scope: / })).toBeDisabled({
         timeout: UI_TIMEOUT_MS,
       });
     },

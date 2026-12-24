@@ -12,6 +12,7 @@ export interface EpicFilterValue {
 }
 
 interface Registry {
+  readonly narrows: boolean;
   of(serverId: string): EpicChoice | null;
   choose(serverId: string, choice: EpicChoice | null): void;
 }
@@ -30,15 +31,23 @@ export function choiceStands(
   );
 }
 
-export const useEpicFilter = (): EpicFilterValue => {
+function useRegistry(): Registry {
   const registry = useContext(EpicFilterContext);
   if (registry === null) throw new Error('useEpicFilter needs an EpicFilterProvider');
+  return registry;
+}
+
+export const useEpicFilter = (): EpicFilterValue => {
+  const registry = useRegistry();
   const serverId = useServers().active?.id ?? null;
   const { projectId } = useProjectFilter();
   const epics = useEpics()?.epics;
   const stored = serverId === null ? null : registry.of(serverId);
   const epicId =
-    stored !== null && epics !== undefined && choiceStands(stored, epics, projectId)
+    registry.narrows &&
+    stored !== null &&
+    epics !== undefined &&
+    choiceStands(stored, epics, projectId)
       ? stored.epicId
       : null;
   const choose = useCallback(
@@ -54,8 +63,10 @@ export const useEpicFilter = (): EpicFilterValue => {
 
 export function EpicFilterProvider(props: { readonly children: ReactNode }): ReactNode {
   const [chosen, setChosen] = useState<Readonly<Record<string, EpicChoice | null>>>({});
+  const narrows = useServers().viewed.length === 1;
   const registry = useMemo<Registry>(
     () => ({
+      narrows,
       of: (serverId) =>
         serverId in chosen ? (chosen[serverId] ?? null) : epicFilterStore(serverId).read(),
       choose: (serverId, choice) => {
@@ -63,7 +74,7 @@ export function EpicFilterProvider(props: { readonly children: ReactNode }): Rea
         setChosen((previous) => ({ ...previous, [serverId]: choice }));
       },
     }),
-    [chosen],
+    [chosen, narrows],
   );
   return <EpicFilterContext.Provider value={registry}>{props.children}</EpicFilterContext.Provider>;
 }

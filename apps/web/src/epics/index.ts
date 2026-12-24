@@ -1,12 +1,11 @@
 export { EpicFilterGuard } from './EpicFilterGuard.js';
 export { EpicFilterProvider, choiceStands, useEpicFilter } from './epic-filter.js';
 export type { EpicFilterValue } from './epic-filter.js';
-export { STRIP_ORDER, countByStatus, needsMeByEpic } from './epic-counts.js';
+export { STRIP_ORDER, countByStatus } from './epic-counts.js';
 export { UNREADABLE_EPIC_LABEL, fetchEpicEntries } from './fetch-epics.js';
 export type { EpicEntry } from './fetch-epics.js';
 export { epicOptions, loadingEpicOptions } from './epic-options.js';
 export { EpicGlyph } from './EpicGlyph.js';
-export { EpicMenu } from './EpicMenu.js';
 export { EpicStrip } from './EpicStrip.js';
 export { NewEpicDialog } from './NewEpicDialog.js';
 export { NEW_EPIC_LABEL, newEpicAction } from './new-epic-action.js';

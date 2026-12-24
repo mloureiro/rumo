@@ -41,23 +41,11 @@
   text-overflow: ellipsis;
 }
 
-.rumo-project-emoji {
-  flex: none;
-  min-width: calc(var(--rumo-icon-md) + var(--rumo-space-1));
-  font-size: var(--rumo-icon-md);
-  line-height: 1;
-  text-align: center;
-}
-
 .rumo-project-menu {
   max-width: calc(100vw - 16px);
   max-height: min(70vh, 560px);
   padding: var(--rumo-space-1) 0;
   overflow-y: auto;
-}
-
-.rumo-project-menu [role='group'] {
-  display: block;
 }
 
 .rumo-project-item {
@@ -84,27 +72,5 @@
 }
 
 .rumo-project-item[data-current] svg {
-  color: inherit;
-}
-
-.rumo-project-count {
-  color: var(--rumo-text-muted);
-  font-size: var(--rumo-text-caption);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-.rumo-project-new {
-  min-height: 36px;
-  color: var(--rumo-accent-text);
-  font-size: var(--rumo-text-small);
-  font-weight: 600;
-}
-
-.rumo-project-menu[data-compact] .rumo-project-new {
-  min-height: var(--rumo-touch-target);
-}
-
-.rumo-project-new svg {
   color: inherit;
 }

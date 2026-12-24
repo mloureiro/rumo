@@ -2,7 +2,15 @@ import { createClientEpicRoute, deleteClientEpicRoute } from '@rumo/contract';
 import { expect, test, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
-import { PhoneWorld, serve, unlock } from './world.js';
+import {
+  PhoneWorld,
+  serve,
+  unlock,
+  chooseProjectStarting,
+  chooseEpicStarting,
+  openNewEpicFromScope,
+  scopePill,
+} from './world.js';
 
 const EPIC = '55555555-5555-4555-8555-555555555551';
 const LONG_NAME = 'Rework the whole onboarding flow so a new account reaches its first task sooner';
@@ -35,10 +43,8 @@ async function seededWorld(): Promise<PhoneWorld> {
 }
 
 async function chooseEpicOf(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Project: / }).click();
-  await page.getByRole('menuitem', { name: /^A project with a rather long name/ }).click();
-  await page.getByRole('button', { name: /^Epic: / }).click();
-  await page.getByRole('menuitem', { name: /^Rework the whole/ }).click();
+  await chooseProjectStarting(page, 'A project with a rather long name');
+  await chooseEpicStarting(page, 'Rework the whole');
 }
 
 test.describe('epic header and strip', () => {
@@ -52,15 +58,13 @@ test.describe('epic header and strip', () => {
     await chooseEpicOf(page);
 
     const header = page.locator('header');
-    const pill = header.getByRole('button', { name: /^Epic: / });
+    const pill = header.getByRole('button', { name: /^Scope: .*, Rework the whole/ });
     await expect(pill).toBeVisible();
     expect((await header.boundingBox())?.height).toBeLessThan(70);
     const tops = await Promise.all(
-      [
-        pill,
-        header.getByRole('button', { name: /^Project: / }),
-        header.getByRole('button', { name: 'New task' }),
-      ].map(async (control) => (await control.boundingBox())?.y),
+      [pill, header.getByRole('button', { name: 'New task' })].map(
+        async (control) => (await control.boundingBox())?.y,
+      ),
     );
     for (const top of tops) expect(Math.abs((top ?? 0) - (tops[0] ?? 0))).toBeLessThanOrEqual(8);
 
@@ -111,7 +115,7 @@ test.describe('epic header and strip', () => {
     await field.fill('Go live');
     await field.press('Enter');
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Epic: Go live' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Scope: .*, Go live$/ })).toBeVisible();
   });
 
   test('[web-373] at desktop width a long project and a long epic truncate in the header without scrolling the page sideways @desktop', async ({
@@ -125,7 +129,9 @@ test.describe('epic header and strip', () => {
     await chooseEpicOf(page);
 
     const header = page.locator('header');
-    await expect(header.getByRole('button', { name: /^Epic: / })).toBeVisible();
+    await expect(
+      header.getByRole('button', { name: /^Scope: .*, Rework the whole/ }),
+    ).toBeVisible();
     const newTask = header.getByRole('button', { name: 'New task' });
     await expect(newTask).toBeVisible();
     await page.evaluate(
@@ -209,9 +215,8 @@ async function chooseProjectWithNoEpic(page: Page, world: PhoneWorld): Promise<v
   await page.goto('/');
   await unlock(page);
   await expect(page.getByRole('main')).toBeVisible();
-  await page.getByRole('button', { name: /^Project: / }).click();
-  await page.getByRole('menuitem', { name: /^A project with a rather long name/ }).click();
-  await expect(page.getByRole('button', { name: 'Epic: All epics' })).toBeVisible();
+  await chooseProjectStarting(page, 'A project with a rather long name');
+  await expect(scopePill(page)).toHaveAccessibleName('Scope: A project with a rather long name');
 }
 
 async function createFromNewTask(page: Page): Promise<void> {
@@ -272,9 +277,7 @@ test.describe('New epic', () => {
     const header = page.locator('header');
     expect((await header.boundingBox())?.height).toBeLessThan(70);
 
-    const pill = header.getByRole('button', { name: 'Epic: All epics' });
-    await pill.click();
-    await page.getByRole('menuitem', { name: 'New epic…' }).click();
+    await openNewEpicFromScope(page);
     const dialog = page.getByRole('dialog', { name: 'New epic' });
     await dialog.getByRole('textbox', { name: 'Name' }).fill(LONG_NAME);
     const sideways = await dialog.evaluate((node) => [
@@ -292,6 +295,6 @@ test.describe('New epic', () => {
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(pill).toBeFocused();
+    await expect(scopePill(page)).toBeFocused();
   });
 });

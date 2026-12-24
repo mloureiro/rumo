@@ -8,6 +8,7 @@ import { inPlace, toastOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
+import { chooseProject } from './scope.js';
 
 const EPIC_LAUNCH = '55555555-5555-4555-8555-555555555551';
 const EPIC_CLEANUP = '55555555-5555-4555-8555-555555555552';
@@ -332,12 +333,7 @@ describe('the Waits for control in New task', () => {
     return world.writes.find((entry) => entry.path === createClientTaskRoute.path)?.body ?? {};
   };
 
-  const chooseAlpha = async (user: UserEvent): Promise<void> => {
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(
-      await within(await screen.findByRole('menu')).findByRole('menuitem', { name: /^Alpha/ }),
-    );
-  };
+  const chooseAlpha = (user: UserEvent): Promise<void> => chooseProject(user, 'Alpha');
 
   const addIn = async (user: UserEvent, dialog: HTMLElement, title: RegExp): Promise<void> => {
     await user.click(within(dialog).getByRole('button', { name: 'Add task to wait for' }));

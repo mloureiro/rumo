@@ -3,6 +3,7 @@ export {
   RETRY_DELAYS_MS,
   TOTAL_TIMEOUT_MS,
   checkConnection,
+  isNotAnswering,
 } from './connection.js';
 export type {
   CheckOptions,

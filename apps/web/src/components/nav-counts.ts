@@ -27,6 +27,9 @@ export function countNav(
   return { needsMe, proposals };
 }
 
+export const spokenProposals = (count: number): string =>
+  `${count} new ${count === 1 ? 'proposal' : 'proposals'}`;
+
 export const NavCountsContext = createContext<NavCounts>(NO_COUNTS);
 
 export const useNavCounts = (): NavCounts => useContext(NavCountsContext);

@@ -56,6 +56,7 @@ import { LinkSimple as RawLinkSimple } from '@phosphor-icons/react/dist/csr/Link
 import { ListBullets as RawListBullets } from '@phosphor-icons/react/dist/csr/ListBullets';
 import { LockSimple as RawLockSimple } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { NotePencil as RawNotePencil } from '@phosphor-icons/react/dist/csr/NotePencil';
+import { Keyboard as RawKeyboard } from '@phosphor-icons/react/dist/csr/Keyboard';
 import { Palette as RawPalette } from '@phosphor-icons/react/dist/csr/Palette';
 import { PaperPlaneRight as RawPaperPlaneRight } from '@phosphor-icons/react/dist/csr/PaperPlaneRight';
 import { Pause as RawPause } from '@phosphor-icons/react/dist/csr/Pause';
@@ -172,6 +173,7 @@ export const LinkSimple = tokenSizedIcon(RawLinkSimple);
 export const ListBullets = tokenSizedIcon(RawListBullets);
 export const LockSimple = tokenSizedIcon(RawLockSimple);
 export const NotePencil = tokenSizedIcon(RawNotePencil);
+export const Keyboard = tokenSizedIcon(RawKeyboard);
 export const Palette = tokenSizedIcon(RawPalette);
 export const PaperPlaneRight = tokenSizedIcon(RawPaperPlaneRight);
 export const Pause = tokenSizedIcon(RawPause);

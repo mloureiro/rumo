@@ -4,7 +4,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { bindings } from '@rumo/sealing';
 
 import { useBoard } from '../src/harness/playwright.js';
-import { chooseProject } from '../src/steps/project-menu.js';
+import {
+  chooseEpic,
+  chooseProject,
+  openEpicColumn,
+  projectPill,
+} from '../src/steps/project-menu.js';
 import {
   UI_TIMEOUT_MS,
   boardLink,
@@ -59,8 +64,10 @@ function count(page: Page, status: string): Locator {
   return strip(page).locator(`li[data-status="${status}"] .rumo-epic-number`);
 }
 
-function epicPill(page: Page, label: string): Locator {
-  return page.getByRole('button', { name: `Epic: ${label}`, exact: true });
+async function expectChosenEpic(page: Page, label: string): Promise<void> {
+  await expect(projectPill(page)).toHaveAccessibleName(new RegExp(`, ${label}$`), {
+    timeout: UI_TIMEOUT_MS,
+  });
 }
 
 async function createInDialog(page: Page, name: string): Promise<void> {
@@ -71,7 +78,7 @@ async function createInDialog(page: Page, name: string): Promise<void> {
 }
 
 async function expectEmptyEpic(page: Page, name: string): Promise<void> {
-  await expect(epicPill(page, name)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  await expectChosenEpic(page, name);
   await expect(strip(page).getByRole('heading', { name })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'No open tasks in this epic' })).toBeVisible();
   await expect(strip(page).locator('li[data-status]')).toHaveCount(0);
@@ -104,8 +111,7 @@ test.describe('epics', () => {
     await openBoard(page, account);
     await chooseProject(page, projectName);
     await expect(card(page, outsiderTitle)).toBeVisible({ timeout: UI_TIMEOUT_MS });
-    await epicPill(page, 'All epics').click();
-    await page.getByRole('menuitem', { name: 'New epic…' }).click();
+    await (await openEpicColumn(page)).getByRole('button', { name: 'New epic…' }).click();
     await createInDialog(page, headerEpic);
     await expectEmptyEpic(page, headerEpic);
 
@@ -120,8 +126,7 @@ test.describe('epics', () => {
 
     await boardLink(page).click();
     await expectEmptyEpic(page, headerEpic);
-    await epicPill(page, headerEpic).click();
-    await page.getByRole('menuitem', { name: new RegExp(treeEpic) }).click();
+    await chooseEpic(page, treeEpic);
 
     await expect(strip(page).getByRole('heading', { name: treeEpic })).toBeVisible({
       timeout: UI_TIMEOUT_MS,

@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { DIRECTORY_REPO } from '../test/task-world.js';
-import { PhoneWorld, openServersDialog, serve, unlock } from './world.js';
+import { PhoneWorld, openServersDialog, serve, unlock, chooseProject } from './world.js';
 
 const COLOUR = {
   header: 'Colour',
@@ -87,11 +87,6 @@ const chipControls = (page: Page): Locator[] => [
 ];
 
 const bar = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
-
-async function chooseProject(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: /^Project: / }).click();
-  await page.getByRole('menuitem', { name: new RegExp(`^${name}( \\d+ open tasks?)?$`) }).click();
-}
 
 async function openTask(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: title }).first().click();
@@ -216,8 +211,7 @@ test.describe('compact header targets', () => {
     const header = page.locator('header');
     const controls = [
       header.getByRole('button', { name: 'New task' }),
-      header.getByRole('button', { name: 'Account', exact: true }),
-      header.getByRole('button', { name: /^Project: / }),
+      header.getByRole('button', { name: /^Scope: / }),
     ];
     for (const control of controls) {
       await expect(control).toBeVisible();
@@ -385,7 +379,9 @@ test.describe('phone journeys', () => {
 
   test('[web-098] the settings journey completes at the phone viewport', async ({ page }) => {
     await start(page, await seededWorld());
-    await bar(page)
+    await bar(page).getByRole('link', { name: 'Account' }).click();
+    await page
+      .getByRole('main')
       .getByRole('link', { name: /^settings$/i })
       .click();
     const index = page.getByRole('navigation', { name: 'Settings' });
@@ -929,10 +925,9 @@ for (const width of [375, 768]) {
 
     test('[web-127] the Servers dialog and its menus meet the target', async ({ page }) => {
       await start(page, await seededWorld());
-      await page.getByRole('button', { name: 'Account', exact: true }).click();
-      await expect(page.getByRole('menuitem', { name: 'Servers…' })).toHaveCount(0);
+      await bar(page).getByRole('link', { name: 'Account' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
       await expectTouchSized(page);
-      await page.getByRole('button', { name: 'Account', exact: true }).click();
       await openServersDialog(page);
       await expect(page.getByRole('dialog', { name: 'Servers' })).toBeVisible();
       await expectTouchSized(page);

@@ -2,7 +2,15 @@ import { createClientEpicRoute, createClientProjectRoute } from '@rumo/contract'
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
-import { PhoneWorld, serve, unlock } from './world.js';
+import {
+  PhoneWorld,
+  serve,
+  unlock,
+  chooseProject,
+  openNewEpicFromScope,
+  openNewProjectFromScope,
+  scopePill,
+} from './world.js';
 
 async function start(page: Page, path: string, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 800 });
@@ -35,8 +43,7 @@ async function opened(page: Page, name: 'New project' | 'New epic'): Promise<Loc
 }
 
 async function openFromHeader(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /^Project: / }).click();
-  await page.getByRole('menuitem', { name: 'New project…' }).click();
+  await openNewProjectFromScope(page);
   return opened(page, 'New project');
 }
 
@@ -62,15 +69,11 @@ async function endEveryWay(
 }
 
 test.describe('New project returns focus', () => {
-  test('[web-450] from the header, Escape, the close button and a create each return focus to the project pill @desktop', async ({
+  test('[web-450] from the header, Escape, the close button and a create each return focus to the scope pill @desktop', async ({
     page,
   }) => {
     await start(page, '/', 1280);
-    await endEveryWay(
-      page,
-      () => openFromHeader(page),
-      page.getByRole('button', { name: /^Project: / }),
-    );
+    await endEveryWay(page, () => openFromHeader(page), scopePill(page));
   });
 
   test('[web-450] from Settings, Escape, the close button and a create each return focus to New project @desktop', async ({
@@ -118,10 +121,8 @@ test.describe('the icon stays beside Name', () => {
   }) => {
     await start(page, '/', 1280);
     await refuse(page, createClientEpicRoute.path);
-    await page.getByRole('button', { name: /^Project: / }).click();
-    await page.getByRole('menuitem', { name: /^Alpha/ }).click();
-    await page.getByRole('button', { name: /^Epic: / }).click();
-    await page.getByRole('menuitem', { name: 'New epic…' }).click();
+    await chooseProject(page, 'Alpha');
+    await openNewEpicFromScope(page);
     await expectLevelThroughRefusal(page, await opened(page, 'New epic'));
   });
 });

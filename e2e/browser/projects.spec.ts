@@ -13,7 +13,7 @@ import { useBoard } from '../src/harness/playwright.js';
 import {
   PROJECT_MENU,
   chooseProject,
-  closeProjectMenu,
+  closeScopeMenu,
   openProjectMenu,
   projectItemName,
   projectPill,
@@ -41,7 +41,7 @@ import {
 type ProjectRow = RouteOutput<'client.projects.list'>['projects'][number];
 
 const UI = {
-  allProjects: /^all projects$/i,
+  allProjects: /all projects$/i,
   mainNav: /^main$/i,
   drawer: /^menu$/i,
   newProject: PROJECT_MENU.newProject,
@@ -320,23 +320,20 @@ test.describe('projects in the browser client', () => {
     }
   });
 
-  test('[web-082] the header menu lists the projects and navigates by project', async ({
-    page,
-  }) => {
+  test('[web-082] the scope menu lists the projects and navigates by project', async ({ page }) => {
     const { alpha, bravo, plain } = await seedProjects();
     await openBoard(page, harness.board.url);
     const menu = await openProjectMenu(page);
-    await expect(menu.getByRole('menuitem', { name: projectItemName(alpha.name) })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: projectItemName(bravo.name) })).toBeVisible();
-    await menu.getByRole('menuitem', { name: projectItemName(bravo.name) }).click();
+    await expect(menu.getByRole('button', { name: projectItemName(alpha.name) })).toBeVisible();
+    await expect(menu.getByRole('button', { name: projectItemName(bravo.name) })).toBeVisible();
+    await menu.getByRole('button', { name: projectItemName(bravo.name) }).click();
+    await closeScopeMenu(page);
     await expect(cardOf(page, bravo.title)).toBeVisible();
     await expect(cardOf(page, alpha.title)).toHaveCount(0);
     await expect(cardOf(page, plain)).toHaveCount(0);
   });
 
-  test('[web-082] the project is chosen from the pill on a phone, above the bottom bar @phone', async ({
-    page,
-  }) => {
+  test('[web-082] the project is chosen from the pill on a phone @phone', async ({ page }) => {
     const { alpha, bravo } = await seedProjects();
     await page.setViewportSize(PHONE_VIEWPORT);
     await openBoard(page, harness.board.url);
@@ -347,22 +344,22 @@ test.describe('projects in the browser client', () => {
     await expect(cardOf(page, bravo.title)).toHaveCount(0);
   });
 
-  test('[web-083] a project is created from the header dropdown with its name sealed', async ({
+  test('[web-083] a project is created from the scope menu with its name sealed', async ({
     page,
   }) => {
     const { world } = await seedProjects();
     const name = `Created ${suffix()}`;
     await openBoard(page, harness.board.url);
     const menu = await openProjectMenu(page);
-    await menu.getByRole('menuitem', { name: UI.newProject }).click();
-    const dialog = page.getByRole('dialog');
+    await menu.getByRole('button', { name: UI.newProject }).click();
+    const dialog = page.getByRole('dialog', { name: 'New project' });
     await dialog.getByLabel(UI.nameField).fill(name);
     await dialog.getByRole('button', { name: UI.create }).click();
     await expect(dialog).toBeHidden();
     await expect(
-      (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
+      (await openProjectMenu(page)).getByRole('button', { name: projectItemName(name) }),
     ).toBeVisible();
-    await closeProjectMenu(page);
+    await closeScopeMenu(page);
     await expect.poll(() => findProject(world, name)).toBeDefined();
     const stored = await findProject(world, name);
     expect(stored?.name).not.toBeNull();
@@ -384,7 +381,7 @@ test.describe('projects in the browser client', () => {
     expect(stored?.name).not.toContain(name);
   });
 
-  test('[web-083] a project created with a Phosphor icon shows it in the header project menu', async ({
+  test('[web-083] a project created with a Phosphor icon shows it in the scope menu', async ({
     page,
   }) => {
     const { world } = await seedProjects();
@@ -405,11 +402,11 @@ test.describe('projects in the browser client', () => {
     const menu = await openProjectMenu(page);
     await expect(
       menu
-        .getByRole('menuitem', { name: projectItemName(name) })
+        .getByRole('button', { name: projectItemName(name) })
         .locator('svg')
         .first(),
     ).toBeVisible();
-    await closeProjectMenu(page);
+    await closeScopeMenu(page);
   });
 
   test('[web-083] a project is renamed from Settings › Projects with the new name sealed', async ({
@@ -446,7 +443,7 @@ test.describe('projects in the browser client', () => {
     expect(await world.key.open(bindings.projectIcon(stored.id), stored.icon)).toBe(icon);
   });
 
-  test('[web-083] an archived project leaves the dropdown and returns when unarchived', async ({
+  test('[web-083] an archived project leaves the menu and returns when unarchived', async ({
     page,
   }) => {
     const { world } = await seedProjects();
@@ -454,9 +451,9 @@ test.describe('projects in the browser client', () => {
     await createProject(world.user, world.key, name);
     await openBoard(page, harness.board.url);
     await expect(
-      (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
+      (await openProjectMenu(page)).getByRole('button', { name: projectItemName(name) }),
     ).toBeVisible();
-    await closeProjectMenu(page);
+    await closeScopeMenu(page);
     await openSettingsProjects(page);
     await projectAction(page, 'Archive', name).click();
     await expect
@@ -468,9 +465,9 @@ test.describe('projects in the browser client', () => {
       .first()
       .click();
     await expect(
-      (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
+      (await openProjectMenu(page)).getByRole('button', { name: projectItemName(name) }),
     ).toHaveCount(0);
-    await closeProjectMenu(page);
+    await closeScopeMenu(page);
     await openSettingsProjects(page);
     await projectAction(page, 'Unarchive', name).click();
     await expect.poll(async () => (await findProject(world, name))?.archivedAt ?? null).toBeNull();
@@ -479,7 +476,7 @@ test.describe('projects in the browser client', () => {
       .first()
       .click();
     await expect(
-      (await openProjectMenu(page)).getByRole('menuitem', { name: projectItemName(name) }),
+      (await openProjectMenu(page)).getByRole('button', { name: projectItemName(name) }),
     ).toBeVisible();
   });
 
@@ -534,7 +531,7 @@ test.describe('projects in the browser client', () => {
 test.describe('projects of several servers in the header menu', () => {
   const harness = usePair({ parts: ['api', 'web'], features: ['projects'] });
 
-  test('[web-082] the header menu lists the projects of each open server and navigates by project', async ({
+  test('[web-082] the scope menu lists the projects of each open server and navigates by project', async ({
     page,
   }) => {
     const { pair } = harness;
@@ -558,10 +555,11 @@ test.describe('projects of several servers in the header menu', () => {
     const menu = await openProjectMenu(page);
     const groupA = menu.getByRole('group', { name: entryA.name });
     const groupB = menu.getByRole('group', { name: 'Projects B' });
-    await expect(groupA.getByRole('menuitem', { name: projectItemName(names.a) })).toBeVisible();
-    await expect(groupB.getByRole('menuitem', { name: projectItemName(names.b) })).toBeVisible();
-    await expect(groupA.getByRole('menuitem', { name: projectItemName(names.b) })).toHaveCount(0);
-    await groupB.getByRole('menuitem', { name: projectItemName(names.b) }).click();
+    await expect(groupA.getByRole('button', { name: projectItemName(names.a) })).toBeVisible();
+    await expect(groupB.getByRole('button', { name: projectItemName(names.b) })).toBeVisible();
+    await expect(groupA.getByRole('button', { name: projectItemName(names.b) })).toHaveCount(0);
+    await groupB.getByRole('button', { name: projectItemName(names.b) }).click();
+    await closeScopeMenu(page);
     await expect(cardOf(page, titles.b)).toBeVisible();
     await expect(cardOf(page, titles.a)).toHaveCount(0);
   });

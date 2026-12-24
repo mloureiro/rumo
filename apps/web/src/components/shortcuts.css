@@ -1,0 +1,35 @@
+.rumo-shortcuts {
+  margin: 0;
+}
+
+.rumo-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rumo-space-4);
+  min-height: 36px;
+  border-bottom: 1px solid var(--rumo-border-subtle);
+}
+
+.rumo-shortcut:last-child {
+  border-bottom: 0;
+}
+
+.rumo-shortcut dt {
+  color: var(--rumo-text);
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-shortcut dd {
+  display: flex;
+  flex: none;
+  gap: var(--rumo-space-1);
+  margin: 0;
+}
+
+.rumo-shortcuts-title {
+  margin: var(--rumo-space-4) 0 var(--rumo-space-1);
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+  font-weight: 700;
+}
