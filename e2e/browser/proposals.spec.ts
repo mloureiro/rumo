@@ -11,7 +11,6 @@ import {
   UI_TIMEOUT_MS,
   backlogCount,
   boardLink,
-  card,
   cardIn,
   createTitled,
   openBacklog,
