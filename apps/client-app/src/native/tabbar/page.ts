@@ -5,8 +5,7 @@ export const FADE_PX = 24;
 export const NUDGE = 0.02;
 export const MAX_PANES = 4;
 const PAGE_GLYPHS: Partial<Record<PageKind, string>> = {
-  backlog: 'tray',
-  closed: 'archive',
+  list: 'list-bullets',
   automation: 'repeat',
   settings: 'gear-six',
 };

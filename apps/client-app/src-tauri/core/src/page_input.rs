@@ -145,9 +145,8 @@ pub fn tab_direction(text: &str) -> Result<bool, InputError> {
 
 pub fn tab_kind(text: &str) -> Result<OpenableKind, InputError> {
     match text {
-        "backlog" => Ok(OpenableKind::Backlog),
+        "list" => Ok(OpenableKind::List),
         "automation" => Ok(OpenableKind::Automation),
-        "closed" => Ok(OpenableKind::Closed),
         "settings" => Ok(OpenableKind::Settings),
         _ => Err(InputError::TabKind),
     }

@@ -258,7 +258,7 @@ test.describe('phone journeys', () => {
 
   test('[web-098] the board journey completes at the phone viewport', async ({ page }) => {
     await start(page, await seededWorld());
-    await expect(bar(page).getByRole('link', { name: /^Board\s*,\s*2 need you$/ })).toBeVisible();
+    await expect(bar(page).getByRole('link', { name: 'Board', exact: true })).toBeVisible();
     const card = page.getByText('Talk to me').first();
     await card.scrollIntoViewIfNeeded();
     await expect(card).toBeVisible();
@@ -745,8 +745,8 @@ for (const width of [375, 768]) {
       expect(await undersizedTargets(page)).toEqual([]);
     });
 
-    test('[web-127] Backlog and its Undo notice meet the target', async ({ page }) => {
-      await start(page, await proposalWorld(), '/backlog');
+    test('[web-127] List with its proposals and Undo notice meets the target', async ({ page }) => {
+      await start(page, await proposalWorld(), '/list');
       const row = page.getByRole('listitem', { name: /^Proposed work/ });
       await expect(row).toBeVisible();
       expect(await undersizedTargets(page)).toEqual([]);

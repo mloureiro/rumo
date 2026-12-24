@@ -70,7 +70,7 @@ import { newTaskId } from '../../tasks/new-task-id.js';
 import type { Answer, Question } from './question-model.js';
 import { formatAnswers } from './question-model.js';
 import { decryptTask, unmetOf, type TaskView } from './task-model.js';
-import { START_LEAD } from '../backlog/backlog-actions.js';
+import { START_LEAD } from '../list/list-actions.js';
 
 export interface DirectoryOption {
   readonly id: string;

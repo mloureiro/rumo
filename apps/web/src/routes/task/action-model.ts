@@ -130,7 +130,7 @@ export function canFork(view: TaskView, features: readonly string[]): boolean {
   );
 }
 
-export function canTakeBack(task: UiTask, now: number): boolean {
+export function canTakeBack(task: Pick<UiTask, 'status' | 'lastActiveAt'>, now: number): boolean {
   const last = parseTime(task.lastActiveAt);
   return task.status === 'running' && last !== null && now - last >= QUIET_AFTER_MS;
 }

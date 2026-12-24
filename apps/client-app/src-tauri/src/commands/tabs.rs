@@ -176,9 +176,9 @@ mod tests {
         assert_eq!(tabs.tabs().len(), 2);
 
         let mut tabs = with_pages();
-        navigate(&mut tabs, 1, TabIntent::Open, "/closed");
+        navigate(&mut tabs, 1, TabIntent::Open, "/settings");
         assert_eq!(tabs.tabs().len(), 4);
-        navigate(&mut tabs, 1, TabIntent::New, "/settings");
+        navigate(&mut tabs, 1, TabIntent::New, "/tasks/t-2");
         assert_eq!(tabs.tabs().len(), 5);
     }
 

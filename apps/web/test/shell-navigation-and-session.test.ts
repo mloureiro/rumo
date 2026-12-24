@@ -34,7 +34,7 @@ describe('header and navigation', () => {
     const names = within(nav)
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(names).toEqual(['Board', 'Backlog', 'Closed', 'Automation']);
+    expect(names).toEqual(['Board', 'List', 'Automation']);
 
     const header = screen.getByRole('banner');
     const order = within(header)
@@ -45,8 +45,7 @@ describe('header and navigation', () => {
     expect(order).toEqual([
       'Rumo, board',
       'Board',
-      'Backlog',
-      'Closed',
+      'List',
       'Automation',
       'Settings',
       'Account',
@@ -90,21 +89,58 @@ describe('header and navigation', () => {
         within(nav)
           .getAllByRole('link')
           .map((link) => link.textContent),
-      ).toEqual(['Board', 'Backlog', 'Closed', 'Automation', 'Settings']);
+      ).toEqual(['Board', 'List', 'Automation', 'Settings']);
       expect(screen.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument();
       expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute(
         'aria-current',
         'page',
       );
-      await user.click(within(nav).getByRole('link', { name: 'Backlog' }));
-      expect(await screen.findByRole('heading', { level: 1, name: 'Backlog' })).toBeInTheDocument();
-      expect(document.title).toBe('Backlog · Rumo');
-      expect(within(nav).getByRole('link', { name: 'Backlog' })).toHaveAttribute(
+      await user.click(within(nav).getByRole('link', { name: 'List' }));
+      expect(await screen.findByRole('heading', { level: 1, name: 'List' })).toBeInTheDocument();
+      expect(document.title).toBe('List · Rumo');
+      expect(within(nav).getByRole('link', { name: 'List' })).toHaveAttribute(
         'aria-current',
         'page',
       );
     },
   );
+
+  it('[web-001] List stays the current item whatever its filter is', async () => {
+    renderApp({ path: '/list?status=closed' });
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+
+    expect(within(nav).getByRole('link', { name: 'List' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  const followOld = async (path: string) => {
+    const { router } = renderApp({ path });
+    await screen.findByRole('heading', { level: 1, name: 'List' });
+    const query = new URLSearchParams(router.state.location.search);
+    return {
+      pathname: router.state.location.pathname,
+      status: query.get('status'),
+      epic: query.get('epic'),
+      history: router.state.historyAction,
+    };
+  };
+
+  it('[web-486] /backlog opens List on proposals and Backlog, keeping the rest of the address', async () => {
+    expect(await followOld('/backlog?epic=x')).toEqual({
+      pathname: '/list',
+      status: 'proposals,backlog',
+      epic: 'x',
+      history: 'REPLACE',
+    });
+  });
+
+  it('[web-487] /closed opens List on Closed, keeping the rest of the address', async () => {
+    expect(await followOld('/closed?epic=x')).toEqual({
+      pathname: '/list',
+      status: 'closed',
+      epic: 'x',
+      history: 'REPLACE',
+    });
+  });
 
   it('[web-001] the desktop width has the header navigation and no bottom bar', async () => {
     renderApp();
@@ -312,9 +348,9 @@ describe('page titles', () => {
     const { user } = renderApp();
     expect(await screen.findByRole('heading', { name: 'Board' })).toBeInTheDocument();
     expect(document.title).toBe('Board · Rumo');
-    await user.click(screen.getByRole('link', { name: 'Closed' }));
-    expect(await screen.findByRole('heading', { name: 'Closed' })).toBeInTheDocument();
-    expect(document.title).toBe('Closed · Rumo');
+    await user.click(screen.getByRole('link', { name: 'List' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'List' })).toBeInTheDocument();
+    expect(document.title).toBe('List · Rumo');
     await user.click(screen.getByRole('link', { name: 'Settings' }));
     expect(await screen.findByRole('navigation', { name: 'Settings' })).toBeInTheDocument();
     expect(document.title).toBe('Machines · Rumo');

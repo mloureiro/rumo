@@ -236,7 +236,7 @@ test.describe('the focus ring', () => {
       }) => {
         await start(page, '/');
         const links = page.locator('a.rumo-nav-link');
-        await expect(links).toHaveCount(4);
+        await expect(links).toHaveCount(3);
         for (const link of await links.all()) {
           await focusByScriptAfterKey(page, link);
           expect(await matchesFocusVisible(link)).toBe(true);
@@ -249,7 +249,7 @@ test.describe('the focus ring', () => {
       }) => {
         await start(page, '/');
         const items = page.locator('a.rumo-phone-nav-link');
-        await expect(items).toHaveCount(5);
+        await expect(items).toHaveCount(4);
         for (const item of await items.all()) {
           await focusByScriptAfterKey(page, item);
           expect(await matchesFocusVisible(item)).toBe(true);
@@ -335,10 +335,10 @@ test.describe('the focus ring', () => {
       const pageStart = page.locator('#page-start');
       const activeId = () => page.evaluate(() => document.activeElement?.id);
 
-      await focusByScriptAfterKey(page, page.getByRole('link', { name: 'Backlog' }).first());
+      await focusByScriptAfterKey(page, page.getByRole('link', { name: 'List' }).first());
       await page.keyboard.press('Enter');
       await expect.poll(activeId).toBe('page-start');
-      await expect(page).toHaveURL(/\/backlog$/);
+      await expect(page).toHaveURL(/\/list$/);
       expect((await outline(pageStart)).style).toBe('none');
 
       await page.getByRole('link', { name: 'Board' }).first().click();
@@ -391,11 +391,11 @@ test.describe('the bottom bar and the Done toggle', () => {
     });
   }
 
-  test('[web-370] the last control of Backlog at 768 px rests with its whole ring above the bottom bar', async ({
+  test('[web-370] the last control of List at 768 px rests with its whole ring above the bottom bar', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 768, height: 600 });
-    await start(page, '/backlog', async (world) => {
+    await start(page, '/list?status=backlog', async (world) => {
       for (let index = 0; index < 14; index += 1) {
         await world.seed({ id: `parked-${index}`, title: `Parked ${index}`, status: 'backlog' });
       }

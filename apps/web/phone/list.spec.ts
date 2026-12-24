@@ -1,0 +1,448 @@
+import { getClientTaskRoute, listClientTasksRoute } from '@rumo/contract';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { tokens } from '../src/theme/tokens.js';
+import { json } from '../test/fake-board.js';
+import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
+import { PhoneWorld, serve, unlock } from './world.js';
+
+const LONG_TITLE =
+  'Renew the passport at the town hall and bring the old one, two photos and the receipt';
+const LONG_TASK = 'task-long';
+
+interface Type {
+  readonly fontSize: string;
+  readonly fontWeight: string;
+  readonly lineHeight: string;
+}
+
+async function headingType(page: Page): Promise<Type> {
+  return page.getByRole('heading', { level: 1 }).evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      lineHeight: style.lineHeight,
+    };
+  });
+}
+
+async function titleLevel(page: Page): Promise<Type> {
+  return page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.fontSize = 'var(--rumo-text-title)';
+    probe.style.lineHeight = 'var(--rumo-text-title-line)';
+    probe.style.fontWeight = '600';
+    document.body.append(probe);
+    const style = getComputedStyle(probe);
+    const resolved = {
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      lineHeight: style.lineHeight,
+    };
+    probe.remove();
+    return resolved;
+  });
+}
+
+test.describe('page headings', () => {
+  test('[web-128] page headings take the Title size', async ({ page }) => {
+    const world = new PhoneWorld('none');
+    await serve(page.context(), world);
+    await page.goto('/');
+    const handoff = page.getByRole('button', { name: /^sign in with your browser$/i });
+    await expect(handoff).toBeVisible();
+    const title = await titleLevel(page);
+    await expect.poll(() => headingType(page)).toEqual(title);
+
+    await handoff.click();
+    world.approve();
+    await expect(page.getByLabel(/passphrase/i)).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => headingType(page)).toEqual(title);
+
+    await unlock(page);
+    await expect(page.getByLabel(/passphrase/i)).toBeHidden();
+
+    await page.goto('/no-such-page');
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+    await expect.poll(() => headingType(page)).toEqual(title);
+  });
+});
+
+async function closedWorld(): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  await world.seedProjects([
+    { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
+    { id: PROJECT_ALPHA, name: 'Alpha', icon: null, isDefault: false },
+  ]);
+  const closed = { closed: true };
+  await world.seed({
+    id: 'task-plants',
+    title: 'Water the plants',
+    status: 'done',
+    overrides: { ...closed, updatedAt: '2026-11-03T10:00:00.000Z' },
+  });
+  await world.seed({
+    id: LONG_TASK,
+    title: LONG_TITLE,
+    status: 'done',
+    overrides: { ...closed, projectId: PROJECT_ALPHA, updatedAt: '2026-11-02T10:00:00.000Z' },
+  });
+  await world.seed({
+    id: 'task-invoice',
+    title: 'File the invoice',
+    status: 'backlog',
+    overrides: { ...closed, updatedAt: '2026-11-01T10:00:00.000Z' },
+  });
+  return world;
+}
+
+async function openClosed(page: Page): Promise<void> {
+  await serve(page.context(), await closedWorld());
+  await page.goto('/list?status=closed');
+  await expect(page.getByLabel(/passphrase/i)).toBeVisible();
+  await unlock(page);
+  await expect(page.getByRole('list', { name: 'Closed' })).toBeVisible();
+}
+
+async function tokenColour(page: Page, token: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const resolved = getComputedStyle(probe).color;
+    probe.remove();
+    return resolved;
+  }, token);
+}
+
+test.describe('the Closed group of List', () => {
+  test('[web-068] caps the list at the list-page width, in line with its group @desktop', async ({
+    page,
+  }) => {
+    await openClosed(page);
+    const group = await page.getByRole('region', { name: /^Closed/ }).boundingBox();
+    const list = await page.getByRole('list', { name: 'Closed' }).boundingBox();
+    const root = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).fontSize),
+    );
+
+    expect(list?.width).toBeLessThanOrEqual(82.5 * root);
+    expect(list?.x).toBeCloseTo(group?.x ?? Number.NaN, 0);
+  });
+
+  test('[web-068] draws the titles in the strong text colour @desktop', async ({ page }) => {
+    await openClosed(page);
+    const strong = await tokenColour(page, '--rumo-text-strong');
+    const colourOf = (locator: Locator): Promise<string> =>
+      locator.evaluate((element) => getComputedStyle(element).color);
+
+    expect(await colourOf(page.getByRole('link', { name: 'File the invoice' }))).toBe(strong);
+  });
+
+  test('[web-068] puts the title on its own line above project, time and status', async ({
+    page,
+  }) => {
+    await openClosed(page);
+    const row = page.getByRole('listitem').filter({ hasText: LONG_TITLE });
+    const link = row.getByRole('link', { name: LONG_TITLE });
+    const title = await link.boundingBox();
+    if (title === null) throw new Error('row not laid out');
+    for (const detail of ['Alpha', 'Done']) {
+      const box = await row.getByText(detail, { exact: true }).boundingBox();
+      expect(box?.y).toBeGreaterThanOrEqual(title.y + title.height);
+    }
+    await expect(link).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('[web-068] opens the task on a tap on the row away from its title', async ({ page }) => {
+    await openClosed(page);
+    const row = page.getByRole('listitem').filter({ hasText: LONG_TITLE });
+
+    const age = await row.getByText(/ ago$/).boundingBox();
+    if (age === null) throw new Error('row not laid out');
+
+    await page.touchscreen.tap(age.x + age.width / 2, age.y + age.height / 2);
+
+    await expect(page.getByRole('heading', { name: LONG_TITLE })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(`/tasks/${LONG_TASK}`);
+  });
+
+  test('[web-068] opens the task from a click on the row away from its title, in the middle tier @desktop', async ({
+    page,
+  }) => {
+    const { tablet, desktop } = tokens.breakpoint;
+    const root = 16;
+    await page.setViewportSize({ width: ((tablet + desktop) / 2) * root, height: 800 });
+    await openClosed(page);
+    const row = page.getByRole('listitem').filter({ hasText: LONG_TITLE });
+
+    const age = await row.getByText(/ ago$/).boundingBox();
+    if (age === null) throw new Error('row not laid out');
+
+    await page.mouse.click(age.x + age.width / 2, age.y + age.height / 2);
+
+    await expect(page.getByRole('heading', { name: LONG_TITLE })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(`/tasks/${LONG_TASK}`);
+  });
+});
+
+const SILENT_SINCE = '2026-11-01T10:00:00.000Z';
+
+test.describe('List on a phone', () => {
+  test('[web-480] the signals above Needs me hold touch targets for their links and Take back', async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seed({
+      id: 'quiet',
+      title: 'Quiet one',
+      status: 'running',
+      overrides: { lastActiveAt: SILENT_SINCE },
+    });
+    await world.seed({
+      id: 'idea',
+      title: 'An idea',
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    await serve(page.context(), world);
+    await page.goto('/list?status=needs-me');
+    await unlock(page);
+    const signals = page.getByRole('list', { name: 'Signals' });
+    await expect(signals.getByRole('button', { name: 'Take back' })).toBeVisible();
+
+    const targets = signals.locator('a, button');
+    await expect(targets).toHaveCount(3);
+    for (const target of await targets.all()) {
+      const box = await target.boundingBox();
+      expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(tokens.size['touch-target']);
+    }
+  });
+});
+
+async function openListOn(page: Page, path: string, world: PhoneWorld): Promise<void> {
+  await serve(page.context(), world);
+  await page.goto(path);
+  await unlock(page);
+}
+
+async function expectPageRing(page: Page, control: Locator): Promise<void> {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+    const ring = await control.evaluate((node) => ({
+      style: getComputedStyle(node).outlineStyle,
+      colour: getComputedStyle(node).outlineColor,
+    }));
+    expect(ring).toEqual({
+      style: 'solid',
+      colour: await tokenColour(page, '--rumo-surface-page'),
+    });
+  }
+}
+
+class UnsentPromptWorld extends PhoneWorld {
+  taskLoads = 0;
+  private release: () => void = () => undefined;
+  private readonly held = new Promise<void>((resolve) => {
+    this.release = resolve;
+  });
+
+  answerTaskLoad(): void {
+    this.release();
+  }
+
+  protected override async answer(
+    method: string,
+    path: string,
+    body: Record<string, unknown> | null,
+  ): Promise<Response> {
+    if (path === getClientTaskRoute.path) {
+      this.taskLoads += 1;
+      await this.held;
+    }
+    const answer = await super.answer(method, path, body);
+    if (path !== listClientTasksRoute.path) return answer;
+    const list = (await answer.json()) as { tasks: Record<string, unknown>[] };
+    for (const task of list.tasks) delete task.input;
+    return json(200, list);
+  }
+}
+
+test.describe('the Start dialog of a proposal row', () => {
+  test('[web-454] Start keeps focus while its prompt loads, ignores a second press and gets focus back on Escape', async ({
+    page,
+  }) => {
+    const world = new UnsentPromptWorld();
+    await world.seed({
+      id: 'idea',
+      title: 'An idea',
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    await openListOn(page, '/list?status=proposals', world);
+    const startButton = page.getByRole('button', { name: 'Start' });
+
+    await startButton.click();
+    await expect(startButton).toHaveAttribute('aria-disabled', 'true');
+    await expect(startButton).toBeFocused();
+    await page.keyboard.press('Enter');
+    world.answerTaskLoad();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    expect(world.taskLoads).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(startButton).toBeFocused();
+  });
+});
+
+test.describe('the List rows and confirmation on a phone', () => {
+  test('[web-489] Undo in the confirmation row draws its focus ring in the page colour, in light and dark', async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'parked', title: 'Parked', status: 'backlog' });
+    await openListOn(page, '/list?status=backlog', world);
+    const move = page.getByRole('button', { name: 'Move to Todo' });
+    await expect(move).toBeVisible();
+    await page.keyboard.press('Tab');
+    await move.focus();
+    await page.keyboard.press('Enter');
+    const undo = page.getByRole('button', { name: 'Undo' });
+    await expect(undo).toBeFocused();
+
+    await expectPageRing(page, undo);
+  });
+
+  test('[web-489] the title link in the confirmation row draws its focus ring in the page colour, in light and dark', async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'shut', title: 'Shut', status: 'done', overrides: { closed: true } });
+    await openListOn(page, '/list?status=closed', world);
+    await page.getByRole('button', { name: 'Reopen' }).click();
+    const link = page.getByRole('status').getByRole('link', { name: 'Shut' });
+    await expect(link).toBeVisible();
+    await page.keyboard.press('Tab');
+    await link.focus();
+
+    await expectPageRing(page, link);
+  });
+
+  test('[web-481] the icon of the idle line sits beside its sentence', async ({ page }) => {
+    await openListOn(page, '/list?status=needs-me', new PhoneWorld());
+    const line = page.getByRole('list', { name: 'Running now' }).getByRole('listitem');
+    const sentence = await line.locator('span').boundingBox();
+    const icon = await line.locator('svg').boundingBox();
+    if (sentence === null || icon === null) throw new Error('the idle line is not laid out');
+
+    expect(icon.x + icon.width).toBeLessThanOrEqual(sentence.x);
+    expect(icon.y + icon.height).toBeGreaterThan(sentence.y);
+    expect(icon.y).toBeLessThan(sentence.y + sentence.height);
+  });
+
+  test('[web-474] the not seen dot of a long title sits on its first line', async ({ page }) => {
+    const world = new PhoneWorld();
+    await world.seed({
+      id: 'idea',
+      title: LONG_TITLE,
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    await openListOn(page, '/list?status=proposals', world);
+    const link = page.getByRole('link', { name: LONG_TITLE });
+    await expect(link).toBeVisible();
+
+    const { lines, lineCentre, dotCentre } = await link.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()];
+      const first = rects[0];
+      const dot = node.parentElement?.querySelector('.rumo-list-dot')?.getBoundingClientRect();
+      if (first === undefined || dot === undefined) throw new Error('no title or dot');
+      return {
+        lines: rects.length,
+        lineCentre: first.top + first.height / 2,
+        dotCentre: dot.top + dot.height / 2,
+      };
+    });
+
+    expect(lines).toBeGreaterThan(1);
+    expect(Math.abs(dotCentre - lineCentre)).toBeLessThanOrEqual(2);
+  });
+
+  test('[web-479] the grip keeps a touch target and takes no more of the row than on a desktop', async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'parked', title: 'Parked', status: 'backlog' });
+    await openListOn(page, '/list?status=backlog', world);
+    const row = page.getByRole('listitem', { name: 'Parked' });
+    const grip = await row.getByRole('button', { name: 'Reorder Parked' }).boundingBox();
+    const title = await row.getByRole('link', { name: 'Parked' }).boundingBox();
+    const content = await row.locator('.rumo-list-top').boundingBox();
+    if (grip === null || title === null || content === null) throw new Error('row not laid out');
+
+    expect(Math.round(grip.width)).toBeGreaterThanOrEqual(tokens.size['touch-target']);
+    expect(Math.round(grip.height)).toBeGreaterThanOrEqual(tokens.size['touch-target']);
+    expect(grip.x + grip.width).toBeLessThanOrEqual(title.x + 0.5);
+    expect(title.x - content.x).toBeLessThanOrEqual(32.5);
+  });
+});
+
+async function inChipRow(chip: Locator): Promise<boolean> {
+  return chip.evaluate((node) => {
+    const row = node.parentElement?.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    if (row === undefined) throw new Error('no chip row');
+    return box.left >= row.left - 0.5 && box.right <= row.right + 0.5;
+  });
+}
+
+test.describe('the List chips on a phone', () => {
+  test('[web-471] a new count on another chip leaves a scrolled, filtered list where it is', async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    for (let index = 0; index < 30; index += 1) {
+      await world.seed({ id: `parked-${index}`, title: `Parked ${index}`, status: 'backlog' });
+    }
+    await openListOn(page, '/list?status=backlog', world);
+    await expect(page.getByRole('link', { name: 'Parked 29' })).toBeAttached();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(0);
+
+    await world.seed({ id: 'queued', title: 'Queued', status: 'todo' });
+    const todo = page
+      .getByRole('group', { name: 'Filters' })
+      .getByRole('button', { name: /^Todo/ });
+    await expect(todo).toHaveText('Todo1', { timeout: 15_000 });
+
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  });
+
+  test('[web-471] brings the chosen chip into view sideways, on load and when chosen', async ({
+    page,
+  }) => {
+    await openListOn(page, '/list?status=closed', new PhoneWorld());
+    const row = page.getByRole('group', { name: 'Filters' });
+    const closed = row.getByRole('button', { name: /^Closed/ });
+    await expect.poll(() => inChipRow(closed)).toBe(true);
+
+    await row.getByRole('button', { name: 'All' }).dispatchEvent('click');
+    await row.evaluate((node) => node.scrollTo({ left: 0 }));
+    expect(await inChipRow(closed)).toBe(false);
+    await closed.dispatchEvent('click');
+
+    await expect.poll(() => inChipRow(closed)).toBe(true);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+});

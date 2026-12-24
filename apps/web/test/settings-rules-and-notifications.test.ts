@@ -428,7 +428,7 @@ describe('Settings › Notifications', () => {
     await world.setDocument('settings', JSON.stringify({ notifications: { desktop: true } }), 1);
     const { shown } = grant('granted');
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    render('/closed');
+    render('/list?status=closed');
     await screen.findByRole('heading', { name: 'Closed' });
     await waitFor(() => expect(world.taskLists.some(readsInput)).toBe(true));
     expect(shown).toEqual([]);
@@ -450,7 +450,7 @@ describe('Settings › Notifications', () => {
     await world.setDocument('settings', JSON.stringify({ notifications: { desktop: true } }), 1);
     const { shown } = grant('granted');
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    render('/closed');
+    render('/list?status=closed');
     await screen.findByRole('heading', { name: 'Closed' });
     await waitFor(() => expect(world.attentionPolls).toBeGreaterThan(0));
     const listsBefore = world.taskLists.length;
@@ -478,7 +478,7 @@ describe('Settings › Notifications', () => {
     await world.setDocument('settings', JSON.stringify({ notifications: { desktop: true } }), 1);
     const { shown } = grant('granted');
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    render('/closed');
+    render('/list?status=closed');
     await screen.findByRole('heading', { name: 'Closed' });
     await waitFor(() => expect(world.attentionPolls).toBeGreaterThan(0));
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -521,7 +521,7 @@ describe('Settings › Notifications', () => {
     );
     const { shown } = grant(options.permission);
     vi.spyOn(document, 'hasFocus').mockReturnValue(options.focused);
-    render('/closed');
+    render('/list?status=closed');
     await screen.findByRole('heading', { name: 'Closed' });
     await new Promise((resolve) => setTimeout(resolve, 600));
     await world.seedTask({

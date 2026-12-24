@@ -1,6 +1,6 @@
 export { AccountMenu } from './AccountMenu.js';
 export { AppHeader } from './AppHeader.js';
-export { NAV_ITEMS } from './nav-items.js';
+export { MULTI_SERVER_PATHS, NAV_ITEMS } from './nav-items.js';
 export { NavCountsProvider } from './NavCountsProvider.js';
 export { useNavCounts } from './nav-counts.js';
 export { BOTTOM_BAR_HEIGHT, useBottomBar } from './bottom-bar.js';
@@ -47,6 +47,7 @@ export type { BadgeLook, BadgeStatus } from './badge-maps.js';
 export { PriorityBadge } from './PriorityBadge.js';
 export { StatusBadge } from './StatusBadge.js';
 export { ConfirmDialog } from './ConfirmDialog.js';
+export { TakeBack } from './TakeBack.js';
 export { DetailPill } from './DetailPill.js';
 export { optionLabel } from './pill-option.js';
 export type { PillAction, PillOption } from './pill-option.js';

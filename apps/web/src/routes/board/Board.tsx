@@ -2,16 +2,11 @@ import { Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import {
-  DismissButton,
-  Notice,
-  failureSentence,
-  useFailure,
-  WHEN_RUNNING,
-} from '../../components/index.js';
+import { DismissButton, Notice, useFailure } from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
-import { useBoardActions, type BoardData, type MoveFailure } from './board-data.js';
+import { useBoardActions, type BoardData } from './board-data.js';
+import { moveSentence, useMoveMerged } from './move-merged.js';
 import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
@@ -48,12 +43,8 @@ import { ColumnRail } from './ColumnRail.js';
 import { ColumnView, type ColumnViewProps } from './ColumnView.js';
 import { ColumnWidthMenu } from './ColumnWidthMenu.js';
 import { BoardDnd } from './drag.js';
-import { isMergedOnly } from './badges.js';
 import { useSliceOpen } from './slice-open.js';
 import { useSliceShift } from './slice-shift.js';
-
-const moveSentence = (title: string, { cause }: MoveFailure, toDone: boolean): string =>
-  failureSentence(`Couldn't move ${title}${toDone ? ' to Done' : ''}.`, cause, WHEN_RUNNING);
 
 export const REFRESH_WARNING =
   'Could not refresh the board. Showing the last cards received; retrying.';
@@ -167,26 +158,7 @@ export function Board(props: {
     [cards, groups, sourceOf, actions, report, clear],
   );
 
-  const merged = groups['needs-me'].filter(isMergedOnly);
-  const [movingMerged, setMovingMerged] = useState<number | undefined>(undefined);
-  const moveMerged = async (): Promise<void> => {
-    setMovingMerged(merged.length);
-    try {
-      for (const card of merged) {
-        const source = sourceOf(card);
-        if (source === undefined) continue;
-        const failed = await actions.done(source, card.task.id);
-        if (failed !== null) {
-          report(moveSentence(card.title, failed, true));
-          return;
-        }
-        clear();
-      }
-    } finally {
-      // A refused move's rollback reaches the board one timer tick after the request settles; ending the run sooner unmounts the button for a render.
-      setTimeout(() => setMovingMerged(undefined), 0);
-    }
-  };
+  const merged = useMoveMerged(groups['needs-me'], sourceOf, report, clear);
 
   const loading = sources.every((source) => source.cards === undefined);
   const settled = sources.every((source) => source.cards !== undefined);
@@ -203,9 +175,9 @@ export function Board(props: {
       offlineFor={offlineFor}
       {...(status === 'needs-me'
         ? {
-            mergedCount: merged.length,
-            onMoveMerged: () => void moveMerged(),
-            ...(movingMerged === undefined ? {} : { movingMerged }),
+            mergedCount: merged.count,
+            onMoveMerged: () => void merged.run(),
+            ...(merged.moving === undefined ? {} : { movingMerged: merged.moving }),
           }
         : {})}
       {...extra}

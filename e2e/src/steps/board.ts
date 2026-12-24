@@ -53,7 +53,7 @@ export const COLUMN_NAMES: Record<BoardStatus, RegExp> = {
 const EMPTY_BOARD_HEADING = /^no tasks yet/i;
 const SETUP_GUIDE_HEADING = /^set up rumo$/i;
 const SKIP_SETUP_NAME = /^skip set-up$/i;
-const BACKLOG_LINK_NAME = /^backlog/i;
+const LIST_LINK_NAME = /^list$/i;
 const BACKLOG_COLUMN_NAME = /^backlog \d/i;
 const PROPOSED_SECTION_NAME = /^proposed by agents/i;
 
@@ -135,10 +135,8 @@ export async function reopenBoard(page: Page, account: Account): Promise<void> {
   await expect(column(page, 'todo').or(rail(page, 'todo'))).toBeVisible({ timeout: UI_TIMEOUT_MS });
 }
 
-export function backlogLink(page: Page): Locator {
-  return page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: BACKLOG_LINK_NAME });
+export function listLink(page: Page): Locator {
+  return page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: LIST_LINK_NAME });
 }
 
 export function backlogColumn(page: Page): Locator {
@@ -146,8 +144,10 @@ export function backlogColumn(page: Page): Locator {
 }
 
 export async function backlogCount(page: Page): Promise<number> {
-  const found = /(\d+) new proposals/.exec((await backlogLink(page).textContent()) ?? '');
-  return found === null ? 0 : Number(found[1]);
+  const [badge] = await proposedSection(page)
+    .getByText(/^\d+ new$/)
+    .allTextContents();
+  return badge === undefined ? 0 : Number.parseInt(badge, 10);
 }
 
 export function proposedSection(page: Page): Locator {
@@ -169,7 +169,7 @@ export function backlogHandle(page: Page, title: string): Locator {
 export async function openBacklog(page: Page, account: Account): Promise<void> {
   await page.goto(account.url);
   await unlockIfAsked(page, account.key.passphrase);
-  await backlogLink(page).click();
+  await listLink(page).click();
   await expect(backlogColumn(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 }
 

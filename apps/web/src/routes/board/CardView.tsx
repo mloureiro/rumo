@@ -2,7 +2,7 @@ import { memo, useCallback, type ReactNode } from 'react';
 
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
-import { isUnseen } from '../backlog/proposal-seen.js';
+import { isUnseen } from '../list/proposal-seen.js';
 import { CardFace } from './CardFace.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { canDragFrom, canDropOn } from './columns.js';

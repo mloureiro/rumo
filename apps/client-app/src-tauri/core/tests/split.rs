@@ -43,7 +43,7 @@ fn restored(body: &Value) -> Tabs {
 
 #[test]
 fn client_app_029_splits_moves_and_closes_panes_within_the_tab_limit() {
-    let mut tabs = opened(&["/backlog", "/automation", "/closed"]);
+    let mut tabs = opened(&["/backlog", "/automation", "/settings"]);
     assert_eq!(tabs.selected(), 3);
 
     let effects = tabs.split_tab();
@@ -151,7 +151,7 @@ fn client_app_029_panes_are_capped_and_actions_reach_the_pane_model() {
             .all(|pair| pair[1] - pair[0] >= MIN_PANE_FRACTION)
     );
 
-    let mut tabs = opened(&["/backlog", "/closed"]);
+    let mut tabs = opened(&["/backlog", "/settings"]);
     assert!(tabs.apply(Action::SplitTab).contains(&Effect::Layout));
     assert_eq!(tabs.focused(), 1);
     assert!(!tabs.apply(Action::FocusNextPane).is_empty());
@@ -256,7 +256,7 @@ fn client_app_029_layout_round_trips_through_the_tab_file() {
         "/backlog",
         "/tasks/t-1?transcript=1",
         "/automation",
-        "/closed",
+        "/settings",
         "/settings",
     ]);
     tabs.split_tab();
@@ -295,7 +295,7 @@ fn client_app_029_restore_validates_ratios_and_drops_empty_panes() {
             "v": 1,
             "panes": [
                 {"tabs": ["/backlog"], "selected": 0},
-                {"tabs": ["/automation", "/closed"], "selected": 2},
+                {"tabs": ["/automation", "/tasks/t-9"], "selected": 2},
                 {"tabs": ["/settings"], "selected": 1},
             ],
             "split": split,
@@ -324,16 +324,16 @@ fn client_app_029_restore_validates_ratios_and_drops_empty_panes() {
     let dropped = restored(&json!({
         "v": 1,
         "panes": [
-            {"tabs": ["/backlog"], "selected": 1},
+            {"tabs": ["/automation"], "selected": 1},
             {"tabs": ["/", "//evil", "/unknown"], "selected": 1},
-            {"tabs": ["/backlog", "/closed"], "selected": 0},
+            {"tabs": ["/automation", "/settings"], "selected": 0},
             {"tabs": [], "selected": 0},
         ],
         "split": [0.2, 0.5, 0.8],
         "focused": 1,
     }));
     assert_eq!(dropped.pane_count(), 2);
-    assert_eq!(paths_of(&dropped, 1), vec!["/closed"]);
+    assert_eq!(paths_of(&dropped, 1), vec!["/settings"]);
     assert_eq!(dropped.split(), [0.5]);
     assert_eq!(dropped.focused(), 0, "a dropped pane cannot stay focused");
     assert_eq!(selected_of(&dropped)[1], dropped.pane_tabs(1)[0].id);
@@ -367,10 +367,10 @@ fn client_app_029_open_kind_opens_in_the_focused_pane_and_reuses_a_tab_in_any_pa
     tabs.split_tab();
     tabs.focus_pane(0);
 
-    let effects = tabs.open_kind(OpenableKind::Closed);
+    let effects = tabs.open_kind(OpenableKind::Settings);
     assert!(effects.contains(&Effect::CreateWebview {
         tab: 3,
-        path: "/closed".to_owned()
+        path: "/settings".to_owned()
     }));
     assert_eq!(ids(&tabs, 0), vec![HOME, 1, 3]);
     assert_eq!(ids(&tabs, 1), vec![2]);

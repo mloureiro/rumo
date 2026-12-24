@@ -14,6 +14,7 @@ import {
   DrilledHeaderProvider,
   ErrorBoundaryPanel,
   LeaveGuardProvider,
+  MULTI_SERVER_PATHS,
   NavCountsProvider,
   NewTaskProvider,
   PhoneNav,
@@ -36,7 +37,7 @@ function Content(): ReactNode {
   const location = useLocation();
   const { state } = useKeys();
   const view = active === null ? null : connectionOf(active.id);
-  if (viewed.length > 1 && (location.pathname === '/' || location.pathname === '/backlog')) {
+  if (viewed.length > 1 && MULTI_SERVER_PATHS.includes(location.pathname)) {
     return (
       <ErrorBoundaryPanel onReload={environment.reload} resetKey={location.pathname}>
         <Outlet />

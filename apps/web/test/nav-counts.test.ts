@@ -1,13 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
-import { BoardWorld, frozenClock, isoAt, minutes } from './board-world.js';
+import { frozenClock } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
-import { PAGE_ORIGIN, alreadyUnlocked, renderApp } from './render.js';
+import { renderApp } from './render.js';
 import { media } from './setup.js';
-
-const B_ORIGIN = 'https://b.example';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -61,77 +58,23 @@ const render = (world: ProjectsWorld) => {
 };
 
 describe('navigation counts', () => {
-  it('[web-001] Board counts the tasks that need me and Backlog the proposals still in Backlog', async () => {
-    render(await worldWithTasks());
-    expect(await screen.findByRole('link', { name: 'Board, 3 need you' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Backlog, 2 new proposals' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Closed' })).toBeInTheDocument();
-  });
+  it.each([
+    ['a desktop', false],
+    ['a phone', true],
+  ])(
+    '[web-001] on %s no item carries a count, with tasks needing the owner and proposals',
+    async (_name, phone) => {
+      media.phone = phone;
+      render(await worldWithTasks());
+      await screen.findByText('Home needs me');
 
-  it('[web-110] with the seen state, Backlog counts only the proposals not yet seen', async () => {
-    const world = await worldWithTasks();
-    world.features = ['projects', 'proposal-seen'];
-    const seen = world.tasks.find((task) => task.id === 'p1');
-    if (seen !== undefined) seen.proposalSeenAt = isoAt(-minutes(5));
-    render(world);
-
-    expect(
-      await screen.findByRole('link', { name: 'Backlog, 1 new proposals' }),
-    ).toBeInTheDocument();
-  });
-
-  it('[web-001] the counts follow the chosen project', async () => {
-    const { user } = render(await worldWithTasks());
-    await screen.findByRole('link', { name: 'Board, 3 need you' });
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(await screen.findByRole('menuitem', { name: /^Alpha( \d+ open tasks?)?$/ }));
-    expect(await screen.findByRole('link', { name: 'Board, 2 need you' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Backlog, 1 new proposals' })).toBeInTheDocument();
-  });
-
-  it('[web-001] a count that reaches zero disappears from the link', async () => {
-    const world = await worldWithTasks();
-    const { user } = render(world);
-    await screen.findByRole('link', { name: 'Board, 3 need you' });
-    await user.click(await screen.findByRole('button', { name: /^Project: / }));
-    await user.click(await screen.findByRole('menuitem', { name: /^Default( \d+ open tasks?)?$/ }));
-    await screen.findByRole('link', { name: 'Board, 1 need you' });
-    world.tasks = world.tasks.filter((task) => task.status !== 'needs-me');
-    world.push('changed');
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Board' })).toBeInTheDocument());
-    expect(screen.queryByText(/need you/)).not.toBeInTheDocument();
-  });
-
-  it('[web-001] the bottom bar carries the same counts on a phone', async () => {
-    media.phone = true;
-    render(await worldWithTasks());
-    expect(await screen.findByRole('link', { name: 'Board, 3 need you' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Backlog, 2 new proposals' })).toBeInTheDocument();
-  });
-
-  it('[web-001] the counts sum the servers the board shows', async () => {
-    const a = await worldWithTasks();
-    const b = new BoardWorld({ session: 'not-required' });
-    await b.seed({ id: 'bn1', title: 'B needs me', status: 'needs-me' });
-    await b.seed({
-      id: 'bp1',
-      title: 'B proposal',
-      status: 'backlog',
-      overrides: { proposed: true },
-    });
-    const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
-    const added = await registry.add({ name: 'Server B', address: B_ORIGIN });
-    if (!added.ok) throw new Error('the server was not added');
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: string | URL, init?: RequestInit) =>
-        (new URL(String(input), PAGE_ORIGIN).origin === B_ORIGIN ? b : a).fetch(input, init),
-      ),
-    );
-    const check: ConnectionCheck = async (server, transport) =>
-      (server.id === added.entry.id ? b : a).check(server, transport);
-    renderApp({ registry, check, inspectKeys: alreadyUnlocked, clock: frozenClock });
-    expect(await screen.findByRole('link', { name: 'Board, 4 need you' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Backlog, 3 new proposals' })).toBeInTheDocument();
-  });
+      const nav = screen.getByRole('navigation', { name: 'Main' });
+      expect(
+        within(nav)
+          .getAllByRole('link')
+          .slice(0, 3)
+          .map((link) => link.getAttribute('aria-label') ?? link.textContent),
+      ).toEqual(['Board', 'List', 'Automation']);
+    },
+  );
 });

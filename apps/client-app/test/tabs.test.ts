@@ -23,7 +23,7 @@ const TABS: PaneView = {
   selected: 0,
   tabs: [
     tab(0, 'Board', 'board'),
-    tab(1, 'Backlog', 'backlog'),
+    tab(1, 'List', 'list'),
     tab(2, 'Fix the login redirect', 'task'),
     tab(3, 'Automation', 'automation'),
   ],
@@ -148,7 +148,7 @@ describe('tab bar keyboard', () => {
     const names = [...root.querySelectorAll('.tab-close')].map((button) =>
       button.getAttribute('aria-label'),
     );
-    expect(names).toEqual(['Close Backlog', 'Close Fix the login redirect', 'Close Automation']);
+    expect(names).toEqual(['Close List', 'Close Fix the login redirect', 'Close Automation']);
     expect(root.querySelector('[data-home] .tab-close')).toBeNull();
     expect(selectButton(2).getAttribute('title')).toBe('Fix the login redirect');
     expect(selectButton(0).getAttribute('aria-label')).toBe('Board');
@@ -296,11 +296,11 @@ describe('tab routing from the page', () => {
 
     window.history.pushState(null, '', '/tasks/t-1?x=1#frag');
     window.history.pushState(null, '', '/tasks/t-1?x=1');
-    window.history.replaceState(null, '', '/backlog');
+    window.history.replaceState(null, '', '/list');
 
     expect(navigations()).toEqual([
       ['tab_navigate', { path: '/tasks/t-1?x=1', intent: 'open' }],
-      ['tab_navigate', { path: '/backlog', intent: 'open' }],
+      ['tab_navigate', { path: '/list', intent: 'open' }],
     ]);
   });
 
@@ -362,11 +362,11 @@ describe('split view', () => {
     panes: [
       {
         selected: 1,
-        tabs: [tab(0, 'Board', 'board'), tab(1, 'Backlog', 'backlog')],
+        tabs: [tab(0, 'Board', 'board'), tab(1, 'List', 'list')],
       },
       {
         selected: 3,
-        tabs: [tab(2, 'Closed', 'closed'), tab(3, 'Fix the login redirect', 'task')],
+        tabs: [tab(2, 'Settings', 'settings'), tab(3, 'Fix the login redirect', 'task')],
       },
       { selected: 4, tabs: [tab(4, 'Settings', 'settings')] },
     ],
@@ -520,8 +520,8 @@ describe('split availability and divider order', () => {
     full: false,
   });
   const board = tab(0, 'Board', 'board');
-  const backlog = tab(1, 'Backlog', 'backlog');
-  const closed = tab(2, 'Closed', 'closed');
+  const list = tab(1, 'List', 'list');
+  const settings = tab(2, 'Settings', 'settings');
   const task = tab(3, 'Fix the login redirect', 'task');
   const lone = (id: number): PaneView => pane(id, tab(id, `Page ${id}`, 'task'));
   const pair = (id: number): PaneView =>
@@ -529,21 +529,21 @@ describe('split availability and divider order', () => {
 
   it('[client-app-056] a pane can split only when its selected tab is not Board, it holds two tabs and fewer than four panes exist', () => {
     const cases: [string, LayoutView, number, boolean][] = [
-      ['Board selected among other tabs', layout(pane(0, board, backlog)), 0, false],
+      ['Board selected among other tabs', layout(pane(0, board, list)), 0, false],
       ['one tab', layout(lone(5)), 0, false],
-      ['a page tab selected among two tabs', layout(pane(1, board, backlog)), 0, true],
-      ['a page tab among two tabs, two panes', layout(pane(1, board, backlog), lone(7)), 0, true],
+      ['a page tab selected among two tabs', layout(pane(1, board, list)), 0, true],
+      ['a page tab among two tabs, two panes', layout(pane(1, board, list), lone(7)), 0, true],
       [
         'a page tab among two tabs, three panes',
-        layout(pane(1, board, backlog), lone(7), lone(8)),
+        layout(pane(1, board, list), lone(7), lone(8)),
         0,
         true,
       ],
-      ['four panes', layout(pane(1, board, backlog), lone(7), lone(8), lone(9)), 0, false],
-      ['the second pane judged on its own tabs', layout(pane(0, board, backlog), pair(5)), 1, true],
-      ['the second pane with one tab', layout(pane(1, board, backlog), lone(5)), 1, false],
-      ['a pane that does not exist', layout(pane(1, board, backlog)), 3, false],
-      ['a selection that is not among the tabs', layout(pane(99, closed, task)), 0, false],
+      ['four panes', layout(pane(1, board, list), lone(7), lone(8), lone(9)), 0, false],
+      ['the second pane judged on its own tabs', layout(pane(0, board, list), pair(5)), 1, true],
+      ['the second pane with one tab', layout(pane(1, board, list), lone(5)), 1, false],
+      ['a pane that does not exist', layout(pane(1, board, list)), 3, false],
+      ['a selection that is not among the tabs', layout(pane(99, settings, task)), 0, false],
     ];
     expect(cases.map(([, view, index]) => canSplit(view, index))).toEqual(
       cases.map(([, , , expected]) => expected),
@@ -564,7 +564,7 @@ describe('split availability and divider order', () => {
     await Promise.resolve();
     expect(fake.calls).toEqual([]);
 
-    fake.push(pane(1, board, backlog));
+    fake.push(pane(1, board, list));
     const enabled = splitButtons()[0] as HTMLButtonElement;
     expect(enabled.disabled).toBe(false);
     enabled.click();
@@ -572,7 +572,7 @@ describe('split availability and divider order', () => {
     await Promise.resolve();
     expect(fake.calls).toEqual(['focus pane 0', 'split']);
 
-    fake.push(layout(pane(1, board, backlog), lone(7), lone(8), lone(9)));
+    fake.push(layout(pane(1, board, list), lone(7), lone(8), lone(9)));
     expect(splitButtons().map((split) => split.disabled)).toEqual([true, true, true, true]);
   });
 
@@ -618,8 +618,7 @@ describe('tab bar marks and icons', () => {
     selected: 0,
     tabs: [
       tab(0, 'Board', 'board'),
-      tab(1, 'Backlog', 'backlog'),
-      tab(2, 'Closed', 'closed'),
+      tab(1, 'List', 'list'),
       tab(3, 'Automation', 'automation'),
       tab(4, 'Settings', 'settings'),
       tab(5, 'Fix the login redirect', 'task', true),
@@ -634,7 +633,7 @@ describe('tab bar marks and icons', () => {
 
   it('each page tab leads with its kind icon and Board is icon only', async () => {
     await mounted(ICONS);
-    expect([1, 2, 3, 4].map(iconOf)).toEqual(['ph-tray', 'ph-archive', 'ph-repeat', 'ph-gear-six']);
+    expect([1, 3, 4].map(iconOf)).toEqual(['ph-list-bullets', 'ph-repeat', 'ph-gear-six']);
     expect(selectButton(0).getAttribute('aria-label')).toBe('Board');
     expect(selectButton(0).querySelector('.ph-kanban')).not.toBeNull();
     expect(selectButton(0).querySelector('.ph-fill')).not.toBeNull();

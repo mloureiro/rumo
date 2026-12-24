@@ -10,11 +10,11 @@ export function Tag(props: { readonly tag: TagSpec }): ReactNode {
   if (tag.kind === 'proposals') {
     return (
       <Link
-        to="/backlog"
+        to="/list?status=proposals"
         className="rumo-tag"
         data-kind={tag.kind}
         title={tag.label}
-        aria-label={`${tag.label}, open Backlog`}
+        aria-label={`${tag.label}, open them in List`}
         draggable={false}
       >
         <Sparkle size="var(--rumo-icon-sm)" weight="fill" aria-hidden="true" />

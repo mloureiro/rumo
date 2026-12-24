@@ -1,6 +1,6 @@
 import type { PrState } from '@rumo/contract';
-import { useId, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useId, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { Link } from 'react-router';
 
 import {
   GitMerge,
@@ -18,12 +18,11 @@ import { PriorityBadge } from '../../components/PriorityBadge.js';
 import { AUTO_COMPACT_PERCENT } from '../../tasks/context-model.js';
 import { UNREADABLE_TITLE, type BoardCard } from '../../tasks/card-model.js';
 import { ageOf, priorityShown, prStatesOf, pulses } from './badges.js';
+import { useCardOpen } from './card-open.js';
 import { offlineSentence, reasonOf, type ReasonKind } from './card-reason.js';
 import './card.css';
 import { CardReasonLine } from './CardReason.js';
 import { Tag } from './Tag.js';
-
-const INTERACTIVE = 'a, button, input, select, textarea, [tabindex]';
 
 const PR_ICONS = { open: GitPullRequest, merged: GitMerge, closed: Prohibit } as const;
 const PR_NAMES = { open: 'PR open', merged: 'PR merged', closed: 'PR closed' } as const;
@@ -49,7 +48,7 @@ export interface CardFaceProps {
   readonly onOpen?: () => void;
 }
 
-function PrIcon(props: { readonly state: PrState }): ReactNode {
+export function PrIcon(props: { readonly state: PrState }): ReactNode {
   const Glyph = PR_ICONS[props.state];
   return (
     <Glyph
@@ -107,19 +106,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
     card.proposals > 0 ||
     agentStarted ||
     age !== null;
-  const navigate = useNavigate();
-  const { onOpen } = props;
-  const open = (event: MouseEvent<HTMLElement>): void => {
-    if (onOpen === undefined || event.defaultPrevented) return;
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-      return;
-    const inner = event.target instanceof Element ? event.target.closest(INTERACTIVE) : null;
-    if (inner !== null && inner !== event.currentTarget && event.currentTarget.contains(inner)) {
-      return;
-    }
-    onOpen();
-    void navigate(`/tasks/${task.id}`);
-  };
+  const open = useCardOpen(task.id, props.onOpen);
 
   return (
     <article

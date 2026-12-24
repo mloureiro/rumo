@@ -153,7 +153,7 @@ describe('project filter', () => {
     expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toEqual([]);
   });
 
-  it('[web-081] the Automation and Closed pages follow the chosen project', async () => {
+  it('[web-081] the Automation and List pages follow the chosen project', async () => {
     await world.seedSchedule({ id: '66666666-6666-4666-8666-666666666661', title: 'Home nightly' });
     await world.seedSchedule({
       id: '66666666-6666-4666-8666-666666666662',
@@ -167,8 +167,8 @@ describe('project filter', () => {
     expect(await screen.findByText('Alpha nightly')).toBeInTheDocument();
     expect(screen.queryByText('Home nightly')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: 'Closed' }));
-    await screen.findByRole('heading', { name: 'Closed' });
+    await user.click(screen.getByRole('link', { name: 'List' }));
+    await screen.findByRole('heading', { level: 1, name: 'List' });
     await waitFor(() =>
       expect(
         world.taskLists.some((path) => path.includes('closed=true&project=' + PROJECT_ALPHA)),
@@ -232,11 +232,11 @@ describe('project menu', () => {
     expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument();
   });
 
-  it('[web-082] the chosen project stays across Board, Backlog, Closed and Automation', async () => {
+  it('[web-082] the chosen project stays across Board, List and Automation', async () => {
     const { user } = render();
     await screen.findByText('Home chore');
     await choose(user, 'Alpha');
-    for (const page of ['Backlog', 'Closed', 'Automation', 'Board']) {
+    for (const page of ['List', 'Automation', 'Board']) {
       await user.click(screen.getByRole('link', { name: new RegExp(`^${page}`) }));
       await waitFor(async () => expect(await pill()).toHaveTextContent('Alpha'));
       expect(await pill()).toBeEnabled();

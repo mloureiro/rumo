@@ -4,9 +4,8 @@ import type { ReactNode } from 'react';
 import { ApprovePage, OIDC_RETURN_PATH, ReturnPage, SAML_RETURN_PATH } from '../auth/index.js';
 import {
   AutomationPage,
-  BacklogPage,
   BoardPage,
-  ClosedPage,
+  ListPage,
   NotFoundPage,
   SETTINGS_SECTIONS,
   SettingsIndex,
@@ -18,12 +17,20 @@ import {
   TaskLink,
   TaskPage,
 } from '../routes/index.js';
+import { formatFilter, STATUS_PARAM, type ListKey } from '../routes/list/list-filter.js';
 import { AuthLayout } from './AuthLayout.js';
 import { Shell } from './Shell.js';
 
 function SchedulesRedirect(): ReactNode {
   const { search } = useLocation();
   return <Navigate to={`/automation${search}`} replace />;
+}
+
+function ListRedirect(props: { readonly status: readonly ListKey[] }): ReactNode {
+  const query = new URLSearchParams(useLocation().search);
+  const status = formatFilter(props.status);
+  if (status !== null) query.set(STATUS_PARAM, status);
+  return <Navigate to={{ pathname: '/list', search: query.toString() }} replace />;
 }
 
 export const appRoutes = createRoutesFromElements(
@@ -33,12 +40,13 @@ export const appRoutes = createRoutesFromElements(
       <Route path={OIDC_RETURN_PATH.slice(1)} element={<ReturnPage kind="oidc" />} />
       <Route path={SAML_RETURN_PATH.slice(1)} element={<ReturnPage kind="saml" />} />
     </Route>
+    <Route path="backlog" element={<ListRedirect status={['proposals', 'backlog']} />} />
+    <Route path="closed" element={<ListRedirect status={['closed']} />} />
     <Route element={<Shell />}>
       <Route index element={<BoardPage />} />
-      <Route path="backlog" element={<BacklogPage />} />
+      <Route path="list" element={<ListPage />} />
       <Route path="automation" element={<AutomationPage />} />
       <Route path="schedules" element={<SchedulesRedirect />} />
-      <Route path="closed" element={<ClosedPage />} />
       <Route path="settings" element={<SettingsLayout />}>
         <Route index element={<SettingsIndex />} />
         {SETTINGS_SECTIONS.map((section) => (

@@ -84,9 +84,9 @@ const press = (target: Element, key: string): KeyboardEvent => {
 
 describe('open menu page', () => {
   it('lists only the pages with no tab, then New task, and never Board', async () => {
-    const { calls } = await mounted(view(['backlog', 'settings']));
+    const { calls } = await mounted(view(['settings']));
     expect(menu()?.querySelector('.menu-head')?.textContent).toBe('Open in a new tab');
-    expect(labels()).toEqual(['Closed', 'Automation', 'New task']);
+    expect(labels()).toEqual(['List', 'Automation', 'New task']);
     expect(menu()?.classList.contains('menu-full')).toBe(false);
     expect(menu()?.querySelector('.menu-reason')).toBeNull();
     expect(items().some((item) => item.getAttribute('aria-disabled') === 'true')).toBe(false);
@@ -96,8 +96,8 @@ describe('open menu page', () => {
   it('counts a page open in another pane as already open', async () => {
     await mounted({
       panes: [
-        view(['backlog']).panes[0] as PaneView,
-        { selected: 8, tabs: [tab(8, 'Closed', 'closed'), tab(9, 'Settings', 'settings')] },
+        view(['list']).panes[0] as PaneView,
+        { selected: 8, tabs: [tab(9, 'Settings', 'settings')] },
       ],
       focused: 0,
       split: [0.5],
@@ -107,7 +107,7 @@ describe('open menu page', () => {
   });
 
   it('with every page open only New task is left', async () => {
-    await mounted(view(['backlog', 'closed', 'automation', 'settings']));
+    await mounted(view(['list', 'automation', 'settings']));
     expect(labels()).toEqual(['New task']);
     expect(menu()?.getAttribute('aria-label')).toBe('Open');
     for (const part of ['.menu-head', '.menu-reason', '.menu-sep']) {
@@ -116,7 +116,7 @@ describe('open menu page', () => {
   });
 
   it('with every page open at the tab limit the menu is still New task alone', async () => {
-    await mounted(view(['backlog', 'closed', 'automation', 'settings'], true));
+    await mounted(view(['list', 'automation', 'settings'], true));
     expect(labels()).toEqual(['New task']);
     for (const part of ['.menu-head', '.menu-reason', '.menu-sep']) {
       expect(menu()?.querySelector(part), part).toBeNull();
@@ -124,12 +124,12 @@ describe('open menu page', () => {
   });
 
   it('at the tab limit the page items are disabled with the reason and New task is not', async () => {
-    await mounted(view(['backlog'], true));
+    await mounted(view([], true));
     expect(menu()?.classList.contains('menu-full')).toBe(true);
     const reason = menu()?.querySelector('.menu-reason');
     expect(reason?.textContent).toBe('20 tabs open: close one first');
-    const [closed, automation, settings, newTask] = items();
-    for (const page of [closed, automation, settings]) {
+    const [list, automation, settings, newTask] = items();
+    for (const page of [list, automation, settings]) {
       expect(page?.getAttribute('aria-disabled')).toBe('true');
       expect(page?.getAttribute('aria-describedby')).toBe(reason?.id);
     }
@@ -138,18 +138,18 @@ describe('open menu page', () => {
   });
 
   it('starts with focus on the first row', async () => {
-    await mounted(view(['backlog']));
+    await mounted(view(['list']));
     expect(document.activeElement).toBe(items()[0]);
   });
 
   it('choosing a page opens it and then closes the menu; New task asks for a task', async () => {
-    const page = await mounted(view(['backlog']));
-    items()[1]?.click();
+    const page = await mounted(view(['list']));
+    items()[0]?.click();
     await settle();
     expect(page.calls.slice(1)).toEqual(['open automation', 'close choice']);
 
     root.replaceChildren();
-    const task = await mounted(view(['backlog']));
+    const task = await mounted(view(['list']));
     items().at(-1)?.click();
     await settle();
     expect(task.calls.slice(1)).toEqual(['new task', 'close choice']);
@@ -167,11 +167,11 @@ describe('open menu page', () => {
     );
     items()[0]?.click();
     await settle();
-    expect(calls.slice(1)).toEqual(['focus pane 1', 'open backlog', 'close choice']);
+    expect(calls.slice(1)).toEqual(['focus pane 1', 'open list', 'close choice']);
   });
 
   it('arrows move over every row and Enter on a disabled one does nothing', async () => {
-    const { calls } = await mounted(view(['backlog'], true));
+    const { calls } = await mounted(view([], true));
     press(document.activeElement as Element, 'ArrowDown');
     expect(document.activeElement).toBe(items()[1]);
     press(document.activeElement as Element, 'End');
@@ -189,38 +189,38 @@ describe('open menu page', () => {
   });
 
   it('Escape and Tab close the menu asking for focus to return, once', async () => {
-    const escape = await mounted(view(['backlog']));
+    const escape = await mounted(view(['list']));
     press(document.activeElement as Element, 'Escape');
     press(document.activeElement as Element, 'Escape');
     expect(escape.calls.slice(1)).toEqual(['close escape']);
 
     root.replaceChildren();
-    const tabbed = await mounted(view(['backlog']));
+    const tabbed = await mounted(view(['list']));
     press(document.activeElement as Element, 'Tab');
     expect(tabbed.calls.slice(1)).toEqual(['close escape']);
   });
 
   it('losing focus closes the menu as dismissed', async () => {
-    const { calls } = await mounted(view(['backlog']));
+    const { calls } = await mounted(view(['list']));
     window.dispatchEvent(new Event('blur'));
     expect(calls.slice(1)).toEqual(['close dismiss']);
   });
 
   it('a new layout closes the menu, except while a choice is being made', async () => {
-    const idle = await mounted(view(['backlog']));
+    const idle = await mounted(view(['list']));
     idle.changed();
     expect(idle.calls.slice(1)).toEqual(['close layout']);
 
     root.replaceChildren();
-    const choosing = await mounted(view(['backlog']));
+    const choosing = await mounted(view([]));
     items()[0]?.click();
     choosing.changed();
     await settle();
-    expect(choosing.calls.slice(1)).toEqual(['open closed', 'close choice']);
+    expect(choosing.calls.slice(1)).toEqual(['open list', 'close choice']);
   });
 
   it('reports a failed open and still closes the menu', async () => {
-    const fake = fakeBackend(view(['backlog']));
+    const fake = fakeBackend(view(['list']));
     const failing: MenuBackend = {
       ...fake.backend,
       open: async () => {

@@ -13,15 +13,15 @@ export function EmptyColumnBox(props: {
   const { enabled, open } = useNewTask();
   const dropLine = over ? DROP_LINES[status] : undefined;
 
-  if (status === 'todo') {
+  if (status === 'todo' || status === 'backlog') {
     return (
       <button
         type="button"
         className="rumo-empty-box rumo-empty-box-add"
         data-over={over ? 'true' : undefined}
         disabled={!enabled}
-        aria-label="New task in Todo"
-        onClick={() => open({ when: 'now' })}
+        aria-label={status === 'todo' ? 'New task in Todo' : 'New task in Backlog'}
+        onClick={() => open({ when: status === 'todo' ? 'now' : 'backlog' })}
       >
         {dropLine === undefined ? (
           <Plus size={36} weight="bold" aria-hidden="true" />

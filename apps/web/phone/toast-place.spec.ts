@@ -141,7 +141,7 @@ async function refuseLastBacklogMove(page: Page): Promise<void> {
     await world.seed({ id: `b${index}`, title: `Parked task ${index}`, status: 'backlog' });
   }
   world.refusedMoves = 'The task changed.';
-  await start(page, world, '/backlog');
+  await start(page, world, '/list?status=backlog');
   const moves = page.getByRole('button', { name: /Move to Todo/ });
   await expect(moves.first()).toBeVisible();
   await moves.last().scrollIntoViewIfNeeded();

@@ -166,7 +166,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await tokenValue(page, 'color', 'var(--rumo-text-disabled)'),
       );
 
-      await moveTo(page, '/backlog');
+      await moveTo(page, '/list');
       const row = page.getByRole('listitem', { name: /^Blocked proposal/ });
       await row.getByRole('button', { name: 'Start' }).click();
       const dialog = page.getByRole('dialog');
