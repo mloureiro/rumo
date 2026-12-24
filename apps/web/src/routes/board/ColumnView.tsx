@@ -72,7 +72,8 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   const drop = useColumnDrop(status ?? 'running', status !== null && canDropOn(status), box);
   const collapsible = props.onToggle !== undefined;
   const collapsed = collapsible && props.collapsed === true;
-  const counted = !loading && !(collapsed && box === 'closed');
+  const unknown = box === 'closed' && (collapsed || (failures.length > 0 && cards.length === 0));
+  const counted = !loading && !unknown;
   const tinted = box === 'needs-me' && cards.length > 0;
   const heading = (
     <Heading box={box} count={counted ? cards.length : null} unseen={props.unseen ?? 0} />

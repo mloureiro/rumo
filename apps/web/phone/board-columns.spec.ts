@@ -134,7 +134,7 @@ test('[web-500] a card dropped on the widened column does not land in the column
   expect(world.moves).toHaveLength(0);
 });
 
-async function openTwoProjects(page: Page): Promise<PhoneWorld> {
+async function openTwoProjects(page: Page, finished = 0): Promise<PhoneWorld> {
   const world = new PhoneWorld();
   await world.seedProjects([
     { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
@@ -149,6 +149,9 @@ async function openTwoProjects(page: Page): Promise<PhoneWorld> {
     });
   }
   await world.seed({ id: 'only', title: 'The only finished task', status: 'done' });
+  for (let index = 0; index < finished; index += 1) {
+    await world.seed({ id: `done-${index}`, title: `Finished ${index}`, status: 'done' });
+  }
   for (let index = 0; index < 30; index += 1) {
     await world.seed({ id: `queued-${index}`, title: `Queued task ${index}`, status: 'todo' });
   }
@@ -330,22 +333,26 @@ for (const width of [768, 1280]) {
   });
 }
 
-test('[web-496] a jump lands the section name just under the header', async ({ page }) => {
-  await openTwoProjects(page);
+for (const section of ['todo', 'done'] as const) {
+  test(`[web-496] a jump to a long ${section} lands the section name just under the header`, async ({
+    page,
+  }) => {
+    await openTwoProjects(page, 24);
 
-  await page
-    .getByRole('navigation', { name: 'Sections' })
-    .getByRole('button', { name: /^Todo/ })
-    .click();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('button', { name: section === 'todo' ? /^Todo/ : /^Done 25/ })
+      .click();
 
-  await expect
-    .poll(async () => {
-      const header = await page.locator('.rumo-header').boundingBox();
-      const head = await headOf(page, 'todo').boundingBox();
-      return Math.abs((head?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0)));
-    })
-    .toBeLessThan(2);
-});
+    await expect
+      .poll(async () => {
+        const header = await page.locator('.rumo-header').boundingBox();
+        const head = await headOf(page, section).boundingBox();
+        return Math.abs((head?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0)));
+      })
+      .toBeLessThan(2);
+  });
+}
 
 test('[web-495] Move merged to Done is a full touch target on a phone', async ({ page }) => {
   await openTwoProjects(page);

@@ -188,6 +188,10 @@ export function column(page: Page, status: BoardStatus): Locator {
   return page.getByRole('region', { name: COLUMN_NAMES[status] });
 }
 
+export function columnHead(page: Page, status: BoardStatus): Locator {
+  return column(page, status).locator('.rumo-col-head');
+}
+
 export function rail(page: Page, status: RailStatus): Locator {
   return page.getByRole('button', { name: RAIL_NAMES[status] });
 }

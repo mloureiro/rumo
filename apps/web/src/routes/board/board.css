@@ -466,6 +466,15 @@ button.rumo-col-head {
   flex: none;
 }
 
+.rumo-board-tracks .rumo-col-body > .rumo-notice {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.rumo-board-tracks .rumo-col-body > .rumo-notice > .rumo-notice-text {
+  flex-basis: calc(100% - var(--rumo-icon-md) - var(--rumo-space-2));
+}
+
 .rumo-col-merged {
   height: auto;
   min-height: var(--button-height);

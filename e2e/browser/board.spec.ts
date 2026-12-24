@@ -14,6 +14,7 @@ import {
   card,
   cardIn,
   column,
+  columnHead,
   createTitled,
   mouseDrag,
   openBacklog,
@@ -107,7 +108,7 @@ test.describe('board', () => {
     await openBoard(page, account);
     await expect(cardIn(page, 'todo', moved)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 
-    await mouseDrag(page, cardIn(page, 'todo', moved), column(page, 'needs-me'));
+    await mouseDrag(page, cardIn(page, 'todo', moved), columnHead(page, 'needs-me'));
     await expect(cardIn(page, 'needs-me', moved)).toBeVisible({ timeout: UI_TIMEOUT_MS });
     await expect.poll(() => statusOf(account, movedId)).toBe('needs-me');
 
@@ -161,7 +162,7 @@ test.describe('board', () => {
     await openBoard(page, account);
     await expect(cardIn(page, 'todo', title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
 
-    await mouseDrag(page, cardIn(page, 'todo', title), column(page, 'running'));
+    await mouseDrag(page, cardIn(page, 'todo', title), columnHead(page, 'running'));
     await settleFrames(page);
     await expect(cardIn(page, 'todo', title)).toBeVisible();
     await expect(cardIn(page, 'running', title)).toHaveCount(0);
@@ -213,7 +214,7 @@ test.describe('board', () => {
     const closed = await boxOf(column(page, 'running'));
     const needsMe = await boxOf(column(page, 'needs-me'));
 
-    await column(page, 'running').hover();
+    await columnHead(page, 'running').hover();
     await expect
       .poll(async () => (await boxOf(column(page, 'running'))).width)
       .toBeGreaterThan(closed.width * 1.5);

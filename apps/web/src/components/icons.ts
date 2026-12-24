@@ -35,7 +35,6 @@ import { DotsSixVertical as RawDotsSixVertical } from '@phosphor-icons/react/dis
 import { DotsThree as RawDotsThree } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { Equals as RawEquals } from '@phosphor-icons/react/dist/csr/Equals';
 import { Eye as RawEye } from '@phosphor-icons/react/dist/csr/Eye';
-import { EyeSlash as RawEyeSlash } from '@phosphor-icons/react/dist/csr/EyeSlash';
 import { Fingerprint as RawFingerprint } from '@phosphor-icons/react/dist/csr/Fingerprint';
 import { Flame as RawFlame } from '@phosphor-icons/react/dist/csr/Flame';
 import { FolderOpen as RawFolderOpen } from '@phosphor-icons/react/dist/csr/FolderOpen';
@@ -152,7 +151,6 @@ export const DotsSixVertical = tokenSizedIcon(RawDotsSixVertical);
 export const DotsThree = tokenSizedIcon(RawDotsThree);
 export const Equals = tokenSizedIcon(RawEquals);
 export const Eye = tokenSizedIcon(RawEye);
-export const EyeSlash = tokenSizedIcon(RawEyeSlash);
 export const Fingerprint = tokenSizedIcon(RawFingerprint);
 export const Flame = tokenSizedIcon(RawFlame);
 export const FolderOpen = tokenSizedIcon(RawFolderOpen);

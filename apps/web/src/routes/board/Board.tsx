@@ -1,6 +1,7 @@
 import { Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 
 import { DismissButton, Notice, useFailure } from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
@@ -270,7 +271,7 @@ export function Board(props: {
   }, [columns.states]);
 
   const jump = (box: BoardBox): void => {
-    if (box === 'done') props.onExpand('done', true);
+    if (box === 'done') flushSync(() => props.onExpand('done', true));
     const section = document.querySelector<HTMLElement>(
       `.rumo-board-sections [data-column="${box}"]`,
     );

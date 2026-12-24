@@ -1020,6 +1020,7 @@ describe('closed tasks', () => {
       { timeout: 10_000 },
     );
     expect(columnNamed(COLUMN.closed)).toContainElement(failed);
+    expect(columnNamed(COLUMN.closed)).toHaveAttribute('aria-label', 'Closed');
     world.listStatus = 200;
     await user.click(
       within(columnNamed(COLUMN.closed)).getByRole('button', { name: /again|retry/i }),
