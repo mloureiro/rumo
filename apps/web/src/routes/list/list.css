@@ -285,7 +285,8 @@
 
 .rumo-list-dot {
   flex: none;
-  align-self: center;
+  align-self: flex-start;
+  margin-block-start: calc((var(--rumo-text-small-line) * 1em - 8px) / 2);
   width: 8px;
   height: 8px;
   background: var(--rumo-proposal);
@@ -544,20 +545,16 @@
   min-height: var(--rumo-touch-target);
 }
 
-.rumo-list-notice > .mantine-Button-root:focus-visible {
-  outline-color: var(--rumo-surface-page);
-}
-
-.rumo-list-notice[data-failed='true'] > .mantine-Button-root:focus-visible {
-  outline-color: var(--rumo-focus-ring);
+.rumo-list-notice:not([data-failed='true']) > .mantine-Button-root {
+  --rumo-focus-ring: var(--rumo-surface-page);
 }
 
 .rumo-list-row[data-phone='true'] .rumo-list-top {
-  grid-template-columns: var(--rumo-touch-target) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
     'handle body'
     '. actions';
-  column-gap: var(--rumo-space-1);
+  column-gap: var(--rumo-space-2);
   row-gap: var(--rumo-space-2);
 }
 
@@ -566,6 +563,10 @@
   align-self: start;
   width: var(--rumo-touch-target);
   height: var(--rumo-touch-target);
+}
+
+.rumo-list-row[data-phone='true'] .rumo-list-handle {
+  margin-inline: calc(-1 * var(--rumo-space-3)) calc(-1 * var(--rumo-space-2));
 }
 
 .rumo-list-row[data-phone='true'] .rumo-list-handle-slot {

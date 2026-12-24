@@ -100,7 +100,7 @@ export function RunningNow(props: {
   return (
     <ul className="rumo-list-signals" aria-label="Running now">
       {idle ? (
-        <li className="rumo-list-signal">
+        <li className="rumo-list-signal" data-signal="idle">
           <CircleHalf size={ICON} weight="bold" aria-hidden="true" />
           <span>No agent is running. A task starts here when a worker takes it.</span>
         </li>

@@ -222,3 +222,99 @@ test.describe('List on a phone', () => {
     }
   });
 });
+
+async function openListOn(page: Page, path: string, world: PhoneWorld): Promise<void> {
+  await serve(page.context(), world);
+  await page.goto(path);
+  await unlock(page);
+}
+
+test.describe('the List rows and confirmation on a phone', () => {
+  test('[web-489] Undo in the confirmation row draws its focus ring in the page colour, in light and dark', async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'parked', title: 'Parked', status: 'backlog' });
+    await openListOn(page, '/list?status=backlog', world);
+    const move = page.getByRole('button', { name: 'Move to Todo' });
+    await expect(move).toBeVisible();
+    await page.keyboard.press('Tab');
+    await move.focus();
+    await page.keyboard.press('Enter');
+    const undo = page.getByRole('button', { name: 'Undo' });
+    await expect(undo).toBeFocused();
+
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      const ring = await undo.evaluate((node) => ({
+        style: getComputedStyle(node).outlineStyle,
+        colour: getComputedStyle(node).outlineColor,
+      }));
+      expect(ring).toEqual({
+        style: 'solid',
+        colour: await tokenColour(page, '--rumo-surface-page'),
+      });
+    }
+  });
+
+  test('[web-481] the icon of the idle line sits beside its sentence', async ({ page }) => {
+    await openListOn(page, '/list?status=needs-me', new PhoneWorld());
+    const line = page.getByRole('list', { name: 'Running now' }).getByRole('listitem');
+    const sentence = await line.locator('span').boundingBox();
+    const icon = await line.locator('svg').boundingBox();
+    if (sentence === null || icon === null) throw new Error('the idle line is not laid out');
+
+    expect(icon.x + icon.width).toBeLessThanOrEqual(sentence.x);
+    expect(icon.y + icon.height).toBeGreaterThan(sentence.y);
+    expect(icon.y).toBeLessThan(sentence.y + sentence.height);
+  });
+
+  test('[web-474] the not seen dot of a long title sits on its first line', async ({ page }) => {
+    const world = new PhoneWorld();
+    await world.seed({
+      id: 'idea',
+      title: LONG_TITLE,
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    await openListOn(page, '/list?status=proposals', world);
+    const link = page.getByRole('link', { name: LONG_TITLE });
+    await expect(link).toBeVisible();
+
+    const { lines, lineCentre, dotCentre } = await link.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()];
+      const first = rects[0];
+      const dot = node.parentElement?.querySelector('.rumo-list-dot')?.getBoundingClientRect();
+      if (first === undefined || dot === undefined) throw new Error('no title or dot');
+      return {
+        lines: rects.length,
+        lineCentre: first.top + first.height / 2,
+        dotCentre: dot.top + dot.height / 2,
+      };
+    });
+
+    expect(lines).toBeGreaterThan(1);
+    expect(Math.abs(dotCentre - lineCentre)).toBeLessThanOrEqual(2);
+  });
+
+  test('[web-479] the grip keeps a touch target and takes no more of the row than on a desktop', async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'parked', title: 'Parked', status: 'backlog' });
+    await openListOn(page, '/list?status=backlog', world);
+    const row = page.getByRole('listitem', { name: 'Parked' });
+    const grip = await row.getByRole('button', { name: 'Reorder Parked' }).boundingBox();
+    const title = await row.getByRole('link', { name: 'Parked' }).boundingBox();
+    const content = await row.locator('.rumo-list-top').boundingBox();
+    if (grip === null || title === null || content === null) throw new Error('row not laid out');
+
+    expect(Math.round(grip.width)).toBeGreaterThanOrEqual(tokens.size['touch-target']);
+    expect(Math.round(grip.height)).toBeGreaterThanOrEqual(tokens.size['touch-target']);
+    expect(grip.x + grip.width).toBeLessThanOrEqual(title.x + 0.5);
+    expect(title.x - content.x).toBeLessThanOrEqual(32.5);
+  });
+});
