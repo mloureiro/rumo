@@ -814,6 +814,7 @@ describe('the epic row on the task page', () => {
     );
     await user.click(screen.getByRole('option', { name: 'Cleanup' }));
     await screen.findByRole('combobox', { name: 'Epic: Cleanup' });
+    await screen.findByText('Saved');
 
     await user.click(screen.getByRole('combobox', { name: 'Epic: Cleanup' }));
     await screen.findByRole('option', { name: 'Launch' });
@@ -1079,7 +1080,7 @@ describe('the epic in New task', () => {
     pill: string,
   ): Promise<void> => {
     await openMore(user, dialog);
-    await user.click(within(dialog).getByRole('combobox', { name: pill }));
+    await user.click(await within(dialog).findByRole('combobox', { name: pill }));
     await user.click(await screen.findByRole('option', { name: NEW_EPIC }));
     await user.type(
       within(await newEpicDialog()).getByRole('textbox', { name: 'Name' }),
@@ -1122,7 +1123,7 @@ describe('the epic in New task', () => {
     const dialog = await openNewTask(user);
     await openMore(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Create task' }));
-    await user.click(within(dialog).getByRole('combobox', { name: 'Epic: No epic' }));
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Epic: No epic' }));
     await user.click(await screen.findByRole('option', { name: NEW_EPIC }));
     await newEpicDialog();
 

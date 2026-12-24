@@ -404,7 +404,9 @@ describe('the set-up guide in the board place', () => {
     await user.click(project.getByRole('button', { name: 'Try again' }));
     expect(await project.findByLabelText('Project name')).toHaveValue('rumo');
 
-    expect(await project.findByLabelText('Folder')).toHaveDisplayValue('/work/rumo on laptop');
+    await waitFor(() =>
+      expect(project.getByLabelText('Folder')).toHaveDisplayValue('/work/rumo on laptop'),
+    );
   });
 
   it('[web-230] a refused first task shows its reason under the prompt and in the toast', async () => {
