@@ -5,6 +5,7 @@ import type { OfflineMachine } from '../../../components/machines/index.js';
 import { ArrowDown, ArrowUp, Equals, Flame, FolderSimple } from '../../../components/icons.js';
 import {
   DetailPill,
+  optionLabel,
   SaveMark,
   type PillOption,
   type SaveMarks,
@@ -89,6 +90,7 @@ export function SettingsGroup(props: {
   const epicsLoading = data.epics === undefined;
   const lanes = laneOptions(data.lanesByMachine, task.machine, task.requestedLane);
   const running = task.status === 'running';
+  const modelChoices = modelOptions(task.model);
   const placeOffered = data.features.includes('directories');
 
   const locks = settingsLocks(task).filter(
@@ -197,15 +199,20 @@ export function SettingsGroup(props: {
           />
         ) : null}
         <DetailRow label="Model" marks={marks} name="model">
-          <DetailPill
-            label="Model"
-            value={task.model ?? DEFAULT_VALUE}
-            options={modelOptions(task.model)}
-            saving={saving('model')}
-            onPick={(value) =>
-              configure('model', { model: value === DEFAULT_VALUE ? null : value })
-            }
-          />
+          <span
+            className="rumo-details-model"
+            title={optionLabel(modelChoices, task.model ?? DEFAULT_VALUE)}
+          >
+            <DetailPill
+              label="Model"
+              value={task.model ?? DEFAULT_VALUE}
+              options={modelChoices}
+              saving={saving('model')}
+              onPick={(value) =>
+                configure('model', { model: value === DEFAULT_VALUE ? null : value })
+              }
+            />
+          </span>
           <DetailPill
             label="Effort"
             value={task.effort ?? DEFAULT_VALUE}

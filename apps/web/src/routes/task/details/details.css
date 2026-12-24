@@ -98,6 +98,29 @@ aside.rumo-details .rumo-details-group:first-of-type .rumo-details-head {
   gap: var(--rumo-space-2);
 }
 
+.rumo-task-row-control:has(> .rumo-details-model) {
+  flex-wrap: nowrap;
+  gap: var(--rumo-space-1);
+}
+
+.rumo-details-model {
+  display: flex;
+  min-width: 0;
+}
+
+.rumo-task-row-control:has(> .rumo-details-model) > .rumo-detail-pill {
+  flex: none;
+}
+
+.rumo-details .rumo-task-row-control:has(> .rumo-details-model) .rumo-detail-pill:not([data-tone]) {
+  gap: var(--rumo-space-1);
+  padding-inline: 0;
+}
+
+aside.rumo-details .rumo-task-row {
+  grid-template-columns: 82px minmax(0, 1fr);
+}
+
 .rumo-details .rumo-task-rows {
   gap: var(--rumo-space-2);
 }

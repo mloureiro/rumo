@@ -377,3 +377,58 @@ test.describe('a long error on a phone', () => {
     expect(Math.round(line?.height ?? 0)).toBeLessThanOrEqual(45);
   });
 });
+
+test.describe('the Model row in Details', () => {
+  const CASES = [
+    { name: 'both unset', model: null, effort: null, shown: 'Default', cut: false },
+    {
+      name: 'the longest listed model',
+      model: 'sonnet',
+      effort: null,
+      shown: 'Sonnet',
+      cut: false,
+    },
+    {
+      name: 'a model name too long for the row',
+      model: 'claude-opus-4-1-20250805-long-context',
+      effort: 'medium',
+      shown: 'claude-opus-4-1-20250805-long-context',
+      cut: true,
+    },
+  ] as const;
+
+  async function check(page: Page, entry: (typeof CASES)[number]): Promise<void> {
+    const world = new PhoneWorld();
+    await world.seed({
+      id: 'modelled',
+      title: 'Modelled',
+      status: 'todo',
+      overrides: { model: entry.model, effort: entry.effort },
+    });
+    await serve(page.context(), world);
+    await page.goto('/tasks/modelled?tab=details');
+    await unlock(page);
+    const model = page.getByRole('combobox', { name: /^Model:/ });
+    const effort = page.getByRole('combobox', { name: /^Effort:/ });
+    await expect(model).toBeVisible();
+
+    expect(Math.abs((await centre(model)) - (await centre(effort)))).toBeLessThanOrEqual(1);
+    expect(await overflowOf(effort.locator('.rumo-detail-pill-text'))).toBeLessThanOrEqual(0);
+    const cut = await overflowOf(model.locator('.rumo-detail-pill-text'));
+    expect(cut > 0).toBe(entry.cut);
+    await expect(page.locator('.rumo-details-model')).toHaveAttribute('title', entry.shown);
+    expect(await overflowOf(page.locator('.rumo-details'))).toBeLessThanOrEqual(0);
+  }
+
+  for (const entry of CASES) {
+    test(`[web-526] stays one row with ${entry.name} on a phone`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await check(page, entry);
+    });
+
+    test(`[web-526] stays one row with ${entry.name} in the column @desktop`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await check(page, entry);
+    });
+  }
+});
