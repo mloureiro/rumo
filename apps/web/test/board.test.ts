@@ -1,8 +1,17 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { seal } from '@rumo/sealing';
 import { bindings } from '@rumo/sealing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useColumnStates } from '../src/routes/board/column-state.js';
 import { POLL_MS } from '../src/tasks/task-list.js';
 import { media } from './setup.js';
 import {
@@ -14,12 +23,22 @@ import {
   isoAt,
   minutes,
 } from './board-world.js';
-import { cardNamed, cardsIn, columnNamed, dragCard, installBoardLayout } from './board-drag.js';
+import {
+  cardNamed,
+  cardsIn,
+  columnNamed,
+  dragCard,
+  installBoardLayout,
+  settleAfterDrag,
+} from './board-drag.js';
 import { inPlace, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
 import { TaskWorld } from './task-world.js';
 
 const COLUMN = {
+  backlog: /^backlog/i,
+  proposals: /^proposals/i,
+  closed: /^closed/i,
   waiting: /^waiting/i,
   todo: /^todo/i,
   running: /^running/i,
@@ -69,9 +88,20 @@ describe('the proposals of a card', () => {
 });
 
 describe('columns and counts', () => {
-  it('[web-027] the board shows the tracks Todo, Running over Waiting, Needs me and Done with counts and no Backlog', async () => {
+  it('[web-027] the board shows six tracks, Proposals over Backlog and Running over Waiting, with counts and Closed as a bar', async () => {
     await world.seed({ id: 'b1', title: 'In backlog', status: 'backlog' });
-    await world.seed({ id: 'b2', title: 'Also backlog', status: 'backlog' });
+    await world.seed({
+      id: 'p1',
+      title: 'Proposed one',
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    await world.seed({
+      id: 'p2',
+      title: 'Started one',
+      status: 'todo',
+      overrides: { createdBy: 'agent', proposed: false },
+    });
     await world.seed({ id: 't1', title: 'To do', status: 'todo' });
     await world.seed({ id: 'w1', title: 'Waiting on CI', status: 'waiting' });
     await world.seed({ id: 'r1', title: 'Running now', status: 'running' });
@@ -83,14 +113,27 @@ describe('columns and counts', () => {
     const regions = screen
       .getAllByRole('region')
       .map((region) => region.getAttribute('aria-label'));
-    expect(regions).toEqual(['Todo 1', 'Running 1', 'Waiting 1', 'Needs me 1', 'Done 1']);
+    expect(regions).toEqual([
+      'Proposals 1',
+      'Backlog 1',
+      'Todo 2',
+      'Running 1',
+      'Waiting 1',
+      'Needs me 1',
+      'Done 1',
+    ]);
+    expect(screen.getByRole('button', { name: 'Open Closed' })).toBeInTheDocument();
+    expect(cardsIn(columnNamed(COLUMN.proposals))).toEqual(['Proposed one']);
+    expect(cardsIn(columnNamed(COLUMN.backlog))).toEqual(['In backlog']);
     expect(columnNamed(COLUMN.waiting).parentElement).toBe(
       columnNamed(COLUMN.running).parentElement,
+    );
+    expect(columnNamed(COLUMN.proposals).parentElement).toBe(
+      columnNamed(COLUMN.backlog).parentElement,
     );
     expect(columnNamed(COLUMN.todo).parentElement).not.toBe(
       columnNamed(COLUMN.running).parentElement,
     );
-    expect(screen.queryByRole('link', { name: 'In backlog' })).not.toBeInTheDocument();
   });
 
   it('[web-027] a schedule occurrence shows the title, icon and labels sealed for its schedule', async () => {
@@ -131,7 +174,7 @@ describe('columns and counts', () => {
     expect(running.nextElementSibling).toBe(columnNamed(COLUMN.waiting));
   });
 
-  it('[web-027] on a phone the sections run Needs me, Running, Waiting, Todo, Done and Done is collapsed on every visit', async () => {
+  it('[web-027] on a phone the sections run Needs me to Closed, and Done and Closed are collapsed on every visit', async () => {
     media.phone = true;
     await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
     await world.seed({ id: 't1', title: 'To do', status: 'todo' });
@@ -143,11 +186,20 @@ describe('columns and counts', () => {
     await screen.findByRole('link', { name: 'Needs a look' });
     const names = () =>
       screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'));
-    expect(names()).toEqual(['Needs me 1', 'Running 1', 'Waiting 1', 'Todo 1', 'Done 1']);
-    const done = screen.getByRole('button', { name: /^Done/ });
-    expect(done).toHaveAttribute('aria-expanded', 'false');
+    expect(names()).toEqual([
+      'Needs me 1',
+      'Running 1',
+      'Waiting 1',
+      'Todo 1',
+      'Proposals 0',
+      'Backlog 0',
+      'Done 1',
+      'Closed',
+    ]);
+    const done = screen.getByRole('button', { name: /^Done/, expanded: false });
     expect(screen.queryByRole('link', { name: 'Finished' })).not.toBeInTheDocument();
-    expect(document.querySelector('.rumo-board-sections')).not.toHaveAttribute('tabindex');
+    expect(document.querySelector('[data-width]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Narrow|Collapse) / })).not.toBeInTheDocument();
 
     await first.user.click(done);
     expect(done).toHaveAttribute('aria-expanded', 'true');
@@ -156,7 +208,25 @@ describe('columns and counts', () => {
 
     openBoard();
     await screen.findByRole('link', { name: 'Needs a look' });
-    expect(screen.getByRole('button', { name: /^Done/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: 'Finished' })).not.toBeInTheDocument();
+  });
+
+  it('[web-496] the jumps above the phone sections count each one, and a jump to Done opens it', async () => {
+    media.phone = true;
+    await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
+    await world.seed({ id: 't1', title: 'To do', status: 'todo' });
+    const { user } = openBoard();
+    await findTitle('To do');
+
+    const jumps = screen.getByRole('navigation', { name: 'Sections' });
+    expect(
+      within(jumps)
+        .getAllByRole('button')
+        .map((jump) => jump.textContent),
+    ).toEqual(['Needs me', 'Running', 'Todo1', 'Proposals', 'Backlog', 'Done1']);
+    await user.click(within(jumps).getByRole('button', { name: /^Done/ }));
+
+    expect(screen.getByRole('link', { name: 'Finished' })).toBeInTheDocument();
   });
 
   it('[web-109] on a phone Waiting is left out while nothing waits', async () => {
@@ -165,22 +235,19 @@ describe('columns and counts', () => {
     openBoard();
 
     await screen.findByRole('link', { name: 'To do' });
-    expect(
-      screen.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
-    ).toEqual(['Needs me 0', 'Running 0', 'Todo 1', 'Done 0']);
+    expect(screen.queryByRole('region', { name: COLUMN.waiting })).not.toBeInTheDocument();
   });
 
-  it('[web-027] a tablet shows the full columns in the desktop order and scrolls sideways', async () => {
+  it('[web-027] a tablet has the same columns and widths in a region that takes the keyboard', async () => {
     media.width = 800;
     await world.seed({ id: 't1', title: 'To do', status: 'todo' });
-    await world.seed({ id: 'w1', title: 'Waiting on CI', status: 'waiting' });
     openBoard();
 
     await screen.findByRole('link', { name: 'To do' });
-    expect(
-      screen.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
-    ).toEqual(['Board', 'Todo 1', 'Running 0', 'Waiting 1', 'Needs me 0', 'Done 0']);
-    expect(screen.getByRole('region', { name: 'Board' })).toHaveAttribute('tabindex', '0');
+    const board = screen.getByRole('region', { name: 'Board' });
+    expect(board).toHaveAttribute('tabindex', '0');
+    expect(trackOf(columnNamed(COLUMN.done))).toHaveAttribute('data-width', 'slice');
+    expect(within(board).getByRole('button', { name: 'Open Closed' })).toBeInTheDocument();
   });
 
   it('[web-027] each empty column holds one box naming what lands there and Needs me is tinted only with cards', async () => {
@@ -741,109 +808,113 @@ const trackOf = (column: HTMLElement): HTMLElement => {
 const STORED_STATES = 'ab:device:board-columns';
 
 describe('width states', () => {
-  it('[web-108] every column but Waiting has a width control and a fresh device shows Done as a slice', async () => {
+  const stored = (): unknown => JSON.parse(localStorage.getItem(STORED_STATES) ?? 'null');
+
+  it('[web-495] every column has its two buttons and a first visit keeps nothing', async () => {
     await world.seed({ id: 'w1', title: 'Waiting on CI', status: 'waiting' });
     openBoard();
 
     await findTitle('Waiting on CI');
     for (const name of [
-      'Todo column width',
-      'Running and Waiting width',
-      'Needs me column width',
-      'Done column width',
+      'Full width Backlog',
+      'Narrow Todo',
+      'Narrow Running',
+      'Narrow Needs me',
+      'Full width Done',
+      'Collapse Backlog',
+      'Collapse Todo',
+      'Collapse Running',
+      'Collapse Needs me',
+      'Collapse Done',
     ]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
-    expect(screen.getAllByRole('button', { name: /width$/ })).toHaveLength(4);
-    expect(
-      within(columnNamed(COLUMN.waiting)).queryByRole('button', { name: /width$/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^(Narrow|Full width|Collapse) / })).toHaveLength(
+      10,
+    );
+    expect(trackOf(columnNamed(COLUMN.backlog))).toHaveAttribute('data-width', 'slice');
     expect(trackOf(columnNamed(COLUMN.todo))).toHaveAttribute('data-width', 'full');
     expect(trackOf(columnNamed(COLUMN.done))).toHaveAttribute('data-width', 'slice');
     expect(localStorage.getItem(STORED_STATES)).toBeNull();
   });
 
-  it('[web-108] hiding a column leaves a rail that restores the previous state and the choice survives a reload', async () => {
+  it('[web-108] a collapsed column becomes a bar that opens to its last width, and the choice survives a reload', async () => {
     await world.seed({ id: 't1', title: 'To do', status: 'todo' });
     await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
     const first = openBoard();
     await findTitle('To do');
 
-    await first.user.click(screen.getByRole('button', { name: 'Done column width' }));
-    expect(
-      await screen.findByRole('menuitemradio', { name: 'Slice, opens on hover' }),
-    ).toBeChecked();
-    expect(await screen.findByText('Remembered on this device.')).toBeInTheDocument();
-    await first.user.click(await screen.findByRole('menuitemradio', { name: 'Hidden' }));
+    await first.user.click(screen.getByRole('button', { name: 'Collapse Done' }));
 
-    const rail = await screen.findByRole('button', { name: 'Show the Done column, 1 task' });
+    const bar = screen.getByRole('button', { name: 'Open Done' });
+    expect(bar).toHaveFocus();
+    expect(bar).toHaveAccessibleDescription('Done: 1 task');
     expect(screen.queryByRole('region', { name: COLUMN.done })).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem(STORED_STATES) ?? 'null')).toMatchObject({
-      done: 'rail',
-      restore: { done: 'slice' },
-    });
+    expect(stored()).toMatchObject({ done: 'rail', restore: { done: 'slice' } });
     first.unmount();
 
-    openBoard();
+    const second = openBoard();
     await findTitle('To do');
-    expect(
-      screen.getByRole('button', { name: 'Show the Done column, 1 task' }),
-    ).toBeInTheDocument();
-    await first.user.click(screen.getByRole('button', { name: 'Show the Done column, 1 task' }));
+    await second.user.click(screen.getByRole('button', { name: 'Open Done' }));
     expect(trackOf(columnNamed(COLUMN.done))).toHaveAttribute('data-width', 'slice');
-    expect(rail).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(columnNamed(COLUMN.done).querySelector('.rumo-col-head'));
   });
 
-  it('[web-108] the Running menu sets the pair and its rail names Waiting while something waits', async () => {
+  it('[web-495] the width button switches between full and half-hidden', async () => {
+    await world.seed({ id: 't1', title: 'To do', status: 'todo' });
+    const { user } = openBoard();
+    await findTitle('To do');
+
+    await user.click(screen.getByRole('button', { name: 'Narrow Todo' }));
+    expect(trackOf(columnNamed(COLUMN.todo))).toHaveAttribute('data-width', 'slice');
+    await user.click(screen.getByRole('button', { name: 'Full width Todo' }));
+    expect(trackOf(columnNamed(COLUMN.todo))).toHaveAttribute('data-width', 'full');
+  });
+
+  it('[web-108] a bar of two boxes names both and counts what each holds', async () => {
+    await world.seed({ id: 'b1', title: 'Parked', status: 'backlog' });
+    await world.seed({
+      id: 'p1',
+      title: 'Proposed one',
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
     await world.seed({ id: 'r1', title: 'Running now', status: 'running' });
     await world.seed({ id: 'w1', title: 'Waiting on CI', status: 'waiting' });
-    await world.seed({ id: 'w2', title: 'Waiting on review', status: 'waiting' });
     const { user } = openBoard();
     await findTitle('Running now');
 
-    await user.click(screen.getByRole('button', { name: 'Running and Waiting width' }));
-    expect(
-      await screen.findByText('Waiting follows Running. Remembered on this device.'),
-    ).toBeInTheDocument();
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Hidden' }));
+    await user.click(screen.getByRole('button', { name: 'Collapse Backlog' }));
+    await user.click(screen.getByRole('button', { name: 'Collapse Running' }));
 
-    await screen.findByRole('button', { name: 'Show Running (1) and Waiting (2)' });
+    expect(
+      screen.getByRole('button', { name: 'Open Proposals and Backlog' }),
+    ).toHaveAccessibleDescription(/^Proposals: 1 task.*; Backlog: 1 task$/);
+    expect(
+      screen.getByRole('button', { name: 'Open Running and Waiting' }),
+    ).toHaveAccessibleDescription('Running: 1 task; Waiting: 1 task');
     expect(screen.queryByRole('region', { name: COLUMN.waiting })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: COLUMN.running })).not.toBeInTheDocument();
   });
 
-  it('[web-108] the Needs me rail says how many tasks need you and keeps its tint only while it holds tasks', async () => {
+  it('[web-108] the Needs me bar keeps its tint only while it holds tasks', async () => {
     await world.seed({ id: 'n1', title: 'Needs a look', status: 'needs-me' });
-    await world.seed({ id: 'n2', title: 'Needs another', status: 'needs-me' });
     localStorage.setItem(STORED_STATES, JSON.stringify({ needsMe: 'rail', running: 'rail' }));
     openBoard();
 
-    const rail = await screen.findByRole('button', {
-      name: 'Show the Needs me column, 2 tasks need you',
-    });
-    expect(rail).toHaveAttribute('data-tinted', 'true');
-    expect(
-      screen.getByRole('button', { name: 'Show the Running column, 0 tasks' }),
-    ).not.toHaveAttribute('data-tinted');
+    const bar = await screen.findByRole('button', { name: 'Open Needs me' });
+    expect(bar).toHaveAttribute('data-tinted', 'true');
+    expect(screen.getByRole('button', { name: 'Open Running' })).not.toHaveAttribute('data-tinted');
   });
 
-  it('[web-108] a tablet and a phone ignore the stored states', async () => {
-    await world.seed({ id: 't1', title: 'To do', status: 'todo' });
-    localStorage.setItem(STORED_STATES, JSON.stringify({ todo: 'rail', done: 'slice' }));
-    media.width = 800;
-    const tablet = openBoard();
+  it('[web-495] two readers of the column store show the same value at once', async () => {
+    const reader = () => renderHook(() => useColumnStates());
+    const one = reader();
+    const other = reader();
 
-    await findTitle('To do');
-    expect(screen.queryByRole('button', { name: /width$/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Show the/ })).not.toBeInTheDocument();
-    expect(document.querySelector('[data-width]')).toBeNull();
-    tablet.unmount();
+    act(() => one.result.current.set('done', 'full'));
 
-    media.phone = true;
-    openBoard();
-    await findTitle('To do');
-    expect(screen.queryByRole('button', { name: /^Show the/ })).not.toBeInTheDocument();
-    expect(document.querySelector('[data-width]')).toBeNull();
+    expect(other.result.current.states.done).toBe('full');
+    expect(stored()).toMatchObject({ done: 'full' });
   });
 
   it('[web-108] a first tap on a slice opens it without following the card and a tap elsewhere closes it', async () => {
@@ -867,17 +938,139 @@ describe('width states', () => {
       expect(screen.queryByRole('region', { name: COLUMN.done })).not.toBeInTheDocument(),
     );
   });
+});
 
-  it('[web-108] a slice stays open while its width menu is open', async () => {
+describe('closed tasks', () => {
+  const closedAsked = (): boolean =>
+    world.listQueries.some((query) => query.includes('closed=true'));
+
+  const seedClosed = async (): Promise<void> => {
+    await world.seed({ id: 't1', title: 'To do', status: 'todo' });
     await world.seed({ id: 'd1', title: 'Finished', status: 'done' });
-    const { user } = openBoard();
-    await findTitle('Finished');
-    const track = trackOf(columnNamed(COLUMN.done));
+    await world.seed({
+      id: 'c1',
+      title: 'Closed first',
+      status: 'done',
+      overrides: { closed: true, updatedAt: isoAt(-hours(3)) },
+    });
+    await world.seed({
+      id: 'c2',
+      title: 'Closed last',
+      status: 'needs-me',
+      overrides: { closed: true, openQuestion: true, updatedAt: isoAt(-hours(2)) },
+    });
+  };
 
-    await user.click(screen.getByRole('button', { name: 'Done column width' }));
-    expect(track).toHaveAttribute('data-open', 'true');
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(track).not.toHaveAttribute('data-open'));
+  it('[web-497] are not asked for while Closed is a bar, and opening it lists them newest first', async () => {
+    await seedClosed();
+    const { user } = openBoard();
+    await findTitle('To do');
+    expect(closedAsked()).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Open Closed' }));
+
+    await findTitle('Closed last');
+    expect(cardsIn(columnNamed(COLUMN.closed))).toEqual(['Closed last', 'Closed first']);
+    expect(columnNamed(COLUMN.closed)).toHaveAttribute('aria-label', 'Closed 2');
+    expect(cardNamed('Closed last')).not.toHaveAttribute('data-open-question');
+    expect(cardsIn(columnNamed(COLUMN.needsMe))).toEqual([]);
+  });
+
+  it('[web-497] on a phone are asked for only once the section is opened', async () => {
+    media.phone = true;
+    await seedClosed();
+    localStorage.setItem(STORED_STATES, JSON.stringify({ closed: 'full' }));
+    const { user } = openBoard();
+    await findTitle('To do');
+    expect(closedAsked()).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: /^Closed/, expanded: false }));
+
+    await findTitle('Closed last');
+  });
+
+  it('[web-497] neither leave Closed by a drag nor take a drop', async () => {
+    await seedClosed();
+    localStorage.setItem(STORED_STATES, JSON.stringify({ closed: 'full' }));
+    openBoard();
+    await findTitle('Closed first');
+
+    await dragCard(cardNamed('Closed first'), columnNamed(COLUMN.todo));
+    await dragCard(cardNamed('To do'), columnNamed(COLUMN.closed));
+    await settleAfterDrag();
+
+    expect(world.moves).toHaveLength(0);
+  });
+
+  it('[web-497] that cannot be loaded say so in their column, with a way to try again', async () => {
+    await seedClosed();
+    const { user } = openBoard();
+    await findTitle('To do');
+    world.listStatus = 503;
+
+    await user.click(screen.getByRole('button', { name: 'Open Closed' }));
+
+    const failed = await screen.findByText(
+      'The closed tasks could not be loaded.',
+      {},
+      { timeout: 10_000 },
+    );
+    expect(columnNamed(COLUMN.closed)).toContainElement(failed);
+    world.listStatus = 200;
+    await user.click(
+      within(columnNamed(COLUMN.closed)).getByRole('button', { name: /again|retry/i }),
+    );
+    await findTitle('Closed last');
+  });
+});
+
+describe('proposals on the board', () => {
+  it('[web-498] a proposal shows in its box and cannot be dragged, while a parked task moves', async () => {
+    await world.seed({
+      id: 'p1',
+      title: 'Proposed one',
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    await world.seed({ id: 'b1', title: 'Parked', status: 'backlog' });
+    openBoard();
+    await findTitle('Parked');
+
+    await dragCard(cardNamed('Proposed one'), columnNamed(COLUMN.todo));
+    expect(world.moves).toHaveLength(0);
+    await dragCard(cardNamed('Parked'), columnNamed(COLUMN.proposals));
+    expect(world.moves).toHaveLength(0);
+
+    await dragCard(cardNamed('Parked'), columnNamed(COLUMN.todo));
+    await waitFor(() => expect(world.moves[0]).toMatchObject({ id: 'b1', status: 'todo' }));
+    await settleAfterDrag();
+  });
+
+  it('[web-498] the empty Backlog box opens New task with When set to Backlog', async () => {
+    world = new TaskWorld({ session: 'not-required' });
+    await world.seed({ id: 't1', title: 'To do', status: 'todo' });
+    const { user } = openBoard();
+    await findTitle('To do');
+
+    await user.click(screen.getByRole('button', { name: 'New task in Backlog' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'New task' });
+    expect(within(dialog).getByRole('radio', { name: 'Backlog' })).toBeChecked();
+  });
+
+  it('[web-031] Move merged to Done is the first thing in Needs me', async () => {
+    await world.seed({
+      id: 'n1',
+      title: 'Merged one',
+      status: 'needs-me',
+      overrides: { prs: [{ id: 'pr1', pr: await sealPr(), state: 'merged' }] },
+    });
+    openBoard();
+    await findTitle('Merged one');
+
+    const button = screen.getByRole('button', { name: 'Move merged to Done (1)' });
+    expect(button.parentElement?.firstElementChild).toBe(button);
+    expect(columnNamed(COLUMN.needsMe)).toContainElement(button);
   });
 });
 
@@ -1048,7 +1241,7 @@ describe('drag and drop', () => {
     expect(world.moves).toHaveLength(0);
   });
 
-  it('[web-029] Todo, Needs me and Done rails take drops and the Running rail refuses them', async () => {
+  it('[web-029] Todo, Needs me and Done bars take drops and the Running bar refuses them', async () => {
     await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
     localStorage.setItem(
       STORED_STATES,
@@ -1057,16 +1250,10 @@ describe('drag and drop', () => {
     openBoard();
     await findTitle('Mover');
 
-    await dragCard(
-      cardNamed('Mover'),
-      screen.getByRole('button', { name: /^Show the Running column/ }),
-    );
+    await dragCard(cardNamed('Mover'), screen.getByRole('button', { name: 'Open Running' }));
     expect(world.moves).toHaveLength(0);
 
-    await dragCard(
-      cardNamed('Mover'),
-      screen.getByRole('button', { name: /^Show the Needs me column/ }),
-    );
+    await dragCard(cardNamed('Mover'), screen.getByRole('button', { name: 'Open Needs me' }));
     await waitFor(() => expect(world.moves).toHaveLength(1));
     expect(world.moves[0]).toMatchObject({ id: 't1', status: 'needs-me' });
   });

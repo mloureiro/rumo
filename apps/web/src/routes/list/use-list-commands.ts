@@ -18,8 +18,8 @@ import {
   TAKE_BACK_LEAD,
   useListActions,
 } from './list-actions.js';
+import { boxOf } from '../board/boxes.js';
 import type { ListKey } from './list-filter.js';
-import { groupOf } from './list-groups.js';
 import { neighboursOf, type Anchors } from './list-reorder.js';
 import { GROUP_WORDS } from './list-words.js';
 import { useMarkSeen } from './proposal-seen.js';
@@ -167,7 +167,7 @@ export function useListCommands(
     write(card, REOPEN_LEAD, async (source) => {
       const failure = await actions.reopenClosed(source, card);
       if (failure === null) {
-        const landing = groupOf({ ...card, task: { ...card.task, closed: false } });
+        const landing = boxOf({ ...card, task: { ...card.task, closed: false } });
         announce(card, leaving, {
           text: `reopened. It is in ${GROUP_WORDS[landing].name}.`,
           href: `/tasks/${card.task.id}`,

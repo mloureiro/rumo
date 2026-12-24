@@ -187,9 +187,9 @@ export function useCardDrag(
   };
 }
 
-export function useColumnDrop(status: TaskStatus, enabled: boolean) {
+export function useColumnDrop(status: TaskStatus, enabled: boolean, slot: string) {
   const drop = useDroppable({
-    id: `column:${status}`,
+    id: `column:${slot}`,
     disabled: !enabled,
     data: { type: 'column', status },
   });

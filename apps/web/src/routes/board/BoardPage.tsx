@@ -7,9 +7,9 @@ import { BoardView } from './BoardView.js';
 export function BoardPage(): ReactNode {
   usePageTitle('Board');
   return (
-    <>
+    <div className="rumo-board-page">
       <EpicStrip />
       <BoardView heading="Board" />
-    </>
+    </div>
   );
 }

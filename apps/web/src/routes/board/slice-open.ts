@@ -20,13 +20,11 @@ function sliceKeyAt(x: number, y: number): WidthKey | null {
 export interface SliceOpen {
   readonly isOpen: (key: WidthKey) => boolean;
   readonly tap: (key: WidthKey, event: MouseEvent) => void;
-  readonly hold: (key: WidthKey, open: boolean) => void;
 }
 
 export function useSliceOpen(dragging: boolean): SliceOpen {
   const coarse = useMediaQuery(COARSE_QUERY, false, { getInitialValueInEffect: false }) ?? false;
   const [tapped, setTapped] = useState<WidthKey | null>(null);
-  const [held, setHeld] = useState<WidthKey | null>(null);
   const [dragged, setDragged] = useState<WidthKey | null>(null);
 
   useEffect(() => {
@@ -53,8 +51,8 @@ export function useSliceOpen(dragging: boolean): SliceOpen {
   }, [tapped]);
 
   const isOpen = useCallback(
-    (key: WidthKey) => key === tapped || key === held || key === dragged,
-    [tapped, held, dragged],
+    (key: WidthKey) => key === tapped || key === dragged,
+    [tapped, dragged],
   );
   const tap = useCallback(
     (key: WidthKey, event: MouseEvent) => {
@@ -65,10 +63,5 @@ export function useSliceOpen(dragging: boolean): SliceOpen {
     },
     [coarse, isOpen],
   );
-  const hold = useCallback(
-    (key: WidthKey, open: boolean) =>
-      setHeld((current) => (open ? key : current === key ? null : current)),
-    [],
-  );
-  return { isOpen, tap, hold };
+  return { isOpen, tap };
 }

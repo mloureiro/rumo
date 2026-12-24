@@ -2,6 +2,7 @@ import type { Icon, IconWeight } from '@phosphor-icons/react';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import { Sparkle } from '../../components/icons.js';
+import { EMPTY_LINES } from '../board/boxes.js';
 import type { ListKey } from './list-filter.js';
 
 interface GroupWords {
@@ -26,28 +27,25 @@ export const GROUP_WORDS: Readonly<Record<ListKey, GroupWords>> = {
     name: 'Proposed by agents',
     icon: Sparkle,
     weight: 'fill',
-    empty: "No proposals. An agent's follow-up tasks land here.",
+    empty: EMPTY_LINES.proposals,
   },
   backlog: {
     ...status('backlog'),
     subtitle: 'By priority, then your order',
-    empty: 'No tasks.',
+    empty: EMPTY_LINES.backlog,
   },
   todo: {
     ...status('todo'),
     subtitle: 'Resumes first, then priority, then your order',
-    empty: 'No tasks.',
+    empty: EMPTY_LINES.todo,
   },
-  running: {
-    ...status('running'),
-    empty: 'No agent is running. A task starts here when a worker takes it.',
-  },
-  waiting: { ...status('waiting'), empty: 'No tasks.' },
+  running: { ...status('running'), empty: EMPTY_LINES.running },
+  waiting: { ...status('waiting'), empty: EMPTY_LINES.waiting },
   'needs-me': {
     ...status('needs-me'),
     subtitle: 'Newest first',
-    empty: 'Nothing needs you. A task lands here when its agent finishes or asks a question.',
+    empty: EMPTY_LINES['needs-me'],
   },
-  done: { ...status('done'), empty: 'Finished tasks land here.' },
-  closed: { ...status('closed'), subtitle: 'Newest first', empty: 'There are no closed tasks.' },
+  done: { ...status('done'), empty: EMPTY_LINES.done },
+  closed: { ...status('closed'), subtitle: 'Newest first', empty: EMPTY_LINES.closed },
 };

@@ -1,15 +1,11 @@
-import { isOpenProposal, type BoardCard } from '../../tasks/card-model.js';
+import type { BoardCard } from '../../tasks/card-model.js';
+import { boxOf } from '../board/boxes.js';
 import type { ListKey } from './list-filter.js';
 
 export interface ListGroupCards {
   readonly key: ListKey;
   readonly cards: readonly BoardCard[];
 }
-
-export const groupOf = (card: BoardCard): ListKey => {
-  if (card.task.closed) return 'closed';
-  return isOpenProposal(card.task) ? 'proposals' : card.task.status;
-};
 
 export function groupsOf(
   cards: readonly BoardCard[],
@@ -18,6 +14,6 @@ export function groupsOf(
 ): ListGroupCards[] {
   return shown.map((key) => ({
     key,
-    cards: key === 'closed' ? closed : cards.filter((card) => groupOf(card) === key),
+    cards: key === 'closed' ? closed : cards.filter((card) => boxOf(card) === key),
   }));
 }

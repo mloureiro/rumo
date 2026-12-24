@@ -1,55 +1,64 @@
-import type { TaskStatus } from '@rumo/contract';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 import { deviceStore } from '../../storage/index.js';
+import type { BoardBox } from './boxes.js';
 
 export const BOARD_COLUMNS_KEY = 'board-columns';
 
 export type ColumnState = 'full' | 'slice' | 'rail';
 export type RestorableState = Exclude<ColumnState, 'rail'>;
-export type WidthKey = 'todo' | 'running' | 'needsMe' | 'done';
+export type WidthKey = 'backlog' | 'todo' | 'running' | 'needsMe' | 'done' | 'closed';
 
-export const WIDTH_KEYS: readonly WidthKey[] = ['todo', 'running', 'needsMe', 'done'];
+export const WIDTH_KEYS: readonly WidthKey[] = [
+  'backlog',
+  'todo',
+  'running',
+  'needsMe',
+  'done',
+  'closed',
+];
 
-export interface ColumnStates {
-  readonly todo: ColumnState;
-  readonly running: ColumnState;
-  readonly needsMe: ColumnState;
-  readonly done: ColumnState;
+export type ColumnStates = Readonly<Record<WidthKey, ColumnState>> & {
   readonly restore: Readonly<Record<WidthKey, RestorableState>>;
-}
-
-export const TRACK_FR = { full: 4, slice: 1 } as const;
+};
 
 export const DEFAULT_COLUMN_STATES: ColumnStates = {
+  backlog: 'slice',
   todo: 'full',
   running: 'full',
   needsMe: 'full',
   done: 'slice',
-  restore: { todo: 'full', running: 'full', needsMe: 'full', done: 'slice' },
+  closed: 'rail',
+  restore: {
+    backlog: 'slice',
+    todo: 'full',
+    running: 'full',
+    needsMe: 'full',
+    done: 'slice',
+    closed: 'full',
+  },
 };
 
-const WIDTH_KEY_OF: Readonly<Partial<Record<TaskStatus, WidthKey>>> = {
+const WIDTH_KEY_OF: Readonly<Record<BoardBox, WidthKey>> = {
+  proposals: 'backlog',
+  backlog: 'backlog',
   todo: 'todo',
   running: 'running',
   waiting: 'running',
   'needs-me': 'needsMe',
   done: 'done',
+  closed: 'closed',
 };
 
-export const widthKeyOf = (status: TaskStatus): WidthKey | null => WIDTH_KEY_OF[status] ?? null;
+export const widthKeyOf = (box: BoardBox): WidthKey => WIDTH_KEY_OF[box];
 
-export const trackSize = (state: ColumnState): string => {
-  return state === 'rail' ? 'var(--rumo-board-rail)' : `minmax(0, ${TRACK_FR[state]}fr)`;
+const TRACK_SIZES: Readonly<Record<ColumnState, string>> = {
+  full: 'minmax(var(--rumo-board-column-min), 1fr)',
+  slice: 'var(--rumo-board-slice)',
+  rail: 'var(--rumo-board-rail)',
 };
 
-export function trackSizes(states: readonly ColumnState[]): string[] {
-  if (states.includes('full')) return states.map(trackSize);
-  const rails = states.filter((state) => state === 'rail').length;
-  const open = states.length - rails;
-  const quarter = `calc((100% - ${rails} * var(--rumo-board-rail) - ${states.length - 1} * var(--rumo-space-3)) / ${open * TRACK_FR.full})`;
-  return states.map((state) => (state === 'rail' ? trackSize(state) : quarter));
-}
+export const trackSize = (state: ColumnState): string => TRACK_SIZES[state];
 
 const isState = (value: unknown): value is ColumnState =>
   value === 'full' || value === 'slice' || value === 'rail';
@@ -78,18 +87,9 @@ export function parseColumnStates(raw: string | null): ColumnStates {
     const stored = restore[key];
     return isRestorable(stored) ? stored : DEFAULT_COLUMN_STATES.restore[key];
   };
-  return {
-    todo: stateOf('todo'),
-    running: stateOf('running'),
-    needsMe: stateOf('needsMe'),
-    done: stateOf('done'),
-    restore: {
-      todo: restoreOf('todo'),
-      running: restoreOf('running'),
-      needsMe: restoreOf('needsMe'),
-      done: restoreOf('done'),
-    },
-  };
+  const byKey = <T>(read: (key: WidthKey) => T): Record<WidthKey, T> =>
+    Object.fromEntries(WIDTH_KEYS.map((key) => [key, read(key)])) as Record<WidthKey, T>;
+  return { ...byKey(stateOf), restore: byKey(restoreOf) };
 }
 
 export function withColumnState(
@@ -116,24 +116,30 @@ export interface ColumnStateControls {
   readonly restore: (key: WidthKey) => void;
 }
 
+const listeners = new Set<() => void>();
+
+const subscribe = (listener: () => void): (() => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+const storedStates = (): string | null => deviceStore().get(BOARD_COLUMNS_KEY);
+
+function update(change: (states: ColumnStates) => ColumnStates): void {
+  const current = parseColumnStates(storedStates());
+  const next = change(current);
+  if (next === current) return;
+  deviceStore().set(BOARD_COLUMNS_KEY, JSON.stringify(next));
+  for (const listener of listeners) listener();
+}
+
+const set = (key: WidthKey, next: ColumnState): void =>
+  update((states) => withColumnState(states, key, next));
+
+const restore = (key: WidthKey): void => update((states) => restoredColumn(states, key));
+
 export function useColumnStates(): ColumnStateControls {
-  const [states, setStates] = useState(() =>
-    parseColumnStates(deviceStore().get(BOARD_COLUMNS_KEY)),
-  );
-  const first = useRef(states);
-
-  useEffect(() => {
-    if (states !== first.current) deviceStore().set(BOARD_COLUMNS_KEY, JSON.stringify(states));
-  }, [states]);
-
-  const set = useCallback(
-    (key: WidthKey, next: ColumnState) =>
-      setStates((current) => withColumnState(current, key, next)),
-    [],
-  );
-  const restore = useCallback(
-    (key: WidthKey) => setStates((current) => restoredColumn(current, key)),
-    [],
-  );
+  const raw = useSyncExternalStore(subscribe, storedStates);
+  const states = useMemo(() => parseColumnStates(raw), [raw]);
   return { states, set, restore };
 }

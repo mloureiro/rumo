@@ -230,7 +230,7 @@ export function ListView(props: {
   const nothingNeeded = onlyNeedsMe && !loading && cardsOf('needs-me').length === 0;
 
   const emptyOf = (key: ListKey): ReactNode => {
-    if (key === 'backlog' || key === 'todo') return <EmptyColumnBox status={key} over={false} />;
+    if (key === 'backlog' || key === 'todo') return <EmptyColumnBox box={key} over={false} />;
     if (key === 'closed' && closedFailed.some((source) => source.closed.cards === undefined))
       return null;
     return <div className="rumo-empty-box">{GROUP_WORDS[key].empty}</div>;
