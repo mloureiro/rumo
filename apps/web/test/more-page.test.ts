@@ -120,12 +120,16 @@ const openShortcuts = async (desktopApp = false) => {
   if (desktopApp) vi.stubGlobal('rumoBridge', { kind: 'client-app' });
   await user.click(account);
   await user.click(await screen.findByRole('menuitem', { name: 'Keyboard shortcuts' }));
-  return screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+  return {
+    user,
+    account,
+    panel: await screen.findByRole('dialog', { name: 'Keyboard shortcuts' }),
+  };
 };
 
 describe('keyboard shortcuts', () => {
   it('[web-558] the Account menu opens a panel of the shortcuts that exist', async () => {
-    const panel = await openShortcuts();
+    const { panel } = await openShortcuts();
     for (const name of [
       'New task',
       'Send',
@@ -140,10 +144,23 @@ describe('keyboard shortcuts', () => {
   });
 
   it('[web-558] the desktop app adds its own shortcuts', async () => {
-    const panel = await openShortcuts(true);
+    const { panel } = await openShortcuts(true);
     expect(panel).toHaveTextContent('Desktop app');
     expect(panel).toHaveTextContent('Close the tab');
     expect(panel).toHaveTextContent('Split the window');
+  });
+
+  it('[web-563] C closes the panel and starts a new task with focus in the prompt', async () => {
+    const { user, account } = await openShortcuts();
+    await user.keyboard('c');
+    const prompt = await screen.findByRole('textbox', { name: 'Prompt' });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull(),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(prompt).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(account).toHaveFocus());
   });
 
   it('[web-559] the phone Account page offers no shortcuts', async () => {

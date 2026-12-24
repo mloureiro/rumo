@@ -1,12 +1,13 @@
 import { ActionIcon, Button, Group, Menu, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { LockMenuItem } from '../keys/index.js';
 import { ServersDialog } from '../servers-dialog/index.js';
 import { ColorSchemeItems } from './ColorSchemeItems.js';
 import { CaretDown, HardDrives, Keyboard, UserCircle } from './icons.js';
 import { useCompactShell } from './layout-tier.js';
+import { isNewTaskKey, useNewTask } from './new-task.js';
 import { ShortcutsPanel } from './ShortcutsPanel.js';
 import { SignOutMenuItem } from './SignOutMenuItem.js';
 import { useAccount } from './use-account.js';
@@ -18,16 +19,36 @@ export function AccountMenu(): ReactNode {
   const closeMenu = (): void => setMenuOpened(false);
   const { signedInTo, unlocked, blocked } = useAccount();
   const compact = useCompactShell();
+  const { enabled: canCompose } = useNewTask();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeShortcuts = shortcuts.close;
+
+  useEffect(() => {
+    if (!shortcutsOpened || !canCompose) return undefined;
+    const onKey = (event: KeyboardEvent): void => {
+      if (!isNewTaskKey(event)) return;
+      trigger.current?.focus({ preventScroll: true });
+      closeShortcuts();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [shortcutsOpened, canCompose, closeShortcuts]);
   return (
     <>
       <Menu position="bottom-end" width={240} opened={menuOpened} onChange={setMenuOpened}>
         <Menu.Target>
           {compact ? (
-            <ActionIcon variant="subtle" color="var(--rumo-text)" size={44} aria-label="Account">
+            <ActionIcon
+              ref={trigger}
+              variant="subtle"
+              color="var(--rumo-text)"
+              size={44}
+              aria-label="Account"
+            >
               <UserCircle size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
             </ActionIcon>
           ) : (
-            <Button variant="default" aria-label="Account" px="xs">
+            <Button ref={trigger} variant="default" aria-label="Account" px="xs">
               <Group component="span" gap={4} wrap="nowrap">
                 <UserCircle size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
                 <CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
