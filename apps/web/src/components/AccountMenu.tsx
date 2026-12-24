@@ -1,12 +1,14 @@
 import { ActionIcon, Button, Group, Menu, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { LockMenuItem } from '../keys/index.js';
 import { ServersDialog } from '../servers-dialog/index.js';
 import { ColorSchemeItems } from './ColorSchemeItems.js';
 import { CaretDown, HardDrives, Keyboard, UserCircle } from './icons.js';
 import { useCompactShell } from './layout-tier.js';
+import { SERVERS_PATH } from './nav-items.js';
 import { isNewTaskKey, useNewTask } from './new-task.js';
 import { ShortcutsPanel } from './ShortcutsPanel.js';
 import { SignOutMenuItem } from './SignOutMenuItem.js';
@@ -33,6 +35,7 @@ export function AccountMenu(): ReactNode {
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
   }, [shortcutsOpened, canCompose, closeShortcuts]);
+  const serversIcon = <HardDrives size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />;
   return (
     <>
       <Menu position="bottom-end" width={240} opened={menuOpened} onChange={setMenuOpened}>
@@ -66,18 +69,15 @@ export function AccountMenu(): ReactNode {
             </Menu.Label>
           )}
           {blocked ? (
-            <>
-              <Menu.Item
-                leftSection={
-                  <HardDrives size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-                }
-                onClick={servers.open}
-              >
-                Servers…
-              </Menu.Item>
-              <Menu.Divider />
-            </>
-          ) : null}
+            <Menu.Item leftSection={serversIcon} onClick={servers.open}>
+              Servers…
+            </Menu.Item>
+          ) : (
+            <Menu.Item leftSection={serversIcon} component={Link} to={SERVERS_PATH}>
+              Servers
+            </Menu.Item>
+          )}
+          <Menu.Divider />
           <ColorSchemeItems />
           {compact ? null : (
             <>

@@ -1,6 +1,12 @@
 export { AccountMenu } from './AccountMenu.js';
 export { AppHeader } from './AppHeader.js';
-export { MORE_PATH, MULTI_SERVER_PATHS, NAV_ITEMS, SETTINGS_PATH } from './nav-items.js';
+export {
+  MORE_PATH,
+  MULTI_SERVER_PATHS,
+  NAV_ITEMS,
+  SERVERS_PATH,
+  SETTINGS_PATH,
+} from './nav-items.js';
 export { NavCountsProvider } from './NavCountsProvider.js';
 export { useNavCounts } from './nav-counts.js';
 export { BOTTOM_BAR_HEIGHT, useBottomBar } from './bottom-bar.js';

@@ -2,7 +2,14 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { DIRECTORY_REPO } from '../test/task-world.js';
-import { PhoneWorld, openServersDialog, serve, unlock, chooseProject } from './world.js';
+import {
+  PhoneWorld,
+  openServers,
+  openServersDialogFromGate,
+  serve,
+  unlock,
+  chooseProject,
+} from './world.js';
 
 const COLOUR = {
   header: 'Colour',
@@ -419,9 +426,8 @@ test.describe('phone journeys', () => {
   test('[web-097] the servers dialog and its messages fit the phone viewport without scrolling', async ({
     page,
   }) => {
-    await start(page, await seededWorld());
-    await openServersDialog(page);
-    const list = page.getByRole('dialog', { name: 'Servers' });
+    await serve(page.context(), await seededWorld());
+    const list = await openServersDialogFromGate(page);
     await expect(list).toBeInViewport();
     await list.getByRole('button', { name: 'Add server' }).click();
     const add = page.getByRole('dialog', { name: 'Add server' });
@@ -928,8 +934,8 @@ for (const width of [375, 768]) {
       await bar(page).getByRole('link', { name: 'Account' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
       await expectTouchSized(page);
-      await openServersDialog(page);
-      await expect(page.getByRole('dialog', { name: 'Servers' })).toBeVisible();
+      await openServers(page);
+      await expect(page.getByRole('list', { name: 'Servers' })).toBeVisible();
       await expectTouchSized(page);
     });
 

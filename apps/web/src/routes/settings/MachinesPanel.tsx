@@ -22,7 +22,6 @@ import {
 } from './machine-model.js';
 import { machineHref } from './settings-sections.js';
 import { Unavailable } from './settings-parts.js';
-import { ServersSection } from './ServersSection.js';
 
 export const NO_MACHINES = 'No machines are set up.';
 export const MACHINES_FAILED = 'The machines could not be loaded.';
@@ -127,7 +126,6 @@ export function MachinesPanel(): ReactNode {
           ))}
         </ul>
       )}
-      <ServersSection />
       <IssueMachineDialog request={issuing} issue={data.issue} onClose={() => setIssuing(null)} />
     </div>
   );

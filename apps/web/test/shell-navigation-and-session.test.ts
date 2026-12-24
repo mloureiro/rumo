@@ -175,7 +175,15 @@ describe('Account menu', () => {
     const rows = Array.from(menu.querySelectorAll('[role^="menuitem"]')).map(
       (item) => item.textContent,
     );
-    expect(rows).toEqual(['Light', 'Dark', 'System', 'Keyboard shortcuts', 'Lock', 'Sign out']);
+    expect(rows).toEqual([
+      'Servers',
+      'Light',
+      'Dark',
+      'System',
+      'Keyboard shortcuts',
+      'Lock',
+      'Sign out',
+    ]);
     expect(within(menu).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -199,6 +207,18 @@ describe('Account menu', () => {
     await screen.findByRole('heading', { name: 'Sign in' });
     await chooseFromAccountMenu(user, 'Servers…');
     expect(await screen.findByRole('dialog', { name: 'Servers' })).toBeInTheDocument();
+  });
+
+  it('[web-538] Servers in the menu opens the Servers page where Settings can open', async () => {
+    const fake = new FakeBoard({ session: 'valid' });
+    vi.stubGlobal('fetch', fake.fetch);
+    const { user, router } = renderApp({ check: fake.check, registry: fixedRegistry([HOME]) });
+    const menu = await open(user);
+    expect(within(menu).queryByRole('menuitem', { name: 'Servers…' })).toBeNull();
+    await user.click(within(menu).getByRole('menuitem', { name: 'Servers' }));
+    expect(router.state.location.pathname).toBe('/settings/servers');
+    expect(await screen.findByRole('list', { name: 'Servers' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('[web-271] Servers… stays in the menu while the server is unreachable', async () => {

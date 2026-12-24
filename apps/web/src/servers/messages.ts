@@ -1,4 +1,4 @@
-import type { ConnectionState } from './connection.js';
+import { isNotAnswering, type ConnectionState, type ConnectionView } from './connection.js';
 
 export const reachesHttpFromHttps = (pageOrigin: string, serverUrl: string): boolean => {
   const page = new URL(pageOrigin);
@@ -39,5 +39,26 @@ export const describeConnection = (
       return 'Signed out.';
     case 'needs-pairing':
       return 'This device needs pairing.';
+  }
+};
+
+export const ONLINE_WORD = 'Online';
+export const NOT_ANSWERING_WORD = 'Not answering, retrying';
+
+export const serverStateWord = (view: ConnectionView): string | null => {
+  if (isNotAnswering(view)) return NOT_ANSWERING_WORD;
+  switch (view.state) {
+    case 'up':
+      return ONLINE_WORD;
+    case 'signed-out':
+      return 'Signed out';
+    case 'needs-pairing':
+      return 'Needs pairing';
+    case 'too-old':
+      return 'Client too old';
+    case 'too-new':
+      return 'Server too old';
+    default:
+      return null;
   }
 };

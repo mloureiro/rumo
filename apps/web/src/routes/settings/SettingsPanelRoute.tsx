@@ -8,6 +8,7 @@ import { LinksPanel } from './LinksPanel.js';
 import { MachinesPanel } from './MachinesPanel.js';
 import { NotificationsPanel } from './NotificationsPanel.js';
 import { ProjectsPanel } from './ProjectsPanel.js';
+import { ServersPage } from './ServersPage.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
 import type { SettingsSection } from './settings-sections.js';
 import { ThemePanel } from './ThemePanel.js';
@@ -25,6 +26,7 @@ const PANELS: Readonly<Record<string, ComponentType>> = {
   titles: TitlesPanel,
   agents: AgentsPanel,
   machines: MachinesPanel,
+  servers: ServersPage,
   versions: VersionsPanel,
 };
 

@@ -146,7 +146,7 @@ export async function openNewEpicFromScope(page: Page): Promise<void> {
   await menu.getByRole('button', { name: 'New epic…' }).click();
 }
 
-export async function openServersDialog(page: Page): Promise<void> {
+export async function openServers(page: Page): Promise<void> {
   const button = page.getByRole('button', { name: 'Account', exact: true });
   const tab = page
     .getByRole('navigation', { name: 'Main' })
@@ -154,31 +154,34 @@ export async function openServersDialog(page: Page): Promise<void> {
   await expect(button.or(tab).first()).toBeVisible();
   if (await tab.isVisible()) {
     await tab.click();
-    await page.getByRole('button', { name: /^Servers, \d+$/ }).click();
+    const name = /^Servers, \d+$/;
+    await page.getByRole('link', { name }).or(page.getByRole('button', { name })).click();
     return;
   }
   await button.click();
-  await expect(page.getByRole('menu')).toBeVisible();
-  const entry = page.getByRole('menuitem', { name: 'Servers…' });
-  if (await entry.isVisible()) {
-    await entry.click();
-    await expect(page.getByRole('menu')).toHaveCount(0);
-    return;
-  }
-  await page.getByRole('link', { name: 'Settings' }).first().click();
+  await page.getByRole('menuitem', { name: /^Servers…?$/ }).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await page
-    .getByRole('navigation', { name: 'Settings' })
-    .getByRole('link', { name: /^Machines\b/ })
-    .click();
-  await page.getByRole('button', { name: 'Manage servers…' }).click();
 }
 
-export async function closeServersDialog(page: Page): Promise<void> {
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Servers' })).toHaveCount(0);
+export async function openServersDialogFromGate(page: Page): Promise<Locator> {
+  await page.goto('/settings/machines');
+  await page.getByRole('button', { name: 'Servers…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Servers' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+export async function closeServers(page: Page): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: 'Servers' });
+  if (await dialog.isVisible()) {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
   if (/^\/(settings|more)(\/|$)/.test(new URL(page.url()).pathname)) {
-    await page.getByRole('link', { name: 'Board' }).first().click();
+    await page
+      .getByRole('link', { name: /^Board\b/ })
+      .first()
+      .click();
     await expect(page).toHaveURL((url) => url.pathname === '/');
   }
 }

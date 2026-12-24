@@ -10,6 +10,7 @@ export interface NavItem {
 
 export const MULTI_SERVER_PATHS: readonly string[] = ['/', '/list'];
 
+export const SERVERS_PATH = '/settings/servers';
 export const SETTINGS_PATH = '/settings';
 
 export const MORE_PATH = '/more';

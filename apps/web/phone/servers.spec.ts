@@ -3,8 +3,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PROJECT_HOME_ID } from '../test/projects-world.js';
 import {
   PhoneWorld,
-  closeServersDialog,
-  openServersDialog,
+  closeServers,
+  openServers,
+  openServersDialogFromGate,
   serve,
   serveOther,
   unlock,
@@ -25,7 +26,7 @@ async function worldWith(title: string): Promise<PhoneWorld> {
 const card = (page: Page, title: string) => page.getByRole('article').filter({ hasText: title });
 
 async function addServerB(page: Page): Promise<void> {
-  await openServersDialog(page);
+  await openServers(page);
   await expect(page.getByRole('list', { name: /servers/i })).toBeVisible();
   await page.getByRole('button', { name: /^add server$/i }).click();
   const dialog = page.getByRole('dialog', { name: /^add server$/i });
@@ -53,7 +54,7 @@ test.describe('several servers', () => {
     await expect(card(page, 'Task on A')).toBeVisible();
 
     await addServerB(page);
-    await closeServersDialog(page);
+    await closeServers(page);
     await expect(page.getByLabel(/passphrase/i).first()).toBeVisible();
     await expect(card(page, 'Task on A')).toBeVisible();
     await unlock(page);
@@ -70,7 +71,7 @@ test.describe('several servers', () => {
     await page.goto('/');
     await unlock(page);
     await addServerB(page);
-    await closeServersDialog(page);
+    await closeServers(page);
     await unlock(page);
     await expect(card(page, 'Task on B')).toBeVisible();
 
@@ -94,7 +95,7 @@ test.describe('several servers', () => {
     await page.goto('/');
     await unlock(page);
     await addServerB(page);
-    await closeServersDialog(page);
+    await closeServers(page);
     await unlock(page);
     await expect(card(page, 'Task on B')).toBeVisible();
 
@@ -103,7 +104,7 @@ test.describe('several servers', () => {
         JSON.parse(localStorage.getItem('ab:servers') ?? '[]') as { id: string; name: string }[],
     );
     const idB = entries.find((entry) => entry.name === 'Server B')?.id ?? '';
-    await openServersDialog(page);
+    await openServers(page);
     const row = page
       .getByRole('list', { name: /servers/i })
       .getByRole('listitem')
@@ -120,7 +121,7 @@ test.describe('several servers', () => {
       (await indexedDB.databases()).map((entry) => entry.name),
     );
     expect(databases).not.toContain(`rumo:${idB}`);
-    await closeServersDialog(page);
+    await closeServers(page);
     await expect(card(page, 'Task on B')).toHaveCount(0);
     await expect(card(page, 'Task on A')).toBeVisible();
   });
@@ -134,7 +135,7 @@ test.describe('several servers', () => {
     await page.goto('/');
     await unlock(page);
     await addServerB(page);
-    await closeServersDialog(page);
+    await closeServers(page);
     await unlock(page);
     await expect(card(page, 'Task on B')).toBeVisible();
 
@@ -190,11 +191,9 @@ test.describe('several servers', () => {
     await serve(page.context(), await worldWith('Task on A'));
     await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
     await page.setViewportSize({ width: 768, height: 1024 });
-    await page.goto('/');
-    await unlock(page);
-    await addServerB(page);
+    const dialog = await openServersDialogFromGate(page);
+    await addServerNamed(page, 'Server B', B_ORIGIN);
 
-    const dialog = page.getByRole('dialog', { name: 'Servers' });
     const row = serverRow(page, 'Server B');
     const name = await boxOf(row.getByText('Server B', { exact: true }));
     const open = await boxOf(row.getByRole('button', { name: 'Open Server B' }));
@@ -213,11 +212,9 @@ test.describe('several servers', () => {
   }) => {
     await serve(page.context(), await worldWith('Task on A'));
     await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
-    await page.goto('/');
-    await unlock(page);
     const viewport = page.viewportSize()?.width ?? 0;
-    await addServerB(page);
-    const dialog = page.getByRole('dialog', { name: 'Servers' });
+    const dialog = await openServersDialogFromGate(page);
+    await addServerNamed(page, 'Server B', B_ORIGIN);
     expect((await boxOf(dialog)).width).toBeCloseTo(viewport, 0);
     const row = serverRow(page, 'b.example');
     const actions = [
@@ -290,9 +287,7 @@ test.describe('Dismiss in the Servers dialog', () => {
       await serve(page.context(), await worldWith('Task on A'));
       await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
       await serveOther(page.context(), C_ORIGIN, await worldWith('Task on C'));
-      await page.goto('/');
-      await unlock(page);
-      await openServersDialog(page);
+      await openServersDialogFromGate(page);
       await addServerNamed(page, 'Server B', B_ORIGIN);
       await addServerNamed(page, 'Server C', C_ORIGIN);
       await removeServerNamed(page, 'Server B');
@@ -317,9 +312,7 @@ test.describe('Dismiss in the Servers dialog', () => {
       await serve(page.context(), await worldWith('Task on A'));
       await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
       await serveOther(page.context(), C_ORIGIN, await worldWith('Task on C'));
-      await page.goto('/');
-      await unlock(page);
-      await openServersDialog(page);
+      await openServersDialogFromGate(page);
       await addServerNamed(page, 'Server B', B_ORIGIN);
       await addServerNamed(page, 'Server C', C_ORIGIN);
       await removeServerNamed(page, 'Server B');

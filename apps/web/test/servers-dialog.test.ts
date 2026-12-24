@@ -16,8 +16,14 @@ import { serverNamespace } from '../src/storage/index.js';
 import { BoardWorld, frozenClock } from './board-world.js';
 import { nativeBridge } from './fake-board.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
-import { chooseFromAccountMenu, openSettings } from './page-helpers.js';
-import { PAGE_ORIGIN, alreadyUnlocked, renderApp, versionDocument } from './render.js';
+import {
+  PAGE_ORIGIN,
+  alreadyUnlocked,
+  renderApp,
+  versionDocument,
+  type RenderOptions,
+} from './render.js';
+import { chooseFromAccountMenu } from './page-helpers.js';
 import { chooseServer, openScope, rowNamed } from './scope.js';
 
 const B_ORIGIN = 'https://b.example';
@@ -46,17 +52,16 @@ const storedList = (): { id: string; name: string; url: string }[] =>
     url: string;
   }[];
 
-const openServers = async (
-  user: UserEvent,
-  from: 'settings' | 'menu' = 'settings',
-): Promise<HTMLElement> => {
-  if (from === 'menu') {
-    await chooseFromAccountMenu(user, 'Servers…');
-  } else {
-    await user.click(await screen.findByRole('link', { name: 'Settings' }));
-    await openSettings(user, 'Machines');
-    await user.click(await screen.findByRole('button', { name: 'Manage servers…' }));
-  }
+const renderGated = (options: RenderOptions) =>
+  renderApp({
+    path: '/settings/machines',
+    inspectKeys: async () => ({ status: 'locked', owner: 'owner', keyId: 'k' }),
+    ...options,
+  });
+
+const openServers = async (user: UserEvent): Promise<HTMLElement> => {
+  await screen.findByLabelText('Passphrase');
+  await chooseFromAccountMenu(user, 'Servers…');
   return screen.findByRole('dialog', { name: 'Servers' });
 };
 
@@ -86,7 +91,7 @@ const withSecond = async (): Promise<{ registry: ServerRegistry; id: string }> =
 
 describe('adding a server', () => {
   it('[web-087] a blank name and an address breaking the rule are refused under their own field and nothing is saved', async () => {
-    const { user } = renderApp();
+    const { user } = renderGated({});
     await openServers(user);
     const dialog = await openAdd(user);
     const nameField = within(dialog).getByLabelText('Name');
@@ -114,7 +119,7 @@ describe('adding a server', () => {
   });
 
   it('[web-348] in a browser, Add refuses plain http on [::1] under Address and saves nothing', async () => {
-    const { user } = renderApp();
+    const { user } = renderGated({});
     await openServers(user);
     const dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Name'), 'Loopback');
@@ -132,7 +137,7 @@ describe('adding a server', () => {
       async () => new Response(JSON.stringify(versionDocument())),
     );
     vi.stubGlobal('fetch', fetched);
-    const { user } = renderApp();
+    const { user } = renderGated({});
     await openServers(user);
     const dialog = await openAdd(user);
     await user.click(within(dialog).getByLabelText('Address'));
@@ -153,7 +158,7 @@ describe('adding a server', () => {
   it('[web-087] inside a wrapper the dialog words the rule with [::1] and never reaches the bridge', async () => {
     const addServer = vi.fn(async () => null);
     const bridge = { ...nativeBridge(home), addServer };
-    const { user } = renderApp({
+    const { user } = renderGated({
       registry: createNativeRegistry(bridge),
       context: { pageOrigin: 'tauri://localhost', bridge },
     });
@@ -179,7 +184,7 @@ describe('adding a server', () => {
         throw new Error('');
       },
     };
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Name'), 'Second');
@@ -203,7 +208,7 @@ describe('adding a server', () => {
         return new Response(JSON.stringify(versionDocument()), { status: 200 });
       }),
     );
-    const { user } = renderApp();
+    const { user } = renderGated({});
     await openServers(user);
     const dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Address'), 'https://second.example');
@@ -221,7 +226,7 @@ describe('adding a server', () => {
       'fetch',
       vi.fn(async () => new Response('{}', { status: 500 })),
     );
-    const { user } = renderApp();
+    const { user } = renderGated({});
     await openServers(user);
     const dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Address'), 'https://second.example');
@@ -232,7 +237,7 @@ describe('adding a server', () => {
   }, 20_000);
 
   it('[web-089] an invalid address focuses Address and a successful add closes the form, clears notices and focuses Name on the next one', async () => {
-    const { user } = renderApp();
+    const { user } = renderGated({});
     await openServers(user);
     let dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Name'), 'Second');
@@ -256,7 +261,7 @@ describe('adding a server', () => {
 
   it('[web-089] a successful add clears the notices left by earlier actions', async () => {
     const { registry } = await withSecond();
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
     await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
@@ -284,7 +289,7 @@ describe('adding a server', () => {
         return inner.add(input);
       },
     };
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     let dialog = await openAdd(user);
     await user.type(within(dialog).getByLabelText('Name'), 'Second');
@@ -306,7 +311,7 @@ describe('adding a server', () => {
   });
 
   it('[web-090] Escape closes only the add form and the servers dialog stays', async () => {
-    const { user } = renderApp();
+    const { user } = renderGated({});
     await openServers(user);
     await openAdd(user);
     await user.keyboard('{Escape}');
@@ -315,7 +320,7 @@ describe('adding a server', () => {
   });
 
   it('[web-090] releasing a text-selection drag on the backdrop does not close the form but a click on it does', async () => {
-    const { user } = renderApp();
+    const { user } = renderGated({});
     await openServers(user);
     const dialog = await openAdd(user);
     const overlay = document.querySelectorAll('.mantine-Modal-overlay');
@@ -370,7 +375,7 @@ describe('a server on [::1]', () => {
 
 describe("the two dialogs' buttons", () => {
   it("[web-135] the Servers dialog's Add server is outlined with an icon and the form's Add server is its one filled button", async () => {
-    const { user } = renderApp();
+    const { user } = renderGated({});
     const servers = await openServers(user);
     const open = within(servers).getByRole('button', { name: 'Add server' });
     expect(open).toHaveAttribute('data-variant', 'default');
@@ -394,7 +399,7 @@ describe("the two dialogs' buttons", () => {
 describe('the server list', () => {
   it('[web-093] renaming keeps the id, refuses a blank name with focus back on the input and Escape returns focus to Rename', async () => {
     const { registry, id } = await withSecond();
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
 
@@ -431,7 +436,7 @@ describe('the server list', () => {
     vi.spyOn(registry, 'rename').mockRejectedValue(new Error('disk full'));
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
 
@@ -455,7 +460,7 @@ describe('the server list', () => {
 
   it("[web-135] a row's buttons read Remove, Rename, Test and Open, each with an icon, none filled and no row menu", async () => {
     const { registry } = await withSecond();
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
 
@@ -476,7 +481,7 @@ describe('the server list', () => {
 
   it('[web-094] a row offers no way to edit the address', async () => {
     const { registry } = await withSecond();
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
     await user.click(within(row).getByRole('button', { name: 'Rename Second' }));
@@ -486,7 +491,7 @@ describe('the server list', () => {
 
   it("[web-095] Remove is a danger button at the start of the row's actions, is confirmed in the row, disarms when focus leaves and deletes nothing until confirmed", async () => {
     const { registry } = await withSecond();
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
 
@@ -525,7 +530,7 @@ describe('the server list', () => {
     serverNamespace(id).local.set('draft:new', 'x');
     await serverNamespace(id).secrets.put('client-token', 'y');
     serverNamespace('kept').local.set('draft:new', 'z');
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
 
@@ -543,7 +548,7 @@ describe('the server list', () => {
 
   it('[web-096] the list holds ids, names and addresses only, shows the full address on hover and an empty state when empty', async () => {
     const { registry } = await withSecond();
-    const { user, unmount } = renderApp({ registry });
+    const { user, unmount } = renderGated({ registry });
     await openServers(user);
     expect(screen.getByText('https://second.example/')).toHaveAttribute(
       'title',
@@ -556,8 +561,8 @@ describe('the server list', () => {
     unmount();
 
     const empty: ServerRegistry = { ...registry, list: async () => [] };
-    const second = renderApp({ registry: empty });
-    await openServers(second.user, 'menu');
+    const second = renderGated({ registry: empty });
+    await chooseFromAccountMenu(second.user, 'Servers…');
     expect(await screen.findByText(/No servers yet/)).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Servers' })).toBeNull();
   });
@@ -575,7 +580,7 @@ describe('the server list', () => {
         return new Response(JSON.stringify(versionDocument()), { status: 200 });
       }),
     );
-    const { user } = renderApp({ registry, check: 'real' });
+    const { user } = renderGated({ registry, check: 'real' });
     await openServers(user);
     const row = rowOf('Second');
     await user.click(within(row).getByRole('button', { name: 'Test Second' }));
@@ -602,7 +607,7 @@ describe('the server list', () => {
       return new Response(JSON.stringify(versionDocument()), { status: 200 });
     });
     vi.stubGlobal('fetch', fetched);
-    const { user } = renderApp({ registry, check: 'real' });
+    const { user } = renderGated({ registry, check: 'real' });
     await openServers(user);
     const row = rowOf('Second');
     const test = within(row).getByRole('button', { name: 'Test Second' });
@@ -632,7 +637,7 @@ describe('the server list', () => {
         throw new Error('storage is locked');
       },
     };
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
     await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
@@ -647,7 +652,7 @@ describe('the server list', () => {
 
   it('[web-170] a removal shows as an ok status notice with Dismiss', async () => {
     const { registry } = await withSecond();
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
     await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
@@ -671,7 +676,7 @@ describe('the server list', () => {
         throw new Error('storage is locked');
       },
     };
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
     await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
@@ -693,7 +698,7 @@ describe('the server list', () => {
         return inner.remove(id);
       },
     };
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     const row = rowOf('Second');
     await user.click(within(row).getByRole('button', { name: 'Remove Second' }));
@@ -716,7 +721,7 @@ describe('the server list', () => {
   it('[web-097] messages sit in one sticky panel at the top and every Dismiss has its own name', async () => {
     const { registry } = await withSecond();
     await registry.add({ name: 'Third', address: 'https://third.example' });
-    const { user } = renderApp({ registry });
+    const { user } = renderGated({ registry });
     await openServers(user);
     for (const name of ['Second', 'Third']) {
       const row = rowOf(name);
@@ -733,6 +738,58 @@ describe('the server list', () => {
     expect(panel).not.toBeNull();
     await user.click(dismissers[0] as HTMLElement);
     expect(screen.queryByText('Removed Second.')).toBeNull();
+  });
+});
+
+describe('the Servers page', () => {
+  const openPage = async () => {
+    const view = renderApp({ path: '/settings/servers' });
+    await waitFor(() =>
+      expect(screen.getByRole('list', { name: 'Servers' })).toHaveTextContent('Online'),
+    );
+    return view;
+  };
+
+  it('[web-538] lists the server as current with its state and how it is signed in', async () => {
+    await openPage();
+    const row = () => within(screen.getByRole('list', { name: 'Servers' })).getByRole('listitem');
+    await waitFor(() => expect(row()).toHaveTextContent('Online'));
+    expect(row()).toHaveTextContent('Current');
+    expect(row()).toHaveTextContent('No sign-in');
+  });
+
+  it('[web-538] adds, renames, tests and removes a server', async () => {
+    const { user } = await openPage();
+    const add = await openAdd(user);
+    await user.type(within(add).getByLabelText('Name'), 'Server B');
+    await user.type(within(add).getByLabelText('Address'), B_ORIGIN);
+    await user.click(addButton(add));
+    await waitFor(() => expect(storedList().map((entry) => entry.name)).toContain('Server B'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const added = await waitFor(() => rowOf('Server B'));
+    expect(added).not.toHaveTextContent('Current');
+    await user.click(within(added).getByRole('button', { name: 'Rename Server B' }));
+    await user.clear(within(added).getByLabelText('New name for Server B'));
+    await user.type(within(added).getByLabelText('New name for Server B'), 'Spare{Enter}');
+    await waitFor(() => expect(storedList().map((entry) => entry.name)).toContain('Spare'));
+
+    await user.click(within(rowOf('Spare')).getByRole('button', { name: 'Test Spare' }));
+    expect(await within(rowOf('Spare')).findByRole('status')).toBeInTheDocument();
+
+    await user.click(within(rowOf('Spare')).getByRole('button', { name: 'Remove Spare' }));
+    await user.click(within(rowOf('Spare')).getByRole('button', { name: 'Confirm remove Spare' }));
+    expect(await screen.findByText('Removed Spare.')).toBeInTheDocument();
+    expect(storedList().map((entry) => entry.name)).not.toContain('Spare');
+    await user.click(screen.getByRole('button', { name: 'Dismiss message 1' }));
+    expect(screen.getByRole('button', { name: 'Add server' })).toHaveFocus();
+  });
+
+  it('[web-538] Open goes to the board of that server', async () => {
+    const { user, router } = await openPage();
+    const name = storedList()[0]?.name as string;
+    await user.click(await screen.findByRole('button', { name: `Open ${name}` }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 });
 

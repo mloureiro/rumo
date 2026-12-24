@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeBoard } from './fake-board.js';
@@ -50,7 +51,7 @@ describe('phone Account page', () => {
   });
 
   it('[web-556] lists who is signed in, Settings, Servers, the colour scheme, Lock and Sign out', async () => {
-    const { user } = open({ session: 'valid' });
+    open({ session: 'valid' });
     expect(await screen.findByRole('heading', { name: 'Account' })).toBeInTheDocument();
     await waitFor(() => expect(account()).toHaveTextContent('Signed in to localhost'));
     expect(within(account()).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
@@ -59,8 +60,15 @@ describe('phone Account page', () => {
     ).toBeInTheDocument();
     expect(await within(account()).findByRole('button', { name: 'Lock' })).toBeInTheDocument();
     expect(within(account()).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
-    await user.click(within(account()).getByRole('button', { name: 'Servers, 1' }));
-    expect(await screen.findByRole('dialog', { name: 'Servers' })).toBeInTheDocument();
+    expect(within(account()).getByRole('link', { name: 'Servers, 1' })).toBeInTheDocument();
+  });
+
+  it('[web-538] the Servers row opens the Servers page', async () => {
+    const { user, router } = open({ session: 'valid' });
+    await user.click(await screen.findByRole('link', { name: 'Servers, 1' }));
+    expect(router.state.location.pathname).toBe('/settings/servers');
+    expect(await screen.findByRole('list', { name: 'Servers' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('[web-556] the header of a phone has no Account button', async () => {
@@ -101,7 +109,8 @@ describe('phone Account page', () => {
   it('[web-556] Servers is reached while the server does not answer', async () => {
     media.phone = true;
     renderApp({ path: '/more', check: async () => ({ state: 'unreachable' }) });
-    expect(await screen.findByRole('button', { name: 'Servers, 1' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Servers, 1' }));
+    expect(await screen.findByRole('dialog', { name: 'Servers' })).toBeInTheDocument();
   });
 
   it('[web-557] on a desktop the address goes to Settings', async () => {

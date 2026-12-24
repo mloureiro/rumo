@@ -6,6 +6,7 @@ import { Link, Navigate } from 'react-router';
 import {
   COLOUR_SCHEME_CHOICES,
   FormFailure,
+  SERVERS_PATH,
   SETTINGS_PATH,
   useAccount,
   useColourSchemeChoice,
@@ -74,12 +75,38 @@ function SignOutRow(): ReactNode {
   );
 }
 
+function ServersRow(): ReactNode {
+  const { blocked } = useAccount();
+  const { servers } = useServers();
+  const [opened, dialog] = useDisclosure(false);
+  const label = `Servers, ${servers.length}`;
+  const content = (
+    <>
+      <HardDrives size={icon} weight="bold" aria-hidden="true" />
+      Servers
+      <span className="rumo-account-page-end">{servers.length}</span>
+    </>
+  );
+  return (
+    <li>
+      {blocked ? (
+        <UnstyledButton className="rumo-account-page-row" aria-label={label} onClick={dialog.open}>
+          {content}
+        </UnstyledButton>
+      ) : (
+        <Link className="rumo-account-page-row" aria-label={label} to={SERVERS_PATH}>
+          {content}
+        </Link>
+      )}
+      <ServersDialog opened={opened} onClose={dialog.close} />
+    </li>
+  );
+}
+
 function AccountPage(): ReactNode {
   usePageTitle(PAGE_TITLE);
   const { signedInTo, unlocked } = useAccount();
-  const { servers } = useServers();
   const scheme = useColourSchemeChoice();
-  const [serversOpened, serversDialog] = useDisclosure(false);
   return (
     <div className="rumo-account-page">
       <h1 className="rumo-account-page-title">{PAGE_TITLE}</h1>
@@ -104,17 +131,7 @@ function AccountPage(): ReactNode {
             />
           </Link>
         </li>
-        <li>
-          <UnstyledButton
-            className="rumo-account-page-row"
-            aria-label={`Servers, ${servers.length}`}
-            onClick={serversDialog.open}
-          >
-            <HardDrives size={icon} weight="bold" aria-hidden="true" />
-            Servers
-            <span className="rumo-account-page-end">{servers.length}</span>
-          </UnstyledButton>
-        </li>
+        <ServersRow />
         <li className="rumo-account-page-scheme">
           <span className="rumo-account-page-scheme-label">
             <Palette size={icon} weight="bold" aria-hidden="true" />
@@ -132,7 +149,6 @@ function AccountPage(): ReactNode {
         {unlocked ? <LockRow /> : null}
         {signedInTo === null ? null : <SignOutRow />}
       </ul>
-      <ServersDialog opened={serversOpened} onClose={serversDialog.close} />
     </div>
   );
 }

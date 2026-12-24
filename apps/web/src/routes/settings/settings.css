@@ -1213,3 +1213,10 @@ a.rumo-settings-row-title:hover {
     min-width: 0;
   }
 }
+
+.rumo-settings-block .rumo-servers-list > li {
+  padding: var(--rumo-space-3) var(--rumo-space-4);
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-lg);
+  background: var(--rumo-surface-raised);
+}

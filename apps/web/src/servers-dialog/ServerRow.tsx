@@ -1,4 +1,4 @@
-import { Button, Text, TextInput } from '@mantine/core';
+import { Badge, Button, Text, TextInput } from '@mantine/core';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { ArrowSquareOut, Check, PencilSimple, PlugsConnected, Trash } from '../components/icons.js';
@@ -7,7 +7,9 @@ import {
   describeConnection,
   reachesHttpFromHttps,
   checkConnection,
+  serverStateWord,
   useServers,
+  type ConnectionView,
   type ServerEntry,
 } from '../servers/index.js';
 
@@ -25,16 +27,31 @@ export interface RowNotice {
   readonly retry?: () => void;
 }
 
+const signInWord = (view: ConnectionView): string | null => {
+  if (!('server' in view)) return null;
+  if (view.server.session === 'valid') return 'Signed in';
+  return view.server.session === 'not-required' ? 'No sign-in' : null;
+};
+
 export function ServerRow(props: {
   readonly server: ServerEntry;
   readonly onOpen: () => void;
   readonly onNotice: (notice: RowNotice) => void;
 }): ReactNode {
   const { server, onOpen, onNotice } = props;
-  const { connectionOf, transportOf, transportContext, removeServer, renameServer, recheck } =
-    useServers();
+  const {
+    active,
+    connectionOf,
+    transportOf,
+    transportContext,
+    removeServer,
+    renameServer,
+    recheck,
+  } = useServers();
   const view = connectionOf(server.id);
   const connecting = view.state === 'checking';
+  const stateWord = serverStateWord(view);
+  const signIn = signInWord(view);
   const row = useRef<HTMLLIElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const renameField = useRef<HTMLInputElement>(null);
@@ -156,9 +173,21 @@ export function ServerRow(props: {
     >
       <div className="rumo-servers-entry">
         {renaming === null ? (
-          <Text fw={600} size="sm" truncate>
-            {server.name}
-          </Text>
+          <div className="rumo-servers-head">
+            <Text fw={600} size="sm" truncate>
+              {server.name}
+            </Text>
+            {active?.id === server.id ? (
+              <Badge variant="default" tt="none">
+                Current
+              </Badge>
+            ) : null}
+            {stateWord === null ? null : (
+              <Text size="xs" c="dimmed" span>
+                {stateWord}
+              </Text>
+            )}
+          </div>
         ) : (
           <div onKeyDown={onRenameKey}>
             <TextInput
@@ -185,6 +214,11 @@ export function ServerRow(props: {
         <Text size="xs" c="dimmed" truncate title={server.url}>
           {server.url}
         </Text>
+        {signIn === null ? null : (
+          <Text size="xs" c="dimmed">
+            {signIn}
+          </Text>
+        )}
         {armed ? (
           <Text size="xs">
             {`Remove ${server.name}? Its keys, drafts and cache on this device are deleted.`}

@@ -5,6 +5,7 @@ import {
   Desktop,
   Devices,
   FolderSimple,
+  HardDrives,
   Info,
   LinkSimple,
   LockSimple,
@@ -129,6 +130,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     scope: 'One row per machine of your account. Open one to see what belongs to it.',
     scopeIcon: Desktop,
     icon: Desktop,
+  },
+  {
+    path: 'servers',
+    label: 'Servers',
+    group: 'Machines',
+    blurb: 'The servers this browser connects to',
+    scope: 'The servers this browser connects to.',
+    scopeIcon: Desktop,
+    icon: HardDrives,
   },
   {
     path: 'versions',
