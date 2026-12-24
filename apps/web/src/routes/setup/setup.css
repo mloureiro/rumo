@@ -91,7 +91,7 @@
 }
 
 .rumo-setup-step[data-mark='next'] .rumo-setup-word {
-  background: var(--rumo-accent-subtle);
+  background: var(--rumo-accent-subtle-raised);
   color: var(--rumo-accent-text);
 }
 
