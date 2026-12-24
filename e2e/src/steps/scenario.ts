@@ -21,7 +21,13 @@ import { createTeardowns } from '../harness/teardowns.js';
 import type { RunningCli } from '../harness/cli.js';
 import { pickRunsOn } from './new-task-dialog.js';
 import { eventually, runIn } from './polling.js';
-import { NAMES as TASK_PAGE, panelButton, questionForm, replyBox } from './task-page.js';
+import {
+  NAMES as TASK_PAGE,
+  panelButton,
+  questionForm,
+  replyBox,
+  sendFromBox,
+} from './task-page.js';
 
 export const NAMES = {
   newTask: /^new task$/i,
@@ -418,7 +424,7 @@ export async function runScenario(input: ScenarioInput): Promise<ScenarioResult>
     'the run ends after the answer',
   );
   await replyBox(page).fill(reply);
-  await panelButton(page, TASK_PAGE.sendAndContinue).click();
+  await sendFromBox(page, TASK_PAGE.sendAndContinue);
   await settle(
     user,
     taskId,

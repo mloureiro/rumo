@@ -52,6 +52,7 @@ import {
   askPrompt,
   COLOUR_QUESTION,
   type TaskWorld,
+  sendFromBox,
 } from '../src/steps/task-page.js';
 
 const FEATURES = ['forks', 'run-inbox'] as const;
@@ -421,7 +422,7 @@ test.describe('task page panel in Needs me and Done', () => {
     await expect(panelButton(page, NAMES.reopenAndSend)).toBeVisible();
 
     await replyBox(page).fill('pick this up again');
-    await panelButton(page, NAMES.reopenAndSend).click();
+    await sendFromBox(page, NAMES.reopenAndSend);
 
     await waitForStatus(w, task.id, 'todo');
     expect((await taskOf(w, task.id)).closed).toBe(false);

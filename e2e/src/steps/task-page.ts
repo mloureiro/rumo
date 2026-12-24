@@ -308,6 +308,15 @@ async function openMore(page: Page): Promise<void> {
   await actionPanel(page).getByRole('button', { name: NAMES.more, exact: true }).click();
 }
 
+// The box ignores a click that lands just after its buttons changed, so a click can have to be repeated.
+export async function sendFromBox(page: Page, name: string): Promise<void> {
+  const box = replyBox(page);
+  await expect(async () => {
+    if ((await box.inputValue()) !== '') await panelButton(page, name).click({ timeout: 1_000 });
+    await expect(box).toHaveValue('', { timeout: 2_000 });
+  }).toPass();
+}
+
 const TOP_MENU_ACTIONS: ReadonlySet<string> = new Set([
   NAMES.rerunFresh,
   NAMES.moveToBacklog,
