@@ -685,7 +685,7 @@ describe('loading and several servers', () => {
     const sentence = await screen.findByText('The closed tasks of Server B could not be loaded.');
     const closed = await group('Closed');
     expect(closed).toContainElement(sentence);
-    expect(within(closed).getByRole('link', { name: 'Shut on A' })).toBeVisible();
+    expect(await within(closed).findByRole('link', { name: 'Shut on A' })).toBeVisible();
     expect(within(closed).getAllByRole('alert')).toHaveLength(1);
 
     b.failing.delete('closed-list');
