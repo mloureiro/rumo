@@ -45,6 +45,7 @@ function restore(request: FocusRequest): void {
 
 export interface KeptFocus {
   keep(request: FocusRequest): void;
+  fallBack(uid: string, box: string): void;
   release(): void;
 }
 
@@ -85,5 +86,14 @@ export function useKeepFocus(): KeptFocus {
   const release = useCallback((): void => {
     request.current = null;
   }, []);
-  return useRef({ keep, release }).current;
+  const fallBack = useCallback((uid: string, box: string): void => {
+    if (request.current?.uid !== uid) return;
+    const next = { ...request.current, box };
+    request.current = next;
+    // The list reaches the page a task after it is written, so the card may not be drawn yet.
+    setTimeout(() => {
+      if (request.current === next) restore(next);
+    });
+  }, []);
+  return useRef({ keep, fallBack, release }).current;
 }

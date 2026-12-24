@@ -177,6 +177,54 @@ describe('moving a card on the board', () => {
     },
   );
 
+  it.each([
+    { card: 'a repeating Todo task', status: 'todo', extra: { scheduleId: 's1' }, box: 'Backlog' },
+    { card: 'a repeating Todo task', status: 'todo', extra: { scheduleId: 's1' }, box: 'Closed' },
+    { card: 'a woken Todo task', status: 'todo', extra: { woken: true }, box: 'Backlog' },
+    { card: 'a paused Todo task', status: 'todo', extra: { paused: true }, box: 'Backlog' },
+  ] as const)(
+    '[web-504] offers no Undo for $card moved to $box',
+    async ({ status, extra, box }) => {
+      await world.seed({ id: 't1', title: 'Kept', status, overrides: extra });
+      const { user } = openBoard();
+      await screen.findByRole('link', { name: 'Kept' });
+
+      await user.click(screen.getByRole('button', { name: 'Move Kept' }));
+      await user.click(await screen.findByRole('menuitem', { name: box }));
+
+      await moveToast();
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('[web-504] offers no Undo for a move to Backlog that ends the watches of a task', async () => {
+    await world.seed({ id: 't1', title: 'Watcher', status: 'needs-me', watches: ['ci'] });
+    const { user } = openBoard();
+    await screen.findByRole('link', { name: 'Watcher' });
+
+    await user.click(screen.getByRole('button', { name: 'Move Watcher' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Backlog' }));
+
+    await moveToast();
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
+  it('[web-504] keeps Undo for closing a card with an open question', async () => {
+    await world.seed({
+      id: 't1',
+      title: 'Asked',
+      status: 'needs-me',
+      overrides: { openQuestion: true },
+    });
+    const { user } = openBoard();
+    await screen.findByRole('link', { name: 'Asked' });
+
+    await user.click(screen.getByRole('button', { name: 'Move Asked' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Closed' }));
+
+    expect(within(await moveToast()).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+  });
+
   it('[web-505] puts a refused card back, says why on it and in the toast, and offers no Undo', async () => {
     await seedRaise();
     world.refusedMoves = 'The task changed.';

@@ -9,7 +9,6 @@ import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { newestFirst } from '../../tasks/closed-cards.js';
 import { useNow } from '../../time/clock.js';
 import { canTakeBack } from '../task/action-model.js';
-import { canDragFrom } from '../board/columns.js';
 import type { SourceData } from '../board/BoardSources.js';
 import { BoardAlert, REFRESH_WARNING } from '../board/Board.js';
 import { EmptyColumnBox } from '../board/EmptyColumnBox.js';
@@ -173,17 +172,14 @@ export function ListView(props: {
       todo: rowsOf('todo'),
     };
   }, [open, all]);
-  // A row is let go once it reaches a group with no grip, where its keys and its drag are gone.
-  const liftable = open.filter(
-    (card) => !canDragFrom(card.task.status) || LIST_BOXES.some((box) => box === boxOf(card)),
-  );
   const lifting = useLifting({
-    cards: liftable,
+    cards: open,
     boxes,
     mover,
     report,
     clear,
     outsideOwnBox: onlyInside,
+    movable: LIST_BOXES,
   });
   const commands = useListCommands({
     anchorsOf: (card) => originAnchors(mover.plan, card, boxes),
@@ -195,13 +191,14 @@ export function ListView(props: {
   });
   const { pending, takeBack } = commands;
   const controls = useMoveControls({
-    cards: liftable,
+    cards: open,
     boxes,
     mover,
     order: LIST_BOXES,
     report,
     clear,
     outsideOwnBox: onlyInside,
+    movable: LIST_BOXES,
   });
   const keys = controls.keyboard;
   const planned = lifting.planned;

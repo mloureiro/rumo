@@ -3,7 +3,6 @@ import { useRef } from 'react';
 import { boxOf } from '../board/boxes.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import type { CardControls, MenuControls } from './move-context.js';
-import { useKeepFocus } from './use-keep-focus.js';
 import { useKeyboardMove, type KeyboardMove, type KeyboardOptions } from './use-keyboard-move.js';
 
 export interface MoveControls {
@@ -16,9 +15,9 @@ export interface MoveControls {
 export function useMoveControls(
   options: Omit<KeyboardOptions, 'focus'> & { readonly onReopen?: (card: BoardCard) => void },
 ): MoveControls {
-  const focus = useKeepFocus();
-  const keyboard = useKeyboardMove({ ...options, focus });
   const { boxes, mover, onReopen } = options;
+  const { focus } = mover;
+  const keyboard = useKeyboardMove({ ...options, focus });
 
   const follow = (card: BoardCard): void =>
     focus.keep({

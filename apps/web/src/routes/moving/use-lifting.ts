@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import type { Lifted } from '../board/drag.js';
 import { canDragFrom } from '../board/columns.js';
-import { boxOf, type BoxGroups } from '../board/boxes.js';
+import { boxLabel, boxOf, type BoxGroups } from '../board/boxes.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import type { MoveBox, MovePlan } from './drag-plan.js';
 import { useDragTarget, type DragTarget } from './use-drag-target.js';
@@ -10,6 +10,16 @@ import type { Mover } from './use-move.js';
 
 export const STOPPED_BY_SERVER = 'It is running: wait until it reports back.';
 export const GONE = 'It is no longer on this board.';
+
+export const lostReason = (
+  card: BoardCard | undefined,
+  movable: readonly MoveBox[] | undefined,
+): string | null => {
+  if (card === undefined || card.task.closed) return GONE;
+  if (!canDragFrom(card.task.status)) return STOPPED_BY_SERVER;
+  const box = boxOf(card);
+  return movable === undefined || movable.includes(box) ? null : `It is now in ${boxLabel(box)}.`;
+};
 
 interface Held extends Lifted {
   readonly title: string;
@@ -47,8 +57,9 @@ export function useLifting(options: {
   readonly report: (sentence: string, uid: string) => void;
   readonly clear: () => void;
   readonly outsideOwnBox?: (from: MoveBox) => string;
+  readonly movable?: readonly MoveBox[];
 }): Lifting {
-  const { cards, boxes, mover, report, clear, outsideOwnBox } = options;
+  const { cards, boxes, mover, report, clear, outsideOwnBox, movable } = options;
   const [held, setHeld] = useState<Held | null>(null);
   const tracking = useDragTarget();
   const { target, start, stop, refresh } = tracking;
@@ -74,14 +85,7 @@ export function useLifting(options: {
 
   useLayoutEffect(() => refresh(), [refresh, boxes]);
 
-  const lost =
-    held === null
-      ? null
-      : card === undefined || card.task.closed
-        ? GONE
-        : canDragFrom(card.task.status)
-          ? null
-          : STOPPED_BY_SERVER;
+  const lost = held === null ? null : lostReason(card, movable);
   useEffect(() => {
     if (lost === null || held === null) return;
     // dnd-kit has no call to end a drag, and Escape is the one way it listens for.

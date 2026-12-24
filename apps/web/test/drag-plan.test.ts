@@ -274,11 +274,8 @@ describe('planMove', () => {
 
   it.each(OLD_SERVER)('[web-507] with an older server $name', (row) => run(row, oldServer));
 
-  it.each([
-    { name: 'the same place', at: 1 },
-    { name: 'the place just after its own', box: 'todo' as const, at: 1 },
-  ])('[web-502] writes nothing for $name', ({ at }) => {
-    const plan = planMove(moving('n2', 'todo'), 'todo', at, cards('n1 n2 n3'), options);
+  it('[web-502] writes nothing for the same place', () => {
+    const plan = planMove(moving('n2', 'todo'), 'todo', 1, cards('n1 n2 n3'), options);
     expect(plan).toMatchObject({ index: 1, writes: false });
   });
 

@@ -200,6 +200,76 @@ describe('the moves that ask for something first', () => {
   });
 });
 
+describe('Undo pressed by the keyboard', () => {
+  const moveDown = async () => {
+    await seedTodo();
+    const app = await openBoard();
+    await app.user.click(grip('First'));
+    await app.user.click(await item('Move to bottom'));
+    act(() => screen.getByRole('button', { name: 'Undo' }).focus());
+    return app;
+  };
+
+  it('[web-572] keeps the focus on the card it puts back', async () => {
+    const { user } = await moveDown();
+
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(cardsIn(columnNamed(TODO))).toEqual(['First', 'Second', 'Third']));
+    expect(await screen.findByText('First is back in Todo.')).toBeInTheDocument();
+    await waitFor(() => expect(grip('First')).toHaveFocus());
+  });
+
+  it('[web-572] keeps the focus on the card when the server refuses it', async () => {
+    const { user } = await moveDown();
+    world.refusedMoves = 'The task changed.';
+
+    await user.keyboard('{Enter}');
+
+    expect(
+      await screen.findByText(/undo the move of First\./, { selector: '.rumo-toasts *' }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(cardsIn(columnNamed(TODO))).toEqual(['Second', 'Third', 'First']));
+    await waitFor(() => expect(grip('First')).toHaveFocus());
+  });
+});
+
+describe('Undo of a card whose column is no longer shown', () => {
+  it('[web-572] puts the focus on the bar of that column', async () => {
+    await seedTodo();
+    const { user } = await openBoard();
+    await user.click(grip('First'));
+    await user.click(await item('Backlog'));
+    await user.click(screen.getByRole('button', { name: 'Collapse Todo' }));
+    act(() => screen.getByRole('button', { name: 'Undo' }).focus());
+
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open Todo' })).toHaveFocus());
+  });
+});
+
+describe('a list read again during a lift', () => {
+  it('[web-571] announces the place again when it changes, and only then', async () => {
+    await seedTodo();
+    const { user } = await openBoard();
+    focus(title('First'));
+    await user.keyboard(' {ArrowDown}');
+    const region = said('Todo: 2 of 3 · stays Normal.');
+    const heard: string[] = [];
+    const observer = new MutationObserver(() => heard.push(region.textContent ?? ''));
+    observer.observe(region, { childList: true, characterData: true, subtree: true });
+
+    await world.seed({ id: 't4', title: 'Fourth', status: 'todo' });
+    await act(async () => world.push('changed'));
+    await waitFor(() => expect(region).toHaveTextContent('Todo: 2 of 4 · stays Normal.'));
+    await act(async () => world.push('changed'));
+    observer.disconnect();
+
+    expect(heard).toEqual(['Todo: 2 of 4 · stays Normal.']);
+  });
+});
+
 describe('moving a card by its grip', () => {
   it('[web-570] names the place, says why a move is not offered and lists the columns that accept', async () => {
     await seedTodo();

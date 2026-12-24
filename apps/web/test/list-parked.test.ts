@@ -677,6 +677,22 @@ describe('Undo', () => {
     expect(screen.queryByText(/moved to Todo\./)).not.toBeInTheDocument();
   });
 
+  it('[web-572] Undo by the keyboard brings a row that left the view back with the focus', async () => {
+    await parked('b1', 'Above');
+    await parked('b2', 'Middle');
+    const { user } = openParked();
+    await user.click(await screen.findByRole('button', { name: 'Move Above' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Done' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Move Above' })).not.toBeInTheDocument(),
+    );
+    act(() => screen.getByRole('button', { name: 'Undo' }).focus());
+
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move Above' })).toHaveFocus());
+  });
+
   it('[web-126] a failed Undo shows the error in the notice and keeps Undo', async () => {
     await proposal('p1', 'Stuck');
     const { user } = openParked();
@@ -947,7 +963,7 @@ describe('a lifted row that stops being movable', () => {
     await act(async () => world.push('changed'));
 
     expect(
-      await screen.findByText("Couldn't move Alpha. It is no longer on this board.", {
+      await screen.findByText("Couldn't move Alpha. It is now in Needs me.", {
         selector: '.rumo-toasts *',
       }),
     ).toBeInTheDocument();

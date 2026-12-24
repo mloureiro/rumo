@@ -33,6 +33,7 @@ import {
   type TopPlan,
 } from './drag-plan.js';
 import { movedSentence, type MoveNames } from './move-words.js';
+import { useKeepFocus, type KeptFocus } from './use-keep-focus.js';
 import { placedCards } from './placed-cards.js';
 
 export const CROSS_PROJECT_FEATURE = 'cross-project-order';
@@ -68,6 +69,7 @@ export interface Mover {
   cancelStart(): void;
   readonly said: string;
   say(text: string): void;
+  readonly focus: KeptFocus;
 }
 
 const planCardOf = (card: BoardCard): PlanCard => ({
@@ -90,16 +92,20 @@ export function originAnchors(plan: Mover['plan'], card: BoardCard, boxes: BoxGr
 
 const ENDS_WATCHES: readonly MoveBox[] = ['backlog', 'done', 'closed'];
 
-// The server drops the pause and the start time on leaving Todo, the open question on leaving Needs me,
-// and the watches on reaching Backlog or Done or on closing.
+// What the server does on a move and a move back does not restore: it drops the pause, the start time and
+// the woken mark on leaving Todo and the open question on leaving Needs me, drops the watches on reaching
+// Backlog or Done or on closing, and creates the next occurrence once a repeating task leaves Todo.
 const cannotUndo = (card: BoardCard, box: MoveBox, now: number): boolean => {
   const from = boxOf(card);
   if (card.watches > 0 && ENDS_WATCHES.includes(box)) return true;
+  if (from === 'todo' && box !== 'todo' && card.task.scheduleId !== null) return true;
   if (box === from || box === 'closed') return false;
   if (from === 'needs-me') return card.task.openQuestion;
   return (
     from === 'todo' &&
-    (card.task.paused || (card.task.notBefore !== null && Date.parse(card.task.notBefore) > now))
+    (card.task.paused ||
+      card.task.woken ||
+      (card.task.notBefore !== null && Date.parse(card.task.notBefore) > now))
   );
 };
 
@@ -107,6 +113,7 @@ export function useMove(context: MoveContext): Mover {
   const { sourceOf, servers, report, clear } = context;
   const now = useNow();
   const toasts = useToasts();
+  const focus = useKeepFocus();
   const queryClient = useQueryClient();
   const { clientOf, connectionOf } = useServers();
   const write = useTaskWrite();
@@ -246,6 +253,7 @@ export function useMove(context: MoveContext): Mover {
     anchors: Anchors,
   ): Promise<void> => {
     clear();
+    focus.keep({ uid: cardUid(card), control: 'grip' });
     const failed = async (): Promise<{ cause: unknown } | null> => {
       if (moved.box === 'closed') return setClosed(source, card, false);
       if (moved.kind === 'place' && moved.priority !== card.task.priority) {
@@ -270,6 +278,8 @@ export function useMove(context: MoveContext): Mover {
       );
     };
     const failure = await failed();
+    // Only now, so that the column is not taken for the card before the card is back in it.
+    focus.fallBack(cardUid(card), boxOf(card));
     if (failure !== null) {
       report(
         sentenceOf(card.title, failure.cause, `Couldn't undo the move of ${card.title}.`),
@@ -398,5 +408,6 @@ export function useMove(context: MoveContext): Mover {
     cancelStart: () => setPending(null),
     said,
     say,
+    focus,
   };
 }

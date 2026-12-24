@@ -13,7 +13,7 @@ import {
   type PlanAt,
 } from './move-steps.js';
 import type { CardControl, KeptFocus } from './use-keep-focus.js';
-import { GONE, STOPPED_BY_SERVER } from './use-lifting.js';
+import { lostReason } from './use-lifting.js';
 import type { Mover } from './use-move.js';
 
 interface Held {
@@ -35,6 +35,7 @@ export interface KeyboardOptions {
   readonly report: (sentence: string, uid: string) => void;
   readonly clear: () => void;
   readonly outsideOwnBox?: (from: MoveBox) => string;
+  readonly movable?: readonly MoveBox[];
 }
 
 export interface KeyboardMove {
@@ -63,7 +64,8 @@ const ARROWS: Readonly<Record<string, readonly ['slot' | 'box', Direction]>> = {
 };
 
 export function useKeyboardMove(options: KeyboardOptions): KeyboardMove {
-  const { cards, boxes, mover, order, focus, report, clear, outsideOwnBox } = options;
+  const { cards, boxes, mover, order, focus, report, clear, outsideOwnBox, movable } = options;
+  const announced = useRef('');
   const [held, setHeld] = useState<Held | null>(null);
   const holding = useRef<Held | null>(null);
   const hold = useCallback((next: Held | null): void => {
@@ -83,6 +85,9 @@ export function useKeyboardMove(options: KeyboardOptions): KeyboardMove {
   );
 
   const planned = held === null || card === undefined ? null : planAt(card)(held.box, held.slot);
+
+  const describe = (moving: BoardCard, plan: MovePlan): string =>
+    describePlan(plan, moving.task.priority, mover.namesFor(moving));
 
   const positionIn = (moving: BoardCard, box: MoveBox): number =>
     boxes[box].findIndex((other) => cardUid(other) === cardUid(moving));
@@ -117,10 +122,8 @@ export function useKeyboardMove(options: KeyboardOptions): KeyboardMove {
       control,
     });
     focus.keep({ uid, control, next: nextTo(moving), box: from });
-    const plan = planAt(moving)(from, slot);
-    mover.say(
-      `${moving.title} lifted. ${describePlan(plan, moving.task.priority, mover.namesFor(moving))}`,
-    );
+    announced.current = describe(moving, planAt(moving)(from, slot));
+    mover.say(`${moving.title} lifted. ${announced.current}`);
   };
 
   const drop = (moving: BoardCard, current: Held): void => {
@@ -143,15 +146,15 @@ export function useKeyboardMove(options: KeyboardOptions): KeyboardMove {
     const current = holding.current;
     if (current === null) return;
     hold({ ...current, box, slot });
-    const plan = planAt(moving)(box, slot);
-    mover.say(describePlan(plan, moving.task.priority, mover.namesFor(moving)));
+    announced.current = describe(moving, planAt(moving)(box, slot));
+    mover.say(announced.current);
   };
 
   const stepSlot = (moving: BoardCard, current: Held, direction: Direction): void => {
     const at = planAt(moving);
     const plan = at(current.box, current.slot);
     if (plan.kind !== 'place') {
-      mover.say(describePlan(plan, moving.task.priority, mover.namesFor(moving)));
+      mover.say(describe(moving, plan));
       return;
     }
     const here = { slot: current.slot === 'own' ? plan.index : (current.slot ?? plan.index), plan };
@@ -208,19 +211,21 @@ export function useKeyboardMove(options: KeyboardOptions): KeyboardMove {
     });
   }, []);
 
-  const lost =
-    held === null
-      ? null
-      : card === undefined || card.task.closed
-        ? GONE
-        : canDragFrom(card.task.status)
-          ? null
-          : STOPPED_BY_SERVER;
+  const lost = held === null ? null : lostReason(card, movable);
   useEffect(() => {
     if (lost === null || held === null) return;
     hold(null);
     report(`Couldn't move ${held.title}. ${lost}`, held.uid);
   }, [lost, held, hold, report]);
+
+  const shown =
+    lost !== null || card === undefined || planned === null ? null : describe(card, planned);
+  const { say } = mover;
+  useEffect(() => {
+    if (shown === null || shown === announced.current) return;
+    announced.current = shown;
+    say(shown);
+  }, [shown, say]);
 
   return {
     uid: held?.uid ?? null,
