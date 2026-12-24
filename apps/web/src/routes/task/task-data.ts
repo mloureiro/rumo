@@ -165,6 +165,15 @@ export interface TaskActions {
   applyPolish(input: { polishId: string; title: string; text: string }): Promise<string | null>;
 }
 
+export async function attemptCommand(
+  actions: TaskActions,
+  call: () => Promise<boolean>,
+): Promise<void> {
+  if (actions.busy) return;
+  const done = await call();
+  if (!done) actions.offerRetry(() => void attemptCommand(actions, call));
+}
+
 const NOTHING_CHANGED = 'Nothing was changed.';
 const UNANSWERED: readonly FailureKind[] = ['connection', 'unavailable'];
 const LOAD_FAILED = 'Could not load the task.';

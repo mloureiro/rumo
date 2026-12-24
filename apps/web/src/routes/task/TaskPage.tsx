@@ -32,10 +32,10 @@ import {
   taskMenuActions,
   type PolishRewrite,
 } from './action-model.js';
-import { Composer } from './composer/index.js';
+import { Composer, PinnedPanel } from './composer/index.js';
 import { QuestionCards, UnreadableQuestion } from './QuestionCards.js';
 import { useAnswer } from './use-answer.js';
-import { useTaskActions, useTaskData, type TaskData } from './task-data.js';
+import { attemptCommand, useTaskActions, useTaskData, type TaskData } from './task-data.js';
 import { DetailsSidebar } from './details/index.js';
 import { ErrorLine } from './ErrorLine.js';
 import { RunsTab, useRuns } from './RunsTab.js';
@@ -167,11 +167,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     presence.onlineWithinSeconds,
     now,
   );
-  const attempt = async (call: () => Promise<boolean>): Promise<void> => {
-    if (actions.busy) return;
-    const done = await call();
-    if (!done) actions.offerRetry(() => void attempt(call));
-  };
+  const attempt = (call: () => Promise<boolean>): Promise<void> => attemptCommand(actions, call);
   const startAnyway = (text?: string): Promise<void> => {
     restoreFocus.current = true;
     return attempt(async () => {
@@ -340,19 +336,22 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
             ) : null}
             {tab === 'details' ? details : null}
           </div>
-          <Composer
-            view={view}
-            actions={actions}
-            answer={answer}
-            offline={offline}
-            skills={data.skills}
-            onStartProposal={() => setStarting(true)}
-            onStartAnyway={() => void startAnyway()}
-            onShowCard={(cardId) => {
-              setWantedCard(cardId);
-              reveal();
-            }}
-          />
+          <PinnedPanel label="Task actions">
+            <Composer
+              view={view}
+              actions={actions}
+              answer={answer}
+              offline={offline}
+              skills={data.skills}
+              submitWithin={null}
+              onStartProposal={() => setStarting(true)}
+              onStartAnyway={() => void startAnyway()}
+              onShowCard={(cardId) => {
+                setWantedCard(cardId);
+                reveal();
+              }}
+            />
+          </PinnedPanel>
         </div>
         {compact ? null : details}
       </div>

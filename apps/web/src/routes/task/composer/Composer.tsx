@@ -7,6 +7,7 @@ import {
   useState,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 
 import {
@@ -23,7 +24,7 @@ import {
   Stop,
   X,
 } from '../../../components/icons.js';
-import { usePhone, useViewportInset } from '../../../components/index.js';
+import { usePhone, usePressGuard, useViewportInset } from '../../../components/index.js';
 import type { OfflineMachine } from '../../../components/machines/index.js';
 import { isSubmitKey } from '../../../components/platform.js';
 import { SAVED_MS } from '../../../components/save-marks.js';
@@ -38,14 +39,12 @@ import { unmetOf, type TaskView } from '../task-model.js';
 import type { AnswerState } from '../use-answer.js';
 import { composerLayout, composerState, type ComposerActionId } from './composer-layout.js';
 import { ComposerActions, type ComposerActionSpecs } from './ComposerActions.js';
-import { PinnedPanel } from './pinned.js';
 import { QuestionBar } from './QuestionBar.js';
 import { ReplyField } from './ReplyField.js';
 import { StatusLine } from './StatusLine.js';
 
 const ICON = 'var(--rumo-icon-md)';
 const FIELD_SHARE = 0.38;
-const IGNORE_PRESS_MS = 500;
 const NEEDS_TEXT = 'Write a message first';
 const PROMPT_UNREADABLE = 'The prompt cannot be read here.';
 const ALREADY_STOPPING = 'Already stopping';
@@ -57,17 +56,24 @@ const glyph = (Icon: typeof Stop): ReactNode => (
 
 const overlayOpen = (): boolean => document.querySelector('[role="dialog"]') !== null;
 
+const inScope = (
+  scope: RefObject<HTMLElement | null> | null,
+  target: EventTarget | null,
+): boolean =>
+  scope === null || (target instanceof Node && scope.current?.contains(target) === true);
+
 export function Composer(props: {
   readonly view: TaskView;
   readonly actions: TaskActions;
   readonly answer: AnswerState | null;
   readonly skills: readonly Skill[];
   readonly offline: OfflineMachine | null;
+  readonly submitWithin: RefObject<HTMLElement | null> | null;
   readonly onStartProposal: () => void;
   readonly onStartAnyway: () => void;
   readonly onShowCard: (cardId: string) => void;
 }): ReactNode {
-  const { view, actions, answer, skills, offline } = props;
+  const { view, actions, answer, skills, offline, submitWithin } = props;
   const { task } = view;
   const now = useNow(10_000);
   const phone = usePhone();
@@ -116,18 +122,10 @@ export function Composer(props: {
   });
   const hasText = message.trim() !== '';
   const layout = composerLayout(state, { phone, hasText, quiet: canTakeBack(task, now) });
-  const row = [state, ...layout.offered].join(' ');
-  const shownRow = useRef(row);
-  const ignorePressUntil = useRef(0);
-  useLayoutEffect(() => {
-    if (shownRow.current === row) return;
-    shownRow.current = row;
-    ignorePressUntil.current = performance.now() + IGNORE_PRESS_MS;
-  }, [row]);
+  const blocks = usePressGuard([state, ...layout.offered].join(' '));
 
-  // A click made with a key or a screen reader has a detail of 0.
   const activate = (event: MouseEvent): void => {
-    if (event.detail > 0 && performance.now() < ignorePressUntil.current) event.stopPropagation();
+    if (blocks(event)) event.stopPropagation();
     else pressedByKey.current = event.detail === 0;
   };
   const held = busy || actions.busy;
@@ -294,13 +292,14 @@ export function Composer(props: {
     if (!questionOpen) return undefined;
     const onKey = (event: KeyboardEvent): void => {
       if (overlayOpen() || event.defaultPrevented || !isSubmitKey(event)) return;
+      if (!inScope(submitWithin, event.target)) return;
       event.preventDefault();
       pressedByKey.current = true;
       latest.current();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [questionOpen]);
+  }, [questionOpen, submitWithin]);
 
   const reasons = new Map<string, string[]>();
   for (const id of layout.offered) {
@@ -311,58 +310,56 @@ export function Composer(props: {
   }
 
   return (
-    <PinnedPanel label="Task actions" inset={inset}>
-      <div className="rumo-composer-inner">
-        {asked === null || asked.changed ? null : (
-          <QuestionBar answer={asked} onShowCard={props.onShowCard} />
-        )}
-        <div className="rumo-composer-row" data-stacked={phone || tall ? '' : undefined}>
-          <div className="rumo-composer-field" data-panel-body>
-            <ReplyField
-              field={field}
-              value={message}
-              onChange={setMessage}
-              onSubmit={primary}
-              onTall={measured}
-              placeholder={layout.placeholder}
-              suggestion={suggestion}
-              skills={skills}
-              maxHeight={
-                inset.height === null ? '38dvh' : `${Math.floor(inset.height * FIELD_SHARE)}px`
-              }
-            />
-          </div>
-          <div className="rumo-composer-actions" data-panel-foot onPointerDown={keepFocus}>
-            <ComposerActions
-              layout={layout}
-              specs={specs}
-              machine={task.machine}
-              phone={phone}
-              onPress={pressed}
-              onActivate={activate}
-            />
-          </div>
+    <div className="rumo-composer-inner">
+      {asked === null || asked.changed ? null : (
+        <QuestionBar answer={asked} onShowCard={props.onShowCard} />
+      )}
+      <div className="rumo-composer-row" data-stacked={phone || tall ? '' : undefined}>
+        <div className="rumo-composer-field" data-panel-body>
+          <ReplyField
+            field={field}
+            value={message}
+            onChange={setMessage}
+            onSubmit={primary}
+            onTall={measured}
+            placeholder={layout.placeholder}
+            suggestion={suggestion}
+            skills={skills}
+            maxHeight={
+              inset.height === null ? '38dvh' : `${Math.floor(inset.height * FIELD_SHARE)}px`
+            }
+          />
         </div>
-        <StatusLine view={view} state={state} offline={offline} now={now} />
-        {suggestion === null || message !== '' || phone ? null : (
-          <p className="rumo-composer-note">
-            <kbd className="rumo-composer-key">Tab</kbd> accepts the agent&apos;s suggested reply
-          </p>
-        )}
-        {[...reasons].map(([reason, labels]) => (
-          <p key={reason} className="rumo-composer-note">
-            <LockSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-            {labels.join(', ')}: {reason}
-          </p>
-        ))}
-        {unanswered === null ? null : <VisuallyHidden role="status">{unanswered}</VisuallyHidden>}
-        {sent && asked === null ? (
-          <p className="rumo-composer-note" role="status">
-            <Check size={ICON} weight="bold" aria-hidden="true" />
-            Answer sent.
-          </p>
-        ) : null}
+        <div className="rumo-composer-actions" data-panel-foot onPointerDown={keepFocus}>
+          <ComposerActions
+            layout={layout}
+            specs={specs}
+            machine={task.machine}
+            phone={phone}
+            onPress={pressed}
+            onActivate={activate}
+          />
+        </div>
       </div>
-    </PinnedPanel>
+      <StatusLine view={view} state={state} offline={offline} now={now} />
+      {suggestion === null || message !== '' || phone ? null : (
+        <p className="rumo-composer-note">
+          <kbd className="rumo-composer-key">Tab</kbd> accepts the agent&apos;s suggested reply
+        </p>
+      )}
+      {[...reasons].map(([reason, labels]) => (
+        <p key={reason} className="rumo-composer-note">
+          <LockSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+          {labels.join(', ')}: {reason}
+        </p>
+      ))}
+      {unanswered === null ? null : <VisuallyHidden role="status">{unanswered}</VisuallyHidden>}
+      {sent && asked === null ? (
+        <p className="rumo-composer-note" role="status">
+          <Check size={ICON} weight="bold" aria-hidden="true" />
+          Answer sent.
+        </p>
+      ) : null}
+    </div>
   );
 }

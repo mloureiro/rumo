@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Markdown } from '../../components/index.js';
 import { agoText, parseTime } from '../../time/format.js';
 import type { PolishRewrite, PolishState } from './action-model.js';
+import { showQuestionCard } from './question-card.js';
 import { alignNewest, isAtEnd, keepNewestAligned, scrollerOf } from './scroll-newest.js';
 import { ThreadEvent } from './ThreadEvent.js';
 import { describeValue, type RelatedTask, type ThreadEntry } from './task-model.js';
@@ -283,12 +284,8 @@ export function Thread(props: {
   // Runs before the newest entry is aligned, so that a wanted card keeps its place.
   useEffect(() => {
     if (!shown || wantedCard === null) return;
-    const card = document.getElementById(wantedCard);
-    if (card !== null) {
-      card.scrollIntoView({ block: 'nearest' });
-      card.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
-      atEnd.current = isAtEnd(scrollerOf(card));
-    }
+    const card = showQuestionCard(wantedCard);
+    if (card !== null) atEnd.current = isAtEnd(scrollerOf(card));
     onCardReached();
   }, [shown, wantedCard, onCardReached]);
   useEffect(() => {

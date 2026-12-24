@@ -1,17 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-import { useCompactShell, type useViewportInset } from '../../../components/index.js';
+import { useCompactShell, useViewportInset } from '../../../components/index.js';
 
 const COVERED = '--panel-covered';
 
-export type Inset = ReturnType<typeof useViewportInset>;
-
 export function PinnedPanel(props: {
   readonly label: string;
-  readonly inset: Inset;
   readonly children: ReactNode;
 }): ReactNode {
-  const { bottom, height } = props.inset;
+  const { bottom, height } = useViewportInset();
   const floating = useCompactShell();
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
