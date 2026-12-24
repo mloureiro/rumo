@@ -693,6 +693,20 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
       expect(ordered).toEqual([own, mover, other]);
     });
 
+    it('[api-150] a card dropped between two cards that share a position lands between them', async () => {
+      const board = await newBoard();
+      const projectId = await otherProject(board);
+      const older = await placedAt(board, 0);
+      const newer = await placedAt(board, 0, { projectId });
+      const after = await placedAt(board, 1, { projectId });
+      const mover = await placedAt(board, 9);
+      await board.use((tx) =>
+        moveTask(tx, { id: mover, status: 'todo', afterId: older, beforeId: newer }, 'owner'),
+      );
+      const ordered = (await board.use((tx) => listTasks(tx))).map((row) => row.id);
+      expect(ordered).toEqual([older, mover, newer, after]);
+    });
+
     it('[api-150] a neighbour of another account, in another status or unknown is ignored without an error or a trace', async () => {
       const theirs = await newBoard();
       await theirs.add({ id: 'theirs', priority: 'urgent' });
