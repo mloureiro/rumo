@@ -1,7 +1,7 @@
 import type { MachineState } from '@rumo/contract';
 
 import { parseUsage, type PresentMachine } from '../../components/machines/index.js';
-import { agoText } from '../../time/format.js';
+import { agoText, parseTime } from '../../time/format.js';
 
 export const STATUS_TEXT: Readonly<Record<MachineState, string>> = {
   unknown: 'unknown',
@@ -33,6 +33,7 @@ export interface MachineCounts {
   readonly directories: number | null;
   readonly feeds: number | null;
   readonly pinned: number | null;
+  readonly running: number | null;
 }
 
 export function countsLine(counts: MachineCounts): readonly string[] {
@@ -45,6 +46,7 @@ export function countsLine(counts: MachineCounts): readonly string[] {
   if (counts.pinned !== null && counts.pinned > 0) {
     parts.push(plural(counts.pinned, 'pinned schedule', 'pinned schedules'));
   }
+  if (counts.running !== null && counts.running > 0) parts.push(`${counts.running} running`);
   return parts;
 }
 
@@ -52,6 +54,36 @@ export const usageLines = (text: string | null): readonly string[] =>
   Object.entries(parseUsage(text) ?? {})
     .filter((entry): entry is [string, number] => Number.isFinite(entry[1]))
     .map(([name, value]) => `${name} ${value.toLocaleString('en-US')}`);
+
+export interface UsageWindow {
+  readonly label: string;
+  readonly percent: number;
+  readonly resetsAt: number | null;
+}
+
+const WINDOW_NAMES = [
+  ['fiveHour', '5-hour'],
+  ['sevenDay', 'Weekly'],
+] as const;
+
+export const usageWindows = (text: string | null): readonly UsageWindow[] => {
+  if (text === null) return [];
+  try {
+    const parsed = JSON.parse(text) as {
+      windows?: Record<string, { percent?: unknown; resetsAt?: unknown } | undefined>;
+    } | null;
+    return WINDOW_NAMES.flatMap(([name, label]) => {
+      const { percent, resetsAt } = parsed?.windows?.[name] ?? {};
+      return typeof percent === 'number' && Number.isFinite(percent)
+        ? [{ label, percent, resetsAt: typeof resetsAt === 'string' ? parseTime(resetsAt) : null }]
+        : [];
+    });
+  } catch {
+    return [];
+  }
+};
+
+export const windowText = (window: UsageWindow): string => `${window.label} ${window.percent}%`;
 
 export const addedOn = (iso: string): string =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

@@ -747,3 +747,78 @@ describe('the machine page skills and lanes', () => {
     expect(screen.queryByRole('region', { name: 'Lanes' })).not.toBeInTheDocument();
   });
 });
+
+describe('what a machine shows about its load', () => {
+  const published = (resetsAt: string): string =>
+    JSON.stringify({
+      held: 0,
+      windows: {
+        fiveHour: { percent: 62, resetsAt },
+        sevenDay: { percent: 41, resetsAt: isoAt(-minutes(5)) },
+      },
+    });
+
+  it('[web-578] shows a bar per usage window with the time of a reset still to come', async () => {
+    world.usageTexts.set('mac-mini', published(isoAt(minutes(180))));
+    render('/settings/machines/mac-mini');
+
+    const usage = await screen.findByRole('list', { name: 'Usage' });
+    expect(
+      within(usage)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['5-hour 62% · resets in 3 h', 'Weekly 41%']);
+  });
+
+  it('[web-578] keeps the line when the published usage has no share', async () => {
+    world.usageTexts.set('mac-mini', JSON.stringify({ tokens: 1200 }));
+    render('/settings/machines/mac-mini');
+
+    expect(await screen.findByText('tokens 1,200')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Usage' })).not.toBeInTheDocument();
+  });
+
+  it('[web-578] the list adds running tasks, usage and the grant, only where there is something', async () => {
+    world.usageTexts.set('mac-mini', published(isoAt(minutes(180))));
+    world.grants.add('mac-mini');
+    await world.seedTask({
+      id: '99999999-9999-4999-8999-999999999991',
+      title: 'Running here',
+      status: 'running',
+      overrides: { machine: 'mac-mini' },
+    });
+    render('/settings/machines');
+
+    const mini = within(await screen.findByRole('link', { name: /^mac-mini/ }));
+    await waitFor(() =>
+      expect(
+        mini.getByText(/ · 1 running · 5-hour 62% · Weekly 41% · May act as me$/),
+      ).toBeInTheDocument(),
+    );
+    const laptop = within(screen.getByRole('link', { name: /^laptop/ }));
+    expect(laptop.queryByText(/running|5-hour|May act/)).not.toBeInTheDocument();
+  });
+
+  it('[web-578] a task here says its time or what it waits for, and a High or Urgent priority', async () => {
+    await world.seedTask({
+      id: '99999999-9999-4999-8999-999999999991',
+      title: 'Running here',
+      status: 'running',
+      overrides: { machine: 'mac-mini', priority: 'high' },
+    });
+    await world.seedTask({
+      id: '99999999-9999-4999-8999-999999999992',
+      title: 'Parked here',
+      status: 'todo',
+      overrides: { machine: 'mac-mini', paused: true },
+    });
+    render('/settings/machines/mac-mini');
+
+    const here = await screen.findByRole('list', { name: 'Tasks here' });
+    const [running, parked] = within(here).getAllByRole('listitem');
+    expect(running).toHaveTextContent('No activity yet');
+    expect(running).toHaveTextContent('High');
+    expect(parked).toHaveTextContent('Paused');
+    expect(parked).not.toHaveTextContent(/High|Urgent|Normal/);
+  });
+});

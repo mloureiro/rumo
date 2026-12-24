@@ -20,6 +20,7 @@ import { useServers } from '../../servers/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
+import { eventTimeText, inText } from '../../time/format.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
 import { MachineCatalogSections } from './MachineCatalogSections.js';
 import { MachineDirectoriesSection } from './MachineDirectoriesSection.js';
@@ -30,11 +31,11 @@ import {
 } from './MachineWorkSections.js';
 import {
   useMachineDirectories,
-  useMachineUsage,
+  useMachineUsages,
   useReloadPresence,
 } from './machine-detail-data.js';
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
-import { addedOn, presenceWord } from './machine-model.js';
+import { addedOn, presenceWord, windowText, type UsageWindow } from './machine-model.js';
 import { MACHINES_BASE, SETTINGS_SECTIONS } from './settings-sections.js';
 import { Unavailable } from './settings-parts.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
@@ -44,6 +45,7 @@ export const MACHINE_SCOPE =
 export const GRANT_HINT = 'Defaults to off for a new machine.';
 
 const ICON = 'var(--rumo-icon-md)';
+const DAY_MS = 24 * 60 * 60 * 1000;
 const MACHINES = SETTINGS_SECTIONS.find((section) => section.path === 'machines');
 
 const offlineNotice = (name: string, since: string | null): string =>
@@ -58,6 +60,32 @@ const cliNotice = (name: string, status: MachineState): string | null =>
       ? `Its CLI is outdated: update it on ${name}.`
       : null;
 
+const resetText = (at: number | null, now: number): string => {
+  if (at === null || at <= now) return '';
+  return ` · resets ${at - now < DAY_MS ? inText(at, now) : eventTimeText(at, now)}`;
+};
+
+function UsageBars(props: {
+  readonly windows: readonly UsageWindow[];
+  readonly now: number;
+}): ReactNode {
+  return (
+    <ul className="rumo-usage" aria-label="Usage">
+      {props.windows.map((window) => (
+        <li key={window.label}>
+          <span className="rumo-usage-bar" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, Math.max(0, window.percent))}%` }} />
+          </span>
+          <span>
+            {windowText(window)}
+            {resetText(window.resetsAt, props.now)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function StatusBlock(props: {
   readonly present: PresentMachine;
   readonly now: number;
@@ -66,7 +94,7 @@ function StatusBlock(props: {
 }): ReactNode {
   const { present, now, grants } = props;
   const { machine } = present;
-  const usage = useMachineUsage(machine);
+  const usage = useMachineUsages([machine]).get(machine.name);
   const marks = useSaveMarks();
   const { word, since } = presenceWord(present, now);
   const phone = usePhone();
@@ -144,10 +172,16 @@ function StatusBlock(props: {
             <dd>{addedOn(machine.createdAt)}</dd>
           </>
         )}
-        {phone || usage.length === 0 ? null : (
+        {phone || usage === undefined || usage.lines.length + usage.windows.length === 0 ? null : (
           <>
             <dt>Usage</dt>
-            <dd>{usage.join(', ')}</dd>
+            <dd>
+              {usage.windows.length === 0 ? (
+                usage.lines.join(', ')
+              ) : (
+                <UsageBars windows={usage.windows} now={now} />
+              )}
+            </dd>
           </>
         )}
       </dl>
@@ -311,7 +345,7 @@ export function MachineDetailPage(): ReactNode {
         grants={actions.grants}
         onGrant={(grant) => actions.setGrant(name, grant)}
       />
-      <MachineTasksSection machine={name} />
+      <MachineTasksSection present={present} onlineWithinSeconds={presence.onlineWithinSeconds} />
       <MachineDirectoriesSection machine={name} projects={projects} />
       <MachineFeedsSection
         machine={name}

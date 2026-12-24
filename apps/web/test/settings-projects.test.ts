@@ -88,7 +88,7 @@ describe('Settings › Projects', () => {
     expect(within(await rowOf('Bravo')).queryByText(/open task/)).not.toBeInTheDocument();
     const archived = await screen.findByRole('list', { name: /^Archived projects of / });
     expect(within(archived).getByText('Old API')).toBeInTheDocument();
-    expect(within(archived).getByText('Archived')).toBeInTheDocument();
+    expect(within(archived).getByText(/^Archived \w/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Archived' }).parentElement).toHaveTextContent('1');
   });
 

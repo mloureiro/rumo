@@ -27,6 +27,7 @@ import {
   projectPageHref,
   type ProjectEntry,
 } from '../../projects/index.js';
+import { dayText, parseTime } from '../../time/format.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -50,6 +51,11 @@ export const directoryCount = (count: number | undefined): string | null =>
     : count === 0
       ? NO_DIRECTORY
       : `${count} ${count === 1 ? 'directory' : 'directories'}`;
+
+const archivedText = (archivedAt: string | null): string => {
+  const at = parseTime(archivedAt);
+  return at === null ? 'Archived' : `Archived ${dayText(at)}`;
+};
 
 const unreadable = (project: ProjectEntry): boolean =>
   project.name === null && project.label === UNREADABLE_PROJECT_LABEL;
@@ -311,7 +317,7 @@ export function ArchivedProjectRow(props: {
           <SaveMark marks={marks} name={`check:${id}`} />
         </div>
         <span className="rumo-settings-row-meta">
-          <span>Archived</span>
+          <span>{archivedText(project.archivedAt)}</span>
           {directoryCount(props.directories) === null ? null : (
             <span>{directoryCount(props.directories)}</span>
           )}

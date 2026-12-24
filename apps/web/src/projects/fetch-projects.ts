@@ -14,6 +14,7 @@ export interface ProjectEntry {
   readonly icon: string | null;
   readonly isDefault: boolean;
   readonly archived: boolean;
+  readonly archivedAt: string | null;
   readonly position: number;
 }
 
@@ -51,6 +52,7 @@ export async function fetchProjectEntries(
         icon: icon.text !== null && icon.text !== '' ? icon.text : null,
         isDefault: project.isDefault,
         archived: project.archivedAt !== null,
+        archivedAt: project.archivedAt,
         position: project.position,
       };
     }),

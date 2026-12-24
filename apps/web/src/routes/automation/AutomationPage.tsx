@@ -218,6 +218,7 @@ export function AutomationPage(): ReactNode {
           groups={groups}
           machine={machine}
           project={project}
+          projects={projectId === null ? projects?.projects : undefined}
           machines={machines}
           now={now}
         />

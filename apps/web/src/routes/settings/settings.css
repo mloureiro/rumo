@@ -1643,3 +1643,43 @@ a.rumo-settings-row-title:hover {
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
+.rumo-settings-subhead {
+  margin: var(--rumo-space-2) var(--rumo-space-4) 0;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+  font-weight: 700;
+}
+
+.rumo-usage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--rumo-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rumo-usage > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rumo-space-2);
+}
+
+.rumo-usage-bar {
+  display: block;
+  width: 8rem;
+  height: var(--rumo-space-2);
+  overflow: hidden;
+  background: var(--rumo-surface-sunken);
+  border: 1px solid var(--rumo-border-strong);
+  border-radius: var(--rumo-radius-full);
+}
+
+.rumo-usage-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--rumo-accent);
+}

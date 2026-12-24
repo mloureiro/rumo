@@ -859,3 +859,43 @@
     border-radius: var(--rumo-radius-lg);
   }
 }
+
+.rumo-auto-project {
+  flex-basis: 100%;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+  font-weight: 400;
+}
+
+.rumo-auto-meta > .rumo-auto-rule,
+.rumo-auto-table .rumo-auto-rule.rumo-auto-rule {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+}
+
+.rumo-auto-end {
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+}
+
+.rumo-auto-limits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rumo-space-1) var(--rumo-space-3);
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+}
+
+.rumo-auto-machine-link {
+  color: var(--rumo-accent-text);
+}
+
+@media (max-width: 74.99em) {
+  .rumo-auto-machine-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--rumo-touch-target);
+  }
+}

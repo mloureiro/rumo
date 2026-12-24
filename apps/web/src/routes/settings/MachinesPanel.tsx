@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { CaretRight, Desktop, Plus } from '../../components/icons.js';
@@ -9,15 +9,22 @@ import { MACHINE_NOT_IN_APP, useMachineActions, type IssueRequest } from '../../
 import { useServers } from '../../servers/index.js';
 import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useFeeds, useSchedules } from '../automation/index.js';
+import { useTaskList } from '../../tasks/task-list.js';
 import { useNow } from '../../time/clock.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
-import { useDirectoryCounts, useReloadPresence } from './machine-detail-data.js';
+import {
+  useDirectoryCounts,
+  useMachineUsages,
+  useReloadPresence,
+  type MachineUsage,
+} from './machine-detail-data.js';
 import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
 import {
   addedOn,
   countsLine,
   needsAction,
   presenceWord,
+  windowText,
   type MachineCounts,
 } from './machine-model.js';
 import { machineHref } from './settings-sections.js';
@@ -30,6 +37,16 @@ function useCounts(machines: readonly string[]): (name: string) => MachineCounts
   const directories = useDirectoryCounts(machines);
   const feeds = useFeeds();
   const schedules = useSchedules(null);
+  const { tasks } = useTaskList();
+  const running = useMemo(() => {
+    if (tasks.data === undefined) return null;
+    const counted = new Map<string, number>();
+    for (const { task } of tasks.data) {
+      if (task.status !== 'running' || task.machine === null) continue;
+      counted.set(task.machine, (counted.get(task.machine) ?? 0) + 1);
+    }
+    return counted;
+  }, [tasks.data]);
   return (name) => {
     const group = feeds?.machines?.find((candidate) => candidate.name === name);
     return {
@@ -39,6 +56,7 @@ function useCounts(machines: readonly string[]): (name: string) => MachineCounts
         schedules?.schedules === undefined
           ? null
           : schedules.schedules.filter((view) => view.wire.machine === name).length,
+      running: running === null ? null : (running.get(name) ?? 0),
     };
   };
 }
@@ -46,15 +64,19 @@ function useCounts(machines: readonly string[]): (name: string) => MachineCounts
 function MachineRow(props: {
   readonly present: PresentMachine;
   readonly counts: MachineCounts;
+  readonly usage: MachineUsage | undefined;
+  readonly grants: boolean;
   readonly now: number;
 }): ReactNode {
-  const { present, counts, now } = props;
+  const { present, counts, usage, grants, now } = props;
   const { machine } = present;
   const { word, since } = presenceWord(present, now);
   const facts = [
     machine.clientVersion === null ? 'No CLI reported' : `CLI ${machine.clientVersion}`,
     ...(since === null ? [`Added ${addedOn(machine.createdAt)}`] : [since]),
     ...countsLine(counts),
+    ...(usage?.windows.map(windowText) ?? []),
+    ...(grants && machine.grant ? ['May act as me'] : []),
   ];
   return (
     <li>
@@ -82,6 +104,7 @@ export function MachinesPanel(): ReactNode {
   const retry = useReloadPresence();
   const now = useNow();
   const countsOf = useCounts(presence.machines?.map((entry) => entry.machine.name) ?? []);
+  const usages = useMachineUsages(presence.machines?.map((entry) => entry.machine) ?? []);
   const inApp = useServers().transportContext.bridge !== null;
   const [issuing, setIssuing] = useState<IssueRequest | null>(null);
   if (data === null) return null;
@@ -121,6 +144,8 @@ export function MachinesPanel(): ReactNode {
               key={present.machine.name}
               present={present}
               counts={countsOf(present.machine.name)}
+              usage={usages.get(present.machine.name)}
+              grants={data.grants}
               now={now}
             />
           ))}

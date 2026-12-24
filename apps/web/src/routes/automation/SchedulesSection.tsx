@@ -28,6 +28,8 @@ import {
   useNewTask,
 } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
+import type { ProjectEntry } from '../../projects/index.js';
+import { modelOptions, titled } from '../task/details-model.js';
 import { directoryOf, useRunsOnData } from '../../components/runs-on/index.js';
 import { notOffered } from '../../servers/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
@@ -38,7 +40,7 @@ import { scheduleCount } from './automation-model.js';
 import { DeleteScheduleDialog } from './DeleteScheduleDialog.js';
 import { ScheduleEditDialog } from './ScheduleEditDialog.js';
 import type { SchedulesData } from './schedule-data.js';
-import { placeOf, repeatText, type ScheduleView } from './schedule-model.js';
+import { endTexts, placeOf, repeatText, type ScheduleView } from './schedule-model.js';
 
 export const NO_SCHEDULES = 'There are no schedules.';
 export const noSchedulesIn = (project: string): string =>
@@ -80,6 +82,8 @@ function MachineEnd(props: {
 
 function ScheduleRow(props: {
   readonly view: ScheduleView;
+  readonly listed: readonly ScheduleView[];
+  readonly project: string | null;
   readonly now: number;
   readonly showMachine: boolean;
   readonly info: PresentMachine | undefined;
@@ -97,6 +101,15 @@ function ScheduleRow(props: {
   const [open, setOpen] = useState(false);
   const regionId = useId();
   const next = inText(parseTime(wire.nextRunAt) ?? 0, now);
+  const ends = endTexts(wire);
+  const limits = [
+    ...(wire.maxConcurrent === null ? [] : [`Max at once: ${wire.maxConcurrent}`]),
+    ...(wire.model === null
+      ? []
+      : [`Model: ${modelOptions(wire.model).find(({ value }) => value === wire.model)?.label}`]),
+    ...(wire.effort === null ? [] : [`Effort: ${titled(wire.effort)}`]),
+    ...(wire.autoDone ? ['Auto-done'] : []),
+  ];
   const current = props.tasks.some((card) => card.task.id === wire.occurrenceTaskId)
     ? null
     : wire.occurrenceTaskId;
@@ -122,9 +135,19 @@ function ScheduleRow(props: {
           <PriorityBadge priority={wire.priority} />
           {wire.paused ? <StatusBadge status="paused" /> : null}
           {wire.ended ? <StatusBadge status="ended" /> : null}
+          {props.project === null ? null : (
+            <span className="rumo-auto-project">{props.project}</span>
+          )}
         </div>
         <div className="rumo-auto-meta">
-          <span className="rumo-auto-rule">{repeatText(wire)}</span>
+          <span className="rumo-auto-rule">
+            {repeatText(wire, props.listed)}
+            {ends.map((end) => (
+              <span key={end} className="rumo-auto-end">
+                {end}
+              </span>
+            ))}
+          </span>
           {next === null || wire.paused || wire.ended ? null : (
             <span className="rumo-auto-next">
               <Clock size={ICON} weight="bold" aria-hidden="true" />
@@ -201,6 +224,13 @@ function ScheduleRow(props: {
               </ul>
             </>
           )}
+          {limits.length === 0 ? null : (
+            <p className="rumo-auto-limits">
+              {limits.map((limit) => (
+                <span key={limit}>{limit}</span>
+              ))}
+            </p>
+          )}
           <span className="rumo-auto-detail-label">Prompt</span>
           <p>{view.prompt ?? UNREADABLE_PROMPT}</p>
         </div>
@@ -242,10 +272,11 @@ export function SchedulesSection(props: {
   readonly groups: readonly ScheduleGroup[];
   readonly machine: string | null;
   readonly project: string | null;
+  readonly projects: readonly ProjectEntry[] | undefined;
   readonly machines: readonly PresentMachine[];
   readonly now: number;
 }): ReactNode {
-  const { data, groups, machine, project, machines, now } = props;
+  const { data, groups, machine, project, projects, machines, now } = props;
   const [editing, setEditing] = useState<ScheduleView | null>(null);
   const [deleting, setDeleting] = useState<ScheduleView | null>(null);
   const { failure: pauseFailure, report, clear } = useFailure<string>();
@@ -331,6 +362,10 @@ export function SchedulesSection(props: {
                   <ScheduleRow
                     key={view.wire.id}
                     view={view}
+                    listed={data?.schedules ?? []}
+                    project={
+                      projects?.find((entry) => entry.id === view.wire.projectId)?.label ?? null
+                    }
                     now={now}
                     showMachine={group.kind === 'all'}
                     info={infoOf(view.wire.machine)}

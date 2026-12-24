@@ -52,6 +52,7 @@ const project = (id: string, label: string, archived = false): ProjectEntry => (
   isDefault: false,
   position: 0,
   archived,
+  archivedAt: null,
 });
 
 const PROJECTS = [project('p1', 'Alpha'), project('p2', 'Bravo'), project('p3', 'Old', true)];

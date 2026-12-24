@@ -16,6 +16,7 @@ import {
   User,
   UserCircle,
 } from '../../components/icons.js';
+import { MACHINES_BASE, machineHref } from '../../components/machines/index.js';
 import { PROJECTS_BASE } from '../../projects/index.js';
 import { FEEDS_HREF } from '../automation/index.js';
 import {
@@ -188,9 +189,7 @@ export const SETTINGS_TAB_REDIRECTS: Readonly<Record<string, string>> = {
   feeds: FEEDS_HREF,
 };
 
-export const MACHINES_BASE = `${SETTINGS_BASE}/machines`;
-
-export const machineHref = (name: string): string => `${MACHINES_BASE}/${encodeURIComponent(name)}`;
+export { MACHINES_BASE, machineHref };
 
 const nameOf = (segment: string): string => {
   try {

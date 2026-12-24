@@ -1,13 +1,13 @@
 import { listClientDirectoriesRoute } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { loadFailed } from '../../components/index.js';
 import { machinePresenceKey, type UiMachine } from '../../components/machines/index.js';
 import { usePage, type Page } from '../../pages/index.js';
 import { useSchedules, type ScheduleView, type SchedulesData } from '../automation/index.js';
 import { attempt } from '../../tasks/card-model.js';
-import { usageLines } from './machine-model.js';
+import { usageLines, usageWindows, type UsageWindow } from './machine-model.js';
 import { UNREADABLE_DIRECTORY } from '../../projects/declared-directories.js';
 
 export interface MachineDirectory {
@@ -92,21 +92,38 @@ export function usePinnedSchedules(machine: string): PinnedSchedules {
   };
 }
 
-export function useMachineUsage(machine: UiMachine | undefined): readonly string[] {
+export interface MachineUsage {
+  readonly windows: readonly UsageWindow[];
+  readonly lines: readonly string[];
+}
+
+export function useMachineUsages(
+  machines: readonly UiMachine[],
+): ReadonlyMap<string, MachineUsage> {
   const page = usePage();
-  const usage = useQuery({
-    queryKey: [...(page?.base ?? []), 'machine-usage', machine?.name, machine?.usage],
-    enabled: page !== null && machine !== undefined,
-    queryFn: async (): Promise<readonly string[]> => {
-      if (page === null || machine === undefined) return [];
-      return usageLines(
-        await attempt(
-          page.keys,
-          bindings.machineDocument('machine.usage', machine.name),
-          machine.usage,
-        ),
+  const published = machines.filter((machine) => machine.usage !== null);
+  const usages = useQuery({
+    queryKey: [
+      ...(page?.base ?? []),
+      'machine-usage',
+      ...published.map((machine) => [machine.name, machine.usage]),
+    ],
+    enabled: page !== null && published.length > 0,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<ReadonlyMap<string, MachineUsage>> => {
+      if (page === null) return new Map();
+      const opened = await Promise.all(
+        published.map(async (machine) => {
+          const text = await attempt(
+            page.keys,
+            bindings.machineDocument('machine.usage', machine.name),
+            machine.usage,
+          );
+          return [machine.name, { windows: usageWindows(text), lines: usageLines(text) }] as const;
+        }),
       );
+      return new Map(opened);
     },
   });
-  return usage.data ?? [];
+  return usages.data ?? new Map();
 }

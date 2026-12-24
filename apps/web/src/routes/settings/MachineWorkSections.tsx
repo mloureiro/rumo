@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import {
   FormFailure,
   LoadFailed,
+  PriorityBadge,
   StatusBadge,
   loadFailed,
   useCompactShell,
@@ -18,7 +19,16 @@ import {
   Repeat,
   Rss,
 } from '../../components/icons.js';
+import {
+  offlineMachine,
+  type OfflineMachine,
+  type PresentMachine,
+} from '../../components/machines/index.js';
 import type { ProjectEntry } from '../../projects/index.js';
+import type { BoardCard } from '../../tasks/card-model.js';
+import { useNow } from '../../time/clock.js';
+import { queuedReason } from '../board/card-reason.js';
+import { timeOf } from '../list/list-time.js';
 import {
   FEEDS_HREF,
   FeedList,
@@ -41,12 +51,27 @@ const ICON = 'var(--rumo-icon-md)';
 
 const TASK_ORDER = ['running', 'todo', 'waiting'] as const;
 
-export function MachineTasksSection(props: { readonly machine: string }): ReactNode {
+const taskNote = (card: BoardCard, offline: OfflineMachine | null, now: number): string | null =>
+  queuedNote(card, offline, now) ?? timeOf(card, now);
+
+const queuedNote = (card: BoardCard, offline: OfflineMachine | null, now: number): string | null =>
+  card.task.status === 'todo'
+    ? (queuedReason(card, { now, usageHoldUntil: null, offline })?.text ?? null)
+    : null;
+
+export function MachineTasksSection(props: {
+  readonly present: PresentMachine;
+  readonly onlineWithinSeconds: number | null;
+}): ReactNode {
+  const { present, onlineWithinSeconds } = props;
+  const machine = present.machine.name;
+  const now = useNow();
+  const seen = [{ name: machine, lastSeenAt: present.lastSeenAt }];
   const { tasks } = useTaskList();
   const failed = loadFailed(tasks);
   const here = TASK_ORDER.flatMap((status) =>
     (tasks.data ?? []).filter(
-      (card) => card.task.machine === props.machine && card.task.status === status,
+      (card) => card.task.machine === machine && card.task.status === status,
     ),
   );
   if (here.length === 0 && !failed) return null;
@@ -59,9 +84,17 @@ export function MachineTasksSection(props: { readonly machine: string }): ReactN
         <ul className="rumo-settings-rows" aria-label="Tasks here">
           {here.map((card) => (
             <li key={card.task.id} className="rumo-settings-row-item">
-              <Link className="rumo-machine-task" to={`/tasks/${card.task.id}`}>
-                {card.title}
-              </Link>
+              <div className="rumo-settings-row-body">
+                <Link className="rumo-machine-task" to={`/tasks/${card.task.id}`}>
+                  {card.title}
+                </Link>
+                <span className="rumo-settings-row-meta">
+                  <span>
+                    {taskNote(card, offlineMachine(card.task, seen, onlineWithinSeconds, now), now)}
+                  </span>
+                </span>
+              </div>
+              <PriorityBadge priority={card.task.priority} />
               <StatusBadge status={card.task.status} />
             </li>
           ))}
@@ -135,6 +168,7 @@ export function MachineFeedsSection(props: {
 
 function PinnedRow(props: {
   readonly view: ScheduleView;
+  readonly listed: readonly ScheduleView[];
   readonly now: number;
   readonly place: string | null;
   readonly onOpen: () => void;
@@ -150,7 +184,7 @@ function PinnedRow(props: {
           <span className="rumo-pinned-meta">
             <span>
               <Repeat size={ICON} weight="bold" aria-hidden="true" />
-              {repeatText(wire)}
+              {repeatText(wire, props.listed)}
             </span>
             {wire.paused ? <StatusBadge status="paused" /> : null}
             {wire.ended ? <StatusBadge status="ended" /> : null}
@@ -219,6 +253,7 @@ export function MachineSchedulesSection(props: {
             <PinnedRow
               key={view.wire.id}
               view={view}
+              listed={data?.schedules ?? []}
               now={now}
               place={placeOf(view)}
               onOpen={() => setEditing(view)}

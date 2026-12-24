@@ -743,3 +743,92 @@ describe('feed run presentation', () => {
     ]);
   });
 });
+
+describe('what a schedule row shows', () => {
+  const change = (id: string, fields: object): void => {
+    Object.assign(world.schedules.find((schedule) => schedule.id === id) ?? {}, fields);
+  };
+  const row = async (title: string): Promise<HTMLElement> =>
+    (await screen.findByText(title, { selector: '.rumo-auto-name' })).closest('li') as HTMLElement;
+
+  it('[web-576] names the project of each schedule only when no project is chosen', async () => {
+    const { user } = render('/automation');
+    const report = await row('Work report');
+    await waitFor(() => expect(within(report).getByText('Work')).toBeInTheDocument());
+
+    await chooseProject(user, 'Work');
+
+    await waitFor(() => expect(screen.queryByText('Nightly audit')).not.toBeInTheDocument());
+    expect(within(await row('Work report')).queryByText('Work')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['runs left', { remaining: 3 }, ['3 runs left']],
+    ['one run left', { remaining: 1 }, ['1 run left']],
+    ['no runs left', { remaining: 0 }, ['No runs left']],
+    ['an end date', { until: '2027-01-31T12:00:00.000Z' }, ['Until 31 Jan 2027']],
+    [
+      'both',
+      { remaining: 2, until: '2027-01-31T12:00:00.000Z' },
+      ['2 runs left', 'Until 31 Jan 2027'],
+    ],
+    ['neither', {}, []],
+  ])('[web-576] shows %s under the rule', async (_case, fields, expected) => {
+    change(NIGHTLY, fields);
+    render('/automation');
+
+    const nightly = await row('Nightly audit');
+    expect([...nightly.querySelectorAll('.rumo-auto-end')].map((end) => end.textContent)).toEqual(
+      expected,
+    );
+  });
+
+  it.each([
+    ['a delay', NIGHTLY, 1_800_000, '30 min after Nightly audit'],
+    ['no delay', NIGHTLY, 0, 'After Nightly audit'],
+    ['a schedule not in the list', 'gone', 1_800_000, 'After another schedule'],
+  ])('[web-576] names the followed schedule with %s', async (_case, scheduleId, delayMs, text) => {
+    change(NOTES, { everyMs: null, after: { scheduleId, delayMs } });
+    render('/automation');
+
+    expect(within(await row('Release notes')).getByText(text)).toBeInTheDocument();
+  });
+
+  it('[web-576] does not name a followed schedule whose title cannot be read', async () => {
+    change(NOTES, { everyMs: null, after: { scheduleId: NIGHTLY, delayMs: 0 } });
+    change(NIGHTLY, { title: world.schedules.find((entry) => entry.id === NOTES)?.title });
+    render('/automation');
+
+    expect(
+      within(await row('Release notes')).getByText('After another schedule'),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-576] an opened schedule shows its limit, model, effort and auto-done', async () => {
+    change(NIGHTLY, { maxConcurrent: 2, model: 'my-model', effort: 'low', autoDone: true });
+    const { user } = render('/automation');
+
+    await user.click(await screen.findByRole('button', { name: 'Show details of Nightly audit' }));
+
+    const details = within(screen.getByRole('region', { name: 'Details of Nightly audit' }));
+    for (const text of ['Max at once: 2', 'Model: my-model', 'Effort: Low', 'Auto-done']) {
+      expect(details.getByText(text)).toBeInTheDocument();
+    }
+  });
+
+  it('[web-576] a feed machine links to its page and says when its CLI is incompatible', async () => {
+    world.machines = world.machines.map((machine) =>
+      machine.name === 'laptop' ? { ...machine, clientStatus: 'incompatible' } : machine,
+    );
+    render('/automation?view=feeds');
+
+    const laptop = within(await screen.findByRole('region', { name: 'laptop' }));
+    expect(await laptop.findByRole('link', { name: 'laptop' })).toHaveAttribute(
+      'href',
+      '/settings/machines/laptop',
+    );
+    expect(laptop.getByText('CLI incompatible')).toBeInTheDocument();
+    const mini = within(screen.getByRole('region', { name: 'mac-mini' }));
+    expect(mini.queryByText('CLI incompatible')).not.toBeInTheDocument();
+  });
+});

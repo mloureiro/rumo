@@ -7,6 +7,7 @@ import { countNav } from '../../components/nav-counts.js';
 import { EpicGlyph, useEpicFilter, useEpics, type EpicEntry } from '../../epics/index.js';
 import { useProjectFilter } from '../../projects/index.js';
 import { epicColumn } from '../../scope/scope-model.js';
+import { waitsTagOf } from '../board/badges.js';
 import { useServers } from '../../servers/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
 import { repeatText, useSchedules } from '../automation/index.js';
@@ -26,9 +27,10 @@ const listOf = (status: readonly ListKey[]): string =>
 const openTasks = (count: number): string => `${count} open ${count === 1 ? 'task' : 'tasks'}`;
 const needMe = (count: number): string => `${count} ${count === 1 ? 'needs' : 'need'} me`;
 
-const openCounts = (open: number, needs: number): readonly string[] => [
+const openCounts = (open: number, needs: number, blocked: number): readonly string[] => [
   ...(open === 0 ? [] : [openTasks(open)]),
   ...(needs === 0 ? [] : [needMe(needs)]),
+  ...(blocked === 0 ? [] : [`${blocked} blocked`]),
 ];
 
 function useShowProject(projectId: string): () => void {
@@ -102,28 +104,46 @@ export function ProjectEpicsSection(props: { readonly projectId: string }): Reac
     seenKnown: false,
     epicId: null,
   });
-  const rows = [...column.open, ...column.closed].flatMap((row) =>
-    row.epic === undefined ? [] : [{ ...row, epic: row.epic }],
-  );
+  const rowsOf = (listed: typeof column.open) =>
+    listed.flatMap((row) => (row.epic === undefined ? [] : [{ ...row, epic: row.epic }]));
+  const open = rowsOf(column.open);
+  const closed = rowsOf(column.closed);
   const failed = data?.failed === true;
-  if (rows.length === 0 && !failed) return null;
+  if (open.length === 0 && closed.length === 0 && !failed) return null;
+  const blockedIn = (epicId: string): number =>
+    (tasks.data ?? []).filter((card) => card.task.epicId === epicId && waitsTagOf(card) !== null)
+      .length;
   return (
-    <SettingsSection id="rumo-project-epics" icon={Stack} title="Epics">
+    <SettingsSection id="rumo-project-epics" icon={Stack} title="Epics" count={open.length}>
       {failed ? <LoadFailed onRetry={data.retry}>{EPICS_FAILED}</LoadFailed> : null}
-      {rows.length === 0 ? null : (
+      {open.length === 0 ? null : (
         <ul className="rumo-settings-rows" aria-label="Epics">
-          {rows.map((row) => (
+          {open.map((row) => (
             <EpicItem
               key={row.epic.id}
               epic={row.epic}
-              meta={
-                row.epic.closedAt === null
-                  ? openCounts(tasks.data === undefined ? 0 : (row.open ?? 0), row.counts.needsMe)
-                  : [`Closed ${addedOn(row.epic.closedAt)}`]
-              }
+              meta={openCounts(
+                tasks.data === undefined ? 0 : (row.open ?? 0),
+                row.counts.needsMe,
+                blockedIn(row.epic.id),
+              )}
             />
           ))}
         </ul>
+      )}
+      {closed.length === 0 ? null : (
+        <>
+          <h3 className="rumo-settings-subhead">Closed epics</h3>
+          <ul className="rumo-settings-rows" aria-label="Closed epics">
+            {closed.map((row) => (
+              <EpicItem
+                key={row.epic.id}
+                epic={row.epic}
+                meta={row.epic.closedAt === null ? [] : [`Closed ${addedOn(row.epic.closedAt)}`]}
+              />
+            ))}
+          </ul>
+        </>
       )}
     </SettingsSection>
   );
@@ -143,6 +163,7 @@ export function ProjectSchedulesSection(props: {
       id="rumo-project-schedules"
       icon={CalendarDots}
       title="Schedules"
+      count={schedules.length}
       action={
         props.archived ? undefined : (
           <Link className="rumo-settings-link-end" to="/automation" onClick={show}>
@@ -165,7 +186,7 @@ export function ProjectSchedulesSection(props: {
                   {view.wire.ended ? <StatusBadge status="ended" /> : null}
                 </div>
                 <span className="rumo-settings-row-meta">
-                  <span>{repeatText(view.wire)}</span>
+                  <span>{repeatText(view.wire, schedules)}</span>
                 </span>
               </div>
             </li>

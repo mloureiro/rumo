@@ -41,13 +41,34 @@ export async function decryptSchedule(keys: Keys, wire: WireSchedule): Promise<S
   };
 }
 
-export function repeatText(wire: WireSchedule): string {
+const afterText = (
+  after: NonNullable<WireSchedule['after']>,
+  listed: readonly ScheduleView[],
+): string => {
+  const title = listed.find((view) => view.wire.id === after.scheduleId)?.title;
+  if (title === undefined || title === UNREADABLE_SCHEDULE) return 'After another schedule';
+  return after.delayMs === 0 ? `After ${title}` : `${spanText(after.delayMs)} after ${title}`;
+};
+
+export const endTexts = (wire: WireSchedule): readonly string[] => [
+  ...(wire.remaining === null
+    ? []
+    : wire.remaining === 0
+      ? ['No runs left']
+      : [`${wire.remaining} ${wire.remaining === 1 ? 'run' : 'runs'} left`]),
+  ...(wire.until === null ? [] : [`Until ${fullDayText(wire.until)}`]),
+];
+
+const fullDayText = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+export function repeatText(wire: WireSchedule, listed: readonly ScheduleView[] = []): string {
   if (wire.everyMs !== null) return `Every ${spanText(wire.everyMs)}`;
   if (wire.cron !== null) {
     const more = wire.moreCrons?.length ?? 0;
     return `${wire.cron} (${wire.timezone ?? 'UTC'})${more === 0 ? '' : ` and ${more} more`}`;
   }
-  return wire.after === null ? 'No repeat' : 'After another schedule';
+  return wire.after === null ? 'No repeat' : afterText(wire.after, listed);
 }
 
 export interface ScheduleEdit {

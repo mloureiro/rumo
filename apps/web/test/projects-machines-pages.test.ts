@@ -92,8 +92,9 @@ describe('the project page', () => {
     const epics = within(await screen.findByRole('list', { name: 'Epics' }));
     expect(epics.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       expect.stringMatching(/^Launch.*1 open task.*1 needs me$/),
-      expect.stringMatching(/^Retired.*Closed /),
     ]);
+    const closed = within(screen.getByRole('list', { name: 'Closed epics' }));
+    expect(closed.getByRole('listitem')).toHaveTextContent(/^Retired.*Closed /);
     const schedules = within(await screen.findByRole('list', { name: 'Schedules' }));
     expect(schedules.getByText('Alpha nightly')).toBeInTheDocument();
     expect(schedules.queryByText('Home nightly')).not.toBeInTheDocument();
@@ -126,6 +127,28 @@ describe('the project page cards', () => {
 
     expect(await screen.findByRole('list', { name: 'Epics' })).toBeInTheDocument();
     expect(await screen.findByRole('list', { name: 'Schedules' })).toBeInTheDocument();
+  });
+});
+
+describe('what the project cards count', () => {
+  it('[web-577] counts the open epics and the schedules, and the blocked tasks of an epic', async () => {
+    await world.seed({
+      id: 'a3',
+      title: 'Alpha blocked',
+      status: 'todo',
+      overrides: { projectId: PROJECT_ALPHA, epicId: EPIC },
+    });
+    world.dependencies.set('a3', ['a2']);
+    world.features = [...world.features, 'dependencies'];
+    render(`/settings/projects/${PROJECT_ALPHA}`);
+
+    const epics = within(await screen.findByRole('region', { name: 'Epics' }));
+    await waitFor(() =>
+      expect(within(epics.getByRole('list', { name: 'Epics' })).getByText('1 blocked')),
+    );
+    expect(epics.getByText('1', { selector: '.rumo-settings-count-text' })).toBeInTheDocument();
+    const schedules = within(await screen.findByRole('region', { name: 'Schedules' }));
+    expect(schedules.getByText('1', { selector: '.rumo-settings-count-text' })).toBeInTheDocument();
   });
 });
 

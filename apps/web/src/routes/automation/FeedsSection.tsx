@@ -1,6 +1,7 @@
 import type { FeedAction } from '@rumo/contract';
 import { ActionIcon, Button, Menu } from '@mantine/core';
 import { useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import {
   CaretDown,
@@ -18,8 +19,14 @@ import {
   WifiSlash,
 } from '../../components/icons.js';
 import { FormFailure, LoadFailed, StatusBadge, usePhone } from '../../components/index.js';
-import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
+import { LookBadge } from '../../components/LookBadge.js';
+import {
+  machineHref,
+  useMachinePresence,
+  type PresentMachine,
+} from '../../components/machines/index.js';
 import { notOffered } from '../../servers/index.js';
+import { CLI_LOOKS } from '../settings/machine-looks.js';
 import { agoText, spanText } from '../../time/format.js';
 import { feedCount, feedGroups, lastRunSummary } from './automation-model.js';
 import { ACTION_LABEL, type FeedsData } from './feed-data.js';
@@ -199,13 +206,24 @@ function MachineHead(props: {
       ) : (
         <Desktop size={ICON} weight="bold" aria-hidden="true" />
       )}
-      <h3>{name}</h3>
+      <h3>
+        {info === undefined ? (
+          name
+        ) : (
+          <Link className="rumo-auto-machine-link" to={machineHref(name)}>
+            {name}
+          </Link>
+        )}
+      </h3>
       {info?.online === true ? <span>online</span> : null}
       {info?.online === false ? (
         <span data-offline="">
           offline
           {info.lastSeenAt === null ? '' : `, last seen ${agoText(info.lastSeenAt, now)}`}
         </span>
+      ) : null}
+      {info?.machine.clientStatus === 'incompatible' ? (
+        <LookBadge look={CLI_LOOKS.incompatible} />
       ) : null}
     </div>
   );
