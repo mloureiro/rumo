@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
@@ -79,6 +87,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const presence = useMachinePresence();
   const [forking, setForking] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [wantedCard, setWantedCard] = useState<string | null>(null);
+  const cardReached = useCallback(() => setWantedCard(null), []);
   const [starting, setStarting] = useState(false);
   const [polishing, setPolishing] = useState<{ rewrite: PolishRewrite; noteId: string } | null>(
     null,
@@ -269,6 +279,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
             <div className="rumo-task-conversation" hidden={tab !== 'conversation'}>
               <Thread
                 shown={tab === 'conversation'}
+                wantedCard={wantedCard}
+                onCardReached={cardReached}
                 notices={
                   <TaskNotices
                     view={view}
@@ -336,7 +348,10 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
             skills={data.skills}
             onStartProposal={() => setStarting(true)}
             onStartAnyway={() => void startAnyway()}
-            onReveal={reveal}
+            onShowCard={(cardId) => {
+              setWantedCard(cardId);
+              reveal();
+            }}
           />
         </div>
         {compact ? null : details}

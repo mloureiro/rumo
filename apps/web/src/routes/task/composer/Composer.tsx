@@ -65,7 +65,7 @@ export function Composer(props: {
   readonly offline: OfflineMachine | null;
   readonly onStartProposal: () => void;
   readonly onStartAnyway: () => void;
-  readonly onReveal: () => void;
+  readonly onShowCard: (cardId: string) => void;
 }): ReactNode {
   const { view, actions, answer, skills, offline } = props;
   const { task } = view;
@@ -313,7 +313,7 @@ export function Composer(props: {
     <PinnedPanel label="Task actions" inset={inset}>
       <div className="rumo-composer-inner">
         {asked === null || asked.changed ? null : (
-          <QuestionBar answer={asked} onReveal={props.onReveal} />
+          <QuestionBar answer={asked} onShowCard={props.onShowCard} />
         )}
         <div className="rumo-composer-row" data-stacked={phone || tall ? '' : undefined}>
           <div className="rumo-composer-field" data-panel-body>

@@ -237,6 +237,8 @@ function PromptEntry(props: {
 
 export function Thread(props: {
   readonly shown: boolean;
+  readonly wantedCard: string | null;
+  readonly onCardReached: () => void;
   readonly entries: readonly ThreadEntry[];
   readonly followUps: readonly RelatedTask[];
   readonly now: number;
@@ -251,6 +253,7 @@ export function Thread(props: {
   readonly notices?: ReactNode;
 }): ReactNode {
   const { shown, entries, followUps, now, prompt, polish = null } = props;
+  const { wantedCard, onCardReached } = props;
   const { openQuestion = null } = props;
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
@@ -277,6 +280,17 @@ export function Thread(props: {
     observer.observe(box);
     return () => observer.disconnect();
   }, [shown]);
+  // Runs before the newest entry is aligned, so that a wanted card keeps its place.
+  useEffect(() => {
+    if (!shown || wantedCard === null) return;
+    const card = document.getElementById(wantedCard);
+    if (card !== null) {
+      card.scrollIntoView({ block: 'nearest' });
+      card.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
+      atEnd.current = isAtEnd(scrollerOf(card));
+    }
+    onCardReached();
+  }, [shown, wantedCard, onCardReached]);
   useEffect(() => {
     const target = end.current;
     if (!shown || target === null) return undefined;

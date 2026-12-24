@@ -533,7 +533,7 @@ const DELAYED: State = {
 };
 const BACKLOG: State = { name: 'Backlog', status: 'backlog' };
 
-async function openState(page: Page, state: State): Promise<PhoneWorld> {
+async function openState(page: Page, state: State, search = ''): Promise<PhoneWorld> {
   const world = new PhoneWorld();
   world.machines = [{ name: 'laptop', clientStatus: 'current', checksIn: true }];
   world.onlineWithinSeconds = 270;
@@ -563,7 +563,7 @@ async function openState(page: Page, state: State): Promise<PhoneWorld> {
         ]),
   ]);
   await serve(page.context(), world);
-  await page.goto('/tasks/state');
+  await page.goto(`/tasks/state${search}`);
   await unlock(page);
   await expect(page.getByRole('textbox', { name: 'Reply' })).toBeVisible();
   return world;
@@ -769,7 +769,7 @@ test.describe('a second click where the row has changed', () => {
           await expect(composerButton(page, /^Send & continue/)).toBeVisible();
           await page.waitForTimeout(500);
 
-          expect(world.commandsTo(route).length).toBeGreaterThan(0);
+          expect(world.commandsTo(route)).toHaveLength(1);
           expect(world.task('state').status).toBe('needs-me');
         });
       }
@@ -809,4 +809,51 @@ test.describe('a second click where the row has changed', () => {
     await composerButton(page, 'More').click();
     await expect(page.getByRole('menu')).toBeVisible();
   });
+});
+
+test.describe('an answer chip pressed away from the conversation', () => {
+  const question = (header: string) => ({
+    header,
+    question: `${header}?`,
+    multiSelect: true,
+    options: ['One', 'Two', 'Three', 'Four'].map((label) => ({
+      label,
+      description: 'An option with a description',
+    })),
+  });
+  const FOUR: State = {
+    name: 'four questions',
+    status: 'needs-me',
+    questions: ['Aa', 'Bb', 'Cc', 'Dd'].map(question),
+  };
+
+  for (const [tag, width, height, tabs] of [
+    ['', 375, 812, ['runs', 'details']],
+    [' @desktop', 1280, 800, ['runs']],
+  ] as const) {
+    for (const tab of tabs) {
+      test(`[web-528] shows and focuses the card from the ${tab} tab${tag}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await openState(page, FOUR, `?tab=${tab}`);
+
+        await composerButton(page, /^Aa:/).click();
+
+        const card = page.getByRole('group', { name: 'Aa?' });
+        await expect(card.getByRole('checkbox').first()).toBeFocused();
+        await expect(card.getByRole('checkbox').first()).toBeInViewport({ ratio: 1 });
+        await page.waitForTimeout(500);
+        const shown = await card.evaluate((element) => {
+          const above = Math.max(
+            ...['.rumo-task-top', '.rumo-task-tabs'].map(
+              (selector) => document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0,
+            ),
+          );
+          const panel = document.querySelector('[data-pinned-panel]')?.getBoundingClientRect();
+          const box = element.getBoundingClientRect();
+          return Math.min(box.bottom, panel?.top ?? 0) - Math.max(box.top, above);
+        });
+        expect(shown).toBeGreaterThanOrEqual(150);
+      });
+    }
+  }
 });

@@ -5,7 +5,7 @@ import { questionCardId } from '../question-model.js';
 
 export function QuestionBar(props: {
   readonly answer: AnswerState;
-  readonly onReveal: () => void;
+  readonly onShowCard: (cardId: string) => void;
 }): ReactNode {
   const { noteId, questions, choices } = props.answer;
   const chips = questions.map((_, index) => {
@@ -17,14 +17,6 @@ export function QuestionBar(props: {
   useEffect(() => {
     list.current?.children[firstEmpty]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [firstEmpty]);
-  const goTo = (index: number): void => {
-    props.onReveal();
-    requestAnimationFrame(() => {
-      const card = document.getElementById(questionCardId(noteId, index));
-      card?.scrollIntoView({ block: 'nearest' });
-      card?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
-    });
-  };
   return (
     <ul ref={list} className="rumo-composer-chips" aria-label="Your answers">
       {questions.map((question, index) => {
@@ -35,7 +27,7 @@ export function QuestionBar(props: {
               type="button"
               className="rumo-composer-chip"
               data-empty={given === '' ? '' : undefined}
-              onClick={() => goTo(index)}
+              onClick={() => props.onShowCard(questionCardId(noteId, index))}
             >
               <span>{question.header === '' ? `Question ${index + 1}` : question.header}:</span>{' '}
               {given === '' ? 'Not answered' : given}
