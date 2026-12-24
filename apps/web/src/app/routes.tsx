@@ -5,6 +5,7 @@ import { ApprovePage, OIDC_RETURN_PATH, ReturnPage, SAML_RETURN_PATH } from '../
 import {
   AutomationPage,
   BoardPage,
+  FEEDS_HREF,
   ListPage,
   MorePage,
   NotFoundPage,
@@ -17,6 +18,7 @@ import {
   SetupPage,
   TaskLink,
   TaskPage,
+  carryQuery,
 } from '../routes/index.js';
 import { formatFilter, STATUS_PARAM, type ListKey } from '../routes/list/list-filter.js';
 import { AuthLayout } from './AuthLayout.js';
@@ -25,6 +27,11 @@ import { Shell } from './Shell.js';
 function SchedulesRedirect(): ReactNode {
   const { search } = useLocation();
   return <Navigate to={`/automation${search}`} replace />;
+}
+
+function FeedsRedirect(): ReactNode {
+  const { search } = useLocation();
+  return <Navigate to={carryQuery(FEEDS_HREF, search)} replace />;
 }
 
 function ListRedirect(props: { readonly status: readonly ListKey[] }): ReactNode {
@@ -59,7 +66,7 @@ export const appRoutes = createRoutesFromElements(
         ))}
         <Route path="machines/:name" element={<MachineDetailPage />} />
         <Route path="projects/:id" element={<ProjectDetailPage />} />
-        <Route path="feeds" element={<Navigate to="/automation" replace />} />
+        <Route path="feeds" element={<FeedsRedirect />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route path="more" element={<MorePage />} />

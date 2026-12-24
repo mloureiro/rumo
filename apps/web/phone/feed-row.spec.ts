@@ -51,7 +51,7 @@ test.describe('a feed row at 768 px', () => {
   test('[web-133] the feed row controls are touch-sized and the page does not scroll sideways @desktop', async ({
     page,
   }) => {
-    await start(page, await worldWithFeed(), '/automation?machine=laptop');
+    await start(page, await worldWithFeed(), '/automation?view=feeds&machine=laptop');
 
     expect(
       await heightOf(page.getByRole('button', { name: 'Show runs of github-issues' })),

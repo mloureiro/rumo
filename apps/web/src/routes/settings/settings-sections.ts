@@ -17,6 +17,7 @@ import {
   UserCircle,
 } from '../../components/icons.js';
 import { PROJECTS_BASE } from '../../projects/index.js';
+import { FEEDS_HREF } from '../automation/index.js';
 import {
   useAccountValue,
   useAgentsValue,
@@ -184,7 +185,7 @@ export const sectionAt = (pathname: string): SettingsSection | null => {
 
 export const SETTINGS_TAB_REDIRECTS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(SETTINGS_SECTIONS.map((section) => [section.path, settingsHref(section)])),
-  feeds: '/automation',
+  feeds: FEEDS_HREF,
 };
 
 export const MACHINES_BASE = `${SETTINGS_BASE}/machines`;

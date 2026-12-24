@@ -164,6 +164,12 @@ describe('axe checks on every page', () => {
     expect(await violations()).toEqual([]);
   }, 30_000);
 
+  it('[web-080] the feeds view of Automation has no violations', async () => {
+    render('/automation?view=feeds');
+    await screen.findByRole('button', { name: 'Show runs of issues' });
+    expect(await violations()).toEqual([]);
+  }, 30_000);
+
   it('[web-080] the List page with closed tasks has no violations', async () => {
     await world.seedTask({
       id: '99999999-9999-4999-8999-999999999993',

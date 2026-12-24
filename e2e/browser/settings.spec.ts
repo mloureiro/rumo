@@ -118,7 +118,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
     await expect(page).toHaveURL(/\/settings\/devices$/);
 
     await follow('/settings/feeds');
-    await expect(page).toHaveURL(/\/automation$/);
+    await expect(page).toHaveURL(/\/automation\?view=feeds$/);
   });
 
   test.describe('Machines', () => {

@@ -374,6 +374,8 @@ test.describe('phone journeys', () => {
     await page.getByRole('combobox', { name: 'Machine' }).click();
     await page.getByRole('option', { name: 'laptop' }).click();
     await expect(page).toHaveURL(/machine=laptop/);
+    await page.getByRole('radiogroup', { name: 'Automation' }).getByText('Feeds').click();
+    await expect(page).toHaveURL(/view=feeds/);
     await page.getByRole('button', { name: 'Show runs of github-issues' }).click();
     await expect(page.getByRole('region', { name: 'Runs of github-issues' })).toBeVisible();
     await fitsViewport(page);
@@ -854,6 +856,9 @@ for (const width of [375, 768]) {
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Edit' }).first().click();
       await expect(page.getByRole('dialog', { name: 'Edit schedule' })).toBeVisible();
+      await expectTouchSized(page);
+      await page.goto('/automation?view=feeds');
+      await expect(page.getByRole('button', { name: 'Show runs of github-issues' })).toBeVisible();
       await expectTouchSized(page);
     });
 

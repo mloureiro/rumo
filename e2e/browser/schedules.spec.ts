@@ -360,6 +360,7 @@ test.describe('Automation page, schedules', () => {
 
     await openPage(page);
     await pickProject(page, NAMES.allProjects);
+    await page.getByRole('radiogroup', { name: 'Automation' }).getByText('Feeds').click();
     await page.getByRole('button', { name: `Show runs of ${fresh}` }).click();
     const runs = page.getByRole('region', { name: `Runs of ${fresh}` });
     await expect(runs.getByRole('listitem')).toHaveCount(2);

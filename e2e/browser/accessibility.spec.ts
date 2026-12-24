@@ -291,6 +291,18 @@ const PAGES: readonly PageUnderTest[] = [
     },
   },
   {
+    name: 'automation feeds',
+    open: async (page, world) => {
+      await openBoard(page, world);
+      await navigate(page, NAMES.automation);
+      await page.getByRole('radiogroup', { name: 'Automation' }).getByText('Feeds').click();
+      await expect(page).toHaveURL(/view=feeds/, { timeout: UI_TIMEOUT_MS });
+      await expect(page.getByRole('heading', { level: 2, name: 'Feeds' })).toBeVisible({
+        timeout: UI_TIMEOUT_MS,
+      });
+    },
+  },
+  {
     name: 'settings',
     open: async (page, world) => {
       await openBoard(page, world);
@@ -325,7 +337,7 @@ async function openBoardWithTask(page: Page, world: JourneyWorld, title: string)
 }
 
 function needsFor(name: string): readonly ('schedules' | 'machine-grant')[] {
-  return name === 'automation' ? ['schedules', 'machine-grant'] : [];
+  return name.startsWith('automation') ? ['schedules', 'machine-grant'] : [];
 }
 
 test.describe('accessibility of the primary pages', () => {

@@ -20,6 +20,7 @@ import {
 } from '../../components/icons.js';
 import type { ProjectEntry } from '../../projects/index.js';
 import {
+  FEEDS_HREF,
   FeedList,
   MACHINE_PARAM,
   ScheduleEditDialog,
@@ -90,7 +91,7 @@ export function MachineFeedsSection(props: {
         {count === undefined || count === 0 ? null : (
           <span className="rumo-settings-count-text">{count}</span>
         )}
-        <Link className="rumo-settings-link-end" to="/automation">
+        <Link className="rumo-settings-link-end" to={FEEDS_HREF}>
           All feeds on Automation
           <ArrowRight size={ICON} weight="bold" aria-hidden="true" />
         </Link>

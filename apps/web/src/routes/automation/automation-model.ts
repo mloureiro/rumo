@@ -4,6 +4,21 @@ import type { ScheduleView } from './schedule-model.js';
 
 export const ALL_MACHINES = 'All machines';
 export const MACHINE_PARAM = 'machine';
+export const VIEW_PARAM = 'view';
+export const FEEDS_HREF = `/automation?${VIEW_PARAM}=feeds`;
+
+export type AutomationView = 'schedules' | 'feeds';
+
+export const viewOf = (value: string | null): AutomationView =>
+  value === 'feeds' ? 'feeds' : 'schedules';
+
+export function carryQuery(href: string, search: string): { pathname: string; search: string } {
+  const [pathname = href, own] = href.split('?');
+  const query = new URLSearchParams(search);
+  query.delete('tab');
+  for (const [name, value] of new URLSearchParams(own)) query.set(name, value);
+  return { pathname, search: query.toString() };
+}
 
 export interface MachineOption {
   readonly name: string;
@@ -75,13 +90,13 @@ export const feedCount = (groups: readonly MachineFeeds[], machine: string | nul
   return `${total} on ${hosts} ${hosts === 1 ? 'machine' : 'machines'}`;
 };
 
-export const emptyNoteTitle = (machine: string, project: string | null): string =>
-  `Nothing is pinned to ${machine}${project === null ? '' : ` in ${project}`}, and it has no feeds`;
+export const emptySchedulesTitle = (machine: string, project: string | null): string =>
+  `Nothing is pinned to ${machine}${project === null ? '' : ` in ${project}`}`;
 
-export const hasNoPinnedOrFeeds = (
-  groups: readonly ScheduleGroup[],
-  feeds: readonly MachineFeeds[],
-): boolean => groups.every((group) => group.kind !== 'pinned') && feeds.length === 0;
+export const emptyFeedsTitle = (machine: string): string => `${machine} has no feeds`;
+
+export const hasNoPinned = (groups: readonly ScheduleGroup[]): boolean =>
+  groups.every((group) => group.kind !== 'pinned');
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const two = (value: number): string => String(value).padStart(2, '0');

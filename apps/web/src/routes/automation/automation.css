@@ -9,11 +9,19 @@
   max-width: 60rem;
 }
 
-.rumo-auto-title-row {
+.rumo-auto-bar {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--rumo-space-4);
+  gap: var(--rumo-space-3);
+}
+
+.rumo-auto-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rumo-space-2);
 }
 
 .rumo-auto-heading {
@@ -644,6 +652,13 @@
 }
 
 @media (max-width: 74.99em) {
+  .rumo-auto-views label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--rumo-touch-target);
+  }
+
   .rumo-feed-toggle {
     min-height: var(--rumo-touch-target);
   }
@@ -655,9 +670,9 @@
 }
 
 @media (max-width: 47.99em) {
-  .rumo-auto-title-row {
+  .rumo-auto-bar {
     flex-direction: column;
-    gap: var(--rumo-space-3);
+    align-items: stretch;
   }
 
   .rumo-auto-filter {

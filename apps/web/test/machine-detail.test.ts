@@ -271,6 +271,14 @@ describe('the machine page feeds and schedules', () => {
     );
   });
 
+  it('[web-574] All feeds on Automation opens the Feeds view', async () => {
+    const { user } = render('/settings/machines/mac-mini');
+
+    await user.click(await screen.findByRole('link', { name: 'All feeds on Automation' }));
+
+    await waitFor(() => expect(location()).toBe('/automation?view=feeds'));
+  });
+
   it('[web-347] pinned schedules that cannot be loaded say so with an icon', async () => {
     world.failing.add('schedules-list');
     render('/settings/machines/mac-mini');
