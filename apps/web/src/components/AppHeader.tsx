@@ -1,5 +1,5 @@
 import { ActionIcon, Group } from '@mantine/core';
-import { Fragment, useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 
 import { EpicMenu } from '../epics/index.js';
@@ -10,39 +10,27 @@ import './app-header.css';
 import { useDrilledHeader, type DrilledHeader } from './drilled-header.js';
 import { CaretLeft, GearSix } from './icons.js';
 import { useCompactShell } from './layout-tier.js';
-import { NavCount } from './NavCount.js';
-import { useNavCounts } from './nav-counts.js';
 import { NAV_ITEMS, SETTINGS_PATH } from './nav-items.js';
 import { NewTaskButton } from './new-task.js';
 import { ProductMark } from './ProductMark.js';
 import { useShellState } from './shell-state.js';
 
 function NavLinks(): ReactNode {
-  const counts = useNavCounts();
   return NAV_ITEMS.map((item) => {
     const Glyph = item.icon;
     return (
-      <Fragment key={item.to}>
-        {item.setApart === true ? <span className="rumo-nav-separator" aria-hidden="true" /> : null}
-        <NavLink className="rumo-nav-link" to={item.to} end={item.to === '/'}>
-          {({ isActive }) => (
-            <>
-              <Glyph
-                size="var(--rumo-icon-md)"
-                weight={isActive ? 'fill' : 'bold'}
-                aria-hidden="true"
-              />
-              {item.label}
-              {item.count === undefined ? null : (
-                <NavCount
-                  kind={item.count}
-                  count={item.count === 'needs-me' ? counts.needsMe : counts.proposals}
-                />
-              )}
-            </>
-          )}
-        </NavLink>
-      </Fragment>
+      <NavLink key={item.to} className="rumo-nav-link" to={item.to} end={item.to === '/'}>
+        {({ isActive }) => (
+          <>
+            <Glyph
+              size="var(--rumo-icon-md)"
+              weight={isActive ? 'fill' : 'bold'}
+              aria-hidden="true"
+            />
+            {item.label}
+          </>
+        )}
+      </NavLink>
     );
   });
 }

@@ -97,5 +97,5 @@ export async function dragCard(
 
 const DND_KIT_SWALLOWS_CLICKS_MS = 50;
 
-export const settleAfterDrag = (): Promise<void> =>
+export const settleAfterDrag = (): Promise<unknown> =>
   act(() => new Promise((resolve) => setTimeout(resolve, DND_KIT_SWALLOWS_CLICKS_MS + 10)));

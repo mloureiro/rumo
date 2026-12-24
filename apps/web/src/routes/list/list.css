@@ -596,8 +596,8 @@
   }
 
   .rumo-list-signal a {
-    padding-block: calc((var(--rumo-touch-target) - var(--rumo-text-small-line)) / 2);
-    margin-block: calc((var(--rumo-text-small-line) - var(--rumo-touch-target)) / 2);
+    padding-block: calc((var(--rumo-touch-target) - 1em) / 2);
+    margin-block: calc((1em - var(--rumo-touch-target)) / 2);
   }
 
   .rumo-list-row:not([data-phone='true']) .rumo-list-handle {

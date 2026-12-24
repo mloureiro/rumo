@@ -187,7 +187,7 @@ describe('the mark on the board', () => {
   });
 
   it('[web-143] moving a blocked card is allowed and no control on the row is disabled', async () => {
-    render('/backlog');
+    render('/list?status=proposals%2Cbacklog');
     const row = await screen.findByRole('listitem', { name: 'Launch parked and waiting' });
     expect(within(row).getByText('Waits for Cleanup chore').closest('.rumo-tag')).toHaveTextContent(
       'Waits for Cleanup chore+1',
@@ -197,7 +197,7 @@ describe('the mark on the board', () => {
   });
 });
 
-describe('a blocked proposal on the Backlog', () => {
+describe('a blocked proposal on the List', () => {
   const seedProposal = async (id: string, title: string): Promise<UiTaskListItem> =>
     world.seed({
       id,
@@ -227,7 +227,7 @@ describe('a blocked proposal on the Backlog', () => {
   };
 
   it('[web-143] the proposal row carries the mark and its Start stays enabled', async () => {
-    render('/backlog');
+    render('/list?status=proposals%2Cbacklog');
     const row = await screen.findByRole('listitem', { name: 'Blocked proposal, not seen' });
     expect(within(row).getByText('Waits for Migrate the export')).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Start' })).toBeEnabled();
@@ -235,7 +235,7 @@ describe('a blocked proposal on the Backlog', () => {
   });
 
   it('[web-145] the start dialog of a blocked proposal says what it waits for and offers Cancel, Start anyway, Start in that order', async () => {
-    const { user } = render('/backlog');
+    const { user } = render('/list?status=proposals%2Cbacklog');
     const dialog = await startDialog(user, 'Blocked proposal, not seen');
 
     const note = within(dialog).getByRole('note');
@@ -254,7 +254,7 @@ describe('a blocked proposal on the Backlog', () => {
   });
 
   it('[web-145] several blockers read as a count with each name as a link below', async () => {
-    const { user } = render('/backlog');
+    const { user } = render('/list?status=proposals%2Cbacklog');
     const dialog = await startDialog(user, 'Proposal with two blockers, not seen');
 
     const note = within(dialog).getByRole('note');
@@ -267,7 +267,7 @@ describe('a blocked proposal on the Backlog', () => {
   });
 
   it('[web-145] an unblocked proposal opens the dialog as it was', async () => {
-    const { user } = render('/backlog');
+    const { user } = render('/list?status=proposals%2Cbacklog');
     const dialog = await startDialog(user, 'Free proposal, not seen');
 
     expect(within(dialog).queryByRole('note')).not.toBeInTheDocument();
@@ -275,7 +275,7 @@ describe('a blocked proposal on the Backlog', () => {
   });
 
   it('[web-145] Start moves a blocked proposal to Todo with its prompt sealed again and no start-anyway call', async () => {
-    const { user } = render('/backlog');
+    const { user } = render('/list?status=proposals%2Cbacklog');
     const dialog = await startDialog(user, 'Blocked proposal, not seen');
     await user.click(within(dialog).getByRole('button', { name: 'Start' }));
 
@@ -286,7 +286,7 @@ describe('a blocked proposal on the Backlog', () => {
 
   it('[web-230] a refused Start anyway says so under the row and in a toast', async () => {
     world.failCommand = startAnywayClientTaskRoute.path;
-    const { user } = render('/backlog');
+    const { user } = render('/list?status=proposals%2Cbacklog');
     const dialog = await startDialog(user, 'Blocked proposal, not seen');
     await user.click(within(dialog).getByRole('button', { name: 'Start anyway' }));
 
@@ -296,7 +296,7 @@ describe('a blocked proposal on the Backlog', () => {
   });
 
   it('[web-145] Start anyway seals the prompt again, starts the proposal now and leaves a notice with no error', async () => {
-    const { user } = render('/backlog');
+    const { user } = render('/list?status=proposals%2Cbacklog');
     const dialog = await startDialog(user, 'Blocked proposal, not seen');
     const prompt = within(dialog).getByRole('textbox', { name: 'Prompt' });
     await user.clear(prompt);
@@ -324,14 +324,15 @@ describe('a blocked proposal on the Backlog', () => {
       await screen.findByText(
         (_, element) =>
           element?.tagName === 'LI' &&
-          element.textContent?.includes('Blocked proposal moved to Todo.') === true,
+          element.textContent?.includes('Blocked proposal') === true &&
+          element.textContent.includes('started. It is in Todo.'),
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('[web-145] both buttons are disabled while the prompt is empty', async () => {
-    const { user } = render('/backlog');
+    const { user } = render('/list?status=proposals%2Cbacklog');
     const dialog = await startDialog(user, 'Blocked proposal, not seen');
     await user.clear(within(dialog).getByRole('textbox', { name: 'Prompt' }));
 

@@ -85,7 +85,6 @@ describe('sections', () => {
     expect(await rowOf('Unseen one, not seen')).toBeVisible();
     expect(await rowOf('Seen one')).toBeVisible();
     expect(within(await proposedSection()).getByText('2 new')).toBeVisible();
-    expect(await screen.findByRole('link', { name: 'Backlog, 2 new proposals' })).toBeVisible();
   });
 
   it('[web-110] asks the server for the seen state and marks nothing on load', async () => {
@@ -108,7 +107,6 @@ describe('sections', () => {
     const proposed = await proposedSection();
     expect(within(proposed).queryByText(/new$/)).not.toBeInTheDocument();
     expect(within(proposed).queryByRole('button', { name: 'Mark all seen' })).toBeNull();
-    expect(await screen.findByRole('link', { name: 'Backlog, 2 new proposals' })).toBeVisible();
 
     await user.click(within(await rowOf('Proposal one')).getByRole('button', { name: 'Start' }));
     await screen.findByRole('dialog');
@@ -490,8 +488,9 @@ describe('Mark all seen', () => {
     );
 
     await waitFor(() => expect(world.seenCalls).toEqual([['p1', 'p2']]));
-    expect(await screen.findByRole('link', { name: 'Backlog' })).toBeVisible();
-    expect(within(await proposedSection()).queryByText(/new$/)).not.toBeInTheDocument();
+    await waitFor(async () =>
+      expect(within(await proposedSection()).queryByText(/new$/)).not.toBeInTheDocument(),
+    );
     expect(await rowOf('Unseen one')).toBeVisible();
   });
 

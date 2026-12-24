@@ -12,6 +12,7 @@ const MAX_PATH_BYTES: usize = 2048;
 const MAX_TASK_ID_CHARS: usize = 128;
 const HOME_PATH: &str = "/";
 const HOME_LABEL: &str = "Board";
+const LIST_PATH: &str = "/list";
 const SETTINGS_PATH: &str = "/settings";
 const SETTINGS_PREFIX: &str = "/settings/";
 const BOARD_TITLE: &str = "Rumo";
@@ -22,37 +23,41 @@ const ELLIPSIS: char = '…';
 #[serde(rename_all = "lowercase")]
 pub enum PageKind {
     Board,
-    Backlog,
+    List,
     Automation,
-    Closed,
     Settings,
     Task,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpenableKind {
-    Backlog,
+    List,
     Automation,
-    Closed,
     Settings,
 }
 
 impl OpenableKind {
     fn path(self) -> &'static str {
         match self {
-            Self::Backlog => "/backlog",
+            Self::List => "/backlog",
             Self::Automation => "/automation",
-            Self::Closed => "/closed",
             Self::Settings => "/settings",
+        }
+    }
+
+    fn page(self) -> Page {
+        match self {
+            Self::List => Page::List,
+            Self::Automation => Page::Automation,
+            Self::Settings => Page::Settings,
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
-    Backlog,
+    List,
     Automation,
-    Closed,
     Settings,
     Task,
 }
@@ -60,9 +65,8 @@ pub enum Page {
 impl Page {
     pub fn kind(self) -> PageKind {
         match self {
-            Self::Backlog => PageKind::Backlog,
+            Self::List => PageKind::List,
             Self::Automation => PageKind::Automation,
-            Self::Closed => PageKind::Closed,
             Self::Settings => PageKind::Settings,
             Self::Task => PageKind::Task,
         }
@@ -70,9 +74,8 @@ impl Page {
 
     pub fn path_label(self) -> &'static str {
         match self {
-            Self::Backlog => "Backlog",
+            Self::List => "List",
             Self::Automation => "Automation",
-            Self::Closed => "Closed",
             Self::Settings => "Settings",
             Self::Task => "Task",
         }
@@ -119,14 +122,11 @@ pub fn classify(path: &str) -> Route {
     if name == HOME_PATH {
         return Route::Home;
     }
-    if name == "/backlog" {
-        return Route::Page(Page::Backlog);
+    if name == LIST_PATH || name == "/backlog" || name == "/closed" {
+        return Route::Page(Page::List);
     }
     if name == "/automation" || name == "/schedules" {
         return Route::Page(Page::Automation);
-    }
-    if name == "/closed" {
-        return Route::Page(Page::Closed);
     }
     if name == SETTINGS_PATH || name.starts_with(SETTINGS_PREFIX) {
         return Route::Page(Page::Settings);
@@ -445,12 +445,13 @@ impl Tabs {
                 let Route::Page(page) = classify(path) else {
                     continue;
                 };
-                let duplicate = tabs
-                    .panes
-                    .iter()
-                    .flat_map(|pane| &pane.tabs)
-                    .chain(&local)
-                    .any(|tab| tab.identity() == identity_of(page.kind(), path));
+                let duplicate = page != Page::List
+                    && tabs
+                        .panes
+                        .iter()
+                        .flat_map(|pane| &pane.tabs)
+                        .chain(&local)
+                        .any(|tab| tab.identity() == identity_of(page.kind(), path));
                 if duplicate || tabs.count() + local.len() > MAX_TABS {
                     continue;
                 }
@@ -611,7 +612,16 @@ impl Tabs {
     }
 
     pub fn open_kind(&mut self, kind: OpenableKind) -> Vec<Effect> {
-        self.open(kind.path())
+        let existing = self
+            .panes
+            .iter()
+            .flat_map(|pane| &pane.tabs)
+            .find(|tab| tab.kind == kind.page().kind())
+            .map(|tab| tab.id);
+        match existing {
+            Some(id) => self.select(id),
+            None => self.open(kind.path()),
+        }
     }
 
     pub fn new_task(&mut self) -> Vec<Effect> {
@@ -632,15 +642,31 @@ impl Tabs {
     }
 
     fn open_page(&mut self, path: &str, page: Page) -> Vec<Effect> {
+        let matching: Vec<&Tab> = self
+            .panes
+            .iter()
+            .flat_map(|pane| &pane.tabs)
+            .filter(|tab| tab.identity() == identity_of(page.kind(), path))
+            .collect();
+        let found = matching
+            .iter()
+            .find(|tab| tab.path == path)
+            .or_else(|| matching.first())
+            .map(|tab| tab.id);
         if let Some(existing) = self
             .panes
             .iter_mut()
             .flat_map(|pane| &mut pane.tabs)
-            .find(|tab| tab.identity() == identity_of(page.kind(), path))
+            .find(|tab| Some(tab.id) == found)
         {
             let id = existing.id;
             let mut effects = Vec::new();
-            if page == Page::Settings && pathname(path) != SETTINGS_PATH && existing.path != path {
+            let asks_for_a_view = match page {
+                Page::Settings => pathname(path) != SETTINGS_PATH,
+                Page::List => path != LIST_PATH,
+                Page::Automation | Page::Task => false,
+            };
+            if asks_for_a_view && existing.path != path {
                 path.clone_into(&mut existing.path);
                 effects.push(Effect::Navigate {
                     tab: id,

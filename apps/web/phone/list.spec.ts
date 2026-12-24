@@ -61,14 +61,9 @@ test.describe('page headings', () => {
     await unlock(page);
     await expect(page.getByLabel(/passphrase/i)).toBeHidden();
 
-    for (const [path, name] of [
-      ['/closed', 'Closed'],
-      ['/no-such-page', 'Page not found'],
-    ] as const) {
-      await page.goto(path);
-      await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-      await expect.poll(() => headingType(page)).toEqual(title);
-    }
+    await page.goto('/no-such-page');
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+    await expect.poll(() => headingType(page)).toEqual(title);
   });
 });
 
@@ -102,10 +97,10 @@ async function closedWorld(): Promise<PhoneWorld> {
 
 async function openClosed(page: Page): Promise<void> {
   await serve(page.context(), await closedWorld());
-  await page.goto('/closed');
+  await page.goto('/list?status=closed');
   await expect(page.getByLabel(/passphrase/i)).toBeVisible();
   await unlock(page);
-  await expect(page.getByRole('list', { name: 'Closed tasks' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Closed' })).toBeVisible();
 }
 
 async function tokenColour(page: Page, token: string): Promise<string> {
@@ -119,57 +114,42 @@ async function tokenColour(page: Page, token: string): Promise<string> {
   }, token);
 }
 
-test.describe('closed page', () => {
-  test('[web-068] caps the list at the list-page width, under the heading @desktop', async ({
+test.describe('the Closed group of List', () => {
+  test('[web-068] caps the list at the list-page width, in line with its group @desktop', async ({
     page,
   }) => {
     await openClosed(page);
-    const heading = await page.getByRole('heading', { level: 1, name: 'Closed' }).boundingBox();
-    const list = await page.getByRole('list', { name: 'Closed tasks' }).boundingBox();
+    const group = await page.getByRole('region', { name: /^Closed/ }).boundingBox();
+    const list = await page.getByRole('list', { name: 'Closed' }).boundingBox();
     const root = await page.evaluate(() =>
       parseFloat(getComputedStyle(document.documentElement).fontSize),
     );
 
-    expect(list?.width).toBeLessThanOrEqual(60 * root);
-    expect(list?.x).toBeCloseTo(heading?.x ?? Number.NaN, 0);
+    expect(list?.width).toBeLessThanOrEqual(82.5 * root);
+    expect(list?.x).toBeCloseTo(group?.x ?? Number.NaN, 0);
   });
 
-  test('[web-068] draws the heading and the titles in the strong text colour @desktop', async ({
-    page,
-  }) => {
+  test('[web-068] draws the titles in the strong text colour @desktop', async ({ page }) => {
     await openClosed(page);
     const strong = await tokenColour(page, '--rumo-text-strong');
     const colourOf = (locator: Locator): Promise<string> =>
       locator.evaluate((element) => getComputedStyle(element).color);
 
-    expect(await colourOf(page.getByRole('heading', { level: 1, name: 'Closed' }))).toBe(strong);
     expect(await colourOf(page.getByRole('link', { name: 'File the invoice' }))).toBe(strong);
   });
 
-  test('[web-068] puts the title on its own full-width line above project, time and status', async ({
+  test('[web-068] puts the title on its own line above project, time and status', async ({
     page,
   }) => {
     await openClosed(page);
     const row = page.getByRole('listitem').filter({ hasText: LONG_TITLE });
     const link = row.getByRole('link', { name: LONG_TITLE });
-    const layout = await row.evaluate((element, title) => {
-      const anchor = [...element.querySelectorAll('a')].find((a) => a.textContent === title);
-      const cell = anchor?.parentElement;
-      const badge = [...element.querySelectorAll('*')].find((node) => node.textContent === 'Done');
-      if (!anchor || !cell || !badge) throw new Error('row parts missing');
-      const style = getComputedStyle(element);
-      const content =
-        element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      return {
-        titleBottom: anchor.getBoundingClientRect().bottom,
-        badgeTop: badge.getBoundingClientRect().top,
-        cellWidth: cell.getBoundingClientRect().width,
-        content,
-      };
-    }, LONG_TITLE);
-
-    expect(layout.badgeTop).toBeGreaterThanOrEqual(layout.titleBottom);
-    expect(layout.cellWidth).toBeGreaterThanOrEqual(layout.content - 1);
+    const title = await link.boundingBox();
+    if (title === null) throw new Error('row not laid out');
+    for (const detail of ['Alpha', 'Done']) {
+      const box = await row.getByText(detail, { exact: true }).boundingBox();
+      expect(box?.y).toBeGreaterThanOrEqual(title.y + title.height);
+    }
     await expect(link).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -198,16 +178,47 @@ test.describe('closed page', () => {
     await page.setViewportSize({ width: ((tablet + desktop) / 2) * root, height: 800 });
     await openClosed(page);
     const row = page.getByRole('listitem').filter({ hasText: LONG_TITLE });
-    const link = row.getByRole('link', { name: LONG_TITLE });
 
     const age = await row.getByText(/ ago$/).boundingBox();
-    const title = await link.boundingBox();
-    if (age === null || title === null) throw new Error('row not laid out');
-    expect(age.y).toBeLessThan(title.y + title.height);
+    if (age === null) throw new Error('row not laid out');
 
     await page.mouse.click(age.x + age.width / 2, age.y + age.height / 2);
 
     await expect(page.getByRole('heading', { name: LONG_TITLE })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(`/tasks/${LONG_TASK}`);
+  });
+});
+
+const SILENT_SINCE = '2026-11-01T10:00:00.000Z';
+
+test.describe('List on a phone', () => {
+  test('[web-480] the signals above Needs me hold touch targets for their links and Take back', async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seed({
+      id: 'quiet',
+      title: 'Quiet one',
+      status: 'running',
+      overrides: { lastActiveAt: SILENT_SINCE },
+    });
+    await world.seed({
+      id: 'idea',
+      title: 'An idea',
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    await serve(page.context(), world);
+    await page.goto('/list?status=needs-me');
+    await unlock(page);
+    const signals = page.getByRole('list', { name: 'Signals' });
+    await expect(signals.getByRole('button', { name: 'Take back' })).toBeVisible();
+
+    const targets = signals.locator('a, button');
+    await expect(targets).toHaveCount(3);
+    for (const target of await targets.all()) {
+      const box = await target.boundingBox();
+      expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(tokens.size['touch-target']);
+    }
   });
 });

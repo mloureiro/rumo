@@ -74,7 +74,7 @@ fn client_app_018_leaving_home_opens_a_tab_or_selects_the_existing_one() {
     for (index, path) in [
         "/backlog",
         "/automation",
-        "/closed",
+        "/tasks/t-0",
         "/settings",
         "/tasks/t-1",
     ]
@@ -231,15 +231,18 @@ fn client_app_019_cmd_click_opens_a_new_tab_from_any_tab() {
     let mut tabs = opened(&["/backlog", "/tasks/t-1"]);
     tabs.select(1);
 
-    let effects = tabs.open("/closed");
-    assert_eq!(effects[0], create(3, "/closed"));
+    let effects = tabs.open("/settings");
+    assert_eq!(effects[0], create(3, "/settings"));
     assert_eq!(tabs.selected(), 3);
-    assert_eq!(paths(&tabs), vec!["/", "/backlog", "/tasks/t-1", "/closed"]);
+    assert_eq!(
+        paths(&tabs),
+        vec!["/", "/backlog", "/tasks/t-1", "/settings"]
+    );
 
     tabs.select(HOME);
-    tabs.open("/settings");
+    tabs.open("/automation");
     assert_eq!(tabs.tabs().len(), 5);
-    assert_eq!(tabs.tabs()[4].path, "/settings");
+    assert_eq!(tabs.tabs()[4].path, "/automation");
 }
 
 #[test]
@@ -318,7 +321,7 @@ fn client_app_023_label_strips_the_suffix_caps_at_200_and_falls_back_to_a_path_l
     assert!(capped.ends_with('…'));
 
     let mut tabs = opened(&["/backlog", "/tasks/t-1"]);
-    assert_eq!(tabs.tabs()[1].label, "Backlog");
+    assert_eq!(tabs.tabs()[1].label, "List");
     assert_eq!(tabs.tabs()[2].label, "Task");
     assert_eq!(
         tabs.title(2, "Fix login · Rumo", None),
@@ -335,7 +338,7 @@ fn client_app_023_label_strips_the_suffix_caps_at_200_and_falls_back_to_a_path_l
 
 #[test]
 fn client_app_025_shortcuts_close_select_and_cycle_one_tab_per_press() {
-    let mut tabs = opened(&["/backlog", "/automation", "/closed"]);
+    let mut tabs = opened(&["/backlog", "/automation", "/settings"]);
     assert_eq!(tabs.selected(), 3);
 
     assert_eq!(
@@ -385,7 +388,7 @@ fn client_app_025_shortcuts_close_select_and_cycle_one_tab_per_press() {
     assert_eq!(tabs.apply(Action::Next), vec![]);
     assert_eq!(tabs.apply(Action::Previous), vec![]);
 
-    let mut tabs = opened(&["/backlog", "/closed"]);
+    let mut tabs = opened(&["/backlog", "/settings"]);
     assert_eq!(
         tabs.middle_close(1),
         vec![Effect::Close(1), Effect::UpdateBar, Effect::WriteTabFile,]
@@ -512,7 +515,7 @@ fn client_app_025_shortcuts_close_select_and_cycle_one_tab_per_press() {
 
 #[test]
 fn client_app_025_closing_a_tab_loads_an_unloaded_neighbour_only() {
-    let mut tabs = Tabs::restore(["/backlog", "/automation", "/closed"], 0);
+    let mut tabs = Tabs::restore(["/backlog", "/automation", "/settings"], 0);
     assert_eq!(tabs.selected(), HOME);
     assert_eq!(
         tabs.select(2),
@@ -528,7 +531,7 @@ fn client_app_025_closing_a_tab_loads_an_unloaded_neighbour_only() {
         tabs.close(2),
         vec![
             Effect::Close(2),
-            create(3, "/closed"),
+            create(3, "/settings"),
             Effect::Show(3),
             Effect::UpdateBar,
             Effect::WriteTabFile,
@@ -582,21 +585,14 @@ fn client_app_017_a_tab_moving_within_settings_keeps_its_identity() {
 
 #[test]
 fn client_app_017_the_view_names_the_kind_of_each_tab() {
-    let tabs = opened(&[
-        "/backlog",
-        "/automation",
-        "/closed",
-        "/settings",
-        "/tasks/t-1",
-    ]);
+    let tabs = opened(&["/list", "/automation", "/settings", "/tasks/t-1"]);
     let kinds: Vec<PageKind> = tabs.view()[0].tabs.iter().map(|tab| tab.kind).collect();
     assert_eq!(
         kinds,
         vec![
             PageKind::Board,
-            PageKind::Backlog,
+            PageKind::List,
             PageKind::Automation,
-            PageKind::Closed,
             PageKind::Settings,
             PageKind::Task,
         ]
@@ -633,7 +629,7 @@ fn client_app_021_the_layout_reports_full_exactly_when_a_page_would_not_open() {
     }
     assert!(tabs.layout().full);
     assert_eq!(
-        tabs.open_kind(OpenableKind::Backlog),
+        tabs.open_kind(OpenableKind::List),
         vec![Effect::LimitReached]
     );
 }
@@ -674,4 +670,65 @@ fn client_app_023_the_attention_mark_follows_the_page_report_and_not_the_other_p
     assert_eq!(marked(&tabs), vec![false, true, false]);
     tabs.route(1, "/tasks/t-2");
     assert_eq!(marked(&tabs), vec![false, false, false]);
+}
+
+#[test]
+fn client_app_060_the_list_page_and_the_two_it_replaces_are_one_kind_of_tab() {
+    for path in ["/list", "/list?status=closed", "/backlog", "/closed"] {
+        assert_eq!(classify(path), Route::Page(Page::List), "{path}");
+    }
+    assert_eq!(classify("/lists"), Route::Stay);
+    let tabs = opened(&["/closed"]);
+    assert_eq!(tabs.tabs()[1].label, "List");
+    assert_eq!(tabs.tabs()[1].kind, PageKind::List);
+}
+
+#[test]
+fn client_app_061_a_saved_backlog_tab_and_closed_tab_come_back_as_two_list_tabs() {
+    let tabs = Tabs::restore(["/backlog", "/closed"], 0);
+
+    assert_eq!(paths(&tabs), vec!["/", "/backlog", "/closed"]);
+    assert_eq!(tabs.tabs()[1].kind, PageKind::List);
+    assert_eq!(tabs.tabs()[2].kind, PageKind::List);
+}
+
+#[test]
+fn client_app_062_a_link_to_a_filtered_list_takes_the_list_tab_there() {
+    let mut tabs = opened(&["/list", "/automation"]);
+    let effects = tabs.open("/list?status=proposals");
+
+    assert_eq!(
+        effects[0],
+        Effect::Navigate {
+            tab: 1,
+            path: "/list?status=proposals".to_owned()
+        }
+    );
+    assert_eq!(tabs.selected(), 1);
+    assert_eq!(tabs.tabs().len(), 3);
+}
+
+#[test]
+fn client_app_062_the_menu_and_the_bare_list_keep_the_filter_of_the_list_tab() {
+    let mut tabs = opened(&["/list?status=todo", "/automation"]);
+    tabs.open_kind(OpenableKind::List);
+    assert_eq!(tabs.selected(), 1);
+    tabs.open("/automation");
+    tabs.open("/list");
+
+    assert_eq!(tabs.selected(), 1);
+    assert_eq!(tabs.tabs()[1].path, "/list?status=todo");
+}
+
+#[test]
+fn client_app_062_with_two_list_tabs_the_one_already_there_is_selected() {
+    let mut tabs = Tabs::restore(["/backlog", "/closed"], 0);
+    let effects = tabs.open("/closed");
+
+    assert_eq!(tabs.selected(), 2);
+    assert!(
+        effects
+            .iter()
+            .all(|effect| !matches!(effect, Effect::Navigate { .. }))
+    );
 }

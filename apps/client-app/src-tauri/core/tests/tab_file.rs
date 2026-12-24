@@ -55,7 +55,7 @@ fn client_app_024_restores_order_and_selection_loading_only_the_selected_tab() {
         "/tasks/t-1?transcript=1",
         "/backlog",
         "/tasks/t-2",
-        "/closed",
+        "/settings",
     ] {
         tabs.open(path);
     }
@@ -71,7 +71,7 @@ fn client_app_024_restores_order_and_selection_loading_only_the_selected_tab() {
             "/tasks/t-1?transcript=1",
             "/backlog",
             "/tasks/t-2",
-            "/closed"
+            "/settings"
         ]
     );
     assert_eq!(tabs.selected(), 2);
@@ -100,19 +100,19 @@ fn client_app_024_restores_order_and_selection_loading_only_the_selected_tab() {
 
     stored(
         &files,
-        &json!({"v": 1, "panes": [{"tabs": ["/backlog", 7, "/nope", "/backlog?x=1", "/tasks/", "/closed", "/schedules"], "selected": 6}], "split": [], "focused": 0}),
+        &json!({"v": 1, "panes": [{"tabs": ["/backlog", 7, "/nope", "/nope", "/tasks/", "/settings", "/schedules", "/settings?x=1"], "selected": 6}], "split": [], "focused": 0}),
     );
     let filtered = tab_file::read(&files, id(FIRST_ID)).tabs;
     assert_eq!(
         restored_paths(&filtered),
-        vec!["/backlog", "/closed", "/schedules"]
+        vec!["/backlog", "/settings", "/schedules"]
     );
     assert_eq!(filtered.selected(), 2);
     assert_eq!(filtered.tabs()[3].kind, PageKind::Automation);
 
     stored(
         &files,
-        &json!({"v": 1, "panes": [{"tabs": ["/backlog", "/nope", "/closed"], "selected": 2}]}),
+        &json!({"v": 1, "panes": [{"tabs": ["/backlog", "/nope", "/settings"], "selected": 2}]}),
     );
     assert_eq!(tab_file::read(&files, id(FIRST_ID)).tabs.selected(), HOME);
 
@@ -202,7 +202,7 @@ fn client_app_036_tab_file_write_is_atomic_and_named_after_the_server() {
     let directory = tempfile::tempdir().unwrap();
     let store = DirStore::new(directory.path());
     let mut tabs = Tabs::new();
-    tabs.open("/closed");
+    tabs.open("/settings");
     tab_file::write(&store, id(FIRST_ID), &tabs).unwrap();
     tabs.open("/backlog");
     tab_file::write(&store, id(FIRST_ID), &tabs).unwrap();
@@ -210,7 +210,7 @@ fn client_app_036_tab_file_write_is_atomic_and_named_after_the_server() {
     let names = store.list().unwrap();
     assert_eq!(names, vec![format!("{FIRST_ID}.json")]);
     let reread = tab_file::read(&store, id(FIRST_ID)).tabs;
-    assert_eq!(restored_paths(&reread), vec!["/closed", "/backlog"]);
+    assert_eq!(restored_paths(&reread), vec!["/settings", "/backlog"]);
     assert_eq!(reread.selected(), 2);
 }
 

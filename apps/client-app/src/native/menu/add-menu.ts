@@ -20,8 +20,7 @@ interface PageItem {
 }
 
 const PAGES: readonly PageItem[] = [
-  { kind: 'backlog', label: 'Backlog', glyph: 'tray' },
-  { kind: 'closed', label: 'Closed', glyph: 'archive' },
+  { kind: 'list', label: 'List', glyph: 'list-bullets' },
   { kind: 'automation', label: 'Automation', glyph: 'repeat' },
   { kind: 'settings', label: 'Settings', glyph: 'gear-six' },
 ];

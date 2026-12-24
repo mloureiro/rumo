@@ -65,7 +65,7 @@ function Counts(props: { readonly epicId: string; readonly named: boolean }): Re
         return (
           <li key={status} className="rumo-epic-count" data-status={status}>
             {status === 'backlog' ? (
-              <Link className="rumo-epic-count-body" to="/backlog">
+              <Link className="rumo-epic-count-body" to="/list?status=proposals%2Cbacklog">
                 {body}
               </Link>
             ) : (

@@ -150,7 +150,7 @@ test.describe('proposals', () => {
     );
   });
 
-  test("[web-030] Start on the Backlog page shows the editable prompt and the run receives the edit as the user's", async ({
+  test("[web-030] Start in List shows the editable prompt and the run receives the edit as the user's", async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 2);
@@ -176,7 +176,7 @@ test.describe('proposals', () => {
     expect(await openText(account, proposal.id, 'input', stored.input, 'user')).toContain(edited);
   });
 
-  test('[web-053] Discard on the Backlog page closes the proposal and it is listed in Closed', async ({
+  test('[web-053] Discard in List closes the proposal and it is listed in Closed', async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 2);
@@ -200,16 +200,16 @@ test.describe('proposals', () => {
     expect(await statusOf(account, proposal.id)).toBe('backlog');
 
     await page
-      .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: /^closed/i })
+      .getByRole('group', { name: 'Filters' })
+      .getByRole('button', { name: /^closed/i })
       .click();
-    await expect(page.getByRole('list', { name: 'Closed tasks' }).getByRole('link')).toHaveText(
+    await expect(page.getByRole('list', { name: 'Closed' }).getByRole('link')).toHaveText(
       [proposal.title],
       { timeout: UI_TIMEOUT_MS },
     );
   });
 
-  test('[web-126] Discard on the Backlog page leaves a notice and Undo brings the proposal back', async ({
+  test('[web-126] Discard in List leaves a notice and Undo brings the proposal back', async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 2);
@@ -241,7 +241,7 @@ test.describe('proposals', () => {
       .toBe(false);
   });
 
-  test('[web-110] Start marks a proposal seen and the Backlog count drops on a second page of the account', async ({
+  test('[web-110] Start marks a proposal seen and the count of new proposals drops on a second page of the account', async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 2);

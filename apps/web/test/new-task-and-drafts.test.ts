@@ -1040,7 +1040,7 @@ describe('drafts', () => {
   });
 
   it('[web-065] an opener preset stores no draft while nothing is written, so a plain open shows Now', async () => {
-    const { user } = render('/backlog');
+    const { user } = render('/list?status=proposals%2Cbacklog');
     await user.click(await screen.findByRole('button', { name: 'New backlog task' }));
     let dialog = await screen.findByRole('dialog', { name: 'New task' });
     expect(within(dialog).getByRole('radio', { name: 'Backlog' })).toBeChecked();
@@ -1054,7 +1054,7 @@ describe('drafts', () => {
   });
 
   it('[web-065] an opener preset reaches the draft once a prompt is written', async () => {
-    const { user } = render('/backlog');
+    const { user } = render('/list?status=proposals%2Cbacklog');
     await user.click(await screen.findByRole('button', { name: 'New backlog task' }));
     let dialog = await screen.findByRole('dialog', { name: 'New task' });
     await user.type(promptOf(dialog), 'parked idea');

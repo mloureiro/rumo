@@ -123,7 +123,7 @@ describe('where the badges appear', () => {
     ).toBeInTheDocument();
   });
 
-  it('[web-107] a Closed row shows the status word and no priority', async () => {
+  it('[web-107] a closed List row shows the status word, never the raw value', async () => {
     await pages.seedTask({
       id: '77777777-7777-4777-8777-777777777771',
       title: 'Shipped',
@@ -131,12 +131,11 @@ describe('where the badges appear', () => {
       overrides: { closed: true, priority: 'urgent' },
     });
     vi.stubGlobal('fetch', pages.fetch);
-    renderApp({ path: '/closed', check: pages.check, clock: frozenClock });
+    renderApp({ path: '/list?status=closed', check: pages.check, clock: frozenClock });
 
     const row = (await screen.findByText('Shipped')).closest('li') as HTMLElement;
     expect(within(row).getByText('Done')).toBeInTheDocument();
     expect(within(row).queryByText('done')).not.toBeInTheDocument();
-    expect(within(row).queryByText('Urgent')).not.toBeInTheDocument();
   });
 
   it('[web-107] a paused urgent schedule shows Paused and its priority', async () => {

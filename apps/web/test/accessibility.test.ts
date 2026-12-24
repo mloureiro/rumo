@@ -164,14 +164,14 @@ describe('axe checks on every page', () => {
     expect(await violations()).toEqual([]);
   }, 30_000);
 
-  it('[web-080] the closed page has no violations', async () => {
+  it('[web-080] the List page with closed tasks has no violations', async () => {
     await world.seedTask({
       id: '99999999-9999-4999-8999-999999999993',
       title: 'Done long ago',
       status: 'done',
       overrides: { closed: true },
     });
-    render('/closed');
+    render('/list?status=closed');
     await screen.findByText('Done long ago');
     expect(await violations()).toEqual([]);
   }, 30_000);
@@ -305,24 +305,14 @@ describe('keyboard operation and focus', () => {
           [
             'Rumo, board',
             'Board',
-            'Backlog',
-            'Closed',
+            'List',
             'Automation',
             'Settings',
             'Account',
             'New task',
           ].includes(name),
         ),
-    ).toEqual([
-      'Rumo, board',
-      'Board',
-      'Backlog',
-      'Closed',
-      'Automation',
-      'Settings',
-      'Account',
-      'New task',
-    ]);
+    ).toEqual(['Rumo, board', 'Board', 'List', 'Automation', 'Settings', 'Account', 'New task']);
 
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog');

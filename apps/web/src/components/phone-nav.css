@@ -13,7 +13,7 @@
   inset: auto 0 0;
   z-index: 100;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   min-height: var(--rumo-bottom-bar-h);
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--rumo-surface-raised);
@@ -53,10 +53,4 @@
   height: 3px;
   border-radius: 0 0 3px 3px;
   background: var(--rumo-accent);
-}
-
-.rumo-phone-nav-count {
-  position: absolute;
-  top: 6px;
-  left: calc(50% + 4px);
 }

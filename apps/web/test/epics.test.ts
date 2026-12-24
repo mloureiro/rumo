@@ -174,33 +174,15 @@ describe('epic pill and filter', () => {
     expect(await screen.findByRole('button', { name: 'Epic: Retired' })).toBeInTheDocument();
   });
 
-  it('[web-139] the Backlog and Closed pages follow the chosen epic', async () => {
+  it('[web-139] the List page follows the chosen epic, its closed tasks included', async () => {
     const { user } = await inAlphaWithLaunch();
     const main = screen.getByRole('navigation', { name: 'Main' });
-    await user.click(within(main).getByRole('link', { name: /^Backlog/ }));
+    await user.click(within(main).getByRole('link', { name: 'List' }));
     expect(await screen.findByText('Launch parked')).toBeInTheDocument();
     expect(screen.getByText('Launch proposal')).toBeInTheDocument();
+    expect(await screen.findByText('Launch closed task')).toBeInTheDocument();
     expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument();
-
-    await user.click(within(main).getByRole('link', { name: 'Closed' }));
-    const closed = await screen.findByRole('list', { name: 'Closed tasks' });
-    expect(
-      within(closed)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['Launch closed task']);
     expect(await screen.findByRole('button', { name: 'Epic: Launch' })).toBeInTheDocument();
-  });
-
-  it('[web-139] the navigation counts follow the chosen epic', async () => {
-    const { user } = render();
-    await screen.findByRole('button', { name: /^Project: / });
-    await chooseProject(user, 'Alpha');
-    expect(await screen.findByRole('link', { name: 'Board, 2 need you' })).toBeInTheDocument();
-
-    await chooseEpic(user, 'Launch');
-    expect(await screen.findByRole('link', { name: 'Board, 1 need you' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Backlog, 1 new proposals' })).toBeInTheDocument();
   });
 
   it('[web-139] a chosen epic deleted elsewhere falls back to all epics and leaves nothing stored', async () => {
@@ -214,7 +196,7 @@ describe('epic pill and filter', () => {
     expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toEqual([]);
   });
 
-  it('[web-139] with the epic list failing every card shows, the counts are not narrowed, no pill or strip renders and the choice is kept', async () => {
+  it('[web-139] with the epic list failing every card shows, no pill or strip renders and the choice is kept', async () => {
     const first = await inAlphaWithLaunch();
     first.unmount();
     world.failEpicList = true;
@@ -226,7 +208,6 @@ describe('epic pill and filter', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByText('Launch todo')).toBeInTheDocument();
     expect(screen.getByText('Alpha loose needs me')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Board, 2 need you' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Epic: / })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
     expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toHaveLength(1);
@@ -239,13 +220,11 @@ describe('epic pill and filter', () => {
     render();
 
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Board, 2 need you' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Epic: / })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
 
     expect(await screen.findByRole('button', { name: 'Epic: Launch' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument());
-    expect(screen.getByRole('link', { name: 'Board, 1 need you' })).toBeInTheDocument();
     expect(await strip()).toBeInTheDocument();
   });
 
@@ -348,7 +327,7 @@ describe('the header menu with every epic closed', () => {
 });
 
 describe('epic summary strip', () => {
-  it('[web-140] counts each status of the epic, leaves out the empty ones and links Backlog to its page', async () => {
+  it('[web-140] counts each status of the epic, leaves out the empty ones and links Backlog to List with its two groups', async () => {
     const { user } = await inAlphaWithLaunch();
     const summary = await strip();
 
@@ -361,7 +340,7 @@ describe('epic summary strip', () => {
     expect(within(counts).queryByText('Waiting')).not.toBeInTheDocument();
 
     const link = within(counts).getByRole('link', { name: /^Backlog/ });
-    expect(link).toHaveAttribute('href', '/backlog');
+    expect(link).toHaveAttribute('href', '/list?status=proposals%2Cbacklog');
     expect(within(counts).queryAllByRole('link')).toHaveLength(1);
 
     await user.click(link);
