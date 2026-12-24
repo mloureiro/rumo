@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   panelLayout,
+  taskMenuActions,
+  type MenuActionId,
   type PanelActionId,
   type PanelLayoutInput,
   type PanelTask,
@@ -27,14 +29,14 @@ const CASES: readonly Case[] = [
   {
     name: 'a Needs me task',
     input: { task: task('needs-me') },
-    more: ['rerun', 'moveToBacklog', 'close'],
+    more: [],
     hint: true,
     end: ['comment', 'markDone', 'sendAndContinue'],
   },
   {
     name: 'a Needs me task on a phone moves Comment into More and drops the hint',
     input: { task: task('needs-me'), phone: true },
-    more: ['comment', 'rerun', 'moveToBacklog', 'close'],
+    more: ['comment'],
     hint: false,
     end: ['markDone', 'sendAndContinue'],
   },
@@ -74,23 +76,16 @@ const CASES: readonly Case[] = [
     end: ['comment', 'runNow'],
   },
   {
-    name: 'a Todo task that resumes can be stopped from More',
-    input: { task: task('todo'), stoppable: true, delayed: true },
-    more: ['stop'],
-    hint: false,
-    end: ['comment', 'runNow'],
-  },
-  {
     name: 'a waiting task',
     input: { task: task('waiting') },
-    more: ['stop'],
+    more: [],
     hint: false,
     end: ['comment', 'sendAndContinue', 'wakeNow'],
   },
   {
     name: 'a waiting task on a phone moves Comment into More',
     input: { task: task('waiting'), phone: true },
-    more: ['comment', 'stop'],
+    more: ['comment'],
     hint: false,
     end: ['sendAndContinue', 'wakeNow'],
   },
@@ -115,7 +110,6 @@ describe('panelLayout()', () => {
   for (const entry of CASES) {
     it(`[web-114] lays out ${entry.name}`, () => {
       const layout = panelLayout({
-        stoppable: false,
         delayed: false,
         phone: false,
         ...entry.input,
@@ -127,6 +121,26 @@ describe('panelLayout()', () => {
         hint: entry.hint,
         end: entry.end,
       });
+    });
+  }
+});
+
+const MENUS: readonly (readonly [string, PanelTask, boolean, readonly MenuActionId[]])[] = [
+  ['needs me', task('needs-me'), false, ['markDone', 'rerun', 'moveToBacklog', 'close']],
+  ['done', task('done'), false, ['rerun', 'moveToBacklog', 'close']],
+  ['running', task('running'), false, ['stop']],
+  ['waiting', task('waiting'), false, ['stop']],
+  ['a Todo task that resumes', task('todo'), true, ['stop']],
+  ['a queued Todo task', task('todo'), false, []],
+  ['backlog', task('backlog'), false, []],
+  ['a proposal', task('backlog', { proposed: true }), false, []],
+  ['closed', task('needs-me', { closed: true }), false, []],
+];
+
+describe('taskMenuActions()', () => {
+  for (const [name, input, stoppable, actions] of MENUS) {
+    it(`[web-511] offers the state actions of ${name} in the top menu`, () => {
+      expect(taskMenuActions(input, stoppable)).toEqual(actions);
     });
   }
 });

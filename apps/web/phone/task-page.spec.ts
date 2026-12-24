@@ -1,3 +1,4 @@
+import { configureClientTaskRoute } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -65,9 +66,8 @@ async function dependencyWorld(): Promise<PhoneWorld> {
 
 async function openDetails(page: Page, path: string): Promise<void> {
   await serve(page.context(), await dependencyWorld());
-  await page.goto(path);
+  await page.goto(`${path}?tab=details`);
   await unlock(page);
-  await page.getByRole('button', { name: /^Details/ }).click();
 }
 
 const centre = async (locator: Locator): Promise<number> => {
@@ -75,7 +75,7 @@ const centre = async (locator: Locator): Promise<number> => {
   return (box?.y ?? 0) + (box?.height ?? 0) / 2;
 };
 
-test.describe('the task page header and prompt', () => {
+test.describe('the task page top and prompt', () => {
   test('[web-045] a one-line prompt followed by a note shows no Show full prompt', async ({
     page,
   }) => {
@@ -89,6 +89,26 @@ test.describe('the task page header and prompt', () => {
     await expect(page.getByRole('button', { name: 'Show full prompt' })).toBeVisible();
   });
 
+  for (const viewport of ['', ' @desktop']) {
+    test(`[web-045] a task opened on another tab shows the newest entry in the conversation${viewport}`, async ({
+      page,
+    }) => {
+      const world = new PhoneWorld();
+      await world.seed({ id: 'long', title: 'Long task', status: 'running' });
+      await world.seedNotes('long', [
+        { id: 'n1', author: 'agent', body: paragraphs(30) },
+        { id: 'n2', author: 'agent', body: 'The newest note' },
+      ]);
+      await serve(page.context(), world);
+      await page.goto(`/tasks/long?tab=${viewport === '' ? 'details' : 'runs'}`);
+      await unlock(page);
+
+      await page.getByRole('link', { name: /^Conversation/ }).click();
+
+      await expect(page.getByText('The newest note')).toBeInViewport();
+    });
+  }
+
   test('[web-037] sizes the items of the Task menu at the touch target', async ({ page }) => {
     await openPlain(page, { prompt: 'Do the thing' });
     await page.getByRole('button', { name: 'Task actions menu' }).click();
@@ -99,19 +119,19 @@ test.describe('the task page header and prompt', () => {
     }
   });
 
-  test('[web-037] shows the Add a task icon button at rest, level with the breadcrumb @desktop', async ({
+  test('[web-037] shows the Add a task icon button at rest, beside the back arrow @desktop', async ({
     page,
   }) => {
     await openPlain(page, { prompt: 'Do the thing' });
     const add = page.getByRole('button', { name: 'Add a task icon' });
     await page.mouse.move(0, 0);
     await expect(add).toHaveCSS('opacity', '1');
-    const crumb = await page.getByRole('navigation', { name: 'Breadcrumb' }).boundingBox();
+    const back = await page.getByRole('link', { name: 'Back to Board' }).boundingBox();
     const slot = await add.boundingBox();
-    expect(Math.abs((slot?.x ?? 99) - (crumb?.x ?? 0))).toBeLessThanOrEqual(8);
+    expect((slot?.x ?? 99) - ((back?.x ?? 0) + (back?.width ?? 0))).toBeLessThanOrEqual(8);
   });
 
-  test('[web-156] the Follow-up of and Waits for links take the size of their line', async ({
+  test('[web-156] the Waits for link takes the size of its line and Follow-up of the small text size', async ({
     page,
   }) => {
     await serve(page.context(), await dependencyWorld());
@@ -125,12 +145,71 @@ test.describe('the task page header and prompt', () => {
         return [own, host === null ? '' : getComputedStyle(host).fontSize];
       }, line);
     };
-    const parent = page.locator('.rumo-task-related a');
-    const [parentOwn, parentLine] = await sizes(parent, '.rumo-task-related');
-    expect(parentOwn).toBe(parentLine);
     const waits = page.locator('.rumo-task-waits-entry a').first();
     const [waitsOwn, waitsLine] = await sizes(waits, '.rumo-task-waits');
     expect(waitsOwn).toBe(waitsLine);
+    await page.goto('/tasks/three?tab=details');
+    const parent = page.locator('.rumo-task-row a[href="/tasks/blocker-5"]');
+    await expect(parent).toBeVisible();
+    const small = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.fontSize = 'var(--rumo-text-small)';
+      const size = getComputedStyle(probe).fontSize;
+      probe.remove();
+      return size;
+    });
+    await expect(parent).toHaveCSS('font-size', small);
+  });
+});
+
+test.describe('renaming on a phone', () => {
+  test.use({ viewport: { width: 375, height: 700 } });
+
+  async function openFailed(page: Page): Promise<PhoneWorld> {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'failed', title: 'Ship the status badge', status: 'needs-me' });
+    await world.seedNotes('failed', [
+      { id: 'n1', author: 'agent', body: paragraphs(12) },
+      { id: 'n2', author: 'system', kind: 'event', body: 'The agent stopped with an error.' },
+    ]);
+    await serve(page.context(), world);
+    await page.goto('/tasks/failed');
+    await unlock(page);
+    await expect(page.getByRole('alert')).toContainText('The agent stopped with an error.');
+    return world;
+  }
+
+  test('[web-518] gives the title field the width of Back and the icon, and Cancel brings them back', async ({
+    page,
+  }) => {
+    await openFailed(page);
+    await page.getByRole('button', { name: 'Ship the status badge' }).click();
+
+    const field = await page.getByRole('textbox', { name: 'Title' }).boundingBox();
+    expect(field?.width ?? 0).toBeGreaterThanOrEqual(190);
+    await expect(page.getByRole('link', { name: 'Back to Board' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Add a task icon' })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('link', { name: 'Back to Board' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a task icon' })).toBeVisible();
+  });
+
+  test('[web-518] keeps a refused rename clear of the error line on a scrolled page', async ({
+    page,
+  }) => {
+    const world = await openFailed(page);
+    world.failCommand = configureClientTaskRoute.path;
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.getByRole('button', { name: 'Ship the status badge' }).click();
+    await page.getByRole('textbox', { name: 'Title' }).fill('New name');
+    await page.getByRole('button', { name: 'Save title' }).click();
+
+    const message = page.locator('.rumo-task-rename-error');
+    await expect(message).toBeVisible();
+    const own = await message.boundingBox();
+    const line = await page.locator('.rumo-task-error').boundingBox();
+    expect((own?.y ?? 0) + (own?.height ?? 0)).toBeLessThanOrEqual(line?.y ?? 0);
   });
 });
 
@@ -147,8 +226,7 @@ test.describe('the Details rows below the desktop tier', () => {
     await expect(page.locator('.rumo-task-note.rumo-task-path')).toBeVisible();
     expect(Math.abs((await centre(runsOn)) - (await centre(pill)))).toBeLessThanOrEqual(1);
 
-    await page.goto('/tasks/four');
-    await page.getByRole('button', { name: /^Details/ }).click();
+    await page.goto('/tasks/four?tab=details');
     const waits = page.locator('.rumo-task-row-label', { hasText: /^Waits for$/ });
     const first = page
       .getByRole('group', { name: 'Waits for tasks' })
@@ -191,4 +269,186 @@ test.describe('a focused control and the pinned composer', () => {
     await expect(page.getByRole('textbox', { name: 'Reply' })).toBeFocused();
     expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
   });
+});
+
+test.describe('the task page on a desktop', () => {
+  async function openThread(page: Page, body: string): Promise<void> {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const world = new PhoneWorld();
+    await world.seed({ id: 'thread', title: 'Ship the status badge', status: 'needs-me' });
+    await world.seedNotes('thread', [{ id: 'n1', author: 'agent', body }]);
+    await serve(page.context(), world);
+    await page.goto('/tasks/thread');
+    await unlock(page);
+    await expect(page.getByRole('region', { name: 'Task actions' })).toBeVisible();
+  }
+
+  const gapBelowComposer = async (page: Page): Promise<number> => {
+    const box = await page.locator('[data-pinned-panel]').boundingBox();
+    return 800 - ((box?.y ?? 0) + (box?.height ?? 0));
+  };
+
+  test('[web-522] scrolls the conversation alone under a top line that stays @desktop', async ({
+    page,
+  }) => {
+    await openThread(page, paragraphs(40));
+    const column = page.locator('[data-thread-scroll]');
+    const title = page.getByRole('heading', { level: 1 });
+    const before = await title.boundingBox();
+    await expect.poll(() => column.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await column.evaluate((element) => element.scrollTo(0, 0));
+
+    expect((await title.boundingBox())?.y).toBe(before?.y);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
+    expect(await gapBelowComposer(page)).toBeLessThanOrEqual(16);
+  });
+
+  test('[web-522] keeps the reply box at the bottom under a short thread @desktop', async ({
+    page,
+  }) => {
+    await openThread(page, 'Done.');
+
+    expect(await gapBelowComposer(page)).toBeLessThanOrEqual(16);
+  });
+});
+
+const LONG_PATH = '/work/shared/workspace/projects/status-badge-svc';
+
+async function openPinned(page: Page): Promise<void> {
+  const world = new PhoneWorld();
+  world.features = [...world.features, 'directories'];
+  world.machines = [{ name: 'laptop', clientStatus: 'current', checksIn: true }];
+  world.onlineWithinSeconds = 270;
+  world.directories = [{ id: DIRECTORY_REPO, path: LONG_PATH, machine: 'laptop' }];
+  await world.seed({
+    id: 'pinned',
+    title: 'Pinned task',
+    status: 'todo',
+    overrides: { machine: 'laptop', directoryId: DIRECTORY_REPO },
+  });
+  await serve(page.context(), world);
+  await page.goto('/tasks/pinned?tab=details');
+  await unlock(page);
+  await expect(page.getByRole('combobox', { name: /^Runs on: laptop/ })).toBeVisible();
+}
+
+const overflowOf = (locator: Locator): Promise<number> =>
+  locator.evaluate((element) => element.scrollWidth - element.clientWidth);
+
+test.describe('a long folder path in Details', () => {
+  test('[web-523] stays inside Details and the page on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openPinned(page);
+
+    expect(await overflowOf(page.locator('.rumo-details'))).toBeLessThanOrEqual(0);
+    expect(await overflowOf(page.locator('html'))).toBeLessThanOrEqual(0);
+  });
+
+  test('[web-523] stays inside the Details column @desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openPinned(page);
+
+    expect(await overflowOf(page.locator('aside.rumo-details'))).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe('a short thread below the desktop tier', () => {
+  for (const [width, height] of [
+    [375, 812],
+    [768, 1024],
+  ] as const) {
+    test(`[web-524] keeps the reply box at the bottom of a ${width} px screen`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openPlain(page, { prompt: 'Do the thing' });
+
+      const box = await page.locator('[data-pinned-panel]').boundingBox();
+      expect(height - ((box?.y ?? 0) + (box?.height ?? 0))).toBeLessThanOrEqual(16);
+    });
+  }
+});
+
+test.describe('a long error on a phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('[web-525] shows two lines of the sentence in a line of 45 px', async ({ page }) => {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'failed', title: 'Ship the status badge', status: 'needs-me' });
+    await world.seedNotes('failed', [
+      {
+        id: 'n1',
+        author: 'system',
+        kind: 'event',
+        body: 'The agent stopped with an error because the test runner exited with code 1 after three attempts in the workspace root.',
+      },
+    ]);
+    await serve(page.context(), world);
+    await page.goto('/tasks/failed');
+    await unlock(page);
+
+    const sentence = page.locator('.rumo-task-error-sentence');
+    await expect(sentence).toBeVisible();
+    const lines = await sentence.evaluate(
+      (element) => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight),
+    );
+    expect(Math.round(lines)).toBe(2);
+    const line = await page.locator('.rumo-task-error').boundingBox();
+    expect(Math.round(line?.height ?? 0)).toBeLessThanOrEqual(45);
+  });
+});
+
+test.describe('the Model row in Details', () => {
+  const CASES = [
+    { name: 'both unset', model: null, effort: null, shown: 'Default', cut: false },
+    {
+      name: 'the longest listed model',
+      model: 'sonnet',
+      effort: null,
+      shown: 'Sonnet',
+      cut: false,
+    },
+    {
+      name: 'a model name too long for the row',
+      model: 'claude-opus-4-1-20250805-long-context',
+      effort: 'medium',
+      shown: 'claude-opus-4-1-20250805-long-context',
+      cut: true,
+    },
+  ] as const;
+
+  async function check(page: Page, entry: (typeof CASES)[number]): Promise<void> {
+    const world = new PhoneWorld();
+    await world.seed({
+      id: 'modelled',
+      title: 'Modelled',
+      status: 'todo',
+      overrides: { model: entry.model, effort: entry.effort },
+    });
+    await serve(page.context(), world);
+    await page.goto('/tasks/modelled?tab=details');
+    await unlock(page);
+    const model = page.getByRole('combobox', { name: /^Model:/ });
+    const effort = page.getByRole('combobox', { name: /^Effort:/ });
+    await expect(model).toBeVisible();
+
+    expect(Math.abs((await centre(model)) - (await centre(effort)))).toBeLessThanOrEqual(1);
+    expect(await overflowOf(effort.locator('.rumo-detail-pill-text'))).toBeLessThanOrEqual(0);
+    const cut = await overflowOf(model.locator('.rumo-detail-pill-text'));
+    expect(cut > 0).toBe(entry.cut);
+    await expect(page.locator('.rumo-details-model')).toHaveAttribute('title', entry.shown);
+    expect(await overflowOf(page.locator('.rumo-details'))).toBeLessThanOrEqual(0);
+  }
+
+  for (const entry of CASES) {
+    test(`[web-526] stays one row with ${entry.name} on a phone`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await check(page, entry);
+    });
+
+    test(`[web-526] stays one row with ${entry.name} in the column @desktop`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await check(page, entry);
+    });
+  }
 });

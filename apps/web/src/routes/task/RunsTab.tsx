@@ -5,14 +5,24 @@ import {
   type WireTranscriptRun,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
-import { Box, Code, Drawer, Stack, Text, UnstyledButton } from '@mantine/core';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Box, Button, Code, Stack, Text, UnstyledButton } from '@mantine/core';
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
 
 import { callRoute } from '../../auth/api.js';
+import {
+  CaretDown,
+  CaretRight,
+  ChatText,
+  Eye,
+  Robot,
+  TerminalWindow,
+  X,
+} from '../../components/icons.js';
 import { Markdown } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { boardKey } from '../../tasks/task-list.js';
+import { agoText, fullDateText, parseTime } from '../../time/format.js';
 import type { TaskData } from './task-data.js';
 import {
   UNREADABLE_EVENT,
@@ -26,8 +36,23 @@ import {
 
 export const TRANSCRIPT_POLL_MS = 3_000;
 
-const runLabel = (run: WireTranscriptRun): string =>
-  `${new Date(run.startedAt).toLocaleString()} on ${run.machine}, ${run.eventCount} events${run.resumed ? ', resumed' : ''}`;
+const ICON = 'var(--rumo-icon-md)';
+const TEXT_ICONS = { text: Robot, thinking: Eye, note: ChatText } as const;
+
+export const runMeta = (
+  run: WireTranscriptRun,
+  started: number | null,
+  now: number,
+  live: boolean,
+) =>
+  [
+    run.machine,
+    started === null ? null : `started ${agoText(started, now)}`,
+    run.resumed ? 'resumed' : null,
+    live ? 'live' : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
 
 function useRunEvents(data: TaskData, taskId: string, run: string | null, live: boolean) {
   const { clientOf } = useServers();
@@ -106,22 +131,27 @@ function ToolCall(props: {
   readonly data: TaskData;
   readonly taskId: string;
   readonly runId: string;
+  readonly live: boolean;
 }): ReactNode {
-  const { tool, data, taskId, runId } = props;
+  const { tool, data, taskId, runId, live } = props;
   const [opened, setOpened] = useState(false);
   const summary = inputLine(tool.input);
+  const Caret = opened ? CaretDown : CaretRight;
   return (
     <Stack gap={4}>
       <UnstyledButton
-        className="rumo-transcript-tool"
+        className="rumo-transcript-tool rumo-transcript-event"
         onClick={() => setOpened((current) => !current)}
         aria-expanded={opened}
-        fz="sm"
-        ff="monospace"
       >
-        {opened ? '▾' : '▸'} {tool.name}
-        {summary === '' ? '' : ` ${summary}`}
-        {tool.result?.failed === true ? ' (failed)' : ''}
+        <TerminalWindow size={ICON} weight="bold" aria-hidden="true" />
+        <Caret size={ICON} weight="bold" aria-hidden="true" />
+        <span className="rumo-transcript-tag">{tool.name}</span>
+        <code>{summary}</code>
+        {tool.result?.failed === true ? <span>(failed)</span> : null}
+        {live && tool.result === null ? (
+          <span className="rumo-transcript-quiet">no result yet</span>
+        ) : null}
       </UnstyledButton>
       {opened ? (
         <Box ml="md">
@@ -142,14 +172,17 @@ function Items(props: {
   readonly data: TaskData;
   readonly taskId: string;
   readonly runId: string;
+  readonly live: boolean;
 }): ReactNode {
-  const { items, data, taskId, runId } = props;
+  const { items, data, taskId, runId, live } = props;
   return (
     <Stack gap="xs">
       {items.map((item) => {
         if (item.type === 'text') {
+          const Glyph = TEXT_ICONS[item.kind];
           return (
-            <Box key={item.seq} data-kind={item.kind}>
+            <div key={item.seq} className="rumo-transcript-event" data-kind={item.kind}>
+              <Glyph size={ICON} weight="bold" aria-hidden="true" />
               {item.kind === 'thinking' ? (
                 <Text size="sm" c="dimmed" fs="italic">
                   {item.text}
@@ -157,7 +190,7 @@ function Items(props: {
               ) : (
                 <Markdown>{item.text}</Markdown>
               )}
-            </Box>
+            </div>
           );
         }
         if (item.subagent) {
@@ -167,17 +200,26 @@ function Items(props: {
               key={item.seq}
               role="group"
               aria-label={`Subagent: ${label}`}
-              pl="sm"
-              style={{ borderLeft: '2px solid var(--mantine-color-default-border)' }}
+              className="rumo-transcript-subagent"
             >
-              <Text size="xs" c="dimmed">
+              <span className="rumo-transcript-event rumo-transcript-quiet">
+                <Robot size={ICON} weight="bold" aria-hidden="true" />
                 Subagent: {label}
-              </Text>
-              <Items items={item.children} data={data} taskId={taskId} runId={runId} />
+              </span>
+              <Items items={item.children} data={data} taskId={taskId} runId={runId} live={live} />
             </Box>
           );
         }
-        return <ToolCall key={item.seq} tool={item} data={data} taskId={taskId} runId={runId} />;
+        return (
+          <ToolCall
+            key={item.seq}
+            tool={item}
+            data={data}
+            taskId={taskId}
+            runId={runId}
+            live={live}
+          />
+        );
       })}
     </Stack>
   );
@@ -195,65 +237,92 @@ function Events(props: {
   if (events.isError) return <Text size="sm">The run could not be loaded.</Text>;
   const items = buildItems(events.data);
   if (items.length === 0) return <Text size="sm">This run has no events yet.</Text>;
-  return <Items items={items} data={data} taskId={taskId} runId={runId} />;
+  return <Items items={items} data={data} taskId={taskId} runId={runId} live={live} />;
 }
 
-export function TranscriptDrawer(props: {
+const byStart = (runs: readonly WireTranscriptRun[]): WireTranscriptRun[] =>
+  [...runs].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+
+export function useRuns(
+  data: TaskData,
+  taskId: string,
+  enabled: boolean,
+  polling: boolean,
+): UseQueryResult<WireTranscriptRun[]> {
+  const { clientOf } = useServers();
+  return useQuery({
+    queryKey: [...boardKey(data.serverId, data.keys.keyId), 'runs', taskId],
+    enabled,
+    refetchInterval: polling ? TRANSCRIPT_POLL_MS : false,
+    queryFn: async (): Promise<WireTranscriptRun[]> => {
+      const client = clientOf(data.serverId);
+      if (client === null) return [];
+      return byStart((await callRoute(client, clientTranscriptRunsRoute, { id: taskId })).runs);
+    },
+  });
+}
+
+export function RunsTab(props: {
   readonly data: TaskData;
   readonly taskId: string;
   readonly live: boolean;
-  readonly opened: boolean;
+  readonly runs: UseQueryResult<WireTranscriptRun[]>;
+  readonly chosen: string | null;
+  readonly named: boolean;
+  readonly now: number;
+  readonly onChoose: (runId: string) => void;
   readonly onClose: () => void;
 }): ReactNode {
-  const { data, taskId, live, opened, onClose } = props;
-  const { clientOf } = useServers();
-  const [chosen, setChosen] = useState<string | null>(null);
-  const runs = useQuery({
-    queryKey: [...boardKey(data.serverId, data.keys.keyId), 'runs', taskId],
-    enabled: opened,
-    refetchInterval: live ? TRANSCRIPT_POLL_MS : false,
-    queryFn: async (): Promise<readonly WireTranscriptRun[]> => {
-      const client = clientOf(data.serverId);
-      if (client === null) return [];
-      return (await callRoute(client, clientTranscriptRunsRoute, { id: taskId })).runs;
-    },
-  });
-  const list = useMemo(
-    () => [...(runs.data ?? [])].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)),
-    [runs.data],
-  );
+  const { data, taskId, live, runs, chosen, now, onChoose, onClose } = props;
+  const list = runs.data ?? [];
   const known = chosen !== null && list.some((run) => run.id === chosen);
-  const selected = known ? chosen : (list.at(-1)?.id ?? null);
-
-  useEffect(() => {
-    if (!opened) setChosen(null);
-  }, [opened]);
+  const newest = list.at(-1)?.id ?? null;
+  const selected = known ? chosen : newest;
 
   return (
-    <Drawer opened={opened} onClose={onClose} position="right" size="lg" title="Transcript">
-      <Stack gap="md">
+    <Box
+      component="section"
+      aria-label={props.named ? 'Runs' : undefined}
+      className="rumo-task-runs"
+    >
+      <Stack gap="sm">
+        {runs.isPending ? <Text size="sm">Loading the runs…</Text> : null}
         {runs.isError ? <Text size="sm">The runs could not be loaded.</Text> : null}
         {runs.isSuccess && list.length === 0 ? (
           <Text size="sm">This task has no recorded runs.</Text>
         ) : null}
         {list.length > 0 ? (
-          <Box component="ul" aria-label="Runs" m={0} p={0} style={{ listStyle: 'none' }}>
-            {list.map((run) => (
-              <li key={run.id}>
-                <UnstyledButton
-                  className="rumo-transcript-run"
-                  w="100%"
-                  p="xs"
-                  fz="sm"
-                  aria-current={run.id === selected ? 'true' : undefined}
-                  fw={run.id === selected ? 700 : 400}
-                  onClick={() => setChosen(run.id)}
-                >
-                  {runLabel(run)}
-                </UnstyledButton>
-              </li>
-            ))}
-          </Box>
+          <div className="rumo-task-runs-head">
+            <ul aria-label="Recorded runs" className="rumo-task-runs-list">
+              {list.map((run, index) => {
+                const started = parseTime(run.startedAt);
+                return (
+                  <li key={run.id}>
+                    <UnstyledButton
+                      className="rumo-transcript-run"
+                      aria-current={run.id === selected ? 'true' : undefined}
+                      title={started === null ? undefined : fullDateText(started)}
+                      onClick={() => onChoose(run.id)}
+                    >
+                      <b>{`Run ${index + 1}`}</b>
+                      <span className="rumo-transcript-quiet">
+                        {runMeta(run, started, now, live && run.id === newest)}
+                      </span>
+                    </UnstyledButton>
+                  </li>
+                );
+              })}
+            </ul>
+            <Button
+              className="rumo-task-text-action"
+              size="compact-sm"
+              variant="default"
+              leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={onClose}
+            >
+              Close
+            </Button>
+          </div>
         ) : null}
         {selected === null ? null : (
           <Events
@@ -261,10 +330,10 @@ export function TranscriptDrawer(props: {
             data={data}
             taskId={taskId}
             runId={selected}
-            live={live && selected === list.at(-1)?.id}
+            live={live && selected === newest}
           />
         )}
       </Stack>
-    </Drawer>
+    </Box>
   );
 }

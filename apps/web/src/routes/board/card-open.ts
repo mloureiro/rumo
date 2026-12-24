@@ -6,6 +6,7 @@ const INTERACTIVE = 'a, button, input, select, textarea, [tabindex]';
 export function useCardOpen(
   taskId: string,
   onOpen: (() => void) | undefined,
+  state?: unknown,
 ): (event: MouseEvent<HTMLElement>) => void {
   const navigate = useNavigate();
   return (event) => {
@@ -18,6 +19,6 @@ export function useCardOpen(
       return;
     }
     onOpen();
-    void navigate(`/tasks/${taskId}`);
+    void navigate(`/tasks/${taskId}`, { state });
   };
 }

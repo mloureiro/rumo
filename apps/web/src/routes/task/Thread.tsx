@@ -4,8 +4,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Markdown } from '../../components/index.js';
 import { agoText, parseTime } from '../../time/format.js';
 import type { PolishRewrite, PolishState } from './action-model.js';
-import { alignNewest, keepNewestAligned } from './scroll-newest.js';
-import { ServerEventText } from './ServerEventText.js';
+import { alignNewest, isAtEnd, keepNewestAligned, scrollerOf } from './scroll-newest.js';
+import { ThreadEvent } from './ThreadEvent.js';
 import { describeValue, type RelatedTask, type ThreadEntry } from './task-model.js';
 
 export interface PolishSupport {
@@ -18,7 +18,7 @@ const KIND_LABELS = {
   comment: null,
   question: 'Question',
   answer: 'Answer',
-  event: 'Event',
+  event: null,
   polish: 'Polish suggestion',
 } as const;
 
@@ -135,14 +135,12 @@ function NoteView(props: {
   readonly now: number;
   readonly polish: PolishSupport | null;
   readonly questionShownInForm: boolean;
-  readonly followUps: readonly RelatedTask[];
 }): ReactNode {
-  const { entry, now, polish, questionShownInForm, followUps } = props;
+  const { entry, now, polish, questionShownInForm } = props;
   const { note } = entry;
   const kind = KIND_LABELS[note.kind];
   const delivery = deliveryLabel(entry);
   const created = parseTime(note.createdAt);
-  const event = note.kind === 'event';
   return (
     <article
       className="rumo-task-note-entry"
@@ -166,8 +164,6 @@ function NoteView(props: {
         <Text size="sm" c="dimmed">
           This note could not be read.
         </Text>
-      ) : event ? (
-        <ServerEventText body={entry.body} followUps={followUps} />
       ) : note.kind === 'polish' && polish !== null ? (
         <PolishBody entry={entry} polish={polish} />
       ) : (
@@ -242,6 +238,7 @@ function PromptEntry(props: {
 }
 
 export function Thread(props: {
+  readonly shown: boolean;
   readonly entries: readonly ThreadEntry[];
   readonly followUps: readonly RelatedTask[];
   readonly now: number;
@@ -252,21 +249,38 @@ export function Thread(props: {
   } | null;
   readonly polish?: PolishSupport | null;
   readonly openQuestionNoteId?: string | null;
+  readonly owner: string;
+  readonly notices?: ReactNode;
 }): ReactNode {
-  const { entries, followUps, now, prompt, polish = null, openQuestionNoteId = null } = props;
+  const { shown, entries, followUps, now, prompt, polish = null } = props;
+  const { openQuestionNoteId = null } = props;
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
+  const atEnd = useRef(true);
+  useEffect(() => {
+    const remember = (): void => {
+      const target = end.current;
+      if (target !== null && target.closest('[hidden]') === null) {
+        atEnd.current = isAtEnd(scrollerOf(target));
+      }
+    };
+    const options = { capture: true, passive: true };
+    document.addEventListener('scroll', remember, options);
+    return () => document.removeEventListener('scroll', remember, options);
+  }, []);
   useEffect(() => {
     const target = end.current;
+    if (!shown || target === null) return undefined;
     const before = seen.current;
     seen.current = entries.length;
-    if (entries.length <= before || target === null) return undefined;
+    if (entries.length <= before || !atEnd.current) return undefined;
     alignNewest(target);
     return before === 0 ? keepNewestAligned(target) : undefined;
-  }, [entries.length]);
+  }, [shown, entries.length]);
   return (
     <Box component="section" aria-label="Thread">
       <Stack gap="xs">
+        {props.notices}
         {prompt === null ? null : (
           <PromptEntry
             author={prompt.author}
@@ -281,16 +295,26 @@ export function Thread(props: {
             No notes yet.
           </Text>
         ) : null}
-        {entries.map((entry) => (
-          <NoteView
-            key={entry.note.id}
-            entry={entry}
-            now={now}
-            polish={polish}
-            questionShownInForm={entry.note.id === openQuestionNoteId}
-            followUps={followUps}
-          />
-        ))}
+        {entries.map((entry) =>
+          entry.note.kind === 'event' ? (
+            <ThreadEvent
+              key={entry.note.id}
+              entry={entry}
+              authorLabel={AUTHOR_LABELS[entry.note.author]}
+              followUps={followUps}
+              owner={props.owner}
+              now={now}
+            />
+          ) : (
+            <NoteView
+              key={entry.note.id}
+              entry={entry}
+              now={now}
+              polish={polish}
+              questionShownInForm={entry.note.id === openQuestionNoteId}
+            />
+          ),
+        )}
         <div ref={end} />
       </Stack>
     </Box>

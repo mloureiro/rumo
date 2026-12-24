@@ -41,7 +41,6 @@ import { FolderOpen as RawFolderOpen } from '@phosphor-icons/react/dist/csr/Fold
 import { FolderSimple as RawFolderSimple } from '@phosphor-icons/react/dist/csr/FolderSimple';
 import { FolderSimplePlus as RawFolderSimplePlus } from '@phosphor-icons/react/dist/csr/FolderSimplePlus';
 import { FunnelSimpleX as RawFunnelSimpleX } from '@phosphor-icons/react/dist/csr/FunnelSimpleX';
-import { Gauge as RawGauge } from '@phosphor-icons/react/dist/csr/Gauge';
 import { GearSix as RawGearSix } from '@phosphor-icons/react/dist/csr/GearSix';
 import { GitFork as RawGitFork } from '@phosphor-icons/react/dist/csr/GitFork';
 import { GitMerge as RawGitMerge } from '@phosphor-icons/react/dist/csr/GitMerge';
@@ -71,6 +70,7 @@ import { Question as RawQuestion } from '@phosphor-icons/react/dist/csr/Question
 import { Pulse as RawPulse } from '@phosphor-icons/react/dist/csr/Pulse';
 import { Repeat as RawRepeat } from '@phosphor-icons/react/dist/csr/Repeat';
 import { Robot as RawRobot } from '@phosphor-icons/react/dist/csr/Robot';
+import { TerminalWindow as RawTerminalWindow } from '@phosphor-icons/react/dist/csr/TerminalWindow';
 import { Rss as RawRss } from '@phosphor-icons/react/dist/csr/Rss';
 import { Scroll as RawScroll } from '@phosphor-icons/react/dist/csr/Scroll';
 import { ShieldCheck as RawShieldCheck } from '@phosphor-icons/react/dist/csr/ShieldCheck';
@@ -88,7 +88,6 @@ import { Swatches as RawSwatches } from '@phosphor-icons/react/dist/csr/Swatches
 import { Tag as RawTag } from '@phosphor-icons/react/dist/csr/Tag';
 import { TextAa as RawTextAa } from '@phosphor-icons/react/dist/csr/TextAa';
 import { Trash as RawTrash } from '@phosphor-icons/react/dist/csr/Trash';
-import { TreeStructure as RawTreeStructure } from '@phosphor-icons/react/dist/csr/TreeStructure';
 import { User as RawUser } from '@phosphor-icons/react/dist/csr/User';
 import { UserCircle as RawUserCircle } from '@phosphor-icons/react/dist/csr/UserCircle';
 import { UserPlus as RawUserPlus } from '@phosphor-icons/react/dist/csr/UserPlus';
@@ -109,6 +108,9 @@ import { UploadSimple as RawUploadSimple } from '@phosphor-icons/react/dist/csr/
 import { BellSlash as RawBellSlash } from '@phosphor-icons/react/dist/csr/BellSlash';
 import { CloudSlash as RawCloudSlash } from '@phosphor-icons/react/dist/csr/CloudSlash';
 import { MagnifyingGlass as RawMagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { ArrowLeft as RawArrowLeft } from '@phosphor-icons/react/dist/csr/ArrowLeft';
+import { GitBranch as RawGitBranch } from '@phosphor-icons/react/dist/csr/GitBranch';
+import { SidebarSimple as RawSidebarSimple } from '@phosphor-icons/react/dist/csr/SidebarSimple';
 
 import { tokenSizedIcon } from './token-sized-icon.js';
 
@@ -155,7 +157,6 @@ export const FolderOpen = tokenSizedIcon(RawFolderOpen);
 export const FolderSimple = tokenSizedIcon(RawFolderSimple);
 export const FolderSimplePlus = tokenSizedIcon(RawFolderSimplePlus);
 export const FunnelSimpleX = tokenSizedIcon(RawFunnelSimpleX);
-export const Gauge = tokenSizedIcon(RawGauge);
 export const GearSix = tokenSizedIcon(RawGearSix);
 export const GitFork = tokenSizedIcon(RawGitFork);
 export const GitMerge = tokenSizedIcon(RawGitMerge);
@@ -185,6 +186,7 @@ export const Question = tokenSizedIcon(RawQuestion);
 export const Pulse = tokenSizedIcon(RawPulse);
 export const Repeat = tokenSizedIcon(RawRepeat);
 export const Robot = tokenSizedIcon(RawRobot);
+export const TerminalWindow = tokenSizedIcon(RawTerminalWindow);
 export const Rss = tokenSizedIcon(RawRss);
 export const Scroll = tokenSizedIcon(RawScroll);
 export const ShieldCheck = tokenSizedIcon(RawShieldCheck);
@@ -202,7 +204,6 @@ export const Swatches = tokenSizedIcon(RawSwatches);
 export const Tag = tokenSizedIcon(RawTag);
 export const TextAa = tokenSizedIcon(RawTextAa);
 export const Trash = tokenSizedIcon(RawTrash);
-export const TreeStructure = tokenSizedIcon(RawTreeStructure);
 export const User = tokenSizedIcon(RawUser);
 export const UserCircle = tokenSizedIcon(RawUserCircle);
 export const UserPlus = tokenSizedIcon(RawUserPlus);
@@ -223,3 +224,6 @@ export const UploadSimple = tokenSizedIcon(RawUploadSimple);
 export const BellSlash = tokenSizedIcon(RawBellSlash);
 export const CloudSlash = tokenSizedIcon(RawCloudSlash);
 export const MagnifyingGlass = tokenSizedIcon(RawMagnifyingGlass);
+export const ArrowLeft = tokenSizedIcon(RawArrowLeft);
+export const GitBranch = tokenSizedIcon(RawGitBranch);
+export const SidebarSimple = tokenSizedIcon(RawSidebarSimple);

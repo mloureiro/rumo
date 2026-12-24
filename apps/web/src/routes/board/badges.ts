@@ -42,7 +42,10 @@ const describeBlocker = (blocker: Blocker): string =>
     ? nameOf(blocker)
     : `${nameOf(blocker)} (${STATUS_LOOKS[blocker.status].label})`;
 
-export function waitsTagOf(card: BoardCard): TagSpec | null {
+export function waitsTagOf(card: {
+  readonly task: Pick<BoardCard['task'], 'status'>;
+  readonly blockers: BoardCard['blockers'];
+}): TagSpec | null {
   const { status } = card.task;
   const [first, ...rest] = card.blockers;
   if (first === undefined || (status !== 'todo' && status !== 'backlog')) return null;

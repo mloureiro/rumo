@@ -6,8 +6,9 @@ import {
   newTask,
   openTask,
   releaseTask,
+  runsTab,
   seedTranscriptRun,
-  transcriptDrawer,
+  taskMenuItem,
   useWorld,
   waitForRunStart,
   waitForStatus,
@@ -32,13 +33,13 @@ async function waitForTranscript(w: TaskWorld, id: string, events: number): Prom
 
 async function openTranscript(page: Page, w: TaskWorld, task: { title: string }) {
   await openTask(page, w, task);
-  await page.getByRole('button', { name: NAMES.transcript }).click();
-  const drawer = transcriptDrawer(page);
-  await expect(drawer).toBeVisible();
-  return drawer;
+  await taskMenuItem(page, NAMES.transcript);
+  const runs = runsTab(page);
+  await expect(runs).toBeVisible();
+  return runs;
 }
 
-test.describe('transcript drawer and context bar', () => {
+test.describe('runs tab and context bar', () => {
   test.describe.configure({ timeout: 180_000 });
   const harness = useBoard({
     parts: ['api', 'web', 'cli'],
@@ -47,7 +48,7 @@ test.describe('transcript drawer and context bar', () => {
   });
   const world = useWorld(harness, { listener: true });
 
-  test('[web-059] the drawer lists the run and shows text, a tool call with output on demand and a subagent', async ({
+  test('[web-059] the Runs tab lists the run and shows text, a tool call with output on demand and a subagent', async ({
     page,
   }) => {
     const w = await world.get();
@@ -58,23 +59,25 @@ test.describe('transcript drawer and context bar', () => {
     await waitForStatus(w, task.id, 'needs-me');
     await waitForTranscript(w, task.id, 6);
 
-    const drawer = await openTranscript(page, w, task);
+    const tab = await openTranscript(page, w, task);
     await expect(
-      drawer.getByRole('list', { name: NAMES.transcriptRuns }).getByRole('listitem'),
+      tab.getByRole('list', { name: NAMES.transcriptRuns }).getByRole('listitem'),
     ).toHaveCount(1);
-    await expect(drawer.getByText('done', { exact: true }).first()).toBeVisible();
+    await expect(
+      tab.getByText('done', { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
 
-    const toolCall = drawer.getByRole('button', { name: /Read/ });
+    const toolCall = tab.getByRole('button', { name: /Read/ });
     await expect(toolCall).toBeVisible();
-    await expect(drawer.getByText('Read output')).toHaveCount(0);
+    await expect(tab.getByText('Read output')).toHaveCount(0);
     await toolCall.click();
-    await expect(drawer.getByText('Read output')).toBeVisible();
+    await expect(tab.getByText('Read output')).toBeVisible();
 
-    const subagent = drawer.getByRole('group', { name: /subagent/i });
+    const subagent = tab.getByRole('group', { name: /subagent/i });
     await expect(subagent.getByText('subagent work')).toBeVisible();
   });
 
-  test('[web-059] the drawer lists every run of a task and shows thinking', async ({ page }) => {
+  test('[web-059] the Runs tab lists every run of a task and shows thinking', async ({ page }) => {
     const w = await world.get();
     const task = await newTask(w, {
       prompt: 'seeded transcript runs',
@@ -91,16 +94,16 @@ test.describe('transcript drawer and context bar', () => {
       },
     ]);
 
-    const drawer = await openTranscript(page, w, task);
-    const runs = drawer.getByRole('list', { name: NAMES.transcriptRuns }).getByRole('listitem');
+    const tab = await openTranscript(page, w, task);
+    const runs = tab.getByRole('list', { name: NAMES.transcriptRuns }).getByRole('listitem');
     await expect(runs).toHaveCount(2);
     await runs.last().click();
-    await expect(drawer.getByText('Considering the badge layout')).toBeVisible();
+    await expect(tab.getByText('Considering the badge layout')).toBeVisible();
     await runs.first().click();
-    await expect(drawer.getByText('First run answer')).toBeVisible();
+    await expect(tab.getByText('First run answer')).toBeVisible();
   });
 
-  test('[web-059] while a run is live new events appear without reopening the drawer @slow', async ({
+  test('[web-059] while a run is live new events appear without reopening the tab @slow', async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -113,9 +116,9 @@ test.describe('transcript drawer and context bar', () => {
     await waitForStatus(w, task.id, 'running');
     await waitForRunStart(w, marker);
     try {
-      const drawer = await openTranscript(page, w, task);
-      await expect(drawer.getByRole('button', { name: /Late/ })).toHaveCount(0);
-      await expect(drawer.getByRole('button', { name: /Late/ })).toBeVisible({ timeout: 90_000 });
+      const tab = await openTranscript(page, w, task);
+      await expect(tab.getByRole('button', { name: /Late/ })).toHaveCount(0);
+      await expect(tab.getByRole('button', { name: /Late/ })).toBeVisible({ timeout: 90_000 });
     } finally {
       await releaseTask(w, task.id);
     }

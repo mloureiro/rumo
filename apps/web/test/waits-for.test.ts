@@ -255,7 +255,13 @@ describe('the Waits for row on the task page', () => {
   });
 
   it('[web-147] Tab from the search closes the picker and moves on past Add, Shift+Tab lands on Add', async () => {
-    const { user } = render('/tasks/t1');
+    await world.seed({
+      id: 'f1',
+      title: 'Forked API',
+      status: 'todo',
+      overrides: { ...inLaunch, forkOf: 'a1' },
+    });
+    const { user } = render('/tasks/f1');
     await rowOf();
     const add = await addButton();
     await user.click(add);
@@ -284,12 +290,14 @@ describe('the Waits for row on the task page', () => {
     expect(screen.queryByRole('option')).not.toBeInTheDocument();
   });
 
-  it('[web-146] the compact Details row names how many tasks the task waits for', async () => {
+  it('[web-146] below 75em the Details tab holds the chips without another tap', async () => {
     media.width = 375;
-    world.dependencies.set('t1', ['a2', 'a1', 'a5']);
-    render('/tasks/t1');
-    const details = await screen.findByRole('button', { name: /^Details/ });
-    expect(details).toHaveTextContent('waits for 2');
+    world.dependencies.set('t1', ['a2', 'a1']);
+    render('/tasks/t1?tab=details');
+
+    const chips = await screen.findByRole('group', { name: 'Waits for tasks' });
+    await waitFor(() => expect(within(chips).getByText('Design the schema')).toBeInTheDocument());
+    expect(within(chips).getByRole('img', { name: 'Running' })).toBeInTheDocument();
   });
 
   it('[web-146] a server without dependencies gets no row and no request for it', async () => {

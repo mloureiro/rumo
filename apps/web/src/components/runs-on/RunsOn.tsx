@@ -147,6 +147,7 @@ export function RunsOn(props: {
   readonly onChange: (value: RunsOnValue) => void;
   readonly keepUnlisted?: { readonly path: string | null };
   readonly onLeave?: () => void;
+  readonly hidePinnedLine?: boolean;
 }): ReactNode {
   const { value, projectId, projectLabel, onChange, keepUnlisted, onLeave } = props;
   const data = useRunsOnData(projectId);
@@ -192,6 +193,7 @@ export function RunsOn(props: {
   const consequence = consequenceOf(data.state, value, data.groups, unlistedPath, block);
   const offline = consequence.kind === 'pinned-offline';
   const interactive = data.state === 'ready';
+  const lineShown = !(props.hidePinnedLine === true && consequence.kind === 'pinned');
   const unpinnable = interactive && data.groups.length === 0;
 
   const summary =
@@ -288,7 +290,7 @@ export function RunsOn(props: {
               aria-haspopup="listbox"
               aria-expanded={combobox.dropdownOpened}
               aria-controls={listId}
-              aria-describedby={lineId}
+              aria-describedby={lineShown ? lineId : undefined}
               data-mantine-stop-propagation={combobox.dropdownOpened ? 'true' : undefined}
               disabled={!interactive}
               onClick={() => combobox.toggleDropdown()}
@@ -377,15 +379,17 @@ export function RunsOn(props: {
           </Combobox.Dropdown>
         </Combobox>
       )}
-      <Line
-        id={lineId}
-        consequence={consequence}
-        now={data.now}
-        prose={outside}
-        projectId={projectId}
-        projectLabel={projectLabel}
-        onLeave={onLeave}
-      />
+      {lineShown ? (
+        <Line
+          id={lineId}
+          consequence={consequence}
+          now={data.now}
+          prose={outside}
+          projectId={projectId}
+          projectLabel={projectLabel}
+          onLeave={onLeave}
+        />
+      ) : null}
     </div>
   );
 }

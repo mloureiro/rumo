@@ -7,6 +7,7 @@ import { TakeBack } from '../../components/TakeBack.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { agoText, parseTime } from '../../time/format.js';
+import { useListOrigin } from '../../tasks/task-origin.js';
 import './list.css';
 import { timeOf } from './list-time.js';
 
@@ -22,8 +23,9 @@ function TaskLink(props: {
   readonly onOpen: (card: BoardCard) => void;
 }): ReactNode {
   const { card } = props;
+  const origin = useListOrigin();
   return (
-    <Link to={`/tasks/${card.task.id}`} onClick={() => props.onOpen(card)}>
+    <Link to={`/tasks/${card.task.id}`} state={origin} onClick={() => props.onOpen(card)}>
       {card.title}
     </Link>
   );

@@ -1,9 +1,11 @@
 import type { UiTask } from '@rumo/contract';
 
+import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { QUIET_AFTER_MS } from '../board/badges.js';
+import { queuedReason } from '../board/card-reason.js';
 import { parseTime } from '../../time/format.js';
 import { parseQuestions, type Question } from './question-model.js';
-import type { TaskView, ThreadEntry } from './task-model.js';
+import { unmetOf, type TaskView, type ThreadEntry } from './task-model.js';
 
 export type PanelKind = 'closed' | 'running' | 'backlog' | 'todo' | 'reply';
 
@@ -44,9 +46,6 @@ export type PanelActionId =
   | 'send'
   | 'sendAndContinue'
   | 'markDone'
-  | 'rerun'
-  | 'moveToBacklog'
-  | 'close'
   | 'moveToTodo'
   | 'runNow'
   | 'wakeNow'
@@ -61,15 +60,26 @@ export interface PanelLayout {
   readonly end: readonly PanelActionId[];
 }
 
+export type MenuActionId = 'markDone' | 'stop' | 'rerun' | 'moveToBacklog' | 'close';
+
+export function taskMenuActions(task: PanelTask, stoppable: boolean): readonly MenuActionId[] {
+  const kind = panelKind(task);
+  const open = kind !== 'closed' && !isProposal(task);
+  if (open && task.status === 'needs-me') return ['markDone', 'rerun', 'moveToBacklog', 'close'];
+  if (open && task.status === 'done') return ['rerun', 'moveToBacklog', 'close'];
+  if (open && (kind === 'running' || task.status === 'waiting')) return ['stop'];
+  if (open && kind === 'todo' && stoppable) return ['stop'];
+  return [];
+}
+
 export interface PanelLayoutInput {
   readonly task: PanelTask;
-  readonly stoppable: boolean;
   readonly delayed: boolean;
   readonly phone: boolean;
 }
 
 export function panelLayout(input: PanelLayoutInput): PanelLayout {
-  const { task, stoppable, delayed, phone } = input;
+  const { task, delayed, phone } = input;
   const kind = panelKind(task);
   if (kind === 'closed') return { start: [], more: [], hint: false, end: ['reopen'] };
   if (isProposal(task)) {
@@ -86,27 +96,59 @@ export function panelLayout(input: PanelLayoutInput): PanelLayout {
   if (kind === 'todo') {
     return {
       start: [],
-      more: stoppable ? ['stop'] : [],
+      more: [],
       hint: false,
       end: delayed ? ['comment', 'runNow'] : ['comment'],
     };
   }
   if (task.status === 'waiting') {
     return phone
-      ? { start: [], more: ['comment', 'stop'], hint: false, end: ['sendAndContinue', 'wakeNow'] }
-      : {
-          start: [],
-          more: ['stop'],
-          hint: false,
-          end: ['comment', 'sendAndContinue', 'wakeNow'],
-        };
+      ? { start: [], more: ['comment'], hint: false, end: ['sendAndContinue', 'wakeNow'] }
+      : { start: [], more: [], hint: false, end: ['comment', 'sendAndContinue', 'wakeNow'] };
   }
   return {
     start: [],
-    more: [...(phone ? (['comment'] as const) : []), 'rerun', 'moveToBacklog', 'close'],
+    more: phone ? ['comment'] : [],
     hint: !phone,
     end: [...(phone ? [] : (['comment'] as const)), 'markDone', 'sendAndContinue'],
   };
+}
+
+export function resumeSentence(
+  view: Pick<TaskView, 'task' | 'dependencies'>,
+  now: number,
+  offline: boolean,
+): string | null {
+  const { task } = view;
+  const notBefore = parseTime(task.notBefore);
+  const resumes =
+    panelKind(task) === 'todo' &&
+    !isProposal(task) &&
+    task.next === 'resume' &&
+    !task.paused &&
+    !offline &&
+    (notBefore === null || notBefore <= now) &&
+    view.dependencies.every((dependency) => dependency.met);
+  if (!resumes) return null;
+  return `The next run resumes the agent's session${task.machine === null ? '' : ` on ${task.machine}`}.`;
+}
+
+export function startNotice(
+  view: Pick<TaskView, 'task' | 'dependencies'>,
+  now: number,
+  offline: OfflineMachine | null,
+): string | null {
+  const { task } = view;
+  const resumes = resumeSentence(view, now, offline !== null);
+  const woken =
+    panelKind(task) === 'todo' &&
+    !isProposal(task) &&
+    task.woken &&
+    queuedReason({ task, blockers: unmetOf(view) }, { now, offline, usageHoldUntil: null }) ===
+      null;
+  if (!woken) return resumes;
+  const starts = isPinned(task) ? `${task.machine} starts it.` : 'The next free worker starts it.';
+  return `Woken. ${resumes ?? starts}`;
 }
 
 export function canEditPrompt(view: TaskView): boolean {

@@ -16,9 +16,9 @@ const PROPOSAL = { status: 'backlog', createdBy: 'agent', proposed: true } as co
 
 let world: TaskWorld;
 
-const openTask = () => {
+const openTask = (search = '') => {
   vi.stubGlobal('fetch', world.fetch);
-  return renderApp({ path: `/tasks/${ID}`, check: world.check, clock: frozenClock });
+  return renderApp({ path: `/tasks/${ID}${search}`, check: world.check, clock: frozenClock });
 };
 
 const followUp = async (
@@ -40,8 +40,10 @@ const rowOf = async (title: string): Promise<HTMLElement> => {
   return link.closest('li') as HTMLElement;
 };
 
+const settings = () => screen.findByRole('region', { name: 'Settings' });
+
 const theSwitch = async () =>
-  within(await section()).findByRole('switch', { name: 'Agent may start its follow-ups' });
+  within(await settings()).findByRole('switch', { name: 'Agent may start its follow-ups' });
 
 beforeEach(async () => {
   world = new TaskWorld({ session: 'not-required' });
@@ -54,12 +56,12 @@ afterEach(() => {
 });
 
 describe('the Follow-ups section', () => {
-  it('[web-464] a task with no follow-ups shows the switch and says there are none', async () => {
+  it('[web-464] a task with no follow-ups has the switch in Settings and no list', async () => {
     openTask();
 
     expect(await theSwitch()).not.toBeChecked();
-    expect(within(await section()).getByText('No follow-ups yet.')).toBeInTheDocument();
-    expect(within(await section()).getByText(DESCRIPTION, { exact: false })).toBeInTheDocument();
+    expect(within(await settings()).getByText(DESCRIPTION, { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Follow-ups' })).not.toBeInTheDocument();
   });
 
   it('[web-464] without the server feature a task with no follow-ups has no section', async () => {
@@ -79,7 +81,7 @@ describe('the Follow-ups section', () => {
 
     expect(await rowOf('First')).toHaveTextContent('Todo');
     expect(await rowOf('Second')).toHaveTextContent('Done');
-    expect(within(await section()).queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /follow-ups/ })).not.toBeInTheDocument();
   });
 
   it('[web-466] each row has its mark and its link, and only an open proposal has Start', async () => {
@@ -108,30 +110,30 @@ describe('the Follow-ups section', () => {
     }
   });
 
-  it('[web-466] the header keeps Follow-up of and no longer lists the follow-ups', async () => {
+  it('[web-466] Details keeps Follow-up of', async () => {
     await world.seed({ id: 'root', title: 'Root', status: 'needs-me' });
     world.parentOf.set(ID, 'root');
     await followUp('f1', 'First', { status: 'todo' });
     openTask();
 
     await rowOf('First');
-    const header = (await screen.findByRole('heading', { name: 'Kickstart' })).closest('header');
-    expect(header).toHaveTextContent('Follow-up of Root');
-    expect(header).not.toHaveTextContent('Follow-ups:');
+    const details = screen.getByRole('complementary', { name: 'Details' });
+    expect(details).toHaveTextContent('Follow-up of');
+    expect(within(details).getByRole('link', { name: 'Root' })).toHaveAttribute(
+      'href',
+      '/tasks/root',
+    );
   });
 
-  it('[web-465] below 75em it is a closed line that says what it holds', async () => {
+  it('[web-465] below 75em the Details tab lists them at once under their count', async () => {
     media.phone = true;
     await followUp('f1', 'Working', { status: 'running' });
     await proposal('f2', 'Suggested');
-    const { user } = openTask();
+    openTask('?tab=details');
 
-    const line = await screen.findByRole('button', { name: /^Follow-ups/ });
-    expect(line).toHaveAttribute('aria-expanded', 'false');
-    expect(line).toHaveTextContent('2, 1 proposed');
-    expect(screen.queryByRole('link', { name: 'Working' })).not.toBeInTheDocument();
-    await user.click(line);
     expect(await rowOf('Working')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Follow-ups · 2' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Follow-ups/ })).not.toBeInTheDocument();
   });
 });
 
@@ -141,7 +143,7 @@ describe('the follow-up switch', () => {
     await user.click(await theSwitch());
 
     await waitFor(() => expect(world.configures).toEqual([{ id: ID, startsFollowUps: true }]));
-    expect(await within(await section()).findByText('Saved')).toBeInTheDocument();
+    expect(await within(await settings()).findByText('Saved')).toBeInTheDocument();
     await waitFor(async () => expect(await theSwitch()).toBeChecked());
   });
 
@@ -150,7 +152,7 @@ describe('the follow-up switch', () => {
     const { user } = openTask();
     await user.click(await theSwitch());
 
-    expect(await within(await section()).findByRole('alert')).toHaveTextContent(
+    expect(await within(await settings()).findByRole('alert')).toHaveTextContent(
       'Not saved. Try again.',
     );
     expect(await theSwitch()).not.toBeChecked();
@@ -160,12 +162,12 @@ describe('the follow-up switch', () => {
     await proposal('f1', 'Suggested');
     const { user } = openTask();
     await rowOf('Suggested');
-    expect(within(await section()).getByText(ALSO_STARTS, { exact: false })).toBeInTheDocument();
+    expect(within(await settings()).getByText(ALSO_STARTS, { exact: false })).toBeInTheDocument();
 
     await user.click(await theSwitch());
     await waitFor(async () => expect(await theSwitch()).toBeChecked());
 
-    expect(within(await section()).queryByText(ALSO_STARTS, { exact: false })).toBeNull();
+    expect(within(await settings()).queryByText(ALSO_STARTS, { exact: false })).toBeNull();
   });
 
   it('[web-467] does not mention proposals when none is open', async () => {
@@ -173,7 +175,7 @@ describe('the follow-up switch', () => {
     openTask();
 
     await rowOf('Finished');
-    expect(within(await section()).queryByText(ALSO_STARTS, { exact: false })).toBeNull();
+    expect(within(await settings()).queryByText(ALSO_STARTS, { exact: false })).toBeNull();
   });
 });
 

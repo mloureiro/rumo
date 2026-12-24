@@ -1,16 +1,13 @@
 import { Button, Menu } from '@mantine/core';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
   Alarm,
-  Archive,
-  ArrowCounterClockwise,
   ArrowUUpLeft,
   ChatText,
   Check,
   CheckCircle,
   Circle,
-  CircleDashed,
   DotsThree,
   PaperPlaneRight,
   Play,
@@ -18,8 +15,7 @@ import {
   Stop,
   X,
 } from '../../components/icons.js';
-import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
-import { FormFailure, TakeBack, usePhone } from '../../components/index.js';
+import { TakeBack, usePhone } from '../../components/index.js';
 import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { SAVED_MS } from '../../components/save-marks.js';
 import { useDraft, useDraftStore } from '../../drafts/index.js';
@@ -34,6 +30,7 @@ import {
   openQuestionOf,
   panelKind,
   panelLayout,
+  startNotice,
   untilText,
   type PanelActionId,
 } from './action-model.js';
@@ -85,22 +82,11 @@ function MoreMenu(props: {
         )}
       </Menu.Target>
       <Menu.Dropdown>
-        {props.specs.map(([id, spec]) => {
-          const danger = id === 'close';
-          return (
-            <Fragment key={id}>
-              {danger ? <Menu.Divider /> : null}
-              <Menu.Item
-                leftSection={spec.icon}
-                disabled={spec.disabled}
-                onClick={spec.run}
-                {...(danger ? DANGER_MENU_ITEM : {})}
-              >
-                {spec.label}
-              </Menu.Item>
-            </Fragment>
-          );
-        })}
+        {props.specs.map(([id, spec]) => (
+          <Menu.Item key={id} leftSection={spec.icon} disabled={spec.disabled} onClick={spec.run}>
+            {spec.label}
+          </Menu.Item>
+        ))}
       </Menu.Dropdown>
     </Menu>
   );
@@ -127,6 +113,8 @@ export function ActionPanel(props: {
   const kind = panelKind(task);
   const proposal = isProposal(task);
   const hasText = message.trim() !== '';
+  const written = useRef(message);
+  written.current = message;
 
   if (question !== null && message !== '') {
     setHandover({ text: message, focus: replyFocused });
@@ -142,10 +130,20 @@ export function ActionPanel(props: {
     return () => clearTimeout(timer);
   }, [sent, questionOpen]);
 
-  const run = async (call: () => Promise<boolean>, clear = false): Promise<void> => {
+  const run = async (
+    call: (text: string) => Promise<boolean>,
+    sendsText = false,
+  ): Promise<void> => {
+    const text = written.current;
+    if (sendsText && text.trim() === '') {
+      actions.dismissFailure();
+      return;
+    }
     setBusy(true);
     try {
-      if ((await call()) && clear) setMessage('');
+      const done = await call(text);
+      if (!done) actions.offerRetry(() => void run(call, sendsText));
+      else if (sendsText && written.current === text) setMessage('');
     } finally {
       setBusy(false);
     }
@@ -188,9 +186,19 @@ export function ActionPanel(props: {
             focusNote={handover?.focus ?? false}
             busy={busy}
             draftName={answerDraftName(task.id, question.noteId)}
-            onSubmit={(questions, answers, note) =>
+            onSubmit={(read) =>
               void run(async () => {
-                const delivered = await actions.answer(question.noteId, questions, answers, note);
+                const answer = read();
+                if (answer === null) {
+                  actions.dismissFailure();
+                  return true;
+                }
+                const delivered = await actions.answer(
+                  question.noteId,
+                  answer.questions,
+                  answer.answers,
+                  answer.note,
+                );
                 if (delivered) {
                   drafts?.clear(answerDraftName(task.id, question.noteId));
                   setSent(true);
@@ -201,7 +209,6 @@ export function ActionPanel(props: {
             onDismiss={() => void run(() => actions.dismiss(question.noteId))}
           />
         )}
-        <FormFailure reason={actions.panelFailure} />
       </PinnedPanel>
     );
   }
@@ -209,16 +216,16 @@ export function ActionPanel(props: {
   const notBefore = parseTime(task.notBefore);
   const delayedUntil = kind === 'todo' && notBefore !== null && notBefore > now ? notBefore : null;
   const waitsForTask = unmetOf(view).length > 0;
-  const stoppable = !proposal && kind === 'todo' && task.next === 'resume';
   const quiet = canTakeBack(task, now);
   const suggestion = kind === 'reply' ? currentSuggestion(view) : null;
-  const layout = panelLayout({ task, stoppable, delayed: delayedUntil !== null, phone });
+  const layout = panelLayout({ task, delayed: delayedUntil !== null, phone });
+  const noticed = startNotice(view, now, offline) !== null;
 
   const primary = (): void => {
     if (!hasText || busy) return;
-    if (kind === 'running') void run(() => actions.send(message), true);
-    else if (kind === 'reply' && !proposal) void run(() => actions.reply(message, true), true);
-    else void run(() => actions.reply(message, false), true);
+    if (kind === 'running') void run((text) => actions.send(text), true);
+    else if (kind === 'reply' && !proposal) void run((text) => actions.reply(text, true), true);
+    else void run((text) => actions.reply(text, false), true);
   };
 
   const specs: Readonly<Record<PanelActionId, ActionSpec>> = {
@@ -226,7 +233,7 @@ export function ActionPanel(props: {
       label: 'Comment',
       icon: glyph(ChatText),
       disabled: !hasText || busy,
-      run: () => void run(() => actions.reply(message, false), true),
+      run: () => void run((text) => actions.reply(text, false), true),
     },
     send: { label: 'Send', icon: glyph(PaperPlaneRight), disabled: !hasText || busy, run: primary },
     sendAndContinue: {
@@ -239,7 +246,7 @@ export function ActionPanel(props: {
       label: 'Stop & send',
       icon: glyph(Stop),
       disabled: !hasText || busy,
-      run: () => void run(() => actions.stop(message), true),
+      run: () => void run((text) => actions.stop(text), true),
     },
     stop: {
       label: 'Stop',
@@ -252,24 +259,6 @@ export function ActionPanel(props: {
       icon: glyph(CheckCircle),
       disabled: task.status === 'done' || busy,
       run: () => void run(actions.done),
-    },
-    rerun: {
-      label: 'Re-run fresh',
-      icon: glyph(ArrowCounterClockwise),
-      disabled: busy,
-      run: () => void run(actions.rerun),
-    },
-    moveToBacklog: {
-      label: 'Move to Backlog',
-      icon: glyph(CircleDashed),
-      disabled: busy,
-      run: () => void run(() => actions.move('backlog')),
-    },
-    close: {
-      label: 'Close',
-      icon: glyph(Archive),
-      disabled: busy,
-      run: () => void run(() => actions.setClosed(true)),
     },
     moveToTodo: {
       label: 'Move to Todo',
@@ -310,9 +299,6 @@ export function ActionPanel(props: {
   const lastId = layout.end.at(-1);
 
   const line = (): ReactNode => {
-    if (kind === 'closed') {
-      return <p className="rumo-task-line">This task is closed. Workers ignore it.</p>;
-    }
     if (proposal) {
       return (
         <div className="rumo-task-proposal">
@@ -329,8 +315,6 @@ export function ActionPanel(props: {
         <div className="rumo-task-line">
           <p>
             Running{task.machine === null ? '' : ` on ${task.machine}`}
-            {task.lane === null ? '' : `, lane ${task.lane}`}
-            {task.borrowed ? ", in another lane's slot" : ''}
             {lastActive === null ? '' : `, last active ${agoText(lastActive, now)}`}. It reports
             back here when it is done or has a question.
           </p>
@@ -349,14 +333,8 @@ export function ActionPanel(props: {
         <p className="rumo-task-line">Parked. No worker takes it until you move it to Todo.</p>
       );
     }
-    if (kind === 'todo' && waitsForTask && delayedUntil === null && !task.paused) {
-      return (
-        <p className="rumo-task-line">
-          Waits for another task. It starts by itself when that task is done.
-        </p>
-      );
-    }
-    if (kind === 'todo') {
+    const waitsOnly = waitsForTask && delayedUntil === null && !task.paused;
+    if (kind === 'todo' && !waitsOnly && !noticed) {
       return (
         <p className="rumo-task-line">
           {delayedUntil !== null ? (
@@ -366,8 +344,6 @@ export function ActionPanel(props: {
             </>
           ) : task.paused ? (
             'Paused to free its slot.'
-          ) : task.woken ? (
-            'Woken.'
           ) : (
             'Queued.'
           )}{' '}
@@ -445,11 +421,7 @@ export function ActionPanel(props: {
       <PinnedPanel label="Task actions">
         <PanelFoot>
           {sentLine}
-          <div className="rumo-task-actions" data-line="">
-            <div className="rumo-task-actions-start">{line()}</div>
-            <div className="rumo-task-actions-end">{layout.end.map(button)}</div>
-          </div>
-          <FormFailure reason={actions.panelFailure} />
+          {actionsRow}
         </PanelFoot>
       </PinnedPanel>
     );
@@ -474,7 +446,6 @@ export function ActionPanel(props: {
       <PanelFoot>
         {sentLine}
         {actionsRow}
-        <FormFailure reason={actions.panelFailure} />
       </PanelFoot>
     </PinnedPanel>
   );

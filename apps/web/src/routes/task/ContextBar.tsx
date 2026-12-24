@@ -70,7 +70,7 @@ export function ContextBar(props: { readonly usage: ContextUsage }): ReactNode {
       <p className="rumo-task-context-text">
         {limit === null
           ? contextSummary(usage)
-          : `${limit.percent}% of ${tokensText(limit.window)} tokens used`}
+          : `${tokensText(usage.used)} of ${tokensText(limit.window)}, ${limit.percent}%`}
       </p>
     </div>
   );

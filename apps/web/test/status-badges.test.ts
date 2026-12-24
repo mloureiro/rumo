@@ -127,7 +127,7 @@ describe('where the badges appear', () => {
     pages.features = ['schedules', 'projects'];
   });
 
-  it('[web-107] the task page header shows the status and, for an urgent task, the priority', async () => {
+  it('[web-107] the task page shows the status at the top and the priority in Details', async () => {
     await tasks.seed({
       id: 't1',
       title: 'Ship the badge',
@@ -140,7 +140,7 @@ describe('where the badges appear', () => {
     const status = await screen.findByRole('status', { name: 'Task status' });
     expect(status).toHaveTextContent('Needs me');
     expect(
-      within(status.parentElement as HTMLElement).getByRole('combobox', {
+      within(screen.getByRole('complementary', { name: 'Details' })).getByRole('combobox', {
         name: 'Priority: Urgent',
       }),
     ).toBeInTheDocument();

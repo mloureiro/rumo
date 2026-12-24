@@ -310,7 +310,9 @@ test.describe('follow-up switch', () => {
     const section = page.getByRole('region', { name: 'Follow-ups' });
     const row = section.getByRole('listitem').filter({ hasText: followUp.title });
     await expect(row).toContainText('Proposed', { timeout: UI_TIMEOUT_MS });
-    const startsFollowUps = section.getByRole('switch', { name: FOLLOW_UPS_SWITCH });
+    const startsFollowUps = page
+      .getByRole('region', { name: 'Settings' })
+      .getByRole('switch', { name: FOLLOW_UPS_SWITCH });
     await startsFollowUps.click();
     await expect(startsFollowUps).toBeChecked({ timeout: UI_TIMEOUT_MS });
     await expect(row).toContainText('Todo', { timeout: UI_TIMEOUT_MS });

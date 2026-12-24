@@ -37,6 +37,7 @@ const openTask = (id = ID) => {
 };
 
 const panel = () => screen.findByRole('region', { name: 'Task actions' });
+const errorLine = () => document.querySelector('.rumo-task-error-sentence');
 const replyBox = async () => within(await panel()).findByRole('textbox', { name: 'Reply' });
 const panelButton = async (name: string) => within(await panel()).findByRole('button', { name });
 const panelButtonNames = async () =>
@@ -47,10 +48,6 @@ const openMore = async (user: ReturnType<typeof renderApp>['user']) =>
   user.click(await panelButton('More'));
 const moreItemNames = async () =>
   (await screen.findAllByRole('menuitem')).map((item) => item.textContent ?? '');
-const chooseMoreItem = async (user: ReturnType<typeof renderApp>['user'], name: string) => {
-  await openMore(user);
-  await user.click(await screen.findByRole('menuitem', { name }));
-};
 const stubPlatform = (platform: string) =>
   vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
 
@@ -493,6 +490,7 @@ describe('link rules', () => {
 
 describe('pinned panel', () => {
   it('[web-048] is a region pinned to the bottom of the page, its body the scroll area', async () => {
+    media.width = 768;
     await world.seed({ id: ID, title: 'Pinned', status: 'needs-me' });
     openTask();
 
@@ -524,6 +522,17 @@ describe('pinned panel', () => {
     },
   );
 
+  it('[web-048] on a desktop it is a row under the scrolling conversation, not an overlay', async () => {
+    await world.seed({ id: ID, title: 'Pinned', status: 'needs-me' });
+    openTask();
+
+    const region = await panel();
+    expect(region.style.position).toBe('');
+    expect(region.style.maxHeight).toBe('50dvh');
+    expect(region.closest('[data-thread-scroll]')).toBeNull();
+    expect(document.querySelector('[data-thread-scroll]')).not.toBeNull();
+  });
+
   it('[web-049] rises above the on-screen keyboard and stays within half of what is visible', async () => {
     const listeners = new Map<string, () => void>();
     const viewport = {
@@ -534,6 +543,7 @@ describe('pinned panel', () => {
     };
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    media.width = 768;
     await world.seed({ id: ID, title: 'Keyboard', status: 'needs-me' });
     openTask();
     const region = await panel();
@@ -622,7 +632,7 @@ describe('actions on a running task', () => {
     await waitFor(() => expect(world.commandsTo(takeBackClientTaskRoute)).toEqual([{ id: ID }]));
   });
 
-  it('[web-050] a refused action says nothing was changed and why in the panel and keeps the text', async () => {
+  it('[web-050] [web-513] a refused action says why in the error line, keeps the text and can be tried again', async () => {
     world.failCommand = sendClientTaskRoute.path;
     await world.seed({ id: ID, title: 'Busy', status: 'running' });
     const { user } = openTask();
@@ -630,19 +640,57 @@ describe('actions on a running task', () => {
     await user.type(box, 'will be refused');
     await user.click(await panelButton('Send'));
 
-    const panel = screen.getByRole('region', { name: 'Task actions' });
-    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    expect(errorLine()).toHaveTextContent(
       'Nothing was changed. The server refused it in its current state.',
     );
-    expect(screen.getAllByRole('alert')).toHaveLength(2);
     expect(toastOf()).toHaveTextContent(
       'Nothing was changed. The server refused it in its current state.',
     );
     expect(box).toHaveValue('will be refused');
 
     world.failCommand = null;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(errorLine()).toBeNull());
+    expect(world.commandsTo(sendClientTaskRoute)).toHaveLength(2);
+    await waitFor(() => expect(box).toHaveValue(''));
+  });
+
+  it('[web-513] Try again sends the text as edited since the refusal, then empties the box', async () => {
+    world.failCommand = sendClientTaskRoute.path;
+    await world.seed({ id: ID, title: 'Busy', status: 'running' });
+    const { user } = openTask();
+    const box = await replyBox();
+    await user.type(box, 'first wording');
     await user.click(await panelButton('Send'));
-    await waitFor(() => expect(within(panel).queryByRole('alert')).not.toBeInTheDocument());
+    const again = await screen.findByRole('button', { name: 'Try again' });
+
+    await user.clear(box);
+    await user.type(box, 'second wording');
+    world.failCommand = null;
+    await user.click(again);
+
+    await waitFor(() => expect(box).toHaveValue(''));
+    const sent = world.commandsTo(sendClientTaskRoute);
+    expect(sent).toHaveLength(2);
+    expect((await noteText(ID, sent[1]?.message)).body).toBe('second wording');
+  });
+
+  it('[web-513] Try again with the box emptied since sends nothing and drops the error', async () => {
+    world.failCommand = sendClientTaskRoute.path;
+    await world.seed({ id: ID, title: 'Busy', status: 'running' });
+    const { user } = openTask();
+    const box = await replyBox();
+    await user.type(box, 'first wording');
+    await user.click(await panelButton('Send'));
+    const again = await screen.findByRole('button', { name: 'Try again' });
+
+    await user.clear(box);
+    world.failCommand = null;
+    await user.click(again);
+
+    await waitFor(() => expect(errorLine()).toBeNull());
+    expect(world.commandsTo(sendClientTaskRoute)).toHaveLength(1);
   });
 });
 
@@ -655,8 +703,10 @@ describe('actions in Needs me and Done', () => {
       for (const name of ['Send & continue', 'Mark done', 'Comment']) {
         expect(await panelButton(name)).toBeVisible();
       }
-      await openMore(user);
-      expect(await moreItemNames()).toEqual(['Re-run fresh', 'Move to Backlog', 'Close']);
+      expect(await taskMenuItems(user)).toEqual(
+        expect.arrayContaining(['Re-run fresh', 'Move to Backlog', 'Close']),
+      );
+      expect(within(await panel()).queryByRole('button', { name: 'More' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
       if (status === 'done') expect(await panelButton('Mark done')).toBeDisabled();
     });
@@ -690,7 +740,7 @@ describe('actions in Needs me and Done', () => {
   it('[web-051] Re-run fresh asks the server to start over', async () => {
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
-    await chooseMoreItem(user, 'Re-run fresh');
+    await chooseTaskMenuItem(user, 'Re-run fresh');
 
     await waitFor(() => expect(world.commandsTo(rerunClientTaskRoute)).toEqual([{ id: ID }]));
   });
@@ -698,7 +748,7 @@ describe('actions in Needs me and Done', () => {
   it('[web-051] Move to Backlog moves the task', async () => {
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
-    await chooseMoreItem(user, 'Move to Backlog');
+    await chooseTaskMenuItem(user, 'Move to Backlog');
 
     await waitFor(() => expect(world.moves).toEqual([{ id: ID, status: 'backlog' }]));
   });
@@ -706,7 +756,7 @@ describe('actions in Needs me and Done', () => {
   it('[web-051] Close closes the task', async () => {
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
-    await chooseMoreItem(user, 'Close');
+    await chooseTaskMenuItem(user, 'Close');
 
     await waitFor(() =>
       expect(world.commandsTo(setClosedClientTaskRoute)).toEqual([{ id: ID, closed: true }]),
@@ -783,7 +833,7 @@ describe('actions per status', () => {
   it('[web-053] a Todo task that resumes can be stopped', async () => {
     await world.seed({ id: ID, title: 'Queued', status: 'todo', overrides: { next: 'resume' } });
     const { user } = openTask();
-    await chooseMoreItem(user, 'Stop');
+    await chooseTaskMenuItem(user, 'Stop');
 
     await waitFor(() => expect(world.commandsTo(stopClientTaskRoute)).toEqual([{ id: ID }]));
   });
@@ -797,8 +847,7 @@ describe('actions per status', () => {
     });
     const { user } = openTask();
     expect(await panelButton('Send & continue')).toBeVisible();
-    await openMore(user);
-    expect(await moreItemNames()).toEqual(['Stop']);
+    expect(await taskMenuItems(user)).toContain('Stop');
     await user.keyboard('{Escape}');
     await user.click(await panelButton('Wake now'));
 
@@ -871,6 +920,55 @@ describe('actions per status', () => {
     expect(screen.queryByRole('button', { name: 'Send & continue' })).not.toBeInTheDocument();
   });
 
+  const seedProposal = () =>
+    world.seed({
+      id: ID,
+      title: 'Proposed',
+      status: 'backlog',
+      prompt: 'Do the thing',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+
+  const startFromDialog = async (user: ReturnType<typeof renderApp>['user']) => {
+    await user.click(await panelButton('Start'));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Start' }));
+  };
+
+  it('[web-513] a refused Start of a proposal is started again by Try again', async () => {
+    await seedProposal();
+    world.refusedMoves = 'The task changed.';
+    const { user } = openTask();
+    await startFromDialog(user);
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    expect(world.moves).toEqual([]);
+
+    world.refusedMoves = null;
+    await user.click(again);
+
+    await waitFor(() => expect(world.moves).toHaveLength(1));
+    expect(world.moves[0]).toMatchObject({ status: 'todo', startInput: expect.any(String) });
+  });
+
+  it('[web-513] Try again after a refused Discard and then a refused Start starts and does not discard', async () => {
+    await seedProposal();
+    world.failCommand = setClosedClientTaskRoute.path;
+    const { user } = openTask();
+    await user.click(await panelButton('Discard'));
+    await screen.findByRole('button', { name: 'Try again' });
+
+    world.failCommand = null;
+    world.refusedMoves = 'The task changed.';
+    await startFromDialog(user);
+    await waitFor(() => expect(errorLine()).toHaveTextContent('Nothing was changed.'));
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    world.refusedMoves = null;
+    await user.click(again);
+
+    await waitFor(() => expect(world.moves).toHaveLength(1));
+    expect(world.commandsTo(setClosedClientTaskRoute)).toHaveLength(1);
+  });
+
   it('[web-053] a closed task offers Reopen only', async () => {
     await world.seed({ id: ID, title: 'Closed', status: 'done', overrides: { closed: true } });
     const { user } = openTask();
@@ -889,21 +987,19 @@ describe('action panel groups', () => {
       .filter((button) => button.getAttribute('data-variant') === 'filled')
       .map((button) => button.textContent);
 
-  it('[web-114] the reply row reads More, Comment, Mark done, Send & continue with only the last filled, disabled or not', async () => {
+  it('[web-114] the reply row reads Comment, Mark done, Send & continue with only the last filled, disabled or not', async () => {
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     openTask();
 
-    expect(await panelButtonNames()).toEqual(['More', 'Comment', 'Mark done', 'Send & continue']);
+    expect(await panelButtonNames()).toEqual(['Comment', 'Mark done', 'Send & continue']);
     expect(await filledNames()).toEqual(['Send & continue']);
     expect(await panelButton('Send & continue')).toBeDisabled();
   });
 
-  it('[web-114] More holds Close last, after the other items', async () => {
+  it('[web-114] the top menu holds Close last, after the other items', async () => {
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
-    await openMore(user);
-
-    expect((await moreItemNames()).at(-1)).toBe('Close');
+    expect((await taskMenuItems(user)).at(-1)).toBe('Close');
   });
 
   it('[web-114] a running task reads Comment, Stop, Stop & send, Send with Send filled', async () => {
@@ -914,7 +1010,7 @@ describe('action panel groups', () => {
     expect(await filledNames()).toEqual(['Send']);
   });
 
-  it('[web-114] a phone keeps Comment as the first item of More and shows no hint', async () => {
+  it('[web-114] a phone keeps Comment in More and shows no hint', async () => {
     media.phone = true;
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
@@ -922,7 +1018,7 @@ describe('action panel groups', () => {
     expect(await panelButtonNames()).toEqual(['More', 'Mark done', 'Send & continue']);
     expect(within(await panel()).queryByText('sends')).not.toBeInTheDocument();
     await openMore(user);
-    expect(await moreItemNames()).toEqual(['Comment', 'Re-run fresh', 'Move to Backlog', 'Close']);
+    expect(await moreItemNames()).toEqual(['Comment']);
   });
 
   it('[web-114] a proposal starts with Discard and ends with Comment and a filled Start', async () => {
@@ -1036,9 +1132,7 @@ describe('action panel groups', () => {
     openTask();
 
     expect(await filledNames()).toEqual(['Reopen']);
-    expect(
-      within(await panel()).getByText('This task is closed. Workers ignore it.'),
-    ).toBeVisible();
+    expect(screen.getByText('This task is closed. Workers ignore it.')).toBeVisible();
   });
 
   it('[web-114] Take back is a danger text button with its own confirmation', async () => {
@@ -1341,6 +1435,32 @@ describe('questions', () => {
       await vi.advanceTimersByTimeAsync(SAVED_MS + 100);
     });
     expect(screen.queryByText('Answer sent.')).not.toBeInTheDocument();
+  });
+
+  it('[web-513] Try again sends the pick and note on screen, not the refused ones', async () => {
+    await seedQuestion();
+    world.failCommand = answerClientTaskRoute.path;
+    const { user } = openTask();
+    const question = await form();
+    await user.click(within(question).getByRole('button', { name: 'Submit answer' }));
+    const again = await screen.findByRole('button', { name: 'Try again' });
+
+    await user.click(within(question).getByRole('radio', { name: /Green/ }));
+    await user.click(within(question).getByRole('button', { name: 'Add a note for the agent' }));
+    await user.type(within(question).getByRole('textbox', { name: 'Note' }), 'changed my mind');
+    world.failCommand = null;
+    await user.click(again);
+
+    await screen.findByText('Answer sent.');
+    const sent = world.commandsTo(answerClientTaskRoute);
+    expect(sent).toHaveLength(2);
+    const answers = await open(
+      await OWNER_KEYS,
+      bindings.note({ field: 'note.answers', taskId: ID, author: 'user', kind: 'answer' }),
+      String(sent[1]?.answers),
+    );
+    expect(JSON.parse(answers)).toEqual([{ picks: ['Green'], other: null }]);
+    expect((await noteText(ID, sent[1]?.message, 'answer')).body).toContain('changed my mind');
   });
 
   it('[web-055] number keys pick the option at that position', async () => {

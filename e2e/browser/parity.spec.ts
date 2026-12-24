@@ -448,7 +448,7 @@ test.describe('reply drafting in WebKit', () => {
     );
 
     const before = page.url();
-    await page.getByRole('heading', { name: marker }).click();
+    await statusBadge(page).click();
     await expect(reply).not.toBeFocused();
     await page.keyboard.press('Backspace');
     await settleFrames(page);

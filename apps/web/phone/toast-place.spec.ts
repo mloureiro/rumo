@@ -190,8 +190,7 @@ for (const tag of ['', ' @desktop']) {
       const world = await baseWorld();
       await world.seed({ id: 'plain', title: 'Plain task', status: 'todo' });
       world.failCommand = configureClientTaskRoute.path;
-      await start(page, world, '/tasks/plain');
-      await page.getByRole('button', { name: /^Details/ }).click();
+      await start(page, world, '/tasks/plain?tab=details');
       await page.getByRole('switch', { name: 'Agent may mark it done' }).focus();
       await page.keyboard.press('Space');
 
@@ -207,8 +206,7 @@ for (const tag of ['', ' @desktop']) {
       const world = await baseWorld();
       await world.seed({ id: 'plain', title: 'Plain task', status: 'todo' });
       world.failCommand = configureClientTaskRoute.path;
-      await start(page, world, '/tasks/plain');
-      await page.getByRole('button', { name: /^Details/ }).click();
+      await start(page, world, '/tasks/plain?tab=details');
       const autoDone = page.getByRole('switch', { name: 'Agent may mark it done' });
       await autoDone.focus();
       await page.keyboard.press('Space');
@@ -386,8 +384,7 @@ for (const tag of ['', ' @desktop']) {
     }) => {
       const world = await baseWorld();
       await world.seed({ id: 'plain', title: 'Plain task', status: 'todo' });
-      await start(page, world, '/tasks/plain');
-      await page.getByRole('button', { name: /^Details/ }).click();
+      await start(page, world, '/tasks/plain?tab=details');
       const autoDone = page.getByRole('switch', { name: 'Agent may mark it done' });
       await autoDone.focus();
       const idle = await switchLook(autoDone);

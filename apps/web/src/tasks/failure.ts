@@ -5,6 +5,10 @@ export const STOPPED_BY_OWNER = 'Stopped by you.';
 
 const TAKEN_BACK = /^Taken back from (.+?): /u;
 
+const WAKE_TEXT = /^rumo: (?:watch |wait over:)/u;
+
+export const isWakeText = (text: string): boolean => WAKE_TEXT.test(text);
+
 export type FailureNote = Pick<UiThreadNote, 'author' | 'kind'> &
   Partial<Pick<UiThreadNote, 'by' | 'createdAt'>>;
 
@@ -15,10 +19,14 @@ export interface Failure {
   readonly at: string | null;
 }
 
-const firstSentence = (text: string): string => {
+const headOf = (text: string): string => {
   const line = text.split('\n')[0] ?? '';
-  return (/^.*?[.!?](?=\s|$)/u.exec(line)?.[0] ?? line).replaceAll('`', '');
+  return /^.*?[.!?](?=\s|$)/u.exec(line)?.[0] ?? line;
 };
+
+export const firstSentence = (text: string): string => headOf(text).replaceAll('`', '');
+
+export const restOfNote = (text: string): string => text.slice(headOf(text).length).trim();
 
 export function failureOf(
   note: FailureNote | null,
@@ -31,7 +39,7 @@ export function failureOf(
   const failure = { sentence: firstSentence(full), full, at: note.createdAt ?? null };
   const takenBack = note.author === 'server' ? TAKEN_BACK.exec(full) : null;
   if (takenBack !== null) return { ...failure, machine: takenBack[1] ?? null };
-  if (note.author === 'system' && full !== STOPPED_BY_OWNER) {
+  if (note.author === 'system' && full !== STOPPED_BY_OWNER && !isWakeText(full)) {
     return { ...failure, machine: note.by ?? null };
   }
   return null;

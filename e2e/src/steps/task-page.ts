@@ -45,8 +45,8 @@ export const NAMES = {
   submitAnswer: 'Submit answer',
   dismissQuestion: 'Dismiss',
   transcript: 'Transcript',
-  transcriptDrawer: 'Transcript',
-  transcriptRuns: 'Runs',
+  runsTab: 'Runs',
+  transcriptRuns: 'Recorded runs',
   contextBar: 'Context',
   autoCompact: 'Auto-compact',
 } as const;
@@ -309,6 +309,17 @@ async function openMore(page: Page): Promise<void> {
   await actionPanel(page).getByRole('button', { name: NAMES.more, exact: true }).click();
 }
 
+const TOP_MENU_ACTIONS: ReadonlySet<string> = new Set([
+  NAMES.rerunFresh,
+  NAMES.moveToBacklog,
+  NAMES.close,
+  NAMES.stop,
+]);
+
+async function openTopMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Task actions menu', exact: true }).click();
+}
+
 export async function panelAction(page: Page, name: string): Promise<void> {
   await expect(actionPanel(page)).toBeVisible();
   const direct = panelButton(page, name);
@@ -316,7 +327,8 @@ export async function panelAction(page: Page, name: string): Promise<void> {
     await direct.click();
     return;
   }
-  await openMore(page);
+  if (TOP_MENU_ACTIONS.has(name)) await openTopMenu(page);
+  else await openMore(page);
   await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
@@ -327,7 +339,8 @@ export async function expectPanelAction(page: Page, name: string): Promise<void>
     await expect(direct).toBeVisible();
     return;
   }
-  await openMore(page);
+  if (TOP_MENU_ACTIONS.has(name)) await openTopMenu(page);
+  else await openMore(page);
   await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 }
@@ -347,12 +360,7 @@ export function detailPill(page: Page, label: string): Locator {
 }
 
 export async function taskMenuItem(page: Page, name: string): Promise<void> {
-  const direct = page.getByRole('button', { name, exact: true });
-  if ((await direct.count()) > 0) {
-    await direct.first().click();
-    return;
-  }
-  await page.getByRole('button', { name: 'Task actions menu', exact: true }).click();
+  await openTopMenu(page);
   await page.getByRole('menuitem', { name, exact: true }).click();
 }
 
@@ -374,8 +382,8 @@ export function questionForm(page: Page): Locator {
   return page.getByRole('form', { name: NAMES.questionForm });
 }
 
-export function transcriptDrawer(page: Page): Locator {
-  return page.getByRole('dialog', { name: NAMES.transcriptDrawer });
+export function runsTab(page: Page): Locator {
+  return page.getByRole('region', { name: NAMES.runsTab });
 }
 
 export async function caretOffset(field: Locator): Promise<number | null> {

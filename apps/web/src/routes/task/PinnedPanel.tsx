@@ -1,6 +1,8 @@
 import { Paper } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { useCompactShell } from '../../components/index.js';
+
 const COVERED = '--panel-covered';
 
 interface Inset {
@@ -40,11 +42,12 @@ export function PinnedPanel(props: {
   readonly children: ReactNode;
 }): ReactNode {
   const { bottom, height } = useViewportInset();
+  const floating = useCompactShell();
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const panel = panelRef.current;
     const page = panel?.closest<HTMLElement>('.rumo-task-page') ?? null;
-    if (panel === null || page === null) return;
+    if (!floating || panel === null || page === null) return;
     const publish = (): void => page.style.setProperty(COVERED, `${panel.offsetHeight + bottom}px`);
     const observer = new ResizeObserver(publish);
     observer.observe(panel);
@@ -53,7 +56,7 @@ export function PinnedPanel(props: {
       observer.disconnect();
       page.style.removeProperty(COVERED);
     };
-  }, [bottom]);
+  }, [bottom, floating]);
   return (
     <Paper
       ref={panelRef}
@@ -64,9 +67,7 @@ export function PinnedPanel(props: {
       data-pinned-panel
       className="rumo-task-panel"
       style={{
-        position: 'sticky',
-        bottom,
-        zIndex: 20,
+        ...(floating ? { position: 'sticky', bottom, zIndex: 20 } : { marginBottom: bottom }),
         display: 'flex',
         flexDirection: 'column',
         gap: 'var(--mantine-spacing-xs)',

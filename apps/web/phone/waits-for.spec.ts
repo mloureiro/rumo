@@ -33,9 +33,8 @@ test.describe('the Waits for row and the task picker on a phone', () => {
     });
     world.dependencies.set('t', ['a']);
     await serve(page.context(), world);
-    await page.goto('/tasks/t');
+    await page.goto('/tasks/t?tab=details');
     await unlock(page);
-    await page.getByRole('button', { name: /^Details/ }).click();
 
     const add = page.getByRole('button', { name: 'Add task to wait for' });
     expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);

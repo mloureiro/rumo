@@ -15,7 +15,6 @@ const NOTES: Readonly<Partial<Record<TaskStatus, string>>> = {
 export function WaitsLine(props: {
   readonly dependencies: readonly Dependency[];
   readonly status: TaskStatus;
-  readonly failure: string | null;
   readonly onStartAnyway: () => Promise<void> | void;
 }): ReactNode {
   const { dependencies, status } = props;
@@ -59,11 +58,6 @@ export function WaitsLine(props: {
           Start anyway
         </Button>
       ) : null}
-      {props.failure === null ? null : (
-        <span className="rumo-task-waits-error" role="alert">
-          {props.failure}
-        </span>
-      )}
     </div>
   );
 }

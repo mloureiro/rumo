@@ -1,3 +1,4 @@
+import { deviceStore } from '../src/storage/index.js';
 import { clientTranscriptContextRoute, type UiRunContext } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 import { screen, within } from '@testing-library/react';
@@ -141,6 +142,19 @@ describe('context usage on the task page', () => {
     expect(screen.getByText(/200k/)).toBeInTheDocument();
   });
 
+  it('[web-520] the collapsed Details bar says how full the context is', async () => {
+    world.features = ['transcripts', 'context-usage'];
+    world.reading = await reading(
+      JSON.stringify({ used: 85_208, window: 1_000_000, windowReported: true, model: 'm' }),
+    );
+    await world.seed({ id: ID, title: 'Measured', status: 'needs-me' });
+    deviceStore().set('task-details', 'bar');
+    open(`/tasks/${ID}`);
+
+    const bar = await screen.findByRole('button', { name: 'Show details, 8.5% context used' });
+    expect(within(bar).getByText('8.5%')).toBeInTheDocument();
+  });
+
   it('[web-060] the text gives the share of a reported million-token window', async () => {
     world.features = ['transcripts', 'context-usage'];
     world.reading = await reading(
@@ -149,7 +163,7 @@ describe('context usage on the task page', () => {
     await world.seed({ id: ID, title: 'Big window task', status: 'needs-me' });
     open(`/tasks/${ID}`);
 
-    expect(await screen.findByText('8.5% of 1000k tokens used')).toBeInTheDocument();
+    expect(await screen.findByText('85.2k of 1M, 8.5%')).toBeInTheDocument();
   });
 
   it.each(UNKNOWN_WINDOWS)(

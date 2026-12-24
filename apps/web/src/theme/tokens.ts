@@ -130,7 +130,7 @@ export const tokens = {
     'key-h': 20,
     'header-h': 52,
     'board-rail': 40,
-    'task-details-w': 360,
+    'task-details-w': 324,
     'focus-ring-width': 2,
     'focus-ring-offset': 2,
   },
