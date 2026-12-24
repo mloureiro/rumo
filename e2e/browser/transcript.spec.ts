@@ -63,7 +63,9 @@ test.describe('runs tab and context bar', () => {
     await expect(
       tab.getByRole('list', { name: NAMES.transcriptRuns }).getByRole('listitem'),
     ).toHaveCount(1);
-    await expect(tab.getByText('done', { exact: true }).first()).toBeVisible();
+    await expect(
+      tab.getByText('done', { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
 
     const toolCall = tab.getByRole('button', { name: /Read/ });
     await expect(toolCall).toBeVisible();
