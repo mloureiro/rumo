@@ -1612,3 +1612,30 @@ a.rumo-settings-row-title:hover {
     min-height: var(--rumo-touch-target);
   }
 }
+
+.rumo-catalog-group h3 {
+  margin: 0 0 var(--rumo-space-1);
+  font-size: var(--rumo-text-caption);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.rumo-catalog-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rumo-space-1) var(--rumo-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--rumo-font-mono);
+  font-size: var(--rumo-text-caption);
+}
+
+.rumo-catalog-skills > li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rumo-chip-list > .rumo-catalog-lane {
+  padding-inline-end: var(--rumo-space-3);
+}

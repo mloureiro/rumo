@@ -616,3 +616,134 @@ describe('the machine page tasks', () => {
     expect(await screen.findByRole('link', { name: 'Busy' })).toBeInTheDocument();
   });
 });
+
+describe('the machine page skills and lanes', () => {
+  const card = (name: 'Skills' | 'Lanes'): Promise<HTMLElement> =>
+    screen.findByRole('region', { name });
+  const catalog = JSON.stringify({
+    skills: [
+      { name: 'review', description: 'Review the diff' },
+      { name: 'commit', description: null },
+    ],
+    dirs: {
+      '/work/rumo': [{ name: 'e2e', description: null }],
+      '/work/dotfiles': [{ name: 'lint', description: null }],
+      '/work/empty': [],
+    },
+    lanes: [
+      { name: 'heavy', default: true },
+      { name: 'general', default: false },
+    ],
+  });
+  const items = (list: HTMLElement): readonly (string | null)[] =>
+    within(list)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it('[web-575] lists the general skills, then each directory with skills, and the lanes with the default', async () => {
+    world.catalogs = [{ name: 'mac-mini', catalog }];
+    render('/settings/machines/mac-mini');
+
+    const skills = within(await card('Skills'));
+    await skills.findByRole('list', { name: 'General' });
+    expect(skills.getAllByRole('heading', { level: 3 }).map((head) => head.textContent)).toEqual([
+      'General',
+      'In /work/dotfiles',
+      'In /work/rumo',
+    ]);
+    expect(items(skills.getByRole('list', { name: 'General' }))).toEqual(['/commit', '/review']);
+    expect(items(skills.getByRole('list', { name: 'In /work/rumo' }))).toEqual(['/e2e']);
+    expect(items(within(await card('Lanes')).getByRole('list', { name: 'Lanes' }))).toEqual([
+      'heavy (default)',
+      'general',
+    ]);
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .map((head) => head.textContent)
+        .slice(-4),
+    ).toEqual(['Schedules pinned here', 'Skills', 'Lanes', 'Revoke machine']);
+  });
+
+  it.each([
+    ['the machine published none', 'mac-mini', []],
+    ['its catalogue is empty on the server', 'mac-mini', [{ name: 'mac-mini', catalog: null }]],
+    [
+      'the catalogue lists nothing',
+      'mac-mini',
+      [{ name: 'mac-mini', catalog: JSON.stringify({ skills: [], dirs: {}, lanes: [] }) }],
+    ],
+    ['the machine was never seen', 'ci-box', [{ name: 'mac-mini', catalog }]],
+  ])('[web-575] says nothing is published when %s', async (_case, machine, catalogs) => {
+    world.catalogs = catalogs;
+    render(`/settings/machines/${machine}`);
+
+    expect(await screen.findByText('No skills published.')).toBeInTheDocument();
+    expect(screen.getByText('No lanes published.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['does not open', { name: 'mac-mini', catalog, sealedFor: 'laptop' }],
+    ['is not JSON', { name: 'mac-mini', catalog: 'not a document' }],
+  ])(
+    '[web-575] says the catalogue cannot be read when it %s, never that nothing is published',
+    async (_case, entry) => {
+      world.catalogs = [entry];
+      render('/settings/machines/mac-mini');
+
+      const sentence = "This machine's catalog cannot be read here.";
+      expect(await within(await card('Skills')).findByText(sentence)).toBeInTheDocument();
+      expect(within(await card('Lanes')).getByText(sentence)).toBeInTheDocument();
+      expect(screen.queryByText(/published\./)).not.toBeInTheDocument();
+    },
+  );
+
+  it('[web-575] says it is loading until the catalogue answers', async () => {
+    world.catalogs = [{ name: 'mac-mini', catalog }];
+    let release = (): void => undefined;
+    world.holdCatalogs = new Promise((resolve) => {
+      release = resolve;
+    });
+    render('/settings/machines/mac-mini');
+
+    expect(within(await card('Skills')).getByText('Loading…')).toBeInTheDocument();
+    expect(within(await card('Lanes')).getByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByText(/published\./)).not.toBeInTheDocument();
+
+    release();
+    expect(await screen.findByRole('list', { name: 'Lanes' })).toBeInTheDocument();
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+  });
+
+  it('[web-575] says when the request failed, shows neither card, and Try again loads them', async () => {
+    world.catalogs = [{ name: 'mac-mini', catalog }];
+    world.failing.add('catalogs');
+    const { user } = render('/settings/machines/mac-mini');
+
+    const sentence = await screen.findByText('The skills and lanes could not be loaded.');
+    expect(screen.queryByRole('region', { name: 'Skills' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Lanes' })).not.toBeInTheDocument();
+
+    world.failing.delete('catalogs');
+    await user.click(
+      within(sentence.closest('[data-tone]') as HTMLElement).getByRole('button', {
+        name: 'Try again',
+      }),
+    );
+
+    expect(await screen.findByRole('list', { name: 'Lanes' })).toBeInTheDocument();
+    expect(screen.queryByText('The skills and lanes could not be loaded.')).not.toBeInTheDocument();
+  });
+
+  it('[web-575] shows neither card for a revoked machine', async () => {
+    world.catalogs = [{ name: 'mac-mini', catalog }];
+    world.machines = world.machines.map((machine) =>
+      machine.name === 'mac-mini' ? { ...machine, revokedAt: isoAt(-minutes(5)) } : machine,
+    );
+    render('/settings/machines/mac-mini');
+
+    expect(await screen.findByText('No machine named mac-mini.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Skills' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Lanes' })).not.toBeInTheDocument();
+  });
+});

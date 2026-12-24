@@ -1,4 +1,5 @@
 import {
+  catalogsClientMachinesRoute,
   deleteClientAccountRoute,
   exportClientAccountRoute,
   getClientKeysRoute,
@@ -143,6 +144,7 @@ export class PagesWorld extends TaskWorld {
     | 'feeds-list'
     | 'directories-list'
     | 'directory-move'
+    | 'catalogs'
   >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
@@ -338,6 +340,9 @@ export class PagesWorld extends TaskWorld {
             return json(500, { error: { code: 'internal', message: 'no answer' } });
           }
           return this.machineList();
+        case catalogsClientMachinesRoute.path:
+          if (this.failing.has('catalogs')) return unanswered();
+          break;
         case listClientFeedsRoute.path:
           return this.failing.has('feeds-list') ? unanswered() : this.feedList();
         case listClientDirectoriesRoute.path:

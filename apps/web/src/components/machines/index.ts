@@ -5,6 +5,8 @@ export {
   useMachinePresence,
 } from './machine-presence.js';
 export type { MachinePresence, PresentMachine, UiMachine } from './machine-presence.js';
+export { useMachineCatalogs } from './machine-catalogs.js';
+export type { MachineCatalogs } from './machine-catalogs.js';
 export { isPinned, offlineMachine } from './pinned-offline.js';
 export type { OfflineMachine, PinnedTask, SeenMachine } from './pinned-offline.js';
 export { parseUsage, usageHoldUntil, usageHolds, usageOpen } from './usage.js';

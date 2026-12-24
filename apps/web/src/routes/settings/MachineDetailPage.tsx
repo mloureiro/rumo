@@ -21,6 +21,7 @@ import { useMachinePresence, type PresentMachine } from '../../components/machin
 import { useProjects } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
+import { MachineCatalogSections } from './MachineCatalogSections.js';
 import { MachineDirectoriesSection } from './MachineDirectoriesSection.js';
 import {
   MachineFeedsSection,
@@ -323,6 +324,7 @@ export function MachineDetailPage(): ReactNode {
         projects={projects}
         directories={directories.directories}
       />
+      <MachineCatalogSections machine={name} />
       <RevokeBlock name={name} revoke={actions.revoke} />
       <IssueMachineDialog
         request={reissuing ? { kind: 'reissue', name } : null}
