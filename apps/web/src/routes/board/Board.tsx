@@ -331,7 +331,7 @@ export function Board(props: {
             )}
           </div>
         )}
-        {dropStatus === undefined ? null : <TrackRest status={dropStatus} />}
+        {width !== 'rail' || dropStatus === undefined ? null : <TrackRest status={dropStatus} />}
       </div>
     );
   };
@@ -366,7 +366,7 @@ export function Board(props: {
   })();
 
   return (
-    <Stack gap="sm">
+    <Stack gap="sm" className="rumo-board-stack">
       <div className="rumo-board-above">
         {moveFailure === null ? null : (
           <Notice tone="danger" action={<DismissButton onDismiss={clear} />}>

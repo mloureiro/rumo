@@ -5,11 +5,11 @@ import { OWNER_KEYS } from '../test/board-world.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
-async function open(page: Page): Promise<PhoneWorld> {
+async function open(page: Page, queued = 30): Promise<PhoneWorld> {
   const world = new PhoneWorld();
   await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
   await world.seed({ id: 'parked', title: 'Parked task', status: 'backlog' });
-  for (let index = 0; index < 30; index += 1) {
+  for (let index = 0; index < queued; index += 1) {
     await world.seed({ id: `queued-${index}`, title: `Queued task ${index}`, status: 'todo' });
   }
   await serve(page.context(), world);
@@ -228,6 +228,50 @@ for (const width of [768, 1280]) {
     }
   });
 }
+
+test('[web-499] a short column keeps its name while the board scrolls, and takes a drop down there @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const world = await openTwoProjects(page);
+  const source = page.getByRole('link', { name: 'Queued task 29', exact: true });
+  await source.scrollIntoViewIfNeeded();
+  await page.locator('main').evaluate((main) => main.scrollBy(0, 200));
+
+  await expect(headOf(page, 'done')).toBeInViewport({ ratio: 1 });
+  await expect(headOf(page, 'backlog')).toBeInViewport({ ratio: 1 });
+  await expect(headOf(page, 'needs-me')).toBeInViewport({ ratio: 1 });
+
+  const card = await page.locator('article', { hasText: 'Queued task 29' }).boundingBox();
+  const head = await headOf(page, 'needs-me').boundingBox();
+  if (card === null || head === null) throw new Error('the board is not laid out');
+  await page.mouse.move(card.x + 40, card.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(head.x + head.width / 2, card.y - 40, { steps: 10 });
+  await page.mouse.up();
+
+  await expect.poll(() => world.moves.map((move) => move.status)).toEqual(['needs-me']);
+});
+
+test('[web-499] on a board of short columns each one reaches the bottom without a scroll @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, 1);
+
+  const { overflow, shortOfBottom } = await page.locator('main').evaluate((main) => {
+    const bottom =
+      main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom);
+    const done = main.querySelector('.rumo-col[data-column="done"]')!.getBoundingClientRect();
+    return {
+      overflow: main.scrollHeight - main.clientHeight,
+      shortOfBottom: Math.round(bottom - done.bottom),
+    };
+  });
+
+  expect(overflow).toBe(0);
+  expect(shortOfBottom).toBe(0);
+});
 
 test('[web-495] the set-up line stays in place while the board scrolls sideways @desktop', async ({
   page,

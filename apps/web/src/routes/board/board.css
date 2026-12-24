@@ -1,10 +1,8 @@
 .rumo-board-tracks {
   display: grid;
   grid-template-columns: var(--board-columns);
+  flex: 1 0 auto;
   min-width: min-content;
-  min-height: calc(
-    100dvh - var(--rumo-header-height, var(--rumo-header-h)) - 3 * var(--rumo-space-4)
-  );
   position: relative;
   gap: var(--rumo-space-3);
   align-items: stretch;
@@ -19,7 +17,7 @@
 
 .rumo-track-body {
   display: flex;
-  flex: none;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: var(--rumo-space-3);
   width: 100%;
@@ -28,6 +26,10 @@
 
 .rumo-board-track[data-grows='left'] > .rumo-track-body {
   align-self: flex-end;
+}
+
+.rumo-track-body > .rumo-col:last-child {
+  flex: 1 0 auto;
 }
 
 .rumo-board-tracks .rumo-card-foot {
@@ -124,8 +126,20 @@
   }
 
   #root:has(.rumo-board-tracks) > main > .rumo-board-page {
+    display: flex;
+    flex-direction: column;
     min-width: min-content;
+    min-height: 100%;
     padding-top: var(--mantine-spacing-md);
+  }
+
+  #root:has(.rumo-board-tracks) :is(.rumo-board-stack, .rumo-board) {
+    flex: 1 0 auto;
+  }
+
+  .rumo-board {
+    display: flex;
+    flex-direction: column;
   }
 
   .rumo-board-page:has(.rumo-board-tracks) > .rumo-epic-strip,
