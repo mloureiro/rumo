@@ -14,7 +14,6 @@ import { dragCard, settleAfterDrag } from './board-drag.js';
 import { toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
-import { media } from './setup.js';
 import { openTwoServers } from './two-servers.js';
 
 const GROUPS = [
