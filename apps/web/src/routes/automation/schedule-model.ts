@@ -3,6 +3,7 @@ import { bindings, seal, type Keys } from '@rumo/sealing';
 
 import { attempt } from '../../tasks/card-model.js';
 import { spanText } from '../../time/format.js';
+import { addedOn } from '../settings/machine-model.js';
 
 export interface ScheduleView {
   readonly wire: WireSchedule;
@@ -56,11 +57,8 @@ export const endTexts = (wire: WireSchedule): readonly string[] => [
     : wire.remaining === 0
       ? ['No runs left']
       : [`${wire.remaining} ${wire.remaining === 1 ? 'run' : 'runs'} left`]),
-  ...(wire.until === null ? [] : [`Until ${fullDayText(wire.until)}`]),
+  ...(wire.until === null ? [] : [`Until ${addedOn(wire.until)}`]),
 ];
-
-const fullDayText = (iso: string): string =>
-  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function repeatText(wire: WireSchedule, listed: readonly ScheduleView[] = []): string {
   if (wire.everyMs !== null) return `Every ${spanText(wire.everyMs)}`;
