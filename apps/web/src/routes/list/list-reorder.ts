@@ -10,7 +10,7 @@ import {
 import type { Priority } from '@rumo/contract';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 
-import { PointerTypeSensor } from '../board/drag.js';
+import { PointerTypeSensor, releasedOver } from '../board/drag.js';
 
 export interface ReorderRow {
   readonly uid: string;
@@ -170,8 +170,8 @@ export function useListReorder(
         ),
       onDragEnd: (event: DragEndEvent) => {
         setPointer(null);
-        if (event.over !== null)
-          commit(indexOf(String(event.active.id)), indexOf(String(event.over.id)));
+        const over = releasedOver(event);
+        if (over !== undefined) commit(indexOf(String(event.active.id)), indexOf(String(over.id)));
       },
       onDragCancel: () => setPointer(null),
     }),
