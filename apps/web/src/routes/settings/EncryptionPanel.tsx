@@ -20,6 +20,8 @@ import { SettingsSection, Unavailable } from './settings-parts.js';
 export const PASSPHRASE_CHANGED = 'Passphrase changed. Your recovery key still works.';
 export const LOCK_REMOVES =
   'Lock removes the key, the cached data, pending changes and drafts from this device.';
+export const LOCK_REMOVES_OF_SERVER =
+  "Lock removes this server's key, cached data and drafts from this device.";
 
 type Field = 'current' | 'next' | 'confirmation';
 
@@ -30,7 +32,7 @@ const fieldOf = (message: string): Field | null => {
 };
 
 export function EncryptionPanel(): ReactNode {
-  const { active, clientOf } = useServers();
+  const { active, clientOf, servers } = useServers();
   const { state, kdf } = useKeys();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -86,7 +88,7 @@ export function EncryptionPanel(): ReactNode {
         id={lockHeading}
         icon={LockSimpleOpen}
         title="Unlocked on this device"
-        help={LOCK_REMOVES}
+        help={servers.length > 1 ? LOCK_REMOVES_OF_SERVER : LOCK_REMOVES}
         action={
           <Button
             variant="default"

@@ -929,7 +929,7 @@ for (const width of [375, 768]) {
       await expectTouchSized(page);
     });
 
-    test('[web-127] the Servers dialog and its menus meet the target', async ({ page }) => {
+    test('[web-127] the Account page and the Servers page meet the target', async ({ page }) => {
       await start(page, await seededWorld());
       await bar(page).getByRole('link', { name: 'Account' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();

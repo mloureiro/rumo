@@ -446,8 +446,8 @@ test.describe('the bottom bar and the Done toggle', () => {
   }) => {
     await start(page, '/');
     await openServers(page);
-    const dialog = page.getByRole('dialog', { name: 'Servers' });
-    const test = dialog.getByRole('button', { name: /^Test / });
+    const list = page.getByRole('list', { name: 'Servers' });
+    const test = list.getByRole('button', { name: /^Test / });
     await expect(test).toHaveText('Test');
 
     let release: () => void = () => undefined;

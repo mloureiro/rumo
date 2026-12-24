@@ -855,6 +855,17 @@ describe('several servers on one board', () => {
     expect(rows()[1]).not.toHaveTextContent('Signed in as');
   });
 
+  it('[web-004] the Lock card promises no pending changes when there are several servers', async () => {
+    await openTwo({ path: '/settings/encryption' });
+
+    expect(
+      await screen.findByText(
+        "Lock removes this server's key, cached data and drafts from this device.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/pending changes/)).toBeNull();
+  });
+
   it('[web-086] the board shows the tasks of several servers together, each card naming its server', async () => {
     await home.seed({ id: 'a1', title: 'Task on A', status: 'todo' });
     const b = new BoardWorld({ session: 'not-required' });

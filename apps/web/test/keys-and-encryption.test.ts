@@ -616,6 +616,11 @@ describe('Settings › Encryption', () => {
   it('[web-004] Lock on the page removes the stored keys and asks for the passphrase', async () => {
     const { user } = await openSettings(new KeyBoard());
     expect(await storedKeys()).toBeDefined();
+    expect(
+      screen.getByText(
+        'Lock removes the key, the cached data, pending changes and drafts from this device.',
+      ),
+    ).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Lock' }));
 
     expect(await screen.findByLabelText('Passphrase')).toBeInTheDocument();
