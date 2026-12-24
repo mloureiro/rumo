@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.0
+
+The `cross-project-order` feature marks a server that orders across projects: `tasks/move` honours `afterId` and `beforeId` of a task of any project of the same account, where an older server ignores a neighbour of another project and places the card at the end of its own project's order. A neighbour in another status, unknown or of another account is still ignored. `droppedPriority`, the priority a card takes from where it is dropped, is exported, so a client can say before a drop what the server will do. No request or answer changes shape. The contract level stays 1.
+
 ## 1.13.0
 
 The `follow-up-start` feature marks a server that can start the follow-ups a task's agent creates. A task has a switch, `startsFollowUps`, set only by the browser: `tasks/create` and `tasks/configure` take it, and no machine command does, so the strict `add-task` and `configure-task` requests refuse it. `add-task` takes an optional `run`, the id of the calling run, which lets the server start a follow-up of the task that run holds. `get-task` answers `startsFollowUps` only when the request sets `withFollowUpStart`, and `tasks/get` only with `withFollowUpStart=true`; without them both answers keep the 1.12 shape. One more server note body is accepted, `Follow-up <task id> started by itself.`. `BoardExport` task rows accept an optional `startsFollowUps`, so an older export still imports; `account/export` puts it on a task row only when the request sets `withFollowUpStart=true`, because an older client parses its export strictly. A client sends any of these only when the server advertises `follow-up-start`, because an older server refuses the unknown key. The contract level stays 1.

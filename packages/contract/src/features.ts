@@ -30,6 +30,7 @@ export const FEATURE_LABELS = {
   'export-snapshot': 'account export snapshots',
   'epics-without-task': 'epics created without a task',
   'follow-up-start': 'follow-ups that start by themselves',
+  'cross-project-order': 'order across projects',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

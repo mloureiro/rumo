@@ -1,4 +1,4 @@
-import { PRIORITIES, type Priority, type TaskStatus } from '@rumo/contract';
+import { droppedPriority, type TaskStatus } from '@rumo/contract';
 import { and, eq, ne } from 'drizzle-orm';
 
 import { task } from '../../db/schema/index.js';
@@ -9,18 +9,6 @@ import { RECENT_FIRST_STATUSES, lockTask } from './queries.js';
 import { recordServerEvent } from './server-events.js';
 import { requireNotIntoWaiting, transitionTask } from './transition.js';
 import type { TaskMove, TaskOptions, TaskRow } from './types.js';
-
-export const droppedPriority = (
-  own: Priority,
-  above: Priority | undefined,
-  below: Priority | undefined,
-): Priority => {
-  const rank = (priority: Priority) => PRIORITIES.indexOf(priority);
-  const fitsAbove = above === undefined || rank(above) <= rank(own);
-  const fitsBelow = below === undefined || rank(own) <= rank(below);
-  if (fitsAbove && fitsBelow) return own;
-  return above ?? below ?? own;
-};
 
 const isRecentFirst = (status: TaskStatus): boolean =>
   (RECENT_FIRST_STATUSES as readonly TaskStatus[]).includes(status);
@@ -35,14 +23,7 @@ const neighbourOf = async (
   const [row] = await tx
     .select({ position: task.position, priority: task.priority })
     .from(task)
-    .where(
-      and(
-        eq(task.id, id),
-        eq(task.status, status),
-        eq(task.projectId, current.projectId),
-        ne(task.id, current.id),
-      ),
-    );
+    .where(and(eq(task.id, id), eq(task.status, status), ne(task.id, current.id)));
   return row;
 };
 
