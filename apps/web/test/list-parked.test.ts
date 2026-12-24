@@ -776,6 +776,18 @@ describe('reorder', () => {
       expect(world.moves[0]).toEqual({ id: 'a1', status: 'backlog', afterId: 'c1' });
     });
 
+    it('[web-029] a release right behind the move still lands on the row under the pointer', async () => {
+      await seedRows();
+      openParked();
+      const alpha = await handle('Alpha');
+      const charlie = await rowOf('Charlie');
+
+      await dragCard(alpha, charlie, { atOnce: true });
+
+      await waitFor(() => expect(world.moves).toHaveLength(1));
+      expect(world.moves[0]).toEqual({ id: 'a1', status: 'backlog', afterId: 'c1' });
+    });
+
     it('[web-029] dropping onto a row of another priority sends nothing', async () => {
       await seedRows();
       openParked();

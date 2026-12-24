@@ -66,6 +66,7 @@ const pointer = (extra: Record<string, unknown>) => ({
 export interface DragOptions {
   readonly kind?: 'mouse' | 'touch';
   readonly at?: 'top' | 'centre';
+  readonly atOnce?: boolean;
 }
 
 export async function dragCard(
@@ -81,18 +82,21 @@ export async function dragCard(
   const base = { pointerType: kind };
   fireEvent.pointerDown(source, pointer({ ...base, clientX: from.x, clientY: from.y }));
   if (kind === 'touch') await act(async () => void (await vi.advanceTimersByTimeAsync(400)));
-  await act(async () => {
-    fireEvent.pointerMove(
-      document,
-      pointer({ ...base, clientX: from.x + 12, clientY: from.y + 12 }),
-    );
-  });
-  await act(async () => {
-    fireEvent.pointerMove(document, pointer({ ...base, clientX: to.x, clientY: y }));
-  });
-  await act(async () => {
-    fireEvent.pointerUp(document, pointer({ ...base, buttons: 0, clientX: to.x, clientY: y }));
-  });
+  const events = [
+    () =>
+      fireEvent.pointerMove(
+        document,
+        pointer({ ...base, clientX: from.x + 12, clientY: from.y + 12 }),
+      ),
+    () => fireEvent.pointerMove(document, pointer({ ...base, clientX: to.x, clientY: y })),
+    () =>
+      fireEvent.pointerUp(document, pointer({ ...base, buttons: 0, clientX: to.x, clientY: y })),
+  ];
+  // One act holds React's effects back, as a release queued right behind the move does.
+  const batches = options.atOnce === true ? [events] : events.map((event) => [event]);
+  for (const batch of batches) {
+    await act(async () => batch.forEach((event) => event()));
+  }
 }
 
 const DND_KIT_SWALLOWS_CLICKS_MS = 50;

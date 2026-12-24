@@ -1210,6 +1210,16 @@ describe('drag and drop', () => {
     await waitFor(() => expect(cardsIn(columnNamed(COLUMN.todo))).toEqual(['Three', 'One', 'Two']));
   });
 
+  it('[web-029] a release right behind the move lands where the pointer is', async () => {
+    await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
+    openBoard();
+    await findTitle('Mover');
+
+    await dragCard(cardNamed('Mover'), columnNamed(COLUMN.done), { atOnce: true });
+
+    await waitFor(() => expect(world.moves.map((move) => move.status)).toEqual(['done']));
+  });
+
   it('[web-029] Running and Waiting refuse drops', async () => {
     await world.seed({ id: 't1', title: 'Stays put', status: 'todo' });
     await world.seed({ id: 'w1', title: 'Parked', status: 'waiting' });

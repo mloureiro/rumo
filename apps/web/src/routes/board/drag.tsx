@@ -9,10 +9,11 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type DroppableContainer,
 } from '@dnd-kit/core';
 import type { TaskStatus } from '@rumo/contract';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 
 import type { DropTarget } from './columns.js';
 
@@ -48,6 +49,8 @@ export class PointerTypeSensor extends PointerSensor {
     const touch = (props.event as PointerEvent).pointerType === 'touch';
     super({
       ...props,
+      // A release can be queued right behind the move, before React has worked out what is under it.
+      onMove: (coordinates) => flushSync(() => props.onMove(coordinates)),
       options: {
         ...props.options,
         activationConstraint: touch
@@ -97,6 +100,10 @@ const pointerY = (event: DragEndEvent): number | null => {
     : null;
 };
 
+// `event.over` is set in an effect, so it can still name the previous target when the release is handled.
+export const releasedOver = (event: DragEndEvent): DroppableContainer | undefined =>
+  event.collisions?.[0]?.data?.droppableContainer as DroppableContainer | undefined;
+
 export function BoardDnd(props: {
   readonly onDrop: (activeId: string, target: DropTarget) => void;
   readonly onDragging?: (active: boolean) => void;
@@ -123,18 +130,20 @@ export function BoardDnd(props: {
     setActiveId(null);
     props.onDragging?.(false);
     swallowNextClick();
-    const { active, over } = event;
+    const { active } = event;
+    const over = releasedOver(event);
     const data = over?.data.current as
       | { type: 'card'; status: TaskStatus; id: string }
       | { type: 'column'; status: TaskStatus }
       | undefined;
-    if (over === null || data === undefined) return;
+    if (over === undefined || data === undefined) return;
     if (data.type === 'column') {
       props.onDrop(String(active.id), { status: data.status, overCard: null, before: false });
       return;
     }
     const y = pointerY(event);
-    const middle = over.rect.top + over.rect.height / 2;
+    const rect = over.rect.current;
+    const middle = rect === null ? 0 : rect.top + rect.height / 2;
     props.onDrop(String(active.id), {
       status: data.status,
       overCard: data.id,
