@@ -16,6 +16,7 @@ import { CalendarBlank as RawCalendarBlank } from '@phosphor-icons/react/dist/cs
 import { CalendarDots as RawCalendarDots } from '@phosphor-icons/react/dist/csr/CalendarDots';
 import { CaretDown as RawCaretDown } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CaretLeft as RawCaretLeft } from '@phosphor-icons/react/dist/csr/CaretLeft';
+import { CaretLineLeft as RawCaretLineLeft } from '@phosphor-icons/react/dist/csr/CaretLineLeft';
 import { CaretRight as RawCaretRight } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { ChatText as RawChatText } from '@phosphor-icons/react/dist/csr/ChatText';
 import { Check as RawCheck } from '@phosphor-icons/react/dist/csr/Check';
@@ -132,6 +133,7 @@ export const CalendarBlank = tokenSizedIcon(RawCalendarBlank);
 export const CalendarDots = tokenSizedIcon(RawCalendarDots);
 export const CaretDown = tokenSizedIcon(RawCaretDown);
 export const CaretLeft = tokenSizedIcon(RawCaretLeft);
+export const CaretLineLeft = tokenSizedIcon(RawCaretLineLeft);
 export const CaretRight = tokenSizedIcon(RawCaretRight);
 export const ChatText = tokenSizedIcon(RawChatText);
 export const Check = tokenSizedIcon(RawCheck);

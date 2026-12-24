@@ -33,6 +33,9 @@
   --rumo-key-h: 20px;
   --rumo-header-h: 52px;
   --rumo-board-rail: 40px;
+  --rumo-board-slice: 196px;
+  --rumo-board-slice-open: 330px;
+  --rumo-board-column-min: 218px;
   --rumo-task-details-w: 324px;
   --rumo-focus-ring-width: 2px;
   --rumo-focus-ring-offset: 2px;
@@ -40,6 +43,7 @@
   --rumo-icon-md: 16px;
   --rumo-icon-lg: 20px;
   --rumo-duration-intent: 80ms;
+  --rumo-duration-drag-intent: 250ms;
   --rumo-duration-fast: 120ms;
   --rumo-duration-base: 200ms;
   --rumo-duration-spin: 900ms;
