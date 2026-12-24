@@ -556,6 +556,31 @@ describe('pinned panel', () => {
     await waitFor(() => expect(region.style.bottom).toBe('360px'));
     expect(region.style.maxHeight).toBe('220px');
   });
+
+  it('[web-049] takes a pinch zoom for no keyboard, and a scale a hair above 1 for no zoom', async () => {
+    const listeners = new Map<string, () => void>();
+    const viewport = {
+      height: 440,
+      offsetTop: 0,
+      scale: 1.000001,
+      addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
+      removeEventListener: (type: string) => listeners.delete(type),
+    };
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    media.width = 768;
+    await world.seed({ id: ID, title: 'Zoom', status: 'needs-me' });
+    openTask();
+    const region = await panel();
+    expect(region.style.bottom).toBe('360px');
+
+    viewport.scale = 3;
+    viewport.height = 267;
+    act(() => listeners.get('resize')?.());
+
+    await waitFor(() => expect(region.style.bottom).toBe('0px'));
+    expect(region.style.maxHeight).toBe('50dvh');
+  });
 });
 
 describe('actions on a running task', () => {
