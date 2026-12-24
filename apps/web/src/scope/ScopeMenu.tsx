@@ -234,10 +234,12 @@ export function ScopeMenu(): ReactNode {
             )}
             <span className="rumo-scope-level" data-level={level}>
               {level === 'project' && project !== undefined && project.icon !== null ? (
-                <IconGlyph
-                  value={project.icon}
-                  fallback={<FolderSimple size="1em" weight="bold" aria-hidden="true" />}
-                />
+                <span className="rumo-detail-pill-emoji" aria-hidden="true">
+                  <IconGlyph
+                    value={project.icon}
+                    fallback={<FolderSimple size="1em" weight="bold" />}
+                  />
+                </span>
               ) : null}
               {level === 'epic' && epic !== undefined && epic.icon !== null ? (
                 <EpicGlyph epic={epic} />

@@ -66,6 +66,10 @@
   min-width: 2ch;
 }
 
+.rumo-scope-level[data-level='project']:has(.rumo-detail-pill-emoji):has(~ .rumo-scope-level) {
+  min-width: 6ch;
+}
+
 .rumo-scope-text {
   min-width: 0;
   overflow: hidden;

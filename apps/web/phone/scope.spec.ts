@@ -22,7 +22,7 @@ async function start(page: Page, width: number): Promise<void> {
   world.features = ['projects', 'epics', 'epics-without-task'];
   await world.seedProjects([
     { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
-    { id: PROJECT, name: PROJECT_NAME, icon: null, isDefault: false },
+    { id: PROJECT, name: PROJECT_NAME, icon: '🌱', isDefault: false },
   ]);
   world.epicRows = [{ id: EPIC, projectId: PROJECT, name: EPIC_NAME, icon: null, closed: false }];
   await world.seed({
@@ -52,6 +52,8 @@ for (const width of [375, 768, 1280]) {
 
     const pill = scopePill(page);
     await expect(pill).toHaveAccessibleName(`Scope: ${PROJECT_NAME}, ${EPIC_NAME}`);
+    const projectText = pill.locator('[data-level="project"] .rumo-scope-text');
+    expect((await projectText.boundingBox())?.width).toBeGreaterThanOrEqual(10);
     const newTask = page.locator('header').getByRole('button', { name: 'New task' });
     const [pillBox, buttonBox] = await Promise.all([pill.boundingBox(), newTask.boundingBox()]);
     expect((pillBox?.x ?? 0) + (pillBox?.width ?? 0)).toBeLessThanOrEqual(buttonBox?.x ?? 0);
@@ -114,4 +116,15 @@ test('[web-560] on a phone the sheet has 44 px rows and returns focus to the pil
 
   await chooseBoth(page);
   await expect(scopePill(page)).toBeFocused();
+});
+
+test('[web-556] the Account page takes no card styling from another screen', async ({ page }) => {
+  await start(page, 375);
+  await page.goto('/more');
+  const heading = page.getByRole('heading', { level: 1, name: 'Account' });
+  await expect(heading).toBeVisible();
+  const border = await heading.evaluate(
+    (element) => getComputedStyle(element.parentElement as Element).borderTopWidth,
+  );
+  expect(border).toBe('0px');
 });
