@@ -34,6 +34,19 @@ describe('gate card', () => {
   );
 });
 
+describe('gate card with no server', () => {
+  it('[web-530] /approve still reaches the server list', async () => {
+    localStorage.setItem('ab:servers', '[]');
+    const { user } = renderApp({
+      registry: createBrowserRegistry({ pageOrigin: PAGE_ORIGIN }),
+      path: '/approve',
+    });
+    await user.click(await screen.findByRole('button', { name: 'Servers…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Servers' });
+    expect(within(dialog).getByRole('button', { name: 'Add server' })).toBeInTheDocument();
+  });
+});
+
 describe('first screen with no server', () => {
   it('[web-548] offers Add server outside Settings once the list is read, and gives way to the added server', async () => {
     localStorage.setItem('ab:servers', '[]');

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { AddServerDialog } from '../servers-dialog/index.js';
 import { useServers } from '../servers/index.js';
-import { GateCard } from './GateCard.js';
+import './gate.css';
 import { Plus } from './icons.js';
 import { focusPageStart } from './page-start.js';
 import { usePageTitle } from './page-title.js';
@@ -20,16 +20,16 @@ export function NoServersPanel(): ReactNode {
   usePageTitle(title);
   if (clientApp) {
     return (
-      <GateCard server={null}>
+      <div className="rumo-gate">
         <Stack role="region" aria-label={title} gap="sm">
           <Title order={1}>{title}</Title>
           <Text>Open a server from the Servers window. Its tasks then show here.</Text>
         </Stack>
-      </GateCard>
+      </div>
     );
   }
   return (
-    <GateCard server={null}>
+    <div className="rumo-gate">
       <Stack role="region" aria-label={TITLE} gap="sm">
         <Title order={1}>{TITLE}</Title>
         <Text>Add one to get started.</Text>
@@ -43,6 +43,6 @@ export function NoServersPanel(): ReactNode {
         </Group>
       </Stack>
       <AddServerDialog opened={adding} onClose={dialog.close} onAdded={focusPageStart} />
-    </GateCard>
+    </div>
   );
 }
