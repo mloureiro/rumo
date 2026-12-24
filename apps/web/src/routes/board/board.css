@@ -395,7 +395,16 @@ button.rumo-col-head {
 }
 
 .rumo-col-merged {
+  height: auto;
+  min-height: var(--button-height);
+  padding-block: var(--rumo-space-1);
   border: 1px dashed var(--rumo-status-needs-me-border);
+}
+
+.rumo-col-merged .mantine-Button-label {
+  height: auto;
+  white-space: normal;
+  text-align: center;
 }
 
 .rumo-col-skeleton {
