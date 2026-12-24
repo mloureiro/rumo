@@ -8,8 +8,8 @@ import type { MoveBox, MovePlan } from './drag-plan.js';
 import { useDragTarget, type DragTarget } from './use-drag-target.js';
 import type { Mover } from './use-move.js';
 
-const STOPPED_BY_SERVER = 'It is running: wait until it reports back.';
-const GONE = 'It is no longer on this board.';
+export const STOPPED_BY_SERVER = 'It is running: wait until it reports back.';
+export const GONE = 'It is no longer on this board.';
 
 interface Held extends Lifted {
   readonly title: string;

@@ -22,6 +22,7 @@ import { chooseProject } from './scope.js';
 
 const DISCARD_RUNNING =
   'The task could not be discarded. It is running: wait until it reports back.';
+const REORDER_RUNNING = "Couldn't move Alpha. It is running: wait until it reports back.";
 const MOVE_RUNNING = 'The task could not be moved. It is running: wait until it reports back.';
 const SEEN = 'proposal-seen';
 const B_ORIGIN = 'https://b.example';
@@ -723,7 +724,7 @@ describe('reorder', () => {
     await parked('b1', 'Bravo');
     await parked('c1', 'Charlie');
   };
-  const handle = (title: string) => screen.findByRole('button', { name: `Reorder ${title}` });
+  const handle = (title: string) => screen.findByRole('button', { name: `Move ${title}` });
 
   it('[web-479] every parked row and proposal has a handle named after it', async () => {
     await proposal('p1', 'Proposed');
@@ -731,7 +732,7 @@ describe('reorder', () => {
     openParked();
 
     expect(await handle('Alpha')).toBeVisible();
-    expect(screen.getAllByRole('button', { name: /^Reorder / })).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: /^Move (?!to )/ })).toHaveLength(5);
   });
 
   describe('with the pointer', () => {
@@ -815,7 +816,7 @@ describe('reorder', () => {
 
     await user.keyboard(' ');
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByText('Alpha, position 3 of 4')).toBeInTheDocument();
+    expect(screen.getByText('Backlog: 3 of 4 · stays Normal.')).toBeInTheDocument();
     await user.keyboard(' ');
 
     await waitFor(() => expect(world.moves).toHaveLength(1));
@@ -842,9 +843,9 @@ describe('reorder', () => {
     await user.keyboard(' ');
 
     const row = await rowOf('Alpha');
-    expect(await within(row).findByText(MOVE_RUNNING)).toBeVisible();
+    expect(await within(row).findByText(REORDER_RUNNING)).toBeVisible();
     expect(within(row).getByRole('alert').querySelector('svg')).not.toBeNull();
-    expect(toastOf()).toHaveTextContent(MOVE_RUNNING);
+    expect(toastOf()).toHaveTextContent(REORDER_RUNNING);
   });
 
   it('[web-029] moving the last row of a priority up sends only its lower neighbour', async () => {
@@ -855,7 +856,12 @@ describe('reorder', () => {
     await user.keyboard(' {ArrowUp} ');
 
     await waitFor(() => expect(world.moves).toHaveLength(1));
-    expect(world.moves[0]).toEqual({ id: 'b1', status: 'backlog', beforeId: 'a1' });
+    expect(world.moves[0]).toEqual({
+      id: 'b1',
+      status: 'backlog',
+      afterId: 'u1',
+      beforeId: 'a1',
+    });
   });
 
   it('[web-029] Escape puts the row back and sends nothing', async () => {
@@ -865,19 +871,44 @@ describe('reorder', () => {
 
     await user.keyboard(' {ArrowDown}{Escape}');
 
-    expect(screen.getByText('Alpha, position 2 of 4')).toBeInTheDocument();
+    expect(screen.getByText('Move cancelled. Alpha is where it was.')).toBeInTheDocument();
     expect(world.moves).toHaveLength(0);
   });
 
-  it('[web-029] a row never lands across a priority change', async () => {
+  it('[web-571] left and right say that a row only changes place inside its group', async () => {
+    await seedRows();
+    const { user } = openParked();
+    (await handle('Alpha')).focus();
+
+    await user.keyboard(' {ArrowRight}');
+
+    expect(screen.getByText('Here a row only changes place inside Backlog.')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(world.moves).toHaveLength(0);
+  });
+
+  it('[web-570] the handle opens the same menu as a card of the board', async () => {
+    await seedRows();
+    const { user } = openParked();
+
+    await user.click(await handle('Alpha'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Todo' }));
+
+    await waitFor(() => expect(world.moves).toEqual([{ id: 'a1', status: 'todo' }]));
+  });
+
+  it('[web-029] a row moved past one of another priority says so and takes it', async () => {
     await seedRows();
     const { user } = openParked();
     (await handle('Urgent task')).focus();
 
-    await user.keyboard(' {ArrowDown} ');
+    await user.keyboard(' {ArrowDown}');
+    expect(screen.getByText('Backlog: 2 of 4 · becomes Normal.')).toBeInTheDocument();
+    await user.keyboard(' ');
 
-    expect(screen.getByText('Urgent task, position 1 of 4')).toBeInTheDocument();
-    expect(world.moves).toHaveLength(0);
+    await waitFor(() =>
+      expect(world.moves).toEqual([{ id: 'u1', status: 'backlog', afterId: 'a1', beforeId: 'b1' }]),
+    );
   });
 });
 

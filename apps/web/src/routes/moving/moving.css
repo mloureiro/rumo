@@ -38,3 +38,85 @@
   background: var(--rumo-danger-subtle);
   border: 1px solid var(--rumo-danger);
 }
+
+.rumo-grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px -2px 0;
+  padding: 0;
+  color: var(--rumo-text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--rumo-radius-sm);
+  cursor: grab;
+}
+
+.rumo-grip:hover,
+.rumo-grip:focus-visible,
+.rumo-grip[aria-expanded='true'],
+.rumo-grip[aria-pressed='true'] {
+  color: var(--rumo-text-strong);
+  background: var(--rumo-surface-sunken);
+}
+
+@media (max-width: 47.99em), (pointer: coarse) {
+  .rumo-grip {
+    width: 40px;
+    height: 40px;
+    margin-block: -9px;
+  }
+}
+
+.rumo-grip-reason {
+  display: block;
+  font-size: var(--rumo-text-caption);
+  line-height: var(--rumo-text-caption-line);
+}
+
+[data-card][data-picked='true'] > .rumo-drag-label,
+.rumo-drop-place > .rumo-drag-label {
+  position: static;
+  width: auto;
+  max-width: none;
+}
+
+.rumo-drop-place:has(> .rumo-drag-label) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--rumo-space-1);
+}
+
+.rumo-key-hint {
+  position: fixed;
+  bottom: var(--rumo-space-4);
+  left: 50%;
+  z-index: 110;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: var(--rumo-space-2) var(--rumo-space-3);
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-caption);
+  font-weight: 600;
+  background: var(--rumo-surface-raised);
+  border: 1px solid var(--rumo-border-strong);
+  border-radius: var(--rumo-radius-full);
+  box-shadow: var(--rumo-shadow-float);
+  transform: translateX(-50%);
+}
+
+:root:has(.rumo-phone-nav) .rumo-key-hint {
+  bottom: calc(var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-2));
+}
+
+/* A card scrolled to by the keyboard must clear the bar and the hint, in the board's own scroller too. */
+:root:has(.rumo-phone-nav) #root:has(.rumo-board-tracks) > main,
+:root:has(.rumo-key-hint) #root:has(.rumo-board-tracks) > main {
+  scroll-padding-bottom: calc(
+    var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-8)
+  );
+}

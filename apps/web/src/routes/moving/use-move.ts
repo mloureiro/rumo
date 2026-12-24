@@ -66,6 +66,8 @@ export interface Mover {
   readonly pending: PendingStart | null;
   start(text: string, anyway?: boolean): Promise<void>;
   cancelStart(): void;
+  readonly said: string;
+  say(text: string): void;
 }
 
 const planCardOf = (card: BoardCard): PlanCard => ({
@@ -76,6 +78,15 @@ const planCardOf = (card: BoardCard): PlanCard => ({
   next: card.task.next,
   notBefore: card.task.notBefore,
 });
+
+export function originAnchors(plan: Mover['plan'], card: BoardCard, boxes: BoxGroups): Anchors {
+  const from = boxOf(card);
+  const own = boxes[from].filter((other) => other.serverId === card.serverId);
+  const at = own.findIndex((other) => cardUid(other) === cardUid(card));
+  const start = boxes[from].findIndex((other) => other.serverId === card.serverId);
+  const origin = plan(card, from, start + at, boxes);
+  return origin.kind === 'place' ? origin.anchors : {};
+}
 
 // The server drops the pause and the start time on leaving Todo, and the open question on leaving Needs me.
 const cannotUndo = (card: BoardCard, box: MoveBox, now: number): boolean => {
@@ -98,6 +109,13 @@ export function useMove(context: MoveContext): Mover {
   const promptOf = usePromptOf();
   const markSeen = useMarkSeen();
   const [pending, setPending] = useState<PendingStart | null>(null);
+  const [said, setSaid] = useState('');
+  // A live region stays silent when its text is set to what it already holds.
+  const say = useCallback(
+    (text: string): void =>
+      setSaid((last) => (text === last && text !== '' ? `${text}\u00a0` : text)),
+    [],
+  );
 
   const plan = useCallback(
     (card: BoardCard, box: MoveBox, index: DropAt, boxes: BoxGroups): MovePlan =>
@@ -217,15 +235,6 @@ export function useMove(context: MoveContext): Mover {
       },
     );
 
-  const originOf = (card: BoardCard, boxes: BoxGroups): Anchors => {
-    const from = boxOf(card);
-    const own = boxes[from].filter((other) => other.serverId === card.serverId);
-    const at = own.findIndex((other) => cardUid(other) === cardUid(card));
-    const start = boxes[from].findIndex((other) => other.serverId === card.serverId);
-    const origin = plan(card, from, start + at, boxes);
-    return origin.kind === 'place' ? origin.anchors : {};
-  };
-
   const undoMove = async (
     source: MoveSource,
     card: BoardCard,
@@ -269,6 +278,7 @@ export function useMove(context: MoveContext): Mover {
 
   const move = async (card: BoardCard, planned: MovePlan, boxes: BoxGroups): Promise<void> => {
     if (planned.kind === 'refuse' || !planned.writes) return;
+    say('');
     const source = sourceOf(card);
     if (source === undefined) {
       report(sentenceOf(card.title, new ServerUnavailable()), cardUid(card));
@@ -291,7 +301,7 @@ export function useMove(context: MoveContext): Mover {
     const before = { box: from, priority: card.task.priority };
     const sentence = movedSentence(card.title, planned, before, names);
     const priority = planned.kind === 'place' ? planned.priority : card.task.priority;
-    const origin = originOf(card, boxes);
+    const origin = originAnchors(plan, card, boxes);
     const status =
       planned.kind === 'place'
         ? planned.status
@@ -382,5 +392,7 @@ export function useMove(context: MoveContext): Mover {
     pending,
     start,
     cancelStart: () => setPending(null),
+    said,
+    say,
   };
 }

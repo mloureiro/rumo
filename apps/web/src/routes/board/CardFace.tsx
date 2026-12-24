@@ -47,6 +47,9 @@ export interface CardFaceProps {
   readonly dragging?: boolean;
   readonly lifted?: boolean;
   readonly away?: boolean;
+  readonly picked?: boolean;
+  readonly grip?: ReactNode;
+  readonly note?: ReactNode;
   readonly error?: string | null;
   readonly onOpen?: () => void;
 }
@@ -121,9 +124,11 @@ export function CardFace(props: CardFaceProps): ReactNode {
       data-lifted={props.lifted === true ? 'true' : undefined}
       data-card={cardUid(card)}
       data-away={props.away === true ? 'true' : undefined}
+      data-picked={props.picked === true ? 'true' : undefined}
       onClick={open}
       {...props.articleProps}
     >
+      {props.note}
       <div className="rumo-card-title">
         {props.unseen === true ? (
           <span className="rumo-card-unseen" role="img" aria-label="Not seen" title="Not seen" />
@@ -143,6 +148,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
         <Link
           to={`/tasks/${task.id}`}
           draggable={false}
+          data-move-focus="title"
           onClick={props.onOpen}
           data-unreadable={unreadable ? 'true' : undefined}
           aria-describedby={described === '' ? undefined : descriptionId}
@@ -157,6 +163,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
             {prs.more === 0 ? null : <span className="rumo-card-more">+{prs.more}</span>}
           </span>
         )}
+        {props.grip}
       </div>
       {described === '' ? null : (
         <span id={descriptionId} hidden>

@@ -149,11 +149,14 @@ describe('keyboard shortcuts', () => {
       'Accept the suggested reply',
       'Skills',
       'Move a task in the List',
+      'Move a task on the Board',
     ]) {
       expect(panel).toHaveTextContent(name);
     }
     const move = within(panel).getByText('Move a task in the List').parentElement;
     expect(move).toHaveTextContent(/List\s*Space↑↓$/);
+    const board = within(panel).getByText('Move a task on the Board').parentElement;
+    expect(board).toHaveTextContent(/Board\s*Space↑↓←→$/);
     expect(panel).not.toHaveTextContent('Desktop app');
   });
 

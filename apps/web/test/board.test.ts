@@ -470,7 +470,7 @@ describe('card', () => {
     expect(within(card).queryByText('Home')).not.toBeInTheDocument();
   });
 
-  it('[web-034] a card is one Tab stop: the title link, with no button to edit it', async () => {
+  it('[web-034] a card has two Tab stops, its title and its grip, and no button to edit it', async () => {
     await world.seed({ id: 't1', title: 'First', status: 'todo' });
     await world.seed({ id: 't2', title: 'Second', status: 'todo' });
     await world.seed({ id: 't3', title: 'Third', status: 'todo' });
@@ -480,10 +480,15 @@ describe('card', () => {
     await findTitle('Second');
     await findTitle('Third');
     act(() => screen.getByRole('link', { name: 'First' }).focus());
-    await user.tab();
-    expect(screen.getByRole('link', { name: 'Second' })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('link', { name: 'Third' })).toHaveFocus();
+    for (const next of [
+      screen.getByRole('button', { name: 'Move First' }),
+      screen.getByRole('link', { name: 'Second' }),
+      screen.getByRole('button', { name: 'Move Second' }),
+      screen.getByRole('link', { name: 'Third' }),
+    ]) {
+      await user.tab();
+      expect(next).toHaveFocus();
+    }
     for (const name of ['Change icon', 'Change labels', 'Card actions']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }

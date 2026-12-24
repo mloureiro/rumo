@@ -313,7 +313,7 @@ test.describe('what a drag shows', () => {
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'List' })
       .click();
-    const handle = page.getByRole('button', { name: `Reorder ${titles[0]!}` });
+    const handle = page.getByRole('button', { name: `Move ${titles[0]!}` });
     await handle.waitFor();
     const from = await centreOf(handle);
     const outside = await centreOf(page.getByRole('region', { name: /^Running/ }));
@@ -338,7 +338,7 @@ test.describe('what a drag shows', () => {
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'List' })
       .click();
-    const handle = page.getByRole('button', { name: `Reorder ${titles[8]!}` });
+    const handle = page.getByRole('button', { name: `Move ${titles[8]!}` });
     const target = page.getByRole('listitem').filter({ hasText: titles[6]! });
     await target.evaluate((row) => row.scrollIntoView({ block: 'center' }));
     const to = await centreOf(target);
@@ -433,5 +433,72 @@ test.describe('what a drag shows', () => {
     const dismiss = await centreOf(page.getByRole('button', { name: 'Dismiss' }));
 
     expect(Math.abs(undo.y - dismiss.y)).toBeLessThanOrEqual(1);
+  });
+
+  test('[web-571] a card moved by the keyboard stays where it was put, with the focus', async ({
+    page,
+  }) => {
+    const { account, titles } = await queued(page, 3);
+    const title = cardIn(page, 'todo', titles[0]!).getByRole('link', { name: titles[0]! });
+    await title.focus();
+
+    await page.keyboard.press(' ');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.rumo-key-hint')).toContainText('Space drops');
+    await expect(page.locator('.rumo-drop-place')).toContainText('2 of 3');
+    await page.keyboard.press(' ');
+
+    await expect(title).toBeFocused();
+    await reopenBoard(page, account);
+    await expect
+      .poll(() => orderIn(page, 'todo', titles), { timeout: UI_TIMEOUT_MS })
+      .toEqual([titles[1], titles[0], titles[2]]);
+  });
+
+  test('[web-571] Space does not scroll the page under a card, and Tab reaches its grip', async ({
+    page,
+  }) => {
+    const { titles } = await queued(page, 12, 375);
+    const card = cardIn(page, 'todo', titles[0]!);
+    await card.getByRole('link', { name: titles[0]! }).focus();
+    const before = await page.evaluate(() => window.scrollY);
+
+    await page.keyboard.press(' ');
+    await page.keyboard.press('Escape');
+
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    await page.keyboard.press('Tab');
+    await expect(card.getByRole('button', { name: `Move ${titles[0]!}` })).toBeFocused();
+  });
+
+  for (const width of [375, 1280]) {
+    test(`[web-572] the place shown by the keyboard is clear of the hint at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 500 });
+      const { titles } = await queued(page, 9, width);
+      await cardIn(page, 'todo', titles[0]!).getByRole('link', { name: titles[0]! }).focus();
+
+      await page.keyboard.press(' ');
+      for (let step = 0; step < 8; step += 1) await page.keyboard.press('ArrowDown');
+
+      const place = await page.locator('.rumo-drop-place').boundingBox();
+      const hint = await page.locator('.rumo-key-hint').boundingBox();
+      expect(place!.y + place!.height).toBeLessThanOrEqual(hint!.y);
+      await page.keyboard.press('Escape');
+    });
+  }
+
+  test('[web-570] the grip is a touch target on a phone and opens the move menu', async ({
+    page,
+  }) => {
+    const { titles } = await queued(page, 2, 375);
+    const grip = page.getByRole('button', { name: `Move ${titles[0]!}` });
+    const box = await grip.boundingBox();
+
+    expect(box!.width).toBeGreaterThanOrEqual(40);
+    expect(box!.height).toBeGreaterThanOrEqual(40);
+    await grip.click();
+    await expect(page.getByRole('menuitem', { name: 'Move to bottom' })).toBeVisible();
   });
 });

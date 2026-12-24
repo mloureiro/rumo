@@ -1,4 +1,4 @@
-import { Button, VisuallyHidden } from '@mantine/core';
+import { Button } from '@mantine/core';
 import { Fragment, useCallback, useMemo, type ReactNode } from 'react';
 
 import { CheckCircle, Checks } from '../../components/icons.js';
@@ -35,15 +35,21 @@ import { ListSignals, RunningNow, type OfflineSignal } from './ListSignals.js';
 import { NextWakeUp } from './NextWakeUp.js';
 import { isUnseen, useMarkSeen } from './proposal-seen.js';
 import { useOpenOnServer } from './row-open.js';
-import { useGroupReorder } from './use-group-reorder.js';
 import { DragLabel, DropPlace, labelOf, useLifting, useMove } from '../moving/index.js';
-import { boxOf, groupByBox } from '../board/boxes.js';
+import { StaticLabel } from '../moving/DropPlace.js';
+import { MoveProvider } from '../moving/MoveProvider.js';
+import { useMoveControls } from '../moving/use-move-controls.js';
+import { originAnchors } from '../moving/use-move.js';
+import { BOX_LOOKS, boxOf, groupByBox, type BoardBox } from '../board/boxes.js';
 import { BoardDnd } from '../board/drag.js';
 import { useListCommands } from './use-list-commands.js';
 import { NOTICE_KEY, useListWrites } from './use-list-writes.js';
 
 const SEEN_KEY = 'seen';
 const MERGED_KEY = 'merged';
+const LIST_BOXES = ['proposals', 'backlog', 'todo'] as const;
+const onlyInside = (from: BoardBox): string =>
+  `Here a row only changes place inside ${BOX_LOOKS[from].label}.`;
 const MARK_SEEN_FAILED = "Couldn't mark the proposals as seen.";
 const ICON = 'var(--rumo-icon-md)';
 
@@ -121,9 +127,6 @@ export function ListView(props: {
     return null;
   };
 
-  const commands = useListCommands({ now, sourceOf, cardsOf, run, leave, announce });
-  const { pending, takeBack } = commands;
-
   const merged = useMoveMerged(
     cardsOf('needs-me'),
     sourceOf,
@@ -156,12 +159,6 @@ export function ListView(props: {
     [],
   );
 
-  const reorders = {
-    proposals: useGroupReorder('proposals', cardsOf('proposals'), now, commands.moveAmong),
-    backlog: useGroupReorder('backlog', cardsOf('backlog'), now, commands.moveAmong),
-    todo: useGroupReorder('todo', cardsOf('todo'), now, commands.moveAmong),
-  };
-
   const servers = useMemo(() => sources.map((source) => source.serverId), [sources]);
   const mover = useMove({ sourceOf, servers, report, clear });
   const reorderable = [...cardsOf('proposals'), ...cardsOf('backlog'), ...cardsOf('todo')];
@@ -182,10 +179,35 @@ export function ListView(props: {
     mover,
     report,
     clear,
-    outsideOwnBox: (from) => `Here a row only changes place inside ${GROUP_WORDS[from].name}.`,
+    outsideOwnBox: onlyInside,
   });
+  const commands = useListCommands({
+    anchorsOf: (card) => originAnchors(mover.plan, card, boxes),
+    sourceOf,
+    cardsOf,
+    run,
+    leave,
+    announce,
+  });
+  const { pending, takeBack } = commands;
+  const controls = useMoveControls({
+    cards: reorderable,
+    boxes,
+    mover,
+    order: LIST_BOXES,
+    report,
+    clear,
+    outsideOwnBox: onlyInside,
+  });
+  const keys = controls.keyboard;
   const planned = lifting.planned;
   const place = planned !== null && planned.kind !== 'refuse' ? planned : null;
+  const keyed = keys.planned !== null && keys.planned.kind !== 'refuse' ? keys.planned : null;
+  const keyedPlace = keyed !== null && keyed.writes && shown.includes(keyed.box) ? keyed : null;
+  const keyedLabel =
+    keyed === null || keys.card === undefined
+      ? null
+      : labelOf(keyed, keys.card.task.priority, mover.namesFor(keys.card));
 
   const rowProps = (card: BoardCard, group: ListKey): ListRowProps => {
     const source = sourceOf(card);
@@ -218,29 +240,44 @@ export function ListView(props: {
   };
 
   const rowsFor = (key: ListKey): ReactNode[] => {
-    const reorder =
-      key === 'proposals' || key === 'backlog' || key === 'todo' ? reorders[key] : null;
+    const movable = LIST_BOXES.some((box) => box === key);
     const items: ReactNode[] = cardsOf(key).map((card) => {
       const uid = cardUid(card);
-      return reorder === null ? (
-        <ListRowFace key={uid} {...rowProps(card, key)} handle={<ListHandle />} />
-      ) : (
+      return movable ? (
         <ReorderableRow
           key={uid}
           {...rowProps(card, key)}
-          landing={reorder.landingOf(uid)}
-          picked={reorder.pickedUid === uid}
+          picked={keys.uid === uid}
+          {...(keys.uid === uid && keyedPlace === null && keyedLabel !== null
+            ? { note: <StaticLabel label={keyedLabel} /> }
+            : {})}
           away={place?.box === key && lifting.uid === uid}
-          onKeyDown={reorder.onKeyDown(uid)}
-          onBlur={reorder.onBlur(uid)}
         />
+      ) : (
+        <ListRowFace key={uid} {...rowProps(card, key)} handle={<ListHandle />} />
       );
     });
-    if (place?.box === key) {
-      const staying = cardsOf(key).filter((card) => cardUid(card) !== lifting.uid);
-      const next = staying[place.index];
+    const dropped =
+      place?.box === key
+        ? { index: place.index, height: lifting.height, uid: lifting.uid, label: null }
+        : keyedPlace?.box === key
+          ? { index: keyedPlace.index, height: keys.height, uid: keys.uid, label: keyedLabel }
+          : null;
+    if (dropped !== null) {
+      const staying = cardsOf(key).filter((card) => cardUid(card) !== dropped.uid);
+      const next = staying[dropped.index];
       const before = next === undefined ? items.length : cardsOf(key).indexOf(next);
-      items.splice(before, 0, <DropPlace key="drop-place" as="li" height={lifting.height} />);
+      items.splice(
+        before,
+        0,
+        <DropPlace
+          key="drop-place"
+          as="li"
+          height={dropped.height}
+          label={dropped.label}
+          at={dropped.index}
+        />,
+      );
     }
     if (notice === null || notice.group !== key) return items;
     const line = (
@@ -321,8 +358,6 @@ export function ListView(props: {
       );
     }
     const action = headActionOf(key);
-    const reorder =
-      key === 'proposals' || key === 'backlog' || key === 'todo' ? reorders[key] : null;
     return (
       <Fragment key={key}>
         <ListGroup
@@ -334,15 +369,10 @@ export function ListView(props: {
           failure={failureOf(key === 'proposals' ? SEEN_KEY : key === 'needs-me' ? MERGED_KEY : '')}
           notice={key === 'closed' ? closedNotices : null}
           empty={emptyOf(key)}
-          dragging={lifting.uid !== null}
+          dragging={lifting.uid !== null || keys.uid !== null}
         >
           {rowsFor(key)}
         </ListGroup>
-        {reorder === null ? null : (
-          <VisuallyHidden role="status" aria-live="polite">
-            {reorder.said}
-          </VisuallyHidden>
-        )}
       </Fragment>
     );
   };
@@ -363,7 +393,7 @@ export function ListView(props: {
     cardsOf('backlog').length === 0;
 
   return (
-    <>
+    <MoveProvider controls={controls} mover={mover}>
       <ListChips
         filter={filter}
         counts={counts}
@@ -389,7 +419,10 @@ export function ListView(props: {
         <ListBlank scope={projectFilter?.name ?? null} />
       ) : (
         <BoardDnd
-          onStart={lifting.onStart}
+          onStart={(started) => {
+            keys.cancel();
+            lifting.onStart(started);
+          }}
           onDrop={lifting.onDrop}
           onCancel={lifting.onCancel}
           overlay={
@@ -446,6 +479,6 @@ export function ListView(props: {
           if (pending !== null) openOnServer(pending.card);
         }}
       />
-    </>
+    </MoveProvider>
   );
 }

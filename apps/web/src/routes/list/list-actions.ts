@@ -14,7 +14,7 @@ import { useTaskWrite, type BoardSource } from '../board/board-data.js';
 import { closedKey } from '../../tasks/closed-cards.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { applyMove, type MoveRequest } from '../board/columns.js';
-import type { Anchors } from './list-reorder.js';
+import type { Anchors } from '../moving/drag-plan.js';
 
 export const START_LEAD = 'The task could not be started.';
 export const MOVE_LEAD = 'The task could not be moved.';

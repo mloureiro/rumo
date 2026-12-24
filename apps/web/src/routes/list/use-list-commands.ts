@@ -20,10 +20,9 @@ import {
 } from './list-actions.js';
 import { boxOf } from '../board/boxes.js';
 import type { ListKey } from './list-filter.js';
-import { neighboursOf, type Anchors } from './list-reorder.js';
+import type { Anchors } from '../moving/drag-plan.js';
 import { GROUP_WORDS } from './list-words.js';
 import { useMarkSeen } from './proposal-seen.js';
-import { reorderRowOf } from './use-group-reorder.js';
 import type { useListWrites, Leaving } from './use-list-writes.js';
 
 interface Pending {
@@ -39,19 +38,18 @@ export interface ListCommands {
   start(text: string, anyway?: boolean): void;
   discard(card: BoardCard): void;
   moveToTodo(card: BoardCard): void;
-  moveAmong(card: BoardCard, status: 'todo' | 'backlog', anchors: Anchors): void;
   reopen(card: BoardCard): void;
   takeBack(card: BoardCard): void;
 }
 
 export function useListCommands(
   context: Pick<ReturnType<typeof useListWrites>, 'run' | 'leave' | 'announce'> & {
-    readonly now: number;
+    readonly anchorsOf: (card: BoardCard) => Anchors;
     readonly sourceOf: (card: BoardCard) => SourceData | undefined;
     readonly cardsOf: (key: ListKey) => readonly BoardCard[];
   },
 ): ListCommands {
-  const { now, sourceOf, cardsOf, run, leave, announce } = context;
+  const { anchorsOf, sourceOf, cardsOf, run, leave, announce } = context;
   const promptOf = usePromptOf();
   const markSeen = useMarkSeen();
   const actions = useListActions();
@@ -75,12 +73,6 @@ export function useListCommands(
     });
   };
 
-  const anchorsOf = (card: BoardCard, group: ListKey): Anchors =>
-    neighboursOf(
-      cardsOf(group).map((other) => reorderRowOf(other, now)),
-      cardUid(card),
-    );
-
   const openStart = (card: BoardCard): void => {
     write(card, START_LEAD, async (source) => {
       const prompt = await promptOf(source, card).catch(() => null);
@@ -96,7 +88,7 @@ export function useListCommands(
     const { card, source, prompt } = pending;
     setPending(null);
     const leaving = leavingOf(card, 'proposals', 'start');
-    const anchors = anchorsOf(card, 'proposals');
+    const anchors = anchorsOf(card);
     leave(leaving);
     write(card, START_LEAD, async () => {
       try {
@@ -120,7 +112,7 @@ export function useListCommands(
 
   const discard = (card: BoardCard): void => {
     const leaving = leavingOf(card, 'proposals', 'discard');
-    const anchors = anchorsOf(card, 'proposals');
+    const anchors = anchorsOf(card);
     leave(leaving);
     write(card, DISCARD_LEAD, async (source) => {
       const failure = await actions.close(source, card.task.id);
@@ -137,7 +129,7 @@ export function useListCommands(
 
   const moveToTodo = (card: BoardCard): void => {
     const leaving = leavingOf(card, 'backlog', 'move');
-    const anchors = anchorsOf(card, 'backlog');
+    const anchors = anchorsOf(card);
     leave(leaving);
     write(card, MOVE_LEAD, async (source) => {
       const failure = await actions.move(source, { id: card.task.id, status: 'todo' });
@@ -153,12 +145,6 @@ export function useListCommands(
       }
       return failure;
     });
-  };
-
-  const moveAmong = (card: BoardCard, status: 'todo' | 'backlog', anchors: Anchors): void => {
-    write(card, MOVE_LEAD, (source) =>
-      actions.move(source, { id: card.task.id, status, ...anchors }),
-    );
   };
 
   const reopen = (card: BoardCard): void => {
@@ -190,7 +176,6 @@ export function useListCommands(
     start,
     discard,
     moveToTodo,
-    moveAmong,
     reopen,
     takeBack,
   };

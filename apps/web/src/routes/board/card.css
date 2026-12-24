@@ -49,6 +49,11 @@
   box-shadow: inset 3px 0 0 var(--rumo-status-needs-me-strong);
 }
 
+.rumo-card[data-picked='true'],
+.rumo-col[data-tinted='true'] .rumo-card[data-picked='true'] {
+  border-color: var(--rumo-accent);
+}
+
 .rumo-card[data-dragging='true'] {
   opacity: 0.4;
 }

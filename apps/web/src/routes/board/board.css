@@ -758,6 +758,17 @@ button.rumo-col-head {
   }
 }
 
+/* The column a card was lifted from has the focus, and widened it would hide the neighbour it goes to. */
+@media (min-width: 48em) {
+  .rumo-board-track[data-width='slice'][data-lift='away']:has(:focus-visible) {
+    z-index: auto;
+  }
+
+  .rumo-board-track[data-width='slice'][data-lift='away']:has(:focus-visible) > .rumo-track-body {
+    width: var(--rumo-board-slice);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rumo-board-track[data-width='slice'] > .rumo-track-body,
   .rumo-board-track[data-width='slice'] :is(.rumo-col-head, .rumo-col-body) {

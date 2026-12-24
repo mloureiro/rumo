@@ -523,7 +523,7 @@ describe('reorder outside Backlog', () => {
     await todo('a', 'Alpha');
     await todo('b', 'Bravo');
     const { user } = openList('/list?status=todo');
-    (await screen.findByRole('button', { name: 'Reorder Alpha' })).focus();
+    (await screen.findByRole('button', { name: 'Move Alpha' })).focus();
 
     await user.keyboard(' {ArrowDown} ');
 
@@ -534,11 +534,13 @@ describe('reorder outside Backlog', () => {
     await todo('a', 'Resumes', { next: 'resume' });
     await todo('b', 'Fresh');
     const { user } = openList('/list?status=todo');
-    (await screen.findByRole('button', { name: 'Reorder Resumes' })).focus();
+    (await screen.findByRole('button', { name: 'Move Resumes' })).focus();
 
-    await user.keyboard(' {ArrowDown} ');
+    await user.keyboard(' {ArrowDown}');
+    expect(screen.getByText('Resumes stay first.')).toBeInTheDocument();
+    await user.keyboard(' ');
 
-    expect(screen.getByText('Resumes, position 1 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Resumes dropped where it was.')).toBeInTheDocument();
     expect(world.moves).toEqual([]);
   });
 
@@ -547,7 +549,7 @@ describe('reorder outside Backlog', () => {
     openList('/list?status=done');
     await rowOf('Finished');
 
-    expect(screen.queryByRole('button', { name: /^Reorder/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move Finished' })).not.toBeInTheDocument();
   });
 
   it('[web-479] dragging a proposal onto another sends its anchors and keeps it proposed', async () => {
@@ -579,7 +581,7 @@ describe('reorder outside Backlog', () => {
     openList('/list?status=proposals');
 
     await dragCard(
-      await screen.findByRole('button', { name: 'Reorder One' }),
+      await screen.findByRole('button', { name: 'Move One' }),
       await rowOf('Two, not seen'),
     );
 

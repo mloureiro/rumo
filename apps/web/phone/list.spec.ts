@@ -386,7 +386,7 @@ test.describe('the List rows and confirmation on a phone', () => {
     await world.seed({ id: 'parked', title: 'Parked', status: 'backlog' });
     await openListOn(page, '/list?status=backlog', world);
     const row = page.getByRole('listitem', { name: 'Parked' });
-    const grip = await row.getByRole('button', { name: 'Reorder Parked' }).boundingBox();
+    const grip = await row.getByRole('button', { name: 'Move Parked' }).boundingBox();
     const title = await row.getByRole('link', { name: 'Parked' }).boundingBox();
     const content = await row.locator('.rumo-list-top').boundingBox();
     if (grip === null || title === null || content === null) throw new Error('row not laid out');
