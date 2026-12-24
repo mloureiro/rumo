@@ -183,7 +183,7 @@ const cases: readonly Case[] = [
     answer: 'bottom',
   },
   {
-    name: 'Rename epic dialog: the line is under the top slot',
+    name: 'Epic line rename: the line is under the top slot',
     defaultSlot: 'top',
     lines: [column(169, 211)],
     answer: 'bottom',

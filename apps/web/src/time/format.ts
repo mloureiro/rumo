@@ -21,11 +21,14 @@ export const parseTime = (value: string | null): number | null => {
   return Number.isNaN(time) ? null : time;
 };
 
+export const dayText = (at: number): string =>
+  new Date(at).toLocaleDateString([], { day: 'numeric', month: 'short' });
+
 export const eventTimeText = (at: number, now: number): string => {
   const date = new Date(at);
   const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   if (date.toDateString() === new Date(now).toDateString()) return time;
-  return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${time}`;
+  return `${dayText(at)} ${time}`;
 };
 
 export const fullDateText = (at: number): string => new Date(at).toLocaleString();

@@ -147,7 +147,7 @@
     flex-direction: column;
   }
 
-  .rumo-board-page:has(.rumo-board-tracks) > .rumo-epic-strip,
+  .rumo-board-page:has(.rumo-board-tracks) > .rumo-epic-line,
   .rumo-board-above {
     position: sticky;
     left: 0;

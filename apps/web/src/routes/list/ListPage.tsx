@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from 'r
 import { useSearchParams } from 'react-router';
 
 import { usePageTitle } from '../../components/index.js';
+import { EpicLine } from '../../epics/index.js';
 import { BoardSources } from '../board/index.js';
 import type { SourceData } from '../board/BoardSources.js';
 import {
@@ -47,6 +48,7 @@ export function ListPage(): ReactNode {
       <VisuallyHidden component="h1" tabIndex={-1} data-heading="page">
         List
       </VisuallyHidden>
+      <EpicLine />
       <BoardSources withClosed={shown.includes('closed')}>
         {(sources: readonly SourceData[], several) => (
           <ListView

@@ -1,5 +1,5 @@
 import { createClientEpicRoute, deleteClientEpicRoute } from '@rumo/contract';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
 import {
@@ -47,75 +47,118 @@ async function chooseEpicOf(page: Page): Promise<void> {
   await chooseEpicStarting(page, 'Rework the whole');
 }
 
-test.describe('epic header and strip', () => {
-  test('[web-140] the header stays on one row with a long epic name and the strip fits without scrolling sideways', async ({
+const ROOT_TITLE =
+  'Plan the whole onboarding rework, from the first screen a new account sees to its first finished task';
+
+async function rootedWorld(): Promise<PhoneWorld> {
+  const world = await seededWorld();
+  await world.seed({
+    id: 'root',
+    title: ROOT_TITLE,
+    status: 'done',
+    icon: '🧭',
+    overrides: { projectId: PROJECT_ALPHA, epicId: EPIC },
+  });
+  for (const task of world.tasks) if (task.id !== 'root') task.parentId = 'root';
+  return world;
+}
+
+async function openRooted(page: Page): Promise<Locator> {
+  await serve(page.context(), await rootedWorld());
+  await page.goto('/');
+  await unlock(page);
+  await expect(page.getByRole('main')).toBeVisible();
+  await chooseEpicOf(page);
+  const line = page.getByRole('region', { name: 'Chosen epic' });
+  await expect(line.getByRole('link', { name: ROOT_TITLE })).toBeVisible();
+  return line;
+}
+
+const middles = (controls: readonly Locator[]): Promise<number[]> =>
+  Promise.all(
+    controls.map(async (control) => {
+      const box = await control.boundingBox();
+      if (box === null) throw new Error('a control of the epic line has no box');
+      return box.y + box.height / 2;
+    }),
+  );
+
+const sidewaysOverflow = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test.describe('the epic line', () => {
+  test('[web-569] on a phone the line is one row with 44 px actions and no sideways scroll', async ({
     page,
   }) => {
-    await serve(page.context(), await seededWorld());
-    await page.goto('/');
-    await unlock(page);
-    await expect(page.getByRole('main')).toBeVisible();
-    await chooseEpicOf(page);
-
-    const header = page.locator('header');
-    const pill = header.getByRole('button', { name: /^Scope: .*, Rework the whole/ });
-    await expect(pill).toBeVisible();
-    expect((await header.boundingBox())?.height).toBeLessThan(70);
-    const tops = await Promise.all(
-      [pill, header.getByRole('button', { name: 'New task' })].map(
-        async (control) => (await control.boundingBox())?.y,
-      ),
-    );
-    for (const top of tops) expect(Math.abs((top ?? 0) - (tops[0] ?? 0))).toBeLessThanOrEqual(8);
-
-    const strip = page.getByRole('region', { name: 'Epic summary' });
-    await expect(strip).toBeVisible();
-    const counts = strip.getByRole('list', { name: 'Tasks by status' }).getByRole('listitem');
-    await expect(counts).toHaveCount(6);
-    const rows = await counts.evaluateAll((items) =>
-      items.map((item) => {
-        const box = item.getBoundingClientRect();
-        return Math.round(box.top + box.height / 2);
-      }),
-    );
-    expect(new Set(rows).size).toBe(1);
-    const more = strip.getByRole('button', { name: 'More' });
-    const box = await more.boundingBox();
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    const backlog = await counts.getByRole('link').boundingBox();
-    expect(backlog?.width).toBeGreaterThanOrEqual(44);
-    expect(backlog?.height).toBeGreaterThanOrEqual(44);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const line = await openRooted(page);
+    const controls = [
+      line.getByRole('link'),
+      ...['Rename', 'Delete', 'Close epic'].map((name) => line.getByRole('button', { name })),
+    ];
+    const rows = await middles(controls);
+    for (const row of rows) expect(Math.abs(row - (rows[0] ?? 0))).toBeLessThanOrEqual(1);
+    for (const control of controls) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    for (const control of controls.slice(1)) {
+      expect((await control.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+    }
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(1);
   });
 
-  test('[web-140] More, Rename opens a dialog that stays open and renames on Enter', async ({
+  test('[web-567] on a phone Rename turns the line into one row that keeps the field focused and saves on Enter', async ({
     page,
   }) => {
-    const world = await seededWorld();
-    await serve(page.context(), world);
-    await page.goto('/');
-    await unlock(page);
-    await expect(page.getByRole('main')).toBeVisible();
-    await chooseEpicOf(page);
-
-    await page
-      .getByRole('region', { name: 'Epic summary' })
-      .getByRole('button', { name: 'More' })
-      .click();
-    await page.getByRole('menuitem', { name: 'Rename' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Rename epic' });
-    await page.waitForTimeout(400);
-    await expect(dialog).toBeVisible();
-    const field = dialog.getByRole('textbox', { name: 'Epic name' });
+    await page.setViewportSize({ width: 375, height: 812 });
+    const line = await openRooted(page);
+    await line.getByRole('button', { name: 'Rename' }).click();
+    const field = line.getByRole('textbox', { name: 'Epic name' });
     await expect(field).toBeFocused();
+    const controls = [
+      line.getByRole('button', { name: /^Change icon for/ }),
+      field,
+      line.getByRole('button', { name: 'Cancel' }),
+      line.getByRole('button', { name: 'Save' }),
+    ];
+    const rows = await middles(controls);
+    for (const row of rows) expect(Math.abs(row - (rows[0] ?? 0))).toBeLessThanOrEqual(1);
+    for (const control of controls) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(1);
     await field.fill('Go live');
     await field.press('Enter');
-    await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: /^Scope: .*, Go live$/ })).toBeVisible();
+    await expect(line.getByRole('button', { name: 'Rename' })).toBeFocused();
+  });
+
+  test('[web-566] at desktop width the line stays at the left when the board scrolls sideways and scrolls away with it @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    const line = await openRooted(page);
+    const rows = await middles([
+      line.getByRole('link'),
+      line.getByRole('button', { name: 'Rename' }),
+      line.getByRole('button', { name: 'Close epic' }),
+    ]);
+    for (const row of rows) expect(Math.abs(row - (rows[0] ?? 0))).toBeLessThanOrEqual(1);
+    expect(await sidewaysOverflow(page)).toBe(0);
+
+    await page.setViewportSize({ width: 768, height: 500 });
+    const main = page.getByRole('main');
+    const before = await line.boundingBox();
+    const scrolled = await main.evaluate((node) => {
+      node.scrollLeft = node.scrollWidth;
+      return node.scrollLeft;
+    });
+    expect(scrolled).toBeGreaterThan(0);
+    expect((await line.boundingBox())?.x).toBe(before?.x);
+    await main.evaluate((node) => node.scrollBy(0, 60));
+    await expect
+      .poll(async () => (await line.boundingBox())?.y)
+      .toBeLessThan((before?.y ?? 0) - 30);
   });
 
   test('[web-373] at desktop width a long project and a long epic truncate in the header without scrolling the page sideways @desktop', async ({
@@ -168,10 +211,9 @@ test.describe('epic header and strip', () => {
     await chooseEpicOf(page);
 
     await page
-      .getByRole('region', { name: 'Epic summary' })
-      .getByRole('button', { name: 'More' })
+      .getByRole('region', { name: 'Chosen epic' })
+      .getByRole('button', { name: 'Delete' })
       .click();
-    await page.getByRole('menuitem', { name: 'Delete epic' }).click();
     const dialog = page.getByRole('dialog', { name: 'Delete epic' });
     await dialog.getByRole('button', { name: 'Delete epic' }).click();
     const icon = dialog.locator('.rumo-confirm-error > svg');

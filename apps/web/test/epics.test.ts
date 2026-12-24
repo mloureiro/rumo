@@ -1,5 +1,4 @@
 import {
-  closeClientEpicRoute,
   createClientEpicRoute,
   createClientTaskRoute,
   deleteClientEpicRoute,
@@ -119,8 +118,8 @@ const inAlphaWithLaunch = async (path = '/') => {
   return app;
 };
 
-const strip = async (): Promise<HTMLElement> =>
-  screen.findByRole('region', { name: 'Epic summary' });
+const epicLine = async (): Promise<HTMLElement> =>
+  screen.findByRole('region', { name: 'Chosen epic' });
 
 describe('epic pill and filter', () => {
   it('[web-139] [web-410] against a server that cannot create an epic without a task, the column offers no New epic', async () => {
@@ -205,7 +204,7 @@ describe('epic pill and filter', () => {
     expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toEqual([]);
   });
 
-  it('[web-139] with the epic list failing every card shows, no strip renders, the column says so and the choice is kept', async () => {
+  it('[web-139] with the epic list failing every card shows, no epic line renders, the column says so and the choice is kept', async () => {
     const first = await inAlphaWithLaunch();
     first.unmount();
     world.failEpicList = true;
@@ -218,14 +217,14 @@ describe('epic pill and filter', () => {
     expect(screen.getByText('Launch todo')).toBeInTheDocument();
     expect(screen.getByText('Alpha loose needs me')).toBeInTheDocument();
     expect(await scopeNaming('Alpha')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();
     expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toHaveLength(1);
     expect(await within(await openEpics(user, 'Alpha')).findByRole('alert')).toHaveTextContent(
       'The epics could not be loaded.',
     );
   });
 
-  it('[web-139] while the epic list loads nothing is narrowed and the filter, pill and strip arrive together when it lands', async () => {
+  it('[web-139] while the epic list loads nothing is narrowed and the filter, pill and epic line arrive together when it lands', async () => {
     const first = await inAlphaWithLaunch();
     first.unmount();
     world.epicListDelayMs = 400;
@@ -233,11 +232,11 @@ describe('epic pill and filter', () => {
 
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Scope: Alpha, Launch' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();
 
     expect(await screen.findByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument());
-    expect(await strip()).toBeInTheDocument();
+    expect(await epicLine()).toBeInTheDocument();
   });
 
   it('[web-139] against a server without epics no control renders and no request asks for them', async () => {
@@ -248,7 +247,7 @@ describe('epic pill and filter', () => {
     await screen.findByText('Cleanup todo');
     const menu = await openScope(user);
     expect(within(menu).queryByRole('region', { name: /^Epic/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();
     expect(world.taskLists.some((path) => path.includes('withEpic'))).toBe(false);
   });
 });
@@ -281,7 +280,7 @@ describe('New epic from the header', () => {
     expect(
       await screen.findByRole('button', { name: 'Scope: Bravo, Payments' }),
     ).toBeInTheDocument();
-    expect(within(await strip()).getByText('Payments')).toBeInTheDocument();
+    expect(await epicLine()).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument();
     const [write] = epicCreates();
     expect(write?.body.projectId).toBe(PROJECT_BRAVO);
@@ -333,51 +332,250 @@ describe('the header menu with every epic closed', () => {
     ]);
   });
 });
+const rootUnder = async (rootId: string): Promise<void> => {
+  await world.seed({
+    id: rootId,
+    title: 'Plan the launch',
+    status: 'done',
+    icon: '🧭',
+    overrides: inAlpha(EPIC_LAUNCH),
+  });
+  for (const task of world.tasks) {
+    if (task.epicId === EPIC_LAUNCH && task.id !== rootId) task.parentId = rootId;
+  }
+};
 
-describe('epic summary strip', () => {
-  it('[web-140] counts each status of the epic, leaves out the empty ones and links Backlog to List with its two groups', async () => {
+const epicUpdates = () => world.writes.filter((write) => write.path === updateClientEpicRoute.path);
+
+const launchRow = () => world.epicRows.find((row) => row.id === EPIC_LAUNCH);
+
+const opened = async (name: string): Promise<string> =>
+  open(await OWNER_KEYS, bindings.epicName(EPIC_LAUNCH), name);
+
+const startRename = async (user: UserEvent): Promise<HTMLInputElement> => {
+  await user.click(within(await epicLine()).getByRole('button', { name: 'Rename' }));
+  return within(await epicLine()).getByRole<HTMLInputElement>('textbox', { name: 'Epic name' });
+};
+
+const actionNames = async (): Promise<(string | null)[]> =>
+  within(within(await epicLine()).getByRole('group', { name: 'Epic actions' }))
+    .getAllByRole('button')
+    .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+
+describe('the epic line', () => {
+  it('[web-566] Board and List show the root task link and the three actions, never the epic name, icon or project', async () => {
+    await rootUnder('r0');
     const { user } = await inAlphaWithLaunch();
-    const summary = await strip();
+    const link = await within(await epicLine()).findByRole('link', { name: 'Plan the launch' });
+    expect(link).toHaveAttribute('href', '/tasks/r0');
+    expect(await actionNames()).toEqual(['Rename', 'Delete', 'Close epic']);
+    expect((await epicLine()).textContent).not.toMatch(/Alpha|🚀|Launch(?! )/);
 
-    const counts = within(summary).getByRole('list', { name: 'Tasks by status' });
+    const main = screen.getByRole('navigation', { name: 'Main' });
+    await user.click(within(main).getByRole('link', { name: 'List' }));
     expect(
-      within(counts)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual(['Needs me1', 'Running1', 'Todo1', 'Backlog2', 'Done1']);
-    expect(within(counts).queryByText('Waiting')).not.toBeInTheDocument();
-
-    const link = within(counts).getByRole('link', { name: /^Backlog/ });
-    expect(link).toHaveAttribute('href', '/list?status=proposals%2Cbacklog');
-    expect(within(counts).queryAllByRole('link')).toHaveLength(1);
-
-    await user.click(link);
-    expect(await screen.findByText('Launch parked')).toBeInTheDocument();
+      await within(await epicLine()).findByRole('link', { name: 'Plan the launch' }),
+    ).toBeInTheDocument();
   });
 
-  it('[web-140] Close epic turns into Reopen in the same place and the filter stays', async () => {
-    const { user } = await inAlphaWithLaunch();
-    const actions = within(await strip()).getByRole('group', { name: 'Epic actions' });
-    const last = (): HTMLElement => within(actions).getAllByRole('button').at(-1) as HTMLElement;
-    expect(within(actions).getAllByRole('button')[0]).toHaveAccessibleName('Delete epic');
-    expect(last()).toHaveAccessibleName('Close epic');
+  it('[web-566] with no single root the line holds the actions alone', async () => {
+    await inAlphaWithLaunch();
+    expect(await screen.findByText('Launch todo')).toBeInTheDocument();
+    const line = await epicLine();
+    expect(within(line).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(line).queryByText('Root task')).not.toBeInTheDocument();
+    expect(await actionNames()).toEqual(['Rename', 'Delete', 'Close epic']);
+  });
 
-    await user.click(last());
-    await waitFor(() => expect(last()).toHaveAccessibleName('Reopen'));
-    expect(world.writes.map((write) => write.path)).toContain(closeClientEpicRoute.path);
-    expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.closed).toBe(true);
-    expect(within(await strip()).getByText('Closed')).toBeInTheDocument();
+  it('[web-566] without an epic chosen neither Board nor List has the line', async () => {
+    const { user } = render();
+    await screen.findByText('Home chore');
+    expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();
+    const main = screen.getByRole('navigation', { name: 'Main' });
+    await user.click(within(main).getByRole('link', { name: 'List' }));
+    expect(await screen.findByText('Launch parked')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();
+  });
+
+  it('[web-567] saves the name and the icon picked in Rename in one sealed request', async () => {
+    const { user } = await inAlphaWithLaunch();
+    const field = await startRename(user);
+    expect(field).toHaveValue('Launch');
+    expect(field).toHaveFocus();
+    await user.click(
+      within(await epicLine()).getByRole('button', { name: 'Change icon for Launch' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'No icon' }));
+    expect(epicUpdates()).toEqual([]);
+    await user.clear(field);
+    await user.type(field, 'Go live{Enter}');
+
+    expect(
+      await screen.findByRole('button', { name: 'Scope: Alpha, Go live' }),
+    ).toBeInTheDocument();
+    const [write, ...others] = epicUpdates();
+    expect(others).toEqual([]);
+    expect(write?.body.icon).toBeNull();
+    expect(await opened(String(write?.body.name))).toBe('Go live');
+    await waitFor(async () =>
+      expect(within(await epicLine()).getByRole('button', { name: 'Rename' })).toHaveFocus(),
+    );
+  });
+
+  it.each(['Cancel', 'Escape'])(
+    '[web-567] %s restores the name and the icon and sends nothing',
+    async (way) => {
+      const { user } = await inAlphaWithLaunch();
+      const field = await startRename(user);
+      const picker = () =>
+        within(screen.getByRole('region', { name: 'Chosen epic' })).getByRole('button', {
+          name: 'Change icon for Launch',
+        });
+      await user.click(picker());
+      await user.click(await screen.findByRole('button', { name: 'No icon' }));
+      await user.clear(field);
+      await user.type(field, 'Discarded');
+      if (way === 'Cancel') {
+        await user.click(within(await epicLine()).getByRole('button', { name: 'Cancel' }));
+      } else {
+        await user.type(field, '{Escape}');
+      }
+
+      expect(within(await epicLine()).queryByRole('textbox')).not.toBeInTheDocument();
+      expect(within(await epicLine()).getByRole('button', { name: 'Rename' })).toHaveFocus();
+      expect(epicUpdates()).toEqual([]);
+      expect(await startRename(user)).toHaveValue('Launch');
+      expect(picker()).toHaveTextContent('🚀');
+    },
+  );
+
+  it('[web-567] Escape in the icon picker closes only the picker', async () => {
+    const { user } = await inAlphaWithLaunch();
+    await startRename(user);
+    const trigger = within(await epicLine()).getByRole('button', {
+      name: 'Change icon for Launch',
+    });
+    await user.click(trigger);
+    await screen.findByRole('button', { name: 'No icon' });
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    expect(within(await epicLine()).getByRole('textbox', { name: 'Epic name' })).toHaveValue(
+      'Launch',
+    );
+  });
+
+  it('[web-567] a refetch while editing never replaces what was typed', async () => {
+    const { user } = await inAlphaWithLaunch();
+    const field = await startRename(user);
+    await user.clear(field);
+    await user.type(field, 'Half typed');
+    const launch = launchRow();
+    if (launch === undefined) throw new Error('no launch epic');
+    launch.name = 'Renamed elsewhere';
+    world.push('changed');
+
+    expect(
+      await screen.findByRole('button', { name: 'Scope: Alpha, Renamed elsewhere' }),
+    ).toBeInTheDocument();
+    expect(within(await epicLine()).getByRole('textbox', { name: 'Epic name' })).toBe(field);
+    expect(field).toHaveValue('Half typed');
+  });
+
+  it('[web-567] an empty name cannot be saved, and saving nothing changed sends nothing', async () => {
+    const { user } = await inAlphaWithLaunch();
+    const field = await startRename(user);
+    await user.clear(field);
+    const save = within(await epicLine()).getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    await user.type(field, ' Launch ');
+    await user.click(save);
+
+    expect(within(await epicLine()).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(epicUpdates()).toEqual([]);
+  });
+
+  it('[web-567] [web-346] [web-347] a failed save keeps the editor open with what was typed, the sentence under it and a toast', async () => {
+    const { user } = await inAlphaWithLaunch();
+    world.failEpicWrites = true;
+    const field = await startRename(user);
+    await user.clear(field);
+    await user.type(field, 'Go live{Enter}');
+
+    const sentence = 'The epic could not be renamed. The server could not finish the request.';
+    const alert = await within(await epicLine()).findByRole('alert');
+    expect(alert).toHaveTextContent(sentence);
+    expect(alert.querySelector('svg')).not.toBeNull();
+    expect(field).toHaveValue('Go live');
+    expect(field).toHaveFocus();
+    expect(launchRow()?.name).toBe('Launch');
+    expect(toastOf()).toHaveTextContent(sentence);
+
+    await user.click(within(await epicLine()).getByRole('button', { name: 'Cancel' }));
+    expect(within(await epicLine()).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('[web-567] [web-230] a save of the icon alone that fails says the icon could not be changed', async () => {
+    const { user } = await inAlphaWithLaunch();
+    world.failEpicWrites = true;
+    await startRename(user);
+    await user.click(
+      within(await epicLine()).getByRole('button', { name: 'Change icon for Launch' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'No icon' }));
+    await user.click(within(await epicLine()).getByRole('button', { name: 'Save' }));
+
+    const sentence = 'The icon could not be changed. The server could not finish the request.';
+    expect(await inPlace(sentence)).toBeInTheDocument();
+    expect(toastOf()).toHaveTextContent(sentence);
+  });
+
+  it('[web-568] Close epic turns into Reopen with the closed date and open count, and the filter stays', async () => {
+    const { user } = await inAlphaWithLaunch();
+    const button = (name: string) =>
+      within(screen.getByRole('region', { name: 'Chosen epic' })).findByRole('button', { name });
+
+    await user.click(await button('Close epic'));
+    expect(await button('Reopen')).toHaveFocus();
+    expect(launchRow()?.closed).toBe(true);
+    const line = await epicLine();
+    expect(within(line).getByText('Closed')).toBeInTheDocument();
+    expect(await within(line).findByText(/^\S.* · 6 open$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
     expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument();
 
-    await user.click(last());
-    await waitFor(() => expect(last()).toHaveAccessibleName('Close epic'));
-    expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.closed).toBe(false);
+    await user.click(await button('Reopen'));
+    expect(await button('Close epic')).toBeInTheDocument();
+    expect(launchRow()?.closed).toBe(false);
+    expect(within(await epicLine()).queryByText('Closed')).not.toBeInTheDocument();
   });
 
-  it('[web-140] Delete epic asks first, then resets the filter and leaves the tasks on the board', async () => {
+  it('[web-568] a closed epic with nothing open says so', async () => {
+    const { user } = render();
+    await screen.findByText('Home chore');
+    await chooseProject(user, 'Alpha');
+    await pickClosedEpic(user, 'Alpha', 'Retired');
+
+    expect(await within(await epicLine()).findByText(/ · no open tasks$/)).toBeInTheDocument();
+  });
+
+  it('[web-569] on a phone the actions are named icons and a closed epic keeps its mark without the date', async () => {
+    media.phone = true;
     const { user } = await inAlphaWithLaunch();
-    await user.click(within(await strip()).getByRole('button', { name: 'Delete epic' }));
+    const line = await epicLine();
+    for (const name of ['Rename', 'Delete', 'Close epic']) {
+      expect(within(line).getByRole('button', { name })).toHaveTextContent('');
+    }
+
+    await user.click(within(line).getByRole('button', { name: 'Close epic' }));
+    await within(line).findByRole('button', { name: 'Reopen' });
+    expect(within(line).getByText('Closed')).toBeInTheDocument();
+    expect(within(line).queryByText(/ open/)).not.toBeInTheDocument();
+  });
+
+  it('[web-568] Delete asks first, then resets the filter to all epics and leaves the tasks', async () => {
+    const { user } = await inAlphaWithLaunch();
+    await user.click(within(await epicLine()).getByRole('button', { name: 'Delete' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Delete epic' });
     expect(
@@ -391,81 +589,26 @@ describe('epic summary strip', () => {
     expect(await screen.findByRole('button', { name: 'Scope: Alpha' })).toBeInTheDocument();
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
     expect(screen.getByText('Launch todo')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Epic summary' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();
     expect(world.writes.map((write) => write.path)).toContain(deleteClientEpicRoute.path);
   });
 
-  it('[web-140] renames in place with Enter, restores the name on Escape and sends the name sealed', async () => {
+  it('[web-230] [web-346] a failed close and reopen say so under the line and in a toast', async () => {
     const { user } = await inAlphaWithLaunch();
-    const summary = await strip();
-
-    await user.click(within(summary).getByRole('button', { name: 'Rename epic' }));
-    const field = within(summary).getByRole('textbox', { name: 'Epic name' });
-    expect(field).toHaveValue('Launch');
-    await user.clear(field);
-    await user.type(field, 'Discarded{Escape}');
-    expect(within(summary).queryByRole('textbox')).not.toBeInTheDocument();
-    expect(within(summary).getByText('Launch')).toBeInTheDocument();
-    expect(world.writes.filter((write) => write.path === updateClientEpicRoute.path)).toEqual([]);
-
-    await user.click(within(summary).getByRole('button', { name: 'Rename epic' }));
-    const again = within(summary).getByRole('textbox', { name: 'Epic name' });
-    await user.clear(again);
-    await user.type(again, 'Go live{Enter}');
-
-    expect(
-      await screen.findByRole('button', { name: 'Scope: Alpha, Go live' }),
-    ).toBeInTheDocument();
-    const write = world.writes.find((entry) => entry.path === updateClientEpicRoute.path);
-    expect(String(write?.body.name)).not.toContain('Go live');
-    expect(
-      await open(await OWNER_KEYS, bindings.epicName(EPIC_LAUNCH), String(write?.body.name)),
-    ).toBe('Go live');
-  });
-
-  it('[web-140] [web-346] [web-347] a failed rename keeps the input open with what was typed and says what failed and why beside it', async () => {
-    const { user } = await inAlphaWithLaunch();
-    const summary = await strip();
+    const button = (name: string) =>
+      within(screen.getByRole('region', { name: 'Chosen epic' })).findByRole('button', { name });
     world.failEpicWrites = true;
 
-    await user.click(within(summary).getByRole('button', { name: 'Rename epic' }));
-    const field = within(summary).getByRole('textbox', { name: 'Epic name' });
-    await user.clear(field);
-    await user.type(field, 'Go live{Enter}');
-
-    const alert = await within(summary).findByRole('alert');
-    expect(alert).toHaveTextContent(
-      'The epic could not be renamed. The server could not finish the request.',
-    );
-    expect(alert.querySelector('svg')).not.toBeNull();
-    expect(within(summary).getByRole('textbox', { name: 'Epic name' })).toHaveValue('Go live');
-    expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.name).toBe('Launch');
-    expect(toastOf()).toHaveTextContent(
-      'The epic could not be renamed. The server could not finish the request.',
-    );
-  });
-
-  it('[web-230] [web-346] a failed icon change, close and reopen say so beside the strip and in a toast', async () => {
-    const { user } = await inAlphaWithLaunch();
-    const summary = await strip();
-    world.failEpicWrites = true;
-
-    await user.click(within(summary).getByRole('button', { name: 'Change icon for Launch' }));
-    await user.click(await screen.findByRole('button', { name: 'No icon' }));
-    const iconFailed = 'The icon could not be changed. The server could not finish the request.';
-    expect(await inPlace(iconFailed)).toBeInTheDocument();
-    expect(toastOf()).toHaveTextContent(iconFailed);
-
-    await user.click(within(summary).getByRole('button', { name: 'Close epic' }));
+    await user.click(await button('Close epic'));
     const closeFailed = 'The epic could not be closed. The server could not finish the request.';
     expect(await inPlace(closeFailed)).toBeInTheDocument();
     expect(toastOf()).toHaveTextContent(closeFailed);
 
     world.failEpicWrites = false;
-    await user.click(within(summary).getByRole('button', { name: 'Close epic' }));
-    await within(summary).findByRole('button', { name: 'Reopen' });
+    await user.click(await button('Close epic'));
+    await button('Reopen');
     world.failEpicWrites = true;
-    await user.click(within(summary).getByRole('button', { name: 'Reopen' }));
+    await user.click(await button('Reopen'));
     const reopenFailed = 'The epic could not be reopened. The server could not finish the request.';
     expect(await inPlace(reopenFailed)).toBeInTheDocument();
     expect(toastOf()).toHaveTextContent(reopenFailed);
@@ -474,81 +617,13 @@ describe('epic summary strip', () => {
   it('[web-230] [web-346] a failed delete keeps the confirmation open with the sentence and raises it in a toast', async () => {
     const { user } = await inAlphaWithLaunch();
     world.failEpicWrites = true;
-    await user.click(within(await strip()).getByRole('button', { name: 'Delete epic' }));
+    await user.click(within(await epicLine()).getByRole('button', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete epic' });
     await user.click(within(dialog).getByRole('button', { name: 'Delete epic' }));
 
     const sentence = 'The epic could not be deleted. The server could not finish the request.';
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(sentence);
     expect(toastOf()).toHaveTextContent(sentence);
-  });
-
-  it('[web-230] [web-346] [web-347] a failed rename on a phone shows the sentence in the sheet and in a toast', async () => {
-    media.phone = true;
-    const { user } = await inAlphaWithLaunch();
-    world.failEpicWrites = true;
-    await user.click(within(await strip()).getByRole('button', { name: 'More' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Rename epic' });
-    const field = within(sheet).getByRole('textbox', { name: 'Epic name' });
-    await user.clear(field);
-    await user.type(field, 'Go live{Enter}');
-
-    const sentence = 'The epic could not be renamed. The server could not finish the request.';
-    const alert = await within(sheet).findByRole('alert');
-    expect(alert).toHaveTextContent(sentence);
-    expect(alert.querySelector('svg')).not.toBeNull();
-    expect(toastOf()).toHaveTextContent(sentence);
-  });
-
-  it('[web-140] focus returns to the Rename button after Enter and after Escape', async () => {
-    const { user } = await inAlphaWithLaunch();
-    const summary = await strip();
-
-    await user.click(within(summary).getByRole('button', { name: 'Rename epic' }));
-    await user.type(within(summary).getByRole('textbox', { name: 'Epic name' }), 'X{Escape}');
-    expect(within(summary).getByRole('button', { name: 'Rename epic' })).toHaveFocus();
-
-    await user.click(within(summary).getByRole('button', { name: 'Rename epic' }));
-    const field = within(summary).getByRole('textbox', { name: 'Epic name' });
-    await user.clear(field);
-    await user.type(field, 'Go live{Enter}');
-    await waitFor(() =>
-      expect(within(summary).getByRole('button', { name: 'Rename epic' })).toHaveFocus(),
-    );
-  });
-
-  it('[web-140] on a phone focus returns to More when the rename or icon dialog closes', async () => {
-    media.phone = true;
-    const { user } = await inAlphaWithLaunch();
-    const more = within(await strip()).getByRole('button', { name: 'More' });
-
-    await user.click(more);
-    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
-    await screen.findByRole('dialog', { name: 'Rename epic' });
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(more).toHaveFocus());
-
-    await user.click(more);
-    await user.click(await screen.findByRole('menuitem', { name: 'Change icon' }));
-    await user.click(await screen.findByRole('button', { name: 'No icon' }));
-    await waitFor(() => expect(more).toHaveFocus());
-
-    await user.click(more);
-    await screen.findByRole('menu');
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(more).toHaveFocus());
-  });
-
-  it('[web-140] changes the icon from the same picker the task icon uses', async () => {
-    const { user } = await inAlphaWithLaunch();
-    const summary = await strip();
-    await user.click(within(summary).getByRole('button', { name: 'Change icon for Launch' }));
-    await user.click(await screen.findByRole('button', { name: 'No icon' }));
-
-    await waitFor(() =>
-      expect(world.epicRows.find((row) => row.id === EPIC_LAUNCH)?.icon).toBeNull(),
-    );
   });
 });
 
