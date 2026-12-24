@@ -310,6 +310,41 @@ test.describe('Dismiss in the Servers dialog', () => {
         .toBe('Servers');
       await expect(page.getByRole('dialog', { name: 'Servers' })).toBeVisible();
     });
+
+    test(`[web-312] a Dismiss pressed before the dialog has painted another message still hands its focus to that one${tag}`, async ({
+      page,
+    }) => {
+      await serve(page.context(), await worldWith('Task on A'));
+      await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
+      await serveOther(page.context(), C_ORIGIN, await worldWith('Task on C'));
+      await page.goto('/');
+      await unlock(page);
+      await openServersDialog(page);
+      await addServerNamed(page, 'Server B', B_ORIGIN);
+      await addServerNamed(page, 'Server C', C_ORIGIN);
+      await removeServerNamed(page, 'Server B');
+      await serverRow(page, 'Server C').getByRole('button', { name: 'Remove Server C' }).click();
+
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            const observer = new MutationObserver(() => {
+              if (!document.body.textContent.includes('Removed Server C.')) return;
+              observer.disconnect();
+              const first = document.querySelector<HTMLElement>('[aria-label="Dismiss message 1"]');
+              first?.focus();
+              first?.click();
+              resolve();
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+            document.querySelector<HTMLElement>('[aria-label="Confirm remove Server C"]')?.click();
+          }),
+      );
+
+      await expect(page.getByRole('button', { name: /^Dismiss message/ })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Dismiss message 1' })).toBeFocused();
+      expect(await focusedNoticeText(page)).toContain('Removed Server C.');
+    });
   }
 });
 

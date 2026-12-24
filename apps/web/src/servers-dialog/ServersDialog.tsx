@@ -1,5 +1,5 @@
 import { Button, Group, Modal, Stack, Text } from '@mantine/core';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { ArrowsClockwise, Plus, X } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
@@ -90,7 +90,8 @@ export function ServersDialog(props: {
   const panel = useRef<HTMLDivElement>(null);
   const dismissedAt = useRef<number | null>(null);
 
-  useEffect(() => {
+  // A passive effect still pending from the last message would use up the position of a new dismissal.
+  useLayoutEffect(() => {
     const position = dismissedAt.current;
     if (position === null) return;
     dismissedAt.current = null;
