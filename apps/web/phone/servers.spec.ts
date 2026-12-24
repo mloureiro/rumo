@@ -274,6 +274,7 @@ const C_ORIGIN = 'https://c.example';
 async function addServerNamed(page: Page, name: string, origin: string): Promise<void> {
   await page.getByRole('button', { name: /^add server$/i }).click();
   const dialog = page.getByRole('dialog', { name: /^add server$/i });
+  await expect(dialog.getByLabel(/^name$/i)).toBeFocused();
   await dialog.getByLabel(/^name$/i).fill(name);
   await dialog.getByLabel(/^address$/i).fill(origin);
   await dialog.getByRole('button', { name: /^add( server)?$/i }).click();

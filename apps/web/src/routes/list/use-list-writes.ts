@@ -23,8 +23,9 @@ export type Announced = Pick<Notice, 'text' | 'href' | 'undo'>;
 
 export const NOTICE_KEY = 'notice';
 
-interface FocusAfter extends Leaving {
-  readonly outcome?: 'ok' | 'failed';
+interface Settled {
+  readonly leaving: Leaving;
+  readonly ok: boolean;
 }
 
 const rowsOf = (group: ListKey): NodeListOf<HTMLElement> =>
@@ -42,8 +43,8 @@ export function useListWrites(groups: readonly ListGroupCards[]) {
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
   const { failure, report, clear } = useFailure<string>();
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [settled, setSettled] = useState(0);
-  const focusAfter = useRef<FocusAfter | null>(null);
+  const [settled, setSettled] = useState<Settled | null>(null);
+  const focusAfter = useRef<Leaving | null>(null);
   const restoreFocus = useRef<Leaving | null>(null);
 
   const failureOf = useCallback(
@@ -57,13 +58,8 @@ export function useListWrites(groups: readonly ListGroupCards[]) {
       setWorking((current) => new Set(current).add(uid));
       clear();
       const sentence = await task();
-      if (focusAfter.current?.uid === uid) {
-        focusAfter.current = {
-          ...focusAfter.current,
-          outcome: sentence === null ? 'ok' : 'failed',
-        };
-        setSettled((count) => count + 1);
-      }
+      const leaving = focusAfter.current;
+      if (leaving?.uid === uid) setSettled({ leaving, ok: sentence === null });
       setWorking((current) => new Set([...current].filter((other) => other !== uid)));
       if (sentence !== null) report(sentence, uid);
     },
@@ -104,11 +100,11 @@ export function useListWrites(groups: readonly ListGroupCards[]) {
   );
 
   useEffect(() => {
-    const target = focusAfter.current;
-    if (target?.outcome === undefined) return;
-    if (holds(target.group, target.uid) === (target.outcome === 'ok')) return;
+    if (settled === null || focusAfter.current !== settled.leaving) return;
+    const { leaving: target, ok } = settled;
+    if (holds(target.group, target.uid) === ok) return;
     focusAfter.current = null;
-    if (target.outcome === 'failed') {
+    if (!ok) {
       find(rowWith(target.uid), `[data-action='${target.action}']`)?.focus();
       return;
     }

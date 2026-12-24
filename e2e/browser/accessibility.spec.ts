@@ -28,7 +28,23 @@ const SCHEMES = ['light', 'dark'] as const;
 const TAB_LIMIT = 150;
 const OUTAGE_TIMEOUT_MS = 60_000;
 
+async function finishTransitions(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      document
+        .getAnimations()
+        .every(
+          (animation) =>
+            animation.playState !== 'running' ||
+            animation.effect?.getComputedTiming().endTime === Infinity,
+        ),
+    undefined,
+    { timeout: UI_TIMEOUT_MS },
+  );
+}
+
 async function violationsOf(page: Page): Promise<string[]> {
+  await finishTransitions(page);
   const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return result.violations.map(
     (violation) =>
