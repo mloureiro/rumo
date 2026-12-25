@@ -21,6 +21,7 @@ test('[web-541] dragging a rule by its grip onto another changes the order @desk
 }) => {
   await openTitles(page);
   const grip = page.getByRole('button', { name: 'Reorder ^three' });
+  await grip.scrollIntoViewIfNeeded();
   const from = await grip.boundingBox();
   const to = await page.getByRole('region', { name: 'Rule 1' }).boundingBox();
   if (from === null || to === null) throw new Error('no layout');
