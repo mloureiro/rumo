@@ -12,6 +12,7 @@ import {
 import { BOX_LOOKS } from '../board/boxes.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { CardControlsContext, MenuControlsContext } from './move-context.js';
+import { bottomBarTop, headerBottom } from './drag-geometry.js';
 import { menuOf, type PlaceMove } from './move-menu.js';
 import './moving.css';
 
@@ -23,6 +24,15 @@ const PLACE_ICONS: Readonly<Record<PlaceMove, typeof ArrowUp>> = {
   down: ArrowDown,
   bottom: ArrowLineDown,
 };
+
+const MARGIN = 8;
+
+const between = () => ({
+  top: headerBottom() + MARGIN,
+  bottom: window.innerHeight - (bottomBarTop() ?? window.innerHeight) + MARGIN,
+  left: MARGIN,
+  right: MARGIN,
+});
 
 function GripItems(props: { readonly card: BoardCard; readonly onMoved: () => void }): ReactNode {
   const controls = useContext(MenuControlsContext);
@@ -98,9 +108,23 @@ export function MoveGrip(props: {
   const [opened, setOpened] = useState(false);
   const [moved, setMoved] = useState(false);
   if (controls === null) return null;
+  const room = opened ? between() : MARGIN;
   return (
     <Menu
       position="bottom-end"
+      middlewares={{
+        flip: { padding: room },
+        shift: { crossAxis: true, padding: room },
+        size: {
+          padding: room,
+          apply: ({ availableHeight, elements }) => {
+            Object.assign(elements.floating.style, {
+              maxHeight: `${availableHeight}px`,
+              overflowY: 'auto',
+            });
+          },
+        },
+      }}
       width={240}
       withinPortal
       opened={opened}

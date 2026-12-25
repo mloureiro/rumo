@@ -36,3 +36,35 @@ test('[web-029] dragging a card onto Done at 1280 does not scroll the page sidew
 
   await expect(done.getByRole('link', { name: 'Mover' })).toBeVisible();
 });
+
+test('[web-570] the grip menu of a card in mid-screen stays between the header and the bar', async ({
+  page,
+}) => {
+  const world = new PhoneWorld();
+  await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  for (let index = 0; index < 12; index += 1) {
+    await world.seed({ id: `q${index}`, title: `Queued ${index}`, status: 'todo' });
+  }
+  await page.setViewportSize({ width: 375, height: 760 });
+  await serve(page.context(), world);
+  await page.goto('/');
+  await unlock(page);
+  const grip = page.getByRole('button', { name: 'Move Queued 5', exact: true });
+  await grip.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+
+  await grip.click();
+
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const header = (await page.locator('.rumo-header').boundingBox())!;
+  const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+  await expect
+    .poll(async () => {
+      const box = (await menu.boundingBox())!;
+      return box.y >= header.y + header.height && box.y + box.height <= bar.y;
+    })
+    .toBe(true);
+  const last = menu.getByRole('menuitem').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+});
