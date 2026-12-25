@@ -27,6 +27,7 @@ export function installBoardLayout(): () => void {
     const columns = [...document.querySelectorAll<HTMLElement>('[data-column]')];
     const x = columns.indexOf(column) * COLUMN_WIDTH;
     if (this === column) return rect(x, 0, COLUMN_WIDTH - 20, 800);
+    if (this.closest('[data-away]') !== null) return rect(0, 0, 0, 0);
     const cards = [...column.querySelectorAll<HTMLElement>('article')];
     const index = cards.indexOf(this);
     return index < 0 ? original.call(this) : rect(x, FIRST_CARD_TOP + index * CARD_HEIGHT, 280, 50);

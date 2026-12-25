@@ -67,6 +67,20 @@ const raiseThird = async (): Promise<void> => {
 };
 
 describe('moving a card on the board', () => {
+  it('[web-502] lifting a card does not scroll the board', async () => {
+    await seedRaise();
+    openBoard();
+    await screen.findByRole('link', { name: 'Third' });
+    const board = document.querySelector('main')!;
+    board.style.overflowY = 'auto';
+    const scrollBy = vi.fn();
+    board.scrollBy = scrollBy;
+
+    await dragCard(cardNamed('Third'), cardNamed('Second'), { at: 'top', atOnce: true });
+
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
   it('[web-504] says the place and the new priority, and Undo gives back the priority and then the place', async () => {
     await seedRaise();
     const { user } = openBoard();

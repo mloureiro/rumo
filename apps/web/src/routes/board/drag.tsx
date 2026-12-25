@@ -123,7 +123,8 @@ export function BoardDnd(props: {
   return (
     <DndContext
       sensors={sensors}
-      autoScroll={false}
+      // The library would also scroll by where a lifted row was once it is taken out of the layout.
+      autoScroll={{ enabled: false, layoutShiftCompensation: false }}
       onDragStart={(event) => {
         dragging.current = true;
         releaseHeight.current = holdPageHeight(event.activatorEvent.target);
