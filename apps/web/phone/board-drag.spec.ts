@@ -114,3 +114,30 @@ test('[web-570] the reason under a move that is not offered reads at 4.5 to 1 in
     }
   }
 });
+
+test('[web-571] at 375 the toast of a move stands above the line of keys and leaves it in view', async ({
+  page,
+}) => {
+  const world = new PhoneWorld();
+  await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  for (let index = 0; index < 3; index += 1) {
+    await world.seed({ id: `q${index}`, title: `Queued ${index}`, status: 'todo' });
+  }
+  await page.setViewportSize({ width: 375, height: 760 });
+  await serve(page.context(), world);
+  await page.goto('/');
+  await unlock(page);
+  await page.getByRole('button', { name: 'Move Queued 0', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move to bottom' }).click();
+  const toast = page.locator('.rumo-toasts > *').first();
+  await expect(toast).toBeVisible();
+
+  await page.getByRole('button', { name: 'Move Queued 1', exact: true }).focus();
+  await page.keyboard.press(' ');
+
+  const hint = page.locator('.rumo-key-hint');
+  await expect(hint).toBeVisible();
+  await expect(toast).toBeVisible();
+  const stack = (await toast.boundingBox())!;
+  expect(stack.y + stack.height).toBeLessThanOrEqual((await hint.boundingBox())!.y);
+});

@@ -156,3 +156,11 @@
 :root:has(.rumo-key-hint) .rumo-list {
   padding-bottom: calc(2 * var(--rumo-space-8));
 }
+
+:root:root:root:has(.rumo-phone-nav):has(.rumo-key-hint)
+  .rumo-toasts:is([data-bottom-bar]:not([data-slot='top']), [data-slot='bottom']) {
+  bottom: calc(
+    var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + 2 * var(--rumo-space-8) +
+      var(--rumo-space-2)
+  );
+}
