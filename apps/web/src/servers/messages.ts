@@ -45,6 +45,8 @@ export const describeConnection = (
 export const ONLINE_WORD = 'Online';
 export const NOT_ANSWERING_WORD = 'Not answering, retrying';
 
+export const shownAddress = (url: string): string => url.replace(/\/$/, '');
+
 export const serverStateWord = (view: ConnectionView): string | null => {
   if (isNotAnswering(view)) return NOT_ANSWERING_WORD;
   switch (view.state) {

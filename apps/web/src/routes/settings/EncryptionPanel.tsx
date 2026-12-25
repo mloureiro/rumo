@@ -1,5 +1,6 @@
+import { passphraseProblem } from '@rumo/sealing';
 import { Button } from '@mantine/core';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { LockKey, LockSimple, LockSimpleOpen } from '../../components/icons.js';
 import { Notice, failureSentence, useFailure } from '../../components/index.js';
@@ -9,7 +10,6 @@ import {
   WHEN_OTHER_KEY,
   WRONG_PASSPHRASE,
   changePassphrase,
-  passphraseCheck,
 } from '../../keys/actions.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { useLock } from '../../keys/index.js';
@@ -23,12 +23,26 @@ export const LOCK_REMOVES =
 export const LOCK_REMOVES_OF_SERVER =
   "Lock removes this server's key, cached data and drafts from this device.";
 
+export const CURRENT_MISSING = 'Enter your current passphrase.';
+export const CONFIRMATION_MISSING = 'Confirm the new passphrase.';
+
 type Field = 'current' | 'next' | 'confirmation';
+type Errors = Partial<Record<Field, string>>;
 
 const fieldOf = (message: string): Field | null => {
   if (message === WRONG_PASSPHRASE) return 'current';
   if (message === PASSPHRASES_DIFFER) return 'confirmation';
   return null;
+};
+
+const problemsOf = (current: string, next: string, confirmation: string): Errors => {
+  const errors: Errors = {};
+  if (current === '') errors.current = CURRENT_MISSING;
+  const weak = passphraseProblem(next);
+  if (weak !== null) errors.next = weak;
+  if (confirmation === '') errors.confirmation = CONFIRMATION_MISSING;
+  else if (confirmation !== next) errors.confirmation = PASSPHRASES_DIFFER;
+  return errors;
 };
 
 export function EncryptionPanel(): ReactNode {
@@ -37,7 +51,12 @@ export function EncryptionPanel(): ReactNode {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [error, setError] = useState<{ readonly field: Field; readonly text: string } | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
+  const form = useRef<HTMLFormElement>(null);
+  const [rejected, setRejected] = useState(0);
+  useEffect(() => {
+    if (rejected > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [rejected]);
   const { failure, report, note, clear } = useFailure();
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,15 +72,15 @@ export function EncryptionPanel(): ReactNode {
     event.preventDefault();
     const client = active === null ? null : clientOf(active.id);
     if (client === null) return;
-    const problem = passphraseCheck(next, confirmation);
+    const found = problemsOf(current, next, confirmation);
     setDone(false);
     clear();
-    if (problem !== null) {
-      setError({ field: fieldOf(problem) ?? 'next', text: problem });
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
+      setRejected((previous) => previous + 1);
       return;
     }
     setBusy(true);
-    setError(null);
     try {
       await changePassphrase(client, owner, current, next, kdf);
       setCurrent('');
@@ -74,14 +93,16 @@ export function EncryptionPanel(): ReactNode {
         return;
       }
       const field = fieldOf(cause.message);
-      if (field !== null) setError({ field, text: cause.message });
-      else note(cause.message);
+      if (field !== null) {
+        setErrors({ [field]: cause.message });
+        setRejected((previous) => previous + 1);
+      } else note(cause.message);
     } finally {
       setBusy(false);
     }
   };
 
-  const problem = (field: Field): string | null => (error?.field === field ? error.text : null);
+  const problem = (field: Field): string | null => errors[field] ?? null;
   return (
     <div className="rumo-settings-block">
       <SettingsSection
@@ -105,6 +126,8 @@ export function EncryptionPanel(): ReactNode {
         )}
       </SettingsSection>
       <form
+        ref={form}
+        noValidate
         onSubmit={(event) => void submit(event)}
         aria-label="Encryption"
         className="rumo-settings-sheet"

@@ -5,7 +5,7 @@ import { CaretRight } from '../../components/icons.js';
 import { useCompactShell } from '../../components/index.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { NavCount } from '../../components/NavCount.js';
-import { useServers } from '../../servers/index.js';
+import { shownAddress, useServers } from '../../servers/index.js';
 import {
   SETTINGS_GROUPS,
   SETTINGS_SECTIONS,
@@ -76,9 +76,9 @@ export function SettingsNav(props: { readonly variant?: 'side' | 'index' }): Rea
       {index ? (
         <div className="rumo-settings-index-head">
           <h1 className="rumo-settings-title">Settings</h1>
-          {besideSideList && active !== null ? (
+          {active !== null ? (
             <p className="rumo-settings-server">
-              {active.name} · <span>{active.url.replace(/\/$/, '')}</span>
+              {active.name} · <span>{shownAddress(active.url)}</span>
             </p>
           ) : null}
         </div>

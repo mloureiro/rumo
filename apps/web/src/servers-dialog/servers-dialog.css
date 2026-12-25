@@ -52,6 +52,13 @@
   gap: var(--rumo-space-2);
 }
 
+.rumo-servers-word {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rumo-space-2);
+}
+
 @media (min-width: 48em) {
   .rumo-servers-reserve {
     display: inline-grid;
@@ -65,6 +72,7 @@
   .rumo-servers-reserve::after {
     content: attr(data-reserve);
     visibility: hidden;
+    padding-inline-start: calc(var(--rumo-icon-md) + var(--rumo-space-2));
   }
 }
 

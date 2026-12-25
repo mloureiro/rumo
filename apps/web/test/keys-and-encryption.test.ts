@@ -692,6 +692,19 @@ describe('Settings › Encryption', () => {
     expect(board.calls.some((call) => call.path.endsWith('/keys/replace-slots'))).toBe(false);
   });
 
+  it('[web-024] says every field that is wrong at once and puts the focus on the first', async () => {
+    const board = new KeyBoard();
+    const { user } = await openSettings(board);
+    await user.click(await screen.findByRole('button', { name: 'Change passphrase' }));
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      'Enter your current passphrase.',
+      'A passphrase needs at least 14 characters.',
+      'Confirm the new passphrase.',
+    ]);
+    expect(screen.getByLabelText('Current passphrase')).toHaveFocus();
+    expect(board.calls.some((call) => call.path.endsWith('/keys/replace-slots'))).toBe(false);
+  });
+
   it('[web-230] a refused change says so in the form notice and in a toast', async () => {
     const board = new KeyBoard();
     board.failingReplace = { status: 500, code: 'internal' };

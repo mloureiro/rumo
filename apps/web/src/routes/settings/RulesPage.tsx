@@ -1,5 +1,5 @@
 import { Button, Checkbox } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import {
   ArrowCounterClockwise,
@@ -11,6 +11,7 @@ import {
 import { ConfirmDialog, LoadFailed, Notice } from '../../components/index.js';
 import type { DocumentName, LoadedDocument } from '../../pages/index.js';
 import {
+  CHANGED_ELSEWHERE,
   isReadable,
   useRulesEditor,
   useRulesLoad,
@@ -47,6 +48,13 @@ function SaveState(props: {
   readonly invalid: number;
 }): ReactNode {
   const { editor, version, invalid } = props;
+  if (editor.conflict) {
+    return (
+      <span className="rumo-rules-state" data-tone="danger">
+        {CHANGED_ELSEWHERE}
+      </span>
+    );
+  }
   if (invalid > 0) {
     return (
       <span className="rumo-rules-state" data-tone="danger">
@@ -76,14 +84,26 @@ function RulesFooter<Rule>(props: {
   readonly version: number;
   readonly invalid: number;
   readonly saved: boolean;
+  readonly focusSaved: RefObject<boolean>;
 }): ReactNode {
-  const { kind, editor, version, invalid, saved } = props;
+  const { kind, editor, version, invalid, saved, focusSaved } = props;
   const [asking, setAsking] = useState(false);
+  const savedNotice = useRef<HTMLDivElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const shown = saved && !editor.dirty;
+  useEffect(() => {
+    if (!shown || !focusSaved.current) return;
+    focusSaved.current = false;
+    const focus = document.activeElement;
+    if (focus === null || focus === document.body) savedNotice.current?.focus();
+  }, [shown, focusSaved]);
   return (
     <div className="rumo-rules-footer">
       {editor.error === null ? null : <Notice tone="danger">{editor.error}</Notice>}
-      {saved && !editor.dirty ? (
-        <Notice tone="ok">Saved. Version {version} applies everywhere you use Rumo.</Notice>
+      {shown ? (
+        <div ref={savedNotice} tabIndex={-1}>
+          <Notice tone="ok">Saved. Version {version} applies everywhere you use Rumo.</Notice>
+        </div>
       ) : null}
       <div className="rumo-settings-actions" data-split="">
         <div className="rumo-rules-start">
@@ -107,12 +127,16 @@ function RulesFooter<Rule>(props: {
             Add rule
           </Button>
           <Button
+            ref={saveButton}
             variant="default"
             color="var(--rumo-accent-text)"
             loading={editor.saving}
-            disabled={!editor.dirty || invalid > 0}
+            disabled={!editor.dirty || editor.conflict || invalid > 0}
             leftSection={<FloppyDisk size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={() => void editor.save()}
+            onClick={() => {
+              focusSaved.current = document.activeElement === saveButton.current;
+              void editor.save();
+            }}
           >
             Save rules
           </Button>
@@ -139,6 +163,7 @@ function Editor<Rule extends { readonly ignoreCase: boolean }>(props: {
   readonly kind: RulesKind<Rule>;
   readonly load: RulesLoad & { readonly loaded: LoadedDocument };
   readonly saved: boolean;
+  readonly focusSaved: RefObject<boolean>;
   readonly onSaved: () => void;
   readonly fields: (
     rule: Rule,
@@ -240,6 +265,7 @@ function Editor<Rule extends { readonly ignoreCase: boolean }>(props: {
             version={load.loaded.version}
             invalid={invalid}
             saved={props.saved}
+            focusSaved={props.focusSaved}
           />
         </div>
       </div>
@@ -260,6 +286,7 @@ export function RulesPage<Rule extends { readonly ignoreCase: boolean }>(props: 
   const { kind } = props;
   const load = useRulesLoad(kind.name, kind.feature);
   const [saved, setSaved] = useState(false);
+  const focusSaved = useRef(false);
   if (load.page !== null && !load.offered) return <Unavailable>{kind.notOffered}</Unavailable>;
   const failed = `The ${kind.noun} could not be loaded.`;
   if (load.failed || (load.loaded !== undefined && !isReadable(kind.codec, load.loaded.text))) {
@@ -273,6 +300,7 @@ export function RulesPage<Rule extends { readonly ignoreCase: boolean }>(props: 
       kind={kind}
       load={{ ...load, loaded: load.loaded }}
       saved={saved}
+      focusSaved={focusSaved}
       onSaved={() => setSaved(true)}
       fields={props.fields}
       extra={props.extra}

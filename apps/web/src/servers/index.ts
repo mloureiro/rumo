@@ -28,6 +28,7 @@ export {
   reachesHttpFromHttps,
   refusesIpv6Loopback,
   serverStateWord,
+  shownAddress,
 } from './messages.js';
 export {
   BLANK_NAME_MESSAGE,

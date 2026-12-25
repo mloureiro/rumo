@@ -44,3 +44,35 @@ test('[web-541] the grip and the menu of a rule are 44 px targets at 375', async
     expect(box?.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+for (const width of [375, 768]) {
+  test(`[web-072] Ignore case answers a press over 44 px at ${width} @desktop`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openTitles(page);
+    const box = page.getByRole('checkbox', { name: 'Ignore case 1' });
+    const label = page.getByText('Ignore case').first();
+    await label.scrollIntoViewIfNeeded();
+    const bounds = await label.boundingBox();
+    if (bounds === null) throw new Error('no layout');
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    await page.mouse.click(bounds.x + 10, bounds.y + 3);
+    await expect(box).toBeChecked();
+  });
+}
+
+test('[web-072] Save rules stays at the right of its line after an edit @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openTitles(page);
+  const save = page.getByRole('button', { name: 'Save rules' });
+  await expect(save).toBeVisible();
+  const before = await save.boundingBox();
+  await page.getByRole('textbox', { name: 'Pattern 1' }).fill('^changed');
+  await expect(save).toBeEnabled();
+  const after = await save.boundingBox();
+  if (before === null || after === null) throw new Error('no layout');
+  expect(after.x).toBeCloseTo(before.x, 0);
+});

@@ -126,7 +126,7 @@ describe('Settings routes', () => {
         const index = await sideList();
         expect(within(index).getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
         expect(within(index).getAllByRole('link')).toHaveLength(SETTINGS_SECTIONS.length);
-        expect(index).not.toHaveTextContent('http://localhost');
+        expect(index).toHaveTextContent('· http://localhost');
       });
       expect(screen.queryByRole('navigation', { name: 'All pages' })).toBeNull();
       expect(location()).toBe('/settings');

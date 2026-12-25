@@ -122,6 +122,7 @@ export function RowAction(props: {
     <Button
       variant="subtle"
       color="var(--rumo-danger)"
+      aria-label={`${props.label} ${props.name}`}
       leftSection={props.icon}
       onClick={props.onClick}
     >

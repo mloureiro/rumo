@@ -1,7 +1,15 @@
 import { Badge, Button, Text, TextInput } from '@mantine/core';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { ArrowSquareOut, Check, PencilSimple, PlugsConnected, Trash } from '../components/icons.js';
+import {
+  ArrowSquareOut,
+  Check,
+  CircleNotch,
+  PencilSimple,
+  PlugsConnected,
+  Trash,
+} from '../components/icons.js';
+import { usePhone } from '../components/layout-tier.js';
 import { useKeys } from '../keys/index.js';
 import {
   BLANK_NAME_MESSAGE,
@@ -9,6 +17,7 @@ import {
   reachesHttpFromHttps,
   checkConnection,
   serverStateWord,
+  shownAddress,
   useServers,
   type ConnectionView,
   type ServerEntry,
@@ -26,6 +35,7 @@ export interface RowNotice {
   readonly tone: 'ok' | 'danger';
   readonly text: string;
   readonly retry?: () => void;
+  readonly takeFocus?: boolean;
 }
 
 export const signInWord = (view: ConnectionView, name: string | null): string | null => {
@@ -38,8 +48,9 @@ export function ServerRow(props: {
   readonly server: ServerEntry;
   readonly onOpen: () => void;
   readonly onNotice: (notice: RowNotice) => void;
+  readonly onRemoved?: () => void;
 }): ReactNode {
-  const { server, onOpen, onNotice } = props;
+  const { server, onOpen, onNotice, onRemoved } = props;
   const {
     active,
     connectionOf,
@@ -51,6 +62,7 @@ export function ServerRow(props: {
   } = useServers();
   const view = connectionOf(server.id);
   const connecting = view.state === 'checking';
+  const phone = usePhone();
   const stateWord = serverStateWord(view);
   const { state: keys } = useKeys();
   const signIn = signInWord(
@@ -145,10 +157,14 @@ export function ServerRow(props: {
   };
 
   const remove = async (): Promise<void> => {
+    const hadFocus = row.current?.contains(document.activeElement) === true;
     setRemoving(true);
     try {
       const removed = await removeServer(server.id);
-      if (removed) onNotice({ tone: 'ok', text: `Removed ${server.name}.` });
+      if (removed) {
+        onNotice({ tone: 'ok', text: `Removed ${server.name}.`, takeFocus: hadFocus });
+        onRemoved?.();
+      }
     } catch {
       setArmed(false);
       onNotice({
@@ -216,8 +232,8 @@ export function ServerRow(props: {
             />
           </div>
         )}
-        <Text size="xs" c="dimmed" truncate title={server.url}>
-          {server.url}
+        <Text size="xs" c="dimmed" ff="var(--rumo-font-mono)" truncate title={server.url}>
+          {shownAddress(server.url)}
         </Text>
         {signIn === null ? null : (
           <Text size="xs" c="dimmed">
@@ -310,26 +326,42 @@ export function ServerRow(props: {
                 variant="default"
                 aria-disabled={testing || undefined}
                 {...(testing ? { 'data-disabled': true } : {})}
-                leftSection={<PlugsConnected size={ICON} weight="bold" aria-hidden="true" />}
-                aria-label={`Test ${server.name}`}
+                aria-label={
+                  phone && testing ? `Test ${server.name}, testing` : `Test ${server.name}`
+                }
                 onClick={() => {
                   if (!testing) void test();
                 }}
               >
                 <span className="rumo-servers-reserve" data-reserve="Testing…">
-                  <span>{testing ? 'Testing…' : 'Test'}</span>
+                  <span className="rumo-servers-word">
+                    {phone && testing ? (
+                      <CircleNotch size={ICON} weight="bold" aria-hidden="true" />
+                    ) : (
+                      <PlugsConnected size={ICON} weight="bold" aria-hidden="true" />
+                    )}
+                    {testing && !phone ? 'Testing…' : 'Test'}
+                  </span>
                 </span>
               </Button>
               <Button
                 size="compact-sm"
                 variant="default"
                 disabled={connecting}
-                leftSection={<ArrowSquareOut size={ICON} weight="bold" aria-hidden="true" />}
-                aria-label={`Open ${server.name}`}
+                aria-label={
+                  phone && connecting ? `Open ${server.name}, connecting` : `Open ${server.name}`
+                }
                 onClick={onOpen}
               >
                 <span className="rumo-servers-reserve" data-reserve="Connecting…">
-                  <span>{connecting ? 'Connecting…' : 'Open'}</span>
+                  <span className="rumo-servers-word">
+                    {phone && connecting ? (
+                      <CircleNotch size={ICON} weight="bold" aria-hidden="true" />
+                    ) : (
+                      <ArrowSquareOut size={ICON} weight="bold" aria-hidden="true" />
+                    )}
+                    {connecting && !phone ? 'Connecting…' : 'Open'}
+                  </span>
                 </span>
               </Button>
             </div>

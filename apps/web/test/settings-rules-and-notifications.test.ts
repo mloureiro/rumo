@@ -117,6 +117,14 @@ describe('Settings › Links', () => {
     expect(notice.closest('.rumo-toasts')).toBeNull();
     expect(world.documentWrites).toEqual([]);
     expect(screen.getByLabelText('Pattern 2')).toHaveValue('X-(\\d+)');
+    expect(screen.getByRole('button', { name: 'Save rules' })).toBeDisabled();
+    const elsewhere = 'These rules were changed somewhere else since you opened them.';
+    expect(screen.getByText(elsewhere, { selector: '.rumo-rules-state' })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Pattern 2'), 'y');
+    expect(screen.getByRole('button', { name: 'Save rules' })).toBeDisabled();
+    expect(screen.getByText(elsewhere, { selector: '.rumo-rules-state' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Pattern 2'), '{Backspace}');
 
     await user.click(screen.getByRole('button', { name: 'Discard changes' }));
     const confirmation = within(
@@ -134,6 +142,19 @@ describe('Settings › Links', () => {
     );
     await waitFor(() => expect(screen.queryByLabelText('Pattern 1')).not.toBeInTheDocument());
     expect(screen.getByText('There are no link rules.')).toBeInTheDocument();
+  });
+
+  it('[web-072] moves the focus to the Saved notice after a save from the keyboard', async () => {
+    await world.setDocument('links', linkDocument([TICKET]), 3);
+    const { user } = render();
+    await openSettings(user, 'Links');
+    await user.click(await screen.findByLabelText('Pattern 1'));
+    await user.type(screen.getByLabelText('Pattern 1'), 'x');
+    screen.getByRole('button', { name: 'Save rules' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(screen.getByText(/^Saved\. Version 4/).closest('[tabindex="-1"]')).toHaveFocus(),
+    );
   });
 
   it('[web-119] a failed save says the rules could not be saved, not the server words', async () => {

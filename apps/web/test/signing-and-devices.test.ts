@@ -294,7 +294,7 @@ describe('Settings › Devices', () => {
     await openDevices(user);
     expect(await screen.findByText('Web browser')).toBeInTheDocument();
     expect(screen.getByText('Phone')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Revoke' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Revoke / })).toHaveLength(2);
   });
 
   it('[web-104] names each key by its kind and marks the one this client signs with', async () => {
@@ -330,7 +330,7 @@ describe('Settings › Devices', () => {
     board.failing.add('devices-revoke');
     await openDevices(user);
     const phone = (await screen.findByText('Phone')).closest('li') as HTMLElement;
-    await user.click(within(phone).getByRole('button', { name: 'Revoke' }));
+    await user.click(within(phone).getByRole('button', { name: 'Revoke Phone' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Revoke Phone?' }));
     await user.click(dialog.getByRole('button', { name: 'Revoke device' }));
 
@@ -346,7 +346,7 @@ describe('Settings › Devices', () => {
     board.addDevice('Phone');
     await openDevices(user);
     const phone = (await screen.findByText('Phone')).closest('li') as HTMLElement;
-    await user.click(within(phone).getByRole('button', { name: 'Revoke' }));
+    await user.click(within(phone).getByRole('button', { name: 'Revoke Phone' }));
     const dialog = await screen.findByRole('dialog', { name: 'Revoke Phone?' });
     await user.click(within(dialog).getByRole('button', { name: 'Revoke device' }));
     await waitFor(() => expect(screen.queryByText('Phone')).toBeNull());
@@ -358,8 +358,8 @@ describe('Settings › Devices', () => {
   it("[web-104] revoking this client's own key returns it to pairing and forgets the key", async () => {
     const { board, user } = await pairedBoard();
     await openDevices(user);
-    expect(await screen.findAllByRole('button', { name: 'Revoke' })).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: 'Revoke' }));
+    expect(await screen.findAllByRole('button', { name: /^Revoke / })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: /^Revoke / }));
     const dialog = await screen.findByRole('dialog', { name: 'Revoke this device?' });
     expect(within(dialog).getByRole('status')).toHaveTextContent(
       'This is the device you are using.',

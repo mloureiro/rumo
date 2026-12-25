@@ -2,12 +2,14 @@ import { Button } from '@mantine/core';
 import { useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
+import { useFailure } from '../../components/index.js';
 import { Plus } from '../../components/icons.js';
 import { useServers } from '../../servers/index.js';
 import { AddServerDialog, ServerList, useServerNotices } from '../../servers-dialog/index.js';
 
 export function ServersPage(): ReactNode {
-  const { select } = useServers();
+  const { active, select } = useServers();
+  const { report } = useFailure();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -27,6 +29,9 @@ export function ServersPage(): ReactNode {
       </div>
       <ServerList
         notices={notices}
+        onRemoved={(server) => {
+          if (server.id === active?.id) report(`Removed ${server.name}.`);
+        }}
         onOpen={(server) => {
           select(server.id);
           void navigate('/');

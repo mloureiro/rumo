@@ -45,7 +45,8 @@ function DialogNotice(props: {
     const lostRetry = hadRetry.current && notice.retry === undefined;
     hadRetry.current = notice.retry !== undefined;
     const focus = document.activeElement;
-    if (lostRetry && (focus === null || focus === document.body)) dismiss.current?.focus();
+    if ((lostRetry || notice.takeFocus === true) && (focus === null || focus === document.body))
+      dismiss.current?.focus();
   }, [notice]);
   return (
     <div ref={element}>
@@ -119,6 +120,7 @@ export function useServerNotices(fallback: RefObject<HTMLElement | null>): Serve
 export function ServerList(props: {
   readonly notices: ServerNotices;
   readonly onOpen: (server: ServerEntry) => void;
+  readonly onRemoved?: (server: ServerEntry) => void;
 }): ReactNode {
   const { notices } = props;
   const { servers } = useServers();
@@ -164,6 +166,7 @@ export function ServerList(props: {
               server={server}
               onOpen={() => props.onOpen(server)}
               onNotice={(notice) => notices.put(server.id, notice)}
+              onRemoved={() => props.onRemoved?.(server)}
             />
           ))}
         </Stack>

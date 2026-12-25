@@ -25,6 +25,8 @@ import {
   versionDocument,
   type RenderOptions,
 } from './render.js';
+import { OWNER_KEYS } from './board-world.js';
+import { toastOf } from './page-helpers.js';
 import { chooseFromAccountMenu } from './page-helpers.js';
 import { chooseServer, openScope, rowNamed } from './scope.js';
 
@@ -548,11 +550,39 @@ describe('the server list', () => {
     expect(await screen.findByText('Removed Second.')).toBeInTheDocument();
   });
 
+  it('[web-091] keeps the focus on the notice when the keyboard removes a server', async () => {
+    const { registry } = await withSecond();
+    const { user } = renderGated({ registry });
+    await openServers(user);
+    screen.getByRole('button', { name: 'Remove Second' }).focus();
+    await user.keyboard('{Enter}');
+    screen.getByRole('button', { name: 'Confirm remove Second' }).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByText('Removed Second.');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Dismiss message 1' })).toHaveFocus(),
+    );
+  });
+
+  it('[web-091] says in a toast that the current server was removed from the Servers page', async () => {
+    const { registry } = await withSecond();
+    const { user } = renderGated({
+      registry,
+      path: '/settings/servers',
+      inspectKeys: async () => ({ status: 'unlocked', keys: await OWNER_KEYS }),
+    });
+    await screen.findByText('Current');
+    const label = (await registry.list())[0]!.name;
+    await user.click(await screen.findByRole('button', { name: `Remove ${label}` }));
+    await user.click(await screen.findByRole('button', { name: `Confirm remove ${label}` }));
+    await waitFor(() => expect(toastOf()).toHaveTextContent(`Removed ${label}.`));
+  });
+
   it('[web-096] the list holds ids, names and addresses only, shows the full address on hover and an empty state when empty', async () => {
     const { registry } = await withSecond();
     const { user, unmount } = renderGated({ registry });
     await openServers(user);
-    expect(screen.getByText('https://second.example/')).toHaveAttribute(
+    expect(screen.getByText('https://second.example')).toHaveAttribute(
       'title',
       'https://second.example/',
     );
