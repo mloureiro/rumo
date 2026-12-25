@@ -95,6 +95,7 @@
 
 .rumo-grip-reason {
   display: block;
+  color: var(--rumo-text-muted);
   font-size: var(--rumo-text-caption);
   line-height: var(--rumo-text-caption-line);
 }

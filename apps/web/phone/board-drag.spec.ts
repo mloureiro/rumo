@@ -68,3 +68,49 @@ test('[web-570] the grip menu of a card in mid-screen stays between the header a
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 1 });
 });
+
+test('[web-570] the reason under a move that is not offered reads at 4.5 to 1 in every theme @desktop', async ({
+  page,
+}) => {
+  const world = new PhoneWorld();
+  await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  await world.seed({ id: 'only', title: 'Only one', status: 'todo' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await serve(page.context(), world);
+  await page.goto('/');
+  await unlock(page);
+  await page.getByRole('button', { name: 'Move Only one', exact: true }).click();
+  const reason = page.getByRole('menu').locator('.rumo-grip-reason').first();
+  await expect(reason).toBeVisible();
+
+  const themes = [null, 'n1', 'n3', 'n4', 'n6', 'p0', 'p1', 'p2', 'p3', 'p5'];
+  for (const scheme of ['light', 'dark']) {
+    for (const theme of themes) {
+      const ratio = await reason.evaluate(
+        (element, { theme, scheme }) => {
+          const root = document.documentElement;
+          root.setAttribute('data-mantine-color-scheme', scheme);
+          if (theme === null) root.removeAttribute('data-rumo-theme');
+          else root.setAttribute('data-rumo-theme', theme);
+          const luminance = (colour: string): number => {
+            const [red, green, blue] = colour
+              .match(/[\d.]+/g)!
+              .slice(0, 3)
+              .map((part) => {
+                const value = Number(part) / 255;
+                return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+              });
+            return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+          };
+          const ground = getComputedStyle(element.closest('[role="menu"]')!).backgroundColor;
+          const [light, dark] = [getComputedStyle(element).color, ground]
+            .map(luminance)
+            .sort((a, b) => b - a);
+          return (light! + 0.05) / (dark! + 0.05);
+        },
+        { theme, scheme },
+      );
+      expect(ratio, `${theme ?? 'default'} ${scheme}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
