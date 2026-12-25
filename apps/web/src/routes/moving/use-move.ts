@@ -279,7 +279,7 @@ export function useMove(context: MoveContext): Mover {
     };
     const failure = await failed();
     // Only now, so that the column is not taken for the card before the card is back in it.
-    focus.fallBack(cardUid(card), boxOf(card));
+    focus.settle(cardUid(card), boxOf(card));
     if (failure !== null) {
       report(
         sentenceOf(card.title, failure.cause, `Couldn't undo the move of ${card.title}.`),
@@ -343,6 +343,7 @@ export function useMove(context: MoveContext): Mover {
       report(sentenceOf(card.title, failed.cause), cardUid(card));
       return;
     }
+    focus.settle(cardUid(card), from);
     await offerUndo(
       source,
       card.task.id,

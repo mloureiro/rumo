@@ -32,20 +32,22 @@ const lost = (): boolean => {
   return active === null || active === document.body || active.closest(MENU) !== null;
 };
 
-function restore(request: FocusRequest): void {
-  if (!lost()) return;
+function restore(request: FocusRequest, reveal = false): void {
   const target =
     controlOf(cardNamed(request.uid), request.control) ??
     controlOf(cardNamed(request.next), request.control) ??
     (request.box === undefined ? null : headOf(request.box));
-  if (target === null || target === document.activeElement) return;
-  target.focus();
-  target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (target === null) return;
+  if (target !== document.activeElement) {
+    if (!lost()) return;
+    target.focus();
+  } else if (!reveal) return;
+  (target.closest('[data-card]') ?? target).scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 export interface KeptFocus {
   keep(request: FocusRequest): void;
-  fallBack(uid: string, box: string): void;
+  settle(uid: string, box: string): void;
   release(): void;
 }
 
@@ -86,14 +88,14 @@ export function useKeepFocus(): KeptFocus {
   const release = useCallback((): void => {
     request.current = null;
   }, []);
-  const fallBack = useCallback((uid: string, box: string): void => {
+  const settle = useCallback((uid: string, box: string): void => {
     if (request.current?.uid !== uid) return;
     const next = { ...request.current, box };
     request.current = next;
     // The list reaches the page a task after it is written, so the card may not be drawn yet.
     setTimeout(() => {
-      if (request.current === next) restore(next);
+      if (request.current === next) restore(next, true);
     });
   }, []);
-  return useRef({ keep, fallBack, release }).current;
+  return useRef({ keep, settle, release }).current;
 }

@@ -645,6 +645,26 @@ test.describe('what a drag shows', () => {
     await page.mouse.up();
   });
 
+  test('[web-572] a card moved from the menu and the card Undo puts back are both in view', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    const { titles } = await queued(page, 14);
+    const grip = page.getByRole('button', { name: `Move ${titles[0]!}`, exact: true });
+
+    await grip.press('Enter');
+    await page.getByRole('menuitem', { name: 'Move to bottom' }).press('Enter');
+
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(grip).toBeFocused();
+    await expect(grip).toBeInViewport({ ratio: 1 });
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+
+    await expect(page.getByText(`${titles[0]!} is back in Todo.`)).toBeVisible();
+    await expect(grip).toBeInViewport({ ratio: 1 });
+  });
+
   test('[web-504] Undo and Dismiss share a line in the toast on a phone', async ({ page }) => {
     const { titles } = await queued(page, 2, 375);
     await persistedMouseDrag(
