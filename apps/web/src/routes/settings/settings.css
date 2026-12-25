@@ -693,6 +693,7 @@
 
 .rumo-versions-frame {
   overflow-x: auto;
+  padding-inline: var(--rumo-space-4);
 }
 
 .rumo-settings-unavailable {

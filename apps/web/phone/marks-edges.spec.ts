@@ -324,9 +324,7 @@ test('[web-076] Copy for a bug report ends where the Versions table ends @deskto
   const nav = await openSettings(page);
   await nav.getByRole('link', { name: /^Versions\b/ }).click();
   const button = page.getByRole('button', { name: 'Copy for a bug report' });
-  const table = page
-    .getByRole('table', { name: 'Versions' })
-    .locator('xpath=ancestor::div[contains(@class, "mantine-Paper-root")]');
+  const table = page.getByRole('table', { name: 'Versions' });
   await expect(button).toBeVisible();
   const right = async (locator: Locator): Promise<number> =>
     locator.evaluate((element) => element.getBoundingClientRect().right);
