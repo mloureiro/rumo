@@ -142,14 +142,16 @@
   );
 }
 
-/* Room for the hint on two lines above the bar: a phone scrolls its window, a wider board its main. */
+/* Room for the hint on two lines above the bar: a phone and the List scroll the window, a wider board its main. */
 :root:has(.rumo-phone-nav):has(.rumo-key-hint),
+:root:has(.rumo-list):has(.rumo-key-hint),
 :root:has(.rumo-key-hint) #root:has(.rumo-board-tracks) > main {
   scroll-padding-bottom: calc(
     var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + 2 * var(--rumo-space-8)
   );
 }
 
-:root:has(.rumo-phone-nav):has(.rumo-key-hint) :is(.rumo-board-page, .rumo-list) {
+:root:has(.rumo-phone-nav):has(.rumo-key-hint) .rumo-board-page,
+:root:has(.rumo-key-hint) .rumo-list {
   padding-bottom: calc(2 * var(--rumo-space-8));
 }

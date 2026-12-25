@@ -449,3 +449,29 @@ test.describe('the List chips on a phone', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 });
+
+test('[web-571] the line of keys never covers the label of the place in a long List at 1280 @desktop', async ({
+  page,
+}) => {
+  const world = new PhoneWorld();
+  await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  for (let index = 0; index < 14; index += 1) {
+    await world.seed({ id: `q${index}`, title: `Queued ${index}`, status: 'todo' });
+  }
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await openListOn(page, '/list?status=todo', world);
+  await page.getByRole('button', { name: 'Move Queued 0', exact: true }).focus();
+  await page.keyboard.press(' ');
+  const label = page.locator('.rumo-drag-label');
+  const hint = page.locator('.rumo-key-hint');
+  await expect(hint).toBeVisible();
+
+  for (let step = 2; step <= 14; step += 1) {
+    await page.keyboard.press('ArrowDown');
+    await expect(label).toContainText(`${step} of 14`);
+    const above = (await label.boundingBox())!;
+    expect(above.y + above.height, `step ${step}`).toBeLessThanOrEqual(
+      (await hint.boundingBox())!.y,
+    );
+  }
+});
