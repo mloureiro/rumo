@@ -724,6 +724,7 @@ button.rumo-col-head {
     > .rumo-track-body
     > .rumo-col
     > .rumo-col-head {
+    flex-wrap: nowrap;
     clip-path: inset(-40px -40px 0);
   }
 

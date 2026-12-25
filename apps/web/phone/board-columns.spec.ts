@@ -204,6 +204,35 @@ test('[web-500] the card under the pointer stays under it when its column widens
   expect(await titleAt(page, x, y)).toBe(before);
 });
 
+test('[web-500] no frame of a widening column pushes the hovered card down at 768 px @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 760 });
+  await open(page, 3);
+  const box = page.locator('[data-width-key="backlog"] > .rumo-track-body');
+  const card = box.locator('article');
+  const narrow = await widthOf(box);
+  const resting = await card.boundingBox();
+  if (resting === null) throw new Error('the card is not laid out');
+  await card.evaluate((element) => {
+    const tops: number[] = [];
+    (window as unknown as { tops: number[] }).tops = tops;
+    const frame = () => {
+      tops.push(element.getBoundingClientRect().top);
+      requestAnimationFrame(frame);
+    };
+    frame();
+  });
+
+  await page.mouse.move(resting.x + resting.width / 2, resting.y + resting.height / 2);
+  await expect.poll(() => widthOf(box)).toBeGreaterThan(narrow + 100);
+
+  const lowest = await page.evaluate(() =>
+    Math.max(...(window as unknown as { tops: number[] }).tops),
+  );
+  expect(lowest).toBeLessThanOrEqual(resting.y);
+});
+
 test.describe('by touch on a tablet', () => {
   test.use({ hasTouch: true, viewport: { width: 768, height: 1400 } });
 
