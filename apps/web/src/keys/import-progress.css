@@ -40,3 +40,8 @@
 .rumo-import-result th:first-child {
   text-align: start;
 }
+
+.rumo-import-result th[scope='row'] {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}

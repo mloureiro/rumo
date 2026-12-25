@@ -48,7 +48,7 @@ export function ServerRow(props: {
   readonly server: ServerEntry;
   readonly onOpen: () => void;
   readonly onNotice: (notice: RowNotice) => void;
-  readonly onRemoved?: () => void;
+  readonly onRemoved: (notice: RowNotice) => void;
 }): ReactNode {
   const { server, onOpen, onNotice, onRemoved } = props;
   const {
@@ -162,8 +162,7 @@ export function ServerRow(props: {
     try {
       const removed = await removeServer(server.id);
       if (removed) {
-        onNotice({ tone: 'ok', text: `Removed ${server.name}.`, takeFocus: hadFocus });
-        onRemoved?.();
+        onRemoved({ tone: 'ok', text: `Removed ${server.name}.`, takeFocus: hadFocus });
       }
     } catch {
       setArmed(false);

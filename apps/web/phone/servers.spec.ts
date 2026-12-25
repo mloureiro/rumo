@@ -382,3 +382,25 @@ async function expectTouchTargets(dialog: Locator): Promise<void> {
       expect(control.width, `${control.name} width`).toBeGreaterThanOrEqual(43.5);
   }
 }
+
+test('[web-538] at 375 a Servers row keeps its buttons on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await serve(page.context(), await worldWith('Task on A'));
+  await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
+  await page.goto('/');
+  await unlock(page);
+  await addServerB(page);
+
+  const rows = page.getByRole('list', { name: /servers/i }).getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+  for (const row of await rows.all()) {
+    await expect(row.getByRole('button', { name: /^Test / })).toBeEnabled();
+    const tops = await row
+      .locator('.rumo-servers-actions button')
+      .evaluateAll((buttons) =>
+        buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+      );
+    expect(tops.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(tops).size).toBe(1);
+  }
+});

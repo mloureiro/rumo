@@ -77,6 +77,10 @@
 }
 
 @media (max-width: 47.99em) {
+  .rumo-servers-word {
+    gap: var(--rumo-space-1);
+  }
+
   .rumo-servers-actions {
     flex: 1 0 100%;
     flex-wrap: wrap;

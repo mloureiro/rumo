@@ -26,7 +26,6 @@ import {
   type RenderOptions,
 } from './render.js';
 import { OWNER_KEYS } from './board-world.js';
-import { toastOf } from './page-helpers.js';
 import { chooseFromAccountMenu } from './page-helpers.js';
 import { chooseServer, openScope, rowNamed } from './scope.js';
 
@@ -564,7 +563,9 @@ describe('the server list', () => {
     );
   });
 
-  it('[web-091] says in a toast that the current server was removed from the Servers page', async () => {
+  const removeCurrentFromServersPage = async (
+    press: (user: UserEvent, button: HTMLElement) => Promise<void>,
+  ) => {
     const { registry } = await withSecond();
     const { user } = renderGated({
       registry,
@@ -576,10 +577,27 @@ describe('the server list', () => {
     // The key check redraws the page once, which drops an armed removal.
     await waitFor(async () => {
       const remove = screen.queryByRole('button', { name: `Remove ${label}` });
-      if (remove !== null) await user.click(remove);
-      await user.click(screen.getByRole('button', { name: `Confirm remove ${label}` }));
+      if (remove !== null) await press(user, remove);
+      await press(user, screen.getByRole('button', { name: `Confirm remove ${label}` }));
     });
-    await waitFor(() => expect(toastOf()).toHaveTextContent(`Removed ${label}.`));
+    return label;
+  };
+
+  it('[web-091] says once, in a success toast, that the current server was removed from the Servers page', async () => {
+    const label = await removeCurrentFromServersPage((user, button) => user.click(button));
+    const said = await screen.findByText(`Removed ${label}.`);
+    expect(said.closest('.rumo-toasts')).not.toBeNull();
+    expect(said.closest('[role]')).toHaveAttribute('role', 'status');
+    expect(said.closest('[data-tone]')).toHaveAttribute('data-tone', 'ok');
+    expect(screen.getAllByText(`Removed ${label}.`)).toHaveLength(1);
+  });
+
+  it('[web-091] moves the focus to Add server when the keyboard removes the current server', async () => {
+    await removeCurrentFromServersPage(async (user, button) => {
+      button.focus();
+      await user.keyboard('{Enter}');
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add server' })).toHaveFocus());
   });
 
   it('[web-096] the list holds ids, names and addresses only, shows the full address on hover and an empty state when empty', async () => {

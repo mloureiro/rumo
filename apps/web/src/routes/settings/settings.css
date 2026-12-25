@@ -712,6 +712,12 @@
   padding-inline: var(--rumo-space-4);
 }
 
+@media (max-width: 47.99em) {
+  .rumo-versions-frame {
+    padding-inline: var(--rumo-space-2);
+  }
+}
+
 .rumo-settings-unavailable {
   display: flex;
   align-items: flex-start;

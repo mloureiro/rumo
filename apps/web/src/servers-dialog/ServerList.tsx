@@ -88,6 +88,7 @@ export interface ServerNotices {
   readonly panel: RefObject<HTMLDivElement | null>;
   put(serverId: string, notice: RowNotice): void;
   dismiss(serverId: string, index: number, button: HTMLElement): void;
+  drop(serverId: string, takeFocus: boolean): void;
   clear(): void;
 }
 
@@ -113,6 +114,12 @@ export function useServerNotices(fallback: RefObject<HTMLElement | null>): Serve
       if (document.activeElement === button) dismissedAt.current = index;
       setHeld((previous) => previous.filter((entry) => entry.serverId !== serverId));
     },
+    drop: (serverId, takeFocus) => {
+      const focus = document.activeElement;
+      const lost = focus === null || focus === document.body || panel.current?.contains(focus);
+      if (takeFocus || lost === true) dismissedAt.current = 0;
+      setHeld((previous) => previous.filter((entry) => entry.serverId !== serverId));
+    },
     clear: () => setHeld([]),
   };
 }
@@ -120,7 +127,7 @@ export function useServerNotices(fallback: RefObject<HTMLElement | null>): Serve
 export function ServerList(props: {
   readonly notices: ServerNotices;
   readonly onOpen: (server: ServerEntry) => void;
-  readonly onRemoved?: (server: ServerEntry) => void;
+  readonly announceRemoval?: (server: ServerEntry, message: string) => boolean;
 }): ReactNode {
   const { notices } = props;
   const { servers } = useServers();
@@ -166,7 +173,11 @@ export function ServerList(props: {
               server={server}
               onOpen={() => props.onOpen(server)}
               onNotice={(notice) => notices.put(server.id, notice)}
-              onRemoved={() => props.onRemoved?.(server)}
+              onRemoved={(notice) => {
+                if (props.announceRemoval?.(server, notice.text) === true)
+                  notices.drop(server.id, notice.takeFocus === true);
+                else notices.put(server.id, notice);
+              }}
             />
           ))}
         </Stack>
