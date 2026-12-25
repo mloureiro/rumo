@@ -141,3 +141,30 @@ test('[web-571] at 375 the toast of a move stands above the line of keys and lea
   const stack = (await toast.boundingBox())!;
   expect(stack.y + stack.height).toBeLessThanOrEqual((await hint.boundingBox())!.y);
 });
+
+test('[web-572] at 375 a card moved from the menu is not left under the toast that says so', async ({
+  page,
+}) => {
+  const world = new PhoneWorld();
+  await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  for (let index = 0; index < 14; index += 1) {
+    await world.seed({ id: `q${index}`, title: `Queued ${index}`, status: 'todo' });
+  }
+  await page.setViewportSize({ width: 375, height: 760 });
+  await serve(page.context(), world);
+  await page.goto('/');
+  await unlock(page);
+  await page.getByRole('button', { name: 'Move Queued 0', exact: true }).press('Enter');
+  await page.getByRole('menuitem', { name: 'Move to bottom' }).press('Enter');
+  const toast = page.locator('.rumo-toasts > *').first();
+  await expect(toast).toBeVisible();
+
+  const card = page.locator('[data-card]', { hasText: /Queued 0$/ });
+  await expect
+    .poll(async () => {
+      const moved = (await card.boundingBox())!;
+      return moved.y + moved.height - (await toast.boundingBox())!.y;
+    })
+    .toBeLessThanOrEqual(0);
+  await expect(card).toBeInViewport({ ratio: 1 });
+});

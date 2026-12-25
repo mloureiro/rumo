@@ -93,9 +93,13 @@ export function useKeepFocus(): KeptFocus {
     const next = { ...request.current, box };
     request.current = next;
     // The list reaches the page a task after it is written, so the card may not be drawn yet.
-    setTimeout(() => {
-      if (request.current === next) restore(next, true);
-    });
+    // Chromium scrolls the page once more while the menu closes, which undoes an earlier reveal.
+    const reveal = (): void => {
+      if (request.current !== next) return;
+      if (document.querySelector(MENU) === null) restore(next, true);
+      else requestAnimationFrame(reveal);
+    };
+    setTimeout(reveal);
   }, []);
   return useRef({ keep, settle, release }).current;
 }

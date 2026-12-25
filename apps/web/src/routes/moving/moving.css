@@ -164,3 +164,8 @@
       var(--rumo-space-2)
   );
 }
+
+/* A card scrolled into view on a phone has to clear the toast above the bar, not only the bar. */
+:root:has(.rumo-phone-nav) [data-card] {
+  scroll-margin-bottom: calc(4 * var(--rumo-space-8));
+}
