@@ -3,12 +3,13 @@
   grid-template-columns: 13.75rem minmax(0, 1fr);
   gap: var(--rumo-space-8);
   align-items: start;
-  max-width: 72rem;
+  max-width: calc(13.75rem + var(--rumo-space-8) + 47.5rem);
+  margin-inline: auto;
 }
 
 .rumo-settings[data-compact] {
   display: block;
-  max-width: 60rem;
+  max-width: 47.5rem;
 }
 
 .rumo-settings-nav[data-variant='side'] {
@@ -1478,4 +1479,78 @@ a.rumo-settings-row-title:hover {
   align-items: center;
   justify-content: space-between;
   gap: var(--rumo-space-2);
+}
+
+.rumo-account-counts {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--rumo-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rumo-account-counts li {
+  display: flex;
+  flex-direction: column;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+}
+
+.rumo-account-counts strong {
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-title);
+  line-height: var(--rumo-text-title-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.rumo-key-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--rumo-space-2) var(--rumo-space-4);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-key-facts dt {
+  color: var(--rumo-text-muted);
+}
+
+.rumo-key-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rumo-space-2);
+  margin: 0;
+  color: var(--rumo-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.rumo-key-slot {
+  padding: 0 var(--rumo-space-2);
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-full);
+  font-weight: 600;
+}
+
+.rumo-server-state::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: var(--rumo-space-1);
+  border-radius: var(--rumo-radius-full);
+  background: var(--rumo-text-muted);
+}
+
+.rumo-server-state[data-tone='ok']::before {
+  background: var(--rumo-success);
+}
+
+.rumo-server-state[data-tone='silent']::before {
+  background: var(--rumo-warning);
+}
+
+.rumo-settings[data-compact] .rumo-account-counts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }

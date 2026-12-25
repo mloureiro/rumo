@@ -67,7 +67,9 @@ describe('the values of the Settings index', () => {
       serversValue([
         { name: 'Home', word: 'Online' },
         { name: 'Work', word: 'Signed out' },
-      ]),
+      ])
+        ?.map((server) => `${server.name} ${server.word}`)
+        .join(' · '),
       'Home Online · Work Signed out',
     ],
   ])('[web-537] %s', (_case, value, shown) => {

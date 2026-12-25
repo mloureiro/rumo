@@ -8,6 +8,7 @@ const SHOWN_AFTER_MS = 1000;
 
 export function ImportProgress(props: {
   readonly progress: ImportProgressReport | null;
+  readonly note?: string;
 }): ReactNode {
   const running = props.progress !== null;
   const [shown, setShown] = useState(false);
@@ -34,6 +35,7 @@ export function ImportProgress(props: {
         transitionDuration={0}
         aria-label="Import progress"
       />
+      {props.note === undefined ? null : <p className="rumo-import-progress-note">{props.note}</p>}
     </div>
   );
 }

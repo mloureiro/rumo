@@ -51,7 +51,16 @@ describe('importExportedRows() progress', () => {
       { stage: 'project', sent: 0, total: 2 },
       { stage: 'task', sent: 1, total: 2 },
     ]);
-    expect(totals).toEqual({ inserted: 2, existing: 0, invalid: 0, orphaned: 0 });
+    expect(totals).toEqual({
+      inserted: 2,
+      existing: 0,
+      invalid: 0,
+      orphaned: 0,
+      tables: [
+        { table: 'project', inserted: 1, existing: 0, invalid: 0, orphaned: 0 },
+        { table: 'task', inserted: 1, existing: 0, invalid: 0, orphaned: 0 },
+      ],
+    });
   });
 
   it('[web-075] reports the second task pass with the first pass count and leaves it out of the totals', async () => {

@@ -199,6 +199,18 @@ describe('not-answering banner', () => {
     await waitFor(() => expect(screen.queryByText(NOT_ANSWERING)).not.toBeInTheDocument());
   });
 
+  it('[web-531] the Servers page shows no banner, its rows saying which server is silent', async () => {
+    const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
+    await registry.add({ name: 'Second', address: 'https://second.example' });
+    renderApp({
+      path: '/settings/servers',
+      check: checkReturning({ state: 'unreachable' }),
+      registry,
+    });
+    await waitFor(() => expect(screen.getAllByText('Not answering, retrying')).not.toHaveLength(0));
+    expect(screen.queryByText(NOT_ANSWERING)).not.toBeInTheDocument();
+  });
+
   it('[web-531] two servers that are down have one banner each, under their names', async () => {
     const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
     await registry.add({ name: 'Second', address: 'https://second.example' });

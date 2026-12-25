@@ -291,7 +291,7 @@ test.describe('client app pages that offer no credential control', () => {
       }
       expect(host.refusals.map((refusal) => refusal.path)).toEqual([...CREDENTIAL_ROUTES]);
 
-      await client.page.goto(`${board.url}/settings/account`);
+      await client.page.goto(`${board.url}/settings/devices`);
       await unlockIfAsked(client.page, PASSPHRASE);
       await expect(client.page.getByText(PASSKEY_LINE)).toBeVisible({ timeout: UI_TIMEOUT_MS });
       await expect(client.page.getByRole('button', { name: /add passkey/i })).toHaveCount(0);

@@ -63,10 +63,12 @@ export const projectsValue = (
   ]);
 };
 
-export const serversValue = (
-  servers: readonly { readonly name: string; readonly word: string | null }[] | undefined,
-): string | null => {
-  if (servers === undefined || servers.some((server) => server.word === null)) return null;
-  if (servers.length === 0) return null;
-  return servers.map((server) => `${server.name} ${server.word}`).join(' · ');
+export const serversValue = <Server extends { readonly word: string | null }>(
+  servers: readonly Server[] | undefined,
+): readonly (Server & { readonly word: string })[] | null => {
+  if (servers === undefined || servers.length === 0) return null;
+  const answered = servers.filter(
+    (server): server is Server & { readonly word: string } => server.word !== null,
+  );
+  return answered.length < servers.length ? null : answered;
 };

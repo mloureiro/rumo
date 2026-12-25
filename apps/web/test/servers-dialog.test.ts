@@ -573,8 +573,12 @@ describe('the server list', () => {
     });
     await screen.findByText('Current');
     const label = (await registry.list())[0]!.name;
-    await user.click(await screen.findByRole('button', { name: `Remove ${label}` }));
-    await user.click(await screen.findByRole('button', { name: `Confirm remove ${label}` }));
+    // The key check redraws the page once, which drops an armed removal.
+    await waitFor(async () => {
+      const remove = screen.queryByRole('button', { name: `Remove ${label}` });
+      if (remove !== null) await user.click(remove);
+      await user.click(screen.getByRole('button', { name: `Confirm remove ${label}` }));
+    });
     await waitFor(() => expect(toastOf()).toHaveTextContent(`Removed ${label}.`));
   });
 

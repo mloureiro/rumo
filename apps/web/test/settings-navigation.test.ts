@@ -149,11 +149,12 @@ describe('Settings routes', () => {
           name: new RegExp(`^${label}`),
         });
       await waitFor(() => {
-        expect(row('Encryption')).toHaveTextContent('Unlocked');
+        expect(row('Encryption')).toHaveTextContent(/Unlocked · key .{8,}/);
         expect(row('Notifications')).toHaveTextContent('Off');
         expect(row('Theme')).toHaveTextContent(/Aubergine · \w+/);
         expect(row('Machines')).toHaveTextContent('2 machines');
         expect(row('Servers')).toHaveTextContent('localhost Online');
+        expect(within(row('Servers')).getByText('Online')).toHaveAttribute('data-tone', 'ok');
         expect(row('Versions')).toHaveTextContent(/Client .+, server .+/);
       });
       expect(row('Links')).toHaveTextContent(/^Links$/);

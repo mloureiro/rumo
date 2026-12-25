@@ -19,7 +19,7 @@ function useNeedAction(): number {
   return (machines ?? []).filter((entry) => entry.machine.clientStatus !== 'current').length;
 }
 
-function IndexValue(props: { readonly useValue: () => string | null }): ReactNode {
+function IndexValue(props: { readonly useValue: () => ReactNode }): ReactNode {
   const value = props.useValue();
   return value === null ? null : <span className="rumo-settings-row-value">{value}</span>;
 }

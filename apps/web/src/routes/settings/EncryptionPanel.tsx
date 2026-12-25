@@ -15,6 +15,7 @@ import { useKeys } from '../../keys/KeysProvider.js';
 import { useLock } from '../../keys/index.js';
 import { PassphraseField } from '../../keys/PassphraseField.js';
 import { useServers } from '../../servers/index.js';
+import { KeyFacts } from './KeyFacts.js';
 import { SettingsSection, Unavailable } from './settings-parts.js';
 
 export const PASSPHRASE_CHANGED = 'Passphrase changed. Your recovery key still works.';
@@ -125,6 +126,7 @@ export function EncryptionPanel(): ReactNode {
           <Notice tone="danger">{locking.failure.sentence}</Notice>
         )}
       </SettingsSection>
+      <KeyFacts keyId={state.keys.keyId} />
       <form
         ref={form}
         noValidate
@@ -135,7 +137,7 @@ export function EncryptionPanel(): ReactNode {
         <div className="rumo-settings-sheet-body">
           <p className="rumo-settings-note">
             The passphrase protects the key that encrypts your data. Other devices need the new one
-            the next time they open this server. Key id <code>{state.keys.keyId.slice(0, 8)}</code>.
+            the next time they open this server.
           </p>
         </div>
         <div className="rumo-settings-sheet-body rumo-settings-fields">

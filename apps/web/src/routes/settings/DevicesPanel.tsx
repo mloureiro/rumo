@@ -19,6 +19,7 @@ import { loadSigningKey, removeSigningKey } from '../../signing/index.js';
 import { useNow } from '../../time/clock.js';
 import { DEVICE_KIND_LOOKS, THIS_DEVICE_LOOK, usageMeta } from './account-model.js';
 import { useDevices } from './device-data.js';
+import { PasskeysSection } from './PasskeysSection.js';
 import { RowAction, SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
 
 export const NO_DEVICES = 'This server does not manage devices.';
@@ -56,7 +57,14 @@ export function DevicesPanel(): ReactNode {
     meta: INLINE_ERROR,
   });
 
-  if (!offered) return <Unavailable>{NO_DEVICES}</Unavailable>;
+  if (!offered) {
+    return (
+      <div className="rumo-settings-block">
+        <Unavailable>{NO_DEVICES}</Unavailable>
+        <PasskeysSection />
+      </div>
+    );
+  }
 
   const list = devices.data?.devices;
   const self = revoking !== null && revoking.keyId === own.data;
@@ -109,6 +117,7 @@ export function DevicesPanel(): ReactNode {
           </SettingsRows>
         )}
       </div>
+      <PasskeysSection />
       <ConfirmDialog
         opened={revoking !== null}
         title={self ? 'Revoke this device?' : `Revoke ${revoking?.label ?? 'device'}?`}

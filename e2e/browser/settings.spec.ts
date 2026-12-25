@@ -615,7 +615,7 @@ test.describe('[web-075] Settings › Account', () => {
     const { page } = await openSignedIn(browser, harness.board, user, key);
     const authenticator = await withVirtualAuthenticator(page);
     const name = unique('e2e-passkey');
-    await openSettings(page, SETTINGS_PAGES.account);
+    await openSettings(page, SETTINGS_PAGES.devices);
 
     await page.getByRole('button', { name: /^add passkey$/i }).click();
     const dialog = page.getByRole('dialog');
@@ -629,7 +629,7 @@ test.describe('[web-075] Settings › Account', () => {
     const row = page.getByRole('listitem').filter({ hasText: name }).first();
     await expect(row).toBeVisible();
 
-    await row.getByRole('button', { name: /^(remove|delete)$/i }).click();
+    await row.getByRole('button', { name: `Remove ${name}` }).click();
     await page
       .getByRole('dialog')
       .getByRole('button', { name: /^(remove|delete|confirm)( passkey)?$/i })

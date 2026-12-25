@@ -317,10 +317,12 @@ describe('Settings › Devices', () => {
     board.addDevice('Phone');
     board.failing.add('devices-list');
     await openDevices(user);
-    expect(await screen.findByRole('alert')).toHaveTextContent('The devices could not be loaded.');
+    const failed = (await screen.findByText('The devices could not be loaded.')).closest(
+      '[role="alert"]',
+    ) as HTMLElement;
 
     board.failing.delete('devices-list');
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(within(failed).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Phone')).toBeInTheDocument();
   });
 

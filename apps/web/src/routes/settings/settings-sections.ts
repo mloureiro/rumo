@@ -1,4 +1,5 @@
 import type { Icon } from '@phosphor-icons/react';
+import type { ReactNode } from 'react';
 
 import {
   Bell,
@@ -51,7 +52,7 @@ export interface SettingsSection {
   readonly scope: SettingsScope | null;
   readonly lead: string | null;
   readonly icon: Icon;
-  readonly useValue: () => string | null;
+  readonly useValue: () => ReactNode;
 }
 
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [

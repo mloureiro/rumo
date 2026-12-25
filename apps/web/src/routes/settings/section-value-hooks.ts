@@ -1,3 +1,5 @@
+import { createElement, Fragment, type ReactNode } from 'react';
+
 import { currentBridge } from '../../bridge/index.js';
 import {
   COLOUR_SCHEME_CHOICES,
@@ -28,6 +30,7 @@ import {
   serversValue,
   themeValue,
 } from './section-values.js';
+import { ServerStates } from './ServerStates.js';
 import { useSharedAgents } from './shared-agents-data.js';
 import { parseTitleDrafts } from './title-rules-model.js';
 import { useRulesLoad } from './use-rules-document.js';
@@ -39,8 +42,15 @@ export function useAccountValue(): string | null {
   return accountValue(keys.keys.owner, data?.loaded === true ? data.passkeys.length : undefined);
 }
 
-export function useEncryptionValue(): string | null {
-  return useKeys().state.status === 'unlocked' ? 'Unlocked' : null;
+export function useEncryptionValue(): ReactNode {
+  const { state } = useKeys();
+  if (state.status !== 'unlocked') return null;
+  return createElement(
+    Fragment,
+    null,
+    'Unlocked · key ',
+    createElement('code', { className: 'rumo-mono' }, state.keys.keyId),
+  );
 }
 
 export function useDevicesValue(): string | null {
@@ -107,14 +117,15 @@ export function useMachinesValue(): string | null {
   return countValue(useMachinePresence().machines?.length, 'machine', 'machines');
 }
 
-export function useServersValue(): string | null {
+export function useServersValue(): ReactNode {
   const { servers, connectionOf, ready } = useServers();
-  return serversValue(
+  const states = serversValue(
     ready
-      ? servers.map((server) => ({
-          name: server.name,
-          word: serverStateWord(connectionOf(server.id)),
-        }))
+      ? servers.map(({ id, name }) => {
+          const view = connectionOf(id);
+          return { id, name, view, word: serverStateWord(view) };
+        })
       : undefined,
   );
+  return states === null ? null : createElement(ServerStates, { servers: states });
 }

@@ -613,6 +613,13 @@ describe('Settings › Encryption', () => {
     return view;
   };
 
+  it('[web-582] shows the key id in full and what opens the key', async () => {
+    await openSettings(new KeyBoard());
+    expect(await screen.findByText(GOLDEN.keyId)).toBeInTheDocument();
+    expect(await screen.findByText('Passphrase', { selector: '.rumo-key-slot' })).toBeVisible();
+    expect(screen.getByText('Recovery key', { selector: '.rumo-key-slot' })).toBeVisible();
+  });
+
   it('[web-004] Lock on the page removes the stored keys and asks for the passphrase', async () => {
     const { user } = await openSettings(new KeyBoard());
     expect(await storedKeys()).toBeDefined();
