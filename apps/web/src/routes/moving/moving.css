@@ -21,6 +21,12 @@
   margin: var(--rumo-space-2);
 }
 
+/* The browser's scroll anchoring would scroll to make up for the space put above what is visible. */
+:root:has([data-lifted], .rumo-drop-place),
+:root:has([data-lifted], .rumo-drop-place) main {
+  overflow-anchor: none;
+}
+
 .rumo-lifted {
   position: relative;
 }

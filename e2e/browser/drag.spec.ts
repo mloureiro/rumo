@@ -553,6 +553,68 @@ test.describe('what a drag shows', () => {
       .toBeGreaterThan(0);
   });
 
+  for (const [width, height, count] of [
+    [1280, 500, 9],
+    [768, 760, 18],
+  ] as const) {
+    test(`[web-573] a card brought onto the pinned Backlog name leaves the board still at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.clock.install();
+      const { account, titles } = await queued(page, count);
+      for (let index = 0; index < count; index += 1) {
+        const title = uniqueTitle(`parked ${index}`);
+        await createTitled(account, title, { prompt: title, status: 'backlog' });
+      }
+      await expect(backlogColumn(page).getByRole('article')).toHaveCount(count, {
+        timeout: UI_TIMEOUT_MS,
+      });
+      const main = page.locator('main');
+      await main.evaluate((board) => board.scrollTo(0, board.scrollHeight));
+      const scrolled = await main.evaluate((board) => board.scrollTop);
+
+      const name = await centreOf(backlogColumn(page).locator('.rumo-col-head'));
+      await page.clock.pauseAt(new Date(Date.now() + 10_000));
+      await holdOver(page, titles.at(-1)!, name);
+      await expect(page.locator('.rumo-drag-label')).toBeVisible();
+      await page.clock.runFor(300);
+
+      expect(await main.evaluate((board) => board.scrollTop)).toBe(scrolled);
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+      await page.clock.resume();
+    });
+  }
+
+  test('[web-573] a card brought up a phone board leaves the page where it was', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 640 });
+    await page.clock.install();
+    const { account, titles } = await queued(page, 9);
+    for (let index = 0; index < 9; index += 1) {
+      const title = uniqueTitle(`parked ${index}`);
+      await createTitled(account, title, { prompt: title, status: 'backlog' });
+    }
+    await expect(backlogColumn(page).getByRole('article')).toHaveCount(9, {
+      timeout: UI_TIMEOUT_MS,
+    });
+    const card = cardIn(page, 'todo', titles[3]!);
+    await card.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const scrolled = await page.evaluate(() => window.scrollY);
+
+    const from = await centreOf(card);
+    await page.clock.pauseAt(new Date(Date.now() + 10_000));
+    await holdOver(page, titles[3]!, { x: from.x, y: 140 });
+    await expect(page.locator('[data-card][data-lifted]')).toBeVisible();
+
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await page.clock.resume();
+  });
+
   test('[web-573] a phone side margin names the section at that height', async ({ page }) => {
     const { titles } = await queued(page, 3, 375);
     const second = await centreOf(cardIn(page, 'todo', titles[1]!));
