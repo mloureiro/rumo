@@ -449,8 +449,6 @@ test.describe('what a drag shows', () => {
       const label = page.locator('.rumo-drag-label');
       await expect(label, await evidenceAt(page, over)).toContainText('of 12');
       const shown = await label.textContent();
-      await page.mouse.move(over.x, bar!.y + 20);
-      await expect(label, await evidenceAt(page, { x: over.x, y: bar!.y + 20 })).toHaveText(shown!);
       await page.mouse.up();
 
       await expect
@@ -460,6 +458,28 @@ test.describe('what a drag shows', () => {
         })
         .toBe(12);
       await expect(page.getByText(shown!.split(' · ')[0]!, { exact: false })).toBeVisible();
+    });
+  }
+
+  for (const width of [768, 375]) {
+    test(`[web-573] the space for a card held on the bottom bar stays in view at ${width} px`, async ({
+      page,
+    }) => {
+      const { titles } = await queued(page, 36, width);
+      const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+      const scrolled = () =>
+        page.evaluate(() => window.scrollY + document.querySelector('main')!.scrollTop);
+      const first = await centreOf(cardIn(page, 'todo', titles[0]!));
+      const before = await scrolled();
+
+      await holdOver(page, titles[0]!, { x: first.x, y: bar.y + 20 });
+      await expect.poll(scrolled, { timeout: UI_TIMEOUT_MS }).toBeGreaterThan(before + 800);
+
+      const space = (await page.locator('.rumo-drop-place').boundingBox())!;
+      expect(space.y).toBeGreaterThan(0);
+      expect(space.y + space.height / 2).toBeLessThanOrEqual(bar.y);
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
     });
   }
 

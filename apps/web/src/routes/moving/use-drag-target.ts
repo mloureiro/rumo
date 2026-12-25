@@ -60,11 +60,8 @@ export function targetAt(
   stacked = false,
 ): DragTarget | null {
   const bar = bottomBarTop();
-  if (bar !== null && at.y >= bar) {
-    // A board with nothing to scroll has no reason to be held over the bar, and Closed there ends a task.
-    return previous?.box === 'closed' && !boardReach().scrolls ? null : previous;
-  }
-  const point = stacked ? inSection(at, dropRects('[data-drop]')) : at;
+  const aboveBar = bar === null || at.y < bar ? at : { x: at.x, y: bar - 1 };
+  const point = stacked ? inSection(aboveBar, dropRects('[data-drop]')) : aboveBar;
   const stack = stackAt(point);
   if (stack[0]?.closest('.rumo-drop-place')) return previous;
   const track = stack[0]?.closest<HTMLElement>('.rumo-board-track') ?? null;

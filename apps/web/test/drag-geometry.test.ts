@@ -148,10 +148,11 @@ describe('what a held card is over', () => {
     place(page.querySelector('nav')!, rect(0, 748, 375, 64));
   };
 
-  it('[web-573] keeps the last target while the card is over the bottom bar', () => {
+  it('[web-573] takes what shows just above the bottom bar while the card is over it', () => {
     board();
+    place(document.querySelector('section')!, rect(17, 100, 341, 900));
 
-    expect(targetAt({ x: 180, y: 780 }, 'none', PREVIOUS)).toBe(PREVIOUS);
+    expect(targetAt({ x: 180, y: 780 }, 'none', PREVIOUS)?.box).toBe('todo');
   });
 
   it.each([{ x: 12 }, { x: 362 }])(
@@ -247,14 +248,13 @@ describe('what a held card is over', () => {
       });
 
       it.each([
-        { length: 'that scrolls', height: 1400, box: CLOSED, kept: true },
-        { length: 'too short to scroll', height: 700, box: CLOSED, kept: false },
-        { length: 'too short to scroll', height: 700, box: PREVIOUS, kept: true },
-      ])('[web-573] over the bar of a board $length, holding $box.box', ({ height, box, kept }) => {
+        { length: 'that scrolls', height: 1400, kept: true },
+        { length: 'too short to scroll', height: 700, kept: false },
+      ])('[web-573] over the bar of a board $length', ({ height, kept }) => {
         draw();
         sized(by, height, 0);
 
-        expect(targetAt({ x: 100, y: 730 }, 'none', box, stacked)).toBe(kept ? box : null);
+        expect(targetAt({ x: 100, y: 730 }, 'none', CLOSED, stacked)).toBe(kept ? CLOSED : null);
       });
     });
   });
