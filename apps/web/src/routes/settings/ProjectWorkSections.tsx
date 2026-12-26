@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { ArrowRight, CalendarDots, Stack } from '../../components/icons.js';
 import { LoadFailed, StatusBadge } from '../../components/index.js';
+import { EntityGlyph } from '../../components/IconGlyph.js';
 import { countNav } from '../../components/nav-counts.js';
 import { EpicGlyph, useEpicFilter, useEpics, type EpicEntry } from '../../epics/index.js';
 import { useProjectFilter } from '../../projects/index.js';
@@ -194,7 +195,10 @@ export function ProjectSchedulesSection(props: {
         <ul className="rumo-settings-rows" aria-label="Schedules">
           {schedules.map((view) => (
             <li key={view.wire.id} className="rumo-settings-row-item">
-              <CalendarDots size={ICON} weight="bold" aria-hidden="true" />
+              <EntityGlyph
+                value={view.icon}
+                fallback={<CalendarDots size={ICON} weight="bold" aria-hidden="true" />}
+              />
               <div className="rumo-settings-row-body">
                 <div className="rumo-settings-row-head">
                   <span className="rumo-settings-row-title">{view.title}</span>

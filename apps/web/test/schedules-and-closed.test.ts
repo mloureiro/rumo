@@ -196,6 +196,14 @@ describe('Automation page, schedules', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'New schedule' })).toHaveFocus());
   });
 
+  it('[web-067] shows the icon of a schedule before its name, unsealed', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build', icon: '🌙' });
+    render('/automation');
+
+    const row = await rowOf('Nightly build');
+    await waitFor(() => expect(row).toHaveTextContent('🌙Nightly build'));
+  });
+
   it('[web-067] shows no count while there is no schedule', async () => {
     render('/automation');
 

@@ -7,6 +7,7 @@ import { spanText, addedOn } from '../../time/format.js';
 export interface ScheduleView {
   readonly wire: WireSchedule;
   readonly title: string;
+  readonly icon: string | null;
   readonly prompt: string | null;
   readonly agent: string | null;
 }
@@ -29,13 +30,15 @@ const openPrompt = async (keys: Keys, wire: WireSchedule, agent: string | null) 
 };
 
 export async function decryptSchedule(keys: Keys, wire: WireSchedule): Promise<ScheduleView> {
-  const [title, agent] = await Promise.all([
+  const [title, icon, agent] = await Promise.all([
     attempt(keys, bindings.title({ schedule: wire.id }), wire.title),
+    attempt(keys, bindings.icon({ schedule: wire.id }), wire.icon),
     attempt(keys, bindings.agent({ schedule: wire.id }), wire.agent),
   ]);
   return {
     wire,
     title: title ?? UNREADABLE_SCHEDULE,
+    icon,
     prompt: await openPrompt(keys, wire, agent),
     agent,
   };

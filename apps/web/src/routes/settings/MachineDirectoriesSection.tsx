@@ -9,6 +9,7 @@ import {
   useFailure,
   useSaveMarks,
 } from '../../components/index.js';
+import { EntityGlyph } from '../../components/IconGlyph.js';
 import {
   MoveDirectoryConfirm,
   RUNNING_IN_FOLDER,
@@ -49,7 +50,12 @@ function ProjectCell(props: {
         value={directory.projectId}
         options={options}
         saving={marks.saving === name}
-        icon={() => <FolderSimple size={ICON} weight="bold" aria-hidden="true" />}
+        icon={(value) => (
+          <EntityGlyph
+            value={projects.find((project) => project.id === value)?.icon ?? null}
+            fallback={<FolderSimple size={ICON} weight="bold" aria-hidden="true" />}
+          />
+        )}
         onPick={(value) => props.onPick(directory, value)}
       />
       <SaveMark marks={marks} name={name} />

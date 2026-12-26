@@ -1,11 +1,14 @@
 import { Menu } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { EntityGlyph } from '../components/IconGlyph.js';
 import { CaretDown, Check, FolderSimple } from '../components/icons.js';
 import { useCompactShell, usePhone } from '../components/layout-tier.js';
 import '../components/confirm-and-pills.css';
 import '../projects/project-menu.css';
 import type { ProjectOption } from './new-task-data.js';
+
+const FOLDER = <FolderSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />;
 
 export function ProjectPill(props: {
   readonly projects: readonly ProjectOption[];
@@ -26,7 +29,7 @@ export function ProjectPill(props: {
           data-compact={phone ? '' : undefined}
         >
           <span className="rumo-pill-name">Project</span>{' '}
-          <FolderSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+          <EntityGlyph value={current?.icon ?? null} fallback={FOLDER} />
           <span className="rumo-project-pill-label">{current?.label ?? 'No project'}</span>
           <CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
         </button>
@@ -36,9 +39,7 @@ export function ProjectPill(props: {
           <Menu.Item
             key={project.id}
             className="rumo-project-item"
-            leftSection={
-              <FolderSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-            }
+            leftSection={<EntityGlyph value={project.icon} fallback={FOLDER} />}
             rightSection={
               project.id === value ? (
                 <Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />

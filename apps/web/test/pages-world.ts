@@ -48,6 +48,7 @@ const unanswered = (): Response => json(500, { error: { code: 'internal', messag
 export interface SeedSchedule {
   readonly id: string;
   readonly title: string;
+  readonly icon?: string;
   readonly prompt?: string;
   readonly everyMs?: number;
   readonly projectId?: string;
@@ -177,6 +178,9 @@ export class PagesWorld extends TaskWorld {
     const schedule: WireSchedule = {
       id: input.id,
       title: await seal(keys, bindings.title({ schedule: input.id }), input.title),
+      ...(input.icon === undefined
+        ? {}
+        : { icon: await seal(keys, bindings.icon({ schedule: input.id }), input.icon) }),
       input: await seal(
         keys,
         bindings.input({ origin: { schedule: input.id }, creator: 'user' }),

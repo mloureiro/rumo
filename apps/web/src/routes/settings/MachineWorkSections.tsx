@@ -9,6 +9,7 @@ import {
   loadFailed,
   useCompactShell,
 } from '../../components/index.js';
+import { EntityGlyph } from '../../components/IconGlyph.js';
 import {
   ArrowRight,
   CalendarDots,
@@ -172,7 +173,10 @@ function PinnedRow(props: {
     <li>
       <button type="button" className="rumo-pinned-row" onClick={props.onOpen}>
         <span className="rumo-pinned-text">
-          <span className="rumo-pinned-title">{view.title}</span>
+          <span className="rumo-pinned-title">
+            <EntityGlyph value={view.icon} />
+            <span>{view.title}</span>
+          </span>
           <span className="rumo-pinned-meta">
             <span>
               <Repeat size={ICON} weight="bold" aria-hidden="true" />

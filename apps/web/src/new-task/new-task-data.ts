@@ -27,6 +27,7 @@ export interface Option {
 
 export interface ProjectOption extends Option {
   readonly isDefault: boolean;
+  readonly icon: string | null;
 }
 
 export interface NewTaskOptions {
@@ -66,7 +67,12 @@ export function useNewTaskOptions(): NewTaskOptions | null {
       const entries = await fetchProjectEntries(client, keys);
       return entries
         .filter((entry) => !entry.archived)
-        .map((entry) => ({ id: entry.id, label: entry.label, isDefault: entry.isDefault }));
+        .map((entry) => ({
+          id: entry.id,
+          label: entry.label,
+          isDefault: entry.isDefault,
+          icon: entry.icon,
+        }));
     },
   });
 

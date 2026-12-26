@@ -28,6 +28,7 @@ import {
   useFailure,
   useNewTask,
 } from '../../components/index.js';
+import { EntityGlyph } from '../../components/IconGlyph.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import { offlineMachine } from '../../components/machines/pinned-offline.js';
 import type { ProjectEntry } from '../../projects/index.js';
@@ -134,6 +135,7 @@ function ScheduleRow(props: {
             ) : (
               <CaretRight size={ICON} weight="bold" aria-hidden="true" />
             )}
+            <EntityGlyph value={view.icon} />
             <span className="rumo-auto-name">{view.title}</span>
           </button>
           <PriorityBadge priority={wire.priority} />
