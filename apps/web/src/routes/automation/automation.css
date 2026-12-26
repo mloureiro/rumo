@@ -1,7 +1,7 @@
 .rumo-auto {
   --auto-machine-w: 11rem;
   --auto-action-w: 7rem;
-  --auto-actions-w: 19rem;
+  --auto-actions-w: 20rem;
   display: flex;
   flex-direction: column;
   gap: var(--rumo-space-6);

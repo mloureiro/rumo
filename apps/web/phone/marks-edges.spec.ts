@@ -396,3 +396,50 @@ test('[web-581] at 375 the import table stays inside its card', async ({ page })
   });
   expect(overflow).toBeLessThanOrEqual(0.5);
 });
+
+test('[web-067] a schedule row keeps its three actions on one line @desktop', async ({ page }) => {
+  const world = new PhoneWorld();
+  await world.seedSchedule({ id: 'nightly', title: 'Nightly audit' });
+  await serve(page.context(), world);
+  await page.goto('/automation');
+  await unlock(page);
+
+  const actions = page.getByRole('button', { name: /^(Delete|Edit|Pause) Nightly audit$/ });
+  await expect(actions).toHaveCount(3);
+  const tops = await actions.evaluateAll((buttons) =>
+    buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+  );
+  expect(new Set(tops).size).toBe(1);
+});
+
+test('[web-578] at 375 the usage windows of a machine line up', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const world = new PhoneWorld();
+  world.onlineWithinSeconds = 270;
+  world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+  const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  world.usageTexts.set(
+    'laptop',
+    JSON.stringify({
+      held: 0,
+      windows: {
+        fiveHour: { percent: 62, resetsAt: inHours(3) },
+        sevenDay: { percent: 91, resetsAt: inHours(72) },
+      },
+    }),
+  );
+  await serve(page.context(), world);
+  await page.goto('/settings/machines/laptop');
+  await unlock(page);
+
+  const windows = page.getByRole('list', { name: 'Usage' }).getByRole('listitem');
+  await expect(windows).toHaveCount(2);
+  const lefts = await windows.evaluateAll((items) =>
+    items.map((item) => {
+      const text = document.createRange();
+      text.selectNodeContents(item.lastChild!);
+      return Math.round(text.getBoundingClientRect().left - item.getBoundingClientRect().left);
+    }),
+  );
+  expect(lefts).toEqual([0, 0]);
+});

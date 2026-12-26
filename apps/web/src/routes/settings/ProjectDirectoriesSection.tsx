@@ -301,7 +301,7 @@ export function ProjectDirectoriesSection(props: {
         <LoadFailed onRetry={data.retry}>{PROJECT_DIRECTORIES_FAILED}</LoadFailed>
       ) : null}
       {loading ? <LoadingShape shape="rows" /> : null}
-      {directories?.length === 0 ? (
+      {!data.failed && directories?.length === 0 ? (
         <div className="rumo-settings-empty">
           <p>{noDirectoryYet(props.project)}</p>
         </div>

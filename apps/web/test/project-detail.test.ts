@@ -302,6 +302,14 @@ describe('Settings › Projects › project', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  it('does not call the project empty when the directories could not be loaded', async () => {
+    world.failing.add('directories-list');
+    render();
+
+    expect(await screen.findByText('The directories could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText(/No directory yet/)).toBeNull();
+  });
+
   it('says the project does not exist for an unknown id', async () => {
     render('/settings/projects/00000000-0000-4000-8000-000000000000');
 
