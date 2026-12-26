@@ -475,3 +475,29 @@ test('[web-571] the line of keys never covers the label of the place in a long L
     );
   }
 });
+
+for (const [width, tag] of [
+  [375, ''],
+  [768, ' @desktop'],
+] as const) {
+  test(`[web-570] the grip menu of a row far down the List opens on the screen at ${width}${tag}`, async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+    for (let index = 0; index < 30; index += 1) {
+      await world.seed({ id: `q${index}`, title: `Queued ${index}`, status: 'todo' });
+    }
+    await page.setViewportSize({ width, height: 760 });
+    await openListOn(page, '/list?status=todo', world);
+    const grip = page.getByRole('button', { name: 'Move Queued 20', exact: true });
+    await grip.evaluate((button) => window.scrollBy(0, button.getBoundingClientRect().top - 263));
+
+    await grip.click();
+
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Move to top' })).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => (await menu.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  });
+}

@@ -68,8 +68,9 @@ export function inSection(point: Point, sections: readonly Area[]): Point {
 export const outsideHeldCard = (element: Element): boolean =>
   element.closest('[data-lifted]') === null && element.querySelector('[data-lifted]') === null;
 
+// In List the header scrolls away with the page, and then limits nothing.
 export const headerBottom = (): number =>
-  document.querySelector('.rumo-header')?.getBoundingClientRect().bottom ?? 0;
+  Math.max(document.querySelector('.rumo-header')?.getBoundingClientRect().bottom ?? 0, 0);
 
 export const bottomBarTop = (): number | null =>
   document.querySelector('.rumo-phone-nav')?.getBoundingClientRect().top ?? null;
