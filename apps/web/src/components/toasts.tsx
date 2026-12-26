@@ -15,7 +15,7 @@ import { DismissButton } from './DismissButton.js';
 import { ArrowCounterClockwise } from './icons.js';
 import { DESKTOP_QUERY } from './layout-tier.js';
 import { Notice } from './Notice.js';
-import { chooseSlot, type Box, type Slot } from './toast-slot.js';
+import { chooseSlot, chooseSlotOverPanel, type Box, type Slot } from './toast-slot.js';
 import './toasts.css';
 
 export const BRIEF_TOAST_MS = 6000;
@@ -147,6 +147,7 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
 }
 
 const MODAL_DIALOG = "[role='dialog'][aria-modal='true']";
+const LIST_PANEL = '.rumo-list-answer';
 
 const boxOf = (element: Element): Box => {
   const { left, top, right, bottom } = element.getBoundingClientRect();
@@ -165,6 +166,9 @@ const distanceToKeep = (): number => {
   probe.remove();
   return distance;
 };
+
+const shownBoxes = (selector: string): readonly Box[] =>
+  [...document.querySelectorAll(selector)].map(boxOf).filter(isShown);
 
 const linesSaying = (message: string, stack: HTMLElement): readonly Box[] => {
   const same = [...document.body.querySelectorAll('*')].filter(
@@ -189,6 +193,16 @@ function placeStack(stack: HTMLElement, message: string): readonly Box[] {
   const top = boxIn(stack, 'top');
   const bottom = boxIn(stack, 'bottom');
   const defaultSlot: Slot = boxIn(stack, null).top === top.top ? 'top' : 'bottom';
+  if (document.querySelector(LIST_PANEL) !== null) {
+    const errors = shownBoxes(`${LIST_PANEL} .rumo-task-error`);
+    const bar = shownBoxes(`${LIST_PANEL} section.rumo-composer`);
+    const boxes = { top, bottom };
+    const slot = chooseSlotOverPanel({ defaultSlot, boxes, errors, bar });
+    const below = Math.max(...errors.map((error) => error.bottom), 0);
+    stack.style.setProperty('--rumo-toast-under', `${below}px`);
+    stack.setAttribute('data-slot', slot);
+    return errors;
+  }
   const lines = linesSaying(message, stack);
   const slot = chooseSlot({
     defaultSlot,
@@ -244,7 +258,9 @@ export function Toasts(props: { readonly aboveBottomBar?: boolean }): ReactNode 
   useLayoutEffect(() => {
     const stack = stackRef.current;
     if (stack === null) return undefined;
-    if (brief === undefined || window.matchMedia(DESKTOP_QUERY).matches) {
+    const covering =
+      !window.matchMedia(DESKTOP_QUERY).matches || document.querySelector(LIST_PANEL) !== null;
+    if (brief === undefined || !covering) {
       stack.removeAttribute('data-slot');
       return undefined;
     }

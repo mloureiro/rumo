@@ -36,3 +36,20 @@ export const chooseSlot = (choice: SlotChoice): Slot => {
   }
   return defaultSlot;
 };
+
+export interface PanelSlotChoice {
+  readonly defaultSlot: Slot;
+  readonly boxes: Readonly<Record<Slot, Box>>;
+  readonly errors: readonly Box[];
+  readonly bar: readonly Box[];
+}
+
+export const chooseSlotOverPanel = (choice: PanelSlotChoice): Slot | 'under-error' => {
+  const { defaultSlot, boxes, errors, bar } = choice;
+  const failing = errors.length > 0;
+  const wanted: Slot = failing ? 'top' : defaultSlot;
+  const other: Slot = wanted === 'top' ? 'bottom' : 'top';
+  if (!comesWithin(boxes[wanted], failing ? errors : bar, 0)) return wanted;
+  if (!comesWithin(boxes[other], [...errors, ...bar], 0)) return other;
+  return failing ? 'under-error' : wanted;
+};

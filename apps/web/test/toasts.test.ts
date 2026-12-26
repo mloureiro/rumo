@@ -5,7 +5,12 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider, Toasts, createToastHub, useFailure } from '../src/components/index.js';
-import { chooseSlot, type Box, type Slot } from '../src/components/toast-slot.js';
+import {
+  chooseSlot,
+  chooseSlotOverPanel,
+  type Box,
+  type Slot,
+} from '../src/components/toast-slot.js';
 import { BRIEF_TOAST_MS as BRIEF_MS } from '../src/components/toasts.js';
 
 import { media } from './setup.js';
@@ -263,6 +268,30 @@ const cases: readonly Case[] = [
     answer: 'top',
   },
 ];
+
+describe('chooseSlotOverPanel', () => {
+  const boxes: Record<Slot, Box> = {
+    top: { left: 0, top: 70, right: 400, bottom: 150 },
+    bottom: { left: 0, top: 650, right: 400, bottom: 730 },
+  };
+  const at = (top: number): Box => ({ left: 0, top, right: 400, bottom: top + 45 });
+
+  it.each([
+    ['takes the top, however near the red line is', 'bottom', [at(160)], [at(700)], 'top'],
+    ['takes the bottom when the top is on the red line', 'top', [at(100)], [at(300)], 'bottom'],
+    [
+      'goes under the red line when the bar has the bottom',
+      'top',
+      [at(100)],
+      [at(700)],
+      'under-error',
+    ],
+    ['keeps the usual place with no red line', 'bottom', [], [at(300)], 'bottom'],
+    ['leaves the bar the bottom with no red line', 'bottom', [], [at(700)], 'top'],
+  ] as const)('[web-608] %s', (_name, defaultSlot, errors, bar, answer) => {
+    expect(chooseSlotOverPanel({ defaultSlot, boxes, errors, bar })).toBe(answer);
+  });
+});
 
 describe('chooseSlot', () => {
   it.each(cases)('[web-376] $name', ({ defaultSlot, lines, otherFree, answer }) => {
