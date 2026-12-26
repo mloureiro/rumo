@@ -78,6 +78,8 @@ export function useListWrites(groups: readonly ListGroupCards[]) {
     clear();
   }, [clear]);
 
+  const dismissNotice = useCallback((): void => setNotice(null), []);
+
   const leave = useCallback((leaving: Leaving): void => {
     focusAfter.current = leaving;
   }, []);
@@ -136,5 +138,17 @@ export function useListWrites(groups: readonly ListGroupCards[]) {
     )?.focus();
   }, [notice, groups]);
 
-  return { working, failureOf, report, clear, dropMessages, notice, run, leave, announce, undo };
+  return {
+    working,
+    failureOf,
+    report,
+    clear,
+    dropMessages,
+    dismissNotice,
+    notice,
+    run,
+    leave,
+    announce,
+    undo,
+  };
 }

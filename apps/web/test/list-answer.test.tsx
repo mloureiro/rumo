@@ -42,7 +42,7 @@ interface Spies {
 function Harness(props: Spies & { readonly taskId: string; readonly serverName: string | null }) {
   const { servers, active } = useServers();
   const [open, setOpen] = useState(true);
-  const pressed = useRef(true);
+  const openedByPress = useRef(true);
   const server =
     props.serverName === null
       ? servers[0]
@@ -70,7 +70,7 @@ function Harness(props: Spies & { readonly taskId: string; readonly serverName: 
               onEdit={() => undefined}
               onPick={() => undefined}
               held={null}
-              pressed={pressed}
+              openedByPress={openedByPress}
             />
           </li>
         </ul>
@@ -382,6 +382,18 @@ describe('what the answer panel shows', () => {
     act(() => link.blur());
     act(() => link.focus());
     expect(onLink()).toBe(1);
+  });
+
+  it('[web-612] scrolls a field the owner presses', async () => {
+    const { user } = mount();
+    await seedQuestion();
+    const found = await panel();
+    const box = await within(found).findByRole('textbox', { name: /Other/ });
+    const scrolled = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView');
+
+    await user.click(box);
+
+    expect(scrolled.mock.contexts.filter((element) => element === box)).toHaveLength(1);
   });
 
   it('[web-592] shows the newest comment of the agent in full, as Markdown, when nothing is asked', async () => {

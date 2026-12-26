@@ -10,6 +10,7 @@ import {
 import { Link } from 'react-router';
 
 import { ArrowUpRight } from '../../components/icons.js';
+import { useDraftStore } from '../../drafts/index.js';
 import { LinkRulesProvider, useCompactShell, usePhone } from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { ServerScope, type ServerEntry } from '../../servers/index.js';
@@ -17,6 +18,7 @@ import { useListOrigin } from '../../tasks/task-origin.js';
 import { useNow } from '../../time/clock.js';
 import { openQuestionOf, taskMenuActions } from '../task/action-model.js';
 import { Composer, PinnedPanel } from '../task/composer/index.js';
+import { replyDraftName } from '../task/compose.js';
 import { ErrorLine } from '../task/ErrorLine.js';
 import { PullRequestMark } from '../task/Attachments.js';
 import { showQuestionCard } from '../task/question-card.js';
@@ -48,11 +50,11 @@ export interface ListAnswerProps {
   readonly panelId: string;
   readonly onOpenTask: () => void;
   readonly onClose: () => void;
-  readonly onCommand: (moves: boolean) => void;
+  readonly onCommand: (moves: boolean, unsent: boolean) => void;
   readonly onEdit: () => void;
   readonly onPick: (own: boolean) => void;
   readonly held: { readonly group: ListKey | null } | null;
-  readonly pressed: RefObject<boolean>;
+  readonly openedByPress: RefObject<boolean>;
 }
 
 type Command = {
@@ -63,15 +65,15 @@ type Command = {
 
 function reporting(
   actions: TaskActions,
-  onCommand: (moves: boolean) => void,
+  onCommand: (moves: boolean, unsent: boolean) => void,
+  holdsOtherText: (text: string) => boolean,
   watch: (call: Promise<boolean>) => Promise<boolean>,
 ): TaskActions {
-  const sent = async (moves: boolean, call: Promise<boolean>): Promise<boolean> => {
+  const sent = async (moves: boolean, call: Promise<boolean>, text?: string): Promise<boolean> => {
     const done = await watch(call);
-    if (done) onCommand(moves);
+    if (done) onCommand(moves, text !== undefined && holdsOtherText(text));
     return done;
   };
-  // Every command has to say here whether it takes the task out of Needs me.
   const commands: Pick<TaskActions, Command> = {
     setPriority: (priority) => sent(false, actions.setPriority(priority)),
     configure: (change) => sent(false, actions.configure(change)),
@@ -79,11 +81,11 @@ function reporting(
     setEpic: (epicId) => sent(false, actions.setEpic(epicId)),
     setLabels: (labels) => sent(false, actions.setLabels(labels)),
     setIcon: (icon) => sent(false, actions.setIcon(icon)),
-    reply: (text, resume) => sent(resume, actions.reply(text, resume)),
+    reply: (text, resume) => sent(resume, actions.reply(text, resume), text),
     dismiss: (noteId) => sent(false, actions.dismiss(noteId)),
-    answer: (...given) => sent(true, actions.answer(...given)),
-    send: (text) => sent(true, actions.send(text)),
-    stop: (text) => sent(true, actions.stop(text)),
+    answer: (...given) => sent(true, actions.answer(...given), given[3]),
+    send: (text) => sent(true, actions.send(text), text),
+    stop: (text) => sent(true, actions.stop(text), text),
     takeBack: () => sent(true, actions.takeBack()),
     done: () => sent(true, actions.done()),
     rerun: () => sent(true, actions.rerun()),
@@ -144,7 +146,17 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
   const view = data.notFound ? undefined : data.view;
   const panel = useRef<HTMLElement>(null);
   const focus = useReturnFocus(panel);
-  const actions = reporting(useTaskActions(data, taskId), props.onCommand, focus.watch);
+  const drafts = useDraftStore();
+  const holdsOtherText = (text: string): boolean => {
+    const draft = drafts?.read(replyDraftName(taskId))?.trim() ?? '';
+    return draft !== '' && draft !== text.trim();
+  };
+  const actions = reporting(
+    useTaskActions(data, taskId),
+    props.onCommand,
+    holdsOtherText,
+    focus.watch,
+  );
   const question = view === undefined ? null : openQuestionOf(view);
   const answer = useAnswer(taskId, question);
   const now = useNow();
@@ -157,21 +169,21 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
   useLayoutEffect(() => {
     if (own !== null) onPick(own);
   }, [own, onPick]);
-  const { pressed } = props;
+  const { openedByPress } = props;
   useEffect(() => {
     // A panel that comes back with its server or its chip was not asked for, and moves nothing.
-    if (!shown || !pressed.current) return;
+    if (!shown || !openedByPress.current) return;
     panel.current?.closest('.rumo-list-row')?.scrollIntoView({ block: 'nearest' });
     // A row taller than the window can leave its first question under the answer bar.
     // The text areas of the cards take their height a frame after they are drawn.
     const frame = requestAnimationFrame(() => {
-      pressed.current = false;
+      openedByPress.current = false;
       panel.current
         ?.querySelector('.rumo-task-question-block')
         ?.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [shown, pressed]);
+  }, [shown, openedByPress]);
 
   // Events of a menu or a dialog bubble here from their portal, outside the panel in the document.
   const bringFocusedIntoView = useBringFocusedIntoView();

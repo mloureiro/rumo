@@ -29,8 +29,7 @@ export interface OpenRowState {
   commanded(uid: string, moves: boolean): void;
   edited(): void;
   picked(own: boolean): void;
-  // True from the press that opens a row until its panel has been brought into view.
-  readonly pressed: RefObject<boolean>;
+  readonly openedByPress: RefObject<boolean>;
   blocks(event: { readonly detail: number }): boolean;
 }
 
@@ -50,11 +49,10 @@ export function useOpenRow(input: {
   readonly reports: (card: BoardCard) => boolean;
   readonly shown: boolean;
   readonly scope: string;
-  // What has appeared among the rows without the open one leaving.
-  readonly noticed: string;
+  readonly addedAmongRows: string;
 }): OpenRowState {
-  const { needsMe, cards, reports, shown, scope, noticed } = input;
-  const pressed = useRef(false);
+  const { needsMe, cards, reports, shown, scope, addedAmongRows } = input;
+  const openedByPress = useRef(false);
   const panelId = useId();
   const [open, setOpen] = useState<OpenRow | null>(null);
 
@@ -107,7 +105,7 @@ export function useOpenRow(input: {
   const toggle = useCallback(
     (card: BoardCard, index: number): void => {
       const uid = cardUid(card);
-      pressed.current = true;
+      openedByPress.current = true;
       setOpen((current) =>
         current?.uid === uid
           ? null
@@ -146,7 +144,7 @@ export function useOpenRow(input: {
     commanded,
     edited,
     picked,
-    pressed,
-    blocks: usePressGuard(`${left} ${noticed}`),
+    openedByPress,
+    blocks: usePressGuard(`${left} ${addedAmongRows}`),
   };
 }

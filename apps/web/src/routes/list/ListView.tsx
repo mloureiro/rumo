@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { Fragment, useCallback, useMemo, type ReactNode, useLayoutEffect } from 'react';
+import { Fragment, useCallback, useMemo, type ReactNode } from 'react';
 
 import { CheckCircle, Checks } from '../../components/icons.js';
 import { LoadFailed, usePhone } from '../../components/index.js';
@@ -35,6 +35,7 @@ import {
   type ProposalOrigin,
 } from './ListRow.js';
 import { ListRowActions } from './ListRowActions.js';
+import { useAnswerNotice } from './use-answer-notice.js';
 import { useOpenRow } from './use-open-row.js';
 import { ListSignals, RunningNow, type OfflineSignal } from './ListSignals.js';
 import { NextWakeUp } from './NextWakeUp.js';
@@ -96,15 +97,24 @@ export function ListView(props: {
   const loadingOf = (key: ListKey): boolean =>
     key === 'closed' ? !closedKnown && closedFailed.length === 0 : loading;
 
-  const { working, failureOf, report, clear, dropMessages, notice, run, leave, announce, undo } =
-    useListWrites(all);
+  const {
+    working,
+    failureOf,
+    report,
+    clear,
+    dropMessages,
+    dismissNotice,
+    notice,
+    run,
+    leave,
+    announce,
+    undo,
+  } = useListWrites(all);
   const answered = notice?.action === ANSWERED ? notice : null;
-  // Read where the task is on every render, so the words stay true while the server moves it on.
   const moved = answered === null ? null : movedNotice(all, answered.uid);
-  const movedKey = moved === null ? '' : `${answered?.uid} ${moved.text}`;
 
   const openRow = useOpenRow({
-    noticed: moved === null ? '' : (answered?.uid ?? ''),
+    addedAmongRows: moved === null ? '' : (answered?.uid ?? ''),
     needsMe: cardsOf('needs-me'),
     cards: [...open, ...closed],
     reports: (card) =>
@@ -114,6 +124,11 @@ export function ListView(props: {
   });
   const { kept } = openRow;
   const keptCard = kept?.card;
+  // A held row is still where its notice would stand, and says itself where the task went.
+  const movedLine =
+    keptCard !== undefined && answered !== null && cardUid(keptCard) === answered.uid
+      ? null
+      : moved;
   const keptIndex = kept?.index ?? 0;
   const drawn = useMemo(
     () => (keptCard === undefined ? all : keptInNeedsMe(all, keptCard, keptIndex)),
@@ -132,6 +147,14 @@ export function ListView(props: {
       sources.find((source) => source.serverId === card.serverId) ?? sources[0],
     [sources],
   );
+  useAnswerNotice({
+    answer: answered,
+    shown: movedLine !== null,
+    backInNeedsMe:
+      answered !== null && cardsOf('needs-me').some((card) => cardUid(card) === answered.uid),
+    readAt: answered === null ? undefined : sourceOf(answered.card)?.readAt,
+    onEnd: dismissNotice,
+  });
   const projectFilter =
     sources.find((source) => source.projectFilter !== null)?.projectFilter ?? null;
 
@@ -267,8 +290,8 @@ export function ListView(props: {
           rowWith(uid)?.querySelector<HTMLElement>("[data-action='answer']")?.focus();
           openRow.close();
         }}
-        onCommand={(moves) => {
-          openRow.commanded(uid, moves);
+        onCommand={(moves, unsent) => {
+          if (!unsent) openRow.commanded(uid, moves);
           if (!moves) return;
           announce(
             card,
@@ -276,7 +299,7 @@ export function ListView(props: {
             { text: '', href: `/tasks/${card.task.id}`, undo: null },
           );
         }}
-        pressed={openRow.pressed}
+        openedByPress={openRow.openedByPress}
         onEdit={openRow.edited}
         onPick={openRow.picked}
         held={
@@ -375,7 +398,7 @@ export function ListView(props: {
         />,
       );
     }
-    if (notice === null || notice.group !== key || (answered !== null && moved === null)) {
+    if (notice === null || notice.group !== key || (answered !== null && movedLine === null)) {
       return items;
     }
     const line = (
@@ -393,14 +416,6 @@ export function ListView(props: {
     const at = Math.min(Math.max(notice.index, 0), items.length);
     return [...items.slice(0, at), line, ...items.slice(at)];
   };
-
-  // The focus is on what follows the row that left; the notice stands just above it.
-  useLayoutEffect(() => {
-    const next = document.activeElement;
-    if (movedKey === '' || next?.matches('.rumo-list-title a, [data-heading]') !== true) return;
-    (next.closest('.rumo-list-row') ?? next).scrollIntoView({ block: 'nearest' });
-    document.querySelector('.rumo-list-notice')?.scrollIntoView({ block: 'nearest' });
-  }, [movedKey]);
 
   const onlyNeedsMe = filter.length === 1 && filter[0] === 'needs-me';
   const nothingNeeded = onlyNeedsMe && !loading && drawnOf('needs-me').length === 0;

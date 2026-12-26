@@ -241,7 +241,6 @@
   cursor: auto;
 }
 
-/* The bar ends on the row's own edge. */
 .rumo-list-row > .rumo-list-answer:last-child {
   margin-bottom: calc(-1 * var(--rumo-space-3));
 }
