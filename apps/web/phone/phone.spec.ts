@@ -185,7 +185,7 @@ test.describe('a failed Delete schedule', () => {
       world.failing.add('schedule-remove');
       await start(page, world, '/automation');
       await page
-        .getByRole('button', { name: /^delete$/i })
+        .getByRole('button', { name: /^delete /i })
         .first()
         .click();
       const dialog = page.getByRole('dialog', { name: 'Delete schedule' });
@@ -361,12 +361,12 @@ test.describe('phone journeys', () => {
     await expect(page.getByText('Nightly build').first()).toBeVisible();
     await fitsViewport(page);
     await page
-      .getByRole('button', { name: /^pause$/i })
+      .getByRole('button', { name: /^pause /i })
       .first()
       .click();
     await expect.poll(() => world.schedules[0]?.paused).toBe(true);
     await page
-      .getByRole('button', { name: /^resume$/i })
+      .getByRole('button', { name: /^resume /i })
       .first()
       .click();
     await expect.poll(() => world.schedules[0]?.paused).toBe(false);
@@ -871,13 +871,13 @@ for (const width of [375, 768]) {
       page,
     }) => {
       await start(page, await automationWorld(), '/automation');
-      await expect(page.getByRole('button', { name: 'Edit' }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Edit / }).first()).toBeVisible();
       await expectTouchSized(page);
       await page.locator('.rumo-auto-pill').first().click();
       await expect(page.getByRole('listbox')).toBeVisible();
       await expectTouchSized(page);
       await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: 'Edit' }).first().click();
+      await page.getByRole('button', { name: /^Edit / }).first().click();
       await expect(page.getByRole('dialog', { name: 'Edit schedule' })).toBeVisible();
       await expectTouchSized(page);
       await page.goto('/automation?view=feeds');

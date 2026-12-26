@@ -321,18 +321,18 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       await openMachine(page, target.name);
       const row = rowOf(page, feedName);
 
-      await row.getByRole('button', { name: /^run now$/i }).click();
+      await row.getByRole('button', { name: /^run now\b/i }).click();
       await expect.poll(() => requests(target.name)).toContain(`run:${feedId}`);
       await acknowledge(target);
 
-      await row.getByRole('button', { name: /^pause$/i }).click();
+      await row.getByRole('button', { name: /^pause\b/i }).click();
       await expect.poll(() => requests(target.name)).toContain(`pause:${feedId}`);
       await acknowledge(target);
       await publish('paused');
 
       await page.reload();
       await rowOf(page, feedName)
-        .getByRole('button', { name: /^resume$/i })
+        .getByRole('button', { name: /^resume\b/i })
         .click();
       await expect.poll(() => requests(target.name)).toContain(`resume:${feedId}`);
     });

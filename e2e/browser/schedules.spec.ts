@@ -125,10 +125,10 @@ test.describe('Automation page, schedules', () => {
     await pickProject(page, NAMES.allProjects);
     const row = rowOf(page, title);
 
-    await row.getByRole('button', { name: /^pause$/i }).click();
+    await row.getByRole('button', { name: /^pause\b/i }).click();
     await expect.poll(async () => (await stored(id))?.paused).toBe(true);
 
-    await row.getByRole('button', { name: /^resume$/i }).click();
+    await row.getByRole('button', { name: /^resume\b/i }).click();
     await expect.poll(async () => (await stored(id))?.paused).toBe(false);
   });
 
@@ -139,7 +139,7 @@ test.describe('Automation page, schedules', () => {
     await pickProject(page, NAMES.allProjects);
 
     await rowOf(page, title)
-      .getByRole('button', { name: /^delete$/i })
+      .getByRole('button', { name: /^delete\b/i })
       .click();
     await page
       .getByRole('dialog')
@@ -159,7 +159,7 @@ test.describe('Automation page, schedules', () => {
     await pickProject(page, NAMES.allProjects);
 
     await rowOf(page, title)
-      .getByRole('button', { name: /^edit$/i })
+      .getByRole('button', { name: /^edit\b/i })
       .click();
     const form = page.getByRole('dialog');
     await form.getByLabel(NAMES.title).fill(edited);
@@ -216,7 +216,7 @@ test.describe('Automation page, schedules', () => {
       await pickProject(page, NAMES.allProjects);
 
       await rowOf(page, title)
-        .getByRole('button', { name: /^edit$/i })
+        .getByRole('button', { name: /^edit\b/i })
         .click();
       const form = page.getByRole('dialog');
       const runsOn = form.getByRole('combobox', { name: /^runs on:/i });
@@ -244,7 +244,7 @@ test.describe('Automation page, schedules', () => {
       await expect(rowOf(page, title)).toContainText(worker.machine.name);
 
       await rowOf(page, title)
-        .getByRole('button', { name: /^edit$/i })
+        .getByRole('button', { name: /^edit\b/i })
         .click();
       await form.getByRole('combobox', { name: /^runs on:/i }).click();
       await page.getByRole('option', { name: /^any machine/i }).click();
@@ -275,7 +275,7 @@ test.describe('Automation page, schedules', () => {
     await openPage(page);
     await pickProject(page, NAMES.allProjects);
     await rowOf(page, pausedTitle)
-      .getByRole('button', { name: /^pause$/i })
+      .getByRole('button', { name: /^pause\b/i })
       .click();
     await expect.poll(async () => (await stored(pausedId))?.paused).toBe(true);
 
