@@ -366,8 +366,8 @@ describe('what the answer panel shows', () => {
   });
 
   it('[web-612] scrolls a field the owner tabs to once, and not again when it is focused again', async () => {
-    const { user } = mount();
     await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
+    const { user } = mount();
     const found = await panel();
     const link = await within(found).findByRole('link', { name: 'Open task' });
     const scrolled = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView');
@@ -385,8 +385,8 @@ describe('what the answer panel shows', () => {
   });
 
   it('[web-612] scrolls a field the owner presses', async () => {
-    const { user } = mount();
     await seedQuestion();
+    const { user } = mount();
     const found = await panel();
     const box = await within(found).findByRole('textbox', { name: /Other/ });
     const scrolled = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView');
