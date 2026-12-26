@@ -71,8 +71,28 @@ import { BoardDnd } from './drag.js';
 import { SectionJumps } from './SectionJumps.js';
 import { useSliceOpen } from './slice-open.js';
 
-export const REFRESH_WARNING =
-  'Could not refresh the board. Showing the last cards received; retrying.';
+const REFRESH_WARNING = 'Could not refresh the board. Showing the last cards received; retrying.';
+
+export function TaskWarnings(props: { readonly sources: readonly SourceData[] }): ReactNode {
+  const { sources } = props;
+  const never = sources.filter((source) => source.neverLoaded);
+  return (
+    <>
+      {never.length === 0 ? null : never.length === sources.length ? (
+        <BoardAlert tone="warn">The tasks could not be loaded. Retrying.</BoardAlert>
+      ) : (
+        never.map((source) => (
+          <BoardAlert key={source.serverId} tone="warn">
+            The tasks of {source.serverName} could not be loaded. Retrying.
+          </BoardAlert>
+        ))
+      )}
+      {sources.some((source) => source.refreshFailed) ? (
+        <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
+      ) : null}
+    </>
+  );
+}
 
 export function BoardAlert(props: {
   readonly tone: 'warn' | 'danger';
@@ -254,7 +274,9 @@ export function Board(props: {
     skipped,
     several,
   });
-  const loading = waitingForSetup || sources.every((source) => source.cards === undefined);
+  const unloaded = sources.length > 0 && sources.every((source) => source.neverLoaded);
+  const loading =
+    !unloaded && (waitingForSetup || sources.every((source) => source.cards === undefined));
   const settled = sources.every((source) => source.cards !== undefined);
   const unseen = groups.proposals.filter(isUnseenCard).length;
   const closedFailures: readonly LoadFailure[] = sources
@@ -293,6 +315,7 @@ export function Board(props: {
       cards={groups[box]}
       now={now}
       loading={box === 'closed' ? closedLoading : loading}
+      unloaded={box !== 'closed' && unloaded}
       projectNameFor={projectNameFor}
       serverNameFor={serverNameFor}
       usageHoldFor={usageHoldFor}
@@ -418,7 +441,7 @@ export function Board(props: {
           <ColumnRail
             sections={track.map((box) => ({
               box,
-              count: box === 'closed' || loading ? null : groups[box].length,
+              count: box === 'closed' || loading || unloaded ? null : groups[box].length,
               unseen: box === 'proposals' && !loading ? unseen : 0,
             }))}
             drop={dropStatus ?? first}
@@ -454,7 +477,7 @@ export function Board(props: {
           <SectionJumps
             sections={sections
               .filter((box) => box !== 'closed')
-              .map((box) => ({ box, count: loading ? null : groups[box].length }))}
+              .map((box) => ({ box, count: loading || unloaded ? null : groups[box].length }))}
             onJump={jump}
           />
           <div className="rumo-board-sections">{sections.map(phoneSection)}</div>
@@ -484,9 +507,7 @@ export function Board(props: {
               {failure.sentence}
             </Notice>
           )}
-          {sources.some((source) => source.refreshFailed) ? (
-            <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
-          ) : null}
+          <TaskWarnings sources={sources} />
           {sources.map((source) => (
             <CliBanner key={source.serverId} data={source} />
           ))}

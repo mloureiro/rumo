@@ -1,0 +1,237 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  clientTranscriptEventsRoute,
+  clientTranscriptRunsRoute,
+  getClientTaskRoute,
+  listClientTasksRoute,
+} from '@rumo/contract';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { appRoutes } from '../src/app/index.js';
+import { POLL_MS } from '../src/tasks/task-list.js';
+import { frozenClock } from './board-world.js';
+import { renderApp } from './render.js';
+import { media } from './setup.js';
+import { TaskWorld } from './task-world.js';
+import { openTwoServers } from './two-servers.js';
+
+const ID = 't1';
+const BOARD_WORDS = 'The tasks could not be loaded. Retrying.';
+const TASK_WORDS = 'Could not load the task. The server could not finish the request.';
+
+type Mode = 'fail' | 'hold' | 'ok';
+
+let world: TaskWorld;
+let modes: Map<string, Mode>;
+let held: (() => void)[];
+let asked: string[];
+
+const down = (): Response =>
+  new Response(JSON.stringify({ error: { code: 'internal', message: 'down' } }), {
+    status: 500,
+    headers: { 'content-type': 'application/json' },
+  });
+
+const gated = async (input: string | URL, init?: RequestInit): Promise<Response> => {
+  const path = new URL(String(input), 'http://localhost').pathname;
+  const mode = modes.get(path) ?? 'ok';
+  asked.push(path);
+  if (mode === 'fail') return down();
+  if (mode === 'hold') {
+    await new Promise<void>((resolve) => held.push(resolve));
+    modes.set(path, 'ok');
+  }
+  return world.fetch(input, init);
+};
+
+const timesAsked = (path: string): number => asked.filter((entry) => entry === path).length;
+const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+const release = () => act(async () => held.splice(0).forEach((resolve) => resolve()));
+const shapes = (): number => document.querySelectorAll('.rumo-loading').length;
+
+const open = (path: string) => {
+  vi.stubGlobal('fetch', gated);
+  const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+  return renderApp({ router, check: world.check, clock: frozenClock });
+};
+
+const retryInFlight = async (path: string): Promise<void> => {
+  const before = timesAsked(path);
+  modes.set(path, 'hold');
+  await advance(POLL_MS);
+  expect(timesAsked(path)).toBeGreaterThan(before);
+  expect(shapes()).toBe(0);
+  expect(screen.queryByText('Loading…')).toBeNull();
+};
+
+const failFirstLoad = async (words: string): Promise<HTMLElement> => {
+  const notice = (await screen.findByText(words, {}, { timeout: 8_000 })).closest(
+    '.rumo-notice',
+  ) as HTMLElement;
+  expect(shapes()).toBe(0);
+  expect(screen.queryByText('Loading…')).toBeNull();
+  return notice;
+};
+
+beforeEach(async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  media.phone = false;
+  world = new TaskWorld({ session: 'not-required' });
+  await world.seed({ id: ID, title: 'Ship it', status: 'todo' });
+  modes = new Map();
+  held = [];
+  asked = [];
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('a first load of the tasks that failed', () => {
+  it.each([
+    ['board', '/'],
+    ['List', '/list?status=todo'],
+  ])(
+    '[web-618] on the %s stays through a retry, with no shape and no count, until tasks arrive',
+    async (_name, path) => {
+      modes.set(listClientTasksRoute.path, 'fail');
+      open(path);
+      const notice = await failFirstLoad(BOARD_WORDS);
+      const todo = screen.getByRole('region', { name: 'Todo' });
+      expect(todo.querySelector('.rumo-empty-box')).toBeNull();
+      expect(screen.queryByText(/Showing the last cards/)).toBeNull();
+
+      await retryInFlight(listClientTasksRoute.path);
+
+      expect(notice).toBeInTheDocument();
+      expect(notice).toHaveTextContent(BOARD_WORDS);
+
+      await release();
+
+      expect(await screen.findByText('Ship it')).toBeInTheDocument();
+      expect(screen.queryByText(BOARD_WORDS)).toBeNull();
+
+      modes.set(listClientTasksRoute.path, 'fail');
+      await act(async () => world.push('changed'));
+
+      expect(await screen.findByText(/Showing the last cards received/)).toBeInTheDocument();
+      expect(screen.queryByText(BOARD_WORDS)).toBeNull();
+    },
+  );
+
+  it('[web-618] names the server that failed and keeps the cards of the other', async () => {
+    await openTwoServers('/', { id: 'b1', title: 'On B', status: 'todo' }, async (_a, b) => {
+      b.failing.add('task-list');
+    });
+
+    expect(
+      await screen.findByText('The tasks of Server B could not be loaded. Retrying.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('On A')).toBeInTheDocument();
+    expect(screen.queryByText(/Showing the last cards/)).toBeNull();
+  });
+
+  it('[web-618] keeps the shapes for a server still loading while another has failed', async () => {
+    await openTwoServers('/', { id: 'b1', title: 'On B', status: 'todo' }, async (a, b) => {
+      b.failing.add('task-list');
+      const fetch = a.fetch;
+      Object.assign(a, {
+        fetch: async (input: string | URL, init?: RequestInit) => {
+          if (String(input).includes(listClientTasksRoute.path)) {
+            await new Promise(() => undefined);
+          }
+          return fetch(input, init);
+        },
+      });
+    });
+
+    expect(
+      await screen.findByText('The tasks of Server B could not be loaded. Retrying.'),
+    ).toBeInTheDocument();
+    expect(document.querySelector('.rumo-loading[data-shape="board"]')).not.toBeNull();
+    expect(screen.getAllByText('Loading…')).toHaveLength(1);
+  });
+});
+
+describe('a first load of a task that failed', () => {
+  beforeEach(async () => {
+    await world.seed({ id: 't2', title: 'Another', status: 'todo' });
+  });
+
+  it('[web-618] stays through a retry until the task arrives, and another task starts clean', async () => {
+    modes.set(getClientTaskRoute.path, 'fail');
+    const { router } = open(`/tasks/${ID}`);
+    const notice = await failFirstLoad(TASK_WORDS);
+
+    await retryInFlight(getClientTaskRoute.path);
+
+    expect(notice).toBeInTheDocument();
+    expect(notice).toHaveTextContent(TASK_WORDS);
+
+    await release();
+
+    expect(await screen.findByRole('heading', { name: /Ship it/ })).toBeInTheDocument();
+
+    modes.set(getClientTaskRoute.path, 'hold');
+    await act(() => router.navigate('/tasks/t2'));
+
+    expect(screen.queryByText(TASK_WORDS)).toBeNull();
+    expect(shapes()).toBe(1);
+  });
+
+  it('[web-618] keeps saying a task is not found while it asks again', async () => {
+    // A missing task is only asked for again while the event stream is down.
+    world.eventsStatus = 500;
+    open('/tasks/missing');
+    await screen.findByText('Task not found', {}, { timeout: 8_000 });
+
+    await retryInFlight(getClientTaskRoute.path);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Task not found');
+  });
+
+  it('[web-618] stays in the panel of an open List row through a retry', async () => {
+    await world.seed({ id: 'asks', title: 'Answer me', status: 'needs-me' });
+    modes.set(getClientTaskRoute.path, 'fail');
+    const { user } = open('/list?status=needs-me');
+    const row = await screen.findByRole('listitem', { name: 'Answer me' });
+    await user.click(within(row).getByRole('button', { name: 'Reply' }));
+    const notice = await failFirstLoad(TASK_WORDS);
+
+    await retryInFlight(getClientTaskRoute.path);
+
+    expect(notice).toBeInTheDocument();
+
+    await release();
+
+    expect(await screen.findByRole('textbox', { name: 'Reply' })).toBeInTheDocument();
+    expect(screen.queryByText(TASK_WORDS)).toBeNull();
+  });
+
+  it.each([
+    ['the runs', clientTranscriptRunsRoute.path, 'The runs could not be loaded.'],
+    ['a run', clientTranscriptEventsRoute.path, 'The run could not be loaded.'],
+  ])('[web-618] of %s stays through a retry until it arrives', async (_name, route, words) => {
+    world.eventsStatus = 200;
+    world.features = ['transcripts'];
+    await world.seedRun(ID, 'run-only-00001', []);
+    modes.set(route, 'fail');
+    open(`/tasks/${ID}?tab=runs`);
+    const sentence = await screen.findByText(words);
+    expect(shapes()).toBe(0);
+    modes.set(route, 'hold');
+    const before = timesAsked(route);
+
+    await act(async () => world.push('changed'));
+    await waitFor(() => expect(timesAsked(route)).toBeGreaterThan(before));
+
+    expect(sentence).toBeInTheDocument();
+    expect(shapes()).toBe(0);
+
+    await release();
+
+    await waitFor(() => expect(screen.queryByText(words)).toBeNull());
+  });
+});

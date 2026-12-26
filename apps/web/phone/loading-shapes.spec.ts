@@ -162,6 +162,61 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   });
 }
 
+const RETRYING = 'The tasks could not be loaded. Retrying.';
+
+const FAILED_FIRST = [
+  { name: 'the board', held: listClientTasksRoute.path, path: '/', words: RETRYING },
+  { name: 'the List', held: listClientTasksRoute.path, path: '/list', words: RETRYING },
+  {
+    name: 'the task page',
+    held: getClientTaskRoute.path,
+    path: '/tasks/task-1',
+    words: 'Could not load the task. The server could not finish the request.',
+  },
+];
+
+for (const place of FAILED_FIRST) {
+  test(`[web-618] ${place.name} keeps its failed first load through a retry until the answer arrives`, async ({
+    page,
+  }) => {
+    await serve(page.context(), await world());
+    let mode: 'fail' | 'hold' = 'fail';
+    let retries = 0;
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(`**${place.held}*`, async (route) => {
+      if (mode === 'fail') {
+        await route.fulfill({
+          status: 500,
+          json: { error: { code: 'internal', message: 'The server failed.' } },
+        });
+        return;
+      }
+      retries += 1;
+      await held;
+      await route.fallback();
+    });
+    await page.goto(place.path);
+    await unlock(page);
+
+    const failure = page.getByRole('main').getByText(place.words);
+    const shapes = page.locator('.rumo-loading');
+    await expect(failure).toBeVisible({ timeout: 20_000 });
+    await expect(shapes).toHaveCount(0);
+
+    mode = 'hold';
+    await expect.poll(() => retries, { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect(failure).toBeVisible();
+    await expect(shapes).toHaveCount(0);
+
+    release();
+    await expect(page.getByText('A task').first()).toBeVisible();
+    await expect(failure).toHaveCount(0);
+  });
+}
+
 test('[web-545] the shape in an open List row keeps its distance from the row edge', async ({
   page,
 }) => {

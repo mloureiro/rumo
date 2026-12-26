@@ -10,6 +10,7 @@ import './list.css';
 export function ListGroup(props: {
   readonly group: ListKey;
   readonly count: number | null;
+  readonly unloaded?: boolean;
   readonly phone: boolean;
   readonly unseen?: number;
   readonly action?: ReactNode;
@@ -24,14 +25,15 @@ export function ListGroup(props: {
   const heading = useId();
   const rows = useRef<HTMLUListElement>(null);
   useMakeRoom(rows, props.dragging === true);
-  const loading = count === null;
+  const unloaded = props.unloaded === true;
+  const loading = count === null && !unloaded;
   return (
     <section
       className="rumo-list-group"
       data-group={group}
       data-drop={group}
       data-tone={group}
-      aria-label={loading ? name : `${name} ${count}`}
+      aria-label={count === null ? name : `${name} ${count}`}
       aria-busy={loading ? 'true' : undefined}
     >
       <div className="rumo-list-head">
@@ -44,7 +46,7 @@ export function ListGroup(props: {
         <h2 id={heading} tabIndex={-1} data-heading={group}>
           {name}
         </h2>
-        {loading ? null : <span className="rumo-list-count">{count}</span>}
+        {count === null ? null : <span className="rumo-list-count">{count}</span>}
         {unseen === 0 ? null : <span className="rumo-list-new">{unseen} new</span>}
         {phone || subtitle === undefined || count === null || count === 0 ? null : (
           <span className="rumo-list-subtitle">{subtitle}</span>
@@ -61,7 +63,7 @@ export function ListGroup(props: {
         <ul ref={rows} className="rumo-list-rows" aria-labelledby={heading}>
           {children}
         </ul>
-      ) : (
+      ) : unloaded ? null : (
         props.empty
       )}
     </section>

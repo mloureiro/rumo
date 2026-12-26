@@ -38,7 +38,7 @@ export { DismissButton } from './DismissButton.js';
 export { FormFailure } from './FormFailure.js';
 export { failureKindOf, failureSentence, WHEN_RUNNING } from './request-failure.js';
 export type { OwnReasons } from './request-failure.js';
-export { LoadFailed, loadFailed, RetryButton } from './LoadFailed.js';
+export { LoadFailed, loadFailed, RetryButton, useLoadError } from './LoadFailed.js';
 export { useCopy } from './use-copy.js';
 export type { CopyState } from './use-copy.js';
 export { LoadingShape, LoadingWords } from './LoadingShape.js';

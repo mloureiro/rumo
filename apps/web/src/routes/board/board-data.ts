@@ -5,6 +5,7 @@ import { useCallback, useMemo } from 'react';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
+import { loadFailed } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import { openPrompt, type BoardCard, type OpenedPrompt } from '../../tasks/card-model.js';
@@ -55,6 +56,7 @@ export interface BoardData {
   readonly onlineWithinSeconds: number | null;
   readonly projectNames: ReadonlyMap<string, string> | null;
   readonly refreshFailed: boolean;
+  readonly neverLoaded: boolean;
   readonly readAt: number;
   readonly stream: StreamState;
   readonly projectFilter: BoardProjectFilter | null;
@@ -138,6 +140,8 @@ export function useBoardData(): BoardData | null {
   const hidden = filtering ? (tasks.data?.length ?? 0) - (inProject?.length ?? 0) : 0;
   const filterName = filter === null ? null : (projects.data?.get(filter) ?? null);
 
+  const neverLoaded = tasks.data === undefined && loadFailed(tasks);
+
   return useMemo(
     () =>
       serverId === null || keys === null
@@ -150,7 +154,8 @@ export function useBoardData(): BoardData | null {
             machines: machines.data?.machines ?? [],
             onlineWithinSeconds: machines.data?.onlineWithinSeconds ?? null,
             projectNames: withProjects && projects.data !== undefined ? projects.data : null,
-            refreshFailed: tasks.isError,
+            refreshFailed: tasks.isError && tasks.data !== undefined,
+            neverLoaded,
             readAt: tasks.dataUpdatedAt,
             stream,
             projectFilter: filtering ? { name: filterName, hidden } : null,
@@ -162,6 +167,8 @@ export function useBoardData(): BoardData | null {
       keys,
       cards,
       tasks.isError,
+      tasks.data,
+      neverLoaded,
       tasks.dataUpdatedAt,
       machines.data,
       projects.data,

@@ -19,9 +19,9 @@ import {
   TerminalWindow,
   X,
 } from '../../components/icons.js';
-import { LoadingShape, Markdown } from '../../components/index.js';
+import { loadFailed, LoadingShape, Markdown } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
-import { boardKey } from '../../tasks/task-list.js';
+import { boardKey, retryFirstLoad } from '../../tasks/task-list.js';
 import { agoText, fullDateText, parseTime } from '../../time/format.js';
 import type { TaskData } from './task-data.js';
 import {
@@ -61,7 +61,7 @@ function useRunEvents(data: TaskData, taskId: string, run: string | null, live: 
   return useQuery({
     queryKey: key,
     enabled: run !== null,
-    refetchInterval: live ? TRANSCRIPT_POLL_MS : false,
+    refetchInterval: retryFirstLoad(live ? TRANSCRIPT_POLL_MS : false),
     queryFn: async (): Promise<DecodedEvent[]> => {
       const client = clientOf(data.serverId);
       if (client === null || run === null) return [];
@@ -233,8 +233,8 @@ function Events(props: {
 }): ReactNode {
   const { data, taskId, runId, live } = props;
   const events = useRunEvents(data, taskId, runId, live);
-  if (events.isPending) return <LoadingShape shape="rows" />;
-  if (events.isError) return <Text size="sm">The run could not be loaded.</Text>;
+  if (loadFailed(events)) return <Text size="sm">The run could not be loaded.</Text>;
+  if (events.data === undefined) return <LoadingShape shape="rows" />;
   const items = buildItems(events.data);
   if (items.length === 0) return <Text size="sm">This run has no events yet.</Text>;
   return <Items items={items} data={data} taskId={taskId} runId={runId} live={live} />;
@@ -253,7 +253,7 @@ export function useRuns(
   return useQuery({
     queryKey: [...boardKey(data.serverId, data.keys.keyId), 'runs', taskId],
     enabled,
-    refetchInterval: polling ? TRANSCRIPT_POLL_MS : false,
+    refetchInterval: retryFirstLoad(polling ? TRANSCRIPT_POLL_MS : false),
     queryFn: async (): Promise<WireTranscriptRun[]> => {
       const client = clientOf(data.serverId);
       if (client === null) return [];
@@ -286,8 +286,8 @@ export function RunsTab(props: {
       className="rumo-task-runs"
     >
       <Stack gap="sm">
-        {runs.isPending ? <LoadingShape shape="rows" /> : null}
-        {runs.isError ? <Text size="sm">The runs could not be loaded.</Text> : null}
+        {runs.isPending && !loadFailed(runs) ? <LoadingShape shape="rows" /> : null}
+        {loadFailed(runs) ? <Text size="sm">The runs could not be loaded.</Text> : null}
         {runs.isSuccess && list.length === 0 ? (
           <Text size="sm">This task has no recorded runs.</Text>
         ) : null}

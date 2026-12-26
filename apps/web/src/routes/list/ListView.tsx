@@ -12,7 +12,7 @@ import { newestFirst } from '../../tasks/closed-cards.js';
 import { useNow } from '../../time/clock.js';
 import { canTakeBack } from '../task/action-model.js';
 import type { SourceData } from '../board/BoardSources.js';
-import { BoardAlert, REFRESH_WARNING } from '../board/Board.js';
+import { TaskWarnings } from '../board/Board.js';
 import { EmptyColumnBox } from '../board/EmptyColumnBox.js';
 import { useMoveMerged } from '../board/move-merged.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
@@ -87,7 +87,8 @@ export function ListView(props: {
     const cards = sources.flatMap((source) => source.closed.cards ?? []);
     return several ? [...cards].sort(newestFirst) : cards;
   }, [sources, several]);
-  const loading = sources.every((source) => source.cards === undefined);
+  const unloaded = sources.length > 0 && sources.every((source) => source.neverLoaded);
+  const loading = !unloaded && sources.every((source) => source.cards === undefined);
   const closedFailed = sources.filter((source) => source.closed.failed);
   const closedKnown = sources.some((source) => source.closed.cards !== undefined);
   const all = useMemo(() => groupsOf(open, closed, LIST_KEYS), [open, closed]);
@@ -139,7 +140,7 @@ export function ListView(props: {
 
   const counts: Partial<Record<ListKey, number>> = {};
   for (const key of LIST_KEYS) {
-    if (key === 'closed' ? closedKnown : !loading) counts[key] = cardsOf(key).length;
+    if (key === 'closed' ? closedKnown : !loading && !unloaded) counts[key] = cardsOf(key).length;
   }
 
   const sourceOf = useCallback(
@@ -487,7 +488,8 @@ export function ListView(props: {
       <Fragment key={key}>
         <ListGroup
           group={key}
-          count={loadingOf(key) ? null : cardsOf(key).length}
+          count={loadingOf(key) || (unloaded && key !== 'closed') ? null : cardsOf(key).length}
+          unloaded={unloaded && key !== 'closed'}
           phone={phone}
           unseen={key === 'proposals' ? unseen.length : 0}
           {...(action === undefined ? {} : { action })}
@@ -513,6 +515,7 @@ export function ListView(props: {
     filter[0] === 'proposals' &&
     filter[1] === 'backlog' &&
     !loading &&
+    !unloaded &&
     notice === null &&
     cardsOf('proposals').length === 0 &&
     cardsOf('backlog').length === 0;
@@ -526,10 +529,8 @@ export function ListView(props: {
         onToggle={props.onToggle}
         onClear={props.onClear}
       />
-      {sources.some((source) => source.refreshFailed) ? (
-        <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
-      ) : null}
-      {onlyNeedsMe && !loading ? (
+      <TaskWarnings sources={sources} />
+      {onlyNeedsMe && !loading && !unloaded ? (
         <ListSignals
           now={now}
           unseen={unseen.length}
