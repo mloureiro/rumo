@@ -118,7 +118,7 @@ describe('Settings › Devices passkeys', () => {
       return answer?.(input, init) ?? new Response(null, { status: 500 });
     });
     const { user } = render();
-    await openSettings(user, 'Account');
+    await openSettings(user, 'Devices');
 
     const section = within(await screen.findByRole('region', { name: 'Passkeys' }));
     expect(section.getByText('Loading…')).toBeInTheDocument();
