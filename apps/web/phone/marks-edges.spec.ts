@@ -513,29 +513,39 @@ for (const width of [375, 768, 1280]) {
     await dialog
       .getByRole('textbox', { name: 'Prompt' })
       .fill(Array.from({ length: 40 }, (_, line) => `line ${line}`).join('\n'));
-    await dialog.getByRole('textbox', { name: 'Title' }).focus();
+    const title = dialog.getByRole('textbox', { name: 'Title' });
+    await title.focus();
 
-    const hidden: string[] = [];
     let reached = 0;
-    for (let step = 0; step < 30; step += 1) {
+    let ended = false;
+    while (!ended && reached < 30) {
       await page.keyboard.press('Tab');
-      const found = await page.evaluate(() => {
-        const focused = document.activeElement as HTMLElement;
-        const footer = document.querySelector('.rumo-sheet-footer, .rumo-form-footer');
-        if (footer === null || footer.contains(focused)) return null;
-        const box = focused.getBoundingClientRect();
-        const top = footer.getBoundingClientRect().top;
-        const fits = box.height < top / 2;
-        return {
-          name: `${focused.tagName} ${focused.getAttribute('aria-label') ?? focused.textContent}`,
-          behind: fits ? (box.top + box.bottom) / 2 >= top : box.top >= top,
-        };
-      });
-      if (found === null) break;
+      ended = await title.evaluate(
+        (first) =>
+          document.activeElement === first ||
+          document.activeElement?.closest('.rumo-sheet-footer, .rumo-form-footer') !== null,
+      );
+      if (ended) break;
       reached += 1;
-      if (found.behind) hidden.push(found.name);
+      // WebKit scrolls a focused field into view on a later rendering update.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const focused = document.activeElement as HTMLElement;
+            const footer = document.querySelector('.rumo-sheet-footer, .rumo-form-footer')!;
+            const box = focused.getBoundingClientRect();
+            const top = footer.getBoundingClientRect().top;
+            const fits = box.height < top / 2;
+            const behind = fits ? (box.top + box.bottom) / 2 >= top : box.top >= top;
+            if (!behind) return '';
+            const name = `${focused.tagName} ${focused.getAttribute('aria-label') ?? focused.textContent}`;
+            const covered = Math.round(Math.min(box.bottom - top, box.height));
+            return `${name}: ${covered}px of its ${Math.round(box.height)}px are behind the footer`;
+          }),
+        )
+        .toBe('');
     }
+    expect(ended).toBe(true);
     expect(reached).toBeGreaterThan(2);
-    expect(hidden).toEqual([]);
   });
 }
