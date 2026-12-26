@@ -25,6 +25,7 @@ export function DeleteScheduleDialog(props: {
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
   const sheet = useConfirmSheet();
+  const phoneSheet = sheet.centered === false;
   const close = (): void => {
     clear();
     onClose();
@@ -50,10 +51,10 @@ export function DeleteScheduleDialog(props: {
       opened={view !== null}
       onClose={close}
       title="Delete schedule"
-      centered={sheet.centered}
+      centered={!phoneSheet}
       classNames={{
         ...sheet.classNames,
-        content: ['rumo-auto-dialog', sheet.centered ? '' : 'rumo-confirm-sheet'].join(' ').trim(),
+        content: phoneSheet ? 'rumo-auto-dialog rumo-confirm-sheet' : 'rumo-auto-dialog',
         title: 'rumo-auto-dialog-title',
       }}
     >

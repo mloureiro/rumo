@@ -50,10 +50,10 @@ export function IssueMachineDialog(props: {
         sheet
           ? { content: 'rumo-sheet', body: 'rumo-sheet-body' }
           : asking
-            ? confirmSheet.classNames
+            ? (confirmSheet.classNames ?? {})
             : {}
       }
-      centered={asking ? confirmSheet.centered : true}
+      centered={!(asking && confirmSheet.centered === false)}
       size="lg"
     >
       {request === null ? null : (
