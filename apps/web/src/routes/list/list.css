@@ -724,8 +724,13 @@
   }
 
   .rumo-list-answer > a,
-  .rumo-list-answer .rumo-task-pr-link,
   .rumo-list-bubble .rumo-task-text-action {
+    min-height: var(--rumo-touch-target);
+  }
+
+  .rumo-list-answer .rumo-task-pr-link {
+    display: inline-flex;
+    align-items: center;
     min-height: var(--rumo-touch-target);
   }
 

@@ -1,7 +1,9 @@
 import { answerClientTaskRoute, getClientTaskRoute, listClientTasksRoute } from '@rumo/contract';
+import { bindings, seal } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { tokens } from '../src/theme/tokens.js';
+import { OWNER_KEYS } from '../test/board-world.js';
 import { json } from '../test/fake-board.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
@@ -803,6 +805,48 @@ for (const [width, height, tag] of [
     const message = (await panel.getByRole('article', { name: 'Agent note' }).boundingBox())!;
     expect(message.width).toBeLessThanOrEqual(760);
     if (width === 1280) expect(Math.round(message.width)).toBe(760);
+  });
+}
+
+for (const [width, height, tag] of [
+  [375, 812, ''],
+  [1280, 800, ' @desktop'],
+] as const) {
+  test(`[web-611] a pull request line has its icon level with its link at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const world = await askingWorld();
+    const pr = await seal(
+      await OWNER_KEYS,
+      bindings.pr('below'),
+      'https://github.com/acme/rumo/pull/412',
+    );
+    Object.assign(
+      world.tasks.find((task) => task.id === 'below')!,
+      {
+        prs: [{ id: 'pr1', pr, state: 'open' }],
+      },
+    );
+    await openListOn(page, '/list?status=needs-me', world);
+    const row = page.getByRole('listitem', { name: 'The row below' });
+    await row.getByRole('button', { name: 'Reply', exact: true }).click();
+    const link = row.getByRole('link', { name: 'rumo#412' });
+    const icon = link.locator('xpath=preceding-sibling::*[1]');
+
+    const [ofLink, ofIcon] = [await edges(link), await edges(icon)];
+    const ofText = await link.evaluate((anchor) => {
+      const range = document.createRange();
+      range.selectNodeContents(anchor);
+      const { top, bottom } = range.getBoundingClientRect();
+      return { top, bottom };
+    });
+    expect(Math.abs(ofText.top + ofText.bottom - ofIcon.top - ofIcon.bottom)).toBeLessThanOrEqual(
+      2,
+    );
+    if (width === 375) {
+      expect(ofLink.bottom - ofLink.top).toBeGreaterThanOrEqual(tokens.size['touch-target']);
+    }
   });
 }
 
