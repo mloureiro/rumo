@@ -20,15 +20,9 @@ import {
   Repeat,
   Rss,
 } from '../../components/icons.js';
-import {
-  offlineMachine,
-  type OfflineMachine,
-  type PresentMachine,
-} from '../../components/machines/index.js';
+import { offlineMachine, type PresentMachine } from '../../components/machines/index.js';
 import type { ProjectEntry } from '../../projects/index.js';
-import type { BoardCard } from '../../tasks/card-model.js';
 import { useNow } from '../../time/clock.js';
-import { queuedReason } from '../board/card-reason.js';
 import { taskNote } from '../task-note.js';
 import {
   FEEDS_HREF,
