@@ -156,6 +156,26 @@ describe('the machine page status', () => {
     expect(second).toHaveTextContent('Weekly 90% near the limit');
   });
 
+  it('[web-578] says a window the machine reports as reached has reached its limit, below 90% too', async () => {
+    world.usageTexts.set(
+      'mac-mini',
+      JSON.stringify({
+        held: 1,
+        reached: ['fiveHour'],
+        windows: {
+          fiveHour: { percent: 85, resetsAt: isoAt(minutes(180)) },
+          sevenDay: { percent: 40, resetsAt: isoAt(minutes(180)) },
+        },
+      }),
+    );
+    render('/settings/machines/mac-mini');
+
+    const list = await screen.findByRole('list', { name: 'Usage' });
+    const [first, second] = within(list).getAllByRole('listitem');
+    expect(first).toHaveTextContent('5-hour 85% limit reached');
+    expect(second).not.toHaveTextContent(/limit/);
+  });
+
   it('[web-118] a machine never seen reads Never seen and has no directories to list', async () => {
     render('/settings/machines/ci-box');
 

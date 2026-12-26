@@ -61,6 +61,7 @@ export interface UsageWindow {
   readonly label: string;
   readonly percent: number;
   readonly resetsAt: number | null;
+  readonly reached: boolean;
 }
 
 const WINDOW_NAMES = [
@@ -73,11 +74,20 @@ export const usageWindows = (text: string | null): readonly UsageWindow[] => {
   try {
     const parsed = JSON.parse(text) as {
       windows?: Record<string, { percent?: unknown; resetsAt?: unknown } | undefined>;
+      reached?: unknown;
     } | null;
+    const reached: readonly unknown[] = Array.isArray(parsed?.reached) ? parsed.reached : [];
     return WINDOW_NAMES.flatMap(([name, label]) => {
       const { percent, resetsAt } = parsed?.windows?.[name] ?? {};
       return typeof percent === 'number' && Number.isFinite(percent)
-        ? [{ label, percent, resetsAt: typeof resetsAt === 'string' ? parseTime(resetsAt) : null }]
+        ? [
+            {
+              label,
+              percent,
+              resetsAt: typeof resetsAt === 'string' ? parseTime(resetsAt) : null,
+              reached: reached.includes(name),
+            },
+          ]
         : [];
     });
   } catch {

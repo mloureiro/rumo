@@ -88,7 +88,7 @@ function UsageBars(props: {
   return (
     <ul className="rumo-usage" aria-label="Usage">
       {props.windows.map((window) => {
-        const high = window.percent >= USAGE_HIGH_PERCENT;
+        const high = window.reached || window.percent >= USAGE_HIGH_PERCENT;
         return (
           <li key={window.label} data-high={high ? '' : undefined}>
             <span className="rumo-usage-bar" aria-hidden="true">
@@ -96,7 +96,11 @@ function UsageBars(props: {
             </span>
             <span>
               {windowText(window)}
-              {high ? <VisuallyHidden> near the limit</VisuallyHidden> : null}
+              {high ? (
+                <VisuallyHidden>
+                  {window.reached ? ' limit reached' : ' near the limit'}
+                </VisuallyHidden>
+              ) : null}
               {resetText(window.resetsAt, props.now)}
             </span>
           </li>
