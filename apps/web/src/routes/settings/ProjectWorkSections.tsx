@@ -67,17 +67,12 @@ export function ProjectCounts(props: {
     <p className="rumo-project-counts">
       {counts.map((count) =>
         props.archived ? (
-          <span key={count.text} data-tone={'tone' in count ? count.tone : undefined}>
-            {count.text}
+          <span key={count.text}>
+            <span data-tone={'tone' in count ? count.tone : undefined}>{count.text}</span>
           </span>
         ) : (
-          <Link
-            key={count.text}
-            to={count.to}
-            onClick={show}
-            data-tone={'tone' in count ? count.tone : undefined}
-          >
-            {count.text}
+          <Link key={count.text} to={count.to} onClick={show}>
+            <span data-tone={'tone' in count ? count.tone : undefined}>{count.text}</span>
           </Link>
         ),
       )}

@@ -83,7 +83,7 @@ describe('Settings › Projects › project', () => {
           .map((cell) => cell.textContent),
       );
     expect(rows).toEqual([
-      ['laptopOffline', '/work/docs', '—', 'Never'],
+      ['laptop Offline', '/work/docs', '—', 'Never'],
       ['mac-mini', '/work/rumo', 'github.com/acme/rumo', '2 h ago'],
     ]);
     expect(within(table).getByText('Offline')).toBeInTheDocument();

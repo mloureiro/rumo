@@ -65,11 +65,21 @@ function MachineCell(props: {
       ) : (
         <Desktop size={ICON} weight="bold" aria-hidden="true" />
       )}
-      <span>{props.machine}</span>
-      {offline ? <span className="rumo-dir-offline">Offline</span> : null}
-      {props.present?.machine.clientStatus === 'incompatible' ? (
-        <LookBadge look={CLI_LOOKS.incompatible} />
-      ) : null}
+      <span>
+        {props.machine}
+        {offline ? (
+          <>
+            {' '}
+            <span className="rumo-dir-offline">Offline</span>
+          </>
+        ) : null}
+        {props.present?.machine.clientStatus === 'incompatible' ? (
+          <>
+            {' '}
+            <LookBadge look={CLI_LOOKS.incompatible} />
+          </>
+        ) : null}
+      </span>
     </span>
   );
 }

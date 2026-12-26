@@ -1679,7 +1679,7 @@ a.rumo-settings-row-title:hover {
 }
 
 .rumo-settings-subhead {
-  margin: var(--rumo-space-2) var(--rumo-space-4) 0;
+  margin: var(--rumo-space-2) 0 0;
   color: var(--rumo-text-muted);
   font-size: var(--rumo-text-caption);
   font-weight: 700;
@@ -1802,10 +1802,6 @@ a.rumo-settings-row-title:hover {
   font-weight: 600;
 }
 
-.rumo-dir-machine {
-  flex-wrap: wrap;
-}
-
 .rumo-settings-row-meta > [data-tone='danger'] {
   display: inline-flex;
   align-items: center;
@@ -1820,7 +1816,7 @@ a.rumo-settings-row-title:hover {
 }
 
 .rumo-settings-row-meta > [data-tone='needs-me'],
-.rumo-project-counts > [data-tone='needs-me'] {
+.rumo-project-counts [data-tone='needs-me'] {
   padding-inline: var(--rumo-space-2);
   border-radius: var(--rumo-radius-full);
   background: var(--rumo-status-needs-me);
