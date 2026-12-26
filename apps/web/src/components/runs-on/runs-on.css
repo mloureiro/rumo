@@ -67,6 +67,8 @@ button.rumo-runs-on-pill[aria-expanded='true'] {
 
 .rumo-runs-on-pill .rumo-runs-on-path {
   display: flex;
+  margin-block: calc(var(--rumo-space-1) / -2);
+  line-height: calc(1em + var(--rumo-space-1));
 }
 
 .rumo-runs-on-path-head {
