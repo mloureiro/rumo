@@ -17,9 +17,10 @@
 }
 
 .rumo-auto-view {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  vertical-align: top;
   gap: var(--rumo-space-2);
 }
 
