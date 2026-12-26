@@ -11,7 +11,13 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 
-import { DismissButton, Notice, useFailure, useToasts } from '../../components/index.js';
+import {
+  DismissButton,
+  LoadingWords,
+  Notice,
+  useFailure,
+  useToasts,
+} from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import {
   offlineMachine,
@@ -65,8 +71,28 @@ import { BoardDnd } from './drag.js';
 import { SectionJumps } from './SectionJumps.js';
 import { useSliceOpen } from './slice-open.js';
 
-export const REFRESH_WARNING =
-  'Could not refresh the board. Showing the last cards received; retrying.';
+const REFRESH_WARNING = 'Could not refresh the board. Showing the last cards received; retrying.';
+
+export function TaskWarnings(props: { readonly sources: readonly SourceData[] }): ReactNode {
+  const { sources } = props;
+  const never = sources.filter((source) => source.neverLoaded);
+  return (
+    <>
+      {never.length === 0 ? null : never.length === sources.length ? (
+        <BoardAlert tone="warn">The tasks could not be loaded. Retrying.</BoardAlert>
+      ) : (
+        never.map((source) => (
+          <BoardAlert key={source.serverId} tone="warn">
+            The tasks of {source.serverName} could not be loaded. Retrying.
+          </BoardAlert>
+        ))
+      )}
+      {sources.some((source) => source.refreshFailed) ? (
+        <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
+      ) : null}
+    </>
+  );
+}
 
 export function BoardAlert(props: {
   readonly tone: 'warn' | 'danger';
@@ -240,7 +266,17 @@ export function Board(props: {
   }, [peeked, hoveredTrack]);
   useLayoutEffect(() => refresh(), [refresh, peeked]);
 
-  const loading = sources.every((source) => source.cards === undefined);
+  const { state: setup, unavailable: setupUnavailable } = useSetup();
+  const { skipped, skip } = useSetupSkip();
+  const waitingForSetup = boardWaitsForSetup({
+    setupResolved: setup !== null,
+    setupUnavailable,
+    skipped,
+    several,
+  });
+  const unloaded = sources.length > 0 && sources.every((source) => source.neverLoaded);
+  const loading =
+    !unloaded && (waitingForSetup || sources.every((source) => source.cards === undefined));
   const settled = sources.every((source) => source.cards !== undefined);
   const unseen = groups.proposals.filter(isUnseenCard).length;
   const closedFailures: readonly LoadFailure[] = sources
@@ -279,6 +315,7 @@ export function Board(props: {
       cards={groups[box]}
       now={now}
       loading={box === 'closed' ? closedLoading : loading}
+      unloaded={box !== 'closed' && unloaded}
       projectNameFor={projectNameFor}
       serverNameFor={serverNameFor}
       usageHoldFor={usageHoldFor}
@@ -299,9 +336,9 @@ export function Board(props: {
             ? { index: keyedPlace.index, height: keys.height, label: keyedLabel }
             : null
       }
-      {...(box === 'proposals' ? { unseen } : {})}
+      {...(box === 'proposals' && !loading ? { unseen } : {})}
       {...(box === 'closed' ? { failures: closedFailures } : {})}
-      {...(box === 'needs-me'
+      {...(box === 'needs-me' && !loading
         ? {
             mergedCount: merged.count,
             onMoveMerged: () => void merged.run(),
@@ -319,8 +356,6 @@ export function Board(props: {
     0,
   );
   const epicFiltered = sources.some((source) => source.epicFilter);
-  const { state: setup, unavailable: setupUnavailable } = useSetup();
-  const { skipped, skip } = useSetupSkip();
   const refreshing = useTaskList().tasks.isFetching;
   const [guideShown, setGuideShown] = useState(false);
   const guideAllowed = setup !== null && !skipped && !several;
@@ -339,15 +374,10 @@ export function Board(props: {
     setGuideTaskId(null);
   }
   const guide = guideAllowed && guideShown ? setup : null;
-  const waitingForSetup = boardWaitsForSetup({
-    setupResolved: setup !== null,
-    setupUnavailable,
-    skipped,
-    several,
-  });
   const guideArriving =
     guideAllowed && setup.guided && emptyBoard && unfiltered && !guideShown && refreshing;
   const phone = tier === 'phone';
+  const shapesShown = loading || (closedLoading && isShown('closed'));
   const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
   const widthOf = (track: readonly BoardBox[]): ColumnState =>
     columns.states[widthKeyOf(track[0] as BoardBox)];
@@ -411,8 +441,8 @@ export function Board(props: {
           <ColumnRail
             sections={track.map((box) => ({
               box,
-              count: box === 'closed' || loading ? null : groups[box].length,
-              unseen: box === 'proposals' ? unseen : 0,
+              count: box === 'closed' || loading || unloaded ? null : groups[box].length,
+              unseen: box === 'proposals' && !loading ? unseen : 0,
             }))}
             drop={dropStatus ?? first}
             over={hoveredBar === key && planned !== null && planned.kind !== 'refuse'}
@@ -447,7 +477,7 @@ export function Board(props: {
           <SectionJumps
             sections={sections
               .filter((box) => box !== 'closed')
-              .map((box) => ({ box, count: loading ? null : groups[box].length }))}
+              .map((box) => ({ box, count: loading || unloaded ? null : groups[box].length }))}
             onJump={jump}
           />
           <div className="rumo-board-sections">{sections.map(phoneSection)}</div>
@@ -477,9 +507,7 @@ export function Board(props: {
               {failure.sentence}
             </Notice>
           )}
-          {sources.some((source) => source.refreshFailed) ? (
-            <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
-          ) : null}
+          <TaskWarnings sources={sources} />
           {sources.map((source) => (
             <CliBanner key={source.serverId} data={source} />
           ))}
@@ -489,9 +517,9 @@ export function Board(props: {
             <SetupPointer next={setup.next} />
           )}
         </div>
-        {waitingForSetup || guideArriving ? null : guide === null ? (
+        {guideArriving ? null : guide === null ? (
           <>
-            {emptyBoard ? (
+            {emptyBoard && !waitingForSetup ? (
               epicFiltered ? (
                 <BoardEpicEmpty />
               ) : filter !== null && hiddenByFilter > 0 ? (
@@ -541,7 +569,10 @@ export function Board(props: {
                   )
                 }
               >
-                <div className="rumo-board">{body}</div>
+                <div className="rumo-board">
+                  {shapesShown ? <LoadingWords /> : null}
+                  {body}
+                </div>
               </BoardDnd>
             )}
           </>

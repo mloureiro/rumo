@@ -2,6 +2,7 @@ import { listClientTasksRoute } from '@rumo/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
+import { loadFailed } from '../components/index.js';
 import { useMachinePresence } from '../components/machines/index.js';
 import { usePage } from '../pages/index.js';
 import { useProjects } from '../projects/index.js';
@@ -101,8 +102,8 @@ export function useSetup(): Setup {
   const failed =
     presence.failed ||
     projectData?.failed === true ||
-    directoryQuery.isError ||
-    tasksQuery.isError ||
-    closed.isError;
+    loadFailed(directoryQuery) ||
+    loadFailed(tasksQuery) ||
+    loadFailed(closed);
   return { state, unavailable: !featuresOffered || failed };
 }

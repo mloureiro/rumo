@@ -53,6 +53,7 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: calc(1em + var(--rumo-space-1));
 }
 
 .rumo-detail-pill-end {

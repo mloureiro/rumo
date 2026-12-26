@@ -14,6 +14,11 @@ import { ignoreChange, useEventStream, type StreamState } from './use-event-stre
 export const POLL_MS = 5_000;
 export const LEAN_LIST_FEATURE = 'lean-task-list';
 
+export const retryFirstLoad =
+  (otherwise: number | false) =>
+  (query: { readonly state: { readonly data: unknown; readonly errorUpdateCount: number } }) =>
+    query.state.data === undefined && query.state.errorUpdateCount > 0 ? POLL_MS : otherwise;
+
 export const leanList = (features: readonly string[]): { withoutInput?: 'true' } =>
   features.includes(LEAN_LIST_FEATURE) ? { withoutInput: 'true' } : {};
 
@@ -94,7 +99,7 @@ export function useTaskListOwnedIf(owner: boolean): TaskList {
   const tasks = useQuery({
     queryKey: tasksKey(scope, keyId),
     enabled,
-    refetchInterval: interval,
+    refetchInterval: retryFirstLoad(interval),
     queryFn: async (): Promise<BoardCard[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];

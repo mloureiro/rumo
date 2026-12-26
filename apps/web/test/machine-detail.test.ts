@@ -911,7 +911,27 @@ describe('what a machine shows about its load', () => {
   });
 
   it('[web-578] shows no Usage when no window is current', async () => {
-    world.usageTexts.set('mac-mini', published(past, past));
+    await world.seed({
+      id: 'pinned',
+      title: 'Pinned here',
+      status: 'todo',
+      overrides: { machine: 'mac-mini', directoryId: DIRECTORY_REPO },
+    });
+    // A hold on a window that has no bar puts a line on the page once the usage is open.
+    world.usageTexts.set(
+      'mac-mini',
+      JSON.stringify({
+        held: 1,
+        reached: ['monthly'],
+        heldTasks: ['pinned'],
+        openTasks: [],
+        windows: {
+          fiveHour: { percent: 62, resetsAt: past },
+          sevenDay: { percent: 41, resetsAt: past },
+          monthly: { percent: 97, resetsAt: isoAt(minutes(180)) },
+        },
+      }),
+    );
     world.usageTexts.set('laptop', published(isoAt(minutes(180))));
     const { router } = render('/settings/machines');
 
@@ -921,9 +941,9 @@ describe('what a machine shows about its load', () => {
     expect(mini.queryByText(/5-hour|Weekly/)).not.toBeInTheDocument();
 
     await router.navigate('/settings/machines/mac-mini');
-    await screen.findByRole('heading', { name: 'Status' });
+    await screen.findByText('Usage hold, ends in 3 h');
     expect(screen.queryByText('Usage')).not.toBeInTheDocument();
-    expect(screen.queryByText(/62|41/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/62%|41%/)).not.toBeInTheDocument();
   });
 
   it('[web-578] drops a window when its reset passes with the page open', async () => {

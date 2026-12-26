@@ -36,8 +36,10 @@ import { callRoute } from '../../auth/api.js';
 import {
   failureKindOf,
   failureSentence,
+  loadFailed,
   parseLinkRules,
   useFailure,
+  useLoadError,
   type LinkRule,
   type OwnReasons,
 } from '../../components/index.js';
@@ -48,6 +50,7 @@ import { featuresOf, useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import {
   POLL_MS,
+  retryFirstLoad,
   boardKey,
   withEpic,
   withFollowUpStart,
@@ -210,7 +213,13 @@ export function useTaskData(id: string): TaskData | null {
   const detail = useQuery({
     queryKey: taskKey(scope, keyId, id),
     enabled,
-    refetchInterval: stream === 'open' ? false : POLL_MS,
+    refetchInterval: (query) => {
+      const otherwise = stream === 'open' ? false : POLL_MS;
+      const { error } = query.state;
+      return error instanceof ApiError && error.code === 'not-found'
+        ? otherwise
+        : retryFirstLoad(otherwise)(query);
+    },
     retry: (count, error) =>
       !(error instanceof ApiError && error.code === 'not-found') && count < 2,
     queryFn: async (): Promise<TaskView> => {
@@ -294,8 +303,9 @@ export function useTaskData(id: string): TaskData | null {
     return lanesByMachineOf(catalogs.data);
   }, [catalogs.data]);
 
+  const error = useLoadError(detail, JSON.stringify(taskKey(scope, keyId, id)));
   if (serverId === null || keys === null) return null;
-  const missing = detail.error instanceof ApiError && detail.error.code === 'not-found';
+  const missing = error instanceof ApiError && error.code === 'not-found';
   return {
     serverId,
     keys,
@@ -303,9 +313,11 @@ export function useTaskData(id: string): TaskData | null {
     view: detail.data,
     notFound: missing,
     failure:
-      detail.isError && !missing
-        ? failureSentence(LOAD_FAILED, detail.error, LOAD_UNREADABLE)
-        : null,
+      !loadFailed(detail) || missing
+        ? null
+        : error === null
+          ? LOAD_FAILED
+          : failureSentence(LOAD_FAILED, error, LOAD_UNREADABLE),
     projects: projectOptions,
     epics: epics?.epics,
     epicsFailed: epics?.failed === true,

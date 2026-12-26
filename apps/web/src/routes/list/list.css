@@ -168,12 +168,6 @@
   list-style: none;
 }
 
-.rumo-list-skeleton {
-  height: 56px;
-  background: var(--rumo-surface-sunken);
-  border-radius: var(--rumo-radius-lg);
-}
-
 .rumo-list-row {
   position: relative;
   min-width: 0;
@@ -239,6 +233,11 @@
   padding-inline-start: var(--list-answer-indent);
   border-top: 1px solid var(--rumo-border-subtle);
   cursor: auto;
+}
+
+.rumo-list-answer > .rumo-notice:last-child,
+.rumo-list-answer .rumo-loading {
+  margin-bottom: var(--rumo-space-3);
 }
 
 .rumo-list-row > .rumo-list-answer:last-child {

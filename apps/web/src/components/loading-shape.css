@@ -17,8 +17,52 @@
   border-radius: var(--rumo-radius-lg);
 }
 
+.rumo-loading[data-shape='board'] > .rumo-loading-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  height: 72px;
+  padding: 0 var(--rumo-space-3);
+  border: 1px solid var(--rumo-border-subtle);
+  background: var(--rumo-surface-raised);
+}
+
+.rumo-loading-line {
+  width: 82%;
+  height: 11px;
+  border-radius: var(--rumo-radius-full);
+  background: var(--rumo-border-subtle);
+}
+
+.rumo-loading-line:nth-child(2) {
+  width: 46%;
+  height: 9px;
+}
+
+.rumo-loading-line:nth-child(3) {
+  width: 64%;
+  height: 9px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rumo-loading[data-shape='board'] > .rumo-loading-block {
+    animation: rumo-loading-pulse var(--rumo-duration-pulse) var(--rumo-ease-pulse) 1s infinite;
+  }
+}
+
+.rumo-loading-words {
+  position: absolute;
+}
+
 @keyframes rumo-loading-appear {
   to {
     visibility: visible;
+  }
+}
+
+@keyframes rumo-loading-pulse {
+  50% {
+    opacity: var(--rumo-opacity-pulse-shape);
   }
 }

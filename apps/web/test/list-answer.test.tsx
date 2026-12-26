@@ -148,7 +148,7 @@ describe('the first load of the answer panel', () => {
     world.holdReads = new Promise<void>(() => undefined);
     mount();
 
-    expect(await screen.findByText('Loading the task…')).toBeInTheDocument();
+    expect(await screen.findByText('Loading…')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open task' })).toBeInTheDocument();
   });

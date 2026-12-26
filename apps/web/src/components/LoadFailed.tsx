@@ -13,6 +13,25 @@ export const loadFailed = (query: {
   readonly errorUpdateCount: number;
 }): boolean => query.isError || (query.data === undefined && query.errorUpdateCount > 0);
 
+// A retry with no data yet clears the query's error, so the last one is kept to go on showing it.
+export const useLoadError = (
+  query: {
+    readonly error: unknown;
+    readonly data: unknown;
+    readonly errorUpdateCount: number;
+  },
+  id: string,
+): unknown => {
+  const [kept, setKept] = useState<{ readonly id: string; readonly error: unknown }>();
+  if (query.error !== null && (kept?.id !== id || kept.error !== query.error)) {
+    setKept({ id, error: query.error });
+  }
+  if (query.error !== null || query.data !== undefined || query.errorUpdateCount === 0) {
+    return query.error;
+  }
+  return kept?.id === id ? kept.error : null;
+};
+
 export function RetryButton(props: {
   readonly onClick: () => void;
   readonly busy?: boolean;

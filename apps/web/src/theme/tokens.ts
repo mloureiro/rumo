@@ -153,7 +153,7 @@ export const tokens = {
     pulse: 2000,
   },
   ease: { standard: 'cubic-bezier(0.2, 0, 0, 1)', pulse: 'cubic-bezier(0.45, 0, 0.55, 1)' },
-  opacity: { 'pulse-text': 0.84, 'pulse-glyph': 0.35 },
+  opacity: { 'pulse-text': 0.84, 'pulse-glyph': 0.35, 'pulse-shape': 0.55 },
   breakpoint: { tablet: 48, desktop: 75 },
 } as const;
 export const mantineColors = {

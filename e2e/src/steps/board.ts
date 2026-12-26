@@ -118,7 +118,16 @@ export async function openBoard(page: Page, account: Account): Promise<void> {
     },
     { times: 1 },
   );
-  await expect(boardBody(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  await boardLoaded(page, boardBody(page));
+}
+
+// The columns show, marked busy, while the board loads, and the set-up guide can replace them after.
+async function boardLoaded(page: Page, body: Locator): Promise<void> {
+  await expect(body).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  await expect(page.locator('[data-column][aria-busy="true"]')).toHaveCount(0, {
+    timeout: UI_TIMEOUT_MS,
+  });
+  await expect(body).toBeVisible({ timeout: UI_TIMEOUT_MS });
 }
 
 function boardBody(page: Page): Locator {
@@ -132,7 +141,7 @@ export async function reopenBoard(page: Page, account: Account): Promise<void> {
   await unlockIfAsked(page, account.key.passphrase);
   if (!(await column(page, 'todo').or(rail(page, 'todo')).isVisible()))
     await boardLink(page).click();
-  await expect(column(page, 'todo').or(rail(page, 'todo'))).toBeVisible({ timeout: UI_TIMEOUT_MS });
+  await boardLoaded(page, column(page, 'todo').or(rail(page, 'todo')));
 }
 
 export function listLink(page: Page): Locator {
