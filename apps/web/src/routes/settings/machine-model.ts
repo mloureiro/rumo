@@ -70,29 +70,23 @@ const WINDOW_NAMES = [
 ] as const;
 
 export const usageWindows = (text: string | null): readonly UsageWindow[] => {
-  if (text === null) return [];
-  try {
-    const parsed = JSON.parse(text) as {
-      windows?: Record<string, { percent?: unknown; resetsAt?: unknown } | undefined>;
-      reached?: unknown;
-    } | null;
-    const reached: readonly unknown[] = Array.isArray(parsed?.reached) ? parsed.reached : [];
-    return WINDOW_NAMES.flatMap(([name, label]) => {
-      const { percent, resetsAt } = parsed?.windows?.[name] ?? {};
-      return typeof percent === 'number' && Number.isFinite(percent)
-        ? [
-            {
-              label,
-              percent,
-              resetsAt: typeof resetsAt === 'string' ? parseTime(resetsAt) : null,
-              reached: reached.includes(name),
-            },
-          ]
-        : [];
-    });
-  } catch {
-    return [];
-  }
+  const usage = parseUsage(text);
+  const windows = usage?.windows as
+    Record<string, { percent?: unknown; resetsAt?: unknown } | undefined> | null | undefined;
+  const reached: readonly unknown[] = Array.isArray(usage?.reached) ? usage.reached : [];
+  return WINDOW_NAMES.flatMap(([name, label]) => {
+    const { percent, resetsAt } = windows?.[name] ?? {};
+    return typeof percent === 'number' && Number.isFinite(percent)
+      ? [
+          {
+            label,
+            percent,
+            resetsAt: typeof resetsAt === 'string' ? parseTime(resetsAt) : null,
+            reached: reached.includes(name),
+          },
+        ]
+      : [];
+  });
 };
 
 export const currentWindows = (
