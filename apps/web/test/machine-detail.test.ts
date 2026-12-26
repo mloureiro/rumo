@@ -683,6 +683,39 @@ describe('the machine page tasks', () => {
     expect(within(list).getByRole('link', { name: 'Busy' })).toHaveAttribute('href', '/tasks/r1');
   });
 
+  it('[web-578] says a usage hold on a task pinned to the machine, and on no other', async () => {
+    for (const [id, title, directoryId] of [
+      ['pinned', 'Pinned here', DIRECTORY_REPO],
+      ['loose', 'Not pinned', null],
+    ] as const) {
+      await world.seed({
+        id,
+        title,
+        status: 'todo',
+        overrides: { machine: 'mac-mini', directoryId },
+      });
+    }
+    world.usageTexts.set(
+      'mac-mini',
+      JSON.stringify({
+        held: 2,
+        reached: ['fiveHour'],
+        heldTasks: ['pinned', 'loose'],
+        openTasks: [],
+        windows: { fiveHour: { percent: 97, resetsAt: isoAt(minutes(180)) } },
+      }),
+    );
+    render('/settings/machines/mac-mini');
+
+    const list = await screen.findByRole('list', { name: 'Tasks here' });
+    const rowAt = (title: string) =>
+      within(within(list).getByRole('link', { name: title }).closest('li') as HTMLElement);
+    await waitFor(() =>
+      expect(rowAt('Pinned here').getByText('Usage hold, ends in 3 h')).toBeInTheDocument(),
+    );
+    expect(rowAt('Not pinned').queryByText(/Usage hold/)).not.toBeInTheDocument();
+  });
+
   it('[web-549] shows no card when the machine has no such task', async () => {
     await world.seed({ id: 'o1', title: 'Elsewhere', status: 'running' });
     render('/settings/machines/mac-mini');

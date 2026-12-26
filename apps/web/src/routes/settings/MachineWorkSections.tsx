@@ -20,7 +20,13 @@ import {
   Repeat,
   Rss,
 } from '../../components/icons.js';
-import { offlineMachine, type PresentMachine } from '../../components/machines/index.js';
+import {
+  offlineMachine,
+  usageHoldUntil,
+  type PresentMachine,
+} from '../../components/machines/index.js';
+import { isPinned } from '../../components/machines/pinned-offline.js';
+import type { BoardCard } from '../../tasks/card-model.js';
 import type { ProjectEntry } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
 import { taskNote } from '../task-note.js';
@@ -36,7 +42,7 @@ import {
 import { useTaskList } from '../../tasks/task-list.js';
 import { inText, parseTime } from '../../time/format.js';
 import type { MachineDirectory } from './machine-detail-data.js';
-import { usePinnedSchedules } from './machine-detail-data.js';
+import { useMachineUsages, usePinnedSchedules } from './machine-detail-data.js';
 import { SettingsSection } from './settings-parts.js';
 
 export const NO_PINNED =
@@ -55,6 +61,26 @@ export function MachineTasksSection(props: {
   const now = useNow();
   const seen = [{ name: machine, lastSeenAt: present.lastSeenAt }];
   const { tasks } = useTaskList();
+  const usage = useMachineUsages([present.machine]).get(machine);
+  const holding =
+    usage === undefined
+      ? null
+      : {
+          name: machine,
+          heldUntil: usage.heldUntil,
+          openTasks: usage.openTasks,
+          incompatible: present.machine.clientStatus === 'incompatible',
+          lastSeenAt: present.lastSeenAt,
+        };
+  const noteOf = (card: BoardCard): string | null =>
+    taskNote(card, {
+      now,
+      offline: offlineMachine(card.task, seen, onlineWithinSeconds, now),
+      usageHoldUntil:
+        holding !== null && isPinned(card.task)
+          ? usageHoldUntil(card.task, [holding], onlineWithinSeconds, now)
+          : null,
+    });
   const failed = loadFailed(tasks);
   const here = TASK_ORDER.flatMap((status) =>
     (tasks.data ?? []).filter(
@@ -77,9 +103,7 @@ export function MachineTasksSection(props: {
                 </Link>
                 <span className="rumo-settings-row-meta">
                   <StatusBadge status={card.task.status} />
-                  <span>
-                    {taskNote(card, offlineMachine(card.task, seen, onlineWithinSeconds, now), now)}
-                  </span>
+                  <span>{noteOf(card)}</span>
                   <PriorityBadge priority={card.task.priority} />
                 </span>
               </div>

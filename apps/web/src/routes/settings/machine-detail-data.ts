@@ -3,7 +3,12 @@ import { bindings } from '@rumo/sealing';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { loadFailed } from '../../components/index.js';
-import { machinePresenceKey, type UiMachine } from '../../components/machines/index.js';
+import {
+  machinePresenceKey,
+  usageHolds,
+  usageOpen,
+  type UiMachine,
+} from '../../components/machines/index.js';
 import { usePage, type Page } from '../../pages/index.js';
 import { useSchedules, type ScheduleView, type SchedulesData } from '../automation/index.js';
 import { attempt } from '../../tasks/card-model.js';
@@ -95,6 +100,8 @@ export function usePinnedSchedules(machine: string): PinnedSchedules {
 export interface MachineUsage {
   readonly windows: readonly UsageWindow[];
   readonly lines: readonly string[];
+  readonly heldUntil: ReadonlyMap<string, number>;
+  readonly openTasks: ReadonlySet<string>;
 }
 
 export function useMachineUsages(
@@ -121,7 +128,15 @@ export function useMachineUsages(
             bindings.machineDocument('machine.usage', machine.name),
             machine.usage,
           );
-          return [machine.name, { windows: usageWindows(text), lines: usageLines(text) }] as const;
+          return [
+            machine.name,
+            {
+              windows: usageWindows(text),
+              lines: usageLines(text),
+              heldUntil: usageHolds(text),
+              openTasks: usageOpen(text),
+            },
+          ] as const;
         }),
       );
       return new Map(opened);

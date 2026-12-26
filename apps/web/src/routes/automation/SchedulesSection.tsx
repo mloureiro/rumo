@@ -302,7 +302,11 @@ export function SchedulesSection(props: {
     lastSeenAt: entry.lastSeenAt,
   }));
   const noteOf = (card: BoardCard): string | null =>
-    taskNote(card, offlineMachine(card.task, seen, onlineWithinSeconds, now), now);
+    taskNote(card, {
+      now,
+      offline: offlineMachine(card.task, seen, onlineWithinSeconds, now),
+      usageHoldUntil: null,
+    });
   const [editing, setEditing] = useState<ScheduleView | null>(null);
   const [deleting, setDeleting] = useState<ScheduleView | null>(null);
   const { failure: pauseFailure, report, clear } = useFailure<string>();
