@@ -119,6 +119,9 @@ test('[web-500] a card dropped on the widened column does not land in the column
   const world = await open(page);
   const box = page.locator('[data-width-key="backlog"] > .rumo-track-body');
   const narrow = await widthOf(box);
+  const queuedCards = page.locator('.rumo-col[data-column="todo"] article');
+  await expect(queuedCards.first()).toBeVisible();
+  const titles = await queuedCards.allTextContents();
   const card = await page.locator('article', { hasText: 'Queued task 1' }).first().boundingBox();
   const column = await box.boundingBox();
   if (card === null || column === null) throw new Error('the board is not laid out');
@@ -127,11 +130,18 @@ test('[web-500] a card dropped on the widened column does not land in the column
   await page.mouse.down();
   await page.mouse.move(column.x + column.width / 2, column.y + 60, { steps: 10 });
   await expect.poll(() => widthOf(box)).toBeGreaterThan(narrow + 130);
-  await page.mouse.move(column.x + column.width + 60, column.y + 60, { steps: 5 });
+  const covering = { x: column.x + column.width + 60, y: column.y + 60 };
+  await page.mouse.move(covering.x, covering.y, { steps: 5 });
+  expect(column.x + (await widthOf(box))).toBeGreaterThan(covering.x);
+  await expect(page.getByText('Only an agent proposes a task.').first()).toBeVisible();
   await page.mouse.up();
+  await expect(page.locator('[data-lifted]')).toHaveCount(0);
 
+  // The column may stay wide under a pointer that rests on it, so it is left before the board is read.
+  await page.mouse.move(1000, 600);
   await expect.poll(() => widthOf(box)).toBeLessThan(narrow + 1);
   expect(world.moves).toHaveLength(0);
+  await expect(page.locator('.rumo-col[data-column="todo"] article')).toHaveText(titles);
 });
 
 async function openTwoProjects(page: Page, finished = 0): Promise<PhoneWorld> {
@@ -202,6 +212,35 @@ test('[web-500] the card under the pointer stays under it when its column widens
 
   expect(before).toBe('Parked idea 7');
   expect(await titleAt(page, x, y)).toBe(before);
+});
+
+test('[web-500] no frame of a widening column pushes the hovered card down at 768 px @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 760 });
+  await open(page, 3);
+  const box = page.locator('[data-width-key="backlog"] > .rumo-track-body');
+  const card = box.locator('article');
+  const narrow = await widthOf(box);
+  const resting = await card.boundingBox();
+  if (resting === null) throw new Error('the card is not laid out');
+  await card.evaluate((element) => {
+    const tops: number[] = [];
+    (window as unknown as { tops: number[] }).tops = tops;
+    const frame = () => {
+      tops.push(element.getBoundingClientRect().top);
+      requestAnimationFrame(frame);
+    };
+    frame();
+  });
+
+  await page.mouse.move(resting.x + resting.width / 2, resting.y + resting.height / 2);
+  await expect.poll(() => widthOf(box)).toBeGreaterThan(narrow + 100);
+
+  const lowest = await page.evaluate(() =>
+    Math.max(...(window as unknown as { tops: number[] }).tops),
+  );
+  expect(lowest).toBeLessThanOrEqual(resting.y);
 });
 
 test.describe('by touch on a tablet', () => {

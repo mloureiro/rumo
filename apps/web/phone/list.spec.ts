@@ -386,7 +386,7 @@ test.describe('the List rows and confirmation on a phone', () => {
     await world.seed({ id: 'parked', title: 'Parked', status: 'backlog' });
     await openListOn(page, '/list?status=backlog', world);
     const row = page.getByRole('listitem', { name: 'Parked' });
-    const grip = await row.getByRole('button', { name: 'Reorder Parked' }).boundingBox();
+    const grip = await row.getByRole('button', { name: 'Move Parked' }).boundingBox();
     const title = await row.getByRole('link', { name: 'Parked' }).boundingBox();
     const content = await row.locator('.rumo-list-top').boundingBox();
     if (grip === null || title === null || content === null) throw new Error('row not laid out');
@@ -449,3 +449,55 @@ test.describe('the List chips on a phone', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 });
+
+test('[web-571] the line of keys never covers the label of the place in a long List at 1280 @desktop', async ({
+  page,
+}) => {
+  const world = new PhoneWorld();
+  await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+  for (let index = 0; index < 14; index += 1) {
+    await world.seed({ id: `q${index}`, title: `Queued ${index}`, status: 'todo' });
+  }
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await openListOn(page, '/list?status=todo', world);
+  await page.getByRole('button', { name: 'Move Queued 0', exact: true }).focus();
+  await page.keyboard.press(' ');
+  const label = page.locator('.rumo-drag-label');
+  const hint = page.locator('.rumo-key-hint');
+  await expect(hint).toBeVisible();
+
+  for (let step = 2; step <= 14; step += 1) {
+    await page.keyboard.press('ArrowDown');
+    await expect(label).toContainText(`${step} of 14`);
+    const above = (await label.boundingBox())!;
+    expect(above.y + above.height, `step ${step}`).toBeLessThanOrEqual(
+      (await hint.boundingBox())!.y,
+    );
+  }
+});
+
+for (const [width, tag] of [
+  [375, ''],
+  [768, ' @desktop'],
+] as const) {
+  test(`[web-570] the grip menu of a row far down the List opens on the screen at ${width}${tag}`, async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+    for (let index = 0; index < 30; index += 1) {
+      await world.seed({ id: `q${index}`, title: `Queued ${index}`, status: 'todo' });
+    }
+    await page.setViewportSize({ width, height: 760 });
+    await openListOn(page, '/list?status=todo', world);
+    const grip = page.getByRole('button', { name: 'Move Queued 20', exact: true });
+    await grip.evaluate((button) => window.scrollBy(0, button.getBoundingClientRect().top - 263));
+
+    await grip.click();
+
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Move to top' })).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => (await menu.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  });
+}

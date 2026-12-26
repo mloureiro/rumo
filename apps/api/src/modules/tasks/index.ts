@@ -1,6 +1,6 @@
 export { claimTask, isScheduleFull } from './claim.js';
 export { createTask } from './create.js';
-export { droppedPriority, moveTask } from './move.js';
+export { moveTask } from './move.js';
 export { edgePosition } from './positions.js';
 export { markProposalsSeen } from './proposal-seen.js';
 export { getTask, listTasks, lockTask, taskOrder } from './queries.js';

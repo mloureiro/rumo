@@ -49,15 +49,30 @@
   box-shadow: inset 3px 0 0 var(--rumo-status-needs-me-strong);
 }
 
+.rumo-card[data-picked='true'],
+.rumo-col[data-tinted='true'] .rumo-card[data-picked='true'] {
+  border-color: var(--rumo-accent);
+}
+
 .rumo-card[data-dragging='true'] {
   opacity: 0.4;
 }
 
+.rumo-card[data-away='true'] {
+  display: none;
+}
+
 .rumo-card[data-lifted='true'] {
   pointer-events: none;
-  border-color: var(--rumo-border-strong);
+  border-color: var(--rumo-accent);
   box-shadow: var(--rumo-shadow-float);
-  transform: rotate(-1.5deg);
+  transform: rotate(1.2deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rumo-card[data-lifted='true'] {
+    transform: none;
+  }
 }
 
 .rumo-card[data-lifted='true'][data-open-question='true'] {

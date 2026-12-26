@@ -1,5 +1,13 @@
-import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { useRef, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
+import { useDraggable } from '@dnd-kit/core';
+import { VisuallyHidden } from '@mantine/core';
+import {
+  useContext,
+  useRef,
+  type HTMLAttributes,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { Link } from 'react-router';
 
 import { FormFailure } from '../../components/FormFailure.js';
@@ -20,13 +28,16 @@ import {
   type TagSpec,
 } from '../board/badges.js';
 import { useCardOpen } from '../board/card-open.js';
+import { reasonOf } from '../board/card-reason.js';
+import { CardReasonLine } from '../board/CardReason.js';
+import { CardControlsContext } from '../moving/move-context.js';
+import { MoveGrip } from '../moving/MoveGrip.js';
 import { useListOrigin } from '../../tasks/task-origin.js';
 import '../board/card.css';
 import { PrIcon } from '../board/CardFace.js';
 import { useSyncedPulse } from '../board/live-pulse.js';
 import { Tag } from '../board/Tag.js';
 import type { ListKey } from './list-filter.js';
-import type { LandingSide } from './list-reorder.js';
 import './list.css';
 import { timeOf } from './list-time.js';
 import { MachineMark } from './MachineMark.js';
@@ -55,10 +66,12 @@ export interface ListRowProps {
 interface FaceProps extends ListRowProps {
   readonly handle: ReactNode;
   readonly rowRef?: Ref<HTMLLIElement>;
-  readonly landing?: LandingSide | null;
+  readonly rowProps?: HTMLAttributes<HTMLLIElement>;
+  readonly note?: ReactNode;
   readonly dragging?: boolean;
   readonly picked?: boolean;
   readonly lifted?: boolean;
+  readonly away?: boolean;
 }
 
 const HOLDS_BACK: readonly TagKind[] = ['question', 'waits', 'usage-hold'];
@@ -132,6 +145,11 @@ function Meta(props: ListRowProps): ReactNode {
   );
 }
 
+const holdPage = (event: KeyboardEvent<HTMLElement>): void => {
+  const onTitle = event.target instanceof Element && event.target.matches('[data-move-focus]');
+  if (event.key === ' ' && onTitle) event.preventDefault();
+};
+
 export function ListRowFace(props: FaceProps): ReactNode {
   const { card, group, unseen } = props;
   const priority = priorityShown(card);
@@ -141,21 +159,30 @@ export function ListRowFace(props: FaceProps): ReactNode {
   const origin = useListOrigin();
   const open = useCardOpen(card.task.id, onOpen, origin);
   const preview = group === 'needs-me' ? card.note : null;
+  const reason =
+    group === 'needs-me'
+      ? reasonOf(card, { now: props.now, usageHoldUntil: props.usageHoldUntil, offline: null })
+      : null;
+  const failure = reason?.kind === 'failure' ? reason : null;
   return (
     <li
       ref={props.rowRef}
       className="rumo-list-row"
       data-row={cardUid(card)}
+      data-card={cardUid(card)}
+      data-away={props.away === true ? 'true' : undefined}
       data-kind={group}
       aria-label={unseen ? `${card.title}, not seen` : card.title}
       data-phone={props.phone ? 'true' : undefined}
       data-unseen={unseen ? 'true' : undefined}
-      data-landing={props.landing ?? undefined}
       data-dragging={props.dragging === true ? 'true' : undefined}
       data-picked={props.picked === true ? 'true' : undefined}
       data-lifted={props.lifted === true ? 'true' : undefined}
       onClick={open}
+      onKeyDown={holdPage}
+      {...props.rowProps}
     >
+      {props.note}
       <div className="rumo-list-top">
         {props.handle}
         <div className="rumo-list-body">
@@ -174,6 +201,7 @@ export function ListRowFace(props: FaceProps): ReactNode {
                 to={`/tasks/${card.task.id}`}
                 state={origin}
                 onClick={onOpen}
+                data-move-focus="title"
                 data-unseen={unseen ? 'true' : undefined}
               >
                 {card.title}
@@ -189,7 +217,14 @@ export function ListRowFace(props: FaceProps): ReactNode {
               </span>
             )}
           </div>
-          {preview === null ? null : <p className="rumo-list-preview">{preview}</p>}
+          {failure !== null ? (
+            <>
+              <VisuallyHidden>Run failed: </VisuallyHidden>
+              <CardReasonLine reason={failure} twoLines offlineNote={null} pulsing={false} />
+            </>
+          ) : preview === null ? null : (
+            <p className="rumo-list-preview">{preview}</p>
+          )}
           <Meta {...props} />
         </div>
         {props.actions}
@@ -212,37 +247,28 @@ export function ListHandle(props: { readonly lifted?: boolean }): ReactNode {
 
 export function ReorderableRow(
   props: ListRowProps & {
-    readonly landing: LandingSide | null;
     readonly picked: boolean;
-    readonly onKeyDown: KeyboardEventHandler<HTMLElement>;
-    readonly onBlur: () => void;
+    readonly away: boolean;
+    readonly note?: ReactNode;
   },
 ): ReactNode {
-  const { onKeyDown, onBlur, ...face } = props;
-  const uid = cardUid(face.card);
-  const drag = useDraggable({ id: uid });
-  const drop = useDroppable({ id: uid });
+  const controls = useContext(CardControlsContext);
+  const drag = useDraggable({ id: cardUid(props.card) });
+  const keys = controls?.keysFor(props.card);
   return (
     <ListRowFace
-      {...face}
+      {...props}
       dragging={drag.isDragging}
-      rowRef={(node) => {
-        drag.setNodeRef(node);
-        drop.setNodeRef(node);
-      }}
+      rowRef={drag.setNodeRef}
+      {...(keys === undefined ? {} : { rowProps: keys })}
       handle={
-        <button
-          type="button"
-          ref={drag.setActivatorNodeRef}
+        <MoveGrip
+          card={props.card}
           className="rumo-list-handle"
-          aria-label={`Reorder ${face.card.title}`}
-          aria-pressed={face.picked}
-          onKeyDown={onKeyDown}
-          onBlur={onBlur}
-          {...drag.listeners}
-        >
-          <DotsSixVertical size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-        </button>
+          picked={props.picked}
+          buttonRef={drag.setActivatorNodeRef}
+          buttonProps={drag.listeners ?? {}}
+        />
       }
     />
   );

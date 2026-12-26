@@ -470,7 +470,7 @@ describe('card', () => {
     expect(within(card).queryByText('Home')).not.toBeInTheDocument();
   });
 
-  it('[web-034] a card is one Tab stop: the title link, with no button to edit it', async () => {
+  it('[web-034] a card has two Tab stops, its title and its grip, and no button to edit it', async () => {
     await world.seed({ id: 't1', title: 'First', status: 'todo' });
     await world.seed({ id: 't2', title: 'Second', status: 'todo' });
     await world.seed({ id: 't3', title: 'Third', status: 'todo' });
@@ -480,10 +480,15 @@ describe('card', () => {
     await findTitle('Second');
     await findTitle('Third');
     act(() => screen.getByRole('link', { name: 'First' }).focus());
-    await user.tab();
-    expect(screen.getByRole('link', { name: 'Second' })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('link', { name: 'Third' })).toHaveFocus();
+    for (const next of [
+      screen.getByRole('button', { name: 'Move First' }),
+      screen.getByRole('link', { name: 'Second' }),
+      screen.getByRole('button', { name: 'Move Second' }),
+      screen.getByRole('link', { name: 'Third' }),
+    ]) {
+      await user.tab();
+      expect(next).toHaveFocus();
+    }
     for (const name of ['Change icon', 'Change labels', 'Card actions']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
@@ -671,6 +676,43 @@ describe('needs me', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  const takenBack = 'Taken back from mac: no sign of life for 20 minutes.';
+  const seedServerNote = (id: string, title: string, serverText: string) =>
+    world.seed({
+      id,
+      title,
+      status: 'needs-me',
+      overrides: {
+        lastNote: {
+          createdAt: isoAt(-minutes(5)),
+          preview: null,
+          author: 'server',
+          kind: 'event',
+          serverText,
+        },
+      },
+    });
+
+  it('[web-501] a card whose task the server took back says so in red, and no other server note shows on a card', async () => {
+    world.features = ['server-note-text'];
+    await seedServerNote('gone', 'Lost its worker', takenBack);
+    await seedServerNote('dragged', 'Only moved', 'Moved from todo to needs-me.');
+    openBoard();
+
+    const reason = await screen.findByText(takenBack);
+    expect(reason.closest('[data-reason="failure"]')).toHaveAttribute('data-tone', 'danger');
+    expect(screen.queryByText('Moved from todo to needs-me.')).not.toBeInTheDocument();
+  });
+
+  it('[web-501] sends no new key and shows no reason against a server without server note text', async () => {
+    await seedServerNote('gone', 'Lost its worker', takenBack);
+    openBoard();
+
+    expect(await screen.findByText('Lost its worker')).toBeInTheDocument();
+    expect(world.listQueries.some((query) => query.includes('withServerNote'))).toBe(false);
+    expect(screen.queryByText(takenBack)).not.toBeInTheDocument();
+  });
+
   it('[web-311] with the list failing, a refused Move merged to Done keeps the refresh warning beside the danger notice', async () => {
     const merged = { id: 'pr', pr: await sealPr(), state: 'merged' as const };
     await world.seed({
@@ -693,7 +735,7 @@ describe('needs me', () => {
     expect(cardsIn(columnNamed(COLUMN.needsMe))).toEqual(['Merged one']);
   });
 
-  it('[web-230] a refused drag puts the card back and names it in the board notice and in the toast', async () => {
+  it('[web-230] a refused drag puts the card back and says why on it and in the toast', async () => {
     await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
     world.refusedMoves = 'The task changed.';
     openBoard();
@@ -702,8 +744,8 @@ describe('needs me', () => {
     await dragCard(cardNamed('Mover'), columnNamed(COLUMN.done));
 
     const notice = await inPlace(/move Mover\./);
-    const box = notice.closest('[data-tone="danger"]') as HTMLElement;
-    expect(box).toHaveTextContent(DRAG_REFUSED);
+    expect(cardNamed('Mover')).toContainElement(notice);
+    expect(notice).toHaveTextContent(DRAG_REFUSED);
     expect(toastOf()).toHaveTextContent(DRAG_REFUSED);
     await waitFor(() => expect(cardsIn(columnNamed(COLUMN.todo))).toEqual(['Mover']));
   });
@@ -1064,7 +1106,7 @@ describe('closed tasks', () => {
 });
 
 describe('proposals on the board', () => {
-  it('[web-498] a proposal shows in its box and cannot be dragged, while a parked task moves', async () => {
+  it('[web-498] a proposal shows in its box and only Todo takes it, while a parked task moves', async () => {
     await world.seed({
       id: 'p1',
       title: 'Proposed one',
@@ -1075,7 +1117,7 @@ describe('proposals on the board', () => {
     openBoard();
     await findTitle('Parked');
 
-    await dragCard(cardNamed('Proposed one'), columnNamed(COLUMN.todo));
+    await dragCard(cardNamed('Proposed one'), columnNamed(COLUMN.done));
     expect(world.moves).toHaveLength(0);
     await dragCard(cardNamed('Parked'), columnNamed(COLUMN.proposals));
     expect(world.moves).toHaveLength(0);
@@ -1176,11 +1218,11 @@ describe('drag and drop', () => {
     await dragCard(cardNamed('Mover'), columnNamed(COLUMN.done));
 
     await waitFor(() => expect(world.moves).toHaveLength(1));
-    expect(world.moves[0]).toMatchObject({ id: 't1', status: 'done', afterId: 'd1' });
+    expect(world.moves[0]).toEqual({ id: 't1', status: 'done' });
     await waitFor(() => expect(cardsIn(columnNamed(COLUMN.done))).toEqual(['Done one', 'Mover']));
   });
 
-  it('[web-029] a card dropped on an empty box lands in that column and the box shows what the drop does', async () => {
+  it('[web-029] a card dropped on an empty box lands in that column', async () => {
     await world.seed({ id: 't1', title: 'Mover', status: 'todo' });
     openBoard();
     await findTitle('Mover');

@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { ArrowDown, ArrowUp, DotsSixVertical, DotsThree } from '../../components/icons.js';
-import { useListReorder, type LandingSide, type ListReorder } from '../list/index.js';
+import { useRuleReorder, type LandingSide, type RuleReorder } from './rule-reorder.js';
 import { moveRule } from './rules-order.js';
 
 const ICON = 'var(--rumo-icon-md)';
@@ -26,14 +26,11 @@ const SILENT = {
   onDragCancel: () => undefined,
 };
 
-const positionOf = (name: string, position: number, total: number): string =>
-  `${name} is ${position} of ${total}.`;
-
 function OrderedRule(props: {
   readonly index: number;
   readonly count: number;
   readonly name: string;
-  readonly reorder: ListReorder;
+  readonly reorder: RuleReorder;
   readonly onMenuMove: (to: number) => void;
   readonly gripRef: (node: HTMLButtonElement | null) => void;
   readonly menuRef: (node: HTMLButtonElement | null) => void;
@@ -115,24 +112,11 @@ export function OrderedRules<Rule>(props: {
   const menus = useRef(new Array<HTMLButtonElement | null>());
   const follow = useRef<{ readonly at: number; readonly menu: boolean } | null>(null);
 
-  const rows = rules.map((rule, index) => ({
-    uid: String(index),
-    id: String(index),
-    serverId: undefined,
-    priority: 'normal' as const,
-    title: nameOf(rule, index),
-  }));
-  const reorder = useListReorder(
-    rows,
-    (row, anchors) => {
-      const from = Number(row.id);
-      const before = anchors.beforeId === undefined ? rules.length : Number(anchors.beforeId);
-      const to = before > from ? before - 1 : before;
-      follow.current = { at: to, menu: false };
-      props.onReorder(moveRule(rules, from, to));
-    },
-    positionOf,
-  );
+  const names = rules.map(nameOf);
+  const reorder = useRuleReorder(names, (from, to) => {
+    follow.current = { at: to, menu: false };
+    props.onReorder(moveRule(rules, from, to));
+  });
 
   useEffect(() => {
     const target = follow.current;
@@ -146,7 +130,7 @@ export function OrderedRules<Rule>(props: {
     return () => clearTimeout(timer);
   }, [rules]);
 
-  const lifted = reorder.draggingUid === null ? undefined : rows[Number(reorder.draggingUid)];
+  const lifted = reorder.draggingUid === null ? undefined : names[Number(reorder.draggingUid)];
   return (
     <DndContext {...reorder.dndProps} accessibility={{ announcements: SILENT }}>
       {rules.map((rule, index) => (
@@ -172,7 +156,7 @@ export function OrderedRules<Rule>(props: {
       ))}
       {createPortal(
         <DragOverlay dropAnimation={null}>
-          {lifted === undefined ? null : <div className="rumo-rule-lifted">{lifted.title}</div>}
+          {lifted === undefined ? null : <div className="rumo-rule-lifted">{lifted}</div>}
         </DragOverlay>,
         document.body,
       )}

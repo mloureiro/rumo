@@ -1,6 +1,7 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 
 import { FormFailure } from '../../components/FormFailure.js';
+import { useMakeRoom } from '../moving/use-make-room.js';
 import { GROUP_WORDS } from './list-words.js';
 import type { ListKey } from './list-filter.js';
 import './list.css';
@@ -16,16 +17,20 @@ export function ListGroup(props: {
   readonly failure: string | null;
   readonly notice?: ReactNode;
   readonly empty: ReactNode;
+  readonly dragging?: boolean;
   readonly children: readonly ReactNode[];
 }): ReactNode {
   const { group, count, phone, unseen = 0, children } = props;
   const { name, icon: Glyph, weight, subtitle } = GROUP_WORDS[group];
   const heading = useId();
+  const rows = useRef<HTMLUListElement>(null);
+  useMakeRoom(rows, props.dragging === true);
   const loading = count === null;
   return (
     <section
       className="rumo-list-group"
       data-group={group}
+      data-drop={group}
       data-tone={group}
       aria-label={loading ? name : `${name} ${count}`}
       aria-busy={loading ? 'true' : undefined}
@@ -58,7 +63,7 @@ export function ListGroup(props: {
           ))}
         </ul>
       ) : children.length > 0 ? (
-        <ul className="rumo-list-rows" aria-labelledby={heading}>
+        <ul ref={rows} className="rumo-list-rows" aria-labelledby={heading}>
           {children}
         </ul>
       ) : (

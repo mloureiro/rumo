@@ -1,0 +1,190 @@
+.rumo-drop-place,
+.rumo-drop-gap {
+  flex: none;
+  list-style: none;
+}
+
+.rumo-drop-gap {
+  visibility: hidden;
+}
+
+.rumo-drop-place {
+  background: var(--rumo-accent-subtle);
+  border: 2px dashed var(--rumo-accent);
+  border-radius: var(--rumo-radius-md);
+}
+
+/* A space shorter than the empty box it replaces moves the box's edge from under the pointer. */
+.rumo-col[data-empty='true'] .rumo-col-body > :is(.rumo-drop-place, .rumo-drop-gap) {
+  min-height: 72px;
+}
+
+.rumo-col[data-empty='true']:is([data-column='todo'], [data-column='backlog'])
+  .rumo-col-body
+  > :is(.rumo-drop-place, .rumo-drop-gap) {
+  min-height: 84px;
+}
+
+.rumo-col[data-layout='section'][data-empty='true']
+  .rumo-col-body
+  > :is(.rumo-drop-place, .rumo-drop-gap) {
+  margin: var(--rumo-space-2);
+}
+
+/* The browser's scroll anchoring would scroll to make up for the space put above what is visible. */
+:root:has([data-lifted], .rumo-drop-place),
+:root:has([data-lifted], .rumo-drop-place) main {
+  overflow-anchor: none;
+}
+
+.rumo-lifted {
+  position: relative;
+}
+
+.rumo-drag-label {
+  position: absolute;
+  bottom: calc(100% + var(--rumo-space-2));
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: min(280px, 100vw - 16px);
+  padding: var(--rumo-space-1) var(--rumo-space-2);
+  color: var(--rumo-text-on-accent);
+  font-size: var(--rumo-text-caption);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--rumo-text-caption-line);
+  background: var(--rumo-accent);
+  border-radius: var(--rumo-radius-sm);
+  box-shadow: var(--rumo-shadow-float);
+}
+
+.rumo-drag-label > span + span {
+  font-weight: 500;
+}
+
+.rumo-drag-label[data-tone='danger'] {
+  color: var(--rumo-text-strong);
+  background: var(--rumo-danger-subtle);
+  border: 1px solid var(--rumo-danger);
+}
+
+.rumo-grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px -2px 0;
+  padding: 0;
+  color: var(--rumo-text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--rumo-radius-sm);
+  cursor: grab;
+}
+
+.rumo-grip:hover,
+.rumo-grip:focus-visible,
+.rumo-grip[aria-expanded='true'],
+.rumo-grip[aria-pressed='true'] {
+  color: var(--rumo-text-strong);
+  background: var(--rumo-surface-sunken);
+}
+
+@media (max-width: 47.99em), (pointer: coarse) {
+  .rumo-grip {
+    width: var(--rumo-touch-target);
+    height: var(--rumo-touch-target);
+    margin-block: -11px;
+    margin-inline-end: -8px;
+  }
+}
+
+.rumo-grip-reason {
+  display: block;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+  line-height: var(--rumo-text-caption-line);
+}
+
+[data-card][data-picked='true'] > .rumo-drag-label,
+.rumo-drop-place > .rumo-drag-label {
+  position: static;
+  width: auto;
+  max-width: none;
+}
+
+.rumo-drop-place:has(> .rumo-drag-label) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--rumo-space-1);
+}
+
+.rumo-key-hint {
+  position: fixed;
+  bottom: var(--rumo-space-4);
+  left: 50%;
+  z-index: 110;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: var(--rumo-space-2) var(--rumo-space-3);
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-caption);
+  font-weight: 600;
+  background: var(--rumo-surface-raised);
+  border: 1px solid var(--rumo-border-strong);
+  border-radius: var(--rumo-radius-full);
+  box-shadow: var(--rumo-shadow-float);
+  transform: translateX(-50%);
+}
+
+:root:has(.rumo-phone-nav) .rumo-key-hint {
+  bottom: calc(var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-2));
+}
+
+/* A card scrolled to by the keyboard must clear the bar, in the board's own scroller too. */
+:root:has(.rumo-phone-nav) #root:has(.rumo-board-tracks) > main {
+  scroll-padding-bottom: calc(
+    var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-8)
+  );
+}
+
+/* Room for the hint on two lines above the bar, and on a phone for a toast stacked on it. */
+:root {
+  --rumo-hint-room: calc(2 * var(--rumo-space-8));
+}
+
+:root:has(.rumo-phone-nav):has(.rumo-key-hint):has(.rumo-toasts > *) {
+  --rumo-hint-room: calc(5 * var(--rumo-space-8));
+}
+
+/* A phone and the List scroll the window, a wider board its main. */
+:root:has(.rumo-phone-nav):has(.rumo-key-hint),
+:root:has(.rumo-list):has(.rumo-key-hint),
+:root:has(.rumo-key-hint) #root:has(.rumo-board-tracks) > main {
+  scroll-padding-bottom: calc(
+    var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-hint-room)
+  );
+}
+
+:root:has(.rumo-phone-nav):has(.rumo-key-hint) .rumo-board-page,
+:root:has(.rumo-key-hint) .rumo-list {
+  padding-bottom: var(--rumo-hint-room);
+}
+
+:root:root:root:has(.rumo-phone-nav):has(.rumo-key-hint)
+  .rumo-toasts:is([data-bottom-bar]:not([data-slot='top']), [data-slot='bottom']) {
+  bottom: calc(
+    var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + 2 * var(--rumo-space-8) +
+      var(--rumo-space-2)
+  );
+}
+
+/* A card scrolled into view on a phone has to clear the toast above the bar, not only the bar. */
+:root:has(.rumo-phone-nav) [data-card] {
+  scroll-margin-bottom: calc(4 * var(--rumo-space-8));
+}

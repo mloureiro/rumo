@@ -3,6 +3,7 @@ import { bindings, open, seal, type Binding, type Keys, type Origin } from '@rum
 
 import type { BadgeStatus } from '../components/badge-maps.js';
 import { readContext, type ContextUsage } from './context-model.js';
+import { failureOf } from './failure.js';
 
 export const UNREADABLE_TITLE = 'Unreadable task';
 
@@ -134,6 +135,9 @@ function countWatches(text: string | null): number {
   }
 }
 
+const takeBackText = ({ lastNote, status }: UiTaskListItem): string | null =>
+  failureOf(lastNote, status, lastNote?.serverText ?? null)?.full ?? null;
+
 export async function decryptCard(
   keys: Keys,
   task: UiTaskListItem,
@@ -146,7 +150,7 @@ export async function decryptCard(
     attemptTaskField(keys, 'labels', task, task.labels),
     attempt(keys, bindings.watches(task.id), task.watches),
     task.lastNote === null || author === undefined || author === 'server'
-      ? Promise.resolve(null)
+      ? Promise.resolve(author === 'server' ? takeBackText(task) : null)
       : attempt(
           keys,
           bindings.note({

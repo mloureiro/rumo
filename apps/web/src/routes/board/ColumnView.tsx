@@ -4,12 +4,13 @@ import { useCallback, useRef, type ReactNode } from 'react';
 import { CaretDown, CaretRight, CheckCircle } from '../../components/icons.js';
 import { LoadFailed } from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
+import { DropPlace } from '../moving/DropPlace.js';
+import type { LabelText } from '../moving/move-words.js';
+import { useMakeRoom } from '../moving/use-make-room.js';
 import './board.css';
 import { BOX_LOOKS, type BoardBox } from './boxes.js';
 import { CardView } from './CardView.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
-import { canDropOn } from './columns.js';
-import { useColumnDrop } from './drag.js';
 import { EmptyColumnBox } from './EmptyColumnBox.js';
 
 export interface LoadFailure {
@@ -37,6 +38,18 @@ export interface ColumnViewProps {
   readonly onToggle?: () => void;
   readonly actions?: ReactNode;
   readonly rest?: ReactNode;
+  readonly over?: boolean;
+  readonly refusal?: string | null;
+  readonly place?: {
+    readonly index: number;
+    readonly height: number;
+    readonly label?: LabelText | null;
+    readonly empty?: boolean;
+  } | null;
+  readonly held?: { readonly uid: string; readonly note: LabelText | null } | null;
+  readonly lifted?: string | null;
+  readonly dragging?: boolean;
+  readonly errorFor?: (card: BoardCard) => string | null;
 }
 
 function Heading(props: {
@@ -68,8 +81,9 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   const loading = props.loading === true;
   const failures = props.failures ?? [];
   const label = BOX_LOOKS[box].label;
-  const status = box === 'proposals' || box === 'closed' ? null : box;
-  const drop = useColumnDrop(status ?? 'running', status !== null && canDropOn(status), box);
+  const over = props.over === true;
+  const refusal = props.refusal ?? null;
+  const place = props.place ?? null;
   const collapsible = props.onToggle !== undefined;
   const collapsed = collapsible && props.collapsed === true;
   const unknown = box === 'closed' && (collapsed || (failures.length > 0 && cards.length === 0));
@@ -80,6 +94,8 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   );
   const merged = props.mergedCount ?? 0;
   const moving = props.movingMerged !== undefined;
+  const body = useRef<HTMLDivElement>(null);
+  useMakeRoom(body, props.dragging === true);
   const head = useRef<HTMLElement | null>(null);
   const setHead = useCallback((node: HTMLElement | null) => {
     head.current = node;
@@ -93,16 +109,51 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
     [],
   );
   const Caret = collapsed ? CaretRight : CaretDown;
+  const items = cards.map((card) => (
+    <CardView
+      key={cardUid(card)}
+      card={card}
+      now={now}
+      projectName={projectNameFor(card)}
+      serverName={serverNameFor(card)}
+      usageHoldUntil={usageHoldFor(card)}
+      offline={offlineFor(card)}
+      away={props.lifted === cardUid(card)}
+      picked={props.held?.uid === cardUid(card)}
+      note={props.held?.uid === cardUid(card) ? props.held.note : null}
+      error={props.errorFor?.(card) ?? null}
+    />
+  ));
+  if (place !== null) {
+    const staying = cards.filter(
+      (card) => cardUid(card) !== props.lifted && cardUid(card) !== props.held?.uid,
+    );
+    const next = staying[place.index];
+    const at = next === undefined ? items.length : cards.indexOf(next);
+    items.splice(
+      at,
+      0,
+      <DropPlace
+        key="drop-place"
+        height={place.height}
+        label={place.label ?? null}
+        at={place.index}
+        empty={place.empty === true}
+      />,
+    );
+  }
   return (
     <section
       aria-label={counted ? `${label} ${cards.length}` : label}
       aria-busy={loading && !collapsed ? 'true' : undefined}
-      ref={drop.setNodeRef}
       className="rumo-col"
       data-column={box}
       data-layout={layout}
       data-tinted={tinted ? 'true' : undefined}
-      data-over={drop.isOver ? 'true' : undefined}
+      data-drop={box}
+      data-drop-end={collapsed ? 'true' : undefined}
+      data-over={over ? 'true' : undefined}
+      data-refusing={refusal === null ? undefined : 'true'}
       data-empty={!loading && cards.length === 0 ? 'true' : undefined}
     >
       {collapsible ? (
@@ -127,8 +178,13 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
           {props.actions}
         </div>
       )}
+      {refusal === null ? null : (
+        <div className="rumo-col-refusal-anchor">
+          <p className="rumo-col-refusal">{refusal}</p>
+        </div>
+      )}
       {collapsed ? null : (
-        <div className="rumo-col-body">
+        <div ref={body} className="rumo-col-body">
           {merged === 0 && !moving ? null : (
             <Button
               ref={leaveButton}
@@ -155,20 +211,10 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
           ))}
           {loading ? (
             <div className="rumo-col-skeleton" aria-hidden="true" />
-          ) : cards.length > 0 ? (
-            cards.map((card) => (
-              <CardView
-                key={cardUid(card)}
-                card={card}
-                now={now}
-                projectName={projectNameFor(card)}
-                serverName={serverNameFor(card)}
-                usageHoldUntil={usageHoldFor(card)}
-                offline={offlineFor(card)}
-              />
-            ))
+          ) : cards.length > 0 || place !== null ? (
+            items
           ) : failures.length > 0 ? null : (
-            <EmptyColumnBox box={box} over={drop.isOver} />
+            <EmptyColumnBox box={box} />
           )}
         </div>
       )}

@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { fixedClock } from '../src/clock.js';
-import { directory, machine, note, schedule, task } from '../src/db/schema/index.js';
+import { directory, machine, note, project, schedule, task } from '../src/db/schema/index.js';
 import type { ScopedDatabase } from '../src/modules/database/index.js';
 import {
   createTask,
@@ -643,6 +643,93 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
         moveTask(tx, { id: top.id, status: 'todo', afterId: second.id }, 'owner'),
       );
       expect(bottom.position).toBe(second.position + 1);
+    });
+
+    const otherProject = async (board: Awaited<ReturnType<typeof newBoard>>) => {
+      const id = randomUUID();
+      await board.use((tx) => tx.insert(project).values({ id, position: 1 }));
+      return id;
+    };
+
+    const placedAt = async (
+      board: Awaited<ReturnType<typeof newBoard>>,
+      position: number,
+      extra: Partial<NewTask> = {},
+    ) => {
+      const { task: created } = await board.add(extra);
+      await board.use((tx) => tx.update(task).set({ position }).where(eq(task.id, created.id)));
+      return created.id;
+    };
+
+    it('[api-150] a card dropped between two cards of another project takes their priority and the place between them', async () => {
+      const board = await newBoard();
+      const projectId = await otherProject(board);
+      const first = await placedAt(board, 10, { projectId, priority: 'high' });
+      const second = await placedAt(board, 20, { projectId, priority: 'high' });
+      const mover = await placedAt(board, 90, { status: 'backlog', priority: 'low' });
+      const dropped = await board.use((tx) =>
+        moveTask(tx, { id: mover, status: 'todo', afterId: first, beforeId: second }, 'owner'),
+      );
+      expect(dropped).toMatchObject({
+        projectId: board.projectId,
+        priority: 'high',
+        position: 15,
+      });
+      const ordered = (await board.use((tx) => listTasks(tx))).map((row) => row.id);
+      expect(ordered).toEqual([first, mover, second]);
+    });
+
+    it('[api-150] one neighbour of the own project and one of another place the card between both', async () => {
+      const board = await newBoard();
+      const projectId = await otherProject(board);
+      const own = await placedAt(board, 10);
+      const other = await placedAt(board, 20, { projectId });
+      const mover = await placedAt(board, 90);
+      const dropped = await board.use((tx) =>
+        moveTask(tx, { id: mover, status: 'todo', afterId: own, beforeId: other }, 'owner'),
+      );
+      expect(dropped.position).toBe(15);
+      const ordered = (await board.use((tx) => listTasks(tx))).map((row) => row.id);
+      expect(ordered).toEqual([own, mover, other]);
+    });
+
+    it('[api-150] a card dropped between two cards that share a position lands between them', async () => {
+      const board = await newBoard();
+      const projectId = await otherProject(board);
+      const older = await placedAt(board, 0);
+      const newer = await placedAt(board, 0, { projectId });
+      const after = await placedAt(board, 1, { projectId });
+      const mover = await placedAt(board, 9);
+      await board.use((tx) =>
+        moveTask(tx, { id: mover, status: 'todo', afterId: older, beforeId: newer }, 'owner'),
+      );
+      const ordered = (await board.use((tx) => listTasks(tx))).map((row) => row.id);
+      expect(ordered).toEqual([older, mover, newer, after]);
+    });
+
+    it('[api-150] a neighbour of another account, in another status or unknown is ignored without an error or a trace', async () => {
+      const theirs = await newBoard();
+      await theirs.add({ id: 'theirs', priority: 'urgent' });
+      const board = await newBoard();
+      const parked = await placedAt(board, 10, { status: 'backlog', priority: 'urgent' });
+      const resting = await placedAt(board, 50);
+      for (const stranger of ['theirs', parked, 'nowhere']) {
+        const mover = await placedAt(board, 1, { status: 'needs-me' });
+        const dropped = await board.use((tx) =>
+          moveTask(
+            tx,
+            { id: mover, status: 'todo', afterId: stranger, beforeId: stranger },
+            'owner',
+          ),
+        );
+        const last = await board.use((tx) => getTask(tx, resting));
+        expect(dropped.priority).toBe('normal');
+        expect(dropped.position).toBeGreaterThan(last.position);
+        const events = await board.use((tx) =>
+          tx.select().from(note).where(eq(note.taskId, mover)),
+        );
+        expect(events.map((row) => row.body)).toEqual(['Moved from needs-me to todo.']);
+      }
     });
 
     it('[api-063] only a worker moves a task into or out of running', async () => {

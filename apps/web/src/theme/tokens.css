@@ -44,6 +44,7 @@
   --rumo-icon-lg: 20px;
   --rumo-duration-intent: 80ms;
   --rumo-duration-drag-intent: 250ms;
+  --rumo-duration-shift: 160ms;
   --rumo-duration-fast: 120ms;
   --rumo-duration-base: 200ms;
   --rumo-duration-spin: 900ms;

@@ -11,12 +11,13 @@ import {
   Smiley,
   Tag as TagIcon,
 } from '../../components/icons.js';
+import { FormFailure } from '../../components/FormFailure.js';
 import { IconGlyph } from '../../components/IconGlyph.js';
 import { iconLabel } from '../../components/icon-label.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
 import { AUTO_COMPACT_PERCENT } from '../../tasks/context-model.js';
-import { UNREADABLE_TITLE, type BoardCard } from '../../tasks/card-model.js';
+import { cardUid, UNREADABLE_TITLE, type BoardCard } from '../../tasks/card-model.js';
 import { ageOf, priorityShown, prStatesOf, pulses } from './badges.js';
 import { useCardOpen } from './card-open.js';
 import { offlineSentence, reasonOf, type ReasonKind } from './card-reason.js';
@@ -45,6 +46,11 @@ export interface CardFaceProps {
   readonly articleProps?: HTMLAttributes<HTMLElement>;
   readonly dragging?: boolean;
   readonly lifted?: boolean;
+  readonly away?: boolean;
+  readonly picked?: boolean;
+  readonly grip?: ReactNode;
+  readonly note?: ReactNode;
+  readonly error?: string | null;
   readonly onOpen?: () => void;
 }
 
@@ -116,9 +122,13 @@ export function CardFace(props: CardFaceProps): ReactNode {
       data-open-question={task.openQuestion && !task.closed ? 'true' : undefined}
       data-dragging={props.dragging === true ? 'true' : undefined}
       data-lifted={props.lifted === true ? 'true' : undefined}
+      data-card={cardUid(card)}
+      data-away={props.away === true ? 'true' : undefined}
+      data-picked={props.picked === true ? 'true' : undefined}
       onClick={open}
       {...props.articleProps}
     >
+      {props.note}
       <div className="rumo-card-title">
         {props.unseen === true ? (
           <span className="rumo-card-unseen" role="img" aria-label="Not seen" title="Not seen" />
@@ -138,6 +148,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
         <Link
           to={`/tasks/${task.id}`}
           draggable={false}
+          data-move-focus="title"
           onClick={props.onOpen}
           data-unreadable={unreadable ? 'true' : undefined}
           aria-describedby={described === '' ? undefined : descriptionId}
@@ -152,6 +163,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
             {prs.more === 0 ? null : <span className="rumo-card-more">+{prs.more}</span>}
           </span>
         )}
+        {props.grip}
       </div>
       {described === '' ? null : (
         <span id={descriptionId} hidden>
@@ -205,6 +217,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
           {age === null ? null : <span className="rumo-card-age">{age}</span>}
         </div>
       )}
+      <FormFailure reason={props.error ?? null} />
     </article>
   );
 }

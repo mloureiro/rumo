@@ -1,21 +1,31 @@
 import { Box, Stack } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { flushSync } from 'react-dom';
 
-import { DismissButton, Notice, useFailure } from '../../components/index.js';
+import { DismissButton, Notice, useFailure, useToasts } from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
-import { useBoardActions, type BoardData } from './board-data.js';
+import type { BoardData } from './board-data.js';
 import type { SourceData } from './BoardSources.js';
 import {
   BOARD_TRACKS,
+  boxLabel,
+  boxOf,
   groupByBox,
   PHONE_SECTIONS,
   withoutIdleWaiting,
   type BoardBox,
 } from './boxes.js';
-import { moveSentence, useMoveMerged } from './move-merged.js';
+import { useMoveMerged } from './move-merged.js';
 import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
 import './board.css';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
@@ -30,14 +40,24 @@ import {
 import { SetupGuide } from '../setup/index.js';
 import { useNow } from '../../time/clock.js';
 import { newestFirst } from '../../tasks/closed-cards.js';
-import { canDropOn, moveFor, type DropTarget, type MoveRequest } from './columns.js';
-import { trackSize, useColumnStates, widthKeyOf, type ColumnState } from './column-state.js';
+import { canDropOn } from './columns.js';
+import { DragLabel, labelOf, useHeldSpace, useLifting, useMove } from '../moving/index.js';
+import { MoveProvider } from '../moving/MoveProvider.js';
+import { useMoveControls } from '../moving/use-move-controls.js';
+import { useListActions } from '../list/list-actions.js';
+import {
+  trackSize,
+  useColumnStates,
+  widthKeyOf,
+  type ColumnState,
+  type WidthKey,
+} from './column-state.js';
 import { ColumnActions } from './ColumnActions.js';
 import { CardFace } from './CardFace.js';
 import { useUnseenCard } from './CardView.js';
 import { ColumnRail } from './ColumnRail.js';
 import { ColumnView, type ColumnViewProps, type LoadFailure } from './ColumnView.js';
-import { BoardDnd, useColumnDrop } from './drag.js';
+import { BoardDnd } from './drag.js';
 import { SectionJumps } from './SectionJumps.js';
 import { useSliceOpen } from './slice-open.js';
 
@@ -68,6 +88,9 @@ export function CliBanner(props: { readonly data: BoardData }): ReactNode {
   );
 }
 
+const BAR_OPENS_AFTER_MS = 350;
+const MERGED_KEY = 'merged';
+
 export interface ExpandedSections {
   readonly done: boolean;
   readonly closed: boolean;
@@ -79,13 +102,12 @@ const dropStatusOf = (track: readonly BoardBox[]): TaskStatus | undefined =>
 const isStatus = (box: BoardBox): box is TaskStatus => box !== 'proposals' && box !== 'closed';
 
 function TrackRest(props: { readonly status: TaskStatus }): ReactNode {
-  const drop = useColumnDrop(props.status, true, `${props.status}:rest`);
   return (
     <div
-      ref={drop.setNodeRef}
       className="rumo-track-rest"
       data-rest={props.status}
-      data-over={drop.isOver ? 'true' : undefined}
+      data-drop={props.status}
+      data-drop-end="true"
     />
   );
 }
@@ -97,11 +119,10 @@ export function Board(props: {
   readonly onExpand: (section: keyof ExpandedSections, open: boolean) => void;
 }): ReactNode {
   const { sources } = props;
-  const actions = useBoardActions();
   const now = useNow();
   const tier = useLayoutTier();
   const [dragging, setDragging] = useState(false);
-  const { failure: moveFailure, report, clear } = useFailure();
+  const { failure, report, clear } = useFailure<string>();
   const columns = useColumnStates();
   const slices = useSliceOpen(dragging);
   const tracksRef = useRef<HTMLDivElement>(null);
@@ -155,32 +176,66 @@ export function Board(props: {
     [sourceOf, now],
   );
 
-  const onDrop = useCallback(
-    async (activeId: string, target: DropTarget): Promise<void> => {
-      const card = cards.find((candidate) => cardUid(candidate) === activeId);
-      const source = card === undefined ? undefined : sourceOf(card);
-      if (card === undefined || source === undefined || !canDropOn(target.status)) return;
-      const sameServer = (other: BoardCard): boolean => other.serverId === card.serverId;
-      const requested = moveFor(activeId, target, groups[target.status].filter(sameServer));
-      if (requested === null) return;
-      const anchor = (uid: string | undefined): string | undefined =>
-        cards.find((other) => cardUid(other) === uid && sameServer(other))?.task.id;
-      const beforeId = anchor(requested.beforeId);
-      const afterId = anchor(requested.afterId);
-      const move: MoveRequest = {
-        id: card.task.id,
-        status: requested.status,
-        ...(beforeId === undefined ? {} : { beforeId }),
-        ...(afterId === undefined ? {} : { afterId }),
-      };
-      const failed = await actions.move(source, move);
-      if (failed === null) clear();
-      else report(moveSentence(card.title, failed, false));
+  const reportMerged = useCallback(
+    (sentence: string): void => report(sentence, MERGED_KEY),
+    [report],
+  );
+  const merged = useMoveMerged(groups['needs-me'], sourceOf, reportMerged, clear);
+
+  const servers = useMemo(() => sources.map((source) => source.serverId), [sources]);
+  const mover = useMove({ sourceOf, servers, report, clear });
+  const toasts = useToasts();
+  const { reopenClosed } = useListActions();
+  const reopen = useCallback(
+    async (card: BoardCard): Promise<void> => {
+      const source = sourceOf(card);
+      if (source === undefined) return;
+      const failed = await reopenClosed(source, card);
+      if (failed !== null) {
+        report(failed, cardUid(card));
+        return;
+      }
+      const landing = boxOf({ ...card, task: { ...card.task, closed: false } });
+      toasts.confirm(`${card.title} reopened. It is in ${boxLabel(landing)}.`);
     },
-    [cards, groups, sourceOf, actions, report, clear],
+    [sourceOf, reopenClosed, report, toasts],
+  );
+  const errorFor = useCallback(
+    (card: BoardCard): string | null => (failure?.key === cardUid(card) ? failure.sentence : null),
+    [failure],
   );
 
-  const merged = useMoveMerged(groups['needs-me'], sourceOf, report, clear);
+  const lifting = useLifting({ cards, boxes: groups, mover, report, clear });
+  const { target, planned, card: liftedCard, refresh } = lifting;
+  const boxOrder = useMemo(() => (tier === 'phone' ? PHONE_SECTIONS : BOARD_TRACKS.flat()), [tier]);
+  const controls = useMoveControls({
+    cards,
+    boxes: groups,
+    mover,
+    order: boxOrder,
+    report,
+    clear,
+    onReopen: (card) => void reopen(card),
+  });
+  const keys = controls.keyboard;
+  const keyed = keys.planned !== null && keys.planned.kind !== 'refuse' ? keys.planned : null;
+  const keyedTrack = keyed === null ? null : widthKeyOf(keyed.box);
+  const originTrack = keys.card === undefined ? null : widthKeyOf(boxOf(keys.card));
+  const peeks = (key: WidthKey): boolean =>
+    peeked === key || (keyedTrack === key && key !== 'closed');
+
+  const [peeked, setPeeked] = useState<WidthKey | null>(null);
+  const hoveredBar = target?.rail === true ? target.track : null;
+  const hoveredTrack = target?.track ?? null;
+  useEffect(() => {
+    if (hoveredBar === null || hoveredBar === 'closed') return undefined;
+    const timer = setTimeout(() => setPeeked(hoveredBar as WidthKey), BAR_OPENS_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [hoveredBar]);
+  useEffect(() => {
+    if (peeked !== null && hoveredTrack !== peeked) setPeeked(null);
+  }, [peeked, hoveredTrack]);
+  useLayoutEffect(() => refresh(), [refresh, peeked]);
 
   const loading = sources.every((source) => source.cards === undefined);
   const settled = sources.every((source) => source.cards !== undefined);
@@ -196,6 +251,24 @@ export function Board(props: {
     }));
   const closedLoading =
     closedFailures.length === 0 && sources.every((source) => source.closed.cards === undefined);
+  const isShown = (box: BoardBox): boolean => {
+    if (tier === 'phone') {
+      return box === 'done' || box === 'closed' ? props.expanded[box] : true;
+    }
+    const key = widthKeyOf(box);
+    return columns.states[key] !== 'rail' || peeks(key);
+  };
+  const keyedLabel =
+    keyed === null || keys.card === undefined
+      ? null
+      : labelOf(keyed, keys.card.task.priority, mover.namesFor(keys.card));
+  const keyedPlace = keyed !== null && keyed.writes && isShown(keyed.box) ? keyed : null;
+  const held =
+    keys.uid === null ? null : { uid: keys.uid, note: keyedPlace === null ? keyedLabel : null };
+  const space = useHeldSpace(
+    lifting.uid !== null,
+    planned !== null && planned.kind !== 'refuse' && isShown(planned.box) ? planned : null,
+  );
   const columnFor = (box: BoardBox, extra: Partial<ColumnViewProps> = {}): ReactNode => (
     <ColumnView
       key={box}
@@ -207,6 +280,22 @@ export function Board(props: {
       serverNameFor={serverNameFor}
       usageHoldFor={usageHoldFor}
       offlineFor={offlineFor}
+      errorFor={errorFor}
+      lifted={space === null ? null : lifting.uid}
+      dragging={lifting.uid !== null || keys.uid !== null}
+      held={held}
+      over={
+        (target?.box === box && planned !== null && planned.kind !== 'refuse') ||
+        keyedPlace?.box === box
+      }
+      refusal={target?.box === box && planned?.kind === 'refuse' ? planned.reason : null}
+      place={
+        space?.box === box
+          ? { index: space.index, height: lifting.height, empty: space.empty }
+          : keyedPlace?.box === box
+            ? { index: keyedPlace.index, height: keys.height, label: keyedLabel }
+            : null
+      }
       {...(box === 'proposals' ? { unseen } : {})}
       {...(box === 'closed' ? { failures: closedFailures } : {})}
       {...(box === 'needs-me'
@@ -291,8 +380,10 @@ export function Board(props: {
   const trackView = (track: readonly BoardBox[]): ReactNode => {
     const first = track[0] as BoardBox;
     const key = widthKeyOf(first);
-    const width = widthOf(track);
+    const stored = widthOf(track);
+    const width = stored === 'rail' && peeks(key) ? 'peek' : stored;
     const dropStatus = dropStatusOf(track);
+    const rest = dropStatus === undefined ? null : <TrackRest status={dropStatus} />;
     const change = (next: ColumnState): void => {
       if (next === 'rail') refocus.current = `[data-width-key="${key}"] .rumo-rail`;
       columns.set(key, next);
@@ -303,8 +394,14 @@ export function Board(props: {
         className="rumo-board-track"
         data-width={width}
         data-width-key={key}
+        data-drop-default={dropStatus ?? first}
         data-grows={key === 'needsMe' || key === 'done' || key === 'closed' ? 'left' : 'right'}
-        data-open={width === 'slice' && slices.isOpen(key) ? 'true' : undefined}
+        data-open={
+          width === 'slice' && (slices.isOpen(key) || keyedTrack === key) ? 'true' : undefined
+        }
+        data-lift={
+          keyedTrack !== null && originTrack === key && keyedTrack !== key ? 'away' : undefined
+        }
         onClickCapture={width === 'slice' ? (event) => slices.tap(key, event) : undefined}
       >
         {width === 'rail' ? (
@@ -315,6 +412,8 @@ export function Board(props: {
               unseen: box === 'proposals' ? unseen : 0,
             }))}
             drop={dropStatus ?? first}
+            over={hoveredBar === key && planned !== null && planned.kind !== 'refuse'}
+            refusing={hoveredBar === key && planned?.kind === 'refuse'}
             onRestore={() => {
               refocus.current = `[data-width-key="${key}"] .rumo-col-head`;
               columns.restore(key);
@@ -324,17 +423,15 @@ export function Board(props: {
           <div className="rumo-track-body">
             {track.map((box) =>
               columnFor(box, {
-                ...(box === first
+                ...(box === first && width !== 'peek'
                   ? { actions: <ColumnActions column={key} state={width} onChange={change} /> }
                   : {}),
-                ...(box === track.at(-1) && dropStatus !== undefined
-                  ? { rest: <TrackRest status={dropStatus} /> }
-                  : {}),
+                ...(box === track.at(-1) && rest !== null ? { rest } : {}),
               }),
             )}
           </div>
         )}
-        {width !== 'rail' || dropStatus === undefined ? null : <TrackRest status={dropStatus} />}
+        {width !== 'rail' ? null : rest}
       </div>
     );
   };
@@ -369,68 +466,92 @@ export function Board(props: {
   })();
 
   return (
-    <Stack gap="sm" className="rumo-board-stack">
-      <div className="rumo-board-above">
-        {moveFailure === null ? null : (
-          <Notice tone="danger" action={<DismissButton onDismiss={clear} />}>
-            {moveFailure.sentence}
-          </Notice>
-        )}
-        {sources.some((source) => source.refreshFailed) ? (
-          <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
-        ) : null}
-        {sources.map((source) => (
-          <CliBanner key={source.serverId} data={source} />
-        ))}
-        {waitingForSetup || guideArriving || guide !== null ? null : setup === null ||
-          setup.next === null ||
-          several ? null : (
-          <SetupPointer next={setup.next} />
-        )}
-      </div>
-      {waitingForSetup || guideArriving ? null : guide === null ? (
-        <>
-          {emptyBoard ? (
-            epicFiltered ? (
-              <BoardEpicEmpty />
-            ) : filter !== null && hiddenByFilter > 0 ? (
-              <BoardFilteredEmpty projectName={filter.name} hidden={hiddenByFilter} />
-            ) : (
-              <BoardEmpty />
-            )
-          ) : (
-            <BoardDnd
-              onDrop={(id, target) => void onDrop(id, target)}
-              onDragging={setDragging}
-              overlay={(id) => {
-                const card = cards.find((candidate) => cardUid(candidate) === id);
-                return card === undefined ? null : (
-                  <CardFace
-                    card={card}
-                    now={now}
-                    projectName={projectNameFor(card)}
-                    serverName={serverNameFor(card)}
-                    usageHoldUntil={usageHoldFor(card)}
-                    offline={offlineFor(card)}
-                    unseen={isUnseenCard(card)}
-                    lifted
-                  />
-                );
-              }}
-            >
-              <div className="rumo-board">{body}</div>
-            </BoardDnd>
+    <MoveProvider controls={controls} mover={mover}>
+      <Stack gap="sm" className="rumo-board-stack">
+        <div className="rumo-board-above">
+          {failure?.key !== MERGED_KEY ? null : (
+            <Notice tone="danger" action={<DismissButton onDismiss={clear} />}>
+              {failure.sentence}
+            </Notice>
           )}
-        </>
-      ) : (
-        <SetupGuide
-          state={guide}
-          titleOrder={2}
-          onSkip={skip}
-          onLeave={() => setGuideShown(false)}
-          onTaskCreated={setGuideTaskId}
-        />
-      )}
-    </Stack>
+          {sources.some((source) => source.refreshFailed) ? (
+            <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
+          ) : null}
+          {sources.map((source) => (
+            <CliBanner key={source.serverId} data={source} />
+          ))}
+          {waitingForSetup || guideArriving || guide !== null ? null : setup === null ||
+            setup.next === null ||
+            several ? null : (
+            <SetupPointer next={setup.next} />
+          )}
+        </div>
+        {waitingForSetup || guideArriving ? null : guide === null ? (
+          <>
+            {emptyBoard ? (
+              epicFiltered ? (
+                <BoardEpicEmpty />
+              ) : filter !== null && hiddenByFilter > 0 ? (
+                <BoardFilteredEmpty projectName={filter.name} hidden={hiddenByFilter} />
+              ) : (
+                <BoardEmpty />
+              )
+            ) : (
+              <BoardDnd
+                scrolls={hoveredBar === null && peeked === null}
+                onStart={(started) => {
+                  keys.cancel();
+                  setDragging(true);
+                  lifting.onStart(started);
+                }}
+                onDrop={() => {
+                  setDragging(false);
+                  setPeeked(null);
+                  lifting.onDrop();
+                }}
+                onCancel={() => {
+                  setDragging(false);
+                  setPeeked(null);
+                  lifting.onCancel();
+                }}
+                overlay={
+                  liftedCard === undefined ? null : (
+                    <div className="rumo-lifted" data-lifted="true">
+                      <DragLabel
+                        label={
+                          planned === null
+                            ? null
+                            : labelOf(planned, liftedCard.task.priority, mover.namesFor(liftedCard))
+                        }
+                      />
+                      <CardFace
+                        card={liftedCard}
+                        now={now}
+                        projectName={projectNameFor(liftedCard)}
+                        serverName={serverNameFor(liftedCard)}
+                        usageHoldUntil={usageHoldFor(liftedCard)}
+                        offline={offlineFor(liftedCard)}
+                        unseen={isUnseenCard(liftedCard)}
+                        lifted
+                      />
+                    </div>
+                  )
+                }
+              >
+                <div className="rumo-board">{body}</div>
+              </BoardDnd>
+            )}
+          </>
+        ) : (
+          <SetupGuide
+            state={guide}
+            titleOrder={2}
+            onSkip={skip}
+            onLeave={() => setGuideShown(false)}
+            onTaskCreated={setGuideTaskId}
+          />
+        )}
+      </Stack>
+    </MoveProvider>
   );
 }

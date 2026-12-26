@@ -4,7 +4,7 @@ import {
   setClosedClientTaskRoute,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { markSeen } from '../src/routes/list/proposal-seen.js';
@@ -22,6 +22,7 @@ import { chooseProject } from './scope.js';
 
 const DISCARD_RUNNING =
   'The task could not be discarded. It is running: wait until it reports back.';
+const REORDER_RUNNING = "Couldn't move Alpha. It is running: wait until it reports back.";
 const MOVE_RUNNING = 'The task could not be moved. It is running: wait until it reports back.';
 const SEEN = 'proposal-seen';
 const B_ORIGIN = 'https://b.example';
@@ -662,6 +663,36 @@ describe('Undo', () => {
     ).toBe(false);
   });
 
+  it('[web-126] a move by the grip replaces the notice of an earlier action', async () => {
+    await parked('b1', 'Above');
+    await parked('b2', 'Middle');
+    const { user } = openParked();
+    await user.click(within(await rowOf('Middle')).getByRole('button', { name: 'Move to Todo' }));
+    await noticeLine('Middle moved to Todo.');
+
+    await user.click(await screen.findByRole('button', { name: 'Move Above' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Done' }));
+
+    await waitFor(() => expect(world.moves.at(-1)).toEqual({ id: 'b1', status: 'done' }));
+    expect(screen.queryByText(/moved to Todo\./)).not.toBeInTheDocument();
+  });
+
+  it('[web-572] Undo by the keyboard brings a row that left the view back with the focus', async () => {
+    await parked('b1', 'Above');
+    await parked('b2', 'Middle');
+    const { user } = openParked();
+    await user.click(await screen.findByRole('button', { name: 'Move Above' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Done' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Move Above' })).not.toBeInTheDocument(),
+    );
+    act(() => screen.getByRole('button', { name: 'Undo' }).focus());
+
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move Above' })).toHaveFocus());
+  });
+
   it('[web-126] a failed Undo shows the error in the notice and keeps Undo', async () => {
     await proposal('p1', 'Stuck');
     const { user } = openParked();
@@ -723,7 +754,7 @@ describe('reorder', () => {
     await parked('b1', 'Bravo');
     await parked('c1', 'Charlie');
   };
-  const handle = (title: string) => screen.findByRole('button', { name: `Reorder ${title}` });
+  const handle = (title: string) => screen.findByRole('button', { name: `Move ${title}` });
 
   it('[web-479] every parked row and proposal has a handle named after it', async () => {
     await proposal('p1', 'Proposed');
@@ -731,7 +762,7 @@ describe('reorder', () => {
     openParked();
 
     expect(await handle('Alpha')).toBeVisible();
-    expect(screen.getAllByRole('button', { name: /^Reorder / })).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: /^Move (?!to )/ })).toHaveLength(5);
   });
 
   describe('with the pointer', () => {
@@ -742,6 +773,7 @@ describe('reorder', () => {
       const original = HTMLElement.prototype.getBoundingClientRect;
       HTMLElement.prototype.getBoundingClientRect = function layout(this: HTMLElement): DOMRect {
         const row = this.closest<HTMLElement>("li[data-kind='backlog']");
+        if (row === null && this.dataset.drop === 'backlog') return new DOMRect(0, 0, 600, 600);
         if (row === null) return original.call(this);
         const index = [...document.querySelectorAll("li[data-kind='backlog']")].indexOf(row);
         const top = 100 + index * ROW_HEIGHT;
@@ -788,15 +820,22 @@ describe('reorder', () => {
       expect(world.moves[0]).toEqual({ id: 'a1', status: 'backlog', afterId: 'c1' });
     });
 
-    it('[web-029] dropping onto a row of another priority sends nothing', async () => {
+    it('[web-509] dropping onto a row of a higher priority raises the dragged one', async () => {
       await seedRows();
       openParked();
       const alpha = await handle('Alpha');
       const urgent = await rowOf('Urgent task');
 
-      await dragCard(alpha, urgent);
+      await dragCard(alpha, urgent, { at: 'top' });
 
-      expect(world.moves).toHaveLength(0);
+      await waitFor(() =>
+        expect(world.moves).toEqual([{ id: 'a1', status: 'backlog', beforeId: 'u1' }]),
+      );
+      await waitFor(() =>
+        expect(document.querySelector('.rumo-toasts')).toHaveTextContent(
+          'Alpha is 1 of 4 in Backlog, now Urgent.',
+        ),
+      );
     });
   });
 
@@ -807,7 +846,7 @@ describe('reorder', () => {
 
     await user.keyboard(' ');
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByText('Alpha, position 3 of 4')).toBeInTheDocument();
+    expect(screen.getByText('Backlog: 3 of 4 · stays Normal.')).toBeInTheDocument();
     await user.keyboard(' ');
 
     await waitFor(() => expect(world.moves).toHaveLength(1));
@@ -834,9 +873,9 @@ describe('reorder', () => {
     await user.keyboard(' ');
 
     const row = await rowOf('Alpha');
-    expect(await within(row).findByText(MOVE_RUNNING)).toBeVisible();
+    expect(await within(row).findByText(REORDER_RUNNING)).toBeVisible();
     expect(within(row).getByRole('alert').querySelector('svg')).not.toBeNull();
-    expect(toastOf()).toHaveTextContent(MOVE_RUNNING);
+    expect(toastOf()).toHaveTextContent(REORDER_RUNNING);
   });
 
   it('[web-029] moving the last row of a priority up sends only its lower neighbour', async () => {
@@ -847,7 +886,12 @@ describe('reorder', () => {
     await user.keyboard(' {ArrowUp} ');
 
     await waitFor(() => expect(world.moves).toHaveLength(1));
-    expect(world.moves[0]).toEqual({ id: 'b1', status: 'backlog', beforeId: 'a1' });
+    expect(world.moves[0]).toEqual({
+      id: 'b1',
+      status: 'backlog',
+      afterId: 'u1',
+      beforeId: 'a1',
+    });
   });
 
   it('[web-029] Escape puts the row back and sends nothing', async () => {
@@ -857,19 +901,96 @@ describe('reorder', () => {
 
     await user.keyboard(' {ArrowDown}{Escape}');
 
-    expect(screen.getByText('Alpha, position 2 of 4')).toBeInTheDocument();
+    expect(screen.getByText('Move cancelled. Alpha is where it was.')).toBeInTheDocument();
     expect(world.moves).toHaveLength(0);
   });
 
-  it('[web-029] a row never lands across a priority change', async () => {
+  it('[web-571] left and right say that a row only changes place inside its group', async () => {
+    await seedRows();
+    const { user } = openParked();
+    (await handle('Alpha')).focus();
+
+    await user.keyboard(' {ArrowRight}');
+
+    expect(screen.getByText('Here a row only changes place inside Backlog.')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(world.moves).toHaveLength(0);
+  });
+
+  it('[web-570] the handle opens the same menu as a card of the board', async () => {
+    await seedRows();
+    const { user } = openParked();
+
+    await user.click(await handle('Alpha'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Todo' }));
+
+    await waitFor(() => expect(world.moves).toEqual([{ id: 'a1', status: 'todo' }]));
+  });
+
+  it('[web-029] a row moved past one of another priority says so and takes it', async () => {
     await seedRows();
     const { user } = openParked();
     (await handle('Urgent task')).focus();
 
-    await user.keyboard(' {ArrowDown} ');
+    await user.keyboard(' {ArrowDown}');
+    expect(screen.getByText('Backlog: 2 of 4 · becomes Normal.')).toBeInTheDocument();
+    await user.keyboard(' ');
 
-    expect(screen.getByText('Urgent task, position 1 of 4')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(world.moves).toEqual([{ id: 'u1', status: 'backlog', afterId: 'a1', beforeId: 'b1' }]),
+    );
+  });
+});
+
+describe('a lifted row that stops being movable', () => {
+  const RUNNING = "Couldn't move Alpha. It is running: wait until it reports back.";
+  const lift = async (): Promise<void> => {
+    await world.seed({ id: 'a1', title: 'Alpha', status: 'todo' });
+    vi.stubGlobal('fetch', world.fetch);
+    const { user } = renderApp({ path: '/list', check: world.check, clock: frozenClock });
+    (await screen.findByRole('button', { name: 'Move Alpha' })).focus();
+    await user.keyboard(' ');
+  };
+  const takenByAWorker = async (): Promise<void> => {
+    world.tasks.find((task) => task.id === 'a1')!.status = 'running';
+    await act(async () => world.push('changed'));
+  };
+
+  it('[web-572] cannot be moved once it reaches a group whose rows have no grip', async () => {
+    await lift();
+
+    world.tasks.find((task) => task.id === 'a1')!.status = 'needs-me';
+    await act(async () => world.push('changed'));
+
+    expect(
+      await screen.findByText("Couldn't move Alpha. It is now in Needs me.", {
+        selector: '.rumo-toasts *',
+      }),
+    ).toBeInTheDocument();
+    expect(document.querySelector('.rumo-key-hint')).toBeNull();
     expect(world.moves).toHaveLength(0);
+  });
+
+  it('[web-572] is let go by the keyboard with the reason a card of the board gives', async () => {
+    await lift();
+
+    await takenByAWorker();
+
+    expect(await screen.findByText(RUNNING, { selector: '.rumo-toasts *' })).toBeInTheDocument();
+    expect(document.querySelector('.rumo-key-hint')).toBeNull();
+  });
+
+  it('[web-509] is let go by the pointer with the same reason', async () => {
+    await world.seed({ id: 'a1', title: 'Alpha', status: 'todo' });
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ path: '/list', check: world.check, clock: frozenClock });
+    const grip = await screen.findByRole('button', { name: 'Move Alpha' });
+    fireEvent.pointerDown(grip, { clientX: 10, clientY: 10, button: 0, isPrimary: true });
+    fireEvent.pointerMove(grip, { clientX: 10, clientY: 40, buttons: 1, isPrimary: true });
+
+    await takenByAWorker();
+
+    expect(await screen.findByText(RUNNING, { selector: '.rumo-toasts *' })).toBeInTheDocument();
   });
 });
 

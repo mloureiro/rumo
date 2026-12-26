@@ -1,5 +1,5 @@
-import { PRIORITIES, type Priority, type TaskStatus } from '@rumo/contract';
-import { and, eq, ne } from 'drizzle-orm';
+import { droppedPriority, type TaskStatus } from '@rumo/contract';
+import { and, eq, gt, gte, ne, notInArray, or, sql } from 'drizzle-orm';
 
 import { task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
@@ -9,18 +9,6 @@ import { RECENT_FIRST_STATUSES, lockTask } from './queries.js';
 import { recordServerEvent } from './server-events.js';
 import { requireNotIntoWaiting, transitionTask } from './transition.js';
 import type { TaskMove, TaskOptions, TaskRow } from './types.js';
-
-export const droppedPriority = (
-  own: Priority,
-  above: Priority | undefined,
-  below: Priority | undefined,
-): Priority => {
-  const rank = (priority: Priority) => PRIORITIES.indexOf(priority);
-  const fitsAbove = above === undefined || rank(above) <= rank(own);
-  const fitsBelow = below === undefined || rank(own) <= rank(below);
-  if (fitsAbove && fitsBelow) return own;
-  return above ?? below ?? own;
-};
 
 const isRecentFirst = (status: TaskStatus): boolean =>
   (RECENT_FIRST_STATUSES as readonly TaskStatus[]).includes(status);
@@ -33,18 +21,38 @@ const neighbourOf = async (
 ) => {
   if (id === undefined) return undefined;
   const [row] = await tx
-    .select({ position: task.position, priority: task.priority })
+    .select({
+      id: task.id,
+      position: task.position,
+      priority: task.priority,
+      createdAt: task.createdAt,
+    })
     .from(task)
-    .where(
-      and(
-        eq(task.id, id),
-        eq(task.status, status),
-        eq(task.projectId, current.projectId),
-        ne(task.id, current.id),
-      ),
-    );
+    .where(and(eq(task.id, id), eq(task.status, status), ne(task.id, current.id)));
   return row;
 };
+
+// Each project numbers its own order, so two neighbours can share a position and only age parts them.
+const openGap = (
+  tx: ScopedDatabase,
+  status: TaskStatus,
+  position: number,
+  lowerCreatedAt: Date,
+  kept: readonly string[],
+) =>
+  tx
+    .update(task)
+    .set({ position: sql`${task.position} + 1` })
+    .where(
+      and(
+        eq(task.status, status),
+        notInArray(task.id, [...kept]),
+        or(
+          gt(task.position, position),
+          and(eq(task.position, position), gte(task.createdAt, lowerCreatedAt)),
+        ),
+      ),
+    );
 
 export const moveTask = async (
   tx: ScopedDatabase,
@@ -65,7 +73,10 @@ export const moveTask = async (
   const upper = above?.priority === priority ? above.position : undefined;
   const lower = below?.priority === priority ? below.position : undefined;
   let position: number;
-  if (upper !== undefined && lower !== undefined) position = (upper + lower) / 2;
+  if (upper !== undefined && lower !== undefined && upper === lower) {
+    await openGap(tx, input.status, upper, below!.createdAt, [current.id, above!.id]);
+    position = upper + 0.5;
+  } else if (upper !== undefined && lower !== undefined) position = (upper + lower) / 2;
   else if (lower !== undefined) position = lower - 1;
   else if (upper !== undefined) position = upper + 1;
   else position = await edgePosition(tx, current.projectId, input.status, 'bottom');

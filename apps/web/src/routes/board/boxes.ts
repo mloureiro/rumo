@@ -1,10 +1,9 @@
-import type { TaskStatus } from '@rumo/contract';
-
 import { STATUS_LOOKS, type BadgeLook } from '../../components/badge-maps.js';
 import { Sparkle } from '../../components/icons.js';
+import type { MoveBox } from '../moving/drag-plan.js';
 import { isOpenProposal, type BoardCard } from '../../tasks/card-model.js';
 
-export type BoardBox = 'proposals' | TaskStatus | 'closed';
+export type BoardBox = MoveBox;
 
 export type BoxGroups = Readonly<Record<BoardBox, readonly BoardCard[]>>;
 

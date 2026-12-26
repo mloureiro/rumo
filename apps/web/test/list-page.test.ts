@@ -235,6 +235,33 @@ describe('rows', () => {
   });
 });
 
+describe('a take-back in the List', () => {
+  it('[web-501] marks the sentence with the failure icon the board uses', async () => {
+    const takenBack = 'Taken back from mac: no sign of life for 20 minutes.';
+    world.features = ['server-note-text'];
+    await world.seed({
+      id: 'n1',
+      title: 'Lost its worker',
+      status: 'needs-me',
+      overrides: {
+        lastNote: {
+          createdAt: isoAt(-minutes(5)),
+          preview: null,
+          author: 'server',
+          kind: 'event',
+          serverText: takenBack,
+        },
+      },
+    });
+    openList('/list?status=needs-me');
+
+    const reason = (await screen.findByText(takenBack)).closest('[data-reason="failure"]');
+
+    expect(reason).toHaveAttribute('data-tone', 'danger');
+    expect(reason?.querySelector('svg')).not.toBeNull();
+  });
+});
+
 describe('the meta line', () => {
   it('[web-485] puts what holds the task back before its other tags', async () => {
     world.features = ['dependencies'];
@@ -496,7 +523,7 @@ describe('reorder outside Backlog', () => {
     await todo('a', 'Alpha');
     await todo('b', 'Bravo');
     const { user } = openList('/list?status=todo');
-    (await screen.findByRole('button', { name: 'Reorder Alpha' })).focus();
+    (await screen.findByRole('button', { name: 'Move Alpha' })).focus();
 
     await user.keyboard(' {ArrowDown} ');
 
@@ -507,11 +534,13 @@ describe('reorder outside Backlog', () => {
     await todo('a', 'Resumes', { next: 'resume' });
     await todo('b', 'Fresh');
     const { user } = openList('/list?status=todo');
-    (await screen.findByRole('button', { name: 'Reorder Resumes' })).focus();
+    (await screen.findByRole('button', { name: 'Move Resumes' })).focus();
 
-    await user.keyboard(' {ArrowDown} ');
+    await user.keyboard(' {ArrowDown}');
+    expect(screen.getByText('Resumes stay first.')).toBeInTheDocument();
+    await user.keyboard(' ');
 
-    expect(screen.getByText('Resumes, position 1 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Resumes dropped where it was.')).toBeInTheDocument();
     expect(world.moves).toEqual([]);
   });
 
@@ -520,13 +549,14 @@ describe('reorder outside Backlog', () => {
     openList('/list?status=done');
     await rowOf('Finished');
 
-    expect(screen.queryByRole('button', { name: /^Reorder/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move Finished' })).not.toBeInTheDocument();
   });
 
   it('[web-479] dragging a proposal onto another sends its anchors and keeps it proposed', async () => {
     const original = HTMLElement.prototype.getBoundingClientRect;
     HTMLElement.prototype.getBoundingClientRect = function layout(this: HTMLElement): DOMRect {
       const row = this.closest<HTMLElement>("li[data-kind='proposals']");
+      if (row === null && this.dataset.drop === 'proposals') return new DOMRect(0, 0, 600, 600);
       if (row === null) return original.call(this);
       const top =
         100 + [...document.querySelectorAll("li[data-kind='proposals']")].indexOf(row) * 56;
@@ -551,7 +581,7 @@ describe('reorder outside Backlog', () => {
     openList('/list?status=proposals');
 
     await dragCard(
-      await screen.findByRole('button', { name: 'Reorder One' }),
+      await screen.findByRole('button', { name: 'Move One' }),
       await rowOf('Two, not seen'),
     );
 

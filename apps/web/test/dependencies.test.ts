@@ -166,7 +166,9 @@ describe('the mark on the board', () => {
       'Waits for Cleanup chore+1',
     );
     expect(within(row).getByRole('button', { name: 'Move to Todo' })).toBeEnabled();
-    expect(within(row).getByRole('button', { name: /^Reorder/ })).toBeEnabled();
+    expect(
+      within(row).getByRole('button', { name: 'Move Launch parked and waiting' }),
+    ).toBeEnabled();
   });
 });
 

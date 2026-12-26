@@ -163,7 +163,7 @@ export function backlogCard(page: Page, title: string): Locator {
 }
 
 export function backlogHandle(page: Page, title: string): Locator {
-  return backlogColumn(page).getByRole('button', { name: `Reorder ${title}` });
+  return backlogColumn(page).getByRole('button', { name: `Move ${title}` });
 }
 
 export async function openBacklog(page: Page, account: Account): Promise<void> {
