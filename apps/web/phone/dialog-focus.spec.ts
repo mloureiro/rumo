@@ -182,7 +182,14 @@ async function closeBothWays(
   const ends = [async () => dialog.page().keyboard.press('Escape'), async () => closer.click()];
   for (const end of ends) {
     await open();
-    await expect(dialog.locator(':focus')).toHaveCount(1);
+    await expect(dialog.locator(':focus'))
+      .toHaveCount(1)
+      .catch(async (cause: unknown) => {
+        const page = dialog.page();
+        const focus = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200));
+        const state = `dialog open: ${await dialog.isVisible()}, page: ${page.url()}, focus on: ${focus}`;
+        throw new Error(state, { cause });
+      });
     await end();
     await expect(dialog).toBeHidden();
     await expect(opener).toBeFocused();
