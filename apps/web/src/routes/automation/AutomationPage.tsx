@@ -1,12 +1,14 @@
-import { Button, Select } from '@mantine/core';
+import { Button, SegmentedControl, Select } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import {
+  CalendarDots,
   CaretDown,
   Check,
   Desktop,
   FunnelSimpleX,
+  Rss,
   SquaresFour,
   WifiSlash,
 } from '../../components/icons.js';
@@ -17,11 +19,14 @@ import { useNow } from '../../time/clock.js';
 import {
   ALL_MACHINES,
   MACHINE_PARAM,
-  emptyNoteTitle,
+  VIEW_PARAM,
+  emptyFeedsTitle,
+  emptySchedulesTitle,
   feedGroups,
-  hasNoPinnedOrFeeds,
+  hasNoPinned,
   machineOptions,
   scheduleGroups,
+  viewOf,
 } from './automation-model.js';
 import './automation.css';
 import { useFeeds } from './feed-data.js';
@@ -32,11 +37,24 @@ import { SchedulesSection } from './SchedulesSection.js';
 const ICON = 'var(--rumo-icon-md)';
 const ALL_VALUE = '';
 
+const viewLabel = (Glyph: typeof Rss, name: string): ReactNode => (
+  <span className="rumo-auto-view">
+    <Glyph size={ICON} weight="bold" aria-hidden="true" />
+    {name}
+  </span>
+);
+
+const VIEWS = [
+  { value: 'schedules', label: viewLabel(CalendarDots, 'Schedules') },
+  { value: 'feeds', label: viewLabel(Rss, 'Feeds') },
+];
+
 export function AutomationPage(): ReactNode {
   usePageTitle('Automation');
   const [params, setParams] = useSearchParams();
   const raw = params.get(MACHINE_PARAM);
   const machine = raw === null || raw === '' ? null : raw;
+  const view = viewOf(params.get(VIEW_PARAM));
   const { projectId } = useProjectFilter();
   const projects = useProjects();
   const project =
@@ -45,7 +63,8 @@ export function AutomationPage(): ReactNode {
       : (projects?.projects?.find((entry) => entry.id === projectId)?.label ?? null);
   const schedules = useSchedules(projectId);
   const feeds = useFeeds();
-  const machines = useMachinePresence().machines ?? [];
+  const presence = useMachinePresence();
+  const machines = presence.machines ?? [];
   const now = useNow();
   const filterId = useId();
 
@@ -60,6 +79,14 @@ export function AutomationPage(): ReactNode {
       { replace: true },
     );
 
+  const chooseView = (value: string): void =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === 'feeds') next.set(VIEW_PARAM, value);
+      else next.delete(VIEW_PARAM);
+      return next;
+    });
+
   const groups = scheduleGroups(schedules?.schedules ?? [], machine);
   const shownFeeds = feeds?.machines === undefined ? null : feedGroups(feeds.machines, machine);
   const options = machineOptions(
@@ -70,21 +97,28 @@ export function AutomationPage(): ReactNode {
   );
   const noteShown =
     machine !== null &&
-    schedules?.schedules !== undefined &&
-    shownFeeds !== null &&
-    hasNoPinnedOrFeeds(groups, shownFeeds);
+    (view === 'feeds'
+      ? shownFeeds?.length === 0 && feeds?.failed !== true
+      : schedules?.schedules !== undefined && hasNoPinned(groups));
   const hasAny = groups.some((group) => group.kind === 'any');
 
   return (
     <div className="rumo-auto">
-      <div className="rumo-auto-title-row">
-        <div>
-          <h1 className="rumo-auto-heading">Automation</h1>
-          <p className="rumo-auto-intro">
-            Work that creates tasks by itself. A schedule repeats a task you wrote. A feed asks
-            another tool for items on a machine and makes one task per item.
-          </p>
-        </div>
+      <div>
+        <h1 className="rumo-auto-heading">Automation</h1>
+        <p className="rumo-auto-intro">
+          Work that creates tasks by itself. A schedule repeats a task you wrote. A feed asks
+          another tool for items on a machine and makes one task per item.
+        </p>
+      </div>
+      <div className="rumo-auto-bar">
+        <SegmentedControl
+          className="rumo-auto-views"
+          aria-label="Automation"
+          data={VIEWS}
+          value={view}
+          onChange={chooseView}
+        />
         <div className="rumo-auto-filter">
           <label htmlFor={filterId}>Machine</label>
           <Select
@@ -126,7 +160,7 @@ export function AutomationPage(): ReactNode {
                   ) : (
                     <Desktop size={ICON} weight="bold" aria-hidden="true" />
                   )}
-                  <span>{option.label}</span>
+                  <span className="rumo-auto-option-name">{option.label}</span>
                   {found?.online === true ? <span className="rumo-auto-state">online</span> : null}
                   {found?.online === false ? (
                     <span className="rumo-auto-state" data-offline="">
@@ -152,14 +186,21 @@ export function AutomationPage(): ReactNode {
         <div className="rumo-auto-empty">
           <h2>
             <Desktop size={ICON} weight="bold" aria-hidden="true" />
-            {emptyNoteTitle(machine, project)}
+            {view === 'feeds' ? emptyFeedsTitle(machine) : emptySchedulesTitle(machine, project)}
           </h2>
           <p>
-            Pin a schedule to it with Runs on, or set up a feed on it with{' '}
-            <code>rumo feeds add &lt;name&gt; &lt;file&gt;</code>.
-            {hasAny
-              ? ` Schedules that run on any machine are below: ${machine} may take them.`
-              : ''}
+            {view === 'feeds' ? (
+              <>
+                Set up a feed on it with <code>rumo feeds add &lt;name&gt; &lt;file&gt;</code>.
+              </>
+            ) : (
+              <>
+                Pin a schedule to it with Runs on.
+                {hasAny
+                  ? ` Schedules that run on any machine are below: ${machine} may take them.`
+                  : ''}
+              </>
+            )}
           </p>
           <div>
             <Button
@@ -172,22 +213,26 @@ export function AutomationPage(): ReactNode {
           </div>
         </div>
       ) : null}
-      <SchedulesSection
-        data={schedules}
-        groups={groups}
-        machine={machine}
-        project={project}
-        machines={machines}
-        now={now}
-      />
-      {noteShown ? null : (
+      {view === 'schedules' ? (
+        <SchedulesSection
+          data={schedules}
+          groups={groups}
+          machine={machine}
+          project={project}
+          projects={projectId === null ? projects?.projects : undefined}
+          machines={machines}
+          onlineWithinSeconds={presence.onlineWithinSeconds}
+          now={now}
+        />
+      ) : null}
+      {view === 'feeds' && !noteShown ? (
         <FeedsSection
           data={feeds}
           machine={machine}
           projectSelected={projectId !== null}
           now={now}
         />
-      )}
+      ) : null}
     </div>
   );
 }

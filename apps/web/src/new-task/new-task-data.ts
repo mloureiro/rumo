@@ -1,5 +1,4 @@
 import {
-  catalogsClientMachinesRoute,
   createClientTaskRoute,
   listClientSchedulesRoute,
   sharedClientAgentsRoute,
@@ -7,7 +6,7 @@ import {
 } from '@rumo/contract';
 import { bindings, type Keys } from '@rumo/sealing';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 
 import { INLINE_ERROR } from '../app/query-client.js';
 import { callRoute } from '../auth/api.js';
@@ -18,7 +17,8 @@ import { fetchProjectEntries } from '../projects/fetch-projects.js';
 import { DEPENDENCIES_FEATURE, FOLLOW_UP_FEATURE, boardKey } from '../tasks/task-list.js';
 import { attempt } from '../tasks/card-model.js';
 import { parseSharedAgents } from '../tasks/agents-model.js';
-import { lanesOf, type Lane } from '../tasks/catalog-model.js';
+import { useMachineCatalogs } from '../components/machines/index.js';
+import { lanesByMachineOf, type Lane } from '../tasks/catalog-model.js';
 
 export interface Option {
   readonly id: string;
@@ -27,6 +27,7 @@ export interface Option {
 
 export interface ProjectOption extends Option {
   readonly isDefault: boolean;
+  readonly icon: string | null;
 }
 
 export interface NewTaskOptions {
@@ -66,29 +67,20 @@ export function useNewTaskOptions(): NewTaskOptions | null {
       const entries = await fetchProjectEntries(client, keys);
       return entries
         .filter((entry) => !entry.archived)
-        .map((entry) => ({ id: entry.id, label: entry.label, isDefault: entry.isDefault }));
+        .map((entry) => ({
+          id: entry.id,
+          label: entry.label,
+          isDefault: entry.isDefault,
+          icon: entry.icon,
+        }));
     },
   });
 
-  const catalogs = useQuery({
-    queryKey: [...base, 'catalogs'],
-    enabled,
-    queryFn: async (): Promise<Map<string, readonly Lane[]>> => {
-      const client = clientRef.current;
-      const lanes = new Map<string, readonly Lane[]>();
-      if (client === null || keys === null) return lanes;
-      const answer = await callRoute(client, catalogsClientMachinesRoute, {});
-      for (const entry of answer.catalogs) {
-        const text = await attempt(
-          keys,
-          bindings.machineDocument('machine.catalog', entry.name),
-          entry.catalog,
-        );
-        if (text !== null) lanes.set(entry.name, lanesOf(text));
-      }
-      return lanes;
-    },
-  });
+  const catalogs = useMachineCatalogs();
+  const lanesByMachine = useMemo(
+    () => (catalogs.data === undefined ? undefined : lanesByMachineOf(catalogs.data)),
+    [catalogs.data],
+  );
 
   const agents = useQuery({
     queryKey: [...base, 'shared-agents'],
@@ -136,7 +128,7 @@ export function useNewTaskOptions(): NewTaskOptions | null {
     serverId,
     keys,
     projects: projects.data ?? [],
-    lanesByMachine: catalogs.data,
+    lanesByMachine,
     agents: agents.data,
     schedules: schedules.data ?? [],
     directoriesEnabled: features.includes('directories'),

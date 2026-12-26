@@ -31,4 +31,13 @@ export const eventTimeText = (at: number, now: number): string => {
   return `${dayText(at)} ${time}`;
 };
 
+export const dayTimeText = (at: number): string => {
+  const date = new Date(at);
+  const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `${day} ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+};
+
 export const fullDateText = (at: number): string => new Date(at).toLocaleString();
+
+export const addedOn = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

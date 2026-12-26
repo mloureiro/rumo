@@ -4,10 +4,12 @@ import { FolderOpen, FolderSimple } from '../../components/icons.js';
 import {
   DetailPill,
   LoadFailed,
+  LoadingShape,
   SaveMark,
   useFailure,
   useSaveMarks,
 } from '../../components/index.js';
+import { EntityGlyph } from '../../components/IconGlyph.js';
 import {
   MoveDirectoryConfirm,
   RUNNING_IN_FOLDER,
@@ -48,7 +50,12 @@ function ProjectCell(props: {
         value={directory.projectId}
         options={options}
         saving={marks.saving === name}
-        icon={() => <FolderSimple size={ICON} weight="bold" aria-hidden="true" />}
+        icon={(value) => (
+          <EntityGlyph
+            value={projects.find((project) => project.id === value)?.icon ?? null}
+            fallback={<FolderSimple size={ICON} weight="bold" aria-hidden="true" />}
+          />
+        )}
         onPick={(value) => props.onPick(directory, value)}
       />
       <SaveMark marks={marks} name={name} />
@@ -87,7 +94,10 @@ export function MachineDirectoriesSection(props: {
     projects?.find((project) => project.id === id)?.label ?? 'that project';
 
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-machine-directories">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-machine-directories"
+    >
       <div className="rumo-settings-section-head">
         <FolderOpen size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-directories">Directories</h2>
@@ -103,9 +113,7 @@ export function MachineDirectoriesSection(props: {
         </p>
       ) : null}
       {failed ? <LoadFailed onRetry={retry}>{DIRECTORIES_FAILED}</LoadFailed> : null}
-      {offered && directories === undefined && !failed ? (
-        <div className="rumo-settings-skeleton" aria-hidden="true" />
-      ) : null}
+      {offered && directories === undefined && !failed ? <LoadingShape shape="rows" /> : null}
       {directories?.length === 0 ? (
         <div className="rumo-settings-empty">
           <p>{NO_DIRECTORIES}</p>

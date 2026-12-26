@@ -181,11 +181,11 @@ describe('Settings routes', () => {
     projects.unmount();
 
     const feeds = render('/settings?tab=feeds');
-    await waitFor(() => expect(location()).toBe('/automation'));
+    await waitFor(() => expect(location()).toBe('/automation?view=feeds'));
     feeds.unmount();
 
     render('/settings/feeds');
-    await waitFor(() => expect(location()).toBe('/automation'));
+    await waitFor(() => expect(location()).toBe('/automation?view=feeds'));
   });
 
   it('[web-117] an unknown settings address says so beside the side list', async () => {

@@ -118,7 +118,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
     await expect(page).toHaveURL(/\/settings\/devices$/);
 
     await follow('/settings/feeds');
-    await expect(page).toHaveURL(/\/automation$/);
+    await expect(page).toHaveURL(/\/automation\?view=feeds$/);
   });
 
   test.describe('Machines', () => {
@@ -127,6 +127,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
     }) => {
       const { user, key } = await prepare();
       const name = unique('listed');
+      const resetsAt = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
       const machine = await enrolledMachine(harness.board, user, { key, name });
       const usage = JSON.stringify({
         fiveHourPercent: 97,
@@ -135,8 +136,8 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
         windows: {
           fiveHour: {
             percent: 97,
-            resetsAt: '2026-11-25T14:00:00.000Z',
-            seenAt: '2026-11-25T12:00:00.000Z',
+            resetsAt,
+            seenAt: new Date().toISOString(),
           },
         },
         reached: ['fiveHour'],
@@ -158,7 +159,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       await openMachine(page, name);
       const status = page.getByRole('region', { name: 'Status' });
       await expect(status).toContainText(/cli current/i);
-      await expect(status).toContainText('fiveHourPercent 97');
+      await expect(status).toContainText('5-hour 97%');
     });
 
     test('[web-069] adds a machine and shows its token and data key once', async ({ browser }) => {
@@ -321,18 +322,18 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       await openMachine(page, target.name);
       const row = rowOf(page, feedName);
 
-      await row.getByRole('button', { name: /^run now$/i }).click();
+      await row.getByRole('button', { name: /^run now\b/i }).click();
       await expect.poll(() => requests(target.name)).toContain(`run:${feedId}`);
       await acknowledge(target);
 
-      await row.getByRole('button', { name: /^pause$/i }).click();
+      await row.getByRole('button', { name: /^pause\b/i }).click();
       await expect.poll(() => requests(target.name)).toContain(`pause:${feedId}`);
       await acknowledge(target);
       await publish('paused');
 
       await page.reload();
       await rowOf(page, feedName)
-        .getByRole('button', { name: /^resume$/i })
+        .getByRole('button', { name: /^resume\b/i })
         .click();
       await expect.poll(() => requests(target.name)).toContain(`resume:${feedId}`);
     });

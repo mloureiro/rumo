@@ -1,18 +1,37 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { FormFailure, useCompactShell } from '../../components/index.js';
+import {
+  LoadFailed,
+  LoadingShape,
+  PriorityBadge,
+  StatusBadge,
+  loadFailed,
+  useCompactShell,
+} from '../../components/index.js';
+import { EntityGlyph } from '../../components/IconGlyph.js';
 import {
   ArrowRight,
   CalendarDots,
   CaretRight,
   Clock,
   FolderOpen,
+  Kanban,
   Repeat,
   Rss,
 } from '../../components/icons.js';
-import type { ProjectEntry } from '../../projects/index.js';
 import {
+  offlineMachine,
+  usageHoldUntil,
+  type PresentMachine,
+} from '../../components/machines/index.js';
+import { isPinned } from '../../components/machines/pinned-offline.js';
+import type { BoardCard } from '../../tasks/card-model.js';
+import type { ProjectEntry } from '../../projects/index.js';
+import { useNow } from '../../time/clock.js';
+import { taskNote } from '../task-note.js';
+import {
+  FEEDS_HREF,
   FeedList,
   MACHINE_PARAM,
   ScheduleEditDialog,
@@ -20,14 +39,81 @@ import {
   useFeeds,
   type ScheduleView,
 } from '../automation/index.js';
+import { useTaskList } from '../../tasks/task-list.js';
 import { inText, parseTime } from '../../time/format.js';
 import type { MachineDirectory } from './machine-detail-data.js';
-import { usePinnedSchedules } from './machine-detail-data.js';
+import { useMachineUsages, usePinnedSchedules } from './machine-detail-data.js';
+import { SettingsSection } from './settings-parts.js';
 
 export const NO_PINNED =
   'No schedule is pinned to this machine. Unpinned schedules run on any machine.';
 
 const ICON = 'var(--rumo-icon-md)';
+
+const TASK_ORDER = ['running', 'todo', 'waiting'] as const;
+
+export function MachineTasksSection(props: {
+  readonly present: PresentMachine;
+  readonly onlineWithinSeconds: number | null;
+}): ReactNode {
+  const { present, onlineWithinSeconds } = props;
+  const machine = present.machine.name;
+  const now = useNow();
+  const seen = [{ name: machine, lastSeenAt: present.lastSeenAt }];
+  const { tasks } = useTaskList();
+  const usage = useMachineUsages([present.machine]).get(machine);
+  const holding =
+    usage === undefined
+      ? null
+      : {
+          name: machine,
+          heldUntil: usage.heldUntil,
+          openTasks: usage.openTasks,
+          incompatible: present.machine.clientStatus === 'incompatible',
+          lastSeenAt: present.lastSeenAt,
+        };
+  const noteOf = (card: BoardCard): string | null =>
+    taskNote(card, {
+      now,
+      offline: offlineMachine(card.task, seen, onlineWithinSeconds, now),
+      usageHoldUntil:
+        holding !== null && isPinned(card.task)
+          ? usageHoldUntil(card.task, [holding], onlineWithinSeconds, now)
+          : null,
+    });
+  const failed = loadFailed(tasks);
+  const here = TASK_ORDER.flatMap((status) =>
+    (tasks.data ?? []).filter(
+      (card) => card.task.machine === machine && card.task.status === status,
+    ),
+  );
+  if (here.length === 0 && !failed) return null;
+  return (
+    <SettingsSection id="rumo-machine-tasks" icon={Kanban} title="Tasks here">
+      {failed ? (
+        <LoadFailed onRetry={() => void tasks.refetch()}>The tasks could not be loaded.</LoadFailed>
+      ) : null}
+      {here.length === 0 ? null : (
+        <ul className="rumo-settings-rows" aria-label="Tasks here">
+          {here.map((card) => (
+            <li key={card.task.id} className="rumo-settings-row-item">
+              <div className="rumo-settings-row-body">
+                <Link className="rumo-machine-task" to={`/tasks/${card.task.id}`}>
+                  {card.title}
+                </Link>
+                <span className="rumo-settings-row-meta">
+                  <StatusBadge status={card.task.status} />
+                  <span>{noteOf(card)}</span>
+                  <PriorityBadge priority={card.task.priority} />
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SettingsSection>
+  );
+}
 
 export function MachineFeedsSection(props: {
   readonly machine: string;
@@ -39,14 +125,17 @@ export function MachineFeedsSection(props: {
   const data = useFeeds();
   const count = data?.machines?.find((group) => group.name === machine)?.feeds.length;
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-machine-feeds">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-machine-feeds"
+    >
       <div className="rumo-settings-section-head">
         <Rss size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-feeds">Feeds on this machine</h2>
         {count === undefined || count === 0 ? null : (
           <span className="rumo-settings-count-text">{count}</span>
         )}
-        <Link className="rumo-settings-link-end" to="/automation">
+        <Link className="rumo-settings-link-end" to={FEEDS_HREF}>
           All feeds on Automation
           <ArrowRight size={ICON} weight="bold" aria-hidden="true" />
         </Link>
@@ -90,6 +179,7 @@ export function MachineFeedsSection(props: {
 
 function PinnedRow(props: {
   readonly view: ScheduleView;
+  readonly listed: readonly ScheduleView[];
   readonly now: number;
   readonly place: string | null;
   readonly onOpen: () => void;
@@ -101,12 +191,17 @@ function PinnedRow(props: {
     <li>
       <button type="button" className="rumo-pinned-row" onClick={props.onOpen}>
         <span className="rumo-pinned-text">
-          <span className="rumo-pinned-title">{view.title}</span>
+          <span className="rumo-pinned-title">
+            <EntityGlyph value={view.icon} />
+            <span>{view.title}</span>
+          </span>
           <span className="rumo-pinned-meta">
             <span>
               <Repeat size={ICON} weight="bold" aria-hidden="true" />
-              {repeatText(wire)}
+              {repeatText(wire, props.listed)}
             </span>
+            {wire.paused ? <StatusBadge status="paused" /> : null}
+            {wire.ended ? <StatusBadge status="ended" /> : null}
             {next === null ? null : (
               <span>
                 <Clock size={ICON} weight="bold" aria-hidden="true" />
@@ -142,7 +237,10 @@ export function MachineSchedulesSection(props: {
     return [project, path].filter((part) => part !== undefined).join(' › ') || null;
   };
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-machine-schedules">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-machine-schedules"
+    >
       <div className="rumo-settings-section-head">
         <CalendarDots size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-schedules">Schedules pinned here</h2>
@@ -159,16 +257,22 @@ export function MachineSchedulesSection(props: {
           </Link>
         )}
       </div>
+      {data !== null && data.offered && !data.failed && data.schedules === undefined ? (
+        <LoadingShape shape="card" />
+      ) : null}
       {data !== null && data.offered && pinned?.length === 0 ? (
         <p className="rumo-settings-note">{NO_PINNED}</p>
       ) : null}
-      <FormFailure reason={data?.failed === true ? 'The schedules could not be loaded.' : null} />
+      {data?.failed === true ? (
+        <LoadFailed onRetry={data.retry}>The schedules could not be loaded.</LoadFailed>
+      ) : null}
       {pinned === undefined || pinned.length === 0 ? null : (
         <ul className="rumo-pinned-list" aria-label="Schedules pinned here">
           {pinned.map((view) => (
             <PinnedRow
               key={view.wire.id}
               view={view}
+              listed={data?.schedules ?? []}
               now={now}
               place={placeOf(view)}
               onOpen={() => setEditing(view)}

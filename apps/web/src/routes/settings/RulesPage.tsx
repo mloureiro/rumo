@@ -8,7 +8,7 @@ import {
   Plus,
   Trash,
 } from '../../components/icons.js';
-import { ConfirmDialog, LoadFailed, Notice } from '../../components/index.js';
+import { ConfirmDialog, LoadFailed, LoadingShape, Notice } from '../../components/index.js';
 import type { DocumentName, LoadedDocument } from '../../pages/index.js';
 import {
   CHANGED_ELSEWHERE,
@@ -292,8 +292,7 @@ export function RulesPage<Rule extends { readonly ignoreCase: boolean }>(props: 
   if (load.failed || (load.loaded !== undefined && !isReadable(kind.codec, load.loaded.text))) {
     return <LoadFailed onRetry={() => load.reload()}>{failed}</LoadFailed>;
   }
-  if (load.loaded === undefined)
-    return <div className="rumo-settings-skeleton" aria-hidden="true" />;
+  if (load.loaded === undefined) return <LoadingShape shape="card" />;
   return (
     <Editor
       key={load.loaded.version}

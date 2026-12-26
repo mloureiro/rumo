@@ -8,6 +8,7 @@ import { ArrowsClockwise, Prohibit } from '../../components/icons.js';
 import {
   ConfirmDialog,
   LoadFailed,
+  LoadingShape,
   loadFailed,
   Notice,
   failureSentence,
@@ -82,9 +83,7 @@ export function DevicesPanel(): ReactNode {
           {listFailed ? (
             <LoadFailed onRetry={() => devices.refetch()}>{DEVICES_FAILED}</LoadFailed>
           ) : null}
-          {list === undefined && !listFailed ? (
-            <div className="rumo-settings-skeleton" aria-hidden="true" />
-          ) : null}
+          {list === undefined && !listFailed ? <LoadingShape shape="rows" /> : null}
         </div>
         {list === undefined || list.length === 0 ? null : (
           <SettingsRows label="Devices">

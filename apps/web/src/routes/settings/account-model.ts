@@ -2,8 +2,7 @@ import type { DeviceKind, UiAccountSummary } from '@rumo/contract';
 
 import type { BadgeLook } from '../../components/badge-maps.js';
 import { Browser, Desktop, DeviceMobile, MapPin } from '../../components/icons.js';
-import { agoText, parseTime } from '../../time/format.js';
-import { addedOn } from './machine-model.js';
+import { agoText, parseTime, addedOn } from '../../time/format.js';
 
 const muted = {
   weight: 'bold',

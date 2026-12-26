@@ -167,7 +167,7 @@ const chooseMachine = async (user: ReturnType<typeof render>['user'], name: stri
 };
 
 describe('Automation machine filter', () => {
-  it('[web-115] with a machine in the URL, schedules show pinned then any-machine and feeds show that machine only', async () => {
+  it('[web-115] with a machine in the URL, schedules show pinned then any-machine', async () => {
     render('/automation?machine=mac-mini');
 
     expect(await screen.findByRole('combobox', { name: 'Machine' })).toHaveValue('mac-mini');
@@ -179,6 +179,10 @@ describe('Automation machine filter', () => {
     expect(within(await list('Any machine')).getByText('Release notes')).toBeInTheDocument();
     expect(screen.queryByText('Rebuild index')).not.toBeInTheDocument();
     expect(await screen.findByText('3 that mac-mini may run')).toBeInTheDocument();
+  });
+
+  it('[web-115] with a machine in the URL, feeds show that machine only', async () => {
+    render('/automation?view=feeds&machine=mac-mini');
 
     expect(await screen.findByText('github-issues')).toBeInTheDocument();
     expect(screen.queryByText('linear-inbox')).not.toBeInTheDocument();
@@ -186,46 +190,70 @@ describe('Automation machine filter', () => {
   });
 
   it('[web-115] choosing a machine and All machines rewrites the URL and keeps other parameters', async () => {
-    const { user } = render('/automation?from=link');
-    await screen.findByText('Nightly audit');
+    const { user } = render('/automation?view=feeds&from=link');
+    await screen.findByText('github-issues');
 
     await chooseMachine(user, /^laptop/);
-    await waitFor(() => expect(location()).toBe('/automation?from=link&machine=laptop'));
+    await waitFor(() => expect(location()).toBe('/automation?view=feeds&from=link&machine=laptop'));
     expect(await screen.findByText('linear-inbox')).toBeInTheDocument();
     expect(screen.queryByText('github-issues')).not.toBeInTheDocument();
 
     await chooseMachine(user, 'All machines');
-    await waitFor(() => expect(location()).toBe('/automation?from=link'));
+    await waitFor(() => expect(location()).toBe('/automation?view=feeds&from=link'));
     expect(await screen.findByText('github-issues')).toBeInTheDocument();
   });
 
-  it('[web-115] schedules follow the header project while feeds ignore it, and the feeds say so', async () => {
+  it('[web-115] schedules follow the header project', async () => {
     const { user } = render('/automation');
     expect(await screen.findByText('Work report')).toBeInTheDocument();
-    expect(screen.queryByText('Feeds are not filtered by project.')).not.toBeInTheDocument();
 
     await chooseProject(user, 'Work');
 
     await waitFor(() => expect(screen.queryByText('Nightly audit')).not.toBeInTheDocument());
     expect(await screen.findByText('Work report')).toBeInTheDocument();
     expect(await screen.findByText('1 in Work')).toBeInTheDocument();
-    expect(screen.getByText('Feeds are not filtered by project.')).toBeInTheDocument();
+  });
+
+  it('[web-115] feeds ignore the header project and say so', async () => {
+    const { user } = render('/automation?view=feeds');
+    expect(await screen.findByText('github-issues')).toBeInTheDocument();
+    expect(screen.queryByText('Feeds are not filtered by project.')).not.toBeInTheDocument();
+
+    await chooseProject(user, 'Work');
+
+    expect(await screen.findByText('Feeds are not filtered by project.')).toBeInTheDocument();
     expect(screen.getByText('github-issues')).toBeInTheDocument();
     expect(screen.getByText('4 on 2 machines')).toBeInTheDocument();
   });
 
-  it('[web-115] a machine with nothing pinned and no feeds gets a note that clears the filter', async () => {
+  it('[web-115] a machine with nothing pinned gets a note about schedules only, which clears the filter', async () => {
     const { user } = render('/automation?machine=studio');
 
     expect(
-      await screen.findByRole('heading', {
-        name: 'Nothing is pinned to studio, and it has no feeds',
-      }),
+      await screen.findByRole('heading', { name: 'Nothing is pinned to studio' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('github-issues')).not.toBeInTheDocument();
+    expect(screen.getByText(/Pin a schedule to it with Runs on\./)).toHaveTextContent(
+      /^Pin a schedule to it with Runs on\. Schedules that run on any machine are below: studio may take them\.$/,
+    );
+    expect(screen.queryByText(/feeds add/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Schedules' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Show all machines' }));
     await waitFor(() => expect(location()).toBe('/automation'));
+    expect(await screen.findByText('Nightly audit')).toBeInTheDocument();
+  });
+
+  it('[web-115] a machine with no feeds gets a note about feeds only, which clears the filter', async () => {
+    const { user } = render('/automation?view=feeds&machine=studio');
+
+    const title = await screen.findByRole('heading', { name: 'studio has no feeds' });
+    const note = title.parentElement as HTMLElement;
+    expect(note).toHaveTextContent('Set up a feed on it with rumo feeds add <name> <file>.');
+    expect(note).not.toHaveTextContent(/schedule/i);
+    expect(screen.queryByText('No machine publishes feeds.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Show all machines' }));
+    await waitFor(() => expect(location()).toBe('/automation?view=feeds'));
     expect(await screen.findByText('github-issues')).toBeInTheDocument();
   });
 
@@ -237,6 +265,107 @@ describe('Automation machine filter', () => {
   });
 });
 
+describe('Automation views', () => {
+  const radio = (name: string): HTMLElement =>
+    within(screen.getByRole('radiogroup', { name: 'Automation' })).getByRole('radio', { name });
+
+  it.each([
+    ['/automation', '/automation', 'Schedules', ''],
+    ['/automation?machine=laptop', '/automation?machine=laptop', 'Schedules', 'laptop'],
+    ['/automation?view=feeds', '/automation?view=feeds', 'Feeds', ''],
+    [
+      '/automation?view=feeds&machine=laptop',
+      '/automation?view=feeds&machine=laptop',
+      'Feeds',
+      'laptop',
+    ],
+    ['/automation?view=nonsense', '/automation?view=nonsense', 'Schedules', ''],
+    ['/schedules', '/automation', 'Schedules', ''],
+    ['/schedules?machine=laptop', '/automation?machine=laptop', 'Schedules', 'laptop'],
+    ['/settings/feeds', '/automation?view=feeds', 'Feeds', ''],
+    ['/settings/feeds?machine=laptop', '/automation?machine=laptop&view=feeds', 'Feeds', 'laptop'],
+    [
+      '/settings?tab=feeds&machine=laptop',
+      '/automation?machine=laptop&view=feeds',
+      'Feeds',
+      'laptop',
+    ],
+  ])('[web-574] %s opens %s on the %s view', async (from, to, view, machine) => {
+    render(from);
+
+    const content =
+      view === 'Schedules'
+        ? machine === ''
+          ? 'Nightly audit'
+          : 'Rebuild index'
+        : machine === ''
+          ? 'github-issues'
+          : 'linear-inbox';
+    expect(await screen.findByText(content)).toBeInTheDocument();
+    expect(location()).toBe(to);
+    expect(radio(view)).toBeChecked();
+    expect(screen.getAllByRole('heading', { level: 2, name: /^(Schedules|Feeds)$/ })).toHaveLength(
+      1,
+    );
+    expect(screen.getByRole('combobox', { name: 'Machine' })).toHaveValue(
+      machine === '' ? 'All machines' : machine,
+    );
+  });
+
+  it('[web-574] choosing a view keeps the other parameters and adds a history entry, and the address survives a reload', async () => {
+    const first = render('/automation?machine=mac-mini&from=link');
+    await screen.findByText('Nightly audit');
+
+    await first.user.click(radio('Feeds'));
+    await waitFor(() =>
+      expect(location()).toBe('/automation?machine=mac-mini&from=link&view=feeds'),
+    );
+    expect(await screen.findByText('github-issues')).toBeInTheDocument();
+    await chooseMachine(first.user, /^laptop/);
+    await waitFor(() => expect(location()).toBe('/automation?machine=laptop&from=link&view=feeds'));
+    await router.navigate(-1);
+    await waitFor(() => expect(location()).toBe('/automation?machine=mac-mini&from=link'));
+    expect(await screen.findByText('Nightly audit')).toBeInTheDocument();
+    await router.navigate(1);
+    await waitFor(() => expect(location()).toBe('/automation?machine=laptop&from=link&view=feeds'));
+    expect(await screen.findByText('linear-inbox')).toBeInTheDocument();
+    await first.user.click(radio('Schedules'));
+    await waitFor(() => expect(location()).toBe('/automation?machine=laptop&from=link'));
+    await first.user.click(radio('Feeds'));
+    const kept = location();
+    first.unmount();
+
+    render(kept);
+    expect(await screen.findByText('linear-inbox')).toBeInTheDocument();
+    expect(radio('Feeds')).toBeChecked();
+  });
+});
+
+describe('Automation empty states', () => {
+  it('[web-115] a failed refresh of the feeds shows the error, never the note that a machine has none', async () => {
+    render('/automation?view=feeds&machine=studio');
+    await screen.findByRole('heading', { name: 'studio has no feeds' });
+
+    world.failing.add('feeds-list');
+
+    expect(
+      await screen.findByText('The feeds could not be loaded.', {}, { timeout: 8_000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'studio has no feeds' })).not.toBeInTheDocument();
+  }, 20_000);
+});
+
+describe('Automation schedule empty sentences', () => {
+  it('[web-115] names the project that has no schedules, and says nothing under the note of a machine', async () => {
+    world.schedules = world.schedules.filter((schedule) => schedule.projectId !== PROJECT_WORK);
+    const { user } = render('/automation');
+    await screen.findByText('Nightly audit');
+    await chooseProject(user, 'Work');
+    expect(await screen.findByText(/^No schedules in Work\./)).toBeInTheDocument();
+    expect(screen.queryByText('There are no schedules.')).not.toBeInTheDocument();
+  });
+});
+
 describe('Automation schedules', () => {
   it('[web-067] a row ends with its machine, offline in words, then Delete, Edit and Pause or Resume', async () => {
     render('/automation');
@@ -244,13 +373,16 @@ describe('Automation schedules', () => {
     const audit = within((await screen.findByText('Nightly audit')).closest('li') as HTMLElement);
     expect(audit.getByText('mac-mini')).toBeInTheDocument();
     expect(audit.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Nightly audit',
       'Delete',
       'Edit',
       'Pause',
     ]);
+    for (const name of ['Delete Nightly audit', 'Edit Nightly audit', 'Pause Nightly audit'])
+      expect(audit.getByRole('button', { name })).toBeInTheDocument();
     const notes = within((await screen.findByText('Release notes')).closest('li') as HTMLElement);
     expect(notes.getByText('Any machine')).toBeInTheDocument();
-    expect(notes.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    expect(notes.getByRole('button', { name: /^Resume / })).toBeInTheDocument();
     const index = within((await screen.findByText('Rebuild index')).closest('li') as HTMLElement);
     expect(index.getByText('laptop offline')).toBeInTheDocument();
   });
@@ -272,7 +404,7 @@ describe('Automation schedules', () => {
     const { user } = render('/automation');
 
     const row = within((await screen.findByText('Orphaned sync')).closest('li') as HTMLElement);
-    await user.click(row.getByRole('button', { name: 'Edit' }));
+    await user.click(row.getByRole('button', { name: /^Edit / }));
 
     expect(
       await screen.findByRole('combobox', { name: /^Runs on: laptop a directory outside/ }),
@@ -291,7 +423,7 @@ describe('Automation schedules', () => {
 
 describe('Automation feeds', () => {
   it('[web-116] a feed row opens its runs from the name, by pointer and by keyboard, and several stay open', async () => {
-    const { user } = render('/automation');
+    const { user } = render('/automation?view=feeds');
     const toggle = await screen.findByRole('button', { name: 'Show runs of github-issues' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
@@ -315,7 +447,7 @@ describe('Automation feeds', () => {
   });
 
   it('[web-116] the newest run links the tasks it touched, closed ones included, and a missing task shows its id', async () => {
-    const { user } = render('/automation');
+    const { user } = render('/automation?view=feeds');
     const region = within(await openFeed(user, 'github-issues'));
 
     expect(await region.findByRole('link', { name: 'Login page crashes' })).toHaveAttribute(
@@ -338,27 +470,28 @@ describe('Automation feeds', () => {
   });
 
   it('[web-116] Run now keeps focus while its request is pending and the row says so in a status', async () => {
-    const { user } = render('/automation');
+    const { user } = render('/automation?view=feeds');
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
-    const run = row.getByRole('button', { name: 'Run now' });
+    const run = row.getByRole('button', { name: 'Run now github-issues' });
+    expect(row.getByRole('button', { name: 'Pause github-issues' })).toBeInTheDocument();
 
     run.focus();
     await user.keyboard('{Enter}');
 
     await waitFor(() => expect(world.feedRequests).toHaveLength(1));
     await waitFor(() => expect(row.getByRole('status')).toHaveTextContent('Request sent'));
-    expect(row.getByRole('button', { name: 'Run now' })).toHaveAttribute('aria-disabled', 'true');
-    expect(row.getByRole('button', { name: 'Run now' })).toHaveFocus();
-    await user.click(row.getByRole('button', { name: 'Run now' }));
+    expect(row.getByRole('button', { name: /^Run now / })).toHaveAttribute('aria-disabled', 'true');
+    expect(row.getByRole('button', { name: /^Run now / })).toHaveFocus();
+    await user.click(row.getByRole('button', { name: /^Run now / }));
     expect(world.feedRequests).toHaveLength(1);
   });
 
   it('[web-133] on a phone a feed row keeps its actions in a menu and leaves out the integration line', async () => {
     media.phone = true;
-    const { user } = render('/automation');
+    const { user } = render('/automation?view=feeds');
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
 
-    expect(row.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+    expect(row.queryByRole('button', { name: /^Pause / })).not.toBeInTheDocument();
     expect(row.queryByText('tools:github › open-issues')).not.toBeInTheDocument();
 
     await user.click(row.getByRole('button', { name: 'Actions of github-issues' }));
@@ -370,7 +503,7 @@ describe('Automation feeds', () => {
 
   it('[web-232] a feeds list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
     world.failing.add('feeds-list');
-    const { user } = render('/automation');
+    const { user } = render('/automation?view=feeds');
 
     const sentence = await screen.findByText('The feeds could not be loaded.');
     expect(sentence.closest('[data-tone]')).toHaveAttribute('data-tone', 'danger');
@@ -405,10 +538,10 @@ describe('Automation feeds', () => {
     '[web-346] a feed request that fails because %s says what failed and why on its row and in a brief toast',
     async (_case, failure, sentence) => {
       world.feedRequestFailure = failure;
-      const { user } = render('/automation');
+      const { user } = render('/automation?view=feeds');
       const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
 
-      await user.click(row.getByRole('button', { name: 'Pause' }));
+      await user.click(row.getByRole('button', { name: /^Pause / }));
 
       expect(await row.findByRole('alert')).toHaveTextContent(sentence);
       expect(screen.getAllByRole('alert')).toHaveLength(2);
@@ -430,7 +563,7 @@ describe('Automation feeds', () => {
     await user.click(
       within((await screen.findByText('Nightly audit')).closest('li') as HTMLElement).getByRole(
         'button',
-        { name: 'Delete' },
+        { name: /^Delete / },
       ),
     );
     const dialog = await screen.findByRole('dialog');
@@ -451,7 +584,7 @@ describe('Automation feeds', () => {
     await user.click(
       within((await screen.findByText('Release notes')).closest('li') as HTMLElement).getByRole(
         'button',
-        { name: 'Delete' },
+        { name: /^Delete / },
       ),
     );
     const dialog = await screen.findByRole('dialog');
@@ -463,7 +596,7 @@ describe('Automation feeds', () => {
   });
 
   it('[web-116] a failed run shows its error and the row says when it failed', async () => {
-    const { user } = render('/automation');
+    const { user } = render('/automation?view=feeds');
     const row = within((await screen.findByText('sentry-errors')).closest('li') as HTMLElement);
     expect(row.getByText('Last run 1 h ago, failed')).toBeInTheDocument();
 
@@ -475,7 +608,7 @@ describe('Automation feeds', () => {
   });
 
   it('[web-116] a machine on an older CLI shows its last run and says history needs a newer CLI', async () => {
-    const { user } = render('/automation');
+    const { user } = render('/automation?view=feeds');
     const region = within(await openFeed(user, 'linear-inbox'));
 
     expect(region.getAllByRole('listitem')).toHaveLength(1);
@@ -483,7 +616,7 @@ describe('Automation feeds', () => {
   });
 
   it('[web-116] a feed that never ran says when it first runs', async () => {
-    const { user } = render('/automation');
+    const { user } = render('/automation?view=feeds');
     const row = within((await screen.findByText('docs-links')).closest('li') as HTMLElement);
     expect(row.getByText('Never run')).toBeInTheDocument();
 
@@ -497,7 +630,7 @@ describe('Automation feeds', () => {
   });
 
   it('[web-116] a machine whose feeds cannot be read says so and lists no rows', async () => {
-    render('/automation');
+    render('/automation?view=feeds');
 
     const group = within(await screen.findByRole('region', { name: 'old-box' }));
     expect(group.getByText('The feeds of this machine cannot be read here.')).toBeInTheDocument();
@@ -611,5 +744,94 @@ describe('feed run presentation', () => {
       { outcome: 'created', label: 'Created', ids: ['b', 'c'] },
       { outcome: 'closed', label: 'Closed', ids: ['a'] },
     ]);
+  });
+});
+
+describe('what a schedule row shows', () => {
+  const change = (id: string, fields: object): void => {
+    Object.assign(world.schedules.find((schedule) => schedule.id === id) ?? {}, fields);
+  };
+  const row = async (title: string): Promise<HTMLElement> =>
+    (await screen.findByText(title, { selector: '.rumo-auto-name' })).closest('li') as HTMLElement;
+
+  it('[web-576] names the project of each schedule only when no project is chosen', async () => {
+    const { user } = render('/automation');
+    const report = await row('Work report');
+    await waitFor(() => expect(within(report).getByText('Work')).toBeInTheDocument());
+
+    await chooseProject(user, 'Work');
+
+    await waitFor(() => expect(screen.queryByText('Nightly audit')).not.toBeInTheDocument());
+    expect(within(await row('Work report')).queryByText('Work')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['runs left', { remaining: 3 }, ['3 runs left']],
+    ['one run left', { remaining: 1 }, ['1 run left']],
+    ['no runs left', { remaining: 0 }, ['No runs left']],
+    ['an end date', { until: '2027-01-31T12:00:00.000Z' }, ['Until 31 Jan 2027']],
+    [
+      'both',
+      { remaining: 2, until: '2027-01-31T12:00:00.000Z' },
+      ['2 runs left', 'Until 31 Jan 2027'],
+    ],
+    ['neither', {}, []],
+  ])('[web-576] shows %s under the rule', async (_case, fields, expected) => {
+    change(NIGHTLY, fields);
+    render('/automation');
+
+    const nightly = await row('Nightly audit');
+    expect([...nightly.querySelectorAll('.rumo-auto-end')].map((end) => end.textContent)).toEqual(
+      expected,
+    );
+  });
+
+  it.each([
+    ['a delay', NIGHTLY, 1_800_000, '30 min after Nightly audit'],
+    ['no delay', NIGHTLY, 0, 'After Nightly audit'],
+    ['a schedule not in the list', 'gone', 1_800_000, 'After another schedule'],
+  ])('[web-576] names the followed schedule with %s', async (_case, scheduleId, delayMs, text) => {
+    change(NOTES, { everyMs: null, after: { scheduleId, delayMs } });
+    render('/automation');
+
+    expect(within(await row('Release notes')).getByText(text)).toBeInTheDocument();
+  });
+
+  it('[web-576] does not name a followed schedule whose title cannot be read', async () => {
+    change(NOTES, { everyMs: null, after: { scheduleId: NIGHTLY, delayMs: 0 } });
+    change(NIGHTLY, { title: world.schedules.find((entry) => entry.id === NOTES)?.title });
+    render('/automation');
+
+    expect(
+      within(await row('Release notes')).getByText('After another schedule'),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-576] an opened schedule shows its limit, model, effort and auto-done', async () => {
+    change(NIGHTLY, { maxConcurrent: 2, model: 'my-model', effort: 'low', autoDone: true });
+    const { user } = render('/automation');
+
+    await user.click(await screen.findByRole('button', { name: 'Show details of Nightly audit' }));
+
+    const details = within(screen.getByRole('region', { name: 'Details of Nightly audit' }));
+    for (const text of ['Max at once: 2', 'Model: my-model', 'Effort: Low', 'Auto-done']) {
+      expect(details.getByText(text)).toBeInTheDocument();
+    }
+  });
+
+  it('[web-576] a feed machine links to its page and says when its CLI is incompatible', async () => {
+    world.machines = world.machines.map((machine) =>
+      machine.name === 'laptop' ? { ...machine, clientStatus: 'incompatible' } : machine,
+    );
+    render('/automation?view=feeds');
+
+    const laptop = within(await screen.findByRole('region', { name: 'laptop' }));
+    expect(await laptop.findByRole('link', { name: 'laptop' })).toHaveAttribute(
+      'href',
+      '/settings/machines/laptop',
+    );
+    expect(laptop.getByText('CLI incompatible')).toBeInTheDocument();
+    const mini = within(screen.getByRole('region', { name: 'mac-mini' }));
+    expect(mini.queryByText('CLI incompatible')).not.toBeInTheDocument();
   });
 });

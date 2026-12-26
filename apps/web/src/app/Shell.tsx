@@ -18,6 +18,7 @@ import {
   MULTI_SERVER_PATHS,
   NavCountsProvider,
   NewTaskProvider,
+  NoServersPanel,
   PhoneNav,
   ServerStatePanel,
   NeedsMeNotifier,
@@ -33,12 +34,20 @@ import { useServers } from '../servers/index.js';
 import { useEnvironment } from '../session/index.js';
 
 function Content(): ReactNode {
-  const { active, connectionOf, hasAnswered, viewed } = useServers();
+  const { active, connectionOf, hasAnswered, ready, servers, viewed } = useServers();
   const environment = useEnvironment();
   const location = useLocation();
   const { state } = useKeys();
   const { reduced } = useShellState();
   const view = active === null ? null : connectionOf(active.id);
+  if (
+    ready &&
+    servers.length === 0 &&
+    location.pathname !== MORE_PATH &&
+    !location.pathname.startsWith('/settings')
+  ) {
+    return <NoServersPanel />;
+  }
   if (viewed.length > 1 && MULTI_SERVER_PATHS.includes(location.pathname)) {
     return (
       <ErrorBoundaryPanel onReload={environment.reload} resetKey={location.pathname}>

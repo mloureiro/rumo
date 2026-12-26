@@ -396,3 +396,146 @@ test('[web-581] at 375 the import table stays inside its card', async ({ page })
   });
   expect(overflow).toBeLessThanOrEqual(0.5);
 });
+
+test('[web-067] a schedule row keeps its three actions on one line @desktop', async ({ page }) => {
+  const world = new PhoneWorld();
+  await world.seedSchedule({ id: 'nightly', title: 'Nightly audit' });
+  await serve(page.context(), world);
+  await page.goto('/automation');
+  await unlock(page);
+
+  const actions = page.getByRole('button', { name: /^(Delete|Edit|Pause) Nightly audit$/ });
+  await expect(actions).toHaveCount(3);
+  const tops = await actions.evaluateAll((buttons) =>
+    buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+  );
+  expect(new Set(tops).size).toBe(1);
+});
+
+test('[web-578] at 375 the usage windows of a machine line up', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const world = new PhoneWorld();
+  world.onlineWithinSeconds = 270;
+  world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+  const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  world.usageTexts.set(
+    'laptop',
+    JSON.stringify({
+      held: 0,
+      windows: {
+        fiveHour: { percent: 62, resetsAt: inHours(3) },
+        sevenDay: { percent: 91, resetsAt: inHours(72) },
+      },
+    }),
+  );
+  await serve(page.context(), world);
+  await page.goto('/settings/machines/laptop');
+  await unlock(page);
+
+  const windows = page.getByRole('list', { name: 'Usage' }).getByRole('listitem');
+  await expect(windows).toHaveCount(2);
+  const lefts = await windows.evaluateAll((items) =>
+    items.map((item) => {
+      const text = document.createRange();
+      text.selectNodeContents(item.lastChild!);
+      return Math.round(text.getBoundingClientRect().left - item.getBoundingClientRect().left);
+    }),
+  );
+  expect(lefts).toEqual([0, 0]);
+});
+
+test('[web-067] at 375 the machine list wraps a long name and the page stays in its width', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const world = new PhoneWorld();
+  world.machines = [
+    { name: 'studio-linux-build-server-behind-the-office-printer', clientStatus: 'current' },
+  ];
+  await world.seedSchedule({ id: 'nightly', title: 'Nightly audit' });
+  await serve(page.context(), world);
+  await page.goto('/automation');
+  await unlock(page);
+  await page.getByRole('combobox', { name: 'Machine' }).click();
+
+  const option = page.getByRole('option', { name: /studio-linux/ });
+  await expect(option).toBeVisible();
+  const box = await option.boundingBox();
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+});
+
+test('[web-067] on a phone Delete schedule and Reissue token open from the bottom', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const world = new PhoneWorld();
+  world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+  await world.seedSchedule({ id: 'nightly', title: 'Nightly audit' });
+  await serve(page.context(), world);
+  await page.goto('/automation');
+  await unlock(page);
+
+  const bottom = async (): Promise<number> => {
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    const box = await dialog.boundingBox();
+    return Math.round((box?.y ?? 0) + (box?.height ?? 0));
+  };
+  await page.getByRole('button', { name: 'Delete Nightly audit' }).click();
+  await expect.poll(bottom).toBe(812);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.goto('/settings/machines/laptop');
+  await page.getByRole('button', { name: 'Reissue token' }).click();
+  await expect.poll(bottom).toBe(812);
+});
+
+for (const width of [375, 768, 1280]) {
+  test(`[web-067] at ${width} no field of Edit schedule takes focus behind the footer @desktop`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 375 ? 667 : 700 });
+    const world = new PhoneWorld();
+    world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+    await world.seedSchedule({ id: 'nightly', title: 'Nightly audit' });
+    await serve(page.context(), world);
+    await page.goto('/automation');
+    await unlock(page);
+    await page.getByRole('button', { name: 'Edit Nightly audit' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit schedule' });
+    await dialog
+      .getByRole('textbox', { name: 'Prompt' })
+      .fill(Array.from({ length: 40 }, (_, line) => `line ${line}`).join('\n'));
+    await dialog.getByRole('textbox', { name: 'Title' }).focus();
+
+    const hidden: string[] = [];
+    let reached = 0;
+    for (let step = 0; step < 30; step += 1) {
+      await page.keyboard.press('Tab');
+      const found = await page.evaluate(() => {
+        const focused = document.activeElement as HTMLElement;
+        const footer = document.querySelector('.rumo-sheet-footer, .rumo-form-footer');
+        if (footer === null || footer.contains(focused)) return null;
+        const box = focused.getBoundingClientRect();
+        const top = footer.getBoundingClientRect().top;
+        const fits = box.height < top / 2;
+        return {
+          name: `${focused.tagName} ${focused.getAttribute('aria-label') ?? focused.textContent}`,
+          behind: fits ? (box.top + box.bottom) / 2 >= top : box.top >= top,
+        };
+      });
+      if (found === null) break;
+      reached += 1;
+      if (found.behind) hidden.push(found.name);
+    }
+    expect(reached).toBeGreaterThan(2);
+    expect(hidden).toEqual([]);
+  });
+}

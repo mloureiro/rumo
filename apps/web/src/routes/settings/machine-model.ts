@@ -1,7 +1,7 @@
 import type { MachineState } from '@rumo/contract';
 
 import { parseUsage, type PresentMachine } from '../../components/machines/index.js';
-import { agoText } from '../../time/format.js';
+import { agoText, parseTime } from '../../time/format.js';
 
 export const STATUS_TEXT: Readonly<Record<MachineState, string>> = {
   unknown: 'unknown',
@@ -33,7 +33,11 @@ export interface MachineCounts {
   readonly directories: number | null;
   readonly feeds: number | null;
   readonly pinned: number | null;
+  readonly running: number | null;
 }
+
+export const runningText = (running: number | null): readonly string[] =>
+  running === null || running === 0 ? [] : [`${running} running`];
 
 export function countsLine(counts: MachineCounts): readonly string[] {
   const parts: string[] = [];
@@ -53,5 +57,42 @@ export const usageLines = (text: string | null): readonly string[] =>
     .filter((entry): entry is [string, number] => Number.isFinite(entry[1]))
     .map(([name, value]) => `${name} ${value.toLocaleString('en-US')}`);
 
-export const addedOn = (iso: string): string =>
-  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+export interface UsageWindow {
+  readonly label: string;
+  readonly percent: number;
+  readonly resetsAt: number | null;
+  readonly reached: boolean;
+}
+
+const WINDOW_NAMES = [
+  ['fiveHour', '5-hour'],
+  ['sevenDay', 'Weekly'],
+] as const;
+
+export const usageWindows = (text: string | null): readonly UsageWindow[] => {
+  const usage = parseUsage(text);
+  const windows = usage?.windows as
+    Record<string, { percent?: unknown; resetsAt?: unknown } | undefined> | null | undefined;
+  const reached: readonly unknown[] = Array.isArray(usage?.reached) ? usage.reached : [];
+  return WINDOW_NAMES.flatMap(([name, label]) => {
+    const { percent, resetsAt } = windows?.[name] ?? {};
+    return typeof percent === 'number' && Number.isFinite(percent)
+      ? [
+          {
+            label,
+            percent,
+            resetsAt: typeof resetsAt === 'string' ? parseTime(resetsAt) : null,
+            reached: reached.includes(name),
+          },
+        ]
+      : [];
+  });
+};
+
+export const currentWindows = (
+  windows: readonly UsageWindow[],
+  now: number,
+): readonly UsageWindow[] =>
+  windows.filter((window) => window.resetsAt === null || window.resetsAt > now);
+
+export const windowText = (window: UsageWindow): string => `${window.label} ${window.percent}%`;

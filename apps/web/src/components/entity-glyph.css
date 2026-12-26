@@ -1,0 +1,9 @@
+.rumo-entity-glyph {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--rumo-icon-md);
+  font-size: var(--rumo-icon-md);
+  line-height: 1;
+}

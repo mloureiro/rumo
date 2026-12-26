@@ -185,7 +185,7 @@ test.describe('a failed Delete schedule', () => {
       world.failing.add('schedule-remove');
       await start(page, world, '/automation');
       await page
-        .getByRole('button', { name: /^delete$/i })
+        .getByRole('button', { name: /^delete /i })
         .first()
         .click();
       const dialog = page.getByRole('dialog', { name: 'Delete schedule' });
@@ -361,12 +361,12 @@ test.describe('phone journeys', () => {
     await expect(page.getByText('Nightly build').first()).toBeVisible();
     await fitsViewport(page);
     await page
-      .getByRole('button', { name: /^pause$/i })
+      .getByRole('button', { name: /^pause /i })
       .first()
       .click();
     await expect.poll(() => world.schedules[0]?.paused).toBe(true);
     await page
-      .getByRole('button', { name: /^resume$/i })
+      .getByRole('button', { name: /^resume /i })
       .first()
       .click();
     await expect.poll(() => world.schedules[0]?.paused).toBe(false);
@@ -374,6 +374,8 @@ test.describe('phone journeys', () => {
     await page.getByRole('combobox', { name: 'Machine' }).click();
     await page.getByRole('option', { name: 'laptop' }).click();
     await expect(page).toHaveURL(/machine=laptop/);
+    await page.getByRole('radiogroup', { name: 'Automation' }).getByText('Feeds').click();
+    await expect(page).toHaveURL(/view=feeds/);
     await page.getByRole('button', { name: 'Show runs of github-issues' }).click();
     await expect(page.getByRole('region', { name: 'Runs of github-issues' })).toBeVisible();
     await fitsViewport(page);
@@ -487,8 +489,35 @@ test.describe('the middle tier at 768 px', () => {
     expect(found.label).toBe(found.token);
     const path = await page.locator('.rumo-auto-path').first().boundingBox();
     const machine = await page.locator('.rumo-auto-machine').first().boundingBox();
+    expect((path?.y ?? 0) + (path?.height ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(
+      machine?.y ?? 0,
+    );
+    const actions = await page.locator('.rumo-auto-actions').first().boundingBox();
     expect((path?.x ?? 0) + (path?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(
-      machine?.x ?? 0,
+      actions?.x ?? 0,
+    );
+  });
+});
+
+test.describe('the schedules table', () => {
+  test('[web-542] a schedule directory sits under its machine without overlap @desktop', async ({
+    page,
+  }) => {
+    const world = await seededWorld();
+    world.directories = [{ id: DIRECTORY_REPO, path: '~/workspace/rumo', machine: 'laptop' }];
+    await world.seedSchedule({
+      id: 'sched-1',
+      title: 'Nightly build',
+      machine: 'laptop',
+      directoryId: DIRECTORY_REPO,
+    });
+    await start(page, world, '/automation');
+    await expect(page.locator('.rumo-auto-path').first()).toBeVisible();
+    const path = await page.locator('.rumo-auto-path').first().boundingBox();
+    const machine = await page.locator('.rumo-auto-machine').first().boundingBox();
+    expect(Math.abs((path?.x ?? Number.NaN) - (machine?.x ?? 0))).toBeLessThanOrEqual(1);
+    expect((machine?.y ?? Number.NaN) + (machine?.height ?? 0)).toBeLessThanOrEqual(
+      (path?.y ?? 0) + 1,
     );
   });
 });
@@ -846,14 +875,20 @@ for (const width of [375, 768]) {
       page,
     }) => {
       await start(page, await automationWorld(), '/automation');
-      await expect(page.getByRole('button', { name: 'Edit' }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Edit / }).first()).toBeVisible();
       await expectTouchSized(page);
       await page.locator('.rumo-auto-pill').first().click();
       await expect(page.getByRole('listbox')).toBeVisible();
       await expectTouchSized(page);
       await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: 'Edit' }).first().click();
+      await page
+        .getByRole('button', { name: /^Edit / })
+        .first()
+        .click();
       await expect(page.getByRole('dialog', { name: 'Edit schedule' })).toBeVisible();
+      await expectTouchSized(page);
+      await page.goto('/automation?view=feeds');
+      await expect(page.getByRole('button', { name: 'Show runs of github-issues' })).toBeVisible();
       await expectTouchSized(page);
     });
 
@@ -921,10 +956,18 @@ for (const width of [375, 768]) {
 
     test('[web-138] the project rename field meets the target', async ({ page }) => {
       await start(page, await seededWorld(), '/settings/projects');
-      await page
-        .getByRole('button', { name: /^rename /i })
-        .first()
-        .click();
+      if (width === 375) {
+        await page
+          .getByRole('button', { name: /^actions of /i })
+          .first()
+          .click();
+        await page.getByRole('menuitem', { name: 'Rename' }).click();
+      } else {
+        await page
+          .getByRole('button', { name: /^rename /i })
+          .first()
+          .click();
+      }
       await expect(page.locator('input.rumo-project-input')).toBeVisible();
       await expectTouchSized(page);
     });

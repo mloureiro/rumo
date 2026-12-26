@@ -1,4 +1,4 @@
-export { AutomationPage } from './automation/index.js';
+export { AutomationPage, FEEDS_HREF, carryQuery } from './automation/index.js';
 export { BoardPage } from './board/index.js';
 export { ListPage } from './list/index.js';
 export { MorePage } from './more/index.js';

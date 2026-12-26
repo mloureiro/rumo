@@ -43,5 +43,11 @@
 
 .rumo-import-result th[scope='row'] {
   font-weight: 400;
-  overflow-wrap: anywhere;
+}
+
+@media (max-width: 47.99em) {
+  .rumo-import-result th,
+  .rumo-import-result td {
+    padding-inline: calc(var(--rumo-space-1) / 2);
+  }
 }

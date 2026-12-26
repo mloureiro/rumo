@@ -66,26 +66,154 @@ describe('Automation page, schedules', () => {
     const { user } = render('/automation');
     const row = within(await rowOf('Nightly build'));
 
-    await user.click(row.getByRole('button', { name: 'Pause' }));
+    await user.click(row.getByRole('button', { name: /^Pause / }));
     await waitFor(() => expect(world.schedules[0]?.paused).toBe(true));
     expect(
       world.writes.filter((write) => write.path === setPausedClientScheduleRoute.path),
     ).toHaveLength(1);
 
-    await user.click(await row.findByRole('button', { name: 'Resume' }));
+    await user.click(await row.findByRole('button', { name: /^Resume / }));
     await waitFor(() => expect(world.schedules[0]?.paused).toBe(false));
+  });
+
+  it('[web-542] a schedule opens to its prompt and its current task from its name', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
+    const current = '99999999-9999-4999-8999-999999999999';
+    world.schedules = world.schedules.map((entry) => ({ ...entry, occurrenceTaskId: current }));
+    const { user } = render('/automation');
+    const row = within(await rowOf('Nightly build'));
+    expect(screen.queryByText('build it')).not.toBeInTheDocument();
+
+    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+
+    const details = within(row.getByRole('region', { name: 'Details of Nightly build' }));
+    expect(details.getByText('build it')).toBeInTheDocument();
+    expect(details.getByRole('link', { name: 'Current task' })).toHaveAttribute(
+      'href',
+      `/tasks/${current}`,
+    );
+
+    await user.click(row.getByRole('button', { name: 'Hide details of Nightly build' }));
+    expect(screen.queryByText('build it')).not.toBeInTheDocument();
+  });
+
+  it('[web-542] an opened schedule lists its own tasks, and Current task only when that task is not among them', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    await world.seedSchedule({ id: SECOND, title: 'Weekly report' });
+    await world.seed({
+      id: 'n1',
+      title: 'Build today',
+      status: 'running',
+      overrides: { scheduleId: FIRST },
+    });
+    await world.seed({ id: 'w1', title: 'Report today', overrides: { scheduleId: SECOND } });
+    await world.seed({ id: 'x1', title: 'Unrelated chore' });
+    world.schedules = world.schedules.map((entry) =>
+      entry.id === FIRST ? { ...entry, occurrenceTaskId: 'n1' } : entry,
+    );
+    const { user } = render('/automation');
+    const row = within(await rowOf('Nightly build'));
+
+    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+
+    const list = within(await row.findByRole('list', { name: 'Tasks of Nightly build' }));
+    expect(list.getAllByRole('link').map((link) => link.textContent)).toEqual(['Build today']);
+    expect(list.getByRole('link')).toHaveAttribute('href', '/tasks/n1');
+    expect(list.getByText('Running')).toBeInTheDocument();
+    expect(row.queryByRole('link', { name: 'Current task' })).not.toBeInTheDocument();
+  });
+
+  it('[web-542] an opened schedule with no task in the list shows no task heading', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    await world.seed({ id: 'x1', title: 'Unrelated chore' });
+    const { user } = render('/automation');
+    const row = within(await rowOf('Nightly build'));
+
+    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+
+    await waitFor(() => expect(world.taskLists.length).toBeGreaterThan(0));
+    expect(row.queryByText('Tasks')).not.toBeInTheDocument();
+    expect(row.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('[web-542] a task list that could not be loaded is said in the opened schedule, with Try again', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    await world.seed({ id: 'n1', title: 'Build today', overrides: { scheduleId: FIRST } });
+    world.failing.add('task-list');
+    const { user } = render('/automation');
+    const row = within(await rowOf('Nightly build'));
+    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+
+    expect(await row.findByText('The tasks could not be loaded.')).toBeInTheDocument();
+    world.failing.delete('task-list');
+    await user.click(row.getByRole('button', { name: 'Try again' }));
+
+    expect(await row.findByRole('link', { name: 'Build today' })).toBeInTheDocument();
+    expect(row.queryByText('The tasks could not be loaded.')).not.toBeInTheDocument();
   });
 
   it('[web-067] deletes a schedule only after the confirmation', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Delete' }));
+    await user.click(
+      within(await rowOf('Nightly build')).getByRole('button', { name: /^Delete / }),
+    );
     const dialog = await screen.findByRole('dialog');
     expect(world.writes).toHaveLength(0);
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(screen.queryByText('Nightly build')).not.toBeInTheDocument());
     expect(world.writes.map((write) => write.path)).toEqual([removeClientScheduleRoute.path]);
+  });
+
+  it.each([
+    ['the next row', 'First', 'Delete Second'],
+    ['the previous row, after the last one', 'Third', 'Delete Second'],
+  ])('[web-067] after a delete the focus goes to %s', async (_, title, focused) => {
+    await world.seedSchedule({ id: FIRST, title: 'First' });
+    await world.seedSchedule({ id: SECOND, title: 'Second' });
+    await world.seedSchedule({ id: 'sched-third', title: 'Third' });
+    const { user } = render('/automation');
+    await user.click(within(await rowOf(title)).getByRole('button', { name: /^Delete / }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() => expect(screen.getByRole('button', { name: focused })).toHaveFocus());
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+  });
+
+  it('[web-067] after the only schedule is deleted the focus goes to New schedule', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    const { user } = render('/automation');
+    await user.click(
+      within(await rowOf('Nightly build')).getByRole('button', { name: /^Delete / }),
+    );
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New schedule' })).toHaveFocus());
+  });
+
+  it('[web-067] shows the icon of a schedule before its name, unsealed', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build', icon: '🌙' });
+    render('/automation');
+
+    const row = await rowOf('Nightly build');
+    await waitFor(() => expect(row).toHaveTextContent('🌙Nightly build'));
+  });
+
+  it('[web-067] shows no count while there is no schedule', async () => {
+    render('/automation');
+
+    expect(
+      await screen.findByText(/^(There are no schedules|No schedules in )/, undefined, {
+        timeout: 3000,
+      }),
+    ).toBeInTheDocument();
+    const section = within(screen.getByRole('region', { name: 'Schedules' }));
+    expect(section.queryByText('0')).not.toBeInTheDocument();
   });
 
   it('[web-232] a schedules list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
@@ -113,7 +241,7 @@ describe('Automation page, schedules', () => {
     const { user } = render('/automation');
     const row = await rowOf('Nightly build');
 
-    await user.click(within(row).getByRole('button', { name: 'Pause' }));
+    await user.click(within(row).getByRole('button', { name: /^Pause / }));
 
     expect(await within(row).findByRole('alert')).toHaveTextContent(
       'The schedule could not be paused. The server refused it in its current state.',
@@ -129,7 +257,9 @@ describe('Automation page, schedules', () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     world.failing.add('schedule-remove');
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Delete' }));
+    await user.click(
+      within(await rowOf('Nightly build')).getByRole('button', { name: /^Delete / }),
+    );
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
@@ -149,7 +279,7 @@ describe('Automation page, schedules', () => {
   it('[web-067] edits the title and prompt and seals them for the schedule', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialog = within(await screen.findByRole('dialog'));
 
     expect(dialog.getByLabelText('Prompt')).toHaveValue('build it');
@@ -180,20 +310,21 @@ describe('Automation page, schedules', () => {
     expect(await screen.findByText('Nightly build v2')).toBeInTheDocument();
   });
 
-  it('[web-131] picks the priority from the segments and sends it', async () => {
+  it('[web-131] picks the priority from the pill and sends it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialog = within(await screen.findByRole('dialog'));
 
-    const group = dialog.getByRole('radiogroup', { name: 'Priority' });
+    await user.click(dialog.getByRole('combobox', { name: 'Priority: Normal' }));
+    const list = await screen.findByRole('listbox', { name: 'Priority' });
     expect(
-      within(group)
-        .getAllByRole('radio')
-        .map((radio) => radio.parentElement?.textContent),
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
     ).toEqual(['Urgent', 'High', 'Normal', 'Low']);
-    expect(within(group).getByRole('radio', { name: 'Normal' })).toBeChecked();
-    await user.click(within(group).getByRole('radio', { name: 'High' }));
+    await user.click(within(list).getByRole('option', { name: 'High' }));
+    expect(dialog.getByRole('combobox', { name: 'Priority: High' })).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
 
     await waitFor(() =>
@@ -208,7 +339,7 @@ describe('Automation page, schedules', () => {
   it('[web-131] turns auto-done on with the labelled switch and sends it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialog = within(await screen.findByRole('dialog'));
 
     expect(dialog.getByText('Agent may mark it done')).toBeInTheDocument();
@@ -231,7 +362,7 @@ describe('Automation page, schedules', () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     world.failing.add('schedule-shape');
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialogElement = await screen.findByRole('dialog');
     const dialog = within(dialogElement);
 
@@ -255,7 +386,7 @@ describe('Automation page, schedules', () => {
   it('[web-132] an empty title is reported under Title, nothing is written and typing clears it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialog = within(await screen.findByRole('dialog'));
 
     await user.clear(dialog.getByLabelText('Title'));
@@ -274,13 +405,13 @@ describe('Automation page, schedules', () => {
   it('[web-064] keeps unsaved schedule text across closing the editor and drops it after saving', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     let dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByLabelText('Prompt'), ' and test');
     await user.click(dialog.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByLabelText('Prompt')).toHaveValue('build it and test');
     await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
@@ -316,7 +447,7 @@ describe('schedule form, Runs on', () => {
   });
 
   const openForm = async (user: ReturnType<typeof render>['user']) => {
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     return within(await screen.findByRole('dialog'));
   };
 

@@ -1,6 +1,7 @@
 import type { FeedAction } from '@rumo/contract';
 import { ActionIcon, Button, Menu } from '@mantine/core';
 import { useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import {
   CaretDown,
@@ -17,8 +18,20 @@ import {
   WarningCircle,
   WifiSlash,
 } from '../../components/icons.js';
-import { FormFailure, LoadFailed, StatusBadge, usePhone } from '../../components/index.js';
-import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
+import {
+  FormFailure,
+  LoadFailed,
+  LoadingShape,
+  StatusBadge,
+  usePhone,
+} from '../../components/index.js';
+import { LookBadge } from '../../components/LookBadge.js';
+import {
+  machineHref,
+  useMachinePresence,
+  type PresentMachine,
+  CLI_LOOKS,
+} from '../../components/machines/index.js';
 import { notOffered } from '../../servers/index.js';
 import { agoText, spanText } from '../../time/format.js';
 import { feedCount, feedGroups, lastRunSummary } from './automation-model.js';
@@ -158,6 +171,7 @@ function FeedRow(props: {
             <Button
               variant="default"
               {...inert(requests.includes(requestKey(toggleAction, feed.id)))}
+              aria-label={`${feed.paused ? 'Resume' : 'Pause'} ${feed.name}`}
               leftSection={
                 feed.paused ? (
                   <Play size={ICON} weight="bold" aria-hidden="true" />
@@ -172,6 +186,7 @@ function FeedRow(props: {
             <Button
               variant="default"
               {...inert(requests.includes(requestKey('run', feed.id)))}
+              aria-label={`Run now ${feed.name}`}
               leftSection={<Lightning size={ICON} weight="bold" aria-hidden="true" />}
               onClick={(event) => guard(event, () => props.onRequest('run'))}
             >
@@ -199,13 +214,24 @@ function MachineHead(props: {
       ) : (
         <Desktop size={ICON} weight="bold" aria-hidden="true" />
       )}
-      <h3>{name}</h3>
+      <h3>
+        {info === undefined ? (
+          name
+        ) : (
+          <Link className="rumo-auto-machine-link" to={machineHref(name)}>
+            {name}
+          </Link>
+        )}
+      </h3>
       {info?.online === true ? <span>online</span> : null}
       {info?.online === false ? (
         <span data-offline="">
           offline
           {info.lastSeenAt === null ? '' : `, last seen ${agoText(info.lastSeenAt, now)}`}
         </span>
+      ) : null}
+      {info?.machine.clientStatus === 'incompatible' ? (
+        <LookBadge look={CLI_LOOKS.incompatible} />
       ) : null}
     </div>
   );
@@ -281,9 +307,7 @@ export function FeedList(props: {
       {data.failed ? (
         <LoadFailed onRetry={data.retry}>The feeds could not be loaded.</LoadFailed>
       ) : null}
-      {data.machines === undefined && !data.failed ? (
-        <div className="rumo-auto-skeleton" aria-hidden="true" />
-      ) : null}
+      {data.machines === undefined && !data.failed ? <LoadingShape shape="rows" /> : null}
       {data.machines !== undefined && groups.length === 0 ? empty : null}
       {groups.length === 0 ? null : (
         <div className="rumo-auto-list">
@@ -324,10 +348,16 @@ export function FeedsSection(props: {
       <div className="rumo-auto-head">
         <Rss size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-auto-feeds">Feeds</h2>
-        {groups === null ? null : (
+        {groups === null || groups.every((group) => group.feeds.length === 0) ? null : (
           <span className="rumo-auto-count">{feedCount(groups, machine)}</span>
         )}
       </div>
+      {data?.offered === false ? null : (
+        <p className="rumo-auto-caption">
+          Defined in each machine’s <code>config.yaml</code>, so read-only here. Pause and Run now
+          reach the machine on its next check.
+        </p>
+      )}
       {projectSelected ? <p className="rumo-auto-caption">{PROJECT_NOTE}</p> : null}
       <FeedList data={data} machine={machine} now={now} />
     </section>

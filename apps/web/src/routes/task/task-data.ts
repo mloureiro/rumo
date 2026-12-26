@@ -1,7 +1,6 @@
 import {
   answerClientTaskRoute,
   applyPolishClientTaskRoute,
-  catalogsClientMachinesRoute,
   configureClientTaskRoute,
   dismissQuestionClientTaskRoute,
   doneClientTaskRoute,
@@ -66,7 +65,8 @@ import {
   type Blocker,
   type InputShape,
 } from '../../tasks/card-model.js';
-import { lanesOf, skillsOf, type Lane, type Skill } from '../../tasks/catalog-model.js';
+import { useMachineCatalogs } from '../../components/machines/index.js';
+import { lanesByMachineOf, skillsOf, type Lane, type Skill } from '../../tasks/catalog-model.js';
 import { sealAnswers, sealNote } from './compose.js';
 import { newTaskId } from '../../tasks/new-task-id.js';
 import type { Answer, Question } from './question-model.js';
@@ -248,25 +248,7 @@ export function useTaskData(id: string): TaskData | null {
   });
 
   const machine = detail.data?.task.machine ?? null;
-  const catalogs = useQuery({
-    queryKey: [...boardKey(scope, keyId), 'catalogs'],
-    enabled,
-    queryFn: async () => {
-      const client = clientRef.current;
-      if (client === null || keys === null) return new Map<string, string>();
-      const answer = await callRoute(client, catalogsClientMachinesRoute, {});
-      const opened = new Map<string, string>();
-      for (const entry of answer.catalogs) {
-        const text = await attempt(
-          keys,
-          bindings.machineDocument('machine.catalog', entry.name),
-          entry.catalog,
-        );
-        if (text !== null) opened.set(entry.name, text);
-      }
-      return opened;
-    },
-  });
+  const catalogs = useMachineCatalogs();
 
   const links = useQuery({
     queryKey: [...boardKey(scope, keyId), 'links'],
@@ -293,14 +275,14 @@ export function useTaskData(id: string): TaskData | null {
     const known = directories.data?.find((directory) => directory.id === task.directoryId)?.path;
     return known ?? detail.data?.legacyDirectory ?? null;
   })();
-  const catalogText = machine === null ? undefined : catalogs.data?.get(machine);
+  const catalogText = machine === null ? undefined : (catalogs.data?.get(machine) ?? undefined);
   const skills = useMemo(
     () => (catalogText === undefined ? NO_SKILLS : skillsOf(catalogText, directoryPath)),
     [catalogText, directoryPath],
   );
   const lanesByMachine = useMemo(() => {
     if (catalogs.data === undefined) return NO_LANES;
-    return new Map([...catalogs.data].map(([name, text]) => [name, lanesOf(text)] as const));
+    return lanesByMachineOf(catalogs.data);
   }, [catalogs.data]);
 
   if (serverId === null || keys === null) return null;

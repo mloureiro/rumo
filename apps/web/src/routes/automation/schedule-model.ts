@@ -2,11 +2,12 @@ import type { Priority, UiScheduleUpdate, WireSchedule } from '@rumo/contract';
 import { bindings, seal, type Keys } from '@rumo/sealing';
 
 import { attempt } from '../../tasks/card-model.js';
-import { spanText } from '../../time/format.js';
+import { spanText, addedOn } from '../../time/format.js';
 
 export interface ScheduleView {
   readonly wire: WireSchedule;
   readonly title: string;
+  readonly icon: string | null;
   readonly prompt: string | null;
   readonly agent: string | null;
 }
@@ -29,25 +30,45 @@ const openPrompt = async (keys: Keys, wire: WireSchedule, agent: string | null) 
 };
 
 export async function decryptSchedule(keys: Keys, wire: WireSchedule): Promise<ScheduleView> {
-  const [title, agent] = await Promise.all([
+  const [title, icon, agent] = await Promise.all([
     attempt(keys, bindings.title({ schedule: wire.id }), wire.title),
+    attempt(keys, bindings.icon({ schedule: wire.id }), wire.icon),
     attempt(keys, bindings.agent({ schedule: wire.id }), wire.agent),
   ]);
   return {
     wire,
     title: title ?? UNREADABLE_SCHEDULE,
+    icon,
     prompt: await openPrompt(keys, wire, agent),
     agent,
   };
 }
 
-export function repeatText(wire: WireSchedule): string {
+const afterText = (
+  after: NonNullable<WireSchedule['after']>,
+  listed: readonly ScheduleView[],
+): string => {
+  const title = listed.find((view) => view.wire.id === after.scheduleId)?.title;
+  if (title === undefined || title === UNREADABLE_SCHEDULE) return 'After another schedule';
+  return after.delayMs === 0 ? `After ${title}` : `${spanText(after.delayMs)} after ${title}`;
+};
+
+export const endTexts = (wire: WireSchedule): readonly string[] => [
+  ...(wire.remaining === null
+    ? []
+    : wire.remaining === 0
+      ? ['No runs left']
+      : [`${wire.remaining} ${wire.remaining === 1 ? 'run' : 'runs'} left`]),
+  ...(wire.until === null ? [] : [`Until ${addedOn(wire.until)}`]),
+];
+
+export function repeatText(wire: WireSchedule, listed: readonly ScheduleView[] = []): string {
   if (wire.everyMs !== null) return `Every ${spanText(wire.everyMs)}`;
   if (wire.cron !== null) {
     const more = wire.moreCrons?.length ?? 0;
     return `${wire.cron} (${wire.timezone ?? 'UTC'})${more === 0 ? '' : ` and ${more} more`}`;
   }
-  return wire.after === null ? 'No repeat' : 'After another schedule';
+  return wire.after === null ? 'No repeat' : afterText(wire.after, listed);
 }
 
 export interface ScheduleEdit {

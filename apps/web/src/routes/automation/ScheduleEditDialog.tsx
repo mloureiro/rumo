@@ -12,7 +12,14 @@ import {
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { Check } from '../../components/icons.js';
-import { FormFailure, failureSentence, useFailure, usePhone } from '../../components/index.js';
+import {
+  FormFailure,
+  PriorityPill,
+  SheetBar,
+  failureSentence,
+  useFailure,
+  usePhone,
+} from '../../components/index.js';
 import {
   placeBlock,
   RunsOn,
@@ -21,11 +28,16 @@ import {
 } from '../../components/runs-on/index.js';
 import { useDraft } from '../../drafts/index.js';
 import { usePage } from '../../pages/index.js';
-import { AutoDoneSwitch, PrioritySegments } from '../../new-task/index.js';
+import { AutoDoneSwitch } from '../../new-task/index.js';
 import { useProjects } from '../../projects/index.js';
 import { placeOf, type ScheduleEdit, type ScheduleView } from './schedule-model.js';
 
 const DIALOG = { content: 'rumo-auto-dialog', title: 'rumo-auto-dialog-title' };
+const SHEET = {
+  content: 'rumo-auto-dialog rumo-sheet',
+  header: 'rumo-sheet-named',
+  body: 'rumo-sheet-body',
+};
 const UNREADABLE_HINT = 'The schedule may have been saved: close this and check its row.';
 const MS_PER_MINUTE = 60_000;
 
@@ -103,8 +115,9 @@ function EditForm(props: {
   };
 
   return (
-    <form onSubmit={submit}>
-      <Stack>
+    <form onSubmit={submit} className={phone ? 'rumo-sheet-form' : undefined}>
+      {phone ? <SheetBar title="Edit schedule" onClose={onClose} /> : null}
+      <Stack className={phone ? 'rumo-sheet-fields' : undefined}>
         <TextInput
           label="Title"
           value={title}
@@ -120,9 +133,9 @@ function EditForm(props: {
           error={promptError}
           onChange={(event) => changePrompt(event.currentTarget.value)}
         />
-        <Input.Wrapper label="Priority">
-          <PrioritySegments value={priority} onChange={setPriority} />
-        </Input.Wrapper>
+        <div>
+          <PriorityPill value={priority} onPick={setPriority} named />
+        </div>
         {minutes === null ? null : (
           <NumberInput
             label="Repeat every (minutes)"
@@ -147,20 +160,22 @@ function EditForm(props: {
         ) : null}
         <AutoDoneSwitch checked={autoDone} onChange={setAutoDone} />
         <FormFailure reason={failure?.sentence ?? null} />
-        <Group justify="flex-end">
+      </Stack>
+      <Group justify="flex-end" className={phone ? 'rumo-sheet-footer' : 'rumo-form-footer'}>
+        {phone ? null : (
           <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            loading={busy}
-            disabled={blocked}
-            leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-          >
-            Save schedule
-          </Button>
-        </Group>
-      </Stack>
+        )}
+        <Button
+          type="submit"
+          loading={busy}
+          disabled={blocked}
+          leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+        >
+          Save schedule
+        </Button>
+      </Group>
     </form>
   );
 }
@@ -171,14 +186,15 @@ export function ScheduleEditDialog(props: {
   readonly onSave: (view: ScheduleView, edit: ScheduleEdit) => Promise<unknown>;
 }): ReactNode {
   const { view, onClose, onSave } = props;
+  const phone = usePhone();
   return (
     <Modal
       opened={view !== null}
       onClose={onClose}
       title="Edit schedule"
-      centered
+      {...(phone ? { fullScreen: true, withCloseButton: false } : { centered: true })}
       size="lg"
-      classNames={DIALOG}
+      classNames={phone ? SHEET : DIALOG}
     >
       {view === null ? null : (
         <EditForm key={view.wire.id} view={view} onClose={onClose} onSave={onSave} />

@@ -22,6 +22,11 @@ function parseSkills(value: unknown): Skill[] {
   return skills;
 }
 
+const sortedSkills = (skills: readonly Skill[]): readonly Skill[] =>
+  [...new Map(skills.map((skill) => [skill.name, skill])).values()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+
 export function skillsOf(source: string, directoryPath: string | null): readonly Skill[] {
   let parsed: unknown;
   try {
@@ -31,9 +36,7 @@ export function skillsOf(source: string, directoryPath: string | null): readonly
   }
   const catalog = record(parsed);
   const own = directoryPath === null ? [] : parseSkills(record(catalog.dirs)[directoryPath]);
-  const merged = new Map<string, Skill>();
-  for (const skill of [...parseSkills(catalog.skills), ...own]) merged.set(skill.name, skill);
-  return [...merged.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return sortedSkills([...parseSkills(catalog.skills), ...own]);
 }
 
 export interface Lane {
@@ -57,6 +60,48 @@ export function lanesOf(source: string): readonly Lane[] {
     listed.set(name, { name, default: isDefault === true });
   }
   return [...listed.values()];
+}
+
+export function lanesByMachineOf(
+  catalogs: ReadonlyMap<string, string | null>,
+): ReadonlyMap<string, readonly Lane[]> {
+  return new Map(
+    [...catalogs].flatMap(([name, source]) =>
+      source === null ? [] : [[name, lanesOf(source)] as const],
+    ),
+  );
+}
+
+export interface SkillGroup {
+  readonly directory: string | null;
+  readonly skills: readonly Skill[];
+}
+
+export interface Catalog {
+  readonly skillGroups: readonly SkillGroup[];
+  readonly lanes: readonly Lane[];
+}
+
+export function catalogOf(source: string): Catalog | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source);
+  } catch {
+    return null;
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const catalog = record(parsed);
+  const directories = Object.entries(record(catalog.dirs)).sort(([a], [b]) => a.localeCompare(b));
+  return {
+    skillGroups: [
+      { directory: null, skills: sortedSkills(parseSkills(catalog.skills)) },
+      ...directories.map(([directory, skills]) => ({
+        directory,
+        skills: sortedSkills(parseSkills(skills)),
+      })),
+    ].filter((group) => group.skills.length > 0),
+    lanes: lanesOf(source),
+  };
 }
 
 export function matchSkills(skills: readonly Skill[], query: string): readonly Skill[] {

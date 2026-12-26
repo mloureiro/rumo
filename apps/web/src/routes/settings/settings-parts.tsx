@@ -25,6 +25,7 @@ export function SettingsSection(props: {
   readonly id: string;
   readonly icon: Icon;
   readonly title: string;
+  readonly count?: number;
   readonly action?: ReactNode;
   readonly help?: ReactNode;
   readonly children?: ReactNode;
@@ -35,6 +36,9 @@ export function SettingsSection(props: {
       <div className="rumo-settings-section-head">
         <Glyph size={ICON} weight="bold" aria-hidden="true" />
         <h2 id={props.id}>{props.title}</h2>
+        {props.count === undefined || props.count === 0 ? null : (
+          <span className="rumo-settings-count-text">{props.count}</span>
+        )}
         {props.action === undefined ? null : (
           <span className="rumo-settings-section-action">{props.action}</span>
         )}

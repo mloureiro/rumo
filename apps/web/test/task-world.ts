@@ -126,7 +126,8 @@ export class TaskWorld extends BoardWorld {
   readonly parentOf = new Map<string, string>();
   linkRules: string | null = null;
   readonly startsFollowUps = new Set<string>();
-  catalogs: { name: string; catalog: string }[] = [];
+  catalogs: { name: string; catalog: string | null; sealedFor?: string }[] = [];
+  holdCatalogs: Promise<void> | null = null;
   failCommand: string | null = null;
   holdWrites: Promise<void> | null = null;
   holdReads: Promise<void> | null = null;
@@ -301,17 +302,21 @@ export class TaskWorld extends BoardWorld {
       });
     }
     if (method === 'GET' && path === catalogsClientMachinesRoute.path) {
+      if (this.holdCatalogs !== null) await this.holdCatalogs;
       const keys = await OWNER_KEYS;
       return json(200, {
         catalogs: await Promise.all(
           this.catalogs.map(async (entry) => ({
             name: entry.name,
-            catalog: await seal(
-              keys,
-              bindings.machineDocument('machine.catalog', entry.name),
-              entry.catalog,
-            ),
-            catalogUpdatedAt: isoAt(-hours(1)),
+            catalog:
+              entry.catalog === null
+                ? null
+                : await seal(
+                    keys,
+                    bindings.machineDocument('machine.catalog', entry.sealedFor ?? entry.name),
+                    entry.catalog,
+                  ),
+            catalogUpdatedAt: entry.catalog === null ? null : isoAt(-hours(1)),
           })),
         ),
       });

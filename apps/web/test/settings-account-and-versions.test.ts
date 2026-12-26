@@ -2,6 +2,7 @@ import {
   BOARD_EXPORT_FORMAT,
   BOARD_EXPORT_VERSION,
   exportClientAccountRoute,
+  listClientPasskeysRoute,
   parseBoardExportLine,
   snapshotClientAccountRoute,
 } from '@rumo/contract';
@@ -101,6 +102,31 @@ describe('Settings › Devices passkeys', () => {
     expect(await rowOf('Phone key')).toBeInTheDocument();
     expect(create).toHaveBeenCalledTimes(1);
     expect(world.passkeys.map((passkey) => passkey.name)).toEqual(['Laptop key', 'Phone key']);
+  });
+
+  it('[web-546] says the passkeys are loading until the list answers', async () => {
+    world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = world.fetch.getMockImplementation();
+    world.fetch.mockImplementation(async (input, init) => {
+      if (new URL(String(input), 'http://localhost').pathname === listClientPasskeysRoute.path) {
+        await held;
+      }
+      return answer?.(input, init) ?? new Response(null, { status: 500 });
+    });
+    const { user } = render();
+    await openSettings(user, 'Devices');
+
+    const section = within(await screen.findByRole('region', { name: 'Passkeys' }));
+    expect(section.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByText('No passkeys are registered.')).not.toBeInTheDocument();
+
+    release();
+    expect(await section.findByRole('list', { name: 'Registered passkeys' })).toBeInTheDocument();
+    expect(section.queryByText('Loading…')).not.toBeInTheDocument();
   });
 
   it('[web-075] removes a passkey only after the confirmation', async () => {

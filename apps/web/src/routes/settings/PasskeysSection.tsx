@@ -9,6 +9,7 @@ import {
 import {
   ConfirmDialog,
   LoadFailed,
+  LoadingShape,
   Notice,
   failureSentence,
   useFailure,
@@ -186,6 +187,7 @@ export function PasskeysSection(): ReactNode {
         <Unavailable icon={Fingerprint}>{PASSKEYS_UNAVAILABLE}</Unavailable>
       )}
       {data.failed ? <LoadFailed onRetry={data.reload}>{PASSKEYS_FAILED}</LoadFailed> : null}
+      {!data.loaded && !data.failed ? <LoadingShape shape="card" /> : null}
       {data.loaded && data.passkeys.length === 0 ? (
         <p className="rumo-settings-note">{NO_PASSKEYS}</p>
       ) : null}

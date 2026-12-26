@@ -6,9 +6,9 @@ import { SCOPE_TAGS, type SettingsSection } from './settings-sections.js';
 export function SettingsPageFrame(props: {
   readonly section: SettingsSection;
   readonly title?: string;
-  readonly titleIcon?: ReactNode;
   readonly lead?: string | null;
   readonly crumb?: ReactNode;
+  readonly titleStart?: ReactNode;
   readonly titleEnd?: ReactNode;
   readonly action?: ReactNode;
   readonly children: ReactNode;
@@ -26,13 +26,8 @@ export function SettingsPageFrame(props: {
           {compact ? null : crumb}
           {compact && titleEnd === undefined ? null : (
             <div className="rumo-settings-title-row">
-              {compact ? null : (
-                <h1 className="rumo-settings-title">
-                  {props.titleIcon}
-                  {props.titleIcon === undefined ? null : ' '}
-                  {title}
-                </h1>
-              )}
+              {props.titleStart}
+              {compact ? null : <h1 className="rumo-settings-title">{title}</h1>}
               {titleEnd}
             </div>
           )}

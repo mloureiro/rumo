@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 
 import { Robot } from '../../components/icons.js';
-import { LoadFailed, loadFailed } from '../../components/index.js';
+import { LoadFailed, LoadingShape, loadFailed } from '../../components/index.js';
 import { notOffered } from '../../servers/index.js';
 import { SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
 import { useSharedAgents } from './shared-agents-data.js';
@@ -34,9 +34,7 @@ export function AgentsPanel(): ReactNode {
             with <code>rumo agents rm --board &lt;name&gt;</code>. One push replaces the set for
             every machine.
           </p>
-          {agents.data === undefined ? (
-            <div className="rumo-settings-skeleton" aria-hidden="true" />
-          ) : null}
+          {agents.data === undefined ? <LoadingShape shape="rows" /> : null}
           {agents.data?.length === 0 ? (
             <div className="rumo-settings-empty">
               <p>

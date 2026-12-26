@@ -1,13 +1,21 @@
 import type { MachineState } from '@rumo/contract';
-import { Button, Switch } from '@mantine/core';
+import { Button, Switch, VisuallyHidden } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { ArrowsClockwise, CaretRight, Info, Prohibit, Pulse } from '../../components/icons.js';
+import {
+  ArrowsClockwise,
+  CaretRight,
+  Info,
+  Prohibit,
+  Pulse,
+  WarningCircle,
+} from '../../components/icons.js';
 import {
   ConfirmDialog,
   FormFailure,
   LoadFailed,
+  LoadingShape,
   SaveMark,
   failureSentence,
   useFailure,
@@ -17,19 +25,29 @@ import {
 import { LookBadge } from '../../components/LookBadge.js';
 import { REISSUE_NOT_IN_APP, useMachineActions } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
-import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
+import {
+  useMachinePresence,
+  type PresentMachine,
+  CLI_LOOKS,
+} from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
+import { dayTimeText, inText, addedOn } from '../../time/format.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
+import { MachineCatalogSections } from './MachineCatalogSections.js';
 import { MachineDirectoriesSection } from './MachineDirectoriesSection.js';
-import { MachineFeedsSection, MachineSchedulesSection } from './MachineWorkSections.js';
+import {
+  MachineFeedsSection,
+  MachineSchedulesSection,
+  MachineTasksSection,
+} from './MachineWorkSections.js';
 import {
   useMachineDirectories,
-  useMachineUsage,
+  useMachineUsages,
   useReloadPresence,
 } from './machine-detail-data.js';
-import { CLI_LOOKS, PRESENCE_LOOKS } from './machine-looks.js';
-import { addedOn, presenceWord } from './machine-model.js';
+import { PRESENCE_LOOKS } from './machine-looks.js';
+import { currentWindows, presenceWord, windowText, type UsageWindow } from './machine-model.js';
 import { MACHINES_BASE, SETTINGS_SECTIONS } from './settings-sections.js';
 import { Unavailable } from './settings-parts.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
@@ -39,6 +57,8 @@ export const MACHINE_SCOPE =
 export const GRANT_HINT = 'Defaults to off for a new machine.';
 
 const ICON = 'var(--rumo-icon-md)';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const USAGE_HIGH_PERCENT = 90;
 const MACHINES = SETTINGS_SECTIONS.find((section) => section.path === 'machines');
 
 const offlineNotice = (name: string, since: string | null): string =>
@@ -53,6 +73,43 @@ const cliNotice = (name: string, status: MachineState): string | null =>
       ? `Its CLI is outdated: update it on ${name}.`
       : null;
 
+const noticeTone = (status: MachineState): 'danger' | 'warning' | null =>
+  status === 'incompatible' ? 'danger' : status === 'outdated' ? 'warning' : null;
+
+const resetText = (at: number | null, now: number): string => {
+  if (at === null) return '';
+  return ` · resets ${at - now < DAY_MS ? inText(at, now) : dayTimeText(at)}`;
+};
+
+function UsageBars(props: {
+  readonly windows: readonly UsageWindow[];
+  readonly now: number;
+}): ReactNode {
+  return (
+    <ul className="rumo-usage" aria-label="Usage">
+      {props.windows.map((window) => {
+        const high = window.reached || window.percent >= USAGE_HIGH_PERCENT;
+        return (
+          <li key={window.label} data-high={high ? '' : undefined}>
+            <span className="rumo-usage-bar" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, Math.max(0, window.percent))}%` }} />
+            </span>
+            <span>
+              {windowText(window)}
+              {high ? (
+                <VisuallyHidden>
+                  {window.reached ? ' limit reached' : ' near the limit'}
+                </VisuallyHidden>
+              ) : null}
+              {resetText(window.resetsAt, props.now)}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function StatusBlock(props: {
   readonly present: PresentMachine;
   readonly now: number;
@@ -61,12 +118,17 @@ function StatusBlock(props: {
 }): ReactNode {
   const { present, now, grants } = props;
   const { machine } = present;
-  const usage = useMachineUsage(machine);
+  const usage = useMachineUsages([machine]).get(machine.name);
   const marks = useSaveMarks();
   const { word, since } = presenceWord(present, now);
   const phone = usePhone();
+  const windows = currentWindows(usage?.windows ?? [], now);
+  const lines = usage !== undefined && usage.windows.length === 0 ? usage.lines : [];
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-machine-status">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-machine-status"
+    >
       <div className="rumo-settings-section-head">
         <Pulse size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-status">Status</h2>
@@ -136,10 +198,12 @@ function StatusBlock(props: {
             <dd>{addedOn(machine.createdAt)}</dd>
           </>
         )}
-        {phone || usage.length === 0 ? null : (
+        {windows.length + lines.length === 0 ? null : (
           <>
             <dt>Usage</dt>
-            <dd>{usage.join(', ')}</dd>
+            <dd>
+              {windows.length === 0 ? lines.join(', ') : <UsageBars windows={windows} now={now} />}
+            </dd>
           </>
         )}
       </dl>
@@ -173,7 +237,10 @@ function RevokeBlock(props: {
     clear();
   };
   return (
-    <section className="rumo-settings-section" aria-labelledby="rumo-machine-revoke">
+    <section
+      className="rumo-settings-section rumo-settings-card"
+      aria-labelledby="rumo-machine-revoke"
+    >
       <div className="rumo-settings-section-head">
         <Prohibit size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-revoke">Revoke machine</h2>
@@ -232,9 +299,7 @@ export function MachineDetailPage(): ReactNode {
         {presence.failed ? (
           <LoadFailed onRetry={reloadPresence}>The machines could not be loaded.</LoadFailed>
         ) : null}
-        {presence.machines === undefined && !presence.failed ? (
-          <div className="rumo-settings-skeleton" aria-hidden="true" />
-        ) : null}
+        {presence.machines === undefined && !presence.failed ? <LoadingShape shape="card" /> : null}
         {presence.machines === undefined ? null : (
           <div className="rumo-settings-empty">
             <p>No machine named {name}.</p>
@@ -249,6 +314,7 @@ export function MachineDetailPage(): ReactNode {
   const status = present.machine.clientStatus;
   const offline = present.lastSeenAt !== null && present.online === false;
   const cli = cliNotice(name, status);
+  const tone = noticeTone(status);
   return (
     <SettingsPageFrame
       section={MACHINES}
@@ -281,8 +347,17 @@ export function MachineDetailPage(): ReactNode {
       }
     >
       {offline || cli !== null ? (
-        <div className="rumo-settings-notice" role="status">
-          <Info size={ICON} weight="fill" aria-hidden="true" />
+        <div className="rumo-settings-notice" role="status" data-tone={tone ?? undefined}>
+          {tone === null ? (
+            <Info size={ICON} weight="fill" aria-hidden="true" />
+          ) : (
+            <WarningCircle
+              size={ICON}
+              weight="fill"
+              role="img"
+              aria-label={tone === 'danger' ? 'Error' : 'Warning'}
+            />
+          )}
           <div>
             {offline ? <p>{offlineNotice(name, since)}</p> : null}
             {cli === null ? null : <p>{cli}</p>}
@@ -300,6 +375,7 @@ export function MachineDetailPage(): ReactNode {
         grants={actions.grants}
         onGrant={(grant) => actions.setGrant(name, grant)}
       />
+      <MachineTasksSection present={present} onlineWithinSeconds={presence.onlineWithinSeconds} />
       <MachineDirectoriesSection machine={name} projects={projects} />
       <MachineFeedsSection
         machine={name}
@@ -312,6 +388,7 @@ export function MachineDetailPage(): ReactNode {
         projects={projects}
         directories={directories.directories}
       />
+      <MachineCatalogSections machine={name} />
       <RevokeBlock name={name} revoke={actions.revoke} />
       <IssueMachineDialog
         request={reissuing ? { kind: 'reissue', name } : null}

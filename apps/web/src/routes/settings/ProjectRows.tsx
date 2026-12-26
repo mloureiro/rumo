@@ -3,31 +3,24 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { BadgeLook } from '../../components/badge-maps.js';
-import {
-  Archive,
-  ArrowUUpLeft,
-  CaretRight,
-  Check,
-  FolderSimple,
-  PencilSimple,
-  Star,
-  Trash,
-} from '../../components/icons.js';
+import { CaretRight, Check, FolderSimple, Star, WarningCircle } from '../../components/icons.js';
 import { IconGlyph } from '../../components/IconGlyph.js';
+import { usePhone } from '../../components/layout-tier.js';
 import { LookBadge } from '../../components/LookBadge.js';
 import { SaveMark, type SaveMarks } from '../../components/save-marks.js';
-import { IconPicker } from '../../new-task/IconPicker.js';
-import { useRecentIcons } from '../../pages/index.js';
-import '../../new-task/new-task.css';
 import {
   UNREADABLE_PROJECT_LABEL,
   projectPageHref,
   type ProjectEntry,
 } from '../../projects/index.js';
 
+import { ProjectControls, ProjectGlyphPicker } from './ProjectControls.js';
+import type { ProjectControlProps } from './use-project-management.js';
+import { addedOn } from '../../time/format.js';
+
 const ICON = 'var(--rumo-icon-md)';
 
-const DEFAULT_LOOK: BadgeLook = {
+export const DEFAULT_LOOK: BadgeLook = {
   label: 'Default',
   icon: Star,
   weight: 'bold',
@@ -48,6 +41,10 @@ export const directoryCount = (count: number | undefined): string | null =>
       ? NO_DIRECTORY
       : `${count} ${count === 1 ? 'directory' : 'directories'}`;
 
+export const archivedText = (archivedAt: string | null): string => {
+  return archivedAt === null ? 'Archived' : `Archived ${addedOn(archivedAt)}`;
+};
+
 const unreadable = (project: ProjectEntry): boolean =>
   project.name === null && project.label === UNREADABLE_PROJECT_LABEL;
 
@@ -66,7 +63,7 @@ function OpenProject(props: { readonly project: ProjectEntry }): ReactNode {
   );
 }
 
-function StaticGlyph(props: { readonly icon: string | null }): ReactNode {
+export function StaticGlyph(props: { readonly icon: string | null }): ReactNode {
   const folder = <FolderSimple size="var(--rumo-icon-lg)" weight="bold" />;
   return (
     <span className="rumo-project-glyph" data-static="" aria-hidden="true">
@@ -144,41 +141,26 @@ export function ProjectRenameForm(props: {
   );
 }
 
-export function ProjectRow(props: {
-  readonly project: ProjectEntry;
-  readonly count: number | undefined;
-  readonly directories: number | undefined;
-  readonly marks: SaveMarks;
-  readonly checking: boolean;
-  readonly archiving: boolean;
-  readonly onIcon: (icon: string | null) => void;
-  readonly onRename: () => void;
-  readonly onArchive: () => void;
-  readonly onDelete: () => void;
-}): ReactNode {
-  const { project, marks } = props;
+export function ProjectRow(
+  props: ProjectControlProps & {
+    readonly project: ProjectEntry;
+    readonly count: number | undefined;
+    readonly directories: number | undefined;
+    readonly marks: SaveMarks;
+  },
+): ReactNode {
+  const { project, count, directories, marks, ...controls } = props;
   const { id, label } = project;
-  const recentIcons = useRecentIcons();
+  const phone = usePhone();
   const named = project.name !== null;
   const meta = [
     unreadable(project) ? SEALED_ELSEWHERE : null,
-    openTasks(props.count),
-    directoryCount(props.directories),
+    openTasks(count),
+    directoryCount(directories),
   ].filter((part): part is string => part !== null);
   return (
-    <li className="rumo-project-row">
-      <span className="rumo-project-glyph" data-focus={`glyph:${id}`}>
-        <IconPicker
-          value={project.icon ?? ''}
-          name={label}
-          recent={recentIcons.icons}
-          empty={<FolderSimple size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />}
-          onChange={(icon) => {
-            recentIcons.record(icon);
-            props.onIcon(icon === '' ? null : icon);
-          }}
-        />
-      </span>
+    <li className="rumo-project-row" data-menu={phone ? '' : undefined}>
+      <ProjectGlyphPicker project={project} onIcon={controls.onIcon} />
       <div className="rumo-settings-row-body">
         <div className="rumo-settings-row-head">
           <Link className="rumo-settings-row-title" to={projectPageHref(id)}>
@@ -192,110 +174,53 @@ export function ProjectRow(props: {
         </div>
         {meta.length === 0 ? null : (
           <span className="rumo-settings-row-meta">
-            {meta.map((part) => (
-              <span key={part}>{part}</span>
-            ))}
+            {meta.map((part) =>
+              part === NO_DIRECTORY ? (
+                <span key={part} data-tone="danger">
+                  <WarningCircle size="var(--rumo-icon-sm)" weight="fill" aria-hidden="true" />
+                  {part}
+                </span>
+              ) : (
+                <span key={part}>{part}</span>
+              ),
+            )}
           </span>
         )}
       </div>
-      <div className="rumo-project-actions">
-        {project.isDefault ? null : (
-          <Button
-            variant="subtle"
-            color="var(--rumo-danger)"
-            size="compact-sm"
-            leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
-            aria-label={`Delete ${label}`}
-            loading={props.checking}
-            data-focus={`delete:${id}`}
-            onClick={props.onDelete}
-          >
-            Delete
-          </Button>
-        )}
-        {project.isDefault ? null : (
-          <Button
-            variant="default"
-            size="compact-sm"
-            leftSection={<Archive size={ICON} weight="bold" aria-hidden="true" />}
-            aria-label={`Archive ${label}`}
-            loading={props.archiving}
-            data-focus={`archive:${id}`}
-            onClick={props.onArchive}
-          >
-            Archive
-          </Button>
-        )}
-        <Button
-          variant="default"
-          size="compact-sm"
-          leftSection={<PencilSimple size={ICON} weight="bold" aria-hidden="true" />}
-          aria-label={`Rename ${label}`}
-          data-focus={`rename:${id}`}
-          onClick={props.onRename}
-        >
-          Rename
-        </Button>
-      </div>
+      <ProjectControls {...controls} project={project} menu={phone} />
       <OpenProject project={project} />
     </li>
   );
 }
 
-export function ArchivedProjectRow(props: {
-  readonly project: ProjectEntry;
-  readonly marks: SaveMarks;
-  readonly checking: boolean;
-  readonly unarchiving: boolean;
-  readonly directories: number | undefined;
-  readonly onUnarchive: () => void;
-  readonly onDelete: () => void;
-}): ReactNode {
-  const { project, marks } = props;
+export function ArchivedProjectRow(
+  props: ProjectControlProps & {
+    readonly project: ProjectEntry;
+    readonly marks: SaveMarks;
+    readonly directories: number | undefined;
+  },
+): ReactNode {
+  const { project, marks, directories, ...controls } = props;
   const { id, label } = project;
+  const phone = usePhone();
   return (
-    <li className="rumo-project-row" data-archived="">
+    <li className="rumo-project-row" data-archived="" data-menu={phone ? '' : undefined}>
       <StaticGlyph icon={project.icon} />
       <div className="rumo-settings-row-body">
         <div className="rumo-settings-row-head">
           <Link className="rumo-settings-row-title" to={projectPageHref(id)}>
             {label}
           </Link>
+          <SaveMark marks={marks} name={`name:${id}`} />
           <SaveMark marks={marks} name={`archive:${id}`} />
           <SaveMark marks={marks} name={`check:${id}`} />
         </div>
         <span className="rumo-settings-row-meta">
-          <span>Archived</span>
-          {directoryCount(props.directories) === null ? null : (
-            <span>{directoryCount(props.directories)}</span>
-          )}
+          <span>{archivedText(project.archivedAt)}</span>
+          {directoryCount(directories) === null ? null : <span>{directoryCount(directories)}</span>}
         </span>
       </div>
-      <div className="rumo-project-actions">
-        <Button
-          variant="subtle"
-          color="var(--rumo-danger)"
-          size="compact-sm"
-          leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
-          aria-label={`Delete ${label}`}
-          loading={props.checking}
-          data-focus={`delete:${id}`}
-          onClick={props.onDelete}
-        >
-          Delete
-        </Button>
-        <Button
-          variant="default"
-          size="compact-sm"
-          leftSection={<ArrowUUpLeft size={ICON} weight="bold" aria-hidden="true" />}
-          aria-label={`Unarchive ${label}`}
-          loading={props.unarchiving}
-          data-focus={`unarchive:${id}`}
-          onClick={props.onUnarchive}
-        >
-          Unarchive
-        </Button>
-      </div>
+      <ProjectControls {...controls} project={project} menu={phone} />
       <OpenProject project={project} />
     </li>
   );

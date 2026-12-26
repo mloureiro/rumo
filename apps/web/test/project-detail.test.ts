@@ -83,14 +83,27 @@ describe('Settings › Projects › project', () => {
           .map((cell) => cell.textContent),
       );
     expect(rows).toEqual([
-      ['laptop', '/work/docs', '—', 'Never'],
+      ['laptop Offline', '/work/docs', '—', 'Never'],
       ['mac-mini', '/work/rumo', 'github.com/acme/rumo', '2 h ago'],
     ]);
-    expect(within(table).getByRole('img', { name: 'Offline' })).toBeInTheDocument();
+    expect(within(table).getByText('Offline')).toBeInTheDocument();
     expect(world.directoryQueries.every((query) => query.get('withLastUsed') === 'true')).toBe(
       true,
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Work' })).toBeInTheDocument();
+  });
+
+  it('names an incompatible CLI beside the machine of its folder', async () => {
+    world.machines = [
+      { name: 'mac-mini', clientStatus: 'incompatible', lastSeenAt: isoAt(-minutes(1)) },
+      { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
+    ];
+    render();
+
+    const rowAt = async (path: string) =>
+      within((await screen.findByText(path)).closest('tr') as HTMLElement);
+    expect(await (await rowAt('/work/rumo')).findByText('CLI incompatible')).toBeInTheDocument();
+    expect((await rowAt('/work/docs')).queryByText(/incompatible|Offline/)).toBeNull();
   });
 
   it('says a project with no directory waits, and still offers the other folders', async () => {
@@ -98,7 +111,7 @@ describe('Settings › Projects › project', () => {
     render();
 
     expect(
-      await screen.findByText('No directory yet. Tasks of Work wait until it has one.'),
+      await screen.findByText('No directory yet. New tasks in Work are blocked until it has one.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
     await waitFor(async () => expect(await addButton()).toBeEnabled());
@@ -300,6 +313,14 @@ describe('Settings › Projects › project', () => {
 
     expect(await screen.findByText('The directories could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('does not call the project empty when the directories could not be loaded', async () => {
+    world.failing.add('directories-list');
+    render();
+
+    expect(await screen.findByText('The directories could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText(/No directory yet/)).toBeNull();
   });
 
   it('says the project does not exist for an unknown id', async () => {

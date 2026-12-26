@@ -1,4 +1,5 @@
 import {
+  catalogsClientMachinesRoute,
   deleteClientAccountRoute,
   exportClientAccountRoute,
   getClientKeysRoute,
@@ -47,6 +48,7 @@ const unanswered = (): Response => json(500, { error: { code: 'internal', messag
 export interface SeedSchedule {
   readonly id: string;
   readonly title: string;
+  readonly icon?: string;
   readonly prompt?: string;
   readonly everyMs?: number;
   readonly projectId?: string;
@@ -138,10 +140,12 @@ export class PagesWorld extends TaskWorld {
     | 'schedule-remove'
     | 'account-delete'
     | 'schedules-list'
+    | 'task-list'
     | 'closed-list'
     | 'feeds-list'
     | 'directories-list'
     | 'directory-move'
+    | 'catalogs'
   >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
@@ -174,6 +178,9 @@ export class PagesWorld extends TaskWorld {
     const schedule: WireSchedule = {
       id: input.id,
       title: await seal(keys, bindings.title({ schedule: input.id }), input.title),
+      ...(input.icon === undefined
+        ? {}
+        : { icon: await seal(keys, bindings.icon({ schedule: input.id }), input.icon) }),
       input: await seal(
         keys,
         bindings.input({ origin: { schedule: input.id }, creator: 'user' }),
@@ -310,6 +317,7 @@ export class PagesWorld extends TaskWorld {
         }
         case listClientTasksRoute.path: {
           this.taskLists.push(this.current.pathWithQuery);
+          if (this.failing.has('task-list')) return unanswered();
           const closedIncluded = query.get('closed') === 'true';
           if (closedIncluded && this.failing.has('closed-list')) return unanswered();
           const project = query.get('project');
@@ -336,6 +344,9 @@ export class PagesWorld extends TaskWorld {
             return json(500, { error: { code: 'internal', message: 'no answer' } });
           }
           return this.machineList();
+        case catalogsClientMachinesRoute.path:
+          if (this.failing.has('catalogs')) return unanswered();
+          break;
         case listClientFeedsRoute.path:
           return this.failing.has('feeds-list') ? unanswered() : this.feedList();
         case listClientDirectoriesRoute.path:
