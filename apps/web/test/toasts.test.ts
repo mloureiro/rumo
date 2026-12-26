@@ -166,6 +166,42 @@ describe('toasts', () => {
     expect(document.querySelector('.rumo-toasts')).not.toHaveAttribute('data-slot');
   });
 
+  const rect = (top: number, height: number): DOMRect => new DOMRect(0, top, 400, height);
+  const beside = (markup: string): void => {
+    document.body.insertAdjacentHTML('beforeend', markup);
+  };
+
+  it('[web-614] over a List panel keeps off a line that says the same, outside the red line', () => {
+    media.width = 375;
+    vi.spyOn(window.Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this.matches('.said')) return rect(100, 40);
+      if (this.matches('.rumo-toasts'))
+        return this.getAttribute('data-slot') === 'bottom' ? rect(650, 80) : rect(70, 80);
+      return rect(0, 0);
+    });
+    beside('<div class="rumo-list-answer"></div><p class="said">The task was not saved.</p>');
+    const { hub } = mount();
+
+    act(() => hub.push('The task was not saved.', 'brief'));
+
+    expect(document.querySelector('.rumo-toasts')).toHaveAttribute('data-slot', 'bottom');
+    document.querySelector('.rumo-list-answer')?.remove();
+    document.querySelector('.said')?.remove();
+  });
+
+  it('[web-614] leaves the toast alone while a dialog is open over a List panel', () => {
+    beside('<div class="rumo-list-answer"></div><div role="dialog" aria-modal="true"></div>');
+    const { hub } = mount();
+
+    act(() => hub.push('The task was not saved.', 'brief'));
+
+    expect(document.querySelector('.rumo-toasts')).not.toHaveAttribute('data-slot');
+    document.querySelector('.rumo-list-answer')?.remove();
+    document.querySelector('[role="dialog"]')?.remove();
+  });
+
   it('[web-235] a noted failure holds its sentence for the place and raises no toast', () => {
     const hub = createToastHub();
     const wrapper = ({ children }: { children: ReactNode }) =>

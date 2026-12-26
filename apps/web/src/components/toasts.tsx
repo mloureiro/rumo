@@ -167,6 +167,9 @@ const distanceToKeep = (): number => {
   return distance;
 };
 
+const listPanelInFront = (): boolean =>
+  document.querySelector(LIST_PANEL) !== null && document.querySelector(MODAL_DIALOG) === null;
+
 const shownBoxes = (selector: string): readonly Box[] =>
   [...document.querySelectorAll(selector)].map(boxOf).filter(isShown);
 
@@ -193,12 +196,18 @@ function placeStack(stack: HTMLElement, message: string): readonly Box[] {
   const top = boxIn(stack, 'top');
   const bottom = boxIn(stack, 'bottom');
   const defaultSlot: Slot = boxIn(stack, null).top === top.top ? 'top' : 'bottom';
-  if (document.querySelector(LIST_PANEL) !== null) {
-    const errors = shownBoxes(`${LIST_PANEL} .rumo-task-error`);
+  if (listPanelInFront()) {
+    const errors = [
+      ...shownBoxes(`${LIST_PANEL} .rumo-task-error`),
+      ...linesSaying(message, stack),
+    ];
     const bar = shownBoxes(`${LIST_PANEL} section.rumo-composer`);
     const boxes = { top, bottom };
     const slot = chooseSlotOverPanel({ defaultSlot, boxes, errors, bar });
-    const below = Math.max(...errors.map((error) => error.bottom), 0);
+    const below = Math.max(
+      ...errors.filter((error) => error.top < top.bottom).map((error) => error.bottom),
+      0,
+    );
     stack.style.setProperty('--rumo-toast-under', `${below}px`);
     stack.setAttribute('data-slot', slot);
     return errors;
@@ -258,8 +267,7 @@ export function Toasts(props: { readonly aboveBottomBar?: boolean }): ReactNode 
   useLayoutEffect(() => {
     const stack = stackRef.current;
     if (stack === null) return undefined;
-    const covering =
-      !window.matchMedia(DESKTOP_QUERY).matches || document.querySelector(LIST_PANEL) !== null;
+    const covering = !window.matchMedia(DESKTOP_QUERY).matches || listPanelInFront();
     if (brief === undefined || !covering) {
       stack.removeAttribute('data-slot');
       return undefined;
