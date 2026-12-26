@@ -166,6 +166,36 @@ describe('Automation page, schedules', () => {
     expect(world.writes.map((write) => write.path)).toEqual([removeClientScheduleRoute.path]);
   });
 
+  it.each([
+    ['the next row', 'First', 'Delete Second'],
+    ['the previous row, after the last one', 'Third', 'Delete Second'],
+  ])('[web-067] after a delete the focus goes to %s', async (_, title, focused) => {
+    await world.seedSchedule({ id: FIRST, title: 'First' });
+    await world.seedSchedule({ id: SECOND, title: 'Second' });
+    await world.seedSchedule({ id: 'sched-third', title: 'Third' });
+    const { user } = render('/automation');
+    await user.click(within(await rowOf(title)).getByRole('button', { name: /^Delete / }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() => expect(screen.getByRole('button', { name: focused })).toHaveFocus());
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+  });
+
+  it('[web-067] after the only schedule is deleted the focus goes to New schedule', async () => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
+    const { user } = render('/automation');
+    await user.click(
+      within(await rowOf('Nightly build')).getByRole('button', { name: /^Delete / }),
+    );
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New schedule' })).toHaveFocus());
+  });
+
   it('[web-232] a schedules list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     world.failing.add('schedules-list');

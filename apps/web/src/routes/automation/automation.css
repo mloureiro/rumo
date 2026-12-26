@@ -179,6 +179,17 @@
 
 .rumo-auto-menu {
   min-width: calc(var(--rumo-touch-target) * 6);
+  max-width: calc(100vw - var(--rumo-space-4) * 2);
+}
+
+.rumo-auto-option > svg,
+.rumo-auto-state {
+  flex: none;
+}
+
+.rumo-auto-option-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .rumo-auto-tick {
@@ -337,7 +348,7 @@
 }
 
 @media (max-width: 74.99em) {
-  .rumo-auto-detail .rumo-run-link {
+  .rumo-run-link {
     display: inline-flex;
     align-items: center;
     min-height: var(--rumo-touch-target);
@@ -750,12 +761,6 @@
 
   .rumo-run-task-line {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .rumo-run-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--rumo-pill-h-coarse);
   }
 }
 

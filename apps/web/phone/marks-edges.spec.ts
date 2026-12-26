@@ -443,3 +443,56 @@ test('[web-578] at 375 the usage windows of a machine line up', async ({ page })
   );
   expect(lefts).toEqual([0, 0]);
 });
+
+test('[web-067] at 375 the machine list wraps a long name and the page stays in its width', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const world = new PhoneWorld();
+  world.machines = [
+    { name: 'studio-linux-build-server-behind-the-office-printer', clientStatus: 'current' },
+  ];
+  await world.seedSchedule({ id: 'nightly', title: 'Nightly audit' });
+  await serve(page.context(), world);
+  await page.goto('/automation');
+  await unlock(page);
+  await page.getByRole('combobox', { name: 'Machine' }).click();
+
+  const option = page.getByRole('option', { name: /studio-linux/ });
+  await expect(option).toBeVisible();
+  const box = await option.boundingBox();
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+});
+
+test('[web-067] on a phone Delete schedule and Reissue token open from the bottom', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const world = new PhoneWorld();
+  world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+  await world.seedSchedule({ id: 'nightly', title: 'Nightly audit' });
+  await serve(page.context(), world);
+  await page.goto('/automation');
+  await unlock(page);
+
+  const bottom = async (): Promise<number> => {
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    const box = await dialog.boundingBox();
+    return Math.round((box?.y ?? 0) + (box?.height ?? 0));
+  };
+  await page.getByRole('button', { name: 'Delete Nightly audit' }).click();
+  await expect.poll(bottom).toBe(812);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.goto('/settings/machines/laptop');
+  await page.getByRole('button', { name: 'Reissue token' }).click();
+  await expect.poll(bottom).toBe(812);
+});

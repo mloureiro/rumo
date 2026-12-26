@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -170,6 +170,7 @@ function ScheduleRow(props: {
           color="var(--rumo-danger)"
           leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
           aria-label={`Delete ${view.title}`}
+          data-delete={wire.id}
           onClick={props.onDelete}
         >
           Delete
@@ -284,6 +285,23 @@ export function SchedulesSection(props: {
   const [editing, setEditing] = useState<ScheduleView | null>(null);
   const [deleting, setDeleting] = useState<ScheduleView | null>(null);
   const { failure: pauseFailure, report, clear } = useFailure<string>();
+  const [removed, setRemoved] = useState<{ id: string; next: string | undefined } | null>(null);
+  const section = useRef<HTMLElement>(null);
+  const newButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (removed === null || deleting !== null) return;
+    if (data?.schedules?.some((view) => view.wire.id === removed.id) === true) return;
+    const next = section.current?.querySelector<HTMLElement>(`[data-delete="${removed.next}"]`);
+    (next ?? newButton.current)?.focus();
+    setRemoved(null);
+  });
+  const remove = async (view: ScheduleView): Promise<void> => {
+    const order = groups.flatMap((group) => group.schedules);
+    const at = order.findIndex((listed) => listed.wire.id === view.wire.id);
+    const next = (order[at + 1] ?? order[at - 1])?.wire.id;
+    await data?.remove(view.wire.id);
+    setRemoved({ id: view.wire.id, next });
+  };
   const { enabled, open } = useNewTask();
   const places = useRunsOnData('');
   const { tasks } = useTaskList();
@@ -321,6 +339,7 @@ export function SchedulesSection(props: {
 
   return (
     <section
+      ref={section}
       className="rumo-auto-section"
       aria-labelledby="rumo-auto-schedules"
       aria-busy={loading ? 'true' : undefined}
@@ -332,6 +351,7 @@ export function SchedulesSection(props: {
           <span className="rumo-auto-count">{scheduleCount(shown, project, machine)}</span>
         )}
         <Button
+          ref={newButton}
           className="rumo-auto-head-end"
           variant="default"
           disabled={!enabled}
@@ -415,7 +435,7 @@ export function SchedulesSection(props: {
               ) === true
             }
             onClose={() => setDeleting(null)}
-            onDelete={(view) => data.remove(view.wire.id)}
+            onDelete={remove}
           />
         </>
       )}

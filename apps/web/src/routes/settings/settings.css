@@ -1591,7 +1591,7 @@ a.rumo-settings-row-title:hover {
 }
 
 .rumo-machine-task {
-  flex: 1 1 0;
+  flex: none;
   min-width: 0;
   color: var(--rumo-accent-text);
   font-weight: 500;

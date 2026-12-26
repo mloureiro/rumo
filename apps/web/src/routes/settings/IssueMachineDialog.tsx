@@ -2,6 +2,7 @@ import { Modal } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { CheckCircle } from '../../components/icons.js';
+import { useConfirmSheet } from '../../components/ConfirmDialog.js';
 import { usePhone } from '../../components/index.js';
 import { IssueMachineForm, type IssuedToken, type IssueRequest } from '../../machines/index.js';
 
@@ -16,6 +17,8 @@ export function IssueMachineDialog(props: {
   const phone = usePhone();
   const [shown, setShown] = useState<IssuedToken | null>(null);
   const sheet = phone && request !== null && (request.kind === 'add' || shown !== null);
+  const confirmSheet = useConfirmSheet();
+  const asking = request?.kind === 'reissue' && shown === null;
   const close = (): void => {
     setShown(null);
     props.onClose();
@@ -43,8 +46,14 @@ export function IssueMachineDialog(props: {
                 </span>
               ),
           })}
-      classNames={sheet ? { content: 'rumo-sheet', body: 'rumo-sheet-body' } : {}}
-      centered
+      classNames={
+        sheet
+          ? { content: 'rumo-sheet', body: 'rumo-sheet-body' }
+          : asking
+            ? confirmSheet.classNames
+            : {}
+      }
+      centered={asking ? confirmSheet.centered : true}
       size="lg"
     >
       {request === null ? null : (

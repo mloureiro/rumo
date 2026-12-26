@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
-  FormFailure,
   LoadFailed,
   LoadingShape,
   PriorityBadge,
@@ -250,7 +249,9 @@ export function MachineSchedulesSection(props: {
       {data !== null && data.offered && pinned?.length === 0 ? (
         <p className="rumo-settings-note">{NO_PINNED}</p>
       ) : null}
-      <FormFailure reason={data?.failed === true ? 'The schedules could not be loaded.' : null} />
+      {data?.failed === true ? (
+        <LoadFailed onRetry={data.retry}>The schedules could not be loaded.</LoadFailed>
+      ) : null}
       {pinned === undefined || pinned.length === 0 ? null : (
         <ul className="rumo-pinned-list" aria-label="Schedules pinned here">
           {pinned.map((view) => (

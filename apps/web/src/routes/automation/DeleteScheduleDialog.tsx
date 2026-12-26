@@ -8,6 +8,7 @@ import {
   useFailure,
   type OwnReasons,
 } from '../../components/index.js';
+import { useConfirmSheet } from '../../components/ConfirmDialog.js';
 import type { ScheduleView } from './schedule-model.js';
 
 const WHEN_FOLLOWED: OwnReasons = {
@@ -23,6 +24,7 @@ export function DeleteScheduleDialog(props: {
   const { view, followed, onClose, onDelete } = props;
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
+  const sheet = useConfirmSheet();
   const close = (): void => {
     clear();
     onClose();
@@ -48,8 +50,12 @@ export function DeleteScheduleDialog(props: {
       opened={view !== null}
       onClose={close}
       title="Delete schedule"
-      centered
-      classNames={{ content: 'rumo-auto-dialog', title: 'rumo-auto-dialog-title' }}
+      centered={sheet.centered}
+      classNames={{
+        ...sheet.classNames,
+        content: ['rumo-auto-dialog', sheet.centered ? '' : 'rumo-confirm-sheet'].join(' ').trim(),
+        title: 'rumo-auto-dialog-title',
+      }}
     >
       <Stack>
         <Text>{view?.title} will stop creating tasks. Tasks it already created stay.</Text>

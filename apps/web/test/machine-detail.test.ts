@@ -282,6 +282,20 @@ describe('the machine page feeds and schedules', () => {
     await waitFor(() => expect(location()).toBe('/automation?view=feeds'));
   });
 
+  it('[web-232] pinned schedules that could not be loaded offer Try again, which loads them', async () => {
+    world.failing.add('schedules-list');
+    const { user } = render('/settings/machines/mac-mini');
+    const section = within(await screen.findByRole('region', { name: 'Schedules pinned here' }));
+
+    expect(await section.findByText('The schedules could not be loaded.')).toBeInTheDocument();
+    world.failing.delete('schedules-list');
+    await user.click(section.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() =>
+      expect(section.queryByText('The schedules could not be loaded.')).not.toBeInTheDocument(),
+    );
+  });
+
   it('[web-546] says the pinned schedules are loading until they answer', async () => {
     let release = (): void => undefined;
     const held = new Promise<void>((resolve) => {

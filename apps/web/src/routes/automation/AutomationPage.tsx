@@ -159,7 +159,7 @@ export function AutomationPage(): ReactNode {
                   ) : (
                     <Desktop size={ICON} weight="bold" aria-hidden="true" />
                   )}
-                  <span>{option.label}</span>
+                  <span className="rumo-auto-option-name">{option.label}</span>
                   {found?.online === true ? <span className="rumo-auto-state">online</span> : null}
                   {found?.online === false ? (
                     <span className="rumo-auto-state" data-offline="">
