@@ -3,20 +3,30 @@ import {
   clientTranscriptEventsRoute,
   clientTranscriptRunsRoute,
   getClientTaskRoute,
+  listClientDirectoriesRoute,
   listClientTasksRoute,
 } from '@rumo/contract';
+import { onlineManager } from '@tanstack/react-query';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { appRoutes } from '../src/app/index.js';
+import { boardWaitsForSetup } from '../src/setup/setup-model.js';
 import { POLL_MS } from '../src/tasks/task-list.js';
 import { frozenClock } from './board-world.js';
+import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
 import { TaskWorld } from './task-world.js';
 import { openTwoServers } from './two-servers.js';
 
+vi.mock('../src/setup/setup-model.js', async (original) => {
+  const model = await original<typeof import('../src/setup/setup-model.js')>();
+  return { ...model, boardWaitsForSetup: vi.fn(model.boardWaitsForSetup) };
+});
+
 const ID = 't1';
+const CLOSED = `${listClientTasksRoute.path}?closed`;
 const BOARD_WORDS = 'The tasks could not be loaded. Retrying.';
 const TASK_WORDS = 'Could not load the task. The server could not finish the request.';
 
@@ -34,7 +44,8 @@ const down = (): Response =>
   });
 
 const gated = async (input: string | URL, init?: RequestInit): Promise<Response> => {
-  const path = new URL(String(input), 'http://localhost').pathname;
+  const url = new URL(String(input), 'http://localhost');
+  const path = url.searchParams.get('closed') === 'true' ? `${url.pathname}?closed` : url.pathname;
   const mode = modes.get(path) ?? 'ok';
   asked.push(path);
   if (mode === 'fail') return down();
@@ -155,6 +166,57 @@ describe('a first load of the tasks that failed', () => {
   });
 });
 
+describe('the set-up while a failed read is asked again', () => {
+  beforeEach(async () => {
+    world = new PagesWorld({ session: 'not-required' });
+    world.features = ['projects', 'directories', 'project-directories'];
+    await world.seed({ id: ID, title: 'Ship it', status: 'todo' });
+  });
+
+  it.each([
+    ['directories', listClientDirectoriesRoute.path],
+    ['closed tasks', CLOSED],
+  ])(
+    '[web-618] keeps the card, with no shape, while the %s are asked for again',
+    async (_name, route) => {
+      modes.set(route, 'fail');
+      open('/');
+      expect(await screen.findByText('Ship it', {}, { timeout: 8_000 })).toBeInTheDocument();
+      await waitFor(() => expect(shapes()).toBe(0));
+      const before = timesAsked(route);
+      modes.set(route, 'hold');
+
+      await act(async () => {
+        onlineManager.setOnline(false);
+        onlineManager.setOnline(true);
+      });
+      await waitFor(() => expect(timesAsked(route)).toBeGreaterThan(before));
+
+      expect(screen.getByText('Ship it')).toBeInTheDocument();
+      expect(shapes()).toBe(0);
+      await release();
+    },
+  );
+
+  // The board's own failed state covers the set-up here, so only what it is told can show it.
+  it('[web-618] does not wait for the set-up again while the tasks are asked for again', async () => {
+    modes.set(listClientTasksRoute.path, 'fail');
+    open('/');
+    await screen.findByText(BOARD_WORDS, {}, { timeout: 8_000 });
+    await waitFor(() =>
+      expect(vi.mocked(boardWaitsForSetup).mock.lastCall?.[0].setupUnavailable).toBe(true),
+    );
+    vi.mocked(boardWaitsForSetup).mockClear();
+
+    await retryInFlight(listClientTasksRoute.path);
+    await release();
+
+    expect(await screen.findByText('Ship it')).toBeInTheDocument();
+    const [whileAsked] = vi.mocked(boardWaitsForSetup).mock.calls;
+    expect(whileAsked?.[0].setupUnavailable).toBe(true);
+  });
+});
+
 describe('a first load of a task that failed', () => {
   beforeEach(async () => {
     await world.seed({ id: 't2', title: 'Another', status: 'todo' });
@@ -192,6 +254,16 @@ describe('a first load of a task that failed', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Task not found');
   });
 
+  it('[web-618] does not ask again for a task that was not found, with the stream open', async () => {
+    open('/tasks/missing');
+    await screen.findByText('Task not found', {}, { timeout: 8_000 });
+    const before = timesAsked(getClientTaskRoute.path);
+
+    await advance(POLL_MS * 2);
+
+    expect(timesAsked(getClientTaskRoute.path)).toBe(before);
+  });
+
   it('[web-618] stays in the panel of an open List row through a retry', async () => {
     await world.seed({ id: 'asks', title: 'Answer me', status: 'needs-me' });
     modes.set(getClientTaskRoute.path, 'fail');
@@ -224,8 +296,8 @@ describe('a first load of a task that failed', () => {
     modes.set(route, 'hold');
     const before = timesAsked(route);
 
-    await act(async () => world.push('changed'));
-    await waitFor(() => expect(timesAsked(route)).toBeGreaterThan(before));
+    await advance(POLL_MS);
+    expect(timesAsked(route)).toBeGreaterThan(before);
 
     expect(sentence).toBeInTheDocument();
     expect(shapes()).toBe(0);

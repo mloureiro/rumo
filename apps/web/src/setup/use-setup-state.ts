@@ -102,8 +102,8 @@ export function useSetup(): Setup {
   const failed =
     presence.failed ||
     projectData?.failed === true ||
-    directoryQuery.isError ||
+    loadFailed(directoryQuery) ||
     loadFailed(tasksQuery) ||
-    closed.isError;
+    loadFailed(closed);
   return { state, unavailable: !featuresOffered || failed };
 }
