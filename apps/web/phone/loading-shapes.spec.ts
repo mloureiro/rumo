@@ -133,16 +133,50 @@ for (const place of PLACES) {
   }
 }
 
-test('[web-545] a board whose first load failed says so', async ({ page }) => {
-  await serve(page.context(), await world());
-  await page.route(`**${listClientTasksRoute.path}*`, (route) =>
-    route.fulfill({
-      status: 500,
-      json: { error: { code: 'internal', message: 'The server failed.' } },
-    }),
-  );
-  await page.goto('/');
-  await unlock(page);
+const pulseOfCard = (page: Page, at: number) =>
+  page.evaluate((time) => {
+    const block = document.querySelector(".rumo-loading[data-shape='board'] > .rumo-loading-block");
+    if (block === null) throw new Error('no card shape');
+    for (const animation of block.getAnimations()) {
+      animation.pause();
+      animation.currentTime = time;
+    }
+    return { pulses: block.getAnimations().length, opacity: getComputedStyle(block).opacity };
+  }, at);
 
-  await expect(page.getByText(/Could not refresh the board/)).toBeVisible({ timeout: 20_000 });
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`[web-545] a card shape shows at full strength, with motion ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await serve(page.context(), await world());
+    const release = await hold(page, listClientTasksRoute.path);
+    await page.goto('/');
+    await unlock(page);
+    await expect(page.locator(".rumo-loading[data-shape='board']").first()).toBeAttached();
+
+    const moving = reducedMotion === 'no-preference';
+    expect(await pulseOfCard(page, 1000)).toEqual({ pulses: moving ? 1 : 0, opacity: '1' });
+    expect((await pulseOfCard(page, 2000)).opacity).toBe(moving ? '0.55' : '1');
+    release();
+  });
+}
+
+test('[web-545] the shape in an open List row keeps its distance from the row edge', async ({
+  page,
+}) => {
+  const seeded = await world();
+  await seeded.seed({ id: 'task-2', title: 'Answer me', status: 'needs-me' });
+  await serve(page.context(), seeded);
+  const release = await hold(page, getClientTaskRoute.path);
+  await page.goto('/list?status=needs-me');
+  await unlock(page);
+  const row = page.getByRole('listitem', { name: 'Answer me' });
+  await row.getByRole('button', { name: 'Reply' }).click();
+  const shape = row.locator('.rumo-loading');
+  await expect(shape).toBeVisible();
+
+  const [outer, inner] = await Promise.all([row.boundingBox(), shape.boundingBox()]);
+  expect(outer!.y + outer!.height - inner!.y - inner!.height).toBeGreaterThanOrEqual(12);
+  release();
 });

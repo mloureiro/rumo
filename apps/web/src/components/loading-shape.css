@@ -47,7 +47,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .rumo-loading[data-shape='board'] > .rumo-loading-block {
-    animation: rumo-loading-pulse var(--rumo-duration-pulse) var(--rumo-ease-pulse) infinite;
+    animation: rumo-loading-pulse var(--rumo-duration-pulse) var(--rumo-ease-pulse) 1s infinite;
   }
 }
 
@@ -63,6 +63,6 @@
 
 @keyframes rumo-loading-pulse {
   50% {
-    opacity: var(--rumo-opacity-pulse-glyph);
+    opacity: var(--rumo-opacity-pulse-shape);
   }
 }

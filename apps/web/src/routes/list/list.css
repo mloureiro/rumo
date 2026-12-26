@@ -235,6 +235,10 @@
   cursor: auto;
 }
 
+.rumo-list-answer .rumo-loading {
+  margin-bottom: var(--rumo-space-3);
+}
+
 .rumo-list-row > .rumo-list-answer:last-child {
   margin-bottom: calc(-1 * var(--rumo-space-3));
 }

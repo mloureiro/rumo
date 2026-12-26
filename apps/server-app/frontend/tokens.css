@@ -57,6 +57,7 @@
   --rumo-ease-pulse: cubic-bezier(0.45, 0, 0.55, 1);
   --rumo-opacity-pulse-text: 0.84;
   --rumo-opacity-pulse-glyph: 0.35;
+  --rumo-opacity-pulse-shape: 0.55;
   --rumo-bp-tablet: 48em;
   --rumo-bp-desktop: 75em;
   --rumo-surface-page: #f8ebfa;
