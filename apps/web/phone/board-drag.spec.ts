@@ -223,3 +223,40 @@ for (const queued of [0, 2]) {
     await expect(section(written).getByRole('link', { name: 'Asking' })).toBeVisible();
   });
 }
+
+for (const [width, path, tag] of [
+  [375, '/', ''],
+  [375, '/list?status=todo', ''],
+  [768, '/', ' @desktop'],
+  [768, '/list?status=todo', ' @desktop'],
+] as const) {
+  test(`[web-571] a toast never covers the place or its label at ${width} on ${path}${tag}`, async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+    for (let index = 0; index < 18; index += 1) {
+      await world.seed({ id: `q${index}`, title: `Queued ${index}`, status: 'todo' });
+    }
+    await page.setViewportSize({ width, height: 760 });
+    await serve(page.context(), world);
+    await page.goto(path);
+    await unlock(page);
+    await page.getByRole('button', { name: 'Move Queued 0', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Move down' }).click();
+    const toast = page.locator('.rumo-toasts > *').first();
+    await expect(toast).toBeVisible();
+    await page.getByRole('button', { name: 'Move Queued 1', exact: true }).focus();
+    await page.keyboard.press(' ');
+    const place = page.locator('.rumo-drop-place');
+    const label = page.locator('.rumo-drop-place .rumo-drag-label');
+
+    for (let step = 2; step <= 14; step += 1) {
+      await page.keyboard.press('ArrowDown');
+      await expect(label).toContainText(`${step} of 18`);
+      const above = (await place.boundingBox())!;
+      const stack = (await toast.boundingBox())!;
+      expect(above.y + above.height, `step ${step}`).toBeLessThanOrEqual(stack.y);
+    }
+  });
+}
