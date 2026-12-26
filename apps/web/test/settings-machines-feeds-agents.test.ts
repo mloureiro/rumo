@@ -12,7 +12,7 @@ let world: PagesWorld;
 
 const render = () => {
   vi.stubGlobal('fetch', world.fetch);
-  return renderApp({ path: '/settings', check: world.check, clock: frozenClock });
+  return renderApp({ path: '/settings/machines', check: world.check, clock: frozenClock });
 };
 
 beforeEach(() => {
@@ -41,26 +41,13 @@ describe('Settings › Machines', () => {
     expect(screen.queryByText('gone')).not.toBeInTheDocument();
   });
 
-  it('[web-271] a Servers section after the machines opens the Servers dialog through an outlined Manage servers…', async () => {
+  it('[web-538] the machines page holds no Servers section, which has its own page', async () => {
     const { user } = render();
     await openSettings(user, 'Machines');
-    const section = await screen.findByRole('region', { name: 'Servers' });
-    expect(within(section).getByText('The servers this browser connects to.')).toBeInTheDocument();
-    const manage = within(section).getByRole('button', { name: 'Manage servers…' });
-    expect(manage).toHaveAttribute('data-variant', 'default');
-    await user.click(manage);
-    expect(await screen.findByRole('dialog', { name: 'Servers' })).toBeInTheDocument();
-  });
-
-  it('[web-271] closing the Servers dialog returns focus to Manage servers…', async () => {
-    const { user } = render();
-    await openSettings(user, 'Machines');
-    const manage = await screen.findByRole('button', { name: 'Manage servers…' });
-    await user.click(manage);
-    await screen.findByRole('dialog', { name: 'Servers' });
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Servers' })).toBeNull());
-    await waitFor(() => expect(manage).toHaveFocus());
+    await rowOf('laptop');
+    expect(screen.queryByRole('region', { name: 'Servers' })).toBeNull();
+    await openSettings(user, 'Servers');
+    expect(await screen.findByRole('list', { name: 'Servers' })).toBeInTheDocument();
   });
 
   it('[web-069] a row holds no action control and Add machine is outlined', async () => {

@@ -28,7 +28,7 @@ export function ProjectDetailPage(): ReactNode {
 
   if (project === undefined) {
     return (
-      <SettingsPageFrame section={PROJECTS} title="Projects" scope={null}>
+      <SettingsPageFrame section={PROJECTS} title="Projects" lead={null}>
         {projects?.failed === true ? (
           <Notice tone="danger">The projects could not be loaded.</Notice>
         ) : null}
@@ -57,7 +57,7 @@ export function ProjectDetailPage(): ReactNode {
           />
         )
       }
-      scope={PROJECT_SCOPE}
+      lead={PROJECT_SCOPE}
       crumb={
         <nav className="rumo-settings-crumb" aria-label="Breadcrumb">
           <Link to={PROJECTS_BASE}>Projects</Link>

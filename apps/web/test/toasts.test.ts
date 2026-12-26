@@ -51,6 +51,18 @@ describe('toasts', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('[web-235] a toast that reports something done is the success notice, announced politely, and leaves like a brief one', async () => {
+    const { hub } = mount();
+    act(() => hub.push('Removed Work.', 'brief', 'ok'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    const toast = screen.getByRole('status');
+    expect(toast).toHaveTextContent('Removed Work.');
+    expect(toast).toHaveAttribute('data-tone', 'ok');
+
+    await elapse(BRIEF_MS);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('[web-235] a brief toast waits while the pointer is over it or focus is on Dismiss, then leaves 6 seconds after both are gone', async () => {
     const { hub, user } = mount();
     act(() => hub.push('The task was not saved.', 'brief'));

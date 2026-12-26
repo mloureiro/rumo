@@ -21,7 +21,15 @@ export {
 } from './context.js';
 export type { ConnectionCheck, ServersProviderProps, ServersValue } from './context.js';
 export { featuresOf } from './features.js';
-export { describeConnection, reachesHttpFromHttps, refusesIpv6Loopback } from './messages.js';
+export {
+  NOT_ANSWERING_WORD,
+  ONLINE_WORD,
+  describeConnection,
+  reachesHttpFromHttps,
+  refusesIpv6Loopback,
+  serverStateWord,
+  shownAddress,
+} from './messages.js';
 export {
   BLANK_NAME_MESSAGE,
   addressProblemMessage,

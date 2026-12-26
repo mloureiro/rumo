@@ -257,7 +257,7 @@ for (const tag of ['', ' @desktop']) {
             Promise.reject(new DOMException('no', 'SecurityError'));
         }
       });
-      await start(page, await baseWorld(), '/settings/account');
+      await start(page, await baseWorld(), '/settings/devices');
       const add = page.getByRole('button', { name: 'Add passkey' }).first();
       await expect(add).toBeVisible();
       test.skip(await add.isDisabled(), 'this engine offers no WebAuthn');

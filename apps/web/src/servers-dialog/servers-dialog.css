@@ -29,6 +29,14 @@
   min-width: 0;
 }
 
+.rumo-servers-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rumo-space-2);
+  min-width: 0;
+}
+
 .rumo-servers-actions {
   display: flex;
   flex: none;
@@ -41,6 +49,13 @@
 .rumo-servers-group {
   display: flex;
   align-items: center;
+  gap: var(--rumo-space-2);
+}
+
+.rumo-servers-word {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: var(--rumo-space-2);
 }
 
@@ -57,10 +72,15 @@
   .rumo-servers-reserve::after {
     content: attr(data-reserve);
     visibility: hidden;
+    padding-inline-start: calc(var(--rumo-icon-md) + var(--rumo-space-2));
   }
 }
 
 @media (max-width: 47.99em) {
+  .rumo-servers-word {
+    gap: var(--rumo-space-1);
+  }
+
   .rumo-servers-actions {
     flex: 1 0 100%;
     flex-wrap: wrap;

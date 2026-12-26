@@ -31,7 +31,7 @@ export function SettingsSection(props: {
 }): ReactNode {
   const Glyph = props.icon;
   return (
-    <section className="rumo-settings-section" aria-labelledby={props.id}>
+    <section className="rumo-settings-section rumo-settings-card" aria-labelledby={props.id}>
       <div className="rumo-settings-section-head">
         <Glyph size={ICON} weight="bold" aria-hidden="true" />
         <h2 id={props.id}>{props.title}</h2>
@@ -122,6 +122,7 @@ export function RowAction(props: {
     <Button
       variant="subtle"
       color="var(--rumo-danger)"
+      aria-label={`${props.label} ${props.name}`}
       leftSection={props.icon}
       onClick={props.onClick}
     >

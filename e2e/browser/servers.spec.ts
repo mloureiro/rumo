@@ -19,7 +19,6 @@ import {
   localKeysOutside,
   localValuesContaining,
   openClient,
-  openManageServers,
   openServerList,
   plantLocal,
   prefixOf,
@@ -97,17 +96,16 @@ async function openWithServers(
 test.describe('several servers in one client', () => {
   const harness = usePair({ parts: ['api', 'web'], features: [] });
 
-  test('[web-271] an unlocked server has no Servers… in the account menu and Settings › Machines › Manage servers… opens the list', async ({
+  test("[web-271] an unlocked server's account menu has no Servers… and its Servers opens the Servers page", async ({
     page,
   }) => {
     const { pair } = harness;
     await worldOf(pair);
     await openClient(page, pair.a.url, DEFAULT_PASSPHRASE);
     await page.getByRole('button', { name: ACCOUNT_NAMES.account }).click();
-    await expect(page.getByRole('menu')).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: SERVER_UI.openList })).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await openManageServers(page);
+    await expect(page.getByRole('menuitem', { name: 'Servers…' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: SERVER_UI.openList }).click();
+    await expect(page).toHaveURL(/\/settings\/servers$/);
     await expect(serverList(page)).toBeVisible();
     await closeServerList(page);
   });

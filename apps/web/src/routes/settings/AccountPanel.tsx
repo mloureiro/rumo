@@ -1,6 +1,6 @@
-import { deleteClientAccountRoute, summaryClientAccountRoute } from '@rumo/contract';
+import { deleteClientAccountRoute } from '@rumo/contract';
 import { Button, Text, TextInput } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useEffect,
   useRef,
@@ -22,20 +22,24 @@ import {
   readExportFile,
   skippedOf,
   totalsSentence,
+  type ImportedTable,
 } from '../../keys/account-import.js';
 import type { ImportProgressReport } from '../../keys/import-progress.js';
 import { failureOf, stoppedSentence } from '../../keys/import-failure.js';
 import { ImportProgress } from '../../keys/ImportProgress.js';
+import { ImportResult } from '../../keys/ImportResult.js';
 import { useKeys } from '../../keys/KeysProvider.js';
 import { usePage } from '../../pages/index.js';
 import { notOffered, useServers } from '../../servers/index.js';
 import { EXPORT_FILE, EXPORT_MEDIA_TYPE, buildAccountExport } from './account-export.js';
 import { deletionSummary } from './account-model.js';
-import { PasskeysSection } from './PasskeysSection.js';
+import { ACCOUNT_SUMMARY_KEY, useAccountSummary } from './account-summary-data.js';
+import { AccountSummary } from './AccountSummary.js';
 import { DangerButton, FormModal, SettingsSection, Unavailable } from './settings-parts.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
+export const IMPORT_ONLY_ADDS = 'Import only adds what is missing. Nothing here is replaced.';
 export const OTHER_KEY = 'This file was exported with a different encryption key.';
 export const EXPORT_FAILED = 'The export could not be saved.';
 export const EXPORT_REASONS: OwnReasons = {
@@ -52,6 +56,8 @@ function DataSection(): ReactNode {
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [imported, setImported] = useState<readonly ImportedTable[]>([]);
+  const queryClient = useQueryClient();
   const [progress, setProgress] = useState<ImportProgressReport | null>(null);
   const importButton = useRef<HTMLButtonElement>(null);
   const [importEnded, setImportEnded] = useState(false);
@@ -73,11 +79,14 @@ function DataSection(): ReactNode {
     setBusy(kind);
     setMessage(null);
     setError(null);
+    setImported([]);
     work()
       .then(setMessage, (cause: unknown) =>
         setError(cause instanceof KeyProblem ? cause.message : sentenceOf(cause)),
       )
       .finally(() => {
+        if (kind === 'import')
+          void queryClient.invalidateQueries({ queryKey: [...page.base, ACCOUNT_SUMMARY_KEY] });
         setProgress(null);
         setBusy(null);
         setImportEnded(kind === 'import');
@@ -118,6 +127,7 @@ function DataSection(): ReactNode {
         );
         if (exported.setup.keyId !== page.keys.keyId) throw new KeyProblem(OTHER_KEY);
         const totals = await importExportedRows(client, exported, setProgress);
+        setImported(totals.tables);
         return { tone: skippedOf(totals) > 0 ? 'warn' : 'ok', text: totalsSentence(totals) };
       },
       (cause) => stoppedSentence(failureOf(cause)),
@@ -140,6 +150,7 @@ function DataSection(): ReactNode {
       {offered ? (
         <>
           {message === null ? null : <Notice tone={message.tone}>{message.text}</Notice>}
+          <ImportResult tables={imported} />
           {error === null ? null : <Notice tone="danger">{error}</Notice>}
           {inApp ? (
             <div className="rumo-settings-import-line">
@@ -179,7 +190,7 @@ function DataSection(): ReactNode {
               />
             )}
           </div>
-          <ImportProgress progress={progress} />
+          <ImportProgress progress={progress} note={IMPORT_ONLY_ADDS} />
         </>
       ) : (
         <Unavailable>{notOffered('board-export')}</Unavailable>
@@ -198,11 +209,7 @@ function DeleteDialog(props: {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
-  const summary = useQuery({
-    queryKey: [...(page?.base ?? []), 'account-summary'],
-    enabled: page !== null && props.opened,
-    queryFn: async () => (page === null ? null : page.call(summaryClientAccountRoute, {})),
-  });
+  const summary = useAccountSummary(props.opened);
   if (page === null || active === null) return null;
   const owner = page.keys.owner;
 
@@ -275,7 +282,7 @@ export function AccountPanel(): ReactNode {
   const [deleting, setDeleting] = useState(false);
   return (
     <div className="rumo-settings-block">
-      <PasskeysSection />
+      <AccountSummary />
       <DataSection />
       <SettingsSection
         id="rumo-account-delete"

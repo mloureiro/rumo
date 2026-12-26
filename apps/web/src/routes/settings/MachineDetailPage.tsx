@@ -228,7 +228,7 @@ export function MachineDetailPage(): ReactNode {
 
   if (present === undefined) {
     return (
-      <SettingsPageFrame section={MACHINES} title="Machines" scope={null}>
+      <SettingsPageFrame section={MACHINES} title="Machines" lead={null}>
         {presence.failed ? (
           <LoadFailed onRetry={reloadPresence}>The machines could not be loaded.</LoadFailed>
         ) : null}
@@ -253,7 +253,7 @@ export function MachineDetailPage(): ReactNode {
     <SettingsPageFrame
       section={MACHINES}
       title={name}
-      scope={MACHINE_SCOPE}
+      lead={MACHINE_SCOPE}
       crumb={
         <nav className="rumo-settings-crumb" aria-label="Breadcrumb">
           <Link to={MACHINES_BASE}>Machines</Link>

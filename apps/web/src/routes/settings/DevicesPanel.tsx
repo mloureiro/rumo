@@ -1,4 +1,4 @@
-import { listClientDevicesRoute, revokeClientDeviceRoute, type UiDevice } from '@rumo/contract';
+import { revokeClientDeviceRoute, type UiDevice } from '@rumo/contract';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 
@@ -18,9 +18,10 @@ import { useServers } from '../../servers/index.js';
 import { loadSigningKey, removeSigningKey } from '../../signing/index.js';
 import { useNow } from '../../time/clock.js';
 import { DEVICE_KIND_LOOKS, THIS_DEVICE_LOOK, usageMeta } from './account-model.js';
+import { useDevices } from './device-data.js';
+import { PasskeysSection } from './PasskeysSection.js';
 import { RowAction, SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
 
-export const DEVICES_FEATURE = 'devices';
 export const NO_DEVICES = 'This server does not manage devices.';
 export const DEVICES_FAILED = 'The devices could not be loaded.';
 export const DEVICES_LEAD =
@@ -29,24 +30,10 @@ export const DEVICES_LEAD =
 const ICON = 'var(--rumo-icon-md)';
 
 export function DevicesPanel(): ReactNode {
-  const { active, clientOf, connectionOf, recheck } = useServers();
+  const { clientOf, recheck } = useServers();
   const now = useNow();
   const [revoking, setRevoking] = useState<UiDevice | null>(null);
-  const serverId = active?.id ?? null;
-  const view = serverId === null ? null : connectionOf(serverId);
-  const offered =
-    view !== null && 'server' in view && view.server.server.features.includes(DEVICES_FEATURE);
-
-  const devices = useQuery({
-    queryKey: ['devices', serverId],
-    queryFn: () =>
-      callRoute(
-        clientOf(serverId as string) as NonNullable<ReturnType<typeof clientOf>>,
-        listClientDevicesRoute,
-        {},
-      ),
-    enabled: serverId !== null && offered,
-  });
+  const { serverId, offered, query: devices } = useDevices();
 
   const own = useQuery({
     queryKey: ['own-signing-key', serverId],
@@ -70,7 +57,14 @@ export function DevicesPanel(): ReactNode {
     meta: INLINE_ERROR,
   });
 
-  if (!offered) return <Unavailable>{NO_DEVICES}</Unavailable>;
+  if (!offered) {
+    return (
+      <div className="rumo-settings-block">
+        <Unavailable>{NO_DEVICES}</Unavailable>
+        <PasskeysSection />
+      </div>
+    );
+  }
 
   const list = devices.data?.devices;
   const self = revoking !== null && revoking.keyId === own.data;
@@ -82,43 +76,48 @@ export function DevicesPanel(): ReactNode {
   const listFailed = loadFailed(devices);
   return (
     <div className="rumo-settings-block">
-      <p className="rumo-settings-note">{DEVICES_LEAD}</p>
-      {listFailed ? (
-        <LoadFailed onRetry={() => devices.refetch()}>{DEVICES_FAILED}</LoadFailed>
-      ) : null}
-      {list === undefined && !listFailed ? (
-        <div className="rumo-settings-skeleton" aria-hidden="true" />
-      ) : null}
-      {list === undefined || list.length === 0 ? null : (
-        <SettingsRows label="Devices">
-          {list.map((device) => {
-            const look = DEVICE_KIND_LOOKS[device.kind];
-            return (
-              <SettingsRow
-                key={device.keyId}
-                label={device.label}
-                lead={look.icon}
-                title={device.label}
-                badges={
-                  <>
-                    <LookBadge look={look} />
-                    {device.keyId === own.data ? <LookBadge look={THIS_DEVICE_LOOK} /> : null}
-                  </>
-                }
-                meta={usageMeta(device.createdAt, device.lastUsedAt, now)}
-                end={
-                  <RowAction
-                    name={device.label}
-                    label="Revoke"
-                    icon={<Prohibit size={ICON} weight="bold" aria-hidden="true" />}
-                    onClick={() => setRevoking(device)}
-                  />
-                }
-              />
-            );
-          })}
-        </SettingsRows>
-      )}
+      <div className="rumo-settings-sheet">
+        <div className="rumo-settings-sheet-body">
+          <p className="rumo-settings-note">{DEVICES_LEAD}</p>
+          {listFailed ? (
+            <LoadFailed onRetry={() => devices.refetch()}>{DEVICES_FAILED}</LoadFailed>
+          ) : null}
+          {list === undefined && !listFailed ? (
+            <div className="rumo-settings-skeleton" aria-hidden="true" />
+          ) : null}
+        </div>
+        {list === undefined || list.length === 0 ? null : (
+          <SettingsRows label="Devices">
+            {list.map((device) => {
+              const look = DEVICE_KIND_LOOKS[device.kind];
+              return (
+                <SettingsRow
+                  key={device.keyId}
+                  label={device.label}
+                  lead={look.icon}
+                  title={device.label}
+                  badges={
+                    <>
+                      <LookBadge look={look} />
+                      {device.keyId === own.data ? <LookBadge look={THIS_DEVICE_LOOK} /> : null}
+                    </>
+                  }
+                  meta={usageMeta(device.createdAt, device.lastUsedAt, now)}
+                  end={
+                    <RowAction
+                      name={device.label}
+                      label="Revoke"
+                      icon={<Prohibit size={ICON} weight="bold" aria-hidden="true" />}
+                      onClick={() => setRevoking(device)}
+                    />
+                  }
+                />
+              );
+            })}
+          </SettingsRows>
+        )}
+      </div>
+      <PasskeysSection />
       <ConfirmDialog
         opened={revoking !== null}
         title={self ? 'Revoke this device?' : `Revoke ${revoking?.label ?? 'device'}?`}

@@ -613,6 +613,42 @@ describe('Settings › Encryption', () => {
     return view;
   };
 
+  it('[web-582] shows the key id in full and what opens the key', async () => {
+    await openSettings(new KeyBoard());
+    expect(await screen.findByText(GOLDEN.keyId)).toBeInTheDocument();
+    expect(await screen.findByText('Passphrase', { selector: '.rumo-key-slot' })).toBeVisible();
+    expect(screen.getByText('Recovery key', { selector: '.rumo-key-slot' })).toBeVisible();
+  });
+
+  it('[web-004] Lock on the page removes the stored keys and asks for the passphrase', async () => {
+    const { user } = await openSettings(new KeyBoard());
+    expect(await storedKeys()).toBeDefined();
+    expect(
+      screen.getByText(
+        'Lock removes the key, the cached data, pending changes and drafts from this device.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Lock' }));
+
+    expect(await screen.findByLabelText('Passphrase')).toBeInTheDocument();
+    expect(await storedKeys()).toBeUndefined();
+  });
+
+  it('[web-230] a failed Lock on the page shows its reason in the card', async () => {
+    const remove = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => {
+      throw new Error('The stored keys could not be removed.');
+    });
+    try {
+      const { user } = await openSettings(new KeyBoard());
+      await user.click(await screen.findByRole('button', { name: 'Lock' }));
+
+      const card = screen.getByRole('region', { name: 'Unlocked on this device' });
+      expect(await within(card).findByRole('alert')).toHaveTextContent('Locking failed.');
+    } finally {
+      remove.mockRestore();
+    }
+  });
+
   const fillChange = async (
     user: ReturnType<typeof open>['user'],
     current: string,
@@ -660,6 +696,19 @@ describe('Settings › Encryption', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/match/i);
     expect(screen.getByLabelText('Confirm new passphrase')).toBeInvalid();
     expect(() => toastOf()).toThrow('no toast on screen');
+    expect(board.calls.some((call) => call.path.endsWith('/keys/replace-slots'))).toBe(false);
+  });
+
+  it('[web-024] says every field that is wrong at once and puts the focus on the first', async () => {
+    const board = new KeyBoard();
+    const { user } = await openSettings(board);
+    await user.click(await screen.findByRole('button', { name: 'Change passphrase' }));
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      'Enter your current passphrase.',
+      'A passphrase needs at least 14 characters.',
+      'Confirm the new passphrase.',
+    ]);
+    expect(screen.getByLabelText('Current passphrase')).toHaveFocus();
     expect(board.calls.some((call) => call.path.endsWith('/keys/replace-slots'))).toBe(false);
   });
 

@@ -1,5 +1,8 @@
+import { BOARD_EXPORT_FORMAT, BOARD_EXPORT_VERSION } from '@rumo/contract';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { accountRecord } from '../test/account-rows.js';
+import { OWNER_KEYS } from '../test/board-world.js';
 import { DIRECTORY_REPO } from '../test/task-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
 
@@ -324,11 +327,72 @@ test('[web-076] Copy for a bug report ends where the Versions table ends @deskto
   const nav = await openSettings(page);
   await nav.getByRole('link', { name: /^Versions\b/ }).click();
   const button = page.getByRole('button', { name: 'Copy for a bug report' });
-  const table = page
-    .getByRole('table', { name: 'Versions' })
-    .locator('xpath=ancestor::div[contains(@class, "mantine-Paper-root")]');
+  const table = page.getByRole('table', { name: 'Versions' });
   await expect(button).toBeVisible();
   const right = async (locator: Locator): Promise<number> =>
     locator.evaluate((element) => element.getBoundingClientRect().right);
   expect(Math.abs((await right(button)) - (await right(table)))).toBeLessThanOrEqual(1);
+});
+
+test('[web-117] the Settings index values line up in one column beside the side list @desktop', async ({
+  page,
+}) => {
+  const world = new PhoneWorld();
+  world.machines = [{ name: 'old-box', clientStatus: 'outdated' }];
+  await start(page, world);
+  await page.getByRole('banner').first().getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('navigation', { name: 'Settings' })).toBeVisible();
+  const values = page
+    .getByRole('navigation', { name: 'All pages' })
+    .locator('.rumo-settings-row-value');
+  await expect.poll(() => values.count()).toBeGreaterThan(2);
+  const lefts = await values.evaluateAll((found) =>
+    found.map((value) => value.getBoundingClientRect().left),
+  );
+  expect(new Set(lefts).size).toBe(1);
+});
+
+const exportOfEveryKind = async (world: PhoneWorld): Promise<string> => {
+  const createdAt = '2026-01-01T00:00:00.000Z';
+  const source = { kind: 'api', version: '1.0.0' };
+  const header = {
+    format: BOARD_EXPORT_FORMAT,
+    version: BOARD_EXPORT_VERSION,
+    createdAt,
+    source,
+  };
+  const { slots } = await world.seedKeySetup();
+  const user = {
+    owner: 'owner',
+    table: 'user',
+    row: { createdAt, keyId: (await OWNER_KEYS).keyId, keySlots: slots, source: null },
+  };
+  const kinds = ['project', 'epic', 'machine', 'directory', 'task', 'task_dependency'] as const;
+  return [header, user, ...kinds.map((kind) => accountRecord(kind))]
+    .map((line) => JSON.stringify(line))
+    .join('\n');
+};
+
+test('[web-581] at 375 the import table stays inside its card', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const world = new PhoneWorld();
+  await serve(page.context(), world);
+  await page.goto('/settings/account');
+  await unlock(page);
+  await expect(page.getByRole('button', { name: /^import/i })).toBeVisible();
+  await page.getByLabel('Import file').setInputFiles({
+    name: 'board.ndjson',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(await exportOfEveryKind(world)),
+  });
+
+  const table = page.getByRole('table', { name: 'Import result' });
+  await expect(table.getByRole('rowheader', { name: 'task dependencies' })).toBeVisible();
+  const overflow = await table.evaluate((element) => {
+    const container = element.parentElement!;
+    const style = getComputedStyle(container);
+    const inner = container.getBoundingClientRect().right - parseFloat(style.paddingRight);
+    return element.getBoundingClientRect().right - inner;
+  });
+  expect(overflow).toBeLessThanOrEqual(0.5);
 });

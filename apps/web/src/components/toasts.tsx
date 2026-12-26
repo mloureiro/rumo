@@ -20,14 +20,17 @@ export const BRIEF_TOAST_MS = 6000;
 
 export type ToastLife = 'brief' | 'lasting';
 
+export type ToastTone = 'danger' | 'ok';
+
 export interface Toast {
   readonly id: number;
   readonly message: string;
   readonly life: ToastLife;
+  readonly tone: ToastTone;
 }
 
 export interface ToastHub {
-  push(message: string, life: ToastLife): void;
+  push(message: string, life: ToastLife, tone?: ToastTone): void;
   dismiss(id: number): void;
   subscribe(listener: () => void): () => void;
   snapshot(): readonly Toast[];
@@ -39,8 +42,9 @@ export const createToastHub = (): ToastHub => {
   const listeners = new Set<() => void>();
   const emit = (): void => listeners.forEach((listener) => listener());
   return {
-    push: (message, life) => {
-      toasts = [...toasts.filter((toast) => toast.life !== 'brief'), { id: nextId, message, life }];
+    push: (message, life, tone = 'danger') => {
+      const others = toasts.filter((toast) => toast.life !== 'brief');
+      toasts = [...others, { id: nextId, message, life, tone }];
       nextId += 1;
       emit();
     },
@@ -89,7 +93,7 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusInside(false);
       }}
     >
-      <Notice tone="danger" action={<DismissButton onDismiss={() => hub.dismiss(toast.id)} />}>
+      <Notice tone={toast.tone} action={<DismissButton onDismiss={() => hub.dismiss(toast.id)} />}>
         {toast.message}
       </Notice>
     </div>

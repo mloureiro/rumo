@@ -128,6 +128,7 @@ export class PagesWorld extends TaskWorld {
     | 'grant'
     | 'feed-request'
     | 'passkeys'
+    | 'summary'
     | 'passkey-remove'
     | 'shared-agents'
     | 'machines'
@@ -388,6 +389,7 @@ export class PagesWorld extends TaskWorld {
         case getClientKeysRoute.path:
           return json(200, { setup: this.keySetup });
         case summaryClientAccountRoute.path:
+          if (this.failing.has('summary')) return json(500, { error: { code: 'internal' } });
           return json(200, {
             running: 1,
             tasks: this.tasks.length,

@@ -20,6 +20,7 @@ import {
 } from './title-rules-model.js';
 
 export const NO_TITLE_RULES = notOffered('title-rules');
+export const NO_OCCURRENCES = 'Rules never apply to schedule occurrences.';
 
 const BLANK: TitleRuleDraft = { pattern: '', ignoreCase: false, title: '', icon: '', labels: '' };
 
@@ -39,6 +40,7 @@ const KIND: RulesKind<TitleRuleDraft> = {
   ),
   blank: BLANK,
   problem: titleProblem,
+  ordered: { nameOf: (rule, index) => rule.pattern || `rule ${index + 1}` },
   isBlank: (rule) =>
     rule.pattern === '' && rule.title === '' && rule.icon === '' && rule.labels === '',
 };
@@ -137,7 +139,12 @@ export function TitlesPanel(): ReactNode {
           </>
         );
       }}
-      extra={(rules) => <TryIt rules={rules} />}
+      extra={(rules) => (
+        <>
+          <p className="rumo-settings-note">{NO_OCCURRENCES}</p>
+          <TryIt rules={rules} />
+        </>
+      )}
     />
   );
 }

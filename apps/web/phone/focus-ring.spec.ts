@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { OWNER_KEYS } from '../test/board-world.js';
 import { PROJECT_HOME_ID } from '../test/projects-world.js';
-import { PhoneWorld, openServersDialog, serve, unlock } from './world.js';
+import { PhoneWorld, openServers, serve, unlock } from './world.js';
 
 async function start(
   page: Page,
@@ -105,8 +105,10 @@ test.describe('the focus ring', () => {
     test(`[web-340] a pointer press leaves a button and a pointer-opened dialog without a ring and a key opens it with the ring token${tag}`, async ({
       page,
     }) => {
-      await start(page, '/settings/machines');
-      const opener = page.getByRole('button', { name: 'Manage servers…' });
+      const world = new PhoneWorld();
+      await serve(page.context(), world);
+      await page.goto('/settings/machines');
+      const opener = page.getByRole('button', { name: 'Servers…' });
       await expect(opener).toBeVisible();
 
       const box = await opener.boundingBox();
@@ -443,9 +445,9 @@ test.describe('the bottom bar and the Done toggle', () => {
     page,
   }) => {
     await start(page, '/');
-    await openServersDialog(page);
-    const dialog = page.getByRole('dialog', { name: 'Servers' });
-    const test = dialog.getByRole('button', { name: /^Test / });
+    await openServers(page);
+    const list = page.getByRole('list', { name: 'Servers' });
+    const test = list.getByRole('button', { name: /^Test / });
     await expect(test).toHaveText('Test');
 
     let release: () => void = () => undefined;

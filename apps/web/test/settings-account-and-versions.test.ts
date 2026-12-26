@@ -84,12 +84,12 @@ const stubPasskeys = () => {
   return create;
 };
 
-describe('Settings › Account passkeys', () => {
+describe('Settings › Devices passkeys', () => {
   it('[web-075] lists the passkeys and adds one under the name given', async () => {
     world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
     const create = stubPasskeys();
     const { user } = render();
-    await openSettings(user, 'Account');
+    await openSettings(user, 'Devices');
     expect(await rowOf('Laptop key')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add passkey' }));
@@ -107,8 +107,10 @@ describe('Settings › Account passkeys', () => {
     world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
     stubPasskeys();
     const { user } = render();
-    await openSettings(user, 'Account');
-    await user.click(within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove' }));
+    await openSettings(user, 'Devices');
+    await user.click(
+      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove Laptop key' }),
+    );
     const dialog = within(await screen.findByRole('dialog'));
     expect(world.passkeys).toHaveLength(1);
     expect(dialog.getByText('Laptop key will no longer sign you in.')).toBeInTheDocument();
@@ -122,19 +124,19 @@ describe('Settings › Account passkeys', () => {
     world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
     stubPasskeys();
     const { user } = renderInWrapper();
-    await openSettings(user, 'Account');
+    await openSettings(user, 'Devices');
     expect(await screen.findByText(PASSKEY_NOT_IN_APP)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add passkey' })).not.toBeInTheDocument();
     expect(screen.getByText(PASSKEY_NOT_IN_APP).closest('[role]')).toBeNull();
     expect(
-      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove' }),
+      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove Laptop key' }),
     ).toBeInTheDocument();
   });
 
   it('[web-390] inside a wrapper without WebAuthn Passkeys shows the wrapper sentence alone', async () => {
     vi.stubGlobal('PublicKeyCredential', undefined);
     const { user } = renderInWrapper();
-    await openSettings(user, 'Account');
+    await openSettings(user, 'Devices');
     expect(await screen.findByText(PASSKEY_NOT_IN_APP)).toBeInTheDocument();
     expect(screen.queryByText('This browser cannot register a passkey.')).not.toBeInTheDocument();
   });
@@ -144,7 +146,7 @@ describe('Settings › Account passkeys', () => {
     world.failing.add('passkeys');
     stubPasskeys();
     const { user } = render();
-    await openSettings(user, 'Account');
+    await openSettings(user, 'Devices');
     expect(await screen.findByRole('alert')).toHaveTextContent('The passkeys could not be loaded.');
     expect(screen.queryByText('No passkeys are registered.')).not.toBeInTheDocument();
 
@@ -158,8 +160,10 @@ describe('Settings › Account passkeys', () => {
     world.failing.add('passkey-remove');
     stubPasskeys();
     const { user } = render();
-    await openSettings(user, 'Account');
-    await user.click(within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove' }));
+    await openSettings(user, 'Devices');
+    await user.click(
+      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove Laptop key' }),
+    );
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Remove passkey' }));
 
@@ -174,7 +178,7 @@ describe('Settings › Account passkeys', () => {
     const create = stubPasskeys();
     create.mockResolvedValueOnce(null as never);
     const { user } = render();
-    await openSettings(user, 'Account');
+    await openSettings(user, 'Devices');
     await user.click(await screen.findByRole('button', { name: 'Add passkey' }));
     const dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByLabelText('Name'), 'Phone key');
@@ -192,7 +196,7 @@ describe('Settings › Account passkeys', () => {
       const create = stubPasskeys();
       create.mockRejectedValueOnce(new DOMException('the browser words', name));
       const { user } = render();
-      await openSettings(user, 'Account');
+      await openSettings(user, 'Devices');
       await user.click(await screen.findByRole('button', { name: 'Add passkey' }));
       const dialog = within(await screen.findByRole('dialog'));
       await user.type(dialog.getByLabelText('Name'), 'Phone key');
@@ -209,7 +213,7 @@ describe('Settings › Account passkeys', () => {
     const create = stubPasskeys();
     create.mockRejectedValueOnce(new DOMException('the browser words', 'SecurityError'));
     const { user } = render();
-    await openSettings(user, 'Account');
+    await openSettings(user, 'Devices');
     await user.click(await screen.findByRole('button', { name: 'Add passkey' }));
     const dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByLabelText('Name'), 'Phone key');
@@ -225,7 +229,7 @@ describe('Settings › Account passkeys', () => {
   it('[web-075] says so when the browser cannot register a passkey', async () => {
     vi.stubGlobal('PublicKeyCredential', undefined);
     const { user } = render();
-    await openSettings(user, 'Account');
+    await openSettings(user, 'Devices');
     expect(await screen.findByText('This browser cannot register a passkey.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add passkey' })).toBeDisabled();
   });
@@ -424,6 +428,64 @@ describe('Settings › Account export and import', () => {
     expect(notice).toHaveAttribute('data-tone', 'ok');
     expect(world.imports).toHaveLength(1);
     expect(world.imports[0]).toMatchObject({ table: 'project', keyId: keys.keyId });
+  });
+
+  it('[web-581] shows after an import what happened to each kind of row in the file', async () => {
+    world.skipping.add('project');
+    const keys = await OWNER_KEYS;
+    const file = await exportFile(keys.keyId);
+    const { user } = render();
+    await openSettings(user, 'Account');
+    await screen.findByRole('button', { name: 'Import' });
+    expect(screen.queryByRole('table', { name: 'Import result' })).not.toBeInTheDocument();
+    await user.upload(screen.getByLabelText('Import file'), file);
+
+    const table = await screen.findByRole('table', { name: 'Import result' });
+    const rows = within(table)
+      .getAllByRole('row')
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+    expect(rows).toEqual([
+      ['Table', 'Inserted', 'Already here', 'Invalid', 'Orphaned'],
+      ['projects', '0', '0', '1', '0'],
+    ]);
+  });
+
+  it('[web-580] shows what the account holds, a zero as a zero', async () => {
+    const { user } = render();
+    await openSettings(user, 'Account');
+
+    const summary = await screen.findByRole('list', { name: 'Summary' });
+    expect(
+      within(summary)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      '0 tasks',
+      '1 running',
+      '0 schedules',
+      '0 machines',
+      '0 rules',
+      '3 notes',
+      '0 pull requests',
+      '0 agents',
+      '0 transcripts',
+      '1 project',
+      '0 directories',
+    ]);
+  });
+
+  it('[web-580] says that the counts could not be loaded and loads them again on retry', async () => {
+    world.failing.add('summary');
+    const { user } = render();
+    await openSettings(user, 'Account');
+    const failed = (await screen.findByText('The account summary could not be loaded.')).closest(
+      '[role="alert"]',
+    ) as HTMLElement;
+    expect(screen.queryByRole('list', { name: 'Summary' })).not.toBeInTheDocument();
+
+    world.failing.delete('summary');
+    await user.click(within(failed).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('list', { name: 'Summary' })).toBeInTheDocument();
   });
 
   it('[web-075] shows the totals of an import that skipped rows as a warning', async () => {

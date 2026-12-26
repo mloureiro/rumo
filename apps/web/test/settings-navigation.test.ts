@@ -4,7 +4,7 @@ import { createMemoryRouter, type DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { appRoutes } from '../src/app/index.js';
-import { SETTINGS_SECTIONS } from '../src/routes/settings/settings-sections.js';
+import { SCOPE_TAGS, SETTINGS_SECTIONS } from '../src/routes/settings/settings-sections.js';
 import { frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
@@ -61,7 +61,9 @@ describe('Settings routes', () => {
       render(`/settings/${section.path}`);
 
       await settled(() => screen.queryByRole('heading', { level: 1, name: section.label }));
-      await settled(() => screen.queryByText(section.scope));
+      await settled(() =>
+        screen.queryByText(section.lead ?? SCOPE_TAGS[section.scope ?? 'account'].text),
+      );
       await waitFor(async () =>
         expect(
           within(await sideList()).getByRole('link', { name: new RegExp(`^${section.label}\\b`) }),
@@ -94,11 +96,25 @@ describe('Settings routes', () => {
     );
   });
 
-  it('[web-117] /settings lands on Machines on a desktop', async () => {
+  it('[web-117] /settings shows the index beside the side list on a desktop, with no page current', async () => {
     render('/settings');
 
-    await waitFor(() => expect(location()).toBe('/settings/machines'));
-    await settled(() => screen.queryByRole('heading', { level: 1, name: 'Machines' }));
+    await waitFor(async () => {
+      const index = screen.getByRole('navigation', { name: 'All pages' });
+      expect(within(index).getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+      expect(within(index).getByText('http://localhost').closest('p')).toHaveTextContent(
+        /^localhost · http:\/\/localhost$/,
+      );
+      expect(within(index).getAllByRole('link')).toHaveLength(SETTINGS_SECTIONS.length);
+      expect(within(index).getByRole('link', { name: /^Machines/ })).toHaveTextContent(
+        '1, 1 need attention',
+      );
+      const side = await sideList();
+      expect(within(side).getAllByRole('link')).toHaveLength(SETTINGS_SECTIONS.length);
+      expect(side.querySelector('[aria-current]')).toBeNull();
+    });
+    expect(location()).toBe('/settings');
+    expect(document.title).toBe('Settings · Rumo');
   });
 
   it('[web-117] /settings shows the grouped index on a phone and on the middle tier', async () => {
@@ -110,13 +126,49 @@ describe('Settings routes', () => {
         const index = await sideList();
         expect(within(index).getByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
         expect(within(index).getAllByRole('link')).toHaveLength(SETTINGS_SECTIONS.length);
-        expect(
-          within(index).getByRole('link', { name: /^Projects.*Rename, icon, archive, delete/ }),
-        ).toBeTruthy();
+        expect(index).toHaveTextContent('· http://localhost');
       });
+      expect(screen.queryByRole('navigation', { name: 'All pages' })).toBeNull();
       expect(location()).toBe('/settings');
       view.unmount();
     }
+  });
+
+  it.each([
+    ['a phone', 375, 'Settings'],
+    ['a desktop', 1280, 'All pages'],
+  ])(
+    '[web-537] the index on %s shows each section with its value and no line where there is none',
+    async (_tier, width, name) => {
+      media.width = width;
+      world.features = [...world.features, 'settings-document'];
+      render('/settings');
+
+      const row = (label: string) =>
+        within(screen.getByRole('navigation', { name })).getByRole('link', {
+          name: new RegExp(`^${label}`),
+        });
+      await waitFor(() => {
+        expect(row('Encryption')).toHaveTextContent(/Unlocked · key .{8,}/);
+        expect(row('Notifications')).toHaveTextContent('Off');
+        expect(row('Theme')).toHaveTextContent(/Aubergine · \w+/);
+        expect(row('Machines')).toHaveTextContent('2 machines');
+        expect(row('Servers')).toHaveTextContent('localhost Online');
+        expect(within(row('Servers')).getByText('Online')).toHaveAttribute('data-tone', 'ok');
+        expect(row('Versions')).toHaveTextContent(/Client .+, server .+/);
+      });
+      expect(row('Links')).toHaveTextContent(/^Links$/);
+      expect(row('Agents')).toHaveTextContent(/^Agents$/);
+    },
+  );
+
+  it('[web-537] the side list names the server and shows no values', async () => {
+    render('/settings/account');
+
+    await waitFor(async () => expect(await sideList()).toHaveTextContent('Settings · localhost'));
+    expect(within(await sideList()).getByRole('link', { name: /^Encryption/ })).toHaveTextContent(
+      /^Encryption$/,
+    );
   });
 
   it('[web-117] ?tab= keeps older links working and feeds lead to Automation', async () => {

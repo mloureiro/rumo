@@ -1,4 +1,4 @@
-import type { DeviceKind } from '@rumo/contract';
+import type { DeviceKind, UiAccountSummary } from '@rumo/contract';
 
 import type { BadgeLook } from '../../components/badge-maps.js';
 import { Browser, Desktop, DeviceMobile, MapPin } from '../../components/icons.js';
@@ -50,3 +50,22 @@ export const deletionSummary = (counts: {
   if (counts.running === 0) return stored;
   return `${stored} ${counts.running === 1 ? '1 task is running.' : `${counts.running} tasks are running.`}`;
 };
+
+export const summaryCounts = (
+  summary: UiAccountSummary,
+): readonly { readonly value: number; readonly word: string }[] =>
+  (
+    [
+      [summary.tasks, 'task', 'tasks'],
+      [summary.running, 'running', 'running'],
+      [summary.schedules, 'schedule', 'schedules'],
+      [summary.machines, 'machine', 'machines'],
+      [summary.linkRules + summary.titleRules, 'rule', 'rules'],
+      [summary.notes, 'note', 'notes'],
+      [summary.taskPrs, 'pull request', 'pull requests'],
+      [summary.sharedAgents, 'agent', 'agents'],
+      [summary.transcriptRuns, 'transcript', 'transcripts'],
+      [summary.projects, 'project', 'projects'],
+      [summary.directories, 'directory', 'directories'],
+    ] as const
+  ).map(([value, one, many]) => ({ value, word: value === 1 ? one : many }));

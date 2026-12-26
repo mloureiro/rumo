@@ -21,6 +21,8 @@ import {
   useServers,
   type ConnectionView,
   type ServerEntry,
+  NOT_ANSWERING_WORD,
+  ONLINE_WORD,
 } from '../servers/index.js';
 import type { BoardCard } from '../tasks/card-model.js';
 import { PROPOSAL_SEEN_FEATURE, useTaskList, useTaskListOwnedIf } from '../tasks/task-list.js';
@@ -51,8 +53,8 @@ export const linkOf = (view: ConnectionView): ServerLink => {
 };
 
 const STATUS = {
-  online: { text: 'Online', tone: 'online' },
-  silent: { text: 'Not answering, retrying', tone: 'silent' },
+  online: { text: ONLINE_WORD, tone: 'online' },
+  silent: { text: NOT_ANSWERING_WORD, tone: 'silent' },
   other: null,
 } as const;
 

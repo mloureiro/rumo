@@ -13,6 +13,7 @@ import { useSettings } from '../../pages/index.js';
 import { DEFAULT_THEME, THEMES } from '../../theme/tokens.js';
 import type { ThemeId } from '../../theme/index.js';
 import { Unavailable, SettingsSection } from './settings-parts.js';
+import { StatusEmphasis } from './StatusEmphasis.js';
 import { THEME_MARK, useThemePick } from './theme-pick.js';
 import './theme-panel.css';
 
@@ -149,6 +150,7 @@ export function ThemePanel(): ReactNode {
           This device only. The account menu has the same choice.
         </p>
       </SettingsSection>
+      <StatusEmphasis />
     </>
   );
 }

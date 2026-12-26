@@ -15,9 +15,6 @@ export const SERVER_LIST_KEY = 'ab:servers';
 export const SERVER_UI = {
   openList: /^servers…?$/i,
   listRow: /^servers, \d+$/i,
-  manageServers: /^manage servers…?$/i,
-  settingsLink: /^settings$/i,
-  machinesSection: /^machines\b/i,
   list: /servers/i,
   add: /^add server$/i,
   nameField: /^name$/i,
@@ -134,37 +131,20 @@ export async function openServerList(page: Page): Promise<void> {
   await expect(accountButton(page).or(accountTab(page)).first()).toBeVisible();
   if (await accountButton(page).isVisible()) {
     await accountButton(page).click();
-    await expect(page.getByRole('menu')).toBeVisible();
-    const entry = page.getByRole('menuitem', { name: SERVER_UI.openList });
-    if (await entry.isVisible()) {
-      await entry.click();
-    } else {
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('menu')).toHaveCount(0);
-      await openManageServers(page);
-    }
+    await page.getByRole('menuitem', { name: SERVER_UI.openList }).click();
   } else {
     await accountTab(page).click();
-    await page.getByRole('button', { name: SERVER_UI.listRow }).click();
+    const row = { name: SERVER_UI.listRow };
+    await page.getByRole('link', row).or(page.getByRole('button', row)).click();
   }
   await expect(serverList(page)).toBeVisible();
 }
 
-export async function openManageServers(page: Page): Promise<void> {
-  await page.getByRole('link', { name: SERVER_UI.settingsLink }).click();
-  await page
-    .getByRole('navigation', { name: 'Settings' })
-    .getByRole('link', { name: SERVER_UI.machinesSection })
-    .click();
-  await page.getByRole('button', { name: SERVER_UI.manageServers }).click();
-}
-
 export async function closeServerList(page: Page): Promise<void> {
   const dialog = page.getByRole('dialog', { name: SERVER_UI.list });
-  const list = serverList(page);
-  if ((await dialog.isVisible()) || (await list.isVisible())) {
+  if (await dialog.isVisible()) {
     await page.keyboard.press('Escape');
-    await expect(dialog.or(list)).toBeHidden();
+    await expect(dialog).toBeHidden();
   }
   if (/^\/(settings|more)(\/|$)/.test(new URL(page.url()).pathname)) {
     await page.getByRole('link', { name: SERVER_UI.boardLink }).first().click();

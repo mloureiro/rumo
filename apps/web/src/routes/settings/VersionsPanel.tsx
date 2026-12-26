@@ -1,5 +1,5 @@
 import { CONTRACT } from '@rumo/contract';
-import { Box, Button, Paper, Table } from '@mantine/core';
+import { Button, Table } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { BUILD_COMMIT } from '../../build-info.js';
@@ -56,49 +56,57 @@ export function VersionsPanel(): ReactNode {
     );
   };
   return (
-    <Box className="rumo-settings-block" maw="44rem">
-      <div className="rumo-settings-lead">
-        <p>Copy them into a bug report.</p>
-        <Button
-          variant="default"
-          color="var(--rumo-accent-text)"
-          leftSection={<Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-          onClick={copyReport}
-        >
-          Copy for a bug report
-        </Button>
-      </div>
-      {copy === 'copied' ? <Notice tone="ok">Copied. Paste it into the bug report.</Notice> : null}
-      {copy === 'refused' ? (
-        <Notice tone="danger">The browser did not allow copying.</Notice>
-      ) : null}
-      {server === null ? <Unavailable icon={CloudSlash}>{NO_SERVER_VERSION}</Unavailable> : null}
-      <Paper withBorder className="rumo-versions-frame">
-        <Table aria-label="Versions">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Part</Table.Th>
-              <Table.Th>Version</Table.Th>
-              <Table.Th>Commit</Table.Th>
-              <Table.Th>Contract</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows.map((row) => (
-              <Table.Tr key={row.name}>
-                <Table.Th scope="row">{row.name}</Table.Th>
-                <Table.Td>{row.version}</Table.Td>
-                <Table.Td>
-                  <span className={row.commit === UNKNOWN_COMMIT ? undefined : 'rumo-mono'}>
-                    {row.commit === UNKNOWN_COMMIT ? row.commit : shortCommit(row.commit)}
-                  </span>
-                </Table.Td>
-                <Table.Td>{row.contract}</Table.Td>
+    <div className="rumo-settings-block">
+      <div className="rumo-settings-sheet">
+        <div className="rumo-settings-sheet-body">
+          <div className="rumo-settings-lead">
+            <p>Copy them into a bug report.</p>
+            <Button
+              variant="default"
+              color="var(--rumo-accent-text)"
+              leftSection={<Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+              onClick={copyReport}
+            >
+              Copy for a bug report
+            </Button>
+          </div>
+          {copy === 'copied' ? (
+            <Notice tone="ok">Copied. Paste it into the bug report.</Notice>
+          ) : null}
+          {copy === 'refused' ? (
+            <Notice tone="danger">The browser did not allow copying.</Notice>
+          ) : null}
+          {server === null ? (
+            <Unavailable icon={CloudSlash}>{NO_SERVER_VERSION}</Unavailable>
+          ) : null}
+        </div>
+        <div className="rumo-versions-frame">
+          <Table aria-label="Versions">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Part</Table.Th>
+                <Table.Th>Version</Table.Th>
+                <Table.Th>Commit</Table.Th>
+                <Table.Th>Contract</Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Paper>
-    </Box>
+            </Table.Thead>
+            <Table.Tbody>
+              {rows.map((row) => (
+                <Table.Tr key={row.name}>
+                  <Table.Th scope="row">{row.name}</Table.Th>
+                  <Table.Td>{row.version}</Table.Td>
+                  <Table.Td>
+                    <span className={row.commit === UNKNOWN_COMMIT ? undefined : 'rumo-mono'}>
+                      {row.commit === UNKNOWN_COMMIT ? row.commit : shortCommit(row.commit)}
+                    </span>
+                  </Table.Td>
+                  <Table.Td>{row.contract}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </div>
+      </div>
+    </div>
   );
 }

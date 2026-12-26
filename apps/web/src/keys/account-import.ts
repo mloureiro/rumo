@@ -29,14 +29,22 @@ export interface AccountExport {
   readonly records: readonly BoardExportRecord[];
 }
 
-export interface ImportTotals {
+export interface ImportCounts {
   readonly inserted: number;
   readonly existing: number;
   readonly invalid: number;
   readonly orphaned: number;
 }
 
-export const skippedOf = (totals: ImportTotals): number => totals.invalid + totals.orphaned;
+export interface ImportedTable extends ImportCounts {
+  readonly table: ImportTable;
+}
+
+export interface ImportTotals extends ImportCounts {
+  readonly tables: readonly ImportedTable[];
+}
+
+export const skippedOf = (totals: ImportCounts): number => totals.invalid + totals.orphaned;
 
 export const totalsSentence = (totals: ImportTotals): string =>
   `Imported ${totals.inserted} rows. ${totals.existing} were already here and ${skippedOf(totals)} were skipped.`;
@@ -177,6 +185,7 @@ export const importExportedRows = async (
   onProgress?: (progress: ImportProgressReport) => void,
 ): Promise<ImportTotals> => {
   const total = { inserted: 0, existing: 0, invalid: 0, orphaned: 0 };
+  const tables: ImportedTable[] = [];
   const byTable = new Map<AccountTable, Record<string, unknown>[]>();
   for (const record of exported.records) {
     const table = accountTableOf(record);
@@ -219,6 +228,7 @@ export const importExportedRows = async (
     total.existing += counts.existing;
     total.invalid += counts.invalid;
     total.orphaned += counts.orphaned;
+    if (byTable.has(table)) tables.push({ table, ...counts });
     if (table === 'note') {
       await send(
         'open-questions',
@@ -227,5 +237,5 @@ export const importExportedRows = async (
       );
     }
   }
-  return total;
+  return { ...total, tables };
 };

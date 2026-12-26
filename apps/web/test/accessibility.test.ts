@@ -200,6 +200,12 @@ describe('axe checks on every page', () => {
     }, 30_000);
   }
 
+  it('[web-080] the Settings index beside the side list has no violations', async () => {
+    render('/settings');
+    await screen.findByText(/^Unlocked · key/);
+    expect(await violations()).toEqual([]);
+  }, 30_000);
+
   it('[web-080] the machine and account dialogs have no violations', async () => {
     const { user } = render('/settings');
     await openSettings(user, 'Machines');

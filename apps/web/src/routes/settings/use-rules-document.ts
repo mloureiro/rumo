@@ -13,8 +13,8 @@ import {
   type Page,
 } from '../../pages/index.js';
 
-export const CONFLICT_TEXT =
-  'These rules were changed somewhere else since you opened them. Discard your edits to see the current rules.';
+export const CHANGED_ELSEWHERE = 'These rules were changed somewhere else since you opened them.';
+export const CONFLICT_TEXT = `${CHANGED_ELSEWHERE} Discard your edits to see the current rules.`;
 
 export interface RulesLoad {
   readonly page: Page | null;
@@ -96,8 +96,6 @@ export function useRulesEditor<Rule>(
 
   const change = (next: readonly Rule[]): void => {
     setRules(next);
-    if (conflict) clear();
-    setConflict(false);
     const text = codec.serialize(next);
     setDraft(text === codec.serialize(saved) ? '' : text);
   };
