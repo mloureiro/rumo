@@ -28,7 +28,7 @@ import type { ProjectEntry } from '../../projects/index.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { useNow } from '../../time/clock.js';
 import { queuedReason } from '../board/card-reason.js';
-import { timeOf } from '../list/list-time.js';
+import { taskNote } from '../task-note.js';
 import {
   FEEDS_HREF,
   FeedList,
@@ -50,14 +50,6 @@ export const NO_PINNED =
 const ICON = 'var(--rumo-icon-md)';
 
 const TASK_ORDER = ['running', 'todo', 'waiting'] as const;
-
-const taskNote = (card: BoardCard, offline: OfflineMachine | null, now: number): string | null =>
-  queuedNote(card, offline, now) ?? timeOf(card, now);
-
-const queuedNote = (card: BoardCard, offline: OfflineMachine | null, now: number): string | null =>
-  card.task.status === 'todo'
-    ? (queuedReason(card, { now, usageHoldUntil: null, offline })?.text ?? null)
-    : null;
 
 export function MachineTasksSection(props: {
   readonly present: PresentMachine;

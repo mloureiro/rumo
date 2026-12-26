@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { BadgeLook } from '../../components/badge-maps.js';
-import { CaretRight, Check, FolderSimple, Star } from '../../components/icons.js';
+import { CaretRight, Check, FolderSimple, Star, WarningCircle } from '../../components/icons.js';
 import { IconGlyph } from '../../components/IconGlyph.js';
 import { usePhone } from '../../components/layout-tier.js';
 import { LookBadge } from '../../components/LookBadge.js';
@@ -174,9 +174,16 @@ export function ProjectRow(
         </div>
         {meta.length === 0 ? null : (
           <span className="rumo-settings-row-meta">
-            {meta.map((part) => (
-              <span key={part}>{part}</span>
-            ))}
+            {meta.map((part) =>
+              part === NO_DIRECTORY ? (
+                <span key={part} data-tone="danger">
+                  <WarningCircle size="var(--rumo-icon-sm)" weight="fill" aria-hidden="true" />
+                  {part}
+                </span>
+              ) : (
+                <span key={part}>{part}</span>
+              ),
+            )}
           </span>
         )}
       </div>

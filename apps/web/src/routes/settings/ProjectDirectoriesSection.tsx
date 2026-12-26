@@ -20,7 +20,8 @@ import {
   failureSentence,
   useFailure,
 } from '../../components/index.js';
-import type { PresentMachine } from '../../components/machines/index.js';
+import { LookBadge } from '../../components/LookBadge.js';
+import { CLI_LOOKS, type PresentMachine } from '../../components/machines/index.js';
 import type { DeclaredDirectory } from '../../projects/declared-directories.js';
 import {
   FOLDER_NOT_ADDED,
@@ -38,7 +39,7 @@ export const PROJECT_DIRECTORIES_FAILED = 'The directories could not be loaded.'
 export const NO_MACHINE = 'Connect a machine first.';
 export const GROUP_FAILED = 'Its directories could not be loaded.';
 export const noDirectoryYet = (project: string): string =>
-  `No directory yet. Tasks of ${project} wait until it has one.`;
+  `No directory yet. New tasks in ${project} are blocked until it has one.`;
 
 const DECLARE_HOW = (
   <>
@@ -52,22 +53,30 @@ const TYPEAHEAD_RESET_MS = 800;
 
 type Line = 'running' | 'failed';
 
-function MachineCell(props: { readonly machine: string; readonly offline: boolean }): ReactNode {
+function MachineCell(props: {
+  readonly machine: string;
+  readonly present: PresentMachine | undefined;
+}): ReactNode {
+  const offline = props.present?.online === false;
   return (
     <span className="rumo-dir-machine">
-      {props.offline ? (
-        <WifiSlash size={ICON} weight="bold" aria-label="Offline" role="img" />
+      {offline ? (
+        <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
       ) : (
         <Desktop size={ICON} weight="bold" aria-hidden="true" />
       )}
       <span>{props.machine}</span>
+      {offline ? <span className="rumo-dir-offline">Offline</span> : null}
+      {props.present?.machine.clientStatus === 'incompatible' ? (
+        <LookBadge look={CLI_LOOKS.incompatible} />
+      ) : null}
     </span>
   );
 }
 
 function DirectoryRow(props: {
   readonly directory: DeclaredDirectory;
-  readonly offline: boolean;
+  readonly present: PresentMachine | undefined;
   readonly now: number;
   readonly showLastUsed: boolean;
 }): ReactNode {
@@ -76,7 +85,7 @@ function DirectoryRow(props: {
   return (
     <tr>
       <td>
-        <MachineCell machine={directory.machine} offline={props.offline} />
+        <MachineCell machine={directory.machine} present={props.present} />
       </td>
       <td className="rumo-dir-path">{directory.path}</td>
       <td className="rumo-dir-repo" data-empty={directory.repo === null ? '' : undefined}>
@@ -184,8 +193,6 @@ export function ProjectDirectoriesSection(props: {
   }, [busy, asking]);
 
   const { directories, candidates } = data;
-  const offline = (name: string): boolean =>
-    machines.find((present) => present.machine.name === name)?.online === false;
   const offered = candidates.flatMap((group) => group.folders);
   const declaredAnywhere = (directories?.length ?? 0) + offered.length;
   const loading = data.offered && directories === undefined && !data.failed;
@@ -321,7 +328,7 @@ export function ProjectDirectoriesSection(props: {
               <DirectoryRow
                 key={directory.id}
                 directory={directory}
-                offline={offline(directory.machine)}
+                present={machines.find((entry) => entry.machine.name === directory.machine)}
                 now={now}
                 showLastUsed={data.showLastUsed}
               />

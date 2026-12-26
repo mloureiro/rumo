@@ -102,6 +102,7 @@ function ProjectsBody(props: {
             <h2 id={`${headingId}-archived`}>Archived</h2>
             <span className="rumo-settings-count-text">{archived.length}</span>
           </div>
+          <p className="rumo-settings-note">{PROJECTS_LEAD}</p>
           <ul
             className="rumo-settings-rows rumo-project-list"
             aria-label={`Archived projects of ${server.name}`}
@@ -180,10 +181,7 @@ function ServerProjects(props: {
           {add === null ? null : <span className="rumo-settings-section-action">{add}</span>}
         </div>
       ) : (
-        <div className="rumo-settings-lead">
-          <p>{PROJECTS_LEAD}</p>
-          {add}
-        </div>
+        <div className="rumo-settings-lead rumo-projects-add">{add}</div>
       )}
       {data === null ? (
         <Unavailable icon={CloudSlash}>{PROJECTS_NOT_OFFERED}</Unavailable>
@@ -211,7 +209,6 @@ export function ProjectsPanel(): ReactNode {
   const several = viewed.length > 1;
   return (
     <div className="rumo-settings-block">
-      {several ? <p className="rumo-settings-note">{PROJECTS_LEAD}</p> : null}
       {viewed.map((server) => (
         <ServerScope key={server.id} server={server}>
           <ServerProjects server={server} named={several} />

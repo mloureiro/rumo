@@ -63,7 +63,8 @@ export function AutomationPage(): ReactNode {
       : (projects?.projects?.find((entry) => entry.id === projectId)?.label ?? null);
   const schedules = useSchedules(projectId);
   const feeds = useFeeds();
-  const machines = useMachinePresence().machines ?? [];
+  const presence = useMachinePresence();
+  const machines = presence.machines ?? [];
   const now = useNow();
   const filterId = useId();
 
@@ -220,6 +221,7 @@ export function AutomationPage(): ReactNode {
           project={project}
           projects={projectId === null ? projects?.projects : undefined}
           machines={machines}
+          onlineWithinSeconds={presence.onlineWithinSeconds}
           now={now}
         />
       ) : null}

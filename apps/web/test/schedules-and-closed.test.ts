@@ -196,6 +196,16 @@ describe('Automation page, schedules', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'New schedule' })).toHaveFocus());
   });
 
+  it('[web-067] shows no count while there is no schedule', async () => {
+    render('/automation');
+
+    const section = within(await screen.findByRole('region', { name: 'Schedules' }));
+    expect(
+      await section.findByText(/^(There are no schedules|No schedules in )/),
+    ).toBeInTheDocument();
+    expect(section.queryByText('0')).not.toBeInTheDocument();
+  });
+
   it('[web-232] a schedules list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     world.failing.add('schedules-list');

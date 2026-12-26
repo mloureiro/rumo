@@ -27,10 +27,15 @@ const listOf = (status: readonly ListKey[]): string =>
 const openTasks = (count: number): string => `${count} open ${count === 1 ? 'task' : 'tasks'}`;
 const needMe = (count: number): string => `${count} ${count === 1 ? 'needs' : 'need'} me`;
 
-const openCounts = (open: number, needs: number, blocked: number): readonly string[] => [
-  ...(open === 0 ? [] : [openTasks(open)]),
-  ...(needs === 0 ? [] : [needMe(needs)]),
-  ...(blocked === 0 ? [] : [`${blocked} blocked`]),
+interface Count {
+  readonly text: string;
+  readonly tone?: 'needs-me' | 'blocked';
+}
+
+const openCounts = (open: number, needs: number, blocked: number): readonly Count[] => [
+  ...(open === 0 ? [] : [{ text: openTasks(open) }]),
+  ...(needs === 0 ? [] : [{ text: needMe(needs), tone: 'needs-me' as const }]),
+  ...(blocked === 0 ? [] : [{ text: `${blocked} blocked`, tone: 'blocked' as const }]),
 ];
 
 function useShowProject(projectId: string): () => void {
@@ -55,16 +60,23 @@ export function ProjectCounts(props: {
   const needs = countNav(tasks.data, props.projectId, false, null).needsMe;
   const counts = [
     ...(open === 0 ? [] : [{ text: openTasks(open), to: listOf(OPEN_STATUSES) }]),
-    ...(needs === 0 ? [] : [{ text: needMe(needs), to: listOf(['needs-me']) }]),
+    ...(needs === 0 ? [] : [{ text: needMe(needs), to: listOf(['needs-me']), tone: 'needs-me' }]),
   ];
   if (counts.length === 0) return null;
   return (
     <p className="rumo-project-counts">
       {counts.map((count) =>
         props.archived ? (
-          <span key={count.text}>{count.text}</span>
+          <span key={count.text} data-tone={'tone' in count ? count.tone : undefined}>
+            {count.text}
+          </span>
         ) : (
-          <Link key={count.text} to={count.to} onClick={show}>
+          <Link
+            key={count.text}
+            to={count.to}
+            onClick={show}
+            data-tone={'tone' in count ? count.tone : undefined}
+          >
             {count.text}
           </Link>
         ),
@@ -73,10 +85,7 @@ export function ProjectCounts(props: {
   );
 }
 
-function EpicItem(props: {
-  readonly epic: EpicEntry;
-  readonly meta: readonly string[];
-}): ReactNode {
+function EpicItem(props: { readonly epic: EpicEntry; readonly meta: readonly Count[] }): ReactNode {
   return (
     <li className="rumo-settings-row-item">
       <EpicGlyph epic={props.epic} />
@@ -85,7 +94,9 @@ function EpicItem(props: {
         {props.meta.length === 0 ? null : (
           <span className="rumo-settings-row-meta">
             {props.meta.map((part) => (
-              <span key={part}>{part}</span>
+              <span key={part.text} data-tone={part.tone}>
+                {part.text}
+              </span>
             ))}
           </span>
         )}
@@ -145,7 +156,11 @@ export function ProjectEpicsSection(props: { readonly projectId: string }): Reac
               <EpicItem
                 key={row.epic.id}
                 epic={row.epic}
-                meta={row.epic.closedAt === null ? [] : [`Closed ${addedOn(row.epic.closedAt)}`]}
+                meta={
+                  row.epic.closedAt === null
+                    ? []
+                    : [{ text: `Closed ${addedOn(row.epic.closedAt)}` }]
+                }
               />
             ))}
           </ul>

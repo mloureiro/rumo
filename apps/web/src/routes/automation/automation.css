@@ -959,3 +959,16 @@
     min-height: var(--rumo-touch-target);
   }
 }
+
+.rumo-auto-tasks .rumo-run-link {
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-auto-task-note {
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+}
+
+.rumo-feed-pending {
+  padding-inline-start: calc(var(--rumo-icon-md) + var(--rumo-space-1));
+}

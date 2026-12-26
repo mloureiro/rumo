@@ -348,7 +348,7 @@ export function FeedsSection(props: {
       <div className="rumo-auto-head">
         <Rss size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-auto-feeds">Feeds</h2>
-        {groups === null ? null : (
+        {groups === null || groups.every((group) => group.feeds.length === 0) ? null : (
           <span className="rumo-auto-count">{feedCount(groups, machine)}</span>
         )}
       </div>

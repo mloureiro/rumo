@@ -119,7 +119,41 @@ describe('the machine page status', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Its CLI is outdated: update it on laptop.')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Warning' })).toBeInTheDocument();
     expect(screen.getAllByText('Offline').length).toBeGreaterThan(0);
+  });
+
+  it('[web-118] an incompatible CLI marks the notice as an error, and a current one marks nothing', async () => {
+    world.machines = [
+      { name: 'mac-mini', clientStatus: 'current', lastSeenAt: isoAt(-minutes(180)) },
+      { name: 'laptop', clientStatus: 'incompatible', lastSeenAt: isoAt(-minutes(1)) },
+    ];
+    const first = render('/settings/machines/laptop');
+    expect(await screen.findByRole('img', { name: 'Error' })).toBeInTheDocument();
+    first.unmount();
+
+    render('/settings/machines/mac-mini');
+    expect(await screen.findByText(/has not checked in/)).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /Error|Warning/ })).not.toBeInTheDocument();
+  });
+
+  it('[web-578] says a usage window at 90% or more is near the limit', async () => {
+    world.usageTexts.set(
+      'mac-mini',
+      JSON.stringify({
+        held: 0,
+        windows: {
+          fiveHour: { percent: 89, resetsAt: isoAt(minutes(180)) },
+          sevenDay: { percent: 90, resetsAt: isoAt(minutes(180)) },
+        },
+      }),
+    );
+    render('/settings/machines/mac-mini');
+
+    const list = await screen.findByRole('list', { name: 'Usage' });
+    const [first, second] = within(list).getAllByRole('listitem');
+    expect(first).not.toHaveTextContent('near the limit');
+    expect(second).toHaveTextContent('Weekly 90% near the limit');
   });
 
   it('[web-118] a machine never seen reads Never seen and has no directories to list', async () => {

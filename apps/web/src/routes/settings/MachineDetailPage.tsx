@@ -1,9 +1,16 @@
 import type { MachineState } from '@rumo/contract';
-import { Button, Switch } from '@mantine/core';
+import { Button, Switch, VisuallyHidden } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { ArrowsClockwise, CaretRight, Info, Prohibit, Pulse } from '../../components/icons.js';
+import {
+  ArrowsClockwise,
+  CaretRight,
+  Info,
+  Prohibit,
+  Pulse,
+  WarningCircle,
+} from '../../components/icons.js';
 import {
   ConfirmDialog,
   FormFailure,
@@ -25,7 +32,7 @@ import {
 } from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
-import { eventTimeText, inText, addedOn } from '../../time/format.js';
+import { dayTimeText, inText, addedOn } from '../../time/format.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
 import { MachineCatalogSections } from './MachineCatalogSections.js';
 import { MachineDirectoriesSection } from './MachineDirectoriesSection.js';
@@ -51,6 +58,7 @@ export const GRANT_HINT = 'Defaults to off for a new machine.';
 
 const ICON = 'var(--rumo-icon-md)';
 const DAY_MS = 24 * 60 * 60 * 1000;
+const USAGE_HIGH_PERCENT = 90;
 const MACHINES = SETTINGS_SECTIONS.find((section) => section.path === 'machines');
 
 const offlineNotice = (name: string, since: string | null): string =>
@@ -65,9 +73,12 @@ const cliNotice = (name: string, status: MachineState): string | null =>
       ? `Its CLI is outdated: update it on ${name}.`
       : null;
 
+const noticeTone = (status: MachineState): 'danger' | 'warning' | null =>
+  status === 'incompatible' ? 'danger' : status === 'outdated' ? 'warning' : null;
+
 const resetText = (at: number | null, now: number): string => {
   if (at === null) return '';
-  return ` · resets ${at - now < DAY_MS ? inText(at, now) : eventTimeText(at, now)}`;
+  return ` · resets ${at - now < DAY_MS ? inText(at, now) : dayTimeText(at)}`;
 };
 
 function UsageBars(props: {
@@ -76,17 +87,21 @@ function UsageBars(props: {
 }): ReactNode {
   return (
     <ul className="rumo-usage" aria-label="Usage">
-      {props.windows.map((window) => (
-        <li key={window.label}>
-          <span className="rumo-usage-bar" aria-hidden="true">
-            <span style={{ width: `${Math.min(100, Math.max(0, window.percent))}%` }} />
-          </span>
-          <span>
-            {windowText(window)}
-            {resetText(window.resetsAt, props.now)}
-          </span>
-        </li>
-      ))}
+      {props.windows.map((window) => {
+        const high = window.percent >= USAGE_HIGH_PERCENT;
+        return (
+          <li key={window.label} data-high={high ? '' : undefined}>
+            <span className="rumo-usage-bar" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, Math.max(0, window.percent))}%` }} />
+            </span>
+            <span>
+              {windowText(window)}
+              {high ? <VisuallyHidden> near the limit</VisuallyHidden> : null}
+              {resetText(window.resetsAt, props.now)}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -295,6 +310,7 @@ export function MachineDetailPage(): ReactNode {
   const status = present.machine.clientStatus;
   const offline = present.lastSeenAt !== null && present.online === false;
   const cli = cliNotice(name, status);
+  const tone = noticeTone(status);
   return (
     <SettingsPageFrame
       section={MACHINES}
@@ -327,8 +343,17 @@ export function MachineDetailPage(): ReactNode {
       }
     >
       {offline || cli !== null ? (
-        <div className="rumo-settings-notice" role="status">
-          <Info size={ICON} weight="fill" aria-hidden="true" />
+        <div className="rumo-settings-notice" role="status" data-tone={tone ?? undefined}>
+          {tone === null ? (
+            <Info size={ICON} weight="fill" aria-hidden="true" />
+          ) : (
+            <WarningCircle
+              size={ICON}
+              weight="fill"
+              role="img"
+              aria-label={tone === 'danger' ? 'Error' : 'Warning'}
+            />
+          )}
           <div>
             {offline ? <p>{offlineNotice(name, since)}</p> : null}
             {cli === null ? null : <p>{cli}</p>}

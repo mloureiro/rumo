@@ -29,6 +29,7 @@ import {
   useNewTask,
 } from '../../components/index.js';
 import type { PresentMachine } from '../../components/machines/index.js';
+import { offlineMachine } from '../../components/machines/pinned-offline.js';
 import type { ProjectEntry } from '../../projects/index.js';
 import { modelOptions, titled } from '../task/details-model.js';
 import { directoryOf, useRunsOnData } from '../../components/runs-on/index.js';
@@ -36,6 +37,7 @@ import { notOffered } from '../../servers/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { inText, parseTime } from '../../time/format.js';
+import { taskNote } from '../task-note.js';
 import type { ScheduleGroup } from './automation-model.js';
 import { scheduleCount } from './automation-model.js';
 import { DeleteScheduleDialog } from './DeleteScheduleDialog.js';
@@ -90,6 +92,7 @@ function ScheduleRow(props: {
   readonly info: PresentMachine | undefined;
   readonly path: string | null;
   readonly tasks: readonly BoardCard[];
+  readonly noteOf: (card: BoardCard) => string | null;
   readonly tasksFailed: boolean;
   readonly onRetryTasks: () => void;
   readonly failure: string | null;
@@ -232,6 +235,7 @@ function ScheduleRow(props: {
                     <Link to={`/tasks/${card.task.id}`} className="rumo-run-link">
                       {card.title}
                     </Link>
+                    <span className="rumo-auto-task-note">{props.noteOf(card)}</span>
                   </li>
                 ))}
               </ul>
@@ -287,9 +291,16 @@ export function SchedulesSection(props: {
   readonly project: string | null;
   readonly projects: readonly ProjectEntry[] | undefined;
   readonly machines: readonly PresentMachine[];
+  readonly onlineWithinSeconds: number | null;
   readonly now: number;
 }): ReactNode {
-  const { data, groups, machine, project, projects, machines, now } = props;
+  const { data, groups, machine, project, projects, machines, now, onlineWithinSeconds } = props;
+  const seen = machines.map((entry) => ({
+    name: entry.machine.name,
+    lastSeenAt: entry.lastSeenAt,
+  }));
+  const noteOf = (card: BoardCard): string | null =>
+    taskNote(card, offlineMachine(card.task, seen, onlineWithinSeconds, now), now);
   const [editing, setEditing] = useState<ScheduleView | null>(null);
   const [deleting, setDeleting] = useState<ScheduleView | null>(null);
   const { failure: pauseFailure, report, clear } = useFailure<string>();
@@ -355,7 +366,7 @@ export function SchedulesSection(props: {
       <div className="rumo-auto-head">
         <CalendarDots size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-auto-schedules">Schedules</h2>
-        {data?.schedules === undefined ? null : (
+        {data?.schedules === undefined || shown === 0 ? null : (
           <span className="rumo-auto-count">{scheduleCount(shown, project, machine)}</span>
         )}
         <Button
@@ -413,6 +424,7 @@ export function SchedulesSection(props: {
                     showMachine={group.kind === 'all'}
                     info={infoOf(view.wire.machine)}
                     path={directoryOf(places.groups, placeOf(view.wire))?.directory.path ?? null}
+                    noteOf={noteOf}
                     tasks={tasksBySchedule.get(view.wire.id) ?? []}
                     tasksFailed={loadFailed(tasks)}
                     onRetryTasks={() => void tasks.refetch()}
