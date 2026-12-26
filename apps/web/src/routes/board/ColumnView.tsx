@@ -44,6 +44,7 @@ export interface ColumnViewProps {
     readonly index: number;
     readonly height: number;
     readonly label?: LabelText | null;
+    readonly empty?: boolean;
   } | null;
   readonly held?: { readonly uid: string; readonly note: LabelText | null } | null;
   readonly lifted?: string | null;
@@ -137,6 +138,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
         height={place.height}
         label={place.label ?? null}
         at={place.index}
+        empty={place.empty === true}
       />,
     );
   }
@@ -176,7 +178,11 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
           {props.actions}
         </div>
       )}
-      {refusal === null ? null : <p className="rumo-col-refusal">{refusal}</p>}
+      {refusal === null ? null : (
+        <div className="rumo-col-refusal-anchor">
+          <p className="rumo-col-refusal">{refusal}</p>
+        </div>
+      )}
       {collapsed ? null : (
         <div ref={body} className="rumo-col-body">
           {merged === 0 && !moving ? null : (

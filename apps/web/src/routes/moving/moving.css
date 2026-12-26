@@ -1,23 +1,33 @@
-.rumo-drop-place {
+.rumo-drop-place,
+.rumo-drop-gap {
   flex: none;
   list-style: none;
+}
+
+.rumo-drop-gap {
+  visibility: hidden;
+}
+
+.rumo-drop-place {
   background: var(--rumo-accent-subtle);
   border: 2px dashed var(--rumo-accent);
   border-radius: var(--rumo-radius-md);
 }
 
 /* A space shorter than the empty box it replaces moves the box's edge from under the pointer. */
-.rumo-col[data-empty='true'] .rumo-col-body > .rumo-drop-place {
+.rumo-col[data-empty='true'] .rumo-col-body > :is(.rumo-drop-place, .rumo-drop-gap) {
   min-height: 72px;
 }
 
 .rumo-col[data-empty='true']:is([data-column='todo'], [data-column='backlog'])
   .rumo-col-body
-  > .rumo-drop-place {
+  > :is(.rumo-drop-place, .rumo-drop-gap) {
   min-height: 84px;
 }
 
-.rumo-col[data-layout='section'][data-empty='true'] .rumo-col-body > .rumo-drop-place {
+.rumo-col[data-layout='section'][data-empty='true']
+  .rumo-col-body
+  > :is(.rumo-drop-place, .rumo-drop-gap) {
   margin: var(--rumo-space-2);
 }
 

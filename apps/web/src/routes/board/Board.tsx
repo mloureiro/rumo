@@ -41,7 +41,7 @@ import { SetupGuide } from '../setup/index.js';
 import { useNow } from '../../time/clock.js';
 import { newestFirst } from '../../tasks/closed-cards.js';
 import { canDropOn } from './columns.js';
-import { DragLabel, labelOf, useLifting, useMove } from '../moving/index.js';
+import { DragLabel, labelOf, useHeldSpace, useLifting, useMove } from '../moving/index.js';
 import { MoveProvider } from '../moving/MoveProvider.js';
 import { useMoveControls } from '../moving/use-move-controls.js';
 import { useListActions } from '../list/list-actions.js';
@@ -265,7 +265,10 @@ export function Board(props: {
   const keyedPlace = keyed !== null && keyed.writes && isShown(keyed.box) ? keyed : null;
   const held =
     keys.uid === null ? null : { uid: keys.uid, note: keyedPlace === null ? keyedLabel : null };
-  const placeShown = planned !== null && planned.kind !== 'refuse' && isShown(planned.box);
+  const space = useHeldSpace(
+    lifting.uid !== null,
+    planned !== null && planned.kind !== 'refuse' && isShown(planned.box) ? planned : null,
+  );
   const columnFor = (box: BoardBox, extra: Partial<ColumnViewProps> = {}): ReactNode => (
     <ColumnView
       key={box}
@@ -278,7 +281,7 @@ export function Board(props: {
       usageHoldFor={usageHoldFor}
       offlineFor={offlineFor}
       errorFor={errorFor}
-      lifted={placeShown ? lifting.uid : null}
+      lifted={space === null ? null : lifting.uid}
       dragging={lifting.uid !== null || keys.uid !== null}
       held={held}
       over={
@@ -287,8 +290,8 @@ export function Board(props: {
       }
       refusal={target?.box === box && planned?.kind === 'refuse' ? planned.reason : null}
       place={
-        placeShown && planned.box === box
-          ? { index: planned.index, height: lifting.height }
+        space?.box === box
+          ? { index: space.index, height: lifting.height, empty: space.empty }
           : keyedPlace?.box === box
             ? { index: keyedPlace.index, height: keys.height, label: keyedLabel }
             : null

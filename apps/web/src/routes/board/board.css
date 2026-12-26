@@ -467,7 +467,17 @@ button.rumo-col-head {
   flex-basis: calc(100% - var(--rumo-icon-md) - var(--rumo-space-2));
 }
 
+/* The reason lies over the box's top, so that saying it moves no box. */
+.rumo-col-refusal-anchor {
+  position: relative;
+  z-index: 2;
+  height: 0;
+}
+
 .rumo-col-refusal {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
   margin: 0;
   padding: var(--rumo-space-1) var(--rumo-space-3) var(--rumo-space-2);
   color: var(--rumo-danger);
@@ -477,7 +487,7 @@ button.rumo-col-head {
   background: var(--rumo-surface-sunken);
 }
 
-.rumo-col[data-layout='column'] > .rumo-col-refusal {
+.rumo-col[data-layout='column'] > .rumo-col-refusal-anchor > .rumo-col-refusal {
   border-inline: 1px solid var(--rumo-border-subtle);
   pointer-events: auto;
 }

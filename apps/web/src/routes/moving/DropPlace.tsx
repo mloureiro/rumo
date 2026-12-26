@@ -8,6 +8,7 @@ export function DropPlace(props: {
   readonly as?: 'div' | 'li';
   readonly label?: LabelText | null;
   readonly at?: number;
+  readonly empty?: boolean;
 }): ReactNode {
   const Tag = props.as ?? 'div';
   const element = useRef<HTMLDivElement & HTMLLIElement>(null);
@@ -19,7 +20,7 @@ export function DropPlace(props: {
   return (
     <Tag
       ref={element}
-      className="rumo-drop-place"
+      className={props.empty === true ? 'rumo-drop-gap' : 'rumo-drop-place'}
       style={{ height: props.height }}
       aria-hidden="true"
     >

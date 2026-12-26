@@ -35,7 +35,14 @@ import { ListSignals, RunningNow, type OfflineSignal } from './ListSignals.js';
 import { NextWakeUp } from './NextWakeUp.js';
 import { isUnseen, useMarkSeen } from './proposal-seen.js';
 import { useOpenOnServer } from './row-open.js';
-import { DragLabel, DropPlace, labelOf, useLifting, useMove } from '../moving/index.js';
+import {
+  DragLabel,
+  DropPlace,
+  labelOf,
+  useHeldSpace,
+  useLifting,
+  useMove,
+} from '../moving/index.js';
 import { StaticLabel } from '../moving/DropPlace.js';
 import { MoveProvider } from '../moving/MoveProvider.js';
 import { useMoveControls } from '../moving/use-move-controls.js';
@@ -202,7 +209,10 @@ export function ListView(props: {
   });
   const keys = controls.keyboard;
   const planned = lifting.planned;
-  const place = planned !== null && planned.kind !== 'refuse' ? planned : null;
+  const space = useHeldSpace(
+    lifting.uid !== null,
+    planned !== null && planned.kind !== 'refuse' ? planned : null,
+  );
   const keyed = keys.planned !== null && keys.planned.kind !== 'refuse' ? keys.planned : null;
   const keyedPlace = keyed !== null && keyed.writes && shown.includes(keyed.box) ? keyed : null;
   const keyedLabel =
@@ -252,17 +262,23 @@ export function ListView(props: {
           {...(keys.uid === uid && keyedPlace === null && keyedLabel !== null
             ? { note: <StaticLabel label={keyedLabel} /> }
             : {})}
-          away={place?.box === key && lifting.uid === uid}
+          away={space?.box === key && lifting.uid === uid}
         />
       ) : (
         <ListRowFace key={uid} {...rowProps(card, key)} handle={<ListHandle />} />
       );
     });
     const dropped =
-      place?.box === key
-        ? { index: place.index, height: lifting.height, uid: lifting.uid, label: null }
+      space?.box === key
+        ? { ...space, height: lifting.height, uid: lifting.uid, label: null }
         : keyedPlace?.box === key
-          ? { index: keyedPlace.index, height: keys.height, uid: keys.uid, label: keyedLabel }
+          ? {
+              index: keyedPlace.index,
+              height: keys.height,
+              uid: keys.uid,
+              label: keyedLabel,
+              empty: false,
+            }
           : null;
     if (dropped !== null) {
       const staying = cardsOf(key).filter((card) => cardUid(card) !== dropped.uid);
@@ -277,6 +293,7 @@ export function ListView(props: {
           height={dropped.height}
           label={dropped.label}
           at={dropped.index}
+          empty={dropped.empty}
         />,
       );
     }

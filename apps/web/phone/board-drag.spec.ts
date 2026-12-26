@@ -168,3 +168,58 @@ test('[web-572] at 375 a card moved from the menu is not left under the toast th
     .toBeLessThanOrEqual(0);
   await expect(card).toBeInViewport({ ratio: 1 });
 });
+
+for (const queued of [0, 2]) {
+  test(`[web-503] on a phone no box moves between a place and a refusal, with ${queued} cards in Todo`, async ({
+    page,
+  }) => {
+    const world = new PhoneWorld();
+    await world.seedProjects([{ id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true }]);
+    await world.seed({ id: 'n1', title: 'Asking', status: 'needs-me' });
+    for (let index = 0; index < queued; index += 1) {
+      await world.seed({ id: `q${index}`, title: `Queued ${index}`, status: 'todo' });
+    }
+    await page.setViewportSize({ width: 375, height: 1100 });
+    await serve(page.context(), world);
+    await page.goto('/');
+    await unlock(page);
+    const card = (await page.getByRole('link', { name: 'Asking' }).boundingBox())!;
+    const section = (name: string) => page.locator(`section[data-column="${name}"]`);
+    const tops = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('section[data-column]')].map((box) =>
+          Math.round(box.getBoundingClientRect().top),
+        ),
+      );
+    const label = page.locator('.rumo-drag-label');
+    const over = async (name: string, part: number): Promise<void> => {
+      const box = (await section(name).boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height * part, { steps: 4 });
+    };
+    await page.mouse.move(card.x + 20, card.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(card.x + 40, card.y + 20, { steps: 4 });
+    await over('todo', 0.3);
+    await expect(label).toContainText(`of ${queued + 1}`);
+    const atPlace = await tops();
+
+    for (const refusing of ['running', 'proposals']) {
+      await over(refusing, 0.5);
+      await expect(label).toContainText(/moves a task here|proposes a task/);
+      expect(await tops(), refusing).toEqual(atPlace);
+    }
+
+    await over('todo', 0.9);
+    const said = new Set<string>();
+    const start = (await section('todo').boundingBox())!;
+    for (let step = 0; step < 8; step += 1) {
+      await page.mouse.move(start.x + 100, start.y + start.height - 10 - step);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+      said.add((await label.textContent())!);
+    }
+    expect([...said]).toHaveLength(1);
+    await page.mouse.up();
+    const written = [...said][0]!.includes(`of ${queued + 1}`) ? 'todo' : 'needs-me';
+    await expect(section(written).getByRole('link', { name: 'Asking' })).toBeVisible();
+  });
+}
