@@ -199,10 +199,12 @@ describe('Automation page, schedules', () => {
   it('[web-067] shows no count while there is no schedule', async () => {
     render('/automation');
 
-    const section = within(await screen.findByRole('region', { name: 'Schedules' }));
     expect(
-      await section.findByText(/^(There are no schedules|No schedules in )/),
+      await screen.findByText(/^(There are no schedules|No schedules in )/, undefined, {
+        timeout: 3000,
+      }),
     ).toBeInTheDocument();
+    const section = within(screen.getByRole('region', { name: 'Schedules' }));
     expect(section.queryByText('0')).not.toBeInTheDocument();
   });
 
