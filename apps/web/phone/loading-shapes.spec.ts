@@ -217,21 +217,36 @@ for (const place of FAILED_FIRST) {
   });
 }
 
-test('[web-545] the shape in an open List row keeps its distance from the row edge', async ({
-  page,
-}) => {
-  const seeded = await world();
-  await seeded.seed({ id: 'task-2', title: 'Answer me', status: 'needs-me' });
-  await serve(page.context(), seeded);
-  const release = await hold(page, getClientTaskRoute.path);
-  await page.goto('/list?status=needs-me');
-  await unlock(page);
-  const row = page.getByRole('listitem', { name: 'Answer me' });
-  await row.getByRole('button', { name: 'Reply' }).click();
-  const shape = row.locator('.rumo-loading');
-  await expect(shape).toBeVisible();
+const ANSWER_STATES = [
+  { name: 'shape', status: null, last: '.rumo-loading' },
+  { name: 'failure', status: 500, last: '.rumo-notice' },
+  { name: 'not-found notice', status: 404, last: '.rumo-notice' },
+];
 
-  const [outer, inner] = await Promise.all([row.boundingBox(), shape.boundingBox()]);
-  expect(outer!.y + outer!.height - inner!.y - inner!.height).toBeGreaterThanOrEqual(12);
-  release();
-});
+for (const state of ANSWER_STATES) {
+  test(`[web-545] the ${state.name} in an open List row keeps its distance from the row edge`, async ({
+    page,
+  }) => {
+    const seeded = await world();
+    await seeded.seed({ id: 'task-2', title: 'Answer me', status: 'needs-me' });
+    await serve(page.context(), seeded);
+    await page.route(`**${getClientTaskRoute.path}*`, async (route) => {
+      if (state.status === null) return;
+      await route.fulfill({
+        status: state.status,
+        json: {
+          error: { code: state.status === 404 ? 'not-found' : 'internal', message: 'No.' },
+        },
+      });
+    });
+    await page.goto('/list?status=needs-me');
+    await unlock(page);
+    const row = page.getByRole('listitem', { name: 'Answer me' });
+    await row.getByRole('button', { name: 'Reply' }).click();
+    const last = row.locator(`.rumo-list-answer > ${state.last}`);
+    await expect(last).toBeVisible({ timeout: 20_000 });
+
+    const [outer, inner] = await Promise.all([row.boundingBox(), last.boundingBox()]);
+    expect(outer!.y + outer!.height - inner!.y - inner!.height).toBeGreaterThanOrEqual(12);
+  });
+}

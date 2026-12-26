@@ -235,6 +235,7 @@
   cursor: auto;
 }
 
+.rumo-list-answer > .rumo-notice:last-child,
 .rumo-list-answer .rumo-loading {
   margin-bottom: var(--rumo-space-3);
 }
