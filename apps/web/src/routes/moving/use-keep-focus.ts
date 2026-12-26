@@ -27,9 +27,16 @@ const headOf = (box: string): HTMLElement | null =>
     `[data-column="${box}"] .rumo-col-head, .rumo-rail[data-column="${box}"], [data-heading="${box}"]`,
   );
 
+// A menu that is closing still holds the focus, and its button already says it is shut.
+const inShutMenu = (element: Element): boolean => {
+  const menu = element.closest(MENU);
+  const button = document.getElementById(menu?.getAttribute('aria-labelledby') ?? '');
+  return menu !== null && button?.getAttribute('aria-expanded') !== 'true';
+};
+
 const lost = (): boolean => {
   const active = document.activeElement;
-  return active === null || active === document.body || active.closest(MENU) !== null;
+  return active === null || active === document.body || inShutMenu(active);
 };
 
 function restore(request: FocusRequest, reveal = false): void {

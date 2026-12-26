@@ -384,4 +384,20 @@ describe('moving a card by its grip', () => {
     await waitFor(() => expect(cardsIn(columnNamed(BACKLOG))).toEqual(['First']));
     await waitFor(() => expect(grip('First')).toHaveFocus());
   });
+
+  it('[web-570] leaves the focus in an open menu when the board is read again', async () => {
+    await seedTodo();
+    const { user } = await openBoard();
+    await user.click(grip('First'));
+    const entry = await item('Move to bottom');
+    focus(entry);
+
+    world.tasks.find((task) => task.id === 't2')!.status = 'backlog';
+    await act(async () => world.push('changed'));
+    await waitFor(() => expect(cardsIn(columnNamed(BACKLOG))).toEqual(['Second']));
+
+    expect(entry).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  });
 });
