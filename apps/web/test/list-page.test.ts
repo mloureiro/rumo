@@ -306,28 +306,33 @@ describe('a usage hold on a row', () => {
       ),
     );
   });
-});
 
-describe('a row held by two machines', () => {
-  it('[web-490] says the earlier end', async () => {
-    const usage = (resetsAt: string): string =>
-      JSON.stringify({
-        reached: ['fiveHour'],
-        windows: { fiveHour: { resetsAt } },
-        heldTasks: ['t1'],
-      });
+  it('[web-490] a held row says nothing of the hold while an online machine can take it', async () => {
+    world.features = ['machine-presence'];
+    world.onlineWithinSeconds = 60;
     world.machines = [
       { name: 'laptop', clientStatus: 'current' },
-      { name: 'mini', clientStatus: 'current' },
+      { name: 'mini', clientStatus: 'current', lastSeenAt: isoAt(0) },
+      { name: 'old-box', clientStatus: 'current', lastSeenAt: isoAt(-minutes(180)) },
     ];
-    world.usageTexts.set('laptop', usage(isoAt(minutes(300))));
-    world.usageTexts.set('mini', usage(isoAt(minutes(120))));
-    await world.seed({ id: 't1', title: 'Held back', status: 'todo' });
+    world.usageTexts.set(
+      'laptop',
+      JSON.stringify({
+        reached: ['fiveHour'],
+        windows: { fiveHour: { resetsAt: isoAt(minutes(300)) } },
+        heldTasks: ['t1', 't2'],
+      }),
+    );
+    world.usageTexts.set('mini', JSON.stringify({ openTasks: ['t1'] }));
+    world.usageTexts.set('old-box', JSON.stringify({ openTasks: ['t2'] }));
+    await world.seed({ id: 't1', title: 'Free on mini', status: 'todo' });
+    await world.seed({ id: 't2', title: 'Held back', status: 'todo' });
     openList('/list?status=todo');
 
     await waitFor(async () =>
-      expect(await rowOf('Held back')).toHaveTextContent('Usage hold, ends in 2 h'),
+      expect(await rowOf('Held back')).toHaveTextContent('Usage hold, ends in 5 h'),
     );
+    expect(await rowOf('Free on mini')).not.toHaveTextContent('Usage hold');
   });
 });
 

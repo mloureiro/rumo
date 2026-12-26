@@ -160,8 +160,12 @@ export function Board(props: {
   const isUnseenCard = useUnseenCard();
 
   const usageHoldFor = useCallback(
-    (card: BoardCard): number | null =>
-      usageHoldUntil(card.task, sourceOf(card)?.machines ?? [], now),
+    (card: BoardCard): number | null => {
+      const source = sourceOf(card);
+      return source === undefined
+        ? null
+        : usageHoldUntil(card.task, source.machines, source.onlineWithinSeconds, now);
+    },
     [sourceOf, now],
   );
 

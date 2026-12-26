@@ -1,6 +1,7 @@
 import type { UiTaskListItem } from '@rumo/contract';
 
 import { parseTime } from '../../time/format.js';
+import { isOnline } from '../runs-on/runs-on-model.js';
 import { isPinned, type PinnedTask } from './pinned-offline.js';
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -42,19 +43,35 @@ export function usageHolds(text: string | null): ReadonlyMap<string, number> {
 
 export type HeldTask = PinnedTask & Pick<UiTaskListItem, 'id'>;
 
+export function usageOpen(text: string | null): ReadonlySet<string> {
+  const open = parseUsage(text)?.openTasks;
+  return new Set(Array.isArray(open) ? open.filter((id) => typeof id === 'string') : []);
+}
+
 export interface HoldingMachine {
   readonly name: string;
   readonly heldUntil: ReadonlyMap<string, number>;
+  readonly openTasks: ReadonlySet<string>;
+  readonly incompatible: boolean;
+  readonly lastSeenAt: number | null;
 }
 
 export function usageHoldUntil(
   task: HeldTask,
   machines: readonly HoldingMachine[],
+  onlineWithinSeconds: number | null,
   now: number,
 ): number | null {
   const startsOn = isPinned(task)
     ? machines.filter((machine) => machine.name === task.machine)
     : machines;
+  const canStartNow = startsOn.some(
+    (machine) =>
+      machine.openTasks.has(task.id) &&
+      !machine.incompatible &&
+      (onlineWithinSeconds === null || isOnline(machine.lastSeenAt, onlineWithinSeconds, now)),
+  );
+  if (canStartNow) return null;
   const ends = startsOn
     .map((machine) => machine.heldUntil.get(task.id))
     .filter((until) => until !== undefined)

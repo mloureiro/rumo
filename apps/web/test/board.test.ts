@@ -90,25 +90,41 @@ describe('a usage hold', () => {
     expect(cardNamed('Free')).not.toHaveTextContent('Usage hold');
   });
 
-  it('[web-490] a card held by two machines says the earlier end', async () => {
-    const usageOf = async (name: string, resetsAt: string) =>
+  it('[web-490] a held card says nothing of the hold while an online machine can take it', async () => {
+    const usageOf = async (name: string, document: object) =>
       seal(
         await OWNER_KEYS,
         bindings.machineDocument('machine.usage', name),
-        JSON.stringify({
-          reached: ['fiveHour'],
-          windows: { fiveHour: { resetsAt } },
-          heldTasks: ['t1'],
-        }),
+        JSON.stringify(document),
       );
+    const holding = {
+      reached: ['fiveHour'],
+      windows: { fiveHour: { resetsAt: isoAt(hours(5)) } },
+      heldTasks: ['t1', 't2'],
+    };
+    world.features = ['machine-presence'];
+    world.onlineWithinSeconds = 60;
     world.machines = [
-      { name: 'laptop', clientStatus: 'current', usage: await usageOf('laptop', isoAt(hours(5))) },
-      { name: 'mini', clientStatus: 'current', usage: await usageOf('mini', isoAt(hours(2))) },
+      { name: 'laptop', clientStatus: 'current', usage: await usageOf('laptop', holding) },
+      {
+        name: 'mini',
+        clientStatus: 'current',
+        lastSeenAt: isoAt(0),
+        usage: await usageOf('mini', { openTasks: ['t1'] }),
+      },
+      {
+        name: 'old-box',
+        clientStatus: 'current',
+        lastSeenAt: isoAt(-hours(3)),
+        usage: await usageOf('old-box', { openTasks: ['t2'] }),
+      },
     ];
-    await world.seed({ id: 't1', title: 'Held', status: 'todo' });
+    await world.seed({ id: 't1', title: 'Free on mini', status: 'todo' });
+    await world.seed({ id: 't2', title: 'Held', status: 'todo' });
     openBoard();
 
-    await waitFor(() => expect(cardNamed('Held')).toHaveTextContent('Usage hold, ends in 2 h'));
+    await waitFor(() => expect(cardNamed('Held')).toHaveTextContent('Usage hold, ends in 5 h'));
+    expect(cardNamed('Free on mini')).not.toHaveTextContent('Usage hold');
   });
 });
 

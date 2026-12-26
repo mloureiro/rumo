@@ -15,6 +15,7 @@ import {
   MACHINE_PRESENCE_FEATURE,
   PRESENCE_REFRESH_MS,
   usageHolds,
+  usageOpen,
 } from '../../components/machines/index.js';
 import { parseTime } from '../../time/format.js';
 import { applyMove } from './columns.js';
@@ -28,6 +29,7 @@ export interface BoardMachine {
   readonly name: string;
   readonly incompatible: boolean;
   readonly heldUntil: ReadonlyMap<string, number>;
+  readonly openTasks: ReadonlySet<string>;
   readonly lastSeenAt: number | null;
 }
 
@@ -87,20 +89,23 @@ export function useBoardData(): BoardData | null {
       const listed = await Promise.all(
         answer.machines
           .filter((machine) => machine.revokedAt === null)
-          .map(async (machine) => ({
-            name: machine.name,
-            incompatible: machine.clientStatus === 'incompatible',
-            lastSeenAt: parseTime(machine.lastSeenAt),
-            heldUntil: usageHolds(
+          .map(async (machine) => {
+            const usage =
               machine.usage === null
                 ? null
                 : await openText(
                     keys,
                     bindings.machineDocument('machine.usage', machine.name),
                     machine.usage,
-                  ),
-            ),
-          })),
+                  );
+            return {
+              name: machine.name,
+              incompatible: machine.clientStatus === 'incompatible',
+              lastSeenAt: parseTime(machine.lastSeenAt),
+              heldUntil: usageHolds(usage),
+              openTasks: usageOpen(usage),
+            };
+          }),
       );
       return {
         machines: listed,

@@ -126,8 +126,12 @@ export function ListView(props: {
       : offlineMachine(card.task, source.machines, source.onlineWithinSeconds, now);
   };
 
-  const usageHoldOf = (card: BoardCard): number | null =>
-    usageHoldUntil(card.task, sourceOf(card)?.machines ?? [], now);
+  const usageHoldOf = (card: BoardCard): number | null => {
+    const source = sourceOf(card);
+    return source === undefined
+      ? null
+      : usageHoldUntil(card.task, source.machines, source.onlineWithinSeconds, now);
+  };
 
   const merged = useMoveMerged(
     cardsOf('needs-me'),

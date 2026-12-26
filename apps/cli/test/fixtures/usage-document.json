@@ -18,5 +18,5 @@
   },
   "reached": ["fiveHour", "sevenDay"],
   "heldTasks": ["t1"],
-  "openTasks": ["r1"]
+  "openTasks": ["t2"]
 }

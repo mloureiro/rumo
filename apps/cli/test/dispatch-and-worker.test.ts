@@ -191,7 +191,7 @@ describe('usage windows', () => {
       sevenDay: { utilization: 0.93, resetsAt: '2026-11-25T18:00:00.000Z', seenAt },
     };
     const reached = reachedWindows({ limits, usage: stored, now });
-    const document = usageDocument({ limits, stored, reached, held: ['t1'], open: ['r1'] });
+    const document = usageDocument({ limits, stored, reached, held: ['t1'], open: ['t2'] });
     const golden = readFileSync(
       path.join(import.meta.dirname, 'fixtures/usage-document.json'),
       'utf8',
@@ -384,6 +384,11 @@ describe('dispatch tick', () => {
     );
     await stub.addTask({ id: 'urgentAA', status: 'todo', priority: 'urgent' });
     await stub.addTask({ id: 'lowAAAAA', status: 'todo', priority: 'low' });
+    await stub.addTask({ id: 'pinnedAA', status: 'todo', priority: 'urgent' });
+    stub.patch('pinnedAA', {
+      machine: 'other-machine',
+      directoryId: '11111111-1111-4111-8111-111111111111',
+    });
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(stub.tasks.get('urgentAA')?.status).toBe('running');
     expect(stub.tasks.get('lowAAAAA')?.status).toBe('todo');
@@ -396,8 +401,10 @@ describe('dispatch tick', () => {
       ),
     ) as {
       heldTasks: string[];
+      openTasks: string[];
     };
     expect(document.heldTasks).toEqual(['lowAAAAA']);
+    expect(document.openTasks).toEqual(['urgentAA']);
   });
 
   it('[web-054] a tick publishes the skills of the Claude config folder as the machine catalog, once', async () => {
