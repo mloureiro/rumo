@@ -1,0 +1,563 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  answerClientTaskRoute,
+  doneClientTaskRoute,
+  getClientTaskRoute,
+  listClientTasksRoute,
+  moveClientTaskRoute,
+  replyClientTaskRoute,
+} from '@rumo/contract';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { POLL_MS } from '../src/tasks/task-list.js';
+import { dragCard, settleAfterDrag } from './board-drag.js';
+import { frozenClock, isoAt, minutes } from './board-world.js';
+import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
+import { renderApp } from './render.js';
+import { chooseProject } from './scope.js';
+import { media } from './setup.js';
+import { openTwoServers } from './two-servers.js';
+
+const QUESTIONS = [
+  {
+    header: 'Colour',
+    question: 'Which colour?',
+    options: [{ label: 'Red' }, { label: 'Blue' }],
+  },
+];
+
+let world: ProjectsWorld;
+let held: { path: string; until: Promise<void> } | null;
+
+const holdResponses = (path: string): (() => void) => {
+  let release = (): void => undefined;
+  held = { path, until: new Promise<void>((resolve) => (release = resolve)) };
+  return () => {
+    held = null;
+    release();
+  };
+};
+
+const openList = (path = '/list?status=needs-me,todo') => {
+  vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit) => {
+    const gate = held;
+    const answer = await world.fetch(input, init);
+    if (gate !== null && new URL(String(input), 'http://localhost').pathname === gate.path) {
+      await gate.until;
+    }
+    return answer;
+  });
+  return renderApp({ path, check: world.check, clock: frozenClock });
+};
+
+const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+const poll = () => advance(POLL_MS);
+
+const row = (title: string): Promise<HTMLElement> => screen.findByRole('listitem', { name: title });
+const group = (name: string): HTMLElement =>
+  screen.getByRole('region', { name: new RegExp(`^${name} \\d+$`) });
+const rowsOfGroup = (name: string): (string | null)[] =>
+  within(group(name))
+    .queryAllByRole('listitem')
+    .map((item) => item.getAttribute('aria-label'));
+const answerButton = async (title: string): Promise<HTMLElement> =>
+  within(await row(title)).getByRole('button', { name: /^(Answer|Reply)$/ });
+const titleLink = (title: string): HTMLElement => screen.getByRole('link', { name: title });
+const panelOf = (title: string): HTMLElement =>
+  screen.getByRole('region', { name: `Answer ${title}` });
+const panels = (): HTMLElement[] => screen.queryAllByRole('region', { name: /^Answer / });
+const replyBox = (): Promise<HTMLTextAreaElement> =>
+  screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Reply' });
+const taskReads = (): string[] =>
+  world.requests.filter((request) => request.startsWith(`GET ${getClientTaskRoute.path}`));
+const blur = (): void => act(() => (document.activeElement as HTMLElement).blur());
+
+const changeTask = (id: string, change: Record<string, unknown>): void => {
+  const task = world.tasks.find((candidate) => candidate.id === id);
+  if (task === undefined) throw new Error(`no task ${id}`);
+  Object.assign(task, { openQuestion: false }, change);
+};
+
+const seedRows = async (): Promise<void> => {
+  await world.seed({
+    id: 't1',
+    title: 'Pick a colour',
+    status: 'needs-me',
+    overrides: { openQuestion: true },
+  });
+  await world.seedNotes('t1', [
+    { id: 'q1', author: 'agent', kind: 'question', body: 'Asked', questions: QUESTIONS },
+  ]);
+  await world.seed({ id: 't2', title: 'Check the copy', status: 'needs-me' });
+  await world.seedNotes('t2', [{ id: 'n2', author: 'agent', body: 'Done, have a look.' }]);
+  await world.seed({ id: 't3', title: 'Queued', status: 'todo' });
+  await world.seed({ id: 't4', title: 'Also queued', status: 'todo' });
+};
+
+const open = async (user: ReturnType<typeof renderApp>['user'], title: string) => {
+  await user.click(await answerButton(title));
+  return replyBox();
+};
+
+beforeEach(async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  held = null;
+  media.phone = false;
+  world = new ProjectsWorld({ session: 'not-required' });
+  world.eventsStatus = 500;
+  await seedRows();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('opening a row of Needs me', () => {
+  it('[web-590] reads one task only, on opening, and no longer once it is closed', async () => {
+    const { user } = openList();
+    const button = await answerButton('Pick a colour');
+    expect(button).toHaveTextContent('Answer');
+    expect(await answerButton('Check the copy')).toHaveTextContent('Reply');
+    expect(within(await row('Queued')).queryByRole('button', { name: 'Reply' })).toBeNull();
+    await poll();
+    expect(taskReads()).toEqual([]);
+
+    await user.click(button);
+
+    await screen.findByRole('radio', { name: /Red/ });
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(panelOf('Pick a colour')).toHaveAttribute(
+      'id',
+      button.getAttribute('aria-controls') ?? '',
+    );
+    expect(taskReads().every((request) => request.includes('id=t1'))).toBe(true);
+
+    await user.click(button);
+    expect(panels()).toEqual([]);
+    const reads = taskReads().length;
+    await poll();
+    expect(taskReads()).toHaveLength(reads);
+  });
+
+  it('[web-590] closes the open row for another, and keeps its text for later', async () => {
+    const { user } = openList();
+    await user.type(await open(user, 'Pick a colour'), 'half an answer');
+
+    await user.click(await answerButton('Check the copy'));
+
+    expect(await screen.findByText('Done, have a look.')).toBeInTheDocument();
+    expect(panels()).toHaveLength(1);
+    await advance(600);
+    expect(await open(user, 'Pick a colour')).toHaveValue('half an answer');
+  });
+
+  it('[web-597] opens the task page from Open task, with the List behind it', async () => {
+    const { user, router } = openList();
+    await open(user, 'Check the copy');
+
+    await user.click(screen.getByRole('link', { name: 'Open task' }));
+
+    expect(router.state.location.pathname).toBe('/tasks/t2');
+    expect(router.state.location.state).toEqual({ listSearch: '?status=needs-me,todo' });
+  });
+
+  it('[web-598] closes on Esc from the field and from its button, focus on the button', async () => {
+    const { user } = openList();
+    await user.click(await open(user, 'Check the copy'));
+
+    await user.keyboard('{Escape}');
+
+    expect(panels()).toEqual([]);
+    expect(await answerButton('Check the copy')).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    await replyBox();
+    await user.keyboard('{Escape}');
+    expect(panels()).toEqual([]);
+  });
+
+  it('[web-593] says why the run failed in the panel only', async () => {
+    await world.seed({
+      id: 't5',
+      title: 'Broke',
+      status: 'needs-me',
+      overrides: {
+        lastNote: {
+          createdAt: isoAt(-minutes(5)),
+          preview: null,
+          author: 'server',
+          kind: 'event',
+          serverText: 'The agent stopped with an error on buildbox: boom.',
+        },
+      },
+    });
+    await world.seedNotes('t5', [
+      {
+        id: 'e1',
+        author: 'system',
+        kind: 'event',
+        body: 'The agent stopped with an error on buildbox: boom.',
+        by: 'buildbox',
+      },
+    ]);
+    const { user } = openList();
+
+    await user.click(await answerButton('Broke'));
+
+    expect(await within(panelOf('Broke')).findByRole('alert')).toHaveTextContent('boom.');
+    expect((await row('Broke')).textContent?.match(/boom\./g)).toHaveLength(1);
+  });
+});
+
+describe('the List around the open row', () => {
+  it('[web-596] keeps the text, the cursor and the focus through a refresh that reorders', async () => {
+    const { user } = openList();
+    const box = await open(user, 'Check the copy');
+    await user.type(box, 'almost there');
+    box.setSelectionRange(3, 5);
+    world.tasks.reverse();
+
+    await poll();
+
+    await waitFor(() =>
+      expect(rowsOfGroup('Needs me')).toEqual(['Check the copy', 'Pick a colour']),
+    );
+    expect(await replyBox()).toBe(box);
+    expect(box).toHaveValue('almost there');
+    expect(box).toHaveFocus();
+    expect([box.selectionStart, box.selectionEnd]).toEqual([3, 5]);
+  });
+
+  it('[web-596] opens again from the draft after a chip hid its group', async () => {
+    const { user, router } = openList();
+    await user.type(await open(user, 'Check the copy'), 'still here');
+
+    await act(() => router.navigate('/list?status=todo'));
+    expect(panels()).toEqual([]);
+    await act(() => router.navigate('/list?status=needs-me,todo'));
+
+    expect(await replyBox()).toHaveValue('still here');
+  });
+
+  it('[web-603] takes the keys typed in the panel as text, never as a move', async () => {
+    const { user } = openList();
+    const box = await open(user, 'Check the copy');
+
+    await user.type(box, 'a b{ArrowUp}{ArrowDown}{Enter}c ');
+    await user.keyboard('{Escape}');
+
+    expect(world.moves).toEqual([]);
+    expect(document.querySelector('.rumo-key-hint')).toBeNull();
+    expect(within(await row('Check the copy')).queryByRole('button', { name: /^Move/ })).toBeNull();
+    expect(await open(user, 'Check the copy')).toHaveValue('a b\nc ');
+  });
+
+  it('[web-603] keeps the panel and its text while another row is dragged', async () => {
+    const { user } = openList();
+    const box = await open(user, 'Check the copy');
+    await user.type(box, 'mid sentence');
+
+    const grip = screen.getByRole('button', { name: 'Move Queued' });
+    await dragCard(grip, await row('Also queued'));
+    await settleAfterDrag();
+
+    expect(await replyBox()).toBe(box);
+    expect(box).toHaveValue('mid sentence');
+    expect(panels()).toHaveLength(1);
+  });
+});
+
+describe('an open row whose task moves for another reason', () => {
+  const inUse = [
+    [
+      'unsent text',
+      async (user: ReturnType<typeof renderApp>['user']) => {
+        await user.type(await replyBox(), 'not sent yet');
+        blur();
+      },
+    ],
+    [
+      'an unsent pick',
+      async (user: ReturnType<typeof renderApp>['user']) => {
+        await user.click(await screen.findByRole('radio', { name: /Blue/ }));
+        blur();
+      },
+    ],
+    ['the focus', async () => act(async () => (await replyBox()).focus())],
+  ] as const;
+
+  it.each(inUse)('[web-601] stays open in Needs me while it holds %s', async (_name, use) => {
+    const { user } = openList();
+    await open(user, 'Pick a colour');
+    await screen.findByRole('radio', { name: /Blue/ });
+    await use(user);
+    const box = await replyBox();
+    const text = box.value;
+    const focused = document.activeElement;
+    changeTask('t1', { status: 'todo' });
+
+    await poll();
+    await poll();
+
+    await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
+    expect(rowsOfGroup('Needs me')).toEqual(['Pick a colour', 'Check the copy']);
+    expect(rowsOfGroup('Todo')).toEqual(['Queued', 'Also queued']);
+    expect(group('Todo')).toHaveAccessibleName('Todo 3');
+    expect(await replyBox()).toBe(box);
+    expect(box).toHaveValue(text);
+    expect(document.activeElement).toBe(focused);
+  });
+
+  it('[web-601] keeps a pick when the task is read before the List says it moved', async () => {
+    const { user } = openList();
+    await open(user, 'Pick a colour');
+    await user.click(await screen.findByRole('radio', { name: /Blue/ }));
+    blur();
+    const release = holdResponses(listClientTasksRoute.path);
+    changeTask('t1', { status: 'todo' });
+    await poll();
+    await waitFor(() => expect(screen.queryByRole('radio')).toBeNull());
+
+    release();
+
+    await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
+    expect(rowsOfGroup('Needs me')).toEqual(['Pick a colour', 'Check the copy']);
+    expect(panels()).toHaveLength(1);
+  });
+
+  it('[web-601] closes a row nothing uses, and leaves focus where it is', async () => {
+    const { user } = openList();
+    await open(user, 'Pick a colour');
+    const elsewhere = titleLink('Queued');
+    act(() => elsewhere.focus());
+    changeTask('t1', { status: 'todo' });
+
+    await poll();
+
+    await waitFor(() => expect(panels()).toEqual([]));
+    expect(rowsOfGroup('Todo')).toContain('Pick a colour');
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it('[web-601] goes to its group once closed, the text left as a draft', async () => {
+    const { user } = openList('/list?status=needs-me,waiting');
+    await user.type(await open(user, 'Check the copy'), 'for later');
+    changeTask('t2', { status: 'waiting' });
+    await poll();
+    await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
+    expect(group('Waiting')).toHaveAccessibleName('Waiting 1');
+    expect(group('Waiting').querySelector('.rumo-empty-box')).toBeNull();
+
+    await user.click(await answerButton('Check the copy'));
+
+    expect(panels()).toEqual([]);
+    expect(rowsOfGroup('Needs me')).toEqual(['Pick a colour']);
+    expect(titleLink('Pick a colour')).toBeInTheDocument();
+    changeTask('t2', { status: 'needs-me' });
+    await poll();
+    await advance(600);
+    expect(await open(user, 'Check the copy')).toHaveValue('for later');
+  });
+
+  it('[web-601] is not replaced by "Nothing needs you" when its task is closed', async () => {
+    changeTask('t2', { status: 'todo' });
+    const { user } = openList('/list?status=needs-me');
+    const box = await open(user, 'Pick a colour');
+    await user.type(box, 'wait');
+    changeTask('t1', { closed: true });
+
+    await poll();
+
+    await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 0'));
+    expect(screen.queryByText('Nothing needs you.')).toBeNull();
+    expect(rowsOfGroup('Needs me')).toEqual(['Pick a colour']);
+    expect(await replyBox()).toBe(box);
+
+    await user.click(await answerButton('Pick a colour'));
+    expect(screen.getByRole('heading', { name: 'Nothing needs you.' })).toHaveFocus();
+  });
+
+  it('[web-601] drops the held row with a chip that hides Needs me', async () => {
+    const { user, router } = openList();
+    await user.type(await open(user, 'Check the copy'), 'typing');
+    changeTask('t2', { status: 'todo' });
+    await poll();
+    await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
+
+    await act(() => router.navigate('/list?status=todo'));
+
+    await waitFor(() => expect(rowsOfGroup('Todo')).toContain('Check the copy'));
+    expect(panels()).toEqual([]);
+  });
+
+  it('[web-601] does not hold the row of a project the owner has left', async () => {
+    world.features = ['projects'];
+    await world.seedProjects([
+      { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
+      { id: PROJECT_ALPHA, name: 'Alpha', icon: null, isDefault: false },
+    ]);
+    const { user } = openList();
+    await user.type(await open(user, 'Check the copy'), 'typing');
+
+    await chooseProject(user, 'Alpha');
+
+    await waitFor(() => expect(panels()).toEqual([]));
+    expect(screen.queryByRole('listitem', { name: 'Check the copy' })).toBeNull();
+  });
+
+  it('[web-603] is not liftable, and the other rows of its new group move as drawn', async () => {
+    const { user } = openList();
+    await user.type(await open(user, 'Check the copy'), 'typing');
+    world.tasks.unshift(...world.tasks.splice(1, 1));
+    changeTask('t2', { status: 'todo' });
+    await poll();
+    await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
+
+    const held = await row('Check the copy');
+    expect(within(held).queryByRole('button', { name: /^Move/ })).toBeNull();
+    act(() => titleLink('Check the copy').focus());
+    await user.keyboard(' {ArrowUp} ');
+    expect(world.moves).toEqual([]);
+
+    act(() => titleLink('Also queued').focus());
+    await user.keyboard(' {ArrowUp}');
+    expect(screen.getByText(/Todo: 1 of 2/)).toBeInTheDocument();
+    await user.keyboard(' ');
+
+    await waitFor(() =>
+      expect(world.commandsTo(moveClientTaskRoute).length + world.moves.length).toBe(1),
+    );
+    expect(world.moves).toEqual([{ id: 't4', status: 'todo', beforeId: 't3' }]);
+  });
+});
+
+describe('a row the owner answered', () => {
+  it('[web-600] leaves although the box took the focus back, to the next title', async () => {
+    const { user } = openList();
+    await open(user, 'Pick a colour');
+    await user.click(await screen.findByRole('radio', { name: /Blue/ }));
+    await user.type(await replyBox(), 'and quickly');
+    const release = holdResponses(listClientTasksRoute.path);
+
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }));
+
+    await waitFor(async () => expect(await replyBox()).toHaveFocus());
+    expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1);
+    release();
+    await waitFor(() => expect(rowsOfGroup('Needs me')).toEqual(['Check the copy']));
+    expect(panels()).toEqual([]);
+    expect(titleLink('Check the copy')).toHaveFocus();
+  });
+
+  it('[web-600] leaves when the List refreshes before the command answers', async () => {
+    const { user } = openList();
+    await user.type(await open(user, 'Check the copy'), 'carry on');
+    const release = holdResponses(replyClientTaskRoute.path);
+    await user.click(screen.getByRole('button', { name: 'Send & continue' }));
+    await waitFor(() => expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1));
+
+    await poll();
+    await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
+    expect(rowsOfGroup('Needs me')).toEqual(['Pick a colour', 'Check the copy']);
+    release();
+
+    await waitFor(() => expect(rowsOfGroup('Needs me')).toEqual(['Pick a colour']));
+    expect(panels()).toEqual([]);
+  });
+
+  it('[web-600] leaves after Mark done, to the heading when it was the last', async () => {
+    changeTask('t1', { status: 'todo' });
+    const { user } = openList();
+    await open(user, 'Check the copy');
+
+    await user.click(screen.getByRole('button', { name: 'Mark done' }));
+
+    await waitFor(() => expect(panels()).toEqual([]));
+    expect(world.doneIds).toEqual(['t2']);
+    expect(screen.getByRole('heading', { name: 'Needs me' })).toHaveFocus();
+    expect(world.commandsTo(doneClientTaskRoute)).toEqual([]);
+  });
+
+  it('[web-600] ignores a pointer click on a row for half a second, and no key', async () => {
+    const { user, router } = openList();
+    await open(user, 'Pick a colour');
+    changeTask('t1', { status: 'todo' });
+    blur();
+    await poll();
+    await waitFor(() => expect(panels()).toEqual([]));
+
+    fireEvent.click(titleLink('Check the copy'), { detail: 1 });
+    fireEvent.click(await row('Check the copy'), { detail: 1 });
+    expect(router.state.location.pathname).toBe('/list');
+
+    await advance(600);
+    await user.click(titleLink('Check the copy'));
+    expect(router.state.location.pathname).toBe('/tasks/t2');
+  });
+
+  it('[web-600] stays open after a comment, and is held if the task then moves', async () => {
+    const { user } = openList();
+    await user.type(await open(user, 'Check the copy'), 'a note');
+    await user.click(screen.getByRole('button', { name: 'Comment' }));
+    await waitFor(async () => expect(await replyBox()).toHaveValue(''));
+    await waitFor(async () => expect(await replyBox()).toHaveFocus());
+    changeTask('t2', { status: 'todo' });
+
+    await poll();
+
+    await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
+    expect(rowsOfGroup('Needs me')).toContain('Check the copy');
+  });
+
+  it('[web-601] is held again once new text is typed in a row that did not leave', async () => {
+    const { user } = openList();
+    await user.type(await open(user, 'Check the copy'), 'carry on');
+    const release = holdResponses(replyClientTaskRoute.path);
+    await user.click(screen.getByRole('button', { name: 'Send & continue' }));
+    await waitFor(() => expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1));
+    changeTask('t2', { status: 'needs-me' });
+    release();
+    await waitFor(async () => expect(await replyBox()).toHaveValue(''));
+    await user.type(await replyBox(), 'one more thing');
+    changeTask('t2', { status: 'waiting' });
+
+    await poll();
+
+    await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
+    expect(await replyBox()).toHaveValue('one more thing');
+  });
+});
+
+describe('the open row of a server that stops answering', () => {
+  it('[web-599] goes with its server and opens again with its text when it is back', async () => {
+    let down = false;
+    const { user, b } = await openTwoServers(
+      '/list?status=needs-me',
+      { id: 'b1', title: 'On B', status: 'needs-me' },
+      async (_a, other) => {
+        other.eventsStatus = 500;
+      },
+    );
+    const check = b.check;
+    vi.spyOn(b, 'check').mockImplementation((server, transport) =>
+      down ? Promise.resolve({ state: 'unreachable' }) : check(server, transport),
+    );
+    await user.type(await open(user, 'On B'), 'for B');
+
+    down = true;
+    b.failReads = true;
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await advance(10_000);
+    await waitFor(() => expect(panels()).toEqual([]));
+
+    down = false;
+    b.failReads = false;
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await advance(10_000);
+
+    expect(await replyBox()).toHaveValue('for B');
+  });
+});

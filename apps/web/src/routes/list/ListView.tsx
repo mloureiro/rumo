@@ -4,6 +4,8 @@ import { Fragment, useCallback, useMemo, type ReactNode } from 'react';
 import { CheckCircle, Checks } from '../../components/icons.js';
 import { LoadFailed, usePhone } from '../../components/index.js';
 import { offlineMachine, usageHoldUntil } from '../../components/machines/index.js';
+import { useEpicFilter } from '../../epics/epic-filter.js';
+import { useProjectFilter } from '../../projects/project-filter.js';
 import { featuresOf, useServers } from '../../servers/index.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { newestFirst } from '../../tasks/closed-cards.js';
@@ -15,10 +17,11 @@ import { EmptyColumnBox } from '../board/EmptyColumnBox.js';
 import { useMoveMerged } from '../board/move-merged.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { LIST_KEYS, shownKeys, type ListKey } from './list-filter.js';
-import { groupsOf } from './list-groups.js';
+import { groupsOf, keptInNeedsMe } from './list-groups.js';
 import { GROUP_WORDS } from './list-words.js';
 import '../board/board.css';
 import './list.css';
+import { ListAnswer } from './ListAnswer.js';
 import { ListBlank } from './ListBlank.js';
 import { ListChips } from './ListChips.js';
 import { ListGroup } from './ListGroup.js';
@@ -31,6 +34,7 @@ import {
   type ProposalOrigin,
 } from './ListRow.js';
 import { ListRowActions } from './ListRowActions.js';
+import { useOpenRow } from './use-open-row.js';
 import { ListSignals, RunningNow, type OfflineSignal } from './ListSignals.js';
 import { NextWakeUp } from './NextWakeUp.js';
 import { isUnseen, useMarkSeen } from './proposal-seen.js';
@@ -50,7 +54,7 @@ import { originAnchors } from '../moving/use-move.js';
 import { BOX_LOOKS, boxOf, groupByBox, type BoardBox } from '../board/boxes.js';
 import { BoardDnd } from '../board/drag.js';
 import { useListCommands } from './use-list-commands.js';
-import { NOTICE_KEY, useListWrites } from './use-list-writes.js';
+import { NOTICE_KEY, rowWith, useListWrites } from './use-list-writes.js';
 
 const SEEN_KEY = 'seen';
 const MERGED_KEY = 'merged';
@@ -70,7 +74,9 @@ export function ListView(props: {
   const { sources, several, filter } = props;
   const now = useNow();
   const phone = usePhone();
-  const { connectionOf } = useServers();
+  const { connectionOf, servers: serverList } = useServers();
+  const { projectId } = useProjectFilter();
+  const { epicId } = useEpicFilter();
   const openOnServer = useOpenOnServer();
   const markSeen = useMarkSeen();
 
@@ -88,6 +94,24 @@ export function ListView(props: {
   const shown = shownKeys(filter);
   const loadingOf = (key: ListKey): boolean =>
     key === 'closed' ? !closedKnown && closedFailed.length === 0 : loading;
+
+  const openRow = useOpenRow({
+    needsMe: cardsOf('needs-me'),
+    cards: [...open, ...closed],
+    reports: (card) =>
+      sources.some((source) => source.serverId === card.serverId && source.cards !== undefined),
+    shown: shown.includes('needs-me'),
+    scope: `${projectId ?? ''} ${epicId ?? ''}`,
+  });
+  const { kept } = openRow;
+  const keptCard = kept?.card;
+  const keptIndex = kept?.index ?? 0;
+  const drawn = useMemo(
+    () => (keptCard === undefined ? all : keptInNeedsMe(all, keptCard, keptIndex)),
+    [all, keptCard, keptIndex],
+  );
+  const drawnOf = (key: ListKey): readonly BoardCard[] =>
+    drawn.find((group) => group.key === key)?.cards ?? [];
 
   const counts: Partial<Record<ListKey, number>> = {};
   for (const key of LIST_KEYS) {
@@ -169,7 +193,7 @@ export function ListView(props: {
   const mover = useMove({ sourceOf, servers, report, clear: dropMessages });
   const boxes = useMemo(() => {
     const rowsOf = (key: ListKey): BoardCard[] => [
-      ...(all.find((group) => group.key === key)?.cards ?? []),
+      ...(drawn.find((group) => group.key === key)?.cards ?? []),
     ];
     return {
       ...groupByBox([...open]),
@@ -177,7 +201,7 @@ export function ListView(props: {
       backlog: rowsOf('backlog'),
       todo: rowsOf('todo'),
     };
-  }, [open, all]);
+  }, [open, drawn]);
   const lifting = useLifting({
     cards: open,
     boxes,
@@ -190,7 +214,7 @@ export function ListView(props: {
   const commands = useListCommands({
     anchorsOf: (card) => originAnchors(mover.plan, card, boxes),
     sourceOf,
-    cardsOf,
+    cardsOf: drawnOf,
     run,
     leave,
     announce,
@@ -219,6 +243,29 @@ export function ListView(props: {
       ? null
       : labelOf(keyed, keys.card.task.priority, mover.namesFor(keys.card));
 
+  const panelOf = (card: BoardCard): ReactNode => {
+    const uid = cardUid(card);
+    const serverId = sourceOf(card)?.serverId;
+    const server = serverList.find((candidate) => candidate.id === serverId);
+    if (server === undefined) return null;
+    return (
+      <ListAnswer
+        server={server}
+        taskId={card.task.id}
+        title={card.title}
+        offline={offlineOf(card)}
+        panelId={openRow.panelId}
+        onOpenTask={() => openOnServer(card)}
+        onClose={() => {
+          rowWith(uid)?.querySelector<HTMLElement>("[data-action='answer']")?.focus();
+          openRow.close();
+        }}
+        onCommand={(moves) => openRow.commanded(uid, moves)}
+        onEdit={openRow.edited}
+      />
+    );
+  };
+
   const rowProps = (card: BoardCard, group: ListKey): ListRowProps => {
     const source = sourceOf(card);
     const names = source?.projectNames ?? null;
@@ -244,14 +291,20 @@ export function ListView(props: {
           now={now}
           busy={working.has(cardUid(card))}
           commands={commands}
+          answer={{
+            open: openRow.uid === cardUid(card),
+            panelId: openRow.panelId,
+            toggle: () => openRow.toggle(card, drawnOf(group).indexOf(card)),
+          }}
         />
       ),
+      ...(group === 'needs-me' && openRow.uid === cardUid(card) ? { panel: panelOf(card) } : {}),
     };
   };
 
   const rowsFor = (key: ListKey): ReactNode[] => {
     const movable = LIST_BOXES.some((box) => box === key);
-    const items: ReactNode[] = cardsOf(key).map((card) => {
+    const items: ReactNode[] = drawnOf(key).map((card) => {
       const uid = cardUid(card);
       return movable ? (
         <ReorderableRow
@@ -280,9 +333,9 @@ export function ListView(props: {
             }
           : null;
     if (dropped !== null) {
-      const staying = cardsOf(key).filter((card) => cardUid(card) !== dropped.uid);
+      const staying = drawnOf(key).filter((card) => cardUid(card) !== dropped.uid);
       const next = staying[dropped.index];
-      const before = next === undefined ? items.length : cardsOf(key).indexOf(next);
+      const before = next === undefined ? items.length : drawnOf(key).indexOf(next);
       items.splice(
         before,
         0,
@@ -314,9 +367,10 @@ export function ListView(props: {
   };
 
   const onlyNeedsMe = filter.length === 1 && filter[0] === 'needs-me';
-  const nothingNeeded = onlyNeedsMe && !loading && cardsOf('needs-me').length === 0;
+  const nothingNeeded = onlyNeedsMe && !loading && drawnOf('needs-me').length === 0;
 
   const emptyOf = (key: ListKey): ReactNode => {
+    if (cardsOf(key).length > 0) return null;
     if (key === 'backlog' || key === 'todo') return <EmptyColumnBox box={key} />;
     if (key === 'closed' && closedFailed.some((source) => source.closed.cards === undefined))
       return null;
@@ -464,7 +518,16 @@ export function ListView(props: {
             )
           }
         >
-          {shown.map(groupView)}
+          <div
+            className="rumo-list-groups"
+            onClickCapture={(event) => {
+              if (!openRow.blocks(event)) return;
+              event.stopPropagation();
+              event.preventDefault();
+            }}
+          >
+            {shown.map(groupView)}
+          </div>
         </BoardDnd>
       )}
       {nothingNeeded ? (

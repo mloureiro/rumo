@@ -16,6 +16,9 @@ projects of every server. The server list (name and address, nothing else) is th
 outside a server namespace. The Servers dialog adds, tests, renames and removes entries; removing one deletes its whole
 namespace.
 
+A task in Needs me is answered from its row in the List: the panel under the row shows what the agent asked or last
+said, with the reply box and the task's actions.
+
 It declares contract level 1 and the sealing package it was built with, and states clearly when a server is too old or
 too new. The build writes `dist/version.json` with the part version and the contract level.
 

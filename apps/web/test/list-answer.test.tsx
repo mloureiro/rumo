@@ -63,6 +63,8 @@ function Harness(props: Spies & { readonly taskId: string; readonly serverName: 
           panelId={PANEL_ID}
           onOpenTask={props.onOpenTask}
           onClose={props.onClose}
+          onCommand={() => undefined}
+          onEdit={() => undefined}
         />
       ) : null}
       <Toasts />
@@ -133,7 +135,7 @@ afterEach(() => {
 });
 
 describe('the first load of the answer panel', () => {
-  it('says it is loading, with no box yet', async () => {
+  it('[web-591] says it is loading, with no box yet', async () => {
     await seedQuestion();
     world.holdReads = new Promise<void>(() => undefined);
     mount();
@@ -143,7 +145,7 @@ describe('the first load of the answer panel', () => {
     expect(screen.getByRole('link', { name: 'Open task' })).toBeInTheDocument();
   });
 
-  it('says that a task is not found', async () => {
+  it('[web-591] says that a task is not found', async () => {
     mount('missing');
 
     const notice = await screen.findByRole('alert');
@@ -151,7 +153,7 @@ describe('the first load of the answer panel', () => {
     expect(within(await panel()).queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it('says that the task could not be loaded', async () => {
+  it('[web-591] says that the task could not be loaded', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await seedQuestion();
     world.failReads = true;
@@ -162,7 +164,7 @@ describe('the first load of the answer panel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the task.');
   });
 
-  it('scrolls itself into view once, and not again on a poll', async () => {
+  it('[web-591] scrolls itself into view once, and not again on a poll', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const scrolled: Element[] = [];
     vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
@@ -184,7 +186,7 @@ describe('the first load of the answer panel', () => {
 });
 
 describe('what the answer panel shows', () => {
-  it('shows the cards of an open question, without the message before it', async () => {
+  it('[web-592] shows the cards of an open question, without the message before it', async () => {
     await seedQuestion();
     mount();
 
@@ -198,7 +200,7 @@ describe('what the answer panel shows', () => {
     );
   });
 
-  it('shows an unreadable question with its Dismiss, the last message and the reply box', async () => {
+  it('[web-592] shows an unreadable question with its Dismiss, the last message and the reply box', async () => {
     await seedQuestion();
     const question = world.threads.get(ID)?.[1] as { questions: string };
     question.questions = await seal(await OWNER_KEYS, bindings.title({ task: ID }), 'other');
@@ -215,7 +217,7 @@ describe('what the answer panel shows', () => {
     );
   });
 
-  it('shows the newest comment of the agent in full, as Markdown, when nothing is asked', async () => {
+  it('[web-592] shows the newest comment of the agent in full, as Markdown, when nothing is asked', async () => {
     await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
     await world.seedNotes(ID, [
       { id: 'n1', author: 'agent', body: 'An older message', ageMinutes: 50 },
@@ -231,7 +233,7 @@ describe('what the answer panel shows', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
-  it('says so when the newest comment cannot be read', async () => {
+  it('[web-592] says so when the newest comment cannot be read', async () => {
     await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
     await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'x' }]);
     const note = world.threads.get(ID)?.[0] as { body: string };
@@ -241,7 +243,7 @@ describe('what the answer panel shows', () => {
     expect(await screen.findByText('This note could not be read.')).toBeInTheDocument();
   });
 
-  it('says why the run failed and offers Re-run fresh', async () => {
+  it('[web-593] says why the run failed and offers Re-run fresh', async () => {
     await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
     await world.seedNotes(ID, [
       {
@@ -261,7 +263,7 @@ describe('what the answer panel shows', () => {
 });
 
 describe('answering in the panel', () => {
-  it('sends the pick and the text to the open question', async () => {
+  it('[web-594] sends the pick and the text to the open question', async () => {
     await seedQuestion();
     const { user } = mount();
 
@@ -276,7 +278,7 @@ describe('answering in the panel', () => {
     });
   });
 
-  it('sends a reply when nothing is asked', async () => {
+  it('[web-594] sends a reply when nothing is asked', async () => {
     await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
     const { user } = mount();
 
@@ -288,7 +290,7 @@ describe('answering in the panel', () => {
     );
   });
 
-  it('keeps the panel and the text when the answer is refused, and Try again sends it', async () => {
+  it('[web-594] keeps the panel and the text when the answer is refused, and Try again sends it', async () => {
     await seedQuestion();
     world.failCommand = answerClientTaskRoute.path;
     const { user } = mount();
@@ -310,7 +312,7 @@ describe('answering in the panel', () => {
     expect(sentence()).toBeUndefined();
   });
 
-  it('takes the submit key only while focus is inside the panel', async () => {
+  it('[web-595] takes the submit key only while focus is inside the panel', async () => {
     await seedQuestion();
     const { user } = mount();
     const pick = await screen.findByRole('radio', { name: /Blue/ });
@@ -327,7 +329,7 @@ describe('answering in the panel', () => {
     await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1));
   });
 
-  it('keeps the text as a draft while it is closed', async () => {
+  it('[web-596] keeps the text as a draft while it is closed', async () => {
     await seedQuestion();
     const { user } = mount();
     await user.type(await replyBox(), 'half an answer');
@@ -339,7 +341,7 @@ describe('answering in the panel', () => {
     expect(await replyBox()).toHaveValue('half an answer');
   });
 
-  it('stops reading the task once it is closed', async () => {
+  it('[web-590] stops reading the task once it is closed', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     world.eventsStatus = 500;
     await seedQuestion();
@@ -359,7 +361,7 @@ describe('answering in the panel', () => {
 });
 
 describe('leaving the panel', () => {
-  it('tells its owner when Open task is followed, and goes to the task page', async () => {
+  it('[web-597] tells its owner when Open task is followed, and goes to the task page', async () => {
     await seedQuestion();
     const { user, router, onOpenTask } = mount();
     await screen.findByRole('radio', { name: /Red/ });
@@ -371,7 +373,7 @@ describe('leaving the panel', () => {
     expect(router.state.location.state).toEqual({ listSearch: '?status=needs-me' });
   });
 
-  it('closes on Esc from the text field', async () => {
+  it('[web-598] closes on Esc from the text field', async () => {
     await seedQuestion();
     const { user, onClose } = mount();
 
@@ -381,7 +383,7 @@ describe('leaving the panel', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps Esc for the skill list first', async () => {
+  it('[web-598] keeps Esc for the skill list first', async () => {
     world.catalogs = [
       { name: 'laptop', catalog: JSON.stringify({ skills: [{ name: 'review' }] }) },
     ];
@@ -405,7 +407,7 @@ describe('leaving the panel', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('ignores Esc while text is being composed', async () => {
+  it('[web-598] ignores Esc while text is being composed', async () => {
     await seedQuestion();
     const { onClose } = mount();
 
@@ -414,7 +416,7 @@ describe('leaving the panel', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('ignores Esc from a menu that is outside the panel in the document', async () => {
+  it('[web-598] ignores Esc from a menu that is outside the panel in the document', async () => {
     media.phone = true;
     await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
     const { user, container, onClose } = mount();
@@ -459,7 +461,7 @@ describe('a task of a server that is not current', () => {
     return { ...view, ...calls, other };
   };
 
-  it('reads and answers it there, and leaves the current server as it was', async () => {
+  it('[web-599] reads and answers it there, and leaves the current server as it was', async () => {
     const { user, other } = await mountOnB();
 
     await user.click(await screen.findByRole('radio', { name: /Blue/ }));

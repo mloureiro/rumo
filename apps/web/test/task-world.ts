@@ -397,6 +397,7 @@ export class TaskWorld extends BoardWorld {
         return json(404, { error: { code: 'not-found', message: 'no task' } });
       if (path === setClosedClientTaskRoute.path) task.closed = body?.closed === true;
       if (path === rerunClientTaskRoute.path) task.status = 'todo';
+      if (path === answerClientTaskRoute.path) task.status = 'todo';
       if (path === replyClientTaskRoute.path && body?.resume === true) task.status = 'todo';
       if (path === stopClientTaskRoute.path) task.status = 'needs-me';
       if (path === takeBackClientTaskRoute.path) task.status = 'needs-me';

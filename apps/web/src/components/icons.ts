@@ -20,6 +20,7 @@ import { CaretDown as RawCaretDown } from '@phosphor-icons/react/dist/csr/CaretD
 import { CaretLeft as RawCaretLeft } from '@phosphor-icons/react/dist/csr/CaretLeft';
 import { CaretLineLeft as RawCaretLineLeft } from '@phosphor-icons/react/dist/csr/CaretLineLeft';
 import { CaretRight as RawCaretRight } from '@phosphor-icons/react/dist/csr/CaretRight';
+import { ChatCircle as RawChatCircle } from '@phosphor-icons/react/dist/csr/ChatCircle';
 import { ChatText as RawChatText } from '@phosphor-icons/react/dist/csr/ChatText';
 import { Check as RawCheck } from '@phosphor-icons/react/dist/csr/Check';
 import { Copy as RawCopy } from '@phosphor-icons/react/dist/csr/Copy';
@@ -140,6 +141,7 @@ export const CaretDown = tokenSizedIcon(RawCaretDown);
 export const CaretLeft = tokenSizedIcon(RawCaretLeft);
 export const CaretLineLeft = tokenSizedIcon(RawCaretLineLeft);
 export const CaretRight = tokenSizedIcon(RawCaretRight);
+export const ChatCircle = tokenSizedIcon(RawChatCircle);
 export const ChatText = tokenSizedIcon(RawChatText);
 export const Check = tokenSizedIcon(RawCheck);
 export const Copy = tokenSizedIcon(RawCopy);

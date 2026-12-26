@@ -21,14 +21,14 @@ afterEach(() => {
 });
 
 describe('usePressGuard', () => {
-  it('lets a pointer click through while nothing has changed', () => {
+  it('[web-602] lets a pointer click through while nothing has changed', () => {
     const { result, rerender } = guarded();
     rerender('needsMe');
 
     expect(result.current(pointer)).toBe(false);
   });
 
-  it('blocks a pointer click for 500 ms after the change', () => {
+  it('[web-602] blocks a pointer click for 500 ms after the change', () => {
     const { result, rerender } = guarded();
     rerender('running');
 
@@ -38,7 +38,7 @@ describe('usePressGuard', () => {
     expect(result.current(pointer)).toBe(false);
   });
 
-  it('lets a click from a key through right after the change', () => {
+  it('[web-602] lets a click from a key through right after the change', () => {
     const { result, rerender } = guarded();
     rerender('running');
 

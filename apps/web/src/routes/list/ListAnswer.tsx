@@ -12,7 +12,13 @@ import { Composer } from '../task/composer/index.js';
 import { ErrorLine } from '../task/ErrorLine.js';
 import { showQuestionCard } from '../task/question-card.js';
 import { QuestionCards, UnreadableQuestion } from '../task/QuestionCards.js';
-import { attemptCommand, useTaskActions, useTaskData, type TaskData } from '../task/task-data.js';
+import {
+  attemptCommand,
+  useTaskActions,
+  useTaskData,
+  type TaskActions,
+  type TaskData,
+} from '../task/task-data.js';
 import { runErrorOf, taskErrors } from '../task/task-errors.js';
 import type { TaskView } from '../task/task-model.js';
 import { TaskNotLoaded } from '../task/TaskNotLoaded.js';
@@ -27,6 +33,32 @@ export interface ListAnswerProps {
   readonly panelId: string;
   readonly onOpenTask: () => void;
   readonly onClose: () => void;
+  readonly onCommand: (moves: boolean) => void;
+  readonly onEdit: () => void;
+}
+
+function reporting(actions: TaskActions, onCommand: (moves: boolean) => void): TaskActions {
+  const sent = async (moves: boolean, call: Promise<boolean>): Promise<boolean> => {
+    const done = await call;
+    if (done) onCommand(moves);
+    return done;
+  };
+  return {
+    ...actions,
+    reply: (text, resume) => sent(resume, actions.reply(text, resume)),
+    dismiss: (noteId) => sent(false, actions.dismiss(noteId)),
+    answer: (...given) => sent(true, actions.answer(...given)),
+    send: (text) => sent(true, actions.send(text)),
+    stop: (text) => sent(true, actions.stop(text)),
+    takeBack: () => sent(true, actions.takeBack()),
+    done: () => sent(true, actions.done()),
+    rerun: () => sent(true, actions.rerun()),
+    setClosed: (closed) => sent(true, actions.setClosed(closed)),
+    move: (status, startText) => sent(true, actions.move(status, startText)),
+    startAnyway: (startText) => sent(true, actions.startAnyway(startText)),
+    wakeNow: () => sent(true, actions.wakeNow()),
+    runNow: () => sent(true, actions.runNow()),
+  };
 }
 
 function LastMessage(props: { readonly view: TaskView }): ReactNode {
@@ -46,7 +78,7 @@ function LastMessage(props: { readonly view: TaskView }): ReactNode {
 function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode {
   const { data, taskId, onOpenTask, onClose } = props;
   const view = data.notFound ? undefined : data.view;
-  const actions = useTaskActions(data, taskId);
+  const actions = reporting(useTaskActions(data, taskId), props.onCommand);
   const question = view === undefined ? null : openQuestionOf(view);
   const answer = useAnswer(taskId, question);
   const now = useNow();
@@ -123,8 +155,11 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
       id={props.panelId}
       aria-label={`Answer ${props.title}`}
       className="rumo-list-answer"
+      data-compact={compact ? '' : undefined}
+      data-phone={phone ? '' : undefined}
       tabIndex={-1}
       onKeyDown={onKeyDown}
+      onChange={props.onEdit}
     >
       {view === undefined ? <TaskNotLoaded data={data} /> : body(view)}
       <Anchor component={Link} to={`/tasks/${taskId}`} state={origin} onClick={onOpenTask}>
