@@ -7,7 +7,7 @@ import {
   rerunClientTaskRoute,
 } from '@rumo/contract';
 import { bindings, open, seal } from '@rumo/sealing';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,6 +42,7 @@ interface Spies {
 function Harness(props: Spies & { readonly taskId: string; readonly serverName: string | null }) {
   const { servers, active } = useServers();
   const [open, setOpen] = useState(true);
+  const pressed = useRef(true);
   const server =
     props.serverName === null
       ? servers[0]
@@ -69,6 +70,7 @@ function Harness(props: Spies & { readonly taskId: string; readonly serverName: 
               onEdit={() => undefined}
               onPick={() => undefined}
               held={null}
+              pressed={pressed}
             />
           </li>
         </ul>
@@ -312,6 +314,74 @@ describe('what the answer panel shows', () => {
         { id: ID, questionNoteId: 'q1' },
       ]),
     );
+  });
+
+  it('[web-611] puts the message above an unreadable question', async () => {
+    await seedQuestion();
+    const question = world.threads.get(ID)?.[1] as { questions: string };
+    question.questions = await seal(await OWNER_KEYS, bindings.title({ task: ID }), 'other');
+    mount();
+
+    const card = await screen.findByText('The question cannot be read');
+    expect(screen.getByText('Before the question').compareDocumentPosition(card)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  const seedPr = async (): Promise<void> => {
+    const pr = await seal(
+      await OWNER_KEYS,
+      bindings.pr(ID),
+      'https://github.com/acme/rumo/pull/412',
+    );
+    Object.assign(world.tasks[0]!, { prs: [{ id: 'pr1', pr, state: 'open' }] });
+  };
+
+  it('[web-611] lists the pull requests between the message and the box, with no Remove', async () => {
+    await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
+    await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'PR is open' }]);
+    await seedPr();
+    mount();
+    const found = await panel();
+
+    await within(found).findByText('PR is open');
+    const link = await within(found).findByRole('link', { name: 'rumo#412' });
+    expect(link).toHaveAttribute('href', 'https://github.com/acme/rumo/pull/412');
+    expect(within(found).getByText('PR is open').compareDocumentPosition(link)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(link.compareDocumentPosition(await replyBox())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(found).queryByRole('button', { name: /Remove/ })).toBeNull();
+    expect(within(found).queryByText('Open')).toBeNull();
+  });
+
+  it('[web-611] lists none above question cards', async () => {
+    await seedQuestion();
+    await seedPr();
+    mount();
+    const found = await panel();
+    await within(found).findByRole('radio', { name: /Red/ });
+
+    expect(within(found).queryByRole('link', { name: 'rumo#412' })).toBeNull();
+  });
+
+  it('[web-612] scrolls a field the owner tabs to once, and not again when it is focused again', async () => {
+    const { user } = mount();
+    await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
+    const found = await panel();
+    const link = await within(found).findByRole('link', { name: 'Open task' });
+    const scrolled = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView');
+    const onLink = (): number =>
+      scrolled.mock.contexts.filter((element) => element === link).length;
+    act(() => screen.getByRole('button', { name: 'Toggle' }).focus());
+
+    await user.tab();
+
+    expect(link).toHaveFocus();
+    expect(onLink()).toBe(1);
+    act(() => link.blur());
+    act(() => link.focus());
+    expect(onLink()).toBe(1);
   });
 
   it('[web-592] shows the newest comment of the agent in full, as Markdown, when nothing is asked', async () => {

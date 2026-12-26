@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import { usePressGuard } from '../../components/index.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
@@ -29,6 +29,8 @@ export interface OpenRowState {
   commanded(uid: string, moves: boolean): void;
   edited(): void;
   picked(own: boolean): void;
+  // True from the press that opens a row until its panel has been brought into view.
+  readonly pressed: RefObject<boolean>;
   blocks(event: { readonly detail: number }): boolean;
 }
 
@@ -48,8 +50,11 @@ export function useOpenRow(input: {
   readonly reports: (card: BoardCard) => boolean;
   readonly shown: boolean;
   readonly scope: string;
+  // What has appeared among the rows without the open one leaving.
+  readonly noticed: string;
 }): OpenRowState {
-  const { needsMe, cards, reports, shown, scope } = input;
+  const { needsMe, cards, reports, shown, scope, noticed } = input;
+  const pressed = useRef(false);
   const panelId = useId();
   const [open, setOpen] = useState<OpenRow | null>(null);
 
@@ -94,12 +99,15 @@ export function useOpenRow(input: {
     setLeft((count) => count + 1);
     const active = document.activeElement;
     if (active !== null && active !== document.body) return;
-    focusAfterLeaving('needs-me', before.index)?.focus({ preventScroll: true });
+    const next = focusAfterLeaving('needs-me', before.index);
+    next?.focus({ preventScroll: true });
+    (next?.closest('.rumo-list-row') ?? next)?.scrollIntoView({ block: 'nearest' });
   });
 
   const toggle = useCallback(
     (card: BoardCard, index: number): void => {
       const uid = cardUid(card);
+      pressed.current = true;
       setOpen((current) =>
         current?.uid === uid
           ? null
@@ -138,6 +146,7 @@ export function useOpenRow(input: {
     commanded,
     edited,
     picked,
-    blocks: usePressGuard(String(left)),
+    pressed,
+    blocks: usePressGuard(`${left} ${noticed}`),
   };
 }

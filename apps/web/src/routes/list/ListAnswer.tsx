@@ -3,9 +3,9 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { Link } from 'react-router';
 
@@ -16,9 +16,9 @@ import { ServerScope, type ServerEntry } from '../../servers/index.js';
 import { useListOrigin } from '../../tasks/task-origin.js';
 import { useNow } from '../../time/clock.js';
 import { openQuestionOf, taskMenuActions } from '../task/action-model.js';
-import { Composer } from '../task/composer/index.js';
-import { PinnedPanel } from '../task/composer/pinned.js';
+import { Composer, PinnedPanel } from '../task/composer/index.js';
 import { ErrorLine } from '../task/ErrorLine.js';
+import { PullRequestMark } from '../task/Attachments.js';
 import { showQuestionCard } from '../task/question-card.js';
 import { initialPicks, type Choice, type Question } from '../task/question-model.js';
 import { QuestionCards, UnreadableQuestion } from '../task/QuestionCards.js';
@@ -37,6 +37,7 @@ import '../task/task.css';
 import type { ListKey } from './list-filter.js';
 import { GROUP_WORDS } from './list-words.js';
 import { ListMessage } from './ListMessage.js';
+import { useBringFocusedIntoView } from './use-bring-focused-into-view.js';
 import { useReturnFocus } from './use-return-focus.js';
 
 export interface ListAnswerProps {
@@ -51,6 +52,7 @@ export interface ListAnswerProps {
   readonly onEdit: () => void;
   readonly onPick: (own: boolean) => void;
   readonly held: { readonly group: ListKey | null } | null;
+  readonly pressed: RefObject<boolean>;
 }
 
 type Command = {
@@ -137,13 +139,6 @@ const bringPickedIntoView = (event: KeyboardEvent): void => {
   options?.[Number(event.key) - 1]?.scrollIntoView({ block: 'nearest' });
 };
 
-// Browsers leave a focused field where it is while any of it shows, under the answer bar too.
-const bringFocusedIntoView = ({ target }: FocusEvent): void => {
-  if (target.matches(':focus-visible') && target.closest('[data-pinned-panel]') === null) {
-    target.scrollIntoView({ block: 'nearest' });
-  }
-};
-
 function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode {
   const { data, taskId, onOpenTask, onClose } = props;
   const view = data.notFound ? undefined : data.view;
@@ -162,20 +157,25 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
   useLayoutEffect(() => {
     if (own !== null) onPick(own);
   }, [own, onPick]);
+  const { pressed } = props;
   useEffect(() => {
-    if (!shown) return;
+    // A panel that comes back with its server or its chip was not asked for, and moves nothing.
+    if (!shown || !pressed.current) return;
     panel.current?.closest('.rumo-list-row')?.scrollIntoView({ block: 'nearest' });
     // A row taller than the window can leave its first question under the answer bar.
     // The text areas of the cards take their height a frame after they are drawn.
-    const frame = requestAnimationFrame(() =>
+    const frame = requestAnimationFrame(() => {
+      pressed.current = false;
       panel.current
         ?.querySelector('.rumo-task-question-block')
-        ?.scrollIntoView({ block: 'nearest' }),
-    );
+        ?.scrollIntoView({ block: 'nearest' });
+    });
     return () => cancelAnimationFrame(frame);
-  }, [shown]);
+  }, [shown, pressed]);
 
   // Events of a menu or a dialog bubble here from their portal, outside the panel in the document.
+  const bringFocusedIntoView = useBringFocusedIntoView();
+
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
     if (!(event.target instanceof Node && event.currentTarget.contains(event.target))) return;
@@ -218,22 +218,23 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
           onDismiss={actions.dismissFailure}
         />
         {moved(loaded)}
-        {question === null ? (
-          message
-        ) : question.questions === null ? (
-          <>
-            <UnreadableQuestion
-              busy={actions.busy}
-              onDismiss={() => void attemptCommand(actions, () => actions.dismiss(question.noteId))}
-            />
-            {message}
-          </>
-        ) : (
-          <>
-            {message}
-            {answer === null ? null : <QuestionCards answer={answer} />}
-          </>
+        {message}
+        {question?.questions != null || loaded.prs.length === 0 ? null : (
+          <ul className="rumo-task-list">
+            {loaded.prs.map((pr) => (
+              <li key={pr.id} className="rumo-task-pr">
+                <PullRequestMark pr={pr} />
+              </li>
+            ))}
+          </ul>
         )}
+        {question === null || question.questions !== null ? null : (
+          <UnreadableQuestion
+            busy={actions.busy}
+            onDismiss={() => void attemptCommand(actions, () => actions.dismiss(question.noteId))}
+          />
+        )}
+        {answer === null ? null : <QuestionCards answer={answer} />}
         <PinnedPanel
           label="Task actions"
           frame=".rumo-list-answer"

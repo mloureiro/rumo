@@ -59,6 +59,7 @@ const group = (name: string): HTMLElement =>
 const rowsOfGroup = (name: string): (string | null)[] =>
   within(group(name))
     .queryAllByRole('listitem')
+    .filter((item) => item.hasAttribute('aria-label'))
     .map((item) => item.getAttribute('aria-label'));
 const answerButton = async (title: string): Promise<HTMLElement> =>
   within(await row(title)).getByRole('button', { name: /^(Answer|Reply)$/ });
@@ -70,6 +71,12 @@ const replyBox = (): Promise<HTMLTextAreaElement> =>
   screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Reply' });
 const taskReads = (): string[] =>
   world.requests.filter((request) => request.startsWith(`GET ${getClientTaskRoute.path}`));
+const notice = (): HTMLElement | null => document.querySelector('.rumo-list-notice');
+const submitBlue = async (user: ReturnType<typeof renderApp>['user']): Promise<void> => {
+  await open(user, 'Pick a colour');
+  await user.click(await screen.findByRole('radio', { name: /Blue/ }));
+  await user.click(screen.getByRole('button', { name: 'Submit answer' }));
+};
 const blur = (): void => act(() => (document.activeElement as HTMLElement).blur());
 
 const changeTask = (id: string, change: Record<string, unknown>): void => {
@@ -632,6 +639,7 @@ describe('a row the owner answered', () => {
     await waitFor(() => expect(rowsOfGroup('Needs me')).toEqual(['Check the copy']));
     expect(panels()).toEqual([]);
     expect(titleLink('Check the copy')).toHaveFocus();
+    expect(notice()).toHaveTextContent('Pick a colour moved to Todo.');
   });
 
   it('[web-600] leaves when the List refreshes before the command answers', async () => {
@@ -648,6 +656,7 @@ describe('a row the owner answered', () => {
 
     await waitFor(() => expect(rowsOfGroup('Needs me')).toEqual(['Pick a colour']));
     expect(panels()).toEqual([]);
+    expect(notice()).toHaveTextContent('Check the copy moved to Todo.');
   });
 
   it('[web-600] leaves after Mark done, to the heading when it was the last', async () => {
@@ -692,6 +701,7 @@ describe('a row the owner answered', () => {
 
     await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
     expect(rowsOfGroup('Needs me')).toContain('Check the copy');
+    expect(notice()).toBeNull();
   });
 
   it('[web-601] is held again once new text is typed in a row that did not leave', async () => {
@@ -741,5 +751,164 @@ describe('the open row of a server that stops answering', () => {
     await advance(10_000);
 
     expect(await replyBox()).toHaveValue('for B');
+  });
+});
+
+describe('the notice for a task answered from its row', () => {
+  const scrolledRows = (): HTMLElement[] => {
+    const scrolled: HTMLElement[] = [];
+    vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      scrolled.push(this);
+    });
+    return scrolled;
+  };
+
+  it('[web-609] stands where the row was, with a link to the task and no Undo', async () => {
+    const { user, router } = openList();
+
+    await submitBlue(user);
+
+    await waitFor(() => expect(notice()).toHaveTextContent('Pick a colour moved to Todo.'));
+    expect(notice()?.nextElementSibling).toHaveAccessibleName('Check the copy');
+    expect(within(notice()!).queryByRole('button')).toBeNull();
+    expect(titleLink('Check the copy')).toHaveFocus();
+
+    const link = within(notice()!).getByRole('link', { name: 'Pick a colour' });
+    fireEvent.click(link, { detail: 1 });
+    expect(router.state.location.pathname).toBe('/list');
+    await advance(600);
+    await user.click(link);
+    expect(router.state.location.pathname).toBe('/tasks/t1');
+  });
+
+  it('[web-609] says resuming for a task that resumes at the top of Todo', async () => {
+    Object.assign(
+      world.tasks.find((task) => task.id === 't1')!,
+      { next: 'resume' },
+    );
+    world.tasks = [...world.tasks].sort((a, b) => Number(b.id === 't1') - Number(a.id === 't1'));
+    const { user } = openList();
+
+    await submitBlue(user);
+
+    await waitFor(() =>
+      expect(notice()).toHaveTextContent('moved to Todo. It is at the top of Todo, resuming.'),
+    );
+  });
+
+  it('[web-609] follows the task to where the List now has it', async () => {
+    const { user } = openList();
+    await submitBlue(user);
+    await waitFor(() => expect(notice()).toHaveTextContent('moved to Todo.'));
+    changeTask('t1', { status: 'running' });
+
+    await poll();
+
+    await waitFor(() => expect(notice()).toHaveTextContent('moved to Running.'));
+  });
+
+  it('[web-609] shows over Nothing needs you after the last row', async () => {
+    changeTask('t1', { status: 'todo' });
+    const { user } = openList('/list?status=needs-me');
+    await open(user, 'Check the copy');
+
+    await user.click(screen.getByRole('button', { name: 'Mark done' }));
+
+    await waitFor(() => expect(notice()).toHaveTextContent('Check the copy moved to Done.'));
+    expect(screen.getByRole('heading', { name: 'Nothing needs you.' })).toHaveFocus();
+  });
+
+  it('[web-609] speaks of the newest answer only', async () => {
+    const { user } = openList();
+    await submitBlue(user);
+    await waitFor(() => expect(notice()).toHaveTextContent('Pick a colour'));
+    await advance(600);
+
+    await user.type(await open(user, 'Check the copy'), 'carry on');
+    await user.click(screen.getByRole('button', { name: 'Send & continue' }));
+
+    await waitFor(() => expect(notice()).toHaveTextContent('Check the copy moved to Todo.'));
+    expect(document.querySelectorAll('.rumo-list-notice')).toHaveLength(1);
+  });
+
+  it('[web-609] comes after a held row is sent', async () => {
+    const { user } = openList();
+    await user.type(await open(user, 'Check the copy'), 'carry on');
+    changeTask('t2', { status: 'waiting' });
+    await poll();
+    await waitFor(() => expect(panelOf('Check the copy')).toHaveTextContent('moved to Waiting'));
+    // The composer ignores a press right after its buttons changed.
+    await advance(600);
+
+    await user.click(screen.getByRole('button', { name: /^Send/ }));
+
+    await waitFor(() => expect(panels()).toEqual([]));
+    await waitFor(() => expect(notice()).toHaveTextContent('Check the copy moved to'));
+  });
+
+  it('[web-610] scrolls to the title that takes the focus', async () => {
+    const { user } = openList();
+    await open(user, 'Pick a colour');
+    await user.click(await screen.findByRole('radio', { name: /Blue/ }));
+    const scrolled = scrolledRows();
+
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }));
+
+    await waitFor(() => expect(notice()).not.toBeNull());
+    const next = await row('Check the copy');
+    expect(scrolled).toContain(next);
+    expect(scrolled.at(-1)).toBe(notice());
+  });
+
+  it('[web-609] ignores a pointer click on a notice that appears after its row left', async () => {
+    const { user, router } = openList();
+    await open(user, 'Check the copy');
+    const release = holdResponses(replyClientTaskRoute.path);
+    await user.type(await replyBox(), 'carry on');
+    await user.click(screen.getByRole('button', { name: 'Send & continue' }));
+    await waitFor(() => expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1));
+    await user.clear(await replyBox());
+    blur();
+    await poll();
+    await waitFor(() => expect(panels()).toEqual([]));
+    await advance(600);
+    release();
+    await waitFor(() => expect(notice()).toHaveTextContent('Check the copy moved to Todo.'));
+
+    fireEvent.click(within(notice()!).getByRole('link'), { detail: 1 });
+
+    expect(router.state.location.pathname).toBe('/list');
+  });
+
+  it('[web-610] scrolls to the next title when the open row leaves with no notice', async () => {
+    const { user } = openList();
+    await open(user, 'Pick a colour');
+    blur();
+    const scrolled = scrolledRows();
+    changeTask('t1', { status: 'todo' });
+
+    await poll();
+
+    await waitFor(() => expect(panels()).toEqual([]));
+    expect(scrolled).toContain(await row('Check the copy'));
+    expect(notice()).toBeNull();
+  });
+
+  it('[web-613] moves nothing when a chip brings the open row back', async () => {
+    const scrolled = scrolledRows();
+    const { user, router } = openList();
+    await open(user, 'Check the copy');
+    await advance(100);
+    const rows = () => scrolled.filter((element) => element.matches('.rumo-list-row')).length;
+    expect(rows()).toBe(1);
+
+    await act(() => router.navigate('/list?status=todo'));
+    await act(() => router.navigate('/list?status=needs-me,todo'));
+    await replyBox();
+    await advance(100);
+
+    expect(rows()).toBe(1);
   });
 });

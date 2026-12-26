@@ -752,6 +752,60 @@ for (const [width, height, tag, sticks] of [
   });
 }
 
+for (const [width, height, tag] of [
+  [375, 812, ''],
+  [1280, 800, ' @desktop'],
+] as const) {
+  test(`[web-610] after sending, the notice and the next title are in view at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const panel = await openAnswer(page, await askingWorld(BADGE_QUESTIONS));
+    for (const option of await panel.getByRole('radio', { name: /^Blue/ }).all()) {
+      await option.check();
+    }
+
+    // Read down to the last question, so that the row leaves with its start far above the window.
+    await panel
+      .getByRole('group', { name: /Which shape/ })
+      .evaluate((card) => card.scrollIntoView({ block: 'start' }));
+
+    await barOf(panel).getByRole('button', { name: 'Submit answer' }).click();
+
+    await expect(panel).toHaveCount(0);
+    const next = page.getByRole('link', { name: 'The row below' });
+    await expect(next).toBeFocused();
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.rumo-list-notice')).toBeInViewport({ ratio: 1 });
+  });
+
+  test(`[web-615] the open row is bordered as Needs me and its message is at most 760 px at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const panel = await openAnswer(page, await askingWorld());
+    const open = page.getByRole('listitem', { name: 'Pick a colour' });
+    const closed = page.getByRole('listitem', { name: 'The row below' });
+
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      const wanted = await open.evaluate((row) => {
+        const probe = row.appendChild(document.createElement('span'));
+        probe.style.color = 'var(--rumo-status-needs-me-border)';
+        const { color } = getComputedStyle(probe);
+        probe.remove();
+        return color;
+      });
+      await expect(open).toHaveCSS('border-top-color', wanted);
+      await expect(closed).not.toHaveCSS('border-top-color', wanted);
+    }
+    const message = (await panel.getByRole('article', { name: 'Agent note' }).boundingBox())!;
+    expect(message.width).toBeLessThanOrEqual(760);
+    if (width === 1280) expect(Math.round(message.width)).toBe(760);
+  });
+}
+
 for (const gap of [40, 350]) {
   test(`[web-600] two clicks on Submit answer ${gap} ms apart send one answer and stay on the List`, async ({
     page,

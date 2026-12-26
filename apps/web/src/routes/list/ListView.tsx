@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { Fragment, useCallback, useMemo, type ReactNode } from 'react';
+import { Fragment, useCallback, useMemo, type ReactNode, useLayoutEffect } from 'react';
 
 import { CheckCircle, Checks } from '../../components/icons.js';
 import { LoadFailed, usePhone } from '../../components/index.js';
@@ -26,6 +26,7 @@ import { ListBlank } from './ListBlank.js';
 import { ListChips } from './ListChips.js';
 import { ListGroup } from './ListGroup.js';
 import { ListNotice } from './ListNotice.js';
+import { ANSWERED, movedNotice } from './moved-notice.js';
 import {
   ListHandle,
   ListRowFace,
@@ -95,7 +96,15 @@ export function ListView(props: {
   const loadingOf = (key: ListKey): boolean =>
     key === 'closed' ? !closedKnown && closedFailed.length === 0 : loading;
 
+  const { working, failureOf, report, clear, dropMessages, notice, run, leave, announce, undo } =
+    useListWrites(all);
+  const answered = notice?.action === ANSWERED ? notice : null;
+  // Read where the task is on every render, so the words stay true while the server moves it on.
+  const moved = answered === null ? null : movedNotice(all, answered.uid);
+  const movedKey = moved === null ? '' : `${answered?.uid} ${moved.text}`;
+
   const openRow = useOpenRow({
+    noticed: moved === null ? '' : (answered?.uid ?? ''),
     needsMe: cardsOf('needs-me'),
     cards: [...open, ...closed],
     reports: (card) =>
@@ -117,9 +126,6 @@ export function ListView(props: {
   for (const key of LIST_KEYS) {
     if (key === 'closed' ? closedKnown : !loading) counts[key] = cardsOf(key).length;
   }
-
-  const { working, failureOf, report, clear, dropMessages, notice, run, leave, announce, undo } =
-    useListWrites(all);
 
   const sourceOf = useCallback(
     (card: BoardCard): SourceData | undefined =>
@@ -248,6 +254,7 @@ export function ListView(props: {
     const serverId = sourceOf(card)?.serverId;
     const server = serverList.find((candidate) => candidate.id === serverId);
     if (server === undefined) return null;
+    const index = drawnOf('needs-me').indexOf(card);
     return (
       <ListAnswer
         server={server}
@@ -260,7 +267,16 @@ export function ListView(props: {
           rowWith(uid)?.querySelector<HTMLElement>("[data-action='answer']")?.focus();
           openRow.close();
         }}
-        onCommand={(moves) => openRow.commanded(uid, moves)}
+        onCommand={(moves) => {
+          openRow.commanded(uid, moves);
+          if (!moves) return;
+          announce(
+            card,
+            { uid, group: 'needs-me', index, action: ANSWERED },
+            { text: '', href: `/tasks/${card.task.id}`, undo: null },
+          );
+        }}
+        pressed={openRow.pressed}
         onEdit={openRow.edited}
         onPick={openRow.picked}
         held={
@@ -359,12 +375,14 @@ export function ListView(props: {
         />,
       );
     }
-    if (notice === null || notice.group !== key) return items;
+    if (notice === null || notice.group !== key || (answered !== null && moved === null)) {
+      return items;
+    }
     const line = (
       <ListNotice
         key="notice"
-        title={notice.card.title}
-        text={notice.text}
+        title={(moved?.card ?? notice.card).title}
+        text={moved?.text ?? notice.text}
         error={failureOf(NOTICE_KEY)}
         busy={notice.busy}
         {...(notice.undo === null ? {} : { onUndo: () => void undo() })}
@@ -375,6 +393,14 @@ export function ListView(props: {
     const at = Math.min(Math.max(notice.index, 0), items.length);
     return [...items.slice(0, at), line, ...items.slice(at)];
   };
+
+  // The focus is on what follows the row that left; the notice stands just above it.
+  useLayoutEffect(() => {
+    const next = document.activeElement;
+    if (movedKey === '' || next?.matches('.rumo-list-title a, [data-heading]') !== true) return;
+    (next.closest('.rumo-list-row') ?? next).scrollIntoView({ block: 'nearest' });
+    document.querySelector('.rumo-list-notice')?.scrollIntoView({ block: 'nearest' });
+  }, [movedKey]);
 
   const onlyNeedsMe = filter.length === 1 && filter[0] === 'needs-me';
   const nothingNeeded = onlyNeedsMe && !loading && drawnOf('needs-me').length === 0;
@@ -430,12 +456,15 @@ export function ListView(props: {
   const groupView = (key: ListKey): ReactNode => {
     if (key === 'needs-me' && nothingNeeded && merged.moving === undefined) {
       return (
-        <div key={key} className="rumo-list-blank">
-          <h2 tabIndex={-1} data-heading={key}>
-            Nothing needs you.
-          </h2>
-          <p>A task lands here when its agent finishes or asks a question.</p>
-        </div>
+        <Fragment key={key}>
+          {moved === null ? null : <ul className="rumo-list-rows">{rowsFor(key)}</ul>}
+          <div className="rumo-list-blank">
+            <h2 tabIndex={-1} data-heading={key}>
+              Nothing needs you.
+            </h2>
+            <p>A task lands here when its agent finishes or asks a question.</p>
+          </div>
+        </Fragment>
       );
     }
     const action = headActionOf(key);
