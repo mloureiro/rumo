@@ -665,6 +665,27 @@ test.describe('what a drag shows', () => {
     await expect(grip).toBeInViewport({ ratio: 1 });
   });
 
+  for (const [width, height] of [
+    [1280, 500],
+    [375, 640],
+  ] as const) {
+    test(`[web-572] a card that Undo opens again is in view at its own place at ${width} px`, async ({
+      page,
+    }) => {
+      const { titles } = await queued(page, 14, width);
+      await page.setViewportSize({ width, height });
+      const grip = page.getByRole('button', { name: `Move ${titles[0]!}`, exact: true });
+
+      await grip.press('Enter');
+      await page.getByRole('menuitem', { name: 'Closed', exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Undo' }).click();
+
+      await expect(page.getByText(`${titles[0]!} is back in Todo.`)).toBeVisible();
+      await expect.poll(() => orderIn(page, 'todo', titles)).toEqual(titles);
+      await expect(grip).toBeInViewport({ ratio: 1 });
+    });
+  }
+
   test('[web-504] Undo and Dismiss share a line in the toast on a phone', async ({ page }) => {
     const { titles } = await queued(page, 2, 375);
     await persistedMouseDrag(

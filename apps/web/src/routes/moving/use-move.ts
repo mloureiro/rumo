@@ -236,13 +236,16 @@ export function useMove(context: MoveContext): Mover {
     source: MoveSource,
     card: BoardCard,
     closed: boolean,
+    anchors: Anchors = {},
   ): ReturnType<typeof write> =>
     write(
       source,
       () => callRoute(callFor(source), setClosedClientTaskRoute, { id: card.task.id, closed }),
       (cards) => {
         const others = cards.filter((other) => other.task.id !== card.task.id);
-        return closed ? others : [...others, card];
+        return closed
+          ? others
+          : placedCards(others, card, { status: card.task.status, ...anchors });
       },
     );
 
@@ -255,7 +258,7 @@ export function useMove(context: MoveContext): Mover {
     clear();
     focus.keep({ uid: cardUid(card), control: 'grip' });
     const failed = async (): Promise<{ cause: unknown } | null> => {
-      if (moved.box === 'closed') return setClosed(source, card, false);
+      if (moved.box === 'closed') return setClosed(source, card, false, anchors);
       if (moved.kind === 'place' && moved.priority !== card.task.priority) {
         const refused = await write(
           source,
