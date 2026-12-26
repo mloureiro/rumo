@@ -245,6 +245,22 @@ describe('what the answer panel shows', () => {
     expect(within(found).queryByRole('button', { name: /Show/ })).toBeNull();
   });
 
+  it('[web-607] never scrolls the page to show an answer chip', async () => {
+    const scrolled: Element[] = [];
+    vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      scrolled.push(this);
+    });
+    await seedQuestion();
+    const { user } = mount();
+    const found = await panel();
+
+    await user.click(await within(found).findByRole('radio', { name: /Red/ }));
+
+    expect(scrolled.filter((element) => element.matches('li:not(.rumo-list-row)'))).toEqual([]);
+  });
+
   it('[web-606] sits above the on-screen keyboard', async () => {
     const viewport = Object.assign(new EventTarget(), { height: 500, scale: 1, offsetTop: 0 });
     vi.stubGlobal('visualViewport', viewport);
