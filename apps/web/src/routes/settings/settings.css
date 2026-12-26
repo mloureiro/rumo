@@ -419,6 +419,10 @@
   gap: var(--rumo-space-1);
 }
 
+.rumo-pinned-meta > span > svg {
+  flex: none;
+}
+
 .rumo-settings-title-row {
   display: flex;
   flex-wrap: wrap;
@@ -1388,6 +1392,11 @@ a.rumo-settings-row-title:hover {
 
 .rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-repo {
   padding-inline-end: 0;
+}
+
+.rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-repo,
+.rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-used {
+  padding-bottom: var(--rumo-space-3);
 }
 
 .rumo-settings[data-compact] .rumo-project-dir-table td.rumo-dir-repo[data-empty] {

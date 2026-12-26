@@ -152,7 +152,10 @@ function ScheduleRow(props: {
           {next === null || wire.paused || wire.ended ? null : (
             <span className="rumo-auto-next">
               <Clock size={ICON} weight="bold" aria-hidden="true" />
-              Next run {next}
+              <span>
+                <span className="rumo-auto-next-word">Next run </span>
+                {next}
+              </span>
             </span>
           )}
           {props.path === null ? null : (
