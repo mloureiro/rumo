@@ -496,3 +496,46 @@ test('[web-067] on a phone Delete schedule and Reissue token open from the botto
   await page.getByRole('button', { name: 'Reissue token' }).click();
   await expect.poll(bottom).toBe(812);
 });
+
+for (const width of [375, 768, 1280]) {
+  test(`[web-067] at ${width} no field of Edit schedule takes focus behind the footer @desktop`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 375 ? 667 : 700 });
+    const world = new PhoneWorld();
+    world.machines = [{ name: 'laptop', clientStatus: 'current' }];
+    await world.seedSchedule({ id: 'nightly', title: 'Nightly audit' });
+    await serve(page.context(), world);
+    await page.goto('/automation');
+    await unlock(page);
+    await page.getByRole('button', { name: 'Edit Nightly audit' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit schedule' });
+    await dialog
+      .getByRole('textbox', { name: 'Prompt' })
+      .fill(Array.from({ length: 40 }, (_, line) => `line ${line}`).join('\n'));
+    await dialog.getByRole('textbox', { name: 'Title' }).focus();
+
+    const hidden: string[] = [];
+    let reached = 0;
+    for (let step = 0; step < 30; step += 1) {
+      await page.keyboard.press('Tab');
+      const found = await page.evaluate(() => {
+        const focused = document.activeElement as HTMLElement;
+        const footer = document.querySelector('.rumo-sheet-footer, .rumo-form-footer');
+        if (footer === null || footer.contains(focused)) return null;
+        const box = focused.getBoundingClientRect();
+        const top = footer.getBoundingClientRect().top;
+        const fits = box.height < top / 2;
+        return {
+          name: `${focused.tagName} ${focused.getAttribute('aria-label') ?? focused.textContent}`,
+          behind: fits ? (box.top + box.bottom) / 2 >= top : box.top >= top,
+        };
+      });
+      if (found === null) break;
+      reached += 1;
+      if (found.behind) hidden.push(found.name);
+    }
+    expect(reached).toBeGreaterThan(2);
+    expect(hidden).toEqual([]);
+  });
+}

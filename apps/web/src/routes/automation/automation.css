@@ -214,6 +214,12 @@
   line-height: var(--rumo-text-title-line);
 }
 
+.rumo-auto-dialog {
+  scroll-padding-bottom: calc(
+    var(--rumo-touch-target) + var(--rumo-space-3) * 2 + var(--rumo-space-4)
+  );
+}
+
 .rumo-auto-dialog .mantine-InputWrapper-label {
   display: block;
   margin-bottom: var(--rumo-space-1);

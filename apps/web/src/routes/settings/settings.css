@@ -1391,11 +1391,11 @@ a.rumo-settings-row-title:hover {
 }
 
 .rumo-project-dir-table th:nth-child(1) {
-  width: 22%;
+  width: 27%;
 }
 
 .rumo-project-dir-table th:nth-child(2) {
-  width: 36%;
+  width: 32%;
 }
 
 .rumo-project-dir-table th:nth-child(3) {
