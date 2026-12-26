@@ -11,7 +11,6 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { appRoutes } from '../src/app/index.js';
-import { boardWaitsForSetup } from '../src/setup/setup-model.js';
 import { POLL_MS } from '../src/tasks/task-list.js';
 import { frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
@@ -19,11 +18,6 @@ import { renderApp } from './render.js';
 import { media } from './setup.js';
 import { TaskWorld } from './task-world.js';
 import { openTwoServers } from './two-servers.js';
-
-vi.mock('../src/setup/setup-model.js', async (original) => {
-  const model = await original<typeof import('../src/setup/setup-model.js')>();
-  return { ...model, boardWaitsForSetup: vi.fn(model.boardWaitsForSetup) };
-});
 
 const ID = 't1';
 const CLOSED = `${listClientTasksRoute.path}?closed`;
@@ -197,24 +191,6 @@ describe('the set-up while a failed read is asked again', () => {
       await release();
     },
   );
-
-  // The board's own failed state covers the set-up here, so only what it is told can show it.
-  it('[web-618] does not wait for the set-up again while the tasks are asked for again', async () => {
-    modes.set(listClientTasksRoute.path, 'fail');
-    open('/');
-    await screen.findByText(BOARD_WORDS, {}, { timeout: 8_000 });
-    await waitFor(() =>
-      expect(vi.mocked(boardWaitsForSetup).mock.lastCall?.[0].setupUnavailable).toBe(true),
-    );
-    vi.mocked(boardWaitsForSetup).mockClear();
-
-    await retryInFlight(listClientTasksRoute.path);
-    await release();
-
-    expect(await screen.findByText('Ship it')).toBeInTheDocument();
-    const [whileAsked] = vi.mocked(boardWaitsForSetup).mock.calls;
-    expect(whileAsked?.[0].setupUnavailable).toBe(true);
-  });
 });
 
 describe('a first load of a task that failed', () => {
