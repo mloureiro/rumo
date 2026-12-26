@@ -1107,8 +1107,10 @@ describe('text written while a send is under way', () => {
     await user.click(screen.getByRole('button', { name: 'Send & continue' }));
     await waitFor(() => expect(panels()).toEqual([]));
     expect(stored()).not.toContain('carry on');
+    await waitFor(() => expect(rowsOfGroup('Todo')).toContain('Check the copy'));
     changeTask('t2', { status: 'needs-me' });
     await poll();
+    await waitFor(() => expect(rowsOfGroup('Needs me')).toContain('Check the copy'));
     await advance(600);
 
     expect(await open(user, 'Check the copy')).toHaveValue('');
