@@ -528,22 +528,38 @@ for (const width of [375, 768, 1280]) {
       if (ended) break;
       reached += 1;
       // WebKit scrolls a focused field into view on a later rendering update.
-      await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const focused = document.activeElement as HTMLElement;
-            const footer = document.querySelector('.rumo-sheet-footer, .rumo-form-footer')!;
-            const box = focused.getBoundingClientRect();
-            const top = footer.getBoundingClientRect().top;
-            const fits = box.height < top / 2;
-            const behind = fits ? (box.top + box.bottom) / 2 >= top : box.top >= top;
-            if (!behind) return '';
-            const name = `${focused.tagName} ${focused.getAttribute('aria-label') ?? focused.textContent}`;
-            const covered = Math.round(Math.min(box.bottom - top, box.height));
-            return `${name}: ${covered}px of its ${Math.round(box.height)}px are behind the footer`;
+      const covered = await page.evaluate(
+        () =>
+          new Promise<string>((judge) => {
+            let last = '';
+            let still = 0;
+            const frame = () => {
+              const focused = document.activeElement as HTMLElement;
+              const footer = document.querySelector('.rumo-sheet-footer, .rumo-form-footer')!;
+              const scrolled = document.querySelector('.rumo-auto-dialog')!.scrollTop;
+              const box = focused.getBoundingClientRect();
+              const top = footer.getBoundingClientRect().top;
+              const now = `${box.top} ${box.bottom} ${top} ${scrolled}`;
+              still = now === last ? still + 1 : 0;
+              last = now;
+              if (still < 5) {
+                requestAnimationFrame(frame);
+                return;
+              }
+              const fits = box.height < top / 2;
+              const behind = fits ? (box.top + box.bottom) / 2 >= top : box.top >= top;
+              const name = `${focused.tagName} ${focused.getAttribute('aria-label') ?? focused.textContent}`;
+              const hidden = Math.round(Math.min(box.bottom - top, box.height));
+              judge(
+                behind
+                  ? `${name}: ${hidden}px of its ${Math.round(box.height)}px are behind the footer`
+                  : '',
+              );
+            };
+            requestAnimationFrame(frame);
           }),
-        )
-        .toBe('');
+      );
+      expect(covered).toBe('');
     }
     expect(ended).toBe(true);
     expect(reached).toBeGreaterThan(2);
