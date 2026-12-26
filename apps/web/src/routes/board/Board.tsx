@@ -13,7 +13,11 @@ import { flushSync } from 'react-dom';
 
 import { DismissButton, Notice, useFailure, useToasts } from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
-import { offlineMachine, type OfflineMachine } from '../../components/machines/index.js';
+import {
+  offlineMachine,
+  usageHoldUntil,
+  type OfflineMachine,
+} from '../../components/machines/index.js';
 import type { BoardData } from './board-data.js';
 import type { SourceData } from './BoardSources.js';
 import {
@@ -157,13 +161,12 @@ export function Board(props: {
 
   const usageHoldFor = useCallback(
     (card: BoardCard): number | null => {
-      for (const machine of sourceOf(card)?.machines ?? []) {
-        const until = machine.heldUntil.get(card.task.id);
-        if (until !== undefined) return until;
-      }
-      return null;
+      const source = sourceOf(card);
+      return source === undefined
+        ? null
+        : usageHoldUntil(card.task, source.machines, source.onlineWithinSeconds, now);
     },
-    [sourceOf],
+    [sourceOf, now],
   );
 
   const offlineFor = useCallback(

@@ -1,6 +1,6 @@
 import type { MachineState } from '@rumo/contract';
 
-import type { PresentMachine } from '../../components/machines/index.js';
+import { parseUsage, type PresentMachine } from '../../components/machines/index.js';
 import { agoText } from '../../time/format.js';
 
 export const STATUS_TEXT: Readonly<Record<MachineState, string>> = {
@@ -48,18 +48,10 @@ export function countsLine(counts: MachineCounts): readonly string[] {
   return parts;
 }
 
-export const usageLines = (text: string | null): readonly string[] => {
-  if (text === null) return [];
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
-    return Object.entries(parsed)
-      .filter((entry): entry is [string, number] => Number.isFinite(entry[1]))
-      .map(([name, value]) => `${name} ${value.toLocaleString('en-US')}`);
-  } catch {
-    return [];
-  }
-};
+export const usageLines = (text: string | null): readonly string[] =>
+  Object.entries(parseUsage(text) ?? {})
+    .filter((entry): entry is [string, number] => Number.isFinite(entry[1]))
+    .map(([name, value]) => `${name} ${value.toLocaleString('en-US')}`);
 
 export const addedOn = (iso: string): string =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });

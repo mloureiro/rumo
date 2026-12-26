@@ -128,7 +128,21 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       const { user, key } = await prepare();
       const name = unique('listed');
       const machine = await enrolledMachine(harness.board, user, { key, name });
-      const usage = JSON.stringify({ sessions: 7, tokens: 12345 });
+      const usage = JSON.stringify({
+        fiveHourPercent: 97,
+        held: 1,
+        open: 2,
+        windows: {
+          fiveHour: {
+            percent: 97,
+            resetsAt: '2026-11-25T14:00:00.000Z',
+            seenAt: '2026-11-25T12:00:00.000Z',
+          },
+        },
+        reached: ['fiveHour'],
+        heldTasks: ['held-task'],
+        openTasks: ['open-one', 'open-two'],
+      });
       await machine.ok('machine.set-usage', {
         usage: await key.seal(bindings.machineDocument('machine.usage', name), usage),
         index: await key.blindIndex(usage),
@@ -144,7 +158,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       await openMachine(page, name);
       const status = page.getByRole('region', { name: 'Status' });
       await expect(status).toContainText(/cli current/i);
-      await expect(status).toContainText(/12,?345/);
+      await expect(status).toContainText('fiveHourPercent 97');
     });
 
     test('[web-069] adds a machine and shows its token and data key once', async ({ browser }) => {

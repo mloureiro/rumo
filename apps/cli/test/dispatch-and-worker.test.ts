@@ -28,7 +28,7 @@ import {
   planStarts,
   type LaneRun,
 } from '../src/dispatch/plan.js';
-import { reachedWindows } from '../src/dispatch/usage.js';
+import { reachedWindows, usageDocument } from '../src/dispatch/usage.js';
 import { feedIdOf } from '../src/feeds/ids.js';
 import { readFeedState } from '../src/feeds/store.js';
 import { createRunFiles, systemProcessOps } from '../src/shutdown/index.js';
@@ -180,6 +180,23 @@ describe('usage windows', () => {
       'fiveHour',
     ]);
     expect(reachedWindows({ limits: { ...limits, fiveHour: 95 }, usage, now })).toEqual([]);
+  });
+
+  it('[cli-068] the usage document keeps the shape the web client is tested against', () => {
+    const now = new Date('2026-11-25T12:00:00.000Z');
+    const seenAt = now.toISOString();
+    const limits = { fiveHour: 80, sevenDay: 90, priority: 'high' } as const;
+    const stored = {
+      fiveHour: { utilization: 0.97, resetsAt: '2026-11-25T14:00:00.000Z', seenAt },
+      sevenDay: { utilization: 0.93, resetsAt: '2026-11-25T18:00:00.000Z', seenAt },
+    };
+    const reached = reachedWindows({ limits, usage: stored, now });
+    const document = usageDocument({ limits, stored, reached, held: ['t1'], open: ['t2'] });
+    const golden = readFileSync(
+      path.join(import.meta.dirname, 'fixtures/usage-document.json'),
+      'utf8',
+    );
+    expect(document).toBe(JSON.stringify(JSON.parse(golden)));
   });
 });
 
@@ -367,6 +384,11 @@ describe('dispatch tick', () => {
     );
     await stub.addTask({ id: 'urgentAA', status: 'todo', priority: 'urgent' });
     await stub.addTask({ id: 'lowAAAAA', status: 'todo', priority: 'low' });
+    await stub.addTask({ id: 'pinnedAA', status: 'todo', priority: 'urgent' });
+    stub.patch('pinnedAA', {
+      machine: 'other-machine',
+      directoryId: '11111111-1111-4111-8111-111111111111',
+    });
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(stub.tasks.get('urgentAA')?.status).toBe('running');
     expect(stub.tasks.get('lowAAAAA')?.status).toBe('todo');
@@ -379,8 +401,10 @@ describe('dispatch tick', () => {
       ),
     ) as {
       heldTasks: string[];
+      openTasks: string[];
     };
     expect(document.heldTasks).toEqual(['lowAAAAA']);
+    expect(document.openTasks).toEqual(['urgentAA']);
   });
 
   it('[web-054] a tick publishes the skills of the Claude config folder as the machine catalog, once', async () => {

@@ -15,6 +15,7 @@ const machine = (name: string, lastSeenAt: number | null): BoardMachine => ({
   lastSeenAt,
   incompatible: false,
   heldUntil: new Map(),
+  openTasks: new Set(),
 });
 
 const WINDOW_SECONDS = 270;
