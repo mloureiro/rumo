@@ -35,6 +35,34 @@ test('[web-541] dragging a rule by its grip onto another changes the order @desk
   await expect(page.getByRole('button', { name: 'Save rules' })).toBeEnabled();
 });
 
+test('[web-541] a rule let go right behind its last move still lands there @desktop', async ({
+  page,
+}) => {
+  await openTitles(page);
+  const grip = page.getByRole('button', { name: 'Reorder ^three' });
+  await grip.scrollIntoViewIfNeeded();
+  const from = await grip.boundingBox();
+  const to = await page.getByRole('region', { name: 'Rule 1' }).boundingBox();
+  if (from === null || to === null) throw new Error('no layout');
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 20, from.y - 20, { steps: 4 });
+  await expect(page.locator('.rumo-rule-lifted')).toBeVisible();
+
+  // Both events are sent in one task, so nothing is rendered between the move and the release.
+  await page.evaluate(
+    (at) => {
+      const init = { ...at, pointerId: 1, isPrimary: true, button: 0, bubbles: true };
+      document.dispatchEvent(new PointerEvent('pointermove', { ...init, buttons: 1 }));
+      document.dispatchEvent(new PointerEvent('pointerup', init));
+    },
+    { clientX: to.x + to.width / 2, clientY: to.y + to.height / 2 },
+  );
+  await page.mouse.up();
+
+  await expect(page.getByRole('textbox', { name: 'Pattern 1' })).toHaveValue('^three');
+});
+
 test('[web-541] the grip and the menu of a rule are 44 px targets at 375', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openTitles(page);
