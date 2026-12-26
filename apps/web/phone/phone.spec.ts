@@ -489,8 +489,12 @@ test.describe('the middle tier at 768 px', () => {
     expect(found.label).toBe(found.token);
     const path = await page.locator('.rumo-auto-path').first().boundingBox();
     const machine = await page.locator('.rumo-auto-machine').first().boundingBox();
+    expect((path?.y ?? 0) + (path?.height ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(
+      machine?.y ?? 0,
+    );
+    const actions = await page.locator('.rumo-auto-actions').first().boundingBox();
     expect((path?.x ?? 0) + (path?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(
-      machine?.x ?? 0,
+      actions?.x ?? 0,
     );
   });
 });
