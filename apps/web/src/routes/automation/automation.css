@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--rumo-space-6);
-  max-width: 60rem;
+  max-width: 72rem;
 }
 
 .rumo-auto-bar {

@@ -84,7 +84,7 @@ function ProjectDetail(props: {
           )
         }
         titleEnd={
-          <>
+          <span className="rumo-title-marks">
             {project.isDefault && project.name !== null ? <LookBadge look={DEFAULT_LOOK} /> : null}
             {project.archived ? (
               <span className="rumo-settings-count-text">{archivedText(project.archivedAt)}</span>
@@ -93,7 +93,7 @@ function ProjectDetail(props: {
             <SaveMark marks={marks} name={`icon:${id}`} />
             <SaveMark marks={marks} name={`archive:${id}`} />
             <SaveMark marks={marks} name={`check:${id}`} />
-          </>
+          </span>
         }
         action={<ProjectControls {...controls} project={project} menu={phone} />}
         lead={PROJECT_SCOPE}

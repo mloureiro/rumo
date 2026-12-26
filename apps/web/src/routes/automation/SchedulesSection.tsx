@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -158,7 +158,12 @@ function ScheduleRow(props: {
           {props.path === null ? null : (
             <span className="rumo-auto-path">
               <FolderOpen size={ICON} weight="bold" aria-hidden="true" />
-              {props.path}
+              {props.path.split(/(?<=\/)/).map((part, at) => (
+                <Fragment key={at}>
+                  {part}
+                  <wbr />
+                </Fragment>
+              ))}
             </span>
           )}
         </div>
