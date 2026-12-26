@@ -28,11 +28,12 @@ import { usePhone, usePressGuard, useViewportInset } from '../../../components/i
 import type { OfflineMachine } from '../../../components/machines/index.js';
 import { isSubmitKey } from '../../../components/platform.js';
 import { SAVED_MS } from '../../../components/save-marks.js';
-import { useDraft } from '../../../drafts/index.js';
+import { useDraft, useDraftStore } from '../../../drafts/index.js';
 import type { Skill } from '../../../tasks/catalog-model.js';
 import { useNow } from '../../../time/clock.js';
 import { parseTime } from '../../../time/format.js';
 import { canTakeBack, currentSuggestion, openQuestionOf } from '../action-model.js';
+import { replyDraftName } from '../compose.js';
 import { canSubmit, missingAnswerText, unansweredIndexes } from '../question-model.js';
 import type { TaskActions } from '../task-data.js';
 import { unmetOf, type TaskView } from '../task-model.js';
@@ -78,7 +79,8 @@ export function Composer(props: {
   const now = useNow(10_000);
   const phone = usePhone();
   const inset = useViewportInset();
-  const [message, setMessage] = useDraft(`reply:${task.id}`);
+  const [message, setMessage] = useDraft(replyDraftName(task.id));
+  const drafts = useDraftStore();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [tall, setTall] = useState(false);
@@ -159,7 +161,9 @@ export function Composer(props: {
         actions.offerRetry(() => void run(call, consumesText));
         return;
       }
-      if (consumesText && written.current === text) setMessage('');
+      // A box mounted again since the send has its own text, which only the stored draft shows.
+      const stored = drafts?.read(replyDraftName(task.id)) ?? text;
+      if (consumesText && written.current === text && stored === text) setMessage('');
       if (refocus) setActed((count) => count + 1);
     } finally {
       setBusy(false);
