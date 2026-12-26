@@ -417,4 +417,16 @@ test.describe('no server', () => {
     await page.getByRole('button', { name: 'Add server' }).click();
     await expect(page.getByRole('dialog', { name: 'Add server' })).toBeVisible();
   });
+
+  test('[web-548] with no server Account opens from the bottom bar with Settings and the server count', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => localStorage.setItem('ab:servers', '[]'));
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Account', exact: true }).click();
+
+    await expect(page.getByRole('main').getByRole('link', { name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('main').getByLabel('Servers, 0')).toBeVisible();
+  });
 });

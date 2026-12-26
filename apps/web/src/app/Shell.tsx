@@ -40,7 +40,12 @@ function Content(): ReactNode {
   const { state } = useKeys();
   const { reduced } = useShellState();
   const view = active === null ? null : connectionOf(active.id);
-  if (ready && servers.length === 0 && !location.pathname.startsWith('/settings')) {
+  if (
+    ready &&
+    servers.length === 0 &&
+    location.pathname !== MORE_PATH &&
+    !location.pathname.startsWith('/settings')
+  ) {
     return <NoServersPanel />;
   }
   if (viewed.length > 1 && MULTI_SERVER_PATHS.includes(location.pathname)) {
