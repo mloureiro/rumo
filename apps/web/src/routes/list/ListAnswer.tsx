@@ -1,16 +1,26 @@
-import { Anchor, Text } from '@mantine/core';
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Anchor } from '@mantine/core';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
 
-import { LinkRulesProvider, Markdown, useCompactShell, usePhone } from '../../components/index.js';
+import { ArrowUpRight } from '../../components/icons.js';
+import { LinkRulesProvider, useCompactShell, usePhone } from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { ServerScope, type ServerEntry } from '../../servers/index.js';
 import { useListOrigin } from '../../tasks/task-origin.js';
 import { useNow } from '../../time/clock.js';
 import { openQuestionOf, taskMenuActions } from '../task/action-model.js';
 import { Composer } from '../task/composer/index.js';
+import { PinnedPanel } from '../task/composer/pinned.js';
 import { ErrorLine } from '../task/ErrorLine.js';
 import { showQuestionCard } from '../task/question-card.js';
+import { initialPicks, type Choice, type Question } from '../task/question-model.js';
 import { QuestionCards, UnreadableQuestion } from '../task/QuestionCards.js';
 import {
   attemptCommand,
@@ -24,6 +34,10 @@ import type { TaskView } from '../task/task-model.js';
 import { TaskNotLoaded } from '../task/TaskNotLoaded.js';
 import { useAnswer } from '../task/use-answer.js';
 import '../task/task.css';
+import type { ListKey } from './list-filter.js';
+import { GROUP_WORDS } from './list-words.js';
+import { ListMessage } from './ListMessage.js';
+import { useReturnFocus } from './use-return-focus.js';
 
 export interface ListAnswerProps {
   readonly server: ServerEntry;
@@ -35,16 +49,34 @@ export interface ListAnswerProps {
   readonly onClose: () => void;
   readonly onCommand: (moves: boolean) => void;
   readonly onEdit: () => void;
+  readonly onPick: (own: boolean) => void;
+  readonly held: { readonly group: ListKey | null } | null;
 }
 
-function reporting(actions: TaskActions, onCommand: (moves: boolean) => void): TaskActions {
+type Command = {
+  [Name in keyof TaskActions]: TaskActions[Name] extends (...args: never[]) => Promise<boolean>
+    ? Name
+    : never;
+}[keyof TaskActions];
+
+function reporting(
+  actions: TaskActions,
+  onCommand: (moves: boolean) => void,
+  watch: (call: Promise<boolean>) => Promise<boolean>,
+): TaskActions {
   const sent = async (moves: boolean, call: Promise<boolean>): Promise<boolean> => {
-    const done = await call;
+    const done = await watch(call);
     if (done) onCommand(moves);
     return done;
   };
-  return {
-    ...actions,
+  // Every command has to say here whether it takes the task out of Needs me.
+  const commands: Pick<TaskActions, Command> = {
+    setPriority: (priority) => sent(false, actions.setPriority(priority)),
+    configure: (change) => sent(false, actions.configure(change)),
+    setProject: (projectId) => sent(false, actions.setProject(projectId)),
+    setEpic: (epicId) => sent(false, actions.setEpic(epicId)),
+    setLabels: (labels) => sent(false, actions.setLabels(labels)),
+    setIcon: (icon) => sent(false, actions.setIcon(icon)),
     reply: (text, resume) => sent(resume, actions.reply(text, resume)),
     dismiss: (noteId) => sent(false, actions.dismiss(noteId)),
     answer: (...given) => sent(true, actions.answer(...given)),
@@ -59,36 +91,88 @@ function reporting(actions: TaskActions, onCommand: (moves: boolean) => void): T
     wakeNow: () => sent(true, actions.wakeNow()),
     runNow: () => sent(true, actions.runNow()),
   };
+  return { ...actions, ...commands };
 }
 
-function LastMessage(props: { readonly view: TaskView }): ReactNode {
-  const last = props.view.thread.findLast(
-    ({ note }) => note.author === 'agent' && note.kind === 'comment',
-  );
-  if (last === undefined) return null;
-  return last.body === null ? (
-    <Text size="sm" c="dimmed">
-      This note could not be read.
-    </Text>
-  ) : (
-    <Markdown>{last.body}</Markdown>
+const hasOwnPicks = (questions: readonly Question[], choices: readonly Choice[]): boolean => {
+  const fresh = initialPicks(questions);
+  return choices.some((choice, index) => {
+    const start = fresh[index];
+    return (
+      start !== undefined &&
+      (choice.other !== start.other ||
+        choice.picks.length !== start.picks.length ||
+        choice.picks.some((pick) => !start.picks.includes(pick)))
+    );
+  });
+};
+
+function MovedLine(props: { readonly group: ListKey | null }): ReactNode {
+  if (props.group === null) {
+    return (
+      <p className="rumo-list-moved" role="status">
+        This task left the List. It stays here until you close it.
+      </p>
+    );
+  }
+  const { name, icon: Glyph, weight } = GROUP_WORDS[props.group];
+  const tone =
+    props.group === 'proposals' ? 'var(--rumo-proposal)' : `var(--rumo-status-${props.group})`;
+  return (
+    <p className="rumo-list-moved" role="status">
+      <Glyph size="var(--rumo-icon-sm)" weight={weight} color={tone} aria-hidden="true" />
+      <span>This task moved to {name}. It stays here until you send or close it.</span>
+    </p>
   );
 }
+
+// A number key picks without moving the focus, so nothing else scrolls its option clear of the bar.
+const bringPickedIntoView = (event: KeyboardEvent): void => {
+  if (event.ctrlKey || event.metaKey || event.altKey || !/^[1-9]$/.test(event.key)) return;
+  const target = event.target as HTMLElement;
+  if (target.matches('textarea, input:not([type=radio], [type=checkbox])')) return;
+  const options = target
+    .closest('.rumo-task-question-block')
+    ?.querySelectorAll('input[type=radio], input[type=checkbox]');
+  options?.[Number(event.key) - 1]?.scrollIntoView({ block: 'nearest' });
+};
+
+// Browsers leave a focused field where it is while any of it shows, under the answer bar too.
+const bringFocusedIntoView = ({ target }: FocusEvent): void => {
+  if (target.matches(':focus-visible') && target.closest('[data-pinned-panel]') === null) {
+    target.scrollIntoView({ block: 'nearest' });
+  }
+};
 
 function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode {
   const { data, taskId, onOpenTask, onClose } = props;
   const view = data.notFound ? undefined : data.view;
-  const actions = reporting(useTaskActions(data, taskId), props.onCommand);
+  const panel = useRef<HTMLElement>(null);
+  const focus = useReturnFocus(panel);
+  const actions = reporting(useTaskActions(data, taskId), props.onCommand, focus.watch);
   const question = view === undefined ? null : openQuestionOf(view);
   const answer = useAnswer(taskId, question);
   const now = useNow();
   const compact = useCompactShell();
   const phone = usePhone();
   const origin = useListOrigin();
-  const panel = useRef<HTMLElement>(null);
   const shown = view !== undefined;
+  const own = answer === null ? null : hasOwnPicks(answer.questions, answer.choices);
+  const { onPick } = props;
+  useLayoutEffect(() => {
+    if (own !== null) onPick(own);
+  }, [own, onPick]);
   useEffect(() => {
-    if (shown) panel.current?.scrollIntoView({ block: 'nearest' });
+    if (!shown) return;
+    panel.current?.closest('.rumo-list-row')?.scrollIntoView({ block: 'nearest' });
+    // A row taller than the window can leave its first question under the answer bar.
+    // The text areas of the cards take their height a frame after they are drawn.
+    const frame = requestAnimationFrame(() =>
+      panel.current
+        ?.querySelector('.rumo-task-question-block')
+        ?.scrollIntoView({ block: 'nearest' }),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [shown]);
 
   // Events of a menu or a dialog bubble here from their portal, outside the panel in the document.
@@ -99,7 +183,21 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
     onClose();
   };
 
+  const moved = (loaded: TaskView | undefined): ReactNode => {
+    if (props.held === null) return null;
+    const closed = loaded?.task.closed === true ? 'closed' : null;
+    return <MovedLine group={props.held.group ?? closed} />;
+  };
+
   const body = (loaded: TaskView): ReactNode => {
+    const last = loaded.thread.findLast(
+      ({ note }) => note.author === 'agent' && note.kind === 'comment',
+    );
+    const asked = question?.questions?.map((entry) => entry.question) ?? [];
+    const message =
+      last === undefined ? null : (
+        <ListMessage key={last.note.id} entry={last} now={now} asked={asked} />
+      );
     const rerun = taskMenuActions(loaded.task, false).includes('rerun')
       ? () => void attemptCommand(actions, actions.rerun)
       : null;
@@ -119,20 +217,29 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
           onRetry={actions.failure?.retriable === true ? actions.retry : null}
           onDismiss={actions.dismissFailure}
         />
+        {moved(loaded)}
         {question === null ? (
-          <LastMessage view={loaded} />
+          message
         ) : question.questions === null ? (
           <>
             <UnreadableQuestion
               busy={actions.busy}
               onDismiss={() => void attemptCommand(actions, () => actions.dismiss(question.noteId))}
             />
-            <LastMessage view={loaded} />
+            {message}
           </>
-        ) : answer === null ? null : (
-          <QuestionCards answer={answer} />
+        ) : (
+          <>
+            {message}
+            {answer === null ? null : <QuestionCards answer={answer} />}
+          </>
         )}
-        <section aria-label="Task actions" className="rumo-composer">
+        <PinnedPanel
+          label="Task actions"
+          frame=".rumo-list-answer"
+          floating={compact || answer !== null}
+          floor={compact ? 'var(--list-bar-floor, 0px)' : undefined}
+        >
           <Composer
             view={loaded}
             actions={actions}
@@ -144,7 +251,7 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
             onStartAnyway={() => void attemptCommand(actions, () => actions.startAnyway())}
             onShowCard={showQuestionCard}
           />
-        </section>
+        </PinnedPanel>
       </>
     );
   };
@@ -160,11 +267,22 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
       tabIndex={-1}
       onKeyDown={onKeyDown}
       onChange={props.onEdit}
+      onClickCapture={focus.press}
+      onKeyDownCapture={bringPickedIntoView}
+      onFocusCapture={bringFocusedIntoView}
     >
-      {view === undefined ? <TaskNotLoaded data={data} /> : body(view)}
       <Anchor component={Link} to={`/tasks/${taskId}`} state={origin} onClick={onOpenTask}>
+        <ArrowUpRight size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
         Open task
       </Anchor>
+      {view === undefined ? (
+        <>
+          {moved(view)}
+          <TaskNotLoaded data={data} />
+        </>
+      ) : (
+        body(view)
+      )}
     </section>
   );
 }

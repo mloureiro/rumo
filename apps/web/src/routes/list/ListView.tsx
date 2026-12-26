@@ -262,6 +262,16 @@ export function ListView(props: {
         }}
         onCommand={(moves) => openRow.commanded(uid, moves)}
         onEdit={openRow.edited}
+        onPick={openRow.picked}
+        held={
+          openRow.kept === null
+            ? null
+            : {
+                group:
+                  all.find((group) => group.cards.some((other) => cardUid(other) === uid))?.key ??
+                  null,
+              }
+        }
       />
     );
   };

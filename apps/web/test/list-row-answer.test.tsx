@@ -180,6 +180,8 @@ describe('opening a row of Needs me', () => {
   });
 
   it('[web-593] says why the run failed in the panel only', async () => {
+    const text = 'Taken back from buildbox: no sign of life for 20 minutes.';
+    world.features = ['server-note-text'];
     await world.seed({
       id: 't5',
       title: 'Broke',
@@ -190,25 +192,21 @@ describe('opening a row of Needs me', () => {
           preview: null,
           author: 'server',
           kind: 'event',
-          serverText: 'The agent stopped with an error on buildbox: boom.',
+          serverText: text,
         },
       },
     });
     await world.seedNotes('t5', [
-      {
-        id: 'e1',
-        author: 'system',
-        kind: 'event',
-        body: 'The agent stopped with an error on buildbox: boom.',
-        by: 'buildbox',
-      },
+      { id: 'e1', author: 'system', kind: 'event', body: text, by: 'buildbox' },
     ]);
     const { user } = openList();
+    const broke = await screen.findByRole('listitem', { name: /^Broke/ });
+    expect(broke).toHaveTextContent(/Run failed:.*Taken back from buildbox/);
 
-    await user.click(await answerButton('Broke'));
+    await user.click(within(broke).getByRole('button', { name: 'Reply' }));
 
-    expect(await within(panelOf('Broke')).findByRole('alert')).toHaveTextContent('boom.');
-    expect((await row('Broke')).textContent?.match(/boom\./g)).toHaveLength(1);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Taken back from buildbox');
+    expect(broke.textContent.match(/Taken back from buildbox/g)).toHaveLength(1);
   });
 });
 
@@ -326,6 +324,190 @@ describe('an open row whose task moves for another reason', () => {
     await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
     expect(rowsOfGroup('Needs me')).toEqual(['Pick a colour', 'Check the copy']);
     expect(panels()).toHaveLength(1);
+  });
+
+  const movedWhileReading = async (): Promise<() => void> => {
+    const release = holdResponses(listClientTasksRoute.path);
+    changeTask('t1', { status: 'todo' });
+    await poll();
+    await waitFor(() => expect(screen.queryByRole('radio')).toBeNull());
+    return release;
+  };
+  const askWith = async (options: object[]): Promise<void> => {
+    await world.seedNotes('t1', [
+      {
+        id: 'q1',
+        author: 'agent',
+        kind: 'question',
+        body: 'Asked',
+        questions: [{ header: 'Colour', question: 'Which colour?', options }],
+      },
+    ]);
+    changeTask('t1', { openQuestion: true });
+  };
+
+  it('[web-601] holds a pick made with a number key', async () => {
+    const { user } = openList();
+    await open(user, 'Pick a colour');
+    act(() => screen.getByRole('radio', { name: /Red/ }).focus());
+    await user.keyboard('2');
+    expect(screen.getByRole('radio', { name: /Blue/ })).toBeChecked();
+    blur();
+
+    (await movedWhileReading())();
+
+    await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
+    expect(panels()).toHaveLength(1);
+  });
+
+  it('[web-601] does not hold a recommended option the owner never touched', async () => {
+    await askWith([{ label: 'Red', recommended: true }, { label: 'Blue' }]);
+    const { user } = openList();
+    await open(user, 'Pick a colour');
+    expect(await screen.findByRole('radio', { name: /Red/ })).toBeChecked();
+    blur();
+
+    holdResponses(getClientTaskRoute.path);
+    changeTask('t1', { status: 'todo' });
+    await poll();
+
+    await waitFor(() => expect(panels()).toEqual([]));
+    expect(rowsOfGroup('Todo')).toContain('Pick a colour');
+  });
+
+  it('[web-601] does not hold a pick the owner took back', async () => {
+    const { user } = openList();
+    await open(user, 'Pick a colour');
+    const blue = await screen.findByRole('radio', { name: /Blue/ });
+    await user.click(blue);
+    await user.click(blue);
+    expect(blue).not.toBeChecked();
+    blur();
+
+    (await movedWhileReading())();
+
+    await waitFor(() => expect(panels()).toEqual([]));
+  });
+
+  it('[web-604] does not hold a row whose message was only opened', async () => {
+    vi.spyOn(window.HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400);
+    const { user } = openList();
+    await open(user, 'Check the copy');
+    await world.seedNotes('t1', [
+      { id: 'm1', author: 'agent', body: 'Before the question' },
+      { id: 'q1', author: 'agent', kind: 'question', body: 'Asked', questions: QUESTIONS },
+    ]);
+    changeTask('t1', { openQuestion: true });
+    await advance(600);
+    await open(user, 'Pick a colour');
+    await user.click(await screen.findByRole('button', { name: 'Show full message' }));
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveFocus();
+    changeTask('t1', { status: 'todo' });
+
+    await poll();
+
+    await waitFor(() => expect(panels()).toEqual([]));
+  });
+
+  it('[web-601] says where a held task moved, until the row is closed', async () => {
+    const { user } = openList();
+    await user.type(await open(user, 'Check the copy'), 'typing');
+    expect(screen.queryByText(/This task moved/)).toBeNull();
+    changeTask('t2', { status: 'todo' });
+
+    await poll();
+
+    await waitFor(() =>
+      expect(panelOf('Check the copy')).toHaveTextContent(
+        'This task moved to Todo. It stays here until you send or close it.',
+      ),
+    );
+    await user.click(await answerButton('Check the copy'));
+    expect(screen.queryByText(/This task moved/)).toBeNull();
+  });
+
+  it.each([
+    ['closed, with the Closed group shown', '/list', 'This task moved to Closed.'],
+    ['closed, in no list the page reads', '/list?status=needs-me', 'This task moved to Closed.'],
+  ])('[web-601] says so for a task %s', async (_name, path, line) => {
+    const { user } = openList(path);
+    await user.type(await open(user, 'Check the copy'), 'typing');
+    changeTask('t2', { closed: true });
+
+    await poll();
+    await poll();
+
+    await waitFor(() => expect(panelOf('Check the copy')).toHaveTextContent(line));
+  });
+
+  it('[web-601] says that a task in no list left the List', async () => {
+    const { user } = openList();
+    await user.type(await open(user, 'Check the copy'), 'typing');
+    holdResponses(getClientTaskRoute.path);
+    world.tasks.splice(
+      world.tasks.findIndex((task) => task.id === 't2'),
+      1,
+    );
+
+    await poll();
+
+    await waitFor(() =>
+      expect(panelOf('Check the copy')).toHaveTextContent(
+        'This task left the List. It stays here until you close it.',
+      ),
+    );
+  });
+
+  it('[web-590] names the panel on the open button only, with its caret', async () => {
+    const { user } = openList();
+    const button = await answerButton('Check the copy');
+    expect(button).not.toHaveAttribute('aria-controls');
+
+    await user.click(button);
+
+    expect(button).toHaveAttribute('aria-controls', panelOf('Check the copy').id);
+    expect(await answerButton('Pick a colour')).not.toHaveAttribute('aria-controls');
+  });
+
+  const refusedWith = async (
+    user: ReturnType<typeof renderApp>['user'],
+    meanwhile: () => void,
+  ): Promise<HTMLElement> => {
+    await user.type(await open(user, 'Check the copy'), 'carry on');
+    world.failCommand = replyClientTaskRoute.path;
+    const release = holdResponses(replyClientTaskRoute.path);
+    const send = screen.getByRole('button', { name: 'Send & continue' });
+    await user.click(send);
+    await waitFor(() => expect(send).toBeDisabled());
+    // A browser drops the focus of a button that becomes disabled.
+    blur();
+    meanwhile();
+    release();
+    await screen.findAllByRole('alert');
+    return send;
+  };
+
+  it('[web-605] gives the focus back to the button of a refused command', async () => {
+    const { user } = openList();
+
+    const send = await refusedWith(user, () => undefined);
+
+    await waitFor(() => expect(send).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(panels()).toEqual([]);
+  });
+
+  it('[web-605] leaves the focus where the owner put it meanwhile', async () => {
+    const { user } = openList();
+    let elsewhere: HTMLElement | null = null;
+
+    await refusedWith(user, () => {
+      elsewhere = titleLink('Queued');
+      act(() => elsewhere?.focus());
+    });
+
+    await advance(100);
+    expect(elsewhere).toHaveFocus();
   });
 
   it('[web-601] closes a row nothing uses, and leaves focus where it is', async () => {

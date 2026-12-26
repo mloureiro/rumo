@@ -55,17 +55,23 @@ function Harness(props: Spies & { readonly taskId: string; readonly serverName: 
         <p>{server.id === active?.id ? 'Server is current' : 'Server is not current'}</p>
       )}
       {server !== undefined && open ? (
-        <ListAnswer
-          server={server}
-          taskId={props.taskId}
-          title="Ship it"
-          offline={null}
-          panelId={PANEL_ID}
-          onOpenTask={props.onOpenTask}
-          onClose={props.onClose}
-          onCommand={() => undefined}
-          onEdit={() => undefined}
-        />
+        <ul>
+          <li className="rumo-list-row">
+            <ListAnswer
+              server={server}
+              taskId={props.taskId}
+              title="Ship it"
+              offline={null}
+              panelId={PANEL_ID}
+              onOpenTask={props.onOpenTask}
+              onClose={props.onClose}
+              onCommand={() => undefined}
+              onEdit={() => undefined}
+              onPick={() => undefined}
+              held={null}
+            />
+          </li>
+        </ul>
       ) : null}
       <Toasts />
     </>
@@ -181,18 +187,93 @@ describe('the first load of the answer panel', () => {
     await advance(POLL_MS * 2);
 
     expect(taskReads()).toBeGreaterThan(before);
-    expect(scrolled.filter((element) => element.id === PANEL_ID)).toHaveLength(1);
+    expect(scrolled.filter((element) => element.matches('.rumo-list-row'))).toHaveLength(1);
   });
 });
 
 describe('what the answer panel shows', () => {
-  it('[web-592] shows the cards of an open question, without the message before it', async () => {
+  const tall = (): void => {
+    vi.spyOn(window.HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400);
+    vi.spyOn(window.HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(60);
+  };
+  const messageOf = (found: HTMLElement): HTMLElement =>
+    found.querySelector<HTMLElement>('.rumo-list-message') as HTMLElement;
+
+  it('[web-604] shows the message before the question above its cards, shortened until opened', async () => {
+    tall();
+    await seedQuestion();
+    const { user } = mount();
+    const found = await panel();
+    const radio = await within(found).findByRole('radio', { name: /Red/ });
+
+    const message = messageOf(found);
+    expect(message).toHaveTextContent('Agent · Comment · 40 min ago');
+    expect(within(message).getByText('Before the question')).toBeVisible();
+    expect(message.compareDocumentPosition(radio)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const more = within(message).getByRole('button', { name: 'Show full message' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(more);
+
+    expect(within(message).getByRole('button', { name: 'Show less' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
+  it('[web-604] does not show a message that says what the question says', async () => {
+    await seedQuestion();
+    await world.seedNotes(ID, [
+      { id: 'm1', author: 'agent', body: ' **Which**  colour?\n' },
+      { id: 'q1', author: 'agent', kind: 'question', body: 'Asked', questions: QUESTIONS },
+    ]);
+    mount();
+    const found = await panel();
+    await within(found).findByRole('radio', { name: /Red/ });
+
+    expect(messageOf(found)).not.toBeVisible();
+  });
+
+  it('[web-604] shows the message in full when no question is open', async () => {
+    tall();
+    await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
+    await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'All of it' }]);
+    mount();
+    const found = await panel();
+
+    expect(await within(found).findByText('All of it')).toBeVisible();
+    expect(within(found).queryByRole('button', { name: /Show/ })).toBeNull();
+  });
+
+  it('[web-606] sits above the on-screen keyboard', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 500, scale: 1, offsetTop: 0 });
+    vi.stubGlobal('visualViewport', viewport);
+    vi.stubGlobal('innerHeight', 800);
+    media.width = 768;
+    await seedQuestion();
+    mount();
+    const found = await panel();
+    await within(found).findByRole('radio', { name: /Red/ });
+
+    expect(within(found).getByRole('region', { name: 'Task actions' }).style.bottom).toBe(
+      'max(var(--list-bar-floor, 0px), 300px)',
+    );
+  });
+
+  it('[web-597] puts Open task first, also while the task is loading', async () => {
+    world.holdReads = new Promise<void>(() => undefined);
+    mount();
+    const found = await panel();
+
+    expect(found.firstElementChild).toBe(within(found).getByRole('link', { name: 'Open task' }));
+  });
+
+  it('[web-592] shows the cards of an open question in the panel the row controls', async () => {
     await seedQuestion();
     mount();
 
     const found = await panel();
     expect(await within(found).findByRole('radio', { name: /Red/ })).toBeInTheDocument();
-    expect(within(found).queryByText('Before the question')).not.toBeInTheDocument();
     expect(found).toHaveAttribute('id', PANEL_ID);
     expect(found).toHaveAttribute('tabindex', '-1');
     expect(within(found).getByRole('region', { name: 'Task actions' })).toHaveClass(

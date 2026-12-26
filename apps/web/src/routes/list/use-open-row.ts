@@ -28,19 +28,19 @@ export interface OpenRowState {
   close(): void;
   commanded(uid: string, moves: boolean): void;
   edited(): void;
+  picked(own: boolean): void;
   blocks(event: { readonly detail: number }): boolean;
 }
 
-const written = (root: Element | null): boolean =>
-  [...(root?.querySelectorAll('textarea') ?? [])].some((field) => field.value.trim() !== '');
+const written = (root: Element): boolean =>
+  [...root.querySelectorAll('textarea')].some((field) => field.value.trim() !== '');
 
-const hasPick = (panel: Element | null): boolean =>
-  panel !== null &&
-  (panel.querySelector('input:checked') !== null ||
-    written(panel.querySelector('.rumo-task-question')));
+const focused = (panel: Element): boolean =>
+  panel.contains(document.activeElement) &&
+  document.activeElement?.closest('[data-reading]') === null;
 
 const inUse = (panel: Element | null): boolean =>
-  panel !== null && (panel.contains(document.activeElement) || hasPick(panel) || written(panel));
+  panel !== null && (focused(panel) || written(panel));
 
 export function useOpenRow(input: {
   readonly needsMe: readonly BoardCard[];
@@ -111,19 +111,23 @@ export function useOpenRow(input: {
   const close = useCallback((): void => setOpen(null), []);
   const commanded = useCallback((uid: string, moves: boolean): void => {
     setOpen((current) =>
-      current?.uid === uid && (moves || current.held)
-        ? { ...current, released: true, held: false, picked: false }
-        : current,
+      current?.uid !== uid
+        ? current
+        : moves || current.held
+          ? { ...current, released: true, held: false, picked: false }
+          : { ...current, picked: false },
     );
   }, []);
   const edited = useCallback((): void => {
-    const picked = hasPick(document.getElementById(panelId));
+    setOpen((current) => (current?.released === true ? { ...current, released: false } : current));
+  }, []);
+  const picked = useCallback((own: boolean): void => {
     setOpen((current) =>
-      current === null || (!current.released && current.picked === picked)
+      current === null || current.picked === own
         ? current
-        : { ...current, released: false, picked },
+        : { ...current, picked: own, released: own ? false : current.released },
     );
-  }, [panelId]);
+  }, []);
 
   return {
     uid: open?.uid ?? null,
@@ -133,6 +137,7 @@ export function useOpenRow(input: {
     close,
     commanded,
     edited,
+    picked,
     blocks: usePressGuard(String(left)),
   };
 }
