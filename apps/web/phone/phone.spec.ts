@@ -877,7 +877,10 @@ for (const width of [375, 768]) {
       await expect(page.getByRole('listbox')).toBeVisible();
       await expectTouchSized(page);
       await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: /^Edit / }).first().click();
+      await page
+        .getByRole('button', { name: /^Edit / })
+        .first()
+        .click();
       await expect(page.getByRole('dialog', { name: 'Edit schedule' })).toBeVisible();
       await expectTouchSized(page);
       await page.goto('/automation?view=feeds');
