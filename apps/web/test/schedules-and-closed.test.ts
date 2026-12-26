@@ -66,13 +66,13 @@ describe('Automation page, schedules', () => {
     const { user } = render('/automation');
     const row = within(await rowOf('Nightly build'));
 
-    await user.click(row.getByRole('button', { name: 'Pause' }));
+    await user.click(row.getByRole('button', { name: /^Pause / }));
     await waitFor(() => expect(world.schedules[0]?.paused).toBe(true));
     expect(
       world.writes.filter((write) => write.path === setPausedClientScheduleRoute.path),
     ).toHaveLength(1);
 
-    await user.click(await row.findByRole('button', { name: 'Resume' }));
+    await user.click(await row.findByRole('button', { name: /^Resume / }));
     await waitFor(() => expect(world.schedules[0]?.paused).toBe(false));
   });
 
@@ -155,7 +155,9 @@ describe('Automation page, schedules', () => {
   it('[web-067] deletes a schedule only after the confirmation', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Delete' }));
+    await user.click(
+      within(await rowOf('Nightly build')).getByRole('button', { name: /^Delete / }),
+    );
     const dialog = await screen.findByRole('dialog');
     expect(world.writes).toHaveLength(0);
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
@@ -189,7 +191,7 @@ describe('Automation page, schedules', () => {
     const { user } = render('/automation');
     const row = await rowOf('Nightly build');
 
-    await user.click(within(row).getByRole('button', { name: 'Pause' }));
+    await user.click(within(row).getByRole('button', { name: /^Pause / }));
 
     expect(await within(row).findByRole('alert')).toHaveTextContent(
       'The schedule could not be paused. The server refused it in its current state.',
@@ -205,7 +207,9 @@ describe('Automation page, schedules', () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     world.failing.add('schedule-remove');
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Delete' }));
+    await user.click(
+      within(await rowOf('Nightly build')).getByRole('button', { name: /^Delete / }),
+    );
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
@@ -225,7 +229,7 @@ describe('Automation page, schedules', () => {
   it('[web-067] edits the title and prompt and seals them for the schedule', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialog = within(await screen.findByRole('dialog'));
 
     expect(dialog.getByLabelText('Prompt')).toHaveValue('build it');
@@ -259,7 +263,7 @@ describe('Automation page, schedules', () => {
   it('[web-131] picks the priority from the pill and sends it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialog = within(await screen.findByRole('dialog'));
 
     await user.click(dialog.getByRole('combobox', { name: 'Priority: Normal' }));
@@ -285,7 +289,7 @@ describe('Automation page, schedules', () => {
   it('[web-131] turns auto-done on with the labelled switch and sends it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialog = within(await screen.findByRole('dialog'));
 
     expect(dialog.getByText('Agent may mark it done')).toBeInTheDocument();
@@ -308,7 +312,7 @@ describe('Automation page, schedules', () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     world.failing.add('schedule-shape');
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialogElement = await screen.findByRole('dialog');
     const dialog = within(dialogElement);
 
@@ -332,7 +336,7 @@ describe('Automation page, schedules', () => {
   it('[web-132] an empty title is reported under Title, nothing is written and typing clears it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialog = within(await screen.findByRole('dialog'));
 
     await user.clear(dialog.getByLabelText('Title'));
@@ -351,13 +355,13 @@ describe('Automation page, schedules', () => {
   it('[web-064] keeps unsaved schedule text across closing the editor and drops it after saving', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build', prompt: 'build it' });
     const { user } = render('/automation');
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     let dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByLabelText('Prompt'), ' and test');
     await user.click(dialog.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByLabelText('Prompt')).toHaveValue('build it and test');
     await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
@@ -393,7 +397,7 @@ describe('schedule form, Runs on', () => {
   });
 
   const openForm = async (user: ReturnType<typeof render>['user']) => {
-    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     return within(await screen.findByRole('dialog'));
   };
 

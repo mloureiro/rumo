@@ -159,7 +159,7 @@ describe('axe checks on every page', () => {
     const { user } = render('/automation');
     const row = (await screen.findByText('Nightly build')).closest('li') as HTMLElement;
     expect(await violations()).toEqual([]);
-    await user.click(within(row).getByRole('button', { name: 'Edit' }));
+    await user.click(within(row).getByRole('button', { name: /^Edit / }));
     await screen.findByRole('dialog');
     expect(await violations()).toEqual([]);
   }, 30_000);
@@ -326,7 +326,7 @@ describe('keyboard operation and focus', () => {
         ),
     ).toEqual(['Rumo, board', 'Board', 'List', 'Automation', 'Settings', 'Account', 'New task']);
 
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: /^Delete / }));
     const dialog = await screen.findByRole('dialog');
     for (let press = 0; press < 6; press += 1) {
       await user.tab();

@@ -56,12 +56,12 @@ test.describe('a feed row at 768 px', () => {
     expect(
       await heightOf(page.getByRole('button', { name: 'Show runs of github-issues' })),
     ).toBeGreaterThan(TOUCH_TARGET);
-    expect(
-      await heightOf(page.getByRole('button', { name: 'Pause', exact: true }).last()),
-    ).toBeGreaterThan(TOUCH_TARGET);
-    expect(await heightOf(page.getByRole('button', { name: 'Run now' }))).toBeGreaterThan(
+    expect(await heightOf(page.getByRole('button', { name: /^Pause / }).last())).toBeGreaterThan(
       TOUCH_TARGET,
     );
+    expect(
+      await heightOf(page.getByRole('button', { name: 'Run now github-issues' })),
+    ).toBeGreaterThan(TOUCH_TARGET);
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

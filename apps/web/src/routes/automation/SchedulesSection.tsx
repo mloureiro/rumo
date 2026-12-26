@@ -169,6 +169,7 @@ function ScheduleRow(props: {
           variant="subtle"
           color="var(--rumo-danger)"
           leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+          aria-label={`Delete ${view.title}`}
           onClick={props.onDelete}
         >
           Delete
@@ -176,6 +177,7 @@ function ScheduleRow(props: {
         <Button
           variant="default"
           leftSection={<PencilSimple size={ICON} weight="bold" aria-hidden="true" />}
+          aria-label={`Edit ${view.title}`}
           onClick={props.onEdit}
         >
           Edit
@@ -189,6 +191,7 @@ function ScheduleRow(props: {
               <Pause size={ICON} weight="bold" aria-hidden="true" />
             )
           }
+          aria-label={`${wire.paused ? 'Resume' : 'Pause'} ${view.title}`}
           onClick={props.onPause}
         >
           {wire.paused ? 'Resume' : 'Pause'}

@@ -378,9 +378,11 @@ describe('Automation schedules', () => {
       'Edit',
       'Pause',
     ]);
+    for (const name of ['Delete Nightly audit', 'Edit Nightly audit', 'Pause Nightly audit'])
+      expect(audit.getByRole('button', { name })).toBeInTheDocument();
     const notes = within((await screen.findByText('Release notes')).closest('li') as HTMLElement);
     expect(notes.getByText('Any machine')).toBeInTheDocument();
-    expect(notes.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    expect(notes.getByRole('button', { name: /^Resume / })).toBeInTheDocument();
     const index = within((await screen.findByText('Rebuild index')).closest('li') as HTMLElement);
     expect(index.getByText('laptop offline')).toBeInTheDocument();
   });
@@ -402,7 +404,7 @@ describe('Automation schedules', () => {
     const { user } = render('/automation');
 
     const row = within((await screen.findByText('Orphaned sync')).closest('li') as HTMLElement);
-    await user.click(row.getByRole('button', { name: 'Edit' }));
+    await user.click(row.getByRole('button', { name: /^Edit / }));
 
     expect(
       await screen.findByRole('combobox', { name: /^Runs on: laptop a directory outside/ }),
@@ -470,16 +472,17 @@ describe('Automation feeds', () => {
   it('[web-116] Run now keeps focus while its request is pending and the row says so in a status', async () => {
     const { user } = render('/automation?view=feeds');
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
-    const run = row.getByRole('button', { name: 'Run now' });
+    const run = row.getByRole('button', { name: 'Run now github-issues' });
+    expect(row.getByRole('button', { name: 'Pause github-issues' })).toBeInTheDocument();
 
     run.focus();
     await user.keyboard('{Enter}');
 
     await waitFor(() => expect(world.feedRequests).toHaveLength(1));
     await waitFor(() => expect(row.getByRole('status')).toHaveTextContent('Request sent'));
-    expect(row.getByRole('button', { name: 'Run now' })).toHaveAttribute('aria-disabled', 'true');
-    expect(row.getByRole('button', { name: 'Run now' })).toHaveFocus();
-    await user.click(row.getByRole('button', { name: 'Run now' }));
+    expect(row.getByRole('button', { name: /^Run now / })).toHaveAttribute('aria-disabled', 'true');
+    expect(row.getByRole('button', { name: /^Run now / })).toHaveFocus();
+    await user.click(row.getByRole('button', { name: /^Run now / }));
     expect(world.feedRequests).toHaveLength(1);
   });
 
@@ -488,7 +491,7 @@ describe('Automation feeds', () => {
     const { user } = render('/automation?view=feeds');
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
 
-    expect(row.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+    expect(row.queryByRole('button', { name: /^Pause / })).not.toBeInTheDocument();
     expect(row.queryByText('tools:github › open-issues')).not.toBeInTheDocument();
 
     await user.click(row.getByRole('button', { name: 'Actions of github-issues' }));
@@ -538,7 +541,7 @@ describe('Automation feeds', () => {
       const { user } = render('/automation?view=feeds');
       const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
 
-      await user.click(row.getByRole('button', { name: 'Pause' }));
+      await user.click(row.getByRole('button', { name: /^Pause / }));
 
       expect(await row.findByRole('alert')).toHaveTextContent(sentence);
       expect(screen.getAllByRole('alert')).toHaveLength(2);
@@ -560,7 +563,7 @@ describe('Automation feeds', () => {
     await user.click(
       within((await screen.findByText('Nightly audit')).closest('li') as HTMLElement).getByRole(
         'button',
-        { name: 'Delete' },
+        { name: /^Delete / },
       ),
     );
     const dialog = await screen.findByRole('dialog');
@@ -581,7 +584,7 @@ describe('Automation feeds', () => {
     await user.click(
       within((await screen.findByText('Release notes')).closest('li') as HTMLElement).getByRole(
         'button',
-        { name: 'Delete' },
+        { name: /^Delete / },
       ),
     );
     const dialog = await screen.findByRole('dialog');

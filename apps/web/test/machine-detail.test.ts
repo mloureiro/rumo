@@ -268,7 +268,7 @@ describe('the machine page feeds and schedules', () => {
     expect(screen.queryByText('linear-inbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'mac-mini', level: 3 })).not.toBeInTheDocument();
 
-    await user.click(row.getByRole('button', { name: 'Run now' }));
+    await user.click(row.getByRole('button', { name: /^Run now / }));
     expect(await row.findByRole('alert')).toHaveTextContent(
       'Run now could not be sent. The server could not finish the request.',
     );
@@ -475,7 +475,7 @@ describe('the machine page feeds', () => {
     const { user } = render('/settings/machines/mac-mini');
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
 
-    await user.click(row.getByRole('button', { name: 'Pause' }));
+    await user.click(row.getByRole('button', { name: /^Pause / }));
     await waitFor(() => expect(world.feedRequests).toHaveLength(1));
 
     expect(
@@ -506,8 +506,8 @@ describe('the machine page on the middle tier', () => {
     render('/settings/machines/mac-mini');
 
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
-    expect(row.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
-    expect(row.getByRole('button', { name: 'Run now' })).toBeInTheDocument();
+    expect(row.getByRole('button', { name: /^Pause / })).toBeInTheDocument();
+    expect(row.getByRole('button', { name: /^Run now / })).toBeInTheDocument();
     expect(row.getByText('tools:github › open-issues')).toBeInTheDocument();
     expect(row.queryByRole('button', { name: 'Actions of github-issues' })).not.toBeInTheDocument();
   });
@@ -539,7 +539,7 @@ describe('the machine page on a phone', () => {
     expect(screen.getByText('Read-only here:', { exact: false })).toBeInTheDocument();
 
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
-    expect(row.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+    expect(row.queryByRole('button', { name: /^Pause / })).not.toBeInTheDocument();
     await user.click(row.getByRole('button', { name: 'Actions of github-issues' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Pause' }));
     await waitFor(() => expect(world.feedRequests).toHaveLength(1));

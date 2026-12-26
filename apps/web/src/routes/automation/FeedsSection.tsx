@@ -171,6 +171,7 @@ function FeedRow(props: {
             <Button
               variant="default"
               {...inert(requests.includes(requestKey(toggleAction, feed.id)))}
+              aria-label={`${feed.paused ? 'Resume' : 'Pause'} ${feed.name}`}
               leftSection={
                 feed.paused ? (
                   <Play size={ICON} weight="bold" aria-hidden="true" />
@@ -185,6 +186,7 @@ function FeedRow(props: {
             <Button
               variant="default"
               {...inert(requests.includes(requestKey('run', feed.id)))}
+              aria-label={`Run now ${feed.name}`}
               leftSection={<Lightning size={ICON} weight="bold" aria-hidden="true" />}
               onClick={(event) => guard(event, () => props.onRequest('run'))}
             >
