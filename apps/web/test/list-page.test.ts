@@ -758,7 +758,8 @@ describe('loading and several servers', () => {
 
     const todo = await screen.findByRole('region', { name: 'Todo' });
     expect(todo).toHaveAttribute('aria-busy', 'true');
-    expect(todo.querySelectorAll('.rumo-list-skeleton')).toHaveLength(3);
+    expect(todo.querySelectorAll('.rumo-loading-block')).toHaveLength(3);
+    expect(screen.getAllByText('Loading…')).toHaveLength(1);
   });
 
   it('[web-483] rows of two servers show together, each naming its server', async () => {

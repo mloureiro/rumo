@@ -441,7 +441,7 @@ button.rumo-col-head {
 
 .rumo-col[data-layout='section']
   .rumo-col-body
-  > :is(.rumo-empty-box, .rumo-col-skeleton, [role='alert']) {
+  > :is(.rumo-empty-box, .rumo-loading, [role='alert']) {
   margin: var(--rumo-space-2);
 }
 
@@ -542,13 +542,6 @@ button.rumo-col-head {
   height: auto;
   white-space: normal;
   text-align: center;
-}
-
-.rumo-col-skeleton {
-  min-height: 72px;
-  background: var(--rumo-surface-raised);
-  border: 1px solid var(--rumo-border-subtle);
-  border-radius: var(--rumo-radius-md);
 }
 
 .rumo-empty-box {

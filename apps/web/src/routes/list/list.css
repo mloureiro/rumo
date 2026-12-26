@@ -168,12 +168,6 @@
   list-style: none;
 }
 
-.rumo-list-skeleton {
-  height: 56px;
-  background: var(--rumo-surface-sunken);
-  border-radius: var(--rumo-radius-lg);
-}
-
 .rumo-list-row {
   position: relative;
   min-width: 0;

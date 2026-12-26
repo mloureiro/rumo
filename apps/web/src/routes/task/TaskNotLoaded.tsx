@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { LoadingShape } from '../../components/index.js';
 import { BoardAlert } from '../board/index.js';
 import type { TaskData } from './task-data.js';
 
@@ -15,7 +16,7 @@ export function TaskNotLoaded(props: {
     );
   }
   return failure === null ? (
-    <p className="rumo-task-loading">Loading the task…</p>
+    <LoadingShape shape="rows" />
   ) : (
     <BoardAlert tone="danger">{failure}</BoardAlert>
   );

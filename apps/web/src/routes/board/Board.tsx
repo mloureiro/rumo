@@ -11,7 +11,13 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 
-import { DismissButton, Notice, useFailure, useToasts } from '../../components/index.js';
+import {
+  DismissButton,
+  LoadingWords,
+  Notice,
+  useFailure,
+  useToasts,
+} from '../../components/index.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
 import {
   offlineMachine,
@@ -240,7 +246,15 @@ export function Board(props: {
   }, [peeked, hoveredTrack]);
   useLayoutEffect(() => refresh(), [refresh, peeked]);
 
-  const loading = sources.every((source) => source.cards === undefined);
+  const { state: setup, unavailable: setupUnavailable } = useSetup();
+  const { skipped, skip } = useSetupSkip();
+  const waitingForSetup = boardWaitsForSetup({
+    setupResolved: setup !== null,
+    setupUnavailable,
+    skipped,
+    several,
+  });
+  const loading = waitingForSetup || sources.every((source) => source.cards === undefined);
   const settled = sources.every((source) => source.cards !== undefined);
   const unseen = groups.proposals.filter(isUnseenCard).length;
   const closedFailures: readonly LoadFailure[] = sources
@@ -299,9 +313,9 @@ export function Board(props: {
             ? { index: keyedPlace.index, height: keys.height, label: keyedLabel }
             : null
       }
-      {...(box === 'proposals' ? { unseen } : {})}
+      {...(box === 'proposals' && !loading ? { unseen } : {})}
       {...(box === 'closed' ? { failures: closedFailures } : {})}
-      {...(box === 'needs-me'
+      {...(box === 'needs-me' && !loading
         ? {
             mergedCount: merged.count,
             onMoveMerged: () => void merged.run(),
@@ -319,8 +333,6 @@ export function Board(props: {
     0,
   );
   const epicFiltered = sources.some((source) => source.epicFilter);
-  const { state: setup, unavailable: setupUnavailable } = useSetup();
-  const { skipped, skip } = useSetupSkip();
   const refreshing = useTaskList().tasks.isFetching;
   const [guideShown, setGuideShown] = useState(false);
   const guideAllowed = setup !== null && !skipped && !several;
@@ -339,15 +351,10 @@ export function Board(props: {
     setGuideTaskId(null);
   }
   const guide = guideAllowed && guideShown ? setup : null;
-  const waitingForSetup = boardWaitsForSetup({
-    setupResolved: setup !== null,
-    setupUnavailable,
-    skipped,
-    several,
-  });
   const guideArriving =
     guideAllowed && setup.guided && emptyBoard && unfiltered && !guideShown && refreshing;
   const phone = tier === 'phone';
+  const shapesShown = loading || (closedLoading && isShown('closed'));
   const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
   const widthOf = (track: readonly BoardBox[]): ColumnState =>
     columns.states[widthKeyOf(track[0] as BoardBox)];
@@ -412,7 +419,7 @@ export function Board(props: {
             sections={track.map((box) => ({
               box,
               count: box === 'closed' || loading ? null : groups[box].length,
-              unseen: box === 'proposals' ? unseen : 0,
+              unseen: box === 'proposals' && !loading ? unseen : 0,
             }))}
             drop={dropStatus ?? first}
             over={hoveredBar === key && planned !== null && planned.kind !== 'refuse'}
@@ -489,9 +496,9 @@ export function Board(props: {
             <SetupPointer next={setup.next} />
           )}
         </div>
-        {waitingForSetup || guideArriving ? null : guide === null ? (
+        {guideArriving ? null : guide === null ? (
           <>
-            {emptyBoard ? (
+            {emptyBoard && !waitingForSetup ? (
               epicFiltered ? (
                 <BoardEpicEmpty />
               ) : filter !== null && hiddenByFilter > 0 ? (
@@ -541,7 +548,10 @@ export function Board(props: {
                   )
                 }
               >
-                <div className="rumo-board">{body}</div>
+                <div className="rumo-board">
+                  {shapesShown ? <LoadingWords /> : null}
+                  {body}
+                </div>
               </BoardDnd>
             )}
           </>

@@ -19,7 +19,7 @@ import {
   TerminalWindow,
   X,
 } from '../../components/icons.js';
-import { Markdown } from '../../components/index.js';
+import { LoadingShape, Markdown } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { boardKey } from '../../tasks/task-list.js';
 import { agoText, fullDateText, parseTime } from '../../time/format.js';
@@ -233,7 +233,7 @@ function Events(props: {
 }): ReactNode {
   const { data, taskId, runId, live } = props;
   const events = useRunEvents(data, taskId, runId, live);
-  if (events.isPending) return <Text size="sm">Loading the run…</Text>;
+  if (events.isPending) return <LoadingShape shape="rows" />;
   if (events.isError) return <Text size="sm">The run could not be loaded.</Text>;
   const items = buildItems(events.data);
   if (items.length === 0) return <Text size="sm">This run has no events yet.</Text>;
@@ -286,7 +286,7 @@ export function RunsTab(props: {
       className="rumo-task-runs"
     >
       <Stack gap="sm">
-        {runs.isPending ? <Text size="sm">Loading the runs…</Text> : null}
+        {runs.isPending ? <LoadingShape shape="rows" /> : null}
         {runs.isError ? <Text size="sm">The runs could not be loaded.</Text> : null}
         {runs.isSuccess && list.length === 0 ? (
           <Text size="sm">This task has no recorded runs.</Text>

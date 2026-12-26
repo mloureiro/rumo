@@ -41,7 +41,7 @@ export type { OwnReasons } from './request-failure.js';
 export { LoadFailed, loadFailed, RetryButton } from './LoadFailed.js';
 export { useCopy } from './use-copy.js';
 export type { CopyState } from './use-copy.js';
-export { LoadingShape } from './LoadingShape.js';
+export { LoadingShape, LoadingWords } from './LoadingShape.js';
 export { Notice } from './Notice.js';
 export type { NoticeTone } from './Notice.js';
 export { ErrorBoundaryPanel } from './ErrorBoundaryPanel.js';

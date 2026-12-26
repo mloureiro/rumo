@@ -1,12 +1,11 @@
 import { useId, useRef, type ReactNode } from 'react';
 
 import { FormFailure } from '../../components/FormFailure.js';
+import { LoadingShape } from '../../components/index.js';
 import { useMakeRoom } from '../moving/use-make-room.js';
 import { GROUP_WORDS } from './list-words.js';
 import type { ListKey } from './list-filter.js';
 import './list.css';
-
-const SKELETONS = [0, 1, 2] as const;
 
 export function ListGroup(props: {
   readonly group: ListKey;
@@ -57,11 +56,7 @@ export function ListGroup(props: {
       <FormFailure reason={props.failure} />
       {props.notice}
       {loading ? (
-        <ul className="rumo-list-rows" aria-hidden="true">
-          {SKELETONS.map((line) => (
-            <li key={line} className="rumo-list-skeleton" />
-          ))}
-        </ul>
+        <LoadingShape shape="rows" quiet />
       ) : children.length > 0 ? (
         <ul ref={rows} className="rumo-list-rows" aria-labelledby={heading}>
           {children}

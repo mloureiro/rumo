@@ -2,7 +2,7 @@ import { Button } from '@mantine/core';
 import { useCallback, useRef, type ReactNode } from 'react';
 
 import { CaretDown, CaretRight, CheckCircle } from '../../components/icons.js';
-import { LoadFailed } from '../../components/index.js';
+import { LoadFailed, LoadingShape } from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { DropPlace } from '../moving/DropPlace.js';
 import type { LabelText } from '../moving/move-words.js';
@@ -88,7 +88,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   const collapsed = collapsible && props.collapsed === true;
   const unknown = box === 'closed' && (collapsed || (failures.length > 0 && cards.length === 0));
   const counted = !loading && !unknown;
-  const tinted = box === 'needs-me' && cards.length > 0;
+  const tinted = !loading && box === 'needs-me' && cards.length > 0;
   const heading = (
     <Heading box={box} count={counted ? cards.length : null} unseen={props.unseen ?? 0} />
   );
@@ -210,7 +210,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
             </LoadFailed>
           ))}
           {loading ? (
-            <div className="rumo-col-skeleton" aria-hidden="true" />
+            <LoadingShape shape="board" quiet />
           ) : cards.length > 0 || place !== null ? (
             items
           ) : failures.length > 0 ? null : (
