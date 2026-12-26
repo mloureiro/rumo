@@ -148,6 +148,10 @@
   .rumo-task-main
   :is(a[href], button, input, select, textarea, [tabindex], .rumo-task-question-block):not(
     [data-pinned-panel] *
+  ),
+.rumo-list-answer
+  :is(a[href], button, input, select, textarea, [tabindex], .rumo-task-question-block):not(
+    [data-pinned-panel] *
   ) {
   scroll-margin-top: calc(var(--task-head-h) + var(--rumo-space-2));
   scroll-margin-bottom: calc(var(--panel-covered, 0px) + var(--rumo-space-2));
@@ -377,7 +381,8 @@
   white-space: nowrap;
 }
 
-.rumo-task-page[data-phone] .rumo-task-error-sentence {
+.rumo-task-page[data-phone] .rumo-task-error-sentence,
+.rumo-list-answer[data-phone] .rumo-task-error-sentence {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -401,18 +406,21 @@
   margin-inline-start: auto;
 }
 
-.rumo-task-page[data-compact] .rumo-task-error-line {
+.rumo-task-page[data-compact] .rumo-task-error-line,
+.rumo-list-answer[data-compact] .rumo-task-error-line {
   min-height: var(--rumo-touch-target);
 }
 
-.rumo-task-page[data-compact] .rumo-task-slim-button {
+.rumo-task-page[data-compact] .rumo-task-slim-button,
+.rumo-list-answer[data-compact] .rumo-task-slim-button {
   position: relative;
   height: var(--rumo-space-8);
   min-height: var(--rumo-space-8);
   overflow: visible;
 }
 
-.rumo-task-page[data-compact] .rumo-task-slim-button::after {
+.rumo-task-page[data-compact] .rumo-task-slim-button::after,
+.rumo-list-answer[data-compact] .rumo-task-slim-button::after {
   content: '';
   position: absolute;
   inset-inline: 0;
@@ -469,7 +477,8 @@
   color: var(--rumo-text-strong);
 }
 
-.rumo-task-page[data-compact] .rumo-task-icon-button {
+.rumo-task-page[data-compact] .rumo-task-icon-button,
+.rumo-list-answer[data-compact] .rumo-task-icon-button {
   width: var(--rumo-touch-target);
   height: var(--rumo-touch-target);
 }
@@ -1240,14 +1249,14 @@
 }
 
 @media not (min-width: 75em) {
-  :root:root:root:has(.rumo-task-error) .rumo-toasts:not([data-slot='bottom']) {
+  :root:root:root:has(.rumo-task-page .rumo-task-error) .rumo-toasts:not([data-slot='bottom']) {
     top: calc(
       var(--rumo-header-height, var(--rumo-header-h)) + var(--task-toast-clear) +
         var(--rumo-space-4)
     );
   }
 
-  :root:has(.rumo-task-error) {
+  :root:has(.rumo-task-page .rumo-task-error) {
     --task-toast-clear: 93px;
   }
 

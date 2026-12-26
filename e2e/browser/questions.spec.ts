@@ -19,6 +19,7 @@ import {
   submitShortcut,
   taskOf,
   thread,
+  unlockIfAsked,
   useWorld,
   waitForRunStart,
   waitForStatus,
@@ -92,6 +93,27 @@ test.describe('questions with a running worker', () => {
     await expectQuestionClosed(w, task.id);
     await expectStdinContaining(w, OTHER_ANSWER, seen);
     await expectStdinContaining(w, '(none)', seen);
+  });
+
+  test('[web-600] a question is answered from its row in the List and the agent reads it', async ({
+    page,
+  }) => {
+    const w = await world.get();
+    const task = await askingTask(w, 'answer-in-list-marker-8', [COLOUR_QUESTION]);
+    const seen = stubStdin(w.stubLog).length;
+    await openBoard(page, w);
+    await page.goto(new URL('/list?status=needs-me', w.board.url).href);
+    await unlockIfAsked(page, w.key.passphrase);
+    const row = page.getByRole('listitem', { name: task.title });
+    await row.getByRole('button', { name: 'Answer', exact: true }).click();
+    const panel = page.getByRole('region', { name: `Answer ${task.title}` });
+
+    await panel.getByRole('radio', { name: /Blue/ }).check();
+    await panel.getByRole('button', { name: NAMES.submitAnswer }).click();
+
+    await expect(row).toHaveCount(0);
+    await expectQuestionClosed(w, task.id);
+    await expectStdinContaining(w, 'Blue', seen);
   });
 
   test('[api-069] the user dismisses a question and the run carries on', async ({ page }) => {

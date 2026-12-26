@@ -28,5 +28,7 @@ export const sealAnswers = (keys: Keys, taskId: string, document: string): Promi
     document,
   );
 
+export const replyDraftName = (taskId: string): string => `reply:${taskId}`;
+
 export const answerDraftName = (taskId: string, noteId: string): string =>
   `answer:${taskId}:${noteId}`;

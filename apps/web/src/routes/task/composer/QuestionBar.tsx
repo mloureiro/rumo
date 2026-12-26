@@ -15,7 +15,20 @@ export function QuestionBar(props: {
   const firstEmpty = chips.indexOf('');
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    list.current?.children[firstEmpty]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const row = list.current;
+    const chip = row?.children[firstEmpty];
+    if (row === null || chip === undefined) return;
+    if (row.closest('.rumo-list-answer') === null) {
+      chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
+    // scrollIntoView would move the List too.
+    const shown = row.getBoundingClientRect();
+    const wanted = chip.getBoundingClientRect();
+    if (wanted.left < shown.left) row.scrollLeft -= shown.left - wanted.left;
+    else if (wanted.right > shown.right) {
+      row.scrollLeft += Math.min(wanted.right - shown.right, wanted.left - shown.left);
+    }
   }, [firstEmpty]);
   return (
     <ul ref={list} className="rumo-composer-chips" aria-label="Your answers">

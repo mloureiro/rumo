@@ -18,7 +18,6 @@ import {
 } from '../../components/index.js';
 import { offlineMachine, useMachinePresence } from '../../components/machines/index.js';
 import { useMarkSeen } from '../list/proposal-seen.js';
-import { BoardAlert } from '../board/index.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { useNow } from '../../time/clock.js';
 import { parseTime } from '../../time/format.js';
@@ -32,14 +31,15 @@ import {
   taskMenuActions,
   type PolishRewrite,
 } from './action-model.js';
-import { Composer } from './composer/index.js';
+import { Composer, PinnedPanel } from './composer/index.js';
 import { QuestionCards, UnreadableQuestion } from './QuestionCards.js';
 import { useAnswer } from './use-answer.js';
-import { useTaskActions, useTaskData, type TaskData } from './task-data.js';
+import { attemptCommand, useTaskActions, useTaskData, type TaskData } from './task-data.js';
 import { DetailsSidebar } from './details/index.js';
 import { ErrorLine } from './ErrorLine.js';
 import { RunsTab, useRuns } from './RunsTab.js';
 import { TaskNotices } from './TaskNotices.js';
+import { TaskNotLoaded } from './TaskNotLoaded.js';
 import { RUN_PARAM, TAB_PARAM, TaskTabs, tabOf, tabSearch } from './TaskTabs.js';
 import { TaskTop } from './TaskTop.js';
 import { runErrorOf, taskErrors } from './task-errors.js';
@@ -140,20 +140,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     [view],
   );
 
-  if (data.notFound) {
-    return (
-      <BoardAlert tone="danger" title="Task not found">
-        This task does not exist or was removed.
-      </BoardAlert>
-    );
-  }
-  if (view === undefined) {
-    return data.failure === null ? (
-      <p className="rumo-task-loading">Loading the task…</p>
-    ) : (
-      <BoardAlert tone="danger">{data.failure}</BoardAlert>
-    );
-  }
+  if (data.notFound || view === undefined) return <TaskNotLoaded data={data} />;
 
   const projectName =
     data.projects.find((project) => project.id === view.task.projectId)?.name ?? null;
@@ -167,11 +154,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     presence.onlineWithinSeconds,
     now,
   );
-  const attempt = async (call: () => Promise<boolean>): Promise<void> => {
-    if (actions.busy) return;
-    const done = await call();
-    if (!done) actions.offerRetry(() => void attempt(call));
-  };
+  const attempt = (call: () => Promise<boolean>): Promise<void> => attemptCommand(actions, call);
   const startAnyway = (text?: string): Promise<void> => {
     restoreFocus.current = true;
     return attempt(async () => {
@@ -340,19 +323,22 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
             ) : null}
             {tab === 'details' ? details : null}
           </div>
-          <Composer
-            view={view}
-            actions={actions}
-            answer={answer}
-            offline={offline}
-            skills={data.skills}
-            onStartProposal={() => setStarting(true)}
-            onStartAnyway={() => void startAnyway()}
-            onShowCard={(cardId) => {
-              setWantedCard(cardId);
-              reveal();
-            }}
-          />
+          <PinnedPanel label="Task actions">
+            <Composer
+              view={view}
+              actions={actions}
+              answer={answer}
+              offline={offline}
+              skills={data.skills}
+              submitWithin={null}
+              onStartProposal={() => setStarting(true)}
+              onStartAnyway={() => void startAnyway()}
+              onShowCard={(cardId) => {
+                setWantedCard(cardId);
+                reveal();
+              }}
+            />
+          </PinnedPanel>
         </div>
         {compact ? null : details}
       </div>

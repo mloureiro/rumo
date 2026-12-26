@@ -5,7 +5,12 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider, Toasts, createToastHub, useFailure } from '../src/components/index.js';
-import { chooseSlot, type Box, type Slot } from '../src/components/toast-slot.js';
+import {
+  chooseSlot,
+  chooseSlotOverPanel,
+  type Box,
+  type Slot,
+} from '../src/components/toast-slot.js';
 import { BRIEF_TOAST_MS as BRIEF_MS } from '../src/components/toasts.js';
 
 import { media } from './setup.js';
@@ -161,6 +166,42 @@ describe('toasts', () => {
     expect(document.querySelector('.rumo-toasts')).not.toHaveAttribute('data-slot');
   });
 
+  const rect = (top: number, height: number): DOMRect => new DOMRect(0, top, 400, height);
+  const beside = (markup: string): void => {
+    document.body.insertAdjacentHTML('beforeend', markup);
+  };
+
+  it('[web-614] over a List panel keeps off a line that says the same, outside the red line', () => {
+    media.width = 375;
+    vi.spyOn(window.Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this.matches('.said')) return rect(100, 40);
+      if (this.matches('.rumo-toasts'))
+        return this.getAttribute('data-slot') === 'bottom' ? rect(650, 80) : rect(70, 80);
+      return rect(0, 0);
+    });
+    beside('<div class="rumo-list-answer"></div><p class="said">The task was not saved.</p>');
+    const { hub } = mount();
+
+    act(() => hub.push('The task was not saved.', 'brief'));
+
+    expect(document.querySelector('.rumo-toasts')).toHaveAttribute('data-slot', 'bottom');
+    document.querySelector('.rumo-list-answer')?.remove();
+    document.querySelector('.said')?.remove();
+  });
+
+  it('[web-614] leaves the toast alone while a dialog is open over a List panel', () => {
+    beside('<div class="rumo-list-answer"></div><div role="dialog" aria-modal="true"></div>');
+    const { hub } = mount();
+
+    act(() => hub.push('The task was not saved.', 'brief'));
+
+    expect(document.querySelector('.rumo-toasts')).not.toHaveAttribute('data-slot');
+    document.querySelector('.rumo-list-answer')?.remove();
+    document.querySelector('[role="dialog"]')?.remove();
+  });
+
   it('[web-235] a noted failure holds its sentence for the place and raises no toast', () => {
     const hub = createToastHub();
     const wrapper = ({ children }: { children: ReactNode }) =>
@@ -263,6 +304,30 @@ const cases: readonly Case[] = [
     answer: 'top',
   },
 ];
+
+describe('chooseSlotOverPanel', () => {
+  const boxes: Record<Slot, Box> = {
+    top: { left: 0, top: 70, right: 400, bottom: 150 },
+    bottom: { left: 0, top: 650, right: 400, bottom: 730 },
+  };
+  const at = (top: number): Box => ({ left: 0, top, right: 400, bottom: top + 45 });
+
+  it.each([
+    ['takes the top, however near the red line is', 'bottom', [at(160)], [at(700)], 'top'],
+    ['takes the bottom when the top is on the red line', 'top', [at(100)], [at(300)], 'bottom'],
+    [
+      'goes under the red line when the bar has the bottom',
+      'top',
+      [at(100)],
+      [at(700)],
+      'under-error',
+    ],
+    ['keeps the usual place with no red line', 'bottom', [], [at(300)], 'bottom'],
+    ['leaves the bar the bottom with no red line', 'bottom', [], [at(700)], 'top'],
+  ] as const)('[web-608] %s', (_name, defaultSlot, errors, bar, answer) => {
+    expect(chooseSlotOverPanel({ defaultSlot, boxes, errors, bar })).toBe(answer);
+  });
+});
 
 describe('chooseSlot', () => {
   it.each(cases)('[web-376] $name', ({ defaultSlot, lines, otherFree, answer }) => {

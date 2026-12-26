@@ -1,7 +1,9 @@
-import { getClientTaskRoute, listClientTasksRoute } from '@rumo/contract';
+import { answerClientTaskRoute, getClientTaskRoute, listClientTasksRoute } from '@rumo/contract';
+import { bindings, seal } from '@rumo/sealing';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { tokens } from '../src/theme/tokens.js';
+import { OWNER_KEYS } from '../test/board-world.js';
 import { json } from '../test/fake-board.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
 import { PhoneWorld, serve, unlock } from './world.js';
@@ -501,3 +503,408 @@ for (const [width, tag] of [
     await expect.poll(async () => (await menu.boundingBox())!.y).toBeGreaterThanOrEqual(0);
   });
 }
+
+const QUESTION = [
+  {
+    header: 'Colour',
+    question: 'Which colour?',
+    options: [{ label: 'Red' }, { label: 'Blue' }],
+  },
+];
+
+const BADGE_QUESTIONS = ['Colour', 'Size', 'Shape'].map((header) => ({
+  header,
+  question: `Which ${header.toLowerCase()} should the badge take, given the palette?`,
+  options: [{ label: 'Red' }, { label: 'Blue' }],
+}));
+const LONG_MESSAGE = Array.from(
+  { length: 14 },
+  (_, line) => `Line ${line} of what the agent says about the palette and what each choice costs.`,
+).join('\n\n');
+
+async function askingWorld(questions = QUESTION): Promise<PhoneWorld> {
+  const world = new PhoneWorld();
+  await world.seed({
+    id: 'asks',
+    title: 'Pick a colour',
+    status: 'needs-me',
+    overrides: { openQuestion: true },
+  });
+  await world.seedNotes('asks', [
+    { id: 'm1', author: 'agent', body: LONG_MESSAGE },
+    { id: 'q1', author: 'agent', kind: 'question', body: 'Asked', questions },
+  ]);
+  await world.seed({ id: 'below', title: 'The row below', status: 'needs-me' });
+  // Enough rows that one of them lies wherever Submit was once the answered row has left.
+  for (let index = 0; index < 12; index += 1) {
+    await world.seed({ id: `more-${index}`, title: `More ${index}`, status: 'needs-me' });
+  }
+  return world;
+}
+
+async function openAnswer(page: Page, world: PhoneWorld): Promise<Locator> {
+  await openListOn(page, '/list?status=needs-me', world);
+  const row = page.getByRole('listitem', { name: 'Pick a colour' });
+  await row.getByRole('button', { name: 'Answer', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'Answer Pick a colour' });
+  await expect(panel.getByRole('radio', { name: /Blue/ }).first()).toBeVisible();
+  return panel;
+}
+
+interface Edges {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+const edges = (target: Locator): Promise<Edges> =>
+  target.evaluate((element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return { top: Math.round(top), bottom: Math.round(bottom) };
+  });
+
+// Where what is fixed at the bottom of the window begins: the navigation below 75em.
+async function floorOf(page: Page): Promise<number> {
+  const nav = page.locator('.rumo-phone-nav');
+  if (await nav.isVisible()) return (await edges(nav)).top;
+  return page.evaluate(() => window.innerHeight);
+}
+
+const barOf = (panel: Locator): Locator => panel.getByRole('region', { name: 'Task actions' });
+const scrollY = (page: Page): Promise<number> => page.evaluate(() => Math.round(window.scrollY));
+const scrollRowBelowIntoView = (page: Page): Promise<void> =>
+  page
+    .getByRole('listitem', { name: 'The row below' })
+    .evaluate((element) => element.scrollIntoView({ block: 'end' }));
+
+for (const [width, height, tag] of [
+  [375, 812, ''],
+  [768, 1024, ' @desktop'],
+  [1280, 800, ' @desktop'],
+] as const) {
+  test(`[web-592] the panel of an open row stays inside its row at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const panel = await openAnswer(page, await askingWorld());
+
+    const box = (await panel.boundingBox())!;
+    const below = (await page.getByRole('listitem', { name: 'The row below' }).boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(below.y);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+
+    if (width !== 375) return;
+    const row = page.getByRole('listitem', { name: 'Pick a colour' });
+    const targets = [
+      row.getByRole('button', { name: 'Answer', exact: true }),
+      panel.getByRole('button', { name: 'Submit answer' }),
+      panel.getByRole('button', { name: 'Dismiss' }),
+      panel.getByRole('button', { name: 'Show full message' }),
+      panel.getByRole('link', { name: 'Open task' }),
+    ];
+    for (const target of targets) {
+      const size = (await target.boundingBox())!;
+      expect(Math.round(size.height)).toBeGreaterThanOrEqual(tokens.size['touch-target']);
+    }
+  });
+
+  test(`[web-606] the answer bar stays at the bottom while the row passes, then ends the panel, at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const panel = await openAnswer(page, await askingWorld(BADGE_QUESTIONS));
+    const bar = barOf(panel);
+
+    expect((await edges(bar)).bottom).toBe(await floorOf(page));
+
+    await scrollRowBelowIntoView(page);
+
+    const rowEnd = (await edges(page.getByRole('listitem', { name: 'Pick a colour' }))).bottom;
+    expect((await edges(bar)).bottom).toBeLessThan(await floorOf(page));
+    expect(rowEnd - (await edges(bar)).bottom).toBeLessThanOrEqual(1);
+    const last = panel.getByRole('radio', { name: /^Blue/ }).last();
+    expect((await edges(last)).bottom).toBeLessThanOrEqual((await edges(bar)).top);
+  });
+
+  test(`[web-607] the first question of a long panel is clear of the answer bar on opening at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const panel = await openAnswer(page, await askingWorld(BADGE_QUESTIONS));
+    const first = panel.getByRole('group', { name: /Which colour/ });
+    const bar = barOf(panel);
+
+    await expect
+      .poll(async () => (await edges(first)).bottom - (await edges(bar)).top)
+      .toBeLessThanOrEqual(0);
+    expect((await edges(first)).top).toBeGreaterThanOrEqual(0);
+
+    const before = await scrollY(page);
+    await panel.getByRole('radio', { name: /^Blue/ }).first().check();
+    await expect(bar.getByRole('button', { name: 'Colour: Blue' })).toBeVisible();
+    expect(await scrollY(page)).toBe(before);
+  });
+
+  test(`[web-607] Tab and a number key bring their target clear of the answer bar at ${width}${tag}`, async ({
+    page,
+    browserName,
+  }) => {
+    // Safari tabs over text fields only unless Option is held.
+    const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+    await page.setViewportSize({ width, height });
+    const panel = await openAnswer(page, await askingWorld(BADGE_QUESTIONS));
+    const bar = barOf(panel);
+    const focused = page.locator(':focus');
+    const clear = async (target: Locator): Promise<void> => {
+      expect((await edges(target)).bottom).toBeLessThanOrEqual((await edges(bar)).top);
+      expect((await edges(target)).top).toBeGreaterThanOrEqual(0);
+    };
+
+    await panel.getByRole('link', { name: 'Open task' }).focus();
+    const radios = panel.getByRole('radio', { name: /^Red/ });
+    let reached = 0;
+    while (reached < 3) {
+      await page.keyboard.press(tab);
+      await expect(focused).toHaveCount(1);
+      if (await focused.evaluate((element) => element.closest('[data-pinned-panel]') !== null)) {
+        break;
+      }
+      await clear(focused);
+      if (await focused.evaluate((element) => element.matches('input[type=radio]'))) reached += 1;
+    }
+    expect(reached).toBe(3);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await radios.first().evaluate((element) => {
+      element.focus({ preventScroll: true });
+      const bottom = element.getBoundingClientRect().bottom;
+      window.scrollBy(0, bottom - window.innerHeight + 40);
+    });
+    await page.keyboard.press('2');
+    await clear(panel.getByRole('radio', { name: /^Blue/ }).first());
+  });
+
+  for (const [where, questions, foot] of [
+    ['a short panel', QUESTION, false],
+    ['the foot of a long panel', BADGE_QUESTIONS, true],
+  ] as const) {
+    test(`[web-608] the message of a refused answer covers no control of ${where} at ${width}${tag}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const world = await askingWorld(questions);
+      const panel = await openAnswer(page, world);
+      world.failCommand = answerClientTaskRoute.path;
+      for (const option of await panel.getByRole('radio', { name: /^Blue/ }).all()) {
+        await option.check();
+      }
+      if (foot) await scrollRowBelowIntoView(page);
+
+      await barOf(panel).getByRole('button', { name: 'Submit answer' }).click();
+
+      await expect(panel.getByRole('alert')).toBeInViewport({ ratio: 1 });
+      const toast = page.locator('.rumo-toasts > *').first();
+      await expect(toast).toBeVisible();
+      for (const control of [panel.getByRole('alert'), barOf(panel)]) {
+        await expect
+          .poll(async () => {
+            const [message, other] = [await edges(toast), await edges(control)];
+            return Math.min(message.bottom, other.bottom) - Math.max(message.top, other.top);
+          })
+          .toBeLessThanOrEqual(0);
+      }
+    });
+  }
+}
+
+for (const [width, height, tag, sticks] of [
+  [375, 812, '', true],
+  [768, 1024, ' @desktop', true],
+  [1280, 800, ' @desktop', false],
+] as const) {
+  test(`[web-606] with no question the reply bar ${sticks ? 'stays at the bottom' : 'ends the panel'} at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const world = await askingWorld();
+    await world.seed({ id: 'says', title: 'Read this', status: 'needs-me' });
+    await world.seedNotes('says', [
+      { id: 's1', author: 'agent', body: Array(4).fill(LONG_MESSAGE).join('\n\n') },
+    ]);
+    await openListOn(page, '/list?status=needs-me', world);
+    await page
+      .getByRole('listitem', { name: 'Read this' })
+      .getByRole('button', { name: 'Reply', exact: true })
+      .click();
+    const panel = page.getByRole('region', { name: 'Answer Read this' });
+    const bar = barOf(panel);
+    await expect(panel.getByText('Line 13').last()).toBeAttached();
+    await panel
+      .getByText('Line 3 ')
+      .first()
+      .evaluate((line) => line.scrollIntoView());
+
+    if (sticks) expect((await edges(bar)).bottom).toBe(await floorOf(page));
+    else expect((await edges(bar)).top).toBeGreaterThan(await floorOf(page));
+  });
+}
+
+for (const [width, height, tag] of [
+  [375, 812, ''],
+  [1280, 800, ' @desktop'],
+] as const) {
+  test(`[web-610] after sending, the notice and the next title are in view at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const panel = await openAnswer(page, await askingWorld(BADGE_QUESTIONS));
+    for (const option of await panel.getByRole('radio', { name: /^Blue/ }).all()) {
+      await option.check();
+    }
+
+    // Read down to the last question, so that the row leaves with its start far above the window.
+    await panel
+      .getByRole('group', { name: /Which shape/ })
+      .evaluate((card) => card.scrollIntoView({ block: 'start' }));
+
+    await barOf(panel).getByRole('button', { name: 'Submit answer' }).click();
+
+    await expect(panel).toHaveCount(0);
+    const next = page.getByRole('link', { name: 'The row below' });
+    await expect(next).toBeFocused();
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.rumo-list-notice')).toBeInViewport({ ratio: 1 });
+  });
+
+  test(`[web-615] the open row is bordered as Needs me and its message is at most 760 px at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const panel = await openAnswer(page, await askingWorld());
+    const open = page.getByRole('listitem', { name: 'Pick a colour' });
+    const closed = page.getByRole('listitem', { name: 'The row below' });
+
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      const wanted = await open.evaluate((row) => {
+        const probe = row.appendChild(document.createElement('span'));
+        probe.style.color = 'var(--rumo-status-needs-me-border)';
+        const { color } = getComputedStyle(probe);
+        probe.remove();
+        return color;
+      });
+      await expect(open).toHaveCSS('border-top-color', wanted);
+      await expect(closed).not.toHaveCSS('border-top-color', wanted);
+    }
+    const message = (await panel.getByRole('article', { name: 'Agent note' }).boundingBox())!;
+    expect(message.width).toBeLessThanOrEqual(760);
+    if (width === 1280) expect(Math.round(message.width)).toBe(760);
+  });
+}
+
+for (const [width, height, tag] of [
+  [375, 812, ''],
+  [1280, 800, ' @desktop'],
+] as const) {
+  test(`[web-611] a pull request line has its icon level with its link at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const world = await askingWorld();
+    const pr = await seal(
+      await OWNER_KEYS,
+      bindings.pr('below'),
+      'https://github.com/acme/rumo/pull/412',
+    );
+    Object.assign(
+      world.tasks.find((task) => task.id === 'below')!,
+      {
+        prs: [{ id: 'pr1', pr, state: 'open' }],
+      },
+    );
+    await openListOn(page, '/list?status=needs-me', world);
+    const row = page.getByRole('listitem', { name: 'The row below' });
+    await row.getByRole('button', { name: 'Reply', exact: true }).click();
+    const link = row.getByRole('link', { name: 'rumo#412' });
+    const icon = link.locator('xpath=preceding-sibling::*[1]');
+
+    const [ofLink, ofIcon] = [await edges(link), await edges(icon)];
+    const ofText = await link.evaluate((anchor) => {
+      const range = document.createRange();
+      range.selectNodeContents(anchor);
+      const { top, bottom } = range.getBoundingClientRect();
+      return { top, bottom };
+    });
+    expect(Math.abs(ofText.top + ofText.bottom - ofIcon.top - ofIcon.bottom)).toBeLessThanOrEqual(
+      2,
+    );
+    if (width === 375) {
+      expect(ofLink.bottom - ofLink.top).toBeGreaterThanOrEqual(tokens.size['touch-target']);
+    }
+  });
+}
+
+for (const gap of [40, 350]) {
+  test(`[web-600] two clicks on Submit answer ${gap} ms apart send one answer and stay on the List`, async ({
+    page,
+  }) => {
+    const world = await askingWorld();
+    const panel = await openAnswer(page, world);
+    await panel.getByRole('radio', { name: /Blue/ }).check();
+    const submit = panel.getByRole('button', { name: 'Submit answer' });
+    await submit.scrollIntoViewIfNeeded();
+    const box = (await submit.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+
+    await page.mouse.click(x, y);
+    // The gap is what is under test: how long after the first press the second one lands.
+    await page.waitForTimeout(gap);
+    await page.mouse.click(x, y);
+
+    await expect(page.getByRole('listitem', { name: 'Pick a colour' })).toHaveCount(0);
+    expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1);
+    expect(new URL(page.url()).pathname).toBe('/list');
+  });
+}
+
+test('[web-605] Esc closes the panel after a refused answer sent with Enter on its button @desktop', async ({
+  page,
+}) => {
+  const world = await askingWorld();
+  const panel = await openAnswer(page, world);
+  world.failCommand = answerClientTaskRoute.path;
+  await panel.getByRole('radio', { name: /Blue/ }).check();
+  const submit = barOf(panel).getByRole('button', { name: 'Submit answer' });
+
+  await submit.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(submit).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+});
+
+test('[web-594] a refused answer is in view from the bottom of a panel taller than the window', async ({
+  page,
+}) => {
+  const world = await askingWorld(BADGE_QUESTIONS);
+  await page.setViewportSize({ width: 375, height: 600 });
+  const panel = await openAnswer(page, world);
+  expect((await panel.boundingBox())!.height).toBeGreaterThan(600);
+  world.failCommand = answerClientTaskRoute.path;
+  for (const option of await panel.getByRole('radio', { name: /^Blue/ }).all()) {
+    await option.check();
+  }
+
+  await panel.getByRole('button', { name: 'Submit answer' }).click();
+
+  await expect(panel.getByRole('alert')).toBeInViewport({ ratio: 1 });
+});

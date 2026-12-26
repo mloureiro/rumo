@@ -42,6 +42,16 @@
     left: auto;
     transform: none;
   }
+
+  .rumo-toasts[data-slot='top'] {
+    top: calc(var(--rumo-header-height, var(--rumo-header-h)) + var(--rumo-space-4));
+    bottom: auto;
+  }
+
+  .rumo-toasts[data-slot='bottom'] {
+    top: auto;
+    bottom: var(--rumo-space-4);
+  }
 }
 
 .rumo-toasts > * {
@@ -68,4 +78,9 @@
   .rumo-toasts .rumo-toast-action {
     min-height: var(--rumo-touch-target);
   }
+}
+
+.rumo-toasts[data-slot='under-error'] {
+  top: calc(var(--rumo-toast-under) + var(--rumo-space-2));
+  bottom: auto;
 }

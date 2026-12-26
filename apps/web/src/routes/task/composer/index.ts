@@ -1,4 +1,5 @@
 export { Composer } from './Composer.js';
+export { PinnedPanel } from './pinned.js';
 export {
   composerLayout,
   composerState,

@@ -34,10 +34,17 @@ const rowsOf = (group: ListKey): NodeListOf<HTMLElement> =>
 const find = (root: ParentNode | undefined, selector: string): HTMLElement | null =>
   root?.querySelector<HTMLElement>(selector) ?? null;
 
-const rowWith = (uid: string): HTMLElement | undefined =>
+export const rowWith = (uid: string): HTMLElement | undefined =>
   [...document.querySelectorAll<HTMLElement>('li[data-row]')].find(
     (row) => row.dataset.row === uid,
   );
+
+export const focusAfterLeaving = (group: ListKey, index: number): HTMLElement | null =>
+  find(document, '[data-list-undo]') ??
+  find(rowsOf(group)[index], '.rumo-list-title a') ??
+  find(document, `[data-heading='${group}']`) ??
+  find(document, "[data-heading='needs-me']") ??
+  find(document, "[data-heading='page']");
 
 export function useListWrites(groups: readonly ListGroupCards[]) {
   const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
@@ -70,6 +77,8 @@ export function useListWrites(groups: readonly ListGroupCards[]) {
     setNotice(null);
     clear();
   }, [clear]);
+
+  const dismissNotice = useCallback((): void => setNotice(null), []);
 
   const leave = useCallback((leaving: Leaving): void => {
     focusAfter.current = leaving;
@@ -113,13 +122,7 @@ export function useListWrites(groups: readonly ListGroupCards[]) {
       find(rowWith(target.uid), `[data-action='${target.action}']`)?.focus();
       return;
     }
-    (
-      find(document, '[data-list-undo]') ??
-      find(rowsOf(target.group)[target.index], '.rumo-list-title a') ??
-      find(document, `[data-heading='${target.group}']`) ??
-      find(document, "[data-heading='needs-me']") ??
-      find(document, "[data-heading='page']")
-    )?.focus();
+    focusAfterLeaving(target.group, target.index)?.focus();
   }, [holds, settled]);
 
   useEffect(() => {
@@ -135,5 +138,17 @@ export function useListWrites(groups: readonly ListGroupCards[]) {
     )?.focus();
   }, [notice, groups]);
 
-  return { working, failureOf, report, clear, dropMessages, notice, run, leave, announce, undo };
+  return {
+    working,
+    failureOf,
+    report,
+    clear,
+    dropMessages,
+    dismissNotice,
+    notice,
+    run,
+    leave,
+    announce,
+    undo,
+  };
 }

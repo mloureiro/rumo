@@ -61,6 +61,7 @@ export interface ListRowProps {
   readonly offline: OfflineMachine | null;
   readonly error: string | null;
   readonly actions: ReactNode;
+  readonly panel?: ReactNode;
 }
 
 interface FaceProps extends ListRowProps {
@@ -158,9 +159,10 @@ export function ListRowFace(props: FaceProps): ReactNode {
   const onOpen = (): void => openOnServer(card);
   const origin = useListOrigin();
   const open = useCardOpen(card.task.id, onOpen, origin);
-  const preview = group === 'needs-me' ? card.note : null;
+  const answering = props.panel !== undefined && props.panel !== null;
+  const preview = group === 'needs-me' && !answering ? card.note : null;
   const reason =
-    group === 'needs-me'
+    group === 'needs-me' && !answering
       ? reasonOf(card, { now: props.now, usageHoldUntil: props.usageHoldUntil, offline: null })
       : null;
   const failure = reason?.kind === 'failure' ? reason : null;
@@ -229,6 +231,7 @@ export function ListRowFace(props: FaceProps): ReactNode {
         </div>
         {props.actions}
       </div>
+      {props.panel}
       <FormFailure reason={props.error} />
     </li>
   );

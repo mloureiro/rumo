@@ -1,7 +1,15 @@
 import { Button } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import { ArrowCounterClockwise, Circle, Play, X } from '../../components/icons.js';
+import {
+  ArrowCounterClockwise,
+  CaretDown,
+  CaretUp,
+  ChatCircle,
+  Circle,
+  Play,
+  X,
+} from '../../components/icons.js';
 import { TakeBack } from '../../components/index.js';
 import { UNREADABLE_TITLE, type BoardCard } from '../../tasks/card-model.js';
 import { canTakeBack } from '../task/action-model.js';
@@ -12,14 +20,49 @@ import type { ListCommands } from './use-list-commands.js';
 const PROMPT_UNREADABLE = 'The prompt cannot be read here.';
 const ICON = 'var(--rumo-icon-md)';
 
+export interface AnswerToggle {
+  readonly open: boolean;
+  readonly panelId: string;
+  readonly toggle: () => void;
+}
+
 export function ListRowActions(props: {
   readonly card: BoardCard;
   readonly group: ListKey;
   readonly now: number;
   readonly busy: boolean;
   readonly commands: ListCommands;
+  readonly answer: AnswerToggle;
 }): ReactNode {
-  const { card, group, now, busy, commands } = props;
+  const { card, group, now, busy, commands, answer } = props;
+  if (group === 'needs-me') {
+    return (
+      <div className="rumo-list-actions">
+        <Button
+          variant="default"
+          leftSection={<ChatCircle size={ICON} weight="bold" aria-hidden="true" />}
+          data-action="answer"
+          aria-expanded={answer.open}
+          {...(answer.open ? { 'aria-controls': answer.panelId } : {})}
+          rightSection={
+            answer.open ? (
+              <CaretUp size={ICON} weight="bold" aria-hidden="true" />
+            ) : (
+              <CaretDown size={ICON} weight="bold" aria-hidden="true" />
+            )
+          }
+          onClick={answer.toggle}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !answer.open || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            answer.toggle();
+          }}
+        >
+          {card.task.openQuestion ? 'Answer' : 'Reply'}
+        </Button>
+      </div>
+    );
+  }
   if (group === 'proposals') {
     return (
       <div className="rumo-list-actions">

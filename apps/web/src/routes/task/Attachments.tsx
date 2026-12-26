@@ -13,12 +13,14 @@ const PR_LOOKS = {
   closed: { label: 'Closed', icon: Prohibit, color: 'var(--rumo-pr-closed)' },
 } as const;
 
-function PullRequestRow(props: { readonly pr: TaskPr; readonly onRemove: () => void }): ReactNode {
+const lookOf = (pr: TaskPr) => (pr.state === null ? null : PR_LOOKS[pr.state]);
+
+export function PullRequestMark(props: { readonly pr: TaskPr }): ReactNode {
   const { pr } = props;
-  const look = pr.state === null ? null : PR_LOOKS[pr.state];
+  const look = lookOf(pr);
   const Glyph = look?.icon ?? GitPullRequest;
   return (
-    <li className="rumo-task-pr">
+    <>
       <Glyph
         size={ICON}
         weight="bold"
@@ -38,6 +40,16 @@ function PullRequestRow(props: { readonly pr: TaskPr; readonly onRemove: () => v
           {pr.label}
         </a>
       )}
+    </>
+  );
+}
+
+function PullRequestRow(props: { readonly pr: TaskPr; readonly onRemove: () => void }): ReactNode {
+  const { pr } = props;
+  const look = lookOf(pr);
+  return (
+    <li className="rumo-task-pr">
+      <PullRequestMark pr={pr} />
       {look === null ? null : (
         <span className="rumo-task-pr-state" style={{ color: look.color }}>
           {look.label}
