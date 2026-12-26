@@ -109,26 +109,23 @@ export function useDragTarget(): DragTracking {
   const [lifted, setLifted] = useState<string | null>(null);
   const [target, setTarget] = useState<DragTarget | null>(null);
   const point = useRef<Point | null>(null);
-  const shown = useRef<DragTarget | null>(null);
+  // Undefined until the first look of a drag, which is not the same as a look that found nothing.
+  const shown = useRef<DragTarget | null | undefined>(undefined);
   const active = useRef<string | null>(null);
   const phone = usePhone();
 
-  const look = useCallback(
-    (released: boolean): void => {
-      if (active.current === null || point.current === null) return;
-      const next = targetAt(point.current, active.current, shown.current, phone);
-      if (!released && same(next, shown.current)) return;
-      shown.current = next;
-      if (!released) {
-        setTarget(next);
-        return;
-      }
-      // Rendering the start moves the page, and a later look would replace what was under the release.
-      active.current = null;
-      flushSync(() => setTarget(next));
-    },
-    [phone],
-  );
+  const found = useCallback((): DragTarget | null => {
+    if (active.current === null || point.current === null) return null;
+    return targetAt(point.current, active.current, shown.current ?? null, phone);
+  }, [phone]);
+
+  const look = useCallback((): void => {
+    if (active.current === null || point.current === null) return;
+    const next = found();
+    const changed = shown.current === undefined || !same(next, shown.current);
+    shown.current = next;
+    if (changed) setTarget(next);
+  }, [found]);
 
   useEffect(() => {
     const at = (event: PointerEvent): void => {
@@ -136,15 +133,23 @@ export function useDragTarget(): DragTracking {
     };
     const follow = (event: PointerEvent): void => {
       at(event);
-      look(false);
+      look();
     };
-    // A release can be queued behind a move React has not rendered: this renders it before the drag
-    // library's own listener ends the drag.
+    // The drop does what the label says, so a still pointer is not looked under again: the page may have
+    // shifted below it. A release can be queued behind a move React has not rendered, so this renders it
+    // before the drag library's own listener ends the drag.
     const release = (event: PointerEvent): void => {
+      if (active.current === null) return;
+      const last = point.current;
       at(event);
-      look(true);
+      const still = last !== null && last.x === event.clientX && last.y === event.clientY;
+      const next = still && shown.current !== undefined ? shown.current : found();
+      shown.current = next;
+      // Rendering the start moves the page, and a later look would replace what was under the release.
+      active.current = null;
+      flushSync(() => setTarget(next));
     };
-    const settle = (): void => look(false);
+    const settle = (): void => look();
     document.addEventListener('pointermove', follow, true);
     document.addEventListener('pointerup', release, true);
     document.addEventListener('scroll', settle, true);
@@ -155,28 +160,26 @@ export function useDragTarget(): DragTracking {
       document.removeEventListener('scroll', settle, true);
       document.removeEventListener('transitionend', settle, true);
     };
-  }, [look]);
+  }, [look, found]);
 
   useEffect(() => {
-    if (lifted !== null) look(false);
+    if (lifted !== null) look();
   }, [lifted, look]);
 
   const start = useCallback((uid: string, from: Point | null): void => {
     active.current = uid;
     point.current = from;
-    shown.current = null;
+    shown.current = undefined;
     setTarget(null);
     setLifted(uid);
   }, []);
 
   const stop = useCallback((): void => {
     active.current = null;
-    shown.current = null;
+    shown.current = undefined;
     setTarget(null);
     setLifted(null);
   }, []);
 
-  const refresh = useCallback((): void => look(false), [look]);
-
-  return { target, start, stop, refresh };
+  return { target, start, stop, refresh: look };
 }

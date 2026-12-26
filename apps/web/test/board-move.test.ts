@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { media } from './setup.js';
@@ -6,6 +6,7 @@ import { BoardWorld, frozenClock, hours, isoAt } from './board-world.js';
 import {
   cardNamed,
   cardsIn,
+  centreOf,
   columnNamed,
   dragCard,
   installBoardLayout,
@@ -264,6 +265,45 @@ describe('moving a card on the board', () => {
 
     expect(world.moves).toHaveLength(0);
     expect(document.querySelector('.rumo-toasts [data-tone]')).toBeNull();
+  });
+
+  it.each([
+    ['under a pointer that has not moved', 0],
+    ['with every column shifted one along', 300],
+  ])('[web-502] drops what the label says %s', async (_, shift) => {
+    await seedRaise();
+    openBoard();
+    await screen.findByRole('link', { name: 'Third' });
+    const card = cardNamed('Third');
+    const from = centreOf(card);
+    const to = centreOf(columnNamed(DONE));
+    const event = (at: { x: number; y: number }) => ({
+      pointerId: 7,
+      isPrimary: true,
+      button: 0,
+      pointerType: 'mouse',
+      clientX: at.x,
+      clientY: at.y,
+    });
+    await act(async () => void fireEvent.pointerDown(card, event(from)));
+    await act(async () => void fireEvent.pointerMove(document, event({ ...from, x: from.x + 12 })));
+    await act(async () => void fireEvent.pointerMove(document, event(to)));
+    expect(document.querySelector('.rumo-drag-label')).toHaveTextContent(/^Done/);
+    const laidOut = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function shifted(this: HTMLElement) {
+      const box = laidOut.call(this);
+      const { x, y, width, height } = box;
+      return {
+        ...{ x: x + shift, y, width, height, top: y, bottom: y + height },
+        ...{ left: x + shift, right: x + shift + width, toJSON: () => ({}) },
+      };
+    };
+
+    await act(async () => void fireEvent.pointerUp(document, event(to)));
+    HTMLElement.prototype.getBoundingClientRect = laidOut;
+
+    await waitFor(() => expect(world.moves).toHaveLength(1));
+    expect(world.moves[0]).toMatchObject({ id: 'n3', status: 'done' });
   });
 });
 
