@@ -5,6 +5,8 @@ import {
   anyMachineCanTake,
   consequenceOf,
   hasDirectory,
+  isConnected,
+  offlineConsequence,
   placeBlock,
   refusalOf,
   groupsOf,
@@ -266,6 +268,72 @@ describe('placeBlock', () => {
     expect(consequenceOf('no-machine', null, [], undefined, 'no-directory')).toEqual({
       kind: 'no-machine',
     });
+  });
+});
+
+describe('machines that are away', () => {
+  const HOUR = 3_600_000;
+  const away = { name: 'away', lastSeenAt: NOW - HOUR, ...CURRENT };
+  const here = { name: 'here', lastSeenAt: NOW, ...CURRENT };
+  const consequence = (
+    machines: readonly (typeof away)[],
+    listings: readonly (readonly [string, MachineDirectories])[],
+    window: number | null = 270,
+  ) =>
+    offlineConsequence(
+      groupsOf(machines, new Map(listings), window, NOW),
+      isConnected(machines, window, NOW),
+    );
+  const holder = { kind: 'holder-offline', machine: 'away', lastSeenAt: NOW - HOUR };
+
+  it.each([
+    [
+      'the only folder is on a machine that is away',
+      [away, here],
+      [
+        ['away', ready('/a')],
+        ['here', ready()],
+      ],
+      holder,
+    ],
+    ['every machine is away', [away], [['away', ready('/a')]], { kind: 'none-connected' }],
+    [
+      'a connected machine has a folder',
+      [away, here],
+      [
+        ['away', ready('/a')],
+        ['here', ready('/b')],
+      ],
+      null,
+    ],
+    [
+      'the folders of the connected machine are still loading',
+      [away, here],
+      [
+        ['away', ready('/a')],
+        ['here', { status: 'loading' }],
+      ],
+      null,
+    ],
+    [
+      'the folders of the machine that is away could not be read',
+      [away, here],
+      [
+        ['away', { status: 'failed' }],
+        ['here', ready()],
+      ],
+      null,
+    ],
+  ] as const)('[web-630] %s', (_, machines, listings, expected) => {
+    expect(consequence(machines, listings)).toEqual(expected);
+  });
+
+  it('[web-630] says nothing when the server does not tell which machines are online', () => {
+    expect(consequence([away], [['away', ready('/a')]], null)).toBeNull();
+  });
+
+  it('[web-630] a connected machine the server refuses does not count as connected', () => {
+    expect(isConnected([{ ...here, clientStatus: 'incompatible' }], 270, NOW)).toBe(false);
   });
 });
 

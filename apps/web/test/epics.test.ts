@@ -1018,7 +1018,7 @@ describe('the epic in New task', () => {
     const { user } = await inAlphaWithLaunch();
     const dialog = await openNewTask(user);
 
-    expect(within(dialog).getByText('Epic Launch')).toBeInTheDocument();
+    expect(within(dialog).getByText('Epic: Launch')).toBeInTheDocument();
     await openMore(user, dialog);
     expect(within(dialog).getByRole('combobox', { name: 'Epic: Launch' })).toBeInTheDocument();
 
@@ -1030,7 +1030,7 @@ describe('the epic in New task', () => {
     await pickClosedEpic(user, 'Alpha', 'Retired');
 
     const dialog = await openNewTask(user);
-    expect(within(dialog).getByText('Epic Retired')).toBeInTheDocument();
+    expect(within(dialog).getByText('Epic: Retired')).toBeInTheDocument();
     await openMore(user, dialog);
     await user.click(within(dialog).getByRole('combobox', { name: 'Epic: Retired · closed' }));
     expect(await screen.findByRole('option', { name: 'Retired · closed' })).toHaveAttribute(
@@ -1221,7 +1221,7 @@ describe('the epic in New task', () => {
     await waitFor(() => expect(world.epicLists).toBeGreaterThan(asked));
     const dialog = await openNewTask(user);
 
-    expect(within(dialog).queryByText('Epic Launch')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Epic: Launch')).not.toBeInTheDocument();
     expect(await created(user, dialog)).not.toHaveProperty('epicId');
   });
 

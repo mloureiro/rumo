@@ -3,13 +3,17 @@ import { bindings, open } from '@rumo/sealing';
 import { describe, expect, it } from 'vitest';
 
 import { isApplePlatform } from '../src/components/platform.js';
+import type { RunsOnGroup } from '../src/components/runs-on/index.js';
 import {
   buildCreate,
   chosenEpic,
+  createReason,
   emptyForm,
   formProblems,
   moreOptionsOpen,
   moreOptionsSummary,
+  skillsFor,
+  timezoneChoices,
   whenSentence,
   type NewTaskForm,
 } from '../src/new-task/new-task-model.js';
@@ -23,16 +27,102 @@ const form = (change: Partial<NewTaskForm> = {}): NewTaskForm => ({
   ...change,
 });
 
+describe('why Create task is off', () => {
+  const place = { block: null, holderOffline: false, project: 'Docs' } as const;
+
+  it.each([
+    ['nothing is wrong', form(), {}, place, null],
+    ['the prompt is empty', form({ prompt: ' ' }), {}, place, 'Write the prompt.'],
+    [
+      'the project has no directory',
+      form(),
+      {},
+      { ...place, block: 'no-directory' },
+      'Docs has no directory yet.',
+    ],
+    [
+      'the only machine with a folder is away',
+      form(),
+      {},
+      { ...place, holderOffline: true },
+      'No connected machine has a folder for Docs.',
+    ],
+    [
+      'Later has a time in the past',
+      form({ when: 'later' }),
+      { startAt: 'Pick a later time.' },
+      place,
+      'Pick a later time.',
+    ],
+    ['a hidden field is wrong', form(), { lane: 'bad' }, place, 'Check More options.'],
+    [
+      'a repeating field is wrong',
+      form({ when: 'repeating' }),
+      { every: 'bad' },
+      place,
+      'Check Repeating.',
+    ],
+  ] as const)('[web-631] %s', (_, given, problems, facts, expected) => {
+    expect(createReason(given, problems, facts)).toBe(expected);
+  });
+});
+
+describe('the skills offered in the prompt', () => {
+  const home = ['', 'home', 'ana'].join('/');
+  const group = (machine: string, path: string, refused?: string): RunsOnGroup => ({
+    machine,
+    online: true,
+    lastSeenAt: 1,
+    ...(refused === undefined ? {} : { refused }),
+    listing: { status: 'ready', directories: [{ id: `${machine}-dir`, path }] },
+  });
+  const catalogs = new Map([
+    [
+      'laptop',
+      JSON.stringify({
+        skills: [{ name: 'review' }],
+        dirs: { [`${home}/repo`]: [{ name: 'deploy' }], [`${home}/other`]: [{ name: 'hidden' }] },
+      }),
+    ],
+    ['mini', JSON.stringify({ skills: [{ name: 'review' }, { name: 'audit' }] })],
+  ]);
+  const groups = [group('laptop', `${home}/repo`), group('mini', '/srv/repo')];
+  const named = (place: Parameters<typeof skillsFor>[2], from = groups) =>
+    skillsFor(catalogs, from, place).map((skill) => `${skill.name} ${skill.from}`);
+
+  it('[web-632] Any machine joins every machine in scope and says where each skill comes from', () => {
+    expect(named(null)).toEqual(['audit mini', 'deploy ~/repo', 'review laptop']);
+  });
+
+  it('[web-632] a pinned directory offers only the skills of its machine and its own', () => {
+    expect(named({ machine: 'mini', directoryId: 'mini-dir' })).toEqual([
+      'audit mini',
+      'review mini',
+    ]);
+  });
+
+  it('[web-632] a refused machine offers none', () => {
+    expect(named(null, [group('laptop', `${home}/repo`, 'too old')])).toEqual([]);
+  });
+});
+
+describe('timezones', () => {
+  it('[web-062] offers the current one first, UTC and each zone once', () => {
+    const zones = timezoneChoices('Europe/Lisbon');
+    expect(zones.slice(0, 2)).toEqual(['Europe/Lisbon', 'UTC']);
+    expect(new Set(zones).size).toBe(zones.length);
+    expect(timezoneChoices('')[0]).toBe('UTC');
+  });
+});
+
 describe('More options', () => {
-  it('[web-061] summarises the non-default values in order, or says everything is at its default', () => {
-    expect(moreOptionsSummary(form())).toBe(
-      'Model, effort, agent, lane and auto-done at their defaults',
-    );
+  it('[web-061] summarises the non-default values in order and nothing at the defaults', () => {
+    expect(moreOptionsSummary(form())).toBe('');
     expect(
       moreOptionsSummary(
         form({ model: 'opus', effort: 'high', agent: 'reviewer', lane: 'ui', autoDone: true }),
       ),
-    ).toBe('Opus · High effort · Agent reviewer · Lane ui · Auto-done');
+    ).toBe('Opus · high effort · Agent reviewer · Lane ui · Auto-done');
   });
 
   it('[web-469] names the follow-up switch after auto-done and opens for it', () => {
@@ -115,22 +205,10 @@ describe('chosenEpic()', () => {
     expect(chosenEpic(epics, projectId, picked, filtered)).toBe(expected);
   });
 
-  it('[web-142] names the epic first in the collapsed summary', () => {
-    expect(moreOptionsSummary(form({ model: 'opus' }), 'Launch')).toBe('Epic Launch · Opus');
-    expect(moreOptionsSummary(form(), 'Launch')).toBe('Epic Launch');
-    expect(moreOptionsSummary(form(), null)).toBe(
-      'Model, effort, agent, lane and auto-done at their defaults',
-    );
-  });
-
-  it('[web-148] names the tasks waited for after the epic and leaves them out at zero', () => {
-    expect(moreOptionsSummary(form({ model: 'opus' }), 'Launch', 2)).toBe(
-      'Epic Launch · waits for 2 · Opus',
-    );
-    expect(moreOptionsSummary(form(), null, 1)).toBe('waits for 1');
-    expect(moreOptionsSummary(form(), null, 0)).toBe(
-      'Model, effort, agent, lane and auto-done at their defaults',
-    );
+  it('[web-148] names the tasks waited for first and leaves them out at zero', () => {
+    expect(moreOptionsSummary(form({ model: 'opus' }), 2)).toBe('waits for 2 · Opus');
+    expect(moreOptionsSummary(form(), 1)).toBe('waits for 1');
+    expect(moreOptionsSummary(form(), 0)).toBe('');
   });
 });
 

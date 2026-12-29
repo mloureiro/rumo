@@ -74,9 +74,6 @@ export const contextSummary = ({ used, limit }: ContextUsage): string =>
     ? `${tokensText(used)} tokens used`
     : `${limit.percent}% of ${tokensText(limit.window)} tokens used`;
 
-export const homePath = (path: string): string =>
-  path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~');
-
 export function placeTarget(machine: string | null, path: string | null): string {
   if (machine === null) return 'any machine';
   return path === null ? machine : `${machine} · ${path}`;

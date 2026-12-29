@@ -17,6 +17,7 @@ import {
   directoryOf,
   placeBlock,
   useRunsOnData,
+  type OfflineRule,
   type RunsOnValue,
 } from '../components/runs-on/index.js';
 import { useDraft, useLastDirectoryStore } from '../drafts/index.js';
@@ -39,18 +40,23 @@ import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './ne
 import {
   buildCreate,
   chosenEpic,
+  createReason,
   formProblems,
   isBlankForm,
   restoreForm,
+  skillsFor,
   type NewTaskForm,
   type NewTaskPreset,
+  type WhenKind,
 } from './new-task-model.js';
 import './new-task.css';
 import { PromptField } from './PromptField.js';
 import { TitleRow } from './TitleRow.js';
-import { WhenFields } from './WhenFields.js';
+import { RepeatFields } from './RepeatFields.js';
 
 const DRAFT_NAME = 'new';
+
+const DRAFT_NOTE = 'Unsent text is kept as a draft on this device.';
 
 const UNREADABLE_HINT = 'The task may have been created: check the board.';
 
@@ -65,6 +71,13 @@ function chosenProject(
   if (known(filtered)) return filtered;
   return projects.find((project) => project.isDefault)?.id ?? '';
 }
+
+const OFFLINE_RULES: Record<WhenKind, OfflineRule | undefined> = {
+  now: 'blocks',
+  later: 'waits',
+  repeating: 'waits',
+  backlog: undefined,
+};
 
 const sentProject = (projects: readonly ProjectOption[], projectId: string): string =>
   projects.find((project) => project.isDefault)?.id === projectId ? '' : projectId;
@@ -163,11 +176,15 @@ function Fields(props: {
   const offersFollowUps = options.followUpStartEnabled && form.when !== 'repeating';
   const offered = { ...form, startsFollowUps: offersFollowUps && form.startsFollowUps };
   const problems = formProblems(form);
-  const canCreate =
-    form.prompt.trim() !== '' &&
-    Object.keys(problems).length === 0 &&
-    !submitting &&
-    placeBlock(runsOn, place) === null;
+  const offlineRule = OFFLINE_RULES[form.when];
+  const reason = createReason(form, problems, {
+    block: placeBlock(runsOn, place),
+    holderOffline:
+      place === null && offlineRule === 'blocks' && runsOn.offline?.kind === 'holder-offline',
+    project: projectLabel,
+  });
+  const canCreate = reason === null && !submitting;
+  const skills = skillsFor(options.catalogs, runsOn.groups, place);
 
   useEffect(() => {
     setPending(preset);
@@ -243,8 +260,9 @@ function Fields(props: {
       >
         <div className="rumo-new-task-fields">
           <PromptField
-            ref={promptRef}
+            field={promptRef}
             value={form.prompt}
+            skills={skills}
             onChange={(prompt) => change({ prompt })}
           />
           <TitleRow
@@ -272,19 +290,21 @@ function Fields(props: {
                 ? {
                     value: candidate,
                     projectLabel,
+                    offlineRule,
                     onChange: choosePlace,
                     onLeave: onCreated,
                   }
                 : null
             }
           />
-          <WhenFields
-            form={form}
-            problems={problems}
-            schedules={options.schedules}
-            waitsFor={waitsChoice === null ? 0 : waitsChoice.chips.length}
-            onChange={change}
-          />
+          {form.when === 'repeating' ? (
+            <RepeatFields
+              form={form}
+              problems={problems}
+              schedules={options.schedules}
+              onChange={change}
+            />
+          ) : null}
           <MoreOptions
             form={offered}
             offersFollowUps={offersFollowUps}
@@ -295,12 +315,17 @@ function Fields(props: {
             waits={waitsChoice}
             onChange={change}
           />
+          <p className="rumo-new-task-note">{DRAFT_NOTE}</p>
         </div>
         <Footer
           phone={phone}
-          canCreate={canCreate}
+          form={form}
+          problems={problems}
+          waitsFor={waitsChoice === null ? 0 : waitsChoice.chips.length}
+          reason={reason}
           submitting={submitting}
           failure={failure?.sentence ?? null}
+          onChange={change}
           onCancel={onCreated}
         />
       </form>
@@ -343,9 +368,9 @@ export function NewTaskDialog(props: {
       opened={props.opened}
       onClose={props.onClose}
       title="New task"
-      centered={!phone}
       fullScreen={phone}
-      {...(phone ? {} : { size: 720, yOffset: 'calc(var(--rumo-header-h) + var(--rumo-space-4))' })}
+      withCloseButton={phone}
+      {...(phone ? {} : { size: 760, yOffset: '4vh' })}
       classNames={{
         content: 'rumo-new-task-modal',
         header: 'rumo-new-task-header',
@@ -362,12 +387,8 @@ export function NewTaskDialog(props: {
           }
         : {})}
       portalProps={dialogPortal()}
-      withOverlay={false}
-      trapFocus={false}
-      lockScroll={false}
-      closeOnClickOutside={false}
+      overlayProps={{ backgroundOpacity: 0.38 }}
       closeOnEscape={!creatingEpic}
-      styles={{ inner: { pointerEvents: 'none' }, content: { pointerEvents: 'auto' } }}
     >
       <Body
         preset={props.preset}

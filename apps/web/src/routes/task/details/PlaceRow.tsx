@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
 
 import type { OfflineMachine } from '../../../components/machines/index.js';
-import { RunsOn, type RunsOnValue } from '../../../components/runs-on/index.js';
+import { homePath, RunsOn, type RunsOnValue } from '../../../components/runs-on/index.js';
 import { Desktop, Shuffle, Warning, WifiSlash } from '../../../components/icons.js';
 import { ConfirmDialog, type SaveMarks } from '../../../components/index.js';
 import { agoText } from '../../../time/format.js';
 import { DetailRow } from '../DetailRow.js';
-import { ANY_MACHINE_TEXT, homePath, placeTarget } from '../details-model.js';
+import { ANY_MACHINE_TEXT, placeTarget } from '../details-model.js';
 import type { TaskActions, TaskData } from '../task-data.js';
 import type { TaskView } from '../task-model.js';
 import { LockedValue } from './LockedValue.js';

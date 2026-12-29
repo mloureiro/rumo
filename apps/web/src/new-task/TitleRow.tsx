@@ -1,6 +1,7 @@
 import { TextInput } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { Plus } from '../components/icons.js';
 import { IconPicker } from './IconPicker.js';
 import { titleFromPrompt } from './new-task-model.js';
 
@@ -14,7 +15,12 @@ export function TitleRow(props: {
 }): ReactNode {
   return (
     <div className="rumo-new-task-title rumo-title-row">
-      <IconPicker value={props.icon} recent={props.recentIcons} onChange={props.onIcon} />
+      <IconPicker
+        value={props.icon}
+        recent={props.recentIcons}
+        empty={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+        onChange={props.onIcon}
+      />
       <TextInput
         label="Title (optional)"
         classNames={{ label: 'rumo-new-task-hidden-label' }}

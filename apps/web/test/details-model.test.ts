@@ -1,9 +1,9 @@
 import type { TaskStatus } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
 
+import { homePath } from '../src/components/runs-on/index.js';
 import {
   contextSummary,
-  homePath,
   laneOptions,
   lockLine,
   placeTarget,
