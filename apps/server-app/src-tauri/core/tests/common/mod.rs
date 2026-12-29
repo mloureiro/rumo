@@ -19,6 +19,14 @@ impl Launchctl for RecordingLaunchctl {
         self.0.lock().unwrap().push(label.to_string());
         Ok(())
     }
+
+    fn loaded_program(&self, _: &str) -> Option<PathBuf> {
+        None
+    }
+
+    fn kickstart(&self, _: &str) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 impl RecordingLaunchctl {
