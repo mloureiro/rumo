@@ -8,7 +8,7 @@ import { Notice } from './Notice.js';
 import './connection-banners.css';
 import { SERVERS_PATH } from './nav-items.js';
 
-function LastAnswer({ at }: { readonly at: number }): ReactNode {
+export function LastAnswer({ at }: { readonly at: number }): ReactNode {
   const now = useNow();
   const date = new Date(at);
   return (

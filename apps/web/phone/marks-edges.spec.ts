@@ -319,7 +319,7 @@ test('[web-377] loading the board logs no <svg> attribute error and a header ico
   await expectTokenSizedIcons(page, '--rumo-icon-md');
 });
 
-test('[web-076] Copy for a bug report ends where the Versions table ends @desktop', async ({
+test('[web-076] Copy for a bug report ends one card padding before the full-width Versions table @desktop', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -331,7 +331,9 @@ test('[web-076] Copy for a bug report ends where the Versions table ends @deskto
   await expect(button).toBeVisible();
   const right = async (locator: Locator): Promise<number> =>
     locator.evaluate((element) => element.getBoundingClientRect().right);
-  expect(Math.abs((await right(button)) - (await right(table)))).toBeLessThanOrEqual(1);
+  const inset = (await right(table)) - (await right(button));
+  expect(inset).toBeGreaterThanOrEqual(12);
+  expect(inset).toBeLessThanOrEqual(17);
 });
 
 test('[web-117] the Settings index values line up in one column beside the side list @desktop', async ({

@@ -11,7 +11,7 @@ import {
 } from 'react';
 
 import { downloadText } from '../../components/download.js';
-import { Database, DownloadSimple, Trash, UploadSimple } from '../../components/icons.js';
+import { DownloadSimple, Trash, UploadSimple } from '../../components/icons.js';
 import { Notice, failureSentence, useFailure, type OwnReasons } from '../../components/index.js';
 import { useClock } from '../../time/clock.js';
 import { KeyProblem } from '../../keys/actions.js';
@@ -137,7 +137,6 @@ function DataSection(): ReactNode {
   return (
     <SettingsSection
       id="rumo-account-data"
-      icon={Database}
       title="Your data"
       help={
         offered
@@ -172,7 +171,7 @@ function DataSection(): ReactNode {
             )}
             <Button
               variant="default"
-              color="var(--rumo-accent-text)"
+              className="rumo-button-accent"
               loading={busy === 'export'}
               disabled={busy === 'import'}
               leftSection={<DownloadSimple size={ICON} weight="bold" aria-hidden="true" />}
@@ -284,13 +283,12 @@ export function AccountPanel(): ReactNode {
     <div className="rumo-settings-block">
       <AccountSummary />
       <DataSection />
-      <SettingsSection
-        id="rumo-account-delete"
-        icon={Trash}
-        title="Delete account"
-        help="Removes the account and all of its data from this server. It cannot be undone. Export first if you want a copy."
-      >
-        <div>
+      <SettingsSection id="rumo-account-delete" title="Delete account">
+        <div className="rumo-settings-allow">
+          <p className="rumo-settings-note">
+            Removes the account and all of its data from this server. It cannot be undone. Export
+            first if you want a copy.
+          </p>
           <DangerButton
             label="Delete account"
             icon={<Trash size={ICON} weight="bold" aria-hidden="true" />}

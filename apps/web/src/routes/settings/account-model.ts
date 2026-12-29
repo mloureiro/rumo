@@ -1,27 +1,11 @@
 import type { DeviceKind, UiAccountSummary } from '@rumo/contract';
 
-import type { BadgeLook } from '../../components/badge-maps.js';
-import { Browser, Desktop, DeviceMobile, MapPin } from '../../components/icons.js';
 import { agoText, parseTime, addedOn } from '../../time/format.js';
 
-const muted = {
-  weight: 'bold',
-  color: 'var(--rumo-status-closed)',
-  background: 'var(--rumo-status-closed-subtle)',
-} as const;
-
-export const DEVICE_KIND_LOOKS: Readonly<Record<DeviceKind, BadgeLook>> = {
-  session: { label: 'Browser sign-in', icon: Browser, ...muted },
-  paired: { label: 'Paired app', icon: DeviceMobile, ...muted },
-  machine: { label: 'Machine', icon: Desktop, ...muted },
-};
-
-export const THIS_DEVICE_LOOK: BadgeLook = {
-  label: 'This device',
-  icon: MapPin,
-  weight: 'bold',
-  color: 'var(--rumo-text-strong)',
-  background: 'var(--rumo-info-subtle)',
+export const DEVICE_KIND_NAMES: Readonly<Record<DeviceKind, string>> = {
+  session: 'Browser sign-in',
+  paired: 'Paired app',
+  machine: 'Machine',
 };
 
 export const usageMeta = (

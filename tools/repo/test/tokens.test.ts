@@ -231,21 +231,18 @@ describe('themes', () => {
     },
   );
 
-  it('[repo-010] each theme offers five dots, in the order of the Theme page, and its paint colours', () => {
+  it('[repo-010] each theme offers the six colours of its strip, in the order of the Theme page, and the edge of that strip', () => {
     const [aubergine] = themeChoices(resolved);
     const light = resolved.themes[0]!.colour.light;
-    expect(aubergine?.dots.light).toEqual([
+    expect(aubergine?.strip.light).toEqual([
+      light['surface-raised'],
       light['surface-page'],
-      light['text-strong'],
       light['accent'],
       light['status-needs-me'],
+      light['status-running'],
       light['status-done'],
     ]);
-    expect(aubergine?.paint.light).toEqual({
-      page: light['surface-page'],
-      border: light['border-strong'],
-      ink: light['text-strong'],
-    });
+    expect(aubergine?.edge.light).toBe(light['border-subtle']);
   });
 });
 

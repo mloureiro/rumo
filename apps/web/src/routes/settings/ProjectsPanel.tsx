@@ -1,7 +1,7 @@
 import { Button } from '@mantine/core';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { Archive, CloudSlash, HardDrives, Plus } from '../../components/icons.js';
+import { CloudSlash, HardDrives, Plus } from '../../components/icons.js';
 import { LoadFailed, LoadingShape } from '../../components/index.js';
 import { useKeys } from '../../keys/index.js';
 import { usePage } from '../../pages/index.js';
@@ -15,9 +15,20 @@ import {
 import { countByProject } from '../../projects/project-counts.js';
 import { notOffered, ServerScope, useServers, type ServerEntry } from '../../servers/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
-import { useProjectDirectoryCounts } from '../../projects/declared-directories.js';
+import {
+  UNREADABLE_DIRECTORY,
+  useDeclaredDirectories,
+  useProjectDirectoryCounts,
+} from '../../projects/declared-directories.js';
+import { useMachinePresence } from '../../components/machines/index.js';
 import { ProjectDeleteDialog } from './ProjectDeleteDialog.js';
-import { ArchivedProjectRow, ProjectRenameForm, ProjectRow } from './ProjectRows.js';
+import {
+  ArchivedProjectRow,
+  NO_FOLDER_STATE,
+  ProjectRenameForm,
+  ProjectRow,
+  type FolderState,
+} from './ProjectRows.js';
 import { Unavailable } from './settings-parts.js';
 import { useProjectManagement } from './use-project-management.js';
 import { useReturnFocus } from './project-return.js';
@@ -30,6 +41,24 @@ export const unlockToManage = (server: string): string =>
   `Unlock ${server} to manage its projects.`;
 
 const ICON = 'var(--rumo-icon-md)';
+
+function useFolderStates(): ReadonlyMap<string, FolderState> {
+  const presence = useMachinePresence();
+  const declared = useDeclaredDirectories(presence.machines?.map(({ machine }) => machine.name));
+  const states = new Map<string, FolderState>();
+  if (!declared.settled || declared.failed) return states;
+  const online = new Map(presence.machines?.map((entry) => [entry.machine.name, entry.online]));
+  for (const projectId of new Set(declared.directories.map((folder) => folder.projectId))) {
+    const folders = declared.directories.filter((folder) => folder.projectId === projectId);
+    const machines = [...new Set(folders.map((folder) => folder.machine))];
+    states.set(projectId, {
+      unreadable: folders.filter((folder) => folder.path === UNREADABLE_DIRECTORY).length,
+      offlineOn: machines.every((name) => online.get(name) === false) ? machines.join(', ') : null,
+    });
+  }
+  return states;
+}
+
 function ProjectsBody(props: {
   readonly server: ServerEntry;
   readonly headingId: string;
@@ -51,6 +80,8 @@ function ProjectsBody(props: {
   const directoryCounts = useProjectDirectoryCounts();
   const directoriesOf = (id: string): number | undefined =>
     directoryCounts === undefined ? undefined : (directoryCounts.get(id) ?? 0);
+  const folderStates = useFolderStates();
+  const foldersOf = (id: string): FolderState => folderStates.get(id) ?? NO_FOLDER_STATE;
 
   if (projects === undefined) {
     return data.failed ? (
@@ -73,7 +104,7 @@ function ProjectsBody(props: {
   );
 
   return (
-    <div ref={scope} className="rumo-projects-body">
+    <div ref={scope} className="rumo-projects-body rumo-settings-sheet">
       {live.length === 0 ? null : (
         <ul
           className="rumo-settings-rows rumo-project-list"
@@ -88,6 +119,7 @@ function ProjectsBody(props: {
                 project={project}
                 count={counts.get(project.id)}
                 directories={directoriesOf(project.id)}
+                folders={foldersOf(project.id)}
                 marks={marks}
                 {...management.controlsOf(project)}
               />
@@ -96,13 +128,13 @@ function ProjectsBody(props: {
         </ul>
       )}
       {archived.length === 0 ? null : (
-        <section className="rumo-settings-section" aria-labelledby={`${headingId}-archived`}>
-          <div className="rumo-settings-section-head">
-            <Archive size={ICON} weight="bold" aria-hidden="true" />
-            <h2 id={`${headingId}-archived`}>Archived</h2>
-            <span className="rumo-settings-count-text">{archived.length}</span>
+        <section aria-labelledby={`${headingId}-archived`}>
+          <div className="rumo-settings-band">
+            <h2 className="rumo-overline" id={`${headingId}-archived`}>
+              Archived
+            </h2>
+            <p>{PROJECTS_LEAD}</p>
           </div>
-          <p className="rumo-settings-note">{PROJECTS_LEAD}</p>
           <ul
             className="rumo-settings-rows rumo-project-list"
             aria-label={`Archived projects of ${server.name}`}
@@ -116,6 +148,7 @@ function ProjectsBody(props: {
                   project={project}
                   marks={marks}
                   directories={directoriesOf(project.id)}
+                  folders={foldersOf(project.id)}
                   {...management.controlsOf(project)}
                 />
               ),
@@ -147,7 +180,7 @@ function ServerProjects(props: {
   if (page === null) {
     return (
       <section className="rumo-projects-server" aria-labelledby={headingId}>
-        <div className="rumo-settings-section-head">
+        <div className="rumo-settings-server-head">
           <HardDrives size={ICON} weight="bold" aria-hidden="true" />
           <h2 id={headingId}>{server.name}</h2>
         </div>
@@ -162,7 +195,7 @@ function ServerProjects(props: {
       <Button
         ref={newButton}
         variant="default"
-        color="var(--rumo-accent-text)"
+        className={named ? undefined : 'rumo-settings-page-action'}
         leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
         onClick={() => setCreating(true)}
       >
@@ -175,13 +208,13 @@ function ServerProjects(props: {
       {...(named ? { 'aria-labelledby': headingId } : { 'aria-label': 'Projects' })}
     >
       {named ? (
-        <div className="rumo-settings-section-head">
+        <div className="rumo-settings-server-head">
           <HardDrives size={ICON} weight="bold" aria-hidden="true" />
           <h2 id={headingId}>{server.name}</h2>
           {add === null ? null : <span className="rumo-settings-section-action">{add}</span>}
         </div>
       ) : (
-        <div className="rumo-settings-lead rumo-projects-add">{add}</div>
+        add
       )}
       {data === null ? (
         <Unavailable icon={CloudSlash}>{PROJECTS_NOT_OFFERED}</Unavailable>

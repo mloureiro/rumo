@@ -461,7 +461,7 @@ describe('the server list', () => {
     expect(within(row).queryByText('The name could not be saved.')).toBeNull();
   });
 
-  it("[web-135] a row's buttons read Remove, Rename, Test and Open, each with an icon, none filled and no row menu", async () => {
+  it("[web-135] a row's buttons read Remove, Rename, Test and Open, none filled and no row menu", async () => {
     const { registry } = await withSecond();
     const { user } = renderGated({ registry });
     await openServers(user);
@@ -475,7 +475,6 @@ describe('the server list', () => {
       'Open Second',
     ]);
     for (const button of buttons) {
-      expect(button.querySelector('svg')).not.toBeNull();
       expect(button).not.toHaveAttribute('data-variant', 'filled');
     }
     expect(within(row).queryByRole('button', { name: /^actions/i })).toBeNull();

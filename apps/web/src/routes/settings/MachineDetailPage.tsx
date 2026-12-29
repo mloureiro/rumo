@@ -1,14 +1,12 @@
-import type { MachineState } from '@rumo/contract';
 import { Button, Switch, VisuallyHidden } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import {
   ArrowsClockwise,
-  CaretRight,
-  Info,
+  CaretLeft,
+  Key,
   Prohibit,
-  Pulse,
   WarningCircle,
 } from '../../components/icons.js';
 import {
@@ -22,17 +20,18 @@ import {
   usePhone,
   useSaveMarks,
 } from '../../components/index.js';
-import { LookBadge } from '../../components/LookBadge.js';
+import { refusalOf } from '../../components/runs-on/runs-on-model.js';
 import { REISSUE_NOT_IN_APP, useMachineActions } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
 import {
   useMachinePresence,
   type PresentMachine,
-  CLI_LOOKS,
+  type UiMachine,
 } from '../../components/machines/index.js';
 import { useProjects } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
-import { dayTimeText, inText, addedOn } from '../../time/format.js';
+import { addedOn, agoText, dayTimeText, inText, parseTime } from '../../time/format.js';
+import { CliState } from './CliState.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
 import { MachineCatalogSections } from './MachineCatalogSections.js';
 import { MachineDirectoriesSection } from './MachineDirectoriesSection.js';
@@ -45,9 +44,18 @@ import {
   useMachineDirectories,
   useMachineUsages,
   useReloadPresence,
+  useVersionToInstall,
 } from './machine-detail-data.js';
-import { PRESENCE_LOOKS } from './machine-looks.js';
-import { currentWindows, presenceWord, windowText, type UsageWindow } from './machine-model.js';
+import {
+  cliFix,
+  currentWindows,
+  holdsUntil,
+  presenceWord,
+  windowText,
+  type UsageWindow,
+} from './machine-model.js';
+import { PresenceWord } from './PresenceWord.js';
+import { UsageHoldTag } from './UsageHoldTag.js';
 import { MACHINES_BASE, SETTINGS_SECTIONS } from './settings-sections.js';
 import { Unavailable } from './settings-parts.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
@@ -66,15 +74,10 @@ const offlineNotice = (name: string, since: string | null): string =>
     since === null ? '' : ` (${since.charAt(0).toLowerCase()}${since.slice(1)})`
   }. Pause, Run now and new tasks pinned to it wait until it does.`;
 
-const cliNotice = (name: string, status: MachineState): string | null =>
-  status === 'incompatible'
-    ? `Its CLI is incompatible with this server: update it on ${name}.`
-    : status === 'outdated'
-      ? `Its CLI is outdated: update it on ${name}.`
-      : null;
-
-const noticeTone = (status: MachineState): 'danger' | 'warning' | null =>
-  status === 'incompatible' ? 'danger' : status === 'outdated' ? 'warning' : null;
+const cliNotice = (machine: UiMachine, versionToInstall: string | null): string | null =>
+  machine.clientStatus === 'outdated'
+    ? cliFix(machine, versionToInstall)
+    : (refusalOf(machine, versionToInstall) ?? null);
 
 const resetText = (at: number | null, now: number): string => {
   if (at === null) return '';
@@ -83,6 +86,8 @@ const resetText = (at: number | null, now: number): string => {
 
 function UsageBars(props: {
   readonly windows: readonly UsageWindow[];
+  readonly updatedAt: number | null;
+  readonly heldUntil: number | null;
   readonly now: number;
 }): ReactNode {
   return (
@@ -106,6 +111,14 @@ function UsageBars(props: {
           </li>
         );
       })}
+      {props.heldUntil === null ? null : (
+        <li>
+          <UsageHoldTag until={props.heldUntil} now={props.now} />
+        </li>
+      )}
+      {props.updatedAt === null ? null : (
+        <li className="rumo-table-sub">updated {agoText(props.updatedAt, props.now)}</li>
+      )}
     </ul>
   );
 }
@@ -130,7 +143,6 @@ function StatusBlock(props: {
       aria-labelledby="rumo-machine-status"
     >
       <div className="rumo-settings-section-head">
-        <Pulse size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-status">Status</h2>
       </div>
       <dl className="rumo-machine-facts-grid" data-phone={phone ? '' : undefined}>
@@ -143,19 +155,44 @@ function StatusBlock(props: {
           </>
         ) : (
           <>
-            <dt>Status</dt>
+            {word === null && since === null ? null : (
+              <>
+                <dt>{word === null ? 'Presence' : <PresenceWord word={word} />}</dt>
+                <dd>{since ?? 'It has not checked in yet'}</dd>
+              </>
+            )}
+            <dt>
+              <CliState status={machine.clientStatus} />
+            </dt>
             <dd>
-              {word === null ? null : <LookBadge look={PRESENCE_LOOKS[word]} />}
-              <span>{since ?? `Added ${addedOn(machine.createdAt)}`}</span>
-            </dd>
-            <dt>CLI</dt>
-            <dd>
-              <LookBadge look={CLI_LOOKS[machine.clientStatus]} />
               <span>
                 {machine.clientVersion === null
                   ? 'No CLI reported yet'
                   : `Version ${machine.clientVersion}`}
               </span>
+            </dd>
+          </>
+        )}
+        {phone ? null : (
+          <>
+            <dt>Added</dt>
+            <dd>{addedOn(machine.createdAt)}</dd>
+          </>
+        )}
+        {windows.length + lines.length === 0 ? null : (
+          <>
+            <dt>Usage</dt>
+            <dd>
+              {windows.length === 0 ? (
+                lines.join(', ')
+              ) : (
+                <UsageBars
+                  windows={windows}
+                  updatedAt={parseTime(machine.usageUpdatedAt)}
+                  heldUntil={usage === undefined ? null : holdsUntil(usage.heldUntil, now)}
+                  now={now}
+                />
+              )}
             </dd>
           </>
         )}
@@ -183,29 +220,16 @@ function StatusBlock(props: {
                   );
                 }}
               />
-              <span>{GRANT_HINT}</span>
+              <span aria-hidden="true">{machine.grant ? 'On' : 'Off'}</span>
               {marks.mark?.key === 'grant' && marks.mark.state === 'failed' ? (
                 <FormFailure reason={marks.mark.sentence} />
               ) : (
                 <SaveMark marks={marks} name="grant" />
               )}
+              <p className="rumo-machine-hint">{GRANT_HINT}</p>
             </dd>
           </>
         ) : null}
-        {phone ? null : (
-          <>
-            <dt>Added</dt>
-            <dd>{addedOn(machine.createdAt)}</dd>
-          </>
-        )}
-        {windows.length + lines.length === 0 ? null : (
-          <>
-            <dt>Usage</dt>
-            <dd>
-              {windows.length === 0 ? lines.join(', ') : <UsageBars windows={windows} now={now} />}
-            </dd>
-          </>
-        )}
       </dl>
     </section>
   );
@@ -242,14 +266,13 @@ function RevokeBlock(props: {
       aria-labelledby="rumo-machine-revoke"
     >
       <div className="rumo-settings-section-head">
-        <Prohibit size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-revoke">Revoke machine</h2>
       </div>
-      <p className="rumo-settings-note">{name} will be refused until it is issued a new token.</p>
-      <div>
+      <div className="rumo-machine-revoke">
+        <p>{name} will be refused until it is issued a new token.</p>
         <Button
-          variant="subtle"
-          color="var(--rumo-danger)"
+          variant="default"
+          className="rumo-button-danger"
           leftSection={<Prohibit size={ICON} weight="bold" aria-hidden="true" />}
           onClick={() => setAsking(true)}
         >
@@ -290,6 +313,9 @@ export function MachineDetailPage(): ReactNode {
   const inApp = useServers().transportContext.bridge !== null;
   const phone = usePhone();
   const present = presence.machines?.find((entry) => entry.machine.name === name);
+  const versionToInstall = useVersionToInstall(
+    present !== undefined && ['outdated', 'incompatible'].includes(present.machine.clientStatus),
+  );
 
   if (MACHINES === undefined || actions === null) return null;
 
@@ -313,32 +339,31 @@ export function MachineDetailPage(): ReactNode {
   const { word, since } = presenceWord(present, now);
   const status = present.machine.clientStatus;
   const offline = present.lastSeenAt !== null && present.online === false;
-  const cli = cliNotice(name, status);
-  const tone = noticeTone(status);
+  const cli = cliNotice(present.machine, versionToInstall);
+  const tone = status === 'incompatible' ? 'danger' : 'warning';
   return (
     <SettingsPageFrame
       section={MACHINES}
       title={name}
       lead={MACHINE_SCOPE}
       crumb={
-        <nav className="rumo-settings-crumb" aria-label="Breadcrumb">
-          <Link to={MACHINES_BASE}>Machines</Link>
-          <CaretRight size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-          <span aria-current="page">{name}</span>
-        </nav>
+        <Link className="rumo-settings-up" data-quiet="" to={MACHINES_BASE}>
+          <CaretLeft size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+          Machines
+        </Link>
       }
       titleEnd={
         <>
-          {word === null ? null : <LookBadge look={PRESENCE_LOOKS[word]} />}
-          {phone ? <LookBadge look={CLI_LOOKS[status]} /> : null}
+          {word === null ? null : <PresenceWord word={word} />}
+          {phone ? <CliState status={status} /> : null}
         </>
       }
       action={
         inApp ? undefined : (
           <Button
             variant="default"
-            color="var(--rumo-accent-text)"
-            leftSection={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
+            className="rumo-button-accent"
+            leftSection={<Key size={ICON} weight="bold" aria-hidden="true" />}
             onClick={() => setReissuing(true)}
           >
             Reissue token
@@ -347,17 +372,13 @@ export function MachineDetailPage(): ReactNode {
       }
     >
       {offline || cli !== null ? (
-        <div className="rumo-settings-notice" role="status" data-tone={tone ?? undefined}>
-          {tone === null ? (
-            <Info size={ICON} weight="fill" aria-hidden="true" />
-          ) : (
-            <WarningCircle
-              size={ICON}
-              weight="fill"
-              role="img"
-              aria-label={tone === 'danger' ? 'Error' : 'Warning'}
-            />
-          )}
+        <div className="rumo-settings-notice" role="status" data-tone={tone}>
+          <WarningCircle
+            size={ICON}
+            weight="fill"
+            role="img"
+            aria-label={tone === 'danger' ? 'Error' : 'Warning'}
+          />
           <div>
             {offline ? <p>{offlineNotice(name, since)}</p> : null}
             {cli === null ? null : <p>{cli}</p>}
@@ -375,7 +396,11 @@ export function MachineDetailPage(): ReactNode {
         grants={actions.grants}
         onGrant={(grant) => actions.setGrant(name, grant)}
       />
-      <MachineTasksSection present={present} onlineWithinSeconds={presence.onlineWithinSeconds} />
+      <MachineTasksSection
+        present={present}
+        onlineWithinSeconds={presence.onlineWithinSeconds}
+        projects={projects}
+      />
       <MachineDirectoriesSection machine={name} projects={projects} />
       <MachineFeedsSection
         machine={name}

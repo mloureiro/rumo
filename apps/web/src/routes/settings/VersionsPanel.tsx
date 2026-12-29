@@ -1,5 +1,5 @@
 import { CONTRACT } from '@rumo/contract';
-import { Button, Table } from '@mantine/core';
+import { Button } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { BUILD_COMMIT } from '../../build-info.js';
@@ -9,6 +9,7 @@ import { useServers } from '../../servers/index.js';
 import { PART_VERSION } from '../../version.js';
 import { shortCommit, versionLabel } from '../../version-label.js';
 import { Unavailable } from './settings-parts.js';
+import { SettingsTable } from './SettingsTable.js';
 
 export const UNKNOWN_COMMIT = 'not reported';
 export const NO_SERVER_VERSION =
@@ -63,7 +64,8 @@ export function VersionsPanel(): ReactNode {
             <p>Copy them into a bug report.</p>
             <Button
               variant="default"
-              color="var(--rumo-accent-text)"
+              className="rumo-button-accent"
+              size="xs"
               leftSection={<Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
               onClick={copyReport}
             >
@@ -80,32 +82,31 @@ export function VersionsPanel(): ReactNode {
             <Unavailable icon={CloudSlash}>{NO_SERVER_VERSION}</Unavailable>
           ) : null}
         </div>
-        <div className="rumo-versions-frame">
-          <Table aria-label="Versions">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Part</Table.Th>
-                <Table.Th>Version</Table.Th>
-                <Table.Th>Commit</Table.Th>
-                <Table.Th>Contract</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {rows.map((row) => (
-                <Table.Tr key={row.name}>
-                  <Table.Th scope="row">{row.name}</Table.Th>
-                  <Table.Td>{row.version}</Table.Td>
-                  <Table.Td>
-                    <span className={row.commit === UNKNOWN_COMMIT ? undefined : 'rumo-mono'}>
-                      {row.commit === UNKNOWN_COMMIT ? row.commit : shortCommit(row.commit)}
-                    </span>
-                  </Table.Td>
-                  <Table.Td>{row.contract}</Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </div>
+        <SettingsTable
+          label="Versions"
+          columns={[
+            { label: 'Part' },
+            { label: 'Version' },
+            { label: 'Commit' },
+            { label: 'Contract' },
+          ]}
+        >
+          {rows.map((row) => (
+            <tr key={row.name}>
+              <th scope="row">{row.name}</th>
+              <td className="rumo-mono" data-label="Version">
+                {row.version}
+              </td>
+              <td
+                className={row.commit === UNKNOWN_COMMIT ? 'rumo-table-quiet' : 'rumo-mono'}
+                data-label="Commit"
+              >
+                {row.commit === UNKNOWN_COMMIT ? row.commit : shortCommit(row.commit)}
+              </td>
+              <td data-label="Contract">{row.contract}</td>
+            </tr>
+          ))}
+        </SettingsTable>
       </div>
     </div>
   );
