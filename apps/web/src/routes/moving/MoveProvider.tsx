@@ -41,6 +41,7 @@ export function MoveProvider(props: {
                   blockers: pending.card.blockers,
                 }
           }
+          serverId={pending?.card.serverId}
           onClose={mover.cancelStart}
           onStart={(text) => start(text, false)}
           onStartAnyway={(text) => start(text, true)}

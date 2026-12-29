@@ -34,7 +34,12 @@ import { newTaskId } from '../tasks/new-task-id.js';
 import { ServerUnavailable } from '../transport/client.js';
 import { FirstRow } from './FirstRow.js';
 import { Footer } from './Footer.js';
-import { failureSentence, type WaitsChip, useViewportInset } from '../components/index.js';
+import {
+  failureSentence,
+  type WaitsChip,
+  useSilentReason,
+  useViewportInset,
+} from '../components/index.js';
 import { MoreOptions, type EpicChoice, type WaitsChoice } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
 import {
@@ -183,7 +188,8 @@ function Fields(props: {
       place === null && offlineRule === 'blocks' && runsOn.offline?.kind === 'holder-offline',
     project: projectLabel,
   });
-  const canCreate = reason === null && !submitting;
+  const silent = useSilentReason('Create task');
+  const canCreate = silent === null && reason === null && !submitting;
   const skills = skillsFor(options.catalogs, runsOn.groups, place);
 
   useEffect(() => {
@@ -325,6 +331,7 @@ function Fields(props: {
           reason={reason}
           submitting={submitting}
           failure={failure?.sentence ?? null}
+          silent={silent}
           onChange={change}
           onCancel={onCreated}
         />

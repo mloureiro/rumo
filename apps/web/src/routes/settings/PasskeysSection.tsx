@@ -1,5 +1,5 @@
 import { Button, Text, TextInput } from '@mantine/core';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import {
   PASSKEY_BROWSER_FAILED,
@@ -11,8 +11,10 @@ import {
   LoadFailed,
   LoadingShape,
   Notice,
+  SilentReason,
   failureSentence,
   useFailure,
+  useSilentReason,
   type OwnReasons,
 } from '../../components/index.js';
 import { Fingerprint, Plus, Trash } from '../../components/icons.js';
@@ -46,12 +48,15 @@ function AddDialog(props: {
   const [busy, setBusy] = useState(false);
   const { failure, report, note, clear } = useFailure();
   const error = failure?.sentence ?? null;
+  const silent = useSilentReason('Add passkey');
+  const silentId = useId();
   const close = (): void => {
     clear();
     props.onClose();
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+    if (silent !== null) return;
     setBusy(true);
     clear();
     props.data
@@ -94,13 +99,15 @@ function AddDialog(props: {
           <Text size="sm" c="dimmed">
             Your browser asks for your fingerprint, face or security key next.
           </Text>
+          <SilentReason id={silentId} reason={silent} />
         </>
       }
       footer={
         <Button
           type="submit"
           loading={busy}
-          disabled={name.trim() === ''}
+          disabled={name.trim() === '' || silent !== null}
+          aria-describedby={silent === null ? undefined : silentId}
           leftSection={<Fingerprint size={ICON} weight="bold" aria-hidden="true" />}
         >
           Add passkey
@@ -119,6 +126,8 @@ function RemoveDialog(props: {
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
   const failed = failure !== null;
+  const confirmLabel = failed ? 'Try again' : 'Remove passkey';
+  const silent = useSilentReason(confirmLabel);
   const close = (): void => {
     clear();
     props.onClose();
@@ -139,9 +148,10 @@ function RemoveDialog(props: {
       opened={target !== null}
       title={`Remove ${target?.name ?? 'passkey'}?`}
       onClose={close}
-      confirmLabel={failed ? 'Try again' : 'Remove passkey'}
+      confirmLabel={confirmLabel}
       confirmIcon={<Trash size={ICON} weight="bold" aria-hidden="true" />}
       busy={busy}
+      blocked={silent}
       error={failure?.sentence}
       onConfirm={confirm}
     >

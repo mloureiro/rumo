@@ -1,11 +1,17 @@
 import { Button, Textarea } from '@mantine/core';
 import type { TaskStatus } from '@rumo/contract';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { GateActions } from '../../components/gate-parts.js';
 import { ArrowSquareOut, Plus } from '../../components/icons.js';
-import { Notice, failureSentence, useFailure } from '../../components/index.js';
+import {
+  Notice,
+  SilentReason,
+  failureSentence,
+  useFailure,
+  useSilentReason,
+} from '../../components/index.js';
 import { StatusBadge } from '../../components/StatusBadge.js';
 import { buildCreate, emptyForm } from '../../new-task/new-task-model.js';
 import { useNewTaskOptions } from '../../new-task/new-task-data.js';
@@ -54,6 +60,8 @@ export function SetupFirstTask(props: {
   const { failure, report, clear } = useFailure();
   const error = failure?.sentence ?? null;
   const focusWhenShown = useRef(false);
+  const silent = useSilentReason('Create task');
+  const silentId = useId();
 
   const taskId = createdId ?? (step.kind === 'running' ? step.taskId : null);
   const card =
@@ -90,7 +98,7 @@ export function SetupFirstTask(props: {
     );
   }
 
-  const ready = options !== null && prompt.trim() !== '' && !busy;
+  const ready = options !== null && prompt.trim() !== '' && !busy && silent === null;
 
   const submit = async (): Promise<void> => {
     if (options === null) return;
@@ -135,11 +143,13 @@ export function SetupFirstTask(props: {
         }}
       />
       {error === null ? null : <Notice tone="danger">{error}</Notice>}
+      <SilentReason id={silentId} reason={silent} />
       <div className="rumo-setup-actions">
         <span className="rumo-setup-hint">Runs in {props.projectLabel} on any machine</span>
         <Button
           type="submit"
           disabled={!ready}
+          aria-describedby={silent === null ? undefined : silentId}
           loading={busy}
           leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
         >
