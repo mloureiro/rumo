@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 
 pub const API_VERSION_FILE: &str = "api/version";
+pub const API_COMMIT_FILE: &str = "api/commit";
 pub const CLI_VERSION_FILE: &str = "cli/version";
 pub const UNKNOWN: &str = "unknown";
 const MAX_LENGTH: usize = 64;
@@ -21,12 +22,15 @@ fn valid(text: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"._+-".contains(&byte))
 }
 
-fn read(path: &Path) -> String {
+pub fn stamp_at(path: &Path) -> Option<String> {
     fs::read_to_string(path)
         .ok()
         .map(|text| text.trim().to_string())
         .filter(|text| valid(text))
-        .unwrap_or_else(|| UNKNOWN.to_string())
+}
+
+fn read(path: &Path) -> String {
+    stamp_at(path).unwrap_or_else(|| UNKNOWN.to_string())
 }
 
 impl Versions {
