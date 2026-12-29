@@ -40,6 +40,7 @@ import { Tag } from '../board/Tag.js';
 import type { ListKey } from './list-filter.js';
 import './list.css';
 import { timeOf } from './list-time.js';
+import { closedReasonOf } from './closed-reason.js';
 import { MachineMark } from './MachineMark.js';
 import { useOpenOnServer } from './row-open.js';
 import { SmallIcon } from './SmallIcon.js';
@@ -109,6 +110,7 @@ function Meta(props: ListRowProps): ReactNode {
   const leading = tags
     .filter(leads)
     .sort((left, right) => LEADING.indexOf(left.kind) - LEADING.indexOf(right.kind));
+  const closedReason = closedReasonOf(card);
   const time = timeText(card, group, now);
   const whenRef = useRef<HTMLSpanElement>(null);
   const pulsing = group === 'running' && pulses(card, now);
@@ -147,6 +149,9 @@ function Meta(props: ListRowProps): ReactNode {
         </span>
       )}
       {group === 'closed' ? <StatusBadge status={card.task.status} /> : null}
+      {closedReason === null ? null : (
+        <span className="rumo-list-closed-reason">{closedReason}</span>
+      )}
       <MachineMark card={card} offline={offline} now={now} />
       {tags
         .filter((tag) => !leads(tag))

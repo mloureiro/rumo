@@ -500,6 +500,10 @@
   max-width: 100%;
 }
 
+.rumo-list-closed-reason {
+  font-style: italic;
+}
+
 .rumo-list-small-icon {
   flex: none;
   margin-inline-end: 0.3em;

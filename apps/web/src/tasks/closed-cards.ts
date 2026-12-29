@@ -9,7 +9,7 @@ import { useProjectFilter } from '../projects/project-filter.js';
 import { useNow } from '../time/clock.js';
 import { parseTime } from '../time/format.js';
 import { decryptCard, type BoardCard } from './card-model.js';
-import { EPICS_FEATURE, boardKey, leanList, withEpic } from './task-list.js';
+import { EPICS_FEATURE, SERVER_NOTE_FEATURE, boardKey, leanList, withEpic } from './task-list.js';
 
 export const CLOSED_POLL_MS = 15_000;
 
@@ -56,6 +56,7 @@ export function useClosedCards(read: ClosedRead): ClosedCards {
         {
           ...leanList(page.features),
           ...withEpic(page.features),
+          ...(page.features.includes(SERVER_NOTE_FEATURE) ? { withServerNote: 'true' } : {}),
           closed: 'true',
           ...(projectId === null || !page.features.includes('projects')
             ? {}
