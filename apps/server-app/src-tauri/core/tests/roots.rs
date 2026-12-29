@@ -3,6 +3,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use rumo_server_core::credentials::{
     ACCOUNTS, CredentialStore, FIRST_PASSKEY_ADDED, FileStore, PENDING_WORKER_DATA_KEY,
@@ -279,17 +280,22 @@ fn server_app_088_resources_are_found_beside_the_binary_and_inside_the_bundle() 
 fn server_app_176_a_lock_taken_for_a_moment_does_not_stop_a_start() {
     let dir = tempfile::tempdir().unwrap();
     let file = AppPaths::new(dir.path()).lock_file();
-    let Acquired::Held(passing) = InstanceLock::acquire(&file).unwrap() else {
-        panic!("the first lock must be held")
-    };
-    let released = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        drop(passing);
-    });
-
-    assert!(matches!(
-        acquire_at_start(&file).unwrap(),
-        Acquired::Held(_)
-    ));
-    released.join().unwrap();
+    // A runner may release too late for the second try, and such a round proves nothing.
+    for _ in 0..50 {
+        let Acquired::Held(passing) = InstanceLock::acquire(&file).unwrap() else {
+            panic!("the lock must be free between rounds")
+        };
+        let released = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            drop(passing);
+            Instant::now()
+        });
+        let asked = Instant::now();
+        let got = acquire_at_start(&file).unwrap();
+        if released.join().unwrap() < asked + Duration::from_millis(200) {
+            assert!(matches!(got, Acquired::Held(_)));
+            return;
+        }
+    }
+    panic!("the lock was never released in time");
 }

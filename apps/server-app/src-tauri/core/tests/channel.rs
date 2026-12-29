@@ -162,6 +162,15 @@ fn server_app_159_another_user_a_long_line_and_a_silent_or_gone_client_get_nothi
     assert!(bed.asked().is_empty());
     drop(server);
 
+    let server = bed.serve(Rules::for_this_user(), None);
+    let answer = bed.send(&vec![b'a'; MAX_LINE + 1]).unwrap();
+    assert_eq!(answer["error"]["code"], "too-long");
+    let gone = UnixStream::connect(bed.socket()).unwrap();
+    drop(gone);
+    assert_eq!(bed.send(b"{\"command\":\"status\"}\n").unwrap()["ok"], true);
+    drop(server);
+    bed.asked.lock().unwrap().clear();
+
     let limit = Duration::from_millis(300);
     let _server = bed.serve(
         Rules {
@@ -170,17 +179,10 @@ fn server_app_159_another_user_a_long_line_and_a_silent_or_gone_client_get_nothi
         },
         None,
     );
-    let answer = bed.send(&vec![b'a'; MAX_LINE + 1]).unwrap();
-    assert_eq!(answer["error"]["code"], "too-long");
-
-    let gone = UnixStream::connect(bed.socket()).unwrap();
-    drop(gone);
     let started = Instant::now();
     assert_eq!(bed.send(b"{\"command\":"), None);
     assert!(started.elapsed() >= limit);
     assert!(bed.asked().is_empty());
-
-    assert_eq!(bed.send(b"{\"command\":\"status\"}\n").unwrap()["ok"], true);
 }
 
 fn run_command(socket: &Path, command: UpdateCommand) -> (i32, String, String) {

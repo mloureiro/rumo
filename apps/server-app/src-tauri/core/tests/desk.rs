@@ -17,6 +17,7 @@ use rumo_server_core::updates::apply::{APP_MANAGEMENT, NOTED};
 use rumo_server_core::updates::command::describe;
 use rumo_server_core::updates::desk::{Desk, Folders, Place, Request, Surroundings, Timings};
 use rumo_server_core::updates::document::Fields;
+use rumo_server_core::updates::idle::Hold;
 use rumo_server_core::updates::journal::{
     By, Job, JobResult, Journal, Kind, Step, Swap, TaskState, Verdict, When,
 };
@@ -253,6 +254,14 @@ impl Bed {
         )
     }
 
+    // For a task that only what the test does may settle.
+    fn desk_that_keeps_waiting(&self) -> Desk {
+        let mut place = self.place(NEW);
+        place.timings.nudge = Duration::from_secs(60);
+        place.timings.follow = Duration::from_secs(60);
+        Desk::start(place, Arc::new(Around(Arc::clone(&self.fake))))
+    }
+
     fn desk(&self) -> Desk {
         let desk = self.desk_at(OLD);
         desk.ask(Request::Check).unwrap();
@@ -316,14 +325,8 @@ fn server_app_150_an_idle_update_waits_for_the_run_and_then_for_the_hold_before_
     sleep(HOLD * 2);
     assert_eq!(bed.fake.count("suspend"), 0);
 
-    bed.fake.end_run("t1");
-    sleep(HOLD / 2);
-    bed.fake.start_run("t2");
-    sleep(HOLD * 2);
-    assert_eq!(bed.fake.count("suspend"), 0);
-
     let ended = Instant::now();
-    bed.fake.end_run("t2");
+    bed.fake.end_run("t1");
     until_called(&bed, "quit");
     assert!(ended.elapsed() >= HOLD);
     assert_eq!(
@@ -331,6 +334,21 @@ fn server_app_150_an_idle_update_waits_for_the_run_and_then_for_the_hold_before_
         ["suspend", "launch Stopping ", "quit"],
         "the actions stay held until the app is gone"
     );
+}
+
+#[test]
+fn server_app_150_a_run_between_two_others_starts_the_hold_again() {
+    let start = Instant::now();
+    let at = |seconds| start + Duration::from_secs(seconds);
+    let needed = Duration::from_secs(15);
+    let mut hold = Hold::default();
+
+    assert!(!hold.observe(true, at(0), needed));
+    assert!(!hold.observe(true, at(14), needed));
+    assert!(!hold.observe(false, at(15), needed));
+    assert!(!hold.observe(true, at(16), needed));
+    assert!(!hold.observe(true, at(30), needed));
+    assert!(hold.observe(true, at(31), needed));
 }
 
 #[test]
@@ -571,17 +589,16 @@ fn server_app_157_a_noted_task_that_stays_in_todo_gets_continua_once_and_the_res
         )),
         ..Journal::default()
     });
-    let desk = bed.desk_at(NEW);
+    let desk = bed.desk_that_keeps_waiting();
     until_called(&bed, "continua stuck");
     until_called(&bed, "continua slow");
     assert_eq!(bed.journal().nudged.len(), 2);
 
     desk.stop();
     drop(desk);
-    let desk = bed.desk_at(NEW);
-    sleep(Duration::from_millis(100));
     bed.fake.run_has_a_process("slow");
     bed.fake.task_is("slow", "running");
+    let desk = bed.desk_at(NEW);
 
     let state = wait_for(&desk, "the result", |state| state["job"].is_null());
     assert_eq!(state["result"]["outcome"], "updated");
@@ -683,7 +700,7 @@ fn server_app_172_a_refused_continua_says_what_to_do_in_the_status_and_in_the_te
         bed.fake.task_is("t1", "todo");
         *bed.fake.reply.lock().unwrap() = Err(answer);
         bed.write(&returning(&["t1"]));
-        let desk = bed.desk_at(NEW);
+        let desk = bed.desk_that_keeps_waiting();
 
         let tasks = result_tasks(&desk);
 
@@ -706,7 +723,7 @@ fn server_app_172_a_refused_continua_is_still_told_after_a_restart() {
     bed.fake.task_is("other", "running");
     *bed.fake.reply.lock().unwrap() = Err("offline".to_string());
     bed.write(&returning(&["t1", "other"]));
-    let desk = bed.desk_at(NEW);
+    let desk = bed.desk_that_keeps_waiting();
     wait_for(&desk, "the refusal", |state| {
         state["job"]["tasks"][0]["reason"].is_string()
     });
@@ -731,13 +748,14 @@ fn server_app_172_a_task_given_up_after_the_time_limit_says_what_was_last_seen()
     bed.fake.task_is("stalled", "running");
     bed.write(&returning(&["in-line", "stalled", "unread"]));
     let mut place = bed.place(NEW);
-    place.timings.follow = Duration::from_millis(500);
+    // Every task has to be looked at once before this runs out.
+    place.timings.follow = Duration::from_secs(5);
     let started = Instant::now();
     let desk = Desk::start(place, Arc::new(Around(Arc::clone(&bed.fake))));
 
     let tasks = result_tasks(&desk);
 
-    assert!(started.elapsed() >= Duration::from_millis(500));
+    assert!(started.elapsed() >= Duration::from_secs(5));
     assert_eq!(
         tasks,
         json!([
