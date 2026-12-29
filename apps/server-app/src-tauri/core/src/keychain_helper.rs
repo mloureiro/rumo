@@ -4,8 +4,8 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -25,6 +25,7 @@ const RECORD_FILE: &str = "rumo-keychain.sha256";
 const MOVED_MARKER: &str = "keychain-moved";
 const LOCK_FILE: &str = "keychain.lock";
 const WAITING: &str = "macOS is waiting for an answer about the Keychain";
+const STOPPED: &str = "stopped because the app is quitting";
 
 // macOS keeps a permission dialog up until someone answers, which can be the next morning.
 pub const ANSWER_LIMIT: Duration = Duration::from_secs(24 * 60 * 60);
@@ -169,6 +170,7 @@ pub struct Helper {
     source: PathBuf,
     answer_limit: Duration,
     quitting: Arc<AtomicBool>,
+    quit_since: Arc<OnceLock<Instant>>,
 }
 
 impl Helper {
@@ -178,6 +180,7 @@ impl Helper {
             source,
             answer_limit: ANSWER_LIMIT,
             quitting: Arc::default(),
+            quit_since: Arc::default(),
         }
     }
 
@@ -270,6 +273,12 @@ impl Helper {
         })
     }
 
+    // One grace for the whole quit: the next read must not get a new one.
+    fn out_of_time(&self) -> bool {
+        self.quitting.load(Ordering::SeqCst)
+            && self.quit_since.get_or_init(Instant::now).elapsed() >= STOP_GRACE
+    }
+
     fn ask(
         &self,
         args: &[&str],
@@ -278,6 +287,9 @@ impl Helper {
     ) -> Result<Answer, CredentialError> {
         if !self.program.exists() {
             self.install()?;
+        }
+        if self.out_of_time() {
+            return Err(failure(STOPPED));
         }
         let mut child = Command::new(&self.program)
             .args(args)
@@ -294,16 +306,12 @@ impl Helper {
             let _ = pipe.write_all(value);
         }
         let started = Instant::now();
-        let mut quitting_since = None;
         let status = loop {
             if let Some(status) = child.try_wait()? {
                 break status;
             }
-            if self.quitting.load(Ordering::SeqCst) {
-                quitting_since.get_or_insert_with(Instant::now);
-            }
-            let stop = if quitting_since.is_some_and(|since| since.elapsed() >= STOP_GRACE) {
-                Some("stopped because the app is quitting")
+            let stop = if self.out_of_time() {
+                Some(STOPPED)
             } else if started.elapsed() >= limit {
                 Some(
                     "macOS got no answer about access to the Keychain; quit and reopen Rumo Server",

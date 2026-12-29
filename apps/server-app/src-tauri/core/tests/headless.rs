@@ -434,7 +434,7 @@ fn server_app_120_quit_and_sigterm_end_the_run_while_the_helper_waits_for_an_ans
         let root = host.root().unwrap();
         let program = installed_helper(root.path());
         fs::create_dir_all(program.parent().unwrap()).unwrap();
-        let body = "#!/bin/sh\n[ \"$1\" = get ] || exit 0\necho $$ > \"$0.pid\"\nexec sleep 60\n";
+        let body = "#!/bin/sh\n[ \"$1\" = get ] || exit 0\necho $$ >> \"$0.pid\"\nexec sleep 60\n";
         fs::write(&program, body).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).unwrap();
         fs::write(helper_record(root.path()), digest(body.as_bytes())).unwrap();
@@ -450,7 +450,7 @@ fn server_app_120_quit_and_sigterm_end_the_run_while_the_helper_waits_for_an_ans
             let deadline = Instant::now() + Duration::from_secs(10);
             let helper = loop {
                 let text = fs::read_to_string(&asked_file).unwrap_or_default();
-                if let Ok(pid) = text.trim().parse::<u32>() {
+                if let Some(Ok(pid)) = text.lines().next().map(str::parse::<u32>) {
                     break pid;
                 }
                 assert!(Instant::now() < deadline, "the helper was never asked");
@@ -462,7 +462,8 @@ fn server_app_120_quit_and_sigterm_end_the_run_while_the_helper_waits_for_an_ans
             } else {
                 keep_open.write_all(b"quit\n").unwrap();
             }
-            (api, helper, ended, keep_open)
+            assert!(helper > 0);
+            (api, asked_file, ended, keep_open)
         });
 
         let mut out = Vec::new();
@@ -474,7 +475,7 @@ fn server_app_120_quit_and_sigterm_end_the_run_while_the_helper_waits_for_an_ans
             Arc::new(RunnerRecorder::default()),
             &|| flag.load(Ordering::SeqCst).then_some(libc::SIGTERM),
         );
-        let (api, helper, ended, _open) = ender.join().unwrap();
+        let (api, asked_file, ended, _open) = ender.join().unwrap();
 
         assert!(
             ended.elapsed() < Duration::from_secs(5),
@@ -483,7 +484,9 @@ fn server_app_120_quit_and_sigterm_end_the_run_while_the_helper_waits_for_an_ans
         );
         assert!(!alive(api));
         assert!(api_pid(&running).is_none());
-        assert!(!alive(helper));
+        for helper in fs::read_to_string(asked_file).unwrap().lines() {
+            assert!(!alive(helper.parse().unwrap()), "helper {helper} is left");
+        }
         let text = String::from_utf8(out).unwrap();
         assert!(text.trim_end().ends_with(r#"{"type":"quit"}"#), "{text}");
     }
