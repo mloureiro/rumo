@@ -34,6 +34,7 @@ export const FEATURE_LABELS = {
   'server-note-text': 'server notes in task lists',
   'apply-polish': 'applying a polished prompt',
   'run-directory': 'the directory of each run',
+  'schedule-project': 'moving a schedule to another project',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;
