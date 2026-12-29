@@ -228,6 +228,7 @@ fn action_of(id: ItemId) -> Option<Action> {
         | ItemId::ConnectWorker
         | ItemId::Folders
         | ItemId::SetUp
+        | ItemId::Update
         | ItemId::Quit => None,
     }
 }
@@ -306,14 +307,17 @@ pub fn run(running: Running) {
             let (changes, changed) = mpsc::channel::<()>();
             let tick = changes.clone();
             let changes = Mutex::new(changes);
+            let quit = app.handle().clone();
             let console = Console::start(
                 &running,
                 Arc::new(SystemOpener::new(running.open_program.clone())),
                 Arc::new(SystemRunner::new(running.open_program.clone())),
-                Arc::new(move |event| {
-                    if matches!(event, Event::Changed | Event::Menu) {
+                Arc::new(move |event| match event {
+                    Event::Changed | Event::Menu => {
                         let _ = changes.lock().unwrap().send(());
                     }
+                    Event::Quit => quit.exit(0),
+                    Event::Reply(_) => {}
                 }),
             );
 

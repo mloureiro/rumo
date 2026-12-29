@@ -519,7 +519,35 @@ pub struct Opened {
     keychain: Option<(Helper, Arc<HelperStore>)>,
 }
 
+pub type Unasked = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
+
+// Fails where a read would put a dialog on the screen. Before the move there is no item to ask about.
+pub fn readable_unasked(helper: &Helper, store: &HelperStore, service: &str) -> Result<(), String> {
+    if !store.moved() {
+        return Ok(());
+    }
+    let target = moved_service(service);
+    for account in ACCOUNTS {
+        match helper.check(&target, account) {
+            Ok(Readiness::Readable | Readiness::Absent) => {}
+            Ok(Readiness::WouldAsk) => {
+                return Err("macOS would ask before the Keychain can be read".to_string());
+            }
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Ok(())
+}
+
 impl Opened {
+    pub fn unasked(&self, service: String) -> Unasked {
+        let keychain = self.keychain.clone();
+        Arc::new(move || match &keychain {
+            Some((helper, store)) => readable_unasked(helper, store, &service),
+            None => Ok(()),
+        })
+    }
+
     pub fn mover(&self, service: String, log: AppLog) -> Arc<dyn Fn() + Send + Sync> {
         let keychain = self.keychain.clone();
         Arc::new(move || {

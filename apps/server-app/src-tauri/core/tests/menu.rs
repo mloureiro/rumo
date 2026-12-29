@@ -826,3 +826,14 @@ fn server_app_110_the_api_row_carries_the_load_only_while_the_api_runs() {
         assert!(!menu.attention);
     }
 }
+
+#[test]
+fn server_app_166_a_failed_update_has_its_row_although_no_item_starts_one() {
+    let menu = with_failure(ItemId::Update, "not enough free disk");
+
+    assert_eq!(
+        menu.item(ItemId::LastFailure).label,
+        "Update failed: not enough free disk"
+    );
+    assert!(menu.attention);
+}

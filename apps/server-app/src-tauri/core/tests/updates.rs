@@ -65,6 +65,7 @@ fn full_journal() -> Journal {
             at: "2026-12-29T10:00:00.000Z".to_string(),
             ok: false,
             reason: Some("offline".to_string()),
+            good_at: Some("2026-12-28T10:00:00.000Z".to_string()),
             extra: Map::new(),
         }),
         job: Some(Job {

@@ -1,6 +1,8 @@
 use std::ffi::OsString;
 
-pub const USAGE: &str = "usage: rumo-server [--headless | --uninstall [--delete-data] | setup status | setup remote (--public-url https://<host> | --off) | setup first-passkey [--done]]";
+use crate::updates::command::UpdateCommand;
+
+pub const USAGE: &str = "usage: rumo-server [--headless | --uninstall [--delete-data] | setup status | setup remote (--public-url https://<host> | --off) | setup first-passkey [--done] | update (status | check | now | when-idle | cancel | back)]";
 pub const USAGE_EXIT_CODE: i32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +21,7 @@ pub enum Invocation {
     Uninstall { delete_data: bool },
     WorkerCredentials { pending: bool },
     Setup(SetupCommand),
+    Update(UpdateCommand),
     Usage,
 }
 
@@ -48,6 +51,12 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Invocation {
         ["setup", "remote", "--off"] => Invocation::Setup(SetupCommand::RemoteOff),
         ["setup", "first-passkey"] => Invocation::Setup(SetupCommand::FirstPasskeyOpen),
         ["setup", "first-passkey", "--done"] => Invocation::Setup(SetupCommand::FirstPasskeyDone),
+        ["update", "status"] => Invocation::Update(UpdateCommand::Status),
+        ["update", "check"] => Invocation::Update(UpdateCommand::Check),
+        ["update", "now"] => Invocation::Update(UpdateCommand::Now),
+        ["update", "when-idle"] => Invocation::Update(UpdateCommand::WhenIdle),
+        ["update", "cancel"] => Invocation::Update(UpdateCommand::Cancel),
+        ["update", "back"] => Invocation::Update(UpdateCommand::Back),
         _ => Invocation::Usage,
     }
 }

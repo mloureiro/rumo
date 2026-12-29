@@ -1,0 +1,162 @@
+use std::io::Write;
+use std::path::Path;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use crate::updates::socket;
+
+const CHECK_LIMIT: Duration = Duration::from_secs(4 * 60);
+const POLL: Duration = Duration::from_millis(250);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpdateCommand {
+    Status,
+    Check,
+    Now,
+    WhenIdle,
+    Cancel,
+    Back,
+}
+
+fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+    value.get(key).and_then(Value::as_str).unwrap_or("unknown")
+}
+
+fn tasks(list: Option<&Value>) -> String {
+    list.and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|task| match task.as_str() {
+            Some(id) => id.to_string(),
+            None => format!(
+                "{} ({})",
+                text(task, "id"),
+                task.get("state")
+                    .and_then(Value::as_str)
+                    .unwrap_or("not seen yet")
+            ),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub fn describe(state: &Value) -> Vec<String> {
+    let mut lines = vec![format!("installed: {}", text(state, "installed"))];
+    let check = &state["lastCheck"];
+    lines.push(
+        match (state["latest"]["server"].as_str(), check["ok"].as_bool()) {
+            (Some(newer), _) => format!("newer version: {newer}"),
+            (None, Some(true)) => format!("up to date, checked {}", text(check, "at")),
+            (None, _) => "newer version: unknown".to_string(),
+        },
+    );
+    if check["ok"] == false {
+        lines.push(format!("the last check failed: {}", text(check, "reason")));
+    }
+    let job = &state["job"];
+    if job.is_object() {
+        lines.push(format!(
+            "update to {}: {} ({})",
+            text(job, "to"),
+            text(job, "step"),
+            if job["when"] == "idle" {
+                "when no task is running"
+            } else {
+                "now"
+            }
+        ));
+        let waiting = tasks(job.get("waitingFor"));
+        if !waiting.is_empty() {
+            lines.push(format!("waiting for: {waiting}"));
+        }
+        let noted = tasks(job.get("tasks"));
+        if !noted.is_empty() {
+            lines.push(format!("tasks: {noted}"));
+        }
+    }
+    let result = &state["result"];
+    if result.is_object() {
+        let mut line = format!(
+            "last update: {} to {}, {}",
+            text(result, "from"),
+            text(result, "to"),
+            text(result, "outcome")
+        );
+        if let Some(reason) = result["reason"].as_str() {
+            line.push_str(&format!(": {reason}"));
+        }
+        lines.push(line);
+        let noted = tasks(result.get("tasks"));
+        if !noted.is_empty() {
+            lines.push(format!("tasks: {noted}"));
+        }
+    }
+    if let Some(message) = state["blocked"]["message"].as_str() {
+        lines.push(format!("blocked: {message}"));
+    }
+    lines
+}
+
+struct Session<'a> {
+    socket: &'a Path,
+}
+
+impl Session<'_> {
+    // The state, or why the app refused.
+    fn ask(&self, command: &str, when: Option<&str>) -> Result<Value, String> {
+        let mut answer = socket::ask(self.socket, command, when)
+            .map_err(|error| format!("Rumo Server does not answer, is it running? ({error})"))?;
+        if answer["ok"] == true {
+            Ok(answer["state"].take())
+        } else {
+            Err(text(&answer["error"], "message").to_string())
+        }
+    }
+
+    fn check(&self) -> Result<Value, String> {
+        let started = Instant::now();
+        let mut state = self.ask("check", None)?;
+        while state["checking"] == true && started.elapsed() < CHECK_LIMIT {
+            sleep(POLL);
+            state = self.ask("status", None)?;
+        }
+        Ok(state)
+    }
+
+    fn run(&self, command: UpdateCommand) -> Result<Value, String> {
+        match command {
+            UpdateCommand::Status => self.ask("status", None),
+            UpdateCommand::Check => self.check(),
+            UpdateCommand::Now | UpdateCommand::WhenIdle => {
+                let when = if command == UpdateCommand::Now {
+                    "now"
+                } else {
+                    "idle"
+                };
+                if self.ask("status", None)?["job"].is_null() {
+                    self.check()?;
+                }
+                self.ask("start", Some(when))
+            }
+            UpdateCommand::Cancel => self.ask("cancel", None),
+            UpdateCommand::Back => self.ask("back", None),
+        }
+    }
+}
+
+pub fn run(socket: &Path, command: UpdateCommand, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    match (Session { socket }).run(command) {
+        Ok(state) => {
+            for line in describe(&state) {
+                let _ = writeln!(out, "{line}");
+            }
+            0
+        }
+        Err(message) => {
+            let _ = writeln!(err, "{message}");
+            1
+        }
+    }
+}

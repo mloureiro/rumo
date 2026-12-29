@@ -7,7 +7,7 @@ use crate::account;
 use crate::backup::Backups;
 use crate::cli::SetupCommand;
 use crate::durations::Durations;
-use crate::keychain_helper;
+use crate::keychain_helper::{self, Unasked};
 use crate::keychain_protocol;
 use crate::launchctl::SystemLaunchctl;
 use crate::lock::{Acquired, InstanceLock};
@@ -21,6 +21,8 @@ use crate::spec;
 use crate::supervisor::{Plan, StartGate};
 use crate::uninstall;
 use crate::updates::apply;
+use crate::updates::command::{self, UpdateCommand};
+use crate::updates::desk::Timings;
 use crate::upgrade::Upgrade;
 use crate::versions::Versions;
 use crate::worker_paths::WorkerPaths;
@@ -106,7 +108,14 @@ pub struct Running {
     pub setup: SetupPlace,
     pub resources: PathBuf,
     pub first_run: bool,
+    pub update: UpdateSetup,
     _lock: InstanceLock,
+}
+
+pub struct UpdateSetup {
+    pub releases_url: Option<String>,
+    pub timings: Timings,
+    pub keychain: Unasked,
 }
 
 pub enum Start {
@@ -183,6 +192,7 @@ pub fn start(host: &Host) -> io::Result<Start> {
         run_dir: spec::run_dir(&paths),
     };
 
+    let keychain = credentials.unasked(root.keychain_service());
     let worker = WorkerSetup {
         root: root.path().to_path_buf(),
         app_paths: paths.clone(),
@@ -237,6 +247,14 @@ pub fn start(host: &Host) -> io::Result<Start> {
         setup,
         resources,
         first_run,
+        update: UpdateSetup {
+            releases_url: host.overrides.releases_url.clone(),
+            timings: host
+                .overrides
+                .desk_timings
+                .unwrap_or_else(Timings::production),
+            keychain,
+        },
         _lock: lock,
     })))
 }
@@ -282,6 +300,21 @@ pub fn run_setup(
         store: keychain_helper::open_store(&host.overrides, &root, &host.resources_dir()).store,
     };
     crate::setup::run_command(&place, command, out, err)
+}
+
+pub fn run_update(
+    host: &Host,
+    command: UpdateCommand,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> i32 {
+    match host.root() {
+        Ok(root) => command::run(&root.paths().app_socket(), command, out, err),
+        Err(message) => {
+            let _ = writeln!(err, "{message}");
+            1
+        }
+    }
 }
 
 pub fn run_headless(

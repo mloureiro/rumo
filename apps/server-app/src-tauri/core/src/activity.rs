@@ -10,6 +10,7 @@ pub enum Busy {
     Enrolment,
     Backup,
     Recovery,
+    Update,
     Quit,
 }
 
@@ -19,6 +20,7 @@ impl Busy {
             Busy::Enrolment => "a worker enrolment is running",
             Busy::Backup => "a backup is running",
             Busy::Recovery => "a recovery action is running",
+            Busy::Update => "an update is starting",
             Busy::Quit => "the app is quitting",
         }
     }
@@ -27,11 +29,13 @@ impl Busy {
 fn conflicts(wanted: Busy, active: &[Busy]) -> Option<Busy> {
     match wanted {
         Busy::Quit => None,
-        Busy::Enrolment => active
-            .iter()
-            .copied()
-            .find(|kind| matches!(kind, Busy::Enrolment | Busy::Recovery | Busy::Quit)),
-        Busy::Backup | Busy::Recovery => active.first().copied(),
+        Busy::Enrolment => active.iter().copied().find(|kind| {
+            matches!(
+                kind,
+                Busy::Enrolment | Busy::Recovery | Busy::Update | Busy::Quit
+            )
+        }),
+        Busy::Backup | Busy::Recovery | Busy::Update => active.first().copied(),
     }
 }
 

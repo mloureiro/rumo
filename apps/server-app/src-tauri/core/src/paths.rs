@@ -121,6 +121,10 @@ impl AppPaths {
         self.root.join("backups")
     }
 
+    pub fn app_socket(&self) -> PathBuf {
+        self.root.join("run/app.sock")
+    }
+
     pub fn updates_dir(&self) -> PathBuf {
         self.root.join("updates")
     }

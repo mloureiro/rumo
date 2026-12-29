@@ -27,6 +27,7 @@ use crate::upgrade::{self, RECORD_FILE};
 pub const BUNDLED_UPDATER: &str = "updater/rumo-updater";
 pub const STAGING_FOLDER: &str = ".rumo-server-update";
 pub const APP_MANAGEMENT: &str = "app-management";
+pub const NOTED: &str = "noted";
 const INTERRUPTED: &str = "the update was interrupted before the app was replaced";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -236,6 +237,10 @@ fn record_end(
     }
     if job.swap.as_ref().is_some_and(|swap| swap.back) {
         extra.insert("back".to_string(), true.into());
+    }
+    // Their runs were stopped for this job, so whoever starts next still has to look for them.
+    if !job.tasks.is_empty() {
+        extra.insert(NOTED.to_string(), job.tasks.clone().into());
     }
     let result = JobResult {
         kind: job.kind,

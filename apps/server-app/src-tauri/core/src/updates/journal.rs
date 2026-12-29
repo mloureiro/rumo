@@ -86,6 +86,8 @@ pub struct LastCheck {
     pub ok: bool,
     #[serde(default)]
     pub reason: Option<String>,
+    #[serde(default, rename = "goodAt")]
+    pub good_at: Option<String>,
     #[serde(flatten)]
     pub extra: Fields,
 }
@@ -159,6 +161,8 @@ pub struct Journal {
     pub last_check: Option<LastCheck>,
     pub job: Option<Job>,
     pub result: Option<JobResult>,
+    pub app_management: bool,
+    pub nudged: Vec<String>,
     #[serde(flatten)]
     pub extra: Fields,
 }
@@ -172,6 +176,8 @@ impl Default for Journal {
             last_check: None,
             job: None,
             result: None,
+            app_management: false,
+            nudged: Vec::new(),
             extra: Fields::new(),
         }
     }
@@ -187,6 +193,8 @@ impl Journal {
             last_check: document::take(&mut fields, "lastCheck", log),
             job: document::take(&mut fields, "job", log),
             result: document::take(&mut fields, "result", log),
+            app_management: document::take(&mut fields, "appManagement", log).unwrap_or_default(),
+            nudged: document::take(&mut fields, "nudged", log).unwrap_or_default(),
             extra: fields,
         }
     }
