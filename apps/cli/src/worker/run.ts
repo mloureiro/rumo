@@ -22,6 +22,7 @@ import {
 
 import { localAgents } from '../agents/shared.js';
 import type { Context } from '../commands/context.js';
+import { stamp } from '../commands/stamped.js';
 import { openNote, openTask, type OpenTask } from '../commands/tasks/open.js';
 import { sealedNote, sealedSuggestion } from '../commands/tasks/notes.js';
 import { loadDispatchConfig, defaultLane } from '../dispatch/config.js';
@@ -182,7 +183,9 @@ export async function runWorker(
   const logFile = workerLogFile(ctx, task);
   mkdirSync(path.dirname(logFile), { recursive: true, mode: 0o700 });
   const log = (line: string): void => {
-    appendFileSync(logFile, `${line.slice(0, LOG_LINE_CHARS)}\n`, { mode: 0o600 });
+    appendFileSync(logFile, `${stamp(ctx.rt.env, line).slice(0, LOG_LINE_CHARS)}\n`, {
+      mode: 0o600,
+    });
   };
   const describe = (error: unknown): string =>
     error instanceof Error ? error.message : String(error);

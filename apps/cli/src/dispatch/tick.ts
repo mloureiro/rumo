@@ -374,8 +374,9 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
       (lane) => `${lane.name}=${runs.filter((run) => run.lane === lane.name).length}/${lane.slots}`,
     )
     .join(' ');
+  const tookMs = env.now().getTime() - start.getTime();
   log(
-    `TICK started=${started.size} ${summary}${held.length > 0 ? ` held=${held.length}` : ''}${next === undefined ? '' : ` next=${next.toISOString()}`}`,
+    `TICK started=${started.size} ${summary}${held.length > 0 ? ` held=${held.length}` : ''}${next === undefined ? '' : ` next=${next.toISOString()}`} ms=${tookMs}`,
   );
 
   try {

@@ -18,6 +18,7 @@ import { describePlan, planMigration, readPendingMigration } from '../../update/
 import { isUnitPlatform, resolveWorkerUnits } from '../../units/index.js';
 import { PART_VERSION } from '../../version.js';
 import type { Context } from '../context.js';
+import { runStamped } from '../stamped.js';
 
 const SUBCOMMANDS = [
   'dispatch',
@@ -108,21 +109,22 @@ export function registerInternal(
     .description('Run one dispatch tick: sweep, wake, claim and start workers')
     .option('--dry-run', 'read everything and print every write and process start instead')
     .action(async (_options: unknown, command: Command) => {
-      await runDispatch(withContext(command));
+      const ctx = withContext(command);
+      await (ctx.dryRun ? runDispatch(ctx) : runStamped(ctx, runDispatch));
     });
 
   internal
     .command('listen')
     .description('Hold the event stream of the board and run a tick on each change')
     .action(async (_options: unknown, command: Command) => {
-      await runListener(withContext(command));
+      await runStamped(withContext(command), runListener);
     });
 
   internal
     .command('watch')
     .description('Run the watches stored by `rumo watch` and wake the tasks they end')
     .action(async (_options: unknown, command: Command) => {
-      await runWatchCommand(withContext(command));
+      await runStamped(withContext(command), runWatchCommand);
     });
 
   internal

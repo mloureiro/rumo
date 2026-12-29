@@ -17,6 +17,7 @@ import { bindings } from '@rumo/sealing';
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildContext } from '../src/commands/context.js';
+import { stampLines } from '../src/commands/stamped.js';
 import { loadDispatchConfig } from '../src/dispatch/config.js';
 import { runDispatch } from '../src/dispatch/run.js';
 import { acquireTickLock } from '../src/dispatch/lock.js';
@@ -44,6 +45,8 @@ import { useRig, type Rig } from './support/harness.js';
 import { tmpDir } from './support/files.js';
 
 const DIR = '11111111-1111-4111-8111-111111111111';
+const TIME = String.raw`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z `;
+const STAMPED = new RegExp(`^${TIME}`);
 
 const rig = useRig();
 const PROCESS = { RUMO_WORKER_SPAWN: 'process' } as const;
@@ -93,6 +96,47 @@ const LANES = [
   { name: 'deep', slots: 1, default: false },
   { name: 'quick', slots: 2, default: true },
 ] as const;
+
+function linesOf(text: string): string[] {
+  return text.split('\n').filter(Boolean);
+}
+
+describe('times in the logs', () => {
+  const unreachable: typeof fetch = () => Promise.reject(new TypeError('fetch failed'));
+
+  it.each(['dispatch', 'listen', 'watch'])(
+    '[cli-124] every line of internal %s starts with the UTC time',
+    async (unit) => {
+      const stop = new AbortController();
+      const rigged = await rig({ env: PROCESS, fetch: unreachable, interrupt: stop.signal });
+      const output = () => rigged.cli.stdout() + rigged.cli.stderr();
+      const done = rigged.cli.run('internal', unit);
+      await until(() => output() !== '', 'a line');
+      stop.abort();
+      await done;
+      for (const line of linesOf(output())) expect(line).toMatch(STAMPED);
+    },
+  );
+
+  it('[cli-124] each line of a message with several lines has the time', async () => {
+    const rigged = await rig({ env: PROCESS });
+    stampLines(contextOf(rigged)).out('first\nsecond');
+    expect(rigged.cli.stdout()).toMatch(new RegExp(`^${TIME}first\n${TIME}second\n$`));
+  });
+
+  it('[cli-124] a tick says how long it took', async () => {
+    const rigged = await rig({ env: PROCESS });
+    expect(await rigged.cli.run('internal', 'dispatch')).toBe(0);
+    expect(rigged.cli.stdout()).toMatch(new RegExp(`^${TIME}TICK .* ms=\\d+$`, 'm'));
+  });
+
+  it('[cli-124] a dry run of the tick has no times', async () => {
+    const rigged = await rig({ env: PROCESS });
+    expect(await rigged.cli.run('internal', 'dispatch', '--dry-run')).toBe(0);
+    expect(rigged.cli.stdout()).toMatch(/^TICK /m);
+    for (const line of linesOf(rigged.cli.stdout())) expect(line).not.toMatch(STAMPED);
+  });
+});
 
 describe('lane planning', () => {
   it('[cli-067] every lane takes its own work first, then lanes with free slots borrow', () => {
@@ -1146,6 +1190,17 @@ rl.on('close', () => process.exit(0));
     expect(readFileSync(path.join(context.dirs.state, 'logs', 'taskAAAA.log'), 'utf8')).toContain(
       'sweepmarker',
     );
+  });
+
+  it('[cli-124] the lines of the worker and of claude in a task log start with the UTC time', async () => {
+    const { context, startClaude } = await worker('write the report');
+    expect(await runWorker(context, 'taskAAAA', { startClaude })).toBe(0);
+    const lines = linesOf(
+      readFileSync(path.join(context.dirs.state, 'logs', 'taskAAAA.log'), 'utf8'),
+    );
+    for (const line of lines) expect(line).toMatch(STAMPED);
+    expect(lines).toContainEqual(expect.stringMatching(new RegExp(`^${TIME}\\{"type":"result"`)));
+    expect(lines).toContainEqual(expect.stringMatching(new RegExp(`^${TIME}ENDED taskAAAA ok$`)));
   });
 
   it('[cli-071] a task that does not finish by itself goes to needs-me', async () => {
