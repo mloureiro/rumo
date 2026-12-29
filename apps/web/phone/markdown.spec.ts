@@ -55,15 +55,29 @@ for (const viewport of ['', ' @desktop']) {
     test(`[web-639] the keyboard scrolls a wide table sideways${viewport}`, async ({ page }) => {
       await openWide(page);
       const region = page.getByRole('region', { name: 'Table' }).last();
+      await region.scrollIntoViewIfNeeded();
       await region.focus();
+      await expect(region).toBeFocused();
       const before = await region.evaluate((element) => element.scrollLeft);
 
-      await page.keyboard.press('ArrowRight');
-
       await expect
-        .poll(() => region.evaluate((element) => element.scrollLeft))
+        .poll(async () => {
+          await page.keyboard.press('ArrowRight');
+          return region.evaluate((element) => element.scrollLeft);
+        })
         .toBeGreaterThan(before);
       expect(await documentFits(page)).toBe(true);
     });
   });
 }
+
+test('[web-640] Copy code is a 44 px target on a phone', async ({ page }) => {
+  await openWide(page);
+  const buttons = await page.getByRole('button', { name: 'Copy code' }).all();
+  expect(buttons).toHaveLength(2);
+  for (const button of buttons) {
+    const box = await button.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+});

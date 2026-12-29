@@ -1,6 +1,6 @@
 import { MantineProvider } from '@mantine/core';
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { LinkRulesProvider, Markdown } from '../src/components/Markdown.js';
 import type { LinkRule } from '../src/components/link-rules.js';
@@ -104,5 +104,31 @@ describe('markdown, structure', () => {
       ['H6', 'six'],
     ]);
     expect(root).toContainElement(screen.getByRole('heading', { name: 'six' }));
+  });
+});
+
+describe('markdown, code blocks', () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+  it('[web-640] labels a fenced block with its language and copies the code without fence or last line break', async () => {
+    const { container } = show('```ts\nconst a = 1;\n\nconst b = 2;\n```');
+
+    expect(container.querySelector('.markdown-code')).toHaveAttribute('data-language', 'ts');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
+
+    expect(writeText).toHaveBeenCalledWith('const a = 1;\n\nconst b = 2;');
+    await waitFor(() => expect(container.querySelector('.hljs')).not.toBeNull());
+    expect(container.querySelector('.markdown')?.textContent).toBe(
+      'const a = 1;\n\nconst b = 2;\n',
+    );
+  });
+
+  it('[web-640] gives a block with no language and an indented block the button and no label', () => {
+    const { container } = show('```\nplain\n```\n\ntext\n\n    indented');
+
+    expect(screen.getAllByRole('button', { name: 'Copy code' })).toHaveLength(2);
+    expect(container.querySelectorAll('.markdown-code')).toHaveLength(2);
+    expect(container.querySelector('[data-language]')).toBeNull();
   });
 });

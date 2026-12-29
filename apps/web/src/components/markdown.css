@@ -3,7 +3,7 @@
   line-height: var(--rumo-text-body-line);
 }
 
-.markdown :where(p, ul, ol, blockquote, pre, hr, .markdown-table) {
+.markdown :where(p, ul, ol, blockquote, hr, .markdown-code, .markdown-table) {
   margin: 0 0 var(--rumo-space-3);
 }
 
@@ -122,13 +122,36 @@
   border-top: 1px solid var(--rumo-border-subtle);
 }
 
-.markdown pre {
+.markdown-code {
   max-width: 100%;
-  padding: var(--rumo-space-3);
-  overflow-x: auto;
   border: 1px solid var(--rumo-border-subtle);
   border-radius: var(--rumo-radius-md);
   background: var(--markdown-code-surface, var(--rumo-surface-sunken));
+}
+
+.markdown-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: var(--rumo-space-3) var(--rumo-space-1);
+}
+
+.markdown-code-head[data-language]::before {
+  content: attr(data-language);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--rumo-font-mono);
+  font-size: var(--rumo-text-caption);
+  color: var(--rumo-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markdown-code pre {
+  margin: 0;
+  padding: 0 var(--rumo-space-3) var(--rumo-space-3);
+  overflow-x: auto;
   font-family: var(--rumo-font-mono);
   font-size: var(--rumo-text-dense);
   line-height: var(--rumo-text-dense-line);
@@ -139,8 +162,54 @@
   word-break: normal;
 }
 
-.markdown pre code {
+.markdown-code pre code {
+  display: block;
+  min-height: 1lh;
   font: inherit;
+}
+
+.markdown-code
+  .hljs
+  :is(
+    .hljs-keyword,
+    .hljs-built_in,
+    .hljs-type,
+    .hljs-literal,
+    .hljs-selector-tag,
+    .hljs-selector-class,
+    .hljs-selector-id,
+    .hljs-name,
+    .hljs-tag,
+    .hljs-attr,
+    .hljs-attribute,
+    .hljs-symbol,
+    .hljs-meta
+  ) {
+  color: var(--rumo-accent-text);
+}
+
+.markdown-code .hljs :is(.hljs-string, .hljs-number, .hljs-regexp, .hljs-link) {
+  color: var(--rumo-text);
+}
+
+.markdown-code .hljs :is(.hljs-comment, .hljs-quote, .hljs-doctag) {
+  color: var(--rumo-text-muted);
+  font-style: italic;
+}
+
+.markdown-code .hljs :is(.hljs-title, .hljs-section) {
+  color: var(--rumo-text-strong);
+  font-weight: 600;
+}
+
+.markdown-code .hljs .hljs-addition {
+  background: var(--rumo-success-subtle);
+  color: var(--rumo-success);
+}
+
+.markdown-code .hljs .hljs-deletion {
+  background: var(--rumo-danger-subtle);
+  color: var(--rumo-danger);
 }
 
 .markdown-table {

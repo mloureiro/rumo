@@ -5,6 +5,7 @@ import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 
 import { linkRulesPlugin, type LinkRule } from './link-rules.js';
+import { CodeBlock } from './markdown/CodeBlock.js';
 import { TableScroll } from './markdown/TableScroll.js';
 import { TaskMark } from './markdown/TaskMark.js';
 import './markdown.css';
@@ -47,6 +48,7 @@ export function Markdown(props: { readonly children: string }): ReactNode {
             ),
           h2: ({ children }) => <h2>{children}</h2>,
           img: ({ alt }) => <span>{alt ?? ''}</span>,
+          pre: ({ node }) => <CodeBlock {...(node === undefined ? {} : { node })} />,
           table: ({ children }) => <TableScroll>{children}</TableScroll>,
           input: ({ type, checked }) => (
             <TaskMark {...(type === undefined ? {} : { type })} checked={checked === true} />
