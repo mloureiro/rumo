@@ -12,6 +12,7 @@ export interface Actor {
 }
 
 export interface NoteDraft {
+  id?: string | undefined;
   author: NoteAuthor | 'server';
   kind: NoteKind;
   body: string;

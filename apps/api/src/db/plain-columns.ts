@@ -249,5 +249,6 @@ export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, stri
     started_at: TIME,
     last_event_at: TIME,
     event_count: ORDER,
+    directory_id: ID,
   },
 };

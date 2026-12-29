@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { sealedField } from '../../limits.js';
 import { taskRef } from '../../schemas/common.js';
 import { transcriptRunId } from '../../schemas/ids.js';
-import { queryInteger } from '../../schemas/query.js';
+import { queryBoolean, queryInteger } from '../../schemas/query.js';
 import { MAX_SEQ } from '../../schemas/transcript.js';
 import { uiRunContext, uiTranscriptEvent, uiTranscriptRun } from '../../schemas/ui.js';
 import { clientQuery } from '../route.js';
@@ -12,7 +12,7 @@ const transcripts = { feature: 'transcripts' } as const;
 const idOnly = z.object(taskRef).strict();
 
 export const clientTranscriptRunsRoute = clientQuery('transcript/runs', {
-  request: idOnly,
+  request: z.object({ ...taskRef, withDirectory: queryBoolean.optional() }).strict(),
   response: z.object({ runs: z.array(uiTranscriptRun) }).strict(),
   errors: ['not-found'],
   ...transcripts,

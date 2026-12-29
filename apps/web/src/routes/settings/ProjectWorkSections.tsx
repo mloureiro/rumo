@@ -10,6 +10,7 @@ import { useProjectFilter } from '../../projects/index.js';
 import { epicColumn } from '../../scope/scope-model.js';
 import { waitsTagOf } from '../board/badges.js';
 import { useServers } from '../../servers/index.js';
+import { useClosedCount } from '../../tasks/closed-cards.js';
 import { useTaskList } from '../../tasks/task-list.js';
 import { repeatText, useSchedules } from '../automation/index.js';
 import { LIST_KEYS, STATUS_PARAM, formatFilter, type ListKey } from '../list/list-filter.js';
@@ -55,6 +56,7 @@ export function ProjectCounts(props: {
   readonly archived: boolean;
 }): ReactNode {
   const { tasks } = useTaskList();
+  const closed = useClosedCount(props.projectId);
   const show = useShowProject(props.projectId);
   if (tasks.data === undefined) return null;
   const open = tasks.data.filter((card) => card.task.projectId === props.projectId).length;
@@ -62,6 +64,9 @@ export function ProjectCounts(props: {
   const counts = [
     ...(open === 0 ? [] : [{ text: openTasks(open), to: listOf(OPEN_STATUSES) }]),
     ...(needs === 0 ? [] : [{ text: needMe(needs), to: listOf(['needs-me']), tone: 'needs-me' }]),
+    ...(closed === undefined || closed === 0
+      ? []
+      : [{ text: `${closed} closed`, to: listOf(['closed']) }]),
   ];
   if (counts.length === 0) return null;
   return (

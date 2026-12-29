@@ -86,6 +86,34 @@ describe('the project page', () => {
     expect(screen.queryByRole('link', { name: '2 open tasks' })).not.toBeInTheDocument();
   });
 
+  it.each([false, true])(
+    '[web-641] counts the closed tasks of that project alone, as a link unless it is archived (%s)',
+    async (archived) => {
+      Object.assign(world.rows.find((row) => row.id === PROJECT_ALPHA) ?? {}, { archived });
+      for (const [id, projectId] of [
+        ['a3', PROJECT_ALPHA],
+        ['a4', PROJECT_ALPHA],
+        ['h2', PROJECT_HOME_ID],
+      ] as const) {
+        await world.seed({
+          id,
+          title: `Closed ${id}`,
+          status: 'done',
+          overrides: { projectId, closed: true },
+        });
+      }
+      const { user, router } = render(`/settings/projects/${PROJECT_ALPHA}`);
+
+      const count = await screen.findByText('2 closed');
+      expect(count.closest('a') === null).toBe(archived);
+      if (archived) return;
+      await user.click(count);
+      await waitFor(() => expect(router.state.location.search).toBe('?status=closed'));
+      expect(await screen.findByRole('link', { name: /Closed a3/ })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Closed h2/ })).not.toBeInTheDocument();
+    },
+  );
+
   it('[web-544] lists the epics and the schedules of that project alone', async () => {
     render(`/settings/projects/${PROJECT_ALPHA}`);
 
