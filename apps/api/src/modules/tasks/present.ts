@@ -1,9 +1,10 @@
 import type { UiTaskListItem, WireTask, WireTaskPr } from '@rumo/contract';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 
 import { note, taskPr, transcriptEvent, transcriptRun } from '../../db/schema/index.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { unmetOf } from '../dependencies/queries.js';
+import { RUN_MOVE_BODIES } from './server-events.js';
 import type { TaskRow } from './types.js';
 import { toUiTask, toWireTask } from './wire.js';
 
@@ -149,9 +150,12 @@ export const presentListItems = async (
     })
     .from(note)
     .where(
-      inArray(
-        note.taskId,
-        rows.map((row) => row.id),
+      and(
+        inArray(
+          note.taskId,
+          rows.map((row) => row.id),
+        ),
+        notInArray(note.body, RUN_MOVE_BODIES),
       ),
     )
     .orderBy(note.taskId, desc(note.createdAt));
