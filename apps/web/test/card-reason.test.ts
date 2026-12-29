@@ -37,7 +37,7 @@ const ROWS: readonly Row[] = [
   {
     name: 'an open question that cannot be read',
     task: { status: 'needs-me', openQuestion: true },
-    reason: 'needs-me question: The question cannot be read',
+    reason: 'needs-me locked: The question cannot be read',
   },
   {
     name: 'a failed run shows the first sentence of its note',

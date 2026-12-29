@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 
+import { Columns } from '../../components/icons.js';
 import './board.css';
 import { BOX_LOOKS, type BoardBox } from './boxes.js';
 
@@ -24,6 +25,7 @@ export function ColumnRail(props: {
 }): ReactNode {
   const { sections, drop: box } = props;
   const tinted = sections.some((section) => section.box === 'needs-me' && section.count !== 0);
+  const unseen = sections.reduce((sum, section) => sum + section.unseen, 0);
   const summaryId = useId();
   const summary = sections
     .map(summaryOf)
@@ -43,6 +45,12 @@ export function ColumnRail(props: {
       data-refusing={props.refusing === true ? 'true' : undefined}
       onClick={props.onRestore}
     >
+      <Columns
+        className="rumo-rail-open"
+        size="var(--rumo-icon-md)"
+        weight="bold"
+        aria-hidden="true"
+      />
       {sections.map((section) => {
         const look = BOX_LOOKS[section.box];
         const Glyph = look.icon;
@@ -55,15 +63,17 @@ export function ColumnRail(props: {
           >
             <Glyph className="rumo-col-icon" size="var(--rumo-icon-md)" weight={look.weight} />
             <span className="rumo-rail-label">{look.label}</span>
-            {section.count === null ? null : (
+            {section.count === null || section.count === 0 ? null : (
               <span className="rumo-rail-count">{section.count}</span>
-            )}
-            {section.unseen === 0 ? null : (
-              <span className="rumo-rail-unseen">{section.unseen} new</span>
             )}
           </span>
         );
       })}
+      {unseen === 0 ? null : (
+        <span className="rumo-rail-unseen" aria-hidden="true">
+          {unseen}
+        </span>
+      )}
       {summary === '' ? null : (
         <span id={summaryId} hidden>
           {summary}

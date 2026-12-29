@@ -3,10 +3,8 @@ import type { TaskStatus } from '@rumo/contract';
 import type { ReactNode } from 'react';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
-import { ArrowRight, FunnelSimpleX, Plus } from '../../components/icons.js';
+import { ArrowRight, Plus } from '../../components/icons.js';
 import { useNewTask, usePhone } from '../../components/index.js';
-import { useEpicFilter } from '../../epics/epic-filter.js';
-import { useProjectFilter } from '../../projects/project-filter.js';
 import './board.css';
 
 const FLOW: readonly TaskStatus[] = ['todo', 'running', 'needs-me', 'done'];
@@ -68,56 +66,6 @@ export function BoardEmpty(): ReactNode {
         </div>
       ) : null}
       {phone ? null : <Flow />}
-    </div>
-  );
-}
-
-export function BoardEpicEmpty(): ReactNode {
-  const { choose } = useEpicFilter();
-  return (
-    <div className="rumo-board-empty">
-      <h2>No open tasks in this epic</h2>
-      <p>Other tasks of this project are still on the board.</p>
-      <div className="rumo-board-empty-actions">
-        <Button
-          variant="default"
-          leftSection={
-            <FunnelSimpleX size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-          }
-          onClick={() => choose(null)}
-        >
-          Show all epics
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-export function BoardFilteredEmpty(props: {
-  readonly projectName: string | null;
-  readonly hidden: number;
-}): ReactNode {
-  const { choose } = useProjectFilter();
-  const { projectName, hidden } = props;
-  return (
-    <div className="rumo-board-empty">
-      <h2>{projectName === null ? 'No open tasks here' : `No open tasks in ${projectName}`}</h2>
-      <p>
-        {hidden === 1
-          ? '1 open task is in another project.'
-          : `${hidden} open tasks are in other projects.`}
-      </p>
-      <div className="rumo-board-empty-actions">
-        <Button
-          variant="default"
-          leftSection={
-            <FunnelSimpleX size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-          }
-          onClick={() => choose(null)}
-        >
-          Show all projects
-        </Button>
-      </div>
     </div>
   );
 }

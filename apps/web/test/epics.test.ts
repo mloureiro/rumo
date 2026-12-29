@@ -445,13 +445,9 @@ describe('the epic line', () => {
     expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();
   });
 
-  it('[web-566] a closed root is linked once Closed is loaded, not before', async () => {
+  it('[web-566] a closed root is linked while Closed is still a bar', async () => {
     await rootUnder('r0', true);
-    const { user } = await inAlphaWithLaunch();
-    expect(await screen.findByText('Launch todo')).toBeInTheDocument();
-    expect(within(await epicLine()).queryByRole('link')).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Open Closed' }));
+    await inAlphaWithLaunch();
     expect(
       await within(await epicLine()).findByRole('link', { name: 'Plan the launch' }),
     ).toHaveAttribute('href', '/tasks/r0');

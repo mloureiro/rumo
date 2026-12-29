@@ -76,7 +76,7 @@ async function createInDialog(page: Page, name: string): Promise<void> {
 async function expectEmptyEpic(page: Page, name: string): Promise<void> {
   await expectChosenEpic(page, name);
   await expect(epicLine(page).getByRole('button', { name: 'Close epic' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'No open tasks in this epic' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Todo 0' })).toBeVisible();
   await expect(epicLine(page).getByRole('link')).toHaveCount(0);
 }
 

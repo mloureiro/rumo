@@ -5,27 +5,35 @@ import { ServerStatePanel, panelFor } from '../../components/index.js';
 import { KeyGate } from '../../keys/index.js';
 import { PairingPanel } from '../../pairing/index.js';
 import { ServerScope, useServers, type ServerEntry } from '../../servers/index.js';
-import { useClosedCards, type ClosedCards } from '../../tasks/closed-cards.js';
+import { useClosedCards, type ClosedCards, type ClosedRead } from '../../tasks/closed-cards.js';
 import { useBoardData, type BoardData } from './board-data.js';
+import { nameClosedBlockers } from './closed-blockers.js';
 
 export type SourceData = BoardData & { readonly closed: ClosedCards };
 
 type Report = (serverId: string, data: SourceData | null) => void;
 
-function useSourceData(withClosed: boolean): SourceData | null {
+function useSourceData(closedRead: ClosedRead): SourceData | null {
   const data = useBoardData();
-  const closed = useClosedCards(withClosed);
-  return useMemo(() => (data === null ? null : { ...data, closed }), [data, closed]);
+  const closed = useClosedCards(closedRead);
+  return useMemo(() => {
+    if (data === null) return null;
+    const cards =
+      data.cards === undefined || closed.cards === undefined
+        ? data.cards
+        : nameClosedBlockers(data.cards, closed.cards);
+    return { ...data, cards, closed };
+  }, [data, closed]);
 }
 
 interface FeedProps {
   readonly report: Report;
-  readonly withClosed: boolean;
+  readonly closedRead: ClosedRead;
 }
 
 function Feeder(props: FeedProps & { readonly serverId: string }): null {
   const { serverId, report } = props;
-  const data = useSourceData(props.withClosed);
+  const data = useSourceData(props.closedRead);
   useEffect(() => {
     report(serverId, data);
   }, [serverId, report, data]);
@@ -45,7 +53,7 @@ function Pane(props: FeedProps & { readonly server: ServerEntry }): ReactNode {
   if (view.state !== 'up') return null;
   return (
     <KeyGate>
-      <Feeder serverId={server.id} report={report} withClosed={props.withClosed} />
+      <Feeder serverId={server.id} report={report} closedRead={props.closedRead} />
     </KeyGate>
   );
 }
@@ -54,11 +62,11 @@ type Render = (sources: readonly SourceData[], several: boolean) => ReactNode;
 
 interface SourcesProps {
   readonly children: Render;
-  readonly withClosed: boolean;
+  readonly closedRead: ClosedRead;
 }
 
 function SingleSource(props: SourcesProps): ReactNode {
-  const data = useSourceData(props.withClosed);
+  const data = useSourceData(props.closedRead);
   return data === null ? null : props.children([data], false);
 }
 
@@ -79,7 +87,7 @@ function MultiSources(props: SourcesProps): ReactNode {
     <>
       {viewed.map((server) => (
         <ServerScope key={server.id} server={server}>
-          <Pane server={server} report={report} withClosed={props.withClosed} />
+          <Pane server={server} report={report} closedRead={props.closedRead} />
         </ServerScope>
       ))}
       {sources.length === 0 ? null : props.children(sources, true)}
@@ -89,13 +97,13 @@ function MultiSources(props: SourcesProps): ReactNode {
 
 export function BoardSources(props: {
   readonly children: Render;
-  readonly withClosed?: boolean;
+  readonly closedRead: ClosedRead;
 }): ReactNode {
   const { viewed } = useServers();
-  const withClosed = props.withClosed === true;
+  const { closedRead } = props;
   return viewed.length > 1 ? (
-    <MultiSources withClosed={withClosed}>{props.children}</MultiSources>
+    <MultiSources closedRead={closedRead}>{props.children}</MultiSources>
   ) : (
-    <SingleSource withClosed={withClosed}>{props.children}</SingleSource>
+    <SingleSource closedRead={closedRead}>{props.children}</SingleSource>
   );
 }

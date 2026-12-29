@@ -38,7 +38,7 @@ import {
   type BoardBox,
 } from './boxes.js';
 import { useMoveMerged } from './move-merged.js';
-import { BoardEmpty, BoardEpicEmpty, BoardFilteredEmpty } from './BoardEmpty.js';
+import { BoardEmpty } from './BoardEmpty.js';
 import './board.css';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { useTaskList } from '../../tasks/task-list.js';
@@ -57,6 +57,8 @@ import { readState } from '../../tasks/board-read.js';
 import { newestFirst } from '../../tasks/closed-cards.js';
 import { canDropOn } from './columns.js';
 import { DragLabel, labelOf, useHeldSpace, useLifting, useMove } from '../moving/index.js';
+import { DragHint } from '../moving/DragHint.js';
+import { refusalOf } from '../moving/drag-plan.js';
 import { MoveProvider } from '../moving/MoveProvider.js';
 import { useMoveControls } from '../moving/use-move-controls.js';
 import { useListActions } from '../list/list-actions.js';
@@ -303,6 +305,9 @@ export function Board(props: {
     }));
   const closedLoading =
     closedFailures.length === 0 && sources.every((source) => source.closed.cards === undefined);
+  const closedCounted = sources.every((source) => source.closed.cards !== undefined);
+  const refusalFor = (box: BoardBox): string | null =>
+    liftedCard === undefined ? null : refusalOf(boxOf(liftedCard), box);
   const isShown = (box: BoardBox): boolean => {
     if (tier === 'phone') {
       return box === 'done' || box === 'closed' ? props.expanded[box] : true;
@@ -341,7 +346,7 @@ export function Board(props: {
         (target?.box === box && planned !== null && planned.kind !== 'refuse') ||
         keyedPlace?.box === box
       }
-      refusal={target?.box === box && planned?.kind === 'refuse' ? planned.reason : null}
+      refusal={refusalFor(box)}
       place={
         space?.box === box
           ? { index: space.index, height: lifting.height, empty: space.empty }
@@ -454,12 +459,14 @@ export function Board(props: {
           <ColumnRail
             sections={track.map((box) => ({
               box,
-              count: box === 'closed' || loading || unloaded ? null : groups[box].length,
+              count: (box === 'closed' ? !closedCounted : loading || unloaded)
+                ? null
+                : groups[box].length,
               unseen: box === 'proposals' && !loading ? unseen : 0,
             }))}
             drop={dropStatus ?? first}
             over={hoveredBar === key && planned !== null && planned.kind !== 'refuse'}
-            refusing={hoveredBar === key && planned?.kind === 'refuse'}
+            refusing={refusalFor(dropStatus ?? first) !== null}
             onRestore={() => {
               refocus.current = `[data-width-key="${key}"] .rumo-col-head`;
               columns.restore(key);
@@ -533,14 +540,8 @@ export function Board(props: {
         </div>
         {guideArriving ? null : guide === null ? (
           <>
-            {emptyBoard && !waitingForSetup ? (
-              epicFiltered ? (
-                <BoardEpicEmpty />
-              ) : filter !== null && hiddenByFilter > 0 ? (
-                <BoardFilteredEmpty projectName={filter.name} hidden={hiddenByFilter} />
-              ) : (
-                <BoardEmpty />
-              )
+            {emptyBoard && !waitingForSetup && !epicFiltered && filter === null ? (
+              <BoardEmpty />
             ) : (
               <BoardDnd
                 scrolls={hoveredBar === null && peeked === null}
@@ -583,6 +584,7 @@ export function Board(props: {
                   )
                 }
               >
+                {liftedCard === undefined ? null : <DragHint title={liftedCard.title} />}
                 <div className="rumo-board">
                   {shapesShown ? <LoadingWords /> : null}
                   {body}

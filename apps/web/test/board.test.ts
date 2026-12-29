@@ -255,7 +255,7 @@ describe('columns and counts', () => {
       'Proposals 0',
       'Backlog 0',
       'Done 1',
-      'Closed',
+      'Closed 0',
     ]);
     const done = screen.getByRole('button', { name: /^Done/, expanded: false });
     expect(screen.queryByRole('link', { name: 'Finished' })).not.toBeInTheDocument();
@@ -995,7 +995,7 @@ describe('width states', () => {
       screen.getByRole('button', { name: 'Open Proposals and Backlog' }),
     ).toHaveAccessibleDescription(/^Proposals: 1 task.*; Backlog: 1 task$/);
     const bar = screen.getByRole('button', { name: 'Open Proposals and Backlog' });
-    expect(within(bar).getByText('1 new')).toBeInTheDocument();
+    expect(within(bar).getByText('1', { selector: '.rumo-rail-unseen' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Open Running and Waiting' }),
     ).toHaveAccessibleDescription('Running: 1 task; Waiting: 1 task');
@@ -1047,8 +1047,8 @@ describe('width states', () => {
 });
 
 describe('closed tasks', () => {
-  const closedAsked = (): boolean =>
-    world.listQueries.some((query) => query.includes('closed=true'));
+  const closedReads = (): number =>
+    world.listQueries.filter((query) => query.includes('closed=true')).length;
 
   const seedClosed = async (): Promise<void> => {
     await world.seed({ id: 't1', title: 'To do', status: 'todo' });
@@ -1067,13 +1067,15 @@ describe('closed tasks', () => {
     });
   };
 
-  it('[web-497] are not asked for while Closed is a bar, and opening it lists them newest first', async () => {
+  it('[web-497] are asked for once to count them while Closed is a bar, and opening it lists them newest first', async () => {
     await seedClosed();
     const { user } = openBoard();
     await findTitle('To do');
-    expect(closedAsked()).toBe(false);
+    const bar = screen.getByRole('button', { name: 'Open Closed' });
+    await waitFor(() => expect(bar).toHaveAccessibleDescription('Closed: 2 tasks'));
+    expect(closedReads()).toBe(1);
 
-    await user.click(screen.getByRole('button', { name: 'Open Closed' }));
+    await user.click(bar);
 
     await findTitle('Closed last');
     expect(cardsIn(columnNamed(COLUMN.closed))).toEqual(['Closed last', 'Closed first']);
@@ -1082,13 +1084,16 @@ describe('closed tasks', () => {
     expect(cardsIn(columnNamed(COLUMN.needsMe))).toEqual([]);
   });
 
-  it('[web-497] on a phone are asked for only once the section is opened', async () => {
+  it('[web-497] on a phone are counted on the section before it is opened', async () => {
     media.phone = true;
     await seedClosed();
     localStorage.setItem(STORED_STATES, JSON.stringify({ closed: 'full' }));
     const { user } = openBoard();
     await findTitle('To do');
-    expect(closedAsked()).toBe(false);
+    await waitFor(() =>
+      expect(columnNamed(COLUMN.closed)).toHaveAttribute('aria-label', 'Closed 2'),
+    );
+    expect(closedReads()).toBe(1);
 
     await user.click(screen.getByRole('button', { name: /^Closed/, expanded: false }));
 
@@ -1122,7 +1127,7 @@ describe('closed tasks', () => {
       { timeout: 10_000 },
     );
     expect(columnNamed(COLUMN.closed)).toContainElement(failed);
-    expect(columnNamed(COLUMN.closed)).toHaveAttribute('aria-label', 'Closed');
+    expect(columnNamed(COLUMN.closed)).toHaveAttribute('aria-label', 'Closed 2');
     world.listStatus = 200;
     await user.click(
       within(columnNamed(COLUMN.closed)).getByRole('button', { name: /again|retry/i }),
