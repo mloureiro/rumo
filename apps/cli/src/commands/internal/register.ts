@@ -18,6 +18,7 @@ import { describePlan, planMigration, readPendingMigration } from '../../update/
 import { isUnitPlatform, resolveWorkerUnits } from '../../units/index.js';
 import { PART_VERSION } from '../../version.js';
 import type { Context } from '../context.js';
+import { registerRelease } from './release.js';
 import { runStamped } from '../stamped.js';
 
 const SUBCOMMANDS = [
@@ -30,6 +31,7 @@ const SUBCOMMANDS = [
   'shutdown',
   'migration-plan',
   'selftest',
+  'release',
 ];
 
 function refuseInRun(ctx: Context, name: string): void {
@@ -175,6 +177,8 @@ export function registerInternal(
     .action((_options: unknown, command: Command) => {
       runMigrationPlan(withContext(command));
     });
+
+  registerRelease(internal, withContext, refuseInRun);
 
   internal
     .command('selftest')

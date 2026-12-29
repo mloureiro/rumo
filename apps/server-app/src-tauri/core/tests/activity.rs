@@ -64,3 +64,39 @@ fn server_app_013_dropping_a_ticket_lifts_the_lock_and_reports_each_change() {
     assert!(!activity.is_busy());
     assert_eq!(changes.load(Ordering::SeqCst), 2);
 }
+
+#[test]
+fn server_app_159_an_update_starts_only_alone_and_keeps_every_other_action_out() {
+    let (_dir, activity, _) = activity();
+    for other in [Busy::Enrolment, Busy::Backup, Busy::Recovery, Busy::Quit] {
+        let held = activity.begin(other).unwrap();
+        assert!(activity.begin(Busy::Update).is_err(), "{other:?}");
+        drop(held);
+    }
+
+    let _update = activity.begin(Busy::Update).unwrap();
+
+    for other in [Busy::Enrolment, Busy::Backup, Busy::Recovery] {
+        assert!(activity.begin(other).is_err(), "{other:?}");
+    }
+    assert!(activity.begin(Busy::Quit).is_ok());
+}
+
+#[test]
+fn server_app_174_an_open_dialog_keeps_an_update_out_and_no_other_action() {
+    let (_dir, activity, _) = activity();
+    let dialog = activity.begin(Busy::Dialog).unwrap();
+
+    assert_eq!(activity.begin(Busy::Update).err(), Some(Busy::Dialog));
+    assert!(!activity.is_busy());
+    for other in [Busy::Enrolment, Busy::Backup, Busy::Recovery] {
+        drop(activity.begin(other).unwrap());
+    }
+    drop(dialog);
+
+    let update = activity.begin(Busy::Update).unwrap();
+    assert_eq!(activity.begin(Busy::Dialog).err(), Some(Busy::Update));
+    drop(update);
+    activity.begin(Busy::Quit).unwrap().keep();
+    assert_eq!(activity.begin(Busy::Dialog).err(), Some(Busy::Quit));
+}

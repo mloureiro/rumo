@@ -39,6 +39,12 @@ fn main() -> ExitCode {
             &mut io::stdout(),
             &mut io::stderr(),
         )),
+        Invocation::Update(command) => exit(app::run_update(
+            &host,
+            command,
+            &mut io::stdout(),
+            &mut io::stderr(),
+        )),
         Invocation::Headless => {
             let stdin = io::BufReader::new(io::stdin());
             exit(app::run_headless(&host, stdin, &mut io::stdout()))
@@ -48,7 +54,7 @@ fn main() -> ExitCode {
                 tray::run(*running);
                 ExitCode::SUCCESS
             }
-            Ok(Start::AlreadyRunning) => ExitCode::SUCCESS,
+            Ok(Start::AlreadyRunning | Start::HandedToUpdater) => ExitCode::SUCCESS,
             Err(error) => {
                 let _ = writeln!(io::stderr(), "{error}");
                 exit(1)

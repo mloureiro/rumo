@@ -120,4 +120,44 @@ impl AppPaths {
     pub fn default_backup_dir(&self) -> PathBuf {
         self.root.join("backups")
     }
+
+    pub fn app_socket(&self) -> PathBuf {
+        self.root.join("run/app.sock")
+    }
+
+    pub fn updates_dir(&self) -> PathBuf {
+        self.root.join("updates")
+    }
+
+    pub fn update_journal(&self) -> PathBuf {
+        self.updates_dir().join("state.json")
+    }
+
+    pub fn update_preferences(&self) -> PathBuf {
+        self.updates_dir().join("preferences.json")
+    }
+
+    pub fn update_previous(&self) -> PathBuf {
+        self.updates_dir().join("previous")
+    }
+
+    pub fn update_started(&self) -> PathBuf {
+        self.updates_dir().join("started.json")
+    }
+
+    pub fn updater_lock(&self) -> PathBuf {
+        self.updates_dir().join("updater.lock")
+    }
+
+    pub fn installed_updater(&self) -> PathBuf {
+        self.updates_dir().join("bin/rumo-updater")
+    }
+
+    pub fn updater_log(&self) -> PathBuf {
+        self.logs_dir().join("updater.log")
+    }
+
+    pub fn update_downloads(&self) -> PathBuf {
+        self.updates_dir().join("downloads")
+    }
 }

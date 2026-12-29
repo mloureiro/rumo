@@ -3,12 +3,13 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use rumo_server_core::credentials::{
     ACCOUNTS, CredentialStore, FIRST_PASSKEY_ADDED, FileStore, PENDING_WORKER_DATA_KEY,
     PENDING_WORKER_TOKEN, SIGNUP_TOKEN, WORKER_DATA_KEY, WORKER_TOKEN,
 };
-use rumo_server_core::lock::{Acquired, InstanceLock, is_held};
+use rumo_server_core::lock::{Acquired, InstanceLock, acquire_at_start, is_held};
 use rumo_server_core::opener::{Opener, open_logs_folder, open_settings_file};
 use rumo_server_core::overrides::{CREDENTIAL_STORE_ENV, E2E_ENV, LAUNCH_AGENTS_ENV, Overrides};
 use rumo_server_core::paths::{AppPaths, IDENTIFIER, ROOT_ENV, Root};
@@ -111,8 +112,13 @@ fn server_app_069_overrides_are_honoured_in_a_debug_build_and_in_a_release_build
     let pairs = [
         (CREDENTIAL_STORE_ENV, "file:/tmp/creds.json"),
         (LAUNCH_AGENTS_ENV, "/tmp/agents"),
+        ("RUMO_RELEASES_URL", "http://127.0.0.1:9/releases"),
     ];
     let debug = Overrides::from_env(false, &env_of(&pairs));
+    assert_eq!(
+        debug.releases_url.as_deref(),
+        Some("http://127.0.0.1:9/releases")
+    );
     assert_eq!(
         debug.credential_store_file.as_deref(),
         Some(Path::new("/tmp/creds.json"))
@@ -127,7 +133,7 @@ fn server_app_069_overrides_are_honoured_in_a_debug_build_and_in_a_release_build
         Overrides::default()
     );
 
-    let e2e = [pairs[0], pairs[1], (E2E_ENV, "1")];
+    let e2e = [pairs[0], pairs[1], pairs[2], (E2E_ENV, "1")];
     assert_eq!(Overrides::from_env(true, &env_of(&e2e)), debug);
 
     let not_one = [pairs[0], (E2E_ENV, "true")];
@@ -268,4 +274,28 @@ fn server_app_088_resources_are_found_beside_the_binary_and_inside_the_bundle() 
         resources_for(&bare.join("rumo-server")),
         bare.join("resources")
     );
+}
+
+#[test]
+fn server_app_176_a_lock_taken_for_a_moment_does_not_stop_a_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = AppPaths::new(dir.path()).lock_file();
+    // A runner may release too late for the second try, and such a round proves nothing.
+    for _ in 0..50 {
+        let Acquired::Held(passing) = InstanceLock::acquire(&file).unwrap() else {
+            panic!("the lock must be free between rounds")
+        };
+        let released = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            drop(passing);
+            Instant::now()
+        });
+        let asked = Instant::now();
+        let got = acquire_at_start(&file).unwrap();
+        if released.join().unwrap() < asked + Duration::from_millis(200) {
+            assert!(matches!(got, Acquired::Held(_)));
+            return;
+        }
+    }
+    panic!("the lock was never released in time");
 }

@@ -630,7 +630,7 @@ fn server_app_121_the_helper_ends_at_once_when_its_caller_is_already_gone() {
 
 const SLOW_STUB: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
-echo "$@" >> "$dir/argv.log"
+printf '%s\n' "$*" >> "$dir/argv.log"
 sleep DELAY
 case "$1" in
   get) [ -f "$dir/$2.$3" ] || exit 3; cat "$dir/$2.$3" ;;
@@ -825,7 +825,7 @@ fn server_app_124_a_disconnect_removes_the_whole_pair_or_nothing_when_quit_arriv
 
 const STUB: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
-echo "$@" >> "$dir/argv.log"
+printf '%s\n' "$*" >> "$dir/argv.log"
 case "$1" in
   get) [ -f "$dir/$2.$3" ] || exit 3; cat "$dir/$2.$3" ;;
   set) read -r length; cat > "$dir/$2.$3" ;;

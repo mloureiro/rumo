@@ -1,0 +1,210 @@
+use std::collections::BTreeMap;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::log_file::AppLog;
+use crate::updates::document::{self, Fields};
+
+pub const FORMAT: u64 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Kind {
+    Server,
+    Web,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum When {
+    Idle,
+    Now,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum By {
+    Owner,
+    Auto,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Step {
+    Queued,
+    Downloading,
+    Waiting,
+    Stopping,
+    Copying,
+    Replacing,
+    Starting,
+    Returning,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Verdict {
+    Updated,
+    WentBack,
+    Failed,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TaskState {
+    Back,
+    MovedOn,
+    Nudged,
+    Missing,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Latest {
+    pub server: Option<String>,
+    pub web: Option<String>,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LastCheck {
+    pub at: String,
+    pub ok: bool,
+    #[serde(default)]
+    pub reason: Option<String>,
+    #[serde(default, rename = "goodAt")]
+    pub good_at: Option<String>,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Swap {
+    pub app: PathBuf,
+    pub staged: PathBuf,
+    pub data_dir: PathBuf,
+    pub backup_dir: PathBuf,
+    pub worker_ran: bool,
+    pub back: bool,
+    pub copy: Option<String>,
+    pub schema_before: Option<String>,
+    pub going_back: Option<String>,
+    pub restored: Option<u64>,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Job {
+    pub kind: Kind,
+    pub when: When,
+    pub by: By,
+    pub queued_at: String,
+    pub step: Step,
+    pub from: String,
+    pub to: String,
+    #[serde(default)]
+    pub tasks: Vec<String>,
+    #[serde(default)]
+    pub swap: Option<Swap>,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TaskResult {
+    pub id: String,
+    pub state: TaskState,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobResult {
+    pub kind: Kind,
+    pub outcome: Verdict,
+    #[serde(default)]
+    pub reason: Option<String>,
+    pub from: String,
+    pub to: String,
+    pub started_at: String,
+    pub ended_at: String,
+    #[serde(default)]
+    pub tasks: Vec<TaskResult>,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Journal {
+    pub v: u64,
+    pub installed: Option<String>,
+    pub latest: Latest,
+    pub last_check: Option<LastCheck>,
+    pub job: Option<Job>,
+    pub result: Option<JobResult>,
+    pub app_management: bool,
+    pub nudged: Vec<String>,
+    // The tasks "continua" could not be sent to, with what the owner is told.
+    pub unsent: BTreeMap<String, String>,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
+impl Default for Journal {
+    fn default() -> Journal {
+        Journal {
+            v: FORMAT,
+            installed: None,
+            latest: Latest::default(),
+            last_check: None,
+            job: None,
+            result: None,
+            app_management: false,
+            nudged: Vec::new(),
+            unsent: BTreeMap::new(),
+            extra: Fields::new(),
+        }
+    }
+}
+
+impl Journal {
+    pub fn load(file: &Path, log: &AppLog) -> Journal {
+        let mut fields = document::read(file, log);
+        Journal {
+            v: document::take(&mut fields, "v", log).unwrap_or(FORMAT),
+            installed: document::take(&mut fields, "installed", log),
+            latest: document::take(&mut fields, "latest", log).unwrap_or_default(),
+            last_check: document::take(&mut fields, "lastCheck", log),
+            job: document::take(&mut fields, "job", log),
+            result: document::take(&mut fields, "result", log),
+            app_management: document::take(&mut fields, "appManagement", log).unwrap_or_default(),
+            nudged: document::take(&mut fields, "nudged", log).unwrap_or_default(),
+            unsent: document::take(&mut fields, "unsent", log).unwrap_or_default(),
+            extra: fields,
+        }
+    }
+
+    pub fn save(&self, file: &Path) -> io::Result<()> {
+        document::write(file, self)
+    }
+}

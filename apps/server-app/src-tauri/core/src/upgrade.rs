@@ -69,7 +69,7 @@ pub fn recorded_version(record: &Path) -> Result<Option<String>, String> {
     }
 }
 
-fn record(file: &Path, version: &str) -> Result<(), String> {
+pub fn record(file: &Path, version: &str) -> Result<(), String> {
     let mut staging = file.as_os_str().to_owned();
     staging.push(".tmp");
     let staging = PathBuf::from(staging);

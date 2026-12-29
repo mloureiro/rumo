@@ -36,6 +36,7 @@ pub enum ItemId {
     Folders,
     PairDevice,
     SetUp,
+    Update,
     Quit,
 }
 
@@ -329,12 +330,15 @@ impl Menu {
             item(ItemId::Quit, "Quit", true),
         ];
         let failure_row = inputs.failure.and_then(|failure| {
-            let action = table.iter().find(|row| row.id == failure.item)?;
+            let action = match failure.item {
+                ItemId::Update => "Update",
+                id => &table.iter().find(|row| row.id == id)?.label,
+            };
             Some(item(
                 ItemId::LastFailure,
                 &format!(
                     "{} failed: {}",
-                    action.label.trim_end_matches('\u{2026}'),
+                    action.trim_end_matches('\u{2026}'),
                     cut_reason(&failure.reason)
                 ),
                 false,

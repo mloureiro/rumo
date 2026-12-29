@@ -224,6 +224,14 @@ impl Dispatch {
     }
 }
 
+fn pause_runs(setup: &WorkerSetup, cli: &dyn WorkerCli, recipe: &Recipe) {
+    if let Err(reason) = cli.pause_cards(recipe, pause_grace_seconds(setup)) {
+        setup
+            .log
+            .error(&format!("pausing cards on quit failed: {reason}"));
+    }
+}
+
 struct Engine {
     setup: Arc<WorkerSetup>,
     cli: Arc<dyn WorkerCli>,
@@ -233,6 +241,8 @@ struct Engine {
     mode: Mode,
     stopping: bool,
     reading: Arc<AtomicUsize>,
+    // Suspending leaves the runs going, so a quit that follows still has to pause them.
+    suspended: Option<Recipe>,
 }
 
 impl Engine {
@@ -340,14 +350,8 @@ impl Engine {
         {
             sleep(setup.durations.tick.min(Duration::from_millis(20)));
         }
-        if pause
-            && let Err(reason) = self
-                .cli
-                .pause_cards(&active.recipe, pause_grace_seconds(setup))
-        {
-            setup
-                .log
-                .error(&format!("pausing cards on quit failed: {reason}"));
+        if pause {
+            pause_runs(setup, self.cli.as_ref(), &active.recipe);
         }
         for node in [&mut active.listen, &mut active.watch] {
             supervisor::stop_node(node, &setup.durations, &setup.run_dir, &setup.log);
@@ -420,12 +424,16 @@ impl Engine {
         loop {
             match inbox.recv_timeout(self.setup.durations.tick) {
                 Ok(Message::Suspend(reply)) => {
+                    if let Mode::Active(active) = &self.mode {
+                        self.suspended = Some(active.recipe.clone());
+                    }
                     self.stop_active(false);
                     self.mode = Mode::Suspended;
                     self.publish();
                     let _ = reply.send(());
                 }
                 Ok(Message::Resume(reply)) => {
+                    self.suspended = None;
                     self.stop_active(false);
                     self.mode = self.entry_mode();
                     self.publish();
@@ -433,6 +441,7 @@ impl Engine {
                 }
                 Ok(Message::Restart(reply)) => {
                     self.setup.log.info("restart-worker requested");
+                    self.suspended = None;
                     self.stop_active(false);
                     self.mode = self.entry_mode();
                     self.publish();
@@ -443,6 +452,9 @@ impl Engine {
                     self.publish();
                     let was_active = matches!(self.mode, Mode::Active(_));
                     self.stop_active(true);
+                    if let Some(recipe) = self.suspended.take().filter(|_| !was_active) {
+                        pause_runs(&self.setup, self.cli.as_ref(), &recipe);
+                    }
                     if was_active {
                         self.mode = Mode::Suspended;
                     }
@@ -496,6 +508,7 @@ impl Worker {
             mode: Mode::NotConnected,
             stopping: false,
             reading: Arc::clone(&reading),
+            suspended: None,
         };
         let thread = thread::spawn(move || engine.run(inbox));
         Worker {

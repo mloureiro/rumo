@@ -1,6 +1,7 @@
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -12,6 +13,7 @@ use crate::worker_paths::{CREDENTIALS_COMMAND_ENV, fallback_tail, replace_env};
 use crate::worker_setup::WorkerSetup;
 
 pub const SHORT: Duration = Duration::from_secs(30);
+pub const CANCELLED: &str = "cancelled";
 const DOCTOR: Duration = Duration::from_secs(90);
 const MAX_REASON: usize = 240;
 
@@ -64,6 +66,24 @@ pub fn run_program(
     env: &[(String, String)],
     timeout: Duration,
 ) -> Result<Output, String> {
+    run_cancellable(
+        "the CLI",
+        program,
+        args,
+        env,
+        timeout,
+        &AtomicBool::new(false),
+    )
+}
+
+pub fn run_cancellable(
+    what: &str,
+    program: &std::path::Path,
+    args: &[std::ffi::OsString],
+    env: &[(String, String)],
+    timeout: Duration,
+    cancel: &AtomicBool,
+) -> Result<Output, String> {
     let mut command = Command::new(program);
     command
         .args(args)
@@ -78,14 +98,22 @@ pub fn run_program(
     let stderr = drain(child.stderr.take().ok_or("no stderr")?);
     let started = Instant::now();
     let status = loop {
+        let stopped = if cancel.load(Ordering::Relaxed) {
+            Some(CANCELLED.to_string())
+        } else {
+            (started.elapsed() >= timeout)
+                .then(|| format!("{what} timed out after {} s", timeout.as_secs()))
+        };
         match child.try_wait() {
             Ok(Some(status)) => break status,
-            Ok(None) if started.elapsed() >= timeout => {
-                let _ = signal_group(child.id() as i32, libc::SIGKILL);
-                let _ = child.wait();
-                return Err(format!("the CLI timed out after {} s", timeout.as_secs()));
-            }
-            Ok(None) => thread::sleep(Duration::from_millis(10)),
+            Ok(None) => match stopped {
+                Some(reason) => {
+                    let _ = signal_group(child.id() as i32, libc::SIGKILL);
+                    let _ = child.wait();
+                    return Err(reason);
+                }
+                None => thread::sleep(Duration::from_millis(10)),
+            },
             Err(error) => return Err(error.to_string()),
         }
     };

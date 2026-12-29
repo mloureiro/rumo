@@ -7,10 +7,10 @@ use crate::account;
 use crate::backup::Backups;
 use crate::cli::SetupCommand;
 use crate::durations::Durations;
-use crate::keychain_helper;
+use crate::keychain_helper::{self, Unasked};
 use crate::keychain_protocol;
 use crate::launchctl::SystemLaunchctl;
-use crate::lock::{Acquired, InstanceLock};
+use crate::lock::{self, Acquired, InstanceLock};
 use crate::log_file::{AppLog, LogFile};
 use crate::login_item::{self, Build};
 use crate::overrides::Overrides;
@@ -20,6 +20,9 @@ use crate::setup::SetupPlace;
 use crate::spec;
 use crate::supervisor::{Plan, StartGate};
 use crate::uninstall;
+use crate::updates::apply;
+use crate::updates::command::{self, UpdateCommand};
+use crate::updates::desk::Timings;
 use crate::upgrade::Upgrade;
 use crate::versions::Versions;
 use crate::worker_paths::WorkerPaths;
@@ -105,18 +108,26 @@ pub struct Running {
     pub setup: SetupPlace,
     pub resources: PathBuf,
     pub first_run: bool,
+    pub update: UpdateSetup,
     _lock: InstanceLock,
+}
+
+pub struct UpdateSetup {
+    pub releases_url: Option<String>,
+    pub timings: Timings,
+    pub keychain: Unasked,
 }
 
 pub enum Start {
     Running(Box<Running>),
     AlreadyRunning,
+    HandedToUpdater,
 }
 
 pub fn start(host: &Host) -> io::Result<Start> {
     let root = host.root().map_err(io::Error::other)?;
     let paths = root.paths();
-    let lock = match InstanceLock::acquire(&paths.lock_file())? {
+    let lock = match lock::acquire_at_start(&paths.lock_file())? {
         Acquired::Held(lock) => lock,
         Acquired::AlreadyRunning => return Ok(Start::AlreadyRunning),
     };
@@ -124,6 +135,10 @@ pub fn start(host: &Host) -> io::Result<Start> {
     let access_log = LogFile::new(paths.access_log());
     app_log.info(&format!("starting, root {}", root.path().display()));
     let _ = access_log.rotate_if_full();
+    if apply::hand_over_at_start(&paths, &app_log) {
+        app_log.info("quit, the updater has to finish first");
+        return Ok(Start::HandedToUpdater);
+    }
 
     let created = Settings::create_if_missing(&paths, &host.login_name);
     let first_run = matches!(created, Ok(true));
@@ -177,6 +192,11 @@ pub fn start(host: &Host) -> io::Result<Start> {
         run_dir: spec::run_dir(&paths),
     };
 
+    let keychain = credentials.unasked(root.keychain_service());
+    let mut versions = Versions::read(&host.resources_dir());
+    if let Some(version) = &host.overrides.app_version {
+        versions.app = version.clone();
+    }
     let worker = WorkerSetup {
         root: root.path().to_path_buf(),
         app_paths: paths.clone(),
@@ -226,11 +246,19 @@ pub fn start(host: &Host) -> io::Result<Start> {
         plan,
         worker,
         api_gate,
-        versions: Versions::read(&host.resources_dir()),
+        versions,
         open_program: host.overrides.open_program.clone(),
         setup,
         resources,
         first_run,
+        update: UpdateSetup {
+            releases_url: host.overrides.releases_url.clone(),
+            timings: host
+                .overrides
+                .desk_timings
+                .unwrap_or_else(Timings::production),
+            keychain,
+        },
         _lock: lock,
     })))
 }
@@ -278,6 +306,21 @@ pub fn run_setup(
     crate::setup::run_command(&place, command, out, err)
 }
 
+pub fn run_update(
+    host: &Host,
+    command: UpdateCommand,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> i32 {
+    match host.root() {
+        Ok(root) => command::run(&root.paths().app_socket(), command, out, err),
+        Err(message) => {
+            let _ = writeln!(err, "{message}");
+            1
+        }
+    }
+}
+
 pub fn run_headless(
     host: &Host,
     input: impl BufRead + Send + 'static,
@@ -286,6 +329,10 @@ pub fn run_headless(
     match start(host) {
         Ok(Start::Running(running)) => {
             crate::headless::serve(&running, input, out);
+            0
+        }
+        Ok(Start::HandedToUpdater) => {
+            crate::headless::emit(out, &serde_json::json!({ "type": "updating" }));
             0
         }
         Ok(Start::AlreadyRunning) => {

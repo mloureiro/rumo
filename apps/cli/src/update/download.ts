@@ -11,6 +11,7 @@ import {
   SIGNATURE_ASSET,
   assertFetchable,
   assetName,
+  limitedSignal,
   parseChecksums,
   type Release,
   type UpdateTarget,
@@ -23,11 +24,11 @@ const MAX_BINARY_BYTES = 400 * 1024 * 1024;
 const MAX_CHECKSUMS_BYTES = 256 * 1024;
 const VERSION_PROBE_TIMEOUT_MS = 20_000;
 
-async function open(rt: Runtime, url: string): Promise<Response> {
+async function open(rt: Runtime, url: string, interrupt?: AbortSignal): Promise<Response> {
   assertFetchable(url, 'the release asset URL');
   let response: Response;
   try {
-    response = await rt.fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+    response = await rt.fetch(url, { signal: limitedSignal(DOWNLOAD_TIMEOUT_MS, interrupt) });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new CliError(`could not download ${url} (${reason})`);
@@ -54,6 +55,7 @@ async function verifyChecksums(
   release: Release,
   updateKey: string,
   checksums: Buffer,
+  interrupt: AbortSignal | undefined,
 ): Promise<string> {
   const publicKey = parsePublicKey(updateKey);
   const refuse = (reason: string): CliError =>
@@ -63,7 +65,7 @@ async function verifyChecksums(
   const listing = release.assets.find((asset) => asset.name === SIGNATURE_ASSET);
   if (listing === undefined) throw refuse(`it has no ${SIGNATURE_ASSET}`);
   const signature = await readCapped(
-    await open(rt, listing.url),
+    await open(rt, listing.url, interrupt),
     MAX_SIGNATURE_BYTES,
     SIGNATURE_ASSET,
   );
@@ -78,28 +80,84 @@ async function verifyChecksums(
   return publicKey.keyId;
 }
 
-async function checksumFor(
+export interface Checksums {
+  readonly sumOf: (name: string) => string;
+  readonly signedBy: string | null;
+}
+
+export async function verifiedChecksums(
   rt: Runtime,
   release: Release,
-  name: string,
   updateKey: string | null,
-): Promise<{ sum: string; signedBy: string | null }> {
+  interrupt?: AbortSignal,
+): Promise<Checksums> {
   const listing = release.assets.find((asset) => asset.name === CHECKSUMS_ASSET);
   if (listing === undefined) {
     throw new CliError(`release ${release.tag} has no ${CHECKSUMS_ASSET}: it cannot be verified`);
   }
   const checksums = await readCapped(
-    await open(rt, listing.url),
+    await open(rt, listing.url, interrupt),
     MAX_CHECKSUMS_BYTES,
     CHECKSUMS_ASSET,
   );
   const signedBy =
-    updateKey === null ? null : await verifyChecksums(rt, release, updateKey, checksums);
-  const sum = parseChecksums(checksums.toString('utf8')).get(name);
-  if (sum === undefined) {
-    throw new CliError(`${CHECKSUMS_ASSET} of ${release.tag} has no checksum for ${name}`);
+    updateKey === null ? null : await verifyChecksums(rt, release, updateKey, checksums, interrupt);
+  const sums = parseChecksums(checksums.toString('utf8'));
+  return {
+    signedBy,
+    sumOf: (name) => {
+      const sum = sums.get(name);
+      if (sum === undefined) {
+        throw new CliError(`${CHECKSUMS_ASSET} of ${release.tag} has no checksum for ${name}`);
+      }
+      return sum;
+    },
+  };
+}
+
+export function assetUrl(release: Release, name: string): string {
+  const asset = release.assets.find((entry) => entry.name === name);
+  if (asset === undefined) throw new CliError(`release ${release.tag} has no ${name} asset`);
+  return asset.url;
+}
+
+export interface AssetRequest {
+  readonly url: string;
+  readonly name: string;
+  readonly file: string;
+  readonly sha256: string;
+  readonly maxBytes: number;
+  readonly mode: number;
+  readonly interrupt?: AbortSignal;
+}
+
+export async function downloadAsset(rt: Runtime, request: AssetRequest): Promise<void> {
+  const { url, name, file, sha256: expected, maxBytes } = request;
+  const response = await open(rt, url, request.interrupt);
+  if (response.body === null) throw new CliError(`${url} sent no body`);
+  const hash = createHash('sha256');
+  let size = 0;
+  const counted = Readable.fromWeb(response.body as never);
+  counted.on('data', (chunk: Buffer) => {
+    size += chunk.length;
+    hash.update(chunk);
+    if (size > maxBytes) counted.destroy(new CliError(`${name} is larger than allowed`));
+  });
+  try {
+    await pipeline(counted, createWriteStream(file, { mode: request.mode }));
+  } catch (error) {
+    rmSync(file, { force: true });
+    if (error instanceof CliError) throw error;
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new CliError(`the download of ${name} broke off (${reason})`);
   }
-  return { sum, signedBy };
+  const actual = hash.digest('hex');
+  if (actual !== expected) {
+    rmSync(file, { force: true });
+    throw new CliError(
+      `the checksum of ${name} does not match ${CHECKSUMS_ASSET} (expected ${expected}, got ${actual}); nothing was installed`,
+    );
+  }
 }
 
 export interface Downloaded {
@@ -116,39 +174,22 @@ export async function downloadVerified(
   updateKey: string | null = EMBEDDED_UPDATE_KEY,
 ): Promise<Downloaded> {
   const name = assetName(target);
-  const asset = release.assets.find((entry) => entry.name === name);
-  if (asset === undefined) throw new CliError(`release ${release.tag} has no ${name} asset`);
-  const { sum: expected, signedBy } = await checksumFor(rt, release, name, updateKey);
+  const url = assetUrl(release, name);
+  const { sumOf, signedBy } = await verifiedChecksums(rt, release, updateKey);
+  const sha256 = sumOf(name);
 
   mkdirSync(stagingDir, { recursive: true, mode: 0o700 });
   const file = path.join(stagingDir, `${name}.part`);
-  const response = await open(rt, asset.url);
-  if (response.body === null) throw new CliError(`${asset.url} sent no body`);
-  const hash = createHash('sha256');
-  let size = 0;
-  const counted = Readable.fromWeb(response.body as never);
-  counted.on('data', (chunk: Buffer) => {
-    size += chunk.length;
-    hash.update(chunk);
-    if (size > MAX_BINARY_BYTES) counted.destroy(new CliError(`${name} is larger than allowed`));
+  await downloadAsset(rt, {
+    url,
+    name,
+    file,
+    sha256,
+    maxBytes: MAX_BINARY_BYTES,
+    mode: 0o755,
   });
-  try {
-    await pipeline(counted, createWriteStream(file, { mode: 0o755 }));
-  } catch (error) {
-    rmSync(file, { force: true });
-    if (error instanceof CliError) throw error;
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new CliError(`the download of ${name} broke off (${reason})`);
-  }
-  const actual = hash.digest('hex');
-  if (actual !== expected) {
-    rmSync(file, { force: true });
-    throw new CliError(
-      `the checksum of ${name} does not match ${CHECKSUMS_ASSET} (expected ${expected}, got ${actual}); nothing was installed`,
-    );
-  }
   chmodSync(file, 0o755);
-  return { file, sha256: actual, signedBy };
+  return { file, sha256, signedBy };
 }
 
 export async function probeVersion(rt: Runtime, file: string, version: string): Promise<void> {

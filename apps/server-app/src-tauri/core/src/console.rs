@@ -1,12 +1,14 @@
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex, RwLock};
+use std::any::Any;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
 use crate::actions::Action;
-use crate::activity::{Activity, Busy};
+use crate::activity::{Activity, Busy, Ticket};
 use crate::app::Running;
 use crate::backup::Outcome;
 use crate::backup_desk::{BackupView, Desk};
@@ -23,24 +25,126 @@ use crate::services::Services;
 use crate::settings::{Settings, SettingsError};
 use crate::setup::{SetupPlace, SetupStatus};
 use crate::spec;
-use crate::status::Status;
+use crate::status::{RowState, Status};
+use crate::updates::desk::{Desk as UpdateDesk, Folders, Place, Surroundings};
+use crate::updates::host::{self, Tools};
+use crate::updates::releases::{Releases, Trust};
+use crate::updates::{apply, bundle, socket, started};
 use crate::versions::Versions;
-use crate::worker::NOT_CONNECTED;
+use crate::worker::{NOT_CONNECTED, Worker};
 use crate::worker_actions;
 use crate::worker_folders::{
     AddPlan, Folder, FolderOutcome, FolderOutcomeKind, FoldersView, RemovePlan, WorkerFolders,
     plan_add, plan_remove, remove_confirmation,
 };
+use crate::worker_paths::fallback_tail;
 
 const LOAD_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub enum Event {
     Changed,
     Menu,
+    Quit,
     Reply(Value),
 }
 
 pub type Events = Arc<dyn Fn(Event) + Send + Sync>;
+
+struct Updates {
+    desk: Arc<UpdateDesk>,
+    _server: Option<socket::Server>,
+}
+
+struct AppSurroundings {
+    console: Weak<Console>,
+    tools: Tools,
+    resources: PathBuf,
+}
+
+impl AppSurroundings {
+    fn with_worker(&self, act: impl FnOnce(&Worker)) {
+        let Some(console) = self.console.upgrade() else {
+            return;
+        };
+        if let Some(services) = console.services.read().unwrap().as_ref() {
+            act(&services.worker);
+        }
+    }
+}
+
+impl Surroundings for AppSurroundings {
+    fn hold_actions(&self) -> Option<Box<dyn Any + Send>> {
+        let ticket = self.console.upgrade()?.activity.begin(Busy::Update).ok()?;
+        Some(Box::new(ticket))
+    }
+
+    fn worker_running(&self) -> bool {
+        self.console
+            .upgrade()
+            .is_some_and(|console| console.status().worker.state == RowState::Running)
+    }
+
+    fn suspend_worker(&self) {
+        self.with_worker(Worker::suspend);
+    }
+
+    fn resume_worker(&self) {
+        self.with_worker(Worker::resume);
+    }
+
+    fn keychain_ready(&self) -> Result<(), String> {
+        self.tools.keychain_ready()
+    }
+
+    fn free_space(&self, at: &Path) -> Option<u64> {
+        host::free_space(at)
+    }
+
+    fn trust(&self) -> Trust {
+        self.tools.trust()
+    }
+
+    fn newest(&self, installed: &str, cancel: &AtomicBool) -> Result<Option<String>, String> {
+        self.tools.newest(installed, cancel)
+    }
+
+    fn stage(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<PathBuf, String> {
+        self.tools.stage(version, into, cancel)
+    }
+
+    fn launch_updater(&self) -> Result<(), String> {
+        let console = self.console.upgrade().ok_or("the app is stopping")?;
+        apply::launch_updater(&console.paths, &self.resources)
+    }
+
+    fn quit(&self) {
+        if let Some(console) = self.console.upgrade() {
+            console.request_quit();
+            (console.events)(Event::Quit);
+        }
+    }
+
+    fn failed(&self, reason: &str) {
+        if let Some(console) = self.console.upgrade() {
+            console.keep_failure(Some(Failure {
+                item: ItemId::Update,
+                reason: reason.to_string(),
+            }));
+        }
+    }
+
+    fn show_task(&self, id: &str, cancel: &AtomicBool) -> Result<String, String> {
+        self.tools.show_task(id, cancel)
+    }
+
+    fn reply_to_task(&self, id: &str, cancel: &AtomicBool) -> Result<(), String> {
+        self.tools.reply_to_task(id, cancel)
+    }
+
+    fn slots(&self, cancel: &AtomicBool) -> usize {
+        self.tools.slots(cancel)
+    }
+}
 
 pub struct Console {
     services: RwLock<Option<Services>>,
@@ -59,6 +163,7 @@ pub struct Console {
     opener: Arc<dyn Opener>,
     runner: Arc<dyn CommandRunner>,
     events: Events,
+    updates: Mutex<Option<Updates>>,
     failure: Mutex<Option<Failure>>,
     load: Mutex<Option<Load>>,
 }
@@ -109,7 +214,7 @@ impl Console {
             let events = Arc::clone(&events);
             Arc::new(move || events(Event::Changed))
         });
-        Arc::new(Console {
+        let console = Arc::new(Console {
             last: Mutex::new(services.status()),
             services: RwLock::new(Some(services)),
             desk: Mutex::new(Desk::new(running)),
@@ -129,9 +234,84 @@ impl Console {
             opener,
             runner,
             events,
+            updates: Mutex::new(None),
             failure: Mutex::new(None),
             load: Mutex::new(None),
-        })
+        });
+        console.report_start();
+        console.start_updates(running);
+        console
+    }
+
+    fn start_updates(self: &Arc<Self>, running: &Running) {
+        let resources = running.resources.clone();
+        let tools = Tools {
+            releases: Releases::new(
+                &resources,
+                running.worker.env(&fallback_tail(&running.worker.home)),
+                running.update.releases_url.as_deref(),
+            ),
+            worker: running.worker.clone(),
+            downloads: self.paths.update_downloads(),
+            keychain: Arc::clone(&running.update.keychain),
+        };
+        let app = bundle::of_executable(&running.worker.executable);
+        let place = Place {
+            paths: self.paths.clone(),
+            installed: app
+                .as_deref()
+                .and_then(bundle::version)
+                .unwrap_or_else(|| self.versions.app.clone()),
+            app,
+            folders: match &running.settings {
+                Ok(settings) => Ok(Folders {
+                    data: settings.data_dir.clone(),
+                    backups: settings.backup_dir.clone(),
+                }),
+                Err(error) => Err(error.to_string()),
+            },
+            log: self.log.clone(),
+            timings: running.update.timings,
+        };
+        let around = Arc::new(AppSurroundings {
+            console: Arc::downgrade(self),
+            tools,
+            resources,
+        });
+        let desk = Arc::new(UpdateDesk::start(place, around));
+        let asked = Arc::clone(&desk);
+        let server = socket::Server::start(
+            &self.paths.app_socket(),
+            socket::Rules::for_this_user(),
+            self.log.clone(),
+            Arc::new(move |request| asked.ask(request)),
+        );
+        let server = match server {
+            Ok(server) => Some(server),
+            Err(error) => {
+                self.log
+                    .error(&format!("updates cannot be asked about: {error}"));
+                None
+            }
+        };
+        *self.updates.lock().unwrap() = Some(Updates {
+            desk,
+            _server: server,
+        });
+    }
+
+    fn report_start(self: &Arc<Self>) {
+        let console = Arc::downgrade(self);
+        started::report(
+            self.paths.root().to_path_buf(),
+            self.versions.app.clone(),
+            self.log.clone(),
+            move || {
+                let console = console.upgrade()?;
+                let running = console.services.read().unwrap().is_some();
+                running.then(|| console.status())
+            },
+        );
     }
 
     pub fn status(&self) -> Status {
@@ -248,6 +428,11 @@ impl Console {
         }
     }
 
+    // `None` when the app is on its way out, and no dialog is opened then.
+    pub fn hold_for_dialog(&self) -> Option<Ticket> {
+        self.activity.begin(Busy::Dialog).ok()
+    }
+
     pub fn request_quit(&self) {
         self.quitting.request();
         self.begin_quit();
@@ -256,6 +441,11 @@ impl Console {
 
     pub fn stop(&self) -> Status {
         self.request_quit();
+        // Before the services, which the desk uses.
+        let updates = self.updates.lock().unwrap().take();
+        if let Some(updates) = updates {
+            updates.desk.stop();
+        }
         let services = self.services.write().unwrap().take();
         match services {
             Some(services) => {
@@ -432,7 +622,7 @@ impl Console {
         }
     }
 
-    fn finish_backup(&self, outcome: &Outcome, held: Option<crate::activity::Ticket>) {
+    fn finish_backup(&self, outcome: &Outcome, held: Option<Ticket>) {
         self.desk.lock().unwrap().finish(outcome);
         if outcome.resume_failed
             && let Some(services) = self.services.read().unwrap().as_ref()

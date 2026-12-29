@@ -2,6 +2,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::os::fd::AsRawFd;
 use std::path::Path;
+use std::thread::sleep;
+use std::time::Duration;
 
 #[derive(Debug)]
 pub struct InstanceLock {
@@ -43,6 +45,19 @@ impl InstanceLock {
             Acquired::AlreadyRunning
         })
     }
+}
+
+// A probe by `is_held` takes the lock for an instant, as does a child between fork and exec.
+const PASSING: Duration = Duration::from_millis(200);
+
+pub fn acquire_at_start(lock_file: &Path) -> io::Result<Acquired> {
+    Ok(match InstanceLock::acquire(lock_file)? {
+        Acquired::AlreadyRunning => {
+            sleep(PASSING);
+            InstanceLock::acquire(lock_file)?
+        }
+        held => held,
+    })
 }
 
 pub fn is_held(lock_file: &Path) -> io::Result<bool> {

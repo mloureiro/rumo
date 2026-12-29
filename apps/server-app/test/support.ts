@@ -75,6 +75,8 @@ export function environment(root: string, extra: Record<string, string> = {}): N
     HOME: process.env['HOME'],
     RUMO_SERVER_ROOT: root,
     RUMO_E2E: '1',
+    // A closed port: no test reads the real release list.
+    RUMO_RELEASES_URL: 'http://127.0.0.1:9/releases',
     RUMO_CREDENTIAL_STORE: `file:${join(root, '..', 'credentials.json')}`,
     RUMO_LAUNCH_AGENTS_DIR: join(root, '..', 'LaunchAgents'),
     ...extra,

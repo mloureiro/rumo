@@ -149,7 +149,7 @@ describe('worker and enrolment through the headless runner', () => {
   function filesUnder(directory: string): string[] {
     return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
       const path = join(directory, entry.name);
-      return entry.isDirectory() ? filesUnder(path) : entry.isSymbolicLink() ? [] : [path];
+      return entry.isDirectory() ? filesUnder(path) : entry.isFile() ? [path] : [];
     });
   }
 

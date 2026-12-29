@@ -70,6 +70,7 @@ pub fn serve(running: &Running, input: impl BufRead + Send + 'static, out: &mut 
 enum Input {
     Line(String),
     Closed,
+    Quit,
     Status,
     Reply(Value),
 }
@@ -102,6 +103,7 @@ pub fn serve_with(
             let message = match event {
                 Event::Changed => Input::Status,
                 Event::Reply(reply) => Input::Reply(reply),
+                Event::Quit => Input::Quit,
                 Event::Menu => return,
             };
             let _ = changes.lock().unwrap().send(message);
@@ -137,7 +139,7 @@ pub fn serve_with(
                 emit(out, &reply);
                 continue;
             }
-            Input::Closed => break,
+            Input::Closed | Input::Quit => break,
             Input::Line(line) => line,
         };
         let action = line.trim();
