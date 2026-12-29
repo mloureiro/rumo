@@ -22,6 +22,7 @@ export interface Sources {
   readonly apiManifest: string;
   readonly cliManifest: string;
   readonly contractManifest: string;
+  readonly updateKey: string;
 }
 
 export interface AssembleOptions {
@@ -41,6 +42,7 @@ const BUILD_HINTS = {
   apiManifest: 'the API package.json is part of the repository',
   cliManifest: 'the CLI package.json is part of the repository',
   contractManifest: 'the contract package.json is part of the repository',
+  updateKey: 'the publish key is part of the repository once it exists',
 } as const;
 
 export async function latestMigration(journalPath: string): Promise<string> {
@@ -116,6 +118,8 @@ export async function assemble(options: AssembleOptions): Promise<void> {
     path.join(options.out, LAYOUT.apiContractVersion),
     `${await manifestVersion(options.sources.contractManifest)}\n`,
   );
+  if (await exists(options.sources.updateKey))
+    await cp(options.sources.updateKey, path.join(options.out, LAYOUT.updateKey));
   if (options.commit !== null)
     await writeFile(path.join(options.out, LAYOUT.apiCommit), `${options.commit}\n`);
   for (const executable of [api, cli, keychainHelper]) {
@@ -179,6 +183,7 @@ if (import.meta.main) {
       apiManifest: DEFAULT_SOURCES.apiManifest,
       cliManifest: DEFAULT_SOURCES.cliManifest,
       contractManifest: DEFAULT_SOURCES.contractManifest,
+      updateKey: DEFAULT_SOURCES.updateKey,
     },
     commit: headCommit(),
     out: resolve(values.out, RESOURCES_DIR),

@@ -43,6 +43,7 @@ pub mod stop;
 pub mod supervisor;
 pub mod timestamp;
 pub mod uninstall;
+pub mod updates;
 pub mod upgrade;
 pub mod versions;
 pub mod worker;

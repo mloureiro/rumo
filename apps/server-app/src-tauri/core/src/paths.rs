@@ -120,4 +120,20 @@ impl AppPaths {
     pub fn default_backup_dir(&self) -> PathBuf {
         self.root.join("backups")
     }
+
+    pub fn updates_dir(&self) -> PathBuf {
+        self.root.join("updates")
+    }
+
+    pub fn update_journal(&self) -> PathBuf {
+        self.updates_dir().join("state.json")
+    }
+
+    pub fn update_preferences(&self) -> PathBuf {
+        self.updates_dir().join("preferences.json")
+    }
+
+    pub fn update_downloads(&self) -> PathBuf {
+        self.updates_dir().join("downloads")
+    }
 }

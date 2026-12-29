@@ -34,6 +34,7 @@ function inputs(): { sources: Sources; out: string } {
       api: file('rumo-api', 'api'),
       cli: file('rumo', 'cli'),
       keychainHelper: file('rumo-keychain', 'helper'),
+      updateKey: join(root, 'update-key.pub'),
       web: join(root, 'web'),
       migrations: file('journal.json', '{"entries":[{"tag":"0001_first"}]}'),
       apiManifest: file('api.json', '{"version":"0.0.7"}'),
@@ -68,5 +69,14 @@ describe('the Keychain helper in the bundle', () => {
     await assemble({ sources, out, sign: false, commit: null });
     expect(read(out, LAYOUT.keychainHelper)).toBe('helper');
     expect(statSync(join(out, LAYOUT.keychainHelper)).mode & 0o111).not.toBe(0);
+  });
+
+  it('[server-app-125] carries the publish key once the repository has one, and builds without it', async () => {
+    const { sources, out } = inputs();
+    await assemble({ sources, out, sign: false, commit: null });
+    expect(existsSync(join(out, LAYOUT.updateKey))).toBe(false);
+    writeFileSync(sources.updateKey, 'the public key');
+    await assemble({ sources, out, sign: false, commit: null });
+    expect(read(out, 'update-key.pub')).toBe('the public key');
   });
 });

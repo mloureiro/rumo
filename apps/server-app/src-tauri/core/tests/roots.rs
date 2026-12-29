@@ -111,8 +111,13 @@ fn server_app_069_overrides_are_honoured_in_a_debug_build_and_in_a_release_build
     let pairs = [
         (CREDENTIAL_STORE_ENV, "file:/tmp/creds.json"),
         (LAUNCH_AGENTS_ENV, "/tmp/agents"),
+        ("RUMO_RELEASES_URL", "http://127.0.0.1:9/releases"),
     ];
     let debug = Overrides::from_env(false, &env_of(&pairs));
+    assert_eq!(
+        debug.releases_url.as_deref(),
+        Some("http://127.0.0.1:9/releases")
+    );
     assert_eq!(
         debug.credential_store_file.as_deref(),
         Some(Path::new("/tmp/creds.json"))
@@ -127,7 +132,7 @@ fn server_app_069_overrides_are_honoured_in_a_debug_build_and_in_a_release_build
         Overrides::default()
     );
 
-    let e2e = [pairs[0], pairs[1], (E2E_ENV, "1")];
+    let e2e = [pairs[0], pairs[1], pairs[2], (E2E_ENV, "1")];
     assert_eq!(Overrides::from_env(true, &env_of(&e2e)), debug);
 
     let not_one = [pairs[0], (E2E_ENV, "true")];
