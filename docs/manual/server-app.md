@@ -312,6 +312,9 @@ Items made by a build without that helper are moved once.
 Refusing (Deny) is safe: the old items stay in use, the worker asks for them again as before, and the next start tries
 the move again.
 
+Quit while a prompt is up (on a second new user, or after a refusal): the app ends within a few seconds, the API
+process is gone, and the prompt closes with it.
+
 Expected: one round of prompts, at this start only.
 
 ## 087: no Keychain prompt after an ad-hoc rebuild

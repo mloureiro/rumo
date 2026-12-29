@@ -166,6 +166,11 @@ therefore made and read by `rumo-keychain`, a small program of the core crate th
 start with the helper copies the items earlier builds made and keeps those, so an earlier version still works after
 going back. A test freezes the helper's sources: changing them costs the owner a new round of prompts.
 
+The app records the SHA-256 of the installed copy and replaces it only when the bytes differ. `set` reads the value's
+length, a newline and the value from stdin, and stores nothing when they do not match. The helper ends itself when the
+process that started it is gone. A test build of the core crate (feature `forbid-real-keychain`) fails instead of
+opening the service of the installed app.
+
 Any process of the same user can run the helper and read the secrets, as it can already through
 `--worker-credentials`. With `RUMO_KEYCHAIN_PROMPTS=off` (same conditions as the other test seams; the helper always
 honours it) a read that would ask fails instead.
