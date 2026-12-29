@@ -125,14 +125,18 @@ export function parseLabels(text: string | null): readonly string[] {
 
 export const serializeLabels = (labels: readonly string[]): string => JSON.stringify(labels);
 
+export function publishedWatches(text: string): readonly unknown[] | null {
+  try {
+    const parsed = JSON.parse(text) as { readonly watches?: unknown } | null;
+    return Array.isArray(parsed?.watches) ? parsed.watches : null;
+  } catch {
+    return null;
+  }
+}
+
 function countWatches(text: string | null): number {
   if (text === null || text.trim() === '') return 0;
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return Array.isArray(parsed) ? parsed.length : 1;
-  } catch {
-    return 1;
-  }
+  return publishedWatches(text)?.length ?? 1;
 }
 
 const takeBackText = ({ lastNote, status }: UiTaskListItem): string | null =>

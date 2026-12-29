@@ -8,11 +8,24 @@ import {
   pulses,
   tagsOf,
 } from '../src/routes/board/badges.js';
-import { countProposals, type Blocker, type BoardCard } from '../src/tasks/card-model.js';
+import {
+  countProposals,
+  decryptCard,
+  type Blocker,
+  type BoardCard,
+} from '../src/tasks/card-model.js';
 import { agoText, inText, spanText } from '../src/time/format.js';
 import { groupByBox } from '../src/routes/board/boxes.js';
 import { applyMove } from '../src/routes/board/columns.js';
-import { FROZEN_NOW, hours, isoAt, minutes } from './board-world.js';
+import {
+  BoardWorld,
+  CI_WATCH,
+  FROZEN_NOW,
+  OWNER_KEYS,
+  hours,
+  isoAt,
+  minutes,
+} from './board-world.js';
 import { cardOf } from './card-of.js';
 
 const blocker = (
@@ -110,6 +123,17 @@ describe('card tags under a frozen clock', () => {
         "woken": [],
       }
     `);
+  });
+
+  it('[web-036] counts every watch the machine published', async () => {
+    const task = await new BoardWorld().seed({
+      id: 't1',
+      title: 'Watching',
+      status: 'waiting',
+      watches: [CI_WATCH, { ...CI_WATCH, id: 'fedcba9876543210', name: 'review' }],
+    });
+
+    expect(tagsText(await decryptCard(await OWNER_KEYS, task))).toContain('watches: 2 watches');
   });
 
   it('[web-036] a usage hold shows when a Todo task is held until a later time', async () => {

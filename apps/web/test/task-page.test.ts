@@ -13,7 +13,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TRANSCRIPT_POLL_MS } from '../src/routes/task/RunsTab.js';
-import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
+import { CI_WATCH, OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
 import { inPlace, toastOf } from './page-helpers.js';
 import { appRoutes } from '../src/app/index.js';
 import { renderApp } from './render.js';
@@ -31,7 +31,6 @@ import {
 const ID = 't1';
 const SCHEDULED_TITLE =
   'The title could not be saved. A scheduled task takes its title from its schedule.';
-const WATCH_ID = '0123456789abcdef';
 
 let world: TaskWorld;
 
@@ -1192,7 +1191,7 @@ describe('field alerts', () => {
     expect(screen.getByRole('region', { name: 'Thread' })).toBeInTheDocument();
   });
 
-  it('[web-041] watches that are not a list show an alert', async () => {
+  it('[web-041] watches that cannot be read show an alert', async () => {
     const task = await world.seed({ id: ID, title: 'Odd watches', status: 'todo' });
     task.watches = await sealed(bindings.watches(ID), 'not json');
     openTask();
@@ -1219,34 +1218,53 @@ describe('field alerts', () => {
 
 describe('watches', () => {
   it('[web-044] lists each watch with a Stop button that stops it', async () => {
-    const task = await world.seed({ id: ID, title: 'Watching', status: 'waiting' });
-    task.watches = await sealed(
-      bindings.watches(ID),
-      JSON.stringify([{ id: WATCH_ID, description: 'CI on main' }]),
-    );
+    await world.seed({ id: ID, title: 'Watching', status: 'waiting', watches: [CI_WATCH] });
     const { user } = openTask();
 
     const section = await screen.findByRole('region', { name: 'Watches' });
-    expect(within(section).getByText('CI on main')).toBeInTheDocument();
-    await user.click(within(section).getByRole('button', { name: 'Stop watch CI on main' }));
+    expect(within(section).getByText('CI #412')).toBeInTheDocument();
+    await user.click(within(section).getByRole('button', { name: 'Stop watch CI #412' }));
 
-    await waitFor(() => expect(world.watchStopped).toEqual([{ id: ID, watchId: WATCH_ID }]));
+    await waitFor(() => expect(world.watchStopped).toEqual([{ id: ID, watchId: CI_WATCH.id }]));
     expect(
-      await within(section).findByRole('button', { name: 'Stop watch CI on main' }),
+      await within(section).findByRole('button', { name: 'Stop watch CI #412' }),
     ).toBeDisabled();
   });
 
+  it('[web-044] names a command, a stream or a timer the agent named, whose label alone does not tell it apart', async () => {
+    const watch = { status: 'starting', deadline: isoAt(hours(1)) };
+    await world.seed({
+      id: ID,
+      title: 'Watching',
+      status: 'waiting',
+      watches: [
+        {
+          ...watch,
+          id: 'a'.repeat(16),
+          name: 'health',
+          kind: 'command',
+          label: 'command, every 1m',
+        },
+        { ...watch, id: 'b'.repeat(16), name: 'log', kind: 'stream', label: 'stream' },
+        { ...watch, id: 'c'.repeat(16), name: 'timer', kind: 'timer', label: 'timer' },
+      ],
+    });
+    openTask();
+
+    const section = await screen.findByRole('region', { name: 'Watches' });
+    expect(within(section).getByText('health · command, every 1m')).toBeInTheDocument();
+    expect(within(section).getByText('log · stream')).toBeInTheDocument();
+    expect(within(section).getByText('timer')).toBeInTheDocument();
+    expect(screen.queryByText('The watches could not be read.')).not.toBeInTheDocument();
+  });
+
   it('[web-230] a watch that could not be stopped shows the reason under its row and in the toast', async () => {
-    const task = await world.seed({ id: ID, title: 'Watching', status: 'waiting' });
-    task.watches = await sealed(
-      bindings.watches(ID),
-      JSON.stringify([{ id: WATCH_ID, description: 'CI on main' }]),
-    );
+    await world.seed({ id: ID, title: 'Watching', status: 'waiting', watches: [CI_WATCH] });
     world.failCommand = stopWatchClientTaskRoute.path;
     const { user } = openTask();
 
     const section = await screen.findByRole('region', { name: 'Watches' });
-    await user.click(await within(section).findByRole('button', { name: 'Stop watch CI on main' }));
+    await user.click(await within(section).findByRole('button', { name: 'Stop watch CI #412' }));
 
     expect(await within(section).findByRole('alert')).toHaveTextContent(
       'The watch could not be stopped. The server refused it in its current state.',

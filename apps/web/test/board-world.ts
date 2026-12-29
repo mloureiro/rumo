@@ -29,6 +29,29 @@ export const minutes = (count: number): number => count * 60_000;
 export const hours = (count: number): number => count * 3_600_000;
 export const isoAt = at;
 
+export interface SeedWatch {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: 'ci' | 'command' | 'stream' | 'timer' | 'pr-review' | 'pr-merged';
+  readonly label: string;
+  readonly status: string;
+  readonly deadline: string;
+  readonly lastAttemptAt?: string;
+}
+
+export const CI_WATCH: SeedWatch = {
+  id: '0123456789abcdef',
+  name: 'ci',
+  kind: 'ci',
+  label: 'CI #412',
+  status: '4 of 7 passed, 3 running',
+  deadline: at(hours(6)),
+  lastAttemptAt: at(-minutes(1)),
+};
+
+export const watchesDocument = (watches: readonly SeedWatch[]): string =>
+  JSON.stringify({ watches, pendingEvents: 0 });
+
 export interface SeedTask {
   readonly id: string;
   readonly title: string;
@@ -37,7 +60,7 @@ export interface SeedTask {
   readonly labels?: readonly string[];
   readonly note?: string;
   readonly prompt?: string;
-  readonly watches?: readonly string[];
+  readonly watches?: readonly SeedWatch[];
   readonly overrides?: Partial<Omit<UiTaskListItem, 'title' | 'input' | 'icon' | 'labels'>>;
 }
 
@@ -153,7 +176,7 @@ export class BoardWorld extends FakeBoard {
       watches:
         input.watches === undefined
           ? null
-          : await seal(keys, bindings.watches(input.id), JSON.stringify(input.watches)),
+          : await seal(keys, bindings.watches(input.id), watchesDocument(input.watches)),
       ...input.overrides,
     };
     if (input.note !== undefined) {
