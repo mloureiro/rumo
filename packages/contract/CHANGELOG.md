@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.0
+
+The `apply-polish` feature marks a server that applies a polished prompt: `tasks/apply-polish` was declared and answered `unavailable` on every earlier server. The route now sits behind the feature, so a client says that an older server does not offer it. The request and the answer do not change. The client route `revision` is removed with no stub: nothing called it and no server ever served it. The contract level stays 1.
+
 ## 1.14.0
 
 The `cross-project-order` feature marks a server that orders across projects: `tasks/move` honours `afterId` and `beforeId` of a task of any project of the same account, where an older server ignores a neighbour of another project and places the card at the end of its own project's order. A neighbour in another status, unknown or of another account is still ignored. `droppedPriority`, the priority a card takes from where it is dropped, is exported, so a client can say before a drop what the server will do. No request or answer changes shape.

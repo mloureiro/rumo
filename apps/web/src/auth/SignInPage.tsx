@@ -84,7 +84,8 @@ export function SignInPage(props: SignInPageProps): ReactNode {
 
   const config = useQuery({
     queryKey: ['auth-config', server.id],
-    queryFn: () => callRoute(client as NonNullable<typeof client>, authConfigRoute, {}),
+    queryFn: ({ signal }) =>
+      callRoute(client as NonNullable<typeof client>, authConfigRoute, {}, { signal }),
     enabled: client !== null && kind !== 'cross-origin',
   });
 

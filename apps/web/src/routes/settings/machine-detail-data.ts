@@ -12,6 +12,7 @@ import {
 import { usePage, type Page } from '../../pages/index.js';
 import { useSchedules, type ScheduleView, type SchedulesData } from '../automation/index.js';
 import { attempt } from '../../tasks/card-model.js';
+import { referencePoll } from '../../tasks/task-list.js';
 import { usageLines, usageWindows, type UsageWindow } from './machine-model.js';
 import { UNREADABLE_DIRECTORY } from '../../projects/declared-directories.js';
 
@@ -25,9 +26,10 @@ export interface MachineDirectory {
 const directoriesQuery = (page: Page | null, machine: string) => ({
   queryKey: [...(page?.base ?? []), 'machine-directories', machine],
   enabled: page !== null && page.features.includes('directories'),
-  queryFn: async (): Promise<readonly MachineDirectory[]> => {
+  refetchInterval: referencePoll,
+  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<readonly MachineDirectory[]> => {
     if (page === null) return [];
-    const answer = await page.call(listClientDirectoriesRoute, { machine });
+    const answer = await page.call(listClientDirectoriesRoute, { machine }, { signal });
     const opened = await Promise.all(
       answer.directories.map(async (directory): Promise<MachineDirectory> => ({
         id: directory.id,

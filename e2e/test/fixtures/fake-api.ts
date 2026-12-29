@@ -110,9 +110,8 @@ const server = http.createServer((request, response) => {
     }
     if (url.pathname === '/api/pair') return send({ keyId: '0123456789abcdef' });
     if (url.pathname === '/api/auth/logout') return send({});
-    if (url.pathname === '/api/client/me') return send({ username: 'tester', keyId: null });
-    if (url.pathname === '/api/client/revision') {
-      return send({ revision: request.headers.cookie ?? null });
+    if (url.pathname === '/api/client/me') {
+      return send({ username: request.headers.cookie ?? 'tester', keyId: null });
     }
     if (url.pathname === '/api/client/tasks/list') return send({ tasks: [] });
     if (url.pathname === '/api/client/tasks/create') return send({ task: null });

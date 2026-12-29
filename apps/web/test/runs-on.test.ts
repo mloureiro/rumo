@@ -4,7 +4,7 @@ import {
   listClientMachinesRoute,
 } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createElement, useState, type ReactNode } from 'react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -133,6 +133,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -167,6 +168,18 @@ describe('Runs on', () => {
     expect(world.directoryQueries.every((query) => query.get('project') === PROJECT_WORK)).toBe(
       true,
     );
+  });
+
+  it('[web-624] lists a directory declared elsewhere within a minute, with no change event', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { user } = mount();
+    const list = await openList(user);
+    expect(await within(list).findByRole('option', { name: '~/code/rumo' })).toBeInTheDocument();
+
+    world.byMachine.set('laptop', [{ id: LAPTOP_CODE, path: '~/code/moved' }]);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(61_000)));
+
+    expect(await within(list).findByRole('option', { name: '~/code/moved' })).toBeInTheDocument();
   });
 
   it('[web-111] puts the machine that is online before the one that is offline', async () => {

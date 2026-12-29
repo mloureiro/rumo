@@ -28,3 +28,9 @@ export type Handler<N extends RouteName> = (
 export type HandlerTable = { [N in RouteName]?: Handler<N> };
 
 export type HandlerSet = (context: ServerContext) => HandlerTable;
+
+export const handlerTable = (context: ServerContext, sets: readonly HandlerSet[]): HandlerTable => {
+  const table: HandlerTable = {};
+  for (const set of sets) Object.assign(table, set(context));
+  return table;
+};

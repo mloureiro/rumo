@@ -49,6 +49,7 @@ export type EventKind =
   | 'woken'
   | 'watch'
   | 'resumed'
+  | 'edited'
   | 'other';
 
 const SERVER_EVENTS: readonly (readonly [RegExp, EventKind])[] = [
@@ -64,6 +65,7 @@ const SERVER_EVENTS: readonly (readonly [RegExp, EventKind])[] = [
 const WORKER_PAUSE = /^(?:Paused on |rumo: paused)/u;
 
 export function eventKindOf(author: string, body: string): EventKind {
+  if (author === 'user') return 'edited';
   const event = parseServerEvent(body);
   if (event?.type === 'moved') return { moved: event.to };
   if (event?.type === 'priority') return 'priority';

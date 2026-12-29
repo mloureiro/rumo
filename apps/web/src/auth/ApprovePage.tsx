@@ -36,10 +36,13 @@ export function ApprovePage(): ReactNode {
 
   const described = useQuery({
     queryKey: ['handoff-describe', active?.id, flow],
-    queryFn: () =>
-      callRoute(client as NonNullable<typeof client>, authHandoffDescribeRoute, {
-        flow: flow as string,
-      }),
+    queryFn: ({ signal }) =>
+      callRoute(
+        client as NonNullable<typeof client>,
+        authHandoffDescribeRoute,
+        { flow: flow as string },
+        { signal },
+      ),
     enabled: signedIn && client !== null && flow !== null && params.get('flow') !== null,
   });
   const shownCode = params.get('flow') === null ? code : (described.data?.code ?? null);

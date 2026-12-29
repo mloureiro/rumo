@@ -50,15 +50,17 @@ import { featuresOf, useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import {
   POLL_MS,
-  retryFirstLoad,
   boardKey,
   taskKey,
+  livePoll,
+  referencePoll,
   withEpic,
   withFollowUpStart,
   withWaitsFor,
 } from '../../tasks/task-list.js';
 import { useStreamState } from '../../tasks/use-event-stream.js';
-import { fetchProjectNames } from '../../projects/fetch-projects.js';
+import type { ProjectEntry } from '../../projects/fetch-projects.js';
+import { useProjectEntries } from '../../projects/use-projects.js';
 import { useEpics, type EpicActions, type EpicEntry } from '../../epics/index.js';
 import {
   attempt,
@@ -189,6 +191,10 @@ const TITLE_FROM_SCHEDULE: OwnReasons = {
 const NO_SKILLS: readonly Skill[] = [];
 const NO_LANES: ReadonlyMap<string, readonly Lane[]> = new Map();
 const NO_RULES: readonly LinkRule[] = [];
+const NO_PROJECTS: { id: string; name: string }[] = [];
+
+const projectOptionsOf = (entries: readonly ProjectEntry[]) =>
+  entries.map(({ id, label }) => ({ id, name: label }));
 
 const previousText = (title: string, prompt: string): string =>
   `Previous title: ${title}\n\nPrevious prompt:\n\n${prompt}`;
@@ -208,52 +214,50 @@ export function useTaskData(id: string): TaskData | null {
 
   const stream = useStreamState(scope, keys === null || !hasClient ? null : clientRef.current);
 
-  const detail = useQuery({
+  const detail = useQuery<TaskView>({
     queryKey: taskKey(scope, keyId, id),
     enabled,
     refetchInterval: (query) => {
-      const otherwise = stream === 'open' ? false : POLL_MS;
       const { error } = query.state;
-      return error instanceof ApiError && error.code === 'not-found'
-        ? otherwise
-        : retryFirstLoad(otherwise)(query);
+      if (!(error instanceof ApiError && error.code === 'not-found'))
+        return livePoll(stream)(query);
+      return stream === 'open' ? false : POLL_MS;
     },
+    refetchOnWindowFocus: true,
     retry: (count, error) =>
       !(error instanceof ApiError && error.code === 'not-found') && count < 2,
-    queryFn: async (): Promise<TaskView> => {
+    queryFn: async ({ signal }): Promise<TaskView> => {
       const client = clientRef.current;
       if (client === null || keys === null) throw new ServerUnavailable();
       return decryptTask(
         keys,
-        await callRoute(client, getClientTaskRoute, {
-          id,
-          ...withEpic(features),
-          ...withWaitsFor(features),
-          ...withFollowUpStart(features),
-        }),
+        await callRoute(
+          client,
+          getClientTaskRoute,
+          {
+            id,
+            ...withEpic(features),
+            ...withWaitsFor(features),
+            ...withFollowUpStart(features),
+          },
+          { signal },
+        ),
       );
     },
   });
 
   const epics = useEpics();
 
-  const projects = useQuery({
-    queryKey: [...boardKey(scope, keyId), 'projects'],
-    enabled: enabled && features.includes('projects'),
-    queryFn: async () => {
-      const client = clientRef.current;
-      if (client === null || keys === null) return new Map<string, string>();
-      return fetchProjectNames(client, keys);
-    },
-  });
+  const projects = useProjectEntries(projectOptionsOf);
 
   const directories = useQuery({
     queryKey: [...boardKey(scope, keyId), 'directories'],
     enabled: enabled && features.includes('directories'),
-    queryFn: async (): Promise<DirectoryOption[]> => {
+    refetchInterval: referencePoll,
+    queryFn: async ({ signal }): Promise<DirectoryOption[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];
-      const answer = await callRoute(client, listClientDirectoriesRoute, {});
+      const answer = await callRoute(client, listClientDirectoriesRoute, {}, { signal });
       const options: DirectoryOption[] = [];
       for (const directory of answer.directories) {
         const path = await attempt(keys, bindings.directoryPath(directory.id), directory.path);
@@ -269,21 +273,16 @@ export function useTaskData(id: string): TaskData | null {
   const links = useQuery({
     queryKey: [...boardKey(scope, keyId), 'links'],
     enabled: enabled && features.includes('link-rules'),
-    queryFn: async (): Promise<readonly LinkRule[]> => {
+    refetchInterval: referencePoll,
+    queryFn: async ({ signal }): Promise<readonly LinkRule[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];
-      const { document } = await callRoute(client, getClientLinksRoute, {});
+      const { document } = await callRoute(client, getClientLinksRoute, {}, { signal });
       if (document === null) return [];
       const text = await attempt(keys, bindings.links(document.version), document.document);
       return text === null ? [] : parseLinkRules(text);
     },
   });
-
-  const projectOptions = useMemo(
-    () =>
-      [...(projects.data ?? new Map<string, string>())].map(([pid, name]) => ({ id: pid, name })),
-    [projects.data],
-  );
 
   const directoryPath = (() => {
     const task = detail.data?.task;
@@ -316,7 +315,7 @@ export function useTaskData(id: string): TaskData | null {
         : error === null
           ? LOAD_FAILED
           : failureSentence(LOAD_FAILED, error, LOAD_UNREADABLE),
-    projects: projectOptions,
+    projects: projects.data ?? NO_PROJECTS,
     epics: epics?.epics,
     epicsFailed: epics?.failed === true,
     epicsFetching: epics?.fetching === true,
@@ -611,12 +610,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
             { ...shape, directoryId: current.task.directoryId },
             text,
           ),
-          previous: await sealNote(
-            keys,
-            id,
-            'comment',
-            previousText(current.title, current.prompt),
-          ),
+          previous: await sealNote(keys, id, 'event', previousText(current.title, current.prompt)),
         });
       }),
     applyPolish: ({ polishId, title, text }) =>
@@ -639,7 +633,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
           previous: await sealNote(
             keys,
             parent.id,
-            'comment',
+            'event',
             previousText(oldTitle ?? '', old.text),
           ),
         });
