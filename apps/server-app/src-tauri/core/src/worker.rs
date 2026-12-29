@@ -393,6 +393,7 @@ impl Engine {
     }
 
     fn run(mut self, inbox: Receiver<Message>) {
+        (self.setup.move_credentials)();
         enrol::discard_stale_pending(
             self.setup.store.as_ref(),
             &self.setup.service,

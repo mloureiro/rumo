@@ -17,6 +17,8 @@ pub mod enrol;
 pub mod handover;
 pub mod headless;
 pub mod health;
+pub mod keychain_helper;
+pub mod keychain_protocol;
 pub mod launchctl;
 pub mod lock;
 pub mod log_file;

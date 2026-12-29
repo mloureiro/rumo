@@ -19,6 +19,7 @@ pub struct WorkerSetup {
     pub service: String,
     pub store: Arc<dyn CredentialStore>,
     pub store_file: Option<PathBuf>,
+    pub move_credentials: Arc<dyn Fn() + Send + Sync>,
     pub cli_source: PathBuf,
     pub executable: PathBuf,
     pub home: PathBuf,

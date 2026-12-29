@@ -3,8 +3,9 @@ use std::io::Write;
 use crate::app::Host;
 use crate::credentials::{
     CredentialError, CredentialStore, PENDING_WORKER_DATA_KEY, PENDING_WORKER_TOKEN,
-    WORKER_DATA_KEY, WORKER_TOKEN, open_store,
+    WORKER_DATA_KEY, WORKER_TOKEN,
 };
+use crate::keychain_helper::open_store;
 
 pub const TOKEN_VARIABLE: &str = "RUMO_TOKEN";
 pub const DATA_KEY_VARIABLE: &str = "RUMO_DATA_KEY";
@@ -95,7 +96,7 @@ pub fn run_command(host: &Host, pending: bool, out: &mut impl Write) -> i32 {
             return 1;
         }
     };
-    let store = open_store(&host.overrides);
+    let store = open_store(&host.overrides, root.path(), &host.resources_dir()).store;
     match read_pair(store.as_ref(), &root.keychain_service(), pending) {
         Ok(Some(pair)) => {
             let _ = out.write_all(render_command_output(&pair).as_bytes());

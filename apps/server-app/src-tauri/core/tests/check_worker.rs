@@ -8,6 +8,7 @@ use common::Bed;
 use rumo_server_core::app::Host;
 use rumo_server_core::check_worker::{dropped_checks, evaluate, find_on_path};
 use rumo_server_core::credential_flow::{Pair, run_command, write_pair};
+use rumo_server_core::credentials::FileStore;
 use rumo_server_core::login_item::Build;
 use rumo_server_core::overrides::Overrides;
 
@@ -101,14 +102,14 @@ fn server_app_053_the_credentials_command_prints_the_stored_pair_for_the_cli() {
     let file = bed.dir.path().join("creds.json");
     let host = host(&bed, Some(file));
     let service = host.root().unwrap().keychain_service();
-    let store = rumo_server_core::credentials::open_store(&host.overrides);
+    let store = FileStore::new(host.overrides.credential_store_file.clone().unwrap());
     let pair = Pair {
         token: "abm_t".to_string(),
         data_key: "abk1_k".to_string(),
     };
-    write_pair(store.as_ref(), &service, false, &pair).unwrap();
+    write_pair(&store, &service, false, &pair).unwrap();
     write_pair(
-        store.as_ref(),
+        &store,
         &service,
         true,
         &Pair {
