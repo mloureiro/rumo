@@ -10,6 +10,7 @@ import {
   ackWatchStops,
   addTaskPr,
   answerQuestion,
+  applyPolish,
   askTask,
   configureTask,
   createTask,
@@ -655,6 +656,108 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       expect(await refusal(board.use((tx) => editPrompt(tx, withSession.id, edit, user)))).toBe(
         'conflict',
       );
+    });
+
+    const polishSetup = async (
+      board: Awaited<ReturnType<typeof newBoard>>,
+      parentExtra: Partial<NewTask> = { status: 'backlog' },
+    ) => {
+      const parent = await board.add(parentExtra);
+      const child = await board.add({ parentId: parent.id, status: 'needs-me' });
+      const post = (taskId: string, kind: 'polish' | 'comment' = 'polish') =>
+        board.use((tx) =>
+          addNote(tx, taskId, { author: 'agent', kind, body: envelope(), by: 'm1' }),
+        );
+      const polish = await post(child.id);
+      const apply = (polishId = polish.id) => {
+        const input = {
+          id: parent.id,
+          polishId,
+          title: envelope(41),
+          input: envelope(42),
+          previous: message('old'),
+        };
+        return { input, done: board.use((tx) => applyPolish(tx, input, user, new Set())) };
+      };
+      const read = (id: string) => board.use((tx) => getTask(tx, id));
+      const snapshot = async () => ({
+        parent: await read(parent.id),
+        child: await read(child.id),
+        parentNotes: await board.notesOf(parent.id),
+        childNotes: await board.notesOf(child.id),
+      });
+      return { parent, child, post, apply, read, snapshot };
+    };
+
+    it('[api-159] apply-polish rewrites a backlog or needs-me parent, keeps the old text as an event and marks the follow-up done', async () => {
+      const board = await newBoard();
+      for (const status of ['backlog', 'needs-me'] as const) {
+        const setup = await polishSetup(board, { status });
+        const { input, done } = setup.apply();
+        expect(await done).toMatchObject({ title: input.title, input: input.input, status });
+        expect((await board.notesOf(setup.parent.id)).at(-1)).toMatchObject({
+          author: 'user',
+          kind: 'event',
+          body: input.previous.body,
+        });
+        expect((await setup.read(setup.child.id)).status).toBe('done');
+      }
+    });
+
+    it('[api-159] apply-polish leaves a follow-up that is running, done or closed as it is', async () => {
+      const board = await newBoard();
+
+      const running = await polishSetup(board);
+      const runningChild = await board.running('m1', { parentId: running.parent.id });
+      const fromRun = await running.post(runningChild.id);
+      await running.apply(fromRun.id).done;
+      expect(await running.read(runningChild.id)).toMatchObject({
+        status: 'running',
+        runId: runningChild.runId,
+      });
+
+      for (const state of [{ status: 'done' as const }, { closed: true }]) {
+        const setup = await polishSetup(board);
+        await board.use((tx) => tx.update(task).set(state).where(eq(task.id, setup.child.id)));
+        const before = await setup.snapshot();
+        await setup.apply().done;
+        const after = await setup.snapshot();
+        expect(after.child).toEqual(before.child);
+        expect(after.childNotes).toEqual(before.childNotes);
+        expect(after.parentNotes).toHaveLength(before.parentNotes.length + 1);
+      }
+    });
+
+    it('[api-159] apply-polish refuses and writes nothing', async () => {
+      const board = await newBoard();
+      const set = (id: string, values: Partial<typeof task.$inferInsert>) =>
+        board.use((tx) => tx.update(task).set(values).where(eq(task.id, id)));
+      const refused = async (
+        setup: Awaited<ReturnType<typeof polishSetup>>,
+        code: string,
+        polishId?: string,
+      ) => {
+        const before = await setup.snapshot();
+        expect(await refusal(setup.apply(polishId).done)).toBe(code);
+        expect(await setup.snapshot()).toEqual(before);
+      };
+
+      await refused(await polishSetup(board, { createdBy: 'agent' }), 'forbidden');
+      const scheduled = await polishSetup(board);
+      await set(scheduled.parent.id, { scheduleId: 'nightly' });
+      await refused(scheduled, 'conflict');
+      await refused(await polishSetup(board, { status: 'todo' }), 'conflict');
+      const closed = await polishSetup(board);
+      await set(closed.parent.id, { closed: true });
+      await refused(closed, 'conflict');
+
+      const setup = await polishSetup(board);
+      await refused(setup, 'not-found', randomUUID());
+      const comment = await setup.post(setup.child.id, 'comment');
+      await refused(setup, 'not-found', comment.id);
+      const stranger = await board.add();
+      const elsewhere = await setup.post(stranger.id);
+      await refused(setup, 'bad-request', elsewhere.id);
     });
 
     it('[api-071] configure changes priority, model, effort, auto-done, icon, labels, lane and title', async () => {

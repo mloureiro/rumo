@@ -44,7 +44,13 @@ export {
   wakeTask,
   type RunInbox,
 } from './run-actions.js';
-export { configureTask, editPrompt, setTaskProject, type TaskSettings } from './settings.js';
+export {
+  applyPolish,
+  configureTask,
+  editPrompt,
+  setTaskProject,
+  type TaskSettings,
+} from './settings.js';
 export {
   answerQuestion,
   dismissQuestion,

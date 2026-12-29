@@ -61,6 +61,44 @@ describe('task writes announce the project they changed', () => {
     expect(heard).not.toContainEqual({ kind: 'change' });
   });
 
+  it('[api-159] applying a polished prompt raises changed for the parent and the follow-up projects', async () => {
+    const otherProject = randomUUID();
+    await opened.database.withOwner('owner', (tx) =>
+      tx.insert(project).values({ id: otherProject, name: envelope(), position: 3 }),
+    );
+    const call = (side: 'client' | 'machine', command: string, payload: object) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/${side}/${command}`,
+        headers: {
+          ...JSON_HEADERS,
+          ...CONTRACT_HEADERS,
+          ...(side === 'machine' ? { authorization: `Bearer ${MACHINE_TOKEN}` } : {}),
+        },
+        payload,
+      });
+    const sealed = { title: envelope(41), input: envelope(42) };
+    await call('client', 'tasks/create', { id: 'polished', ...sealed, when: 'backlog' });
+    await call('machine', 'add-task', {
+      id: 'polisher',
+      ...sealed,
+      parentId: 'polished',
+      projectId: otherProject,
+    });
+    await call('machine', 'add-note', { id: 'polisher', body: envelope(), kind: 'polish' });
+    const notes = await call('machine', 'read-notes', { id: 'polisher' });
+    heard.length = 0;
+    const applied = await call('client', 'tasks/apply-polish', {
+      id: 'polished',
+      polishId: notes.json().notes[0].id,
+      ...sealed,
+      previous: { body: envelope() },
+    });
+    expect(applied.statusCode).toBe(200);
+    expect(heard).toContainEqual({ kind: 'change', projectId });
+    expect(heard).toContainEqual({ kind: 'change', projectId: otherProject });
+  });
+
   it('[api-146] turning the switch on raises changed for every project a late start wrote to', async () => {
     const otherProject = randomUUID();
     await opened.database.withOwner('owner', (tx) =>

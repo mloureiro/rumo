@@ -114,7 +114,14 @@ async function seedQuestion(questions: readonly unknown[] = [COLOUR]): Promise<U
 
 beforeEach(() => {
   world = new TaskWorld({ session: 'not-required' });
-  world.features = ['projects', 'directories', 'transcripts', 'forks', 'link-rules'];
+  world.features = [
+    'projects',
+    'directories',
+    'transcripts',
+    'forks',
+    'link-rules',
+    'apply-polish',
+  ];
 });
 
 afterEach(() => {

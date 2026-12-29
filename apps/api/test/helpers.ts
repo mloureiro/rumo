@@ -49,7 +49,7 @@ export const SESSION_TOKEN = `abs_${'C'.repeat(43)}`;
 
 export const boot = async (
   env: Env,
-  options: { credentials?: CredentialStore; handlers?: readonly HandlerSet[] } = {},
+  options: { credentials?: CredentialStore; handlerSets?: readonly HandlerSet[] } = {},
 ): Promise<TestBoard> => {
   const closed = { database: 0 };
   const streams = createOpenStreams();
@@ -63,7 +63,7 @@ export const boot = async (
       streams,
       events: createMemoryEvents(),
     },
-    { handlerSets: [...HANDLER_SETS, ...(options.handlers ?? [testHandlers])] },
+    { handlerSets: options.handlerSets ?? [...HANDLER_SETS, testHandlers] },
   );
   await app.ready();
   return { app, closed, streams };

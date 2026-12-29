@@ -144,7 +144,6 @@ const answers = {
 
 const cases: Case[] = [
   { name: 'client.me', request: {}, response: { username: 'owner', keyId: '0123456789abcdef' } },
-  { name: 'client.revision', request: {}, response: { revision: null } },
   {
     name: 'client.tasks.list',
     request: {},
@@ -287,7 +286,6 @@ const parse = (schema: z.ZodType, value: unknown) => schema.safeParse(value);
 const caseNames = new Set(cases.map((entry) => entry.name));
 const READS = [
   'me',
-  'revision',
   'tasks.list',
   'tasks.get',
   'schedules.list',
@@ -634,9 +632,7 @@ describe('client routes: tasks, schedules, transcript, me, revision, events', ()
     expect(withThread(withoutBy)).toBe(false);
   });
 
-  it('[contract-003] me and revision answer objects, never a bare value', () => {
-    expect(parse(route('client.revision').response, null).success).toBe(false);
-    expect(parse(route('client.revision').response, { revision: 'abc123' }).success).toBe(true);
+  it('[contract-003] me and the transcript output answer objects', () => {
     expect(parse(route('client.me').response, { username: 'owner', keyId: null }).success).toBe(
       true,
     );

@@ -7,6 +7,7 @@ import {
   MACHINE_STATES,
   listClientMachinesRoute,
   routeByName,
+  routes,
   uiTaskListItem,
   type AnyRoute,
 } from '../src/index.js';
@@ -424,6 +425,12 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     const { request } = route('client.account.export');
     expect(parse(request, { table: 'task', withFollowUpStart: 'true' }).success).toBe(true);
     expect(parse(request, { table: 'task', withFollowUpStart: 'yes' }).success).toBe(false);
+  });
+
+  it('[contract-029] applying a polished prompt is a feature of its route and the revision route is gone', () => {
+    expect(FEATURES).toContain('apply-polish');
+    expect(route('client.tasks.apply-polish').feature).toBe('apply-polish');
+    expect(routes.map((entry) => entry.name)).not.toContain('client.revision');
   });
 
   it('[contract-028] a task list takes an optional flag for the server note text, which only a server note may carry', () => {
