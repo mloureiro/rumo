@@ -37,14 +37,16 @@ describe('a worker that cannot start, with the real binaries', { timeout: 300_00
   });
 
   afterEach(() => {
-    for (const app of apps.splice(0).reverse()) {
-      const agents = [
-        ...agentsOf(app.scratch),
-        ...mentioning(join(app.toolDir, 'resumed-session')),
-      ];
-      for (const agent of agents) spawnSync('/bin/kill', ['-9', `${agent.pid}`]);
-      app.dispose();
-    }
+    const started = apps.splice(0).reverse();
+    // Both runs of the app share one folder, which the first to be disposed removes.
+    const shared = started[0];
+    if (shared === undefined) return;
+    const agents = [
+      ...agentsOf(shared.scratch),
+      ...mentioning(join(shared.toolDir, 'resumed-session')),
+    ];
+    for (const agent of agents) spawnSync('/bin/kill', ['-9', `${agent.pid}`]);
+    for (const app of started) app.dispose();
   });
 
   async function started(options: StartOptions): Promise<RealApp> {
