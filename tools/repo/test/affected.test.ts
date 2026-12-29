@@ -39,11 +39,21 @@ describe('plan', () => {
     expect(result.e2eBlackbox).toBe(true);
     expect(result.e2eBrowser).toBe(false);
     expect(result.webPhone).toBe(false);
+    expect(result.soak).toBe(false);
     expect(result.installAlone).toEqual([]);
   });
 
   it('runs the phone suite on every full plan', () => {
     expect(plan('full', []).webPhone).toBe(true);
+  });
+
+  it('soaks on every full plan and for a branch that changes the API, CLI, web client or e2e', () => {
+    expect(plan('full', []).soak).toBe(true);
+    for (const file of ['apps/api/', 'apps/cli/', 'apps/web/', 'e2e/', '.github/workflows/']) {
+      expect(plan('branch', [`${file}a.ts`]).soak, file).toBe(true);
+    }
+    expect(plan('branch', ['apps/migrate/src/a.ts']).soak).toBe(false);
+    expect(plan('branch', ['apps/server-app/src-tauri/core/src/a.rs']).soak).toBe(false);
   });
 
   it('runs everything when a shared package or the lockfile changes', () => {

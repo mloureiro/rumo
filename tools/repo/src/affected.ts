@@ -14,6 +14,7 @@ export interface Plan {
   readonly webPhone: boolean;
   readonly clientApp: boolean;
   readonly serverApp: boolean;
+  readonly soak: boolean;
   readonly installAlone: readonly string[];
 }
 
@@ -78,6 +79,7 @@ const FULL: Plan = {
   webPhone: true,
   clientApp: true,
   serverApp: true,
+  soak: true,
   installAlone: INSTALL_ALONE,
 };
 
@@ -92,6 +94,7 @@ const MAIN: Plan = {
   webPhone: false,
   clientApp: false,
   serverApp: false,
+  soak: false,
   installAlone: [],
 };
 
@@ -122,6 +125,7 @@ export function plan(mode: Mode, files: readonly string[]): Plan {
     webPhone: has('web'),
     clientApp: has('client-app', 'web'),
     serverApp: has('server-app', 'api', 'cli', 'web'),
+    soak: has('api', 'cli', 'web', 'e2e'),
     installAlone: INSTALL_ALONE.filter((name) => installAlone.has(name)),
   };
 }
@@ -161,6 +165,7 @@ function main(): number {
     `web_phone=${result.webPhone}`,
     `client_app=${result.clientApp}`,
     `server_app=${result.serverApp}`,
+    `soak=${result.soak}`,
     `install_alone=${JSON.stringify(result.installAlone)}`,
   ];
   console.log(`mode: ${mode}`);

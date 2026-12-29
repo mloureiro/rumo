@@ -37,18 +37,20 @@ const sum = (all: NavCounts, one: NavCounts): NavCounts => ({
   proposals: all.proposals + one.proposals,
 });
 
+export const serverRow = (server: ScopeServer, selection: string | null): ServerRow => ({
+  id: server.id,
+  label: server.name,
+  current: server.id === selection,
+  link: server.link,
+  counts: serverCounts(server),
+});
+
 export function serverRows(
   servers: readonly ScopeServer[],
   selection: string | null,
 ): readonly ServerRow[] {
   if (servers.length < 2) return [];
-  const rows = servers.map((server) => ({
-    id: server.id,
-    label: server.name,
-    current: server.id === selection,
-    link: server.link,
-    counts: serverCounts(server),
-  }));
+  const rows = servers.map((server) => serverRow(server, selection));
   const all = {
     id: null,
     label: ALL_SERVERS_LABEL,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { IconGlyph } from '../components/IconGlyph.js';
 import {
@@ -16,15 +16,12 @@ import { useProjectFilter } from '../projects/project-filter.js';
 import { useProjects } from '../projects/use-projects.js';
 import {
   ServerScope,
-  isNotAnswering,
   useServers,
-  type ConnectionView,
   type ServerEntry,
   NOT_ANSWERING_WORD,
   ONLINE_WORD,
 } from '../servers/index.js';
-import type { BoardCard } from '../tasks/card-model.js';
-import { PROPOSAL_SEEN_FEATURE, useTaskList, useTaskListOwnedIf } from '../tasks/task-list.js';
+import { PROPOSAL_SEEN_FEATURE, useTaskList } from '../tasks/task-list.js';
 import { useFocusWhen } from './focus-row.js';
 import type { TaskScope } from './task-scope.js';
 import {
@@ -33,9 +30,9 @@ import {
   serverRows,
   NO_PROJECT_NOTE,
   type EpicRow,
-  type ServerLink,
 } from './scope-model.js';
 import { ScopeColumn, ScopeFailure, ScopeRow, ScopeSkeleton } from './ScopeRow.js';
+import { linkOf, useScopeServers } from './use-scope-servers.js';
 
 export type ScopeLevel = 'server' | 'project' | 'epic';
 
@@ -47,71 +44,24 @@ export interface ColumnFocus {
   done(): void;
 }
 
-export const linkOf = (view: ConnectionView): ServerLink => {
-  if (isNotAnswering(view)) return 'silent';
-  return view.state === 'up' ? 'online' : 'other';
-};
-
 const STATUS = {
   online: { text: ONLINE_WORD, tone: 'online' },
   silent: { text: NOT_ANSWERING_WORD, tone: 'silent' },
   other: null,
 } as const;
 
-interface Reported {
-  readonly cards: readonly BoardCard[] | undefined;
-  readonly seenKnown: boolean;
-}
-
-type Report = (serverId: string, reported: Reported) => void;
-
-function ServerFeed(props: {
-  readonly serverId: string;
-  readonly owner: boolean;
-  readonly report: Report;
-}): null {
-  const { serverId, owner, report } = props;
-  const { tasks, features } = useTaskListOwnedIf(owner);
-  const cards = tasks.data;
-  const seenKnown = features.includes(PROPOSAL_SEEN_FEATURE);
-  useEffect(() => {
-    report(serverId, { cards, seenKnown });
-  }, [serverId, report, cards, seenKnown]);
-  return null;
-}
-
 export function ServerColumn(props: {
   readonly focus: ColumnFocus;
   readonly onPick: (serverId: string | null) => void;
 }): ReactNode {
   const { focus, onPick } = props;
-  const { servers, viewed, selection, connectionOf } = useServers();
-  const [reported, setReported] = useState<Readonly<Record<string, Reported>>>({});
-  const report = useCallback<Report>((serverId, next) => {
-    setReported((current) => ({ ...current, [serverId]: next }));
-  }, []);
+  const { selection } = useServers();
+  const { servers, feeds } = useScopeServers();
   const box = useFocusWhen<HTMLElement>(focus.pending === 'server', true, focus);
-  const rows = serverRows(
-    servers.map((server) => ({
-      id: server.id,
-      name: server.name,
-      link: linkOf(connectionOf(server.id)),
-      cards: reported[server.id]?.cards,
-      seenKnown: reported[server.id]?.seenKnown ?? false,
-    })),
-    selection,
-  );
+  const rows = serverRows(servers, selection);
   return (
     <ScopeColumn title="Server" narrow ref={box}>
-      {servers.map((server) => (
-        <ServerScope key={server.id} server={server}>
-          <ServerFeed
-            serverId={server.id}
-            owner={!viewed.some((entry) => entry.id === server.id)}
-            report={report}
-          />
-        </ServerScope>
-      ))}
+      {feeds}
       {rows.map((row) => (
         <ScopeRow
           key={row.id ?? 'all'}

@@ -1,15 +1,7 @@
-import { Button } from '@mantine/core';
+import { ActionIcon, Button } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import {
-  ArrowCounterClockwise,
-  CaretDown,
-  CaretUp,
-  ChatCircle,
-  Circle,
-  Play,
-  X,
-} from '../../components/icons.js';
+import { ArrowCounterClockwise, CaretDown, CaretUp, Circle, X } from '../../components/icons.js';
 import { TakeBack } from '../../components/index.js';
 import { UNREADABLE_TITLE, type BoardCard } from '../../tasks/card-model.js';
 import { canTakeBack } from '../task/action-model.js';
@@ -36,21 +28,19 @@ export function ListRowActions(props: {
 }): ReactNode {
   const { card, group, now, busy, commands, answer } = props;
   if (group === 'needs-me') {
+    const name = card.task.openQuestion ? 'Answer' : 'Reply';
+    const Caret = answer.open ? CaretUp : CaretDown;
     return (
       <div className="rumo-list-actions">
-        <Button
-          variant="default"
-          leftSection={<ChatCircle size={ICON} weight="bold" aria-hidden="true" />}
+        <ActionIcon
+          variant="subtle"
+          color="var(--rumo-text-muted)"
+          size="var(--rumo-control-h)"
+          aria-label={name}
+          title={name}
           data-action="answer"
           aria-expanded={answer.open}
           {...(answer.open ? { 'aria-controls': answer.panelId } : {})}
-          rightSection={
-            answer.open ? (
-              <CaretUp size={ICON} weight="bold" aria-hidden="true" />
-            ) : (
-              <CaretDown size={ICON} weight="bold" aria-hidden="true" />
-            )
-          }
           onClick={answer.toggle}
           onKeyDown={(event) => {
             if (event.key !== 'Escape' || !answer.open || event.nativeEvent.isComposing) return;
@@ -58,8 +48,8 @@ export function ListRowActions(props: {
             answer.toggle();
           }}
         >
-          {card.task.openQuestion ? 'Answer' : 'Reply'}
-        </Button>
+          <Caret size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+        </ActionIcon>
       </div>
     );
   }
@@ -78,7 +68,6 @@ export function ListRowActions(props: {
         </Button>
         <Button
           variant="default"
-          leftSection={<Play size={ICON} weight="bold" aria-hidden="true" />}
           data-action="start"
           aria-disabled={busy || undefined}
           {...(busy ? { 'data-disabled': true } : {})}
@@ -94,8 +83,7 @@ export function ListRowActions(props: {
   if (group === 'backlog') {
     const unreadable = card.title === UNREADABLE_TITLE;
     return (
-      <div className="rumo-list-actions">
-        {unreadable ? <span className="rumo-list-why">{PROMPT_UNREADABLE}</span> : null}
+      <div className="rumo-list-actions" data-stacked={unreadable ? 'true' : undefined}>
         <Button
           variant="default"
           leftSection={<Circle size={ICON} weight="bold" aria-hidden="true" />}
@@ -105,6 +93,7 @@ export function ListRowActions(props: {
         >
           Move to Todo
         </Button>
+        {unreadable ? <span className="rumo-list-why">{PROMPT_UNREADABLE}</span> : null}
       </div>
     );
   }
