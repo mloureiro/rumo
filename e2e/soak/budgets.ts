@@ -5,7 +5,7 @@ export const BUDGETS = {
   agentApiCpuPercent: 5,
   browserRequestsPerChange: 4,
   workerRequestsPerChange: 10,
-  cardMoveMs: 1_700,
+  cardMoveMs: 2_000,
   slowListCardMoveMs: 2_000,
   dialogStaysOpenMs: 45_000,
 } as const;

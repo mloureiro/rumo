@@ -65,7 +65,11 @@ export function frequentRoutes(lines: readonly AccessLine[]): string[] {
 export async function settleAccessLog(url: string, logPath: string): Promise<void> {
   const marker = `${MARKER}${randomUUID()}`;
   await (await fetch(`${url}${marker}`)).arrayBuffer();
-  await pollUntil(() => logText(logPath).includes(marker), {
+  const written = (): boolean =>
+    logText(logPath)
+      .split('\n')
+      .some((line) => parseAccessLine(line)?.path === marker);
+  await pollUntil(written, {
     intervalMs: 20,
     what: 'the access log to catch up',
   });
@@ -83,7 +87,7 @@ export function cpuSeconds(pid: number): number {
 }
 
 export function isOver({ budget, measured, atLeast }: Row): boolean {
-  return atLeast === true ? measured < budget : measured > budget;
+  return atLeast === true ? !(measured >= budget) : !(measured <= budget);
 }
 
 export function formatTable(rows: readonly Row[]): string {

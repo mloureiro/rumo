@@ -59,9 +59,10 @@ describe('the soak run measures', () => {
       { name: 'requests', budget: 60, measured: 61, routes: ['61x GET /a 200'] },
       { name: 'card moves', budget: 2000, measured: 2000, routes: [] },
       { name: 'dialog stays', budget: 45000, measured: 20600, atLeast: true, routes: [] },
+      { name: 'unread', budget: 60, measured: Number.NaN, routes: [] },
     ]);
     expect(report).toBe(
-      'requests: budget <= 60, measured 61\n  61x GET /a 200\ndialog stays: budget >= 45000, measured 20600',
+      'requests: budget <= 60, measured 61\n  61x GET /a 200\ndialog stays: budget >= 45000, measured 20600\nunread: budget <= 60, measured NaN',
     );
   });
 

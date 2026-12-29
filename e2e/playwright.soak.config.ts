@@ -12,7 +12,7 @@ export default defineConfig({
   timeout: AROUND_THE_WINDOWS_MS + 2 * windowSeconds * 1000,
   outputDir: process.env.E2E_OUTPUT_DIR ?? path.join(import.meta.dirname, 'test-results'),
   reporter: [['list']],
-  use: { screenshot: 'only-on-failure' },
+  use: { screenshot: 'only-on-failure', actionTimeout: 10_000 },
   projects: [
     {
       name: 'chromium-desktop',
