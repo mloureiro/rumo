@@ -136,8 +136,8 @@ describe('opening a row of Needs me', () => {
   it('[web-590] reads one task only, on opening, and no longer once it is closed', async () => {
     const { user } = openList();
     const button = await answerButton('Pick a colour');
-    expect(button).toHaveTextContent('Answer');
-    expect(await answerButton('Check the copy')).toHaveTextContent('Reply');
+    expect(button).toHaveAccessibleName('Answer');
+    expect(await answerButton('Check the copy')).toHaveAccessibleName('Reply');
     expect(within(await row('Queued')).queryByRole('button', { name: 'Reply' })).toBeNull();
     await poll();
     expect(taskReads()).toEqual([]);
@@ -158,6 +158,16 @@ describe('opening a row of Needs me', () => {
     const reads = taskReads().length;
     await poll();
     expect(taskReads()).toHaveLength(reads);
+  });
+
+  it('[web-590] keeps the last message in the row while it is open', async () => {
+    await world.seed({ id: 't6', title: 'Name it', status: 'needs-me', note: 'Two names left.' });
+    await world.seedNotes('t6', [{ id: 'n6', author: 'agent', body: 'Rumo or Leme.' }]);
+    const { user } = openList();
+
+    await open(user, 'Name it');
+
+    expect(within(await row('Name it')).getByText('Two names left.')).toBeVisible();
   });
 
   it('[web-590] closes the open row for another, and keeps its text for later', async () => {

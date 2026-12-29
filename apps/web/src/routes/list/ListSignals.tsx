@@ -6,10 +6,11 @@ import { FormFailure } from '../../components/FormFailure.js';
 import { TakeBack } from '../../components/TakeBack.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
-import { agoText, parseTime } from '../../time/format.js';
 import { useListOrigin } from '../../tasks/task-origin.js';
+import { offlineSentence } from '../board/card-reason.js';
 import './list.css';
 import { timeOf } from './list-time.js';
+import { SmallIcon } from './SmallIcon.js';
 
 export interface OfflineSignal {
   readonly card: BoardCard;
@@ -26,13 +27,11 @@ function TaskLink(props: {
   const origin = useListOrigin();
   return (
     <Link to={`/tasks/${card.task.id}`} state={origin} onClick={() => props.onOpen(card)}>
+      <SmallIcon icon={card.icon} />
       {card.title}
     </Link>
   );
 }
-
-const quietMinutes = (card: BoardCard, now: number): number =>
-  Math.floor((now - (parseTime(card.task.lastActiveAt) ?? now)) / 60_000);
 
 export function ListSignals(props: {
   readonly now: number;
@@ -60,9 +59,8 @@ export function ListSignals(props: {
         <li key={cardUid(card)} className="rumo-list-signal" data-signal="offline">
           <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
           <span>
-            {card.task.machine} is offline, last seen{' '}
-            {machine.lastSeenAt === null ? 'never' : agoText(machine.lastSeenAt, now)}.{' '}
-            <TaskLink card={card} onOpen={onOpen} /> waits for it.
+            <TaskLink card={card} onOpen={onOpen} />{' '}
+            {offlineSentence(card.task.machine ?? '', machine, now)}
           </span>
         </li>
       ))}
@@ -75,8 +73,7 @@ export function ListSignals(props: {
         >
           <Clock size={ICON} weight="bold" aria-hidden="true" />
           <span>
-            <TaskLink card={card} onOpen={onOpen} /> has been silent for {quietMinutes(card, now)}{' '}
-            min.
+            <TaskLink card={card} onOpen={onOpen} /> {timeOf(card, now)}
           </span>
           <TakeBack
             size="compact-sm"

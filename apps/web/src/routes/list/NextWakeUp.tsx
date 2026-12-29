@@ -6,6 +6,7 @@ import { useProjectFilter } from '../../projects/project-filter.js';
 import { inText, parseTime } from '../../time/format.js';
 import { useSchedules } from '../automation/schedule-data.js';
 import './list.css';
+import { SmallIcon } from './SmallIcon.js';
 
 export function NextWakeUp(props: { readonly now: number }): ReactNode {
   const { projectId } = useProjectFilter();
@@ -23,7 +24,10 @@ export function NextWakeUp(props: { readonly now: number }): ReactNode {
       <li className="rumo-list-signal">
         <Clock size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
         <span>Next wake-up:</span>
-        <Link to="/automation">{next.view.title}</Link>
+        <Link to="/automation">
+          <SmallIcon icon={next.view.icon} />
+          {next.view.title}
+        </Link>
         <span>{due}</span>
       </li>
     </ul>

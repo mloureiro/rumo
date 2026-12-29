@@ -131,6 +131,16 @@ describe('a first load of the tasks that failed', () => {
     },
   );
 
+  it('[web-481] does not say on the List that nothing needs you', async () => {
+    modes.set(listClientTasksRoute.path, 'fail');
+    open('/list?status=needs-me');
+
+    await failFirstLoad(BOARD_WORDS);
+
+    expect(screen.getByRole('region', { name: 'Needs me' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Nothing needs you.' })).toBeNull();
+  });
+
   it('[web-618] names the server that failed and keeps the cards of the other', async () => {
     await openTwoServers('/', { id: 'b1', title: 'On B', status: 'todo' }, async (_a, b) => {
       b.failing.add('task-list');

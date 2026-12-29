@@ -36,7 +36,7 @@ export function MachineMark(props: {
   const name = running && task.lane !== null ? `${task.machine} · ${task.lane}` : task.machine;
   return (
     <span className="rumo-list-machine" title={running ? undefined : `Pinned to ${task.machine}`}>
-      <Desktop size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+      {running ? null : <Desktop size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />}
       <span>{name}</span>
     </span>
   );

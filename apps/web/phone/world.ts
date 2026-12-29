@@ -154,7 +154,7 @@ export async function openServers(page: Page): Promise<void> {
   await expect(button.or(tab).first()).toBeVisible();
   if (await tab.isVisible()) {
     await tab.click();
-    const name = /^Servers, \d+$/;
+    const name = 'Manage servers';
     await page.getByRole('link', { name }).or(page.getByRole('button', { name })).click();
     return;
   }

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeBoard } from './fake-board.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
+import { openTwoServers } from './two-servers.js';
 
 beforeEach(() => {
   media.phone = true;
@@ -50,25 +51,49 @@ describe('phone Account page', () => {
     );
   });
 
-  it('[web-556] lists who is signed in, Settings, Servers, the colour scheme, Lock and Sign out', async () => {
+  it('[web-556] lists who is signed in, Closed, Settings, the servers, the colour scheme, Lock and Sign out', async () => {
     open({ session: 'valid' });
     expect(await screen.findByRole('heading', { name: 'Account' })).toBeInTheDocument();
     await waitFor(() => expect(account()).toHaveTextContent('Signed in to localhost'));
+    expect(within(account()).getByRole('link', { name: 'Closed' })).toHaveAttribute(
+      'href',
+      '/list?status=closed',
+    );
     expect(within(account()).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
     expect(
       within(account()).getByRole('radiogroup', { name: 'Colour scheme' }),
     ).toBeInTheDocument();
     expect(await within(account()).findByRole('button', { name: 'Lock' })).toBeInTheDocument();
     expect(within(account()).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
-    expect(within(account()).getByRole('link', { name: 'Servers, 1' })).toBeInTheDocument();
+    const servers = within(account()).getByRole('region', { name: 'Servers' });
+    expect(
+      within(servers).getByRole('button', { name: /^localhost ?Online/, current: true }),
+    ).toBeInTheDocument();
   });
 
-  it('[web-538] the Servers row opens the Servers page', async () => {
+  it('[web-538] Manage servers opens the Servers page', async () => {
     const { user, router } = open({ session: 'valid' });
-    await user.click(await screen.findByRole('link', { name: 'Servers, 1' }));
+    await user.click(await screen.findByRole('link', { name: 'Manage servers' }));
     expect(router.state.location.pathname).toBe('/settings/servers');
     expect(await screen.findByRole('list', { name: 'Servers' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('[web-556] lists each server with what needs you, and a pick opens the Board on it', async () => {
+    const { user, router } = await openTwoServers(
+      '/more',
+      { id: 'b1', title: 'On B', status: 'needs-me' },
+      async () => {
+        media.phone = true;
+      },
+    );
+    const servers = await within(account()).findByRole('region', { name: 'Servers' });
+    expect(
+      await within(servers).findByRole('button', { name: /^All servers.*1/, current: true }),
+    ).toBeInTheDocument();
+    await user.click(await within(servers).findByRole('button', { name: /^Server B ?Online.*1/ }));
+    expect(router.state.location.pathname).toBe('/');
+    expect(await screen.findByRole('button', { name: /^Scope: Server B/ })).toBeInTheDocument();
   });
 
   it('[web-556] the header of a phone has no Account button', async () => {
@@ -106,10 +131,10 @@ describe('phone Account page', () => {
     await waitFor(() => expect(account()).toHaveTextContent('Signing out failed.'));
   });
 
-  it('[web-556] Servers is reached while the server does not answer', async () => {
+  it('[web-556] Manage servers is reached while the server does not answer', async () => {
     media.phone = true;
     renderApp({ path: '/more', check: async () => ({ state: 'unreachable' }) });
-    await userEvent.click(await screen.findByRole('button', { name: 'Servers, 1' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Manage servers' }));
     expect(await screen.findByRole('dialog', { name: 'Servers' })).toBeInTheDocument();
   });
 
