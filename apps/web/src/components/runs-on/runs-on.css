@@ -197,6 +197,9 @@ button.rumo-runs-on-pill[aria-expanded='true'] {
 
 .rumo-runs-on-option > svg:first-child {
   flex: none;
+}
+
+.rumo-runs-on-option:has(.rumo-runs-on-description, .rumo-runs-on-refused) > svg:first-child {
   align-self: flex-start;
   margin-top: 2px;
 }
@@ -245,10 +248,6 @@ button.rumo-runs-on-pill[aria-expanded='true'] {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.rumo-runs-on-option .rumo-runs-on-path {
-  font-size: var(--rumo-text-small);
 }
 
 .rumo-runs-on-rule {
