@@ -445,3 +445,17 @@ fn server_app_053_no_file_or_argument_of_the_worker_holds_the_secrets() {
         .mode();
     assert_eq!(mode & 0o777, 0o755);
 }
+
+#[test]
+fn server_app_149_a_quit_while_suspended_still_pauses_the_runs_that_go_on() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let mut worker = rig.worker();
+    assert!(eventually(10, || rig.count("listen start") == 1));
+    worker.suspend();
+    assert_eq!(rig.count("shutdown"), 0, "suspending cuts no run");
+
+    worker.shutdown();
+
+    assert_eq!(rig.count("shutdown --grace"), 1, "{:?}", rig.log());
+}
