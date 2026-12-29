@@ -294,6 +294,9 @@ backup (server-app-035) and `pair-code` for "Pair a device…".
   the clients at most once per clock minute (api-154).
 - The client stream sends an empty `changed` event after such a write of that owner and pings every 25 s.
   With `?project=<id>` it sends `changed` only for commits that touched that project or owner-wide data (api-104).
+  Like the machine stream it coalesces: one `changed` for all changes within 500 ms, sent once per window while
+  changes continue (api-155). The session is checked once, before the `changed` of a window that holds an owner-wide
+  change.
 - The machine stream sends an empty `tasks` event, debounced 500 ms, after dispatch-relevant commits (api-094).
 - `GET /api/client/attention` returns the owner's Needs-me task ids with project id and the time they entered
   Needs me. It holds no content (api-118). The Android service and the client app's fallback notifications use
