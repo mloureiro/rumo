@@ -319,6 +319,7 @@ test.describe('Copy under a message', () => {
     await expect(button).toHaveCSS('opacity', '0');
     await button.focus();
     await expect(button).toHaveCSS('opacity', '1');
+    expect(await item.boundingBox()).toEqual(resting);
   });
 });
 
