@@ -116,7 +116,7 @@ describe('authentication on every route', () => {
   it('[api-030] a machine token reaches a machine route', async () => {
     const { app } = await started(noLoginEnv(), {
       credentials: knownMachine,
-      handlers: [
+      handlerSets: [
         () => ({ 'machine.version': ({ principal }) => ({ owner: principal.owner }) as never }),
       ],
     });

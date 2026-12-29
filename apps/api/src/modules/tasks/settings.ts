@@ -1,7 +1,7 @@
 import type { NoteText, Priority } from '@rumo/contract';
 import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 
-import { directory, project, task } from '../../db/schema/index.js';
+import { directory, note, project, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { addNote } from './notes.js';
@@ -10,6 +10,7 @@ import { lockTask } from './queries.js';
 import { recordServerEvent } from './server-events.js';
 import { transitionTask } from './transition.js';
 import type { Actor, TaskRow, TaskValues } from './types.js';
+import { markTaskDone } from './user-actions.js';
 
 export interface TaskSettings {
   priority?: Priority | undefined;
@@ -53,6 +54,28 @@ const placement = (machine: string | null, directoryId: string | null): TaskValu
   watchStops: [],
 });
 
+const rewritePrompt = async (
+  tx: ScopedDatabase,
+  id: string,
+  edit: { title: string; input: string; previous: NoteText },
+  actor: Actor,
+): Promise<TaskRow> => {
+  await addNote(tx, id, {
+    author: 'user',
+    kind: 'event',
+    body: edit.previous.body,
+    preview: edit.previous.preview ?? null,
+    by: actor.by,
+    via: actor.via,
+  });
+  const [row] = await tx
+    .update(task)
+    .set({ title: edit.title, input: edit.input, updatedAt: new Date() })
+    .where(eq(task.id, id))
+    .returning();
+  return row!;
+};
+
 export const editPrompt = async (
   tx: ScopedDatabase,
   id: string,
@@ -77,20 +100,41 @@ export const editPrompt = async (
       'conflict',
       'the prompt can only be edited while the task waits in todo or backlog',
     );
-  await addNote(tx, id, {
-    author: 'user',
-    kind: 'event',
-    body: edit.previous.body,
-    preview: edit.previous.preview ?? null,
-    by: actor.by,
-    via: actor.via,
-  });
-  const [row] = await tx
-    .update(task)
-    .set({ title: edit.title, input: edit.input, updatedAt: new Date() })
-    .where(eq(task.id, id))
-    .returning();
-  return row!;
+  return rewritePrompt(tx, id, edit, actor);
+};
+
+export const applyPolish = async (
+  tx: ScopedDatabase,
+  input: { id: string; polishId: string; title: string; input: string; previous: NoteText },
+  actor: Actor,
+  touched: Set<string>,
+): Promise<TaskRow> => {
+  const current = await lockTask(tx, input.id);
+  if (current.createdBy !== 'user' || current.proposed)
+    throw new ApiError('forbidden', 'only a task you created has a prompt you can polish');
+  if (current.scheduleId !== null)
+    throw new ApiError(
+      'conflict',
+      'a scheduled occurrence takes its prompt from its schedule: edit the schedule',
+    );
+  if (current.closed || (current.status !== 'backlog' && current.status !== 'needs-me'))
+    throw new ApiError(
+      'conflict',
+      'a polished prompt can only be applied while the task waits in backlog or needs-me',
+    );
+  const [polish] = await tx
+    .select({ taskId: note.taskId })
+    .from(note)
+    .where(and(eq(note.id, input.polishId), eq(note.kind, 'polish'), eq(note.author, 'agent')));
+  if (!polish) throw new ApiError('not-found', 'no such polished prompt');
+  const writer = await lockTask(tx, polish.taskId);
+  if (writer.parentId !== current.id)
+    throw new ApiError('bad-request', 'the polished prompt is not from a follow-up of this task');
+  if (writer.status !== 'running' && writer.status !== 'done' && !writer.closed) {
+    await markTaskDone(tx, writer.id, actor);
+    touched.add(writer.projectId);
+  }
+  return rewritePrompt(tx, current.id, input, actor);
 };
 
 const startProposal = async (

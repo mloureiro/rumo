@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 
 import type { TaskStatus } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
@@ -45,6 +45,7 @@ import {
   taskOf,
   thread,
   typeInto,
+  unlockIfAsked,
   userNotesOf,
   useWorld,
   waitForRunStart,
@@ -501,5 +502,59 @@ test.describe('task page Runs on with a session', () => {
     await dialog.getByRole('button', { name: 'Drop session and change' }).click();
     await expect.poll(async () => (await current()).directoryId).not.toBe(claimedInto);
     expect((await current()).machine).toBe(started.machine.name);
+  });
+});
+
+test.describe('task page applying a polished prompt', () => {
+  test.describe.configure({ timeout: 120_000 });
+  const harness = useBoard({
+    parts: ['api', 'web', 'cli'],
+    features: ['apply-polish'],
+    auth: 'no-login',
+  });
+  const world = useWorld(harness, { listener: false });
+
+  test('[web-046] applying the polish note of a follow-up rewrites its parent, keeps the old prompt readable and marks the follow-up done', async ({
+    page,
+  }) => {
+    const w = await world.get();
+    const parent = await newTask(w, {
+      prompt: 'rough notes about the parent',
+      title: 'Rough parent',
+      status: 'backlog',
+    });
+    const child = await newTask(w, {
+      prompt: 'polish the parent',
+      title: 'Polish the rough parent',
+      status: 'needs-me',
+      parentId: parent.id,
+    });
+    const title = 'Sharper parent';
+    const prompt = 'A clearer prompt for the parent';
+    const file = w.machine.tmp.path('polished.md');
+    writeFileSync(file, `${prompt}\n`);
+    const posted = await w.machine.cli(['polish', parent.id, '--title', title, '--file', file], {
+      env: { RUMO_TASK: child.id },
+    });
+    expect(posted.code, posted.stderr).toBe(0);
+
+    await openTask(page, w, child);
+    await page.getByRole('button', { name: 'Apply polished prompt' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Apply the polished prompt?' });
+    await dialog.getByRole('button', { name: 'Apply prompt' }).click();
+    await expect(dialog).toBeHidden();
+    await expectBadge(page, 'done');
+
+    await page.goto(`${w.board.url}/tasks/${parent.id}`);
+    await unlockIfAsked(page, w.key.passphrase);
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(thread(page).getByRole('article', { name: 'Prompt' })).toContainText(prompt);
+    const kept = thread(page)
+      .getByRole('article')
+      .filter({ hasText: `Previous title: ${parent.title}` });
+    await expect(kept).toBeVisible();
+    await kept.getByRole('button', { name: 'Show details' }).click();
+    await expect(kept.getByText(parent.prompt)).toBeVisible();
+    await expect(page.getByText('Parts of this task cannot be read here')).toHaveCount(0);
   });
 });
