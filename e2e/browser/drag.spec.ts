@@ -134,8 +134,17 @@ test.describe('dragging a card', () => {
     const head = await columnHead(page, 'running').boundingBox();
     await holdOver(page, title, { x: head!.x + head!.width / 2, y: head!.y + head!.height / 2 });
     await expect(page.locator('.rumo-drag-label')).toHaveText('Only a worker moves a task here.');
+    await expect(column(page, 'running').locator('.rumo-col-refusal')).toHaveText(
+      'Only a worker moves a task here.',
+    );
+    await expect(page.locator('[data-column="proposals"] .rumo-col-refusal')).toHaveText(
+      'Only an agent proposes a task.',
+    );
+    await expect(column(page, 'needs-me').locator('.rumo-col-refusal')).toHaveCount(0);
+    await expect(page.locator('.rumo-drag-hint')).toContainText(`Moving${title}`);
     await page.mouse.up();
 
+    await expect(page.locator('.rumo-col-refusal, .rumo-drag-hint')).toHaveCount(0);
     await expect(cardIn(page, 'todo', title)).toBeVisible();
     expect(await statusOf(account, id)).toBe('todo');
   });

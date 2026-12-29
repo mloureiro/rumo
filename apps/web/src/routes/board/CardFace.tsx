@@ -120,6 +120,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
       className="rumo-card"
       data-status={task.status}
       data-open-question={task.openQuestion && !task.closed ? 'true' : undefined}
+      data-unseen={props.unseen === true ? 'true' : undefined}
       data-dragging={props.dragging === true ? 'true' : undefined}
       data-lifted={props.lifted === true ? 'true' : undefined}
       data-card={cardUid(card)}

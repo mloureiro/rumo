@@ -6,7 +6,11 @@ interface Member {
   };
 }
 
-export function rootOf<Card extends Member>(cards: readonly Card[], epicId: string): Card | null {
+export function rootOf<Card extends Member>(
+  cards: readonly Card[],
+  epicId: string,
+  allLoaded = false,
+): Card | null {
   const loaded = new Map(cards.map((card) => [card.task.id, card]));
   const roots: Card[] = [];
   for (const card of loaded.values()) {
@@ -14,8 +18,8 @@ export function rootOf<Card extends Member>(cards: readonly Card[], epicId: stri
     const { parentId } = card.task;
     const parent = parentId === null ? null : loaded.get(parentId);
     // A parent that is not loaded may be the real root, so no other card can stand for it.
-    if (parent === undefined) return null;
-    if (parent === null || parent.task.epicId !== epicId) roots.push(card);
+    if (parent === undefined && !allLoaded) return null;
+    if (parent?.task.epicId !== epicId) roots.push(card);
   }
   return roots.length === 1 ? (roots[0] ?? null) : null;
 }

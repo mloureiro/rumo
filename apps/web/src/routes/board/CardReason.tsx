@@ -5,10 +5,11 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import {
   Clock,
   Hourglass,
-  HourglassSimple,
+  LockSimple,
   Pause,
+  Prohibit,
   Question,
-  WarningCircle,
+  Warning,
   WifiSlash,
 } from '../../components/icons.js';
 import type { CardReason, ReasonIcon } from './card-reason.js';
@@ -17,8 +18,9 @@ import { COARSE_QUERY } from './slice-open.js';
 
 const ICONS = {
   question: Question,
-  failure: WarningCircle,
-  blocked: HourglassSimple,
+  locked: LockSimple,
+  failure: Warning,
+  blocked: Prohibit,
   pause: Pause,
   'usage-hold': Hourglass,
   slot: Hourglass,

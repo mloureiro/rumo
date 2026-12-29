@@ -23,6 +23,7 @@ export type ReasonTone = 'needs-me' | 'danger' | 'warning' | 'running' | 'muted'
 
 export type ReasonIcon =
   | 'question'
+  | 'locked'
   | 'failure'
   | 'blocked'
   | 'pause'
@@ -65,7 +66,9 @@ const reason = (
 function needsMeReason(card: BoardCard): CardReason | null {
   const { task, note } = card;
   if (task.openQuestion) {
-    return reason('question', 'needs-me', 'question', note ?? UNREADABLE_QUESTION);
+    return note === null
+      ? reason('question', 'needs-me', 'locked', UNREADABLE_QUESTION)
+      : reason('question', 'needs-me', 'question', note);
   }
   const failure = failureOf(task.lastNote, task.status, note);
   if (failure !== null) {

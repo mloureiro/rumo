@@ -1,7 +1,7 @@
 import { Button } from '@mantine/core';
 import { useCallback, useRef, type ReactNode } from 'react';
 
-import { CaretDown, CaretRight, CheckCircle } from '../../components/icons.js';
+import { CaretDown, CaretRight, GitMerge, Prohibit } from '../../components/icons.js';
 import { LoadFailed, LoadingShape } from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { DropPlace } from '../moving/DropPlace.js';
@@ -71,7 +71,7 @@ function Heading(props: {
         aria-hidden="true"
       />
       <span className="rumo-col-label">{look.label}</span>
-      {count === null ? null : <span className="rumo-col-count">{count}</span>}
+      {count === null || count === 0 ? null : <span className="rumo-col-count">{count}</span>}
       {unseen === 0 ? null : <span className="rumo-col-new">{unseen} new</span>}
     </>
   );
@@ -89,7 +89,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   const place = props.place ?? null;
   const collapsible = props.onToggle !== undefined;
   const collapsed = collapsible && props.collapsed === true;
-  const unknown = box === 'closed' && (collapsed || (failures.length > 0 && cards.length === 0));
+  const unknown = box === 'closed' && failures.length > 0 && cards.length === 0;
   const counted = !loading && !unloaded && !unknown;
   const tinted = !loading && box === 'needs-me' && cards.length > 0;
   const heading = (
@@ -189,7 +189,10 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
       )}
       {refusal === null ? null : (
         <div className="rumo-col-refusal-anchor">
-          <p className="rumo-col-refusal">{refusal}</p>
+          <p className="rumo-col-refusal">
+            <Prohibit size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            <span>{refusal}</span>
+          </p>
         </div>
       )}
       {collapsed ? null : (
@@ -201,9 +204,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
               variant="subtle"
               size="compact-sm"
               fullWidth
-              leftSection={
-                <CheckCircle size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-              }
+              leftSection={<GitMerge size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
               aria-disabled={moving || undefined}
               {...(moving ? { 'data-disabled': true } : {})}
               onClick={() => {

@@ -58,9 +58,13 @@ function ClosedNote(props: {
 
 function RootLink(props: { readonly epicId: string }): ReactNode {
   const { tasks } = useTaskList();
-  const closed = useClosedCards(false);
-  if (tasks.data === undefined) return null;
-  const root = rootOf([...(closed.cards ?? []), ...tasks.data], props.epicId);
+  const open = tasks.data;
+  const ofOpen = open === undefined ? null : rootOf(open, props.epicId);
+  const closed = useClosedCards(open === undefined || ofOpen !== null ? 'never' : 'counted');
+  if (open === undefined) return null;
+  const root =
+    ofOpen ??
+    (closed.cards === undefined ? null : rootOf([...closed.cards, ...open], props.epicId, true));
   if (root === null) return null;
   return (
     <p className="rumo-epic-root">

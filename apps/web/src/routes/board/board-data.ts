@@ -9,7 +9,7 @@ import { loadFailed } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import { openPrompt, type BoardCard, type OpenedPrompt } from '../../tasks/card-model.js';
-import { closedKey } from '../../tasks/closed-cards.js';
+import { closedChanged } from '../../tasks/closed-cards.js';
 import { EPICS_FEATURE, tasksKey, useTaskList } from '../../tasks/task-list.js';
 import {
   usageHolds,
@@ -209,9 +209,7 @@ export function useTaskWrite(): TaskWrite {
         return { cause };
       } finally {
         void queryClient.invalidateQueries({ queryKey: key });
-        void queryClient.invalidateQueries({
-          queryKey: closedKey(source.serverId, source.keys.keyId),
-        });
+        closedChanged(queryClient, source.serverId, source.keys.keyId);
       }
     },
     [clientOf, queryClient],

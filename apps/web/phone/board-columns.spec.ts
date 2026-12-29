@@ -373,7 +373,12 @@ test('[web-500] under the last card of a widened column the neighbour takes the 
   await box.locator('article').hover();
   await expect.poll(() => widthOf(box)).toBeGreaterThan(narrow + 130);
   const x = (await xOf(box)) + narrow + 60;
-  const y = (await bottomOf(bodyOf(page, 'backlog'))) + 60;
+  const under = (await bottomOf(bodyOf(page, 'backlog'))) + 20;
+  const y = await page.locator('[data-column="todo"] article').evaluateAll((cards, floor) => {
+    const boxes = cards.map((card) => card.getBoundingClientRect());
+    const box = boxes.find((candidate) => candidate.top > floor)!;
+    return box.top + box.height / 2;
+  }, under);
 
   await page.mouse.click(x, y);
 
