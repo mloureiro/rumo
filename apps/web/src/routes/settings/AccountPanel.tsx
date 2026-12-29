@@ -156,20 +156,14 @@ function DataSection(): ReactNode {
   };
 
   return (
-    <SettingsSection
-      id="rumo-account-data"
-      title="Your data"
-      help={
-        offered
-          ? inApp
-            ? 'The file holds everything sealed with your key.'
-            : 'The file holds everything sealed with your key. Import adds what the account does not have yet.'
-          : undefined
-      }
-    >
+    <SettingsSection id="rumo-account-data" title="Your data">
       {offered ? (
         <>
           <LastExport />
+          <p className="rumo-settings-note">
+            The file holds everything sealed with your key.
+            {inApp ? null : ' Import adds what the account does not have yet.'}
+          </p>
           {message === null ? null : <Notice tone={message.tone}>{message.text}</Notice>}
           <ImportResult tables={imported} />
           {error === null ? null : <Notice tone="danger">{error}</Notice>}
