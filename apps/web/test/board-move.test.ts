@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { media } from './setup.js';
-import { BoardWorld, frozenClock, hours, isoAt } from './board-world.js';
+import { BoardWorld, CI_WATCH, frozenClock, hours, isoAt } from './board-world.js';
 import {
   cardNamed,
   cardsIn,
@@ -180,7 +180,7 @@ describe('moving a card on the board', () => {
   it.each(['Done', 'Closed'])(
     '[web-504] offers no Undo for a move to %s that ends the watches of a task',
     async (box) => {
-      await world.seed({ id: 't1', title: 'Watcher', status: 'needs-me', watches: ['ci'] });
+      await world.seed({ id: 't1', title: 'Watcher', status: 'needs-me', watches: [CI_WATCH] });
       const { user } = openBoard();
       await screen.findByRole('link', { name: 'Watcher' });
 
@@ -213,7 +213,7 @@ describe('moving a card on the board', () => {
   );
 
   it('[web-504] offers no Undo for a move to Backlog that ends the watches of a task', async () => {
-    await world.seed({ id: 't1', title: 'Watcher', status: 'needs-me', watches: ['ci'] });
+    await world.seed({ id: 't1', title: 'Watcher', status: 'needs-me', watches: [CI_WATCH] });
     const { user } = openBoard();
     await screen.findByRole('link', { name: 'Watcher' });
 
