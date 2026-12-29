@@ -504,6 +504,8 @@ test.describe('the schedules table', () => {
       machine: 'laptop',
       directoryId: DIRECTORY_REPO,
     });
+    const nextRunAt = new Date(Date.now() + 3_600_000).toISOString();
+    world.schedules = world.schedules.map((schedule) => ({ ...schedule, nextRunAt }));
     await start(page, world, '/automation');
     await expect(page.locator('.rumo-auto-path').first()).toBeVisible();
     const place = await page.locator('.rumo-auto-place-text').first().boundingBox();
