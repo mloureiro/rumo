@@ -32,14 +32,32 @@ const gated = async (input: string | URL, init?: RequestInit): Promise<Response>
   return answer;
 };
 
-const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+const TICK_MS = 100;
+const realTurn = setImmediate;
+
+let opening = 0;
+
+const opened = async (): Promise<void> => {
+  do await new Promise<void>((resolve) => realTurn(resolve));
+  while (opening > 0);
+};
+
+// Opening a card is real WebCrypto work, which fake timers do not drive: the clock waits for it, or
+// a poll falls on a read that has not ended and is skipped.
+const advance = (ms: number) =>
+  act(async () => {
+    await opened();
+    for (let left = ms; left > 0; left -= TICK_MS) {
+      await vi.advanceTimersByTimeAsync(Math.min(left, TICK_MS));
+      await opened();
+    }
+  });
 const push = () => act(async () => world.push('changed'));
 const releaseOldest = () => act(async () => held.shift()?.());
 const change = () => {
   world.tasks[0]!.status = 'needs-me';
 };
 
-// Opening a card is real WebCrypto work, which fake timers do not drive: wait for what it shows.
 const movedCard = () =>
   waitFor(() =>
     expect(
@@ -67,6 +85,16 @@ beforeEach(async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   world = new BoardWorld({ session: 'not-required' });
   await world.seed({ id: ID, title: 'Ship it', status: 'todo' });
+  opening = 0;
+  const decrypt = crypto.subtle.decrypt.bind(crypto.subtle);
+  vi.spyOn(crypto.subtle, 'decrypt').mockImplementation(async (...given) => {
+    opening += 1;
+    try {
+      return await decrypt(...given);
+    } finally {
+      opening -= 1;
+    }
+  });
   holding = false;
   held = [];
   lists = [];
