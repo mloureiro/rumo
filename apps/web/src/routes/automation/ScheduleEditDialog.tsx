@@ -18,6 +18,7 @@ import {
 } from '../../components/runs-on/index.js';
 import { useDraft } from '../../drafts/index.js';
 import { usePage } from '../../pages/index.js';
+import { SCHEDULE_PROJECT_FEATURE } from '../../tasks/task-list.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
 import { AutoDoneSwitch, Segments } from '../../new-task/index.js';
 import { useProjects } from '../../projects/index.js';
@@ -45,6 +46,8 @@ const SHEET = {
 };
 const UNREADABLE_HINT = 'The schedule may have been saved: close this and check its row.';
 
+const MOVES = 'A task that already started stays in its project.';
+
 const PRIORITY_SEGMENTS = PRIORITIES.map((priority) => ({
   value: priority,
   label: PRIORITY_LABELS[priority],
@@ -67,7 +70,12 @@ function EditForm(props: {
   const { wire } = view;
   const page = usePage();
   const phone = usePhone();
-  const project = useProjects()?.projects?.find((entry) => entry.id === wire.projectId);
+  const projects = useProjects()?.projects ?? [];
+  const [projectId, setProjectId] = useState(wire.projectId);
+  const project = projects.find((entry) => entry.id === projectId);
+  const movable =
+    page?.features.includes(SCHEDULE_PROJECT_FEATURE) === true &&
+    projects.some((entry) => entry.id === wire.projectId);
   const [place, setPlace] = useState<RunsOnValue>(placeOf(wire));
   const prompt = view.prompt ?? '';
   const [titleDraft, setTitleDraft] = useDraft(`schedule:${wire.id}:title`, view.title);
@@ -85,7 +93,7 @@ function EditForm(props: {
   const [titleError, setTitleError] = useState<string | null>(null);
   const [promptError, setPromptError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const runsOn = useRunsOnData(wire.projectId);
+  const runsOn = useRunsOnData(projectId);
   const blocked = placeBlock(runsOn, place) !== null;
 
   const changeTitle = (next: string): void => {
@@ -97,6 +105,11 @@ function EditForm(props: {
     setText(next);
     setPromptError(null);
     setPromptDraft(next === prompt ? '' : next);
+  };
+
+  const changeProject = (next: string): void => {
+    setProjectId(next);
+    setPlace(next === wire.projectId ? placeOf(wire) : null);
   };
 
   const changeForm = (change: Partial<ScheduleForm>): void => {
@@ -123,6 +136,7 @@ function EditForm(props: {
       model: model === '' ? null : model,
       effort: isEffort(effort) ? effort : null,
       autoDone,
+      projectId,
       place,
       form,
     })
@@ -163,12 +177,26 @@ function EditForm(props: {
           error={promptError}
           onChange={(event) => changePrompt(event.currentTarget.value)}
         />
-        <div className="rumo-auto-field">
-          <span className="rumo-auto-field-name">Project</span>
-          <span className="rumo-auto-fixed">
-            {project === undefined ? 'This project' : <ProjectName project={project} />}
-          </span>
-        </div>
+        {movable ? (
+          <NativeSelect
+            className="rumo-auto-choice"
+            label="Project"
+            inputWrapperOrder={['label', 'input', 'description']}
+            {...(projectId === wire.projectId ? {} : { description: MOVES })}
+            value={projectId}
+            data={projects
+              .filter((entry) => !entry.archived || entry.id === wire.projectId)
+              .map((entry) => ({ value: entry.id, label: entry.label }))}
+            onChange={(event) => changeProject(event.currentTarget.value)}
+          />
+        ) : (
+          <div className="rumo-auto-field">
+            <span className="rumo-auto-field-name">Project</span>
+            <span className="rumo-auto-fixed">
+              {project === undefined ? 'This project' : <ProjectName project={project} />}
+            </span>
+          </div>
+        )}
         {wire.everyMs === null ? (
           <div className="rumo-auto-field">
             <span className="rumo-auto-field-name">Repeat</span>
@@ -263,7 +291,8 @@ function EditForm(props: {
           <Input.Wrapper className="rumo-auto-form-wide" label="Runs on" labelElement="div">
             <RunsOn
               value={place}
-              projectId={wire.projectId}
+              key={projectId}
+              projectId={projectId}
               projectLabel={project?.label ?? 'This project'}
               onChange={setPlace}
               onLeave={onClose}

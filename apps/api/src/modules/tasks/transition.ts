@@ -111,6 +111,13 @@ export const transitionTask = async (
   if (typeof place === 'number') values.position = place;
   else if (place !== undefined)
     values.position = await edgePosition(tx, current.projectId, to, place);
+  if (moved && change.by !== 'user')
+    await recordServerEvent(
+      tx,
+      current.id,
+      { type: 'moved', from: current.status, to },
+      change.set?.machine ?? current.machine,
+    );
   const [row] = await tx
     .update(task)
     .set({ ...values, ...change.set, ...handedBack })

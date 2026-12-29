@@ -241,6 +241,7 @@ export interface ScheduleEdit {
   readonly model: string | null;
   readonly effort: Effort | null;
   readonly autoDone: boolean;
+  readonly projectId: string;
   readonly place: SchedulePlace;
   readonly form: ScheduleForm;
 }
@@ -285,6 +286,7 @@ export async function updateRequest(
     id: wire.id,
     title,
     input,
+    ...(edit.projectId === wire.projectId ? {} : { projectId: edit.projectId }),
     ...(wire.agent === null || wire.agent === undefined ? {} : { agent: wire.agent }),
     place: edit.place,
     priority: edit.priority,

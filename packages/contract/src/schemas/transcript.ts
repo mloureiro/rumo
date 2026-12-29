@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { MAX_OUTPUT_SIZE, sealedField } from '../limits.js';
-import { isoTime, machineName, sessionId, toolUseId, transcriptRunId } from './ids.js';
+import { directoryId, isoTime, machineName, sessionId, toolUseId, transcriptRunId } from './ids.js';
 
 export const MAX_TRANSCRIPT_BATCH_EVENTS = 5000;
 export const MAX_SEQ = 2_147_483_647;
@@ -45,6 +45,7 @@ export const wireTranscriptRun = z
     startedAt: isoTime,
     lastEventAt: isoTime,
     eventCount: z.number().int().min(0),
+    directoryId: directoryId.nullable().optional(),
   })
   .strict();
 

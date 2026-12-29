@@ -1,5 +1,5 @@
 import type { ScopedDatabase } from '../modules/database/index.js';
-import { announceTaskChange } from '../modules/events/index.js';
+import { announceChange, announceTaskChange } from '../modules/events/index.js';
 import type { HandlerSet } from '../http/handler.js';
 import {
   addSchedule,
@@ -17,10 +17,13 @@ export const scheduleHandlers: HandlerSet = (context) => {
   const { database, events } = context.services;
   const write = async <T>(
     owner: string,
-    work: (tx: ScopedDatabase) => Promise<{ projectId: string; result: T }>,
+    work: (
+      tx: ScopedDatabase,
+    ) => Promise<{ projectId: string; leftProjectId?: string | null; result: T }>,
   ): Promise<T> => {
-    const { projectId, result } = await database.withOwner(owner, work);
+    const { projectId, leftProjectId = null, result } = await database.withOwner(owner, work);
     await announceTaskChange(events, owner, projectId);
+    if (leftProjectId !== null) await announceChange(events, owner, leftProjectId);
     return result;
   };
   const paused = (tx: ScopedDatabase, input: { id: string; paused: boolean }) =>
@@ -79,6 +82,7 @@ export const scheduleHandlers: HandlerSet = (context) => {
         const updated = await updateSchedule(tx, input);
         return {
           projectId: updated.schedule.projectId,
+          leftProjectId: updated.leftProjectId,
           result: { schedule: toWireSchedule(updated.schedule), pending: updated.pending },
         };
       }),

@@ -43,6 +43,7 @@ import {
   type NewTask,
 } from '../src/modules/tasks/index.js';
 import { addNote } from '../src/modules/tasks/notes.js';
+import { presentListItems } from '../src/modules/tasks/present.js';
 import { claimTask } from './fixtures/runnable.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 import { envelope, rowsOf, seedUser } from './integration/support.js';
@@ -125,8 +126,55 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       expect(taken).toMatchObject({ status: 'needs-me', runId: null, machine: 'm1' });
       const events = (await board.notesOf(running.id)).filter((entry) => entry.author === 'server');
       expect(events.map((entry) => entry.body)).toEqual([
+        'Moved from todo to running.',
         'Taken back from m1: no sign of life for 20 minutes.',
       ]);
+    });
+
+    it('[api-160] a move a machine makes leaves an event with the machine, before a failure or a question and after the rest', async () => {
+      const board = await newBoard();
+      const caller = { machine: 'm1' };
+      const wakeAt = new Date(Date.now() + 60 * MINUTE);
+      const said = { ...message(), wakeAt, check: false };
+      const endings = {
+        failed: (id: string) => board.use((tx) => failTask(tx, id, message(), caller)),
+        asked: (id: string) =>
+          board.use((tx) => askTask(tx, id, { ...message(), questions: envelope() }, caller)),
+        paused: (id: string) => board.use((tx) => pauseTask(tx, id, message(), caller)),
+        waited: (id: string) => board.use((tx) => waitTask(tx, id, said, caller)),
+        ended: (id: string) =>
+          board.use((tx) => updateTask(tx, id, { status: 'needs-me' }, caller)),
+      };
+      const told = async (end: keyof typeof endings) => {
+        const { id } = await board.running();
+        await endings[end](id);
+        return (await board.notesOf(id))
+          .slice(1)
+          .map((entry) => (entry.author === 'server' ? `${entry.body} ${entry.by}` : entry.kind));
+      };
+      expect(await told('failed')).toEqual(['Moved from running to needs-me. m1', 'event']);
+      expect(await told('asked')).toEqual(['Moved from running to needs-me. m1', 'question']);
+      expect(await told('paused')).toEqual(['event', 'Moved from running to todo. m1']);
+      expect(await told('waited')).toEqual(['comment', 'Moved from running to waiting. m1']);
+      expect(await told('ended')).toEqual(['Moved from running to needs-me. m1']);
+    });
+
+    it('[api-161] a list item keeps the message beside a move into or out of a run as its last note', async () => {
+      const board = await newBoard();
+      const said = { ...message(), author: 'agent', kind: 'comment', by: 'm1' } as const;
+      const lastOf = async (id: string) => {
+        const [item] = await board.use(async (tx) =>
+          presentListItems(tx, [await getTask(tx, id)], { withServerNote: true }),
+        );
+        return item!.lastNote;
+      };
+      const { id } = await board.running();
+      expect(await lastOf(id)).toBeNull();
+      await board.use((tx) => addNote(tx, id, said));
+      await board.use((tx) => updateTask(tx, id, { status: 'needs-me' }, { machine: 'm1' }));
+      expect(await lastOf(id)).toMatchObject({ author: 'agent', kind: 'comment' });
+      await board.use((tx) => setTaskClosed(tx, id, true, user));
+      expect(await lastOf(id)).toMatchObject({ author: 'server', serverText: 'Closed.' });
     });
 
     it('[api-064] a running task that never reported activity can be taken back', async () => {

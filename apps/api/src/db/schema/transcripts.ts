@@ -31,6 +31,7 @@ export const transcriptRun = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     lastEventAt: timestamp('last_event_at', { withTimezone: true }).notNull(),
     eventCount: integer('event_count').notNull().default(0),
+    directoryId: uuid('directory_id'),
   },
   (t) => [
     primaryKey({ columns: [t.owner, t.id] }),
