@@ -195,7 +195,7 @@ describe('axe checks on every page', () => {
     ['Projects', () => screen.findByRole('button', { name: 'Rename Home' })],
     ['Encryption', () => screen.findByLabelText('Current passphrase')],
     ['Devices', () => screen.findByText('Work phone')],
-    ['Versions', () => screen.findByRole('table', { name: 'Versions' })],
+    ['Updates', () => screen.findByRole('table', { name: 'Versions' })],
   ];
   for (const [section, content] of SECTIONS) {
     it(`[web-080] Settings › ${section} has no violations`, async () => {

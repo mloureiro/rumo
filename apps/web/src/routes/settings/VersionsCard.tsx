@@ -2,18 +2,20 @@ import { CONTRACT } from '@rumo/contract';
 import { Button } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { currentBridge } from '../../bridge/index.js';
 import { BUILD_COMMIT } from '../../build-info.js';
 import { CloudSlash, Copy } from '../../components/icons.js';
 import { Notice } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { PART_VERSION } from '../../version.js';
 import { shortCommit, versionLabel } from '../../version-label.js';
-import { Unavailable } from './settings-parts.js';
+import { SettingsSection, Unavailable } from './settings-parts.js';
 import { SettingsTable } from './SettingsTable.js';
 
 export const UNKNOWN_COMMIT = 'not reported';
 export const NO_SERVER_VERSION =
   'The server did not report its version. It is offline or signed out.';
+export const OWN_COPY_TEXT = 'This app has its own copy of the page. It is updated with the app.';
 
 interface Row {
   readonly name: string;
@@ -27,7 +29,7 @@ const reportOf = (rows: readonly Row[]): string =>
     .map((row) => `${row.name}: ${row.version}, commit ${row.commit}, contract ${row.contract}`)
     .join('\n');
 
-export function VersionsPanel(): ReactNode {
+export function VersionsCard(): ReactNode {
   const { active, connectionOf } = useServers();
   const [copy, setCopy] = useState<'copied' | 'refused' | null>(null);
   const view = active === null ? null : connectionOf(active.id);
@@ -57,57 +59,52 @@ export function VersionsPanel(): ReactNode {
     );
   };
   return (
-    <div className="rumo-settings-block">
-      <div className="rumo-settings-sheet">
-        <div className="rumo-settings-sheet-body">
-          <div className="rumo-settings-lead">
-            <p>Copy them into a bug report.</p>
-            <Button
-              variant="default"
-              className="rumo-button-accent"
-              size="xs"
-              leftSection={<Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-              onClick={copyReport}
-            >
-              Copy for a bug report
-            </Button>
-          </div>
-          {copy === 'copied' ? (
-            <Notice tone="ok">Copied. Paste it into the bug report.</Notice>
-          ) : null}
-          {copy === 'refused' ? (
-            <Notice tone="danger">The browser did not allow copying.</Notice>
-          ) : null}
-          {server === null ? (
-            <Unavailable icon={CloudSlash}>{NO_SERVER_VERSION}</Unavailable>
-          ) : null}
-        </div>
-        <SettingsTable
-          label="Versions"
-          columns={[
-            { label: 'Part' },
-            { label: 'Version' },
-            { label: 'Commit' },
-            { label: 'Contract' },
-          ]}
+    <SettingsSection
+      id="versions"
+      title="Versions"
+      action={
+        <Button
+          variant="default"
+          className="rumo-button-accent"
+          size="xs"
+          leftSection={<Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          onClick={copyReport}
         >
-          {rows.map((row) => (
-            <tr key={row.name}>
-              <th scope="row">{row.name}</th>
-              <td className="rumo-mono" data-label="Version">
-                {row.version}
-              </td>
-              <td
-                className={row.commit === UNKNOWN_COMMIT ? 'rumo-table-quiet' : 'rumo-mono'}
-                data-label="Commit"
-              >
-                {row.commit === UNKNOWN_COMMIT ? row.commit : shortCommit(row.commit)}
-              </td>
-              <td data-label="Contract">{row.contract}</td>
-            </tr>
-          ))}
-        </SettingsTable>
-      </div>
-    </div>
+          Copy for a bug report
+        </Button>
+      }
+    >
+      {copy === 'copied' ? <Notice tone="ok">Copied. Paste it into the bug report.</Notice> : null}
+      {copy === 'refused' ? (
+        <Notice tone="danger">The browser did not allow copying.</Notice>
+      ) : null}
+      {server === null ? <Unavailable icon={CloudSlash}>{NO_SERVER_VERSION}</Unavailable> : null}
+      {currentBridge() === null ? null : <p className="rumo-settings-note">{OWN_COPY_TEXT}</p>}
+      <SettingsTable
+        label="Versions"
+        columns={[
+          { label: 'Part' },
+          { label: 'Version' },
+          { label: 'Commit' },
+          { label: 'Contract' },
+        ]}
+      >
+        {rows.map((row) => (
+          <tr key={row.name}>
+            <th scope="row">{row.name}</th>
+            <td className="rumo-mono" data-label="Version">
+              {row.version}
+            </td>
+            <td
+              className={row.commit === UNKNOWN_COMMIT ? 'rumo-table-quiet' : 'rumo-mono'}
+              data-label="Commit"
+            >
+              {row.commit === UNKNOWN_COMMIT ? row.commit : shortCommit(row.commit)}
+            </td>
+            <td data-label="Contract">{row.contract}</td>
+          </tr>
+        ))}
+      </SettingsTable>
+    </SettingsSection>
   );
 }
