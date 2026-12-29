@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { MAX_TASK_PRS, MAX_TASK_WATCHES, type PrState } from '@rumo/contract';
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, sql } from 'drizzle-orm';
 
 import { task, taskPr } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
@@ -45,15 +45,32 @@ export const setTaskPrStates = async (
     prompt?: PrState | undefined;
     prs?: readonly { id: string; state: PrState }[] | undefined;
   },
-): Promise<void> => {
+): Promise<boolean> => {
   await getTask(tx, id);
-  if (states.prompt !== undefined)
-    await tx.update(task).set({ prState: states.prompt }).where(eq(task.id, id));
-  for (const { id: prId, state } of states.prs ?? [])
-    await tx
+  let changed = false;
+  if (states.prompt !== undefined) {
+    const rows = await tx
+      .update(task)
+      .set({ prState: states.prompt })
+      .where(and(eq(task.id, id), sql`${task.prState} is distinct from ${states.prompt}`))
+      .returning({ id: task.id });
+    if (rows.length > 0) changed = true;
+  }
+  for (const { id: prId, state } of states.prs ?? []) {
+    const rows = await tx
       .update(taskPr)
       .set({ state })
-      .where(and(eq(taskPr.taskId, id), eq(taskPr.id, prId)));
+      .where(
+        and(
+          eq(taskPr.taskId, id),
+          eq(taskPr.id, prId),
+          sql`${taskPr.state} is distinct from ${state}`,
+        ),
+      )
+      .returning({ id: taskPr.id });
+    if (rows.length > 0) changed = true;
+  }
+  return changed;
 };
 
 export const setTaskWatches = async (
@@ -61,9 +78,12 @@ export const setTaskWatches = async (
   id: string,
   watches: string | null,
   machine: string,
-): Promise<void> => {
-  requireMachineOf(await lockTask(tx, id), machine);
+): Promise<boolean> => {
+  const current = await lockTask(tx, id);
+  requireMachineOf(current, machine);
+  if (current.watches === watches) return false;
   await tx.update(task).set({ watches }).where(eq(task.id, id));
+  return true;
 };
 
 export const ackWatchStops = async (
@@ -71,12 +91,13 @@ export const ackWatchStops = async (
   id: string,
   ids: readonly string[],
   machine: string,
-): Promise<void> => {
+): Promise<boolean> => {
   const current = await lockTask(tx, id);
   requireMachineOf(current, machine);
   const watchStops = current.watchStops.filter((stop) => !ids.includes(stop));
-  if (watchStops.length !== current.watchStops.length)
-    await tx.update(task).set({ watchStops }).where(eq(task.id, id));
+  if (watchStops.length === current.watchStops.length) return false;
+  await tx.update(task).set({ watchStops }).where(eq(task.id, id));
+  return true;
 };
 
 export const stopTaskWatch = async (

@@ -51,8 +51,8 @@ import {
 import { contractOf } from './request-contract.js';
 import { setWaitsFor, startAnyway } from '../modules/dependencies/index.js';
 import { setTaskEpic } from '../modules/epics/index.js';
-import { announceTaskChange } from '../modules/events/index.js';
-import { taskWriter } from './task-writer.js';
+import { announceChange, announceTaskChange } from '../modules/events/index.js';
+import { reportedWriter, taskWriter } from './task-writer.js';
 import { isTrue } from './tasks.js';
 
 const dateOf = (value: string | null | undefined): Date | null | undefined =>
@@ -64,6 +64,7 @@ export const createTaskActionHandlers =
     const { database } = context.services;
 
     const write = taskWriter(context.services);
+    const writeReported = reportedWriter(context.services);
 
     const wireOne = async (tx: ScopedDatabase, request: FastifyRequest, row: TaskRow) => {
       const [wire] = await presentWireTasks(tx, [row]);
@@ -98,7 +99,7 @@ export const createTaskActionHandlers =
         }),
 
       'machine.heartbeat': async ({ input, principal }) => {
-        const changed = await database.withOwner(principal.owner, (tx) =>
+        const kind = await database.withOwner(principal.owner, (tx) =>
           heartbeatTask(
             tx,
             input.id,
@@ -106,7 +107,9 @@ export const createTaskActionHandlers =
             { machine: principal.machineId, run: input.run },
           ),
         );
-        if (changed) await announceTaskChange(context.services.events, principal.owner);
+        if (kind === 'placement')
+          await announceTaskChange(context.services.events, principal.owner);
+        if (kind === 'liveness') await announceChange(context.services.events, principal.owner);
         return {};
       },
 
@@ -135,7 +138,7 @@ export const createTaskActionHandlers =
         }),
 
       'machine.run-inbox': ({ input, principal, request }) =>
-        write(principal.owner, async (tx) => {
+        database.withOwner(principal.owner, async (tx) => {
           const inbox = await readRunInbox(tx, input.id, {
             machine: principal.machineId,
             run: input.run,
@@ -148,15 +151,14 @@ export const createTaskActionHandlers =
         }),
 
       'machine.ack-messages': ({ input, principal }) =>
-        write(principal.owner, async (tx) => {
-          await ackRunMessages(
+        writeReported(principal.owner, announceTaskChange, (tx) =>
+          ackRunMessages(
             tx,
             input.id,
             { ids: input.ids, stop: input.stop === true },
             { machine: principal.machineId, run: input.run },
-          );
-          return {};
-        }),
+          ),
+        ),
 
       'machine.wait': ({ input, principal, request }) =>
         write(principal.owner, async (tx) => {
@@ -224,22 +226,21 @@ export const createTaskActionHandlers =
         }),
 
       'machine.set-pr-states': ({ input, principal }) =>
-        write(principal.owner, async (tx) => {
-          await setTaskPrStates(tx, input.id, { prompt: input.prompt, prs: input.prs });
-          return {};
-        }),
+        writeReported(principal.owner, announceTaskChange, (tx) =>
+          setTaskPrStates(tx, input.id, { prompt: input.prompt, prs: input.prs }),
+        ),
 
       'machine.set-watches': ({ input, principal }) =>
-        write(principal.owner, async (tx) => {
-          await setTaskWatches(tx, input.id, input.watches, principal.machineId);
-          return {};
-        }),
+        writeReported(
+          principal.owner,
+          input.watches === null ? announceTaskChange : announceChange,
+          (tx) => setTaskWatches(tx, input.id, input.watches, principal.machineId),
+        ),
 
       'machine.ack-watch-stops': ({ input, principal }) =>
-        write(principal.owner, async (tx) => {
-          await ackWatchStops(tx, input.id, input.ids, principal.machineId);
-          return {};
-        }),
+        writeReported(principal.owner, announceChange, (tx) =>
+          ackWatchStops(tx, input.id, input.ids, principal.machineId),
+        ),
 
       'client.tasks.get': ({ input, principal, request }) =>
         database.withOwner(principal.owner, async (tx) => {

@@ -166,13 +166,18 @@ export const storeDocument = async (
   name: string,
   kind: MachineDocument,
   sent: { document: string; index: string },
-): Promise<void> => {
+): Promise<boolean> => {
   const columns = {
     catalog: { value: 'catalog', index: 'catalogIndex', at: 'catalogUpdatedAt' },
     usage: { value: 'usage', index: 'usageIndex', at: 'usageUpdatedAt' },
     feeds: { value: 'feeds', index: 'feedsIndex', at: 'feedsUpdatedAt' },
   } as const;
   const target = columns[kind];
+  const [stored] = await tx
+    .select({ index: machine[target.index] })
+    .from(machine)
+    .where(eq(machine.id, name))
+    .for('update');
   await tx
     .update(machine)
     .set({
@@ -181,6 +186,7 @@ export const storeDocument = async (
       [target.at]: sql`now()`,
     })
     .where(eq(machine.id, name));
+  return stored !== undefined && stored.index !== sent.index;
 };
 
 export interface MachineState {
@@ -224,16 +230,17 @@ export const ackFeedRequests = async (
   tx: ScopedDatabase,
   name: string,
   done: readonly string[],
-): Promise<void> => {
+): Promise<boolean> => {
   const [row] = await tx
     .select({ requests: machine.feedRequests })
     .from(machine)
     .where(eq(machine.id, name))
     .for('update');
-  if (row === undefined) return;
+  if (row === undefined) return false;
   const requests = row.requests.filter((request) => !done.includes(request));
-  if (requests.length !== row.requests.length)
-    await tx.update(machine).set({ feedRequests: requests }).where(eq(machine.id, name));
+  if (requests.length === row.requests.length) return false;
+  await tx.update(machine).set({ feedRequests: requests }).where(eq(machine.id, name));
+  return true;
 };
 
 const OPPOSITE: Record<FeedAction, FeedAction | undefined> = {

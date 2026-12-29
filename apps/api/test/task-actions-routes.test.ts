@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createTaskActionHandlers } from '../src/handlers/task-actions.js';
 import { createTaskHandlers } from '../src/handlers/tasks.js';
@@ -98,16 +98,27 @@ describe('task action routes on pglite', () => {
     ).toBe(404);
   });
 
-  it('[api-066] a heartbeat announces a change only when lane or borrowed changed, not for liveness alone', async () => {
+  it('[api-154] a heartbeat tells the machines of a new lane, and the clients alone once a new minute starts', async () => {
     const { id, run } = await startRun();
     const seen: string[] = [];
     await events.subscribe('owner', (message) => seen.push(message.kind));
-    await machine('heartbeat', { id, run, lane: 'lane-b', borrowed: false });
-    expect(seen).toEqual(expect.arrayContaining(['tasks', 'change']));
-    seen.length = 0;
-    await machine('heartbeat', { id, run, lane: 'lane-b', borrowed: false });
-    await machine('heartbeat', { id, run, lane: 'lane-b', borrowed: false });
-    expect(seen).toEqual([]);
+    const beat = () => machine('heartbeat', { id, run, lane: 'lane-b', borrowed: false });
+    const minute = Math.floor(Date.now() / 60_000) * 60_000;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(minute);
+      await beat();
+      expect(seen).toEqual(expect.arrayContaining(['tasks', 'change']));
+      seen.length = 0;
+      vi.setSystemTime(minute + 59_999);
+      await beat();
+      expect(seen).toEqual([]);
+      vi.setSystemTime(minute + 60_000);
+      await beat();
+      expect(seen).toEqual(['change']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('[api-067] pause, wait and wake answer 409 for a stale run and move the held one', async () => {
