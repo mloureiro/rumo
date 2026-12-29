@@ -87,6 +87,17 @@ describe('runErrorOf()', () => {
     );
   });
 
+  it('[web-512] keeps the failure whichever side of it the move to Needs me falls', () => {
+    const moved = entry('server', 'Moved from running to needs-me.');
+    for (const thread of [
+      [moved, entry('system', FAILED)],
+      [entry('system', FAILED), moved],
+    ])
+      expect(runErrorOf(view(thread))?.sentence).toBe(
+        'The agent stopped with an error on buildbox: boom.',
+      );
+  });
+
   it('[web-512] reports nothing for a closed task or once something else happened', () => {
     expect(runErrorOf(view([entry('system', FAILED)], true))).toBeNull();
     expect(

@@ -49,7 +49,7 @@ const ROW_KEY_FEATURE: RowKeyFeatures = {
   task_pr: {},
   note: {},
   schedule: {},
-  transcript_run: {},
+  transcript_run: { directoryId: 'run-directory' },
   transcript_event: {},
   document: {},
   device: {},
