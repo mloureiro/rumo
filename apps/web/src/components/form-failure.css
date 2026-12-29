@@ -42,3 +42,16 @@
 .rumo-menu-failure {
   padding: var(--rumo-space-1) var(--rumo-space-3) var(--rumo-space-2);
 }
+
+.rumo-field-failure {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--rumo-danger);
+  font-size: var(--rumo-text-label);
+}
+
+.rumo-field-failure > svg {
+  flex: none;
+  margin-top: 1px;
+}

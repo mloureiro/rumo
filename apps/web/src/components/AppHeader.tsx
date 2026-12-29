@@ -12,6 +12,8 @@ import { useCompactShell, usePhone } from './layout-tier.js';
 import { MULTI_SERVER_PATHS, NAV_ITEMS, SETTINGS_PATH } from './nav-items.js';
 import { NewTaskButton } from './new-task.js';
 import { ProductMark } from './ProductMark.js';
+import { ServersButton } from './ServersButton.js';
+import { useServers } from '../servers/index.js';
 import { useShellState } from './shell-state.js';
 
 function NavLinks(): ReactNode {
@@ -87,6 +89,7 @@ export function AppHeader(): ReactNode {
   const { pathname } = useLocation();
   const showsBoard = MULTI_SERVER_PATHS.includes(pathname);
   const { reduced } = useShellState();
+  const { viewed } = useServers();
   const headerRef = useHeaderHeight();
   if (reduced) {
     return (
@@ -94,10 +97,12 @@ export function AppHeader(): ReactNode {
         ref={headerRef}
         component="header"
         className="rumo-header"
+        data-bare={showsBoard && viewed.length > 1 ? undefined : ''}
         justify="space-between"
         wrap="nowrap"
       >
-        <ProductMark compact={compact} />
+        <ProductMark />
+        <ServersButton />
         <AccountMenu />
       </Group>
     );

@@ -153,7 +153,7 @@ export function SignInPage(props: SignInPageProps): ReactNode {
     viaHandoff ? () => void startHandoff() : () => void own();
 
   const filled = (primary: boolean): 'filled' | 'default' =>
-    primary && !signingUp ? 'filled' : 'default';
+    primary && !signingUp && handoff === null ? 'filled' : 'default';
   const passkey =
     offered?.passkeys === true && (sameOrigin || viaHandoff) ? (
       <>
@@ -182,35 +182,37 @@ export function SignInPage(props: SignInPageProps): ReactNode {
         {intro}
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
         {config.isError ? <Text c="dimmed">The sign-in methods could not be loaded.</Text> : null}
-        {passkeyPrimary ? null : passkey}
-        {offered?.oidc != null && (sameOrigin || viaHandoff) ? (
-          <Button
-            variant="default"
-            leftSection={<MethodIcon as={ShieldCheck} />}
-            onClick={methodAction(() => startRedirect(authOidcStartRoute))}
-          >
-            {offered.oidc.label}
-          </Button>
-        ) : null}
-        {offered?.saml != null && (sameOrigin || viaHandoff) ? (
-          <Button
-            variant="default"
-            leftSection={<MethodIcon as={ShieldCheck} />}
-            onClick={methodAction(() => startRedirect(authSamlStartRoute))}
-          >
-            {offered.saml.label}
-          </Button>
-        ) : null}
-        {allowHandoff ? (
-          <Button
-            variant={filled(!passkeyPrimary)}
-            leftSection={<MethodIcon as={ArrowSquareOut} />}
-            onClick={() => void startHandoff()}
-          >
-            {HANDOFF_LABEL}
-          </Button>
-        ) : null}
-        {passkeyPrimary ? passkey : null}
+        <div className="rumo-gate-methods">
+          {passkeyPrimary ? null : passkey}
+          {offered?.oidc != null && (sameOrigin || viaHandoff) ? (
+            <Button
+              variant="default"
+              leftSection={<MethodIcon as={ShieldCheck} />}
+              onClick={methodAction(() => startRedirect(authOidcStartRoute))}
+            >
+              {offered.oidc.label}
+            </Button>
+          ) : null}
+          {offered?.saml != null && (sameOrigin || viaHandoff) ? (
+            <Button
+              variant="default"
+              leftSection={<MethodIcon as={ShieldCheck} />}
+              onClick={methodAction(() => startRedirect(authSamlStartRoute))}
+            >
+              {offered.saml.label}
+            </Button>
+          ) : null}
+          {allowHandoff ? (
+            <Button
+              variant={filled(!passkeyPrimary)}
+              leftSection={<MethodIcon as={ArrowSquareOut} />}
+              onClick={() => void startHandoff()}
+            >
+              {HANDOFF_LABEL}
+            </Button>
+          ) : null}
+          {passkeyPrimary ? passkey : null}
+        </div>
         {handoff !== null && channel !== null ? (
           <HandoffWaiting
             server={server}

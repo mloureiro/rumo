@@ -3,6 +3,7 @@ import type { TaskStatus } from '@rumo/contract';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { GateActions } from '../../components/gate-parts.js';
 import { ArrowSquareOut, Plus } from '../../components/icons.js';
 import { Notice, failureSentence, useFailure } from '../../components/index.js';
 import { StatusBadge } from '../../components/StatusBadge.js';
@@ -15,6 +16,27 @@ import { newTaskId } from '../../tasks/new-task-id.js';
 const ICON = 'var(--rumo-icon-md)';
 
 export const taskHref = (id: string): string => `/tasks/${id}`;
+
+export function SetupTaskPreview(): ReactNode {
+  return (
+    <>
+      <div className="rumo-setup-example">
+        <strong>{SAY_HI_TITLE}</strong>
+        {SAY_HI_PROMPT}
+      </div>
+      <GateActions reason="Add a project with a folder first." reasonId="first-task-reason">
+        <Button
+          variant="default"
+          disabled
+          aria-describedby="first-task-reason"
+          leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
+        >
+          Create task
+        </Button>
+      </GateActions>
+    </>
+  );
+}
 
 export function SetupFirstTask(props: {
   readonly step: StepState;
@@ -117,7 +139,6 @@ export function SetupFirstTask(props: {
         <span className="rumo-setup-hint">Runs in {props.projectLabel} on any machine</span>
         <Button
           type="submit"
-          variant="default"
           disabled={!ready}
           loading={busy}
           leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}

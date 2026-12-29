@@ -2,6 +2,7 @@ import { Button, Loader, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 
 import { GateCard } from '../components/GateCard.js';
+import { GateActions } from '../components/gate-parts.js';
 import { ArrowsClockwise } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { useServers } from '../servers/index.js';
@@ -31,17 +32,19 @@ export function KeyGate({ children }: { readonly children: ReactNode }): ReactNo
       return <ForgetScreen state={state} />;
     case 'failed':
       return (
-        <GateCard server={active}>
+        <GateCard server={active} mark="locked">
           <Stack gap="sm">
             <Notice tone="danger">{state.message}</Notice>
-            <Button
-              leftSection={
-                <ArrowsClockwise size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-              }
-              onClick={reinspect}
-            >
-              Try again
-            </Button>
+            <GateActions>
+              <Button
+                leftSection={
+                  <ArrowsClockwise size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+                }
+                onClick={reinspect}
+              >
+                Try again
+              </Button>
+            </GateActions>
           </Stack>
         </GateCard>
       );

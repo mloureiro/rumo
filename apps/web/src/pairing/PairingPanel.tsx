@@ -5,7 +5,9 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { callRoute } from '../auth/api.js';
 import { WHEN_TOO_MANY } from '../auth/own-reasons.js';
 import { GateCard } from '../components/GateCard.js';
-import { Link } from '../components/icons.js';
+import { FieldFailure } from '../components/FieldFailure.js';
+import { GATE_FIELD_ORDER, GateActions, pressSubmit } from '../components/gate-parts.js';
+import { DeviceMobile } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { failureSentence, type OwnReasons } from '../components/request-failure.js';
@@ -69,9 +71,15 @@ export function PairingPanel({ server }: { readonly server: ServerEntry }): Reac
     }
   };
 
+  const refused = error === PAIR_REFUSED ? error : null;
+
   return (
-    <GateCard server={server}>
-      <form onSubmit={(event) => void submit(event)} aria-label="Pairing needed">
+    <GateCard server={server} online>
+      <form
+        onSubmit={(event) => void submit(event)}
+        onKeyDown={pressSubmit}
+        aria-label="Pairing needed"
+      >
         <Stack gap="sm">
           <Title order={1}>Pairing needed</Title>
           <Text>
@@ -79,21 +87,32 @@ export function PairingPanel({ server }: { readonly server: ServerEntry }): Reac
             then enter it here.
           </Text>
           <TextInput
+            className="rumo-gate-mono"
             label="Pairing code"
+            description="Codes work once, for 10 minutes."
+            inputWrapperOrder={GATE_FIELD_ORDER}
+            {...(refused === null
+              ? {}
+              : { error: <FieldFailure reason={refused} />, errorProps: { role: 'alert' } })}
             placeholder="XXXX-XXXX"
             value={code}
             onChange={(event) => setCode(event.currentTarget.value)}
             autoComplete="off"
+            spellCheck={false}
           />
-          {error === null ? null : <Notice tone="danger">{error}</Notice>}
-          <Button
-            type="submit"
-            loading={busy}
-            disabled={code.trim() === ''}
-            leftSection={<Link size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-          >
-            Pair
-          </Button>
+          {error === null || refused !== null ? null : <Notice tone="danger">{error}</Notice>}
+          <GateActions keys>
+            <Button
+              type="submit"
+              loading={busy}
+              disabled={code.trim() === ''}
+              leftSection={
+                <DeviceMobile size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              }
+            >
+              Pair
+            </Button>
+          </GateActions>
         </Stack>
       </form>
     </GateCard>

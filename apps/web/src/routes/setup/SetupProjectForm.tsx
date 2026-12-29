@@ -1,6 +1,7 @@
 import { Button, NativeSelect, TextInput, type ComboboxStringGroupData } from '@mantine/core';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
+import { GATE_FIELD_ORDER, GateActions } from '../../components/gate-parts.js';
 import { FolderSimplePlus } from '../../components/icons.js';
 import {
   CodeBox,
@@ -28,6 +29,8 @@ const ICON = 'var(--rumo-icon-md)';
 export const FOLDERS_FAILED = 'The folders could not be loaded.';
 const WHAT_A_PROJECT_IS =
   'A project is a folder the machine runs tasks in, usually a git repository.';
+
+const NAME_AND_CHOOSE = 'Name the project and choose a folder.';
 
 interface Asking {
   readonly folder: DeclaredDirectory;
@@ -123,6 +126,8 @@ function ProjectFormBody(props: {
   const folder = folders.find((candidate) => candidate.id === folderId);
   const ready = !declared.failed && name.trim() !== '' && folder !== undefined && !busy;
 
+  const waits = !declared.failed && !busy && !ready;
+
   const moveInto = async (
     moved: DeclaredDirectory,
     projectId: string,
@@ -172,7 +177,6 @@ function ProjectFormBody(props: {
 
   return (
     <form onSubmit={onSubmit} aria-label="Add project">
-      <p>{WHAT_A_PROJECT_IS}</p>
       <div className="rumo-setup-fields">
         <TextInput
           label="Project name"
@@ -184,6 +188,8 @@ function ProjectFormBody(props: {
         />
         <NativeSelect
           label="Folder"
+          description={WHAT_A_PROJECT_IS}
+          inputWrapperOrder={GATE_FIELD_ORDER}
           classNames={{ input: 'rumo-setup-path' }}
           data-picked={folderId === '' ? undefined : ''}
           disabled={folders.length === 0}
@@ -201,17 +207,17 @@ function ProjectFormBody(props: {
         Folders… in the Rumo Server menu-bar menu.
       </p>
       {error === null ? null : <Notice tone="danger">{error}</Notice>}
-      <div className="rumo-setup-actions">
+      <GateActions reason={waits ? NAME_AND_CHOOSE : null} reasonId="add-project-reason">
         <Button
           type="submit"
-          variant="default"
           disabled={!ready}
+          aria-describedby={waits ? 'add-project-reason' : undefined}
           loading={busy}
           leftSection={<FolderSimplePlus size={ICON} weight="bold" aria-hidden="true" />}
         >
           Add project
         </Button>
-      </div>
+      </GateActions>
       <MoveDirectoryConfirm
         opened={asking !== null}
         path={asking?.folder.path ?? ''}
