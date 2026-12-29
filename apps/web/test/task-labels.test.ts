@@ -4,10 +4,10 @@ import { untilText } from '../src/routes/task/action-model.js';
 import { parsePr, prLabelOf } from '../src/routes/task/task-model.js';
 
 describe('prLabelOf()', () => {
-  it('[web-040] reads a GitHub pull request URL as repo#number', () => {
-    expect(prLabelOf('https://github.com/acme/rumo/pull/191')).toBe('rumo#191');
+  it('[web-040] reads a GitHub pull request URL as owner/repo#number', () => {
+    expect(prLabelOf('https://github.com/acme/rumo/pull/191')).toBe('acme/rumo#191');
     expect(prLabelOf('https://www.github.com/acme/rumo/pull/7/files?diff=split#top')).toBe(
-      'rumo#7',
+      'acme/rumo#7',
     );
   });
 
@@ -22,7 +22,7 @@ describe('prLabelOf()', () => {
 describe('parsePr()', () => {
   it('[web-040] labels a bare GitHub URL and keeps it as the link', () => {
     expect(parsePr(' https://github.com/acme/rumo/pull/191 ')).toEqual({
-      label: 'rumo#191',
+      label: 'acme/rumo#191',
       url: 'https://github.com/acme/rumo/pull/191',
     });
   });
@@ -35,7 +35,7 @@ describe('parsePr()', () => {
 
   it('[web-040] labels a reported URL without a title', () => {
     expect(parsePr(JSON.stringify({ link: 'https://github.com/acme/rumo/pull/3' })).label).toBe(
-      'rumo#3',
+      'acme/rumo#3',
     );
   });
 });

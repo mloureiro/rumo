@@ -12,6 +12,7 @@ const LABELS = [
   '.rumo-runs-on-path',
   '.rumo-runs-on-path-head',
   '.rumo-runs-on-path-tail',
+  '.rumo-details-under',
   '.rumo-scope-text',
 ].join(', ');
 

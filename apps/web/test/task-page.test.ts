@@ -82,7 +82,7 @@ describe('header and breadcrumb', () => {
     expect(screen.queryByRole('link', { name: 'Back to Board' })).toBeNull();
     expect(screen.getByRole('button', { name: /Change icon/ })).toHaveTextContent('🚀');
     expect(screen.getByRole('status', { name: 'Task status' })).toHaveTextContent('Needs me');
-    expect(screen.getByText('Created by you, 2 h ago')).toBeInTheDocument();
+    expect(screen.getByText('Created by you · 2 h ago')).toBeInTheDocument();
   });
 
   it('[web-037] a task link in the CLI form /t/<id> opens the task page', async () => {
@@ -523,8 +523,8 @@ describe('follow-ups that started by themselves', () => {
     });
     openTask();
 
-    const settings = await screen.findByRole('region', { name: 'Settings' });
-    expect(within(settings).getByText('Running in lane deep')).toBeInTheDocument();
+    const details = await screen.findByRole('complementary', { name: 'Details' });
+    expect(within(details).getByText(/· running in deep$/)).toBeInTheDocument();
     const notes = screen.getAllByRole('note').map((note) => note.textContent.trim());
     expect(notes).toContain('Occurrence of a repeating task');
     expect(notes).toContain("Borrowed: Running in another lane's slot.");
@@ -660,7 +660,7 @@ describe('details', () => {
     await screen.findByRole('heading', { name: 'Configure me' });
 
     expect(await pill('Priority')).toHaveAccessibleName('Priority: High');
-    expect(await pill('Effort')).toHaveAccessibleName('Effort: Low');
+    expect(await pill('Effort')).toHaveAccessibleName('Effort: low');
     expect(await pill('Model')).toHaveAccessibleName('Model: Opus');
     expect(screen.getByRole('switch', { name: 'Agent may mark it done' })).toBeChecked();
 
@@ -669,7 +669,7 @@ describe('details', () => {
     expect(await screen.findByText('Saved')).toBeInTheDocument();
 
     await pick(user, 'Model', 'Sonnet');
-    await pick(user, 'Effort', 'High');
+    await pick(user, 'Effort', 'high');
     await pick(user, 'Model', 'Default');
     await user.click(screen.getByRole('switch', { name: 'Agent may mark it done' }));
 
@@ -749,11 +749,14 @@ describe('details', () => {
     );
   });
 
-  it('[web-038] lane is a free text field while no machine reports lanes, locked while running', async () => {
+  it('[web-038] any lane can be typed while no machine reports lanes, locked while running', async () => {
     await world.seed({ id: ID, title: 'Lanes', status: 'todo' });
     const first = openTask();
+    expect(screen.queryByRole('textbox', { name: 'Lane' })).toBeNull();
+    await pick(first.user, 'Lane', 'Other lane…');
     await first.user.type(await screen.findByRole('textbox', { name: 'Lane' }), 'fast{Enter}');
     await waitFor(() => expect(world.configures).toEqual([{ id: ID, lane: 'fast' }]));
+    expect(await pill('Lane')).toHaveFocus();
     first.unmount();
 
     await world.seed({
@@ -768,7 +771,7 @@ describe('details', () => {
     expect(
       screen.getAllByTitle('Locked while the task is running').map((value) => value.textContent),
     ).toContain('main');
-    expect(screen.getByText(/Lane: Locked while the task is running\./)).toBeInTheDocument();
+    expect(screen.getByText(/Lane: Locked while the task is running$/)).toBeInTheDocument();
   });
 
   it('[web-038] lane is a pill listing the pinned machine lanes, or every machine lanes when unpinned', async () => {
@@ -820,7 +823,7 @@ describe('details', () => {
       await open(keys, bindings.labels({ task: ID }), String(world.configures[0]?.labels)),
     ).toBe('["b"]');
 
-    await user.click(await within(section).findByRole('button', { name: 'Add' }));
+    await user.click(await within(section).findByRole('button', { name: 'New label' }));
     await user.type(within(section).getByRole('textbox', { name: 'New label' }), 'urgent{Enter}');
     await waitFor(() => expect(world.configures).toHaveLength(2));
     expect(
@@ -866,7 +869,10 @@ describe('details', () => {
     const details = await screen.findByRole('region', { name: 'Details' });
     expect(await pill('Model')).toBeInTheDocument();
     expect(within(details).getByRole('region', { name: 'Labels' })).toHaveTextContent('x');
-    expect(within(details).queryByRole('button', { name: /^Details/ })).toBeNull();
+    expect(within(details).getByRole('button', { name: 'Details' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 });
 
@@ -1078,7 +1084,7 @@ describe('pull requests', () => {
     expect(within(section).getByRole('link', { name: 'https://example.test/pr/1' })).toBeVisible();
   });
 
-  it('[web-040] a GitHub pull request reads repo#number and names its remove button after it', async () => {
+  it('[web-040] a GitHub pull request reads owner/repo#number and names its remove button after it', async () => {
     const url = 'https://github.com/acme/rumo/pull/191';
     await world.seed({
       id: ID,
@@ -1089,12 +1095,12 @@ describe('pull requests', () => {
     openTask();
 
     const section = await screen.findByRole('region', { name: 'Pull requests' });
-    expect(await within(section).findByRole('link', { name: 'rumo#191' })).toHaveAttribute(
+    expect(await within(section).findByRole('link', { name: 'acme/rumo#191' })).toHaveAttribute(
       'href',
       url,
     );
     expect(
-      within(section).getByRole('button', { name: 'Remove pull request rumo#191' }),
+      within(section).getByRole('button', { name: 'Remove pull request acme/rumo#191' }),
     ).toBeInTheDocument();
   });
 
@@ -1255,7 +1261,7 @@ describe('field alerts', () => {
 });
 
 describe('watches', () => {
-  it('[web-044] lists each watch with a Stop button that stops it', async () => {
+  it('[web-044] lists each watch with a Stop watch button that stops it', async () => {
     await world.seed({ id: ID, title: 'Watching', status: 'waiting', watches: [CI_WATCH] });
     const { user } = openTask();
 
@@ -1264,9 +1270,7 @@ describe('watches', () => {
     await user.click(within(section).getByRole('button', { name: 'Stop watch CI #412' }));
 
     await waitFor(() => expect(world.watchStopped).toEqual([{ id: ID, watchId: CI_WATCH.id }]));
-    expect(
-      await within(section).findByRole('button', { name: 'Stop watch CI #412' }),
-    ).toBeDisabled();
+    expect(await within(section).findByRole('button', { name: 'Stopping CI #412' })).toBeDisabled();
   });
 
   it('[web-044] names a command, a stream or a timer the agent named, whose label alone does not tell it apart', async () => {
@@ -1477,14 +1481,30 @@ describe('the Details column', () => {
 
     expect(await show()).toHaveAccessibleName('Show details');
     expect(await show()).toHaveFocus();
-    expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Labels' })).toBeNull();
     first.unmount();
 
     const again = openTask();
     await again.user.click(await show());
 
-    expect(await screen.findByRole('region', { name: 'Settings' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Labels' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hide details' })).toHaveFocus();
+  });
+
+  it('[web-520] a group folds from its title and stays so on this device', async () => {
+    await world.seed({ id: ID, title: 'Foldable', status: 'todo' });
+    const first = openTask();
+    const title = () => screen.findByRole('button', { name: 'Origin' });
+    await first.user.click(await title());
+
+    expect(await title()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText(/^Created by you/)).not.toBeVisible();
+    first.unmount();
+
+    const again = openTask();
+    expect(await title()).toHaveAttribute('aria-expanded', 'false');
+    await again.user.click(await title());
+    expect(screen.getByText(/^Created by you/)).toBeVisible();
   });
 
   it('[web-519] locks what a running task cannot change and says why once', async () => {
@@ -1497,19 +1517,20 @@ describe('the Details column', () => {
     openTask();
 
     expect(
-      await screen.findByText(/^Project, Running on, Lane: Locked while the task is running\./),
+      await screen.findByText(/^Project, Running on, Lane: Locked while the task is running$/),
     ).toBeInTheDocument();
     for (const name of [/^Project/, /^Runs on/, /^Lane/]) {
       expect(screen.queryByRole('combobox', { name })).toBeNull();
     }
-    const settings = screen.getByRole('region', { name: 'Settings' });
+    const settings = screen.getByRole('complementary', { name: 'Details' });
     const locked = within(settings).getAllByTitle('Locked while the task is running');
-    expect(locked.map((value) => value.textContent)).toEqual(['Home', 'laptop', 'Any lane']);
+    expect(locked.map((value) => value.textContent)).toEqual([
+      'Home',
+      'laptop',
+      'Any lane · running in main',
+    ]);
     expect(await within(settings).findByTitle('/work/repo')).toBeInTheDocument();
-    expect(within(settings).getByText('Running in lane main')).toBeInTheDocument();
-    expect(
-      within(settings).getByText('Model and Effort apply at the next run.'),
-    ).toBeInTheDocument();
+    expect(within(settings).getByText('model, effort: next run')).toBeInTheDocument();
   });
 
   it('[web-519] a waiting task shows where it runs as text with its folder', async () => {
@@ -1521,7 +1542,7 @@ describe('the Details column', () => {
     });
     openTask();
 
-    const settings = await screen.findByRole('region', { name: 'Settings' });
+    const settings = await screen.findByRole('complementary', { name: 'Details' });
     expect(within(settings).queryByRole('combobox', { name: /^Runs on/ })).toBeNull();
     expect(within(settings).getByText('Runs on')).toBeInTheDocument();
     expect(await within(settings).findByTitle('/work/repo')).toBeInTheDocument();
@@ -1543,7 +1564,7 @@ describe('the Details column', () => {
     expect(screen.getAllByRole('region', { name: 'Runs' })).toHaveLength(1);
   });
 
-  it('[web-521] names the task it was forked from and links the newest run', async () => {
+  it('[web-521] names the task it was forked from and links every run', async () => {
     await world.seed({ id: 'source', title: 'The source', status: 'done' });
     await world.seed({
       id: ID,
@@ -1560,8 +1581,9 @@ describe('the Details column', () => {
       'href',
       '/tasks/source',
     );
-    const latest = await screen.findByRole('region', { name: 'Latest run' });
-    await user.click(within(latest).getByRole('link', { name: /^Run 2/ }));
+    const details = screen.getByRole('complementary', { name: 'Details' });
+    expect(await within(details).findByRole('link', { name: /^Run 1 laptop/ })).toBeInTheDocument();
+    await user.click(within(details).getByRole('link', { name: /^Run 2/ }));
 
     expect(await screen.findByRole('region', { name: 'Runs' })).toBeInTheDocument();
   });

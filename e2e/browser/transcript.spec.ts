@@ -148,6 +148,8 @@ test.describe('runs tab and context bar', () => {
     await expect(bar).toBeVisible();
     await expect(bar).toHaveAttribute('aria-valuenow', String((USED_TOKENS / WINDOW_TOKENS) * 100));
     await expect(page.getByText(/200\s?k|200,000/i).first()).toBeVisible();
-    await expect(page.getByLabel(NAMES.autoCompact)).toBeVisible();
+    await expect(
+      page.getByLabel(NAMES.autoCompact).or(page.getByText(NAMES.autoCompact)),
+    ).toBeVisible();
   });
 });

@@ -76,6 +76,7 @@ import { Question as RawQuestion } from '@phosphor-icons/react/dist/csr/Question
 import { Pulse as RawPulse } from '@phosphor-icons/react/dist/csr/Pulse';
 import { Repeat as RawRepeat } from '@phosphor-icons/react/dist/csr/Repeat';
 import { Robot as RawRobot } from '@phosphor-icons/react/dist/csr/Robot';
+import { Terminal as RawTerminal } from '@phosphor-icons/react/dist/csr/Terminal';
 import { TerminalWindow as RawTerminalWindow } from '@phosphor-icons/react/dist/csr/TerminalWindow';
 import { Rows as RawRows } from '@phosphor-icons/react/dist/csr/Rows';
 import { Rss as RawRss } from '@phosphor-icons/react/dist/csr/Rss';
@@ -199,6 +200,7 @@ export const Question = tokenSizedIcon(RawQuestion);
 export const Pulse = tokenSizedIcon(RawPulse);
 export const Repeat = tokenSizedIcon(RawRepeat);
 export const Robot = tokenSizedIcon(RawRobot);
+export const Terminal = tokenSizedIcon(RawTerminal);
 export const TerminalWindow = tokenSizedIcon(RawTerminalWindow);
 export const Rows = tokenSizedIcon(RawRows);
 export const Rss = tokenSizedIcon(RawRss);

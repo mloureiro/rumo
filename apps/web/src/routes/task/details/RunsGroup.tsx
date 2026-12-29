@@ -2,35 +2,64 @@ import type { WireTranscriptRun } from '@rumo/contract';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import { TerminalWindow } from '../../../components/icons.js';
-import { fullDateText, parseTime } from '../../../time/format.js';
-import { runMeta } from '../RunsTab.js';
+import { Terminal } from '../../../components/icons.js';
+import { agoText, fullDateText, parseTime } from '../../../time/format.js';
 import { tabSearch } from '../TaskTabs.js';
 import { DetailsGroup } from './DetailsGroup.js';
 
+const metaOf = (
+  run: WireTranscriptRun,
+  started: number | null,
+  now: number,
+  live: boolean,
+): string =>
+  [
+    run.machine,
+    started === null ? null : agoText(started, now),
+    run.resumed ? 'resumed' : null,
+    live ? 'live' : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
+
 export function RunsGroup(props: {
-  readonly runs: readonly WireTranscriptRun[];
+  readonly runs: readonly WireTranscriptRun[] | undefined;
   readonly params: URLSearchParams;
   readonly live: boolean;
   readonly now: number;
 }): ReactNode {
   const { runs, params, live, now } = props;
   const state: unknown = useLocation().state;
-  const newest = runs.at(-1);
-  if (newest === undefined) return null;
-  const started = parseTime(newest.startedAt);
+  if (runs === undefined) return null;
   return (
-    <DetailsGroup name="Latest run">
-      <Link
-        className="rumo-details-run"
-        to={{ search: tabSearch(params, 'runs', newest.id) }}
-        state={state}
-        title={started === null ? undefined : fullDateText(started)}
-      >
-        <TerminalWindow size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-        <b>{`Run ${runs.length}`}</b>
-        <span className="rumo-transcript-quiet">{runMeta(newest, started, now, live)}</span>
-      </Link>
+    <DetailsGroup name="Runs" region={false} {...(runs.length === 0 ? {} : { note: runs.length })}>
+      {runs.length === 0 ? (
+        <p className="rumo-details-text" data-quiet="">
+          No runs yet
+        </p>
+      ) : (
+        <ul className="rumo-details-items">
+          {runs.map((run, index) => {
+            const started = parseTime(run.startedAt);
+            return (
+              <li key={run.id}>
+                <Link
+                  className="rumo-details-run"
+                  to={{ search: tabSearch(params, 'runs', run.id) }}
+                  state={state}
+                  title={started === null ? undefined : fullDateText(started)}
+                >
+                  <Terminal size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+                  <span>{`Run ${index + 1}`}</span>{' '}
+                  <span className="rumo-details-run-meta">
+                    {metaOf(run, started, now, live && index === runs.length - 1)}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </DetailsGroup>
   );
 }

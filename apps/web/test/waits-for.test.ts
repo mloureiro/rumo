@@ -62,10 +62,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const rowOf = (): Promise<HTMLElement> => screen.findByRole('group', { name: 'Waits for tasks' });
+const rowOf = (): Promise<HTMLElement> => screen.findByRole('region', { name: 'Relations' });
 
 const addButton = async (): Promise<HTMLElement> =>
-  within(await rowOf()).findByRole('button', { name: 'Add task to wait for' });
+  within(await rowOf()).findByRole('button', { name: 'Waits for…' });
 
 const searchField = async (): Promise<HTMLElement> => {
   const search = await screen.findByRole('textbox', { name: 'Search tasks' });
@@ -86,28 +86,28 @@ const chipTitles = async (): Promise<string[]> =>
   within(await rowOf())
     .queryAllByRole('listitem')
     .filter((item) => within(item).queryByRole('button', { name: /^Stop waiting for / }) !== null)
-    .map((item) => item.querySelector('[data-chip-title]')?.textContent ?? '');
+    .map((item) => within(item).getByRole('link').textContent ?? '');
 
-describe('the Waits for row on the task page', () => {
-  it('[web-146] sits right after Epic, with only Add for a task that waits for nothing', async () => {
+describe('the Waits for list on the task page', () => {
+  it('[web-146] sits in Relations, with only its button for a task that waits for nothing', async () => {
     render('/tasks/t1');
     const row = await rowOf();
     const epic = await screen.findByRole('combobox', { name: /^Epic: / });
     expect(epic.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText('Waits for')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Waits for' })).not.toBeInTheDocument();
     expect(await chipTitles()).toEqual([]);
-    expect(within(row).getByRole('button', { name: 'Add task to wait for' })).toBeEnabled();
+    expect(within(row).getByRole('button', { name: 'Waits for…' })).toBeEnabled();
     expect(screen.queryByRole('group', { name: 'Waits for' })).not.toBeInTheDocument();
   });
 
-  it('[web-146] shows a chip for every task waited for, met ones and one of another project included', async () => {
+  it('[web-146] lists every task waited for, met ones and one of another project included', async () => {
     world.dependencies.set('t1', ['a2', 'a5', 'h1']);
     render('/tasks/t1');
     await screen.findByRole('group', { name: 'Waits for' });
     expect(await chipTitles()).toEqual(['Design the schema', 'Home chore', 'Already released']);
   });
 
-  it('[web-146] the picker groups its tasks as Launch and Elsewhere in Alpha and does not offer a task already a chip', async () => {
+  it('[web-146] the picker groups its tasks as Launch and Elsewhere in Alpha and does not offer a task already listed', async () => {
     world.dependencies.set('t1', ['a2']);
     const { user } = render('/tasks/t1');
     await screen.findByRole('group', { name: 'Waits for' });
@@ -122,7 +122,7 @@ describe('the Waits for row on the task page', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('[web-146] a pick sends the old set plus the pick, shows the chip with the save mark and the header line follows', async () => {
+  it('[web-146] a pick sends the old set plus the pick, lists it with the save mark and the header line follows', async () => {
     world.dependencies.set('t1', ['a2']);
     const { user } = render('/tasks/t1');
     await screen.findByRole('group', { name: 'Waits for' });
@@ -140,7 +140,7 @@ describe('the Waits for row on the task page', () => {
     await waitFor(() => expect(addButton()).resolves.toHaveFocus());
   });
 
-  it('[web-146] a chip remove sends the set without that task and keeps focus on the row', async () => {
+  it('[web-146] a remove sends the set without that task and keeps focus in the group', async () => {
     world.dependencies.set('t1', ['a2', 'a1']);
     const { user } = render('/tasks/t1');
     await screen.findByRole('group', { name: 'Waits for' });
@@ -153,7 +153,7 @@ describe('the Waits for row on the task page', () => {
     await waitFor(() => expect(addButton()).resolves.toHaveFocus());
   });
 
-  it('[web-146] a refused cycle says which task already waits for this one and the chips keep their old value', async () => {
+  it('[web-146] a refused cycle says which task already waits for this one and the list keeps its old value', async () => {
     world.dependencies.set('a1', ['t1']);
     world.dependencies.set('t1', ['a2']);
     const { user } = render('/tasks/t1');
@@ -291,14 +291,14 @@ describe('the Waits for row on the task page', () => {
     expect(screen.queryByRole('option')).not.toBeInTheDocument();
   });
 
-  it('[web-146] below 75em the Details tab holds the chips without another tap', async () => {
+  it('[web-146] below 75em the Details tab holds the list without another tap', async () => {
     media.width = 375;
     world.dependencies.set('t1', ['a2', 'a1']);
     render('/tasks/t1?tab=details');
 
-    const chips = await screen.findByRole('group', { name: 'Waits for tasks' });
-    await waitFor(() => expect(within(chips).getByText('Design the schema')).toBeInTheDocument());
-    expect(within(chips).getByRole('img', { name: 'Running' })).toBeInTheDocument();
+    const waits = await screen.findByRole('region', { name: 'Waits for' });
+    expect(within(waits).getByRole('link', { name: 'Design the schema' })).toBeInTheDocument();
+    expect(within(waits).getByText('Running')).toBeInTheDocument();
   });
 
   it('[web-146] a server without dependencies gets no row and no request for it', async () => {
@@ -308,7 +308,7 @@ describe('the Waits for row on the task page', () => {
     await screen.findByRole('heading', { name: 'Ship the API' });
     await screen.findByRole('combobox', { name: /^Epic: / });
 
-    expect(screen.queryByRole('group', { name: 'Waits for tasks' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Waits for…' })).not.toBeInTheDocument();
     expect(world.waitsForChanges).toEqual([]);
   });
 });
