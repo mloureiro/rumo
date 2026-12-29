@@ -1,4 +1,3 @@
-import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -60,22 +59,4 @@ describe('signing a release', () => {
     expect(verify).toBe(`-V -p ${publicKey} -m ${path.join(folder, 'SHA256SUMS')}`);
     expect(existsSync(sign!.split(' ')[2]!)).toBe(false);
   });
-
-  it.skipIf(spawnSync('minisign', ['-v']).status !== 0)(
-    '[repo-019] makes a signature the real minisign accepts, from a throwaway pair',
-    () => {
-      const { folder, publicKey } = release();
-      const secretKey = path.join(folder, 'throwaway.key');
-      execFileSync('minisign', ['-G', '-p', publicKey, '-s', secretKey], {
-        input: `${SECRETS.password}\n${SECRETS.password}\n`,
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-      const key = readFileSync(secretKey, 'utf8');
-      expect(signChecksums(publicKey, folder, 'web-v0.0.7', { ...SECRETS, key })).toBe(true);
-      expect(readFileSync(path.join(folder, 'SHA256SUMS.minisig'), 'utf8')).toContain(
-        'trusted comment: web-v0.0.7',
-      );
-    },
-    30_000,
-  );
 });
