@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # The stamped versions no longer satisfy the workspace ranges, so pnpm's install before a script cannot resolve.
+  pnpm_config_verify_deps_before_run: 'false'
+
 # A run that will be skipped gets a group of its own, so that it cannot take the place of a waiting publish.
 concurrency:
   group: >-
