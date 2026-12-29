@@ -1,19 +1,14 @@
-import { Badge, Button, Text, TextInput } from '@mantine/core';
+import { Button, Text, TextInput } from '@mantine/core';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import {
-  ArrowSquareOut,
-  Check,
-  CircleNotch,
-  PencilSimple,
-  PlugsConnected,
-  Trash,
-} from '../components/icons.js';
+import { LastAnswer } from '../components/ConnectionBanners.js';
+import { Check, CircleNotch, HardDrives, Trash } from '../components/icons.js';
 import { usePhone } from '../components/layout-tier.js';
 import { useKeys } from '../keys/index.js';
 import {
   BLANK_NAME_MESSAGE,
   describeConnection,
+  isNotAnswering,
   reachesHttpFromHttps,
   checkConnection,
   serverStateWord,
@@ -54,6 +49,7 @@ export function ServerRow(props: {
   const {
     active,
     connectionOf,
+    lastAnswerAt,
     transportOf,
     transportContext,
     removeServer,
@@ -69,6 +65,7 @@ export function ServerRow(props: {
     view,
     active?.id === server.id && keys.status === 'unlocked' ? keys.keys.owner : null,
   );
+  const answeredAt = isNotAnswering(view) ? lastAnswerAt(server.id) : null;
   const row = useRef<HTMLLIElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const renameField = useRef<HTMLInputElement>(null);
@@ -191,21 +188,26 @@ export function ServerRow(props: {
           setArmed(false);
       }}
     >
+      <HardDrives
+        className="rumo-servers-glyph"
+        size="var(--rumo-icon-lg)"
+        weight="bold"
+        aria-hidden="true"
+      />
       <div className="rumo-servers-entry">
         {renaming === null ? (
           <div className="rumo-servers-head">
-            <Text fw={600} size="sm" truncate>
-              {server.name}
-            </Text>
-            {active?.id === server.id ? (
-              <Badge variant="default" tt="none">
-                Current
-              </Badge>
-            ) : null}
+            <strong className="rumo-servers-name">{server.name}</strong>
+            {active?.id === server.id ? <span className="rumo-servers-tag">Current</span> : null}
             {stateWord === null ? null : (
-              <Text size="xs" c="dimmed" span>
+              <span
+                className="rumo-servers-health"
+                data-tone={
+                  view.state === 'up' ? 'ok' : view.state === 'checking' ? undefined : 'silent'
+                }
+              >
                 {stateWord}
-              </Text>
+              </span>
             )}
           </div>
         ) : (
@@ -239,6 +241,11 @@ export function ServerRow(props: {
             {signIn}
           </Text>
         )}
+        {answeredAt === null ? null : (
+          <Text size="xs" c="dimmed">
+            <LastAnswer at={answeredAt} />
+          </Text>
+        )}
         {armed ? (
           <Text size="xs">
             {`Remove ${server.name}? Its keys, drafts and cache on this device are deleted.`}
@@ -254,7 +261,7 @@ export function ServerRow(props: {
         {renaming !== null ? (
           <div className="rumo-servers-group">
             <Button
-              size="compact-sm"
+              size="xs"
               variant="subtle"
               color="var(--rumo-text)"
               onClick={cancelRename}
@@ -263,7 +270,7 @@ export function ServerRow(props: {
               Cancel
             </Button>
             <Button
-              size="compact-sm"
+              size="xs"
               variant="default"
               leftSection={<Check size={ICON} weight="bold" aria-hidden="true" />}
               onClick={() => void saveRename()}
@@ -276,7 +283,7 @@ export function ServerRow(props: {
           <div className="rumo-servers-group">
             <Button
               ref={cancelRemoveButton}
-              size="compact-sm"
+              size="xs"
               variant="subtle"
               color="var(--rumo-text)"
               aria-label={`Cancel remove ${server.name}`}
@@ -285,7 +292,7 @@ export function ServerRow(props: {
               Cancel
             </Button>
             <Button
-              size="compact-sm"
+              size="xs"
               variant="subtle"
               color="var(--rumo-danger)"
               loading={removing}
@@ -300,10 +307,9 @@ export function ServerRow(props: {
           <>
             <Button
               ref={removeButton}
-              size="compact-sm"
+              size="xs"
               variant="subtle"
               color="var(--rumo-danger)"
-              leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
               aria-label={`Remove ${server.name}`}
               onClick={startRemove}
             >
@@ -312,16 +318,16 @@ export function ServerRow(props: {
             <div className="rumo-servers-group">
               <Button
                 ref={renameButton}
-                className="rumo-servers-rename"
-                size="compact-sm"
-                variant="default"
+                size="xs"
+                variant="subtle"
+                color="var(--rumo-text)"
                 aria-label={`Rename ${server.name}`}
                 onClick={startRename}
               >
-                <PencilSimple size={ICON} weight="bold" aria-hidden="true" />
+                Rename
               </Button>
               <Button
-                size="compact-sm"
+                size="xs"
                 variant="default"
                 aria-disabled={testing || undefined}
                 {...(testing ? { 'data-disabled': true } : {})}
@@ -336,15 +342,13 @@ export function ServerRow(props: {
                   <span className="rumo-servers-word">
                     {phone && testing ? (
                       <CircleNotch size={ICON} weight="bold" aria-hidden="true" />
-                    ) : (
-                      <PlugsConnected size={ICON} weight="bold" aria-hidden="true" />
-                    )}
+                    ) : null}
                     {testing && !phone ? 'Testing…' : 'Test'}
                   </span>
                 </span>
               </Button>
               <Button
-                size="compact-sm"
+                size="xs"
                 variant="default"
                 disabled={connecting}
                 aria-label={
@@ -356,9 +360,7 @@ export function ServerRow(props: {
                   <span className="rumo-servers-word">
                     {phone && connecting ? (
                       <CircleNotch size={ICON} weight="bold" aria-hidden="true" />
-                    ) : (
-                      <ArrowSquareOut size={ICON} weight="bold" aria-hidden="true" />
-                    )}
+                    ) : null}
                     {connecting && !phone ? 'Connecting…' : 'Open'}
                   </span>
                 </span>

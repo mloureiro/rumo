@@ -2,11 +2,9 @@ import { ActionIcon, Button } from '@mantine/core';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import type { BadgeLook } from '../../components/badge-maps.js';
-import { CaretRight, Check, FolderSimple, Star, WarningCircle } from '../../components/icons.js';
+import { CaretRight, Check, FolderSimple, Warning, WarningCircle } from '../../components/icons.js';
 import { IconGlyph } from '../../components/IconGlyph.js';
 import { usePhone } from '../../components/layout-tier.js';
-import { LookBadge } from '../../components/LookBadge.js';
 import { SaveMark, type SaveMarks } from '../../components/save-marks.js';
 import {
   UNREADABLE_PROJECT_LABEL,
@@ -20,13 +18,13 @@ import { addedOn } from '../../time/format.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
-export const DEFAULT_LOOK: BadgeLook = {
-  label: 'Default',
-  icon: Star,
-  weight: 'bold',
-  color: 'var(--rumo-text-muted)',
-  background: 'var(--rumo-surface-sunken)',
-};
+export function DefaultTag(): ReactNode {
+  return <span className="rumo-settings-tag">Default</span>;
+}
+
+export function ArchivedTag(props: { readonly archivedAt: string | null }): ReactNode {
+  return <span className="rumo-settings-tag">{archivedText(props.archivedAt)}</span>;
+}
 
 export const NO_DIRECTORY = 'No directory yet';
 export const SEALED_ELSEWHERE = 'Sealed with another key';
@@ -41,6 +39,45 @@ export const directoryCount = (count: number | undefined): string | null =>
       ? NO_DIRECTORY
       : `${count} ${count === 1 ? 'directory' : 'directories'}`;
 
+export interface FolderState {
+  readonly unreadable: number;
+  readonly offlineOn: string | null;
+}
+
+export const NO_FOLDER_STATE: FolderState = { unreadable: 0, offlineOn: null };
+
+function DirectoriesFact(props: {
+  readonly count: number | undefined;
+  readonly folders: FolderState;
+}): ReactNode {
+  const { count, folders } = props;
+  const text = directoryCount(count);
+  if (count === 0) {
+    return (
+      <span data-tone="danger">
+        <WarningCircle size="var(--rumo-icon-sm)" weight="fill" aria-hidden="true" />
+        {text}
+      </span>
+    );
+  }
+  if (text !== null && folders.offlineOn !== null) {
+    return (
+      <span data-tone="warning">
+        <Warning size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+        {text}, on {folders.offlineOn} (offline)
+      </span>
+    );
+  }
+  if (text !== null && folders.unreadable > 0) {
+    return (
+      <span>
+        {text} ({folders.unreadable} unreadable)
+      </span>
+    );
+  }
+  return text === null ? null : <span>{text}</span>;
+}
+
 export const archivedText = (archivedAt: string | null): string => {
   return archivedAt === null ? 'Archived' : `Archived ${addedOn(archivedAt)}`;
 };
@@ -54,8 +91,9 @@ function OpenProject(props: { readonly project: ProjectEntry }): ReactNode {
     <ActionIcon
       component={Link}
       to={projectPageHref(id)}
-      variant="default"
-      size="lg"
+      variant="subtle"
+      color="var(--rumo-text-muted)"
+      size={28}
       aria-label={`Open ${label}`}
     >
       <CaretRight size={ICON} weight="bold" aria-hidden="true" />
@@ -146,18 +184,17 @@ export function ProjectRow(
     readonly project: ProjectEntry;
     readonly count: number | undefined;
     readonly directories: number | undefined;
+    readonly folders: FolderState;
     readonly marks: SaveMarks;
   },
 ): ReactNode {
-  const { project, count, directories, marks, ...controls } = props;
+  const { project, count, directories, folders, marks, ...controls } = props;
   const { id, label } = project;
   const phone = usePhone();
   const named = project.name !== null;
-  const meta = [
-    unreadable(project) ? SEALED_ELSEWHERE : null,
-    openTasks(count),
-    directoryCount(directories),
-  ].filter((part): part is string => part !== null);
+  const meta = [unreadable(project) ? SEALED_ELSEWHERE : null, openTasks(count)].filter(
+    (part): part is string => part !== null,
+  );
   return (
     <li className="rumo-project-row" data-menu={phone ? '' : undefined}>
       <ProjectGlyphPicker project={project} onIcon={controls.onIcon} />
@@ -166,24 +203,18 @@ export function ProjectRow(
           <Link className="rumo-settings-row-title" to={projectPageHref(id)}>
             {label}
           </Link>
-          {project.isDefault && named ? <LookBadge look={DEFAULT_LOOK} /> : null}
+          {project.isDefault && named ? <DefaultTag /> : null}
           <SaveMark marks={marks} name={`name:${id}`} />
           <SaveMark marks={marks} name={`icon:${id}`} />
           <SaveMark marks={marks} name={`archive:${id}`} />
           <SaveMark marks={marks} name={`check:${id}`} />
         </div>
-        {meta.length === 0 ? null : (
+        {meta.length === 0 && directories === undefined ? null : (
           <span className="rumo-settings-row-meta">
-            {meta.map((part) =>
-              part === NO_DIRECTORY ? (
-                <span key={part} data-tone="danger">
-                  <WarningCircle size="var(--rumo-icon-sm)" weight="fill" aria-hidden="true" />
-                  {part}
-                </span>
-              ) : (
-                <span key={part}>{part}</span>
-              ),
-            )}
+            {meta.map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+            <DirectoriesFact count={directories} folders={folders} />
           </span>
         )}
       </div>
@@ -198,9 +229,10 @@ export function ArchivedProjectRow(
     readonly project: ProjectEntry;
     readonly marks: SaveMarks;
     readonly directories: number | undefined;
+    readonly folders: FolderState;
   },
 ): ReactNode {
-  const { project, marks, directories, ...controls } = props;
+  const { project, marks, directories, folders, ...controls } = props;
   const { id, label } = project;
   const phone = usePhone();
   return (
@@ -211,14 +243,16 @@ export function ArchivedProjectRow(
           <Link className="rumo-settings-row-title" to={projectPageHref(id)}>
             {label}
           </Link>
+          <ArchivedTag archivedAt={project.archivedAt} />
           <SaveMark marks={marks} name={`name:${id}`} />
           <SaveMark marks={marks} name={`archive:${id}`} />
           <SaveMark marks={marks} name={`check:${id}`} />
         </div>
-        <span className="rumo-settings-row-meta">
-          <span>{archivedText(project.archivedAt)}</span>
-          {directoryCount(directories) === null ? null : <span>{directoryCount(directories)}</span>}
-        </span>
+        {directories === undefined ? null : (
+          <span className="rumo-settings-row-meta">
+            <DirectoriesFact count={directories} folders={folders} />
+          </span>
+        )}
       </div>
       <ProjectControls {...controls} project={project} menu={phone} />
       <OpenProject project={project} />

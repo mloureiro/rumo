@@ -282,12 +282,12 @@
 
 .rumo-segments {
   display: inline-flex;
+  gap: 2px;
   width: fit-content;
   max-width: 100%;
-  overflow: hidden;
-  border: 1px solid var(--rumo-border-strong);
-  border-radius: var(--rumo-radius-sm);
-  background: var(--rumo-surface-raised);
+  padding: 3px;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--rumo-border-subtle) 60%, var(--rumo-surface-sunken));
 }
 
 .rumo-segment {
@@ -296,18 +296,20 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: 30px;
   padding: 0 var(--rumo-space-3);
-  border-inline-start: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-control);
   color: var(--rumo-text);
-  font-size: var(--rumo-text-small);
-  font-weight: 600;
+  font-size: var(--rumo-text-body);
+  font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.rumo-segment:first-child {
-  border-inline-start: 0;
+.rumo-segments[data-size='sm'] .rumo-segment {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: var(--rumo-text-label);
 }
 
 .rumo-segment input {
@@ -324,7 +326,7 @@
 }
 
 .rumo-segment:hover {
-  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text-strong);
 }
 
 .rumo-segment:has(input:focus-visible) {
@@ -333,13 +335,24 @@
 }
 
 .rumo-segment[data-checked] {
-  background: var(--rumo-accent-subtle-raised);
-  box-shadow: inset 0 0 0 1px var(--rumo-accent);
-  color: var(--rumo-accent-text);
+  background: var(--rumo-surface-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  color: var(--rumo-text-strong);
+}
+
+[data-mantine-color-scheme='dark'] .rumo-segment[data-checked] {
+  box-shadow: inset 0 0 0 1px var(--rumo-border-control);
 }
 
 .rumo-segment[data-checked] svg {
   color: inherit;
+}
+
+@media (forced-colors: active) {
+  .rumo-segment[data-checked] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 .rumo-new-task[data-phone] .rumo-segments {
@@ -355,18 +368,6 @@
 .rumo-new-task[data-phone] .rumo-segment {
   min-height: var(--rumo-touch-target);
   padding: 0 var(--rumo-space-1);
-}
-
-.rumo-new-task[data-phone] .rumo-segments[data-grid] .rumo-segment:nth-child(n + 3) {
-  border-top: 1px solid var(--rumo-border-subtle);
-}
-
-.rumo-new-task[data-phone] .rumo-segments[data-grid] .rumo-segment:nth-child(odd) {
-  border-inline-start: 0;
-}
-
-.rumo-new-task[data-phone] .rumo-segments[data-grid] .rumo-segment:nth-child(even) {
-  border-inline-start: 1px solid var(--rumo-border-subtle);
 }
 
 .rumo-new-task-pill {

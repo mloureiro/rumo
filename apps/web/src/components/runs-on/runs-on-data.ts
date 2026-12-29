@@ -5,7 +5,7 @@ import { useRef } from 'react';
 
 import { callRoute } from '../../auth/api.js';
 import { useKeys } from '../../keys/index.js';
-import { boardKey } from '../../tasks/task-list.js';
+import { boardKey, referencePoll } from '../../tasks/task-list.js';
 import { attempt } from '../../tasks/card-model.js';
 import { useNow } from '../../time/clock.js';
 import { featuresOf, useServers } from '../../servers/index.js';
@@ -66,10 +66,10 @@ export function useRunsOnData(projectId: string): RunsOnData {
     queryKey: [...base, 'advertised-cli'],
     enabled:
       enabled && machines?.some((machine) => machine.clientStatus === 'incompatible') === true,
-    queryFn: async (): Promise<string | null> => {
+    queryFn: async ({ signal }): Promise<string | null> => {
       const client = clientRef.current;
       if (client === null) return null;
-      return (await callRoute(client, advertisedCliClientMachinesRoute, {})).version;
+      return (await callRoute(client, advertisedCliClientMachinesRoute, {}, { signal })).version;
     },
   });
   const versionToInstall = advertised.data ?? null;
@@ -84,14 +84,20 @@ export function useRunsOnData(projectId: string): RunsOnData {
     queries: names.map((machine) => ({
       queryKey: [...base, 'directories', machine, projectId, withLastUsed],
       enabled,
-      queryFn: async (): Promise<readonly RunsOnDirectory[]> => {
+      refetchInterval: referencePoll,
+      queryFn: async ({ signal }): Promise<readonly RunsOnDirectory[]> => {
         const client = clientRef.current;
         if (client === null || keys === null) return [];
-        const answer = await callRoute(client, listClientDirectoriesRoute, {
-          machine,
-          ...(projectId === '' ? {} : { project: projectId }),
-          ...(withLastUsed ? { withLastUsed: 'true' as const } : {}),
-        });
+        const answer = await callRoute(
+          client,
+          listClientDirectoriesRoute,
+          {
+            machine,
+            ...(projectId === '' ? {} : { project: projectId }),
+            ...(withLastUsed ? { withLastUsed: 'true' as const } : {}),
+          },
+          { signal },
+        );
         return Promise.all(
           answer.directories.map(async (directory) => ({
             id: directory.id,

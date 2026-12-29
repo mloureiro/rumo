@@ -21,9 +21,9 @@ export function SettingsPageFrame(props: {
   usePageTitle(title);
   return (
     <div className="rumo-settings-page">
+      {compact ? null : crumb}
       <header className="rumo-settings-head">
         <div className="rumo-settings-head-text">
-          {compact ? null : crumb}
           <div className="rumo-settings-title-row">
             {props.titleStart}
             <h1 className="rumo-settings-title">{title}</h1>
@@ -31,7 +31,7 @@ export function SettingsPageFrame(props: {
           </div>
           {tag === null ? null : (
             <p className="rumo-settings-scope">
-              <tag.icon size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              <tag.icon size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
               <span>{tag.text}</span>
             </p>
           )}

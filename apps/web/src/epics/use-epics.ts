@@ -11,7 +11,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useServers } from '../servers/index.js';
 import { usePage } from '../pages/use-page.js';
-import { EPICS_FEATURE, EPICS_WITHOUT_TASK_FEATURE, boardKey } from '../tasks/task-list.js';
+import {
+  EPICS_FEATURE,
+  EPICS_WITHOUT_TASK_FEATURE,
+  boardKey,
+  referencePoll,
+} from '../tasks/task-list.js';
 import { fetchEpicEntries, type EpicEntry } from './fetch-epics.js';
 
 export type NewEpic = { id: string; name: string; icon: string | null } & (
@@ -50,10 +55,11 @@ export function useEpics(): EpicsData | null {
   const list = useQuery({
     queryKey: [...(page?.base ?? []), 'epic-list'],
     enabled: page !== null && offered,
-    queryFn: async (): Promise<EpicEntry[]> => {
+    refetchInterval: referencePoll,
+    queryFn: async ({ signal }): Promise<EpicEntry[]> => {
       const client = active === null ? null : clientOf(active.id);
       if (client === null || page === null) return [];
-      return fetchEpicEntries(client, page.keys);
+      return fetchEpicEntries(client, page.keys, { signal });
     },
   });
   if (page === null || !offered) return null;

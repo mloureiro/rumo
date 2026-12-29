@@ -28,6 +28,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -113,7 +114,7 @@ describe('Settings › Links', () => {
 
     const notice = await inPlace(CONFLICT_TEXT);
     expect(toastOf()).toHaveTextContent(CONFLICT_TEXT);
-    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(notice.closest('[role="status"]')).not.toBeNull();
     expect(notice.closest('.rumo-toasts')).toBeNull();
     expect(world.documentWrites).toEqual([]);
     expect(screen.getByLabelText('Pattern 2')).toHaveValue('X-(\\d+)');
@@ -163,7 +164,8 @@ describe('Settings › Links', () => {
     const { user } = render();
     await openSettings(user, 'Links');
     await screen.findByLabelText('Pattern 1');
-    expect(screen.queryByText(/Version 3, all changes saved/)).toBeInTheDocument();
+    expect(screen.getByText('Version 3')).toBeInTheDocument();
+    expect(screen.getByText('No changes to save.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add rule' }));
     await user.click(await screen.findByLabelText('Pattern 2'));
     await user.paste('X-(\\d+)');
@@ -667,7 +669,7 @@ describe('Settings › Notifications', () => {
     expect(world.taskLists.slice(listsBefore).some(readsInput)).toBe(false);
   }, 20_000);
 
-  it('[web-073] stops polling the attention list while the event stream is open and reads it again on a change', async () => {
+  it('[web-073] does not poll the attention list every few seconds while the event stream is open, and reads it at once on a change', async () => {
     world.features = [...world.features, 'attention'];
     await world.setDocument('settings', JSON.stringify({ notifications: { desktop: true } }), 1);
     const { shown } = grant('granted');
@@ -691,6 +693,32 @@ describe('Settings › Notifications', () => {
     await waitFor(() => expect(shown).toHaveLength(1));
     expect(shown[0]?.title).toBe('Answer me');
   }, 20_000);
+
+  it('[web-623] notifies within 15 s from a hidden tab when the open stream says nothing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    world.features = [...world.features, 'attention'];
+    await world.setDocument('settings', JSON.stringify({ notifications: { desktop: true } }), 1);
+    const { shown } = grant('granted');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    render('/list?status=closed');
+    await screen.findByRole('heading', { name: 'Closed' });
+    await waitFor(() => expect(world.attentionPolls).toBeGreaterThan(0));
+    await advance(2_000);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await act(async () => void window.dispatchEvent(new Event('visibilitychange')));
+    await world.seedTask({
+      id: '88888888-8888-4888-8888-888888888885',
+      title: 'Answer me',
+      status: 'needs-me',
+    });
+
+    await advance(15_000);
+
+    await waitFor(() => expect(shown).toHaveLength(1));
+    expect(shown[0]?.title).toBe('Answer me');
+    expect(world.eventStreamsOpened).toBe(1);
+  });
 
   it('[web-073] shares one event stream with the board instead of opening its own', async () => {
     world.features = [...world.features, 'attention'];

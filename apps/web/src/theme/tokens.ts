@@ -208,121 +208,91 @@ export const THEMES = [
   {
     id: 'n2',
     name: 'Aubergine',
-    dots: {
-      light: ['#f8ebfa', '#2a172e', '#802180', '#b9e11f', '#246e3a'],
-      dark: ['#240624', '#f6eff7', '#e18fde', '#cef034', '#99cda3'],
+    strip: {
+      light: ['#fefaff', '#f8ebfa', '#802180', '#b9e11f', '#006662', '#246e3a'],
+      dark: ['#341134', '#240624', '#e18fde', '#cef034', '#8cccc7', '#99cda3'],
     },
-    paint: {
-      light: { page: '#f8ebfa', border: '#8d6d94', ink: '#2a172e' },
-      dark: { page: '#240624', border: '#997097', ink: '#f6eff7' },
-    },
+    edge: { light: '#e0cce5', dark: '#4b244a' },
   },
   {
     id: 'n1',
     name: 'Kiln',
-    dots: {
-      light: ['#faf1e4', '#301c13', '#bf4306', '#1957d2', '#346d26'],
-      dark: ['#241302', '#f3eee4', '#ed7940', '#71a3ff', '#a0cc97'],
+    strip: {
+      light: ['#fffbf5', '#faf1e4', '#bf4306', '#1957d2', '#00665e', '#346d26'],
+      dark: ['#331f0a', '#241302', '#ed7940', '#71a3ff', '#8eccc3', '#a0cc97'],
     },
-    paint: {
-      light: { page: '#faf1e4', border: '#947a6a', ink: '#301c13' },
-      dark: { page: '#241302', border: '#9b7956', ink: '#f3eee4' },
-    },
+    edge: { light: '#e6d6c6', dark: '#49331c' },
   },
   {
     id: 'n3',
     name: 'Evergreen',
-    dots: {
-      light: ['#edf6ef', '#09251a', '#006943', '#fc8731', '#006789'],
-      dark: ['#001b0c', '#e8f1e9', '#41ce90', '#fd923e', '#8dc7e3'],
+    strip: {
+      light: ['#fafdfb', '#edf6ef', '#006943', '#fc8731', '#00646d', '#006789'],
+      dark: ['#052918', '#001b0c', '#41ce90', '#fd923e', '#8bcad2', '#8dc7e3'],
     },
-    paint: {
-      light: { page: '#edf6ef', border: '#6d8877', ink: '#09251a' },
-      dark: { page: '#001b0c', border: '#5a8e70', ink: '#e8f1e9' },
-    },
+    edge: { light: '#ceded1', dark: '#193e2a' },
   },
   {
     id: 'n4',
     name: 'Riso',
-    dots: {
-      light: ['#f8f5ec', '#101116', '#1844e2', '#fdc500', '#067132'],
-      dark: ['#0e0f12', '#f8f5ee', '#2e5de3', '#ffce2c', '#92cf9e'],
+    strip: {
+      light: ['#fcfaf4', '#f8f5ec', '#1844e2', '#fdc500', '#006662', '#067132'],
+      dark: ['#17181b', '#0e0f12', '#2e5de3', '#ffce2c', '#86cdc8', '#92cf9e'],
     },
-    paint: {
-      light: { page: '#f8f5ec', border: '#2c2e33', ink: '#101116' },
-      dark: { page: '#0e0f12', border: '#c7c4bc', ink: '#f8f5ee' },
-    },
+    edge: { light: '#a19e96', dark: '#5a5853' },
   },
   {
     id: 'n6',
     name: 'Dawn & Dusk',
-    dots: {
-      light: ['#feefe6', '#231933', '#6434b4', '#f9cc21', '#286f2f'],
-      dark: ['#120b2e', '#faf0e8', '#fd923e', '#fbd530', '#9bcd9c'],
+    strip: {
+      light: ['#fffbf8', '#feefe6', '#6434b4', '#f9cc21', '#006755', '#286f2f'],
+      dark: ['#1f183e', '#120b2e', '#fd923e', '#fbd530', '#91ccbb', '#9bcd9c'],
     },
-    paint: {
-      light: { page: '#feefe6', border: '#90778d', ink: '#231933' },
-      dark: { page: '#120b2e', border: '#7e79ab', ink: '#faf0e8' },
-    },
+    edge: { light: '#ead4c8', dark: '#322b57' },
   },
   {
     id: 'p0',
     name: 'Indigo',
-    dots: {
-      light: ['#f6f7f9', '#1a1e26', '#4263eb', '#e8590c', '#007b57'],
-      dark: ['#14161b', '#e9ebef', '#7b93ff', '#ff922b', '#4fd1a5'],
+    strip: {
+      light: ['#ffffff', '#f6f7f9', '#4263eb', '#e8590c', '#0062b0', '#007b57'],
+      dark: ['#1c1f26', '#14161b', '#7b93ff', '#ff922b', '#6cb6f5', '#4fd1a5'],
     },
-    paint: {
-      light: { page: '#f6f7f9', border: '#858b95', ink: '#1a1e26' },
-      dark: { page: '#14161b', border: '#636a78', ink: '#e9ebef' },
-    },
+    edge: { light: '#dde1e8', dark: '#2e333d' },
   },
   {
     id: 'p1',
     name: 'Linen',
-    dots: {
-      light: ['#f9f7f4', '#1f1915', '#3d5abd', '#f8ac3d', '#206b38'],
-      dark: ['#1a1a12', '#f3f1ee', '#4f6dcc', '#f5ae4b', '#8bcd99'],
+    strip: {
+      light: ['#fffefd', '#f9f7f4', '#3d5abd', '#f8ac3d', '#136868', '#206b38'],
+      dark: ['#27271e', '#1a1a12', '#4f6dcc', '#f5ae4b', '#79cbca', '#8bcd99'],
     },
-    paint: {
-      light: { page: '#f9f7f4', border: '#8b857f', ink: '#1f1915' },
-      dark: { page: '#1a1a12', border: '#82826d', ink: '#f3f1ee' },
-    },
+    edge: { light: '#e3dfda', dark: '#3b3b31' },
   },
   {
     id: 'p2',
     name: 'Sand & Teal',
-    dots: {
-      light: ['#f8f5ef', '#211c16', '#007272', '#f8ac3d', '#206b38'],
-      dark: ['#001b1e', '#f4f1ed', '#49b8b8', '#f5ae4b', '#8bcd99'],
+    strip: {
+      light: ['#fffdfa', '#f8f5ef', '#007272', '#f8ac3d', '#0c6383', '#206b38'],
+      dark: ['#05282c', '#001b1e', '#49b8b8', '#f5ae4b', '#84c5e4', '#8bcd99'],
     },
-    paint: {
-      light: { page: '#f8f5ef', border: '#8b857c', ink: '#211c16' },
-      dark: { page: '#001b1e', border: '#558a90', ink: '#f4f1ed' },
-    },
+    edge: { light: '#e0dcd4', dark: '#1a3d41' },
   },
   {
     id: 'p3',
     name: 'Ember',
-    dots: {
-      light: ['#faf6f4', '#201915', '#bd4500', '#f4bf3f', '#206b38'],
-      dark: ['#220b05', '#f3f1ef', '#ee8545', '#f0c551', '#8bcd99'],
+    strip: {
+      light: ['#fffefd', '#faf6f4', '#bd4500', '#f4bf3f', '#136868', '#206b38'],
+      dark: ['#311710', '#220b05', '#ee8545', '#f0c551', '#79cbca', '#8bcd99'],
     },
-    paint: {
-      light: { page: '#faf6f4', border: '#8d847e', ink: '#201915' },
-      dark: { page: '#220b05', border: '#a37365', ink: '#f3f1ef' },
-    },
+    edge: { light: '#e3ddd8', dark: '#482a21' },
   },
   {
     id: 'p5',
     name: 'Paper',
-    dots: {
-      light: ['#f7f3eb', '#352c25', '#3f6aa1', '#f5b75b', '#31693f'],
-      dark: ['#2a2115', '#ebe7e2', '#7aa1d3', '#f5ae4b', '#94cf9f'],
+    strip: {
+      light: ['#fdfaf6', '#f7f3eb', '#3f6aa1', '#f5b75b', '#226363', '#31693f'],
+      dark: ['#392e20', '#2a2115', '#7aa1d3', '#f5ae4b', '#87cccc', '#94cf9f'],
     },
-    paint: {
-      light: { page: '#f7f3eb', border: '#8d867d', ink: '#352c25' },
-      dark: { page: '#2a2115', border: '#907d63', ink: '#ebe7e2' },
-    },
+    edge: { light: '#e5e1d9', dark: '#4f4333' },
   },
 ] as const;

@@ -1,9 +1,8 @@
 import { useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
-import { CaretRight } from '../../components/icons.js';
+import { CaretLeft, Info } from '../../components/icons.js';
 import { LoadingShape, Notice, usePhone } from '../../components/index.js';
-import { LookBadge } from '../../components/LookBadge.js';
 import { SaveMark } from '../../components/save-marks.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { PROJECTS_BASE, useProjects, type ProjectsData } from '../../projects/index.js';
@@ -12,7 +11,8 @@ import { ProjectDirectoriesSection } from './ProjectDirectoriesSection.js';
 import { ProjectControls, ProjectGlyphPicker } from './ProjectControls.js';
 import { ProjectDeleteDialog } from './ProjectDeleteDialog.js';
 import { useReturnToProjects } from './project-return.js';
-import { DEFAULT_LOOK, ProjectRenameForm, StaticGlyph, archivedText } from './ProjectRows.js';
+import { ArchivedTag, DefaultTag, ProjectRenameForm, StaticGlyph } from './ProjectRows.js';
+import { PROJECTS_LEAD } from './ProjectsPanel.js';
 import { useProjectDirectories } from './project-detail-data.js';
 import { SETTINGS_SECTIONS, type SettingsSection } from './settings-sections.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
@@ -85,24 +85,21 @@ function ProjectDetail(props: {
         }
         titleEnd={
           <span className="rumo-title-marks">
-            {project.isDefault && project.name !== null ? <LookBadge look={DEFAULT_LOOK} /> : null}
-            {project.archived ? (
-              <span className="rumo-settings-count-text">{archivedText(project.archivedAt)}</span>
-            ) : null}
+            {project.isDefault && project.name !== null ? <DefaultTag /> : null}
+            {project.archived ? <ArchivedTag archivedAt={project.archivedAt} /> : null}
             {management.renaming === id ? null : <SaveMark marks={marks} name={`name:${id}`} />}
             <SaveMark marks={marks} name={`icon:${id}`} />
             <SaveMark marks={marks} name={`archive:${id}`} />
             <SaveMark marks={marks} name={`check:${id}`} />
           </span>
         }
-        action={<ProjectControls {...controls} project={project} menu={phone} />}
+        action={<ProjectControls {...controls} project={project} menu={phone} head />}
         lead={PROJECT_SCOPE}
         crumb={
-          <nav className="rumo-settings-crumb" aria-label="Breadcrumb">
-            <Link to={PROJECTS_BASE}>Projects</Link>
-            <CaretRight size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-            <span aria-current="page">{project.label}</span>
-          </nav>
+          <Link className="rumo-settings-up" to={PROJECTS_BASE}>
+            <CaretLeft size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            Projects
+          </Link>
         }
       >
         {management.renaming === id ? (
@@ -115,10 +112,17 @@ function ProjectDetail(props: {
             />
           </ul>
         ) : null}
+        {project.archived ? (
+          <div className="rumo-settings-notice">
+            <Info size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            <p>{PROJECTS_LEAD}</p>
+          </div>
+        ) : null}
         <ProjectCounts projectId={id} archived={project.archived} />
         <ProjectDirectoriesSection
           projectId={id}
           project={project.label}
+          archived={project.archived}
           data={data}
           machines={presence.machines ?? []}
           projects={projects.projects}

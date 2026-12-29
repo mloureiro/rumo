@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { ArrowRight, CalendarDots, Stack } from '../../components/icons.js';
+import { CalendarDots, CaretRight } from '../../components/icons.js';
 import { LoadFailed, StatusBadge } from '../../components/index.js';
 import { EntityGlyph } from '../../components/IconGlyph.js';
 import { countNav } from '../../components/nav-counts.js';
@@ -34,7 +34,7 @@ interface Count {
 }
 
 const openCounts = (open: number, needs: number, blocked: number): readonly Count[] => [
-  ...(open === 0 ? [] : [{ text: openTasks(open) }]),
+  ...(open === 0 ? [] : [{ text: `${open} open` }]),
   ...(needs === 0 ? [] : [{ text: needMe(needs), tone: 'needs-me' as const }]),
   ...(blocked === 0 ? [] : [{ text: `${blocked} blocked`, tone: 'blocked' as const }]),
 ];
@@ -68,12 +68,17 @@ export function ProjectCounts(props: {
     <p className="rumo-project-counts">
       {counts.map((count) =>
         props.archived ? (
-          <span key={count.text}>
-            <span data-tone={'tone' in count ? count.tone : undefined}>{count.text}</span>
+          <span key={count.text} data-tone={'tone' in count ? count.tone : undefined}>
+            {count.text}
           </span>
         ) : (
-          <Link key={count.text} to={count.to} onClick={show}>
-            <span data-tone={'tone' in count ? count.tone : undefined}>{count.text}</span>
+          <Link
+            key={count.text}
+            to={count.to}
+            onClick={show}
+            data-tone={'tone' in count ? count.tone : undefined}
+          >
+            {count.text}
           </Link>
         ),
       )}
@@ -85,18 +90,20 @@ function EpicItem(props: { readonly epic: EpicEntry; readonly meta: readonly Cou
   return (
     <li className="rumo-settings-row-item">
       <EpicGlyph epic={props.epic} />
-      <div className="rumo-settings-row-body">
-        <span className="rumo-settings-row-title">{props.epic.label}</span>
-        {props.meta.length === 0 ? null : (
-          <span className="rumo-settings-row-meta">
-            {props.meta.map((part) => (
-              <span key={part.text} data-tone={part.tone}>
-                {part.text}
-              </span>
-            ))}
-          </span>
-        )}
-      </div>
+      <span className="rumo-settings-row-title">{props.epic.label}</span>
+      {props.meta.length === 0 ? null : (
+        <span className="rumo-epic-counts">
+          {props.meta.map((part) => (
+            <span
+              key={part.text}
+              className={part.tone === undefined ? undefined : 'rumo-settings-tag'}
+              data-tone={part.tone}
+            >
+              {part.text}
+            </span>
+          ))}
+        </span>
+      )}
     </li>
   );
 }
@@ -127,7 +134,7 @@ export function ProjectEpicsSection(props: { readonly projectId: string }): Reac
   const failed = data?.failed === true;
   if (open.length === 0 && closed.length === 0 && !failed) return null;
   return (
-    <SettingsSection id="rumo-project-epics" icon={Stack} title="Epics" count={open.length}>
+    <SettingsSection id="rumo-project-epics" title="Epics" count={open.length}>
       {failed ? <LoadFailed onRetry={data.retry}>{EPICS_FAILED}</LoadFailed> : null}
       {open.length === 0 ? null : (
         <ul className="rumo-settings-rows" aria-label="Epics">
@@ -146,7 +153,9 @@ export function ProjectEpicsSection(props: { readonly projectId: string }): Reac
       )}
       {closed.length === 0 ? null : (
         <>
-          <h3 className="rumo-settings-subhead">Closed epics</h3>
+          <div className="rumo-settings-band">
+            <h3 className="rumo-overline">Closed epics · {closed.length}</h3>
+          </div>
           <ul className="rumo-settings-rows" aria-label="Closed epics">
             {closed.map((row) => (
               <EpicItem
@@ -178,14 +187,14 @@ export function ProjectSchedulesSection(props: {
   return (
     <SettingsSection
       id="rumo-project-schedules"
-      icon={CalendarDots}
       title="Schedules"
-      count={schedules.length}
       action={
         props.archived ? undefined : (
           <Link className="rumo-settings-link-end" to="/automation" onClick={show}>
-            Open in Automation
-            <ArrowRight size={ICON} weight="bold" aria-hidden="true" />
+            {schedules.length === 0
+              ? 'Open in Automation'
+              : `${schedules.length} ${schedules.length === 1 ? 'schedule' : 'schedules'}`}
+            <CaretRight size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
           </Link>
         )
       }

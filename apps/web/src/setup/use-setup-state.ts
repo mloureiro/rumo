@@ -64,12 +64,13 @@ export function useSetup(): Setup {
     queryKey: ['setup', page?.serverId ?? '', page?.keys.keyId ?? '', 'closed-tasks'],
     enabled: page !== null && tasks !== undefined && !anyEnded,
     staleTime: (query) => (query.state.data === true ? Infinity : 0),
-    queryFn: async (): Promise<boolean> => {
+    queryFn: async ({ signal }): Promise<boolean> => {
       if (page === null) return false;
-      const answer = await page.call(listClientTasksRoute, {
-        ...leanList(page.features),
-        closed: 'true',
-      });
+      const answer = await page.call(
+        listClientTasksRoute,
+        { ...leanList(page.features), closed: 'true' },
+        { signal },
+      );
       return answer.tasks.some((task) => task.closed);
     },
   });

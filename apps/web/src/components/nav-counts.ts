@@ -33,3 +33,15 @@ export const spokenProposals = (count: number): string =>
 export const NavCountsContext = createContext<NavCounts>(NO_COUNTS);
 
 export const useNavCounts = (): NavCounts => useContext(NavCountsContext);
+
+export interface BoardRead {
+  readonly readAt: number;
+  readonly failed: boolean;
+  readonly shownAt: number;
+}
+
+export const NO_READ: BoardRead = { readAt: 0, failed: false, shownAt: 0 };
+
+export const BoardReadContext = createContext<BoardRead>(NO_READ);
+
+export const useBoardRead = (): BoardRead => useContext(BoardReadContext);

@@ -2,38 +2,38 @@ import { Button } from '@mantine/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { CaretRight, Desktop, Plus } from '../../components/icons.js';
+import { Plus } from '../../components/icons.js';
 import { LoadFailed, LoadingShape } from '../../components/index.js';
-import { LookBadge } from '../../components/LookBadge.js';
 import { MACHINE_NOT_IN_APP, useMachineActions, type IssueRequest } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
-import {
-  useMachinePresence,
-  type PresentMachine,
-  CLI_LOOKS,
-} from '../../components/machines/index.js';
+import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
 import { useFeeds, useSchedules } from '../automation/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
 import { useNow } from '../../time/clock.js';
+import { CliState } from './CliState.js';
 import { IssueMachineDialog } from './IssueMachineDialog.js';
 import {
   useDirectoryCounts,
   useMachineUsages,
   useReloadPresence,
+  useVersionToInstall,
   type MachineUsage,
 } from './machine-detail-data.js';
-import { PRESENCE_LOOKS } from './machine-looks.js';
 import {
   countsLine,
   currentWindows,
+  holdsUntil,
   runningText,
   needsAction,
   presenceWord,
   windowText,
   type MachineCounts,
 } from './machine-model.js';
+import { PresenceWord } from './PresenceWord.js';
 import { machineHref } from './settings-sections.js';
 import { Unavailable } from './settings-parts.js';
+import { SettingsTable, type TableColumn } from './SettingsTable.js';
+import { UsageHoldTag } from './UsageHoldTag.js';
 import { addedOn } from '../../time/format.js';
 
 export const NO_MACHINES = 'No machines are set up.';
@@ -67,46 +67,95 @@ function useCounts(machines: readonly string[]): (name: string) => MachineCounts
   };
 }
 
+const COLUMNS: readonly TableColumn[] = [
+  { label: 'Machine' },
+  { label: 'Presence' },
+  { label: 'CLI' },
+  { label: 'Usage' },
+];
+const GRANT_COLUMN: TableColumn = { label: 'May act as me' };
+
+function CliCell(props: {
+  readonly present: PresentMachine;
+  readonly versionToInstall: string | null;
+}): ReactNode {
+  const { clientStatus, clientVersion } = props.present.machine;
+  const installs = clientStatus === 'outdated' || clientStatus === 'incompatible';
+  if (!needsAction(clientStatus)) return <td data-label="CLI" />;
+  return (
+    <td data-label="CLI">
+      <div>
+        {clientVersion === null && !installs ? (
+          <span className="rumo-table-quiet">No CLI reported</span>
+        ) : (
+          <CliState status={clientStatus} version={clientVersion} />
+        )}
+        {installs && props.versionToInstall !== null ? (
+          <div className="rumo-table-sub">Install {props.versionToInstall}</div>
+        ) : null}
+      </div>
+    </td>
+  );
+}
+
+function UsageCell(props: {
+  readonly usage: MachineUsage | undefined;
+  readonly now: number;
+}): ReactNode {
+  const { usage, now } = props;
+  const windows = currentWindows(usage?.windows ?? [], now);
+  const until = usage === undefined ? null : holdsUntil(usage.heldUntil, now);
+  return (
+    <td data-label="Usage">
+      <div>
+        {windows.length === 0 ? (
+          <span aria-label="No usage reported">—</span>
+        ) : (
+          windows.map(windowText).join(' · ')
+        )}
+        {until === null ? null : (
+          <div className="rumo-table-sub">
+            <UsageHoldTag until={until} now={now} />
+          </div>
+        )}
+      </div>
+    </td>
+  );
+}
+
 function MachineRow(props: {
   readonly present: PresentMachine;
   readonly counts: MachineCounts;
   readonly usage: MachineUsage | undefined;
   readonly grants: boolean;
+  readonly versionToInstall: string | null;
   readonly now: number;
 }): ReactNode {
   const { present, counts, usage, grants, now } = props;
   const { machine } = present;
   const { word, since } = presenceWord(present, now);
-  const facts = [
-    machine.clientVersion === null ? 'No CLI reported' : `CLI ${machine.clientVersion}`,
-    ...(since === null ? [`Added ${addedOn(machine.createdAt)}`] : [since]),
-    ...countsLine(counts),
-  ];
-  const load = [
-    ...runningText(counts.running),
-    ...currentWindows(usage?.windows ?? [], now).map(windowText),
-    ...(grants && machine.grant ? ['May act as me'] : []),
-  ];
+  const has = [...countsLine(counts), ...runningText(counts.running)];
   return (
-    <li>
-      <Link to={machineHref(machine.name)} className="rumo-machine-row">
-        <Desktop size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-        <span className="rumo-machine-text">
-          <span className="rumo-machine-head">
-            <span className="rumo-machine-name">{machine.name}</span>
-            {word === null ? null : <LookBadge look={PRESENCE_LOOKS[word]} />}
-            {needsAction(machine.clientStatus) ? (
-              <LookBadge look={CLI_LOOKS[machine.clientStatus]} />
-            ) : null}
-          </span>
-          <span className="rumo-machine-facts">{facts.join(' · ')}</span>
-          {load.length === 0 ? null : (
-            <span className="rumo-machine-facts rumo-machine-load">{load.join(' · ')}</span>
-          )}
-        </span>
-        <CaretRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-      </Link>
-    </li>
+    <tr>
+      <td>
+        <Link to={machineHref(machine.name)} className="rumo-table-name">
+          {machine.name}
+        </Link>
+        {has.length === 0 ? null : <div className="rumo-table-sub">{has.join(' · ')}</div>}
+        <div className="rumo-table-sub">Added {addedOn(machine.createdAt)}</div>
+      </td>
+      <td data-label="Presence">
+        <div>
+          {word === null ? null : <PresenceWord word={word} />}
+          {since === null ? null : <div className="rumo-table-sub">{since}</div>}
+        </div>
+      </td>
+      <CliCell present={present} versionToInstall={props.versionToInstall} />
+      <UsageCell usage={usage} now={now} />
+      {grants ? (
+        <td data-label="May act as me">{machine.grant ? <strong>On</strong> : 'Off'}</td>
+      ) : null}
+    </tr>
   );
 }
 
@@ -117,6 +166,11 @@ export function MachinesPanel(): ReactNode {
   const now = useNow();
   const countsOf = useCounts(presence.machines?.map((entry) => entry.machine.name) ?? []);
   const usages = useMachineUsages(presence.machines?.map((entry) => entry.machine) ?? []);
+  const versionToInstall = useVersionToInstall(
+    presence.machines?.some(({ machine }) =>
+      ['outdated', 'incompatible'].includes(machine.clientStatus),
+    ) === true,
+  );
   const inApp = useServers().transportContext.bridge !== null;
   const [issuing, setIssuing] = useState<IssueRequest | null>(null);
   if (data === null) return null;
@@ -131,7 +185,7 @@ export function MachinesPanel(): ReactNode {
         {inApp ? null : (
           <Button
             variant="default"
-            color="var(--rumo-accent-text)"
+            className="rumo-button-accent rumo-settings-page-action"
             leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
             onClick={() => setIssuing({ kind: 'add' })}
           >
@@ -148,7 +202,11 @@ export function MachinesPanel(): ReactNode {
       {presence.machines === undefined && !presence.failed ? <LoadingShape shape="rows" /> : null}
       {presence.machines?.length === 0 ? <p className="rumo-settings-note">{NO_MACHINES}</p> : null}
       {presence.machines === undefined || presence.machines.length === 0 ? null : (
-        <ul className="rumo-machine-list" aria-label="Machines">
+        <SettingsTable
+          label="Machines"
+          className="rumo-machine-table"
+          columns={data.grants ? [...COLUMNS, GRANT_COLUMN] : COLUMNS}
+        >
           {presence.machines.map((present) => (
             <MachineRow
               key={present.machine.name}
@@ -156,10 +214,11 @@ export function MachinesPanel(): ReactNode {
               counts={countsOf(present.machine.name)}
               usage={usages.get(present.machine.name)}
               grants={data.grants}
+              versionToInstall={versionToInstall}
               now={now}
             />
           ))}
-        </ul>
+        </SettingsTable>
       )}
       <IssueMachineDialog request={issuing} issue={data.issue} onClose={() => setIssuing(null)} />
     </div>

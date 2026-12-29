@@ -64,7 +64,7 @@ function useRunEvents(data: TaskData, taskId: string, run: string | null, live: 
     queryKey: key,
     enabled: run !== null,
     refetchInterval: retryFirstLoad(live ? TRANSCRIPT_POLL_MS : false),
-    queryFn: async (): Promise<DecodedEvent[]> => {
+    queryFn: async ({ signal }): Promise<DecodedEvent[]> => {
       const client = clientOf(data.serverId);
       if (client === null || run === null) return [];
       let known = queryClient.getQueryData<DecodedEvent[]>(key) ?? [];
@@ -74,6 +74,7 @@ function useRunEvents(data: TaskData, taskId: string, run: string | null, live: 
           client,
           clientTranscriptEventsRoute,
           last === undefined ? { runId: run } : { runId: run, afterSeq: String(last.seq) },
+          { signal },
         );
         const fresh = answer.events.filter((event) => last === undefined || event.seq > last.seq);
         if (fresh.length === 0) return known;
@@ -97,13 +98,15 @@ function ToolOutput(props: {
   const { clientOf } = useServers();
   const output = useQuery({
     queryKey: [...boardKey(data.serverId, data.keys.keyId), 'output', taskId, runId, seq],
-    queryFn: async (): Promise<string | null> => {
+    queryFn: async ({ signal }): Promise<string | null> => {
       const client = clientOf(data.serverId);
       if (client === null) return null;
-      const answer = await callRoute(client, clientTranscriptOutputRoute, {
-        runId,
-        seq: String(seq),
-      });
+      const answer = await callRoute(
+        client,
+        clientTranscriptOutputRoute,
+        { runId, seq: String(seq) },
+        { signal },
+      );
       if (answer.output === null) return null;
       try {
         return await open(
@@ -284,10 +287,11 @@ export function useRuns(
     queryKey: [...boardKey(data.serverId, data.keys.keyId), 'runs', taskId],
     enabled,
     refetchInterval: retryFirstLoad(polling ? TRANSCRIPT_POLL_MS : false),
-    queryFn: async (): Promise<WireTranscriptRun[]> => {
+    queryFn: async ({ signal }): Promise<WireTranscriptRun[]> => {
       const client = clientOf(data.serverId);
       if (client === null) return [];
-      return byStart((await callRoute(client, clientTranscriptRunsRoute, { id: taskId })).runs);
+      const answer = await callRoute(client, clientTranscriptRunsRoute, { id: taskId }, { signal });
+      return byStart(answer.runs);
     },
   });
 }

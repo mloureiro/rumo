@@ -53,9 +53,9 @@ export function useFeeds(): FeedsData | null {
     queryKey: key,
     enabled: page !== null && offered,
     refetchInterval: FEEDS_POLL_MS,
-    queryFn: async (): Promise<MachineFeeds[]> => {
+    queryFn: async ({ signal }): Promise<MachineFeeds[]> => {
       if (page === null) return [];
-      const answer = await page.call(listClientFeedsRoute, {});
+      const answer = await page.call(listClientFeedsRoute, {}, { signal });
       return Promise.all(answer.machines.map((machine) => decryptFeeds(page.keys, machine)));
     },
   });
@@ -96,9 +96,9 @@ export function useTaskTitles(ids: readonly string[]): ReadonlyMap<string, TaskT
       queryKey: [...(page?.base ?? []), 'task-title', id],
       enabled: page !== null,
       retry: false,
-      queryFn: async (): Promise<string> => {
+      queryFn: async ({ signal }): Promise<string> => {
         if (page === null) return UNREADABLE_TITLE;
-        const { task } = await page.call(getClientTaskRoute, { id });
+        const { task } = await page.call(getClientTaskRoute, { id }, { signal });
         return (await attemptTaskField(page.keys, 'title', task, task.title)) ?? UNREADABLE_TITLE;
       },
     })),

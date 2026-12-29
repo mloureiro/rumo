@@ -4,7 +4,7 @@ import type { DataRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROZEN_NOW, frozenClock, isoAt, minutes } from './board-world.js';
-import { inPlace, toastOf } from './page-helpers.js';
+import { inPlace, rowOf, toastOf } from './page-helpers.js';
 import { PASSPHRASE, PagesWorld } from './pages-world.js';
 import { media } from './setup.js';
 import {
@@ -94,6 +94,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -118,12 +119,14 @@ describe('the machine page status', () => {
         "laptop has not checked in within the server's online window (last seen 3 h ago). Pause, Run now and new tasks pinned to it wait until it does.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Its CLI is outdated: update it on laptop.')).toBeInTheDocument();
+    expect(
+      screen.getByText('CLI 0.3.9 is outdated. Update the CLI on laptop.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Warning' })).toBeInTheDocument();
     expect(screen.getAllByText('Offline').length).toBeGreaterThan(0);
   });
 
-  it('[web-118] an incompatible CLI marks the notice as an error, and a current one marks nothing', async () => {
+  it('[web-118] an incompatible CLI marks the notice as an error, and an offline machine as a warning', async () => {
     world.machines = [
       { name: 'mac-mini', clientStatus: 'current', lastSeenAt: isoAt(-minutes(180)) },
       { name: 'laptop', clientStatus: 'incompatible', lastSeenAt: isoAt(-minutes(1)) },
@@ -134,7 +137,7 @@ describe('the machine page status', () => {
 
     render('/settings/machines/mac-mini');
     expect(await screen.findByText(/has not checked in/)).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: /Error|Warning/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Warning' })).toBeInTheDocument();
   });
 
   it('[web-578] says a usage window at 90% or more is near the limit', async () => {
@@ -242,6 +245,17 @@ describe('the machine page load failures', () => {
 
     expect(await screen.findByText('/work/rumo')).toBeInTheDocument();
     expect(screen.queryByText('The directories could not be loaded.')).not.toBeInTheDocument();
+  });
+
+  it('[web-624] drops a directory removed elsewhere within a minute, with no change event', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render('/settings/machines/mac-mini');
+    expect(await screen.findByText('/work/dotfiles')).toBeInTheDocument();
+
+    world.directories = world.directories.filter((directory) => directory.id !== DOTFILES);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(61_000)));
+
+    await waitFor(() => expect(screen.queryByText('/work/dotfiles')).not.toBeInTheDocument());
   });
 });
 
@@ -471,7 +485,7 @@ describe('inside a wrapper', () => {
     const line = await screen.findByText(REISSUE_NOT_IN_APP);
     expect(screen.queryByRole('button', { name: 'Reissue token' })).not.toBeInTheDocument();
     expect(line.closest('[role]')).toBeNull();
-    const notice = screen.getByRole('status');
+    const notice = screen.getByText(/has not checked in within/);
     expect(notice.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Revoke machine' })).toBeInTheDocument();
   });
@@ -481,28 +495,24 @@ describe('the machines list rows', () => {
   it('[web-069] shows presence, the CLI word when it needs action and the counts that are not zero', async () => {
     render('/settings/machines');
 
-    const miniText = within(await screen.findByRole('link', { name: /^mac-mini/ }));
+    const miniText = within(await rowOf('mac-mini'));
     expect(miniText.getByText('Online')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(
-        miniText.getByText(
-          'CLI 0.4.2 · Last seen 1 min ago · 2 directories · 1 feed · 1 pinned schedule',
-        ),
-      ).toBeInTheDocument(),
-    );
+    expect(miniText.getByText('Last seen 1 min ago')).toBeInTheDocument();
+    expect(
+      await miniText.findByText('2 directories · 1 feed · 1 pinned schedule'),
+    ).toBeInTheDocument();
     expect(miniText.queryByText(/^CLI current/)).not.toBeInTheDocument();
 
-    const laptop = within(screen.getByRole('link', { name: /^laptop/ }));
+    const laptop = within(await rowOf('laptop'));
     expect(laptop.getByText('Offline')).toBeInTheDocument();
-    expect(laptop.getByText('CLI outdated')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(laptop.getByText('CLI 0.3.9 · Last seen 3 h ago · 1 directory')).toBeInTheDocument(),
-    );
+    expect(laptop.getByText('Last seen 3 h ago')).toBeInTheDocument();
+    expect(laptop.getByText('CLI outdated · 0.3.9')).toBeInTheDocument();
+    expect(await laptop.findByText('1 directory')).toBeInTheDocument();
 
-    const ciBox = within(screen.getByRole('link', { name: /^ci-box/ }));
+    const ciBox = within(await rowOf('ci-box'));
     expect(ciBox.getByText('Never seen')).toBeInTheDocument();
-    expect(ciBox.getByText('CLI unknown')).toBeInTheDocument();
-    await waitFor(() => expect(ciBox.getByText(/No directories$/)).toBeInTheDocument());
+    expect(ciBox.getByText('No CLI reported')).toBeInTheDocument();
+    expect(await ciBox.findByText('No directories')).toBeInTheDocument();
   });
 });
 
@@ -511,8 +521,8 @@ describe('the machine page for a machine never seen', () => {
     render('/settings/machines/ci-box');
 
     expect(await screen.findByText('No CLI reported yet')).toBeInTheDocument();
-    expect(screen.queryByText(/has not checked in/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Its CLI/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/has not checked in within/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^CLI .* is outdated/)).not.toBeInTheDocument();
     expect(
       await screen.findByText(
         'No feeds. A feed runs in one of the machine’s directories, so it needs one first.',
@@ -586,7 +596,7 @@ describe('the machine page on the middle tier', () => {
 
     const status = within(await screen.findByRole('region', { name: 'Status' }));
     expect(await status.findByText('Last seen 1 min ago')).toBeInTheDocument();
-    expect(status.getByText('CLI')).toBeInTheDocument();
+    expect(status.getByText('Online')).toBeInTheDocument();
     expect(status.getByText('CLI current')).toBeInTheDocument();
     expect(status.getByText('Version 0.4.2')).toBeInTheDocument();
     expect(status.getByText('Added')).toBeInTheDocument();
@@ -905,7 +915,8 @@ describe('what a machine shows about its load', () => {
     expect(await bars()).toEqual(['5-hour 62% · resets in 3 h']);
 
     await router.navigate('/settings/machines');
-    const mini = within(await screen.findByRole('link', { name: /^mac-mini/ }));
+    await screen.findByRole('table', { name: 'Machines' });
+    const mini = within(await rowOf('mac-mini'));
     expect(await mini.findByText('5-hour 62%')).toBeInTheDocument();
     expect(mini.queryByText(/Weekly/)).not.toBeInTheDocument();
   });
@@ -935,12 +946,13 @@ describe('what a machine shows about its load', () => {
     world.usageTexts.set('laptop', published(isoAt(minutes(180))));
     const { router } = render('/settings/machines');
 
-    const laptop = within(await screen.findByRole('link', { name: /^laptop/ }));
+    const laptop = within(await rowOf('laptop'));
     await laptop.findByText(/5-hour 62%/);
-    const mini = within(screen.getByRole('link', { name: /^mac-mini/ }));
+    const mini = within(await rowOf('mac-mini'));
     expect(mini.queryByText(/5-hour|Weekly/)).not.toBeInTheDocument();
 
     await router.navigate('/settings/machines/mac-mini');
+    await screen.findByRole('region', { name: 'Tasks here' });
     await screen.findByText('Usage hold, ends in 3 h');
     expect(screen.queryByText('Usage')).not.toBeInTheDocument();
     expect(screen.queryByText(/62%|41%/)).not.toBeInTheDocument();
@@ -988,14 +1000,13 @@ describe('what a machine shows about its load', () => {
     });
     render('/settings/machines');
 
-    const mini = within(await screen.findByRole('link', { name: /^mac-mini/ }));
-    await waitFor(() =>
-      expect(
-        mini.getByText('1 running · 5-hour 62% · Weekly 41% · May act as me'),
-      ).toBeInTheDocument(),
-    );
-    const laptop = within(screen.getByRole('link', { name: /^laptop/ }));
-    expect(laptop.queryByText(/running|5-hour|May act/)).not.toBeInTheDocument();
+    const mini = within(await rowOf('mac-mini'));
+    expect(await mini.findByText(/· 1 running$/)).toBeInTheDocument();
+    expect(await mini.findByText('5-hour 62% · Weekly 41%')).toBeInTheDocument();
+    expect(mini.getByText('On')).toBeInTheDocument();
+    const laptop = within(await rowOf('laptop'));
+    expect(laptop.queryByText(/running|5-hour/)).not.toBeInTheDocument();
+    expect(laptop.getByText('Off')).toBeInTheDocument();
   });
 
   it('[web-578] a task here says its time or what it waits for, and a High or Urgent priority', async () => {

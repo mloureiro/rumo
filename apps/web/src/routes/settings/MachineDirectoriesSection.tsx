@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
 
-import { FolderOpen, FolderSimple } from '../../components/icons.js';
+import { FolderSimple } from '../../components/icons.js';
 import {
   DetailPill,
   LoadFailed,
@@ -17,7 +17,11 @@ import {
   type ProjectEntry,
 } from '../../projects/index.js';
 import { notOffered } from '../../servers/index.js';
+import { useNow } from '../../time/clock.js';
+import { agoText, parseTime } from '../../time/format.js';
+import { DirectoryCopyCell, DirectoryPathCell } from './DirectoryPath.js';
 import { useMachineDirectories, type MachineDirectory } from './machine-detail-data.js';
+import { SettingsTable } from './SettingsTable.js';
 
 export const NO_DIRECTORIES = 'This machine reports no directories yet.';
 export const NO_DIRECTORIES_WHY =
@@ -68,7 +72,8 @@ export function MachineDirectoriesSection(props: {
   readonly projects: readonly ProjectEntry[] | undefined;
 }): ReactNode {
   const { machine, projects } = props;
-  const { offered, directories, failed, retry } = useMachineDirectories(machine);
+  const now = useNow();
+  const { offered, showLastUsed, directories, failed, retry } = useMachineDirectories(machine);
   const move = useMoveDirectory();
   const marks = useSaveMarks();
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -99,7 +104,6 @@ export function MachineDirectoriesSection(props: {
       aria-labelledby="rumo-machine-directories"
     >
       <div className="rumo-settings-section-head">
-        <FolderOpen size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-directories">Directories</h2>
         {directories === undefined || directories.length === 0 ? null : (
           <span className="rumo-settings-count-text">{directories.length}</span>
@@ -125,24 +129,31 @@ export function MachineDirectoriesSection(props: {
         </div>
       ) : null}
       {directories === undefined || directories.length === 0 ? null : (
-        <table className="rumo-dir-table">
-          <thead>
-            <tr>
-              <th scope="col">Path</th>
-              <th scope="col">Repository</th>
-              {projects === undefined ? null : <th scope="col">Project</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {directories.map((directory) => (
+        <SettingsTable
+          label="Directories"
+          columns={[
+            { label: 'Path' },
+            { label: 'Repository' },
+            ...(projects === undefined ? [] : [{ label: 'Project' }]),
+            ...(showLastUsed ? [{ label: 'Last used' }] : []),
+            { label: 'Copy', hidden: true },
+          ]}
+        >
+          {directories.map((directory) => {
+            const used = parseTime(directory.lastUsedAt);
+            return (
               <Fragment key={directory.id}>
                 <tr>
-                  <td className="rumo-dir-path">{directory.path}</td>
-                  <td className="rumo-dir-repo">
+                  <DirectoryPathCell path={directory.path} />
+                  <td
+                    className="rumo-dir-repo"
+                    data-label="Repository"
+                    data-empty={directory.repo === null ? '' : undefined}
+                  >
                     {directory.repo ?? <span aria-label="No repository">—</span>}
                   </td>
                   {projects === undefined ? null : (
-                    <td>
+                    <td data-label="Project" data-align="center">
                       <ProjectCell
                         directory={directory}
                         projects={projects}
@@ -151,18 +162,28 @@ export function MachineDirectoriesSection(props: {
                       />
                     </td>
                   )}
+                  {showLastUsed ? (
+                    <td
+                      className="rumo-dir-used"
+                      data-label="Last used"
+                      data-empty={used === null ? '' : undefined}
+                    >
+                      {used === null ? 'Never' : agoText(used, now)}
+                    </td>
+                  ) : null}
+                  <DirectoryCopyCell path={directory.path} />
                 </tr>
                 {blocked?.key === directory.id ? (
                   <tr className="rumo-dir-note">
-                    <td colSpan={3} role="alert">
+                    <td colSpan={5} role="alert">
                       {blocked.sentence}
                     </td>
                   </tr>
                 ) : null}
               </Fragment>
-            ))}
-          </tbody>
-        </table>
+            );
+          })}
+        </SettingsTable>
       )}
       <MoveDirectoryConfirm
         opened={asking !== null}

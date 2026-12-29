@@ -12,6 +12,7 @@ export const openTwoServers = async (
   path: string,
   onB: SeedTask,
   prepare: (a: PagesWorld, b: PagesWorld) => Promise<unknown> = async () => undefined,
+  clock = frozenClock,
 ) => {
   media.phone = false;
   const a = new PagesWorld({ session: 'not-required' });
@@ -35,7 +36,7 @@ export const openTwoServers = async (
     registry,
     check,
     inspectKeys: alreadyUnlocked,
-    clock: frozenClock,
+    clock,
   });
-  return { ...view, b };
+  return { ...view, a, b };
 };

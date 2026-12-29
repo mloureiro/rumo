@@ -16,6 +16,10 @@ projects of every server. The server list (name and address, nothing else) is th
 outside a server namespace. The Servers dialog adds, tests, renames and removes entries; removing one deletes its whole
 namespace.
 
+The board and the List keep themselves up to date without a page reload, and say when they last read the server: in the
+header, or above the page on a phone. When that read failed, or none has worked for half a minute, a notice says so and
+gives the time of the cards on screen. A server that is slow or busy with many changes no longer holds the board back.
+
 A task in Needs me is answered from its row in the List: the panel under the row shows what the agent asked or last
 said, with the reply box and the task's actions.
 

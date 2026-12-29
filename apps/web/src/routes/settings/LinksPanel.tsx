@@ -1,5 +1,5 @@
 import { Textarea, TextInput } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { linkTargets, parseLinkRules } from '../../components/index.js';
 import { notOffered } from '../../servers/index.js';
@@ -37,20 +37,23 @@ const KIND: RulesKind<LinkRuleDraft> = {
 
 function TryIt(props: { readonly rules: readonly LinkRuleDraft[] }): ReactNode {
   const [sample, setSample] = useState('');
+  const field = useId();
   const valid = parseLinkRules(serializeLinkDrafts(props.rules));
   const targets = sample === '' ? [] : linkTargets(sample, valid);
   return (
-    <section className="rumo-settings-section">
+    <section className="rumo-rules-try">
+      <label htmlFor={field}>Try it</label>
       <Textarea
-        label="Try it"
-        description="Text as a task would show it, with the rules above, saved or not."
+        id={field}
+        className="rumo-rules-try-field"
+        placeholder="Text as a task would show it"
         autosize
-        minRows={2}
+        minRows={1}
         value={sample}
         onChange={(event) => setSample(event.currentTarget.value)}
       />
       {sample === '' ? null : targets.length === 0 ? (
-        <p className="rumo-settings-note">No rule matches this text.</p>
+        <p>No rule matches this text.</p>
       ) : (
         <ul className="rumo-try-matches" aria-label="Matches">
           {targets.map((target, index) => (
@@ -73,14 +76,16 @@ export function LinksPanel(): ReactNode {
         return (
           <>
             <TextInput
-              label={`Pattern ${index + 1}`}
+              label="Pattern"
+              aria-label={`Pattern ${index + 1}`}
               classNames={{ input: 'rumo-mono-input' }}
               value={rule.pattern}
               error={patternError}
               onChange={(event) => update({ pattern: event.currentTarget.value })}
             />
             <TextInput
-              label={`URL ${index + 1}`}
+              label="URL"
+              aria-label={`URL ${index + 1}`}
               classNames={{ input: 'rumo-mono-input' }}
               value={rule.url}
               error={patternError === null ? problem : null}

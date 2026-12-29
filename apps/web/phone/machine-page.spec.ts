@@ -62,7 +62,7 @@ test.describe('the machine page at 768 px', () => {
     await start(page, world, '/settings/machines/laptop');
 
     const status = page.getByRole('region', { name: 'Status' });
-    const label = status.locator('dt', { hasText: /^CLI$/ });
+    const label = status.locator('dt', { hasText: /^CLI current$/ });
     const value = label.locator('xpath=following-sibling::dd[1]');
     await expect(value).toContainText('Version 0.4.2');
     const labelBox = await label.boundingBox();

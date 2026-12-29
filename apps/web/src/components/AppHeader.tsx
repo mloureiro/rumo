@@ -7,8 +7,9 @@ import { TASK_ROUTE, backTarget } from '../tasks/task-origin.js';
 import { AccountMenu } from './AccountMenu.js';
 import './app-header.css';
 import { ArrowLeft, GearSix } from './icons.js';
+import { LastRead } from './LastRead.js';
 import { useCompactShell, usePhone } from './layout-tier.js';
-import { NAV_ITEMS, SETTINGS_PATH } from './nav-items.js';
+import { MULTI_SERVER_PATHS, NAV_ITEMS, SETTINGS_PATH } from './nav-items.js';
 import { NewTaskButton } from './new-task.js';
 import { ProductMark } from './ProductMark.js';
 import { useShellState } from './shell-state.js';
@@ -83,6 +84,8 @@ export function AppHeader(): ReactNode {
   const compact = useCompactShell();
   const phone = usePhone();
   const onTask = useMatch(TASK_ROUTE) !== null;
+  const { pathname } = useLocation();
+  const showsBoard = MULTI_SERVER_PATHS.includes(pathname);
   const { reduced } = useShellState();
   const headerRef = useHeaderHeight();
   if (reduced) {
@@ -119,6 +122,7 @@ export function AppHeader(): ReactNode {
         )}
       </div>
       <Group gap="xs" wrap="nowrap">
+        {showsBoard && !phone ? <LastRead placement="header" /> : null}
         {compact ? null : <SettingsGear />}
         {phone ? null : <AccountMenu />}
         <NewTaskButton />

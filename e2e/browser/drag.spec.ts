@@ -637,6 +637,9 @@ test.describe('what a drag shows', () => {
 
   test('[web-573] a phone side margin names the section at that height', async ({ page }) => {
     const { titles } = await queued(page, 3, 375);
+    await cardIn(page, 'todo', titles[2]!).evaluate((element) =>
+      element.scrollIntoView({ block: 'center' }),
+    );
     const second = await centreOf(cardIn(page, 'todo', titles[1]!));
 
     await holdOver(page, titles[2]!, { x: 8, y: second.y });

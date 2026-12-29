@@ -13,9 +13,10 @@ export function Segments<T extends string>(props: {
   readonly value: T;
   readonly options: readonly Segment<T>[];
   readonly grid?: boolean;
+  readonly small?: boolean;
   readonly onChange: (value: T) => void;
 }): ReactNode {
-  const { label, value, options, grid = false, onChange } = props;
+  const { label, value, options, grid = false, small = false, onChange } = props;
   const name = useId();
   return (
     <div
@@ -23,6 +24,7 @@ export function Segments<T extends string>(props: {
       role="radiogroup"
       aria-label={label}
       data-grid={grid ? '' : undefined}
+      data-size={small ? 'sm' : undefined}
     >
       {options.map((option) => (
         <label

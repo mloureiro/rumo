@@ -1,12 +1,12 @@
 import { useComputedColorScheme } from '@mantine/core';
 import { FEATURE_LABELS } from '@rumo/contract';
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import {
   useColourSchemeChoice,
   COLOUR_SCHEME_CHOICES,
 } from '../../components/colour-scheme-choice.js';
-import { Check, CircleNotch, Palette, Swatches } from '../../components/icons.js';
+import { CircleNotch } from '../../components/icons.js';
 import { SaveMark } from '../../components/index.js';
 import { Segments } from '../../new-task/index.js';
 import { useSettings } from '../../pages/index.js';
@@ -29,18 +29,14 @@ const ORDERED: readonly Theme[] = [
   ),
 ];
 
-const paintOf = (theme: Theme, scheme: Scheme): CSSProperties =>
-  ({
-    '--theme-page': theme.paint[scheme].page,
-    '--theme-border': theme.paint[scheme].border,
-    '--theme-ink': theme.paint[scheme].ink,
-  }) as CSSProperties;
-
-function ThemeDots(props: { readonly colours: readonly string[] }): ReactNode {
+function ThemeStrip(props: {
+  readonly colours: readonly string[];
+  readonly edge: string;
+}): ReactNode {
   return (
-    <span className="rumo-theme-dots" aria-hidden="true">
+    <span className="rumo-theme-strip" style={{ borderColor: props.edge }} aria-hidden="true">
       {props.colours.map((colour, index) => (
-        <span key={index} className="rumo-theme-dot" style={{ background: colour }} />
+        <span key={index} style={{ background: colour }} />
       ))}
     </span>
   );
@@ -60,7 +56,6 @@ function ThemeOption(props: {
       className="rumo-theme-block"
       data-checked={checked ? '' : undefined}
       data-disabled={props.disabled ? '' : undefined}
-      style={paintOf(theme, scheme)}
     >
       <input
         type="radio"
@@ -71,19 +66,10 @@ function ThemeOption(props: {
         disabled={props.disabled}
         onChange={() => props.onPick(theme.id)}
       />
-      <span className="rumo-theme-paint">
-        <span className="rumo-theme-name">
-          {theme.name}
-          {theme.id === DEFAULT_THEME ? <span className="rumo-theme-default">Default</span> : null}
-        </span>
-        <ThemeDots colours={theme.dots[scheme]} />
-        <span className="rumo-theme-slot">
-          {checked ? (
-            <span className="rumo-theme-current" aria-hidden="true">
-              <Check size="var(--rumo-icon-sm)" weight="bold" />
-            </span>
-          ) : null}
-        </span>
+      <ThemeStrip colours={theme.strip[scheme]} edge={theme.edge[scheme]} />
+      <span className="rumo-theme-name">
+        {theme.name}
+        {theme.id === DEFAULT_THEME ? <span className="rumo-settings-tag">Default</span> : null}
       </span>
     </label>
   );
@@ -107,7 +93,7 @@ function ThemeSection(): ReactNode {
   ) : null;
 
   return (
-    <SettingsSection id={heading} icon={Swatches} title="Theme" action={status ?? saving}>
+    <SettingsSection id={heading} title="Theme" scope="account" action={status ?? saving}>
       {data !== null && !offered ? (
         <Unavailable>{THEME_NOT_OFFERED}</Unavailable>
       ) : (
@@ -135,7 +121,7 @@ export function ThemePanel(): ReactNode {
   return (
     <>
       <ThemeSection />
-      <SettingsSection id={heading} icon={Palette} title="Colour scheme">
+      <SettingsSection id={heading} title="Colour scheme" scope="device">
         <Segments
           label="Colour scheme"
           value={scheme.value}

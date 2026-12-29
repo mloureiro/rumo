@@ -1,7 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 
 import '../../components/chips.css';
-import { Rows, TerminalWindow } from '../../components/icons.js';
 import { LoadFailed, LoadingShape, loadFailed } from '../../components/index.js';
 import { useMachineCatalogs, type MachineCatalogs } from '../../components/machines/index.js';
 import { catalogOf, type Catalog } from '../../tasks/catalog-model.js';
@@ -50,7 +49,7 @@ export function MachineCatalogSections(props: { readonly machine: string }): Rea
       ) : null}
       {failed && catalogs.data === undefined ? null : (
         <>
-          <SettingsSection id="rumo-machine-skills" icon={TerminalWindow} title="Skills">
+          <SettingsSection id="rumo-machine-skills" title="Skills">
             <Body
               shown={shown}
               empty={(catalog) => catalog.skillGroups.length === 0}
@@ -73,7 +72,7 @@ export function MachineCatalogSections(props: { readonly machine: string }): Rea
               }
             </Body>
           </SettingsSection>
-          <SettingsSection id="rumo-machine-lanes" icon={Rows} title="Lanes">
+          <SettingsSection id="rumo-machine-lanes" title="Lanes">
             <Body
               shown={shown}
               empty={(catalog) => catalog.lanes.length === 0}

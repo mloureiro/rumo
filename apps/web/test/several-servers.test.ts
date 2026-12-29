@@ -1,5 +1,5 @@
 import { CONTRACT, MIN_SERVER } from '@rumo/contract';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { RumoBridge } from '../src/bridge/index.js';
@@ -211,6 +211,22 @@ describe('not-answering banner', () => {
     expect(screen.queryByText(NOT_ANSWERING)).not.toBeInTheDocument();
   });
 
+  it('[web-538] the row of a server that stopped answering says when it last answered', async () => {
+    let now = Date.parse('2026-01-01T10:00:00Z');
+    let healthy = true;
+    const check = vi.fn(async (): Promise<ConnectionState> =>
+      healthy ? { state: 'up', server: serverVersion() } : { state: 'unreachable' },
+    );
+    renderApp({ path: '/settings/servers', check, clock: () => now });
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    await act(async () => void (await check.mock.results[0]?.value));
+    now += 8 * 60_000;
+    healthy = false;
+    window.dispatchEvent(new Event('focus'));
+    const row = (await screen.findByText('Last answer 8 min ago')).closest('li');
+    expect(row).toHaveTextContent('Not answering, retrying');
+  });
+
   it('[web-531] two servers that are down have one banner each, under their names', async () => {
     const registry = createBrowserRegistry({ pageOrigin: PAGE_ORIGIN });
     await registry.add({ name: 'Second', address: 'https://second.example' });
@@ -398,6 +414,25 @@ describe('transports', () => {
       { accept: 'text/event-stream' },
       null,
     );
+  });
+
+  it('[web-620] the native transport cancels an answer that arrives after its request was aborted', async () => {
+    const cancelled = vi.fn();
+    let answer: (value: unknown) => void = () => undefined;
+    const serverFetch = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    const bridge = { kind: 'mobile', serverFetch } as unknown as RumoBridge;
+    const transport = transportFor(entry('https://other.example/'), {
+      pageOrigin: PAGE_ORIGIN,
+      bridge,
+    });
+    const caller = new AbortController();
+    const request = transport.fetch('/api/client/tasks', { signal: caller.signal });
+
+    caller.abort();
+    answer({ status: 200, headers: {}, body: new ReadableStream({ cancel: cancelled }) });
+
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+    expect(cancelled).toHaveBeenCalled();
   });
 
   it('[web-101] the cross-origin transport sends the client token and no cookies', async () => {

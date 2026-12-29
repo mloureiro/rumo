@@ -61,9 +61,8 @@ describe('Settings routes', () => {
       render(`/settings/${section.path}`);
 
       await settled(() => screen.queryByRole('heading', { level: 1, name: section.label }));
-      await settled(() =>
-        screen.queryByText(section.lead ?? SCOPE_TAGS[section.scope ?? 'account'].text),
-      );
+      const line = section.lead ?? (section.scope === null ? null : SCOPE_TAGS[section.scope].text);
+      if (line !== null) await settled(() => screen.queryByText(line));
       await waitFor(async () =>
         expect(
           within(await sideList()).getByRole('link', { name: new RegExp(`^${section.label}\\b`) }),

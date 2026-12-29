@@ -1,9 +1,9 @@
 import { Input, TextInput } from '@mantine/core';
 import { parseIcon } from '@rumo/contract';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { iconLabel } from '../../components/icon-label.js';
-import { Smiley } from '../../components/icons.js';
+import { ArrowRight, Smiley } from '../../components/icons.js';
 import { IconGlyph } from '../../components/IconGlyph.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
 import '../../new-task/new-task.css';
@@ -52,7 +52,7 @@ function RuleIcon(props: {
 }): ReactNode {
   const recentIcons = useRecentIcons();
   return (
-    <Input.Wrapper label={`Icon ${props.number}`}>
+    <Input.Wrapper label="Icon" className="rumo-rule-icon-field">
       <div className="rumo-rule-icon">
         <IconPicker
           value={props.value}
@@ -63,7 +63,6 @@ function RuleIcon(props: {
             props.onChange(icon);
           }}
         />
-        {props.value === '' ? <span className="rumo-rule-icon-none">None</span> : null}
       </div>
     </Input.Wrapper>
   );
@@ -85,19 +84,25 @@ function TriedIcon(props: { readonly icon: string | null }): ReactNode {
 
 function TryIt(props: { readonly rules: readonly TitleRuleDraft[] }): ReactNode {
   const [sample, setSample] = useState('');
+  const field = useId();
   const outcome = sample === '' ? null : applyTitleRules(sample, props.rules);
   return (
-    <section className="rumo-settings-section">
+    <section className="rumo-rules-try">
+      <label htmlFor={field}>Try it</label>
       <TextInput
-        label="Try it"
-        description="Type a task title."
+        id={field}
+        className="rumo-rules-try-field"
+        placeholder="Type a task title"
         value={sample}
         onChange={(event) => setSample(event.currentTarget.value)}
       />
+      {sample === '' ? null : (
+        <ArrowRight size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+      )}
       {sample === '' ? null : outcome === null ? (
-        <p className="rumo-settings-note">No rule matches this title.</p>
+        <p>No rule matches this title.</p>
       ) : (
-        <p className="rumo-try-result" role="status">
+        <p role="status">
           Title: {outcome.title ?? 'unchanged'}. Icon: <TriedIcon icon={outcome.icon} />. Labels:{' '}
           {outcome.labels.length === 0 ? 'none' : outcome.labels.join(', ')}.
         </p>
@@ -116,14 +121,16 @@ export function TitlesPanel(): ReactNode {
         return (
           <>
             <TextInput
-              label={`Pattern ${number}`}
+              label="Pattern"
+              aria-label={`Pattern ${number}`}
               classNames={{ input: 'rumo-mono-input' }}
               value={rule.pattern}
               error={patternError}
               onChange={(event) => update({ pattern: event.currentTarget.value })}
             />
             <TextInput
-              label={`New title ${number}`}
+              label="New title"
+              aria-label={`New title ${number}`}
               placeholder="Keeps its title"
               value={rule.title}
               error={patternError === null ? problem : null}
@@ -131,7 +138,9 @@ export function TitlesPanel(): ReactNode {
             />
             <RuleIcon number={number} value={rule.icon} onChange={(icon) => update({ icon })} />
             <TextInput
-              label={`Labels ${number}`}
+              className="rumo-rule-labels"
+              label="Labels"
+              aria-label={`Labels ${number}`}
               placeholder="None"
               value={rule.labels}
               onChange={(event) => update({ labels: event.currentTarget.value })}
@@ -141,8 +150,8 @@ export function TitlesPanel(): ReactNode {
       }}
       extra={(rules) => (
         <>
-          <p className="rumo-settings-note">{NO_OCCURRENCES}</p>
           <TryIt rules={rules} />
+          <p className="rumo-rules-note">{NO_OCCURRENCES}</p>
         </>
       )}
     />

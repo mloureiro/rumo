@@ -92,6 +92,11 @@ test.describe('board', () => {
     await expect(refreshWarning).toBeVisible({ timeout: UI_TIMEOUT_MS });
     await expect(cardIn(page, 'todo', stale)).toBeVisible();
     await expect(card(page, fresh)).toHaveCount(0);
+
+    await page.unroute(`**${CLIENT_PATHS.list}*`);
+
+    await expect(refreshWarning).toHaveCount(0, { timeout: UI_TIMEOUT_MS });
+    await expect(cardIn(page, 'todo', fresh)).toBeVisible({ timeout: UI_TIMEOUT_MS });
   });
 
   test('[web-029] dragging moves a card from Todo to Needs me and the Todo order persists after a reload', async ({

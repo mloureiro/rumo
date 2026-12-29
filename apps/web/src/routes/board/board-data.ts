@@ -1,6 +1,6 @@
-import { doneClientTaskRoute, getClientTaskRoute, listClientMachinesRoute } from '@rumo/contract';
-import { bindings, open, type Keys } from '@rumo/sealing';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { doneClientTaskRoute, getClientTaskRoute } from '@rumo/contract';
+import type { Keys } from '@rumo/sealing';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
@@ -10,21 +10,19 @@ import { useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import { openPrompt, type BoardCard, type OpenedPrompt } from '../../tasks/card-model.js';
 import { closedKey } from '../../tasks/closed-cards.js';
-import { EPICS_FEATURE, boardKey, tasksKey, useTaskList } from '../../tasks/task-list.js';
-import type { StreamState } from '../../tasks/use-event-stream.js';
+import { EPICS_FEATURE, tasksKey, useTaskList } from '../../tasks/task-list.js';
 import {
-  MACHINE_PRESENCE_FEATURE,
-  PRESENCE_REFRESH_MS,
   usageHolds,
   usageOpen,
+  useMachineList,
+  type MachineSnapshot,
 } from '../../components/machines/index.js';
 import { parseTime } from '../../time/format.js';
 import { applyMove } from './columns.js';
 import { useEpicFilter } from '../../epics/epic-filter.js';
-import { fetchProjectNames } from '../../projects/fetch-projects.js';
+import type { ProjectEntry } from '../../projects/fetch-projects.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
-
-export const MACHINES_POLL_MS = 15_000;
+import { useProjectEntries } from '../../projects/use-projects.js';
 
 export interface BoardMachine {
   readonly name: string;
@@ -34,18 +32,21 @@ export interface BoardMachine {
   readonly lastSeenAt: number | null;
 }
 
-interface MachineSnapshot {
-  readonly machines: readonly BoardMachine[];
-  readonly onlineWithinSeconds: number | null;
-}
+const boardMachinesOf = (snapshot: MachineSnapshot) => ({
+  machines: snapshot.machines.map(({ machine, usage }): BoardMachine => ({
+    name: machine.name,
+    incompatible: machine.clientStatus === 'incompatible',
+    lastSeenAt: parseTime(machine.lastSeenAt),
+    heldUntil: usageHolds(usage),
+    openTasks: usageOpen(usage),
+  })),
+  onlineWithinSeconds: snapshot.onlineWithinSeconds,
+});
 
-async function openText(keys: Keys, binding: ReturnType<typeof bindings.title>, envelope: string) {
-  try {
-    return await open(keys, binding, envelope);
-  } catch {
-    return null;
-  }
-}
+const projectNamesOf = (entries: readonly ProjectEntry[]): ReadonlyMap<string, string> =>
+  new Map(entries.map((entry) => [entry.id, entry.label]));
+
+const NO_MACHINES: readonly BoardMachine[] = [];
 
 export interface BoardData {
   readonly serverId: string;
@@ -58,7 +59,6 @@ export interface BoardData {
   readonly refreshFailed: boolean;
   readonly neverLoaded: boolean;
   readonly readAt: number;
-  readonly stream: StreamState;
   readonly projectFilter: BoardProjectFilter | null;
   readonly epicFilter: boolean;
 }
@@ -70,62 +70,14 @@ export interface BoardProjectFilter {
 
 export function useBoardData(): BoardData | null {
   const { active } = useServers();
-  const { scope, keys, keyId, features, enabled, stream, clientRef, tasks } = useTaskList();
+  const { keys, features, tasks } = useTaskList();
   const serverId = active?.id ?? null;
   const { projectId: filter } = useProjectFilter();
   const { epicId } = useEpicFilter();
   const withProjects = features.includes('projects');
-  const presence = features.includes(MACHINE_PRESENCE_FEATURE);
 
-  const machines = useQuery({
-    queryKey: [...boardKey(scope, keyId), 'machines'],
-    enabled,
-    refetchInterval: stream !== 'open' ? MACHINES_POLL_MS : presence ? PRESENCE_REFRESH_MS : false,
-    queryFn: async (): Promise<MachineSnapshot> => {
-      const client = clientRef.current;
-      if (client === null || keys === null) return { machines: [], onlineWithinSeconds: null };
-      const answer = await callRoute(
-        client,
-        listClientMachinesRoute,
-        presence ? { withPresence: 'true' } : {},
-      );
-      const listed = await Promise.all(
-        answer.machines
-          .filter((machine) => machine.revokedAt === null)
-          .map(async (machine) => {
-            const usage =
-              machine.usage === null
-                ? null
-                : await openText(
-                    keys,
-                    bindings.machineDocument('machine.usage', machine.name),
-                    machine.usage,
-                  );
-            return {
-              name: machine.name,
-              incompatible: machine.clientStatus === 'incompatible',
-              lastSeenAt: parseTime(machine.lastSeenAt),
-              heldUntil: usageHolds(usage),
-              openTasks: usageOpen(usage),
-            };
-          }),
-      );
-      return {
-        machines: listed,
-        onlineWithinSeconds: presence ? (answer.onlineWithinSeconds ?? null) : null,
-      };
-    },
-  });
-
-  const projects = useQuery({
-    queryKey: [...boardKey(scope, keyId), 'projects'],
-    enabled: enabled && withProjects,
-    queryFn: async (): Promise<Map<string, string>> => {
-      const client = clientRef.current;
-      if (client === null || keys === null) return new Map();
-      return fetchProjectNames(client, keys);
-    },
-  });
+  const machines = useMachineList(boardMachinesOf);
+  const projects = useProjectEntries(projectNamesOf);
 
   const filtering = filter !== null && withProjects;
   const inProject = useMemo(
@@ -151,13 +103,12 @@ export function useBoardData(): BoardData | null {
             serverName: active?.name ?? '',
             keys,
             cards,
-            machines: machines.data?.machines ?? [],
+            machines: machines.data?.machines ?? NO_MACHINES,
             onlineWithinSeconds: machines.data?.onlineWithinSeconds ?? null,
             projectNames: withProjects && projects.data !== undefined ? projects.data : null,
             refreshFailed: tasks.isError && tasks.data !== undefined,
             neverLoaded,
             readAt: tasks.dataUpdatedAt,
-            stream,
             projectFilter: filtering ? { name: filterName, hidden } : null,
             epicFilter: epicFiltering,
           },
@@ -173,7 +124,6 @@ export function useBoardData(): BoardData | null {
       machines.data,
       projects.data,
       withProjects,
-      stream,
       filtering,
       epicFiltering,
       filterName,

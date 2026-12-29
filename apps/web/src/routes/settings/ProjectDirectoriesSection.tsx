@@ -5,14 +5,7 @@ import { Link } from 'react-router';
 import { GroupHeader } from '../../components/runs-on/index.js';
 import { typeaheadMatch } from '../../components/runs-on/runs-on-model.js';
 import { usePhone } from '../../components/layout-tier.js';
-import {
-  Desktop,
-  FolderOpen,
-  FolderSimple,
-  Plus,
-  WarningCircle,
-  WifiSlash,
-} from '../../components/icons.js';
+import { Desktop, FolderSimple, Plus, WarningCircle } from '../../components/icons.js';
 import {
   FormFailure,
   LoadFailed,
@@ -20,7 +13,6 @@ import {
   failureSentence,
   useFailure,
 } from '../../components/index.js';
-import { LookBadge } from '../../components/LookBadge.js';
 import { CLI_LOOKS, type PresentMachine } from '../../components/machines/index.js';
 import type { DeclaredDirectory } from '../../projects/declared-directories.js';
 import {
@@ -32,8 +24,10 @@ import {
 } from '../../projects/index.js';
 import { notOffered } from '../../servers/index.js';
 import { agoText, parseTime } from '../../time/format.js';
+import { DirectoryCopyCell, DirectoryPathCell } from './DirectoryPath.js';
 import type { CandidateGroup, ProjectDirectoryData } from './project-detail-data.js';
 import { MACHINES_BASE } from './settings-sections.js';
+import { SettingsTable } from './SettingsTable.js';
 
 export const PROJECT_DIRECTORIES_FAILED = 'The directories could not be loaded.';
 export const NO_MACHINE = 'Connect a machine first.';
@@ -51,6 +45,8 @@ const DECLARE_HOW = (
 const ICON = 'var(--rumo-icon-md)';
 const TYPEAHEAD_RESET_MS = 800;
 
+export const ARCHIVED_TAKES_NONE = 'An archived project takes no new directories.';
+
 type Line = 'running' | 'failed';
 
 function MachineCell(props: {
@@ -60,26 +56,19 @@ function MachineCell(props: {
   const offline = props.present?.online === false;
   return (
     <span className="rumo-dir-machine">
+      <Desktop size={ICON} weight="bold" aria-hidden="true" />
+      <span>{props.machine}</span>
       {offline ? (
-        <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
-      ) : (
-        <Desktop size={ICON} weight="bold" aria-hidden="true" />
-      )}
-      <span>
-        {props.machine}
-        {offline ? (
-          <>
-            {' '}
-            <span className="rumo-dir-offline">Offline</span>
-          </>
-        ) : null}
-        {props.present?.machine.clientStatus === 'incompatible' ? (
-          <>
-            {' '}
-            <LookBadge look={CLI_LOOKS.incompatible} />
-          </>
-        ) : null}
-      </span>
+        <span className="rumo-presence" data-size="sm">
+          <span className="rumo-presence-dot" aria-hidden="true" />
+          Offline
+        </span>
+      ) : null}
+      {props.present?.machine.clientStatus === 'incompatible' ? (
+        <span className="rumo-settings-tag" data-tone="danger">
+          {CLI_LOOKS.incompatible.label}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -94,16 +83,27 @@ function DirectoryRow(props: {
   const used = parseTime(directory.lastUsedAt);
   return (
     <tr>
-      <td>
+      <td data-label="Machine">
         <MachineCell machine={directory.machine} present={props.present} />
       </td>
-      <td className="rumo-dir-path">{directory.path}</td>
-      <td className="rumo-dir-repo" data-empty={directory.repo === null ? '' : undefined}>
+      <DirectoryPathCell path={directory.path} label="Path" />
+      <td
+        className="rumo-dir-repo"
+        data-label="Repository"
+        data-empty={directory.repo === null ? '' : undefined}
+      >
         {directory.repo ?? <span aria-label="No repository">—</span>}
       </td>
       {props.showLastUsed ? (
-        <td className="rumo-dir-used">{used === null ? 'Never' : agoText(used, now)}</td>
+        <td
+          className="rumo-dir-used"
+          data-label="Last used"
+          data-empty={used === null ? '' : undefined}
+        >
+          {used === null ? 'Never' : agoText(used, now)}
+        </td>
       ) : null}
+      <DirectoryCopyCell path={directory.path} />
     </tr>
   );
 }
@@ -176,6 +176,7 @@ function CandidateList(props: {
 export function ProjectDirectoriesSection(props: {
   readonly projectId: string;
   readonly project: string;
+  readonly archived: boolean;
   readonly data: ProjectDirectoryData;
   readonly machines: readonly PresentMachine[];
   readonly projects: readonly ProjectEntry[] | undefined;
@@ -203,12 +204,19 @@ export function ProjectDirectoriesSection(props: {
   }, [busy, asking]);
 
   const { directories, candidates } = data;
+  const onMachines = new Set(directories?.map((folder) => folder.machine)).size;
   const offered = candidates.flatMap((group) => group.folders);
   const declaredAnywhere = (directories?.length ?? 0) + offered.length;
   const loading = data.offered && directories === undefined && !data.failed;
   const noMachine = machines.length === 0;
-  const canAdd = data.offered && !loading && !noMachine && offered.length > 0;
-  const showNote = data.offered && !loading && !noMachine && offered.length === 0 && !data.failed;
+  const canAdd = !props.archived && data.offered && !loading && !noMachine && offered.length > 0;
+  const showNote =
+    !props.archived &&
+    data.offered &&
+    !loading &&
+    !noMachine &&
+    offered.length === 0 &&
+    !data.failed;
 
   const apply = async (folder: DeclaredDirectory, withUsers: boolean): Promise<void> => {
     clear();
@@ -258,13 +266,16 @@ export function ProjectDirectoriesSection(props: {
       aria-labelledby="rumo-project-directories"
     >
       <div className="rumo-settings-section-head">
-        <FolderOpen size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-project-directories">Directories</h2>
         {directories === undefined || directories.length === 0 ? null : (
           <span className="rumo-settings-count-text">{directories.length}</span>
         )}
+        {onMachines < 2 ? null : (
+          <span className="rumo-settings-count-note">on {onMachines} machines</span>
+        )}
+        <VisuallyHidden role="status">{announced}</VisuallyHidden>
         {phone ? null : failedLine}
-        <span className="rumo-settings-section-action">
+        <span className="rumo-settings-section-action rumo-with-reason" data-end="">
           <Combobox
             store={combobox}
             width={phone ? 'calc(100vw - 32px)' : 'max-content'}
@@ -279,7 +290,8 @@ export function ProjectDirectoriesSection(props: {
               <Button
                 ref={button}
                 variant="default"
-                color="var(--rumo-accent-text)"
+                className="rumo-button-accent"
+                size="xs"
                 leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
                 aria-haspopup="listbox"
                 aria-expanded={combobox.dropdownOpened}
@@ -308,11 +320,11 @@ export function ProjectDirectoriesSection(props: {
               </p>
             </Combobox.Dropdown>
           </Combobox>
+          {props.archived ? <span className="rumo-reason">{ARCHIVED_TAKES_NONE}</span> : null}
         </span>
       </div>
       {phone ? failedLine : null}
       <FormFailure reason={line?.key === 'running' ? line.sentence : null} />
-      <VisuallyHidden role="status">{announced}</VisuallyHidden>
       {!data.offered ? <p className="rumo-settings-note">{notOffered('directories')}</p> : null}
       {data.failed ? (
         <LoadFailed onRetry={data.retry}>{PROJECT_DIRECTORIES_FAILED}</LoadFailed>
@@ -324,27 +336,26 @@ export function ProjectDirectoriesSection(props: {
         </div>
       ) : null}
       {directories !== undefined && directories.length > 0 ? (
-        <table className="rumo-dir-table rumo-project-dir-table">
-          <thead>
-            <tr>
-              <th scope="col">Machine</th>
-              <th scope="col">Path</th>
-              <th scope="col">Repository</th>
-              {data.showLastUsed ? <th scope="col">Last used</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {directories.map((directory) => (
-              <DirectoryRow
-                key={directory.id}
-                directory={directory}
-                present={machines.find((entry) => entry.machine.name === directory.machine)}
-                now={now}
-                showLastUsed={data.showLastUsed}
-              />
-            ))}
-          </tbody>
-        </table>
+        <SettingsTable
+          label="Directories"
+          columns={[
+            { label: 'Machine' },
+            { label: 'Path' },
+            { label: 'Repository' },
+            ...(data.showLastUsed ? [{ label: 'Last used' }] : []),
+            { label: 'Copy', hidden: true },
+          ]}
+        >
+          {directories.map((directory) => (
+            <DirectoryRow
+              key={directory.id}
+              directory={directory}
+              present={machines.find((entry) => entry.machine.name === directory.machine)}
+              now={now}
+              showLastUsed={data.showLastUsed}
+            />
+          ))}
+        </SettingsTable>
       ) : null}
       {noMachine && data.offered && !loading ? (
         <p className="rumo-settings-note">

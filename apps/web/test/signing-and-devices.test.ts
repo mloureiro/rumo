@@ -302,13 +302,13 @@ describe('Settings › Devices', () => {
     board.addDevice('Chrome', 'session');
     board.addDevice('mac-mini', 'machine');
     await openDevices(user);
-    const own = (await screen.findByText('Web browser')).closest('li') as HTMLElement;
+    const own = (await screen.findByText('Web browser')).closest('tr') as HTMLElement;
     expect(within(own).getByText('This device')).toBeInTheDocument();
     expect(within(own).getByText('Paired app')).toBeInTheDocument();
-    const chrome = screen.getByText('Chrome').closest('li') as HTMLElement;
+    const chrome = screen.getByText('Chrome').closest('tr') as HTMLElement;
     expect(within(chrome).getByText('Browser sign-in')).toBeInTheDocument();
     expect(within(chrome).queryByText('This device')).not.toBeInTheDocument();
-    const machine = screen.getByText('mac-mini').closest('li') as HTMLElement;
+    const machine = screen.getByText('mac-mini').closest('tr') as HTMLElement;
     expect(within(machine).getByText('Machine')).toBeInTheDocument();
   });
 
@@ -331,7 +331,7 @@ describe('Settings › Devices', () => {
     board.addDevice('Phone');
     board.failing.add('devices-revoke');
     await openDevices(user);
-    const phone = (await screen.findByText('Phone')).closest('li') as HTMLElement;
+    const phone = (await screen.findByText('Phone')).closest('tr') as HTMLElement;
     await user.click(within(phone).getByRole('button', { name: 'Revoke Phone' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Revoke Phone?' }));
     await user.click(dialog.getByRole('button', { name: 'Revoke device' }));
@@ -347,7 +347,7 @@ describe('Settings › Devices', () => {
     const { board, user } = await pairedBoard();
     board.addDevice('Phone');
     await openDevices(user);
-    const phone = (await screen.findByText('Phone')).closest('li') as HTMLElement;
+    const phone = (await screen.findByText('Phone')).closest('tr') as HTMLElement;
     await user.click(within(phone).getByRole('button', { name: 'Revoke Phone' }));
     const dialog = await screen.findByRole('dialog', { name: 'Revoke Phone?' });
     await user.click(within(dialog).getByRole('button', { name: 'Revoke device' }));

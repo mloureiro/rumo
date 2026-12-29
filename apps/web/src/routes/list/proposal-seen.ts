@@ -9,7 +9,7 @@ import { useCallback } from 'react';
 import { callRoute } from '../../auth/api.js';
 import { featuresOf, useServers } from '../../servers/index.js';
 import type { ServerClient } from '../../transport/client.js';
-import type { BoardSource } from '../board/board-data.js';
+import { writeCards, type BoardSource } from '../board/board-data.js';
 import { PROPOSAL_SEEN_FEATURE, tasksKey } from '../../tasks/task-list.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 
@@ -48,13 +48,18 @@ export function useMarkSeen(): (source: BoardSource, ids: readonly string[]) => 
       if (client === null || ids.length === 0 || !known(source.serverId)) return;
       const key = tasksKey(source.serverId, source.keys.keyId);
       const at = new Date().toISOString();
-      queryClient.setQueryData<BoardCard[]>(key, (cards) =>
-        cards?.map((card) =>
-          ids.includes(card.task.id) && card.task.proposed
-            ? { ...card, task: { ...card.task, proposalSeenAt: card.task.proposalSeenAt ?? at } }
-            : card,
-        ),
-      );
+      const cards = queryClient.getQueryData<BoardCard[]>(key);
+      if (cards !== undefined) {
+        writeCards(
+          queryClient,
+          key,
+          cards.map((card) =>
+            ids.includes(card.task.id) && card.task.proposed
+              ? { ...card, task: { ...card.task, proposalSeenAt: card.task.proposalSeenAt ?? at } }
+              : card,
+          ),
+        );
+      }
       try {
         await markSeen(client, ids);
       } finally {

@@ -3,6 +3,7 @@ import { Fragment, useCallback, useMemo, type ReactNode } from 'react';
 
 import { CheckCircle, Checks } from '../../components/icons.js';
 import { LoadFailed, LoadingWords, usePhone } from '../../components/index.js';
+import { LastRead } from '../../components/LastRead.js';
 import { offlineMachine, usageHoldUntil } from '../../components/machines/index.js';
 import { useEpicFilter } from '../../epics/epic-filter.js';
 import { useProjectFilter } from '../../projects/project-filter.js';
@@ -523,6 +524,7 @@ export function ListView(props: {
   return (
     <MoveProvider controls={controls} mover={mover}>
       {shown.some(loadingOf) ? <LoadingWords /> : null}
+      {phone ? <LastRead placement="page" /> : null}
       <ListChips
         filter={filter}
         counts={counts}
