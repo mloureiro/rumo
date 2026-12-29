@@ -4,6 +4,7 @@ import {
   exportClientAccountRoute,
   listClientPasskeysRoute,
   parseBoardExportLine,
+  setClientSettingsRoute,
   snapshotClientAccountRoute,
 } from '@rumo/contract';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -310,6 +311,39 @@ describe('Settings › Account export and import', () => {
     expect(world.exportPages.get('task')).toEqual(['', 'page-2']);
     expect([...world.exportPages.keys()]).not.toContain('epic');
     expect([...world.exportPages.keys()]).not.toContain('task_dependency');
+  });
+
+  it('[web-640] keeps the date of the last export sealed in the settings document and shows it, and says so when it cannot', async () => {
+    world.features = ['board-export', 'settings-document'];
+    await world.seedKeySetup();
+    capture();
+    const { user } = render();
+    await openSettings(user, 'Account');
+    const exportButton = await screen.findByRole('button', { name: 'Export' });
+    expect(screen.queryByText(/^Last export/)).not.toBeInTheDocument();
+
+    await user.click(exportButton);
+
+    expect(await screen.findByText(/^Last export/)).toHaveAttribute('datetime');
+    expect(screen.getByRole('status')).not.toHaveTextContent('could not be kept');
+    const saves = world.fetch.mock.calls.filter(([input]) =>
+      String(input).includes(setClientSettingsRoute.path),
+    );
+    expect(saves).toHaveLength(1);
+    expect(String(saves[0]?.[1]?.body)).not.toContain('lastExportAt');
+
+    const answer = world.fetch.getMockImplementation()!;
+    world.fetch.mockImplementation(async (input, init) =>
+      String(input).includes(setClientSettingsRoute.path)
+        ? json(500, { error: { code: 'internal', message: 'no' } })
+        : answer(input, init),
+    );
+    await user.click(exportButton);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'The export was saved. It holds your data sealed with your key. The date of this export could not be kept.',
+      ),
+    );
   });
 
   it('[web-330] saves the export through one snapshot on a server that offers snapshots', async () => {

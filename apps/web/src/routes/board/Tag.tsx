@@ -1,9 +1,29 @@
+import type { Icon, IconWeight } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { HourglassSimple, Question, Robot, Sparkle } from '../../components/icons.js';
-import type { TagSpec } from './badges.js';
+import {
+  Eye,
+  Hourglass,
+  Pause,
+  Prohibit,
+  Question,
+  Robot,
+  Sparkle,
+} from '../../components/icons.js';
+import type { TagKind, TagSpec } from './badges.js';
 import './card.css';
+
+const ICONS: Readonly<Partial<Record<TagKind, { icon: Icon; weight: IconWeight }>>> = {
+  question: { icon: Question, weight: 'bold' },
+  waits: { icon: Prohibit, weight: 'bold' },
+  'usage-hold': { icon: Hourglass, weight: 'bold' },
+  slot: { icon: Hourglass, weight: 'bold' },
+  proposed: { icon: Sparkle, weight: 'fill' },
+  'started-by-agent': { icon: Robot, weight: 'bold' },
+  watches: { icon: Eye, weight: 'bold' },
+  pause: { icon: Pause, weight: 'bold' },
+};
 
 export function Tag(props: { readonly tag: TagSpec }): ReactNode {
   const { tag } = props;
@@ -22,22 +42,12 @@ export function Tag(props: { readonly tag: TagSpec }): ReactNode {
       </Link>
     );
   }
+  const mark = ICONS[tag.kind];
   return (
-    <span
-      className="rumo-tag"
-      data-kind={tag.kind}
-      data-quiet={tag.kind === 'label' || tag.kind === 'question' ? undefined : 'true'}
-      title={tag.title ?? tag.label}
-    >
-      {tag.kind === 'question' ? (
-        <Question size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-      ) : null}
-      {tag.kind === 'started-by-agent' ? (
-        <Robot size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-      ) : null}
-      {tag.kind === 'waits' ? (
-        <HourglassSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-      ) : null}
+    <span className="rumo-tag" data-kind={tag.kind} title={tag.title ?? tag.label}>
+      {mark === undefined ? null : (
+        <mark.icon size="var(--rumo-icon-sm)" weight={mark.weight} aria-hidden="true" />
+      )}
       <span className="rumo-tag-text">{tag.label}</span>
       {tag.more === undefined ? null : <span className="rumo-tag-more">+{tag.more}</span>}
     </span>

@@ -54,7 +54,7 @@ const state = {
 };
 
 describe('client routes: updates', () => {
-  it('[contract-030] declares the update routes behind server-update and the updates module', () => {
+  it('[contract-032] declares the update routes behind server-update and the updates module', () => {
     expect(FEATURES).toContain('server-update');
     for (const [name, method, path] of ROUTES) {
       expect(route(name)).toMatchObject({
@@ -67,7 +67,7 @@ describe('client routes: updates', () => {
     }
   });
 
-  it('[contract-030] no update request takes a version, a path or an address', () => {
+  it('[contract-032] no update request takes a version, a path or an address', () => {
     const bodies: Record<string, object> = {
       'client.update.start': { when: 'now' },
       'client.update.auto': { on: true },
@@ -81,11 +81,11 @@ describe('client routes: updates', () => {
     }
   });
 
-  it('[contract-031] the state is read as the server app sends it', () => {
+  it('[contract-033] the state is read as the server app sends it', () => {
     expect(uiUpdateState.parse(state)).toEqual(state);
   });
 
-  it('[contract-031] a key the contract does not know is dropped at every level', () => {
+  it('[contract-033] a key the contract does not know is dropped at every level', () => {
     const extra = { restart: { tasks: [] } };
     const newer = {
       ...state,
@@ -99,7 +99,7 @@ describe('client routes: updates', () => {
     expect(uiUpdateState.parse(newer)).toEqual(state);
   });
 
-  it('[contract-031] a value the contract does not know reads as unknown', () => {
+  it('[contract-033] a value the contract does not know reads as unknown', () => {
     const parsed = uiUpdateState.parse({
       ...state,
       job: { ...state.job, kind: 'x', when: 'x', by: 'x', step: 'x' },

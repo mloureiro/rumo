@@ -10,8 +10,10 @@
     "test",
     "browser",
     "blackbox",
+    "soak",
     "vitest.config.ts",
     "vitest.blackbox.config.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "playwright.soak.config.ts"
   ]
 }

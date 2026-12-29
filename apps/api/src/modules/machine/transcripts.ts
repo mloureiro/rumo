@@ -26,7 +26,11 @@ export const appendTranscript = async (
   batch: TranscriptBatch,
 ): Promise<AppendedTranscript> => {
   const [owning] = await tx
-    .select({ id: task.id, projectId: task.projectId })
+    .select({
+      projectId: task.projectId,
+      machine: task.machine,
+      directoryId: task.directoryId,
+    })
     .from(task)
     .where(eq(task.id, batch.taskId));
   if (owning === undefined) throw new ApiError('not-found', `no task ${batch.taskId}`);
@@ -41,6 +45,7 @@ export const appendTranscript = async (
       resumed: batch.resumed,
       startedAt: new Date(batch.startedAt),
       lastEventAt: new Date(last),
+      directoryId: owning.machine === machine ? owning.directoryId : null,
     })
     .onConflictDoNothing();
   const [run] = await tx
@@ -82,7 +87,11 @@ export const appendTranscript = async (
 
 const iso = (value: Date): string => value.toISOString();
 
-export const listRuns = async (tx: ScopedDatabase, taskId: string) => {
+export const listRuns = async (
+  tx: ScopedDatabase,
+  taskId: string,
+  options: { withDirectory?: boolean } = {},
+) => {
   const rows = await tx
     .select({
       id: transcriptRun.id,
@@ -92,14 +101,16 @@ export const listRuns = async (tx: ScopedDatabase, taskId: string) => {
       startedAt: transcriptRun.startedAt,
       lastEventAt: transcriptRun.lastEventAt,
       eventCount: transcriptRun.eventCount,
+      directoryId: transcriptRun.directoryId,
     })
     .from(transcriptRun)
     .where(eq(transcriptRun.taskId, taskId))
     .orderBy(desc(transcriptRun.startedAt));
-  return rows.map((row) => ({
+  return rows.map(({ directoryId, ...row }) => ({
     ...row,
     startedAt: iso(row.startedAt),
     lastEventAt: iso(row.lastEventAt),
+    ...(options.withDirectory === true ? { directoryId } : {}),
   }));
 };
 

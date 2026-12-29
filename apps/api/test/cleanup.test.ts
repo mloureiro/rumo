@@ -13,6 +13,8 @@ import { stubDatabase, type Database } from '../src/modules/database/index.js';
 import { VACUUMED_TABLES } from '../src/modules/database/pglite.js';
 import { createMemoryEvents } from '../src/modules/events/index.js';
 import { loadConfig } from '../src/modules/index.js';
+import { getTask } from '../src/modules/tasks/index.js';
+import { presentListItems } from '../src/modules/tasks/present.js';
 import { createServer } from '../src/server.js';
 import { createOpenStreams } from '../src/streams.js';
 import { noLoginEnv } from './helpers.js';
@@ -142,6 +144,16 @@ describe('[api-009] hourly cleanup on pglite', () => {
     expect(notes.filter((note) => note.taskId === 'done-8d').map((note) => note.body)).toEqual([
       'Closed after 7 days in Done.',
     ]);
+  });
+
+  it('[api-151] tells the task list why it closed the task', async () => {
+    const [item] = await opened.database.withOwner('owner', async (tx) =>
+      presentListItems(tx, [await getTask(tx, 'done-8d')], { withServerNote: true }),
+    );
+    expect(item?.lastNote).toMatchObject({
+      author: 'server',
+      serverText: 'Closed after 7 days in Done.',
+    });
   });
 
   it('deletes the transcripts of tasks closed 14 days ago and of tasks idle in Done 28 days', async () => {

@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { accountRecord } from '../test/account-rows.js';
 import { OWNER_KEYS } from '../test/board-world.js';
 import { DIRECTORY_REPO } from '../test/task-world.js';
-import { PhoneWorld, serve, unlock } from './world.js';
+import { PhoneWorld, openNewProjectFromScope, serve, unlock } from './world.js';
 
 type Property =
   | 'color'
@@ -102,8 +102,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       page,
     }) => {
       await serve(page.context(), await controlsWorld());
-      await openAt(page, '/list');
-      const button = page.getByRole('button', { name: 'Mark all seen' });
+      await openAt(page, '/');
+      await openNewProjectFromScope(page);
+      const dialog = page.getByRole('dialog', { name: 'New project' });
+      await dialog.getByRole('button', { name: /icon/i }).click();
+      const button = page.getByRole('button', { name: 'No icon' });
       await expect(button).toBeVisible();
       const label = button.locator('.mantine-Button-label');
       expect(await computed(label, 'color')).toBe(

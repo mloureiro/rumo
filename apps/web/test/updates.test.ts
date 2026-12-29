@@ -97,7 +97,7 @@ describe('Settings › Updates, the first card', () => {
       /You have 0\.0\.1/,
       ['Check now'],
     ],
-  ])('[web-637] shows %s', async (_name, state, title, line, expected) => {
+  ])('[web-642] shows %s', async (_name, state, title, line, expected) => {
     world.update = state;
     render();
     const first = await card(title);
@@ -105,7 +105,7 @@ describe('Settings › Updates, the first card', () => {
     expect(buttons(first)).toEqual(expected);
   });
 
-  it('[web-637] says why it cannot update and that nothing changed when a download failed', async () => {
+  it('[web-642] says why it cannot update and that nothing changed when a download failed', async () => {
     world.update = updateState({
       result: updateResult({ outcome: 'failed', reason: 'the checksum does not match' }),
       blocked: { code: 'folder', message: 'move Rumo Server to Applications', stops: 'all' },
@@ -122,7 +122,7 @@ describe('Settings › Updates, the first card', () => {
     ).toBeInTheDocument();
   });
 
-  it('[web-637] queues an update behind the running tasks, naming them by title', async () => {
+  it('[web-642] queues an update behind the running tasks, naming them by title', async () => {
     await running('task-a', 'Import the suppliers');
     world.update = updateState({ latest: { server: '0.0.2', web: null } });
     const { user } = render();
@@ -146,7 +146,7 @@ describe('Settings › Updates, the first card', () => {
     );
   });
 
-  it('[web-639] asks before cutting a running task, and only then', async () => {
+  it('[web-644] asks before cutting a running task, and only then', async () => {
     await running('task-a', 'Import the suppliers');
     world.update = updateState({ latest: { server: '0.0.2', web: null } });
     const { user } = render();
@@ -161,7 +161,7 @@ describe('Settings › Updates, the first card', () => {
     await waitFor(() => expect(world.asked).toEqual(['start {"when":"now"}']));
   });
 
-  it('[web-639] updates at once, with no question, when no task runs', async () => {
+  it('[web-644] updates at once, with no question, when no task runs', async () => {
     world.update = updateState({ latest: { server: '0.0.2', web: null } });
     const { user } = render();
     const first = await card('Version 0.0.2 is ready');
@@ -170,7 +170,7 @@ describe('Settings › Updates, the first card', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('[web-639] asks before going back', async () => {
+  it('[web-644] asks before going back', async () => {
     world.update = updateState({ result: updateResult(), canGoBack: '0.0.1' });
     const { user } = render();
     await user.click(await screen.findByRole('button', { name: 'Go back to 0.0.1' }));
@@ -180,7 +180,7 @@ describe('Settings › Updates, the first card', () => {
     await waitFor(() => expect(world.asked).toEqual(['back {}']));
   });
 
-  it('[web-637] shows a refusal in the words of the server', async () => {
+  it('[web-642] shows a refusal in the words of the server', async () => {
     world.update = updateState({ latest: { server: '0.0.2', web: null } });
     const { user } = render();
     const first = await card('Version 0.0.2 is ready');
@@ -193,7 +193,7 @@ describe('Settings › Updates, the first card', () => {
     expect(await screen.findByText('an update is already queued or running')).toBeInTheDocument();
   });
 
-  it('[web-638] reads the state again when a start gets a 503, and shows the job it finds', async () => {
+  it('[web-643] reads the state again when a start gets a 503, and shows the job it finds', async () => {
     world.update = updateState({ latest: { server: '0.0.2', web: null } });
     const { user } = render();
     const first = await card('Version 0.0.2 is ready');
@@ -208,7 +208,7 @@ describe('Settings › Updates, the first card', () => {
     expect(screen.queryByText(/does not answer: try again/)).not.toBeInTheDocument();
   });
 
-  it('[web-643] keeps a neutral text for values this page does not know', async () => {
+  it('[web-648] keeps a neutral text for values this page does not know', async () => {
     world.update = updateState({
       job: updateJob({ step: 'unknown', when: 'unknown', kind: 'unknown' }),
       result: updateResult({
@@ -238,7 +238,7 @@ describe('Settings › Updates, what a restart would cut', () => {
     });
   };
 
-  it('[web-639] gives no number when it cannot tell which tasks are on this Mac, and names them', async () => {
+  it('[web-644] gives no number when it cannot tell which tasks are on this Mac, and names them', async () => {
     await twoMachines();
     world.update = updateState({ latest: { server: '0.0.2', web: null } });
     const { user } = render();
@@ -255,7 +255,7 @@ describe('Settings › Updates, what a restart would cut', () => {
     ]);
   });
 
-  it('[web-639] counts the tasks the server says are on this Mac', async () => {
+  it('[web-644] counts the tasks the server says are on this Mac', async () => {
     await twoMachines();
     world.update = updateState({ job: updateJob({ waitingFor: ['task-a'] }) });
     const { user } = render();
@@ -267,7 +267,7 @@ describe('Settings › Updates, what a restart would cut', () => {
     expect(dialog.queryByText('Running now, on all machines:')).toBeNull();
   });
 
-  it('[web-639] gives no number when going back with more than one machine', async () => {
+  it('[web-644] gives no number when going back with more than one machine', async () => {
     await twoMachines();
     world.update = updateState({ result: updateResult(), canGoBack: '0.0.1' });
     const { user } = render();
@@ -278,7 +278,7 @@ describe('Settings › Updates, what a restart would cut', () => {
     expect(dialog.getByRole('list', { name: 'Running now, on all machines:' })).toBeInTheDocument();
   });
 
-  it('[web-639] lists five tasks and counts the rest', async () => {
+  it('[web-644] lists five tasks and counts the rest', async () => {
     for (const n of [1, 2, 3, 4, 5, 6, 7]) await running(`task-${n}`, `Task ${n}`);
     world.update = updateState({ latest: { server: '0.0.2', web: null } });
     const { user } = render();
@@ -292,7 +292,7 @@ describe('Settings › Updates, what a restart would cut', () => {
   it.each([
     ['one machine', false, /^Pausing 1 task and copying the data$/],
     ['two machines', true, /^Pausing the tasks on this Mac and copying the data$/],
-  ])('[web-637] names the running step with %s', async (_name, two, label) => {
+  ])('[web-642] names the running step with %s', async (_name, two, label) => {
     if (two) await twoMachines();
     else await running('task-a', 'Import the suppliers');
     world.update = updateState({ job: updateJob({ step: 'stopping', when: 'now' }) });
@@ -304,7 +304,7 @@ describe('Settings › Updates, what a restart would cut', () => {
   });
 
   it.each(['ready', 'queued'])(
-    '[web-637] says nothing about a restart when the server cannot update, %s',
+    '[web-642] says nothing about a restart when the server cannot update, %s',
     async (kind) => {
       await running('task-a', 'Import the suppliers');
       world.update = updateState({
@@ -324,7 +324,7 @@ describe('Settings › Updates, what a restart would cut', () => {
 });
 
 describe('Settings › Updates, going back and trust', () => {
-  it('[web-644] offers to go back beside a later update that did not work', async () => {
+  it('[web-649] offers to go back beside a later update that did not work', async () => {
     world.update = updateState({
       latest: { server: '0.0.2', web: null },
       result: updateResult({ outcome: 'failed', reason: 'offline' }),
@@ -338,7 +338,7 @@ describe('Settings › Updates, going back and trust', () => {
   it.each([
     ['after an update', 'updated', 1],
     ['after one that did not work', 'failed', 0],
-  ] as const)('[web-644] says why it cannot go back only %s', async (_name, outcome, lines) => {
+  ] as const)('[web-649] says why it cannot go back only %s', async (_name, outcome, lines) => {
     world.update = updateState({
       installed: '0.0.2',
       result: updateResult({ outcome }),
@@ -368,7 +368,7 @@ describe('Settings › Updates, going back and trust', () => {
       updateState({ job: updateJob({ waitingFor: ['task-a'] }) }),
       'Checked 1 h ago. Downloads are checked by checksum, not signed.',
     ],
-  ])('[web-645] says which check the downloads get: %s', async (_name, state, line) => {
+  ])('[web-650] says which check the downloads get: %s', async (_name, state, line) => {
     world.update = state;
     render();
     expect(await screen.findByText(line)).toBeInTheDocument();
@@ -376,7 +376,7 @@ describe('Settings › Updates, going back and trust', () => {
 });
 
 describe('Settings › Updates, the versions of every part', () => {
-  it('[web-646] lists the server app and the CLI of each machine that reports one', async () => {
+  it('[web-651] lists the server app and the CLI of each machine that reports one', async () => {
     world.machines = [
       { name: 'laptop', clientStatus: 'current', clientVersion: '0.3.1' },
       { name: 'old', clientStatus: 'current', clientVersion: '0.1.0', revokedAt: isoAt(0) },
@@ -392,7 +392,7 @@ describe('Settings › Updates, the versions of every part', () => {
 });
 
 describe('Settings › Updates, the last update', () => {
-  it('[web-641] says which task did not come back and why, by its title', async () => {
+  it('[web-646] says which task did not come back and why, by its title', async () => {
     await world.seed({ id: 'task-a', title: 'Import the suppliers', status: 'todo' });
     world.update = updateState({
       result: updateResult({
@@ -418,7 +418,7 @@ describe('Settings › Updates, the last update', () => {
 });
 
 describe('Settings › Updates, who gets actions', () => {
-  it('[web-640] shows another user the versions and no action', async () => {
+  it('[web-645] shows another user the versions and no action', async () => {
     world.refusal = {
       status: 403,
       code: 'forbidden',
@@ -432,7 +432,7 @@ describe('Settings › Updates, who gets actions', () => {
     expect(screen.queryByRole('button', { name: /Check now|^Update/ })).not.toBeInTheDocument();
   });
 
-  it('[web-640] says a server without the feature is updated where it is hosted', async () => {
+  it('[web-645] says a server without the feature is updated where it is hosted', async () => {
     world.features = [];
     render();
     expect(
@@ -443,7 +443,7 @@ describe('Settings › Updates, who gets actions', () => {
     expect(world.reads).toBe(0);
   });
 
-  it('[web-640] leads the old Versions address to Updates', async () => {
+  it('[web-645] leads the old Versions address to Updates', async () => {
     const { router } = render('/settings/versions');
     expect(await screen.findByRole('heading', { level: 1, name: 'Updates' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/settings/updates');
@@ -451,7 +451,7 @@ describe('Settings › Updates, who gets actions', () => {
 });
 
 describe('Settings › Updates, through the restart', () => {
-  it('[web-638] keeps the step while the server is silent, and says so after four minutes', async () => {
+  it('[web-643] keeps the step while the server is silent, and says so after four minutes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     world.update = updateState({ job: updateJob({ step: 'stopping', when: 'now' }) });
     const server = silentServer({ check: world.check, fetch: world.fetch });
@@ -480,7 +480,7 @@ describe('Settings › Updates, through the restart', () => {
     expect(screen.queryByText(/has not come back yet/)).not.toBeInTheDocument();
   });
 
-  it('[web-638] says the read failed when no update is running', async () => {
+  it('[web-643] says the read failed when no update is running', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = silentServer({ check: world.check, fetch: world.fetch });
     vi.stubGlobal('fetch', world.fetch);
@@ -499,7 +499,7 @@ describe('Settings › Updates, through the restart', () => {
 describe('the shell notices about updates', () => {
   const FAILED = 'The update to 0.0.2 did not work. The previous version is running.';
 
-  it('[web-642] keeps a closed notice closed after a reload, and shows a new failure', async () => {
+  it('[web-647] keeps a closed notice closed after a reload, and shows a new failure', async () => {
     world.update = updateState({ result: updateResult({ outcome: 'went-back' }) });
     const first = render('/');
     expect(await screen.findByText(FAILED)).toBeInTheDocument();
@@ -526,7 +526,7 @@ describe('the shell notices about updates', () => {
     expect(await screen.findByText(FAILED)).toBeInTheDocument();
   });
 
-  it('[web-642] tells the owner that an update has waited for a day', async () => {
+  it('[web-647] tells the owner that an update has waited for a day', async () => {
     world.update = updateState({
       job: updateJob({ queuedAt: isoAt(-hours(25)), waitingFor: ['task-a'] }),
     });

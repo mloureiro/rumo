@@ -22,6 +22,7 @@ export interface ApiHandle {
   readonly url: string;
   readonly host: string;
   readonly port: number;
+  readonly pid: number;
   readonly env: Readonly<Record<string, string>>;
   readonly logPath: string;
   stop(): Promise<void>;
@@ -153,6 +154,11 @@ async function startApiOnce(options: ApiOptions): Promise<ApiHandle> {
     url: spawned.url,
     host,
     port,
+    get pid(): number {
+      const pid = spawned?.running.child.pid;
+      if (pid === undefined) throw new Error('the API is not running');
+      return pid;
+    },
     env,
     logPath,
     stop: async () => {

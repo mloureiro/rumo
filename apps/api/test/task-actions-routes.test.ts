@@ -397,8 +397,9 @@ describe('task action routes on pglite', () => {
     const { id } = await startRun();
     await machine('add-note', { id, ...note(), kind: 'comment' });
     const notes = (await machine('read-notes', { id })).json().notes;
-    expect(notes).toHaveLength(1);
-    expect(notes[0]).toMatchObject({ author: 'agent', kind: 'comment' });
+    expect(notes).toHaveLength(2);
+    expect(notes[0]).toMatchObject({ author: 'server', body: 'Moved from todo to running.' });
+    expect(notes[1]).toMatchObject({ author: 'agent', kind: 'comment' });
     expect((await machine('add-note', { id: 'nope', ...note() })).statusCode).toBe(404);
   });
 });

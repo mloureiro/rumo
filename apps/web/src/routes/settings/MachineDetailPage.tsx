@@ -25,6 +25,7 @@ import { refusalOf } from '../../components/runs-on/runs-on-model.js';
 import { REISSUE_NOT_IN_APP, useMachineActions } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
 import {
+  RevokedTag,
   useMachinePresence,
   type PresentMachine,
   type UiMachine,
@@ -132,10 +133,12 @@ function StatusBlock(props: {
 }): ReactNode {
   const { present, now, grants } = props;
   const { machine } = present;
+  const revoked = machine.revokedAt !== null;
   const usage = useMachineUsages([machine]).get(machine.name);
   const marks = useSaveMarks();
   const { word, since } = presenceWord(present, now);
   const phone = usePhone();
+  const compact = phone && !revoked;
   const windows = currentWindows(usage?.windows ?? [], now);
   const lines = usage !== undefined && usage.windows.length === 0 ? usage.lines : [];
   return (
@@ -147,7 +150,7 @@ function StatusBlock(props: {
         <h2 id="rumo-machine-status">Status</h2>
       </div>
       <dl className="rumo-machine-facts-grid" data-phone={phone ? '' : undefined}>
-        {phone ? (
+        {compact ? (
           <>
             <dt>{since === null ? 'Added' : 'Last seen'}</dt>
             <dd>
@@ -159,22 +162,26 @@ function StatusBlock(props: {
             {word === null && since === null ? null : (
               <>
                 <dt>{word === null ? 'Presence' : <PresenceWord word={word} />}</dt>
-                <dd>{since ?? 'It has not checked in yet'}</dd>
+                <dd>{since ?? (revoked ? 'No CLI reported yet' : 'It has not checked in yet')}</dd>
               </>
             )}
-            <dt>
-              <CliState status={machine.clientStatus} />
-            </dt>
-            <dd>
-              <span>
-                {machine.clientVersion === null
-                  ? 'No CLI reported yet'
-                  : `Version ${machine.clientVersion}`}
-              </span>
-            </dd>
+            {revoked ? null : (
+              <>
+                <dt>
+                  <CliState status={machine.clientStatus} />
+                </dt>
+                <dd>
+                  <span>
+                    {machine.clientVersion === null
+                      ? 'No CLI reported yet'
+                      : `Version ${machine.clientVersion}`}
+                  </span>
+                </dd>
+              </>
+            )}
           </>
         )}
-        {phone ? null : (
+        {compact ? null : (
           <>
             <dt>Added</dt>
             <dd>{addedOn(machine.createdAt)}</dd>
@@ -204,9 +211,10 @@ function StatusBlock(props: {
               <Switch
                 aria-label={`${machine.name} may act as me`}
                 checked={machine.grant}
-                aria-disabled={marks.saving === 'grant' ? true : undefined}
+                aria-disabled={marks.saving === 'grant' || revoked ? true : undefined}
+                aria-describedby={revoked ? 'rumo-machine-grant-off' : undefined}
                 onChange={(event) => {
-                  if (marks.saving === 'grant') return;
+                  if (marks.saving === 'grant' || revoked) return;
                   const next = event.currentTarget.checked;
                   void marks.apply(
                     'grant',
@@ -227,7 +235,13 @@ function StatusBlock(props: {
               ) : (
                 <SaveMark marks={marks} name="grant" />
               )}
-              <p className="rumo-machine-hint">{GRANT_HINT}</p>
+              {revoked ? (
+                <span id="rumo-machine-grant-off" className="rumo-reason">
+                  {machine.name} is revoked
+                </span>
+              ) : (
+                <p className="rumo-machine-hint">{GRANT_HINT}</p>
+              )}
             </dd>
           </>
         ) : null}
@@ -316,7 +330,9 @@ export function MachineDetailPage(): ReactNode {
   const [reissuing, setReissuing] = useState(false);
   const inApp = useServers().transportContext.bridge !== null;
   const phone = usePhone();
-  const present = presence.machines?.find((entry) => entry.machine.name === name);
+  const present = [...(presence.machines ?? []), ...presence.revoked].find(
+    (entry) => entry.machine.name === name,
+  );
   const versionToInstall = useVersionToInstall(
     present !== undefined && ['outdated', 'incompatible'].includes(present.machine.clientStatus),
   );
@@ -342,8 +358,9 @@ export function MachineDetailPage(): ReactNode {
 
   const { word, since } = presenceWord(present, now);
   const status = present.machine.clientStatus;
+  const revoked = present.machine.revokedAt !== null;
   const offline = present.lastSeenAt !== null && present.online === false;
-  const cli = cliNotice(present.machine, versionToInstall);
+  const cli = revoked ? null : cliNotice(present.machine, versionToInstall);
   const tone = status === 'incompatible' ? 'danger' : 'warning';
   return (
     <SettingsPageFrame
@@ -359,7 +376,8 @@ export function MachineDetailPage(): ReactNode {
       titleEnd={
         <>
           {word === null ? null : <PresenceWord word={word} />}
-          {phone ? <CliState status={status} /> : null}
+          {phone && !revoked ? <CliState status={status} /> : null}
+          <RevokedTag machine={present.machine} />
         </>
       }
       action={
@@ -375,6 +393,14 @@ export function MachineDetailPage(): ReactNode {
         )
       }
     >
+      {revoked ? (
+        <div className="rumo-settings-notice" role="status">
+          <Prohibit size={ICON} weight="bold" aria-hidden="true" />
+          <div>
+            <p>{name} is refused until it is issued a new token.</p>
+          </div>
+        </div>
+      ) : null}
       {offline || cli !== null ? (
         <div className="rumo-settings-notice" role="status" data-tone={tone}>
           <WarningCircle
@@ -405,11 +431,12 @@ export function MachineDetailPage(): ReactNode {
         onlineWithinSeconds={presence.onlineWithinSeconds}
         projects={projects}
       />
-      <MachineDirectoriesSection machine={name} projects={projects} />
+      <MachineDirectoriesSection machine={name} projects={projects} revoked={revoked} />
       <MachineFeedsSection
         machine={name}
         now={now}
         noDirectories={directories.directories?.length === 0}
+        revoked={revoked}
       />
       <MachineSchedulesSection
         machine={name}
@@ -418,7 +445,7 @@ export function MachineDetailPage(): ReactNode {
         directories={directories.directories}
       />
       <MachineCatalogSections machine={name} />
-      <RevokeBlock name={name} revoke={actions.revoke} />
+      {revoked ? null : <RevokeBlock name={name} revoke={actions.revoke} />}
       <IssueMachineDialog
         request={reissuing ? { kind: 'reissue', name } : null}
         issue={actions.issue}

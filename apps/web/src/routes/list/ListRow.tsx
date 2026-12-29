@@ -12,12 +12,12 @@ import { Link } from 'react-router';
 
 import { FormFailure } from '../../components/FormFailure.js';
 import { iconLabel } from '../../components/icon-label.js';
-import { DotsSixVertical, Robot, Smiley } from '../../components/icons.js';
+import { DotsSixVertical, LockSimple, Smiley } from '../../components/icons.js';
 import { IconGlyph } from '../../components/IconGlyph.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
 import { StatusBadge } from '../../components/StatusBadge.js';
-import { cardUid, type BoardCard } from '../../tasks/card-model.js';
+import { UNREADABLE_TITLE, cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { agoText, parseTime } from '../../time/format.js';
 import {
   priorityShown,
@@ -40,12 +40,20 @@ import { Tag } from '../board/Tag.js';
 import type { ListKey } from './list-filter.js';
 import './list.css';
 import { timeOf } from './list-time.js';
+import { closedReasonOf } from './closed-reason.js';
 import { MachineMark } from './MachineMark.js';
 import { useOpenOnServer } from './row-open.js';
+import { SmallIcon } from './SmallIcon.js';
 
 export interface ProposalOrigin {
   readonly id: string;
   readonly title: string;
+  readonly icon: string | null;
+}
+
+export interface RowProject {
+  readonly name: string;
+  readonly icon: string | null;
 }
 
 export interface ListRowProps {
@@ -55,7 +63,7 @@ export interface ListRowProps {
   readonly phone: boolean;
   readonly unseen: boolean;
   readonly serverName: string | null;
-  readonly projectName: string | null;
+  readonly project: RowProject | null;
   readonly origin: ProposalOrigin | null;
   readonly usageHoldUntil: number | null;
   readonly offline: OfflineMachine | null;
@@ -75,10 +83,9 @@ interface FaceProps extends ListRowProps {
   readonly away?: boolean;
 }
 
-const HOLDS_BACK: readonly TagKind[] = ['question', 'waits', 'usage-hold'];
+const LEADING: readonly TagKind[] = ['question', 'waits', 'usage-hold', 'proposed'];
 
-const holdRank = ({ kind }: TagSpec): number =>
-  HOLDS_BACK.includes(kind) ? HOLDS_BACK.indexOf(kind) : HOLDS_BACK.length;
+const leads = ({ kind }: TagSpec): boolean => LEADING.includes(kind);
 
 const AGED: Readonly<Partial<Record<ListKey, 'createdAt' | 'updatedAt'>>> = {
   proposals: 'createdAt',
@@ -98,40 +105,59 @@ function Meta(props: ListRowProps): ReactNode {
   const listOrigin = useListOrigin();
   const openOnServer = useOpenOnServer();
   const tags = tagsOf(card, { now, usageHoldUntil: props.usageHoldUntil })
-    .filter((tag) => group !== 'proposals' || tag.kind !== 'proposed')
-    .sort((left, right) => holdRank(left) - holdRank(right));
+    .filter(({ kind }) => kind !== 'label')
+    .filter(({ kind }) => group !== 'proposals' || kind !== 'proposed');
+  const leading = tags
+    .filter(leads)
+    .sort((left, right) => LEADING.indexOf(left.kind) - LEADING.indexOf(right.kind));
+  const closedReason = closedReasonOf(card);
   const time = timeText(card, group, now);
   const whenRef = useRef<HTMLSpanElement>(null);
   const pulsing = group === 'running' && pulses(card, now);
   useSyncedPulse(whenRef, pulsing);
   return (
     <div className="rumo-list-meta">
-      {props.serverName === null ? null : <span>{props.serverName}</span>}
+      {props.serverName === null ? null : (
+        <span className="rumo-server-tag">{props.serverName}</span>
+      )}
+      {leading.map((tag) => (
+        <Tag key={tag.kind} tag={tag} />
+      ))}
       {group !== 'proposals' ? null : (
         <span className="rumo-list-origin">
-          <Robot size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
           {origin === null ? (
             'Proposed by an agent'
           ) : (
             <>
-              Agent of
+              Agent of{' '}
               <Link
                 to={`/tasks/${origin.id}`}
                 state={listOrigin}
                 onClick={() => openOnServer(card)}
               >
+                <SmallIcon icon={origin.icon} />
                 {origin.title}
               </Link>
             </>
           )}
         </span>
       )}
-      {props.projectName === null ? null : <span>{props.projectName}</span>}
+      {props.project === null ? null : (
+        <span className="rumo-list-project">
+          <SmallIcon icon={props.project.icon} />
+          <span>{props.project.name}</span>
+        </span>
+      )}
       {group === 'closed' ? <StatusBadge status={card.task.status} /> : null}
+      {closedReason === null ? null : (
+        <span className="rumo-list-closed-reason">{closedReason}</span>
+      )}
       <MachineMark card={card} offline={offline} now={now} />
-      {tags.map((tag) => (
-        <Tag key={`${tag.kind}:${tag.label}`} tag={tag} />
-      ))}
+      {tags
+        .filter((tag) => !leads(tag))
+        .map((tag) => (
+          <Tag key={`${tag.kind}:${tag.label}`} tag={tag} />
+        ))}
       {time === null ? null : (
         <span
           ref={whenRef}
@@ -159,13 +185,16 @@ export function ListRowFace(props: FaceProps): ReactNode {
   const onOpen = (): void => openOnServer(card);
   const origin = useListOrigin();
   const open = useCardOpen(card.task.id, onOpen, origin);
+  const unreadable = card.title === UNREADABLE_TITLE;
   const answering = props.panel !== undefined && props.panel !== null;
-  const preview = group === 'needs-me' && !answering ? card.note : null;
   const reason =
-    group === 'needs-me' && !answering
+    group === 'needs-me'
       ? reasonOf(card, { now: props.now, usageHoldUntil: props.usageHoldUntil, offline: null })
       : null;
-  const failure = reason?.kind === 'failure' ? reason : null;
+  const failed = reason?.kind === 'failure';
+  const failure = failed && !answering ? reason : null;
+  const locked = reason?.icon === 'locked' && !answering ? reason : null;
+  const preview = group === 'needs-me' && !failed ? card.note : null;
   return (
     <li
       ref={props.rowRef}
@@ -191,6 +220,9 @@ export function ListRowFace(props: FaceProps): ReactNode {
           <div className="rumo-list-title">
             <span className="rumo-list-name">
               {unseen ? <span className="rumo-list-dot" aria-hidden="true" /> : null}
+              {unreadable ? (
+                <LockSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+              ) : null}
               {card.icon === null ? null : (
                 <span className="rumo-list-emoji" role="img" aria-label={iconLabel(card.icon)}>
                   <IconGlyph
@@ -205,6 +237,7 @@ export function ListRowFace(props: FaceProps): ReactNode {
                 onClick={onOpen}
                 data-move-focus="title"
                 data-unseen={unseen ? 'true' : undefined}
+                data-unreadable={unreadable ? 'true' : undefined}
               >
                 {card.title}
               </Link>
@@ -224,6 +257,11 @@ export function ListRowFace(props: FaceProps): ReactNode {
               <VisuallyHidden>Run failed: </VisuallyHidden>
               <CardReasonLine reason={failure} twoLines offlineNote={null} pulsing={false} />
             </>
+          ) : locked !== null ? (
+            <p className="rumo-list-preview">
+              <LockSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />{' '}
+              {locked.text}
+            </p>
           ) : preview === null ? null : (
             <p className="rumo-list-preview">{preview}</p>
           )}

@@ -322,6 +322,7 @@ export class PagesWorld extends TaskWorld {
           if (closedIncluded && this.failing.has('closed-list')) return unanswered();
           const project = query.get('project');
           const withWaits = query.get('withWaitsFor') === 'true';
+          const withServerNote = query.get('withServerNote') === 'true';
           return json(200, {
             tasks: this.tasks
               .filter(
@@ -329,7 +330,13 @@ export class PagesWorld extends TaskWorld {
                   (closedIncluded || !task.closed) &&
                   (project === null || task.projectId === project),
               )
-              .map((task) => (withWaits ? { ...task, waitsFor: this.unmetOf(task.id) } : task)),
+              .map((task) => (withWaits ? { ...task, waitsFor: this.unmetOf(task.id) } : task))
+              .map((task) => {
+                if (withServerNote || task.lastNote === null) return task;
+                const lastNote = { ...task.lastNote };
+                delete lastNote.serverText;
+                return { ...task, lastNote };
+              }),
           });
         }
         case clientAttentionRoute.path:

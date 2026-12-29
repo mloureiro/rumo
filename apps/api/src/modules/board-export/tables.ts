@@ -279,6 +279,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
       'startedAt',
       'lastEventAt',
       'eventCount',
+      'directoryId',
     ),
   ),
   spec(

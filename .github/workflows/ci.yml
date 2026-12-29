@@ -30,6 +30,7 @@ jobs:
       web_phone: ${{ steps.plan.outputs.web_phone }}
       client_app: ${{ steps.plan.outputs.client_app }}
       server_app: ${{ steps.plan.outputs.server_app }}
+      soak: ${{ steps.plan.outputs.soak }}
       install_alone: ${{ steps.plan.outputs.install_alone }}
     steps:
       - uses: actions/checkout@v4
@@ -337,6 +338,44 @@ jobs:
             ${{ runner.temp }}/e2e-results
             /tmp/rumo-e2e-*/api.log
             /tmp/rumo-e2e-*/machines/*/api.log
+          if-no-files-found: ignore
+
+  soak:
+    name: soak (board left alone)
+    needs: changes
+    if: needs.changes.outputs.soak == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: oven-sh/setup-bun@v2
+      - run: pnpm install --frozen-lockfile
+      - id: playwright
+        run: echo "version=$(pnpm --filter @rumo/e2e exec playwright --version | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm --filter @rumo/e2e exec playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm --filter @rumo/e2e exec playwright install-deps chromium
+      - run: pnpm -r --if-present run build
+      - env:
+          E2E_OUTPUT_DIR: ${{ runner.temp }}/soak-results
+          SOAK_WINDOW_S: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '300' || '120' }}
+        run: pnpm --filter @rumo/e2e e2e:soak
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: soak-logs
+          path: ${{ runner.temp }}/soak-results
           if-no-files-found: ignore
 
   compat-matrix:

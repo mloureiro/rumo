@@ -27,10 +27,10 @@ import {
   EpicNoteColumn,
   ProjectColumn,
   ServerColumn,
-  linkOf,
   type ColumnFocus,
   type ScopeLevel,
 } from './ScopeColumn.js';
+import { linkOf } from './use-scope-servers.js';
 
 const STEPS: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1 };
 const SIDES: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };

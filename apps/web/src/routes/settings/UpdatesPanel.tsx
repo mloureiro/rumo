@@ -43,7 +43,7 @@ export function UpdatesPanel(): ReactNode {
   const state = query.data;
   const action = useUpdateAction(serverId);
   const running = useRunningTasks();
-  const machines = useMachinePresence().machines?.filter((one) => one.machine.revokedAt === null);
+  const { machines } = useMachinePresence();
   const titleOf = useTaskTitles([
     ...(state?.job?.waitingFor ?? []),
     ...(state?.job?.tasks.map((task) => task.id) ?? []),

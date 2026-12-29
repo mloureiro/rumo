@@ -571,6 +571,39 @@ describe('schedule form, Runs on', () => {
     expect(await within(await rowOf('Nightly build')).findByText('laptop')).toBeInTheDocument();
   });
 
+  it('[web-638] moving the schedule to another project frees its folder and sends the project', async () => {
+    world.features = [...world.features, 'schedule-project'];
+    const { user } = render('/automation');
+    const form = await openForm(user);
+    const field = await form.findByRole('combobox', { name: 'Project' });
+
+    await user.selectOptions(field, 'Work');
+    expect(field).toHaveAccessibleDescription('A task that already started stays in its project.');
+    await user.selectOptions(field, 'Home');
+    expect(await form.findByRole('combobox', { name: /^Runs on: mac-mini/ })).toBeInTheDocument();
+    expect(field).not.toHaveAccessibleDescription();
+
+    world.directories = [
+      { id: LAPTOP_CODE, path: '~/code/rumo', machine: 'laptop', projectId: PROJECT_WORK },
+    ];
+    await user.selectOptions(field, 'Work');
+    expect(
+      await form.findByRole('combobox', { name: /^Runs on: Any machine/ }),
+    ).toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Save schedule' }));
+
+    expect(await sentUpdate()).toMatchObject({ projectId: PROJECT_WORK, place: null });
+  });
+
+  it('[web-638] the project reads as text where the server cannot move a schedule, and is not sent', async () => {
+    const { user } = render('/automation');
+    const form = await openForm(user);
+    expect(await form.findByText('Home')).toBeInTheDocument();
+    expect(form.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Save schedule' }));
+    expect(await sentUpdate()).not.toHaveProperty('projectId');
+  });
+
   it('[web-067] choosing Any machine unpins the schedule', async () => {
     const { user } = render('/automation');
     const form = await openForm(user);

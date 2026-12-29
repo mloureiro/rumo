@@ -3,6 +3,7 @@ export type { Page } from './use-page.js';
 export { DOCUMENT_KINDS, isVersionConflict, loadDocument, saveDocument } from './documents.js';
 export type { DocumentName, LoadedDocument } from './documents.js';
 export {
+  LAST_EXPORT_SETTING,
   NOTIFICATIONS_SETTING,
   RECENT_ICONS_LIMIT,
   RECENT_ICONS_SETTING,

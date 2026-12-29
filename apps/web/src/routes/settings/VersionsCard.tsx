@@ -62,7 +62,7 @@ export function VersionsCard({ appVersion }: { readonly appVersion: string | nul
         ]),
     ...(appVersion === null ? [] : [reportedBuild('Server app', appVersion)]),
     ...machines.flatMap(({ machine }) =>
-      machine.revokedAt === null && machine.clientVersion !== null
+      machine.clientVersion !== null
         ? [reportedBuild(`CLI on ${machine.name}`, machine.clientVersion)]
         : [],
     ),
