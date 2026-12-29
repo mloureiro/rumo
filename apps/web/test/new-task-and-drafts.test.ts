@@ -734,6 +734,9 @@ describe('a task sent again', () => {
   const sentIds = (): unknown[] => world.created.map((request) => request.id);
   const closed = () =>
     waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
+  // An empty board draws a New task button of its own, once its list has loaded.
+  const openAgain = async (user: UserEvent) =>
+    openForm(user, within(screen.getByRole('banner')).getByRole('button', { name: 'New task' }));
   const lineOf = async (dialog: HTMLElement) =>
     (await within(dialog).findByRole('alert')).textContent;
 
@@ -794,7 +797,7 @@ describe('a task sent again', () => {
         view = { ...next, dialog: await openForm(next.user) };
       } else {
         await cancel(view.user, view.dialog);
-        view = { ...view, dialog: await openForm(view.user) };
+        view = { ...view, dialog: await openAgain(view.user) };
       }
 
       await view.user.click(createButton(view.dialog));
@@ -854,7 +857,7 @@ describe('a task sent again', () => {
     const { user, dialog } = await tried('slow one');
     await waitFor(() => expect(world.created).toHaveLength(1));
     await cancel(user, dialog);
-    const reopened = await openForm(user);
+    const reopened = await openAgain(user);
 
     release();
     await waitFor(() => expect(draftKeys()).toEqual([]));
@@ -870,7 +873,7 @@ describe('a task sent again', () => {
     const { user, dialog } = await tried('slow one');
     await waitFor(() => expect(world.created).toHaveLength(1));
     await cancel(user, dialog);
-    const reopened = await openForm(user);
+    const reopened = await openAgain(user);
     await user.type(promptOf(reopened), ', changed');
     const reads = boardReads();
 
@@ -879,7 +882,7 @@ describe('a task sent again', () => {
 
     expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
     await cancel(user, reopened);
-    const again = await openForm(user);
+    const again = await openAgain(user);
     expect(promptOf(again)).toHaveValue('slow one, changed');
     await user.click(createButton(again));
     expect(await lineOf(again)).toBe(OUTDATED);
@@ -941,7 +944,7 @@ describe('a task sent again', () => {
         expect(attemptKeys()).toEqual([]);
       } else {
         await closed();
-        view = { ...view, dialog: await openForm(view.user) };
+        view = { ...view, dialog: await openAgain(view.user) };
       }
 
       await view.user.type(promptOf(view.dialog), 'second');
