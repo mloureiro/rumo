@@ -6,7 +6,11 @@ import { Plus } from '../../components/icons.js';
 import { LoadFailed, LoadingShape } from '../../components/index.js';
 import { MACHINE_NOT_IN_APP, useMachineActions, type IssueRequest } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
-import { useMachinePresence, type PresentMachine } from '../../components/machines/index.js';
+import {
+  RevokedTag,
+  useMachinePresence,
+  type PresentMachine,
+} from '../../components/machines/index.js';
 import { useFeeds, useSchedules } from '../automation/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
 import { useNow } from '../../time/clock.js';
@@ -79,8 +83,9 @@ function CliCell(props: {
   readonly present: PresentMachine;
   readonly versionToInstall: string | null;
 }): ReactNode {
-  const { clientStatus, clientVersion } = props.present.machine;
-  const installs = clientStatus === 'outdated' || clientStatus === 'incompatible';
+  const { clientStatus, clientVersion, revokedAt } = props.present.machine;
+  const installs =
+    revokedAt === null && (clientStatus === 'outdated' || clientStatus === 'incompatible');
   if (!needsAction(clientStatus)) return <td data-label="CLI" />;
   return (
     <td data-label="CLI">
@@ -142,7 +147,13 @@ function MachineRow(props: {
           {machine.name}
         </Link>
         {has.length === 0 ? null : <div className="rumo-table-sub">{has.join(' · ')}</div>}
-        <div className="rumo-table-sub">Added {addedOn(machine.createdAt)}</div>
+        <div className="rumo-table-sub">
+          {machine.revokedAt === null ? (
+            `Added ${addedOn(machine.createdAt)}`
+          ) : (
+            <RevokedTag machine={machine} />
+          )}
+        </div>
       </td>
       <td data-label="Presence">
         <div>
@@ -164,7 +175,8 @@ export function MachinesPanel(): ReactNode {
   const presence = useMachinePresence();
   const retry = useReloadPresence();
   const now = useNow();
-  const countsOf = useCounts(presence.machines?.map((entry) => entry.machine.name) ?? []);
+  const rows = [...(presence.machines ?? []), ...presence.revoked];
+  const countsOf = useCounts(rows.map((entry) => entry.machine.name));
   const usages = useMachineUsages(presence.machines?.map((entry) => entry.machine) ?? []);
   const versionToInstall = useVersionToInstall(
     presence.machines?.some(({ machine }) =>
@@ -200,14 +212,16 @@ export function MachinesPanel(): ReactNode {
       ) : null}
       {presence.failed ? <LoadFailed onRetry={retry}>{MACHINES_FAILED}</LoadFailed> : null}
       {presence.machines === undefined && !presence.failed ? <LoadingShape shape="rows" /> : null}
-      {presence.machines?.length === 0 ? <p className="rumo-settings-note">{NO_MACHINES}</p> : null}
-      {presence.machines === undefined || presence.machines.length === 0 ? null : (
+      {presence.machines !== undefined && rows.length === 0 ? (
+        <p className="rumo-settings-note">{NO_MACHINES}</p>
+      ) : null}
+      {rows.length === 0 ? null : (
         <SettingsTable
           label="Machines"
           className="rumo-machine-table"
           columns={data.grants ? [...COLUMNS, GRANT_COLUMN] : COLUMNS}
         >
-          {presence.machines.map((present) => (
+          {rows.map((present) => (
             <MachineRow
               key={present.machine.name}
               present={present}

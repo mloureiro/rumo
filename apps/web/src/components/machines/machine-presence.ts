@@ -26,6 +26,7 @@ export interface PresentMachine {
 
 export interface MachinePresence {
   readonly machines: readonly PresentMachine[] | undefined;
+  readonly revoked: readonly PresentMachine[];
   readonly failed: boolean;
   readonly onlineWithinSeconds: number | null;
 }
@@ -43,6 +44,7 @@ export interface ListedMachine {
 
 export interface MachineSnapshot {
   readonly machines: readonly ListedMachine[];
+  readonly revoked: readonly UiMachine[];
   readonly onlineWithinSeconds: number | null;
 }
 
@@ -65,7 +67,7 @@ export function useMachineList<T = MachineSnapshot>(select?: (snapshot: MachineS
     refetchOnWindowFocus: true,
     ...(select === undefined ? {} : { select }),
     queryFn: async ({ signal }): Promise<MachineSnapshot> => {
-      if (page === null) return { machines: [], onlineWithinSeconds: null };
+      if (page === null) return { machines: [], revoked: [], onlineWithinSeconds: null };
       const answer = await page.call(
         listClientMachinesRoute,
         presence ? { withPresence: 'true' } : {},
@@ -85,6 +87,7 @@ export function useMachineList<T = MachineSnapshot>(select?: (snapshot: MachineS
       );
       return {
         machines: listed,
+        revoked: answer.machines.filter((machine) => machine.revokedAt !== null),
         onlineWithinSeconds: presence ? (answer.onlineWithinSeconds ?? null) : null,
       };
     },
@@ -104,6 +107,11 @@ export function useMachinePresence(): MachinePresence {
         online: within === null ? null : isOnline(lastSeenAt, within, now),
       };
     }),
+    revoked: (list.data?.revoked ?? []).map((machine) => ({
+      machine,
+      lastSeenAt: parseTime(machine.lastSeenAt),
+      online: null,
+    })),
     failed: loadFailed(list),
     onlineWithinSeconds: within,
   };

@@ -13,10 +13,8 @@ export const toExportRow = (spec: TableSpec, stored: Json): Json => {
   return row;
 };
 
-export const withoutFollowUpStart = (rows: readonly Json[]): Json[] =>
-  rows.map((row) =>
-    Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'startsFollowUps')),
-  );
+export const withoutField = (rows: readonly Json[], field: string): Json[] =>
+  rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => key !== field)));
 
 const isTimestamp = (column: AnyPgColumn | undefined): boolean => column?.dataType === 'date';
 

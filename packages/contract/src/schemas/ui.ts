@@ -211,6 +211,7 @@ export const uiScheduleUpdate = z
     id: scheduleId,
     title: sealedField('title'),
     input: sealedField('input'),
+    projectId: projectId.optional(),
     ...scheduleSettingsShape,
   })
   .strict()

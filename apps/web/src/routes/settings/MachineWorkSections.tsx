@@ -25,6 +25,7 @@ import { taskNote } from '../task-note.js';
 import {
   FEEDS_HREF,
   FeedList,
+  UnreadableFeeds,
   MACHINE_PARAM,
   ScheduleEditDialog,
   repeatText,
@@ -132,8 +133,9 @@ export function MachineFeedsSection(props: {
   readonly machine: string;
   readonly now: number;
   readonly noDirectories: boolean;
+  readonly revoked: boolean;
 }): ReactNode {
-  const { machine, now, noDirectories } = props;
+  const { machine, now, noDirectories, revoked } = props;
   const compact = useCompactShell();
   const data = useFeeds();
   const count = data?.machines?.find((group) => group.name === machine)?.feeds.length;
@@ -152,39 +154,46 @@ export function MachineFeedsSection(props: {
           <ArrowRight size={ICON} weight="bold" aria-hidden="true" />
         </Link>
       </div>
-      <p className="rumo-settings-note">
-        {compact ? (
-          <>
-            Read-only here: defined in the machine’s <code>config.yaml</code>.
-          </>
-        ) : (
-          <>
-            Defined in this machine’s <code>config.yaml</code>, so read-only here. Pause and Run now
-            reach the machine on its next check. Feeds are not filtered by the project in the
-            header.
-          </>
-        )}
-      </p>
-      <FeedList
-        data={data}
-        machine={machine}
-        now={now}
-        machineHead={false}
-        empty={
-          noDirectories ? (
-            <p className="rumo-settings-note">
-              No feeds. A feed runs in one of the machine’s directories, so it needs one first.
-            </p>
-          ) : (
-            <div className="rumo-settings-empty">
-              <p>No feeds on this machine.</p>
-              <p className="rumo-settings-note">
-                Add one on the machine: <code>rumo feeds add {machine} &lt;file&gt;</code>
-              </p>
-            </div>
-          )
-        }
-      />
+      {revoked ? (
+        <UnreadableFeeds>{`The feeds of ${machine} cannot be read here.`}</UnreadableFeeds>
+      ) : null}
+      {revoked ? null : (
+        <>
+          <p className="rumo-settings-note">
+            {compact ? (
+              <>
+                Read-only here: defined in the machine’s <code>config.yaml</code>.
+              </>
+            ) : (
+              <>
+                Defined in this machine’s <code>config.yaml</code>, so read-only here. Pause and Run
+                now reach the machine on its next check. Feeds are not filtered by the project in
+                the header.
+              </>
+            )}
+          </p>
+          <FeedList
+            data={data}
+            machine={machine}
+            now={now}
+            machineHead={false}
+            empty={
+              noDirectories ? (
+                <p className="rumo-settings-note">
+                  No feeds. A feed runs in one of the machine’s directories, so it needs one first.
+                </p>
+              ) : (
+                <div className="rumo-settings-empty">
+                  <p>No feeds on this machine.</p>
+                  <p className="rumo-settings-note">
+                    Add one on the machine: <code>rumo feeds add {machine} &lt;file&gt;</code>
+                  </p>
+                </div>
+              )
+            }
+          />
+        </>
+      )}
     </section>
   );
 }

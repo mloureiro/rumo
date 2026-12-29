@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { schedule, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
+import { resolveProject } from '../tasks/create.js';
 import { edgePosition } from '../tasks/positions.js';
 import { materializeNext } from './occurrence.js';
 import { hasStarted, removePending } from './pause.js';
@@ -12,7 +13,12 @@ import { lockWithOccurrence, viewOf } from './queries.js';
 import { nextOccurrence, requireRule } from './rule.js';
 import type { PendingOutcome, ScheduleRow, ScheduleView } from './types.js';
 
-export type ScheduleUpdate = { id: string; title: string; input: string } & ScheduleSettings;
+export type ScheduleUpdate = {
+  id: string;
+  title: string;
+  input: string;
+  projectId?: string | undefined;
+} & ScheduleSettings;
 
 const sameInstant = (a: Date | null, b: Date | null): boolean => a?.getTime() === b?.getTime();
 
@@ -89,7 +95,7 @@ export const updateSchedule = async (
   tx: ScopedDatabase,
   update: ScheduleUpdate,
   now: Date = new Date(),
-): Promise<{ schedule: ScheduleView; pending: PendingOutcome }> => {
+): Promise<{ schedule: ScheduleView; pending: PendingOutcome; leftProjectId: string | null }> => {
   const { repeat, place } = update;
   const rule = ruleValues(repeat);
   requireRule({
@@ -102,7 +108,9 @@ export const updateSchedule = async (
   });
   const { row, pending } = await lockWithOccurrence(tx, update.id);
   if (row.endedAt !== null) throw new ApiError('conflict', 'the schedule has ended');
-  if (place !== null) await requirePlace(tx, row.projectId, place);
+  const moved = update.projectId !== undefined && update.projectId !== row.projectId;
+  const projectId = moved ? await resolveProject(tx, update.projectId) : row.projectId;
+  if (place !== null) await requirePlace(tx, projectId, place);
   if (rule.afterScheduleId !== null) {
     const [upstream] = await tx
       .select({ endedAt: schedule.endedAt })
@@ -121,6 +129,7 @@ export const updateSchedule = async (
   const own = rule.afterScheduleId === null;
   const until = update.until === null ? null : new Date(update.until);
   const values = {
+    projectId,
     title: update.title,
     input: update.input,
     agent: update.agent ?? null,
@@ -187,9 +196,10 @@ export const updateSchedule = async (
         directoryId: values.directoryId,
         legacyDirectory: null,
         legacyHomeWorkdir: null,
-        ...(update.priority === pending.priority
+        ...(moved ? { projectId, epicId: null } : {}),
+        ...(update.priority === pending.priority && !moved
           ? {}
-          : { position: await edgePosition(tx, pending.projectId, 'todo', 'bottom') }),
+          : { position: await edgePosition(tx, projectId, 'todo', 'bottom') }),
         ...(next === null ? {} : { notBefore: next }),
         updatedAt: now,
       })
@@ -216,5 +226,9 @@ export const updateSchedule = async (
       ? null
       : Math.max(0, update.runsLeft - (occurrenceTaskId === null ? 0 : 1));
   await tx.update(schedule).set({ remaining }).where(eq(schedule.id, row.id));
-  return { schedule: await viewOf(tx, row.id), pending: outcome };
+  return {
+    schedule: await viewOf(tx, row.id),
+    pending: outcome,
+    leftProjectId: moved ? row.projectId : null,
+  };
 };
