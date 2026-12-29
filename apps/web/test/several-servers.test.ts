@@ -1,6 +1,6 @@
 import { CONTRACT, MIN_SERVER } from '@rumo/contract';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RumoBridge } from '../src/bridge/index.js';
 import {
@@ -178,6 +178,8 @@ describe('connection check states', () => {
 });
 
 describe('not-answering banner', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('[web-531] a server that never answered shows no last answer', async () => {
     renderApp({ check: checkReturning({ state: 'unreachable' }) });
     expect(await screen.findByText(NOT_ANSWERING)).toBeInTheDocument();
@@ -196,7 +198,6 @@ describe('not-answering banner', () => {
     expect(await screen.findByText('Last answer 8 min ago')).toBeInTheDocument();
     await server.answerAgain();
     await waitFor(() => expect(screen.queryByText(NOT_ANSWERING)).not.toBeInTheDocument());
-    vi.useRealTimers();
   });
 
   it('[web-531] the Servers page shows no banner, its rows saying which server is silent', async () => {
@@ -238,7 +239,6 @@ describe('not-answering banner', () => {
 
     expect(within(row).getByText('Not answering, retrying')).toHaveAttribute('data-tone', 'silent');
     expect(within(row).queryByText('No sign-in needed')).toBeNull();
-    vi.useRealTimers();
   });
 
   it('[web-531] two servers that are down have one banner each, under their names', async () => {
