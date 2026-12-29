@@ -5,6 +5,7 @@ use crate::credentials::CredentialStore;
 use crate::durations::Durations;
 use crate::log_file::AppLog;
 use crate::paths::AppPaths;
+use crate::quitting::Quitting;
 use crate::worker_paths::{WorkerPaths, worker_env};
 
 pub type EnvGetter = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -19,6 +20,8 @@ pub struct WorkerSetup {
     pub service: String,
     pub store: Arc<dyn CredentialStore>,
     pub store_file: Option<PathBuf>,
+    pub move_credentials: Arc<dyn Fn() + Send + Sync>,
+    pub quitting: Arc<Quitting>,
     pub cli_source: PathBuf,
     pub executable: PathBuf,
     pub home: PathBuf,

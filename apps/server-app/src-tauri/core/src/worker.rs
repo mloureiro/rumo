@@ -1,5 +1,6 @@
 use std::fs;
 use std::process::Child;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle, sleep};
@@ -24,6 +25,9 @@ use crate::worker_setup::WorkerSetup;
 pub const NOT_CONNECTED: &str = "Worker not connected";
 const MAX_MESSAGE: usize = 200;
 const DISPATCH: &str = "worker-dispatch";
+// A read that waits for a dialog never ends by itself, so quitting does not wait for it for long.
+const READ_GRACE: Duration = Duration::from_secs(1);
+const ANSWER_POLL: Duration = Duration::from_millis(20);
 
 pub type Notify = Arc<dyn Fn() + Send + Sync>;
 pub type Gate = Arc<dyn Fn() -> bool + Send + Sync>;
@@ -228,11 +232,21 @@ struct Engine {
     shared: Arc<Mutex<Published>>,
     mode: Mode,
     stopping: bool,
+    reading: Arc<AtomicUsize>,
 }
 
 impl Engine {
+    fn reading<T>(&self, read: impl FnOnce() -> T) -> T {
+        self.reading.fetch_add(1, Ordering::SeqCst);
+        let value = read();
+        self.reading.fetch_sub(1, Ordering::SeqCst);
+        value
+    }
+
     fn enrolled(&self) -> bool {
-        match read_pair(self.setup.store.as_ref(), &self.setup.service, false) {
+        let pair =
+            self.reading(|| read_pair(self.setup.store.as_ref(), &self.setup.service, false));
+        match pair {
             Ok(pair) => pair.is_some(),
             Err(error) => {
                 self.setup
@@ -393,11 +407,14 @@ impl Engine {
     }
 
     fn run(mut self, inbox: Receiver<Message>) {
-        enrol::discard_stale_pending(
-            self.setup.store.as_ref(),
-            &self.setup.service,
-            &self.setup.log,
-        );
+        self.reading(|| {
+            (self.setup.move_credentials)();
+            enrol::discard_stale_pending(
+                self.setup.store.as_ref(),
+                &self.setup.service,
+                &self.setup.log,
+            );
+        });
         self.mode = self.entry_mode();
         self.publish();
         loop {
@@ -439,7 +456,9 @@ impl Engine {
                 }
                 Err(RecvTimeoutError::Timeout) => {}
             }
-            self.advance();
+            if !self.setup.quitting.requested() {
+                self.advance();
+            }
             self.publish();
         }
     }
@@ -451,6 +470,7 @@ pub struct Worker {
     thread: Option<JoinHandle<()>>,
     setup: Arc<WorkerSetup>,
     cli: Arc<dyn WorkerCli>,
+    reading: Arc<AtomicUsize>,
 }
 
 impl Worker {
@@ -465,6 +485,8 @@ impl Worker {
             gave_up: false,
         }));
         let (commands, inbox) = mpsc::channel();
+        let reading = Arc::new(AtomicUsize::new(0));
+        setup.quitting.reset();
         let engine = Engine {
             setup: Arc::clone(&setup),
             cli: Arc::clone(&cli),
@@ -473,6 +495,7 @@ impl Worker {
             shared: Arc::clone(&shared),
             mode: Mode::NotConnected,
             stopping: false,
+            reading: Arc::clone(&reading),
         };
         let thread = thread::spawn(move || engine.run(inbox));
         Worker {
@@ -481,6 +504,7 @@ impl Worker {
             thread: Some(thread),
             setup,
             cli,
+            reading,
         }
     }
 
@@ -503,11 +527,22 @@ impl Worker {
         status
     }
 
-    fn ask(&self, message: impl FnOnce(Sender<()>) -> Message) {
+    // False when the worker was left behind, still waiting for a read while the app quits.
+    fn ask(&self, message: impl FnOnce(Sender<()>) -> Message) -> bool {
         let (reply, answer) = mpsc::channel();
-        if self.commands.send(message(reply)).is_ok() {
-            let _ = answer.recv();
+        if self.commands.send(message(reply)).is_err() {
+            return true;
         }
+        let mut stuck_since = None;
+        while answer.recv_timeout(ANSWER_POLL) == Err(RecvTimeoutError::Timeout) {
+            let stuck = self.setup.quitting.requested() && self.reading.load(Ordering::SeqCst) > 0;
+            if !stuck {
+                stuck_since = None;
+            } else if stuck_since.get_or_insert_with(Instant::now).elapsed() >= READ_GRACE {
+                return false;
+            }
+        }
+        true
     }
 
     pub fn suspend(&self) {
@@ -523,8 +558,11 @@ impl Worker {
     }
 
     pub fn shutdown(&mut self) {
-        self.ask(Message::Quit);
-        if let Some(thread) = self.thread.take() {
+        let Some(thread) = self.thread.take() else {
+            return;
+        };
+        self.setup.quitting.request();
+        if self.ask(Message::Quit) {
             let _ = thread.join();
         }
     }

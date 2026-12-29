@@ -2,9 +2,10 @@ mod common;
 
 use std::fs;
 use std::io::{self, Cursor, Read, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -13,6 +14,8 @@ use rumo_server_core::app::{self, Host, Running, Start};
 use rumo_server_core::durations::Durations;
 use rumo_server_core::handover::CommandRunner;
 use rumo_server_core::headless::serve_with;
+use rumo_server_core::keychain_helper::{digest, helper_record, installed_helper, moved_marker};
+use rumo_server_core::keychain_protocol::refuse_prompts_in_this_process;
 use rumo_server_core::login_item::Build;
 use rumo_server_core::opener::Opener;
 use rumo_server_core::overrides::Overrides;
@@ -419,6 +422,74 @@ fn server_app_032_a_signal_stops_the_children_and_quits_even_when_input_stays_op
     assert!(text.trim_end().ends_with(r#"{"type":"quit"}"#), "{text}");
     let log = fs::read_to_string(running.paths.app_log()).unwrap();
     assert!(log.contains("SIGTERM received"), "{log}");
+}
+
+#[test]
+fn server_app_120_quit_and_sigterm_end_the_run_while_the_helper_waits_for_an_answer() {
+    refuse_prompts_in_this_process().unwrap();
+    for by_signal in [false, true] {
+        let bed = Bed::new();
+        let mut host = stub_host(&bed);
+        host.overrides.credential_store_file = None;
+        let root = host.root().unwrap();
+        let program = installed_helper(root.path());
+        fs::create_dir_all(program.parent().unwrap()).unwrap();
+        let body = "#!/bin/sh\n[ \"$1\" = get ] || exit 0\necho $$ >> \"$0.pid\"\nexec sleep 60\n";
+        fs::write(&program, body).unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::write(helper_record(root.path()), digest(body.as_bytes())).unwrap();
+        fs::write(moved_marker(root.path()), "1\n").unwrap();
+        let running = start(&host);
+        let (mut keep_open, reader) = UnixStream::pair().unwrap();
+        let asked_file = program.with_file_name("rumo-keychain.pid");
+        let run_dir = running.paths.root().join("run");
+        let flag = Arc::new(AtomicBool::new(false));
+        let raised = Arc::clone(&flag);
+        let ender = std::thread::spawn(move || {
+            let api = wait_pid(&run_dir, None);
+            let deadline = Instant::now() + Duration::from_secs(10);
+            let helper = loop {
+                let text = fs::read_to_string(&asked_file).unwrap_or_default();
+                if let Some(Ok(pid)) = text.lines().next().map(str::parse::<u32>) {
+                    break pid;
+                }
+                assert!(Instant::now() < deadline, "the helper was never asked");
+                std::thread::sleep(Duration::from_millis(10));
+            };
+            let ended = Instant::now();
+            if by_signal {
+                raised.store(true, Ordering::SeqCst);
+            } else {
+                keep_open.write_all(b"quit\n").unwrap();
+            }
+            assert!(helper > 0);
+            (api, asked_file, ended, keep_open)
+        });
+
+        let mut out = Vec::new();
+        serve_with(
+            &running,
+            io::BufReader::new(reader),
+            &mut out,
+            Arc::new(Recorder::default()),
+            Arc::new(RunnerRecorder::default()),
+            &|| flag.load(Ordering::SeqCst).then_some(libc::SIGTERM),
+        );
+        let (api, asked_file, ended, _open) = ender.join().unwrap();
+
+        assert!(
+            ended.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            ended.elapsed()
+        );
+        assert!(!alive(api));
+        assert!(api_pid(&running).is_none());
+        for helper in fs::read_to_string(asked_file).unwrap().lines() {
+            assert!(!alive(helper.parse().unwrap()), "helper {helper} is left");
+        }
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.trim_end().ends_with(r#"{"type":"quit"}"#), "{text}");
+    }
 }
 
 #[test]

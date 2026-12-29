@@ -146,7 +146,7 @@ fn host(bed: &Bed, build: Build) -> Host {
         login_name: "Ines".to_string(),
         root_env: None,
         overrides: Overrides {
-            credential_store_file: None,
+            credential_store_file: Some(bed.dir.path().join("credentials.json")),
             launch_agents_dir: Some(bed.agents.clone()),
             ..Overrides::default()
         },

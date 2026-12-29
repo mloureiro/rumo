@@ -6,8 +6,9 @@ use std::sync::Arc;
 use crate::account;
 use crate::backup::Backups;
 use crate::cli::SetupCommand;
-use crate::credentials;
 use crate::durations::Durations;
+use crate::keychain_helper;
+use crate::keychain_protocol;
 use crate::launchctl::SystemLaunchctl;
 use crate::lock::{Acquired, InstanceLock};
 use crate::log_file::{AppLog, LogFile};
@@ -56,11 +57,16 @@ impl Host {
         let login_name = account::login_name().ok_or("the macOS login name is unknown")?;
         let build = Build::current();
         let get = |name: &str| std::env::var(name).ok();
+        let overrides = Overrides::from_env(build == Build::Release, &get);
+        if overrides.keychain_prompts_off {
+            keychain_protocol::refuse_prompts_in_this_process()
+                .map_err(|status| format!("Keychain prompts could not be turned off: {status}"))?;
+        }
         Ok(Host {
             home,
             login_name,
             root_env: std::env::var_os(ROOT_ENV),
-            overrides: Overrides::from_env(build == Build::Release, &get),
+            overrides,
             build,
             executable: std::env::current_exe().map_err(|error| error.to_string())?,
         })
@@ -123,11 +129,12 @@ pub fn start(host: &Host) -> io::Result<Start> {
     let first_run = matches!(created, Ok(true));
     let settings = created.and_then(|_| Settings::load(&paths, &host.login_name));
     let resources = host.resources_dir();
+    let credentials = keychain_helper::open_store(&host.overrides, &root, &resources);
     let setup = SetupPlace {
         paths: paths.clone(),
         login_name: host.login_name.clone(),
         service: root.keychain_service(),
-        store: Arc::from(credentials::open_store(&host.overrides)),
+        store: Arc::clone(&credentials.store),
     };
     match &settings {
         Ok(settings) => {
@@ -177,6 +184,8 @@ pub fn start(host: &Host) -> io::Result<Start> {
         service: root.keychain_service(),
         store: Arc::clone(&setup.store),
         store_file: host.overrides.credential_store_file.clone(),
+        move_credentials: credentials.mover(root.keychain_service(), app_log.clone()),
+        quitting: Arc::clone(&credentials.quitting),
         cli_source: host.resources_dir().join(CLI_RELATIVE),
         executable: host.executable.clone(),
         home: host.home.clone(),
@@ -234,7 +243,7 @@ pub fn run_uninstall(host: &Host, delete_data: bool, out: &mut dyn Write) -> i32
             return 1;
         }
     };
-    let store = credentials::open_store(&host.overrides);
+    let credentials = keychain_helper::open_store(&host.overrides, &root, &host.resources_dir());
     let launch_agents_dir = host.launch_agents_dir();
     let environment = uninstall::Environment {
         root: &root,
@@ -242,7 +251,7 @@ pub fn run_uninstall(host: &Host, delete_data: bool, out: &mut dyn Write) -> i32
         login_name: &host.login_name,
         launch_agents_dir: &launch_agents_dir,
         launchctl: &SystemLaunchctl,
-        store: store.as_ref(),
+        store: credentials.store.as_ref(),
     };
     uninstall::run(&environment, delete_data, out)
 }
@@ -264,7 +273,7 @@ pub fn run_setup(
         paths: root.paths(),
         login_name: host.login_name.clone(),
         service: root.keychain_service(),
-        store: Arc::from(credentials::open_store(&host.overrides)),
+        store: keychain_helper::open_store(&host.overrides, &root, &host.resources_dir()).store,
     };
     crate::setup::run_command(&place, command, out, err)
 }

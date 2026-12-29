@@ -18,6 +18,7 @@ use crate::menu::{Confirmation, Failure, Inputs, ItemId, Menu, worker_connected}
 use crate::opener::{self, Opener};
 use crate::pairing;
 use crate::paths::AppPaths;
+use crate::quitting::Quitting;
 use crate::services::Services;
 use crate::settings::{Settings, SettingsError};
 use crate::setup::{SetupPlace, SetupStatus};
@@ -50,6 +51,7 @@ pub struct Console {
     versions: Versions,
     settings: RwLock<Result<Settings, SettingsError>>,
     setup: SetupPlace,
+    quitting: Arc<Quitting>,
     resources: PathBuf,
     control_socket: PathBuf,
     paths: AppPaths,
@@ -119,6 +121,7 @@ impl Console {
             versions: running.versions.clone(),
             settings: RwLock::new(running.settings.clone()),
             setup: running.setup.clone(),
+            quitting: Arc::clone(&running.worker.quitting),
             resources: running.resources.clone(),
             control_socket: spec::control_socket(&running.paths),
             paths: running.paths.clone(),
@@ -246,6 +249,7 @@ impl Console {
     }
 
     pub fn request_quit(&self) {
+        self.quitting.request();
         self.begin_quit();
         self.desk.lock().unwrap().cancel();
     }

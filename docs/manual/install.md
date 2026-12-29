@@ -56,8 +56,9 @@ gh run download <run> --repo mloureiro/rumo -n server-app-adhoc-signed
 ```
 
 Unzip with `ditto -x -k <zip> .`. The apps are ad-hoc signed: remove the quarantine flag with
-`xattr -dr com.apple.quarantine "<name>.app"` before the first open, and expect one Keychain prompt per item after
-every rebuild (choose Always Allow). The CLI for another host is inside the server app at
+`xattr -dr com.apple.quarantine "<name>.app"` before the first open. The first start of the server app that keeps its
+secrets through `rumo-keychain` asks once for each Keychain item an earlier build made (choose Always Allow); later
+rebuilds of the server app do not ask. The CLI for another host is inside the server app at
 `<app>/Contents/Resources/resources/cli/rumo`.
 
 ## 2. Install the server app
