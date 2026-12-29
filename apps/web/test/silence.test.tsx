@@ -8,7 +8,7 @@ import { frozenClock } from './board-world.js';
 import { GOLDEN, KeyBoard, PAIR_CODE, TEST_KDF } from './key-board.js';
 import { openSettings } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
-import { alreadyUnlocked, renderApp, type RenderOptions } from './render.js';
+import { alreadyUnlocked, renderApp, serverVersion, type RenderOptions } from './render.js';
 import { openScope } from './scope.js';
 import { advance, silentServer, wake } from './silent-server.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO } from './task-world.js';
@@ -157,6 +157,32 @@ describe('a server that answers again', () => {
     expect(router.state.location.pathname).toBe('/');
     expect(header()).toBe(newTask);
     expect(screen.getByRole('heading', { name: 'Board' })).toBe(heading);
+  });
+});
+
+describe('a session that ended while its server was silent', () => {
+  it('[web-628] shows the sign-in page at the first answer', async () => {
+    let ended = false;
+    const server = silentServer({
+      check: async (entry, transport) =>
+        ended
+          ? { state: 'signed-out', server: serverVersion({ session: 'none' }) }
+          : world.check(entry, transport),
+      fetch: world.fetch,
+    });
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ check: server.check, clock: frozenClock });
+    await screen.findByText('A queued task');
+    await server.fallSilent();
+    ended = true;
+    expect(screen.queryByRole('button', { name: 'Sign in with your browser' })).toBeNull();
+
+    await server.answerAgain();
+
+    expect(
+      await screen.findByRole('button', { name: 'Sign in with your browser' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('A queued task')).toBeNull();
   });
 });
 

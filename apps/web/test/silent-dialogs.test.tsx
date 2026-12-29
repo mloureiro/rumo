@@ -1,11 +1,20 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
 import { forkClientTaskRoute } from '@rumo/contract';
+import { deriveKeys, generateDataKey } from '@rumo/sealing';
 import { MantineProvider } from '@mantine/core';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfirmDialog } from '../src/components/ConfirmDialog.js';
+import { writeStoredKeys } from '../src/keys/stored-keys.js';
 import { frozenClock, isoAt, minutes } from './board-world.js';
+import { CONFIG_ALL, FakeBoard, fixedRegistry } from './fake-board.js';
+import { GOLDEN, KeyBoard, PAIR_CODE, TEST_KDF } from './key-board.js';
+import { rowOf } from './page-helpers.js';
+import { PASSPHRASE, TOKEN } from './pages-world.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
 import { chooseEpic, chooseProject, column, openScope } from './scope.js';
@@ -16,6 +25,8 @@ import { openTwoServers } from './two-servers.js';
 
 const EPIC_LAUNCH = '55555555-5555-4555-8555-555555555551';
 const DIRECTORY_NOTES = '99999999-9999-4999-8999-999999999991';
+const SCHEDULE = '66666666-6666-4666-8666-666666666661';
+const HOME = { id: 'srv-1', name: 'Local', url: 'http://localhost/' };
 const SUBMIT_KEYS = '{Meta>}{Enter}{/Meta}{Control>}{Enter}{/Control}';
 
 const silentLine = (button: string, server = 'localhost'): string =>
@@ -36,6 +47,10 @@ beforeEach(async () => {
     'transcripts',
     'forks',
     'apply-polish',
+    'schedules',
+    'devices',
+    'board-export',
+    'title-rules',
   ];
   await world.seedProjects([
     { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
@@ -56,6 +71,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, 'credentials');
+  sessionStorage.clear();
 });
 
 interface Filled {
@@ -65,10 +82,19 @@ interface Filled {
   stays(): void;
 }
 
+interface Arrived {
+  readonly user: UserEvent;
+  readonly server: ReturnType<typeof silentServer>;
+  readonly fetch: FakeBoard['fetch'];
+}
+
 interface Row {
   readonly name: string;
   readonly label: string;
   readonly path?: string;
+  readonly server?: string;
+  readonly covers?: readonly string[];
+  arrive?(): Arrived | Promise<Arrived>;
   fill(user: UserEvent): Promise<Filled>;
 }
 
@@ -128,9 +154,67 @@ const composerWith = async (
   return { field, panel, button: buttonIn(panel, button) };
 };
 
+const atGate = (board: KeyBoard): Arrived => {
+  const server = silentServer({ fetch: board.fetch });
+  vi.stubGlobal('fetch', board.fetch);
+  const view = renderApp({
+    check: 'real',
+    inspectKeys: 'real',
+    kdf: TEST_KDF,
+    registry: fixedRegistry([HOME]),
+  });
+  return { user: view.user, server, fetch: board.fetch };
+};
+
+const onSharedBoard = (board: FakeBoard, path: string): Arrived => {
+  const server = silentServer({ check: board.check, fetch: board.fetch });
+  vi.stubGlobal('fetch', board.fetch);
+  const view = renderApp({ path, check: server.check, registry: fixedRegistry([HOME]) });
+  return { user: view.user, server, fetch: board.fetch };
+};
+
+const stubPasskeys = (): void => {
+  vi.stubGlobal('PublicKeyCredential', class {});
+  Object.defineProperty(navigator, 'credentials', {
+    configurable: true,
+    value: { create: vi.fn() },
+  });
+};
+
+const enter = async (user: UserEvent, label: string, text: string): Promise<HTMLElement> => {
+  const field = await screen.findByLabelText(label);
+  await user.type(field, text);
+  return field;
+};
+
+const gateFilled = (
+  button: string,
+  fields: readonly (readonly [HTMLElement, string])[],
+): Filled => ({
+  button: screen.getByRole('button', { name: button }),
+  field: fields.at(-1)![0],
+  keys: '{Enter}',
+  stays: () => fields.forEach(([field, value]) => expect(field).toHaveValue(value)),
+});
+
+const setupFolderIn = (name: string | null): void => {
+  world.rows = [{ id: PROJECT_HOME_ID, name, icon: null, isDefault: true, archived: false }];
+  world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) }];
+  world.directories = [
+    { id: DIRECTORY_REPO, path: '/work/repo', machine: 'laptop', projectId: PROJECT_HOME_ID },
+  ];
+};
+
+const chooseSchedule = async (user: UserEvent, action: RegExp): Promise<void> => {
+  await world.seedSchedule({ id: SCHEDULE, title: 'Nightly build' });
+  const row = await rowOf('Nightly build');
+  await user.click(within(row).getByRole('button', { name: action }));
+};
+
 const ROWS: readonly Row[] = [
   {
     name: 'New task',
+    covers: ['new-task/NewTaskDialog.tsx'],
     label: 'Create task',
     fill: async (user) => {
       const dialog = await openNewTask(user);
@@ -149,6 +233,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'New epic from New task',
+    covers: ['epics/NewEpicDialog.tsx'],
     label: 'Create epic',
     fill: async (user) => {
       await chooseProject(user, 'Alpha');
@@ -171,6 +256,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'New project',
+    covers: ['projects/NewProjectDialog.tsx'],
     label: 'Create project',
     fill: async (user) => {
       const projects = await column(await openScope(user), 'Project');
@@ -187,6 +273,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'Fork',
+    covers: ['routes/task/PromptDialogs.tsx'],
     label: 'Fork',
     path: '/tasks/t1',
     fill: async (user) => {
@@ -253,6 +340,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'Start proposal',
+    covers: ['routes/board/ProposalStartDialog.tsx'],
     label: 'Start',
     path: '/tasks/t1',
     fill: async (user) => {
@@ -271,6 +359,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'Take back',
+    covers: ['components/TakeBack.tsx'],
     label: 'Take back',
     path: '/tasks/t1',
     fill: async (user) => {
@@ -290,6 +379,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'Runs on confirmation',
+    covers: ['routes/task/details/PlaceRow.tsx'],
     label: 'Drop session and change',
     path: '/tasks/t1',
     fill: async (user) => {
@@ -315,6 +405,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'Delete epic',
+    covers: ['epics/EpicLine.tsx'],
     label: 'Delete epic',
     fill: async (user) => {
       await chooseProject(user, 'Alpha');
@@ -330,6 +421,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'Move folder',
+    covers: ['projects/MoveDirectoryConfirm.tsx'],
     label: 'Move with them',
     path: `/settings/projects/${PROJECT_ALPHA}`,
     fill: async (user) => {
@@ -396,7 +488,424 @@ const ROWS: readonly Row[] = [
       };
     },
   },
+  {
+    name: 'Rename epic',
+    label: 'Save',
+    fill: async (user) => {
+      await chooseProject(user, 'Alpha');
+      await chooseEpic(user, 'Launch');
+      const line = await screen.findByRole('region', { name: 'Chosen epic' });
+      await user.click(within(line).getByRole('button', { name: 'Rename' }));
+      const field = await type(user, line, 'Epic name', 'Liftoff');
+      return {
+        button: buttonIn(line, 'Save'),
+        field,
+        keys: '{Enter}',
+        stays: () => expect(field).toHaveValue('Liftoff'),
+      };
+    },
+  },
+  {
+    name: 'Edit schedule',
+    label: 'Save schedule',
+    path: '/automation',
+    covers: ['routes/automation/ScheduleEditDialog.tsx'],
+    fill: async (user) => {
+      await chooseSchedule(user, /^Edit /);
+      const dialog = await dialogNamed('Edit schedule');
+      const field = await type(user, dialog, 'Title', 'Nightly checks');
+      return {
+        button: buttonIn(dialog, 'Save schedule'),
+        field,
+        keys: '{Enter}',
+        stays: () => expect(field).toHaveValue('Nightly checks'),
+      };
+    },
+  },
+  {
+    name: 'Delete schedule',
+    label: 'Delete',
+    path: '/automation',
+    covers: ['routes/automation/DeleteScheduleDialog.tsx'],
+    fill: async (user) => {
+      await chooseSchedule(user, /^Delete /);
+      const dialog = await dialogNamed('Delete schedule');
+      return {
+        button: buttonIn(dialog, 'Delete'),
+        stays: () => expect(dialog).toBeInTheDocument(),
+      };
+    },
+  },
+  {
+    name: 'Delete project',
+    label: 'Delete project',
+    path: '/settings/projects',
+    covers: ['routes/settings/ProjectDeleteDialog.tsx'],
+    fill: async (user) => {
+      await user.click(await screen.findByRole('button', { name: 'Delete Alpha' }));
+      const dialog = await dialogNamed('Delete Alpha?');
+      const choice = within(dialog).getByRole('radio', { name: /^Delete its tasks/ });
+      await user.click(choice);
+      return {
+        button: buttonIn(dialog, 'Delete project'),
+        stays: () => expect(choice).toBeChecked(),
+      };
+    },
+  },
+  {
+    name: 'Add passkey',
+    label: 'Add passkey',
+    path: '/settings/devices',
+    covers: ['routes/settings/PasskeysSection.tsx', 'routes/settings/settings-parts.tsx'],
+    fill: async (user) => {
+      stubPasskeys();
+      await user.click(await screen.findByRole('button', { name: 'Add passkey' }));
+      const dialog = await screen.findByRole('dialog');
+      const field = await type(user, dialog, 'Name', 'Phone key');
+      return {
+        button: buttonIn(dialog, 'Add passkey'),
+        field,
+        keys: '{Enter}',
+        stays: () => expect(field).toHaveValue('Phone key'),
+      };
+    },
+  },
+  {
+    name: 'Remove passkey',
+    label: 'Remove passkey',
+    path: '/settings/devices',
+    fill: async (user) => {
+      world.passkeys = [{ id: 'cred-1', name: 'Laptop key' }];
+      const row = await rowOf('Laptop key');
+      await user.click(within(row).getByRole('button', { name: /Remove/ }));
+      const dialog = await dialogNamed('Remove Laptop key?');
+      return {
+        button: buttonIn(dialog, 'Remove passkey'),
+        stays: () => expect(dialog).toBeInTheDocument(),
+      };
+    },
+  },
+  {
+    name: 'Delete account',
+    label: 'Delete account',
+    path: '/settings/account',
+    covers: ['routes/settings/AccountPanel.tsx'],
+    fill: async (user) => {
+      await screen.findByRole('button', { name: 'Export' });
+      await user.click(screen.getByRole('button', { name: 'Delete account' }));
+      const dialog = await screen.findByRole('dialog');
+      const field = await type(user, dialog, 'Type your username', 'owner');
+      return {
+        button: buttonIn(dialog, 'Delete account'),
+        field,
+        keys: '{Enter}',
+        stays: () => expect(field).toHaveValue('owner'),
+      };
+    },
+  },
+  {
+    name: 'Your data',
+    label: 'Export',
+    path: '/settings/account',
+    fill: async () => {
+      const button = await screen.findByRole('button', { name: 'Export' });
+      return {
+        button,
+        stays: () => expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument(),
+      };
+    },
+  },
+  {
+    name: 'Revoke machine',
+    label: 'Revoke machine',
+    path: '/settings/machines/laptop',
+    covers: ['routes/settings/MachineDetailPage.tsx'],
+    fill: async (user) => {
+      await user.click(await screen.findByRole('button', { name: 'Revoke machine' }));
+      const dialog = await dialogNamed('Revoke laptop?');
+      return {
+        button: buttonIn(dialog, 'Revoke machine'),
+        stays: () => expect(dialog).toBeInTheDocument(),
+      };
+    },
+  },
+  {
+    name: 'Revoke device',
+    label: 'Revoke device',
+    path: '/settings/devices',
+    covers: ['routes/settings/DevicesPanel.tsx'],
+    fill: async (user) => {
+      world.devices = [
+        {
+          keyId: '0000000000000001',
+          label: 'Old phone',
+          kind: 'paired',
+          createdAt: isoAt(-minutes(60)),
+          lastUsedAt: null,
+        },
+      ];
+      const row = await rowOf('Old phone');
+      await user.click(within(row).getByRole('button', { name: /Revoke/ }));
+      const dialog = await dialogNamed('Revoke Old phone?');
+      return {
+        button: buttonIn(dialog, 'Revoke device'),
+        stays: () => expect(dialog).toBeInTheDocument(),
+      };
+    },
+  },
+  {
+    name: 'Add machine',
+    label: 'Add machine',
+    path: '/settings/machines',
+    covers: ['routes/settings/IssueMachineDialog.tsx'],
+    fill: async (user) => {
+      await user.click(await screen.findByRole('button', { name: 'Add machine' }));
+      const dialog = await dialogNamed('Add machine');
+      const name = await type(user, dialog, 'Name', 'build-1');
+      const field = await enter(user, 'Passphrase', PASSPHRASE);
+      return {
+        button: buttonIn(dialog, 'Add machine'),
+        field,
+        keys: '{Enter}',
+        stays: () => {
+          expect(name).toHaveValue('build-1');
+          expect(field).toHaveValue(PASSPHRASE);
+        },
+      };
+    },
+  },
+  {
+    name: 'Reissue token',
+    label: 'Reissue token',
+    path: '/settings/machines/laptop',
+    fill: async (user) => {
+      await user.click(await screen.findByRole('button', { name: 'Reissue token' }));
+      const dialog = await dialogNamed('Reissue token for laptop?');
+      const field = await enter(user, 'Passphrase', PASSPHRASE);
+      return {
+        button: buttonIn(dialog, 'Reissue token'),
+        field,
+        keys: '{Enter}',
+        stays: () => expect(field).toHaveValue(PASSPHRASE),
+      };
+    },
+  },
+  {
+    name: 'Save rules',
+    label: 'Save rules',
+    path: '/settings/titles',
+    fill: async (user) => {
+      await user.click(await screen.findByRole('button', { name: 'Add rule' }));
+      const field = await enter(user, 'Pattern 1', 'one');
+      await user.type(screen.getByRole('textbox', { name: /Labels.*1/ }), 'x');
+      return {
+        button: screen.getByRole('button', { name: 'Save rules' }),
+        field,
+        keys: '{Enter}',
+        stays: () => expect(field).toHaveValue('one'),
+      };
+    },
+  },
+  {
+    name: 'Change passphrase',
+    label: 'Change passphrase',
+    path: '/settings/encryption',
+    fill: async (user) => {
+      const current = await enter(user, 'Current passphrase', PASSPHRASE);
+      const next = await enter(user, 'New passphrase', 'a brand new passphrase');
+      const field = await enter(user, 'Confirm new passphrase', 'a brand new passphrase');
+      return {
+        button: screen.getByRole('button', { name: 'Change passphrase' }),
+        field,
+        keys: '{Enter}',
+        stays: () => {
+          expect(current).toHaveValue(PASSPHRASE);
+          expect(next).toHaveValue('a brand new passphrase');
+          expect(field).toHaveValue('a brand new passphrase');
+        },
+      };
+    },
+  },
+  {
+    name: 'Add project in set-up',
+    label: 'Add project',
+    path: '/setup',
+    fill: async (user) => {
+      setupFolderIn(null);
+      const field = await enter(user, 'Project name', 'rumo');
+      return {
+        button: screen.getByRole('button', { name: 'Add project' }),
+        field,
+        keys: '{Enter}',
+        stays: () => expect(field).toHaveValue('rumo'),
+      };
+    },
+  },
+  {
+    name: 'the first task in set-up',
+    label: 'Create task',
+    path: '/setup',
+    fill: async (user) => {
+      setupFolderIn('rumo');
+      const form = await screen.findByRole('form', { name: 'First task' });
+      const field = await type(user, form, 'Prompt', 'Say hello');
+      return {
+        button: buttonIn(form, 'Create task'),
+        field,
+        keys: SUBMIT_KEYS,
+        stays: () => expect(field).toHaveValue('Say hello'),
+      };
+    },
+  },
+  {
+    name: 'Unlock',
+    label: 'Unlock',
+    server: HOME.name,
+    arrive: () => atGate(new KeyBoard()),
+    fill: async (user) => {
+      const field = await enter(user, 'Passphrase', 'correct ho');
+      return gateFilled('Unlock', [[field, 'correct ho']]);
+    },
+  },
+  {
+    name: 'Recover',
+    label: 'Set passphrase and open',
+    server: HOME.name,
+    arrive: () => atGate(new KeyBoard()),
+    fill: async (user) => {
+      await user.click(await screen.findByRole('button', { name: /recovery key instead/i }));
+      const key = await enter(user, 'Recovery key', GOLDEN.recoveryKey);
+      const next = await enter(user, 'New passphrase', 'a brand new passphrase');
+      const again = await enter(user, 'Confirm new passphrase', 'a brand new passphrase');
+      return gateFilled('Set passphrase and open', [
+        [key, GOLDEN.recoveryKey],
+        [next, 'a brand new passphrase'],
+        [again, 'a brand new passphrase'],
+      ]);
+    },
+  },
+  {
+    name: 'Set up encryption',
+    label: 'Continue',
+    server: HOME.name,
+    arrive: () => atGate(new KeyBoard({ setup: null })),
+    fill: async (user) => {
+      const first = await enter(user, 'Passphrase', GOLDEN.passphrase);
+      const again = await enter(user, 'Confirm passphrase', GOLDEN.passphrase);
+      await user.click(screen.getByRole('checkbox', { name: /first time/i }));
+      return gateFilled('Continue', [
+        [first, GOLDEN.passphrase],
+        [again, GOLDEN.passphrase],
+      ]);
+    },
+  },
+  {
+    name: 'the recovery key shown once',
+    label: 'Done',
+    server: HOME.name,
+    arrive: () => atGate(new KeyBoard({ setup: null })),
+    fill: async (user) => {
+      await enter(user, 'Passphrase', GOLDEN.passphrase);
+      await enter(user, 'Confirm passphrase', GOLDEN.passphrase);
+      await user.click(screen.getByRole('checkbox', { name: /first time/i }));
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      const key = await screen.findByLabelText('Recovery key');
+      await user.click(screen.getByRole('checkbox', { name: /stored the recovery key/i }));
+      return {
+        button: screen.getByRole('button', { name: 'Done' }),
+        stays: () => expect(screen.getByLabelText('Recovery key')).toBe(key),
+      };
+    },
+  },
+  {
+    name: 'Import at set-up',
+    label: 'Import',
+    server: HOME.name,
+    arrive: () => atGate(new KeyBoard({ setup: null })),
+    fill: async (user) => {
+      await user.click(await screen.findByRole('button', { name: /import an account export/i }));
+      await user.upload(
+        screen.getByLabelText('Account export file'),
+        new File(['{}'], 'account.ndjson'),
+      );
+      const field = await enter(user, 'Passphrase of the export', GOLDEN.passphrase);
+      return gateFilled('Import', [[field, GOLDEN.passphrase]]);
+    },
+  },
+  {
+    name: 'Forget the key',
+    label: 'Forget key',
+    server: HOME.name,
+    arrive: async () => {
+      await writeStoredKeys(HOME.id, await deriveKeys(generateDataKey(), GOLDEN.owner));
+      return atGate(new KeyBoard());
+    },
+    fill: async (user) => {
+      const field = await enter(user, 'Type FORGET to confirm', 'FORGET');
+      return gateFilled('Forget key', [[field, 'FORGET']]);
+    },
+  },
+  {
+    name: 'Pairing',
+    label: 'Pair',
+    server: HOME.name,
+    arrive: () => atGate(new KeyBoard({ signature: true })),
+    fill: async (user) => {
+      const field = await enter(user, 'Pairing code', PAIR_CODE);
+      return gateFilled('Pair', [[field, PAIR_CODE]]);
+    },
+  },
+  {
+    name: 'Create account',
+    label: 'Create account',
+    server: HOME.name,
+    arrive: () => {
+      stubPasskeys();
+      return onSharedBoard(new FakeBoard({ session: 'none', config: CONFIG_ALL }), '/');
+    },
+    fill: async (user) => {
+      await user.click(await screen.findByRole('button', { name: 'Create account' }));
+      const form = await screen.findByRole('form', { name: 'Create account' });
+      const name = await type(user, form, 'Name', 'alex');
+      const token = within(form).getByLabelText(/^Token/);
+      await user.type(token, 'good-token');
+      return {
+        button: buttonIn(form, 'Create account'),
+        field: token,
+        keys: '{Enter}',
+        stays: () => {
+          expect(name).toHaveValue('alex');
+          expect(token).toHaveValue('good-token');
+        },
+      };
+    },
+  },
+  {
+    name: 'Approve',
+    label: 'Approve',
+    server: HOME.name,
+    arrive: () =>
+      onSharedBoard(new FakeBoard({ session: 'valid' }), '/approve?code=ABCD-2345&flow=flow-1'),
+    fill: async () => {
+      const button = await screen.findByRole('button', { name: 'Approve' });
+      await waitFor(() => expect(button).toBeEnabled());
+      return {
+        button,
+        stays: () => expect(screen.getByText('ABCD-2345')).toBeInTheDocument(),
+      };
+    },
+  },
 ];
+
+const LOCAL_DIALOGS: Readonly<Record<string, string>> = {
+  'components/ConfirmDialog.tsx': 'the shared confirmation, with its own case below',
+  'components/ShortcutsPanel.tsx': 'sends nothing',
+  'components/leave-guard.tsx': 'Discard changes is local',
+  'routes/settings/RulesPage.tsx': 'its dialog is Discard changes; Save rules is a row',
+  'scope/ScopeMenu.tsx': 'sends nothing',
+  'servers-dialog/AddServerDialog.tsx': 'talks to a server not yet listed',
+  'servers-dialog/ServersDialog.tsx': 'talks to other servers or to none',
+};
 
 const open = (path = '/') => {
   const server = silentServer({ check: world.check, fetch: world.fetch });
@@ -405,36 +914,70 @@ const open = (path = '/') => {
   return { ...view, server };
 };
 
-const writes = (): number =>
-  world.fetch.mock.calls.filter(([, init]) => (init?.method ?? 'GET') !== 'GET').length;
+const arriveIn = async (row: Row): Promise<Arrived> => {
+  if (row.arrive !== undefined) return row.arrive();
+  const view = open(row.path);
+  return { user: view.user, server: view.server, fetch: world.fetch };
+};
+
+const writes = (fetch: FakeBoard['fetch']): number =>
+  fetch.mock.calls.filter(([, init]) => (init?.method ?? 'GET') !== 'GET').length;
 
 describe('a button that sends while its server is silent', () => {
-  it.each(ROWS)(
-    '[web-629] waits in $name and keeps what was typed and picked',
-    async ({ path, label, fill }) => {
-      const { user, server } = open(path);
-      const { button, field, keys, stays } = await fill(user);
-      expect(screen.queryByText(silentLine(label))).toBeNull();
+  it.each(ROWS)('[web-629] waits in $name and keeps what was typed and picked', async (row) => {
+    const { user, server, fetch } = await arriveIn(row);
+    const { button, field, keys, stays } = await row.fill(user);
+    const line = silentLine(row.label, row.server);
+    expect(screen.queryByText(line)).toBeNull();
 
-      await server.fallSilent();
+    await server.fallSilent();
 
-      stays();
-      expect(screen.getByText(silentLine(label))).toBeInTheDocument();
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(silentLine(label));
-      if (field !== undefined && keys !== undefined) {
-        const before = writes();
-        await user.type(field, keys);
-        await advance(100);
-        expect(writes()).toBe(before);
-      }
+    stays();
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(line);
+    if (field !== undefined && keys !== undefined) {
+      const before = writes(fetch);
+      await user.type(field, keys);
+      await advance(100);
+      expect(writes(fetch)).toBe(before);
+    }
 
-      await server.answerAgain();
+    await server.answerAgain();
 
-      await waitFor(() => expect(screen.queryByText(silentLine(label))).toBeNull());
-      expect(button).toBeEnabled();
-    },
-  );
+    await waitFor(() => expect(screen.queryByText(line)).toBeNull());
+    expect(button).toBeEnabled();
+  });
+
+  it('[web-629] keeps a machine token that was already shown', async () => {
+    await world.seedKeySetup();
+    const { user, server } = open('/settings/machines');
+    await user.click(await screen.findByRole('button', { name: 'Add machine' }));
+    const dialog = await dialogNamed('Add machine');
+    await type(user, dialog, 'Name', 'build-1');
+    await enter(user, 'Passphrase', PASSPHRASE);
+    await user.click(buttonIn(dialog, 'Add machine'));
+    const token = await screen.findByText(TOKEN);
+
+    await server.fallSilent();
+    expect(screen.getByText(TOKEN)).toBe(token);
+    await server.answerAgain();
+    await advance(1_000);
+
+    expect(screen.getByText(TOKEN)).toBe(token);
+  });
+
+  it('[web-629] imports no file that was chosen after its server fell silent', async () => {
+    const { user, server } = open('/settings/account');
+    const input = await screen.findByLabelText('Import file');
+    await server.fallSilent();
+
+    await user.upload(input, new File(['{}'], 'account.ndjson'));
+    await advance(100);
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(writes(world.fetch)).toBe(0);
+  });
 
   it('[web-629] shows the reason under the failure of the last try', async () => {
     world.failCommand = forkClientTaskRoute.path;
@@ -505,5 +1048,25 @@ describe('ConfirmDialog', () => {
     view.rerender(dialog(null));
 
     expect(confirm).toHaveFocus();
+  });
+});
+
+const SOURCE = join(import.meta.dirname, '..', 'src');
+const DIALOG_TAG = /<(?:Modal|FormModal|ConfirmDialog)\b/;
+
+const filesWithDialogs = (directory: string): string[] =>
+  readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return filesWithDialogs(path);
+    return path.endsWith('.tsx') && DIALOG_TAG.test(readFileSync(path, 'utf8'))
+      ? [relative(SOURCE, path)]
+      : [];
+  });
+
+describe('the list of dialogs', () => {
+  it('[web-629] has a row or a stated reason for every file that draws a dialog', () => {
+    const listed = [...ROWS.flatMap((row) => row.covers ?? []), ...Object.keys(LOCAL_DIALOGS)];
+
+    expect([...filesWithDialogs(SOURCE)].sort()).toEqual([...new Set(listed)].sort());
   });
 });
