@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { systemClock } from '../src/clock.js';
 import type { ServerContext } from '../src/context.js';
+import { HANDLER_SETS } from '../src/handlers/index.js';
 import type { HandlerSet } from '../src/http/handler.js';
 import { createLoad } from '../src/modules/access-log/load.js';
 import { registerAccessLog } from '../src/modules/access-log/register.js';
@@ -73,7 +74,7 @@ describe('access line', () => {
       },
     });
     const { app } = await boot(noLoginEnv({ ACCESS_LOG: file }), {
-      handlers: [testHandlers, slowLogout],
+      handlerSets: [...HANDLER_SETS, testHandlers, slowLogout],
     });
     const url = await listen(app);
     const call = request(`${url}/api/auth/logout`, {
