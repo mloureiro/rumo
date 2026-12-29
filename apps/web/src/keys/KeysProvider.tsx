@@ -12,7 +12,7 @@ import {
 } from 'react';
 
 import { failureSentence } from '../components/request-failure.js';
-import { useServers } from '../servers/index.js';
+import { isNotAnswering, useServers } from '../servers/index.js';
 import { isKeyUnknown } from '../session/api-error.js';
 import { serverNamespace } from '../storage/index.js';
 import type { ServerClient } from '../transport/client.js';
@@ -32,8 +32,6 @@ export interface KeysValue {
 
 const IDLE: KeysState = { status: 'idle' };
 
-const AWAY_STATES: ReadonlySet<string> = new Set(['unreachable', 'timeout', 'server-error']);
-
 const KeysContext = createContext<{ of(serverId: string | null): KeysValue } | null>(null);
 
 export const useKeysOf = (serverId: string | null): KeysValue => {
@@ -48,6 +46,7 @@ function Inspector(props: {
   readonly serverId: string;
   readonly up: boolean;
   readonly away: boolean;
+  readonly settingUp: boolean;
   readonly nonce: number;
   readonly inspect: KeyInspector;
   readonly clientOf: (serverId: string) => ServerClient | null;
@@ -58,6 +57,7 @@ function Inspector(props: {
   const { serverId, up, nonce, inspect } = props;
   const latest = useRef(props);
   latest.current = props;
+  const checkedNonce = useRef(nonce);
   useEffect(() => {
     if (!up) {
       if (!latest.current.away) latest.current.onState(serverId, IDLE);
@@ -65,6 +65,10 @@ function Inspector(props: {
     }
     const client = latest.current.clientOf(serverId);
     if (client === null) return undefined;
+    // Set up encryption may already have made the key while its recovery key is still on screen, and
+    // a check nobody asked for would answer "locked" and take that key away for good.
+    if (latest.current.settingUp && checkedNonce.current === nonce) return undefined;
+    checkedNonce.current = nonce;
     let cancelled = false;
     const settled = latest.current.settledBy(serverId);
     const stale = (): boolean => cancelled || latest.current.settledBy(serverId) !== settled;
@@ -115,7 +119,11 @@ export function KeysProvider(props: {
 
   const onState = useCallback(
     (serverId: string, next: KeysState) =>
-      setStates((previous) => ({ ...previous, [serverId]: next })),
+      setStates((previous) =>
+        next.status === 'failed' && previous[serverId]?.status === 'unlocked'
+          ? previous
+          : { ...previous, [serverId]: next },
+      ),
     [],
   );
   const reinspect = useCallback(
@@ -171,20 +179,25 @@ export function KeysProvider(props: {
 
   return (
     <KeysContext.Provider value={registry}>
-      {servers.map((server) => (
-        <Inspector
-          key={server.id}
-          serverId={server.id}
-          up={connectionOf(server.id).state === 'up'}
-          away={AWAY_STATES.has(connectionOf(server.id).state)}
-          nonce={nonces[server.id] ?? 0}
-          inspect={inspect}
-          clientOf={clientOf}
-          reportKeyUnknown={reportKeyUnknown}
-          settledBy={settledBy}
-          onState={onState}
-        />
-      ))}
+      {servers.map((server) => {
+        const view = connectionOf(server.id);
+        const away = isNotAnswering(view);
+        return (
+          <Inspector
+            key={server.id}
+            serverId={server.id}
+            up={view.state === 'up' && !away}
+            away={away}
+            settingUp={states[server.id]?.status === 'setup'}
+            nonce={nonces[server.id] ?? 0}
+            inspect={inspect}
+            clientOf={clientOf}
+            reportKeyUnknown={reportKeyUnknown}
+            settledBy={settledBy}
+            onState={onState}
+          />
+        );
+      })}
       {props.children}
     </KeysContext.Provider>
   );

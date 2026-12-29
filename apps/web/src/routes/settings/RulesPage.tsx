@@ -287,7 +287,8 @@ export function RulesPage<Rule extends { readonly ignoreCase: boolean }>(props: 
   const focusSaved = useRef(false);
   if (load.page !== null && !load.offered) return <Unavailable>{kind.notOffered}</Unavailable>;
   const failed = `The ${kind.noun} could not be loaded.`;
-  if (load.failed || (load.loaded !== undefined && !isReadable(kind.codec, load.loaded.text))) {
+  const lost = load.failed && load.loaded === undefined;
+  if (lost || (load.loaded !== undefined && !isReadable(kind.codec, load.loaded.text))) {
     return <LoadFailed onRetry={() => load.reload()}>{failed}</LoadFailed>;
   }
   if (load.loaded === undefined) return <LoadingShape shape="card" />;

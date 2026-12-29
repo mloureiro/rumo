@@ -20,8 +20,10 @@ import {
   checkReturning,
   renderApp,
   serverVersion,
+  upCheck,
   versionDocument,
 } from './render.js';
+import { silentServer } from './silent-server.js';
 
 const answering = (document: unknown, status = 200): Transport => ({
   kind: 'same-origin',
@@ -183,20 +185,18 @@ describe('not-answering banner', () => {
   });
 
   it('[web-531] a server that answered says when, and the banner goes once it is back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let now = Date.parse('2026-01-01T10:00:00Z');
-    let healthy = true;
-    const check = vi.fn(async (): Promise<ConnectionState> =>
-      healthy ? { state: 'up', server: serverVersion() } : { state: 'unreachable' },
-    );
-    renderApp({ check, clock: () => now });
+    const check = vi.fn(upCheck);
+    const server = silentServer({ check });
+    renderApp({ check: server.check, clock: () => now });
     await waitFor(() => expect(check).toHaveBeenCalled());
     now += 8 * 60_000;
-    healthy = false;
-    window.dispatchEvent(new Event('focus'));
+    await server.fallSilent();
     expect(await screen.findByText('Last answer 8 min ago')).toBeInTheDocument();
-    healthy = true;
-    window.dispatchEvent(new Event('focus'));
+    await server.answerAgain();
     await waitFor(() => expect(screen.queryByText(NOT_ANSWERING)).not.toBeInTheDocument());
+    vi.useRealTimers();
   });
 
   it('[web-531] the Servers page shows no banner, its rows saying which server is silent', async () => {
