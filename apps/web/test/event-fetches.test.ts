@@ -282,10 +282,12 @@ describe('a change reads what changed', () => {
     );
     await act(async () => world.push('changed'));
     await advance(20_000);
-    expect(screen.getByRole('button', { name: 'Scope: Alpha' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Scope: localhost, Alpha' })).toBeInTheDocument();
     await advance(45_000);
 
-    expect(await screen.findByRole('button', { name: 'Scope: Alpha prime' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha prime' }),
+    ).toBeInTheDocument();
   });
 
   it('[web-624] asks for the projects and the machines once when the board loads', async () => {

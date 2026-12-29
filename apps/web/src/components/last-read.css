@@ -24,7 +24,7 @@
 }
 
 @media (min-width: 75em) and (max-width: 84.99em) {
-  .rumo-header:has(.rumo-scope-sep) .rumo-last-read-words {
+  .rumo-header:has(.rumo-scope-sep[data-after='epic']) .rumo-last-read-words {
     position: absolute;
     width: 1px;
     height: 1px;
