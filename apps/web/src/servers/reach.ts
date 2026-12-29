@@ -2,6 +2,7 @@ import type { Silence } from './connection.js';
 
 export const SILENT_AFTER_FAILURES = 2;
 export const SILENT_AFTER_MS = 7_500;
+export const SLOW_SILENT_AFTER_MS = 30_000;
 
 export interface Reach {
   readonly answeredAt: number | null;
@@ -34,7 +35,12 @@ export function missed(reach: Reach, failure: Silence, startedAt: number, now: n
   // Counted from when the failure arrived: a machine that slept during a probe would otherwise count the sleep.
   const firstFailureAt = reach.firstFailureAt ?? now;
   const lasted = failures >= SILENT_AFTER_FAILURES && now - firstFailureAt >= SILENT_AFTER_MS;
-  const declared = lasted ? failure : null;
+  // A probe can time out in the browser's own connection queue while the server answers everything else.
+  const onlySlow =
+    failure.state === 'timeout' &&
+    reach.answeredAt !== null &&
+    now - reach.answeredAt < SLOW_SILENT_AFTER_MS;
+  const declared = lasted && !onlySlow ? failure : reach.silence;
   const silence =
     reach.silence !== null && sameSilence(reach.silence, failure) ? reach.silence : declared;
   return { answeredAt: reach.answeredAt, failures, firstFailureAt, silence };

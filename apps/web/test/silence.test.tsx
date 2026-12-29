@@ -2,6 +2,7 @@ import { createClientTaskRoute } from '@rumo/contract';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CONNECT_TIMEOUT_MS } from '../src/servers/index.js';
 import { fixedRegistry, json } from './fake-board.js';
 import { frozenClock } from './board-world.js';
 import { GOLDEN, KeyBoard, PAIR_CODE, TEST_KDF } from './key-board.js';
@@ -170,6 +171,25 @@ describe('proof that a server answers', () => {
     await server.fallSilent();
     for (let step = 0; step < 12; step += 1) {
       await advance(5_000);
+      expect(banner()).toBeNull();
+    }
+  });
+
+  it('[web-627] is never called silent while a quiet board reads and its probes time out', async () => {
+    let slow = false;
+    const check: typeof world.check = async (server, transport) => {
+      if (!slow) return world.check(server, transport);
+      await new Promise((resolve) => setTimeout(resolve, CONNECT_TIMEOUT_MS));
+      return { state: 'timeout' };
+    };
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ check, clock: frozenClock });
+    await screen.findByText('A queued task');
+
+    slow = true;
+    wake();
+    for (let second = 0; second < 60; second += 1) {
+      await advance(1_000);
       expect(banner()).toBeNull();
     }
   });
