@@ -506,6 +506,41 @@ const ROWS: readonly Row[] = [
     },
   },
   {
+    name: 'Rename task title',
+    label: 'Save title',
+    path: '/tasks/t1',
+    fill: async (user) => {
+      await world.seed({ id: 't1', title: 'Old title', status: 'done' });
+      await user.click(await screen.findByRole('button', { name: 'Old title' }));
+      const field = await screen.findByRole('textbox', { name: 'Title' });
+      await user.clear(field);
+      await user.type(field, 'New title');
+      return {
+        button: screen.getByRole('button', { name: 'Save title' }),
+        field,
+        keys: '{Enter}',
+        stays: () => expect(field).toHaveValue('New title'),
+      };
+    },
+  },
+  {
+    name: 'Rename project',
+    label: 'Save name',
+    path: '/settings/projects',
+    fill: async (user) => {
+      await user.click(await screen.findByRole('button', { name: 'Rename Alpha' }));
+      const field = screen.getByRole('textbox', { name: 'Name' });
+      await user.clear(field);
+      await user.type(field, 'Gamma');
+      return {
+        button: screen.getByRole('button', { name: 'Save name' }),
+        field,
+        keys: '{Enter}',
+        stays: () => expect(field).toHaveValue('Gamma'),
+      };
+    },
+  },
+  {
     name: 'Edit schedule',
     label: 'Save schedule',
     path: '/automation',
