@@ -19,7 +19,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildContext } from '../src/commands/context.js';
 import { stampLines } from '../src/commands/stamped.js';
 import { loadDispatchConfig } from '../src/dispatch/config.js';
+import type { TickEnv } from '../src/dispatch/env.js';
 import { runDispatch } from '../src/dispatch/run.js';
+import { dropFinishedWatches } from '../src/dispatch/waits.js';
 import { acquireTickLock } from '../src/dispatch/lock.js';
 import { runListener } from '../src/dispatch/listen.js';
 import {
@@ -37,7 +39,7 @@ import { openSession } from '../src/transport/session.js';
 import { writePendingMigration } from '../src/update/migrations.js';
 import { runWatchUnit } from '../src/watch/run.js';
 import { scanWatches, type ScanDeps } from '../src/watch/scan.js';
-import { WatchStore, type WatchDef } from '../src/watch/store.js';
+import { WatchStore, type WatchDef, type WatchEvent } from '../src/watch/store.js';
 import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { runWorker } from '../src/worker/run.js';
 import type { ApiStub } from './support/api-stub.js';
@@ -91,6 +93,29 @@ const lane = (name: string, borrowed = false, startedMinutesAgo = 0): LaneRun =>
   startedAt: new Date(Date.now() - startedMinutesAgo * 60_000),
   pauseRequested: false,
 });
+
+function watchOf(task: string, name: string, id: string): WatchDef {
+  return {
+    id,
+    name,
+    task,
+    createdAt: new Date().toISOString(),
+    deadline: future(60),
+    everyMs: 60_000,
+    source: { kind: 'command', command: 'true', cwd: '/tmp' },
+  };
+}
+
+function eventOf(task: string): WatchEvent {
+  return {
+    id: 'e1',
+    task,
+    name: 'ci',
+    at: new Date().toISOString(),
+    kind: 'event',
+    text: 'CI passed',
+  };
+}
 
 const LANES = [
   { name: 'deep', slots: 1, default: false },
@@ -802,25 +827,175 @@ describe('waits and watches in a tick', () => {
     const { stub, cli } = rigged;
     const { dirs } = contextOf(rigged);
     const store = new WatchStore(dirs.state);
-    const def = (task: string, name: string, id: string): WatchDef => ({
-      id,
-      name,
-      task,
-      createdAt: new Date().toISOString(),
-      deadline: future(60),
-      everyMs: 60_000,
-      source: { kind: 'command', command: 'true', cwd: '/tmp' },
-    });
     await stub.addTask({ id: 'doneAAAA', status: 'done' });
     await stub.addTask({ id: 'stopAAAA', status: 'waiting', machine: 'test-machine' });
     stub.patch('stopAAAA', { wakeAt: future(60), watchStops: ['0123456789abcdef'] });
-    store.write(def('doneAAAA', 'build', 'aaaaaaaaaaaaaaaa'));
-    store.write(def('stopAAAA', 'build', '0123456789abcdef'));
-    store.write(def('stopAAAA', 'other', 'bbbbbbbbbbbbbbbb'));
+    store.write(watchOf('doneAAAA', 'build', 'aaaaaaaaaaaaaaaa'));
+    store.write(watchOf('stopAAAA', 'build', '0123456789abcdef'));
+    store.write(watchOf('stopAAAA', 'other', 'bbbbbbbbbbbbbbbb'));
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(store.list('doneAAAA').defs).toHaveLength(0);
     expect(store.list('stopAAAA').defs.map((entry) => entry.name)).toEqual(['other']);
     expect(stub.bodies('ack-watch-stops')).toHaveLength(1);
+  });
+
+  it('[cli-123] sends nothing for the empty folders an earlier version left, and removes them', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const store = new WatchStore(contextOf(rigged).dirs.state);
+    await stub.addTask({ id: 'doneAAAA', status: 'done' });
+    await stub.addTask({ id: 'shutAAAA', status: 'done', closed: true });
+    const folders = ['doneAAAA', 'shutAAAA', 'goneAAAA'].flatMap((id) => [
+      path.join(store.watchesDir, id),
+      path.join(store.eventsDir, id),
+    ]);
+    for (const folder of folders) mkdirSync(folder, { recursive: true });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.bodies('set-watches')).toHaveLength(0);
+    expect(stub.bodies('get-task')).toHaveLength(0);
+    expect(cli.stdout()).not.toContain('DROP-WATCHES');
+    expect(folders.filter((folder) => existsSync(folder))).toEqual([]);
+  });
+
+  it('[cli-123] drops a finished task once, and not on a dry run, without telling a board that holds no watches', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const store = new WatchStore(contextOf(rigged).dirs.state);
+    await stub.addTask({ id: 'doneAAAA', status: 'done', machine: 'test-machine' });
+    store.write(watchOf('doneAAAA', 'build', 'aaaaaaaaaaaaaaaa'));
+    store.writeEvent(eventOf('doneAAAA'));
+    writeFileSync(path.join(store.watchesDir, 'doneAAAA', 'broken.json'), '{');
+    const folders = [
+      path.join(store.watchesDir, 'doneAAAA'),
+      path.join(store.eventsDir, 'doneAAAA'),
+    ];
+    const drops = () => cli.stdout().split('DROP-WATCHES doneAAAA').length - 1;
+
+    expect(await cli.run('internal', 'dispatch', '--dry-run')).toBe(0);
+    expect(drops()).toBe(1);
+    expect(folders.filter((folder) => existsSync(folder))).toEqual(folders);
+    expect(store.list('doneAAAA').defs).toHaveLength(1);
+
+    cli.reset();
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(drops()).toBe(1);
+    expect(folders.filter((folder) => existsSync(folder))).toEqual([]);
+
+    cli.reset();
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(drops()).toBe(0);
+    expect(stub.bodies('set-watches')).toHaveLength(0);
+  });
+
+  it('[cli-123] tells a board that still holds watches once, and tries again after a failure', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const store = new WatchStore(contextOf(rigged).dirs.state);
+    await stub.addTask({ id: 'doneAAAA', status: 'done', machine: 'test-machine' });
+    stub.patch('doneAAAA', { watches: await stub.seal(bindings.watches('doneAAAA'), '{}') });
+    store.write(watchOf('doneAAAA', 'build', 'aaaaaaaaaaaaaaaa'));
+    const folder = path.join(store.watchesDir, 'doneAAAA');
+    stub.failOnce('set-watches');
+
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(cli.stdout()).toContain('WARN clearing the watches of doneAAAA failed');
+    expect(existsSync(folder)).toBe(true);
+
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('doneAAAA')?.watches).toBeNull();
+    expect(existsSync(folder)).toBe(false);
+
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.bodies('set-watches')).toHaveLength(2);
+  });
+
+  it('[cli-123] clears once a board that holds watches for a finished task with nothing stored here', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    await stub.addTask({ id: 'doneAAAA', status: 'done', machine: 'test-machine' });
+    stub.patch('doneAAAA', { watches: await stub.seal(bindings.watches('doneAAAA'), '{}') });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.bodies('set-watches')).toHaveLength(1);
+    expect(stub.tasks.get('doneAAAA')?.watches).toBeNull();
+  });
+
+  it('[cli-123] leaves the board of a task of another machine alone and removes its folder', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const store = new WatchStore(contextOf(rigged).dirs.state);
+    await stub.addTask({ id: 'doneAAAA', status: 'done', machine: 'other-machine' });
+    stub.patch('doneAAAA', { watches: await stub.seal(bindings.watches('doneAAAA'), '{}') });
+    store.write(watchOf('doneAAAA', 'build', 'aaaaaaaaaaaaaaaa'));
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.bodies('set-watches')).toHaveLength(0);
+    expect(existsSync(path.join(store.watchesDir, 'doneAAAA'))).toBe(false);
+  });
+
+  it('[cli-123] warns about a folder it cannot remove and drops the next task', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const store = new WatchStore(contextOf(rigged).dirs.state);
+    await stub.addTask({ id: 'doneAAAA', status: 'done' });
+    await stub.addTask({ id: 'doneBBBB', status: 'done' });
+    store.write(watchOf('doneAAAA', 'build', 'aaaaaaaaaaaaaaaa'));
+    store.write(watchOf('doneBBBB', 'build', 'bbbbbbbbbbbbbbbb'));
+    const locked = path.join(store.watchesDir, 'doneAAAA');
+    chmodSync(locked, 0o500);
+    try {
+      expect(await cli.run('internal', 'dispatch')).toBe(0);
+    } finally {
+      chmodSync(locked, 0o700);
+    }
+    expect(cli.stdout()).toContain('WARN removing the watches of doneAAAA failed');
+    expect(existsSync(path.join(store.watchesDir, 'doneBBBB'))).toBe(false);
+  });
+
+  it('[cli-123] keeps the empty folder of an open task', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const store = new WatchStore(contextOf(rigged).dirs.state);
+    await stub.addTask({ id: 'openAAAA', status: 'waiting', machine: 'test-machine' });
+    stub.patch('openAAAA', { wakeAt: future(60) });
+    const folder = path.join(store.eventsDir, 'openAAAA');
+    mkdirSync(folder, { recursive: true });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(existsSync(folder)).toBe(true);
+  });
+
+  it('[cli-123] takes a folder another process removed meanwhile as empty', () => {
+    const store = new WatchStore(tmpDir());
+    const folder = path.join(store.watchesDir, 'goneAAAA');
+    mkdirSync(folder, { recursive: true });
+    expect(() =>
+      store.pruneEmpty(() => {
+        rmSync(folder, { recursive: true });
+        return false;
+      }),
+    ).not.toThrow();
+  });
+
+  it('[cli-123] stops dropping when its time budget is spent, and leaves the rest', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const store = new WatchStore(contextOf(rigged).dirs.state);
+    store.writeEvent(eventOf('goneAAAA'));
+    store.writeEvent(eventOf('goneBBBB'));
+    const ctx = contextOf(rigged);
+    const session = await openSession(ctx);
+    const lines: string[] = [];
+    let clock = 0;
+    const env = {
+      ctx,
+      s: session,
+      now: () => new Date(clock),
+      log: (line: string) => {
+        lines.push(line);
+        if (line.startsWith('DROP-WATCHES')) clock += 1_000;
+      },
+    } as unknown as TickEnv;
+    await dropFinishedWatches(env, store, [], 1_000);
+    expect(store.tasks()).toEqual(['goneBBBB']);
+    expect(lines).toContain('WARN dropping watches stopped: the time budget of the step is spent');
   });
 });
 

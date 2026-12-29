@@ -6,6 +6,7 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  rmdirSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -100,6 +101,22 @@ function isDef(value: unknown): value is WatchDef {
   );
 }
 
+function entriesOf(directory: string): string[] {
+  try {
+    return readdirSync(directory);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+function taskFolders(root: string): string[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+}
+
 export class WatchStore {
   readonly watchesDir: string;
   readonly eventsDir: string;
@@ -132,10 +149,9 @@ export class WatchStore {
 
   list(task: string): Listing {
     const directory = path.join(this.watchesDir, task);
-    if (!existsSync(directory)) return { defs: [], unreadable: [] };
     const defs: WatchDef[] = [];
     const unreadable: string[] = [];
-    for (const entry of readdirSync(directory).sort()) {
+    for (const entry of entriesOf(directory).sort()) {
       if (!entry.endsWith('.json')) continue;
       const def = this.read(task, entry.slice(0, -'.json'.length));
       if (def === undefined) unreadable.push(entry);
@@ -174,19 +190,40 @@ export class WatchStore {
   }
 
   tasks(): string[] {
-    if (!existsSync(this.watchesDir) && !existsSync(this.eventsDir)) return [];
     const names = new Set<string>();
     for (const root of [this.watchesDir, this.eventsDir]) {
-      if (!existsSync(root)) continue;
-      for (const entry of readdirSync(root)) names.add(entry);
+      for (const task of taskFolders(root)) {
+        if (entriesOf(path.join(root, task)).some((entry) => entry.endsWith('.json'))) {
+          names.add(task);
+        }
+      }
     }
     return [...names].sort();
   }
 
+  forget(task: string): void {
+    for (const root of [this.watchesDir, this.eventsDir]) {
+      rmSync(path.join(root, task), { recursive: true, force: true });
+    }
+  }
+
+  pruneEmpty(isOpen: (task: string) => boolean): void {
+    for (const root of [this.watchesDir, this.eventsDir]) {
+      for (const task of taskFolders(root)) {
+        const directory = path.join(root, task);
+        if (isOpen(task) || entriesOf(directory).length > 0) continue;
+        try {
+          rmdirSync(directory);
+        } catch {
+          continue;
+        }
+      }
+    }
+  }
+
   removeEvents(task: string, ids?: readonly string[]): void {
     const directory = path.join(this.eventsDir, task);
-    if (!existsSync(directory)) return;
-    for (const entry of readdirSync(directory)) {
+    for (const entry of entriesOf(directory)) {
       const id = entry.replace(/\.json$/, '');
       if (ids === undefined || ids.includes(id))
         rmSync(path.join(directory, entry), { force: true });
@@ -220,8 +257,7 @@ export class WatchStore {
 
   events(task: string): WatchEvent[] {
     const directory = path.join(this.eventsDir, task);
-    if (!existsSync(directory)) return [];
-    return readdirSync(directory)
+    return entriesOf(directory)
       .filter((entry) => entry.endsWith('.json'))
       .sort()
       .flatMap((entry) => {
