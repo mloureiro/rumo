@@ -20,13 +20,13 @@ import { offlineMachine, useMachinePresence } from '../../components/machines/in
 import { useMarkSeen } from '../list/proposal-seen.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { useNow } from '../../time/clock.js';
-import { parseTime } from '../../time/format.js';
 import { useNeedsMeAttention } from './attention.js';
 import {
   canEditPrompt,
   canFork,
   openQuestionOf,
   polishState,
+  queueNotice,
   startNotice,
   taskMenuActions,
   type PolishRewrite,
@@ -44,12 +44,15 @@ import { RUN_PARAM, TAB_PARAM, TaskTabs, tabOf, tabSearch } from './TaskTabs.js'
 import { TaskTop } from './TaskTop.js';
 import { runErrorOf, taskErrors } from './task-errors.js';
 import { EditPromptDialog, ForkDialog, PolishDialog } from './PromptDialogs.js';
-import { Thread, type PolishSupport } from './Thread.js';
+import type { PolishSupport } from './PolishCard.js';
+import { lacksFolder, showRunsOn } from './runs-on-control.js';
+import { Thread } from './Thread.js';
 import { unmetOf, type ThreadEntry } from './task-model.js';
+import { stopNoteOf } from './task-top-model.js';
+import { WhoLine } from './WhoLine.js';
 import './task.css';
 
 const LIVE_STATUSES = ['running', 'waiting'];
-const PROMPT_AUTHORS = { user: 'You', agent: 'Agent', intake: 'Intake' } as const;
 
 const isEditable = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -133,6 +136,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       view === undefined
         ? null
         : {
+            parent: view.parent,
+            parentPrompt: view.parentPrompt?.text ?? null,
             stateOf: (entry: ThreadEntry) => polishState(view, entry),
             apply: (entry: ThreadEntry, rewrite: PolishRewrite) =>
               setPolishing({ rewrite, noteId: entry.note.id }),
@@ -144,7 +149,6 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
 
   const projectName =
     data.projects.find((project) => project.id === view.task.projectId)?.name ?? null;
-  const created = parseTime(view.task.createdAt);
   const offline = offlineMachine(
     view.task,
     (presence.machines ?? []).map(({ machine, lastSeenAt }) => ({
@@ -172,9 +176,10 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     call: () => Promise<boolean>,
   ): (() => void) | null => (offered.includes(action) ? () => void attempt(call) : null);
   const rerun = menuRun('rerun', actions.rerun);
+  const runError = runErrorOf(view);
   const errors = taskErrors({
     action: actions.failure?.sentence ?? null,
-    run: runErrorOf(view),
+    run: runError,
     refreshFailed: data.failure !== null,
   });
   const reveal = (): void => {
@@ -184,6 +189,13 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   };
   const openRuns = (runId?: string): void =>
     void navigate({ search: tabSearch(params, 'runs', runId) }, { state });
+  const placeable = !view.task.closed && !LIVE_STATUSES.includes(view.task.status);
+  const openRunsOn = (): void => {
+    if (compact && tab !== 'details') {
+      void navigate({ search: tabSearch(params, 'details') }, { state });
+    }
+    requestAnimationFrame(showRunsOn);
+  };
   const details = (
     <DetailsSidebar
       view={view}
@@ -224,7 +236,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           actions={actions}
           marks={marks}
           busy={actions.busy}
-          tabs={phone ? null : tabs}
+          now={now}
+          tabs={tabs}
           menu={{
             onMarkDone: menuRun('markDone', actions.done),
             onEditPrompt: canEditPrompt(view) ? () => setEditing(true) : null,
@@ -236,7 +249,6 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
             onClose: menuRun('close', () => actions.setClosed(true)),
           }}
         />
-        {phone ? tabs : null}
         <ErrorLine
           errors={errors}
           now={now}
@@ -246,6 +258,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           onRerun={rerun}
           onRetry={actions.failure?.retriable === true ? actions.retry : null}
           onDismiss={actions.dismissFailure}
+          onRunsOn={placeable && lacksFolder(runError?.detail ?? null) ? openRunsOn : undefined}
         />
       </div>
       <div className="rumo-task-body">
@@ -267,7 +280,9 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
                 notices={
                   <TaskNotices
                     view={view}
-                    starts={startNotice(view, now, offline)}
+                    starts={startNotice(view, now, offline) ?? queueNotice(view, now, offline)}
+                    runs={runs.data?.length ?? null}
+                    now={now}
                     onStartAnyway={async () => {
                       if (proposal) setStarting(true);
                       else await startAnyway();
@@ -278,29 +293,32 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
                 entries={view.thread}
                 owner={data.keys.owner}
                 now={now}
-                prompt={
-                  view.prompt === null
-                    ? null
-                    : {
-                        author: PROMPT_AUTHORS[view.task.createdBy],
-                        text: view.prompt,
-                        at: created,
-                      }
-                }
+                prompt={view.prompt}
+                stopNoteId={stopNoteOf(view)}
                 polish={polish}
                 openQuestion={
                   question === null
                     ? null
                     : {
                         noteId: question.noteId,
+                        bare: question.questions === null,
                         card:
                           question.questions === null ? (
                             <UnreadableQuestion
                               busy={actions.busy}
                               onDismiss={() => void attempt(() => actions.dismiss(question.noteId))}
+                              who={
+                                <WhoLine
+                                  author="Agent"
+                                  robot={false}
+                                  kind="Question"
+                                  createdAt={question.askedAt}
+                                  now={now}
+                                />
+                              }
                             />
                           ) : answer === null ? null : (
-                            <QuestionCards answer={answer} />
+                            <QuestionCards answer={answer} headed />
                           ),
                       }
                 }

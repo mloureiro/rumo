@@ -342,7 +342,7 @@ describe('the task page', () => {
     ]);
     expect(links[0]).toHaveAttribute('href', '/tasks/open1');
     expect(line).toHaveTextContent(
-      'Waits for Migrate the export Running, Abandoned work Closed, Cut the release DoneStarts by itself when done.',
+      /^Waits for 3 tasks\s*Migrate the export\s*Running\s*Abandoned work\s*Closed\s*Cut the release\s*Done\s*Starts by itself when done\.$/,
     );
   });
 
@@ -420,20 +420,23 @@ describe('the task page', () => {
   });
 
   it('[web-145] a blocked Todo task says it waits in its notice and no longer says queued', async () => {
-    const { container } = render('/tasks/w1');
+    render('/tasks/w1');
     await screen.findByRole('group', { name: 'Waits for' });
 
     expect(screen.getByRole('group', { name: 'Waits for' })).toHaveTextContent('Starts by itself');
-    expect(container.querySelector('.rumo-task-line')).toBeNull();
+    expect(screen.queryByText('queued')).toBeNull();
+    expect(screen.getByText('waits')).toBeInTheDocument();
   });
 
-  it('[web-145] the composer of a Todo task whose dependencies are all met keeps the queued sentence', async () => {
+  it('[web-145] a Todo task whose dependencies are all met says queued beside its status', async () => {
     await world.seed({ id: 'w3', title: 'Ready to go', status: 'todo' });
     world.dependencies.set('w3', ['met1']);
-    const { container } = render('/tasks/w3');
-    await screen.findByRole('group', { name: 'Waits for' });
+    render('/tasks/w3');
 
-    expect(container.querySelector('.rumo-task-line')?.textContent).toMatch(/^Queued\. /);
+    expect(await screen.findByRole('group', { name: 'Waits for' })).toHaveTextContent(
+      /^Waited for 1 task/,
+    );
+    expect(screen.getByText('queued')).toBeInTheDocument();
   });
 
   it('[web-145] a Todo task whose dependencies are all done lists them with no Start anyway and no note', async () => {
@@ -447,37 +450,42 @@ describe('the task page', () => {
     expect(line).not.toHaveTextContent('Starts by itself');
   });
 
-  it.each([
-    ['delayed', { notBefore: isoAt(minutes(90)) }, /^Delayed until /],
-    ['paused', { paused: true }, /^Paused to free its slot\. /],
-  ])(
-    '[web-152] the composer line of a %s Todo task with an unmet dependency keeps its opening and ends by saying it also waits',
-    async (_state, overrides, opening) => {
-      await world.seed({ id: 'late', title: 'Late and blocked', status: 'todo', overrides });
-      world.dependencies.set('late', ['open1']);
-      const { container } = render('/tasks/late');
-      await screen.findByRole('group', { name: 'Waits for' });
+  it('[web-152] a delayed Todo task that also waits says both beside its status', async () => {
+    await world.seed({
+      id: 'late',
+      title: 'Late and blocked',
+      status: 'todo',
+      overrides: { notBefore: isoAt(minutes(90)) },
+    });
+    world.dependencies.set('late', ['open1']);
+    render('/tasks/late');
 
-      const sentence = container.querySelector('.rumo-task-line')?.textContent;
-      expect(sentence).toMatch(opening);
-      expect(sentence).toMatch(/ It also waits for another task\.$/);
-      expect(sentence).not.toMatch(/free worker|starts it/);
-    },
-  );
+    expect(await screen.findByText(/^waits, starts in /)).toBeInTheDocument();
+  });
 
-  it('[web-152] the composer line of a delayed Todo task that waits for nothing keeps its second sentence', async () => {
+  it('[web-152] a paused Todo task that also waits does not promise to resume', async () => {
+    await world.seed({
+      id: 'late',
+      title: 'Paused and blocked',
+      status: 'todo',
+      overrides: { paused: true, next: 'resume' },
+    });
+    world.dependencies.set('late', ['open1']);
+    render('/tasks/late');
+
+    expect(await screen.findByText('Paused to free its slot.')).toHaveAttribute('role', 'note');
+  });
+
+  it('[web-152] a delayed Todo task that waits for nothing says only when it starts', async () => {
     await world.seed({
       id: 'late2',
       title: 'Late and free',
       status: 'todo',
       overrides: { notBefore: isoAt(minutes(90)) },
     });
-    const { container } = render('/tasks/late2');
-    await screen.findByRole('heading', { name: 'Late and free' });
+    render('/tasks/late2');
 
-    expect(container.querySelector('.rumo-task-line')?.textContent).toMatch(
-      /The next free worker starts it\.$/,
-    );
+    expect(await screen.findByText(/^starts in /)).toBeInTheDocument();
   });
 
   it('[web-143] asks for the dependencies of the task only when the server lists them', async () => {

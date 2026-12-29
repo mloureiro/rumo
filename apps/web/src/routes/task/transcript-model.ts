@@ -31,6 +31,7 @@ export interface ToolItem {
   readonly result: {
     readonly seq: number;
     readonly hasOutput: boolean;
+    readonly size: number | null;
     readonly failed: boolean;
   } | null;
   readonly children: readonly TranscriptItem[];
@@ -151,6 +152,7 @@ export function buildItems(events: readonly DecodedEvent[]): TranscriptItem[] {
             : {
                 seq: result.seq,
                 hasOutput: result.outputSize !== null && result.outputSize > 0,
+                size: typeof result.data?.size === 'number' ? result.data.size : result.outputSize,
                 failed: result.data?.isError === true,
               },
         children,
@@ -176,4 +178,33 @@ export function mergeEvents(
   const bySeq = new Map(known.map((event) => [event.seq, event]));
   for (const event of fresh) bySeq.set(event.seq, event);
   return [...bySeq.values()].sort((a, b) => a.seq - b.seq);
+}
+
+const MAIN_INPUTS = [
+  'file_path',
+  'notebook_path',
+  'command',
+  'pattern',
+  'url',
+  'query',
+  'skill',
+  'description',
+  'path',
+  'prompt',
+  'truncated',
+] as const;
+const LINE_MAX = 160;
+
+export function inputLine(input: unknown): string {
+  const body = record(input);
+  if (Object.keys(body).length === 0) return '';
+  const main = MAIN_INPUTS.map((name) => text(body[name])).find((value) => value !== null);
+  const line = (main ?? JSON.stringify(body)).replace(/\s+/gu, ' ').trim();
+  return line.length > LINE_MAX ? `${line.slice(0, LINE_MAX - 1)}…` : line;
+}
+
+export function sizeText(size: number): string {
+  if (size < 1_000) return `${size} B`;
+  if (size < 1_000_000) return `${(size / 1_000).toFixed(1)} kB`;
+  return `${(size / 1_000_000).toFixed(1)} MB`;
 }
