@@ -1,14 +1,17 @@
 import { Button, NativeSelect, TextInput, type ComboboxStringGroupData } from '@mantine/core';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
+import { describedBy } from '../../components/described-by.js';
 import { GATE_FIELD_ORDER, GateActions } from '../../components/gate-parts.js';
 import { FolderSimplePlus } from '../../components/icons.js';
 import {
   CodeBox,
   LoadFailed,
   Notice,
+  SilentReason,
   failureSentence,
   useFailure,
+  useSilentReason,
 } from '../../components/index.js';
 import type {
   DeclaredDirectories,
@@ -94,6 +97,8 @@ function ProjectFormBody(props: {
   const { failure, report, clear } = useFailure();
   const error = failure?.sentence ?? null;
   const [busy, setBusy] = useState(false);
+  const silent = useSilentReason('Add project');
+  const silentId = useId();
 
   if (!declared.failed && !declared.settled) return null;
 
@@ -124,9 +129,10 @@ function ProjectFormBody(props: {
       ? (folders[0]?.id ?? '')
       : '';
   const folder = folders.find((candidate) => candidate.id === folderId);
-  const ready = !declared.failed && name.trim() !== '' && folder !== undefined && !busy;
+  const filled = name.trim() !== '' && folder !== undefined;
+  const ready = !declared.failed && filled && !busy && silent === null;
 
-  const waits = !declared.failed && !busy && !ready;
+  const waits = !declared.failed && !busy && !filled;
 
   const moveInto = async (
     moved: DeclaredDirectory,
@@ -207,11 +213,15 @@ function ProjectFormBody(props: {
         Folders… in the Rumo Server menu-bar menu.
       </p>
       {error === null ? null : <Notice tone="danger">{error}</Notice>}
+      <SilentReason id={silentId} reason={silent} />
       <GateActions reason={waits ? NAME_AND_CHOOSE : null} reasonId="add-project-reason">
         <Button
           type="submit"
           disabled={!ready}
-          aria-describedby={waits ? 'add-project-reason' : undefined}
+          aria-describedby={describedBy(
+            silent === null ? null : silentId,
+            waits ? 'add-project-reason' : null,
+          )}
           loading={busy}
           leftSection={<FolderSimplePlus size={ICON} weight="bold" aria-hidden="true" />}
         >

@@ -1,11 +1,13 @@
 import { authPasskeySignupOptionsRoute, authPasskeySignupRoute } from '@rumo/contract';
 import { Button, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { GATE_FIELD_ORDER, GateActions, pressSubmit } from '../components/gate-parts.js';
 import { UserPlus } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { failureSentence, type OwnReasons } from '../components/request-failure.js';
+import { SilentReason } from '../components/SilentReason.js';
+import { useSilentReason } from '../components/use-silent-reason.js';
 import type { ServerClient } from '../transport/client.js';
 import { callRoute } from './api.js';
 import { TOO_MANY_ATTEMPTS } from './own-reasons.js';
@@ -33,9 +35,12 @@ export function SignUpForm(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const available = webAuthnAvailable();
+  const silent = useSilentReason('Create account', serverId);
+  const silentId = useId();
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
+    if (silent !== null) return;
     setBusy(true);
     setError(null);
     try {
@@ -90,10 +95,12 @@ export function SignUpForm(props: {
           </Text>
         )}
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
+        <SilentReason id={silentId} reason={silent} />
         <GateActions keys>
           <Button
             type="submit"
-            disabled={!available}
+            disabled={!available || silent !== null}
+            aria-describedby={silent === null ? undefined : silentId}
             loading={busy}
             leftSection={<UserPlus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
           >

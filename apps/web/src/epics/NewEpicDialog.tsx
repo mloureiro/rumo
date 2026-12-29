@@ -1,9 +1,9 @@
 import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { iconLabel } from '../components/icon-label.js';
 import { Stack as EpicIcon } from '../components/icons.js';
-import { failureSentence, useFailure } from '../components/index.js';
+import { failureSentence, SilentReason, useFailure, useSilentReason } from '../components/index.js';
 import { usePhone } from '../components/layout-tier.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
@@ -21,7 +21,9 @@ function CreateForm({ create, onClose, note }: Props): ReactNode {
   const recentIcons = useRecentIcons();
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
-  const ready = name.trim() !== '' && !busy;
+  const silent = useSilentReason('Create epic');
+  const silentId = useId();
+  const ready = name.trim() !== '' && !busy && silent === null;
   return (
     <form
       onSubmit={(event) => {
@@ -62,8 +64,13 @@ function CreateForm({ create, onClose, note }: Props): ReactNode {
             {note}
           </Text>
         )}
+        <SilentReason id={silentId} reason={silent} />
         <Group justify="flex-end">
-          <Button type="submit" disabled={!ready}>
+          <Button
+            type="submit"
+            disabled={!ready}
+            aria-describedby={silent === null ? undefined : silentId}
+          >
             Create epic
           </Button>
         </Group>

@@ -2,6 +2,7 @@ import { VisuallyHidden } from '@mantine/core';
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -20,7 +21,13 @@ import {
   Warning,
   X,
 } from '../../../components/icons.js';
-import { usePhone, usePressGuard, useViewportInset } from '../../../components/index.js';
+import {
+  SilentReason,
+  usePhone,
+  usePressGuard,
+  useSilentReason,
+  useViewportInset,
+} from '../../../components/index.js';
 import type { OfflineMachine } from '../../../components/machines/index.js';
 import { isSubmitKey } from '../../../components/platform.js';
 import { SAVED_MS } from '../../../components/save-marks.js';
@@ -280,9 +287,13 @@ export function Composer(props: {
     },
   };
 
+  const waiting = layout.primary === 'start' ? layout.sender : layout.primary;
+  const silent = useSilentReason(specs[waiting].label);
+  const silentId = useId();
+
   const primary = (): void => {
     const sender = specs[layout.sender];
-    if (!sender.disabled) sender.run();
+    if (!sender.disabled && silent === null) sender.run();
   };
 
   const latest = useRef(primary);
@@ -347,6 +358,7 @@ export function Composer(props: {
           <ComposerActions
             layout={layout}
             specs={specs}
+            silentId={silent === null ? undefined : silentId}
             machine={task.machine}
             phone={phone}
             onPress={pressed}
@@ -354,6 +366,7 @@ export function Composer(props: {
           />
         </div>
       </div>
+      <SilentReason id={silentId} reason={silent} />
       {suggestion === null || message !== '' || phone ? null : (
         <p className="rumo-composer-note">
           <kbd className="rumo-composer-key">Tab</kbd> accepts the agent&apos;s suggested reply

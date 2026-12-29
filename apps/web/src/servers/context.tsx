@@ -12,9 +12,16 @@ import {
 import { serverNamespace } from '../storage/index.js';
 import { useClock } from '../time/clock.js';
 import { createServerClient, type ServerClient } from '../transport/client.js';
+import { observed } from '../transport/observed.js';
 import type { Transport } from '../transport/types.js';
-import { checkConnection, type ConnectionState, type ConnectionView } from './connection.js';
+import {
+  checkConnection,
+  type ConnectionState,
+  type ConnectionView,
+  type Silence,
+} from './connection.js';
 import { featuresOf } from './features.js';
+import { NO_REACH, heard, missed, type Reach } from './reach.js';
 import type { AddResult, ServerEntry, ServerRegistry } from './registry.js';
 import { hasBoundKey, transportFor, type TransportContext } from './transport-for.js';
 
@@ -63,6 +70,10 @@ export interface ServersProviderProps {
 
 export const UP_INTERVAL_MS = 10_000;
 export const DOWN_INTERVAL_MS = 3_000;
+const CHECKING: ConnectionView = { state: 'checking' };
+
+const without = <T,>(record: Record<string, T>, key: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(record).filter(([id]) => id !== key));
 
 function Monitor(props: {
   readonly server: ServerEntry;
@@ -71,7 +82,7 @@ function Monitor(props: {
   readonly upIntervalMs: number;
   readonly downIntervalMs: number;
   readonly nonce: number;
-  readonly onResult: (serverId: string, result: ConnectionState) => void;
+  readonly onResult: (serverId: string, result: ConnectionState, startedAt: number) => void;
   readonly onWake: (serverId: string) => void;
 }): null {
   const { server, transport, check, upIntervalMs, downIntervalMs, nonce, onResult, onWake } = props;
@@ -88,10 +99,11 @@ function Monitor(props: {
       }
       running = true;
       clearTimeout(timer);
+      const startedAt = performance.now();
       const result = await check(server, transport);
       running = false;
       if (cancelled) return;
-      onResult(server.id, result);
+      onResult(server.id, result, startedAt);
       if (again) {
         again = false;
         void run();
@@ -148,17 +160,24 @@ export function ServersProvider(props: ServersProviderProps): ReactNode {
   const [results, setResults] = useState<Record<string, ConnectionState>>({});
   const [unknownKeys, setUnknownKeys] = useState<Record<string, true>>({});
   const [answered, setAnswered] = useState<Record<string, true>>({});
-  const [answeredAt, setAnsweredAt] = useState<Record<string, number>>({});
+  const [silences, setSilences] = useState<Record<string, Silence>>({});
   const [nonces, setNonces] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const clock = useClock();
   const signing = useRef<Record<string, boolean>>({});
+  const verdicts = useRef<Record<string, true>>({});
+  const reaches = useRef<Record<string, Reach>>({});
+  const answeredAt = useRef<Record<string, number>>({});
 
   const check = useMemo<ConnectionCheck>(
     () =>
       props.check ??
       ((server, transport) =>
-        checkConnection({ transport, hasBoundKey: () => hasBoundKey(server, context) })),
+        checkConnection({
+          transport,
+          hasBoundKey: () => hasBoundKey(server, context),
+          ...(verdicts.current[server.id] === true ? { retryDelaysMs: [] } : {}),
+        })),
     [props.check, context],
   );
 
@@ -168,29 +187,82 @@ export function ServersProvider(props: ServersProviderProps): ReactNode {
     void refresh();
   }, [refresh]);
 
-  const transports = useMemo(() => {
-    const built: Record<string, Transport> = {};
-    for (const server of servers ?? [])
-      built[server.id] = transportFor(server, context, () => signing.current[server.id] === true);
-    return built;
-  }, [servers, context]);
-
-  const onResult = useCallback(
-    (serverId: string, result: ConnectionState) => {
-      signing.current[serverId] = 'server' in result && result.server.requestSignature;
-      setResults((previous) => ({ ...previous, [serverId]: result }));
-      if (result.state === 'up') setAnswered((previous) => ({ ...previous, [serverId]: true }));
-      if ('server' in result) setAnsweredAt((previous) => ({ ...previous, [serverId]: clock() }));
-      if (result.state === 'signed-out') serverNamespace(serverId).local.clear();
-    },
-    [clock],
-  );
-
   const onWake = useCallback(
     (serverId: string) =>
       setNonces((previous) => ({ ...previous, [serverId]: (previous[serverId] ?? 0) + 1 })),
     [],
   );
+
+  const mark = useCallback((serverId: string, silence: Silence | null) => {
+    setSilences((previous) => {
+      if ((previous[serverId] ?? null) === silence) return previous;
+      return silence === null ? without(previous, serverId) : { ...previous, [serverId]: silence };
+    });
+  }, []);
+
+  const hear = useCallback(
+    (serverId: string): boolean => {
+      const reach = reaches.current[serverId] ?? NO_REACH;
+      reaches.current[serverId] = heard(reach, performance.now());
+      answeredAt.current[serverId] = clock();
+      if (reach.silence === null) return false;
+      mark(serverId, null);
+      return true;
+    },
+    [clock, mark],
+  );
+
+  const onAnswer = useCallback(
+    (serverId: string) => {
+      if (hear(serverId)) onWake(serverId);
+    },
+    [hear, onWake],
+  );
+
+  const transports = useMemo(() => {
+    const plain: Record<string, Transport> = {};
+    const watched: Record<string, Transport> = {};
+    for (const server of servers ?? []) {
+      const transport = transportFor(server, context, () => signing.current[server.id] === true);
+      plain[server.id] = transport;
+      watched[server.id] = observed(transport, () => onAnswer(server.id));
+    }
+    return { plain, watched };
+  }, [servers, context, onAnswer]);
+
+  const onResult = useCallback(
+    (serverId: string, result: ConnectionState, startedAt: number) => {
+      if ('server' in result) {
+        verdicts.current[serverId] = true;
+        signing.current[serverId] = result.server.requestSignature;
+        hear(serverId);
+        setResults((previous) => ({ ...previous, [serverId]: result }));
+        if (result.state === 'up') setAnswered((previous) => ({ ...previous, [serverId]: true }));
+        if (result.state === 'signed-out') serverNamespace(serverId).local.clear();
+      } else if (verdicts.current[serverId] === true) {
+        const reach = reaches.current[serverId] ?? NO_REACH;
+        const next = missed(reach, result, startedAt, performance.now());
+        reaches.current[serverId] = next;
+        mark(serverId, next.silence);
+      } else {
+        setResults((previous) => ({ ...previous, [serverId]: result }));
+      }
+    },
+    [hear, mark],
+  );
+
+  const views = useMemo(() => {
+    const joined: Record<string, ConnectionView> = {};
+    for (const [serverId, result] of Object.entries(results)) {
+      const verdict: ConnectionState =
+        result.state === 'up' && unknownKeys[serverId]
+          ? { state: 'needs-pairing', server: result.server }
+          : result;
+      const silence = silences[serverId];
+      joined[serverId] = silence === undefined ? verdict : { ...verdict, silence };
+    }
+    return joined;
+  }, [results, silences, unknownKeys]);
 
   const value = useMemo<ServersValue>(() => {
     const list = servers ?? [];
@@ -206,23 +278,16 @@ export function ServersProvider(props: ServersProviderProps): ReactNode {
       select: setSelected,
       transportContext: context,
       hasAnswered: (serverId) => answered[serverId] === true,
-      lastAnswerAt: (serverId) => answeredAt[serverId] ?? null,
+      lastAnswerAt: (serverId) => answeredAt.current[serverId] ?? null,
       recheck: onWake,
       clientOf: (serverId) => {
-        const transport = transports[serverId];
+        const transport = transports.watched[serverId];
         return transport === undefined
           ? null
           : createServerClient(transport, { features: featuresOf(results[serverId]) });
       },
-      connectionOf: (serverId) => {
-        const result = results[serverId];
-        if (result === undefined) return { state: 'checking' };
-        if (result.state === 'up' && unknownKeys[serverId]) {
-          return { state: 'needs-pairing', server: result.server };
-        }
-        return result;
-      },
-      transportOf: (serverId) => transports[serverId] ?? null,
+      connectionOf: (serverId) => views[serverId] ?? CHECKING,
+      transportOf: (serverId) => transports.watched[serverId] ?? null,
       reportKeyUnknown: (serverId) =>
         setUnknownKeys((previous) => ({ ...previous, [serverId]: true })),
       markPaired: (serverId) => {
@@ -243,9 +308,12 @@ export function ServersProvider(props: ServersProviderProps): ReactNode {
       removeServer: async (serverId) => {
         const removed = await registry.remove(serverId);
         if (removed) {
-          setResults((previous) =>
-            Object.fromEntries(Object.entries(previous).filter(([id]) => id !== serverId)),
-          );
+          delete verdicts.current[serverId];
+          delete reaches.current[serverId];
+          delete answeredAt.current[serverId];
+          delete signing.current[serverId];
+          setResults((previous) => without(previous, serverId));
+          mark(serverId, null);
           await refresh();
         }
         return removed;
@@ -255,10 +323,10 @@ export function ServersProvider(props: ServersProviderProps): ReactNode {
     servers,
     selected,
     results,
-    unknownKeys,
+    views,
     answered,
-    answeredAt,
     transports,
+    mark,
     registry,
     refresh,
     context,
@@ -268,7 +336,7 @@ export function ServersProvider(props: ServersProviderProps): ReactNode {
   return (
     <ServersContext.Provider value={value}>
       {(servers ?? []).map((server) => {
-        const transport = transports[server.id];
+        const transport = transports.plain[server.id];
         return transport === undefined ? null : (
           <Monitor
             key={server.id}

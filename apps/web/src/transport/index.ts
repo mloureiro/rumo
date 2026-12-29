@@ -11,6 +11,7 @@ export { DEFAULT_BACKOFF_MS, DEFAULT_IDLE_MS, watchEvents } from './events.js';
 export type { StreamState, WatchOptions } from './events.js';
 export { NoAnswerError, withDeadline } from './deadline.js';
 export { nativeTransport } from './native.js';
+export { observed } from './observed.js';
 export { sameOriginTransport } from './same-origin.js';
 export { signedTransport } from './signed.js';
 export type { RequestSigningKey } from './signed.js';
