@@ -36,6 +36,7 @@ export const keySetup = JSON.parse(readFileSync(KEY_SETUP, 'utf8')) as {
   dataKey: string;
   keyId: string;
   slots: unknown[];
+  passphrase: string;
 };
 export const MACHINE = 'app-worker';
 
