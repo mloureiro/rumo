@@ -56,5 +56,14 @@ pub fn write(file: &Path, document: &impl Serialize) -> io::Result<()> {
     let mut staged = File::create(&partial)?;
     staged.write_all(&bytes)?;
     staged.sync_all()?;
-    fs::rename(&partial, file)
+    fs::rename(&partial, file)?;
+    if let Some(folder) = file.parent() {
+        sync_folder(folder);
+    }
+    Ok(())
+}
+
+// A rename survives a power cut only once its folder is on the disk.
+pub fn sync_folder(folder: &Path) {
+    let _ = File::open(folder).and_then(|folder| folder.sync_all());
 }

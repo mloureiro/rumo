@@ -8,10 +8,13 @@ use std::time::SystemTime;
 use crate::log_file::AppLog;
 use crate::paths::has_parent_component;
 use crate::timestamp;
+use crate::updates::document::sync_folder;
 
 pub const KEEP_MANUAL: usize = 5;
 pub const MANUAL_PREFIX: &str = "manual-";
 pub const PRE_UPGRADE_PREFIX: &str = "pre-upgrade-";
+pub const PRE_UPDATE_PREFIX: &str = "pre-update-";
+pub const KEEP_PRE_UPDATE: usize = 2;
 pub const PARTIAL_SUFFIX: &str = ".partial";
 
 const STAMP_LEN: usize = 19;
@@ -32,6 +35,27 @@ pub struct Outcome {
 pub enum Kind {
     Manual,
     PreUpgrade,
+    PreUpdate,
+}
+
+pub type CloneFile = fn(&Path, &Path) -> io::Result<()>;
+
+#[cfg(target_os = "macos")]
+pub fn clone_file(from: &Path, to: &Path) -> io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+
+    let c_path = |path: &Path| std::ffi::CString::new(path.as_os_str().as_bytes());
+    let (from, to) = (c_path(from)?, c_path(to)?);
+    if unsafe { libc::clonefile(from.as_ptr(), to.as_ptr(), 0) } == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn clone_file(_: &Path, _: &Path) -> io::Result<()> {
+    Err(io::ErrorKind::Unsupported.into())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +69,7 @@ pub struct Entry {
 pub struct Backups {
     pub backup_dir: PathBuf,
     pub data_dir: PathBuf,
+    pub clone: CloneFile,
 }
 
 pub fn stamp(at: SystemTime) -> String {
@@ -82,14 +107,17 @@ pub fn parse_entry(name: &str) -> Option<Entry> {
         Some(base) => (base, true),
         None => (name, false),
     };
+    let versioned = |prefix: &str| {
+        base.strip_prefix(prefix)
+            .and_then(|rest| rest.rsplit_once('-'))
+            .is_some_and(|(version, at)| !version.is_empty() && is_stamp(at))
+    };
     let kind = if base.strip_prefix(MANUAL_PREFIX).is_some_and(is_stamp) {
         Kind::Manual
-    } else if base
-        .strip_prefix(PRE_UPGRADE_PREFIX)
-        .and_then(|rest| rest.rsplit_once('-'))
-        .is_some_and(|(version, at)| !version.is_empty() && is_stamp(at))
-    {
+    } else if versioned(PRE_UPGRADE_PREFIX) {
         Kind::PreUpgrade
+    } else if versioned(PRE_UPDATE_PREFIX) {
+        Kind::PreUpdate
     } else {
         return None;
     };
@@ -98,6 +126,10 @@ pub fn parse_entry(name: &str) -> Option<Entry> {
         kind,
         partial,
     })
+}
+
+fn stamp_of(name: &str) -> &str {
+    name.rsplit_once('-').map_or(name, |(_, stamp)| stamp)
 }
 
 fn nearest_existing(path: &Path) -> (PathBuf, Vec<std::ffi::OsString>) {
@@ -160,7 +192,10 @@ fn cancelled() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "the backup was cancelled")
 }
 
-fn copy_file(from: &Path, to: &Path, cancel: &AtomicBool) -> io::Result<()> {
+fn copy_file(from: &Path, to: &Path, cancel: &AtomicBool, clone: CloneFile) -> io::Result<()> {
+    if clone(from, to).is_ok() {
+        return File::open(to)?.sync_all();
+    }
     let mut source = File::open(from)?;
     let mut target = File::create_new(to)?;
     let mut buffer = vec![0u8; CHUNK];
@@ -179,6 +214,15 @@ fn copy_file(from: &Path, to: &Path, cancel: &AtomicBool) -> io::Result<()> {
 }
 
 pub fn copy_tree(from: &Path, to: &Path, cancel: &AtomicBool) -> io::Result<()> {
+    copy_tree_with(from, to, cancel, clone_file)
+}
+
+pub fn copy_tree_with(
+    from: &Path,
+    to: &Path,
+    cancel: &AtomicBool,
+    clone: CloneFile,
+) -> io::Result<()> {
     if cancel.load(Ordering::SeqCst) {
         return Err(cancelled());
     }
@@ -188,7 +232,7 @@ pub fn copy_tree(from: &Path, to: &Path, cancel: &AtomicBool) -> io::Result<()> 
         return symlink(fs::read_link(from)?, to);
     }
     if kind.is_file() {
-        return copy_file(from, to, cancel);
+        return copy_file(from, to, cancel, clone);
     }
     if !kind.is_dir() {
         return Err(io::Error::other(format!(
@@ -199,7 +243,7 @@ pub fn copy_tree(from: &Path, to: &Path, cancel: &AtomicBool) -> io::Result<()> 
     fs::create_dir(to)?;
     for entry in fs::read_dir(from)? {
         let entry = entry?;
-        copy_tree(&entry.path(), &to.join(entry.file_name()), cancel)?;
+        copy_tree_with(&entry.path(), &to.join(entry.file_name()), cancel, clone)?;
     }
     fs::set_permissions(to, metadata.permissions())
 }
@@ -222,6 +266,7 @@ impl Backups {
         Backups {
             backup_dir,
             data_dir,
+            clone: clone_file,
         }
     }
 
@@ -284,8 +329,9 @@ impl Backups {
         if partial.exists() || target.exists() {
             return Err(format!("the backup {final_name} already exists"));
         }
-        let copied = copy_tree(&self.data_dir, &partial, cancel)
-            .and_then(|()| fs::rename(&partial, &target));
+        let copied = copy_tree_with(&self.data_dir, &partial, cancel, self.clone)
+            .and_then(|()| fs::rename(&partial, &target))
+            .inspect(|()| sync_folder(&self.backup_dir));
         if let Err(error) = copied {
             let _ = remove_tree(&partial);
             return Err(if error.kind() == io::ErrorKind::Interrupted {
@@ -349,14 +395,35 @@ impl Backups {
         Ok(name)
     }
 
+    pub fn pre_update(
+        &self,
+        version: &str,
+        cancel: &AtomicBool,
+        log: &AppLog,
+    ) -> Result<String, String> {
+        self.prepare_dir()?;
+        self.remove_partials(log);
+        let name = format!("{PRE_UPDATE_PREFIX}{version}-{}", stamp(SystemTime::now()));
+        self.copy_into(&name, cancel)?;
+        Ok(name)
+    }
+
+    pub fn prune_pre_update(&self, log: &AppLog) {
+        self.prune_kind(Kind::PreUpdate, KEEP_PRE_UPDATE, log);
+    }
+
     fn prune(&self, log: &AppLog) {
-        let mut manual: Vec<Entry> = self
+        self.prune_kind(Kind::Manual, KEEP_MANUAL, log);
+    }
+
+    fn prune_kind(&self, kind: Kind, keep: usize, log: &AppLog) {
+        let mut kept: Vec<Entry> = self
             .entries()
             .into_iter()
-            .filter(|entry| entry.kind == Kind::Manual && !entry.partial)
+            .filter(|entry| entry.kind == kind && !entry.partial)
             .collect();
-        manual.reverse();
-        for stale in manual.into_iter().skip(KEEP_MANUAL) {
+        kept.sort_by(|left, right| stamp_of(&right.name).cmp(stamp_of(&left.name)));
+        for stale in kept.into_iter().skip(keep) {
             match remove_tree(&self.backup_dir.join(&stale.name)) {
                 Ok(()) => log.info(&format!("pruned backup {}", stale.name)),
                 Err(error) => log.error(&format!(
