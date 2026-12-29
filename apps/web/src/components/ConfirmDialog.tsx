@@ -1,8 +1,9 @@
 import { Button, Modal, type ModalProps } from '@mantine/core';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 import { WarningCircle } from './icons.js';
 import { usePhone } from './layout-tier.js';
+import { SilentReason } from './SilentReason.js';
 import './confirm-and-pills.css';
 
 export function useConfirmSheet(): Pick<ModalProps, 'centered' | 'classNames'> {
@@ -23,18 +24,22 @@ export function ConfirmDialog(props: {
   readonly note?: ReactNode;
   readonly error?: ReactNode;
   readonly busy?: boolean;
+  readonly blocked?: string | null;
   readonly children: ReactNode;
 }): ReactNode {
   const sheet = useConfirmSheet();
   const confirm = useRef<HTMLButtonElement>(null);
-  const wasBusy = useRef(false);
+  const wasHeld = useRef(false);
   const busy = props.busy === true;
+  const blocked = props.blocked ?? null;
+  const blockedId = useId();
+  const held = busy || blocked !== null;
   // Chromium drops the focus of a button that turns disabled and does not give it back.
   useEffect(() => {
-    const returned = wasBusy.current && !busy;
-    wasBusy.current = busy;
+    const returned = wasHeld.current && !held;
+    wasHeld.current = held;
     if (returned && document.activeElement === document.body) confirm.current?.focus();
-  }, [busy]);
+  }, [held]);
   return (
     <Modal opened={props.opened} onClose={props.onClose} title={props.title} {...sheet}>
       <p className="rumo-confirm">{props.children}</p>
@@ -45,6 +50,7 @@ export function ConfirmDialog(props: {
           {props.error}
         </p>
       )}
+      <SilentReason id={blockedId} reason={blocked} />
       <div className="rumo-confirm-actions">
         <Button variant="subtle" color="var(--rumo-text)" data-autofocus onClick={props.onClose}>
           Cancel
@@ -54,6 +60,8 @@ export function ConfirmDialog(props: {
           variant="subtle"
           color="var(--rumo-danger)"
           loading={busy}
+          disabled={blocked !== null}
+          aria-describedby={blocked === null ? undefined : blockedId}
           leftSection={props.confirmIcon}
           onClick={props.onConfirm}
         >
