@@ -15,7 +15,7 @@ const relative = (files: readonly string[]): readonly string[] =>
   files.map((file) => file.slice(SRC.length + 1));
 
 describe('highlighter loading', () => {
-  it('[web-641] is imported by one module only, which is reached only through a dynamic import', () => {
+  it('[web-646] is imported by one module only, which is reached only through a dynamic import', () => {
     const files = sources(SRC);
 
     const importers = files.filter((file) =>

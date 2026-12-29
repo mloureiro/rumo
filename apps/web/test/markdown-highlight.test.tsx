@@ -14,7 +14,7 @@ const show = (source: string) =>
 const TS = '```ts\nconst answer = 42; // reply\n```';
 
 describe('code highlighting', () => {
-  it('[web-641] shows a known language as plain text first, then coloured, with the same text', async () => {
+  it('[web-646] shows a known language as plain text first, then coloured, with the same text', async () => {
     const { container } = show(TS);
     const code = container.querySelector('pre code') as HTMLElement;
     const before = code.textContent;
@@ -27,7 +27,7 @@ describe('code highlighting', () => {
     expect(container.querySelector('.hljs-comment')).not.toBeNull();
   });
 
-  it('[web-641] leaves an unknown language, no language and a very long block plain', async () => {
+  it('[web-646] leaves an unknown language, no language and a very long block plain', async () => {
     const long = `\`\`\`ts\n${'const a = 1;\n'.repeat(2_000)}\`\`\``;
     const { container } = show(
       `${TS}\n\n\`\`\`nope\nconst a = 1;\n\`\`\`\n\n\`\`\`\nconst a = 1;\n\`\`\`\n\n${long}`,
@@ -44,7 +44,7 @@ describe('code highlighting', () => {
 describe('code shown as text', () => {
   const HTML = '<script>alert(1)</script>\n<img src=x onerror=alert(1)>';
 
-  it('[web-642] renders HTML inside a fence as text, before and after highlighting', async () => {
+  it('[web-647] renders HTML inside a fence as text, before and after highlighting', async () => {
     const { container } = show(`\`\`\`html\n${HTML}\n\`\`\``);
     const root = container.querySelector('.markdown') as HTMLElement;
 
@@ -57,7 +57,7 @@ describe('code shown as text', () => {
     expect(root.textContent).toContain('<img src=x onerror=alert(1)>');
   });
 
-  it('[web-642] adds no element and no attribute for a hostile fence language', async () => {
+  it('[web-647] adds no element and no attribute for a hostile fence language', async () => {
     const { container } = show(`\`\`\`"><img src=x onerror=alert(1)>\nplain\n\`\`\`\n\n${TS}`);
 
     await waitFor(() => expect(container.querySelector('.hljs-keyword')).not.toBeNull());

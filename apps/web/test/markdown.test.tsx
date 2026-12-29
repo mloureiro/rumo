@@ -17,7 +17,7 @@ const show = (source: string, rules: readonly LinkRule[] = []) =>
 const TABLE = '| name | size |\n| --- | ---: |\n| a | 1 |\n| b | 2 |';
 
 describe('markdown, GitHub flavour', () => {
-  it('[web-637] renders a table inside a focusable region named Table', () => {
+  it('[web-642] renders a table inside a focusable region named Table', () => {
     show(TABLE);
 
     const region = screen.getByRole('region', { name: 'Table' });
@@ -26,7 +26,7 @@ describe('markdown, GitHub flavour', () => {
     expect(within(region).getAllByRole('row')).toHaveLength(3);
   });
 
-  it('[web-637] renders task items as Done and Not done marks with no form control', () => {
+  it('[web-642] renders task items as Done and Not done marks with no form control', () => {
     const { container } = show('- [x] shipped\n- [ ] pending\n- plain');
 
     expect(screen.getAllByRole('img', { name: 'Done' })).toHaveLength(1);
@@ -35,13 +35,13 @@ describe('markdown, GitHub flavour', () => {
     expect(container.querySelectorAll('li')).toHaveLength(3);
   });
 
-  it('[web-637] strikes text through', () => {
+  it('[web-642] strikes text through', () => {
     const { container } = show('this is ~~gone~~ now');
 
     expect(container.querySelector('del')).toHaveTextContent('gone');
   });
 
-  it('[web-637] links a bare address like a written link', () => {
+  it('[web-642] links a bare address like a written link', () => {
     show('open https://example.test/page and [written](https://example.test/other)');
 
     const bare = screen.getByRole('link', { name: 'https://example.test/page' });
@@ -51,7 +51,7 @@ describe('markdown, GitHub flavour', () => {
     expect(bare.getAttribute('rel')).toBe('noopener noreferrer nofollow');
   });
 
-  it('[web-637] does not link an autolinked address a second time and still applies rules outside code', () => {
+  it('[web-642] does not link an autolinked address a second time and still applies rules outside code', () => {
     show('see https://tracker.example/browse/ABC-1 and ABC-2 and `ABC-3`', [
       { pattern: 'ABC-(\\d+)', url: 'https://other.example/$1' },
     ]);
@@ -64,7 +64,7 @@ describe('markdown, GitHub flavour', () => {
     expect(screen.queryByRole('link', { name: 'ABC-3' })).not.toBeInTheDocument();
   });
 
-  it('[web-637] makes a footnote reference an in-page link and keeps two messages ids apart', () => {
+  it('[web-642] makes a footnote reference an in-page link and keeps two messages ids apart', () => {
     const note = 'claim[^1]\n\n[^1]: the source';
     const { container } = render(
       <MantineProvider env="test">
@@ -86,7 +86,7 @@ describe('markdown, GitHub flavour', () => {
 });
 
 describe('markdown, structure', () => {
-  it('[web-638] keeps the six heading levels as their own elements under the markdown root', () => {
+  it('[web-643] keeps the six heading levels as their own elements under the markdown root', () => {
     const { container } = show(
       '# one\n\n## two\n\n### three\n\n#### four\n\n##### five\n\n###### six',
     );
@@ -111,7 +111,7 @@ describe('markdown, code blocks', () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 
-  it('[web-640] labels a fenced block with its language and copies the code without fence or last line break', async () => {
+  it('[web-645] labels a fenced block with its language and copies the code without fence or last line break', async () => {
     const { container } = show('```ts\nconst a = 1;\n\nconst b = 2;\n```');
 
     expect(container.querySelector('.markdown-code')).toHaveAttribute('data-language', 'ts');
@@ -124,7 +124,25 @@ describe('markdown, code blocks', () => {
     );
   });
 
-  it('[web-640] gives a block with no language and an indented block the button and no label', () => {
+  it('[web-644] keeps focus on a code block and a table when the message renders again', () => {
+    const page = (note: string) => (
+      <MantineProvider env="test">
+        <p>{note}</p>
+        <Markdown>{`\`\`\`\nwide\n\`\`\`\n\n${TABLE}`}</Markdown>
+      </MantineProvider>
+    );
+    const { container, rerender } = render(page('first'));
+
+    container.querySelector<HTMLElement>('pre')?.focus();
+    rerender(page('second'));
+    expect(document.activeElement).toBe(container.querySelector('pre'));
+
+    screen.getByRole('region', { name: 'Table' }).focus();
+    rerender(page('third'));
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Table' }));
+  });
+
+  it('[web-645] gives a block with no language and an indented block the button and no label', () => {
     const { container } = show('```\nplain\n```\n\ntext\n\n    indented');
 
     expect(screen.getAllByRole('button', { name: 'Copy code' })).toHaveLength(2);

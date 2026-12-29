@@ -36,7 +36,7 @@ const documentFits = (page: Page): Promise<boolean> =>
 
 for (const viewport of ['', ' @desktop']) {
   test.describe(`wide markdown${viewport}`, () => {
-    test(`[web-639] a wide table and a long code line scroll inside the message and not the page${viewport}`, async ({
+    test(`[web-644] a wide table and a long code line scroll inside the message and not the page${viewport}`, async ({
       page,
     }) => {
       await openWide(page);
@@ -52,7 +52,7 @@ for (const viewport of ['', ' @desktop']) {
       }
     });
 
-    test(`[web-639] the keyboard scrolls a wide table sideways${viewport}`, async ({ page }) => {
+    test(`[web-644] the keyboard scrolls a wide table sideways${viewport}`, async ({ page }) => {
       await openWide(page);
       const region = page.getByRole('region', { name: 'Table' }).last();
       await region.scrollIntoViewIfNeeded();
@@ -71,7 +71,7 @@ for (const viewport of ['', ' @desktop']) {
   });
 }
 
-test('[web-640] Copy code is a 44 px target on a phone', async ({ page }) => {
+test('[web-645] Copy code is a 44 px target on a phone', async ({ page }) => {
   await openWide(page);
   const buttons = await page.getByRole('button', { name: 'Copy code' }).all();
   expect(buttons).toHaveLength(2);
