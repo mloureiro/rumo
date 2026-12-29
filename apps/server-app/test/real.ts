@@ -136,6 +136,8 @@ export interface StartOptions {
     port: number;
   }) => Promise<void>;
   bundle?: boolean;
+  // An app bundle of the test's own, which finds its resources inside itself.
+  program?: () => string;
   dumpApiEnvironment?: boolean;
   env?: Record<string, string>;
 }
@@ -178,9 +180,13 @@ export async function startApp(options: StartOptions = {}): Promise<RealApp> {
       `#!/bin/sh\n/usr/bin/env > '${join(scratch, 'api-env.txt')}'\nexec '${join(RESOURCES_DIR, 'api/rumo-api')}'\n`,
     );
   }
-  const program = options.bundle === true && bundledApp !== undefined ? bundledApp : binary;
+  const program =
+    options.program?.() ??
+    (options.bundle === true && bundledApp !== undefined ? bundledApp : binary);
   const env = environment(root, {
-    ...(options.bundle === true ? {} : { RUMO_SERVER_RESOURCES: resources }),
+    ...(options.bundle === true || options.program !== undefined
+      ? {}
+      : { RUMO_SERVER_RESOURCES: resources }),
     ...options.env,
   });
   const child = spawn(program as string, ['--headless'], { env });

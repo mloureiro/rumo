@@ -193,6 +193,10 @@ pub fn start(host: &Host) -> io::Result<Start> {
     };
 
     let keychain = credentials.unasked(root.keychain_service());
+    let mut versions = Versions::read(&host.resources_dir());
+    if let Some(version) = &host.overrides.app_version {
+        versions.app = version.clone();
+    }
     let worker = WorkerSetup {
         root: root.path().to_path_buf(),
         app_paths: paths.clone(),
@@ -242,7 +246,7 @@ pub fn start(host: &Host) -> io::Result<Start> {
         plan,
         worker,
         api_gate,
-        versions: Versions::read(&host.resources_dir()),
+        versions,
         open_program: host.overrides.open_program.clone(),
         setup,
         resources,
