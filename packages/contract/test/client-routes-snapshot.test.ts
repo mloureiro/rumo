@@ -26,7 +26,6 @@ describe('client route table', () => {
           "GET /api/client/me",
           "GET /api/client/passkeys/list",
           "GET /api/client/projects/list",
-          "GET /api/client/revision",
           "GET /api/client/schedules/list",
           "GET /api/client/settings/get",
           "GET /api/client/tasks/get",

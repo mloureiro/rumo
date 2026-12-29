@@ -14,11 +14,12 @@ export function useDevices() {
     view !== null && 'server' in view && view.server.server.features.includes(DEVICES_FEATURE);
   const query = useQuery({
     queryKey: ['devices', serverId],
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       callRoute(
         clientOf(serverId as string) as NonNullable<ReturnType<typeof clientOf>>,
         listClientDevicesRoute,
         {},
+        { signal },
       ),
     enabled: serverId !== null && offered,
   });

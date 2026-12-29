@@ -166,14 +166,28 @@ async function dependencyOf(keys: Keys, task: UiTask): Promise<Dependency> {
   return { id: task.id, title, status: !met && task.closed ? 'closed' : task.status, met };
 }
 
+async function bodyOf(
+  keys: Keys,
+  taskId: string,
+  author: Exclude<UiThreadNote['author'], 'server'>,
+  note: UiThreadNote,
+): Promise<string | null> {
+  const openedAs = (kind: UiThreadNote['kind']) =>
+    attempt(keys, bindings.note({ field: 'note.body', taskId, author, kind }), note.body);
+  const body = await openedAs(note.kind);
+  // Edit prompt in the browser used to seal the old text of a user event as a comment.
+  if (body === null && author === 'user' && note.kind === 'event') return openedAs('comment');
+  return body;
+}
+
 async function entryOf(keys: Keys, taskId: string, note: UiThreadNote): Promise<ThreadEntry> {
   if (note.author === 'server') {
     return { note, body: note.body, questions: null, answers: null, suggestion: null };
   }
-  const binding = (field: 'note.body' | 'note.questions' | 'note.answers' | 'note.suggestion') =>
+  const binding = (field: 'note.questions' | 'note.answers' | 'note.suggestion') =>
     bindings.note({ field, taskId, author: note.author, kind: note.kind });
   const [body, questions, answers, suggestion] = await Promise.all([
-    attempt(keys, binding('note.body'), note.body),
+    bodyOf(keys, taskId, note.author, note),
     attempt(keys, binding('note.questions'), note.questions),
     attempt(keys, binding('note.answers'), note.answers),
     attempt(keys, binding('note.suggestion'), note.suggestion),

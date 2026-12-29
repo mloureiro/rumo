@@ -32,16 +32,21 @@ export function useClosedCards(enabled: boolean): ClosedCards {
     queryKey: [...closedKey(page?.serverId ?? '', page?.keys.keyId ?? ''), projectId ?? 'all'],
     enabled: enabled && page !== null,
     refetchInterval: CLOSED_POLL_MS,
-    queryFn: async (): Promise<BoardCard[]> => {
+    refetchOnWindowFocus: true,
+    queryFn: async ({ signal }): Promise<BoardCard[]> => {
       if (page === null) return [];
-      const answer = await page.call(listClientTasksRoute, {
-        ...leanList(page.features),
-        ...withEpic(page.features),
-        closed: 'true',
-        ...(projectId === null || !page.features.includes('projects')
-          ? {}
-          : { project: projectId }),
-      });
+      const answer = await page.call(
+        listClientTasksRoute,
+        {
+          ...leanList(page.features),
+          ...withEpic(page.features),
+          closed: 'true',
+          ...(projectId === null || !page.features.includes('projects')
+            ? {}
+            : { project: projectId }),
+        },
+        { signal },
+      );
       const cards = await Promise.all(
         answer.tasks
           .filter((task) => task.closed)

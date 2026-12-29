@@ -31,8 +31,8 @@ export function useRulesLoad(name: DocumentName, feature: string): RulesLoad {
     queryKey: [...(page?.base ?? []), 'rules', name],
     enabled: page !== null && offered,
     gcTime: 0,
-    queryFn: async (): Promise<LoadedDocument> =>
-      page === null ? { version: 0, text: null } : loadDocument(page, name),
+    queryFn: async ({ signal }): Promise<LoadedDocument> =>
+      page === null ? { version: 0, text: null } : loadDocument(page, name, { signal }),
   });
   return {
     page,

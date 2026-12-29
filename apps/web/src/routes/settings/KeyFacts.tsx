@@ -15,9 +15,11 @@ export function KeyFacts(props: { readonly keyId: string }): ReactNode {
   const { active, clientOf } = useServers();
   const setup = useQuery({
     queryKey: ['key-slots', active?.id ?? null],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const client = active === null ? null : clientOf(active.id);
-      return client === null ? null : (await callRoute(client, getClientKeysRoute, {})).setup;
+      return client === null
+        ? null
+        : (await callRoute(client, getClientKeysRoute, {}, { signal })).setup;
     },
   });
   const failed = loadFailed(setup);

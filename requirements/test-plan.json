@@ -331,7 +331,7 @@
   "web-042": "apps/web/test/task-page.test.ts",
   "web-044": "apps/web/test/task-page.test.ts",
   "web-045": "apps/web/test/task-page.test.ts",
-  "web-046": "apps/web/test/task-page.test.ts",
+  "web-046": "e2e/browser/task-page.spec.ts",
   "web-047": "apps/web/test/task-page.test.ts",
   "web-052": "apps/web/test/task-page.test.ts",
   "web-053": "apps/web/test/task-page.test.ts",

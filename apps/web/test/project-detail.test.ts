@@ -7,6 +7,7 @@ import { inPlace, rowOf, toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { media } from './setup.js';
+import { REFERENCE_GAP_MS, RELOAD_GAP_MS } from '../src/tasks/live-reload.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO, PROJECT_HOME, PROJECT_WORK } from './task-world.js';
 
 const NOTES = '99999999-9999-4999-8999-999999999991';
@@ -64,7 +65,12 @@ beforeEach(() => {
   ];
 });
 
+// A change that leaves the task list identical waits out the rest of the read at the stream's opening.
+const pastTheRest = () =>
+  act(async () => void (await vi.advanceTimersByTimeAsync(REFERENCE_GAP_MS + RELOAD_GAP_MS)));
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -287,6 +293,7 @@ describe('Settings › Projects › project', () => {
   });
 
   it('[web-277] a folder declared while the page is open turns Add directory on and drops the note', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     world.directories = [];
     render();
     expect(await screen.findByText(/No machine has declared a folder yet/)).toBeInTheDocument();
@@ -294,7 +301,9 @@ describe('Settings › Projects › project', () => {
     world.directories = [
       { id: NOTES, path: '/work/notes', machine: 'mac-mini', projectId: PROJECT_HOME },
     ];
+    await pastTheRest();
     await act(async () => world.push('changed'));
+    await pastTheRest();
 
     await waitFor(async () => expect(await addButton()).toBeEnabled());
     expect(screen.queryByText(/No machine has declared a folder yet/)).toBeNull();

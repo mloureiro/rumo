@@ -158,8 +158,8 @@ describe('cookie jar', () => {
     const credential = cookieSession(jar);
     await call(server, 'auth.config', {}, credential);
     expect(jar.get('board-session')).toMatch(/^abs_/);
-    const revision = await call(server, 'client.revision', {}, credential);
-    expect(revision.body?.revision).toContain('board-session=abs_');
+    const me = await call(server, 'client.me', {}, credential);
+    expect(me.body?.username).toContain('board-session=abs_');
   });
 
   it('drops a cookie the server expires', () => {

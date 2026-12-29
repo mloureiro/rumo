@@ -94,6 +94,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -244,6 +245,17 @@ describe('the machine page load failures', () => {
 
     expect(await screen.findByText('/work/rumo')).toBeInTheDocument();
     expect(screen.queryByText('The directories could not be loaded.')).not.toBeInTheDocument();
+  });
+
+  it('[web-624] drops a directory removed elsewhere within a minute, with no change event', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render('/settings/machines/mac-mini');
+    expect(await screen.findByText('/work/dotfiles')).toBeInTheDocument();
+
+    world.directories = world.directories.filter((directory) => directory.id !== DOTFILES);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(61_000)));
+
+    await waitFor(() => expect(screen.queryByText('/work/dotfiles')).not.toBeInTheDocument());
   });
 });
 

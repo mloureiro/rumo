@@ -13,6 +13,8 @@ export const LAYOUT = {
   api: 'api/rumo-api',
   schemaVersion: 'api/schema-version',
   apiVersion: 'api/version',
+  apiCommit: 'api/commit',
+  apiContractVersion: 'api/contract-version',
   cliVersion: 'cli/version',
   cli: 'cli/rumo',
   web: 'web',
@@ -27,5 +29,6 @@ export const DEFAULT_SOURCES = {
   web: path.join(REPO_ROOT, 'apps/web/dist'),
   apiManifest: path.join(REPO_ROOT, 'apps/api/package.json'),
   cliManifest: path.join(REPO_ROOT, 'apps/cli/package.json'),
+  contractManifest: path.join(REPO_ROOT, 'packages/contract/package.json'),
   migrations: path.join(REPO_ROOT, 'apps/api/migrations/meta/_journal.json'),
 } as const;

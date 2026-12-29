@@ -2,7 +2,7 @@
 set -eu
 
 REPOSITORY="mloureiro/rumo"
-RELEASES_URL="${RUMO_RELEASES_URL:-https://api.github.com/repos/${REPOSITORY}/releases?per_page=30}"
+RELEASES_URL="${RUMO_RELEASES_URL:-https://api.github.com/repos/${REPOSITORY}/releases?per_page=100}"
 DOWNLOAD_URL="${RUMO_DOWNLOAD_URL:-https://github.com/${REPOSITORY}/releases/download}"
 INSTALL_DIR="${RUMO_INSTALL_DIR:-$HOME/.local/bin}"
 VERSION="${RUMO_VERSION:-}"
@@ -47,13 +47,28 @@ else
   fail "sha256sum or shasum is required to verify the download"
 fi
 
-if [ -z "$VERSION" ]; then
-  LIST="$(curl -fsSL "$RELEASES_URL")" || fail "could not read the release list at $RELEASES_URL"
-  VERSION="$(printf '%s\n' "$LIST" \
+newest_cli_version() {
+  printf '%s\n' "$1" \
     | grep -o '"tag_name"[[:space:]]*:[[:space:]]*"cli-v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"' \
     | sed 's/.*cli-v//; s/"$//' \
     | sort -t . -k 1,1n -k 2,2n -k 3,3n \
-    | tail -n 1)"
+    | tail -n 1
+}
+
+if [ -z "$VERSION" ]; then
+  case "$RELEASES_URL" in
+    *\?*) SEPARATOR="&" ;;
+    *) SEPARATOR="?" ;;
+  esac
+  PAGE=1
+  while [ -z "$VERSION" ] && [ "$PAGE" -le 5 ]; do
+    URL="$RELEASES_URL"
+    [ "$PAGE" -eq 1 ] || URL="${RELEASES_URL}${SEPARATOR}page=${PAGE}"
+    LIST="$(curl -fsSL "$URL")" || fail "could not read the release list at $URL"
+    VERSION="$(newest_cli_version "$LIST")"
+    [ "$(printf '%s\n' "$LIST" | grep -o '"tag_name"' | wc -l)" -ge 100 ] || break
+    PAGE=$((PAGE + 1))
+  done
   [ -n "$VERSION" ] || fail "this repository has no cli-v* release yet"
 fi
 printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail "\"$VERSION\" is not an x.y.z version"

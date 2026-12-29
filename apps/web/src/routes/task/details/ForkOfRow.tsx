@@ -23,10 +23,10 @@ export function ForkOfRow(props: {
   const { clientOf } = useServers();
   const source = useQuery({
     queryKey: [...boardKey(data.serverId, data.keys.keyId), 'fork-of', id],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const client = clientOf(data.serverId);
       if (client === null) return null;
-      const { task } = await callRoute(client, getClientTaskRoute, { id });
+      const { task } = await callRoute(client, getClientTaskRoute, { id }, { signal });
       return {
         title: await attemptTaskField(data.keys, 'title', task, task.title),
         status: task.closed ? ('closed' as const) : task.status,

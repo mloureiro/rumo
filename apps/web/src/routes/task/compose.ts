@@ -10,7 +10,7 @@ export interface SealedNote {
 export async function sealNote(
   keys: Keys,
   taskId: string,
-  kind: 'comment' | 'answer',
+  kind: 'comment' | 'answer' | 'event',
   text: string,
 ): Promise<SealedNote> {
   const binding = (field: 'note.body' | 'note.preview') =>

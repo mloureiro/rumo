@@ -123,6 +123,7 @@ describe('eventKindOf()', () => {
     ['system', FAILED, 'failure'],
     ['system', 'rumo: watch ci timed out', 'watch'],
     ['system', 'rumo: wait over: its time ran out.', 'watch'],
+    ['user', 'Previous title: Rough\n\nPrevious prompt:\n\nrough notes', 'edited'],
   ] as const;
   for (const [author, body, kind] of cases) {
     it(`[web-515] marks "${body.slice(0, 30)}" from the ${author}`, () => {

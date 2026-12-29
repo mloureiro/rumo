@@ -32,6 +32,7 @@ export const FEATURE_LABELS = {
   'follow-up-start': 'follow-ups that start by themselves',
   'cross-project-order': 'order across projects',
   'server-note-text': 'server notes in task lists',
+  'apply-polish': 'applying a polished prompt',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

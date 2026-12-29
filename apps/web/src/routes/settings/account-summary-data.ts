@@ -10,6 +10,7 @@ export function useAccountSummary(enabled = true) {
   return useQuery({
     queryKey: [...(page?.base ?? []), ACCOUNT_SUMMARY_KEY],
     enabled: page !== null && enabled,
-    queryFn: async () => (page === null ? null : page.call(summaryClientAccountRoute, {})),
+    queryFn: async ({ signal }) =>
+      page === null ? null : page.call(summaryClientAccountRoute, {}, { signal }),
   });
 }

@@ -1,7 +1,7 @@
 import { listClientEpicsRoute } from '@rumo/contract';
 import { bindings, open, type Keys } from '@rumo/sealing';
 
-import { callRoute } from '../auth/api.js';
+import { callRoute, type RequestOptions } from '../auth/api.js';
 import type { ServerClient } from '../transport/client.js';
 
 export const UNREADABLE_EPIC_LABEL = 'Unreadable epic';
@@ -30,8 +30,12 @@ async function openField(
   }
 }
 
-export async function fetchEpicEntries(client: ServerClient, keys: Keys): Promise<EpicEntry[]> {
-  const answer = await callRoute(client, listClientEpicsRoute, {});
+export async function fetchEpicEntries(
+  client: ServerClient,
+  keys: Keys,
+  options?: RequestOptions,
+): Promise<EpicEntry[]> {
+  const answer = await callRoute(client, listClientEpicsRoute, {}, options);
   const entries = await Promise.all(
     answer.epics.map(async (epic): Promise<EpicEntry> => {
       const name = await openField(keys, bindings.epicName(epic.id), epic.name);

@@ -15,7 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { loadFailed } from '../components/LoadFailed.js';
 import { useServers } from '../servers/index.js';
 import { usePage } from '../pages/use-page.js';
-import { boardKey, leanList } from '../tasks/task-list.js';
+import { boardKey, leanList, referencePoll } from '../tasks/task-list.js';
 import { fetchProjectEntries, type ProjectEntry } from './fetch-projects.js';
 
 export interface ProjectActions {
@@ -36,20 +36,27 @@ export interface ProjectsData {
   readonly actions: ProjectActions;
 }
 
-export function useProjects(): ProjectsData | null {
+export function useProjectEntries<T = ProjectEntry[]>(select?: (entries: ProjectEntry[]) => T) {
   const page = usePage();
   const { active, clientOf } = useServers();
-  const queryClient = useQueryClient();
-  const offered = page?.features.includes('projects') === true;
-  const list = useQuery({
+  return useQuery({
     queryKey: [...(page?.base ?? []), 'project-list'],
-    enabled: page !== null && offered,
-    queryFn: async (): Promise<ProjectEntry[]> => {
+    enabled: page?.features.includes('projects') === true,
+    refetchInterval: referencePoll,
+    ...(select === undefined ? {} : { select }),
+    queryFn: async ({ signal }): Promise<ProjectEntry[]> => {
       const client = active === null ? null : clientOf(active.id);
       if (client === null || page === null) return [];
-      return fetchProjectEntries(client, page.keys);
+      return fetchProjectEntries(client, page.keys, { signal });
     },
   });
+}
+
+export function useProjects(): ProjectsData | null {
+  const page = usePage();
+  const queryClient = useQueryClient();
+  const offered = page?.features.includes('projects') === true;
+  const list = useProjectEntries();
   if (page === null || !offered) return null;
   const { keys } = page;
   const changed = async (): Promise<void> => {

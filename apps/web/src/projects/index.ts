@@ -2,7 +2,6 @@ export {
   DEFAULT_PROJECT_LABEL,
   UNREADABLE_PROJECT_LABEL,
   fetchProjectEntries,
-  fetchProjectNames,
 } from './fetch-projects.js';
 export type { ProjectEntry } from './fetch-projects.js';
 export { newProjectId } from './new-project-id.js';

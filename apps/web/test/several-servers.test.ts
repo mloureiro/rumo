@@ -416,6 +416,25 @@ describe('transports', () => {
     );
   });
 
+  it('[web-620] the native transport cancels an answer that arrives after its request was aborted', async () => {
+    const cancelled = vi.fn();
+    let answer: (value: unknown) => void = () => undefined;
+    const serverFetch = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    const bridge = { kind: 'mobile', serverFetch } as unknown as RumoBridge;
+    const transport = transportFor(entry('https://other.example/'), {
+      pageOrigin: PAGE_ORIGIN,
+      bridge,
+    });
+    const caller = new AbortController();
+    const request = transport.fetch('/api/client/tasks', { signal: caller.signal });
+
+    caller.abort();
+    answer({ status: 200, headers: {}, body: new ReadableStream({ cancel: cancelled }) });
+
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+    expect(cancelled).toHaveBeenCalled();
+  });
+
   it('[web-101] the cross-origin transport sends the client token and no cookies', async () => {
     await serverNamespace('srv-1').secrets.put('client-token', `abc_${'a'.repeat(43)}`);
     const seen: { url: string; init: RequestInit | undefined }[] = [];

@@ -282,7 +282,7 @@ describe('API errors', () => {
     ]) {
       const answer = await app.inject({
         method: 'POST',
-        url: '/api/client/revision',
+        url: '/api/client/me',
         headers,
         payload: '{}',
       });
@@ -385,8 +385,8 @@ describe('API errors', () => {
   });
 
   it('[api-012] a route no build has implemented yet answers unavailable (503)', async () => {
-    const { app } = await started(noLoginEnv(), { handlers: [] });
-    const answer = await app.inject({ url: '/api/client/revision', headers: CONTRACT_HEADERS });
+    const { app } = await started(noLoginEnv(), { handlerSets: [] });
+    const answer = await app.inject({ url: '/api/client/me', headers: CONTRACT_HEADERS });
     expect(answer.statusCode).toBe(503);
     expect(answer.json().error.code).toBe('unavailable');
   });
@@ -487,9 +487,7 @@ describe('modules', () => {
   });
 
   it('[api-021] a switched-off module answers not-enabled on its routes', async () => {
-    const { app } = await started(noLoginEnv({ SCHEDULING: 'off', FEEDS: 'off' }), {
-      handlers: [],
-    });
+    const { app } = await started(noLoginEnv({ SCHEDULING: 'off', FEEDS: 'off' }));
     const schedules = await app.inject({
       url: '/api/client/schedules/list',
       headers: CONTRACT_HEADERS,
@@ -521,7 +519,7 @@ describe('header table', () => {
       await app.inject({ url: '/api/version' }),
       await app.inject({ url: '/api/nothing' }),
       await app.inject({ method: 'POST', url: '/api/client/me', payload: '{}' }),
-      await app.inject({ url: '/api/client/revision' }),
+      await app.inject({ url: '/api/client/me' }),
       await machine.app.inject({
         method: 'POST',
         url: '/api/machine/version',

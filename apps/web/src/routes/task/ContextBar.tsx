@@ -28,10 +28,15 @@ export function useContextUsage(
     queryKey: [...boardKey(data.serverId, data.keys.keyId), 'context', taskId],
     enabled: data.features.includes(CONTEXT_FEATURE),
     refetchInterval: live ? CONTEXT_POLL_MS : false,
-    queryFn: async (): Promise<ContextUsage | null> => {
+    queryFn: async ({ signal }): Promise<ContextUsage | null> => {
       const client = clientOf(data.serverId);
       if (client === null) return null;
-      const answer = await callRoute(client, clientTranscriptContextRoute, { id: taskId });
+      const answer = await callRoute(
+        client,
+        clientTranscriptContextRoute,
+        { id: taskId },
+        { signal },
+      );
       return readContext(data.keys, taskId, answer.context);
     },
   });

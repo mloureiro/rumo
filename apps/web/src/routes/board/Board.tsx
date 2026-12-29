@@ -18,7 +18,9 @@ import {
   useFailure,
   useToasts,
 } from '../../components/index.js';
+import { LastRead } from '../../components/LastRead.js';
 import { useLayoutTier } from '../../components/layout-tier.js';
+import { useBoardRead } from '../../components/nav-counts.js';
 import {
   offlineMachine,
   usageHoldUntil,
@@ -49,6 +51,9 @@ import {
 } from '../../setup/index.js';
 import { SetupGuide } from '../setup/index.js';
 import { useNow } from '../../time/clock.js';
+import { readTimeText } from '../../time/format.js';
+import { useServers } from '../../servers/index.js';
+import { readState } from '../../tasks/board-read.js';
 import { newestFirst } from '../../tasks/closed-cards.js';
 import { canDropOn } from './columns.js';
 import { DragLabel, labelOf, useHeldSpace, useLifting, useMove } from '../moving/index.js';
@@ -71,11 +76,16 @@ import { BoardDnd } from './drag.js';
 import { SectionJumps } from './SectionJumps.js';
 import { useSliceOpen } from './slice-open.js';
 
-const REFRESH_WARNING = 'Could not refresh the board. Showing the last cards received; retrying.';
-
 export function TaskWarnings(props: { readonly sources: readonly SourceData[] }): ReactNode {
   const { sources } = props;
   const never = sources.filter((source) => source.neverLoaded);
+  const { viewed } = useServers();
+  const { shownAt } = useBoardRead();
+  const now = useNow(5_000);
+  const inTrouble = sources.filter(
+    (source) =>
+      readState({ readAt: source.readAt, failed: source.refreshFailed, shownAt, now }) === 'old',
+  );
   return (
     <>
       {never.length === 0 ? null : never.length === sources.length ? (
@@ -87,9 +97,12 @@ export function TaskWarnings(props: { readonly sources: readonly SourceData[] })
           </BoardAlert>
         ))
       )}
-      {sources.some((source) => source.refreshFailed) ? (
-        <BoardAlert tone="warn">{REFRESH_WARNING}</BoardAlert>
-      ) : null}
+      {inTrouble.map((source) => (
+        <BoardAlert key={source.serverId} tone="warn">
+          Could not refresh {viewed.length > 1 ? `the tasks of ${source.serverName}` : 'the board'}.
+          Showing the last cards received, read at {readTimeText(source.readAt, now)}. Retrying.
+        </BoardAlert>
+      ))}
     </>
   );
 }
@@ -501,6 +514,7 @@ export function Board(props: {
   return (
     <MoveProvider controls={controls} mover={mover}>
       <Stack gap="sm" className="rumo-board-stack">
+        {tier === 'phone' ? <LastRead placement="page" /> : null}
         <div className="rumo-board-above">
           {failure?.key !== MERGED_KEY ? null : (
             <Notice tone="danger" action={<DismissButton onDismiss={clear} />}>

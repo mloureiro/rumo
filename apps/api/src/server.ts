@@ -8,7 +8,7 @@ import { clientErrorHandler } from './http/client-error.js';
 import { registerErrors } from './http/errors.js';
 import { registerGuards } from './http/guards.js';
 import { registerSignInGuards, type RateLimitOptions } from './http/sign-in-guards.js';
-import type { HandlerSet, HandlerTable } from './http/handler.js';
+import { handlerTable, type HandlerSet } from './http/handler.js';
 import { registerHeaders } from './http/headers.js';
 import { PUBLIC_BODY_LIMIT, registerRoutes } from './http/routes.js';
 import { MODULES, type ApiConfig } from './modules/registry.js';
@@ -79,9 +79,7 @@ export const createServer = async (
   registerSignInGuards(app, context, options.rateLimit);
   registerGuards(app, context);
 
-  const handlers: HandlerTable = {};
-  for (const set of options.handlerSets ?? HANDLER_SETS) Object.assign(handlers, set(context));
-  registerRoutes(app, context, handlers);
+  registerRoutes(app, context, handlerTable(context, options.handlerSets ?? HANDLER_SETS));
 
   app.addHook('preClose', async () => {
     services.streams.endAll();

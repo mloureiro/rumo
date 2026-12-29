@@ -3,9 +3,15 @@ export {
   MACHINE_PRESENCE_FEATURE,
   PRESENCE_REFRESH_MS,
   machinePresenceKey,
+  useMachineList,
   useMachinePresence,
 } from './machine-presence.js';
-export type { MachinePresence, PresentMachine, UiMachine } from './machine-presence.js';
+export type {
+  MachineSnapshot,
+  MachinePresence,
+  PresentMachine,
+  UiMachine,
+} from './machine-presence.js';
 export { MACHINES_BASE, machineHref } from './machine-href.js';
 export { useMachineCatalogs } from './machine-catalogs.js';
 export type { MachineCatalogs } from './machine-catalogs.js';

@@ -766,6 +766,28 @@ fn env_of(spec: &spec::ChildSpec) -> Vec<(&str, &str)> {
 }
 
 #[test]
+fn server_app_111_the_api_is_told_its_version_and_commit_and_not_the_cli_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = AppPaths::new(&dir.path().join("root"));
+    let settings = settings_in(&paths, "{}");
+    let resources = resources(dir.path());
+    fs::create_dir_all(resources.join("cli")).unwrap();
+    for (file, content) in [
+        ("api/version", "0.0.7\n"),
+        ("api/commit", "0123456789abcdef\n"),
+        ("cli/version", "0.0.7\n"),
+    ] {
+        fs::write(resources.join(file), content).unwrap();
+    }
+    let spec = spec::api_spec(&settings, &paths, &resources, None).unwrap();
+    let env = env_of(&spec);
+
+    assert!(env.contains(&("BUILD_VERSION", "0.0.7")));
+    assert!(env.contains(&("GIT_SHA", "0123456789abcdef")));
+    assert!(!env.iter().any(|(key, _)| *key == "CLI_VERSION"));
+}
+
+#[test]
 fn server_app_074_the_request_signature_is_added_when_set() {
     let dir = tempfile::tempdir().unwrap();
     let paths = AppPaths::new(&dir.path().join("root"));

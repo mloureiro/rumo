@@ -38,9 +38,13 @@ export function useSchedules(project: string | null): SchedulesData | null {
     queryKey: [...key, project ?? 'all'],
     enabled: page !== null && offered,
     refetchInterval: SCHEDULES_POLL_MS,
-    queryFn: async (): Promise<ScheduleView[]> => {
+    queryFn: async ({ signal }): Promise<ScheduleView[]> => {
       if (page === null) return [];
-      const answer = await page.call(listClientSchedulesRoute, project === null ? {} : { project });
+      const answer = await page.call(
+        listClientSchedulesRoute,
+        project === null ? {} : { project },
+        { signal },
+      );
       return Promise.all(answer.schedules.map((wire) => decryptSchedule(page.keys, wire)));
     },
   });
