@@ -5,7 +5,8 @@ import {
   ArrowCounterClockwise,
   ArrowsClockwise,
   CaretDown,
-  WarningCircle,
+  Shuffle,
+  Warning,
   X,
 } from '../../components/icons.js';
 import { restOfNote } from '../../tasks/failure.js';
@@ -28,8 +29,9 @@ export function ErrorLine(props: {
   readonly onRerun: (() => void) | null;
   readonly onRetry: (() => void) | null;
   readonly onDismiss: () => void;
+  readonly onRunsOn?: (() => void) | undefined;
 }): ReactNode {
-  const { errors, now, compact, phone, busy, onRerun, onRetry } = props;
+  const { errors, now, compact, phone, busy, onRerun, onRetry, onRunsOn } = props;
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const sentence = useRef<HTMLParagraphElement>(null);
@@ -88,20 +90,31 @@ export function ErrorLine(props: {
   const expandable = compact || others.length > 0 || rest !== '' || cut;
 
   return (
-    <div className="rumo-task-error">
+    <div className="rumo-task-error" data-phone={phone ? '' : undefined}>
       <div className="rumo-task-error-line">
-        <WarningCircle size={ICON} weight="bold" aria-hidden="true" />
+        <Warning size={ICON} weight="bold" aria-hidden="true" />
         <p ref={sentence} className="rumo-task-error-sentence" role="alert" title={first.sentence}>
           {first.sentence}
         </p>
         {meta === '' || compact ? null : <span className="rumo-task-error-meta">{meta}</span>}
-        {phone ? null : action}
+        {first.source === 'run' && onRunsOn !== undefined ? (
+          <Button
+            className="rumo-task-slim-button"
+            size="compact-sm"
+            variant="default"
+            leftSection={<Shuffle size={ICON} weight="bold" aria-hidden="true" />}
+            onClick={onRunsOn}
+          >
+            Runs on
+          </Button>
+        ) : null}
+        {action}
         {expandable ? (
           <Button
             className="rumo-task-slim-button rumo-task-error-toggle"
             size="compact-sm"
             variant="subtle"
-            color="var(--rumo-text)"
+            color="var(--rumo-text-strong)"
             aria-label="Details of the error"
             aria-expanded={open}
             aria-controls={detailsId}
@@ -134,7 +147,6 @@ export function ErrorLine(props: {
           ) : cut ? (
             <p>{first.sentence}</p>
           ) : null}
-          {phone ? below(action) : null}
           {others.map((error) => (
             <div key={error.source} className="rumo-task-error-other">
               {metaOf(error, now) === '' ? null : <p>{metaOf(error, now)}</p>}

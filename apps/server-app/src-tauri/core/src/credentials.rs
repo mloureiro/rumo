@@ -6,22 +6,10 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-use crate::overrides::Overrides;
-
-pub const WORKER_TOKEN: &str = "worker-token";
-pub const WORKER_DATA_KEY: &str = "worker-data-key";
-pub const PENDING_WORKER_TOKEN: &str = "worker-token.pending";
-pub const PENDING_WORKER_DATA_KEY: &str = "worker-data-key.pending";
-pub const SIGNUP_TOKEN: &str = "signup-token";
-pub const FIRST_PASSKEY_ADDED: &str = "first-passkey-added";
-pub const ACCOUNTS: [&str; 6] = [
-    WORKER_TOKEN,
-    WORKER_DATA_KEY,
-    PENDING_WORKER_TOKEN,
-    PENDING_WORKER_DATA_KEY,
-    SIGNUP_TOKEN,
-    FIRST_PASSKEY_ADDED,
-];
+pub use crate::keychain_protocol::{
+    ACCOUNTS, FIRST_PASSKEY_ADDED, PENDING_WORKER_DATA_KEY, PENDING_WORKER_TOKEN, SIGNUP_TOKEN,
+    WORKER_DATA_KEY, WORKER_TOKEN,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CredentialError(String);
@@ -159,12 +147,15 @@ mod keychain {
 
     const ITEM_NOT_FOUND: i32 = -25300;
 
+    use crate::keychain_protocol::refuse_the_real_service;
+
     fn failure(error: security_framework::base::Error) -> CredentialError {
         CredentialError::new(format!("Keychain: {error}"))
     }
 
     impl CredentialStore for KeychainStore {
         fn get(&self, service: &str, account: &str) -> Result<Option<String>, CredentialError> {
+            refuse_the_real_service(service);
             match get_generic_password(service, account) {
                 Ok(bytes) => String::from_utf8(bytes)
                     .map(Some)
@@ -175,10 +166,12 @@ mod keychain {
         }
 
         fn set(&self, service: &str, account: &str, value: &str) -> Result<(), CredentialError> {
+            refuse_the_real_service(service);
             set_generic_password(service, account, value.as_bytes()).map_err(failure)
         }
 
         fn delete(&self, service: &str, account: &str) -> Result<(), CredentialError> {
+            refuse_the_real_service(service);
             match delete_generic_password(service, account) {
                 Err(error) if error.code() != ITEM_NOT_FOUND => Err(failure(error)),
                 _ => Ok(()),
@@ -199,12 +192,5 @@ impl CredentialStore for KeychainStore {
 
     fn delete(&self, _: &str, _: &str) -> Result<(), CredentialError> {
         Err(CredentialError::new("the Keychain exists only on macOS"))
-    }
-}
-
-pub fn open_store(overrides: &Overrides) -> Box<dyn CredentialStore> {
-    match &overrides.credential_store_file {
-        Some(path) => Box::new(FileStore::new(path.clone())),
-        None => Box::new(KeychainStore),
     }
 }

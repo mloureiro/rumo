@@ -188,6 +188,7 @@ impl Bench {
             profile_config: &self.config,
             pause_grace_seconds: 1,
             log: &self.log,
+            quitting: &Default::default(),
         }
         .connect("abm_new", "abk1_new")
     }
@@ -320,6 +321,7 @@ fn server_app_052_a_failing_machine_or_last_step_never_leaves_a_mixed_pair() {
         profile_config: &missing,
         pause_grace_seconds: 1,
         log: &bench.log,
+        quitting: &Default::default(),
     }
     .connect("abm_new", "abk1_new");
 
@@ -387,6 +389,7 @@ fn server_app_055_connect_strips_the_prefix_before_anything_is_stored() {
         profile_config: &bench.config,
         pause_grace_seconds: 1,
         log: &bench.log,
+        quitting: &Default::default(),
     };
 
     let refused = enrolment.connect("abm_a\nabm_b", "abk1_y");
@@ -599,6 +602,7 @@ fn server_app_019_disconnect_stops_pauses_deletes_both_pairs_and_keeps_the_worke
         profile_config: &bench.config,
         pause_grace_seconds: 1,
         log: &bench.log,
+        quitting: &Default::default(),
     }
     .disconnect()
     .unwrap();

@@ -4,6 +4,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
+use crate::activity::Busy;
 use crate::cli_run::WorkerCli;
 use crate::credential_flow::{
     DATA_KEY_VARIABLE, Pair, TOKEN_VARIABLE, clear_pair, normalize_secret, read_pair, write_pair,
@@ -12,6 +13,7 @@ use crate::credentials::{
     CredentialStore, PENDING_WORKER_DATA_KEY, PENDING_WORKER_TOKEN, WORKER_DATA_KEY, WORKER_TOKEN,
 };
 use crate::log_file::AppLog;
+use crate::quitting::Quitting;
 use crate::redact::redact;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +52,7 @@ pub struct Enrolment<'a> {
     pub profile_config: &'a Path,
     pub pause_grace_seconds: u64,
     pub log: &'a AppLog,
+    pub quitting: &'a Quitting,
 }
 
 struct Step<'s> {
@@ -212,8 +215,13 @@ impl Enrolment<'_> {
         if let Err(reason) = self.cli.pause_cards(&recipe, self.pause_grace_seconds) {
             self.log.error(&format!("pausing cards failed: {reason}"));
         }
-        let promoted = self.promote(&new, &machine);
+        let writing = self.quitting.start_writing();
+        let promoted = match writing {
+            Some(_) => self.promote(&new, &machine),
+            None => Err(Busy::Quit.reason().to_string()),
+        };
         self.discard_pending();
+        drop(writing);
         let started = self.lifecycle.start();
         promoted.map_err(EnrolError::Failed)?;
         started.map_err(EnrolError::Failed)?;
@@ -228,8 +236,13 @@ impl Enrolment<'_> {
         {
             self.log.error(&format!("pausing cards failed: {reason}"));
         }
+        let writing = self
+            .quitting
+            .start_writing()
+            .ok_or_else(|| Busy::Quit.reason().to_string())?;
         clear_pair(self.store, self.service, false).map_err(text_of)?;
         clear_pair(self.store, self.service, true).map_err(text_of)?;
+        drop(writing);
         self.lifecycle.start()
     }
 }

@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -25,6 +33,7 @@ function inputs(): { sources: Sources; out: string } {
     sources: {
       api: file('rumo-api', 'api'),
       cli: file('rumo', 'cli'),
+      keychainHelper: file('rumo-keychain', 'helper'),
       web: join(root, 'web'),
       migrations: file('journal.json', '{"entries":[{"tag":"0001_first"}]}'),
       apiManifest: file('api.json', '{"version":"0.0.7"}'),
@@ -50,5 +59,14 @@ describe('the build identity in the bundle', () => {
     const { sources, out } = inputs();
     await assemble({ sources, out, sign: false, commit: null });
     expect(existsSync(join(out, LAYOUT.apiCommit))).toBe(false);
+  });
+});
+
+describe('the Keychain helper in the bundle', () => {
+  it('[server-app-117] is copied as an executable beside the other programs', async () => {
+    const { sources, out } = inputs();
+    await assemble({ sources, out, sign: false, commit: null });
+    expect(read(out, LAYOUT.keychainHelper)).toBe('helper');
+    expect(statSync(join(out, LAYOUT.keychainHelper)).mode & 0o111).not.toBe(0);
   });
 });

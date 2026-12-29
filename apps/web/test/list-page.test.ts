@@ -13,6 +13,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
+import { media } from './setup.js';
 import { dragCard, settleAfterDrag } from './board-drag.js';
 import { toastOf } from './page-helpers.js';
 import { PagesWorld } from './pages-world.js';
@@ -832,6 +833,7 @@ describe('going back from a task', () => {
     ['the rest of its row', (row: HTMLElement) => row],
   ])('[web-037] a task opened from List by %s leads back to it as filtered', async (_name, at) => {
     await world.seed({ id: 't1', title: 'Ship the badge', status: 'needs-me' });
+    media.width = 900;
     const { user, router } = openList('/list?status=needs-me');
 
     await user.click(at(await rowOf('Ship the badge')));

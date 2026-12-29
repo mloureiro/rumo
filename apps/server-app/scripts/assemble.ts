@@ -17,6 +17,7 @@ export interface Sources {
   readonly api: string;
   readonly cli: string;
   readonly web: string;
+  readonly keychainHelper: string;
   readonly migrations: string;
   readonly apiManifest: string;
   readonly cliManifest: string;
@@ -34,6 +35,8 @@ const BUILD_HINTS = {
   api: 'pnpm --filter @rumo/api run build:executable',
   cli: 'node apps/cli/scripts/compile.ts --target darwin-arm64',
   web: 'pnpm --filter @rumo/web run build',
+  keychainHelper:
+    'cargo build --release --manifest-path apps/server-app/src-tauri/Cargo.toml -p rumo-server-core --bin rumo-keychain',
   migrations: 'the API migration journal is part of the repository',
   apiManifest: 'the API package.json is part of the repository',
   cliManifest: 'the CLI package.json is part of the repository',
@@ -62,6 +65,7 @@ export async function missingArtifacts(sources: Sources): Promise<string[]> {
   const checks: [keyof Sources, string][] = [
     ['api', sources.api],
     ['cli', sources.cli],
+    ['keychainHelper', sources.keychainHelper],
     ['web', path.join(sources.web, 'index.html')],
     ['migrations', sources.migrations],
     ['apiManifest', sources.apiManifest],
@@ -91,10 +95,13 @@ export async function assemble(options: AssembleOptions): Promise<void> {
   await rm(options.out, { recursive: true, force: true });
   await mkdir(path.join(options.out, 'api'), { recursive: true });
   await mkdir(path.join(options.out, 'cli'), { recursive: true });
+  await mkdir(path.join(options.out, 'keychain'), { recursive: true });
   const api = path.join(options.out, LAYOUT.api);
   const cli = path.join(options.out, LAYOUT.cli);
   await cp(options.sources.api, api);
   await cp(options.sources.cli, cli);
+  const keychainHelper = path.join(options.out, LAYOUT.keychainHelper);
+  await cp(options.sources.keychainHelper, keychainHelper);
   await cp(options.sources.web, path.join(options.out, LAYOUT.web), { recursive: true });
   await writeFile(path.join(options.out, LAYOUT.schemaVersion), `${version}\n`);
   await writeFile(
@@ -111,7 +118,7 @@ export async function assemble(options: AssembleOptions): Promise<void> {
   );
   if (options.commit !== null)
     await writeFile(path.join(options.out, LAYOUT.apiCommit), `${options.commit}\n`);
-  for (const executable of [api, cli]) {
+  for (const executable of [api, cli, keychainHelper]) {
     await chmod(executable, 0o755);
     if (options.sign) signAdHoc(executable);
   }
@@ -127,6 +134,20 @@ function build(): void {
     ['pnpm', ['--filter', '@rumo/api', 'run', 'build:executable']],
     ['node', ['apps/cli/scripts/compile.ts', '--target', 'darwin-arm64']],
     ['pnpm', ['--filter', '@rumo/web', 'run', 'build']],
+    [
+      'cargo',
+      [
+        'build',
+        '--release',
+        '--locked',
+        '--manifest-path',
+        'apps/server-app/src-tauri/Cargo.toml',
+        '-p',
+        'rumo-server-core',
+        '--bin',
+        'rumo-keychain',
+      ],
+    ],
   ];
   for (const [command, args] of steps) {
     const result = spawnSync(command, args, { cwd: REPO_ROOT, stdio: 'inherit' });
@@ -152,6 +173,7 @@ if (import.meta.main) {
     sources: {
       api: resolve(values.api, DEFAULT_SOURCES.api),
       cli: resolve(values.cli, DEFAULT_SOURCES.cli),
+      keychainHelper: DEFAULT_SOURCES.keychainHelper,
       web: resolve(values.web, DEFAULT_SOURCES.web),
       migrations: DEFAULT_SOURCES.migrations,
       apiManifest: DEFAULT_SOURCES.apiManifest,

@@ -4,6 +4,7 @@ export type ComposerState =
   | 'needsMe'
   | 'done'
   | 'question'
+  | 'questionUnreadable'
   | 'running'
   | 'stopping'
   | 'waiting'
@@ -38,11 +39,12 @@ export type ComposerActionId =
 
 interface Row {
   readonly placeholder: string;
+  readonly title?: string;
   readonly actions: readonly ComposerActionId[];
   readonly sender: ComposerActionId;
 }
 
-const REPLY = 'Reply to the agent…';
+const REPLY = 'Steer the agent…';
 const LIVE = 'Message the running agent…';
 const NOTE = 'Add a note to this task…';
 
@@ -54,6 +56,7 @@ const ANSWERED: Row = {
 
 const RUNNING: Row = {
   placeholder: LIVE,
+  title: 'It gets it at its next tool call, without being interrupted.',
   actions: ['comment', 'stop', 'stopAndSend', 'takeBack', 'send'],
   sender: 'send',
 };
@@ -72,10 +75,12 @@ const ROWS: Readonly<Record<ComposerState, Row>> = {
     actions: ['dismiss', 'submitAnswer'],
     sender: 'submitAnswer',
   },
+  questionUnreadable: { ...ANSWERED, actions: ['comment', 'sendAndContinue'] },
   running: RUNNING,
   stopping: RUNNING,
   waiting: {
     placeholder: REPLY,
+    title: 'Its slot is free. Send & continue ends the wait with your reply.',
     actions: ['comment', 'sendAndContinue', 'wakeNow'],
     sender: 'sendAndContinue',
   },
@@ -98,18 +103,25 @@ const ROWS: Readonly<Record<ComposerState, Row>> = {
 };
 
 const AT_START: readonly ComposerActionId[] = ['discard'];
-const IN_PHONE_MENU: readonly ComposerActionId[] = ['comment', 'stopAndSend', 'takeBack'];
+const NEED_TEXT: readonly ComposerActionId[] = [
+  'comment',
+  'sendAndContinue',
+  'stopAndSend',
+  'send',
+  'reopenAndSend',
+];
 
 export interface ComposerStateInput {
   readonly task: Pick<UiTask, 'status' | 'closed' | 'proposed' | 'next' | 'stopRequested'>;
-  readonly question: boolean;
+  readonly question: 'readable' | 'unreadable' | null;
   readonly blocked: boolean;
   readonly delayed: boolean;
 }
 
 export function composerState(input: ComposerStateInput): ComposerState {
   const { task, question, blocked, delayed } = input;
-  if (question) return 'question';
+  if (question === 'readable') return 'question';
+  if (question === 'unreadable' && task.status === 'needs-me') return 'questionUnreadable';
   if (task.closed) return task.proposed ? 'closedProposal' : 'closed';
   if (task.proposed) return 'proposal';
   if (task.status === 'running') return task.stopRequested === true ? 'stopping' : 'running';
@@ -124,8 +136,8 @@ export function composerState(input: ComposerStateInput): ComposerState {
 
 export interface ComposerLayout {
   readonly placeholder: string;
+  readonly title: string | undefined;
   readonly offered: readonly ComposerActionId[];
-  readonly menu: readonly ComposerActionId[];
   readonly start: readonly ComposerActionId[];
   readonly end: readonly ComposerActionId[];
   readonly sender: ComposerActionId;
@@ -136,18 +148,18 @@ export function composerLayout(
   state: ComposerState,
   input: { readonly phone: boolean; readonly hasText: boolean; readonly quiet: boolean },
 ): ComposerLayout {
-  const { placeholder, actions, sender } = ROWS[state];
+  const { placeholder, title, actions, sender } = ROWS[state];
   const offered = actions.filter((id) => id !== 'takeBack' || input.quiet);
   const last = offered.filter((id) => !AT_START.includes(id)).at(-1) ?? sender;
   const primary = input.hasText ? sender : last;
-  const menu = input.phone
-    ? offered.filter((id) => IN_PHONE_MENU.includes(id) && id !== sender)
-    : [];
-  const shown = offered.filter((id) => !menu.includes(id));
+  const needing = state === 'stopping' ? NEED_TEXT.filter((id) => id !== 'stopAndSend') : NEED_TEXT;
+  const idle = (id: ComposerActionId): boolean =>
+    input.phone && !input.hasText && id !== primary && needing.includes(id);
+  const shown = offered.filter((id) => !idle(id));
   return {
     placeholder,
+    title,
     offered,
-    menu,
     start: shown.filter((id) => AT_START.includes(id)),
     end: shown.filter((id) => !AT_START.includes(id)),
     sender,

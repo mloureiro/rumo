@@ -38,7 +38,7 @@ Spike outcome (Tauri `=2.12.6`, Rust 1.100, Darwin 27.2).
   lost.
 - **Gotchas.** `regex` needs its `unicode` feature for `(?i)`. SIGTERM on the tray process ends it without Quit
   logic; signal handling arrives with the supervisor. The tray icon is the bundle icon (placeholder artwork copied
-  from the client app) until the tray iteration. Keychain prompts on ad-hoc rebuilds stay a manual check.
+  from the client app) until the tray iteration. The Keychain prompts stay a manual check.
 
 ## Settings and roots
 
@@ -154,10 +154,26 @@ environment and refuses `setup`, `self-update`, `restart` and `init` with exit 2
 as a one-entry list), then the recipe's tail; only `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`,
 `LANG` and `SSH_AUTH_SOCK` are inherited.
 
-The token and data key live only in the credential store (Keychain service from the root, accounts `worker-token` and
-`worker-data-key`, plus `.pending` for a pair under test). The CLI reads them through
-`RUMO_CREDENTIALS_COMMAND`, a script in `<root>/worker/libexec` that calls the app binary with
-`--worker-credentials`; no file or process argument holds them.
+The token and data key live only in the credential store (accounts `worker-token` and `worker-data-key`, plus
+`.pending` for a pair under test). The CLI reads them through `RUMO_CREDENTIALS_COMMAND`, a script in
+`<root>/worker/libexec` that calls the app binary with `--worker-credentials`; no file or process argument holds them.
+
+### Keychain
+
+macOS knows an ad-hoc signed program only by the hash of its code, so it treats each build as a stranger. The items are
+therefore made and read by `rumo-keychain`, a small program of the core crate that ships in the bundle and is copied to
+`<root>/libexec` once. Its items are under `dev.mloureiro.rumo-server.v2` (root-suffixed for another root). The first
+start with the helper copies the items earlier builds made and keeps those, so an earlier version still works after
+going back. A test freezes the helper's sources: changing them costs the owner a new round of prompts.
+
+The app records the SHA-256 of the installed copy and replaces it only when the bytes differ. `set` reads the value's
+length, a newline and the value from stdin, and stores nothing when they do not match. The helper ends itself when the
+process that started it is gone. A test build of the core crate (feature `forbid-real-keychain`) fails instead of
+opening the service of the installed app.
+
+Any process of the same user can run the helper and read the secrets, as it can already through
+`--worker-credentials`. With `RUMO_KEYCHAIN_PROMPTS=off` (same conditions as the other test seams; the helper always
+honours it) a read that would ask fails instead.
 
 Headless actions: `connect-worker <token> <data-key>` (checks the pair as pending through `rumo init --force`, then
 stop, pause once, promote, start; a refusal changes nothing), `disconnect-worker`, `restart-worker` and `check-worker`

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use crate::durations::{Durations, TIMINGS_ENV};
+use crate::keychain_protocol::{PROMPTS_ENV, PROMPTS_OFF};
 
 pub const CREDENTIAL_STORE_ENV: &str = "RUMO_CREDENTIAL_STORE";
 pub const LAUNCH_AGENTS_ENV: &str = "RUMO_LAUNCH_AGENTS_DIR";
@@ -15,6 +16,7 @@ pub struct Overrides {
     pub resources_dir: Option<PathBuf>,
     pub open_program: Option<PathBuf>,
     pub durations: Option<Durations>,
+    pub keychain_prompts_off: bool,
 }
 
 pub fn overrides_allowed(release: bool, get: &dyn Fn(&str) -> Option<String>) -> bool {
@@ -39,6 +41,7 @@ impl Overrides {
             resources_dir: absolute(RESOURCES_ENV),
             open_program: absolute(OPEN_PROGRAM_ENV),
             durations: get(TIMINGS_ENV).and_then(|value| Durations::parse(&value)),
+            keychain_prompts_off: get(PROMPTS_ENV).as_deref() == Some(PROMPTS_OFF),
         }
     }
 }

@@ -79,7 +79,7 @@ describe('header and breadcrumb', () => {
     openTask();
 
     expect(await screen.findByRole('heading', { name: 'Ship the badge' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to Board' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('link', { name: 'Back to Board' })).toBeNull();
     expect(screen.getByRole('button', { name: /Change icon/ })).toHaveTextContent('🚀');
     expect(screen.getByRole('status', { name: 'Task status' })).toHaveTextContent('Needs me');
     expect(screen.getByText('Created by you, 2 h ago')).toBeInTheDocument();
@@ -315,8 +315,8 @@ describe('the error line', () => {
 
 describe('events in the conversation', () => {
   it.each([
-    ['a machine', 'buildbox', ' · buildbox'],
-    ['the owner', 'owner', ' · you'],
+    ['a machine', 'buildbox', ' by buildbox'],
+    ['the owner', 'owner', ' by you'],
     ['nobody known', null, ''],
   ])('[web-515] a move by %s names who and when', async (_name, by, who) => {
     await world.seed({ id: ID, title: 'Moved', status: 'todo' });
@@ -475,7 +475,7 @@ describe('prompt in the thread', () => {
     expect(within(thread).queryByRole('button', { name: /^Show (full prompt|less)$/ })).toBeNull();
   });
 
-  it('[web-045] names the agent as the author of a proposal prompt', async () => {
+  it('[web-045] heads the prompt with its name alone, whoever wrote it', async () => {
     await world.seed({
       id: ID,
       title: 'Proposed',
@@ -487,7 +487,7 @@ describe('prompt in the thread', () => {
 
     const thread = await screen.findByRole('region', { name: 'Thread' });
     const prompt = await within(thread).findByRole('article', { name: 'Prompt' });
-    expect(prompt).toHaveTextContent(/^Agent\s*Prompt, /);
+    expect(prompt).toHaveTextContent(/^Prompt\s*Try this$/);
   });
 
   it('[web-045] shows the prompt in full when it is the only entry', async () => {
@@ -527,7 +527,7 @@ describe('follow-ups that started by themselves', () => {
     expect(within(settings).getByText('Running in lane deep')).toBeInTheDocument();
     const notes = screen.getAllByRole('note').map((note) => note.textContent.trim());
     expect(notes).toContain('Occurrence of a repeating task');
-    expect(notes).toContain("Running in another lane's slot.");
+    expect(notes).toContain("Borrowed: Running in another lane's slot.");
   });
 
   it.each([
@@ -552,7 +552,7 @@ describe('follow-ups that started by themselves', () => {
 
   it.each([
     ['a pause', { paused: true }, 'Paused to free its slot.'],
-    ['a delay', { notBefore: isoAt(minutes(90)) }, 'Delayed until'],
+    ['a delay', { notBefore: isoAt(minutes(90)) }, 'starts in'],
     ['a schedule slot', { held: true }, 'Waits for a slot:'],
   ] as const)('[web-494] %s wins over Woken', async (_name, overrides, line) => {
     await world.seed({
@@ -1224,8 +1224,8 @@ describe('field alerts', () => {
     const notice = (await screen.findByText('Parts of this task cannot be read here')).closest(
       '[role="note"]',
     );
-    expect(notice).toHaveTextContent('The title could not be read.');
-    expect(notice).toHaveTextContent('A pull request could not be read.');
+    expect(notice).toHaveTextContent('The title of this task cannot be read.');
+    expect(screen.getByText('Unreadable pull request')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Thread' })).toBeInTheDocument();
   });
 
@@ -1342,15 +1342,15 @@ describe('thread', () => {
     const thread = await screen.findByRole('region', { name: 'Thread' });
     expect(await within(thread).findByText('finished')).toContainHTML('finished');
     expect(within(thread).getByText('finished').tagName).toBe('STRONG');
-    expect(within(thread).getByText('builder')).toBeInTheDocument();
+    expect(within(thread).getAllByText('Agent').length).toBeGreaterThan(0);
     expect(within(thread).getByText('Moved to Needs me')).toBeInTheDocument();
-    expect(within(thread).getByText('Delivered')).toBeInTheDocument();
-    expect(within(thread).getByText('Sending')).toBeInTheDocument();
+    expect(within(thread).getByText(/^Delivered/)).toBeInTheDocument();
+    expect(within(thread).getByText('Sending…')).toBeInTheDocument();
     expect(within(thread).getByText('Queued')).toBeInTheDocument();
     expect(within(thread).getByText('Colour: Which colour?')).toBeInTheDocument();
     expect(within(thread).getByText('Red — Warm')).toBeInTheDocument();
     expect(within(thread).getAllByText('Blue')).toHaveLength(2);
-    expect(within(thread).getByText('Answer')).toBeInTheDocument();
+    expect(within(thread).getByText(/· Answer/)).toBeInTheDocument();
   });
 
   it('[web-045] shows a server move and a priority change with status names and badges', async () => {
@@ -1604,6 +1604,10 @@ describe('runs tab', () => {
     const toolCall = within(drawer).getByRole('button', { name: /Read/ });
     expect(within(drawer).queryByText('Read output')).not.toBeInTheDocument();
     await user.click(toolCall);
+    expect(within(drawer).queryByText('Read output')).not.toBeInTheDocument();
+    await user.click(
+      within(drawer).getByRole('button', { name: 'Output · 11 B · loads when opened' }),
+    );
     expect(await within(drawer).findByText('Read output')).toBeInTheDocument();
 
     const subagent = within(drawer).getByRole('group', { name: /subagent/i });
@@ -1647,6 +1651,7 @@ describe('runs tab', () => {
     await chooseTaskMenuItem(user, 'Transcript');
     const drawer = await screen.findByRole('region', { name: 'Runs' });
     await user.click(await within(drawer).findByRole('button', { name: /Grep/ }));
+    await user.click(within(drawer).getByRole('button', { name: /^Output/ }));
 
     expect(await within(drawer).findByText('Grep output')).toBeInTheDocument();
   });

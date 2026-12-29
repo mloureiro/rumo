@@ -27,7 +27,7 @@ afterEach(() => {
 describe('notices in the conversation', () => {
   it.each([
     ['a closed task', 'done', { closed: true }, 'This task is closed. Workers ignore it.'],
-    ['a borrowed slot', 'running', { borrowed: true }, "Running in another lane's slot."],
+    ['a borrowed slot', 'running', { borrowed: true }, "Borrowed: Running in another lane's slot."],
     [
       'a queued resume',
       'todo',
@@ -37,10 +37,8 @@ describe('notices in the conversation', () => {
   ] as const)('[web-517] says so for %s', async (_name, status, overrides, sentence) => {
     const thread = await open(await seed(overrides, status));
 
-    expect(await within(thread).findByText(sentence, { exact: false })).toHaveAttribute(
-      'role',
-      'note',
-    );
+    const found = await within(thread).findByText(sentence);
+    expect(found.closest('[role="note"]')).not.toBeNull();
   });
 
   it('[web-517] names the schedule a task is an occurrence of and how often it runs', async () => {

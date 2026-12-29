@@ -34,7 +34,7 @@ The app writes to the Keychain (service `dev.mloureiro.rumo-server`), to `~/Libr
    its own Keychain service and never touches the login item), for example
    `RUMO_SERVER_ROOT=/Users/<you>/server-walk "<app>/Contents/MacOS/rumo-server"`.
 
-Entries 060, 062 and 087 need the default root, the real Keychain and the login item, so they run only in the new
+Entries 060, 062, 087 and the walk back past the move need the default root, the real Keychain and the login item, so they run only in the new
 macOS user. The new app has its own bundle id, root, Keychain service and launch agent label, so it coexists with the
 old local server. Both default to port 4785: set `port` in `<root>/settings.json` to a free number while the old server
 runs.
@@ -295,28 +295,52 @@ the field is read out once when it appears, and not again at the next refresh of
 Expected: remote access always means sign-in, the token works only for the board's own name and only while the step is
 open, nothing secret reaches a log, every icon renders in the app's window, and Escape closes the innermost open thing.
 
-## 060: Keychain prompt after an ad-hoc rebuild
+## 060: the one Keychain prompt, at the start that moves the items
 
-New macOS user only. Connect a worker first (entry 023, step 4 of the Connect window).
+New macOS user only. The app keeps the secrets through `<root>/libexec/rumo-keychain`, which an update never replaces.
+Items made by a build without that helper are moved once.
 
-1. Quit the app. Install a rebuild of the same version over `<app>` (build it again with `bundle`, or take a second
-   release asset), remove the quarantine flag and open it.
-2. macOS asks whether `Rumo Server` may use the Keychain item `dev.mloureiro.rumo-server`. Choose
-   Always Allow (once per item, up to the token and the data key).
-3. The worker row reaches `Worker: Running` without enrolling again.
+1. Install a build made before the helper, connect a worker (entry 023, step 4 of the Connect window) and quit.
+2. Install a build with the helper over `<app>`, remove the quarantine flag and open it.
+3. macOS asks, for each item that exists (`worker-token`, `worker-data-key` and, after a first passkey was added,
+   `first-passkey-added`), whether `Rumo Server` may use `dev.mloureiro.rumo-server`. Type the login password and choose
+   Always Allow.
+4. The worker row reaches `Worker: Running`. `<root>/libexec` holds `rumo-keychain` and `keychain-moved`,
+   `<root>/logs/app.log` says how many items moved, and Keychain Access shows `dev.mloureiro.rumo-server.v2` beside the
+   old items.
 
-Expected: the prompt appears after an ad-hoc rebuild, "Always Allow" ends it and the worker runs.
+Refusing (Deny) is safe: the old items stay in use, the worker asks for them again as before, and the next start tries
+the move again.
 
-## 087: Keychain across same-identity rebuilds
+Quit while a prompt is up (on a second new user, or after a refusal): the app ends within a few seconds, the API
+process is gone, and the prompt closes with it.
 
-New macOS user only. The two builds are signed with the same signing identity (the one the release script names, not
-ad-hoc).
+Expected: one round of prompts, at this start only.
 
-1. Connect a worker and quit the app.
-2. Install the second build over the first, remove the quarantine flag and open it.
-3. No Keychain prompt appears and the worker row reaches `Worker: Running`.
+## 087: no Keychain prompt after an ad-hoc rebuild
 
-Expected: a rebuild signed with the same identity reads the Keychain without a prompt.
+New macOS user only, after entry 060.
+
+1. Quit the app. Install a rebuild over `<app>` (build it again with `bundle`, or take another release asset), remove
+   the quarantine flag and open it.
+2. No Keychain prompt appears and the worker row reaches `Worker: Running`.
+3. `shasum -a 256 "<root>/libexec/rumo-keychain"` prints the same value as before the rebuild.
+
+Expected: a new build reads the Keychain through the same helper without a prompt. If the app log says the helper was
+damaged and replaced, macOS asks once for each item, naming `rumo-keychain`; choose Always Allow. The items are not
+lost.
+
+## Going back past the move
+
+A build without the helper reads only the old items, which the move left as they were.
+
+1. Quit, install the earlier build over `<app>` and open it. The worker runs if its pair was not renewed since the
+   move.
+2. A pair connected after the move exists only in the new items: connect the worker again in the earlier build.
+3. Installing a build with the helper again does not move a second time. It reads the new items, so a pair connected or
+   disconnected in the earlier build is not carried over: connect the worker again if it is refused, or disconnect it.
+
+Expected: going back never needs the Keychain to be edited by hand.
 
 ## 062: launchd relaunch
 
@@ -369,8 +393,8 @@ Expected: the documented restore brings back the state at the backup.
 ## Uninstall
 
 1. Quit the app. Run `"<app>/Contents/MacOS/rumo-server" --uninstall`. It lists what it removed: the launch
-   agent (default root only) and the Keychain items. `<root>` is untouched.
-2. In Keychain Access search `dev.mloureiro.rumo-server`: nothing is left. `~/Library/LaunchAgents` holds no
+   agent (default root only) and the Keychain items, those made before the helper included. `<root>` is untouched.
+2. In Keychain Access search `dev.mloureiro.rumo-server`: nothing is left, `.v2` items included. `~/Library/LaunchAgents` holds no
    `dev.mloureiro.rumo-server.plist`.
 3. Run it again with `--delete-data` only when you want the app folder gone: `<root>` disappears, and a data or backup
    folder outside it is printed and left.
