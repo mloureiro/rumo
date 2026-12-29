@@ -11,6 +11,7 @@
     "e2e": "node src/ratchet/cli.ts all",
     "e2e:blackbox": "node src/ratchet/cli.ts vitest",
     "e2e:matrix": "tsx src/matrix/runner.ts",
+    "e2e:soak": "playwright test -c playwright.soak.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -183,8 +183,8 @@ export function CardFace(props: CardFaceProps): ReactNode {
         <div className="rumo-card-foot">
           {priority === null ? null : <PriorityBadge priority={priority} />}
           {serverName === null ? null : (
-            <span className="rumo-card-name" title={serverName}>
-              <span>{serverName}</span>
+            <span className="rumo-server-tag" title={serverName}>
+              {serverName}
             </span>
           )}
           {projectName === null ? (

@@ -93,6 +93,8 @@ import { SquaresFour as RawSquaresFour } from '@phosphor-icons/react/dist/csr/Sq
 import { Stack as RawStack } from '@phosphor-icons/react/dist/csr/Stack';
 import { Star as RawStar } from '@phosphor-icons/react/dist/csr/Star';
 import { Stop as RawStop } from '@phosphor-icons/react/dist/csr/Stop';
+import { Moon as RawMoon } from '@phosphor-icons/react/dist/csr/Moon';
+import { Sun as RawSun } from '@phosphor-icons/react/dist/csr/Sun';
 import { StopCircle as RawStopCircle } from '@phosphor-icons/react/dist/csr/StopCircle';
 import { Swatches as RawSwatches } from '@phosphor-icons/react/dist/csr/Swatches';
 import { Tag as RawTag } from '@phosphor-icons/react/dist/csr/Tag';
@@ -225,6 +227,8 @@ export const Swatches = tokenSizedIcon(RawSwatches);
 export const Tag = tokenSizedIcon(RawTag);
 export const TextAa = tokenSizedIcon(RawTextAa);
 export const Trash = tokenSizedIcon(RawTrash);
+export const Moon = tokenSizedIcon(RawMoon);
+export const Sun = tokenSizedIcon(RawSun);
 export const User = tokenSizedIcon(RawUser);
 export const UserCircle = tokenSizedIcon(RawUserCircle);
 export const UserPlus = tokenSizedIcon(RawUserPlus);

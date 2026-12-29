@@ -192,10 +192,10 @@ describe('rows', () => {
   it('[web-474] a proposal names its parent and project; a closed row its status', async () => {
     world.features = ['proposal-seen', 'projects'];
     world.projects = [
-      { id: '11111111-1111-4111-8111-111111111111', name: 'Home' },
+      { id: '11111111-1111-4111-8111-111111111111', name: 'Home', icon: '🏠' },
       { id: '22222222-2222-4222-8222-222222222222', name: 'Work' },
     ];
-    await world.seed({ id: 'parent', title: 'The plan', status: 'running' });
+    await world.seed({ id: 'parent', title: 'The plan', icon: '🧭', status: 'running' });
     await world.seed({
       id: 'p1',
       title: 'Follow-up',
@@ -213,7 +213,8 @@ describe('rows', () => {
     const proposalRow = await rowOf('Follow-up, not seen');
     expect(proposalRow).toHaveTextContent('Agent of');
     expect(within(proposalRow).getByRole('link', { name: 'The plan' })).toBeVisible();
-    await waitFor(() => expect(proposalRow).toHaveTextContent('Home'));
+    expect(proposalRow).toHaveTextContent('Agent of 🧭The plan');
+    await waitFor(() => expect(proposalRow).toHaveTextContent('🏠Home'));
     expect(proposalRow).not.toHaveTextContent('Proposed');
     const closedRow = await rowOf('Old');
     expect(closedRow).toHaveTextContent('Waiting');
@@ -282,9 +283,10 @@ describe('the meta line', () => {
 
     await waitFor(async () =>
       expect((await rowOf('Held back')).textContent).toMatch(
-        /Question.*Waits for The blocker.*frontend.*Auto-done/,
+        /Question.*Waits for The blocker.*Auto-done/,
       ),
     );
+    expect(await rowOf('Held back')).not.toHaveTextContent('frontend');
   });
 });
 
@@ -303,7 +305,7 @@ describe('a usage hold on a row', () => {
 
     await waitFor(async () =>
       expect((await rowOf('Held back')).textContent).toMatch(
-        /Waits for The blocker.*Usage hold, ends in 6 h.*frontend/,
+        /Waits for The blocker.*Usage hold, ends in 6 h.*waits/,
       ),
     );
   });
@@ -681,9 +683,11 @@ describe('Needs me', () => {
       '/list?status=proposals',
     );
     await waitFor(() =>
-      expect(signals).toHaveTextContent('mini is offline, last seen 3 h ago. Export waits for it.'),
+      expect(signals).toHaveTextContent(
+        'Export mini is offline, last seen 3 h ago. This task waits for it.',
+      ),
     );
-    expect(signals).toHaveTextContent('Index has been silent for 32 min.');
+    expect(signals).toHaveTextContent('Index active 32 min ago');
     expect(within(signals).getByRole('button', { name: 'Take back' })).toBeEnabled();
 
     await user.click(chip('All'));
