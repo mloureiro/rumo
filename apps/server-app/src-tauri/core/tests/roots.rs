@@ -8,7 +8,7 @@ use rumo_server_core::credentials::{
     ACCOUNTS, CredentialStore, FIRST_PASSKEY_ADDED, FileStore, PENDING_WORKER_DATA_KEY,
     PENDING_WORKER_TOKEN, SIGNUP_TOKEN, WORKER_DATA_KEY, WORKER_TOKEN,
 };
-use rumo_server_core::lock::{Acquired, InstanceLock, is_held};
+use rumo_server_core::lock::{Acquired, InstanceLock, acquire_at_start, is_held};
 use rumo_server_core::opener::{Opener, open_logs_folder, open_settings_file};
 use rumo_server_core::overrides::{CREDENTIAL_STORE_ENV, E2E_ENV, LAUNCH_AGENTS_ENV, Overrides};
 use rumo_server_core::paths::{AppPaths, IDENTIFIER, ROOT_ENV, Root};
@@ -273,4 +273,23 @@ fn server_app_088_resources_are_found_beside_the_binary_and_inside_the_bundle() 
         resources_for(&bare.join("rumo-server")),
         bare.join("resources")
     );
+}
+
+#[test]
+fn server_app_176_a_lock_taken_for_a_moment_does_not_stop_a_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = AppPaths::new(dir.path()).lock_file();
+    let Acquired::Held(passing) = InstanceLock::acquire(&file).unwrap() else {
+        panic!("the first lock must be held")
+    };
+    let released = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        drop(passing);
+    });
+
+    assert!(matches!(
+        acquire_at_start(&file).unwrap(),
+        Acquired::Held(_)
+    ));
+    released.join().unwrap();
 }

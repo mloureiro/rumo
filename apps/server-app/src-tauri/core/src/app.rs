@@ -10,7 +10,7 @@ use crate::durations::Durations;
 use crate::keychain_helper::{self, Unasked};
 use crate::keychain_protocol;
 use crate::launchctl::SystemLaunchctl;
-use crate::lock::{Acquired, InstanceLock};
+use crate::lock::{self, Acquired, InstanceLock};
 use crate::log_file::{AppLog, LogFile};
 use crate::login_item::{self, Build};
 use crate::overrides::Overrides;
@@ -127,7 +127,7 @@ pub enum Start {
 pub fn start(host: &Host) -> io::Result<Start> {
     let root = host.root().map_err(io::Error::other)?;
     let paths = root.paths();
-    let lock = match InstanceLock::acquire(&paths.lock_file())? {
+    let lock = match lock::acquire_at_start(&paths.lock_file())? {
         Acquired::Held(lock) => lock,
         Acquired::AlreadyRunning => return Ok(Start::AlreadyRunning),
     };
