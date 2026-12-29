@@ -136,3 +136,20 @@
   gap: 1px;
   margin-left: -5px;
 }
+
+.rumo-header.rumo-header[data-bare] {
+  gap: var(--rumo-space-2);
+  width: 100%;
+  max-width: calc(67.5rem + 2 * var(--rumo-space-4));
+  margin-inline: auto;
+  padding: 0 var(--rumo-space-4);
+  border-bottom: 0;
+  background: transparent;
+}
+
+@media (max-width: 74.99em) {
+  .rumo-header[data-bare] > .rumo-mark,
+  .rumo-gate-top > .rumo-mark {
+    min-height: var(--rumo-touch-target);
+  }
+}

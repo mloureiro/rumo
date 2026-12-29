@@ -3,7 +3,8 @@ import type { Keys } from '@rumo/sealing';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { GateCard } from '../components/GateCard.js';
-import { ArrowRight, Check, Copy, UploadSimple } from '../components/icons.js';
+import { GateActions, GateLink, pressSubmit } from '../components/gate-parts.js';
+import { Check, Copy } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { failureSentence } from '../components/request-failure.js';
@@ -13,10 +14,14 @@ import { ApiError } from '../session/index.js';
 import { ALREADY_SET_UP, KEY_NOT_STORED, createAccountKey, passphraseCheck } from './actions.js';
 import { SETUP_IMPORT_NOT_IN_APP } from './account-import.js';
 import { ImportExport } from './ImportExport.js';
+import { placedError } from './key-field.js';
 import { useKeys } from './KeysProvider.js';
-import { PassphraseField } from './PassphraseField.js';
+import { PASSPHRASE_HINT, PassphraseField } from './PassphraseField.js';
 
 const NOT_SET_UP = 'Encryption was not set up.';
+const TICK_FIRST =
+  'Tick the box first: setting up again on an account that has a key locks you out of it.';
+const STORE_FIRST = 'Confirm that you stored the recovery key.';
 
 interface Created {
   readonly keys: Keys;
@@ -36,26 +41,22 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
         This key is shown once. It is the only way back in if you forget the passphrase, so keep it
         somewhere safe.
       </Notice>
-      <Textarea
-        className="rumo-gate-key"
-        label="Recovery key"
-        value={props.created.recoveryKey}
-        readOnly
-        autosize
-      />
-      <Button
-        variant="default"
-        leftSection={
-          state === 'copied' ? (
-            <Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-          ) : (
-            <Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-          )
-        }
-        onClick={copy}
-      >
-        Copy key
-      </Button>
+      <div className="rumo-gate-key">
+        <Textarea label="Recovery key" value={props.created.recoveryKey} readOnly autosize />
+        <Button
+          variant="default"
+          leftSection={
+            state === 'copied' ? (
+              <Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            ) : (
+              <Copy size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            )
+          }
+          onClick={copy}
+        >
+          Copy key
+        </Button>
+      </div>
       {state === 'refused' ? (
         <Notice tone="danger">
           The browser did not allow copying. Select the key and copy it.
@@ -67,20 +68,22 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
         onChange={(event) => setStored(event.currentTarget.checked)}
       />
       {failure === null ? null : <Notice tone="danger">{failure}</Notice>}
-      <Button
-        disabled={!stored}
-        loading={busy}
-        leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-        onClick={() => {
-          setBusy(true);
-          setFailure(null);
-          adopt(props.created.keys)
-            .catch((cause: unknown) => setFailure(failureSentence(KEY_NOT_STORED, cause)))
-            .finally(() => setBusy(false));
-        }}
-      >
-        Done
-      </Button>
+      <GateActions reason={stored ? null : STORE_FIRST} reasonId="recovery-key-reason">
+        <Button
+          disabled={!stored}
+          aria-describedby={stored ? undefined : 'recovery-key-reason'}
+          loading={busy}
+          onClick={() => {
+            setBusy(true);
+            setFailure(null);
+            adopt(props.created.keys)
+              .catch((cause: unknown) => setFailure(failureSentence(KEY_NOT_STORED, cause)))
+              .finally(() => setBusy(false));
+          }}
+        >
+          Done
+        </Button>
+      </GateActions>
     </Stack>
   );
 }
@@ -98,16 +101,18 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
   const [importing, setImporting] = useState(false);
   usePageTitle('Set up encryption');
 
+  const placed = placedError(error);
+
   if (created !== null) {
     return (
-      <GateCard server={active}>
+      <GateCard server={active} mark="protect" wide>
         <RecoveryStep created={created} />
       </GateCard>
     );
   }
   if (importing) {
     return (
-      <GateCard server={active}>
+      <GateCard server={active} mark="protect">
         <ImportExport owner={props.owner} onBack={() => setImporting(false)} />
       </GateCard>
     );
@@ -137,8 +142,12 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
   };
 
   return (
-    <GateCard server={active}>
-      <form onSubmit={(event) => void submit(event)} aria-label="Set up encryption">
+    <GateCard server={active} mark="protect">
+      <form
+        onSubmit={(event) => void submit(event)}
+        onKeyDown={pressSubmit}
+        aria-label="Set up encryption"
+      >
         <Stack gap="sm">
           <Title order={1}>Set up encryption</Title>
           <Text>
@@ -150,39 +159,36 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
             value={passphrase}
             onChange={setPassphrase}
             autoComplete="new-password"
+            description={PASSPHRASE_HINT}
+            error={placed.at('passphrase')}
           />
           <PassphraseField
             label="Confirm passphrase"
             value={confirmation}
             onChange={setConfirmation}
             autoComplete="new-password"
+            error={placed.at('confirmation')}
           />
           <Checkbox
             label="This is the first time I set up encryption for this account"
             checked={firstTime}
             onChange={(event) => setFirstTime(event.currentTarget.checked)}
           />
-          {error === null ? null : <Notice tone="danger">{error}</Notice>}
-          <Button
-            type="submit"
-            loading={busy}
-            disabled={!firstTime}
-            leftSection={<ArrowRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-          >
-            Continue
-          </Button>
+          {placed.elsewhere === null ? null : <Notice tone="danger">{placed.elsewhere}</Notice>}
+          <GateActions reason={firstTime ? null : TICK_FIRST} reasonId="set-up-reason">
+            <Button
+              type="submit"
+              loading={busy}
+              disabled={!firstTime}
+              aria-describedby={firstTime ? undefined : 'set-up-reason'}
+            >
+              Continue
+            </Button>
+          </GateActions>
           {inApp ? (
             <Text c="dimmed">{SETUP_IMPORT_NOT_IN_APP}</Text>
           ) : (
-            <Button
-              variant="subtle"
-              leftSection={
-                <UploadSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-              }
-              onClick={() => setImporting(true)}
-            >
-              Import an account export instead
-            </Button>
+            <GateLink onClick={() => setImporting(true)}>Import an account export instead</GateLink>
           )}
         </Stack>
       </form>

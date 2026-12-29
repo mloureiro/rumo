@@ -2,6 +2,7 @@ import { authPasskeySignupOptionsRoute, authPasskeySignupRoute } from '@rumo/con
 import { Button, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+import { GATE_FIELD_ORDER, GateActions, pressSubmit } from '../components/gate-parts.js';
 import { UserPlus } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { failureSentence, type OwnReasons } from '../components/request-failure.js';
@@ -62,11 +63,17 @@ export function SignUpForm(props: {
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} aria-label="Create account">
-      <Stack gap="xs">
+    <form
+      onSubmit={(event) => void submit(event)}
+      onKeyDown={pressSubmit}
+      aria-label="Create account"
+    >
+      <Stack gap="sm">
         <TextInput
           label="Name"
+          className="rumo-gate-mono"
           description={SIGN_UP_NAME_HINT}
+          inputWrapperOrder={GATE_FIELD_ORDER}
           value={name}
           onChange={(event) => setName(event.currentTarget.value)}
           required
@@ -83,14 +90,16 @@ export function SignUpForm(props: {
           </Text>
         )}
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
-        <Button
-          type="submit"
-          disabled={!available}
-          loading={busy}
-          leftSection={<UserPlus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-        >
-          Create account
-        </Button>
+        <GateActions keys>
+          <Button
+            type="submit"
+            disabled={!available}
+            loading={busy}
+            leftSection={<UserPlus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          >
+            Create account
+          </Button>
+        </GateActions>
       </Stack>
     </form>
   );
