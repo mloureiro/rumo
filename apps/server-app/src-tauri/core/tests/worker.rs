@@ -16,6 +16,7 @@ use rumo_server_core::cli_run::ProcessCli;
 use rumo_server_core::cli_wrapper::{REFUSED_COMMANDS, REFUSED_EXIT_CODE, prepare_base};
 use rumo_server_core::credential_flow::{run_command, write_pair};
 use rumo_server_core::credentials::{CredentialError, CredentialStore};
+use rumo_server_core::keychain_helper::LookFailure;
 use rumo_server_core::login_item::Build;
 use rumo_server_core::overrides::Overrides;
 use rumo_server_core::status::{RowState, Status};
@@ -640,7 +641,7 @@ fn server_app_182_a_refused_read_is_looked_at_without_asking_and_read_once_it_wo
     setup.unasked = Arc::new(move || {
         seen.fetch_add(1, Ordering::SeqCst);
         if would_ask.load(Ordering::SeqCst) {
-            Err("macOS would ask before the Keychain can be read".to_string())
+            Err(LookFailure::WouldAsk)
         } else {
             Ok(())
         }
@@ -811,7 +812,7 @@ fn asks_while(setup: &mut WorkerSetup, would_ask: &Arc<AtomicBool>) {
     let would_ask = Arc::clone(would_ask);
     setup.unasked = Arc::new(move || {
         if would_ask.load(Ordering::SeqCst) {
-            Err("macOS would ask before the Keychain can be read".to_string())
+            Err(LookFailure::WouldAsk)
         } else {
             Ok(())
         }
@@ -881,7 +882,7 @@ fn server_app_200_an_exit_marked_asking_ends_the_restarts_until_a_look_allows_a_
     let seen = Arc::clone(&allowed);
     setup.unasked = Arc::new(move || {
         if !seen.load(Ordering::SeqCst) && read(&stub_log).contains("listen start") {
-            Err("macOS would ask before the Keychain can be read".to_string())
+            Err(LookFailure::WouldAsk)
         } else {
             Ok(())
         }
@@ -1005,5 +1006,107 @@ fn server_app_202_a_mark_left_before_a_start_does_not_explain_its_exit() {
         1,
         "the restarts went on"
     );
+    drop(worker);
+}
+
+const NO_ANSWER: &str = "Keychain helper: it could not start";
+
+fn no_answer() -> Result<(), LookFailure> {
+    Err(LookFailure::NoAnswer(NO_ANSWER.to_string()))
+}
+
+#[test]
+fn server_app_204_a_running_worker_whose_look_gets_no_answer_stays_up_and_ticks() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let failing = Arc::new(AtomicBool::new(false));
+    let mut setup = (*rig.setup).clone();
+    let seen = Arc::clone(&failing);
+    setup.unasked = Arc::new(move || {
+        if seen.load(Ordering::SeqCst) {
+            no_answer()
+        } else {
+            Ok(())
+        }
+    });
+    let worker = started_with(setup);
+    assert!(eventually(10, || status(&worker).worker_up
+        && rig.count("listen start") == 1));
+
+    failing.store(true, Ordering::SeqCst);
+    let ticks = rig.count("dispatch");
+
+    assert!(eventually(10, || rig.count("dispatch") >= ticks + 2));
+    assert_eq!(stopped(&worker), None);
+    assert!(status(&worker).worker_up);
+    assert_eq!(rig.count("listen start"), 1);
+    assert!(alive(pid_of(&rig, "listen").unwrap()));
+    assert_eq!(log_lines(&rig, NO_ANSWER), 1);
+    drop(worker);
+}
+
+#[test]
+fn server_app_204_a_first_start_whose_look_gets_no_answer_comes_up() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let mut setup = (*rig.setup).clone();
+    setup.unasked = Arc::new(no_answer);
+    let worker = started_with(setup);
+
+    assert!(eventually(10, || status(&worker).worker_up));
+    assert_eq!(stopped(&worker), None);
+    drop(worker);
+}
+
+#[test]
+fn server_app_204_after_a_refusal_a_look_that_gets_no_answer_starts_nothing() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let looks = Arc::new(AtomicUsize::new(0));
+    let mut setup = (*rig.setup).clone();
+    let seen = Arc::clone(&looks);
+    setup.unasked = Arc::new(move || match seen.fetch_add(1, Ordering::SeqCst) {
+        0 => Err(LookFailure::WouldAsk),
+        _ => no_answer(),
+    });
+    let worker = started_with(setup);
+
+    assert!(eventually(10, || looks.load(Ordering::SeqCst) >= 4
+        && stopped(&worker).is_some()));
+    let stop = stopped(&worker).unwrap();
+    assert_eq!((stop.reason, stop.refused), (Reason::Keychain, true));
+    assert_eq!(stop.detail, LookFailure::WouldAsk.to_string());
+    assert_eq!(rig.log(), Vec::<String>::new());
+    drop(worker);
+}
+
+#[test]
+fn server_app_204_a_look_in_flight_holds_no_supervision_back() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let hanging = Arc::new(AtomicBool::new(false));
+    let held = Arc::new(AtomicBool::new(false));
+    let mut setup = (*rig.setup).clone();
+    let (hang, holds) = (Arc::clone(&hanging), Arc::clone(&held));
+    setup.unasked = Arc::new(move || {
+        while hang.load(Ordering::SeqCst) {
+            holds.store(true, Ordering::SeqCst);
+            sleep(ms(5));
+        }
+        Ok(())
+    });
+    let worker = started_with(setup);
+    assert!(eventually(10, || status(&worker).worker_up
+        && rig.count("listen start") == 1));
+
+    hanging.store(true, Ordering::SeqCst);
+    assert!(eventually(10, || held.load(Ordering::SeqCst)));
+    let listen = pid_of(&rig, "listen").unwrap();
+    assert_eq!(unsafe { libc::kill(listen, libc::SIGKILL) }, 0);
+
+    assert!(eventually(10, || log_lines(&rig, "crash 1 will restart") == 1));
+    assert_eq!(rig.count("listen start"), 1);
+    hanging.store(false, Ordering::SeqCst);
+    assert!(eventually(10, || rig.count("listen start") == 2));
     drop(worker);
 }

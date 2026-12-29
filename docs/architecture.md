@@ -561,7 +561,8 @@ The bundled page reaches its servers only through named Rust commands:
   its own, and a worker that is not up 30 s after the API is healthy is published as stopped, with a reason: Keychain
   access, the credentials command, a crash or a preparation that failed. It is tried again every 60 s, and an open
   dialog of that read is left open. `init` and the worker's processes each read the pair again, so each of their starts
-  follows a look that raises no dialog, and none starts while a read would ask. The worker's credentials command leaves
+  follows a look that raises no dialog, and none starts while a read would ask. A look that gets no answer is no
+  refusal: it holds no start back and stops nothing, though the wait after a refused read goes on until a look answers. The worker's credentials command leaves
   a mark under `run/`, with no value in it, which tells a waiting dialog and a refusal from a crash. A process or an
   `init` that ends for the Keychain stops the processes, with no run paused, and the worker waits as after a refused
   read: it looks every 60 s and starts once the look allows it, or, before the move to the helper, where nothing can be

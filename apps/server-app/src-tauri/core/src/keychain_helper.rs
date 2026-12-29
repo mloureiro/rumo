@@ -1,3 +1,4 @@
+use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::fd::AsRawFd;
@@ -529,10 +530,29 @@ pub struct Opened {
     keychain: Option<(Helper, Arc<HelperStore>)>,
 }
 
-pub type Unasked = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LookFailure {
+    WouldAsk,
+    NoAnswer(String),
+}
+
+impl fmt::Display for LookFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            LookFailure::WouldAsk => f.write_str("macOS would ask before the Keychain can be read"),
+            LookFailure::NoAnswer(error) => f.write_str(error),
+        }
+    }
+}
+
+pub type Unasked = Arc<dyn Fn() -> Result<(), LookFailure> + Send + Sync>;
 
 // Fails where a read would put a dialog on the screen. Before the move there is no item to ask about.
-pub fn readable_unasked(helper: &Helper, store: &HelperStore, service: &str) -> Result<(), String> {
+pub fn readable_unasked(
+    helper: &Helper,
+    store: &HelperStore,
+    service: &str,
+) -> Result<(), LookFailure> {
     if !store.moved() {
         return Ok(());
     }
@@ -540,10 +560,8 @@ pub fn readable_unasked(helper: &Helper, store: &HelperStore, service: &str) -> 
     for account in ACCOUNTS {
         match helper.check(&target, account) {
             Ok(Readiness::Readable | Readiness::Absent) => {}
-            Ok(Readiness::WouldAsk) => {
-                return Err("macOS would ask before the Keychain can be read".to_string());
-            }
-            Err(error) => return Err(error.to_string()),
+            Ok(Readiness::WouldAsk) => return Err(LookFailure::WouldAsk),
+            Err(error) => return Err(LookFailure::NoAnswer(error.to_string())),
         }
     }
     Ok(())

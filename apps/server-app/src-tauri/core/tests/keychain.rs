@@ -19,8 +19,8 @@ use rumo_server_core::credentials::{
 };
 use rumo_server_core::enrol::{Enrolment, Lifecycle};
 use rumo_server_core::keychain_helper::{
-    Helper, HelperStore, Move, Readiness, digest, helper_record, installed_helper, is_damaged,
-    move_to_helper, moved_service, open_store,
+    Helper, HelperStore, LookFailure, Move, Readiness, digest, helper_record, installed_helper,
+    is_damaged, move_to_helper, moved_marker, moved_service, open_store, readable_unasked,
 };
 use rumo_server_core::keychain_protocol::{
     ACCOUNTS as HELPER_ACCOUNTS, EXIT_ABSENT, EXIT_OK, EXIT_REFUSED, EXIT_USAGE, EXIT_WOULD_ASK,
@@ -863,6 +863,30 @@ fn server_app_115_the_app_sends_values_on_stdin_and_never_as_an_argument() {
     let argv = fs::read_to_string(dir.path().join("argv.log")).unwrap();
     assert!(!argv.contains("secret-value"), "{argv}");
     assert!(argv.contains("set svc worker-token\n"), "{argv}");
+}
+
+#[test]
+fn server_app_204_a_look_tells_a_read_that_would_ask_from_no_answer() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = moved_marker(dir.path());
+    fs::create_dir_all(marker.parent().unwrap()).unwrap();
+    fs::write(marker, "1\n").unwrap();
+    let look = |script: &str| {
+        let helper = Helper::new(stub(dir.path(), script), PathBuf::from("/nowhere"));
+        let store = HelperStore::new(
+            Box::new(FileStore::new(dir.path().join("old.json"))),
+            Box::new(helper.clone()),
+            dir.path(),
+        );
+        readable_unasked(&helper, &store, "svc")
+    };
+
+    assert_eq!(look("#!/bin/sh\nexit 4\n"), Err(LookFailure::WouldAsk));
+    assert!(matches!(
+        look("#!/bin/sh\nexit 1\n"),
+        Err(LookFailure::NoAnswer(_))
+    ));
+    assert_eq!(look("#!/bin/sh\nexit 0\n"), Ok(()));
 }
 
 #[test]

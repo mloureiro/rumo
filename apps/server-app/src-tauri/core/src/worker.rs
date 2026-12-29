@@ -12,6 +12,7 @@ use crate::cli_wrapper;
 use crate::credential_flow::read_pair;
 use crate::credentials::CredentialError;
 use crate::enrol::{self, Lifecycle};
+use crate::keychain_helper::LookFailure;
 use crate::orphans;
 use crate::process_group::{group_of, signal_group};
 use crate::recipe::{Command, Recipe};
@@ -105,7 +106,7 @@ enum Job {
     Read,
 }
 
-type Seen = Result<(), String>;
+type Seen = Result<(), LookFailure>;
 
 struct Reading {
     job: Job,
@@ -343,6 +344,7 @@ struct Engine {
     stopping: bool,
     reading: Option<Reading>,
     look: Option<Receiver<Seen>>,
+    look_failing: bool,
     // Taken once a turn, so that what is published never says up and stopped at once.
     up: bool,
     pair: PairKnown,
@@ -378,26 +380,65 @@ impl Engine {
         self.evidence = Some(evidence);
     }
 
-    // Init and every process of the worker read the Keychain, so a start may raise a dialog.
-    fn look_passed(&mut self) -> bool {
+    // `None` while the look is in flight.
+    fn look(&mut self) -> Option<Seen> {
         if !(self.setup.can_look)() {
-            return true;
+            return Some(Ok(()));
         }
         let Some(look) = &self.look else {
             self.look = Some(look_off_thread(&self.setup));
-            return false;
+            return None;
         };
         let seen = match look.try_recv() {
             Ok(seen) => seen,
-            Err(TryRecvError::Empty) => return false,
-            Err(TryRecvError::Disconnected) => Err("the look at the Keychain failed".to_string()),
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => Err(LookFailure::NoAnswer(
+                "the look at the Keychain failed".to_string(),
+            )),
         };
         self.look = None;
-        match seen {
-            Ok(()) => true,
-            Err(error) => {
-                self.unreadable(Evidence::Refused(tidy(&error)));
+        match &seen {
+            Err(LookFailure::NoAnswer(error)) => {
+                if !self.look_failing {
+                    self.setup.log.error(&format!(
+                        "the look at the Keychain got no answer: {}",
+                        tidy(error)
+                    ));
+                }
+                self.look_failing = true;
+            }
+            _ => self.look_failing = false,
+        }
+        Some(seen)
+    }
+
+    // Init and every process of the worker read the Keychain, so a start may raise a dialog.
+    // A look that got no answer does not say one would, and holds nothing back.
+    fn may_start(&mut self) -> bool {
+        match self.look() {
+            None => false,
+            Some(Err(failure @ LookFailure::WouldAsk)) => {
+                self.would_ask(&failure);
                 false
+            }
+            Some(Ok(()) | Err(LookFailure::NoAnswer(_))) => true,
+        }
+    }
+
+    fn would_ask(&mut self, failure: &LookFailure) {
+        self.unreadable(Evidence::Refused(failure.to_string()));
+    }
+
+    // Only a look that says nothing would be asked ends the wait after a read or an exit.
+    fn look_again(&mut self) {
+        match self.look() {
+            None => {}
+            Some(Ok(())) => self.read_again(),
+            Some(Err(failure @ LookFailure::WouldAsk)) => self.would_ask(&failure),
+            Some(Err(LookFailure::NoAnswer(_))) => {
+                self.mode = Mode::Unreadable {
+                    next: Instant::now() + self.setup.durations.worker_retry,
+                };
             }
         }
     }
@@ -484,11 +525,7 @@ impl Engine {
         self.hear();
         let now = Instant::now();
         match self.mode {
-            Mode::Unreadable { next } if now >= next && self.reading.is_none() => {
-                if self.look_passed() {
-                    self.read_again();
-                }
-            }
+            Mode::Unreadable { next } if now >= next && self.reading.is_none() => self.look_again(),
             Mode::Failed { retry_at } if now >= retry_at => self.mode = Mode::Pending,
             Mode::Pending if (self.gate)() => self.start_processes(),
             Mode::Pending => self.look = None,
@@ -498,7 +535,7 @@ impl Engine {
     }
 
     fn start_processes(&mut self) {
-        if !self.look_passed() {
+        if !self.may_start() {
             return;
         }
         match self.prepare() {
@@ -538,7 +575,7 @@ impl Engine {
         if !due {
             self.look = None;
         }
-        let cleared = due && self.look_passed();
+        let cleared = due && self.may_start();
         let Mode::Active(active) = &mut self.mode else {
             return;
         };
@@ -877,6 +914,7 @@ impl Worker {
                 mode: Mode::Reading,
                 stopping: false,
                 look: None,
+                look_failing: false,
                 up: false,
                 pair: PairKnown::Unknown,
                 evidence: None,
