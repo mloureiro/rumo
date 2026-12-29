@@ -738,3 +738,10 @@
   font-size: var(--rumo-text-label);
   line-height: var(--rumo-text-label-line);
 }
+
+@media (max-width: 74.99em) {
+  .rumo-new-task-foot .rumo-segment,
+  .rumo-new-task .rumo-more-epic .rumo-detail-pill.rumo-detail-pill {
+    min-height: var(--rumo-touch-target);
+  }
+}
