@@ -23,6 +23,7 @@ import {
   type UpdateAction,
 } from '../../updates/index.js';
 import { useNow } from '../../time/clock.js';
+import { CutList } from './CutList.js';
 import { LastUpdateCard } from './LastUpdateCard.js';
 import { Unavailable } from './settings-parts.js';
 import { UpdateCard } from './UpdateCard.js';
@@ -89,6 +90,10 @@ export function UpdatesPanel(): ReactNode {
   const tasksCut = waitingFor.length > 0 ? waitingFor : running.map((card) => card.task.id);
   const countCut = waitingFor.length > 0 || oneMachine ? tasksCut.length : null;
   const countRunning = oneMachine ? running.length : null;
+  // Going back has no job yet, so no ids from the server.
+  const listed =
+    asked === 'back' ? running.map((card) => card.task.id) : asked === 'now' ? tasksCut : [];
+  const allMachines = asked === 'back' ? !oneMachine : countCut === null;
   const restarting = state?.job !== undefined && state.job !== null && mayBeRestarting(state.job);
   const readFailed = loadFailed(query) && !restarting;
   const failure = actionFailure(action.variables, action.error, state);
@@ -158,25 +163,21 @@ export function UpdatesPanel(): ReactNode {
         }
         busy={action.isPending}
         blocked={silent}
-        {...(asked === 'now'
-          ? {
-              note: (
-                <ul className="rumo-update-cut" aria-label="Tasks that are paused">
-                  {tasksCut.map((id) => (
-                    <li key={id}>
-                      {titleOf(id) ?? id}
-                      {machineOf(id) === null ? null : (
-                        <span className="rumo-settings-muted"> on {machineOf(id)}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ),
-            }
-          : {})}
         onConfirm={() => {
           if (asked !== null) run(asked);
         }}
+        {...(listed.length === 0
+          ? {}
+          : {
+              note: (
+                <CutList
+                  ids={listed}
+                  allMachines={allMachines}
+                  titleOf={titleOf}
+                  machineOf={machineOf}
+                />
+              ),
+            })}
       >
         {asked === 'back'
           ? `The server restarts. Your data stays as it is.${running.length === 0 ? '' : ` ${pausedAndContinued(countRunning)}`}`

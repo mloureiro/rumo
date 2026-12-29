@@ -247,7 +247,8 @@ describe('Settings › Updates, what a restart would cut', () => {
     expect(
       dialog.getByText(/^The tasks running on this Mac are paused and continue after/),
     ).toBeInTheDocument();
-    const names = within(dialog.getByRole('list', { name: 'Tasks that are paused' }));
+    expect(dialog.getByText('Running now, on all machines:')).toBeInTheDocument();
+    const names = within(dialog.getByRole('list', { name: 'Running now, on all machines:' }));
     expect(names.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Import the suppliers on laptop',
       'Count the boxes on desk',
@@ -261,7 +262,9 @@ describe('Settings › Updates, what a restart would cut', () => {
     await user.click(await screen.findByRole('button', { name: 'Update now' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Update now?' }));
     expect(dialog.getByText(/^1 running task is paused/)).toBeInTheDocument();
-    expect(dialog.getAllByRole('listitem')).toHaveLength(1);
+    const cut = within(dialog.getByRole('list', { name: 'Tasks that are paused' }));
+    expect(cut.getAllByRole('listitem')).toHaveLength(1);
+    expect(dialog.queryByText('Running now, on all machines:')).toBeNull();
   });
 
   it('[web-639] gives no number when going back with more than one machine', async () => {
@@ -272,6 +275,18 @@ describe('Settings › Updates, what a restart would cut', () => {
     await user.click(await screen.findByRole('button', { name: 'Go back to 0.0.1' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Go back to 0.0.1?' }));
     expect(dialog.getByText(/The tasks running on this Mac are paused/)).toBeInTheDocument();
+    expect(dialog.getByRole('list', { name: 'Running now, on all machines:' })).toBeInTheDocument();
+  });
+
+  it('[web-639] lists five tasks and counts the rest', async () => {
+    for (const n of [1, 2, 3, 4, 5, 6, 7]) await running(`task-${n}`, `Task ${n}`);
+    world.update = updateState({ latest: { server: '0.0.2', web: null } });
+    const { user } = render();
+    await screen.findByRole('link', { name: 'Task 7' });
+    await user.click(screen.getByRole('button', { name: 'Update now' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Update now?' }));
+    expect(dialog.getAllByRole('listitem')).toHaveLength(5);
+    expect(dialog.getByText('and 2 more')).toBeInTheDocument();
   });
 
   it.each([
