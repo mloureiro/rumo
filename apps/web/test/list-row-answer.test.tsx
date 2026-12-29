@@ -1049,7 +1049,10 @@ describe('how long the notice of an answered task lasts', () => {
     changeTask('t2', { status: 'needs-me' });
     release();
     await advance(1000);
+    // Nothing of t2 changes on screen, and a poll due before this read ends is skipped.
+    changeTask('t3', { status: 'waiting' });
     await poll();
+    await waitFor(() => expect(rowsOfGroup('Waiting')).toContain('Queued'));
     changeTask('t2', { status: 'done' });
 
     await poll();
