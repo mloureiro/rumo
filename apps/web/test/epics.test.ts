@@ -94,7 +94,7 @@ const render = (path = '/', fetch = world.fetch) => {
 };
 
 const scopeNaming = (...parts: string[]): Promise<HTMLElement> =>
-  screen.findByRole('button', { name: `Scope: ${parts.join(', ')}` });
+  screen.findByRole('button', { name: `Scope: localhost, ${parts.join(', ')}` });
 
 const openEpics = async (user: UserEvent, project: string): Promise<HTMLElement> =>
   column(await openScope(user), `Epic · ${project}`);
@@ -148,7 +148,9 @@ describe('epic pill and filter', () => {
     expect(screen.getByText('Launch needs me')).toBeInTheDocument();
     expect(screen.getByText('Launch todo')).toBeInTheDocument();
     expect(screen.queryByText('Alpha loose needs me')).not.toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha, Launch' }),
+    ).toBeInTheDocument();
 
     const keys = Object.keys(localStorage).filter((key) => FILTER_KEY.test(key));
     expect(keys).toHaveLength(1);
@@ -157,7 +159,9 @@ describe('epic pill and filter', () => {
     first.unmount();
 
     render();
-    expect(await screen.findByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha, Launch' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument();
   });
 
@@ -192,7 +196,9 @@ describe('epic pill and filter', () => {
     expect(screen.getByText('Launch proposal')).toBeInTheDocument();
     expect(await screen.findByText('Launch closed task')).toBeInTheDocument();
     expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha, Launch' }),
+    ).toBeInTheDocument();
   });
 
   it('[web-139] a chosen epic deleted elsewhere falls back to all epics and leaves nothing stored', async () => {
@@ -233,10 +239,14 @@ describe('epic pill and filter', () => {
     render();
 
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Scope: Alpha, Launch' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Scope: localhost, Alpha, Launch' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();
 
-    expect(await screen.findByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha, Launch' }),
+    ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument());
     expect(await epicLine()).toBeInTheDocument();
   });
@@ -280,7 +290,7 @@ describe('New epic from the header', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Payments{Enter}');
 
     expect(
-      await screen.findByRole('button', { name: 'Scope: Bravo, Payments' }),
+      await screen.findByRole('button', { name: 'Scope: localhost, Bravo, Payments' }),
     ).toBeInTheDocument();
     expect(await epicLine()).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument();
@@ -452,7 +462,7 @@ describe('the epic line', () => {
     await user.type(field, 'Go live{Enter}');
 
     expect(
-      await screen.findByRole('button', { name: 'Scope: Alpha, Go live' }),
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha, Go live' }),
     ).toBeInTheDocument();
     const [write, ...others] = epicUpdates();
     expect(others).toEqual([]);
@@ -517,7 +527,7 @@ describe('the epic line', () => {
     world.push('changed');
 
     expect(
-      await screen.findByRole('button', { name: 'Scope: Alpha, Renamed elsewhere' }),
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha, Renamed elsewhere' }),
     ).toBeInTheDocument();
     expect(within(await epicLine()).getByRole('textbox', { name: 'Epic name' })).toBe(field);
     expect(field).toHaveValue('Half typed');
@@ -589,7 +599,7 @@ describe('the epic line', () => {
     release();
 
     expect(
-      await screen.findByRole('button', { name: 'Scope: Alpha, Go live' }),
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha, Go live' }),
     ).toBeInTheDocument();
     await settle();
     expect(epicUpdates()).toHaveLength(1);
@@ -612,7 +622,7 @@ describe('the epic line', () => {
     expect(within(line).getByRole('button', { name: 'Cancel' })).toBeDisabled();
     releaseSave();
     expect(
-      await screen.findByRole('button', { name: 'Scope: Alpha, Go live' }),
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha, Go live' }),
     ).toBeInTheDocument();
   });
 
@@ -627,7 +637,9 @@ describe('the epic line', () => {
     const line = await epicLine();
     expect(within(line).getByText('Closed')).toBeInTheDocument();
     expect(await within(line).findByText(/^\S.* · 6 open$/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Scope: Alpha, Launch' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Scope: localhost, Alpha, Launch' }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Cleanup todo')).not.toBeInTheDocument();
 
     await user.click(await button('Reopen'));
@@ -672,7 +684,9 @@ describe('the epic line', () => {
     expect(world.epicRows).toHaveLength(3);
     await user.click(within(dialog).getByRole('button', { name: 'Delete epic' }));
 
-    expect(await screen.findByRole('button', { name: 'Scope: Alpha' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha' }),
+    ).toBeInTheDocument();
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
     expect(screen.getByText('Launch todo')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Chosen epic' })).not.toBeInTheDocument();

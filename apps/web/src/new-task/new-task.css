@@ -52,7 +52,9 @@
   min-height: 0;
   padding: var(--rumo-space-4) var(--rumo-space-6) var(--rumo-space-6);
   overflow-y: auto;
-  scroll-padding-block-end: calc(var(--rumo-focus-ring-width) + var(--rumo-focus-ring-offset));
+  scroll-padding-block-end: calc(
+    var(--rumo-focus-ring-width) + var(--rumo-focus-ring-offset) + 1px
+  );
 }
 
 .rumo-new-task-foot {
@@ -200,8 +202,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: var(--rumo-control-h);
+  height: var(--rumo-control-h);
   border: 1px solid var(--rumo-border-strong);
   border-radius: var(--rumo-radius-sm);
   background: var(--rumo-surface-raised);

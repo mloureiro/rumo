@@ -3,18 +3,17 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 var(--rumo-space-2) 0 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: var(--rumo-radius-full);
-  font-size: var(--rumo-text-caption);
+  font-size: var(--rumo-text-micro);
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
 .rumo-nav-count[data-kind='needs-me'] {
-  padding: 0 6px;
   color: var(--rumo-text-on-needs-me);
   background: var(--rumo-status-needs-me);
 }
@@ -28,12 +27,11 @@
   color: var(--rumo-text-muted);
   background: none;
   box-shadow: none;
+  font-size: var(--rumo-text-caption);
   font-weight: 600;
 }
 
 .rumo-nav-count[data-kind='proposals'] {
-  padding: 0 6px 0 4px;
-  color: var(--rumo-proposal);
-  background: var(--rumo-proposal-subtle);
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--rumo-proposal) 45%, transparent);
+  color: var(--rumo-surface-raised);
+  background: var(--rumo-proposal);
 }

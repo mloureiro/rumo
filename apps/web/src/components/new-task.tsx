@@ -100,9 +100,11 @@ export function NewTaskButton(): ReactNode {
     return (
       <ActionIcon
         size={44}
+        className="rumo-header-new-compact"
         variant={opened ? 'default' : 'filled'}
         aria-label="New task"
         aria-expanded={opened}
+        aria-keyshortcuts="c"
         onClick={() => open()}
       >
         <Plus size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
@@ -111,8 +113,11 @@ export function NewTaskButton(): ReactNode {
   }
   return (
     <Button
+      className="rumo-header-new"
       variant={opened ? 'default' : 'filled'}
       aria-expanded={opened}
+      aria-keyshortcuts="c"
+      rightSection={<kbd className="rumo-header-new-key" data-key="C" aria-hidden="true" />}
       leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
       onClick={() => open()}
     >

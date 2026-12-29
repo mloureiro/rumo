@@ -62,6 +62,9 @@ export const boardKey = (serverId: string, keyId: string) => ['board', serverId,
 export const tasksKey = (serverId: string, keyId: string) =>
   [...boardKey(serverId, keyId), 'tasks'] as const;
 
+export const taskKey = (serverId: string, keyId: string, id: string) =>
+  [...boardKey(serverId, keyId), 'task', id] as const;
+
 export interface TaskList {
   readonly scope: string;
   readonly keys: Keys | null;

@@ -82,7 +82,7 @@ describe('badges', () => {
     expect(getComputedStyle(badge as Element).textTransform).toBe('none');
   });
 
-  it('[web-107] the badge keeps its full label at the caption size and bordered surfaces use the subtle border', () => {
+  it('[web-107] the badge keeps its full label in a pill of the label size and bordered surfaces use the subtle border', () => {
     inMantine(
       createElement(
         BorderedPaper,
@@ -91,11 +91,19 @@ describe('badges', () => {
       ),
     );
     const badge = screen.getByText('Needs me').closest<HTMLElement>('.mantine-Badge-root');
-    expect(badge?.style.getPropertyValue('--badge-fz')).toBe('var(--rumo-text-caption)');
+    expect(badge?.style.getPropertyValue('--badge-fz')).toBe('var(--rumo-text-label)');
     expect(badge?.style.minWidth).toBe('max-content');
     expect(document.getElementById('surface')?.style.getPropertyValue('--paper-border-color')).toBe(
       'var(--rumo-border-subtle)',
     );
+  });
+
+  it('[web-107] Needs me is soft and a priority is a small tag without an edge', () => {
+    expect(STATUS_LOOKS['needs-me'].background).toBe('var(--rumo-status-needs-me-subtle)');
+    inMantine(createElement(PriorityBadge, { priority: 'high' }));
+    const tag = screen.getByText('High').closest<HTMLElement>('.mantine-Badge-root');
+    expect(tag?.style.getPropertyValue('--badge-bd')).toBe('none');
+    expect(tag?.style.getPropertyValue('--badge-radius')).toBe('var(--rumo-radius-sm)');
   });
 
   it('[web-107] priority shows for urgent and high and is absent for normal and low', () => {

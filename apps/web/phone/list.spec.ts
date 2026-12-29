@@ -34,7 +34,7 @@ async function titleLevel(page: Page): Promise<Type> {
     const probe = document.createElement('span');
     probe.style.fontSize = 'var(--rumo-text-title)';
     probe.style.lineHeight = 'var(--rumo-text-title-line)';
-    probe.style.fontWeight = '600';
+    probe.style.fontWeight = '650';
     document.body.append(probe);
     const style = getComputedStyle(probe);
     const resolved = {

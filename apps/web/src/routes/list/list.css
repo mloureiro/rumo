@@ -418,7 +418,7 @@
 
 .rumo-list-emoji {
   flex: none;
-  font-size: var(--rumo-text-body);
+  font-size: var(--rumo-text-heading);
 }
 
 .rumo-list-name > a {

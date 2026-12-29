@@ -32,7 +32,6 @@
   :is(
     .rumo-detail-pill,
     .rumo-project-pill,
-    .rumo-scope-pill,
     .rumo-runs-on-pill,
     .rumo-chip-add,
     .rumo-chip-remove,
@@ -50,7 +49,6 @@
   :is(
     .rumo-detail-pill,
     .rumo-project-pill,
-    .rumo-scope-pill,
     .rumo-runs-on-pill,
     .rumo-chip-add,
     .rumo-chip-remove,

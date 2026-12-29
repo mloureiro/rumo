@@ -150,7 +150,7 @@
 }
 
 .rumo-settings-row-label {
-  font-size: var(--rumo-text-body);
+  font-size: var(--rumo-text-heading);
   font-weight: 500;
   line-height: var(--rumo-text-body-line);
 }
@@ -265,6 +265,18 @@
 
 .rumo-settings-content {
   min-width: 0;
+}
+
+.rumo-settings-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rumo-space-1);
+  min-height: var(--rumo-touch-target);
+  margin-block-start: calc(-1 * var(--rumo-space-2));
+  color: var(--rumo-accent-text);
+  font-size: var(--rumo-text-body);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .rumo-settings-block {
@@ -1216,8 +1228,8 @@
 }
 
 .rumo-project-glyph[data-static] {
-  width: 36px;
-  height: 36px;
+  width: var(--rumo-control-h);
+  height: var(--rumo-control-h);
   line-height: 1;
 }
 
@@ -1287,8 +1299,8 @@
   min-width: 0;
   height: var(--rumo-pill-h-coarse);
   padding: 0 var(--rumo-space-2);
-  border: 1px solid var(--rumo-border-strong);
-  border-radius: var(--rumo-radius-sm);
+  border: 1px solid var(--rumo-border-control);
+  border-radius: var(--rumo-radius-control);
   background: var(--rumo-surface-raised);
   color: var(--rumo-text-strong);
   font: inherit;
