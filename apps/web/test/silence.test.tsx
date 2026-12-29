@@ -242,9 +242,18 @@ describe('a session that ended while its server was silent', () => {
         return alreadyUnlocked(input);
       },
     });
-    await screen.findByRole('heading', { name: 'Board' });
+    await screen.findByRole('button', { name: 'New task' });
 
+    const answer = board.fetch.getMockImplementation() as typeof fetch;
+    let onlyTheProbeAnswers = true;
+    board.fetch.mockImplementation(async (input, init) => {
+      if (onlyTheProbeAnswers && !String(input).endsWith('/api/version')) {
+        throw new TypeError('Failed to fetch');
+      }
+      return answer(input, init);
+    });
     await endSessionInSilence(board, server);
+    onlyTheProbeAnswers = false;
     failing = true;
     await signInAgain(board, user);
 
