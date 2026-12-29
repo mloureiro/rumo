@@ -24,8 +24,8 @@ pub fn emit(out: &mut impl Write, event: &Value) {
     let _ = out.flush();
 }
 
-fn emit_alert(out: &mut impl Write, last: &mut Status, next: Status) {
-    if let Some(alert) = alert(Some(last), &next, 0) {
+fn emit_alert(out: &mut impl Write, last: &mut Status, next: Status, noted: usize) {
+    if let Some(alert) = alert(Some(last), &next, noted) {
         emit(out, &alert.to_json());
     }
     *last = next;
@@ -143,7 +143,7 @@ pub fn serve_with(
                         &console.backup_view(),
                     ),
                 );
-                emit_alert(out, &mut told, status);
+                emit_alert(out, &mut told, status, console.open_tasks());
                 continue;
             }
             Input::Reply(reply) => {
@@ -189,7 +189,7 @@ pub fn serve_with(
             out,
             &state(running, &console.settings(), &last, &console.backup_view()),
         );
-        emit_alert(out, &mut told, last);
+        emit_alert(out, &mut told, last, console.open_tasks());
     }
     running.app_log.info("quit");
     emit(out, &json!({ "type": "quit" }));

@@ -38,6 +38,7 @@ use crate::worker_folders::{
     plan_add, plan_remove, remove_confirmation,
 };
 use crate::worker_paths::fallback_tail;
+use crate::worker_stop::Stop;
 
 const LOAD_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -82,6 +83,16 @@ impl Surroundings for AppSurroundings {
         self.console
             .upgrade()
             .is_some_and(|console| console.status().worker.state == RowState::Running)
+    }
+
+    fn worker_up(&self) -> bool {
+        self.console
+            .upgrade()
+            .is_some_and(|console| console.status().worker_up)
+    }
+
+    fn worker_stop(&self) -> Option<Stop> {
+        self.console.upgrade()?.status().worker_stop
     }
 
     fn suspend_worker(&self) {
@@ -319,6 +330,15 @@ impl Console {
             Some(services) => services.status(),
             None => self.last.lock().unwrap().clone(),
         }
+    }
+
+    // The tasks that were running when the app stopped and are not back yet.
+    pub fn open_tasks(&self) -> usize {
+        let updates = self.updates.lock().unwrap();
+        updates
+            .as_ref()
+            .and_then(|updates| updates.desk.state()["openTasks"].as_array().map(Vec::len))
+            .unwrap_or(0)
     }
 
     pub fn backup_view(&self) -> BackupView {

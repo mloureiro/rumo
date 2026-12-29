@@ -197,9 +197,9 @@ impl Notifications {
         }
     }
 
-    pub fn follow(&self, status: Status) {
+    pub fn follow(&self, status: Status, noted: usize) {
         let mut last = self.last.lock().unwrap();
-        let next = alert(last.as_ref(), &status, 0);
+        let next = alert(last.as_ref(), &status, noted);
         *last = Some(status);
         match (&self.center, next) {
             (Some(center), Some(Alert::Show { title, body })) => center.show(title, &body),

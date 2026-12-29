@@ -92,7 +92,7 @@ fn show_failure(handle: &AppHandle, root: &Root, menu: &Menu) {
 
 fn refresh(handle: &AppHandle, console: &Console) {
     if let Some(notifications) = handle.try_state::<Notifications>() {
-        notifications.follow(console.status());
+        notifications.follow(console.status(), console.open_tasks());
     }
     let menu = console.menu();
     if let Some(items) = handle.try_state::<Items>() {

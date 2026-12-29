@@ -58,6 +58,10 @@ fn main() {
             pid: std::process::id(),
             api: !is("noapi"),
             worker: !is("noworker"),
+            stopped: behaviour
+                .split_whitespace()
+                .find_map(|word| word.strip_prefix("stopped="))
+                .map(str::to_string),
         }
         .write(&paths)
         .unwrap();

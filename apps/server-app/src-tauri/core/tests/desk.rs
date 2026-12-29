@@ -19,9 +19,10 @@ use rumo_server_core::updates::desk::{Desk, Folders, Place, Request, Surrounding
 use rumo_server_core::updates::document::Fields;
 use rumo_server_core::updates::idle::Hold;
 use rumo_server_core::updates::journal::{
-    By, Job, JobResult, Journal, Kind, Step, Swap, TaskState, Verdict, When,
+    By, Job, JobResult, Journal, Kind, Restart, Step, Swap, TaskState, Verdict, When,
 };
 use rumo_server_core::updates::releases::Trust;
+use rumo_server_core::worker_stop::{Reason, Stop};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -45,6 +46,8 @@ struct Fake {
     tasks: Mutex<HashMap<String, String>>,
     slots: AtomicUsize,
     reply: Mutex<Result<(), String>>,
+    down: AtomicBool,
+    stop: Mutex<Option<Stop>>,
 }
 
 impl Fake {
@@ -69,6 +72,11 @@ impl Fake {
         fs::write(self.run_dir().join(format!("{task}.lane")), "{}").unwrap();
     }
 
+    fn end_process(&self, task: &str) {
+        fs::remove_file(self.run_dir().join(format!("{task}.pid"))).unwrap();
+        self.end_run(task);
+    }
+
     fn end_run(&self, task: &str) {
         fs::remove_file(self.run_dir().join(format!("{task}.lane"))).unwrap();
     }
@@ -78,6 +86,20 @@ impl Fake {
         self.start_run(task);
         let pid = std::process::id().to_string();
         fs::write(self.run_dir().join(format!("{task}.pid")), pid).unwrap();
+    }
+
+    fn stop_worker(&self) {
+        *self.stop.lock().unwrap() = Some(Stop {
+            reason: Reason::Keychain,
+            refused: false,
+            detail: "macOS has not answered".to_string(),
+            since: "2026-12-29T10:00:00.000Z".to_string(),
+        });
+    }
+
+    fn worker_comes_up(&self) {
+        *self.stop.lock().unwrap() = None;
+        self.down.store(false, Ordering::SeqCst);
     }
 
     fn task_is(&self, task: &str, status: &str) {
@@ -106,6 +128,14 @@ impl Surroundings for Around {
 
     fn worker_running(&self) -> bool {
         true
+    }
+
+    fn worker_up(&self) -> bool {
+        self.0.stop.lock().unwrap().is_none() && !self.0.down.load(Ordering::SeqCst)
+    }
+
+    fn worker_stop(&self) -> Option<Stop> {
+        self.0.stop.lock().unwrap().clone()
     }
 
     fn suspend_worker(&self) {
@@ -216,6 +246,8 @@ impl Bed {
             tasks: Mutex::default(),
             slots: AtomicUsize::new(3),
             reply: Mutex::new(Ok(())),
+            down: AtomicBool::new(false),
+            stop: Mutex::default(),
         });
         Bed { dir, fake, app }
     }
@@ -1015,4 +1047,264 @@ fn server_app_163_nothing_newer_and_a_failed_check_are_told_apart() {
         desk.ask(Request::Start(When::Idle)).unwrap_err().code,
         "nothing-newer"
     );
+}
+
+fn restart(bed: &Bed) -> Restart {
+    bed.journal().restart.expect("a restart record")
+}
+
+fn pending(restart: &Restart) -> Vec<String> {
+    serde_json::from_value(restart.extra[NOTED].clone()).unwrap()
+}
+
+fn ended_restart(bed: &Bed) -> Restart {
+    assert!(
+        eventually(10, || bed
+            .journal()
+            .restart
+            .is_some_and(|restart| restart.ended_at.is_some())),
+        "the restart did not end: {:?}",
+        bed.journal().restart
+    );
+    restart(bed)
+}
+
+fn open_restart(tasks: &[&str]) -> Journal {
+    Journal {
+        restart: Some(Restart {
+            stopped_at: Some("2026-12-29T10:00:00.000Z".to_string()),
+            from: NEW.to_string(),
+            to: NEW.to_string(),
+            extra: json!({ NOTED: tasks }).as_object().unwrap().clone(),
+            ..Restart::default()
+        }),
+        ..Journal::default()
+    }
+}
+
+#[test]
+fn server_app_192_a_quit_notes_the_runs_and_the_next_start_keeps_the_note() {
+    let bed = Bed::new();
+    let desk = bed.desk_at(OLD);
+    bed.fake.start_run("t1");
+    bed.fake.start_run("t2");
+    desk.stop();
+    drop(desk);
+
+    let noted = restart(&bed);
+    assert!(noted.stopped_at.is_some());
+    assert_eq!(noted.started_at, None);
+    assert_eq!(pending(&noted), ["t1", "t2"]);
+    assert_eq!(bed.journal().result, None);
+
+    // The shutdown paused the runs, and the worker cannot start.
+    bed.fake.end_run("t1");
+    bed.fake.end_run("t2");
+    bed.fake.stop_worker();
+    let desk = bed.desk_at(NEW);
+
+    let started = restart(&bed);
+    assert_eq!(started.stopped_at, noted.stopped_at);
+    assert!(started.started_at.is_some());
+    assert_eq!((started.from.as_str(), started.to.as_str()), (OLD, NEW));
+    assert_eq!(desk.state()["openTasks"], json!(["t1", "t2"]));
+}
+
+#[test]
+fn server_app_192_runs_left_by_an_app_that_did_not_stop_cleanly_are_noted_at_start() {
+    let bed = Bed::new();
+    bed.fake.stop_worker();
+    bed.fake.start_run("t1");
+
+    let _desk = bed.desk_at(NEW);
+
+    let noted = restart(&bed);
+    assert_eq!(noted.stopped_at, None);
+    assert!(noted.started_at.is_some());
+    assert_eq!(pending(&noted), ["t1"]);
+}
+
+#[test]
+fn server_app_192_a_second_stop_keeps_the_open_tasks_and_adds_the_new_ones() {
+    let bed = Bed::new();
+    bed.fake.task_is("back", "running");
+    bed.fake.run_has_a_process("back");
+    bed.fake.task_is("waits", "todo");
+    bed.fake.slots.store(0, Ordering::SeqCst);
+    bed.write(&open_restart(&["back", "waits"]));
+    let desk = bed.desk_that_keeps_waiting();
+    wait_for(&desk, "the first task", |state| {
+        state["restart"]["tasks"][0]["state"] == "back"
+    });
+    bed.fake.end_process("back");
+    bed.fake.start_run("new");
+
+    desk.stop();
+    drop(desk);
+
+    let noted = restart(&bed);
+    assert_eq!(pending(&noted), ["waits", "new"]);
+    assert_eq!(noted.tasks.len(), 1);
+    assert_eq!(noted.tasks[0].state, TaskState::Back);
+    assert_eq!((noted.started_at, noted.up_at), (None, None));
+}
+
+#[test]
+fn server_app_192_a_mac_with_no_worker_writes_nothing() {
+    let bed = Bed::new();
+    bed.fake.down.store(true, Ordering::SeqCst);
+    let desk = bed.desk_at(OLD);
+    desk.stop();
+    drop(desk);
+
+    assert_eq!(bed.journal().restart, None);
+}
+
+#[test]
+fn server_app_192_a_restart_with_no_task_ends_once_the_worker_is_up() {
+    let bed = Bed::new();
+    bed.fake.stop_worker();
+    bed.write(&open_restart(&[]));
+    let _desk = bed.desk_at(NEW);
+
+    sleep(Duration::from_millis(200));
+    assert_eq!(restart(&bed).ended_at, None);
+    bed.fake.worker_comes_up();
+
+    let ended = ended_restart(&bed);
+    assert!(ended.up_at.is_some());
+    assert!(ended.tasks.is_empty());
+}
+
+#[test]
+fn server_app_193_with_the_worker_not_up_nothing_is_looked_for_until_it_is() {
+    let bed = Bed::new();
+    bed.fake.stop_worker();
+    bed.fake.task_is("t1", "todo");
+    bed.write(&open_restart(&["t1"]));
+    let mut place = bed.place(NEW);
+    place.timings.follow = Duration::from_millis(400);
+    let desk = Desk::start(place, Arc::new(Around(Arc::clone(&bed.fake))));
+
+    // Past `wait`, `nudge` and `follow`.
+    sleep(Duration::from_millis(900));
+    let waiting = restart(&bed);
+    assert_eq!(waiting.ended_at, None);
+    assert_eq!(waiting.stop.unwrap().reason, "keychain");
+    assert_eq!(bed.fake.count("continua t1"), 0);
+    assert_eq!(desk.state()["restart"]["tasks"][0]["state"], Value::Null);
+    bed.fake.task_is("t1", "running");
+    bed.fake.run_has_a_process("t1");
+    bed.fake.worker_comes_up();
+
+    let ended = ended_restart(&bed);
+    assert_eq!(ended.tasks[0].state, TaskState::Back);
+    assert!(ended.up_at.is_some());
+    assert_eq!(ended.stop.unwrap().reason, "keychain");
+    let log = fs::read_to_string(bed.fake.paths.app_log()).unwrap();
+    assert!(log.contains("restart: back t1"), "{log}");
+    wait_for(&desk, "the end", |state| {
+        state["restart"]["endedAt"].is_string()
+    });
+    assert_eq!(desk.state()["result"], Value::Null);
+}
+
+#[test]
+fn server_app_197_update_status_prints_the_last_restart_and_what_it_waits_for() {
+    let bed = Bed::new();
+    bed.fake.stop_worker();
+    bed.write(&open_restart(&["t1"]));
+    let desk = bed.desk_at(NEW);
+
+    let waiting = wait_for(&desk, "the stop", |state| {
+        state["restart"]["stop"].is_object()
+    });
+    let printed = describe(&waiting);
+    for line in [
+        "tasks: t1 (not seen yet)",
+        "waiting for the worker, stopped (keychain)",
+    ] {
+        assert!(printed.contains(&line.to_string()), "{printed:?}");
+    }
+
+    bed.fake.task_is("t1", "running");
+    bed.fake.run_has_a_process("t1");
+    bed.fake.worker_comes_up();
+
+    let ended = wait_for(&desk, "the end", |state| {
+        state["restart"]["endedAt"].is_string()
+    });
+    let printed = describe(&ended);
+    assert!(
+        printed.contains(&"tasks: t1 (back)".to_string()),
+        "{printed:?}"
+    );
+    assert!(!printed.iter().any(|line| line.starts_with("waiting")));
+}
+
+#[test]
+fn server_app_194_an_update_whose_worker_is_stopped_ends_and_its_tasks_wait_in_the_restart() {
+    let bed = Bed::new();
+    bed.fake.stop_worker();
+    bed.fake.task_is("t1", "todo");
+    bed.write(&returning(&["t1"]));
+    let desk = bed.desk_at(NEW);
+
+    let state = wait_for(&desk, "the result", |state| state["job"].is_null());
+    assert_eq!(state["result"]["outcome"], "updated");
+    assert_eq!(state["result"]["tasks"], json!([]));
+    let moved = restart(&bed);
+    assert_eq!(pending(&moved), ["t1"]);
+    assert_eq!((moved.from.as_str(), moved.to.as_str()), (OLD, NEW));
+    assert_eq!(state["openTasks"], json!(["t1"]));
+
+    *bed.fake.newest.lock().unwrap() = Ok(Some("0.0.7".to_string()));
+    desk.ask(Request::Check).unwrap();
+    wait_for(&desk, "the check", |state| {
+        state["latest"]["server"] == "0.0.7"
+    });
+    desk.ask(Request::Start(When::Now)).unwrap();
+    until_called(&bed, "quit");
+    assert_eq!(pending(&restart(&bed)), ["t1"]);
+}
+
+#[test]
+fn server_app_194_a_worker_that_is_not_up_yet_does_not_refuse_a_new_update() {
+    let bed = Bed::new();
+    bed.fake.down.store(true, Ordering::SeqCst);
+    bed.write(&returning(&["t1"]));
+    let desk = bed.desk_at(OLD);
+    desk.ask(Request::Check).unwrap();
+    wait_for(&desk, "the check", |state| state["latest"]["server"] == NEW);
+    assert_eq!(step(&desk.state()), "returning");
+
+    desk.ask(Request::Start(When::Idle)).unwrap();
+
+    assert_eq!(pending(&restart(&bed)), ["t1"]);
+}
+
+#[test]
+fn server_app_195_a_later_restart_sends_continua_again_and_says_why_it_could_not() {
+    let bed = Bed::new();
+    bed.fake.task_is("t1", "todo");
+    bed.write(&open_restart(&["t1"]));
+    let desk = bed.desk_at(NEW);
+    let first = ended_restart(&bed);
+    assert_eq!(first.tasks[0].extra["reason"], NO_EFFECT);
+    assert!(bed.journal().nudged.is_empty());
+    desk.stop();
+    drop(desk);
+
+    *bed.fake.reply.lock().unwrap() = Err("this machine (mac) may not act as you yet.".to_string());
+    bed.write(&open_restart(&["t1"]));
+    let _desk = bed.desk_that_keeps_waiting();
+
+    let second = ended_restart(&bed);
+    assert_eq!(bed.fake.count("continua t1"), 2);
+    assert_eq!(second.tasks[0].state, TaskState::Missing);
+    assert_eq!(
+        second.tasks[0].extra["reason"],
+        "this machine may not act as you yet. Grant it in Settings \u{203a} Machines on the board, then continue the task yourself"
+    );
+    assert!(bed.journal().unsent.is_empty());
 }

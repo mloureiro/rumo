@@ -563,6 +563,11 @@ The bundled page reaches its servers only through named Rust commands:
   Keychain read is only repeated once it would raise no dialog, and an open dialog is left open. The worker's
   credentials command leaves a mark under `run/`, with no value in it, which tells a waiting dialog from a crash. A
   stop raises one system notification, withdrawn once the worker is up.
+- The updater's journal, `updates/state.json`, also holds the last restart by any path, under `restart`: the tasks
+  that were running and which came back, moved on or are missing, with a reason. They are noted before the services
+  stop, or at the next start when the app did not stop cleanly. Tasks are looked for, and the time they have to come
+  back counts, only while the worker is up. An update whose tasks wait for a worker that is not up ends and leaves
+  them there, so it never holds back a new version, and an update whose new version waits for the Keychain is kept.
 - Backups hold the API over the control channel.
 - Settings add `remoteHosts` and `requestSignature` for remote devices; a remote host needs the signature on
   (server-app-089). The tray's "Pair a device…" shows a pairing code (server-app-090).
