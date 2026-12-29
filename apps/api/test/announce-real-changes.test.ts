@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -219,5 +221,87 @@ describe('announcements of machine commands', () => {
     const { token } = await enrolled();
     const refused = await call(board, 'machine.set-watches', { id, watches: null }, { token });
     expect(refused.status).toBe(409);
+  });
+});
+
+const sealed = () => ({ title: envelope(), input: envelope() });
+
+const REPEATS: { title: string; first: string[]; arrange: Command }[] = [
+  {
+    title: '[api-160] client tasks/create announces the first create and nothing on the repeat',
+    first: ['change', 'tasks'],
+    arrange: async () => {
+      const input = { id: uniqueName('made'), ...sealed() };
+      return () => ok(call(board, 'client.tasks.create', input));
+    },
+  },
+  {
+    title: '[api-160] add-task announces the first create and nothing on the repeat',
+    first: ['change', 'tasks'],
+    arrange: async ({ token }) => {
+      const input = { id: uniqueName('added'), ...sealed() };
+      return () => ok(call(board, 'machine.add-task', input, { token }));
+    },
+  },
+  {
+    title: '[api-160] client tasks/fork announces the first create and nothing on the repeat',
+    first: ['change', 'tasks'],
+    arrange: async (machine) => {
+      const { id: parentId } = await runningTask(machine, { sessionId: randomUUID() });
+      const input = { id: uniqueName('fork'), parentId, ...sealed(), directoryId: null };
+      return () => ok(call(board, 'client.tasks.fork', input));
+    },
+  },
+  {
+    title:
+      '[api-161] client tasks/create of a repeating task announces the first create and nothing on the repeat',
+    first: ['change', 'tasks'],
+    arrange: async () => {
+      const input = { id: uniqueName('nightly'), ...sealed(), when: { every: 3_600_000 } };
+      return () => ok(call(board, 'client.tasks.create', input));
+    },
+  },
+  {
+    title: '[api-161] add-schedule announces the first create and nothing on the repeat',
+    first: ['change', 'tasks'],
+    arrange: async ({ token }) => {
+      const input = { id: uniqueName('hourly'), ...sealed(), everyMs: 3_600_000 };
+      return () => ok(call(board, 'machine.add-schedule', input, { token }));
+    },
+  },
+  {
+    title:
+      '[api-129] epics/create from a task announces the first create and nothing on the repeat',
+    first: ['change', 'tasks'],
+    arrange: async (machine) => {
+      const { id: taskId } = await runningTask(machine);
+      const input = { id: randomUUID(), taskId, name: envelope(), icon: null };
+      return () => ok(call(board, 'client.epics.create', input));
+    },
+  },
+  {
+    title:
+      '[api-143] epics/create in a project announces the first create and nothing on the repeat',
+    first: ['change'],
+    arrange: async () => {
+      const input = { id: randomUUID(), projectId: board.projectId, name: envelope(), icon: null };
+      return () => ok(call(board, 'client.epics.create', input));
+    },
+  },
+  {
+    title: '[api-162] projects/create announces the first create and nothing on the repeat',
+    first: ['change'],
+    arrange: async () => {
+      const input = { id: randomUUID(), name: envelope(), icon: null };
+      return () => ok(call(board, 'client.projects.create', input));
+    },
+  },
+];
+
+describe('announcements of a repeated create', () => {
+  it.each(REPEATS)('$title', async ({ first, arrange }) => {
+    const command = await arrange(await enrolled());
+    expect(await heardFrom(command)).toEqual(first);
+    expect(await heardFrom(command)).toEqual([]);
   });
 });

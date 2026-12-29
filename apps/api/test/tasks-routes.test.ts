@@ -37,6 +37,9 @@ describe('task routes on pglite', () => {
       payload: payload as object,
     });
 
+  const get = async (url: string) =>
+    (await app.inject({ method: 'GET', url, headers: CONTRACT_HEADERS })).json();
+
   beforeAll(async () => {
     opened = await pglite.open();
     const { projectId: homeProject } = await seedUser(opened.database, 'owner');
@@ -67,6 +70,16 @@ describe('task routes on pglite', () => {
     expect(first.json()).toMatchObject({ created: true, task: { id: 'dup-1', status: 'todo' } });
     const again = await machine('add-task', { id: 'dup-2', ...draft });
     expect(again.json()).toMatchObject({ created: false, task: { id: 'dup-1' } });
+  });
+
+  it('[api-160] tasks/create sent twice with one id answers the same task both times and lists it once', async () => {
+    const draft = { id: 'sent-twice', title: envelope(), input: envelope() };
+    const first = await client('tasks/create', draft);
+    const again = await client('tasks/create', { ...draft, title: envelope(41) });
+    expect([first.statusCode, again.statusCode]).toEqual([200, 200]);
+    expect(again.json()).toEqual(first.json());
+    const listed = await get('/api/client/tasks/list?closed=false');
+    expect(listed.tasks.filter((entry: { id: string }) => entry.id === draft.id)).toHaveLength(1);
   });
 
   it('[api-057] claim-task is refused for another machine than the token and answers the running task', async () => {
@@ -146,8 +159,6 @@ describe('task routes on pglite', () => {
     expect(started.json()).toMatchObject({ status: 'todo', proposed: false, createdBy: 'user' });
   });
 
-  const get = async (url: string) =>
-    (await app.inject({ method: 'GET', url, headers: CONTRACT_HEADERS })).json();
   const draft = () => ({ title: envelope(), input: envelope() });
 
   it('[api-146] tasks/create stores the switch, which each read carries only when asked for it', async () => {

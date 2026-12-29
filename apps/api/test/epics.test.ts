@@ -89,11 +89,26 @@ describe('epics', () => {
     expect(stored).toMatchObject({ projectId: board.projectId, closedAt: null, icon: null });
   });
 
-  it('[api-129] an epic id that is taken is a conflict and an unknown task is not-found', async () => {
+  it('[api-129] the same epic made twice from a task answers both and leaves out a follow-up taken out between', async () => {
     const root = uniqueName('root');
+    const child = uniqueName('child');
     await seedTask(board, { id: root });
+    await seedTask(board, { id: child, parentId: root });
     const first = await makeEpic(root);
-    const taken = await makeEpic(root, { id: first.id });
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.update(schema.task).set({ epicId: null }).where(eq(schema.task.id, child)),
+    );
+
+    const again = await makeEpic(root, { id: first.id });
+
+    expect([again.reply.status, again.reply.body]).toEqual([200, {}]);
+    expect((await listed()).filter((entry) => entry.id === first.id)).toHaveLength(1);
+    expect(await epicOf(child)).toBeNull();
+  });
+
+  it('[api-129] an epic id taken by an epic the task is not in is a conflict and an unknown task is not-found', async () => {
+    const first = await makeEpic(await seedRoot());
+    const taken = await makeEpic(await seedRoot(), { id: first.id });
     expect(taken.reply.status).toBe(409);
     expect(errorCode(taken.reply)).toBe('conflict');
     const unknown = await makeEpic('no-such-task');
@@ -224,7 +239,7 @@ describe('epics', () => {
     expect(heard.length).toBeGreaterThan(0);
   });
 
-  it('[api-143] an unknown or foreign project is not-found, an archived project or a taken id a conflict', async () => {
+  it('[api-143] an unknown or foreign project is not-found, an archived project or an id taken in another project a conflict, and a repeat is answered', async () => {
     const theirs = randomUUID();
     await board.database.withOwner('foreign-owner', async (tx) => {
       await tx.insert(schema.appUser).values({ username: 'foreign-owner' });
@@ -241,7 +256,13 @@ describe('epics', () => {
     for (const projectId of [randomUUID(), theirs])
       expect(errorCode(await create(projectId))).toBe('not-found');
     expect(errorCode(await create(archived))).toBe('conflict');
-    expect(errorCode(await create(board.projectId, taken.id))).toBe('conflict');
+    const side = randomUUID();
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.insert(schema.project).values({ id: side, position: 5 }),
+    );
+    expect(errorCode(await create(side, taken.id))).toBe('conflict');
+    const repeated = await create(board.projectId, taken.id);
+    expect([repeated.status, repeated.body]).toEqual([200, {}]);
   });
 
   it('[api-129] creating, closing and deleting an epic announces a change', async () => {

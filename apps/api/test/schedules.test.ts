@@ -104,7 +104,6 @@ describe.each(TARGETS)('schedules on $name', (target) => {
 
     it('[api-075] a rule that is not a rule is refused', async () => {
       const board = await newBoard();
-      const first = await board.add();
       expect(
         await refusal(
           board.add({
@@ -136,7 +135,30 @@ describe.each(TARGETS)('schedules on $name', (target) => {
           board.add({ everyMs: undefined, after: { scheduleId: 'nothing', delayMs: 0 } }),
         ),
       ).toBe('not-found');
-      expect(await refusal(board.add({ id: first.schedule.id }))).toBe('conflict');
+    });
+
+    it('[api-161] the same schedule id twice makes one schedule and one occurrence and answers both', async () => {
+      const board = await newBoard();
+      const first = await board.add({ id: 'twice' });
+      const again = await board.add({ id: 'twice' });
+      expect([first.created, again.created]).toEqual([true, false]);
+      expect(again.task).toEqual(first.task);
+      expect(again.schedule).toEqual(first.schedule);
+      expect(await board.use((tx) => listSchedules(tx))).toHaveLength(1);
+      expect(await board.use((tx) => tx.select({ id: task.id }).from(task))).toHaveLength(1);
+    });
+
+    it('[api-161] a repeat of an after schedule answers it with no task', async () => {
+      const board = await newBoard();
+      const upstream = await board.add({ everyMs: MINUTE });
+      const after = {
+        id: 'chained',
+        everyMs: undefined,
+        after: { scheduleId: upstream.schedule.id },
+      };
+      await board.add(after);
+      const again = await board.add(after);
+      expect(again).toMatchObject({ schedule: { id: 'chained' }, task: null, created: false });
     });
 
     it('[api-076] an occurrence that leaves todo is replaced by the next one in the same transaction', async () => {

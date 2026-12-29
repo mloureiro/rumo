@@ -977,7 +977,7 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       expect(await refusal(board.use((tx) => forkTask(tx, { ...fork, agent: envelope() })))).toBe(
         'bad-request',
       );
-      const forked = await board.use((tx) => forkTask(tx, fork));
+      const { task: forked } = await board.use((tx) => forkTask(tx, fork));
       expect(forked).toMatchObject({
         status: 'todo',
         forkOf: parent.id,
@@ -993,6 +993,28 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       expect((await board.use((tx) => getTask(tx, parent.id))).status).toBe('todo');
       const detail = await board.use((tx) => taskDetail(tx, parent.id));
       expect(detail.followUps.map((entry) => entry.id)).toEqual(['fork-1']);
+    });
+
+    it('[api-160] the same fork sent twice makes one fork', async () => {
+      const board = await newBoard();
+      await board.seedMachine('m1');
+      const parent = await board.running();
+      await board.use((tx) =>
+        tx.update(task).set({ sessionId: randomUUID() }).where(eq(task.id, parent.id)),
+      );
+      const fork = {
+        id: 'twice',
+        parentId: parent.id,
+        title: envelope(),
+        input: envelope(),
+        directoryId: parent.directoryId,
+      };
+      const first = await board.use((tx) => forkTask(tx, fork));
+      const again = await board.use((tx) => forkTask(tx, fork));
+      expect([first.created, again.created]).toEqual([true, false]);
+      expect(again.task.id).toBe('twice');
+      const detail = await board.use((tx) => taskDetail(tx, parent.id));
+      expect(detail.followUps.map((entry) => entry.id)).toEqual(['twice']);
     });
 
     it('[api-145] a proposal the claim refuses is claimed once the owner turns the switch of its parent on', async () => {
@@ -1137,7 +1159,7 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       await board.use((tx) =>
         tx.update(task).set({ sessionId: randomUUID() }).where(eq(task.id, followUp.id)),
       );
-      const forked = await board.use((tx) =>
+      const { task: forked } = await board.use((tx) =>
         forkTask(tx, {
           id: 'forked',
           parentId: followUp.id,
@@ -1178,7 +1200,7 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       expect(await refusal(board.use((tx) => forkTask(tx, fork(withAgent.id))))).toBe(
         'bad-request',
       );
-      const sameAgent = await board.use((tx) =>
+      const { task: sameAgent } = await board.use((tx) =>
         forkTask(tx, { ...fork(withAgent.id), agent: envelope(50) }),
       );
       expect(sameAgent.agent).toBe(envelope(50));

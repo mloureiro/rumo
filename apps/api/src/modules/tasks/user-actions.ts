@@ -273,7 +273,10 @@ export interface ForkInput {
   agent?: string | undefined;
 }
 
-export const forkTask = async (tx: ScopedDatabase, input: ForkInput): Promise<TaskRow> => {
+export const forkTask = async (
+  tx: ScopedDatabase,
+  input: ForkInput,
+): Promise<{ task: TaskRow; created: boolean }> => {
   const parent = await getTask(tx, input.parentId);
   if (parent.proposed)
     throw new ApiError('forbidden', 'an agent proposed this task; start it first');
@@ -284,7 +287,7 @@ export const forkTask = async (tx: ScopedDatabase, input: ForkInput): Promise<Ta
     throw new ApiError('bad-request', 'a fork runs as the agent of its parent and as no other');
   if (input.directoryId !== parent.directoryId)
     throw new ApiError('bad-request', 'a fork runs in the directory of its parent');
-  const { task: forked } = await createTask(
+  return createTask(
     tx,
     {
       id: input.id,
@@ -303,5 +306,4 @@ export const forkTask = async (tx: ScopedDatabase, input: ForkInput): Promise<Ta
     },
     { forkOf: parent.id },
   );
-  return forked;
 };
