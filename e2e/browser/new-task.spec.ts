@@ -295,6 +295,50 @@ test.describe('new task Runs on', () => {
   });
 });
 
+test.describe('a create whose answer was lost', () => {
+  const harness = useBoard({ parts: ['api', 'web', 'cli'], features: [], auth: 'no-login' });
+
+  test('[web-646] a second Create task after a lost answer leaves one task and one card', async ({
+    page,
+  }) => {
+    const account = await seedAccount(harness.board);
+    await startWorker(harness.board, account, { listen: false });
+    const title = uniqueTitle('lost answer');
+    await openBoard(page, account);
+    await page.getByRole('button', { name: BOARD_NAMES.newTask }).first().click();
+    const dialog = newTaskDialog(page);
+    await dialog.getByLabel(BOARD_NAMES.prompt).fill(`${title} prompt body`);
+    await dialog.getByLabel(BOARD_NAMES.title).fill(title);
+
+    let serverStatus = 0;
+    await page.route(
+      '**/api/client/tasks/create',
+      async (route) => {
+        serverStatus = (await route.fetch()).status();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await dialog.getByRole('button', { name: BOARD_NAMES.create }).click();
+    await expect(
+      dialog.getByText('The task may have been created. Trying again will not make a second one.'),
+    ).toBeVisible({ timeout: UI_TIMEOUT_MS });
+    expect(serverStatus).toBe(200);
+
+    await dialog.getByRole('button', { name: BOARD_NAMES.create }).click();
+    await expect(dialog).toBeHidden({ timeout: UI_TIMEOUT_MS });
+
+    const listed = await account.user.ok('client.tasks.list', {});
+    const titles = await Promise.all(
+      listed.tasks.map((task) => account.key.open(bindings.title({ task: task.id }), task.title)),
+    );
+    expect(titles.filter((other) => other === title)).toHaveLength(1);
+    await expect(page.getByRole('article').filter({ hasText: title })).toHaveCount(1, {
+      timeout: UI_TIMEOUT_MS,
+    });
+  });
+});
+
 interface Editor {
   readonly name: string;
   open(page: Page): Promise<Locator>;
