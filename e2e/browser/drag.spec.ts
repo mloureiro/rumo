@@ -384,6 +384,7 @@ test.describe('what a drag shows', () => {
       .getByRole('link', { name: 'List' })
       .click();
     const handle = page.getByRole('button', { name: `Move ${titles[0]!}` });
+    await page.getByRole('heading', { name: 'List', level: 1 }).waitFor({ state: 'attached' });
     await handle.waitFor();
     const running = page.getByRole('region', { name: /^Running/ });
     await running.evaluate((section) => section.scrollIntoView({ block: 'center' }));
