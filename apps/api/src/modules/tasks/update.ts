@@ -6,7 +6,6 @@ import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { lockTask } from './queries.js';
 import { occurrenceFinished } from '../scheduling/occurrence.js';
-import { recordServerEvent } from './server-events.js';
 import { requireNotIntoWaiting, transitionTask } from './transition.js';
 import type { Edge, TaskPatchInput, TaskRow, TaskValues } from './types.js';
 
@@ -89,8 +88,6 @@ export const updateTask = async (
     { to: patch.status, place, by: run === undefined ? 'machine' : 'agent', set },
     caller,
   );
-  if (agentDone && row.status === 'done')
-    await recordServerEvent(tx, id, { type: 'moved', from: 'running', to: 'done' }, caller.machine);
   if (
     caller.scheduling !== false &&
     current.status === 'running' &&
