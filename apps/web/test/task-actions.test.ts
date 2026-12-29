@@ -2159,7 +2159,8 @@ describe('the box between a command and the refreshed task', () => {
     await user.click(await panelButton('Stop'));
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
     const ours = reads();
-    await act(async () => world.push('changed'));
+    await user.click(await screen.findByRole('combobox', { name: /^Priority: / }));
+    await user.click(await screen.findByRole('option', { name: 'Urgent' }));
     await waitFor(() => expect(reads()).toBeGreaterThan(ours));
     await settle();
     expect(boxButton('Stop')).toBeDisabled();

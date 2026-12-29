@@ -68,9 +68,9 @@ export function useSettings(options?: { readonly inlineError?: boolean }): Setti
     queryKey: key,
     enabled: page !== null && offered,
     refetchInterval: SETTINGS_POLL_MS,
-    queryFn: async (): Promise<SettingsValue> => {
+    queryFn: async ({ signal }): Promise<SettingsValue> => {
       if (page === null) return {};
-      return parseSettings((await loadDocument(page, 'settings')).text);
+      return parseSettings((await loadDocument(page, 'settings', { signal })).text);
     },
   });
 

@@ -8,6 +8,7 @@ import {
 } from '@rumo/contract';
 import { bindings, open, seal } from '@rumo/sealing';
 
+import type { RequestOptions } from '../auth/api.js';
 import { ApiError } from '../session/index.js';
 import type { Page } from './use-page.js';
 
@@ -25,7 +26,7 @@ interface Stored {
 
 interface Kind {
   readonly feature: string;
-  readonly read: (page: Page) => Promise<Stored | null>;
+  readonly read: (page: Page, options?: RequestOptions) => Promise<Stored | null>;
   readonly write: (
     page: Page,
     body: { document: string; version: number; expectedVersion: number },
@@ -36,19 +37,20 @@ interface Kind {
 export const DOCUMENT_KINDS: Readonly<Record<DocumentName, Kind>> = {
   settings: {
     feature: 'settings-document',
-    read: async (page) => (await page.call(getClientSettingsRoute, {})).document,
+    read: async (page, options) => (await page.call(getClientSettingsRoute, {}, options)).document,
     write: (page, body) => page.call(setClientSettingsRoute, body),
     binding: bindings.settings,
   },
   links: {
     feature: 'link-rules',
-    read: async (page) => (await page.call(getClientLinksRoute, {})).document,
+    read: async (page, options) => (await page.call(getClientLinksRoute, {}, options)).document,
     write: (page, body) => page.call(setClientLinksRoute, body),
     binding: bindings.links,
   },
   titles: {
     feature: 'title-rules',
-    read: async (page) => (await page.call(getClientTitleRulesRoute, {})).document,
+    read: async (page, options) =>
+      (await page.call(getClientTitleRulesRoute, {}, options)).document,
     write: (page, body) => page.call(setClientTitleRulesRoute, body),
     binding: bindings.titles,
   },
@@ -58,9 +60,13 @@ export const VERSION_CONFLICT = 'version-conflict';
 export const isVersionConflict = (error: unknown): boolean =>
   error instanceof ApiError && error.code === VERSION_CONFLICT;
 
-export async function loadDocument(page: Page, name: DocumentName): Promise<LoadedDocument> {
+export async function loadDocument(
+  page: Page,
+  name: DocumentName,
+  options?: RequestOptions,
+): Promise<LoadedDocument> {
   const kind = DOCUMENT_KINDS[name];
-  const stored = await kind.read(page);
+  const stored = await kind.read(page, options);
   if (stored === null) return { version: 0, text: null };
   try {
     return {

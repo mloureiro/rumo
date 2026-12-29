@@ -14,7 +14,16 @@ export const createQueryClient = (feedback?: WriteFeedback): QueryClient => {
       },
       onSuccess: () => void client.invalidateQueries(),
     }),
-    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+    defaultOptions: {
+      // A local server answers while the browser says offline; 'always' also stops refetchOnReconnect.
+      queries: {
+        retry: false,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: true,
+        networkMode: 'always',
+      },
+      mutations: { networkMode: 'always' },
+    },
   });
   return client;
 };

@@ -1,5 +1,5 @@
 import { clientAttentionRoute, getClientTaskRoute, listClientTasksRoute } from '@rumo/contract';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import { currentBridge } from '../bridge/index.js';
@@ -7,7 +7,8 @@ import { useNotificationPermission } from './notification-permission.js';
 import { NOTIFICATIONS_SETTING, settingAt, usePage, useSettings } from '../pages/index.js';
 import { useEnvironment } from '../session/index.js';
 import { attemptTaskField } from '../tasks/card-model.js';
-import { useEventStream } from '../tasks/use-event-stream.js';
+import { SAFETY_POLL_MS } from '../tasks/task-list.js';
+import { useStreamState } from '../tasks/use-event-stream.js';
 import { useServers } from '../servers/index.js';
 
 export const ATTENTION_POLL_MS = 3_000;
@@ -40,29 +41,30 @@ export function NeedsMeNotifier(): ReactNode {
   }, [native, serverId, settingsLoaded, enabled]);
 
   const { clientOf } = useServers();
-  const queryClient = useQueryClient();
   const queryKey = [...(page?.base ?? []), 'needs-me'];
   const watching = page !== null && enabled;
-  const stream = useEventStream(
+  const stream = useStreamState(
     serverId ?? '',
     watching && serverId !== null ? clientOf(serverId) : null,
-    () => void queryClient.invalidateQueries({ queryKey }),
   );
 
-  const waiting = useQuery({
+  const waiting = useQuery<Waiting[]>({
     queryKey,
     enabled: watching,
-    refetchInterval: stream === 'open' ? false : ATTENTION_POLL_MS,
+    refetchInterval: (query) =>
+      stream === 'open' && query.state.error === null ? SAFETY_POLL_MS : ATTENTION_POLL_MS,
     refetchIntervalInBackground: true,
-    queryFn: async (): Promise<Waiting[]> => {
+    queryFn: async ({ signal }): Promise<Waiting[]> => {
       if (page === null) return [];
       if (page.features.includes('attention')) {
-        const { tasks } = await page.call(clientAttentionRoute, {});
+        const { tasks } = await page.call(clientAttentionRoute, {}, { signal });
         return Promise.all(
           tasks.map(async ({ id }) => {
             const cached = titles.current.get(id);
             if (cached !== undefined) return { id, title: cached };
-            const detail = await page.call(getClientTaskRoute, { id }).catch(() => null);
+            const detail = await page
+              .call(getClientTaskRoute, { id }, { signal })
+              .catch(() => null);
             if (detail === null) return { id, title: 'A task' };
             const title =
               (await attemptTaskField(page.keys, 'title', detail.task, detail.task.title)) ??
@@ -72,7 +74,7 @@ export function NeedsMeNotifier(): ReactNode {
           }),
         );
       }
-      const answer = await page.call(listClientTasksRoute, {});
+      const answer = await page.call(listClientTasksRoute, {}, { signal });
       const needing = answer.tasks.filter((task) => task.status === 'needs-me');
       return Promise.all(
         needing.map(async (task) => ({

@@ -31,6 +31,11 @@ export const eventTimeText = (at: number, now: number): string => {
   return `${dayText(at)} ${time}`;
 };
 
+export const readTimeText = (at: number, now: number): string =>
+  new Date(at).toDateString() === new Date(now).toDateString()
+    ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : eventTimeText(at, now);
+
 export const dayTimeText = (at: number): string => {
   const date = new Date(at);
   const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

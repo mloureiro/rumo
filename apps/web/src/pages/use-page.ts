@@ -2,7 +2,7 @@ import type { AnyRoute, RouteRequest, RouteResponse } from '@rumo/contract';
 import type { Keys } from '@rumo/sealing';
 import { useCallback, useRef } from 'react';
 
-import { callRoute } from '../auth/api.js';
+import { callRoute, type RequestOptions } from '../auth/api.js';
 import { useKeys } from '../keys/index.js';
 import { featuresOf, useServers } from '../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../transport/client.js';
@@ -13,7 +13,11 @@ export interface Page {
   readonly keys: Keys;
   readonly features: readonly string[];
   readonly base: readonly string[];
-  call<R extends AnyRoute>(route: R, input: RouteRequest<R>): Promise<RouteResponse<R>>;
+  call<R extends AnyRoute>(
+    route: R,
+    input: RouteRequest<R>,
+    options?: RequestOptions,
+  ): Promise<RouteResponse<R>>;
 }
 
 export function usePage(): Page | null {
@@ -24,10 +28,14 @@ export function usePage(): Page | null {
   const clientRef = useRef<ServerClient | null>(null);
   clientRef.current = serverId === null ? null : clientOf(serverId);
   const call = useCallback(
-    <R extends AnyRoute>(route: R, input: RouteRequest<R>): Promise<RouteResponse<R>> => {
+    <R extends AnyRoute>(
+      route: R,
+      input: RouteRequest<R>,
+      options?: RequestOptions,
+    ): Promise<RouteResponse<R>> => {
       const client = clientRef.current;
       if (client === null) return Promise.reject(new ServerUnavailable());
-      return callRoute(client, route, input);
+      return callRoute(client, route, input, options);
     },
     [],
   );
