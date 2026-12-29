@@ -75,6 +75,11 @@ off. While it is off, a push to `main` ends green and builds and publishes nothi
 | `workflow_dispatch` of `Publish` (dry run, variable not needed)        | both parts, as artifacts | never       |
 | Scheduled or manual CI, another branch, a fork, a failed CI            | nothing                  | nothing     |
 
+**What code runs.** No job checks out a commit that an event names. Each job checks out the default branch with its
+whole history, and detaches to the commit of the CI run only when `git merge-base --is-ancestor <commit> origin/main`
+holds, so the publishing path runs merged code only. A run started by hand builds the branch it was started on and
+never reaches that step.
+
 A `workflow_run` workflow starts only from the file on `main`, so neither the real run nor the dry run exists before the
 file is merged.
 
@@ -96,7 +101,7 @@ at the root), `release.json` (`part`, `version`, `commit`, `contract`, `contract
 `null` for the browser client), `SHA256SUMS` over both, and `SHA256SUMS.minisig` once the publish key exists.
 
 **Order.** Each release is a draft until its files are uploaded. A draft left by a failed run holds no tag and is
-replaced on the next attempt. Releases are never marked "latest". The newest 20 releases of each of the two parts stay;
+removed the next time that part is published. Releases are never marked "latest". The newest 20 releases of each of the two parts stay;
 older ones are deleted with their tags. `cli-v*`, `contract-v*` and `sealing-v*` are never touched.
 
 **Signing.** Without `apps/server-app/update-key.pub` nothing is signed. With it, `SHA256SUMS` is signed with the tag as
