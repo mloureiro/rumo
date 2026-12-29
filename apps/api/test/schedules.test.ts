@@ -4,7 +4,7 @@ import type { ScheduleDraft } from '@rumo/contract';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { project, task } from '../src/db/schema/index.js';
+import { epic, project, task } from '../src/db/schema/index.js';
 import type { ScopedDatabase } from '../src/modules/database/index.js';
 import {
   addSchedule,
@@ -16,7 +16,7 @@ import {
   updateSchedule,
 } from '../src/modules/scheduling/index.js';
 import { createTask, getTask, moveTask, updateTask } from '../src/modules/tasks/index.js';
-import { claimTask } from './fixtures/runnable.js';
+import { claimTask, seedDirectoryFor } from './fixtures/runnable.js';
 import { envelope, seedUser } from './integration/support.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 
@@ -383,6 +383,67 @@ describe.each(TARGETS)('schedules on $name', (target) => {
       const created = await board.use((tx) => updateSchedule(tx, settings({ everyMs: MINUTE })));
       expect(created.pending).toBe('created');
       expect(created.schedule.occurrenceTaskId).not.toBeNull();
+    });
+
+    it('[api-163] an update moves the schedule and its waiting card to another project, and a started card stays', async () => {
+      const board = await newBoard();
+      const [other, shelved] = [randomUUID(), randomUUID()];
+      await board.use((tx) =>
+        tx.insert(project).values([
+          { id: other, name: envelope(), position: 2 },
+          { id: shelved, name: envelope(), position: 3, archivedAt: new Date() },
+        ]),
+      );
+      const added = await board.add();
+      const move = (
+        projectId?: string,
+        place: { machine: string; directoryId: string } | null = null,
+      ) =>
+        board.use((tx) =>
+          updateSchedule(tx, {
+            id: added.schedule.id,
+            title: envelope(),
+            input: envelope(),
+            ...(projectId === undefined ? {} : { projectId }),
+            place,
+            priority: 'normal',
+            model: null,
+            autoDone: false,
+            repeat: { everyMs: 5 * MINUTE },
+            runsLeft: null,
+            until: null,
+            maxConcurrent: null,
+          }),
+        );
+      const here = await board.use((tx) => seedDirectoryFor(tx, 'm1', board.projectId));
+      const epicId = randomUUID();
+      await board.use((tx) =>
+        tx.insert(epic).values({ id: epicId, projectId: board.projectId, name: envelope() }),
+      );
+      await board.use((tx) => tx.update(task).set({ epicId }).where(eq(task.id, added.task!.id)));
+
+      expect(await refusal(move(randomUUID()))).toBe('not-found');
+      expect(await refusal(move(shelved))).toBe('conflict');
+      expect(await refusal(move(other, { machine: 'm1', directoryId: here }))).toBe('not-found');
+      expect((await move()).leftProjectId).toBeNull();
+
+      const moved = await move(other);
+      expect(moved).toMatchObject({
+        pending: 'updated',
+        leftProjectId: board.projectId,
+        schedule: { projectId: other },
+      });
+      const card = await board.use((tx) => getTask(tx, added.task!.id));
+      expect(card).toMatchObject({ projectId: other, epicId: null });
+
+      await board.due(card.id);
+      await board.use((tx) => claimTask(tx, card.id, 'm1'));
+      const back = await move(board.projectId);
+      expect(back).toMatchObject({ pending: 'updated', schedule: { projectId: board.projectId } });
+      expect(back.schedule.occurrenceTaskId).not.toBe(card.id);
+      const following = await board.use((tx) => getTask(tx, back.schedule.occurrenceTaskId!));
+      expect(following.projectId).toBe(board.projectId);
+      expect((await board.use((tx) => getTask(tx, card.id))).projectId).toBe(other);
     });
 
     it('[api-079] an update that would make schedules wait on each other in a circle is refused', async () => {

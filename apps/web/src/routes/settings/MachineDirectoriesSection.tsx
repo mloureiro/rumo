@@ -70,8 +70,9 @@ function ProjectCell(props: {
 export function MachineDirectoriesSection(props: {
   readonly machine: string;
   readonly projects: readonly ProjectEntry[] | undefined;
+  readonly revoked: boolean;
 }): ReactNode {
-  const { machine, projects } = props;
+  const { machine, projects, revoked } = props;
   const now = useNow();
   const { offered, showLastUsed, directories, failed, retry } = useMachineDirectories(machine);
   const move = useMoveDirectory();
@@ -110,7 +111,7 @@ export function MachineDirectoriesSection(props: {
         )}
       </div>
       {!offered ? <p className="rumo-settings-note">{notOffered('directories')}</p> : null}
-      {offered ? (
+      {offered && !revoked ? (
         <p className="rumo-settings-note rumo-dir-help">
           The folders this machine reports. A task runs here when its “Runs on” names this machine
           and one of these folders; the folder’s project decides which board shows it.
@@ -118,7 +119,10 @@ export function MachineDirectoriesSection(props: {
       ) : null}
       {failed ? <LoadFailed onRetry={retry}>{DIRECTORIES_FAILED}</LoadFailed> : null}
       {offered && directories === undefined && !failed ? <LoadingShape shape="rows" /> : null}
-      {directories?.length === 0 ? (
+      {directories?.length === 0 && revoked ? (
+        <p className="rumo-settings-note">{NO_DIRECTORIES}</p>
+      ) : null}
+      {directories?.length === 0 && !revoked ? (
         <div className="rumo-settings-empty">
           <p>{NO_DIRECTORIES}</p>
           <p className="rumo-settings-note">{NO_DIRECTORIES_WHY}</p>

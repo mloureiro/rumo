@@ -1854,6 +1854,21 @@ a.rumo-settings-row-title:hover {
   max-width: none;
 }
 
+.rumo-last-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rumo-space-1) 10px;
+  align-items: center;
+  margin: 0;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-small);
+}
+
+.rumo-last-export code {
+  color: var(--rumo-text);
+  font-family: var(--rumo-font-mono);
+}
+
 .rumo-settings-section-head > .rumo-settings-scope {
   margin-inline-start: auto;
 }

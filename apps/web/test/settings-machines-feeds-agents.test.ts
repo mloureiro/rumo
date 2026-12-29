@@ -38,7 +38,33 @@ describe('Settings › Machines', () => {
     expect(laptop.getByRole('link')).toHaveAttribute('href', '/settings/machines/laptop');
     expect(laptop.queryByText(/^CLI current/)).not.toBeInTheDocument();
     expect(within(await rowOf('old-box')).getByText('CLI outdated')).toBeInTheDocument();
-    expect(screen.queryByText('gone')).not.toBeInTheDocument();
+  });
+
+  it('[web-639] lists a revoked machine last, with the day it was revoked, and its page offers a new token and no way to revoke', async () => {
+    const { user } = render();
+    await openSettings(user, 'Machines');
+    const row = await rowOf('gone');
+    expect(row).toHaveTextContent(/Revoked .*Nov.*Never seen/);
+    expect(row).not.toHaveTextContent('Added');
+    expect(row.parentElement?.lastElementChild).toBe(row);
+
+    await user.click(within(row).getByRole('link', { name: 'gone' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^gone/ })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'gone is refused until it is issued a new token.',
+    );
+    expect(screen.getByText(/^Revoked .*Nov/)).toBeInTheDocument();
+    expect(screen.getByText('The feeds of gone cannot be read here.')).toBeInTheDocument();
+    expect(screen.getByText('No CLI reported yet')).toBeInTheDocument();
+    expect(screen.queryByText(/^CLI /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/rumo dirs add/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reissue token' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revoke machine' })).not.toBeInTheDocument();
+    const grant = screen.getByRole('switch', { name: 'gone may act as me' });
+    expect(grant).toHaveAccessibleDescription('gone is revoked');
+    await user.click(grant);
+    expect(grant).not.toBeChecked();
   });
 
   it('[web-538] the machines page holds no Servers section, which has its own page', async () => {
@@ -193,7 +219,7 @@ describe('Settings › Machines', () => {
     expect(toastOf()).toHaveTextContent(sentence);
   });
 
-  it('[web-069] revoking asks first and then removes the machine', async () => {
+  it('[web-069] revoking asks first and then lists the machine as revoked', async () => {
     const { user } = render();
     await openMachine(user, 'old-box');
     await user.click(screen.getByRole('button', { name: 'Revoke machine' }));
@@ -201,7 +227,8 @@ describe('Settings › Machines', () => {
     expect(world.revoked).toEqual([]);
     await user.click(dialog.getByRole('button', { name: 'Revoke machine' }));
 
-    await waitFor(() => expect(screen.queryByText('old-box')).not.toBeInTheDocument());
+    await screen.findByRole('table', { name: 'Machines' });
+    expect(within(await rowOf('old-box')).getByText(/^Revoked /)).toBeInTheDocument();
     expect(world.revoked).toEqual(['old-box']);
   });
 

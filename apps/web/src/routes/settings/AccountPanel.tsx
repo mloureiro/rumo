@@ -21,7 +21,8 @@ import {
   useSilentReason,
   type OwnReasons,
 } from '../../components/index.js';
-import { useClock } from '../../time/clock.js';
+import { useClock, useNow } from '../../time/clock.js';
+import { agoText, fullDateText, parseTime } from '../../time/format.js';
 import { KeyProblem } from '../../keys/actions.js';
 import {
   IMPORT_NOT_IN_APP,
@@ -37,7 +38,7 @@ import { failureOf, stoppedSentence } from '../../keys/import-failure.js';
 import { ImportProgress } from '../../keys/ImportProgress.js';
 import { ImportResult } from '../../keys/ImportResult.js';
 import { useKeys } from '../../keys/KeysProvider.js';
-import { usePage } from '../../pages/index.js';
+import { LAST_EXPORT_SETTING, settingAt, usePage, useSettings } from '../../pages/index.js';
 import { notOffered, useServers } from '../../servers/index.js';
 import { EXPORT_FILE, EXPORT_MEDIA_TYPE, buildAccountExport } from './account-export.js';
 import { deletionSummary } from './account-model.js';
@@ -55,11 +56,32 @@ export const EXPORT_REASONS: OwnReasons = {
   unreadable: 'Nothing was saved: export again.',
 };
 
+export const EXPORT_SAVED = 'The export was saved. It holds your data sealed with your key.';
+export const EXPORT_DATE_LOST = 'The date of this export could not be kept.';
+
+function LastExport(): ReactNode {
+  const settings = useSettings()?.settings;
+  const now = useNow();
+  const stored = settings === undefined ? undefined : settingAt(settings, LAST_EXPORT_SETTING);
+  const at = typeof stored === 'string' ? parseTime(stored) : null;
+  if (at === null) return null;
+  return (
+    <p className="rumo-last-export">
+      <DownloadSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+      <code>{EXPORT_FILE}</code>
+      <time dateTime={new Date(at).toISOString()} title={fullDateText(at)}>
+        Last export {agoText(at, now)}
+      </time>
+    </p>
+  );
+}
+
 function DataSection(): ReactNode {
   const page = usePage();
   const { active, clientOf, connectionOf, transportContext } = useServers();
   const inApp = transportContext.bridge !== null;
   const clock = useClock();
+  const settings = useSettings({ inlineError: true });
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
@@ -107,17 +129,16 @@ function DataSection(): ReactNode {
     run(
       'export',
       async () => {
-        const text = await buildAccountExport(
-          page,
-          page.keys.owner,
-          serverVersion,
-          new Date(clock()),
-        );
+        const startedAt = new Date(clock());
+        const text = await buildAccountExport(page, page.keys.owner, serverVersion, startedAt);
         downloadText(EXPORT_FILE, text, EXPORT_MEDIA_TYPE);
-        return {
-          tone: 'ok',
-          text: 'The export was saved. It holds your data sealed with your key.',
-        };
+        const dated =
+          settings?.offered !== true ||
+          (await settings.set(LAST_EXPORT_SETTING, startedAt.toISOString()).then(
+            () => true,
+            () => false,
+          ));
+        return { tone: 'ok', text: dated ? EXPORT_SAVED : `${EXPORT_SAVED} ${EXPORT_DATE_LOST}` };
       },
       (cause) => failureSentence(EXPORT_FAILED, cause, EXPORT_REASONS),
     );
@@ -145,19 +166,14 @@ function DataSection(): ReactNode {
   };
 
   return (
-    <SettingsSection
-      id="rumo-account-data"
-      title="Your data"
-      help={
-        offered
-          ? inApp
-            ? 'The file holds everything sealed with your key.'
-            : 'The file holds everything sealed with your key. Import adds what the account does not have yet.'
-          : undefined
-      }
-    >
+    <SettingsSection id="rumo-account-data" title="Your data">
       {offered ? (
         <>
+          <LastExport />
+          <p className="rumo-settings-note">
+            The file holds everything sealed with your key.
+            {inApp ? null : ' Import adds what the account does not have yet.'}
+          </p>
           {message === null ? null : <Notice tone={message.tone}>{message.text}</Notice>}
           <ImportResult tables={imported} />
           {error === null ? null : <Notice tone="danger">{error}</Notice>}

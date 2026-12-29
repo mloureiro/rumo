@@ -12,6 +12,7 @@ export type {
   PresentMachine,
   UiMachine,
 } from './machine-presence.js';
+export { RevokedTag } from './RevokedTag.js';
 export { MACHINES_BASE, machineHref } from './machine-href.js';
 export { useMachineCatalogs } from './machine-catalogs.js';
 export type { MachineCatalogs } from './machine-catalogs.js';
