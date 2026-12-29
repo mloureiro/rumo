@@ -36,9 +36,13 @@ export async function dropFinishedWatches(
       return task !== undefined && dropReason(task.wire) === undefined;
     });
   }
+  const stale = listed.filter(
+    ({ wire }) =>
+      dropReason(wire) !== undefined && wire.machine === env.s.machine && wire.watches !== null,
+  );
   const deadline = env.now().getTime() + budgetMs;
   let lookups = 0;
-  for (const id of store.tasks()) {
+  for (const id of new Set([...store.tasks(), ...stale.map((task) => task.id)])) {
     if (env.now().getTime() >= deadline) {
       env.log('WARN dropping watches stopped: the time budget of the step is spent');
       return;
@@ -75,7 +79,13 @@ export async function dropFinishedWatches(
         continue;
       }
     }
-    store.forget(id);
+    try {
+      store.forget(id);
+    } catch (error) {
+      env.log(
+        `WARN removing the watches of ${id} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }
 

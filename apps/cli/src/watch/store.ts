@@ -223,8 +223,7 @@ export class WatchStore {
 
   removeEvents(task: string, ids?: readonly string[]): void {
     const directory = path.join(this.eventsDir, task);
-    if (!existsSync(directory)) return;
-    for (const entry of readdirSync(directory)) {
+    for (const entry of entriesOf(directory)) {
       const id = entry.replace(/\.json$/, '');
       if (ids === undefined || ids.includes(id))
         rmSync(path.join(directory, entry), { force: true });

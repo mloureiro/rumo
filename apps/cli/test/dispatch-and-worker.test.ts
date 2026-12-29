@@ -862,6 +862,48 @@ describe('waits and watches in a tick', () => {
     expect(stub.bodies('set-watches')).toHaveLength(2);
   });
 
+  it('[cli-123] clears once a board that holds watches for a finished task with nothing stored here', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    await stub.addTask({ id: 'doneAAAA', status: 'done', machine: 'test-machine' });
+    stub.patch('doneAAAA', { watches: await stub.seal(bindings.watches('doneAAAA'), '{}') });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.bodies('set-watches')).toHaveLength(1);
+    expect(stub.tasks.get('doneAAAA')?.watches).toBeNull();
+  });
+
+  it('[cli-123] leaves the board of a task of another machine alone and removes its folder', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const store = new WatchStore(contextOf(rigged).dirs.state);
+    await stub.addTask({ id: 'doneAAAA', status: 'done', machine: 'other-machine' });
+    stub.patch('doneAAAA', { watches: await stub.seal(bindings.watches('doneAAAA'), '{}') });
+    store.write(watchOf('doneAAAA', 'build', 'aaaaaaaaaaaaaaaa'));
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.bodies('set-watches')).toHaveLength(0);
+    expect(existsSync(path.join(store.watchesDir, 'doneAAAA'))).toBe(false);
+  });
+
+  it('[cli-123] warns about a folder it cannot remove and drops the next task', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const store = new WatchStore(contextOf(rigged).dirs.state);
+    await stub.addTask({ id: 'doneAAAA', status: 'done' });
+    await stub.addTask({ id: 'doneBBBB', status: 'done' });
+    store.write(watchOf('doneAAAA', 'build', 'aaaaaaaaaaaaaaaa'));
+    store.write(watchOf('doneBBBB', 'build', 'bbbbbbbbbbbbbbbb'));
+    const locked = path.join(store.watchesDir, 'doneAAAA');
+    chmodSync(locked, 0o500);
+    try {
+      expect(await cli.run('internal', 'dispatch')).toBe(0);
+    } finally {
+      chmodSync(locked, 0o700);
+    }
+    expect(cli.stdout()).toContain('WARN removing the watches of doneAAAA failed');
+    expect(existsSync(path.join(store.watchesDir, 'doneBBBB'))).toBe(false);
+  });
+
   it('[cli-123] keeps the empty folder of an open task', async () => {
     const rigged = await rig({ env: PROCESS });
     const { stub, cli } = rigged;
