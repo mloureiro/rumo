@@ -3,20 +3,32 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FormFailure } from '../../components/FormFailure.js';
 import { Play } from '../../components/icons.js';
 import { useFailure } from '../../components/index.js';
-import { isOpenProposal } from '../../tasks/card-model.js';
-import { useMarkSeen } from '../list/proposal-seen.js';
+import { isOpenProposal, type BoardCard } from '../../tasks/card-model.js';
+import { useTaskList } from '../../tasks/task-list.js';
+import { isUnseen, useMarkSeen } from '../list/proposal-seen.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { RelatedItem } from './details/RelatedItem.js';
 import type { FollowUpProposal, TaskActions, TaskData } from './task-data.js';
 import type { RelatedTask, TaskView } from './task-model.js';
 
+const UNSEEN = 'Unseen';
+const WAITS = 'waits';
+
+function markOf(card: BoardCard | undefined, features: readonly string[]): string | null {
+  if (card === undefined) return null;
+  if (isOpenProposal(card.task) && isUnseen(card.task, features)) return UNSEEN;
+  if (card.task.status === 'todo' && (card.task.waitsFor ?? []).length > 0) return WAITS;
+  return null;
+}
+
 function FollowUpRow(props: {
   readonly followUp: RelatedTask;
+  readonly mark: string | null;
   readonly busy: boolean;
   readonly error: string | null;
   readonly onStart: () => void;
 }): ReactNode {
-  const { followUp, busy, error } = props;
+  const { followUp, mark, busy, error } = props;
   return (
     <li data-follow-up={followUp.id}>
       <RelatedItem
@@ -25,6 +37,7 @@ function FollowUpRow(props: {
         icon={followUp.icon}
         status={followUp.closed ? 'closed' : followUp.status}
         state={followUp.state}
+        mark={mark}
       >
         {isOpenProposal(followUp) ? (
           <button
@@ -53,6 +66,7 @@ export function FollowUps(props: {
   const { view, data, actions } = props;
   const { followUps } = view;
   const markSeen = useMarkSeen();
+  const { tasks, features } = useTaskList();
   const [busy, setBusy] = useState<string | null>(null);
   const [proposal, setProposal] = useState<FollowUpProposal | null>(null);
   const [started, setStarted] = useState<string | null>(null);
@@ -97,6 +111,10 @@ export function FollowUps(props: {
           <FollowUpRow
             key={followUp.id}
             followUp={followUp}
+            mark={markOf(
+              tasks.data?.find((card) => card.task.id === followUp.id),
+              features,
+            )}
             busy={busy !== null}
             error={failure?.key === followUp.id ? failure.sentence : null}
             onStart={() => void open(followUp.id)}

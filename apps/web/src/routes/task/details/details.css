@@ -565,6 +565,13 @@ aside.rumo-details[data-collapsed] {
   color: var(--rumo-text-muted);
 }
 
+.rumo-details-run-failure {
+  flex-basis: 100%;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-caption);
+  overflow-wrap: anywhere;
+}
+
 .rumo-task-pr,
 .rumo-task-watch {
   display: flex;
