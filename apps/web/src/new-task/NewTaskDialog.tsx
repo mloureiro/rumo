@@ -338,6 +338,7 @@ function Fields(props: {
       </form>
       <NewEpicDialog
         opened={creatingEpic}
+        project={options.projects.find((project) => project.id === projectId)?.label}
         onClose={() => onCreatingEpic(false)}
         create={createEpic}
       />

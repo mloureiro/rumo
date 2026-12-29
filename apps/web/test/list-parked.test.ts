@@ -192,6 +192,20 @@ describe('empty states', () => {
 });
 
 describe('Start', () => {
+  it('[web-129] the submit keys start the proposal from its prompt', async () => {
+    await proposal('p1', 'Proposed work');
+    const { user } = openParked();
+    await user.click(
+      within(await rowOf('Proposed work, not seen')).getByRole('button', { name: 'Start' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('textbox', { name: 'Prompt' }));
+    await user.keyboard('{Control>}{Enter}{/Control}');
+
+    await waitFor(() => expect(world.moves).toHaveLength(1));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('[web-030] shows the editable prompt before anything moves and marks the proposal seen', async () => {
     await proposal('p1', 'Proposed work');
     const { user } = openParked();
@@ -262,10 +276,9 @@ describe('Start', () => {
     );
     const dialog = within(await screen.findByRole('dialog'));
 
-    const footer = dialog.getByRole('button', { name: 'Cancel' }).parentElement;
-    expect(
-      Array.from(footer?.querySelectorAll('button') ?? []).map((button) => button.textContent),
-    ).toEqual(['Cancel', 'Start']);
+    const [last, before] = dialog.getAllByRole('button').toReversed();
+    expect(last).toHaveAccessibleName('Start');
+    expect(before).toHaveAccessibleName('Cancel');
     expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveAttribute('type', 'button');
     await user.type(dialog.getByRole('textbox', { name: 'Prompt' }), ' tweaked');
     await user.click(dialog.getByRole('button', { name: 'Cancel' }));
