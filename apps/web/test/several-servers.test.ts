@@ -213,17 +213,15 @@ describe('not-answering banner', () => {
   });
 
   it('[web-538] the row of a server that stopped answering says when it last answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let now = Date.parse('2026-01-01T10:00:00Z');
-    let healthy = true;
-    const check = vi.fn(async (): Promise<ConnectionState> =>
-      healthy ? { state: 'up', server: serverVersion() } : { state: 'unreachable' },
-    );
-    renderApp({ path: '/settings/servers', check, clock: () => now });
+    const check = vi.fn(upCheck);
+    const server = silentServer({ check });
+    renderApp({ path: '/settings/servers', check: server.check, clock: () => now });
     await waitFor(() => expect(check).toHaveBeenCalled());
     await act(async () => void (await check.mock.results[0]?.value));
     now += 8 * 60_000;
-    healthy = false;
-    window.dispatchEvent(new Event('focus'));
+    await server.fallSilent();
     const row = (await screen.findByText('Last answer 8 min ago')).closest('li');
     expect(row).toHaveTextContent('Not answering, retrying');
   });
