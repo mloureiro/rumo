@@ -122,7 +122,7 @@ export function useRunsOnData(projectId: string): RunsOnData {
       name,
       listing === undefined || listing.isPending
         ? { status: 'loading' }
-        : listing.isError
+        : listing.isLoadingError
           ? { status: 'failed' }
           : { status: 'ready', directories: listing.data },
     );
@@ -144,7 +144,7 @@ export function useRunsOnData(projectId: string): RunsOnData {
   };
   if (!known || keys === null) return { state: 'loading', groups: [], loaded: false, now, ...open };
   if (!supported) return { state: 'unsupported', groups: [], loaded: true, now, ...open };
-  if (presence.failed) {
+  if (presence.failed && machines === undefined) {
     return { state: 'machines-failed', groups: [], loaded: false, now, ...open };
   }
   if (machines === undefined) return { state: 'loading', groups: [], loaded: false, now, ...open };

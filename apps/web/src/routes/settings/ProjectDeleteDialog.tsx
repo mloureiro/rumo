@@ -3,7 +3,7 @@ import type { ProjectDeleteThen } from '@rumo/contract';
 import { useState, type ReactNode } from 'react';
 
 import { ConfirmDialog } from '../../components/ConfirmDialog.js';
-import { failureSentence, useFailure } from '../../components/index.js';
+import { failureSentence, useFailure, useSilentReason } from '../../components/index.js';
 import { Trash } from '../../components/icons.js';
 import type { ProjectEntry } from '../../projects/index.js';
 
@@ -22,6 +22,7 @@ function DeleteBody(props: {
   const [then, setThen] = useState<ProjectDeleteThen>('move-to-default');
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
+  const silent = useSilentReason('Delete project');
   const confirm = (): void => {
     setBusy(true);
     clear();
@@ -42,6 +43,7 @@ function DeleteBody(props: {
       confirmIcon={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
       onConfirm={confirm}
       busy={busy}
+      blocked={silent}
       error={failure?.sentence}
       note={
         hasTasks ? (

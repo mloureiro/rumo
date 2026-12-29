@@ -1,9 +1,16 @@
 import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
 import { machineName } from '@rumo/contract';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { ArrowsClockwise, Plus } from '../components/icons.js';
-import { Notice, SheetBar, failureSentence, useFailure } from '../components/index.js';
+import {
+  Notice,
+  SheetBar,
+  SilentReason,
+  failureSentence,
+  useFailure,
+  useSilentReason,
+} from '../components/index.js';
 import { KeyProblem, unlockWithPassphrase } from '../keys/actions.js';
 import { useKeys } from '../keys/KeysProvider.js';
 import { PassphraseField } from '../keys/PassphraseField.js';
@@ -95,11 +102,13 @@ export function IssueMachineForm(props: {
   const remembered = dataKey();
   const nameValid = request.kind === 'reissue' || machineName.safeParse(name.trim()).success;
   const nameError = !nameValid && name.trim() !== '' ? NAME_INVALID : null;
+  const silent = useSilentReason(request.kind === 'reissue' ? 'Reissue token' : 'Add machine');
+  const silentId = useId();
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     const client = active === null ? null : clientOf(active.id);
-    if (client === null || state.status !== 'unlocked') return;
+    if (client === null || state.status !== 'unlocked' || silent !== null) return;
     setBusy(true);
     clear();
     const work = async (): Promise<IssuedToken> => {
@@ -164,6 +173,7 @@ export function IssueMachineForm(props: {
           />
         ) : null}
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
+        <SilentReason id={silentId} reason={silent} />
       </Stack>
       <Footer inline={inline} sheet={sheet}>
         {sheet || (inline && !reissue) ? null : (
@@ -174,7 +184,8 @@ export function IssueMachineForm(props: {
         <Button
           type="submit"
           loading={busy}
-          disabled={!nameValid || (remembered === null && passphrase === '')}
+          disabled={!nameValid || (remembered === null && passphrase === '') || silent !== null}
+          aria-describedby={silent === null ? undefined : silentId}
           leftSection={
             reissue ? (
               <ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />

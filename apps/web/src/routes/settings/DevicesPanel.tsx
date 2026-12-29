@@ -14,6 +14,7 @@ import {
   Notice,
   failureSentence,
   useFailure,
+  useSilentReason,
 } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { loadSigningKey, removeSigningKey } from '../../signing/index.js';
@@ -65,6 +66,8 @@ export function DevicesPanel(): ReactNode {
     onSuccess: () => setRevoking(null),
     meta: INLINE_ERROR,
   });
+  const confirmLabel = failure !== null ? 'Try again' : 'Revoke device';
+  const silent = useSilentReason(confirmLabel);
 
   if (!offered) {
     return (
@@ -138,7 +141,7 @@ export function DevicesPanel(): ReactNode {
         opened={revoking !== null}
         title={self ? 'Revoke this device?' : `Revoke ${revoking?.label ?? 'device'}?`}
         onClose={closeDialog}
-        confirmLabel={failed ? 'Try again' : 'Revoke device'}
+        confirmLabel={confirmLabel}
         confirmIcon={
           failed ? (
             <ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />
@@ -147,6 +150,7 @@ export function DevicesPanel(): ReactNode {
           )
         }
         busy={revoke.isPending}
+        blocked={silent}
         note={
           self ? (
             <Notice tone="warn">

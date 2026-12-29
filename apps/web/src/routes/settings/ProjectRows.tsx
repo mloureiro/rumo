@@ -6,6 +6,7 @@ import { CaretRight, Check, FolderSimple, Warning, WarningCircle } from '../../c
 import { IconGlyph } from '../../components/IconGlyph.js';
 import { usePhone } from '../../components/layout-tier.js';
 import { SaveMark, type SaveMarks } from '../../components/save-marks.js';
+import { SilentReason, useSilentReason } from '../../components/index.js';
 import {
   UNREADABLE_PROJECT_LABEL,
   projectPageHref,
@@ -122,6 +123,8 @@ export function ProjectRenameForm(props: {
   const trimmed = value.trim();
   const sending = marks.saving === `name:${project.id}`;
   const fieldId = useId();
+  const silent = useSilentReason('Save name');
+  const silentId = useId();
   useEffect(() => {
     field.current?.focus();
     field.current?.select();
@@ -133,7 +136,7 @@ export function ProjectRenameForm(props: {
         className="rumo-project-rename"
         onSubmit={(event) => {
           event.preventDefault();
-          if (trimmed !== '' && !sending) props.onSave(trimmed);
+          if (trimmed !== '' && !sending && silent === null) props.onSave(trimmed);
         }}
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return;
@@ -169,11 +172,13 @@ export function ProjectRenameForm(props: {
             variant="default"
             size="compact-sm"
             leftSection={<Check size={ICON} weight="bold" aria-hidden="true" />}
-            disabled={trimmed === '' || sending}
+            disabled={trimmed === '' || sending || silent !== null}
+            aria-describedby={silent === null ? undefined : silentId}
           >
             Save name
           </Button>
         </div>
+        <SilentReason id={silentId} reason={silent} />
       </form>
     </li>
   );

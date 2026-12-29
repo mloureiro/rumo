@@ -1,9 +1,11 @@
 import { Anchor, Button, Group, Modal, Stack, Textarea } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import { HourglassSimple, Play } from '../../components/icons.js';
+import { SilentReason } from '../../components/SilentReason.js';
+import { useSilentReason } from '../../components/use-silent-reason.js';
 import { useDraft } from '../../drafts/index.js';
 import type { Blocker } from '../../tasks/card-model.js';
 import './proposal-start.css';
@@ -71,6 +73,7 @@ function StartForm(props: {
   readonly id: string;
   readonly initial: string;
   readonly blockers: readonly Blocker[];
+  readonly serverId: string | undefined;
   readonly onClose: () => void;
   readonly onStart: (text: string) => void;
   readonly onStartAnyway: ((text: string) => void) | undefined;
@@ -80,10 +83,15 @@ function StartForm(props: {
   const [text, setText] = useState(draft === '' ? props.initial : draft);
   const { onStartAnyway } = props;
   const empty = text.trim() === '';
+  const silent = useSilentReason('Start', props.serverId);
+  const silentId = useId();
+  const blocked = empty || silent !== null;
+  const describedBy = silent === null ? undefined : silentId;
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
+        if (silent !== null) return;
         setDraft('');
         props.onStart(text);
       }}
@@ -103,6 +111,7 @@ function StartForm(props: {
           }}
           data-autofocus
         />
+        <SilentReason id={silentId} reason={silent} />
         <Group className="rumo-start-actions" justify="flex-end" wrap="nowrap" gap="xs">
           <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
             Cancel
@@ -114,7 +123,8 @@ function StartForm(props: {
             {props.blockers.length === 0 || onStartAnyway === undefined ? null : (
               <Button
                 variant="default"
-                disabled={empty}
+                disabled={blocked}
+                aria-describedby={describedBy}
                 leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
                 onClick={() => {
                   setDraft('');
@@ -126,7 +136,8 @@ function StartForm(props: {
             )}
             <Button
               type="submit"
-              disabled={empty}
+              disabled={blocked}
+              aria-describedby={describedBy}
               leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
             >
               Start
@@ -140,6 +151,7 @@ function StartForm(props: {
 
 export function ProposalStartDialog(props: {
   readonly proposal: ProposalStart | null;
+  readonly serverId?: string | undefined;
   readonly onClose: () => void;
   readonly onStart: (text: string) => void;
   readonly onStartAnyway?: (text: string) => void;
@@ -159,6 +171,7 @@ export function ProposalStartDialog(props: {
           id={proposal.id}
           initial={proposal.text}
           blockers={proposal.blockers ?? []}
+          serverId={props.serverId}
           onClose={props.onClose}
           onStart={props.onStart}
           onStartAnyway={props.onStartAnyway}

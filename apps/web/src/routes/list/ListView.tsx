@@ -610,6 +610,7 @@ export function ListView(props: {
                 blockers: pending.card.blockers,
               }
         }
+        serverId={pending?.card.serverId}
         onClose={commands.cancelStart}
         onStart={(text) => commands.start(text)}
         onStartAnyway={(text) => commands.start(text, true)}
