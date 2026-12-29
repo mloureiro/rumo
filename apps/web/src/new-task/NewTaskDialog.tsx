@@ -12,7 +12,6 @@ import {
 import { usePhone } from '../components/layout-tier.js';
 import { dialogPortal } from '../components/PageStart.js';
 import { isSubmitKey } from '../components/platform.js';
-import { useFailure } from '../components/use-failure.js';
 import {
   directoryOf,
   placeBlock,
@@ -30,16 +29,10 @@ import {
 } from '../epics/index.js';
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
-import { newTaskId } from '../tasks/new-task-id.js';
 import { ServerUnavailable } from '../transport/client.js';
 import { FirstRow } from './FirstRow.js';
 import { Footer } from './Footer.js';
-import {
-  failureSentence,
-  type WaitsChip,
-  useSilentReason,
-  useViewportInset,
-} from '../components/index.js';
+import { type WaitsChip, useSilentReason, useViewportInset } from '../components/index.js';
 import { MoreOptions, type EpicChoice, type WaitsChoice } from './MoreOptions.js';
 import { useNewTaskOptions, type NewTaskOptions, type ProjectOption } from './new-task-data.js';
 import {
@@ -58,12 +51,11 @@ import './new-task.css';
 import { PromptField } from './PromptField.js';
 import { TitleRow } from './TitleRow.js';
 import { RepeatFields } from './RepeatFields.js';
+import { useCreateTask } from './use-create-task.js';
 
 const DRAFT_NAME = 'new';
 
 const DRAFT_NOTE = 'Unsent text is kept as a draft on this device.';
-
-const UNREADABLE_HINT = 'The task may have been created: check the board.';
 
 function chosenProject(
   projects: readonly ProjectOption[],
@@ -99,8 +91,12 @@ function Fields(props: {
   const [raw, setRaw] = useDraft(DRAFT_NAME);
   const lastDirectory = useLastDirectoryStore();
   const recentIcons = useRecentIcons();
-  const [submitting, setSubmitting] = useState(false);
-  const { failure, report, clear } = useFailure();
+  const { submitting, failure, clearFailure, editDraft, emptyDraft, submit } = useCreateTask({
+    draftName: DRAFT_NAME,
+    create: options.create,
+    clearDraft: () => setRaw(''),
+    onDone: onCreated,
+  });
   const [pending, setPending] = useState<NewTaskPreset | null>(preset);
   const form = useMemo(() => ({ ...restoreForm(raw), ...pending }), [raw, pending]);
   const remembered = useMemo(() => lastDirectory?.read() ?? null, [lastDirectory]);
@@ -117,6 +113,10 @@ function Fields(props: {
   const epicChoices = epicOptions(epicList, projectId, epicId === '' ? null : epicId, {
     alsoOffer: filteredEpic,
   });
+  const pickEpic = (next: string): void => {
+    editDraft();
+    setEpicPick(next);
+  };
   const epicChoice: EpicChoice | null =
     epics === null ||
     epics.epics === undefined ||
@@ -129,13 +129,13 @@ function Fields(props: {
           choices: epicChoices,
           entries: epicList,
           ...(epics.canCreate ? { action: newEpicAction(() => onCreatingEpic(true)) } : {}),
-          onPick: setEpicPick,
+          onPick: pickEpic,
         };
   const createEpic = async (name: string, icon: string | null): Promise<void> => {
     if (epics === null) throw new ServerUnavailable();
     const id = crypto.randomUUID();
     await epics.actions.create({ id, projectId, name, icon });
-    setEpicPick(id);
+    pickEpic(id);
   };
   const projectLabel =
     options.projects.find((project) => project.id === projectId)?.label ?? 'This project';
@@ -144,6 +144,10 @@ function Fields(props: {
     readonly chips: readonly WaitsChip[];
   }>({ projectId: '', chips: [] });
   const picked = pickState.projectId === projectId ? pickState.chips : [];
+  const pickWaits = (chips: readonly WaitsChip[]): void => {
+    editDraft();
+    setPickState({ projectId, chips });
+  };
   const waitsChoice: WaitsChoice | null =
     options.dependenciesEnabled && form.when !== 'repeating'
       ? {
@@ -155,9 +159,8 @@ function Fields(props: {
             epicId: epicId === '' ? null : epicId,
             epicLabel: epicList.find((epic) => epic.id === epicId)?.label ?? null,
           },
-          onAdd: (id, title) => setPickState({ projectId, chips: [...picked, { id, title }] }),
-          onRemove: (id) =>
-            setPickState({ projectId, chips: picked.filter((chip) => chip.id !== id) }),
+          onAdd: (id, title) => pickWaits([...picked, { id, title }]),
+          onRemove: (id) => pickWaits(picked.filter((chip) => chip.id !== id)),
         }
       : null;
   const runsOn = useRunsOnData(projectId);
@@ -200,8 +203,11 @@ function Fields(props: {
     const merged = { ...form, ...next };
     const kept = merged.when === 'repeating' ? { ...merged, startsFollowUps: false } : merged;
     setPending(null);
-    clear();
-    setRaw(isBlankForm(kept) ? '' : JSON.stringify(kept));
+    clearFailure();
+    const blank = isBlankForm(kept);
+    if (blank) emptyDraft();
+    else editDraft();
+    setRaw(blank ? '' : JSON.stringify(kept));
   };
 
   const choosePlace = (value: RunsOnValue): void => {
@@ -209,50 +215,40 @@ function Fields(props: {
     change({ directoryId: value?.directoryId ?? '', machine: value?.machine ?? '' });
   };
 
-  const submit = async (): Promise<void> => {
+  const create = async (): Promise<void> => {
     if (!canCreate) return;
-    setSubmitting(true);
-    clear();
-    try {
-      const request = await buildCreate(
-        options.keys,
-        {
-          ...offered,
-          projectId: sentProject(options.projects, projectId),
-          directoryId: place?.directoryId ?? '',
-          machine: place?.machine ?? '',
-        },
-        newTaskId(),
-      );
-      await options.create({
-        ...request,
+    await submit(
+      async (id) => ({
+        ...(await buildCreate(
+          options.keys,
+          {
+            ...offered,
+            projectId: sentProject(options.projects, projectId),
+            directoryId: place?.directoryId ?? '',
+            machine: place?.machine ?? '',
+          },
+          id,
+        )),
         ...(epicId === '' ? {} : { epicId }),
         ...(waitsChoice === null || picked.length === 0
           ? {}
           : { waitsFor: picked.map((chip) => chip.id) }),
-      });
-      if (place !== null) lastDirectory?.write(place);
-      setRaw('');
-      onCreated();
-    } catch (cause) {
-      report(
-        failureSentence('The task could not be created.', cause, { unreadable: UNREADABLE_HINT }),
-      );
-      setSubmitting(false);
-      return;
-    }
-    setSubmitting(false);
+      }),
+      () => {
+        if (place !== null) lastDirectory?.write(place);
+      },
+    );
   };
 
   const onSubmit = (event: FormEvent): void => {
     event.preventDefault();
-    void submit();
+    void create();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>): void => {
     if (!isSubmitKey(event) || event.defaultPrevented) return;
     event.preventDefault();
-    void submit();
+    void create();
   };
 
   return (
@@ -330,7 +326,7 @@ function Fields(props: {
           waitsFor={waitsChoice === null ? 0 : waitsChoice.chips.length}
           reason={reason}
           submitting={submitting}
-          failure={failure?.sentence ?? null}
+          failure={failure}
           silent={silent}
           onChange={change}
           onCancel={onCreated}

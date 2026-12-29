@@ -23,6 +23,11 @@ gives the time of the cards on screen. A server that is slow or busy with many c
 A task in Needs me is answered from its row in the List: the panel under the row shows what the agent asked or last
 said, with the reply box and the task's actions.
 
+A task is made once, however many times its draft is sent. A second Create task after a lost answer, also after closing
+the dialog or reloading the page, gets the first task. When that try made the task and the draft changed since, the
+dialog says so and keeps the text. Create task ends on the server's answer, without waiting for the board, and gives up
+after 20 seconds with a line that says the task may exist.
+
 It declares contract level 1 and the sealing package it was built with, and states clearly when a server is too old or
 too new. The build writes `dist/version.json` with the part version and the contract level.
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { UnreadableAnswerError } from '../src/auth/api.js';
 import {
+  createFailureSentence,
   failureKindOf,
   failureSentence,
   type FailureKind,
@@ -104,5 +105,40 @@ describe('failureKindOf and failureSentence', () => {
     expect(failureSentence(LEAD, api(404), own)).toBe(
       `${LEAD} It no longer exists on this server.`,
     );
+  });
+});
+
+describe('createFailureSentence', () => {
+  const unknown = (reason: string): string =>
+    `${reason} The epic may have been created. Trying again will not make a second one.`;
+  const refused = `${LEAD} The server refused it in its current state.`;
+
+  const SENTENCES: readonly (readonly [string, unknown, boolean, string])[] = [
+    [
+      'a lost connection',
+      new TypeError('x'),
+      false,
+      unknown('The connection to the server was lost.'),
+    ],
+    [
+      'an unreadable answer',
+      new UnreadableAnswerError(),
+      false,
+      unknown("The server's answer could not be read."),
+    ],
+    ['no answer', new NoAnswerError(), true, unknown('The server took too long to answer.')],
+    ['a 500', api(500), false, unknown('The server could not finish the request.')],
+    ['a first conflict', api(409), false, refused],
+    [
+      'a conflict after a try',
+      api(409),
+      true,
+      `${refused} An earlier try may have created it: check the board.`,
+    ],
+    ['a refusal after a try', api(400), true, `${LEAD} The server refused the request.`],
+  ];
+
+  it.each(SENTENCES)('[web-640] %s', (_name, cause, retried, sentence) => {
+    expect(createFailureSentence('epic', LEAD, cause, retried)).toBe(sentence);
   });
 });

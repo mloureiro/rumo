@@ -75,3 +75,29 @@ export const failureSentence = (lead: string, cause: unknown, own: OwnReasons = 
   if (kind === 'unreadable') return `${UNREADABLE} ${own.unreadable ?? UNREADABLE_NEXT}`;
   return `${lead} ${own[kind] ?? REASONS[kind]}`;
 };
+
+export const OUTCOME_UNKNOWN: readonly FailureKind[] = [
+  'connection',
+  'unreadable',
+  'slow',
+  'server',
+];
+
+export type CreatedNoun = 'task' | 'epic' | 'project' | 'fork';
+
+export const createFailureSentence = (
+  noun: CreatedNoun,
+  lead: string,
+  cause: unknown,
+  retried: boolean,
+): string => {
+  const kind = failureKindOf(cause);
+  if (OUTCOME_UNKNOWN.includes(kind)) {
+    const reason = kind === 'unreadable' ? UNREADABLE : REASONS[kind];
+    return `${reason} The ${noun} may have been created. Trying again will not make a second one.`;
+  }
+  if (kind === 'conflict' && retried) {
+    return `${lead} ${REASONS.conflict} An earlier try may have created it: check the board.`;
+  }
+  return failureSentence(lead, cause);
+};
