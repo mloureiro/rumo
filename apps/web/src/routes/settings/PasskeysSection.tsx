@@ -22,7 +22,6 @@ import { usageMeta } from './account-model.js';
 import { usePasskeys, type PasskeysData } from './passkey-data.js';
 import {
   FormModal,
-  RowAction,
   SettingsRow,
   SettingsRows,
   SettingsSection,
@@ -168,7 +167,8 @@ export function PasskeysSection(): ReactNode {
         inApp ? undefined : (
           <Button
             variant="default"
-            color="var(--rumo-accent-text)"
+            className="rumo-button-accent"
+            size="xs"
             disabled={!data.available}
             leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
             onClick={() => setAdding(true)}
@@ -197,16 +197,18 @@ export function PasskeysSection(): ReactNode {
             <SettingsRow
               key={passkey.id}
               label={passkey.name}
-              lead={Fingerprint}
               title={passkey.name}
               meta={usageMeta(passkey.createdAt, passkey.lastUsedAt, now)}
               end={
-                <RowAction
-                  name={passkey.name}
-                  label="Remove"
-                  icon={<Trash size={ICON} weight="bold" aria-hidden="true" />}
+                <Button
+                  variant="subtle"
+                  color="var(--rumo-danger)"
+                  size="xs"
+                  aria-label={`Remove passkey ${passkey.name}`}
                   onClick={() => setRemoving({ id: passkey.id, name: passkey.name })}
-                />
+                >
+                  Remove passkey
+                </Button>
               }
             />
           ))}

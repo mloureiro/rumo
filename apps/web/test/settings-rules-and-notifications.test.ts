@@ -114,7 +114,7 @@ describe('Settings › Links', () => {
 
     const notice = await inPlace(CONFLICT_TEXT);
     expect(toastOf()).toHaveTextContent(CONFLICT_TEXT);
-    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(notice.closest('[role="status"]')).not.toBeNull();
     expect(notice.closest('.rumo-toasts')).toBeNull();
     expect(world.documentWrites).toEqual([]);
     expect(screen.getByLabelText('Pattern 2')).toHaveValue('X-(\\d+)');
@@ -164,7 +164,8 @@ describe('Settings › Links', () => {
     const { user } = render();
     await openSettings(user, 'Links');
     await screen.findByLabelText('Pattern 1');
-    expect(screen.queryByText(/Version 3, all changes saved/)).toBeInTheDocument();
+    expect(screen.getByText('Version 3')).toBeInTheDocument();
+    expect(screen.getByText('No changes to save.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add rule' }));
     await user.click(await screen.findByLabelText('Pattern 2'));
     await user.paste('X-(\\d+)');

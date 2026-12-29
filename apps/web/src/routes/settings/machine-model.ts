@@ -95,4 +95,24 @@ export const currentWindows = (
 ): readonly UsageWindow[] =>
   windows.filter((window) => window.resetsAt === null || window.resetsAt > now);
 
+export const holdsUntil = (heldUntil: ReadonlyMap<string, number>, now: number): number | null => {
+  const ends = [...heldUntil.values()].filter((until) => until > now);
+  return ends.length === 0 ? null : Math.max(...ends);
+};
+
+export const cliFix = (
+  machine: { readonly name: string; readonly clientVersion: string | null },
+  versionToInstall: string | null,
+): string => {
+  const outdated =
+    machine.clientVersion === null
+      ? 'Its CLI is outdated.'
+      : `CLI ${machine.clientVersion} is outdated.`;
+  const fix =
+    versionToInstall === null
+      ? `Update the CLI on ${machine.name}.`
+      : `Install ${versionToInstall} on ${machine.name}.`;
+  return `${outdated} ${fix}`;
+};
+
 export const windowText = (window: UsageWindow): string => `${window.label} ${window.percent}%`;

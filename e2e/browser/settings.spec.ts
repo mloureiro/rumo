@@ -644,7 +644,7 @@ test.describe('[web-075] Settings › Account', () => {
     const row = page.getByRole('listitem').filter({ hasText: name }).first();
     await expect(row).toBeVisible();
 
-    await row.getByRole('button', { name: `Remove ${name}` }).click();
+    await row.getByRole('button', { name: `Remove passkey ${name}` }).click();
     await page
       .getByRole('dialog')
       .getByRole('button', { name: /^(remove|delete|confirm)( passkey)?$/i })

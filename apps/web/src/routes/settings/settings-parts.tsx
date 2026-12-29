@@ -1,10 +1,10 @@
-import { ActionIcon, Button, Group, Menu, Modal, Stack } from '@mantine/core';
+import { Button, Group, Modal, Stack } from '@mantine/core';
 import type { Icon } from '@phosphor-icons/react';
 import type { FormEvent, ReactNode } from 'react';
 
-import { DANGER_MENU_ITEM } from '../../components/danger-menu-item.js';
-import { DotsThree, Info } from '../../components/icons.js';
-import { SheetBar, useCompactShell, usePhone } from '../../components/index.js';
+import { Info } from '../../components/icons.js';
+import { SheetBar, usePhone } from '../../components/index.js';
+import { SCOPE_TAGS, type SettingsScope } from './settings-sections.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -23,21 +23,29 @@ export function Unavailable(props: {
 
 export function SettingsSection(props: {
   readonly id: string;
-  readonly icon: Icon;
+  readonly icon?: Icon;
   readonly title: string;
   readonly count?: number;
+  readonly scope?: SettingsScope;
   readonly action?: ReactNode;
   readonly help?: ReactNode;
   readonly children?: ReactNode;
 }): ReactNode {
   const Glyph = props.icon;
+  const tag = props.scope === undefined ? null : SCOPE_TAGS[props.scope];
   return (
     <section className="rumo-settings-section rumo-settings-card" aria-labelledby={props.id}>
       <div className="rumo-settings-section-head">
-        <Glyph size={ICON} weight="bold" aria-hidden="true" />
+        {Glyph === undefined ? null : <Glyph size={ICON} weight="bold" aria-hidden="true" />}
         <h2 id={props.id}>{props.title}</h2>
         {props.count === undefined || props.count === 0 ? null : (
           <span className="rumo-settings-count-text">{props.count}</span>
+        )}
+        {tag === null ? null : (
+          <span className="rumo-settings-scope">
+            <tag.icon size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            {tag.text}
+          </span>
         )}
         {props.action === undefined ? null : (
           <span className="rumo-settings-section-action">{props.action}</span>
@@ -91,47 +99,6 @@ export function SettingsRow(props: {
       </div>
       {props.end}
     </li>
-  );
-}
-
-export function RowAction(props: {
-  readonly name: string;
-  readonly label: string;
-  readonly icon: ReactNode;
-  readonly onClick: () => void;
-}): ReactNode {
-  const compact = useCompactShell();
-  if (compact) {
-    return (
-      <Menu position="bottom-end" width={200}>
-        <Menu.Target>
-          <ActionIcon
-            variant="subtle"
-            color="var(--rumo-text-muted)"
-            size={44}
-            aria-label={`Actions of ${props.name}`}
-          >
-            <DotsThree size={ICON} weight="bold" aria-hidden="true" />
-          </ActionIcon>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Item {...DANGER_MENU_ITEM} leftSection={props.icon} onClick={props.onClick}>
-            {props.label}
-          </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
-    );
-  }
-  return (
-    <Button
-      variant="subtle"
-      color="var(--rumo-danger)"
-      aria-label={`${props.label} ${props.name}`}
-      leftSection={props.icon}
-      onClick={props.onClick}
-    >
-      {props.label}
-    </Button>
   );
 }
 

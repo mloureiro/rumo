@@ -30,7 +30,7 @@ export const inPlace = async (text: string | RegExp): Promise<HTMLElement> => {
 };
 
 export const rowOf = async (text: string): Promise<HTMLElement> => {
-  const row = (await screen.findByText(text)).closest('li');
+  const row = (await screen.findByText(text)).closest<HTMLElement>('li, tr');
   if (row === null) throw new Error(`no row for ${text}`);
   return row;
 };

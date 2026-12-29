@@ -563,34 +563,32 @@ function nativeCss(tokens: ResolvedTokens): string {
   ].join('\n');
 }
 
-const DOT_ROLES = [
+const STRIP_ROLES = [
+  'surface-raised',
   'surface-page',
-  'text-strong',
   'accent',
   'status-needs-me',
+  'status-running',
   'status-done',
 ] as const;
 
 export interface ThemeChoice {
   id: string;
   name: string;
-  dots: Record<Scheme, string[]>;
-  paint: Record<Scheme, { page: string; border: string; ink: string }>;
+  strip: Record<Scheme, string[]>;
+  edge: Record<Scheme, string>;
 }
 
 export function themeChoices(tokens: ResolvedTokens): ThemeChoice[] {
-  const paint = (theme: ResolvedTheme, scheme: Scheme): ThemeChoice['paint'][Scheme] => ({
-    page: theme.colour[scheme]['surface-page']!,
-    border: theme.colour[scheme]['border-strong']!,
-    ink: theme.colour[scheme]['text-strong']!,
-  });
-  const dots = (theme: ResolvedTheme, scheme: Scheme): string[] =>
-    DOT_ROLES.map((role) => theme.colour[scheme][role]!);
+  const strip = (theme: ResolvedTheme, scheme: Scheme): string[] =>
+    STRIP_ROLES.map((role) => theme.colour[scheme][role]!);
+  const edge = (theme: ResolvedTheme, scheme: Scheme): string =>
+    theme.colour[scheme]['border-subtle']!;
   return tokens.themes.map((theme) => ({
     id: theme.id,
     name: theme.name,
-    dots: { light: dots(theme, 'light'), dark: dots(theme, 'dark') },
-    paint: { light: paint(theme, 'light'), dark: paint(theme, 'dark') },
+    strip: { light: strip(theme, 'light'), dark: strip(theme, 'dark') },
+    edge: { light: edge(theme, 'light'), dark: edge(theme, 'dark') },
   }));
 }
 

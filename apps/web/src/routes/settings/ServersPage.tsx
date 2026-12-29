@@ -16,17 +16,6 @@ export function ServersPage(): ReactNode {
   const notices = useServerNotices(addButton);
   return (
     <div className="rumo-settings-block">
-      <div className="rumo-settings-actions">
-        <Button
-          ref={addButton}
-          variant="default"
-          color="var(--rumo-accent-text)"
-          leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-          onClick={() => setAdding(true)}
-        >
-          Add server
-        </Button>
-      </div>
       <ServerList
         notices={notices}
         announceRemoval={(server, message) => {
@@ -39,6 +28,17 @@ export function ServersPage(): ReactNode {
           void navigate('/');
         }}
       />
+      <div className="rumo-settings-actions">
+        <Button
+          ref={addButton}
+          variant="default"
+          className="rumo-button-accent"
+          leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          onClick={() => setAdding(true)}
+        >
+          Add server
+        </Button>
+      </div>
       <AddServerDialog opened={adding} onClose={() => setAdding(false)} onAdded={notices.clear} />
     </div>
   );

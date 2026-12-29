@@ -2,7 +2,7 @@ import { passphraseProblem } from '@rumo/sealing';
 import { Button } from '@mantine/core';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-import { LockKey, LockSimple, LockSimpleOpen } from '../../components/icons.js';
+import { LockSimple, LockSimpleOpen } from '../../components/icons.js';
 import { Notice, failureSentence, useFailure } from '../../components/index.js';
 import {
   KeyProblem,
@@ -107,8 +107,8 @@ export function EncryptionPanel(): ReactNode {
   return (
     <div className="rumo-settings-block">
       <SettingsSection
-        id={lockHeading}
         icon={LockSimpleOpen}
+        id={lockHeading}
         title="Unlocked on this device"
         help={servers.length > 1 ? LOCK_REMOVES_OF_SERVER : LOCK_REMOVES}
         action={
@@ -132,15 +132,16 @@ export function EncryptionPanel(): ReactNode {
         noValidate
         onSubmit={(event) => void submit(event)}
         aria-label="Encryption"
-        className="rumo-settings-sheet"
+        className="rumo-settings-section rumo-settings-card"
       >
-        <div className="rumo-settings-sheet-body">
-          <p className="rumo-settings-note">
-            The passphrase protects the key that encrypts your data. Other devices need the new one
-            the next time they open this server.
-          </p>
+        <div className="rumo-settings-section-head">
+          <h2>Change passphrase</h2>
         </div>
-        <div className="rumo-settings-sheet-body rumo-settings-fields">
+        <p className="rumo-settings-note">
+          The passphrase protects the key that encrypts your data. Other devices need the new one
+          the next time they open this server.
+        </p>
+        <div className="rumo-settings-fields">
           {done ? <Notice tone="ok">{PASSPHRASE_CHANGED}</Notice> : null}
           {failure === null ? null : <Notice tone="danger">{failure.sentence}</Notice>}
           <PassphraseField
@@ -166,13 +167,7 @@ export function EncryptionPanel(): ReactNode {
             error={problem('confirmation')}
           />
           <div className="rumo-settings-actions">
-            <Button
-              type="submit"
-              variant="default"
-              color="var(--rumo-accent-text)"
-              loading={busy}
-              leftSection={<LockKey size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-            >
+            <Button type="submit" variant="default" className="rumo-button-accent" loading={busy}>
               Change passphrase
             </Button>
           </div>

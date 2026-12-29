@@ -83,13 +83,18 @@ export function SettingsNav(props: { readonly variant?: 'side' | 'index' }): Rea
           ) : null}
         </div>
       ) : (
-        <p className="rumo-settings-title">
+        <p className="rumo-settings-nav-title rumo-overline" data-size="lg">
           {active === null ? 'Settings' : `Settings · ${active.name}`}
         </p>
       )}
       {SETTINGS_GROUPS.map((group) => (
         <section key={group} className="rumo-settings-group" aria-label={group}>
-          <h2 className="rumo-settings-group-label">{group}</h2>
+          <h2
+            className="rumo-settings-group-label rumo-overline"
+            data-size={index ? 'lg' : undefined}
+          >
+            {group}
+          </h2>
           <div className="rumo-settings-group-rows">
             {SETTINGS_SECTIONS.filter((section) => section.group === group).map((section) => (
               <Row

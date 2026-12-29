@@ -86,13 +86,17 @@ describe('Settings › Projects › project', () => {
       .map((row) =>
         within(row)
           .getAllByRole('cell')
+          .slice(0, 4)
           .map((cell) => cell.textContent),
       );
     expect(rows).toEqual([
-      ['laptop Offline', '/work/docs', '—', 'Never'],
+      ['laptopOffline', '/work/docs', '—', 'Never'],
       ['mac-mini', '/work/rumo', 'github.com/acme/rumo', '2 h ago'],
     ]);
     expect(within(table).getByText('Offline')).toBeInTheDocument();
+    expect(
+      within(table).getByRole('button', { name: 'Copy directory /work/docs' }),
+    ).toBeInTheDocument();
     expect(world.directoryQueries.every((query) => query.get('withLastUsed') === 'true')).toBe(
       true,
     );
@@ -166,7 +170,7 @@ describe('Settings › Projects › project', () => {
     );
     const table = within(await screen.findByRole('table'));
     expect(await table.findByText('/work/notes')).toBeInTheDocument();
-    expect(await screen.findByRole('status')).toHaveTextContent('/work/notes added to Work.');
+    expect((await screen.findByText('/work/notes added to Work.')).role).toBe('status');
     await waitFor(async () => expect(await addButton()).toHaveFocus());
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -188,7 +192,7 @@ describe('Settings › Projects › project', () => {
       projectId: PROJECT_WORK,
       withUsers: true,
     });
-    expect(await screen.findByRole('status')).toHaveTextContent('/work/notes added to Work.');
+    expect((await screen.findByText('/work/notes added to Work.')).role).toBe('status');
   });
 
   it('[web-275] cancelling the move confirmation returns focus to Add directory', async () => {
