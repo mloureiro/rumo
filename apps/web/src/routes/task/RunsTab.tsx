@@ -23,6 +23,7 @@ import { loadFailed, LoadingShape, Markdown } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { boardKey, retryFirstLoad, RUN_DIRECTORY_FEATURE } from '../../tasks/task-list.js';
 import { agoText, fullDateText, parseTime } from '../../time/format.js';
+import { CopyMarkdown } from './CopyMarkdown.js';
 import type { TaskData } from './task-data.js';
 import {
   UNREADABLE_EVENT,
@@ -227,7 +228,17 @@ function Items(props: {
                   {item.text}
                 </Text>
               ) : (
-                <Markdown>{item.text}</Markdown>
+                <div>
+                  <Markdown>{item.text}</Markdown>
+                  {item.text === '' ? null : (
+                    <div className="rumo-task-actions">
+                      <CopyMarkdown
+                        text={item.text}
+                        what={item.kind === 'text' ? 'reply' : 'note'}
+                      />
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           );
