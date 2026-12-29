@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { bindings } from '@rumo/sealing';
 
 import { launchBoard } from '../src/fixtures/boards.js';
-import { cardIn, openBoard, seedAccount } from '../src/steps/board.js';
+import { CLIENT_PATHS, cardIn, openBoard, seedAccount } from '../src/steps/board.js';
 import { newTaskDialog } from '../src/steps/new-task-dialog.js';
 import {
   createWorkerTask,
@@ -55,10 +55,31 @@ const median = (values: readonly number[]): number =>
 const worstOf = <T>(samples: readonly T[], value: (sample: T) => number): T =>
   samples.reduce((worst, sample) => (value(sample) > value(worst) ? sample : worst));
 
-async function moveCard(page: Page, task: WorkerTask, done: () => Promise<unknown>): Promise<Move> {
+const boardReadBegins = (page: Page): Promise<boolean> =>
+  page
+    .waitForRequest(
+      (request) => {
+        const url = new URL(request.url());
+        return url.pathname === CLIENT_PATHS.list && url.searchParams.get('closed') !== 'true';
+      },
+      { timeout: MOVE_TIMEOUT_MS },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
+
+async function moveCard(
+  page: Page,
+  task: WorkerTask,
+  done: () => Promise<unknown>,
+  cue: () => Promise<boolean> = () => Promise.resolve(true),
+): Promise<Move> {
   const card = cardIn(page, 'needs-me', task.title);
   await expect(card).toBeVisible();
+  const cued = await cue();
   const startedAt = Date.now();
+  if (!cued) return { startedAt, ms: MOVE_TIMEOUT_MS };
   await done();
   const left = await card.waitFor({ state: 'hidden', timeout: MOVE_TIMEOUT_MS }).then(
     () => true,
@@ -137,7 +158,6 @@ test(`[repo-022] a lived board left alone stays within its budgets (${WINDOW_SEC
     listener = enrolled.listen();
     await openBoard(page, account);
     await sleep(SETTLE_MS);
-    // Watch files still there would mean the seed is not where the worker looks for it.
     await pollUntil(() => lived.watchFilesLeft() === 0, {
       timeoutMs: WATCH_DROP_TIMEOUT_MS,
       what: 'the worker to drop the watches of the finished tasks',
@@ -160,28 +180,35 @@ test(`[repo-022] a lived board left alone stays within its budgets (${WINDOW_SEC
     await leftAlone('one agent', BUDGETS.agentRequestsPerMinute, BUDGETS.agentApiCpuPercent);
     await waitForStatus(user, agent.id, 'running');
 
-    const changes: (Move & { lines: AccessLine[] })[] = [];
+    const changes: (Move & { browser: AccessLine[]; worker: AccessLine[] })[] = [];
     for (const task of lived.moving.slice(0, CHANGES)) {
       const move = await moveCard(page, task, () => user.ok('client.tasks.done', { id: task.id }));
       const end = move.startedAt + CHANGE_WINDOW_MS;
       await sleep(Math.max(0, end - Date.now()));
-      const lines = (await linesSince(move.startedAt, end)).filter((line) =>
-        line.path.startsWith('/api/client/'),
-      );
-      const own = lines.findIndex((line) => line.path.endsWith('/tasks/done'));
-      changes.push({ ...move, lines: lines.filter((_, index) => index !== own) });
+      const lines = await linesSince(move.startedAt, end);
+      const client = lines.filter((line) => line.path.startsWith('/api/client/'));
+      const own = client.findIndex((line) => line.path.endsWith('/tasks/done'));
+      changes.push({
+        ...move,
+        browser: client.filter((_, index) => index !== own),
+        worker: lines.filter((line) => line.path.startsWith('/api/machine/')),
+      });
     }
-    const perChange = changes.map((change) => change.lines.length);
-    const typical = changes.find((change) => change.lines.length === median(perChange))!;
+    const requestRow = (side: 'browser' | 'worker', budget: number): Row => {
+      const perChange = changes.map((change) => change[side].length);
+      const typical = changes.find((change) => change[side].length === median(perChange))!;
+      return {
+        name: `${side} requests for one change`,
+        budget,
+        measured: typical[side].length,
+        detail: `median of ${perChange.join(' ')}, each in ${CHANGE_WINDOW_MS / 1000} s`,
+        routes: frequentRoutes(typical[side]),
+      };
+    };
     const slowest = worstOf(changes, (change) => change.ms);
     rows.push(
-      {
-        name: 'browser requests for one change',
-        budget: BUDGETS.browserRequestsPerChange,
-        measured: typical.lines.length,
-        detail: `median of ${perChange.join(' ')}, each in ${CHANGE_WINDOW_MS / 1000} s`,
-        routes: frequentRoutes(typical.lines),
-      },
+      requestRow('browser', BUDGETS.browserRequestsPerChange),
+      requestRow('worker', BUDGETS.workerRequestsPerChange),
       {
         name: 'card moves, ms',
         budget: BUDGETS.cardMoveMs,
@@ -230,7 +257,14 @@ test(`[repo-022] a lived board left alone stays within its budgets (${WINDOW_SEC
     try {
       await sleep(3_000);
       for (const task of lived.moving.slice(CHANGES)) {
-        slow.push(await moveCard(page, task, () => user.ok('client.tasks.done', { id: task.id })));
+        slow.push(
+          await moveCard(
+            page,
+            task,
+            () => user.ok('client.tasks.done', { id: task.id }),
+            () => boardReadBegins(page),
+          ),
+        );
         await sleep(2_500);
       }
     } finally {
@@ -284,7 +318,6 @@ test(`[repo-022] a lived board left alone stays within its budgets (${WINDOW_SEC
       detail: `${slowedChecks} version checks answered ${VERSION_DELAY_MS} ms late`,
       routes: frequentRoutes(await linesSince(openFrom)),
     });
-    // A dialog that stayed proves nothing when no check was slow; one that closed is red already.
     if (openFor >= BUDGETS.dialogStaysOpenMs) {
       expect(slowedChecks, 'version checks that were slowed').toBeGreaterThan(1);
     }
@@ -303,7 +336,6 @@ test(`[repo-022] a lived board left alone stays within its budgets (${WINDOW_SEC
     if (complete && !rows.some(isOver)) {
       for (const file of keptFiles) rmSync(file, { force: true });
     }
-    // A later phase that breaks must not hide the numbers already over budget.
     expect.soft(describeFailures(rows)).toBe('');
   }
 });

@@ -51,7 +51,7 @@ describe('the soak run measures', () => {
 
   it('[repo-022] names the most frequent routes first', () => {
     const lines = [access('GET', '/a'), access('GET', '/b'), access('GET', '/b')];
-    expect(frequentRoutes(lines, 1)).toEqual(['2x GET /b 200']);
+    expect(frequentRoutes(lines)).toEqual(['2x GET /b 200', '1x GET /a 200']);
   });
 
   it('[repo-022] a failure names the number, budget, value and routes of what is over', () => {

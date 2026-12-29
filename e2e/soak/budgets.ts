@@ -1,10 +1,11 @@
 export const BUDGETS = {
-  idleRequestsPerMinute: 60,
-  agentRequestsPerMinute: 150,
-  idleApiCpuPercent: 10,
-  agentApiCpuPercent: 10,
+  idleRequestsPerMinute: 40,
+  agentRequestsPerMinute: 90,
+  idleApiCpuPercent: 5,
+  agentApiCpuPercent: 5,
   browserRequestsPerChange: 4,
-  cardMoveMs: 2_000,
+  workerRequestsPerChange: 10,
+  cardMoveMs: 1_700,
   slowListCardMoveMs: 2_000,
   dialogStaysOpenMs: 45_000,
 } as const;

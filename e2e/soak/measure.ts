@@ -25,7 +25,7 @@ const ACCESS_LINE = /^(\d{4}-\d\d-\d\dT[\d:.]+Z) ([A-Z]+) (\S+) (\d{3}) (\d+)ms$
 const MARKER = '/soak-marker-';
 const FREQUENT = 8;
 
-export function parseAccessLine(line: string): AccessLine | null {
+function parseAccessLine(line: string): AccessLine | null {
   const match = ACCESS_LINE.exec(line);
   if (match === null) return null;
   const [, at = '', method = '', path = '', status, ms] = match;
@@ -49,7 +49,7 @@ export function readAccess(logPath: string, from: number, to: number): AccessLin
     );
 }
 
-export function frequentRoutes(lines: readonly AccessLine[], limit: number = FREQUENT): string[] {
+export function frequentRoutes(lines: readonly AccessLine[]): string[] {
   const counts = new Map<string, number>();
   for (const { method, path, status } of lines) {
     const route = `${method} ${path} ${status}`;
@@ -57,11 +57,11 @@ export function frequentRoutes(lines: readonly AccessLine[], limit: number = FRE
   }
   return [...counts]
     .sort(([a, first], [b, second]) => second - first || a.localeCompare(b))
-    .slice(0, limit)
+    .slice(0, FREQUENT)
     .map(([route, count]) => `${count}x ${route}`);
 }
 
-// The API appends a line after its answer left, in request order: a marker on disk means the earlier lines are too.
+// The API writes a line when its answer ends, in that order: a marker on disk means the earlier answers are too.
 export async function settleAccessLog(url: string, logPath: string): Promise<void> {
   const marker = `${MARKER}${randomUUID()}`;
   await (await fetch(`${url}${marker}`)).arrayBuffer();
