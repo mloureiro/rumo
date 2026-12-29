@@ -138,7 +138,7 @@ test.describe('the task page top and prompt', () => {
     expect((slot?.x ?? 99) - ((back?.x ?? 0) + (back?.width ?? 0))).toBeLessThanOrEqual(8);
   });
 
-  test('[web-156] the Waits for link takes the size of a label and Follow-up of the small text size', async ({
+  test('[web-156] the Waits for link takes the size of a label and the parent link too', async ({
     page,
   }) => {
     await serve(page.context(), await dependencyWorld());
@@ -146,16 +146,9 @@ test.describe('the task page top and prompt', () => {
     await unlock(page);
     await expect(page.locator('.rumo-task-waits-entry a').first()).toHaveCSS('font-size', '12.5px');
     await page.goto('/tasks/three?tab=details');
-    const parent = page.locator('.rumo-task-row a[href="/tasks/blocker-5"]');
+    const parent = page.locator('.rumo-details-item a[href="/tasks/blocker-5"]');
     await expect(parent).toBeVisible();
-    const small = await page.evaluate(() => {
-      const probe = document.body.appendChild(document.createElement('span'));
-      probe.style.fontSize = 'var(--rumo-text-small)';
-      const size = getComputedStyle(probe).fontSize;
-      probe.remove();
-      return size;
-    });
-    await expect(parent).toHaveCSS('font-size', small);
+    await expect(parent).toHaveCSS('font-size', '12.5px');
   });
 });
 
@@ -218,17 +211,12 @@ test.describe('the Details rows below the desktop tier', () => {
     const runsOn = page.locator('.rumo-task-row-label', { hasText: /^Runs on$/ });
     const pill = page.getByRole('combobox', { name: /^Runs on/ });
     await expect(pill).toBeVisible();
-    await expect(page.locator('.rumo-task-note.rumo-task-path')).toBeVisible();
+    await expect(page.locator('.rumo-details-under.rumo-task-path')).toBeVisible();
     expect(Math.abs((await centre(runsOn)) - (await centre(pill)))).toBeLessThanOrEqual(1);
 
-    await page.goto('/tasks/four?tab=details');
-    const waits = page.locator('.rumo-task-row-label', { hasText: /^Waits for$/ });
-    const first = page
-      .getByRole('group', { name: 'Waits for tasks' })
-      .getByRole('listitem')
-      .first();
-    await expect(first).toBeVisible();
-    expect(Math.abs((await centre(waits)) - (await centre(first)))).toBeLessThanOrEqual(1);
+    const labels = page.locator('.rumo-task-row-label', { hasText: /^Labels$/ });
+    const add = page.getByRole('button', { name: 'New label' });
+    expect(Math.abs((await centre(labels)) - (await centre(add)))).toBeLessThanOrEqual(1);
   });
 });
 
@@ -239,7 +227,7 @@ test.describe('a focused control and the pinned composer', () => {
     page,
   }) => {
     await openDetails(page, '/tasks/full');
-    const add = page.getByRole('button', { name: 'Add task to wait for' });
+    const add = page.getByRole('button', { name: 'Waits for…' });
     const panel = page.locator('[data-pinned-panel]');
     await expect(add).toBeAttached();
     const covered = (await panel.boundingBox())?.y ?? 0;

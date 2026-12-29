@@ -1,25 +1,22 @@
-import { Anchor } from '@mantine/core';
-import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { MAX_TASK_DEPENDENCIES } from '@rumo/contract';
+import { useId, useRef, type ReactNode } from 'react';
 
-import { STATUS_LOOKS } from '../../../components/badge-maps.js';
-import { StatusBadge, WaitsForControl, type SaveMarks } from '../../../components/index.js';
-import type { EpicEntry } from '../../../epics/index.js';
+import { X } from '../../../components/icons.js';
+import { LIMIT_REASON, SaveMark, TaskPicker, type SaveMarks } from '../../../components/index.js';
 import { DEPENDENCIES_FEATURE } from '../../../tasks/task-list.js';
-import { DetailRow } from '../DetailRow.js';
 import { FollowUps } from '../FollowUps.js';
 import type { TaskActions, TaskData } from '../task-data.js';
-import type { Dependency, TaskView } from '../task-model.js';
+import type { TaskView } from '../task-model.js';
 import { DetailsGroup } from './DetailsGroup.js';
-import { ForkOfRow } from './ForkOfRow.js';
+import { ForkOfItem } from './ForkOfItem.js';
+import { RelatedItem } from './RelatedItem.js';
 
-function statusMark(status: Dependency['status']): ReactNode {
-  const look = STATUS_LOOKS[status];
-  const Glyph = look.icon;
+function Relation(props: { readonly name: string; readonly children: ReactNode }): ReactNode {
   return (
-    <span role="img" aria-label={look.label} title={look.label}>
-      <Glyph size="var(--rumo-icon-sm)" weight={look.weight ?? 'bold'} aria-hidden="true" />
-    </span>
+    <section className="rumo-details-relation" aria-label={props.name.replace(/ · .*$/, '')}>
+      <h3 className="rumo-details-sub">{props.name}</h3>
+      {props.children}
+    </section>
   );
 }
 
@@ -28,16 +25,19 @@ export function RelationsGroup(props: {
   readonly data: TaskData;
   readonly actions: TaskActions;
   readonly marks: SaveMarks;
-  readonly phone: boolean;
   readonly projectName: string | null;
 }): ReactNode {
-  const { view, data, actions, marks, phone, projectName } = props;
-  const { task } = view;
+  const { view, data, actions, marks, projectName } = props;
+  const { task, dependencies, parent, followUps } = view;
+  const reasonId = useId();
+  const picker = useRef<HTMLDivElement>(null);
   const waitsOffered = data.features.includes(DEPENDENCIES_FEATURE);
   const forkOf = task.forkOf ?? null;
-  const followUpCount = view.followUps.length;
-  if (!waitsOffered && forkOf === null && view.parent === null && followUpCount === 0) return null;
+  if (!waitsOffered && forkOf === null && parent === null && followUps.length === 0) return null;
 
+  const busy = marks.saving === 'waits';
+  const waitIds = dependencies.map(({ id }) => id);
+  const full = waitIds.length >= MAX_TASK_DEPENDENCIES;
   const changeWaits = (ids: readonly string[], refusal: string | null): void => {
     void marks.apply('waits', async () => {
       const outcome = await actions.setWaitsFor(ids);
@@ -45,60 +45,86 @@ export function RelationsGroup(props: {
       return outcome === 'saved';
     });
   };
-  const waitsFor = view.dependencies.map(({ id, title, status }) => ({
-    id,
-    title,
-    mark: statusMark(status),
-  }));
-  const epics: readonly EpicEntry[] = data.epics ?? [];
+  const stopWaiting = (id: string): void => {
+    if (busy) return;
+    picker.current?.querySelector('button')?.focus();
+    changeWaits(
+      waitIds.filter((entry) => entry !== id),
+      null,
+    );
+  };
 
   return (
     <DetailsGroup name="Relations">
-      {!waitsOffered && forkOf === null && view.parent === null ? null : (
-        <div className="rumo-task-rows" data-phone={phone ? '' : undefined}>
-          {!waitsOffered ? null : (
-            <DetailRow label="Waits for" marks={marks} name="waits">
-              <WaitsForControl
-                chips={waitsFor}
-                busy={marks.saving === 'waits'}
-                scope={{
-                  taskId: task.id,
-                  projectId: task.projectId,
-                  projectLabel: projectName ?? 'this project',
-                  epicId: view.epicId,
-                  epicLabel: epics.find((epic) => epic.id === view.epicId)?.label ?? null,
-                }}
-                onAdd={(id, title) =>
-                  changeWaits(
-                    [...waitsFor.map((entry) => entry.id), id],
-                    `${title} already waits for this task.`,
-                  )
-                }
-                onRemove={(id) =>
-                  changeWaits(
-                    waitsFor.map((entry) => entry.id).filter((entry) => entry !== id),
-                    null,
-                  )
-                }
-              />
-            </DetailRow>
-          )}
-          {forkOf === null ? null : <ForkOfRow data={data} id={forkOf} marks={marks} />}
-          {view.parent === null ? null : (
-            <DetailRow label="Follow-up of" marks={marks} name="parent">
-              <Anchor inherit component={Link} to={`/tasks/${view.parent.id}`}>
-                {view.parent.title}
-              </Anchor>
-              <StatusBadge status={view.parent.closed ? 'closed' : view.parent.status} />
-            </DetailRow>
-          )}
-        </div>
+      {!waitsOffered || dependencies.length === 0 ? null : (
+        <Relation name="Waits for">
+          <ul className="rumo-details-items">
+            {dependencies.map(({ id, title, icon, status, state }) => (
+              <li key={id}>
+                <RelatedItem id={id} title={title} icon={icon} status={status} state={state}>
+                  <button
+                    type="button"
+                    className="rumo-details-remove"
+                    aria-label={`Stop waiting for ${title}`}
+                    title="Stop waiting for it"
+                    aria-disabled={busy ? true : undefined}
+                    onClick={() => stopWaiting(id)}
+                  >
+                    <X size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+                  </button>
+                </RelatedItem>
+              </li>
+            ))}
+          </ul>
+        </Relation>
       )}
-      {followUpCount === 0 ? null : (
-        <section className="rumo-details-follow-ups" aria-label="Follow-ups">
-          <h3 className="rumo-task-note">Follow-ups · {followUpCount}</h3>
+      {forkOf === null ? null : (
+        <Relation name="Fork of">
+          <ForkOfItem data={data} id={forkOf} />
+        </Relation>
+      )}
+      {parent === null ? null : (
+        <Relation name="Parent">
+          <RelatedItem
+            id={parent.id}
+            title={parent.title}
+            icon={parent.icon}
+            status={parent.closed ? 'closed' : parent.status}
+            state={parent.state}
+          />
+        </Relation>
+      )}
+      {followUps.length === 0 ? null : (
+        <Relation name={`Follow-ups · ${followUps.length}`}>
           <FollowUps view={view} data={data} actions={actions} />
-        </section>
+        </Relation>
+      )}
+      {!waitsOffered ? null : (
+        <div className="rumo-details-waits" ref={picker}>
+          <TaskPicker
+            label="Waits for…"
+            scope={{
+              taskId: task.id,
+              projectId: task.projectId,
+              projectLabel: projectName ?? 'this project',
+              epicId: view.epicId,
+              epicLabel: data.epics?.find((epic) => epic.id === view.epicId)?.label ?? null,
+              picked: waitIds,
+            }}
+            busy={busy}
+            disabledReason={full ? LIMIT_REASON : null}
+            reasonId={reasonId}
+            onPick={(id, title) =>
+              changeWaits([...waitIds, id], `${title} already waits for this task.`)
+            }
+          />
+          <SaveMark marks={marks} name="waits" />
+          {full ? (
+            <p id={reasonId} className="rumo-task-note">
+              {LIMIT_REASON}
+            </p>
+          ) : null}
+        </div>
       )}
     </DetailsGroup>
   );

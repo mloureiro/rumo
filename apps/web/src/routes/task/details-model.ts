@@ -19,8 +19,8 @@ export const AGENT_LOCK = 'Chosen when the task was created';
 export const titled = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
 
 export const effortOptions = (): readonly PillOption[] => [
-  { value: DEFAULT_VALUE, label: 'Default effort' },
-  ...EFFORTS.map((effort) => ({ value: effort, label: titled(effort) })),
+  { value: DEFAULT_VALUE, label: 'default effort' },
+  ...EFFORTS.map((effort) => ({ value: effort, label: effort })),
 ];
 
 export function modelOptions(current: string | null): readonly PillOption[] {
@@ -49,9 +49,8 @@ export function laneOptions(
   lanesByMachine: ReadonlyMap<string, readonly Lane[]>,
   machine: string | null,
   current: string | null,
-): readonly PillOption[] | null {
+): readonly PillOption[] {
   const names = laneNames(lanesByMachine, machine);
-  if (names.length === 0) return null;
   const listed = current === null || names.includes(current) ? names : [...names, current];
   return [
     { value: DEFAULT_VALUE, label: ANY_LANE },
@@ -71,7 +70,12 @@ export function pullRequestSummary(prs: readonly TaskPr[]): string {
 }
 
 export const contextSummary = ({ used, limit }: ContextUsage): string =>
-  limit === null ? `${tokensText(used)} tokens used` : `${limit.percent}% used`;
+  limit === null
+    ? `${tokensText(used)} tokens used`
+    : `${limit.percent}% of ${tokensText(limit.window)} tokens used`;
+
+export const homePath = (path: string): string =>
+  path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~');
 
 export function placeTarget(machine: string | null, path: string | null): string {
   if (machine === null) return 'any machine';
@@ -86,7 +90,7 @@ export function trimLabel(draft: string, labels: readonly string[]): string | nu
   return label === '' || labels.includes(label) ? null : label;
 }
 
-export type LockedField = 'project' | 'place' | 'lane' | 'agent';
+export type LockedField = 'project' | 'place' | 'lane';
 
 export interface FieldLock {
   readonly field: LockedField;
@@ -112,7 +116,6 @@ export function settingsLocks(task: {
   if (task.status === 'running') {
     locks.push({ field: 'lane', name: 'Lane', reason: RUNNING_LOCK });
   }
-  locks.push({ field: 'agent', name: 'Agent', reason: AGENT_LOCK });
   return locks;
 }
 
@@ -122,7 +125,7 @@ export function lockLine(locks: readonly Pick<FieldLock, 'name' | 'reason'>[]): 
   return reasons
     .map((reason) => {
       const names = locks.filter((lock) => lock.reason === reason).map((lock) => lock.name);
-      return `${names.join(', ')}: ${reason}.`;
+      return `${names.join(', ')}: ${reason}`;
     })
-    .join(' ');
+    .join('. ');
 }

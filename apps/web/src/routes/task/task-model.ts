@@ -35,6 +35,8 @@ export interface ThreadEntry {
   readonly suggestion: string | null;
 }
 
+export const UNREADABLE_LABELS = 'The labels could not be read.';
+export const UNREADABLE_PR = 'Unreadable pull request';
 export const UNREADABLE_PROMPT = 'The prompt of this task cannot be read.';
 
 export interface RelatedTask extends Pick<
@@ -43,6 +45,7 @@ export interface RelatedTask extends Pick<
 > {
   readonly title: string;
   readonly icon: string | null;
+  readonly state: string | null;
 }
 
 export interface Dependency {
@@ -117,7 +120,7 @@ const httpUrl = (value: string | null): string | null =>
   value !== null && /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
 
 const GITHUB_PR_URL =
-  /^https?:\/\/(?:www\.)?github\.com\/[^/\s]+\/([^/\s]+)\/pull\/(\d+)(?:[/?#]\S*)?$/i;
+  /^https?:\/\/(?:www\.)?github\.com\/([^/\s]+\/[^/\s]+)\/pull\/(\d+)(?:[/?#]\S*)?$/i;
 
 export function prLabelOf(url: string): string {
   const match = GITHUB_PR_URL.exec(url.trim());
@@ -173,6 +176,7 @@ async function relatedOf(keys: Keys, task: UiTask): Promise<RelatedTask> {
     closed,
     title: title ?? UNREADABLE_TITLE,
     icon: icon === null || icon === '' ? null : icon,
+    state: stateOf(task),
   };
 }
 
@@ -185,13 +189,13 @@ function stateOf(task: UiTask): string | null {
 }
 
 async function dependencyOf(keys: Keys, task: UiTask): Promise<Dependency> {
-  const { title, icon } = await relatedOf(keys, task);
+  const { title, icon, state } = await relatedOf(keys, task);
   const met = task.status === 'done';
   return {
     id: task.id,
     title,
     icon,
-    state: stateOf(task),
+    state,
     status: !met && task.closed ? 'closed' : task.status,
     met,
   };
@@ -267,7 +271,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
   const alerts: string[] = [];
   if (title === null) alerts.push('The title of this task cannot be read.');
   if (task.icon !== null && icon === null) alerts.push('The icon could not be read.');
-  if (task.labels !== null && labels === null) alerts.push('The labels could not be read.');
+  if (task.labels !== null && labels === null) alerts.push(UNREADABLE_LABELS);
   if (prompt === null) alerts.push(UNREADABLE_PROMPT);
   if (task.legacyDirectory !== null && legacyDirectory === null) {
     alerts.push('The working directory could not be read.');
@@ -276,7 +280,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
   const prs = task.prs.map((pr, index): TaskPr => {
     const source = prTexts[index] ?? null;
     if (source === null) {
-      return { id: pr.id, label: 'Unreadable pull request', url: null, state: pr.state };
+      return { id: pr.id, label: UNREADABLE_PR, url: null, state: pr.state };
     }
     return { id: pr.id, ...parsePr(source), state: pr.state };
   });

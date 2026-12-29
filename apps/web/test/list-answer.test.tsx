@@ -345,7 +345,7 @@ describe('what the answer panel shows', () => {
     const found = await panel();
 
     await within(found).findByText('PR is open');
-    const link = await within(found).findByRole('link', { name: 'rumo#412' });
+    const link = await within(found).findByRole('link', { name: 'acme/rumo#412' });
     expect(link).toHaveAttribute('href', 'https://github.com/acme/rumo/pull/412');
     expect(within(found).getByText('PR is open').compareDocumentPosition(link)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -362,7 +362,7 @@ describe('what the answer panel shows', () => {
     const found = await panel();
     await within(found).findByRole('radio', { name: /Red/ });
 
-    expect(within(found).queryByRole('link', { name: 'rumo#412' })).toBeNull();
+    expect(within(found).queryByRole('link', { name: 'acme/rumo#412' })).toBeNull();
   });
 
   it('[web-612] scrolls a field the owner tabs to once, and not again when it is focused again', async () => {

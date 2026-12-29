@@ -67,7 +67,7 @@ export type { PillAction, PillOption } from './pill-option.js';
 export { NOT_SAVED, SAVED_MS, SaveMark, useSaveMarks } from './save-marks.js';
 export type { SaveMarks } from './save-marks.js';
 export { LeaveGuardProvider, useUnsavedEdits } from './leave-guard.js';
-export { WaitsForControl } from './task-picker/index.js';
+export { LIMIT_REASON, TaskPicker, WaitsForControl } from './task-picker/index.js';
 export type { PickerScope, WaitsChip } from './task-picker/index.js';
 export { IconChoices } from './IconChoices.js';
 export { IconGlyph } from './IconGlyph.js';

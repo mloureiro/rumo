@@ -160,7 +160,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       };
 
       await openAt(page, '/tasks/full');
-      await expectDisabled(page.getByRole('button', { name: 'Add task to wait for' }));
+      await expectDisabled(page.getByRole('button', { name: 'Waits for…' }));
 
       await moveTo(page, '/tasks/busy');
       await expect(page.getByRole('heading', { name: 'Busy task' })).toBeVisible();
@@ -233,7 +233,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
           option: '.rumo-runs-on-option',
         },
         {
-          opener: page.getByRole('button', { name: 'Add task to wait for' }),
+          opener: page.getByRole('button', { name: 'Waits for…' }),
           option: '.rumo-task-picker-option',
         },
       ];

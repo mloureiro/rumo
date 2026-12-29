@@ -158,6 +158,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     presence.onlineWithinSeconds,
     now,
   );
+  const placed = presence.machines?.find(({ machine }) => machine.name === view.task.machine);
+  const away = placed?.online === false ? { lastSeenAt: placed.lastSeenAt } : null;
   const attempt = (call: () => Promise<boolean>): Promise<void> => attemptCommand(actions, call);
   const startAnyway = (text?: string): Promise<void> => {
     restoreFocus.current = true;
@@ -206,8 +208,8 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       live={live}
       compact={compact}
       projectName={projectName}
-      offline={offline}
-      runs={runs.data ?? []}
+      offline={away}
+      runs={runs.data}
       params={params}
       now={now}
     />

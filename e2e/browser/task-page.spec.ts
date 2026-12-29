@@ -443,10 +443,10 @@ test.describe('task page panel in Needs me and Done', () => {
     await openTask(page, w, task);
 
     await detailPill(page, 'Effort').click();
-    await page.getByRole('option', { name: 'High', exact: true }).click();
+    await page.getByRole('option', { name: /^high$/i }).click();
 
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-    await expect(detailPill(page, 'Effort')).toHaveAccessibleName('Effort: High');
+    await expect(detailPill(page, 'Effort')).toHaveAccessibleName(/^Effort: high$/i);
     await expect.poll(async () => (await taskOf(w, task.id)).effort).toBe('high');
   });
 });
