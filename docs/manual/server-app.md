@@ -342,6 +342,29 @@ A build without the helper reads only the old items, which the move left as they
 
 Expected: going back never needs the Keychain to be edited by hand.
 
+## Updates: from the terminal
+
+The running app does the work. These commands ask it, through `<root>/run/app.sock`, which only your user can open:
+
+```bash
+"/Applications/Rumo Server.app/Contents/MacOS/rumo-server" update status
+```
+
+| Command            | What it does                                                                     |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `update status`    | Installed version, the newer one, the queued update and the last result          |
+| `update check`     | Looks for a newer version now. The app also looks by itself every 6 hours        |
+| `update when-idle` | Downloads the newest version and installs it once no task has run for 15 seconds |
+| `update now`       | Installs it at once: running tasks are paused and looked for after the restart   |
+| `update cancel`    | Drops a queued update. Refused once the app is being stopped                     |
+| `update back`      | Goes back to the version that was replaced, when both use the same data format   |
+
+A queued update is kept across restarts, and takes the newest version there is when it starts.
+
+After the restart the app looks for each task it paused. A task still in To do after 5 minutes, with a free slot, is
+told `continua` once. That needs the worker's machine to act as you (Settings, Machines). Without it the result lists the
+task as `missing`, and you continue it yourself.
+
 ## Updates: what is on disk
 
 The updater (`rumo-updater`) replaces the app while the app is not running. It logs each step to
@@ -354,6 +377,8 @@ The updater (`rumo-updater`) replaces the app while the app is not running. It l
 | `<root>/updates/bin/rumo-updater`         | The copy of the updater that runs                                         |
 | `<root>/updates/previous/<version>/`      | The app that was replaced, without `.app` in its name so it is not listed |
 | `<root>/updates/started.json`             | What the new app reported to the updater                                  |
+| `<root>/updates/downloads/`               | A download in progress, removed at the next start                         |
+| `<root>/run/app.sock`                     | Where the running app answers the `update` commands                       |
 | `<backups>/pre-update-<version>-<stamp>/` | The data as it was before the update, the newest two                      |
 | `<data>.replaced/`                        | What a version that failed had written, until the next good update        |
 | `/Applications/.rumo-server-update/`      | The downloaded app, beside the installed one, until it is swapped in      |
