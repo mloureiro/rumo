@@ -15,6 +15,8 @@ IGNORE_TERM_WATCH=0
 INIT_CHECKS_FAIL=0
 LISTEN_NEEDS=
 LISTEN_MARK=
+LISTEN_LINGER=
+TICK_MARK=
 [ -f "$CONF" ] && . "$CONF"
 
 note() { echo "$*" >> "$LOG"; }
@@ -54,12 +56,14 @@ case "$command" in
         note "$sub start $$"
         if [ "$sub" = listen ] && [ -n "$LISTEN_NEEDS" ] && [ ! -e "$LISTEN_NEEDS" ]; then
           [ -n "$LISTEN_MARK" ] && echo "$LISTEN_MARK" > "$WORKER/../run/worker-credentials.json"
+          [ -n "$LISTEN_LINGER" ] && sleep "$LISTEN_LINGER"
           exit 1
         fi
         while :; do sleep 1 & wait $!; done
         ;;
       dispatch)
         note "dispatch"
+        [ -n "$TICK_MARK" ] && echo "$TICK_MARK" > "$WORKER/../run/worker-credentials.json"
         if [ "$TICK_EXIT" != 75 ]; then
           printf '{"at":"2026-01-01T00:00:00.000Z","status":"%s","message":"%s"}\n' "$TICK_STATUS" "$TICK_MESSAGE" > "$RUMO_STATE_DIR/dispatch-result.json"
         fi

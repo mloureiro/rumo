@@ -77,6 +77,7 @@ struct Dispatch {
     lock_held_exit_code: i32,
     next: Instant,
     live: Option<LiveTick>,
+    mark_before: Option<Mark>,
 }
 
 struct Active {
@@ -240,6 +241,7 @@ impl Dispatch {
         if started && now >= self.next {
             self.next = now + self.every;
             let _ = fs::remove_file(setup.paths.tick_result());
+            self.mark_before = Mark::read(&setup.app_paths.credentials_mark());
             match supervisor::spawn(&self.spec) {
                 Ok(child) => {
                     let pid = child.id();
@@ -509,6 +511,7 @@ impl Engine {
             lock_held_exit_code: recipe.dispatch.lock_held_exit_code,
             next: Instant::now(),
             live: None,
+            mark_before: None,
         };
         Ok(Box::new(Active {
             listen: supervisor::node(child_spec(setup, "listen", &recipe.listen, &env)),
@@ -626,6 +629,19 @@ impl Engine {
         }
         let started = cleared && !active.listen.exited() && !active.watch.exited();
         if let Some(view) = active.dispatch.advance(&self.setup, started) {
+            if view.status == TickStatus::Error {
+                let mark = Mark::read(&mark_file);
+                // No tick removes the shared mark, so only one written since it started is its own.
+                let own = mark != active.dispatch.mark_before;
+                let exit = Evidence::Exit {
+                    name: DISPATCH.to_string(),
+                    mark,
+                };
+                if own && exit.blames_keychain() {
+                    self.unreadable(exit);
+                    return;
+                }
+            }
             active.proven = view.status != TickStatus::Error
                 && active.listen.crashes() == 0
                 && active.watch.crashes() == 0;

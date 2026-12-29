@@ -1115,3 +1115,97 @@ fn server_app_204_a_look_in_flight_holds_no_supervision_back() {
     assert!(eventually(10, || rig.count("listen start") == 2));
     drop(worker);
 }
+
+const REFUSED_TICK: &str = r#"TICK_STATUS=error
+TICK_MARK='{"state":"failed","at":"2026-01-01T00:00:00.000Z","error":"User canceled","refused":true}'"#;
+
+fn a_refused_tick_ends_the_ticks(change: impl FnOnce(&mut WorkerSetup)) {
+    let rig = Rig::new(REFUSED_TICK);
+    rig.enrol();
+    let mut setup = (*rig.setup).clone();
+    setup.durations.worker_ask_again = Duration::from_secs(60);
+    change(&mut setup);
+    let worker = started_with(setup);
+
+    assert!(eventually(10, || {
+        stopped(&worker).is_some_and(|stop| stop.reason == Reason::Keychain && stop.refused)
+    }));
+    // Three of the stub's one-second ticks.
+    sleep(Duration::from_secs(3));
+    assert_eq!(rig.count("dispatch"), 1, "{:?}", rig.log());
+    assert!(pid_of(&rig, "listen").is_none_or(|pid| !alive(pid)));
+    assert_eq!(rig.count("shutdown"), 0, "the runs go on");
+    drop(worker);
+}
+
+#[test]
+fn server_app_206_a_refused_tick_ends_the_ticks_where_nothing_can_be_looked_at() {
+    a_refused_tick_ends_the_ticks(|setup| setup.can_look = Arc::new(|| false));
+}
+
+#[test]
+fn server_app_206_a_refused_tick_ends_the_ticks_while_looks_get_no_answer() {
+    a_refused_tick_ends_the_ticks(|setup| setup.unasked = Arc::new(no_answer));
+}
+
+#[test]
+fn server_app_206_a_tick_the_api_refused_is_not_taken_for_the_keychain() {
+    let rig = Rig::new(&REFUSED_TICK.replace("TICK_STATUS=error", "TICK_STATUS=refused"));
+    rig.enrol();
+    let worker = rig.worker();
+
+    assert!(eventually(10, || rig.count("dispatch") >= 3));
+    assert_eq!(stopped(&worker), None);
+    assert_eq!(
+        log_lines(&rig, "worker-listen started"),
+        1,
+        "nothing was restarted"
+    );
+    drop(worker);
+}
+
+#[test]
+fn server_app_206_a_mark_left_before_a_tick_does_not_explain_its_error() {
+    let rig = Rig::new("TICK_STATUS=error");
+    rig.enrol();
+    let worker = rig.worker();
+    let tick = rig.setup.run_dir.join("worker-dispatch.pid");
+    assert!(eventually(10, || rig.count("dispatch") >= 1 && !tick.exists()));
+    let ticks = rig.count("dispatch");
+
+    Mark::write(
+        &rig.setup.app_paths.credentials_mark(),
+        MarkState::Failed,
+        Some("User canceled"),
+        true,
+    )
+    .unwrap();
+
+    assert!(eventually(10, || rig.count("dispatch") >= ticks + 2));
+    assert_eq!(stopped(&worker), None);
+    assert_eq!(
+        log_lines(&rig, "worker-listen started"),
+        1,
+        "nothing was restarted"
+    );
+    drop(worker);
+}
+
+#[test]
+fn server_app_206_a_tick_that_starts_leaves_the_mark_of_a_listener_that_has_not_exited() {
+    let mut rig = Rig::new(
+        r#"LISTEN_NEEDS=/nonexistent
+LISTEN_LINGER=1.5
+LISTEN_MARK='{"state":"failed","at":"2026-01-01T00:00:00.000Z","error":"no such item"}'"#,
+    );
+    // Only the spent restarts declare the stop, so the reason is the one an exit read.
+    Arc::make_mut(&mut rig.setup).durations.worker_deadline = Duration::from_secs(60);
+    Arc::make_mut(&mut rig.setup).durations.worker_settled = Duration::from_secs(60);
+    rig.enrol();
+    let worker = rig.worker();
+
+    assert!(eventually(30, || stopped(&worker).is_some()));
+    assert_eq!(stopped(&worker).unwrap().reason, Reason::Credentials);
+    assert!(rig.count("dispatch") > 4, "ticks started while it lingered");
+    drop(worker);
+}
