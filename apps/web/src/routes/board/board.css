@@ -326,6 +326,25 @@
   border-radius: var(--rumo-radius-lg) var(--rumo-radius-lg) 0 0;
 }
 
+.rumo-col[data-layout='column'] > .rumo-col-head::before {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 var(--rumo-radius-lg) var(--rumo-surface-page);
+  clip-path: inset(0);
+  content: '';
+  pointer-events: none;
+}
+
+.rumo-col[data-layout='column'] > .rumo-col-head[data-alone='true'] {
+  border-bottom-width: 1px;
+  border-radius: var(--rumo-radius-lg);
+}
+
+.rumo-col[data-layout='column'] > .rumo-col-head[data-alone='true'] ~ .rumo-col-body {
+  opacity: 0;
+}
+
 .rumo-col[data-layout='column'] > .rumo-col-body {
   overflow: clip;
   background: var(--col-fill);
@@ -344,6 +363,9 @@
 
 .rumo-col[data-layout='column'][data-over='true'] > .rumo-col-head {
   background: var(--col-fill);
+}
+
+.rumo-col[data-layout='column'][data-over='true'] > .rumo-col-head:not([data-alone='true']) {
   clip-path: inset(0 0 2px);
 }
 
