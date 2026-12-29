@@ -72,7 +72,18 @@ Object.defineProperty(document, 'fonts', {
   value: { addEventListener: () => undefined, removeEventListener: () => undefined },
 });
 
+class IntersectionObserverStub extends ResizeObserverStub {
+  readonly root = null;
+  readonly rootMargin = '';
+  readonly scrollMargin = '';
+  readonly thresholds = [];
+  takeRecords(): [] {
+    return [];
+  }
+}
+
 globalThis.ResizeObserver = ResizeObserverStub;
+globalThis.IntersectionObserver = IntersectionObserverStub;
 window.HTMLElement.prototype.scrollIntoView = () => undefined;
 
 beforeEach(() => {
