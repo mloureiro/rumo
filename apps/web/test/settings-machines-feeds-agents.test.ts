@@ -56,6 +56,9 @@ describe('Settings › Machines', () => {
     );
     expect(screen.getByText(/^Revoked .*Nov/)).toBeInTheDocument();
     expect(screen.getByText('The feeds of gone cannot be read here.')).toBeInTheDocument();
+    expect(screen.getByText('No CLI reported yet')).toBeInTheDocument();
+    expect(screen.queryByText(/^CLI /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/rumo dirs add/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reissue token' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Revoke machine' })).not.toBeInTheDocument();
     const grant = screen.getByRole('switch', { name: 'gone may act as me' });

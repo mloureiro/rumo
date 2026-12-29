@@ -137,6 +137,7 @@ function StatusBlock(props: {
   const marks = useSaveMarks();
   const { word, since } = presenceWord(present, now);
   const phone = usePhone();
+  const compact = phone && !revoked;
   const windows = currentWindows(usage?.windows ?? [], now);
   const lines = usage !== undefined && usage.windows.length === 0 ? usage.lines : [];
   return (
@@ -148,7 +149,7 @@ function StatusBlock(props: {
         <h2 id="rumo-machine-status">Status</h2>
       </div>
       <dl className="rumo-machine-facts-grid" data-phone={phone ? '' : undefined}>
-        {phone ? (
+        {compact ? (
           <>
             <dt>{since === null ? 'Added' : 'Last seen'}</dt>
             <dd>
@@ -160,22 +161,26 @@ function StatusBlock(props: {
             {word === null && since === null ? null : (
               <>
                 <dt>{word === null ? 'Presence' : <PresenceWord word={word} />}</dt>
-                <dd>{since ?? 'It has not checked in yet'}</dd>
+                <dd>{since ?? (revoked ? 'No CLI reported yet' : 'It has not checked in yet')}</dd>
               </>
             )}
-            <dt>
-              <CliState status={machine.clientStatus} />
-            </dt>
-            <dd>
-              <span>
-                {machine.clientVersion === null
-                  ? 'No CLI reported yet'
-                  : `Version ${machine.clientVersion}`}
-              </span>
-            </dd>
+            {revoked ? null : (
+              <>
+                <dt>
+                  <CliState status={machine.clientStatus} />
+                </dt>
+                <dd>
+                  <span>
+                    {machine.clientVersion === null
+                      ? 'No CLI reported yet'
+                      : `Version ${machine.clientVersion}`}
+                  </span>
+                </dd>
+              </>
+            )}
           </>
         )}
-        {phone ? null : (
+        {compact ? null : (
           <>
             <dt>Added</dt>
             <dd>{addedOn(machine.createdAt)}</dd>
@@ -230,7 +235,7 @@ function StatusBlock(props: {
                 <SaveMark marks={marks} name="grant" />
               )}
               {revoked ? (
-                <span id="rumo-machine-grant-off" className="rumo-machine-hint">
+                <span id="rumo-machine-grant-off" className="rumo-reason">
                   {machine.name} is revoked
                 </span>
               ) : (
@@ -422,7 +427,7 @@ export function MachineDetailPage(): ReactNode {
         onlineWithinSeconds={presence.onlineWithinSeconds}
         projects={projects}
       />
-      <MachineDirectoriesSection machine={name} projects={projects} />
+      <MachineDirectoriesSection machine={name} projects={projects} revoked={revoked} />
       <MachineFeedsSection
         machine={name}
         now={now}
