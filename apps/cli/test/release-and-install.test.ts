@@ -213,6 +213,17 @@ describe('the install script', () => {
     expect(result.output).toContain('installed rumo 1.0.0');
   });
 
+  it('[cli-126] finds the CLI release behind a full page of releases of other parts', async () => {
+    const others = Array.from({ length: 100 }, (_, index) => ({
+      version: `0.0.${index}`,
+      tagPrefix: 'web-v',
+    }));
+    const server = await releases([...others, { version: '1.0.0', content: BINARY }]);
+    const result = await install(server, 'Linux', 'x86_64');
+    expect(result.code, result.output).toBe(0);
+    expect(result.output).toContain('installed rumo 1.0.0');
+  });
+
   it('[cli-062] says when the repository has no cli release', async () => {
     const server = await releases([{ version: '1.0.0', tagPrefix: 'api-v' }]);
     const result = await install(server, 'Linux', 'x86_64');

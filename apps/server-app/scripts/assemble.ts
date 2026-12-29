@@ -20,12 +20,14 @@ export interface Sources {
   readonly migrations: string;
   readonly apiManifest: string;
   readonly cliManifest: string;
+  readonly contractManifest: string;
 }
 
 export interface AssembleOptions {
   readonly sources: Sources;
   readonly out: string;
   readonly sign: boolean;
+  readonly commit: string | null;
 }
 
 const BUILD_HINTS = {
@@ -35,6 +37,7 @@ const BUILD_HINTS = {
   migrations: 'the API migration journal is part of the repository',
   apiManifest: 'the API package.json is part of the repository',
   cliManifest: 'the CLI package.json is part of the repository',
+  contractManifest: 'the contract package.json is part of the repository',
 } as const;
 
 export async function latestMigration(journalPath: string): Promise<string> {
@@ -63,6 +66,7 @@ export async function missingArtifacts(sources: Sources): Promise<string[]> {
     ['migrations', sources.migrations],
     ['apiManifest', sources.apiManifest],
     ['cliManifest', sources.cliManifest],
+    ['contractManifest', sources.contractManifest],
   ];
   const missing: string[] = [];
   for (const [name, file] of checks) {
@@ -101,10 +105,21 @@ export async function assemble(options: AssembleOptions): Promise<void> {
     path.join(options.out, LAYOUT.cliVersion),
     `${await manifestVersion(options.sources.cliManifest)}\n`,
   );
+  await writeFile(
+    path.join(options.out, LAYOUT.apiContractVersion),
+    `${await manifestVersion(options.sources.contractManifest)}\n`,
+  );
+  if (options.commit !== null)
+    await writeFile(path.join(options.out, LAYOUT.apiCommit), `${options.commit}\n`);
   for (const executable of [api, cli]) {
     await chmod(executable, 0o755);
     if (options.sign) signAdHoc(executable);
   }
+}
+
+function headCommit(): string | null {
+  const result = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' });
+  return result.status === 0 ? result.stdout.trim() : null;
 }
 
 function build(): void {
@@ -141,7 +156,9 @@ if (import.meta.main) {
       migrations: DEFAULT_SOURCES.migrations,
       apiManifest: DEFAULT_SOURCES.apiManifest,
       cliManifest: DEFAULT_SOURCES.cliManifest,
+      contractManifest: DEFAULT_SOURCES.contractManifest,
     },
+    commit: headCommit(),
     out: resolve(values.out, RESOURCES_DIR),
     sign: values['no-sign'] !== true && process.platform === 'darwin',
   });

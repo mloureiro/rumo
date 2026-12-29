@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { listBackups } from '../src/update/backups.js';
 import { readPendingMigration } from '../src/update/migrations.js';
+import { releasesUrl } from '../src/update/release-source.js';
 import { readUpdateState } from '../src/update/state.js';
 import { startReleaseServer, type FakeRelease, type ReleaseServer } from './support/releases.js';
 import { useUpdateMachine } from './support/machine.js';
@@ -54,6 +55,38 @@ describe('rumo self-update', () => {
     expect(existsSync(path.join(m.state, 'update-staging'))).toBe(false);
     expect(readdirSync(path.dirname(m.binary))).toEqual(['rumo']);
     expect(readPendingMigration(m.state)).toMatchObject({ from: '0.0.0', to: '1.0.0' });
+  });
+
+  it('[cli-125] finds its release behind 300 others and stops asking once it did', async () => {
+    const others = Array.from({ length: 300 }, (_, at) => ({
+      version: `0.0.${at}`,
+      tagPrefix: 'web-v',
+    }));
+    const trailing = Array.from({ length: 150 }, (_, at) => ({
+      version: `1.0.${at}`,
+      tagPrefix: 'server-app-v',
+    }));
+    const entry = await releases([...others, { version: '1.0.0' }, ...trailing]);
+    const m = machine({ releasesUrl: entry.listUrl });
+    expect(await m.run('self-update', '--check')).toBe(0);
+    expect(m.stdout()).toMatch(/rumo 1\.0\.0 is available/);
+    expect(entry.server.seen).toHaveLength(4);
+  });
+
+  it('[cli-125] gives up after 5 pages of 100', async () => {
+    const others = Array.from({ length: 500 }, (_, at) => ({
+      version: `0.0.${at}`,
+      tagPrefix: 'web-v',
+    }));
+    const entry = await releases([...others, { version: '1.0.0' }]);
+    const m = machine({ releasesUrl: entry.listUrl });
+    expect(await m.run('self-update', '--check')).toBe(1);
+    expect(m.stderr()).toMatch(/no CLI release yet/);
+    expect(entry.server.seen).toHaveLength(5);
+  });
+
+  it('[cli-125] asks the public list for 100 releases a page', () => {
+    expect(new URL(releasesUrl({})).searchParams.get('per_page')).toBe('100');
   });
 
   it('[cli-056] a checksum that does not match leaves the binary and the state untouched', async () => {
