@@ -53,6 +53,18 @@ export const formatServerEvent = (event: ServerEvent): string => {
   }
 };
 
+const RUN_MOVES: readonly (readonly [TaskStatus, TaskStatus])[] = [
+  ['todo', 'running'],
+  ['running', 'needs-me'],
+  ['running', 'todo'],
+  ['running', 'waiting'],
+];
+
+// Only a machine makes these moves, and a list item keeps the message beside them as its last note.
+export const RUN_MOVE_BODIES = RUN_MOVES.map(([from, to]) =>
+  formatServerEvent({ type: 'moved', from, to }),
+);
+
 export const recordServerEvent = async (
   tx: ScopedDatabase,
   taskId: string,

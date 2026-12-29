@@ -205,7 +205,7 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
       const { task: child } = await add();
       const notes = async () =>
         (await board.use((tx) => tx.select().from(note).where(eq(note.taskId, held.id))))
-          .filter((entry) => entry.author === 'server')
+          .filter((entry) => entry.author === 'server' && entry.body.startsWith('Follow-up '))
           .map((entry) => ({ body: entry.body, by: entry.by }));
       return { board, child, input, add, notes };
     };
