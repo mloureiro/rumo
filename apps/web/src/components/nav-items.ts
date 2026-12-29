@@ -1,6 +1,6 @@
 import type { Icon } from '@phosphor-icons/react';
 
-import { Kanban, ListBullets, Repeat } from './icons.js';
+import { Kanban, Lightning, ListBullets } from './icons.js';
 
 export interface NavItem {
   readonly to: string;
@@ -18,5 +18,5 @@ export const MORE_PATH = '/more';
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/', label: 'Board', icon: Kanban },
   { to: '/list', label: 'List', icon: ListBullets },
-  { to: '/automation', label: 'Automation', icon: Repeat },
+  { to: '/automation', label: 'Automation', icon: Lightning },
 ];

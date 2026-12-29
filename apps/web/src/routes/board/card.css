@@ -366,7 +366,7 @@
   }
 
   .rumo-col[data-layout='section'] .rumo-card-title > a {
-    font-size: var(--rumo-text-body);
+    font-size: var(--rumo-text-heading);
     line-height: 1.35;
   }
 }

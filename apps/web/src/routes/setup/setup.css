@@ -20,7 +20,7 @@
   max-width: 60ch;
   margin: 0;
   color: var(--rumo-text-muted);
-  font-size: var(--rumo-text-body);
+  font-size: var(--rumo-text-heading);
   line-height: var(--rumo-text-body-line);
 }
 

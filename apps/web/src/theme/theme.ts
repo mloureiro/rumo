@@ -44,23 +44,23 @@ export const theme = createTheme({
       h1: {
         fontSize: rem(text.title.size),
         lineHeight: String(text.title.line),
-        fontWeight: '600',
+        fontWeight: '650',
       },
     },
   },
   fontSizes: {
     xs: rem(text.caption.size),
-    sm: rem(text.small.size),
+    sm: rem(text.body.size),
     md: rem(text.body.size),
-    lg: rem(text.title.size),
-    xl: rem(text.heading.size),
+    lg: rem(text.heading.size),
+    xl: rem(text.title.size),
   },
   lineHeights: {
     xs: String(text.caption.line),
-    sm: String(text.small.line),
+    sm: String(text.body.line),
     md: String(text.body.line),
-    lg: String(text.title.line),
-    xl: String(text.heading.line),
+    lg: String(text.heading.line),
+    xl: String(text.title.line),
   },
   spacing: {
     xs: rem(space['2']),
@@ -71,7 +71,7 @@ export const theme = createTheme({
   },
   radius: {
     xs: rem(radius.sm),
-    sm: rem(radius.sm),
+    sm: rem(radius.control),
     md: rem(radius.md),
     lg: rem(radius.lg),
     xl: rem(radius.full),
@@ -91,7 +91,7 @@ export const theme = createTheme({
     TextInput: TextInput.extend({ defaultProps: { radius: 'sm' } }),
     Textarea: Textarea.extend({ defaultProps: { radius: 'sm' } }),
     Select: Select.extend({ defaultProps: { radius: 'sm' } }),
-    Badge: Badge.extend({ defaultProps: { radius: 'sm' } }),
+    Badge: Badge.extend({ defaultProps: { radius: 'xs' } }),
     Paper: Paper.extend({
       defaultProps: {
         radius: 'md',
@@ -103,7 +103,7 @@ export const theme = createTheme({
       styles: { dropdown: { borderColor: FLOAT_EDGE, boxShadow: FLOAT_SHADOW } },
     }),
     Modal: Modal.extend({
-      defaultProps: { radius: 'lg', closeButtonProps: CLOSE, ...STILL },
+      defaultProps: { radius: rem(radius.float), closeButtonProps: CLOSE, ...STILL },
       styles: {
         title: { fontWeight: 600 },
         content: { boxShadow: `0 0 0 1px ${FLOAT_EDGE}, ${FLOAT_SHADOW}` },

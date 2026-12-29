@@ -281,7 +281,9 @@ async function chooseProjectWithNoEpic(page: Page, world: PhoneWorld): Promise<v
   await unlock(page);
   await expect(page.getByRole('main')).toBeVisible();
   await chooseProjectStarting(page, 'A project with a rather long name');
-  await expect(scopePill(page)).toHaveAccessibleName('Scope: A project with a rather long name');
+  await expect(scopePill(page)).toHaveAccessibleName(
+    /^Scope: .*, A project with a rather long name$/,
+  );
 }
 
 async function createFromNewTask(page: Page): Promise<void> {

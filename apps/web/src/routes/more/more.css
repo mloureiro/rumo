@@ -32,7 +32,7 @@
   min-height: 48px;
   padding: var(--rumo-space-2) var(--rumo-space-3);
   color: var(--rumo-text-strong);
-  font-size: var(--rumo-text-body);
+  font-size: var(--rumo-text-heading);
   text-decoration: none;
 }
 
@@ -75,7 +75,7 @@
   align-items: center;
   gap: var(--rumo-space-3);
   color: var(--rumo-text-strong);
-  font-size: var(--rumo-text-body);
+  font-size: var(--rumo-text-heading);
 }
 
 .rumo-account-page-choices label {

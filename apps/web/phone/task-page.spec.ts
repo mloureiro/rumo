@@ -185,7 +185,7 @@ test.describe('renaming on a phone', () => {
     return world;
   }
 
-  test('[web-518] gives the title field the width of Back and the icon, and Cancel brings them back', async ({
+  test('[web-518] gives the title field the width of the icon, and Cancel brings it back', async ({
     page,
   }) => {
     await openFailed(page);
@@ -193,11 +193,9 @@ test.describe('renaming on a phone', () => {
 
     const field = await page.getByRole('textbox', { name: 'Title' }).boundingBox();
     expect(field?.width ?? 0).toBeGreaterThanOrEqual(190);
-    await expect(page.getByRole('link', { name: 'Back to Board' })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Add a task icon' })).toBeHidden();
 
     await page.getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByRole('link', { name: 'Back to Board' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add a task icon' })).toBeVisible();
   });
 
@@ -582,11 +580,11 @@ async function clickTwice(page: Page, button: Locator, gap: number): Promise<voi
 }
 
 test.describe('the room the text box leaves to the conversation', () => {
-  test('[web-522] keeps 630 px at 1280x800 with the box on one line @desktop', async ({ page }) => {
+  test('[web-522] keeps 626 px at 1280x800 with the box on one line @desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openLongThread(page, null);
 
-    expect(await conversationRoom(page)).toBeGreaterThanOrEqual(630);
+    expect(await conversationRoom(page)).toBeGreaterThanOrEqual(626);
     const box = await page.locator('[data-pinned-panel]').boundingBox();
     expect(box?.height ?? 0).toBeLessThanOrEqual(56);
   });
@@ -668,7 +666,7 @@ test.describe('the room the text box leaves to the conversation', () => {
 
   for (const [tag, width, height, room] of [
     ['', 375, 812, 601],
-    [' @desktop', 1280, 800, 630],
+    [' @desktop', 1280, 800, 626],
   ] as const) {
     for (const state of [QUIET, STOPPING, WAITING, DELAYED]) {
       test(`[web-522] keeps ${room} px at ${width}x${height} in ${state.name}${tag}`, async ({

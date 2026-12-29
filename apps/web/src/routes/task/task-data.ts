@@ -52,6 +52,7 @@ import {
   POLL_MS,
   retryFirstLoad,
   boardKey,
+  taskKey,
   withEpic,
   withFollowUpStart,
   withWaitsFor,
@@ -191,9 +192,6 @@ const NO_RULES: readonly LinkRule[] = [];
 
 const previousText = (title: string, prompt: string): string =>
   `Previous title: ${title}\n\nPrevious prompt:\n\n${prompt}`;
-
-export const taskKey = (serverId: string, keyId: string, id: string) =>
-  [...boardKey(serverId, keyId), 'task', id] as const;
 
 export function useTaskData(id: string): TaskData | null {
   const { active, clientOf, connectionOf } = useServers();

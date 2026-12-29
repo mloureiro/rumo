@@ -647,7 +647,7 @@ describe('the machine page with folders and no feeds', () => {
   });
 });
 
-describe('the drilled header for a machine that does not exist', () => {
+describe('the phone page of a machine that does not exist', () => {
   it('[web-118] reads Machines on a phone, not the unknown name', async () => {
     media.phone = true;
     render('/settings/machines/nowhere');

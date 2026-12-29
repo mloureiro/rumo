@@ -1,5 +1,7 @@
 import { useLocation } from 'react-router';
 
+export const TASK_ROUTE = '/tasks/:id';
+
 export interface TaskOrigin {
   readonly listSearch: string;
 }

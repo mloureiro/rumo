@@ -102,8 +102,8 @@
   min-width: 0;
   height: 34px;
   padding: 0 var(--rumo-space-2);
-  border: 1px solid var(--rumo-border-strong);
-  border-radius: var(--rumo-radius-md);
+  border: 1px solid var(--rumo-border-control);
+  border-radius: var(--rumo-radius-control);
   background: var(--rumo-surface-raised);
   color: var(--rumo-text-strong);
   font: inherit;

@@ -24,7 +24,6 @@ export interface BadgeLook {
   readonly weight: IconWeight;
   readonly color: string;
   readonly background: string;
-  readonly border?: string;
 }
 
 const quiet = (
@@ -49,8 +48,8 @@ export const STATUS_LOOKS: Readonly<Record<BadgeStatus, BadgeLook>> = {
     label: 'Needs me',
     icon: WarningCircle,
     weight: 'fill',
-    color: 'var(--rumo-text-on-needs-me)',
-    background: 'var(--rumo-status-needs-me)',
+    color: 'var(--rumo-status-needs-me-strong)',
+    background: 'var(--rumo-status-needs-me-subtle)',
   },
   done: quiet('done', 'Done', CheckCircle, 'fill'),
   closed: quiet('closed', 'Closed', Archive),
@@ -87,6 +86,5 @@ export const PRIORITY_LOOKS: Readonly<Partial<Record<Priority, BadgeLook>>> = {
     weight: 'bold',
     color: 'var(--rumo-priority-high)',
     background: 'var(--rumo-priority-high-subtle)',
-    border: 'var(--rumo-priority-high)',
   },
 };
