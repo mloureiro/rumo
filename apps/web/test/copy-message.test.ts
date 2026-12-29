@@ -97,15 +97,23 @@ describe('copying a message as markdown', () => {
 
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     expect(button).toHaveAccessibleName('Copied agent note as markdown');
+    expect(button).toHaveAttribute('data-state', 'copied');
     expect(screen.getAllByRole('status').some((status) => status.textContent === 'Copied.')).toBe(
       true,
     );
     expect(() => toastOf()).toThrow();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2_100);
+      await vi.advanceTimersByTimeAsync(1_900);
+    });
+    expect(button).toHaveAccessibleName('Copied agent note as markdown');
+    expect(button).toHaveAttribute('data-state', 'copied');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
     });
     expect(button).toHaveAccessibleName('Copy agent note as markdown');
+    expect(button).toHaveAttribute('data-state', 'idle');
   });
 
   it.each([
