@@ -1,5 +1,5 @@
 import { CONTRACT, MIN_SERVER } from '@rumo/contract';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { RumoBridge } from '../src/bridge/index.js';
@@ -225,6 +225,20 @@ describe('not-answering banner', () => {
     window.dispatchEvent(new Event('focus'));
     const row = (await screen.findByText('Last answer 8 min ago')).closest('li');
     expect(row).toHaveTextContent('Not answering, retrying');
+  });
+
+  it('[web-538] the row of a server that fell silent is not marked fine and says nothing about signing in', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const server = silentServer();
+    renderApp({ path: '/settings/servers', check: server.check });
+    const row = (await screen.findByText('No sign-in needed')).closest('li') as HTMLElement;
+    expect(within(row).getByText('Online')).toHaveAttribute('data-tone', 'ok');
+
+    await server.fallSilent();
+
+    expect(within(row).getByText('Not answering, retrying')).toHaveAttribute('data-tone', 'silent');
+    expect(within(row).queryByText('No sign-in needed')).toBeNull();
+    vi.useRealTimers();
   });
 
   it('[web-531] two servers that are down have one banner each, under their names', async () => {
