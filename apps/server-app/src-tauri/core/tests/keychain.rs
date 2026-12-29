@@ -11,11 +11,13 @@ use std::time::{Duration, Instant};
 
 use common::Bed;
 use common::worker::{Rig, eventually, good_pair};
+use rumo_server_core::cli_run::WorkerCli;
 use rumo_server_core::credential_flow::{read_pair, write_pair};
 use rumo_server_core::credentials::{
     ACCOUNTS, CredentialError, CredentialStore, FIRST_PASSKEY_ADDED, FileStore,
     PENDING_WORKER_TOKEN, SIGNUP_TOKEN, WORKER_DATA_KEY, WORKER_TOKEN,
 };
+use rumo_server_core::enrol::{Enrolment, Lifecycle};
 use rumo_server_core::keychain_helper::{
     Helper, HelperStore, Move, Readiness, digest, helper_record, installed_helper, is_damaged,
     move_to_helper, moved_service, open_store,
@@ -27,6 +29,8 @@ use rumo_server_core::keychain_protocol::{
 use rumo_server_core::log_file::{AppLog, LogFile};
 use rumo_server_core::overrides::Overrides;
 use rumo_server_core::paths::IDENTIFIER;
+use rumo_server_core::quitting::Quitting;
+use rumo_server_core::recipe::{self, Recipe};
 use rumo_server_core::status::RowState;
 use rumo_server_core::worker::Worker;
 
@@ -509,7 +513,7 @@ fn server_app_115_the_helper_answers_only_for_its_own_service_and_the_six_accoun
             (SERVICE, "another-account"),
         ] {
             let (code, out) = ask(&mut items, &[command, service, account], &frame(b"v"));
-            assert_eq!(code, EXIT_REFUSED, "{command} {service} {account}");
+            assert_eq!(code, EXIT_REFUSED, "{command} {service}");
             assert!(out.is_empty());
         }
     }
@@ -541,7 +545,8 @@ fn server_app_115_values_pass_unchanged_and_check_says_when_a_read_would_ask() {
         assert_eq!(
             ask(&mut items, &["set", SERVICE, WORKER_TOKEN], incomplete).0,
             EXIT_REFUSED,
-            "{incomplete:?}"
+            "{} bytes",
+            incomplete.len()
         );
     }
     assert_eq!(
@@ -621,6 +626,201 @@ fn server_app_121_the_helper_ends_at_once_when_its_caller_is_already_gone() {
     shell.wait().unwrap();
 
     assert!(gone(helper));
+}
+
+const SLOW_STUB: &str = r#"#!/bin/sh
+dir=$(dirname "$0")
+echo "$@" >> "$dir/argv.log"
+sleep DELAY
+case "$1" in
+  get) [ -f "$dir/$2.$3" ] || exit 3; cat "$dir/$2.$3" ;;
+  set) read -r length
+       if [ "$3" = worker-data-key ] && [ -f "$dir/refuse-once" ]; then rm "$dir/refuse-once"; exit 5; fi
+       cat > "$dir/$2.$3" ;;
+  delete) rm -f "$dir/$2.$3" ;;
+esac
+"#;
+
+const DELAYS: [&str; 5] = ["0.03", "0.06", "0.09", "0.12", "0.15"];
+
+struct CheckedCli(Option<Arc<Quitting>>);
+
+impl WorkerCli for CheckedCli {
+    fn recipe(&self) -> Result<Recipe, String> {
+        recipe::parse(
+            r#"{"schema":1,"platform":"darwin","path":"/bin","passedVariables":[],"units":[
+{"name":"dispatch","kind":"tick","program":"/b","args":[],"everySeconds":120,"limitSeconds":110,"graceSeconds":10,"lockHeldExitCode":75},
+{"name":"listen","kind":"service","program":"/b","args":[],"restartDelaySeconds":10},
+{"name":"watch","kind":"service","program":"/b","args":[],"restartDelaySeconds":5}]}"#,
+        )
+    }
+
+    fn check_pending(&self, _: &Recipe) -> Result<String, String> {
+        if let Some(quitting) = &self.0 {
+            quitting.request();
+        }
+        Ok("new-machine".to_string())
+    }
+
+    fn init(&self, _: &Recipe) -> Result<String, String> {
+        Ok(String::new())
+    }
+
+    fn pause_cards(&self, _: &Recipe, _: u64) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn doctor(&self, _: &Recipe) -> Result<String, String> {
+        Ok(String::new())
+    }
+}
+
+struct NoWorker;
+
+impl Lifecycle for NoWorker {
+    fn stop(&self) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn start(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+struct Slow {
+    dir: tempfile::TempDir,
+    quitting: Arc<Quitting>,
+    helper: Helper,
+    log: AppLog,
+}
+
+impl Slow {
+    fn new(delay: &str) -> Slow {
+        let dir = tempfile::tempdir().unwrap();
+        let program = stub(dir.path(), &SLOW_STUB.replace("DELAY", delay));
+        let quitting = Arc::new(Quitting::default());
+        let helper =
+            Helper::new(program, dir.path().join("none")).stopped_by(Arc::clone(&quitting));
+        let log = AppLog::new(LogFile::new(dir.path().join("app.log")));
+        for (account, stored) in [(WORKER_TOKEN, "abm_old"), (WORKER_DATA_KEY, "abk1_old")] {
+            fs::write(dir.path().join(format!("svc.{account}")), stored).unwrap();
+        }
+        fs::write(dir.path().join("config.yml"), "machine: old-machine\n").unwrap();
+        Slow {
+            dir,
+            quitting,
+            helper,
+            log,
+        }
+    }
+
+    fn enrolment<T>(&self, cli: CheckedCli, act: impl FnOnce(&Enrolment) -> T) -> T {
+        act(&Enrolment {
+            store: &self.helper,
+            service: "svc",
+            cli: &cli,
+            lifecycle: &NoWorker,
+            profile_config: &self.dir.path().join("config.yml"),
+            pause_grace_seconds: 0,
+            log: &self.log,
+            quitting: &self.quitting,
+        })
+    }
+
+    fn quit_when_asked_to(&self, call: &'static str) -> std::thread::JoinHandle<()> {
+        let calls = self.dir.path().join("argv.log");
+        let quitting = Arc::clone(&self.quitting);
+        std::thread::spawn(move || {
+            assert!(eventually(20, || {
+                fs::read_to_string(&calls)
+                    .unwrap_or_default()
+                    .lines()
+                    .any(|line| line == call)
+            }));
+            quitting.request();
+        })
+    }
+
+    fn stored(&self) -> (Option<String>, Option<String>, String) {
+        let read = |name: &str| fs::read_to_string(self.dir.path().join(name)).ok();
+        (
+            read("svc.worker-token"),
+            read("svc.worker-data-key"),
+            read("config.yml").unwrap(),
+        )
+    }
+}
+
+fn pair_of(which: &str) -> (Option<String>, Option<String>, String) {
+    (
+        Some(format!("abm_{which}")),
+        Some(format!("abk1_{which}")),
+        format!("machine: {which}-machine\n"),
+    )
+}
+
+#[test]
+fn server_app_123_a_promotion_does_not_start_once_the_app_is_quitting() {
+    for delay in DELAYS {
+        let slow = Slow::new(delay);
+        let cli = CheckedCli(Some(Arc::clone(&slow.quitting)));
+
+        let outcome = slow.enrolment(cli, |enrolment| enrolment.connect("abm_new", "abk1_new"));
+
+        let refusal = outcome.unwrap_err();
+        assert!(refusal.reason().contains("quitting"), "{delay}: {refusal}");
+        assert_eq!(slow.stored(), pair_of("old"), "{delay}");
+    }
+}
+
+#[test]
+fn server_app_123_a_promotion_under_way_when_quit_arrives_is_finished() {
+    for delay in DELAYS {
+        let slow = Slow::new(delay);
+        let quit = slow.quit_when_asked_to("set svc worker-token");
+
+        let outcome = slow.enrolment(CheckedCli(None), |enrolment| {
+            enrolment.connect("abm_new", "abk1_new")
+        });
+
+        quit.join().unwrap();
+        assert!(outcome.is_ok(), "{delay}: {outcome:?}");
+        assert_eq!(slow.stored(), pair_of("new"), "{delay}");
+    }
+}
+
+#[test]
+fn server_app_123_a_failing_promotion_rolls_back_while_the_app_is_quitting() {
+    for delay in DELAYS {
+        let slow = Slow::new(delay);
+        fs::write(slow.dir.path().join("refuse-once"), "").unwrap();
+        let quit = slow.quit_when_asked_to("set svc worker-token");
+
+        let outcome = slow.enrolment(CheckedCli(None), |enrolment| {
+            enrolment.connect("abm_new", "abk1_new")
+        });
+
+        quit.join().unwrap();
+        assert!(outcome.is_err(), "{delay}");
+        assert_eq!(slow.stored(), pair_of("old"), "{delay}");
+    }
+}
+
+#[test]
+fn server_app_124_a_disconnect_removes_the_whole_pair_or_nothing_when_quit_arrives() {
+    let slow = Slow::new("0.6");
+    let quit = slow.quit_when_asked_to("delete svc worker-token");
+    slow.enrolment(CheckedCli(None), |enrolment| enrolment.disconnect())
+        .unwrap();
+    quit.join().unwrap();
+    assert_eq!(slow.stored().0, None);
+    assert_eq!(slow.stored().1, None);
+
+    let slow = Slow::new("0.03");
+    slow.quitting.request();
+    let refused = slow.enrolment(CheckedCli(None), |enrolment| enrolment.disconnect());
+    assert!(refused.is_err());
+    assert_eq!(slow.stored(), pair_of("old"));
 }
 
 const STUB: &str = r#"#!/bin/sh

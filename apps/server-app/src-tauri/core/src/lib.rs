@@ -30,6 +30,7 @@ pub mod overrides;
 pub mod pairing;
 pub mod paths;
 pub mod process_group;
+pub mod quitting;
 pub mod recipe;
 pub mod redact;
 pub mod services;

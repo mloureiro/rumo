@@ -4,8 +4,7 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -18,6 +17,7 @@ use crate::keychain_protocol::{
 use crate::log_file::AppLog;
 use crate::overrides::Overrides;
 use crate::paths::{IDENTIFIER, Root};
+use crate::quitting::Quitting;
 
 pub const HELPER_NAME: &str = "rumo-keychain";
 pub const BUNDLED_HELPER: &str = "keychain/rumo-keychain";
@@ -30,7 +30,6 @@ const STOPPED: &str = "stopped because the app is quitting";
 // macOS keeps a permission dialog up until someone answers, which can be the next morning.
 pub const ANSWER_LIMIT: Duration = Duration::from_secs(24 * 60 * 60);
 pub const CHECK_LIMIT: Duration = Duration::from_secs(30);
-const STOP_GRACE: Duration = Duration::from_millis(500);
 const LOCK_LIMIT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(20);
 
@@ -169,8 +168,7 @@ pub struct Helper {
     program: PathBuf,
     source: PathBuf,
     answer_limit: Duration,
-    quitting: Arc<AtomicBool>,
-    quit_since: Arc<OnceLock<Instant>>,
+    quitting: Arc<Quitting>,
 }
 
 impl Helper {
@@ -180,7 +178,6 @@ impl Helper {
             source,
             answer_limit: ANSWER_LIMIT,
             quitting: Arc::default(),
-            quit_since: Arc::default(),
         }
     }
 
@@ -189,7 +186,7 @@ impl Helper {
         self
     }
 
-    pub fn stopped_by(mut self, quitting: Arc<AtomicBool>) -> Helper {
+    pub fn stopped_by(mut self, quitting: Arc<Quitting>) -> Helper {
         self.quitting = quitting;
         self
     }
@@ -273,12 +270,6 @@ impl Helper {
         })
     }
 
-    // One grace for the whole quit: the next read must not get a new one.
-    fn out_of_time(&self) -> bool {
-        self.quitting.load(Ordering::SeqCst)
-            && self.quit_since.get_or_init(Instant::now).elapsed() >= STOP_GRACE
-    }
-
     fn ask(
         &self,
         args: &[&str],
@@ -288,7 +279,7 @@ impl Helper {
         if !self.program.exists() {
             self.install()?;
         }
-        if self.out_of_time() {
+        if self.quitting.out_of_time() {
             return Err(failure(STOPPED));
         }
         let mut child = Command::new(&self.program)
@@ -310,7 +301,7 @@ impl Helper {
             if let Some(status) = child.try_wait()? {
                 break status;
             }
-            let stop = if self.out_of_time() {
+            let stop = if self.quitting.out_of_time() {
                 Some(STOPPED)
             } else if started.elapsed() >= limit {
                 Some(
@@ -524,7 +515,7 @@ impl CredentialStore for HelperStore {
 
 pub struct Opened {
     pub store: Arc<dyn CredentialStore>,
-    pub quitting: Arc<AtomicBool>,
+    pub quitting: Arc<Quitting>,
     keychain: Option<(Helper, Arc<HelperStore>)>,
 }
 
@@ -567,7 +558,7 @@ pub fn move_to_helper(helper: &Helper, store: &HelperStore, service: &str, log: 
 }
 
 pub fn open_store(overrides: &Overrides, root: &Root, resources: &Path) -> Opened {
-    let quitting = Arc::new(AtomicBool::new(false));
+    let quitting = Arc::new(Quitting::default());
     if let Some(file) = &overrides.credential_store_file {
         return Opened {
             store: Arc::new(FileStore::new(file.clone())),

@@ -43,6 +43,7 @@ fn with_enrolment<T>(worker: &Worker, act: impl FnOnce(&Enrolment) -> T) -> T {
         profile_config: &profile_config,
         pause_grace_seconds: pause_grace_seconds(setup),
         log: &setup.log,
+        quitting: &setup.quitting,
     })
 }
 

@@ -456,7 +456,7 @@ impl Engine {
                 }
                 Err(RecvTimeoutError::Timeout) => {}
             }
-            if !self.setup.quitting.load(Ordering::SeqCst) {
+            if !self.setup.quitting.requested() {
                 self.advance();
             }
             self.publish();
@@ -486,7 +486,7 @@ impl Worker {
         }));
         let (commands, inbox) = mpsc::channel();
         let reading = Arc::new(AtomicUsize::new(0));
-        setup.quitting.store(false, Ordering::SeqCst);
+        setup.quitting.reset();
         let engine = Engine {
             setup: Arc::clone(&setup),
             cli: Arc::clone(&cli),
@@ -535,8 +535,7 @@ impl Worker {
         }
         let mut stuck_since = None;
         while answer.recv_timeout(ANSWER_POLL) == Err(RecvTimeoutError::Timeout) {
-            let stuck = self.setup.quitting.load(Ordering::SeqCst)
-                && self.reading.load(Ordering::SeqCst) > 0;
+            let stuck = self.setup.quitting.requested() && self.reading.load(Ordering::SeqCst) > 0;
             if !stuck {
                 stuck_since = None;
             } else if stuck_since.get_or_insert_with(Instant::now).elapsed() >= READ_GRACE {
@@ -562,7 +561,7 @@ impl Worker {
         let Some(thread) = self.thread.take() else {
             return;
         };
-        self.setup.quitting.store(true, Ordering::SeqCst);
+        self.setup.quitting.request();
         if self.ask(Message::Quit) {
             let _ = thread.join();
         }
