@@ -1,14 +1,17 @@
 import { Button, Checkbox, Stack, Text, Textarea, Title } from '@mantine/core';
 import type { Keys } from '@rumo/sealing';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
+import { describedBy } from '../components/described-by.js';
 import { GateCard } from '../components/GateCard.js';
 import { GateActions, GateLink, pressSubmit } from '../components/gate-parts.js';
 import { Check, Copy } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { failureSentence } from '../components/request-failure.js';
+import { SilentReason } from '../components/SilentReason.js';
 import { useCopy } from '../components/use-copy.js';
+import { useSilentReason } from '../components/use-silent-reason.js';
 import { useServers } from '../servers/index.js';
 import { ApiError } from '../session/index.js';
 import { ALREADY_SET_UP, KEY_NOT_STORED, createAccountKey, passphraseCheck } from './actions.js';
@@ -34,6 +37,8 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const { state, copy } = useCopy(props.created.recoveryKey);
+  const silent = useSilentReason('Done');
+  const silentId = useId();
   return (
     <Stack role="region" aria-label="Save your recovery key" gap="sm">
       <Title order={1}>Your recovery key</Title>
@@ -68,10 +73,14 @@ function RecoveryStep(props: { readonly created: Created }): ReactNode {
         onChange={(event) => setStored(event.currentTarget.checked)}
       />
       {failure === null ? null : <Notice tone="danger">{failure}</Notice>}
+      <SilentReason id={silentId} reason={silent} />
       <GateActions reason={stored ? null : STORE_FIRST} reasonId="recovery-key-reason">
         <Button
-          disabled={!stored}
-          aria-describedby={stored ? undefined : 'recovery-key-reason'}
+          disabled={!stored || silent !== null}
+          aria-describedby={describedBy(
+            silent === null ? null : silentId,
+            stored ? null : 'recovery-key-reason',
+          )}
           loading={busy}
           onClick={() => {
             setBusy(true);
@@ -99,6 +108,8 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
   const [importing, setImporting] = useState(false);
+  const silent = useSilentReason('Continue');
+  const silentId = useId();
   usePageTitle('Set up encryption');
 
   const placed = placedError(error);
@@ -121,7 +132,7 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     const client = active === null ? null : clientOf(active.id);
-    if (client === null) return;
+    if (client === null || silent !== null) return;
     const problem = passphraseCheck(passphrase, confirmation);
     if (problem !== null) {
       setError(problem);
@@ -175,12 +186,16 @@ export function SetupScreen(props: { readonly owner: string }): ReactNode {
             onChange={(event) => setFirstTime(event.currentTarget.checked)}
           />
           {placed.elsewhere === null ? null : <Notice tone="danger">{placed.elsewhere}</Notice>}
+          <SilentReason id={silentId} reason={silent} />
           <GateActions reason={firstTime ? null : TICK_FIRST} reasonId="set-up-reason">
             <Button
               type="submit"
               loading={busy}
-              disabled={!firstTime}
-              aria-describedby={firstTime ? undefined : 'set-up-reason'}
+              disabled={!firstTime || silent !== null}
+              aria-describedby={describedBy(
+                silent === null ? null : silentId,
+                firstTime ? null : 'set-up-reason',
+              )}
             >
               Continue
             </Button>

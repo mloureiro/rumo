@@ -6,10 +6,13 @@ import { PART_VERSION } from '../version.js';
 import { inlineVersionLabel } from '../version-label.js';
 import { parseServerVersion, type ServerVersion } from './version-document.js';
 
-export type ConnectionFailure =
+export type Silence =
   | { readonly state: 'unreachable' }
   | { readonly state: 'timeout' }
-  | { readonly state: 'server-error'; readonly status: number }
+  | { readonly state: 'server-error'; readonly status: number };
+
+export type ConnectionFailure =
+  | Silence
   | { readonly state: 'too-old'; readonly message: string; readonly server: ServerVersion }
   | { readonly state: 'too-new'; readonly message: string; readonly server: ServerVersion }
   | { readonly state: 'signed-out'; readonly server: ServerVersion }
@@ -18,7 +21,8 @@ export type ConnectionFailure =
 export type ConnectionState =
   { readonly state: 'up'; readonly server: ServerVersion } | ConnectionFailure;
 
-export type ConnectionView = ConnectionState | { readonly state: 'checking' };
+export type ConnectionView =
+  (ConnectionState & { readonly silence?: Silence }) | { readonly state: 'checking' };
 
 export type ConnectionStateName = ConnectionState['state'];
 
@@ -28,7 +32,8 @@ const SILENT_STATES: ReadonlySet<ConnectionView['state']> = new Set([
   'server-error',
 ]);
 
-export const isNotAnswering = (view: ConnectionView): boolean => SILENT_STATES.has(view.state);
+export const isNotAnswering = (view: ConnectionView): boolean =>
+  'silence' in view || SILENT_STATES.has(view.state);
 
 export interface CheckOptions {
   readonly transport: Transport;

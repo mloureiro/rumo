@@ -3,7 +3,13 @@ import { Button } from '@mantine/core';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { LockSimple, LockSimpleOpen } from '../../components/icons.js';
-import { Notice, failureSentence, useFailure } from '../../components/index.js';
+import {
+  Notice,
+  SilentReason,
+  failureSentence,
+  useFailure,
+  useSilentReason,
+} from '../../components/index.js';
 import {
   KeyProblem,
   PASSPHRASES_DIFFER,
@@ -63,6 +69,8 @@ export function EncryptionPanel(): ReactNode {
   const [busy, setBusy] = useState(false);
   const locking = useLock();
   const lockHeading = useId();
+  const silent = useSilentReason('Change passphrase');
+  const silentId = useId();
 
   if (state.status !== 'unlocked') {
     return <Unavailable icon={LockSimple}>Unlock this server first.</Unavailable>;
@@ -72,7 +80,7 @@ export function EncryptionPanel(): ReactNode {
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     const client = active === null ? null : clientOf(active.id);
-    if (client === null) return;
+    if (client === null || silent !== null) return;
     const found = problemsOf(current, next, confirmation);
     setDone(false);
     clear();
@@ -166,8 +174,16 @@ export function EncryptionPanel(): ReactNode {
             autoComplete="new-password"
             error={problem('confirmation')}
           />
+          <SilentReason id={silentId} reason={silent} />
           <div className="rumo-settings-actions">
-            <Button type="submit" variant="default" className="rumo-button-accent" loading={busy}>
+            <Button
+              type="submit"
+              variant="default"
+              className="rumo-button-accent"
+              loading={busy}
+              disabled={silent !== null}
+              aria-describedby={silent === null ? undefined : silentId}
+            >
               Change passphrase
             </Button>
           </div>

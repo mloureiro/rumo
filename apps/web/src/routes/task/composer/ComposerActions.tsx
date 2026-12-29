@@ -29,6 +29,7 @@ export function ComposerActions(props: {
   readonly specs: ComposerActionSpecs;
   readonly machine: string | null;
   readonly phone: boolean;
+  readonly silentId: string | undefined;
   readonly onPress: () => void;
   readonly onActivate: (event: MouseEvent) => void;
 }): ReactNode {
@@ -36,6 +37,7 @@ export function ComposerActions(props: {
   const [takingBack, setTakingBack] = useState(false);
   const [modifier, enter] = submitKeys();
   const hinted = !phone;
+  const waits = (id: ComposerActionId): boolean => props.silentId !== undefined && id !== 'start';
   const press = (id: ComposerActionId): void => {
     if (id === 'takeBack') setTakingBack(true);
     else specs[id].run();
@@ -58,7 +60,8 @@ export function ComposerActions(props: {
             </kbd>
           ) : undefined
         }
-        disabled={spec.disabled}
+        disabled={spec.disabled || waits(id)}
+        aria-describedby={waits(id) ? props.silentId : undefined}
         title={spec.title}
         onPointerDown={props.onPress}
         onClickCapture={props.onActivate}
