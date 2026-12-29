@@ -9,6 +9,7 @@ export {
   resultSummary,
   resultTitle,
   sentence,
+  fullSentence,
   updateSteps,
   whenText,
 } from './update-model.js';

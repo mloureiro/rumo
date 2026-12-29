@@ -88,6 +88,9 @@ export const whenText = (iso: string, now: number): string => {
 
 export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+export const fullSentence = (text: string): string =>
+  /[.!?]$/.test(text) ? sentence(text) : `${sentence(text)}.`;
+
 export function checkedText(state: UiUpdateState, now: number): string {
   if (state.checking) return 'Checking…';
   const check = state.lastCheck;

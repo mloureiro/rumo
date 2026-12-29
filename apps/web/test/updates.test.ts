@@ -113,9 +113,9 @@ describe('Settings › Updates, the first card', () => {
     render();
     const first = await card('Version 0.0.2 was not installed');
     expect(first.getByRole('alert')).toHaveTextContent(
-      'The checksum does not match Nothing was changed.',
+      'The checksum does not match. Nothing was changed.',
     );
-    expect(first.getByText('Move Rumo Server to Applications')).toBeInTheDocument();
+    expect(first.getByText('Move Rumo Server to Applications.')).toBeInTheDocument();
   });
 
   it('[web-637] queues an update behind the running tasks, naming them by title', async () => {

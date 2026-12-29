@@ -10,6 +10,7 @@ import {
   resultSummary,
   resultTitle,
   sentence,
+  fullSentence,
   whenText,
   type TitleOf,
 } from '../../updates/index.js';
@@ -35,7 +36,7 @@ export function LastUpdateCard(props: {
         </p>
       </div>
       {failed && result.reason !== null ? (
-        <Notice tone="danger">{sentence(result.reason)}</Notice>
+        <Notice tone="danger">{fullSentence(result.reason)}</Notice>
       ) : null}
       <UpdateTaskRows
         label="Tasks of the last update"

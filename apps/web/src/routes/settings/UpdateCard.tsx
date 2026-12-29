@@ -14,6 +14,7 @@ import {
   mayBeRestarting,
   resultTitle,
   sentence,
+  fullSentence,
   updateSteps,
   whenText,
   type FirstCard,
@@ -227,7 +228,7 @@ function Body({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }
     return (
       <>
         <Notice tone="danger">
-          {result.reason === null ? 'No reason was given.' : sentence(result.reason)}{' '}
+          {result.reason === null ? 'No reason was given.' : fullSentence(result.reason)}{' '}
           {result.outcome === 'failed'
             ? 'Nothing was changed.'
             : 'The previous version is running.'}
@@ -268,7 +269,9 @@ export function UpdateCard(props: UpdateCardProps): ReactNode {
           </Button>
         ) : null}
       </div>
-      {stops(state) ? <Notice tone="warn">{sentence(state.blocked?.message ?? '')}</Notice> : null}
+      {stops(state) ? (
+        <Notice tone="warn">{fullSentence(state.blocked?.message ?? '')}</Notice>
+      ) : null}
       <Body {...props} card={card} />
       <Actions {...props} card={card} />
     </section>
