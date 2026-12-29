@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 use sha2::{Digest, Sha256};
 
 use crate::credentials::{
-    ACCOUNTS, CredentialError, CredentialStore, FileStore, KeychainStore, is_refusal_status,
+    ACCOUNTS, CredentialError, CredentialStore, FileStore, KeychainStore, WORKER_DATA_KEY,
+    WORKER_TOKEN, is_refusal_status,
 };
 use crate::keychain_protocol::{
     EXIT_ABSENT, EXIT_OK, EXIT_WOULD_ASK, SERVICE, VERSION, frame, refuse_the_real_service,
@@ -545,6 +546,8 @@ impl fmt::Display for LookFailure {
     }
 }
 
+pub const WORKER_ACCOUNTS: [&str; 2] = [WORKER_TOKEN, WORKER_DATA_KEY];
+
 pub type Unasked = Arc<dyn Fn() -> Result<(), LookFailure> + Send + Sync>;
 
 // Fails where a read would put a dialog on the screen. Before the move there is no item to ask about.
@@ -552,12 +555,13 @@ pub fn readable_unasked(
     helper: &Helper,
     store: &HelperStore,
     service: &str,
+    accounts: &[&str],
 ) -> Result<(), LookFailure> {
     if !store.moved() {
         return Ok(());
     }
     let target = moved_service(service);
-    for account in ACCOUNTS {
+    for account in accounts {
         match helper.check(&target, account) {
             Ok(Readiness::Readable | Readiness::Absent) => {}
             Ok(Readiness::WouldAsk) => return Err(LookFailure::WouldAsk),
@@ -568,10 +572,10 @@ pub fn readable_unasked(
 }
 
 impl Opened {
-    pub fn unasked(&self, service: String) -> Unasked {
+    pub fn unasked(&self, service: String, accounts: &'static [&'static str]) -> Unasked {
         let keychain = self.keychain.clone();
         Arc::new(move || match &keychain {
-            Some((helper, store)) => readable_unasked(helper, store, &service),
+            Some((helper, store)) => readable_unasked(helper, store, &service, accounts),
             None => Ok(()),
         })
     }

@@ -19,8 +19,9 @@ use rumo_server_core::credentials::{
 };
 use rumo_server_core::enrol::{Enrolment, Lifecycle};
 use rumo_server_core::keychain_helper::{
-    Helper, HelperStore, LookFailure, Move, Readiness, digest, helper_record, installed_helper,
-    is_damaged, move_to_helper, moved_marker, moved_service, open_store, readable_unasked,
+    Helper, HelperStore, LookFailure, Move, Readiness, WORKER_ACCOUNTS, digest, helper_record,
+    installed_helper, is_damaged, move_to_helper, moved_marker, moved_service, open_store,
+    readable_unasked,
 };
 use rumo_server_core::keychain_protocol::{
     ACCOUNTS as HELPER_ACCOUNTS, EXIT_ABSENT, EXIT_OK, EXIT_REFUSED, EXIT_USAGE, EXIT_WOULD_ASK,
@@ -28,7 +29,7 @@ use rumo_server_core::keychain_protocol::{
 };
 use rumo_server_core::log_file::{AppLog, LogFile};
 use rumo_server_core::overrides::Overrides;
-use rumo_server_core::paths::IDENTIFIER;
+use rumo_server_core::paths::{IDENTIFIER, Root};
 use rumo_server_core::quitting::Quitting;
 use rumo_server_core::recipe::{self, Recipe};
 use rumo_server_core::status::RowState;
@@ -878,7 +879,7 @@ fn server_app_204_a_look_tells_a_read_that_would_ask_from_no_answer() {
             Box::new(helper.clone()),
             dir.path(),
         );
-        readable_unasked(&helper, &store, "svc")
+        readable_unasked(&helper, &store, "svc", &WORKER_ACCOUNTS)
     };
 
     assert_eq!(look("#!/bin/sh\nexit 4\n"), Err(LookFailure::WouldAsk));
@@ -887,6 +888,36 @@ fn server_app_204_a_look_tells_a_read_that_would_ask_from_no_answer() {
         Err(LookFailure::NoAnswer(_))
     ));
     assert_eq!(look("#!/bin/sh\nexit 0\n"), Ok(()));
+}
+
+#[test]
+fn server_app_205_the_workers_look_covers_only_the_pair_and_the_desks_every_item() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = Root::resolve(Some(dir.path().join("root").as_os_str()), dir.path()).unwrap();
+    let helper = installed_helper(root.path());
+    fs::create_dir_all(helper.parent().unwrap()).unwrap();
+    fs::write(
+        &helper,
+        "#!/bin/sh\n[ \"$3\" = \"$(cat \"$0.asks\")\" ] && exit 4\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&helper, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(moved_marker(root.path()), "1\n").unwrap();
+    let opened = open_store(&Overrides::default(), &root, dir.path());
+    let worker = opened.unasked(root.keychain_service(), &WORKER_ACCOUNTS);
+    let desk = opened.unasked(root.keychain_service(), &HELPER_ACCOUNTS);
+
+    for account in HELPER_ACCOUNTS {
+        fs::write(helper.with_file_name("rumo-keychain.asks"), account).unwrap();
+        let read_by_the_worker = [WORKER_TOKEN, WORKER_DATA_KEY].contains(&account);
+        let expected = if read_by_the_worker {
+            Err(LookFailure::WouldAsk)
+        } else {
+            Ok(())
+        };
+        assert_eq!(worker(), expected, "{account}");
+        assert_eq!(desk(), Err(LookFailure::WouldAsk), "{account}");
+    }
 }
 
 #[test]
