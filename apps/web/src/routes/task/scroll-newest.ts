@@ -21,9 +21,16 @@ export function alignNewest(target: HTMLElement): void {
   target.scrollIntoView({ block: 'end' });
 }
 
-export function keepNewestAligned(target: HTMLElement): () => void {
-  const observer = new ResizeObserver(() => alignNewest(target));
+export const alignStart = (target: HTMLElement): void => target.scrollIntoView({ block: 'start' });
+
+export function keepAligned(
+  target: HTMLElement,
+  align: (target: HTMLElement) => void,
+  onStop?: () => void,
+): () => void {
+  const observer = new ResizeObserver(() => align(target));
   const stop = (): void => {
+    onStop?.();
     observer.disconnect();
     clearTimeout(timer);
     for (const name of USER_EVENTS) window.removeEventListener(name, stop);
