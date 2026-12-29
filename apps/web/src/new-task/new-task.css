@@ -501,6 +501,13 @@
   font-family: var(--rumo-font-mono);
 }
 
+@media (max-width: 74.99em) {
+  .rumo-new-task .rumo-repeat-crons textarea {
+    min-height: var(--rumo-touch-target);
+    padding-block: 10px;
+  }
+}
+
 .rumo-segments {
   display: inline-flex;
   gap: 2px;
