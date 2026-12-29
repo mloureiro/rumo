@@ -1,9 +1,12 @@
 mod common;
 
 use std::fs;
-use std::io::{self, Cursor};
+use std::io::{self, Cursor, Read, Write};
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
 
 use common::Bed;
 use rumo_server_core::app::{self, Host, Running, Start};
@@ -427,7 +430,6 @@ fn server_app_028_restart_server_restarts_the_api_and_the_state_lines_follow() {
     let writer = {
         let run_dir = running.paths.root().join("run");
         std::thread::spawn(move || {
-            use std::io::Write;
             let first = wait_pid(&run_dir, None);
             keep_open.write_all(b"restart-server\n").unwrap();
             wait_pid(&run_dir, Some(first));
@@ -503,7 +505,6 @@ fn server_app_089_restart_server_applies_remote_access_and_the_open_first_passke
         let run_dir = running.paths.root().join("run");
         let dump = dump.clone();
         std::thread::spawn(move || {
-            use std::io::Write;
             let dumped = |needle: &str| {
                 let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
                 loop {
@@ -569,4 +570,143 @@ fn server_app_089_restart_server_applies_remote_access_and_the_open_first_passke
     let log = fs::read_to_string(running.paths.app_log()).unwrap();
     assert!(log.contains("settings reloaded, remote access on"), "{log}");
     assert!(!log.contains(&opened.token));
+}
+
+struct Lines {
+    buffer: Vec<u8>,
+    sender: mpsc::Sender<Value>,
+}
+
+impl io::Write for Lines {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.buffer.extend_from_slice(bytes);
+        while let Some(end) = self.buffer.iter().position(|byte| *byte == b'\n') {
+            let line: Vec<u8> = self.buffer.drain(..=end).collect();
+            let _ = self.sender.send(serde_json::from_slice(&line)?);
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn api_row(
+    running: &Running,
+    before: impl FnOnce() + Send + 'static,
+    accept: fn(&str) -> bool,
+) -> String {
+    let (mut input, reader) = UnixStream::pair().unwrap();
+    let (sender, events) = mpsc::channel();
+    let driver = std::thread::spawn(move || {
+        before();
+        let deadline = Instant::now() + Duration::from_secs(60);
+        loop {
+            input.write_all(b"menu\n").unwrap();
+            let menu = loop {
+                let event: Value = events.recv_timeout(Duration::from_secs(20)).unwrap();
+                if event["type"] == "menu" {
+                    break event;
+                }
+            };
+            let label = menu["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["id"] == "api-status")
+                .and_then(|item| item["label"].as_str())
+                .unwrap()
+                .to_string();
+            if accept(&label) || Instant::now() > deadline {
+                input.write_all(b"quit\n").unwrap();
+                return label;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    });
+    let mut out = Lines {
+        buffer: Vec::new(),
+        sender,
+    };
+    serve_with(
+        running,
+        io::BufReader::new(reader),
+        &mut out,
+        Arc::new(Recorder::default()),
+        Arc::new(RunnerRecorder::default()),
+        &|| None,
+    );
+    driver.join().unwrap()
+}
+
+fn real_api_host(bed: &Bed) -> Host {
+    let node = std::process::Command::new("node")
+        .args(["-p", "process.execPath"])
+        .output()
+        .unwrap();
+    let node = String::from_utf8(node.stdout).unwrap();
+    let api = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../api");
+    let mut host = stub_host(bed);
+    fs::create_dir_all(bed.dir.path().join("resources/web")).unwrap();
+    fs::write(
+        bed.dir.path().join("resources/api/rumo-api"),
+        format!(
+            "#!/bin/sh\ncd '{}' && exec '{}' --import tsx src/main.ts\n",
+            api.display(),
+            node.trim()
+        ),
+    )
+    .unwrap();
+    host.overrides.durations = Durations::parse("grace=5000,tick=5,startupProbe=100");
+    host
+}
+
+#[test]
+fn server_app_110_the_menu_shows_the_load_the_real_api_reports() {
+    let bed = Bed::new();
+    let running = start(&real_api_host(&bed));
+
+    let label = api_row(&running, || {}, |label| label.contains("/min"));
+
+    let log = fs::read_to_string(running.paths.logs_dir().join("api.log")).unwrap_or_default();
+    let load = label
+        .strip_prefix("API: Running \u{b7} ")
+        .unwrap_or_else(|| panic!("{label}\n{log}"));
+    let (rate, last) = load.split_once(" \u{b7} last answer ").unwrap();
+    let count: u64 = rate.split(' ').next().unwrap().parse().unwrap();
+    assert!(count > 0 && rate.ends_with("/min"), "{label}");
+    assert!(last.ends_with(" ms") || last.ends_with(" s"), "{label}");
+}
+
+#[test]
+fn server_app_110_a_control_answer_without_the_load_leaves_the_row_as_it_was() {
+    let bed = Bed::new();
+    let running = start(&stub_host(&bed));
+    let asked = Arc::new(AtomicUsize::new(0));
+    let run_dir = running.paths.root().join("run");
+    let socket = run_dir.join("api.sock");
+    let requests = Arc::clone(&asked);
+    let serve_control = move || {
+        // The supervisor removes the socket before it starts the API, so bind after the pid file.
+        wait_pid(&run_dir, None);
+        let listener = UnixListener::bind(socket).unwrap();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let _ = stream.read(&mut [0; 4096]);
+                requests.fetch_add(1, Ordering::SeqCst);
+                let body = r#"{"ok":true,"state":"running"}"#;
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+    };
+
+    let label = api_row(&running, serve_control, |label| label != "API: Starting");
+
+    assert_eq!(label, "API: Running");
+    assert!(asked.load(Ordering::SeqCst) > 0);
 }

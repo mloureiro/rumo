@@ -152,7 +152,10 @@ pub fn serve_with(
                     &console.backup_view(),
                 ),
             ),
-            "menu" => emit(out, &console.menu().to_json()),
+            "menu" => {
+                console.refresh_load();
+                emit(out, &console.menu().to_json());
+            }
             "quit" => break,
             _ => match Action::parse(action) {
                 Ok(action) => {

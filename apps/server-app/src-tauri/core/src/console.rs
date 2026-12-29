@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
@@ -10,7 +10,7 @@ use crate::activity::{Activity, Busy};
 use crate::app::Running;
 use crate::backup::Outcome;
 use crate::backup_desk::{BackupView, Desk};
-use crate::control::ControlClient;
+use crate::control::{ControlClient, Load, Timeouts};
 use crate::enrol::{EnrolError, EnrolForm, FormView};
 use crate::handover::{self, CommandRunner};
 use crate::log_file::AppLog;
@@ -30,6 +30,8 @@ use crate::worker_folders::{
     AddPlan, Folder, FolderOutcome, FolderOutcomeKind, FoldersView, RemovePlan, WorkerFolders,
     plan_add, plan_remove, remove_confirmation,
 };
+
+const LOAD_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub enum Event {
     Changed,
@@ -56,6 +58,7 @@ pub struct Console {
     runner: Arc<dyn CommandRunner>,
     events: Events,
     failure: Mutex<Option<Failure>>,
+    load: Mutex<Option<Load>>,
 }
 
 fn failed(action: &str, message: impl Into<String>) -> Value {
@@ -124,6 +127,7 @@ impl Console {
             runner,
             events,
             failure: Mutex::new(None),
+            load: Mutex::new(None),
         })
     }
 
@@ -149,11 +153,21 @@ impl Console {
         }
     }
 
+    pub fn refresh_load(&self) {
+        let timeouts = Timeouts {
+            command: LOAD_TIMEOUT,
+            ..Timeouts::default()
+        };
+        let load = ControlClient::with_timeouts(self.control_socket.clone(), timeouts).load();
+        *self.load.lock().unwrap() = load;
+    }
+
     pub fn menu(&self) -> Menu {
         let status = self.status();
         let backup = self.backup_view();
         let (request_signature, remote) = self.signature_and_remote();
         let failure = self.failure.lock().unwrap().clone();
+        let load = *self.load.lock().unwrap();
         Menu::build(&Inputs {
             status: &status,
             backup: &backup,
@@ -162,6 +176,7 @@ impl Console {
             remote,
             busy: &self.activity.active(),
             failure: failure.as_ref(),
+            load,
             now: SystemTime::now(),
         })
     }

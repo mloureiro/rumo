@@ -79,11 +79,15 @@ Other preparation:
     rebuilt once a minute, so it can lag the clock by up to a minute), and it moved without any other action. Past an
     hour the age is in hours and past a day in days, each rounded to the nearest. Then open the menu, keep it open
     across a minute without choosing anything, and record whether the age changes while the menu stays open.
+12. With the API running for more than a minute, open the menu. The API row reads
+    `API: Running · <N> requests/min · last answer <T>`, the whole row shows with nothing cut, also with the longest
+    text the numbers allow on a busy board, and the menu opens at once. Keep the menu closed for two minutes and open
+    it again: the number has moved.
 
 Expected: the menu text, the order, the two submenus and the enablement are as listed, the backup age reads as in
 step 11 and moves by itself once a minute, the attention icon follows a failing row, a failed action or a failed backup
 and clears when it recovers (a failed action also clears when the next action succeeds), the icon reads on light and
-dark menu bars, and Open board reaches the client app first and the browser second.
+dark menu bars, the API row's load is not cut, and Open board reaches the client app first and the browser second.
 
 ## 023: Connect worker… window
 

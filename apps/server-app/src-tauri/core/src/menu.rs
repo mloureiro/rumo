@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use crate::activity::Busy;
 use crate::backup_desk::BackupView;
+use crate::control::Load;
 use crate::status::{Row, RowState, Status};
 use crate::timestamp;
 use crate::versions::Versions;
@@ -117,6 +118,7 @@ pub struct Inputs<'a> {
     pub remote: bool,
     pub busy: &'a [Busy],
     pub failure: Option<&'a Failure>,
+    pub load: Option<Load>,
     pub now: SystemTime,
 }
 
@@ -213,6 +215,42 @@ fn backup_label(backup: &BackupView, now: SystemTime) -> String {
     }
 }
 
+fn thousands(number: u64) -> String {
+    let digits = number.to_string();
+    let mut text = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
+}
+
+fn answer_time(ms: u64) -> String {
+    if ms < 1_000 {
+        format!("{ms} ms")
+    } else {
+        format!("{:.1} s", ms as f64 / 1_000.0)
+    }
+}
+
+fn api_label(row: &Row, load: Option<Load>) -> String {
+    let mut label = format!("API: {}", status_word(row));
+    if let Some(load) = load.filter(|_| row.state == RowState::Running) {
+        let noun = if load.per_minute == 1 {
+            "request"
+        } else {
+            "requests"
+        };
+        label += &format!(" \u{b7} {} {noun}/min", thousands(load.per_minute));
+        if let Some(ms) = load.last_answer_ms {
+            label += &format!(" \u{b7} last answer {}", answer_time(ms));
+        }
+    }
+    label
+}
+
 fn worker_label(row: &Row) -> String {
     format!("Worker: {}", status_word(row))
 }
@@ -256,7 +294,10 @@ impl Menu {
             item(ItemId::OpenBoard, "Open board", api_running),
             item(
                 ItemId::ApiStatus,
-                &format!("API: {}", status_word(&status.api)),
+                &api_label(
+                    &status.api,
+                    inputs.load.filter(|_| !inputs.backup.in_progress),
+                ),
                 false,
             ),
             item(ItemId::WorkerStatus, &worker_label(&status.worker), false),
