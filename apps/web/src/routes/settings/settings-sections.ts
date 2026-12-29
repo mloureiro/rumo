@@ -199,30 +199,24 @@ const nameOf = (segment: string): string => {
   }
 };
 
-export const drilledAt = (
+export const backAt = (
   pathname: string,
   machines?: readonly string[],
-  projects?: readonly { readonly id: string; readonly label: string }[],
-): {
-  readonly back: { readonly to: string; readonly label: string };
-  readonly title: string;
-} | null => {
+  projects?: readonly { readonly id: string }[],
+): { readonly to: string; readonly label: string } | null => {
   const [, , segment, name] = pathname.replace(/\/$/, '').split('/');
   if (segment === 'machines' && name !== undefined) {
     const shown = nameOf(name);
     if (machines === undefined || machines.includes(shown)) {
-      return { back: { to: MACHINES_BASE, label: 'Machines' }, title: shown };
+      return { to: MACHINES_BASE, label: 'Machines' };
     }
   }
   if (segment === 'projects' && name !== undefined) {
     const shown = nameOf(name);
-    const project = projects?.find((entry) => entry.id === shown);
-    if (project !== undefined) {
-      return { back: { to: PROJECTS_BASE, label: 'Projects' }, title: project.label };
+    if (projects?.some((entry) => entry.id === shown)) {
+      return { to: PROJECTS_BASE, label: 'Projects' };
     }
   }
   const section = sectionAt(pathname);
-  return section === null
-    ? null
-    : { back: { to: SETTINGS_BASE, label: 'Settings' }, title: section.label };
+  return section === null ? null : { to: SETTINGS_BASE, label: 'Settings' };
 };

@@ -185,7 +185,7 @@
   flex: 0 1 auto;
   min-width: 3em;
   margin: 0;
-  font-size: var(--rumo-text-body);
+  font-size: var(--rumo-text-heading);
   font-weight: 700;
   line-height: var(--rumo-text-body-line);
 }
@@ -284,9 +284,7 @@
   display: none;
 }
 
-.rumo-task-page[data-phone]
-  .rumo-task-top[data-renaming]
-  > :is(.rumo-task-back, .rumo-new-task-icon) {
+.rumo-task-page[data-phone] .rumo-task-top[data-renaming] > .rumo-new-task-icon {
   display: none;
 }
 
@@ -585,8 +583,8 @@
   min-width: 0;
   height: var(--rumo-pill-h);
   padding: 0 var(--rumo-space-2);
-  border: 1px solid var(--rumo-border-strong);
-  border-radius: var(--rumo-radius-sm);
+  border: 1px solid var(--rumo-border-control);
+  border-radius: var(--rumo-radius-control);
   background: var(--rumo-surface-raised);
   color: var(--rumo-text-strong);
   font: inherit;
@@ -1056,7 +1054,7 @@
 .rumo-task-question-title {
   margin: 0;
   color: var(--rumo-text-strong);
-  font-size: var(--rumo-text-body);
+  font-size: var(--rumo-text-heading);
   font-weight: 600;
   line-height: var(--rumo-text-body-line);
 }
@@ -1135,7 +1133,7 @@
 .rumo-task-switch
   .mantine-Switch-input:not(:checked, :disabled, [aria-disabled='true'])
   + .mantine-Switch-track {
-  --switch-bg: var(--rumo-border-strong);
+  --switch-bg: var(--rumo-border-control);
   --switch-thumb-bg: var(--rumo-surface-raised);
 }
 

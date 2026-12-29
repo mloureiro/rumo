@@ -92,7 +92,9 @@ for (const width of [375, 768, 1280]) {
     await chooseBoth(page);
 
     const pill = scopePill(page);
-    await expect(pill).toHaveAccessibleName(`Scope: ${PROJECT_NAME}, ${EPIC_NAME}`);
+    await expect(pill).toHaveAccessibleName(
+      `Scope: ${new URL(page.url()).host}, ${PROJECT_NAME}, ${EPIC_NAME}`,
+    );
     const projectText = pill.locator('[data-level="project"] .rumo-scope-text');
     expect((await projectText.boundingBox())?.width).toBeGreaterThanOrEqual(10);
     const newTask = page.locator('header').getByRole('button', { name: 'New task' });
@@ -248,8 +250,8 @@ test('[web-564] a name takes two lines before it is cut, and All projects is nev
   expect((await size(projects.getByRole('button', { name: /^All projects/ }))).cut).toBe(false);
 
   const width = (await projects.boundingBox())?.width ?? 0;
-  expect(width).toBeGreaterThanOrEqual(200);
-  expect(width).toBeLessThanOrEqual(240);
+  expect(width).toBeGreaterThanOrEqual(240);
+  expect(width).toBeLessThanOrEqual(280);
 });
 
 test('[web-564] the counts of a short name stay beside it', async ({ page }) => {

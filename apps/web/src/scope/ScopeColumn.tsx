@@ -10,7 +10,6 @@ import {
   SquaresFour,
 } from '../components/icons.js';
 import { EpicGlyph } from '../epics/EpicGlyph.js';
-import { useEpicFilter } from '../epics/epic-filter.js';
 import { NEW_EPIC_LABEL } from '../epics/new-epic-action.js';
 import { useEpics } from '../epics/use-epics.js';
 import { useProjectFilter } from '../projects/project-filter.js';
@@ -27,6 +26,7 @@ import {
 import type { BoardCard } from '../tasks/card-model.js';
 import { PROPOSAL_SEEN_FEATURE, useTaskList, useTaskListOwnedIf } from '../tasks/task-list.js';
 import { useFocusWhen } from './focus-row.js';
+import type { TaskScope } from './task-scope.js';
 import {
   epicColumn,
   projectRows,
@@ -102,7 +102,7 @@ export function ServerColumn(props: {
     selection,
   );
   return (
-    <ScopeColumn title="Server" ref={box}>
+    <ScopeColumn title="Server" narrow ref={box}>
       {servers.map((server) => (
         <ServerScope key={server.id} server={server}>
           <ServerFeed
@@ -143,13 +143,14 @@ interface ProjectGroupProps {
   readonly headed: boolean;
   readonly takesFocus: boolean;
   readonly inView: boolean;
+  readonly task: TaskScope | null;
   readonly focus: ColumnFocus;
   readonly onPicked: () => void;
   readonly onCreate: () => void;
 }
 
 function ProjectGroup(props: ProjectGroupProps): ReactNode {
-  const { server, headed, takesFocus, inView, focus, onPicked, onCreate } = props;
+  const { server, headed, takesFocus, inView, task, focus, onPicked, onCreate } = props;
   const { servers, connectionOf, select } = useServers();
   const data = useProjects();
   const { tasks, features } = useTaskList();
@@ -181,7 +182,7 @@ function ProjectGroup(props: ProjectGroupProps): ReactNode {
           projects,
           cards: tasks.data,
           seenKnown: features.includes(PROPOSAL_SEEN_FEATURE),
-          projectId,
+          projectId: task === null ? projectId : task.projectId,
         });
   return (
     <div ref={box} role="group" aria-label={server.name}>
@@ -230,10 +231,11 @@ function ProjectGroup(props: ProjectGroupProps): ReactNode {
 
 export function ProjectColumn(props: {
   readonly focus: ColumnFocus;
+  readonly task: TaskScope | null;
   readonly onPicked: (serverId: string) => void;
   readonly onCreate: (serverId: string) => void;
 }): ReactNode {
-  const { focus, onPicked, onCreate } = props;
+  const { focus, task, onPicked, onCreate } = props;
   const { servers, active, viewed } = useServers();
   return (
     <ScopeColumn title="Project">
@@ -243,7 +245,12 @@ export function ProjectColumn(props: {
             server={server}
             headed={servers.length > 1}
             takesFocus={server.id === active?.id}
-            inView={viewed.some((entry) => entry.id === server.id)}
+            inView={
+              task === null
+                ? viewed.some((entry) => entry.id === server.id)
+                : server.id === active?.id
+            }
+            task={task}
             focus={focus}
             onPicked={() => onPicked(server.id)}
             onCreate={() => onCreate(server.id)}
@@ -264,14 +271,14 @@ export function EpicNoteColumn(): ReactNode {
 
 export function EpicColumn(props: {
   readonly focus: ColumnFocus;
+  readonly projectId: string | null;
+  readonly epicId: string | null;
   readonly onPick: (epicId: string | null) => void;
   readonly onCreate: () => void;
 }): ReactNode {
-  const { focus, onPick, onCreate } = props;
+  const { focus, projectId, epicId, onPick, onCreate } = props;
   const data = useEpics();
   const projects = useProjects();
-  const { projectId } = useProjectFilter();
-  const { epicId } = useEpicFilter();
   const { tasks, features } = useTaskList();
   const [retried, setRetried] = useState(false);
   const [shown, setShown] = useState<boolean | null>(null);

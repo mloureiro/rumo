@@ -8,7 +8,7 @@ import { useEpics } from './use-epics.js';
 export interface EpicFilterValue {
   readonly epicId: string | null;
   readonly stored: EpicChoice | null;
-  choose(epicId: string | null): void;
+  choose(epicId: string | null, inProject?: string | null): void;
 }
 
 interface Registry {
@@ -51,10 +51,11 @@ export const useEpicFilter = (): EpicFilterValue => {
       ? stored.epicId
       : null;
   const choose = useCallback(
-    (next: string | null) => {
+    (next: string | null, inProject = projectId) => {
       if (serverId === null) return;
       if (next === null) registry.choose(serverId, null);
-      else if (projectId !== null) registry.choose(serverId, { projectId, epicId: next });
+      else if (inProject !== null)
+        registry.choose(serverId, { projectId: inProject, epicId: next });
     },
     [registry, serverId, projectId],
   );

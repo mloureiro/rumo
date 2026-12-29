@@ -155,7 +155,9 @@ describe('one change event, one fetch', () => {
     await user.type(field, 'Alpha prime');
     await user.click(screen.getByRole('button', { name: 'Save name' }));
     expect(await screen.findByRole('button', { name: 'Rename Alpha prime' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Scope: Alpha prime' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Scope: localhost, Alpha prime' }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Rumo, board' }));
     const menu = await openScope(user);
     expect(

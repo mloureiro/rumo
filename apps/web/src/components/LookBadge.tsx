@@ -7,10 +7,28 @@ export type LookBadgeProps = Omit<BadgeProps, 'children' | 'color' | 'leftSectio
   ElementProps<'div', keyof BadgeProps> & {
     readonly look: BadgeLook;
     readonly label?: string;
+    readonly shape?: 'pill' | 'tag';
   };
 
+const SHAPES = {
+  pill: {
+    '--badge-height': 'var(--rumo-badge-h)',
+    '--badge-fz': 'var(--rumo-text-label)',
+    '--badge-padding-x': 'var(--rumo-space-2)',
+    '--badge-radius': 'var(--rumo-radius-full)',
+    fontWeight: 650,
+  },
+  tag: {
+    '--badge-height': 'var(--rumo-key-h)',
+    '--badge-fz': 'var(--rumo-text-tag)',
+    '--badge-padding-x': '6px',
+    '--badge-radius': 'var(--rumo-radius-sm)',
+    fontWeight: 600,
+  },
+} as const;
+
 export function LookBadge(props: LookBadgeProps): ReactNode {
-  const { look, label, style, ...rest } = props;
+  const { look, label, shape = 'pill', style, ...rest } = props;
   const Glyph = look.icon;
   return (
     <Badge
@@ -20,10 +38,11 @@ export function LookBadge(props: LookBadgeProps): ReactNode {
       leftSection={<Glyph size="var(--rumo-icon-sm)" weight={look.weight} aria-hidden="true" />}
       style={[
         {
-          '--badge-fz': 'var(--rumo-text-caption)',
+          ...SHAPES[shape],
+          letterSpacing: 0,
           '--badge-color': look.color,
           '--badge-bg': look.background,
-          '--badge-bd': look.border === undefined ? 'none' : `1px solid ${look.border}`,
+          '--badge-bd': 'none',
         },
         style,
       ]}

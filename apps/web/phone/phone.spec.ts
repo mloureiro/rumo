@@ -402,7 +402,7 @@ test.describe('phone journeys', () => {
     await expect(page.getByText('laptop').first()).toBeVisible();
     await fitsViewport(page);
 
-    await page.getByRole('banner').first().getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Settings' }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(index).toBeVisible();
     await fitsViewport(page);
@@ -420,7 +420,7 @@ test.describe('phone journeys', () => {
       await index.getByRole('link', { name: new RegExp(`^${name}\\b`) }).click();
       await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
       await fitsViewport(page);
-      await page.getByRole('banner').first().getByRole('link', { name: 'Settings' }).click();
+      await page.getByRole('main').getByRole('link', { name: 'Settings' }).click();
       await expect(index).toBeVisible();
     }
   });
@@ -1018,7 +1018,7 @@ test.describe('the two kinds of chip', () => {
       ).toEqual({
         height: desktop ? 28 : 44,
         fontWeight: '600',
-        fontSize: '14px',
+        fontSize: '13.5px',
         whiteSpace: 'nowrap',
         padding: '0px 4px 0px 12px',
         gap: '4px',
@@ -1064,13 +1064,13 @@ test.describe('targets at the desktop width', () => {
     await page.goto('/');
     const passphrase = page.getByLabel(/passphrase/i);
     await expect(passphrase).toBeVisible();
-    expect((await passphrase.boundingBox())?.height).toBe(36);
+    expect((await passphrase.boundingBox())?.height).toBe(34);
     await unlock(page);
     await expect(page.getByRole('main')).toBeVisible();
     await openTask(page, 'Talk to me');
     await page.getByRole('main').getByText('Normal', { exact: true }).first().click();
     const option = page.getByRole('option', { name: 'Urgent' });
     await expect(option).toBeVisible();
-    expect((await option.boundingBox())?.height).toBe(32);
+    expect((await option.boundingBox())?.height).toBe(34);
   });
 });

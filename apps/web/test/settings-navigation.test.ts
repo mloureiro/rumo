@@ -201,30 +201,20 @@ describe('Settings on a phone', () => {
     media.width = 375;
   });
 
-  it('[web-117] a page shows Back to Settings and its title in the header and returns to the index', async () => {
+  it('[web-117] a page keeps the app header, shows Back to Settings and its title, and returns to the index', async () => {
     const { user } = render('/settings/devices');
 
-    await waitFor(() => {
-      const header = screen.getByRole('heading', { level: 1, name: 'Devices' }).closest('header');
-      expect(header).not.toBeNull();
-      expect(within(header as HTMLElement).getByRole('link', { name: 'Settings' })).toBeTruthy();
-      expect(within(header as HTMLElement).queryByRole('button', { name: 'Account' })).toBeNull();
-      expect(within(header as HTMLElement).queryByRole('link', { name: /^Rumo/ })).toBeNull();
-    });
+    const main = within(screen.getByRole('main'));
+    expect(await main.findByRole('heading', { level: 1, name: 'Devices' })).toBeInTheDocument();
+    const header = within(screen.getAllByRole('banner')[0] as HTMLElement);
+    expect(header.getByRole('link', { name: /^Rumo/ })).toBeInTheDocument();
 
     await waitFor(async () => {
-      const header = screen.getByRole('heading', { level: 1, name: 'Devices' }).closest('header');
-      await user.click(within(header as HTMLElement).getByRole('link', { name: 'Settings' }));
+      const back = within(screen.getByRole('main')).getByRole('link', { name: 'Settings' });
+      await user.click(back);
       expect(location()).toBe('/settings');
     });
     await settled(() => screen.queryByRole('navigation', { name: 'Settings' }));
-    await waitFor(() =>
-      expect(
-        within(screen.getAllByRole('banner')[0] as HTMLElement).getByRole('link', {
-          name: /^Rumo/,
-        }),
-      ).toBeTruthy(),
-    );
   });
 
   it('[web-072] unsaved rule edits ask before Back to Settings leaves and are lost on Discard changes', async () => {
@@ -233,8 +223,7 @@ describe('Settings on a phone', () => {
     await user.click(await screen.findByLabelText('Pattern 1'));
     await user.paste('A-(\\d+)');
 
-    const header = screen.getByRole('heading', { level: 1, name: 'Links' }).closest('header');
-    const back = () => within(header as HTMLElement).getByRole('link', { name: 'Settings' });
+    const back = () => within(screen.getByRole('main')).getByRole('link', { name: 'Settings' });
     await user.click(back());
     const guard = within(await screen.findByRole('dialog', { name: 'Discard changes?' }));
     expect(guard.getByText('Your edits to Links are not saved.')).toBeInTheDocument();

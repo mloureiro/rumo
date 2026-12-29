@@ -11,7 +11,6 @@ import {
   useBottomBar,
   useShellState,
   ConnectionBanners,
-  DrilledHeaderProvider,
   ErrorBoundaryPanel,
   LeaveGuardProvider,
   MORE_PATH,
@@ -89,29 +88,27 @@ export function Shell(): ReactNode {
         <NewTaskProvider key={epoch} enabled={canCompose}>
           <NavCountsProvider>
             <LeaveGuardProvider>
-              <DrilledHeaderProvider>
-                <PageStart />
-                <ProjectFilterGuard />
-                <EpicFilterGuard />
-                <AppHeader />
-                <ConnectionBanners />
-                <Box
-                  component="main"
-                  style={{
-                    minWidth: 0,
-                    padding: 'var(--mantine-spacing-md)',
-                    paddingBottom: bottomBar
-                      ? `calc(${BOTTOM_BAR_HEIGHT} + var(--mantine-spacing-md) + env(safe-area-inset-bottom))`
-                      : 'var(--mantine-spacing-md)',
-                  }}
-                >
-                  <Content />
-                </Box>
-                <PhoneNav />
-                <NeedsMeNotifier />
-                <ThemeApplier />
-                <Toasts aboveBottomBar={bottomBar} />
-              </DrilledHeaderProvider>
+              <PageStart />
+              <ProjectFilterGuard />
+              <EpicFilterGuard />
+              <AppHeader />
+              <ConnectionBanners />
+              <Box
+                component="main"
+                style={{
+                  minWidth: 0,
+                  padding: 'var(--mantine-spacing-md)',
+                  paddingBottom: bottomBar
+                    ? `calc(${BOTTOM_BAR_HEIGHT} + var(--mantine-spacing-md) + env(safe-area-inset-bottom))`
+                    : 'var(--mantine-spacing-md)',
+                }}
+              >
+                <Content />
+              </Box>
+              <PhoneNav />
+              <NeedsMeNotifier />
+              <ThemeApplier />
+              <Toasts aboveBottomBar={bottomBar} />
             </LeaveGuardProvider>
           </NavCountsProvider>
         </NewTaskProvider>

@@ -30,7 +30,7 @@
 }
 
 .rumo-detail-pill[data-tone='high'] {
-  border-color: var(--rumo-priority-high);
+  border-color: transparent;
   background: var(--rumo-priority-high-subtle);
   color: var(--rumo-priority-high);
 }

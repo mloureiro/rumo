@@ -9,6 +9,7 @@ import { RetryButton } from '../components/LoadFailed.js';
 
 export function ScopeColumn(props: {
   readonly title: string;
+  readonly narrow?: boolean;
   readonly children: ReactNode;
   readonly ref?: Ref<HTMLElement>;
 }): ReactNode {
@@ -18,9 +19,10 @@ export function ScopeColumn(props: {
       ref={props.ref}
       className="rumo-scope-column"
       data-scope-column=""
+      data-narrow={props.narrow === true ? '' : undefined}
       aria-labelledby={id}
     >
-      <h2 className="rumo-scope-title" id={id}>
+      <h2 className="rumo-overline rumo-scope-title" id={id}>
         {props.title}
       </h2>
       {props.children}

@@ -22,6 +22,7 @@ import { media } from './setup.js';
 const EPIC_LAUNCH = '55555555-5555-4555-8555-555555555551';
 const EPIC_RETIRED = '55555555-5555-4555-8555-555555555553';
 const B_ORIGIN = 'https://b.example';
+const LAUNCH_TASK = 'a1';
 
 const seeded = async (tasks: readonly SeedTask[]): Promise<ProjectsWorld> => {
   const world = new ProjectsWorld({ session: 'not-required' });
@@ -43,7 +44,7 @@ const seeded = async (tasks: readonly SeedTask[]): Promise<ProjectsWorld> => {
 const TASKS: readonly SeedTask[] = [
   { id: 'h1', title: 'Home chore', status: 'todo' },
   {
-    id: 'a1',
+    id: LAUNCH_TASK,
     title: 'Alpha needs me',
     status: 'needs-me',
     overrides: { projectId: PROJECT_ALPHA, epicId: EPIC_LAUNCH },
@@ -108,14 +109,14 @@ const names = (inColumn: HTMLElement): (string | null)[] =>
     .map((row) => row.getAttribute('aria-label') ?? row.textContent);
 
 describe('scope pill', () => {
-  it('[web-550] one pill names the project and the epic, and no server with only one', async () => {
+  it('[web-550] one pill names the server, the project and the epic, with only one server too', async () => {
     const { user } = render();
-    expect(await scopePill()).toHaveAccessibleName('Scope: All projects');
+    expect(await scopePill()).toHaveAccessibleName('Scope: localhost, All projects');
     const menu = await openScope(user);
     await pickRow(user, await column(menu, 'Project'), 'Alpha');
     await pickRow(user, await column(menu, /^Epic/), 'Launch');
-    expect(await scopePill()).toHaveAccessibleName('Scope: Alpha, Launch');
-    expect(await scopePill()).toHaveTextContent('Alpha›Launch');
+    expect(await scopePill()).toHaveAccessibleName('Scope: localhost, Alpha, Launch');
+    expect(await scopePill()).toHaveTextContent('localhost›Alpha›Launch');
     expect(screen.queryByRole('button', { name: /^(Server|Project|Epic): / })).toBeNull();
   });
 
@@ -363,18 +364,93 @@ describe('scope menu', () => {
     );
   });
 
-  it('[web-555] on Settings one server disables the pill', async () => {
-    render('/settings');
-    expect(await scopePill()).toBeDisabled();
+  it('[web-555] on Settings the pill picks a project and stays on the page', async () => {
+    const { user, router } = render('/settings/links');
+    const menu = await openScope(user);
+    await pickRow(user, await column(menu, 'Project'), 'Alpha');
+    await closeScope(user);
+    expect(await scopePill()).toHaveAccessibleName('Scope: localhost, Alpha');
+    expect(router.state.location.pathname).toBe('/settings/links');
   });
 
-  it('[web-555] on Settings several servers can still be switched, without project or epic', async () => {
-    const { user } = await openTwo(false, '/settings');
-    await waitFor(async () => expect(await scopePill()).toBeEnabled());
+  it('[web-555] on a task the pill names its server, project and epic, and marks them in the menu', async () => {
+    const { user } = render(`/tasks/${LAUNCH_TASK}`);
+    await waitFor(async () =>
+      expect(await scopePill()).toHaveAccessibleName('Scope: localhost, Alpha, Launch'),
+    );
     const menu = await openScope(user);
-    await column(menu, 'Server');
-    expect(within(menu).queryByRole('region', { name: 'Project' })).toBeNull();
-    expect(within(menu).queryByRole('region', { name: /^Epic/ })).toBeNull();
+    expect(
+      await within(await column(menu, 'Project')).findByRole('button', { name: rowNamed('Alpha') }),
+    ).toHaveAttribute('aria-current', 'true');
+    expect(
+      await within(await column(menu, 'Epic · Alpha')).findByRole('button', {
+        name: rowNamed('Launch'),
+      }),
+    ).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('[web-555] a project picked on a task opens the board with it and offers its epics', async () => {
+    const { user, router } = render(`/tasks/${LAUNCH_TASK}`);
+    const menu = await openScope(user);
+    await pickRow(user, await column(menu, 'Project'), 'Bravo');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await scopePill()).toHaveAccessibleName('Scope: localhost, Bravo');
+    expect(await column(menu, 'Epic · Bravo')).toBeInTheDocument();
+  });
+
+  it("[web-555] an epic picked on a task narrows the board to it in the task's own project", async () => {
+    const { user, router } = render(`/tasks/${LAUNCH_TASK}`);
+    await waitFor(async () =>
+      expect(await scopePill()).toHaveAccessibleName('Scope: localhost, Alpha, Launch'),
+    );
+    await pickRow(user, await column(await openScope(user), 'Epic · Alpha'), 'Launch');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await scopePill()).toHaveAccessibleName('Scope: localhost, Alpha, Launch');
+    expect(screen.queryByText('Home chore')).toBeNull();
+  });
+
+  it('[web-555] an epic created on a task opens the board narrowed to it', async () => {
+    const { user, router } = render(`/tasks/${LAUNCH_TASK}`);
+    await waitFor(async () =>
+      expect(await scopePill()).toHaveAccessibleName('Scope: localhost, Alpha, Launch'),
+    );
+    const epics = await column(await openScope(user), 'Epic · Alpha');
+    await user.click(await within(epics).findByRole('button', { name: 'New epic…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New epic' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Payments{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await waitFor(async () =>
+      expect(await scopePill()).toHaveAccessibleName('Scope: localhost, Alpha, Payments'),
+    );
+  });
+
+  it('[web-555] with several servers in view an epic picked on a task chooses its server', async () => {
+    const { user, router } = await openTwo(false, `/tasks/${LAUNCH_TASK}`);
+    await waitFor(async () =>
+      expect(await scopePill()).toHaveAccessibleName('Scope: localhost, Alpha, Launch'),
+    );
+    await pickRow(user, await column(await openScope(user), 'Epic · Alpha'), 'Launch');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await scopePill()).toHaveAccessibleName('Scope: localhost, Alpha, Launch');
+  });
+
+  it('[web-001] on a task Board stays the current item, and on a phone the header holds the way back', async () => {
+    const desktop = render(`/tasks/${LAUNCH_TASK}`);
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    desktop.unmount();
+
+    media.phone = true;
+    const { user, router } = render(`/tasks/${LAUNCH_TASK}`);
+    await screen.findByRole('heading', { level: 1, name: 'Alpha needs me' });
+    const header = within(screen.getAllByRole('banner')[0] as HTMLElement);
+    expect(header.queryByRole('link', { name: /^Rumo/ })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Back to Board' })).toHaveLength(1);
+    await user.click(header.getByRole('link', { name: 'Back to Board' }));
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it('[web-560] on a phone Tab stays inside the sheet, its Close button included', async () => {

@@ -357,15 +357,15 @@ describe('Settings › Projects › project', () => {
     expect(row.queryByText(/directories|No directory yet/)).toBeNull();
   });
 
-  it('shows "‹ Projects" and the project name in the phone header', async () => {
+  it('shows "‹ Projects" and the project name in the page on a phone', async () => {
     media.width = 375;
     render();
 
-    const header = await screen.findByRole('banner');
-    expect(await within(header).findByRole('link', { name: 'Projects' })).toHaveAttribute(
+    const main = await screen.findByRole('main');
+    expect(await within(main).findByRole('link', { name: 'Projects' })).toHaveAttribute(
       'href',
       '/settings/projects',
     );
-    expect(within(header).getByText('Work')).toBeInTheDocument();
+    expect(within(main).getByRole('heading', { level: 1, name: 'Work' })).toBeInTheDocument();
   });
 });

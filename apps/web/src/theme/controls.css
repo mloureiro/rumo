@@ -1,0 +1,35 @@
+.mantine-Button-root.mantine-Button-root {
+  --button-height-xs: 28px;
+  --button-height-sm: var(--rumo-control-h);
+  --button-padding-x-xs: 10px;
+  --button-padding-x-sm: var(--rumo-space-3);
+
+  font-weight: 500;
+}
+
+.mantine-Button-root[data-size='xs'] {
+  font-size: var(--rumo-text-label);
+}
+
+.mantine-Button-root[data-variant='default']:hover:not(:disabled, [data-disabled]) {
+  border-color: var(--rumo-border-control);
+}
+
+.mantine-Input-wrapper.mantine-Input-wrapper {
+  --input-height-sm: var(--rumo-control-h);
+}
+
+.mantine-InputWrapper-label {
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-dense);
+  font-weight: 600;
+}
+
+.mantine-Switch-root.mantine-Switch-root {
+  --switch-height-sm: 20px;
+  --switch-width-sm: 34px;
+}
+
+.mantine-Switch-input:not(:checked, :disabled, [aria-disabled='true']) + .mantine-Switch-track {
+  --switch-bg: var(--rumo-border-control);
+}

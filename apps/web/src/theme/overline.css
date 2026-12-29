@@ -1,0 +1,17 @@
+.rumo-overline {
+  margin: 0;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-micro);
+  font-weight: 650;
+  line-height: var(--rumo-text-micro-line);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rumo-overline[data-size='md'] {
+  font-size: var(--rumo-text-tag);
+}
+
+.rumo-overline[data-size='lg'] {
+  font-size: var(--rumo-text-dense);
+}
