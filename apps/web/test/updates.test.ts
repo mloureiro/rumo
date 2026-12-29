@@ -23,11 +23,11 @@ const card = async (title: string | RegExp) => {
 };
 
 const buttons = (within_: ReturnType<typeof within>): string[] =>
-  within_.queryAllByRole('button').map((button) => button.textContent ?? '');
+  within_.queryAllByRole('button').map((button: HTMLElement) => button.textContent ?? '');
 
 beforeEach(() => {
   world = new UpdatesWorld();
-  world.machines = [{ name: 'laptop', grant: true }];
+  world.machines = [{ name: 'laptop', clientStatus: 'current' }];
 });
 
 afterEach(() => {
@@ -125,6 +125,7 @@ describe('Settings › Updates, the first card', () => {
     const first = await card('Version 0.0.2 is ready');
     expect(await first.findByRole('link', { name: 'Import the suppliers' })).toBeInTheDocument();
     expect(first.getByText(/1 task is running on this Mac/)).toBeInTheDocument();
+    expect(first.getByText(/may not act as you/)).toBeInTheDocument();
     expect(buttons(first)).toEqual(['Check now', 'Update now', 'Update when no task runs']);
 
     world.update = updateState({
