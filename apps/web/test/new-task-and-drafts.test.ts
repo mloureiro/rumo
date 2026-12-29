@@ -877,6 +877,30 @@ describe('a task sent again', () => {
     expect(sentIds()[1]).toBe(sentIds()[0]);
   });
 
+  it.each(['never-arrives', 'answer-lost'] as const)(
+    '[web-638] the default project picked under another header project stays picked when the try %s',
+    async (fate) => {
+      world.fates.push(fate);
+      const { user } = render();
+      await chooseProject(user, 'Work');
+      const dialog = await openForm(user);
+      await user.click(within(dialog).getByRole('button', { name: /^Project: / }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Home' }));
+      await user.type(promptOf(dialog), 'for home');
+      await user.click(createButton(dialog));
+      await lineOf(dialog);
+      expect(within(dialog).getByRole('button', { name: /^Project: / })).toHaveAccessibleName(
+        'Project: Home',
+      );
+
+      await user.click(createButton(dialog));
+
+      await closed();
+      expect(sentIds()[1]).toBe(sentIds()[0]);
+      expect(world.created[1]).not.toHaveProperty('projectId');
+    },
+  );
+
   it('[web-638] another epic picked after a try counts as a change', async () => {
     world.features.push('epics', 'epics-without-task');
     world.epics = [{ id: '55555555-5555-4555-8555-555555555551', name: 'Launch' }];
