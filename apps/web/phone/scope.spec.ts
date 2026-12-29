@@ -109,6 +109,70 @@ for (const width of [375, 768, 1280]) {
   });
 }
 
+const lastRead = (page: Page): Locator => page.getByTitle(/^Rumo last read the server at /);
+
+const sidewaysScroll = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test('[web-625] at 375 px the time of the last read is one line above the Board and the List', async ({
+  page,
+}) => {
+  await start(page, 375);
+
+  for (const [path, below] of [
+    ['/', page.locator('.rumo-jumps')],
+    ['/list', page.locator('.rumo-list-chips')],
+  ] as const) {
+    if (path !== '/') {
+      await page
+        .getByRole('navigation', { name: 'Main' })
+        .getByRole('link', { name: 'List' })
+        .click();
+    }
+    await expect(lastRead(page)).toHaveText(/^Up to date · \d/);
+    await expect(lastRead(page)).toHaveCount(1);
+    await expect(page.locator('header').getByTitle(/^Rumo last read/)).toHaveCount(0);
+    const [line, next] = await Promise.all([lastRead(page).boundingBox(), below.boundingBox()]);
+    expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual(next?.y ?? 0);
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('[web-625] at 1280 px with no scope chosen the words and the time both show @desktop', async ({
+  page,
+}) => {
+  await start(page, 1280);
+
+  const words = page.locator('header .rumo-last-read-words');
+  await expect(words).toHaveText(/^Up to date/);
+  expect((await words.boundingBox())?.width).toBeGreaterThan(20);
+});
+
+for (const width of [768, 1200]) {
+  test(`[web-625] at ${width} px the time of the last read leaves a long scope and New task on the row`, async ({
+    page,
+  }) => {
+    await start(page, width);
+    await chooseBoth(page);
+
+    const header = page.locator('header');
+    const read = lastRead(page);
+    await expect(read).toHaveText(/^Up to date · \d/);
+    await expect(read.locator('time')).toBeVisible();
+    const newTask = header.getByRole('button', { name: 'New task' });
+    const [pillBox, readBox, buttonBox] = await Promise.all([
+      scopePill(page).boundingBox(),
+      read.boundingBox(),
+      newTask.boundingBox(),
+    ]);
+    expect((pillBox?.x ?? 0) + (pillBox?.width ?? 0)).toBeLessThanOrEqual(readBox?.x ?? 0);
+    expect((readBox?.x ?? 0) + (readBox?.width ?? 0)).toBeLessThanOrEqual(buttonBox?.x ?? 0);
+    expect((buttonBox?.x ?? 0) + (buttonBox?.width ?? 0)).toBeLessThanOrEqual(width);
+    expect((await header.boundingBox())?.height).toBeLessThan(70);
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
+  });
+}
+
 test('[web-553] at desktop width the keyboard walks the columns and Escape returns focus to the pill', async ({
   page,
 }) => {

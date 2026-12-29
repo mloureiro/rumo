@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BoardWorld, frozenClock } from './board-world.js';
 import { renderApp } from './render.js';
 import { TaskWorld } from './task-world.js';
+import { openTwoServers } from './two-servers.js';
 
 const ID = 't1';
 
@@ -46,9 +47,11 @@ const movedCard = () =>
     ).toBeInTheDocument(),
   );
 
-const open = async (path: string) => {
+const wallClock = () => Date.now();
+
+const open = async (path: string, clock = frozenClock) => {
   vi.stubGlobal('fetch', gated);
-  const rendered = renderApp({ path, check: world.check, clock: frozenClock });
+  const rendered = renderApp({ path, check: world.check, clock });
   await waitFor(() => expect(lists.length).toBeGreaterThan(0));
   await advance(2_000);
   return rendered;
@@ -200,5 +203,125 @@ describe('a board that keeps itself fresh', () => {
 
     expect(lists.length - before).toBe(1);
     await movedCard();
+  });
+});
+
+describe('the time of the last read', () => {
+  const shownTime = () => screen.getByTitle(/^Rumo last read the server at /);
+  const readAt = () => shownTime().querySelector('time')!;
+  const warning = () => screen.queryByText(/Showing the last cards received/);
+
+  const openLive = async (path: string) => {
+    const rendered = await open(path, wallClock);
+    await waitFor(() => expect(shownTime()).toHaveTextContent(/^Up to date · /));
+    return rendered;
+  };
+
+  it('[web-625] shows in the header when the server was last read, and moves after a read that brought the same cards', async () => {
+    await openLive('/');
+    const first = readAt().dateTime;
+    const before = lists.length;
+
+    await advance(20_000);
+
+    expect(lists.length).toBeGreaterThan(before);
+    expect(Date.parse(readAt().dateTime)).toBeGreaterThan(Date.parse(first));
+    expect(shownTime()).toHaveTextContent(/^Up to date · /);
+    expect(warning()).not.toBeInTheDocument();
+  });
+
+  it('[web-625] warns with the time of the last cards after a refused list, until a read succeeds', async () => {
+    await openLive('/');
+    const cardsAt = readAt().textContent!;
+    world.listStatus = 500;
+    await push();
+    await advance(1_100);
+
+    await waitFor(() => expect(warning()).toBeInTheDocument());
+    expect(warning()).toHaveTextContent(
+      `Could not refresh the board. Showing the last cards received, read at ${cardsAt}. Retrying.`,
+    );
+    expect(shownTime()).toHaveTextContent(`Last read ${cardsAt}`);
+
+    world.listStatus = 200;
+    await advance(5_100);
+
+    await waitFor(() => expect(warning()).not.toBeInTheDocument());
+    expect(shownTime()).toHaveTextContent(/^Up to date · /);
+  });
+
+  it('[web-625] warns once no read has worked for over 30 s, with the stream open', async () => {
+    await openLive('/list');
+    holding = true;
+
+    await advance(25_000);
+    expect(warning()).not.toBeInTheDocument();
+    expect(shownTime()).toHaveTextContent(/^Up to date · /);
+
+    await advance(10_000);
+
+    expect(warning()).toBeInTheDocument();
+    expect(shownTime()).toHaveTextContent(/^Last read /);
+  });
+
+  it('[web-625] does not count marking proposals seen as a read', async () => {
+    world.features = ['proposal-seen'];
+    await world.seed({
+      id: 'p1',
+      title: 'Add a retry budget',
+      status: 'backlog',
+      overrides: { createdBy: 'agent', proposed: true },
+    });
+    const { user } = await open('/list?status=proposals', wallClock);
+    const button = await screen.findByRole('button', { name: 'Mark all seen' });
+    await advance(5_000);
+    const before = readAt().dateTime;
+    holding = true;
+
+    await user.click(button);
+
+    await waitFor(() => expect(world.seenCalls).toEqual([['p1']]));
+    await waitFor(() => expect(screen.queryByText('1 new')).not.toBeInTheDocument());
+    expect(readAt().dateTime).toBe(before);
+  });
+
+  it('[web-625] shows no time on the settings and on a task', async () => {
+    world = new TaskWorld({ session: 'not-required' });
+    await world.seed({ id: ID, title: 'Ship it', status: 'todo' });
+    const { router } = await openLive('/');
+
+    for (const path of ['/settings/theme', `/tasks/${ID}`]) {
+      await act(async () => void (await router.navigate(path)));
+      await advance(100);
+      expect(screen.queryByTitle(/^Rumo last read the server at /)).not.toBeInTheDocument();
+    }
+  });
+
+  it('[web-625] names the server that cannot be refreshed and shows the older time of the two', async () => {
+    const { a, b } = await openTwoServers(
+      '/',
+      { id: 'b1', title: 'On B', status: 'todo' },
+      undefined,
+      wallClock,
+    );
+    expect(await screen.findByText('On B')).toBeInTheDocument();
+    await advance(2_000);
+    b.failing.add('task-list');
+    await act(async () => b.push('changed'));
+    await advance(1_100);
+    await waitFor(() => expect(warning()).toBeInTheDocument());
+    await advance(20_000);
+    const older = readAt().dateTime;
+    const answeredByA = a.taskLists.length;
+
+    await advance(20_000);
+
+    expect(a.taskLists.length).toBeGreaterThan(answeredByA);
+    expect(readAt().dateTime).toBe(older);
+    expect(shownTime()).toHaveTextContent(`Last read ${readAt().textContent}`);
+    expect(warning()).toHaveTextContent(
+      `Could not refresh the tasks of Server B. Showing the last cards received, read at ${readAt().textContent}. Retrying.`,
+    );
+    expect(screen.getAllByText(/Showing the last cards received/)).toHaveLength(1);
   });
 });
