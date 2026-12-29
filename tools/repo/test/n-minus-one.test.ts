@@ -31,6 +31,10 @@ describe('nMinusOne', () => {
     );
   });
 
+  it('[repo-008] ignores a published build while the manifest still says 0.0.0', () => {
+    expect(nMinusOne('server-app', '0.0.0', ['server-app-v0.0.259'])).toBeNull();
+  });
+
   it('[repo-008] ignores pre-release tags', () => {
     expect(nMinusOne('api', '1.1.0', ['api-v1.0.0-rc.1', 'api-v1.0.1-beta'])).toBeNull();
     expect(nMinusOne('api', '1.1.0', ['api-v1.0.0', 'api-v1.0.5-rc.1'])).toBe('api-v1.0.0');

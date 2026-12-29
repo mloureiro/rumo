@@ -45,7 +45,7 @@ const PART_DIRECTORIES: readonly (readonly [string, string])[] = [
   ['tools/repo/', 'repo-tools'],
 ];
 
-const SHARED_ROOT_FILES = new Set([
+export const SHARED_ROOT_FILES = new Set([
   'package.json',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
