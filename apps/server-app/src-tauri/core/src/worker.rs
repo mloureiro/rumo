@@ -103,21 +103,16 @@ enum Mode {
 enum Job {
     First,
     Read,
-    // Reads only once it knows that reading asks nothing.
-    Look,
 }
 
-enum Answer {
-    Read(Result<bool, CredentialError>),
-    WouldAsk(String),
-}
+type Seen = Result<(), String>;
 
 struct Reading {
     job: Job,
     since: Instant,
     // Something changed since it started, so its answer may be old.
     stale: bool,
-    answer: Receiver<Answer>,
+    answer: Receiver<Result<bool, CredentialError>>,
 }
 
 enum Evidence {
@@ -128,6 +123,10 @@ enum Evidence {
 }
 
 impl Evidence {
+    fn blames_keychain(&self) -> bool {
+        matches!(self, Evidence::Exit { mark: Some(mark), .. } if mark.blames_keychain())
+    }
+
     fn known(&self) -> Known<'_> {
         match self {
             Evidence::Refused(error) => Known::Refused(error),
@@ -201,6 +200,10 @@ fn child_spec(
 }
 
 impl Dispatch {
+    fn due(&self) -> bool {
+        self.live.is_none() && Instant::now() >= self.next
+    }
+
     fn advance(&mut self, setup: &WorkerSetup, started: bool) -> Option<TickView> {
         let now = Instant::now();
         if let Some(live) = &mut self.live {
@@ -299,16 +302,9 @@ fn read_off_thread(setup: &Arc<WorkerSetup>, job: Job) -> Reading {
             (setup.move_credentials)();
             enrol::discard_stale_pending(setup.store.as_ref(), &setup.service, &setup.log);
         }
-        let would_ask = match job {
-            Job::Look => (setup.unasked)().err(),
-            Job::First | Job::Read => None,
-        };
-        let _ = send.send(match would_ask {
-            Some(error) => Answer::WouldAsk(error),
-            None => Answer::Read(
-                read_pair(setup.store.as_ref(), &setup.service, false).map(|pair| pair.is_some()),
-            ),
-        });
+        let _ = send.send(
+            read_pair(setup.store.as_ref(), &setup.service, false).map(|pair| pair.is_some()),
+        );
     });
     Reading {
         job,
@@ -316,6 +312,15 @@ fn read_off_thread(setup: &Arc<WorkerSetup>, job: Job) -> Reading {
         stale: false,
         answer,
     }
+}
+
+fn look_off_thread(setup: &Arc<WorkerSetup>) -> Receiver<Seen> {
+    let (send, seen) = mpsc::channel();
+    let setup = Arc::clone(setup);
+    thread::spawn(move || {
+        let _ = send.send((setup.unasked)());
+    });
+    seen
 }
 
 fn duration_text(elapsed: Duration) -> String {
@@ -337,11 +342,14 @@ struct Engine {
     mode: Mode,
     stopping: bool,
     reading: Option<Reading>,
+    look: Option<Receiver<Seen>>,
+    // Taken once a turn, so that what is published never says up and stopped at once.
+    up: bool,
     pair: PairKnown,
     evidence: Option<Evidence>,
     down_since: Option<Instant>,
     stop: Option<(Stop, Instant)>,
-    // Suspending leaves the runs going, so a quit that follows still has to pause them.
+    // Stopping the processes leaves the runs going, so a quit that follows still has to pause them.
     suspended: Option<Recipe>,
 }
 
@@ -358,6 +366,7 @@ impl Engine {
     }
 
     fn unreadable(&mut self, evidence: Evidence) {
+        self.stop_active(false);
         let wait = if (self.setup.can_look)() {
             self.setup.durations.worker_retry
         } else {
@@ -369,6 +378,30 @@ impl Engine {
         self.evidence = Some(evidence);
     }
 
+    // Init and every process of the worker read the Keychain, so a start may raise a dialog.
+    fn look_passed(&mut self) -> bool {
+        if !(self.setup.can_look)() {
+            return true;
+        }
+        let Some(look) = &self.look else {
+            self.look = Some(look_off_thread(&self.setup));
+            return false;
+        };
+        let seen = match look.try_recv() {
+            Ok(seen) => seen,
+            Err(TryRecvError::Empty) => return false,
+            Err(TryRecvError::Disconnected) => Err("the look at the Keychain failed".to_string()),
+        };
+        self.look = None;
+        match seen {
+            Ok(()) => true,
+            Err(error) => {
+                self.unreadable(Evidence::Refused(tidy(&error)));
+                false
+            }
+        }
+    }
+
     fn hear(&mut self) {
         let Some(reading) = &self.reading else {
             return;
@@ -377,7 +410,7 @@ impl Engine {
             Ok(answer) => answer,
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
-                Answer::Read(Err(CredentialError::new("the read of the pair failed")))
+                Err(CredentialError::new("the read of the pair failed"))
             }
         };
         let stale = reading.stale;
@@ -389,7 +422,7 @@ impl Engine {
             return;
         }
         match answer {
-            Answer::Read(Ok(found)) => {
+            Ok(found) => {
                 if matches!(
                     self.evidence,
                     Some(Evidence::Refused(_) | Evidence::Unreadable(_))
@@ -399,10 +432,11 @@ impl Engine {
                 (self.mode, self.pair) = if found {
                     (Mode::Pending, PairKnown::Present)
                 } else {
+                    self.suspended = None;
                     (Mode::NotConnected, PairKnown::Absent)
                 };
             }
-            Answer::Read(Err(error)) => {
+            Err(error) => {
                 let text = tidy(&error.to_string());
                 self.pair = PairKnown::Unreadable(text.clone());
                 self.unreadable(if error.is_refused() {
@@ -411,12 +445,12 @@ impl Engine {
                     Evidence::Unreadable(text)
                 });
             }
-            Answer::WouldAsk(error) => self.unreadable(Evidence::Refused(tidy(&error))),
         }
     }
 
     fn prepare(&self) -> Result<Box<Active>, String> {
         let setup = &self.setup;
+        let _ = fs::remove_file(setup.app_paths.credentials_mark());
         cli_wrapper::prepare_base(setup)?;
         let recipe = self.cli.recipe()?;
         let env = setup.env(&recipe.path_tail);
@@ -451,32 +485,60 @@ impl Engine {
         let now = Instant::now();
         match self.mode {
             Mode::Unreadable { next } if now >= next && self.reading.is_none() => {
-                if (self.setup.can_look)() {
-                    self.reading = Some(read_off_thread(&self.setup, Job::Look));
-                } else {
+                if self.look_passed() {
                     self.read_again();
                 }
             }
             Mode::Failed { retry_at } if now >= retry_at => self.mode = Mode::Pending,
-            Mode::Pending if (self.gate)() => match self.prepare() {
-                Ok(active) => {
-                    self.evidence = None;
-                    self.mode = Mode::Active(active);
-                }
-                Err(message) => {
-                    self.evidence = Some(Evidence::Setup(tidy(&message)));
-                    self.mode = Mode::Failed {
-                        retry_at: now + self.setup.durations.worker_retry,
-                    };
-                }
-            },
+            Mode::Pending if (self.gate)() => self.start_processes(),
+            Mode::Pending => self.look = None,
             Mode::Active(_) => self.supervise(),
             _ => {}
         }
     }
 
+    fn start_processes(&mut self) {
+        if !self.look_passed() {
+            return;
+        }
+        match self.prepare() {
+            Ok(active) => {
+                self.evidence = None;
+                self.suspended = None;
+                self.mode = Mode::Active(active);
+            }
+            Err(message) => self.not_prepared(&message),
+        }
+    }
+
+    fn not_prepared(&mut self, message: &str) {
+        let init = Evidence::Exit {
+            name: "init".to_string(),
+            mark: Mark::read(&self.setup.app_paths.credentials_mark()),
+        };
+        if init.blames_keychain() {
+            self.unreadable(init);
+            return;
+        }
+        self.evidence = Some(Evidence::Setup(tidy(message)));
+        self.mode = Mode::Failed {
+            retry_at: Instant::now() + self.setup.durations.worker_retry,
+        };
+    }
+
     fn supervise(&mut self) {
         let mark_file = self.setup.app_paths.credentials_mark();
+        let Mode::Active(active) = &self.mode else {
+            return;
+        };
+        let due = active.listen.starts_now()
+            || active.watch.starts_now()
+            || (!active.listen.exited() && !active.watch.exited() && active.dispatch.due());
+        // An answer kept for a later start would be old by then.
+        if !due {
+            self.look = None;
+        }
+        let cleared = due && self.look_passed();
         let Mode::Active(active) = &mut self.mode else {
             return;
         };
@@ -491,8 +553,12 @@ impl Engine {
                 active.watch.retry();
             }
         }
+        let mut blamed = None;
         for node in [&mut active.listen, &mut active.watch] {
             if node.starts_now() {
+                if !cleared {
+                    continue;
+                }
                 let _ = fs::remove_file(&mark_file);
             }
             let before = node.crashes();
@@ -505,14 +571,23 @@ impl Engine {
                 &flags,
             );
             if node.crashes() > before {
-                self.evidence = Some(Evidence::Exit {
+                let exit = Evidence::Exit {
                     name: node.spec.name.clone(),
                     mark: Mark::read(&mark_file),
-                });
+                };
                 active.proven = false;
+                if exit.blames_keychain() {
+                    blamed = Some(exit);
+                    break;
+                }
+                self.evidence = Some(exit);
             }
         }
-        let started = !active.listen.exited() && !active.watch.exited();
+        if let Some(exit) = blamed {
+            self.unreadable(exit);
+            return;
+        }
+        let started = cleared && !active.listen.exited() && !active.watch.exited();
         if let Some(view) = active.dispatch.advance(&self.setup, started) {
             active.proven = view.status != TickStatus::Error
                 && active.listen.crashes() == 0
@@ -542,12 +617,13 @@ impl Engine {
     }
 
     fn judge(&mut self) {
+        self.up = self.is_up();
         if matches!(self.mode, Mode::Suspended | Mode::NotConnected) {
             self.down_since = None;
             self.stop = None;
             return;
         }
-        if self.is_up() {
+        if self.up {
             self.down_since = None;
             self.evidence = None;
             if let Mode::Active(active) = &mut self.mode {
@@ -616,9 +692,14 @@ impl Engine {
     }
 
     fn stop_active(&mut self, pause: bool) {
+        self.look = None;
+        self.up = false;
         let Mode::Active(active) = &mut self.mode else {
             return;
         };
+        if !pause {
+            self.suspended = Some(active.recipe.clone());
+        }
         let setup = &self.setup;
         active.listen.signal(libc::SIGTERM);
         active.watch.signal(libc::SIGTERM);
@@ -680,7 +761,7 @@ impl Engine {
         Published {
             row: self.row(),
             gave_up: stop.is_some() && self.restarts_spent(),
-            up: !self.stopping && self.is_up(),
+            up: !self.stopping && self.up,
             stop,
             pair: self.pair.clone(),
             first_read_open: self
@@ -705,9 +786,6 @@ impl Engine {
         loop {
             match inbox.recv_timeout(self.setup.durations.tick) {
                 Ok(Message::Suspend(reply)) => {
-                    if let Mode::Active(active) = &self.mode {
-                        self.suspended = Some(active.recipe.clone());
-                    }
                     self.stop_active(false);
                     if let Some(reading) = &mut self.reading {
                         reading.stale = true;
@@ -718,7 +796,6 @@ impl Engine {
                     let _ = reply.send(());
                 }
                 Ok(Message::Resume(reply)) => {
-                    self.suspended = None;
                     self.stop_active(false);
                     self.read_again();
                     self.publish();
@@ -726,7 +803,6 @@ impl Engine {
                 }
                 Ok(Message::Restart(reply)) => {
                     self.setup.log.info("restart-worker requested");
-                    self.suspended = None;
                     self.stop_active(false);
                     self.read_again();
                     self.publish();
@@ -800,6 +876,8 @@ impl Worker {
                 shared: engine_shared,
                 mode: Mode::Reading,
                 stopping: false,
+                look: None,
+                up: false,
                 pair: PairKnown::Unknown,
                 evidence: None,
                 down_since: None,

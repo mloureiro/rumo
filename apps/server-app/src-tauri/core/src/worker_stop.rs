@@ -60,6 +60,9 @@ pub struct Mark {
     pub at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    // Absent from a mark an earlier version wrote.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub refused: bool,
 }
 
 impl Mark {
@@ -67,11 +70,21 @@ impl Mark {
         serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
     }
 
-    pub fn write(path: &Path, state: MarkState, error: Option<&str>) -> io::Result<()> {
+    pub fn blames_keychain(&self) -> bool {
+        self.state == MarkState::Asking || self.refused
+    }
+
+    pub fn write(
+        path: &Path,
+        state: MarkState,
+        error: Option<&str>,
+        refused: bool,
+    ) -> io::Result<()> {
         let mark = Mark {
             state,
             at: timestamp::now(),
             error: error.map(redact),
+            refused,
         };
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
@@ -112,14 +125,19 @@ pub fn stop(known: Known, since: &str) -> Stop {
         Known::Unreadable(error) => (Reason::Credentials, false, error.to_string()),
         Known::Setup(error) => (Reason::Setup, false, error.to_string()),
         Known::Process { exited, mark } => match mark {
+            // The CLI ends a credentials command that got no answer, and its dialog with it.
             Some(mark) if mark.state == MarkState::Asking => (
                 Reason::Keychain,
-                false,
+                exited.is_some(),
                 "the credentials command got no answer".to_string(),
             ),
             Some(mark) if mark.state == MarkState::Failed => (
-                Reason::Credentials,
-                false,
+                if mark.refused {
+                    Reason::Keychain
+                } else {
+                    Reason::Credentials
+                },
+                mark.refused,
                 mark.error
                     .clone()
                     .unwrap_or_else(|| "the credentials command failed".to_string()),

@@ -106,8 +106,8 @@ connected worker (`## 023: Connect worker… window`).
 2. Open the app and leave the Keychain dialog open. Within 30 s of the row reading `API: Running`, the Worker row reads
    `Worker: Stopped — waiting for Keychain access`, the menu-bar icon is the attention icon and its tooltip is the
    row's text. macOS asks once whether Rumo Server may send notifications; allow it. A notification reads
-   `The worker is stopped` and `macOS is asking for access to the Keychain. Answer the dialog and the worker starts.`
-3. Choose Allow in the Keychain dialog. The worker starts, the row reads `Worker: Running`, the icon returns to the
+   `The worker is stopped` and `macOS is asking for access to the Keychain. Choose Always Allow and the worker starts.`
+3. Choose Always Allow in the Keychain dialog. The worker starts, the row reads `Worker: Running`, the icon returns to the
    plain mark and the notification leaves the Notification Center.
 4. Repeat steps 1 and 2, then choose Deny. A new notification replaces the old one and says that macOS refused access
    and to choose Restart worker. Only one notification of the app is in the Notification Center.

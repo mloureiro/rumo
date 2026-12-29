@@ -42,9 +42,8 @@ fn show(body: &str) -> Option<Alert> {
 }
 
 const ASKING: &str =
-    "macOS is asking for access to the Keychain. Answer the dialog and the worker starts.";
-const REFUSED: &str =
-    "macOS refused access to the Keychain. Choose Restart worker in the menu to be asked again.";
+    "macOS is asking for access to the Keychain. Choose Always Allow and the worker starts.";
+const REFUSED: &str = "macOS refused access to the Keychain. Choose Restart worker in the menu to be asked again, then Always Allow.";
 const FAILS: &str = "Its credentials command fails. Rumo Server keeps trying.";
 const EXITS: &str = "It exits when it starts. Rumo Server keeps trying.";
 const SETUP: &str = "It could not be set up. Rumo Server keeps trying.";

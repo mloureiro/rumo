@@ -784,9 +784,172 @@ fn server_app_187_the_credentials_command_marks_its_read_without_the_values() {
     assert_eq!(run_command(&host, false, &mut Vec::new()), 1);
     let failed = Mark::read(&mark).unwrap();
     assert_eq!(failed.state, MarkState::Failed);
+    assert!(failed.refused);
     assert!(failed.error.unwrap().contains("refuses to be read"));
+
+    fs::remove_file(wait_file(&rig, ".refuse")).unwrap();
+    fs::remove_file(wait_file(&rig, "")).unwrap();
+    assert_eq!(run_command(&host, false, &mut Vec::new()), 1);
+    assert!(!Mark::read(&mark).unwrap().refused, "nothing stored");
 
     fs::remove_file(&mark).unwrap();
     assert_eq!(run_command(&host, true, &mut Vec::new()), 1);
     assert_eq!(Mark::read(&mark), None, "a pending read writes no mark");
+}
+
+fn append_conf(rig: &Rig, line: &str) {
+    let conf = rig.dir.path().join("resources/cli/board.conf");
+    let mut board = fs::OpenOptions::new().append(true).open(conf).unwrap();
+    writeln!(board, "{line}").unwrap();
+}
+
+fn asks_while(setup: &mut WorkerSetup, would_ask: &Arc<AtomicBool>) {
+    let would_ask = Arc::clone(would_ask);
+    setup.unasked = Arc::new(move || {
+        if would_ask.load(Ordering::SeqCst) {
+            Err("macOS would ask before the Keychain can be read".to_string())
+        } else {
+            Ok(())
+        }
+    });
+}
+
+#[test]
+fn server_app_199_a_pair_that_reads_while_a_look_refuses_starts_no_process() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let would_ask = Arc::new(AtomicBool::new(true));
+    let mut setup = (*rig.setup).clone();
+    asks_while(&mut setup, &would_ask);
+    let worker = started_with(setup);
+
+    assert!(eventually(10, || {
+        stopped(&worker).is_some_and(|stop| stop.reason == Reason::Keychain && stop.refused)
+    }));
+    let stop = stopped(&worker).unwrap();
+    assert_eq!((stop.reason, stop.refused), (Reason::Keychain, true));
+    sleep(rig.setup.durations.worker_retry * 2);
+    assert_eq!(rig.log(), Vec::<String>::new());
+
+    would_ask.store(false, Ordering::SeqCst);
+
+    assert!(eventually(10, || status(&worker).worker_up));
+    assert_eq!(stopped(&worker), None);
+    drop(worker);
+}
+
+#[test]
+fn server_app_199_a_running_worker_starts_nothing_more_once_a_look_refuses() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let would_ask = Arc::new(AtomicBool::new(false));
+    let mut setup = (*rig.setup).clone();
+    asks_while(&mut setup, &would_ask);
+    let mut worker = started_with(setup);
+    assert!(eventually(10, || status(&worker).worker_up
+        && rig.count("listen start") == 1));
+
+    would_ask.store(true, Ordering::SeqCst);
+
+    assert!(eventually(10, || {
+        stopped(&worker).is_some_and(|stop| stop.reason == Reason::Keychain && stop.refused)
+    }));
+    assert_eq!(stopped(&worker).unwrap().reason, Reason::Keychain);
+    assert!(!alive(pid_of(&rig, "listen").unwrap()));
+    let started = rig.log().len();
+    sleep(rig.setup.durations.worker_retry * 3);
+    assert_eq!(rig.log().len(), started, "{:?}", rig.log());
+    assert_eq!(rig.count("shutdown"), 0, "the runs go on");
+
+    worker.shutdown();
+    assert_eq!(rig.count("shutdown --grace"), 1, "{:?}", rig.log());
+}
+
+#[test]
+fn server_app_200_an_exit_marked_asking_ends_the_restarts_until_a_look_allows_a_start() {
+    let rig = Rig::new(r#"LISTEN_MARK='{"state":"asking","at":"2026-01-01T00:00:00.000Z"}'"#);
+    let access = rig.dir.path().join("access");
+    append_conf(&rig, &format!("LISTEN_NEEDS='{}'", access.display()));
+    rig.enrol();
+    let allowed = Arc::new(AtomicBool::new(false));
+    let mut setup = (*rig.setup).clone();
+    let stub_log = rig.worker_dir().join("stub.log");
+    let seen = Arc::clone(&allowed);
+    setup.unasked = Arc::new(move || {
+        if !seen.load(Ordering::SeqCst) && read(&stub_log).contains("listen start") {
+            Err("macOS would ask before the Keychain can be read".to_string())
+        } else {
+            Ok(())
+        }
+    });
+    let worker = started_with(setup);
+
+    assert!(eventually(10, || {
+        stopped(&worker).is_some_and(|stop| stop.reason == Reason::Keychain && stop.refused)
+    }));
+    assert_eq!(stopped(&worker).unwrap().reason, Reason::Keychain);
+    let started = rig.log().len();
+    sleep(rig.setup.durations.worker_retry * 3);
+    assert_eq!(rig.log().len(), started, "{:?}", rig.log());
+    assert_eq!(rig.count("listen start"), 1);
+
+    fs::write(&access, "").unwrap();
+    allowed.store(true, Ordering::SeqCst);
+
+    assert!(eventually(10, || status(&worker).worker_up));
+    assert_eq!(stopped(&worker), None);
+    drop(worker);
+}
+
+#[test]
+fn server_app_200_a_refused_mark_waits_as_a_refused_read_where_nothing_can_be_looked_at() {
+    let rig = Rig::new(
+        r#"LISTEN_NEEDS=/nonexistent
+LISTEN_MARK='{"state":"failed","at":"2026-01-01T00:00:00.000Z","error":"User canceled","refused":true}'"#,
+    );
+    rig.enrol();
+    let mut setup = (*rig.setup).clone();
+    setup.can_look = Arc::new(|| false);
+    setup.durations.worker_ask_again = ms(4000);
+    let asked = Instant::now();
+    let worker = started_with(setup);
+
+    assert!(eventually(10, || {
+        stopped(&worker).is_some_and(|stop| stop.reason == Reason::Keychain && stop.refused)
+    }));
+    let stop = stopped(&worker).unwrap();
+    assert_eq!((stop.reason, stop.refused), (Reason::Keychain, true));
+    assert_eq!(rig.count("listen start"), 1);
+    assert!(eventually(10, || rig.count("listen start") == 2));
+    assert!(asked.elapsed() >= ms(4000));
+    drop(worker);
+}
+
+#[test]
+fn server_app_200_an_init_the_keychain_refused_is_not_tried_as_a_failed_preparation() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let calls = rig.dir.path().join("calls");
+    fs::write(
+        &rig.setup.executable,
+        format!(
+            "#!/bin/sh\necho call >> '{}'\nmkdir -p '{}'\nprintf '%s' '{}' > '{}'\nexit 1\n",
+            calls.display(),
+            rig.root.join("run").display(),
+            r#"{"state":"failed","at":"2026-01-01T00:00:00.000Z","refused":true}"#,
+            rig.setup.app_paths.credentials_mark().display(),
+        ),
+    )
+    .unwrap();
+    let mut setup = (*rig.setup).clone();
+    setup.can_look = Arc::new(|| false);
+    setup.durations.worker_ask_again = Duration::from_secs(60);
+    let worker = started_with(setup);
+
+    assert!(eventually(10, || stopped(&worker).is_some()));
+    let stop = stopped(&worker).unwrap();
+    assert_eq!((stop.reason, stop.refused), (Reason::Keychain, true));
+    sleep(rig.setup.durations.worker_retry * 3);
+    assert_eq!(read(&calls).lines().count(), 1);
+    drop(worker);
 }

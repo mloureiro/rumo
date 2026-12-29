@@ -25,10 +25,10 @@ impl Alert {
 fn body(stop: &Stop, noted: usize) -> String {
     let said = match stop.reason {
         Reason::Keychain if stop.refused => {
-            "macOS refused access to the Keychain. Choose Restart worker in the menu to be asked again."
+            "macOS refused access to the Keychain. Choose Restart worker in the menu to be asked again, then Always Allow."
         }
         Reason::Keychain => {
-            "macOS is asking for access to the Keychain. Answer the dialog and the worker starts."
+            "macOS is asking for access to the Keychain. Choose Always Allow and the worker starts."
         }
         Reason::Credentials => "Its credentials command fails. Rumo Server keeps trying.",
         Reason::Crash => "It exits when it starts. Rumo Server keeps trying.",
