@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use crate::durations::{Durations, TIMINGS_ENV};
 use crate::keychain_protocol::{PROMPTS_ENV, PROMPTS_OFF};
+use crate::updates::apply::Limits;
 
 pub const CREDENTIAL_STORE_ENV: &str = "RUMO_CREDENTIAL_STORE";
 pub const LAUNCH_AGENTS_ENV: &str = "RUMO_LAUNCH_AGENTS_DIR";
@@ -9,6 +10,8 @@ pub const RESOURCES_ENV: &str = "RUMO_SERVER_RESOURCES";
 pub const OPEN_PROGRAM_ENV: &str = "RUMO_OPEN_PROGRAM";
 pub const E2E_ENV: &str = "RUMO_E2E";
 pub const RELEASES_URL_ENV: &str = "RUMO_RELEASES_URL";
+pub const UPDATE_TIMINGS_ENV: &str = "RUMO_UPDATE_TIMINGS";
+pub const UPDATE_PAUSE_ENV: &str = "RUMO_UPDATE_PAUSE";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Overrides {
@@ -19,6 +22,8 @@ pub struct Overrides {
     pub durations: Option<Durations>,
     pub keychain_prompts_off: bool,
     pub releases_url: Option<String>,
+    pub update_limits: Option<Limits>,
+    pub update_pause: Option<String>,
 }
 
 pub fn overrides_allowed(release: bool, get: &dyn Fn(&str) -> Option<String>) -> bool {
@@ -45,6 +50,8 @@ impl Overrides {
             durations: get(TIMINGS_ENV).and_then(|value| Durations::parse(&value)),
             keychain_prompts_off: get(PROMPTS_ENV).as_deref() == Some(PROMPTS_OFF),
             releases_url: get(RELEASES_URL_ENV).filter(|url| !url.is_empty()),
+            update_limits: get(UPDATE_TIMINGS_ENV).and_then(|value| Limits::parse(&value)),
+            update_pause: get(UPDATE_PAUSE_ENV),
         }
     }
 }

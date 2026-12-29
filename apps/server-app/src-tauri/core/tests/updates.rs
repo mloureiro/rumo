@@ -76,6 +76,7 @@ fn full_journal() -> Journal {
             from: "0.0.4".to_string(),
             to: "0.0.5".to_string(),
             tasks: vec!["t1".to_string()],
+            swap: None,
             extra: Map::new(),
         }),
         result: Some(JobResult {
@@ -139,7 +140,7 @@ fn server_app_126_fields_a_newer_version_wrote_are_kept_and_one_it_cannot_read_c
             "latest": { "server": "0.0.5", "note": 7 },
             "job": {
                 "kind": "server", "when": "idle", "by": "owner", "queuedAt": "q",
-                "step": "a-step-from-the-future", "from": "0.0.4", "to": "0.0.5"
+                "step": "queued", "from": 4, "to": "0.0.5"
             },
         })
         .to_string(),
@@ -154,6 +155,29 @@ fn server_app_126_fields_a_newer_version_wrote_are_kept_and_one_it_cannot_read_c
     let written: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
     assert_eq!(written["channel"], "beta");
     assert_eq!(written["latest"]["note"], 7);
+}
+
+#[test]
+fn server_app_126_a_value_from_a_newer_version_is_read_as_unknown_and_keeps_the_job() {
+    let bed = Bed::new();
+    let file = bed.paths().update_journal();
+    bed.file(
+        &file,
+        &json!({
+            "job": {
+                "kind": "mobile", "when": "tonight", "by": "a-team", "queuedAt": "q",
+                "step": "a-step-from-the-future", "from": "0.0.4", "to": "0.0.5"
+            },
+        })
+        .to_string(),
+    );
+
+    let job = Journal::load(&file, &bed.log()).job.unwrap();
+
+    assert_eq!(
+        (job.kind, job.when, job.by, job.step),
+        (Kind::Unknown, When::Unknown, By::Unknown, Step::Unknown)
+    );
 }
 
 #[test]

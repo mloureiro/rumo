@@ -18,6 +18,7 @@ export const LAYOUT = {
   cliVersion: 'cli/version',
   cli: 'cli/rumo',
   keychainHelper: 'keychain/rumo-keychain',
+  updater: 'updater/rumo-updater',
   web: 'web',
   updateKey: 'update-key.pub',
 } as const;
@@ -31,6 +32,7 @@ export const DEFAULT_SOURCES = {
   web: path.join(REPO_ROOT, 'apps/web/dist'),
   updateKey: path.join(PART_ROOT, 'update-key.pub'),
   keychainHelper: path.join(PART_ROOT, 'src-tauri/target/release/rumo-keychain'),
+  updater: path.join(PART_ROOT, 'src-tauri/target/release/rumo-updater'),
   apiManifest: path.join(REPO_ROOT, 'apps/api/package.json'),
   cliManifest: path.join(REPO_ROOT, 'apps/cli/package.json'),
   contractManifest: path.join(REPO_ROOT, 'packages/contract/package.json'),

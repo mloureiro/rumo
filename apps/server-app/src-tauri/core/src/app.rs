@@ -20,6 +20,7 @@ use crate::setup::SetupPlace;
 use crate::spec;
 use crate::supervisor::{Plan, StartGate};
 use crate::uninstall;
+use crate::updates::apply;
 use crate::upgrade::Upgrade;
 use crate::versions::Versions;
 use crate::worker_paths::WorkerPaths;
@@ -111,6 +112,7 @@ pub struct Running {
 pub enum Start {
     Running(Box<Running>),
     AlreadyRunning,
+    HandedToUpdater,
 }
 
 pub fn start(host: &Host) -> io::Result<Start> {
@@ -124,6 +126,10 @@ pub fn start(host: &Host) -> io::Result<Start> {
     let access_log = LogFile::new(paths.access_log());
     app_log.info(&format!("starting, root {}", root.path().display()));
     let _ = access_log.rotate_if_full();
+    if apply::hand_over_at_start(&paths, &app_log) {
+        app_log.info("quit, the updater has to finish first");
+        return Ok(Start::HandedToUpdater);
+    }
 
     let created = Settings::create_if_missing(&paths, &host.login_name);
     let first_run = matches!(created, Ok(true));
@@ -286,6 +292,10 @@ pub fn run_headless(
     match start(host) {
         Ok(Start::Running(running)) => {
             crate::headless::serve(&running, input, out);
+            0
+        }
+        Ok(Start::HandedToUpdater) => {
+            crate::headless::emit(out, &serde_json::json!({ "type": "updating" }));
             0
         }
         Ok(Start::AlreadyRunning) => {

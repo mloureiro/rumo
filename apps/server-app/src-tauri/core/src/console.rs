@@ -24,6 +24,7 @@ use crate::settings::{Settings, SettingsError};
 use crate::setup::{SetupPlace, SetupStatus};
 use crate::spec;
 use crate::status::Status;
+use crate::updates::started;
 use crate::versions::Versions;
 use crate::worker::NOT_CONNECTED;
 use crate::worker_actions;
@@ -109,7 +110,7 @@ impl Console {
             let events = Arc::clone(&events);
             Arc::new(move || events(Event::Changed))
         });
-        Arc::new(Console {
+        let console = Arc::new(Console {
             last: Mutex::new(services.status()),
             services: RwLock::new(Some(services)),
             desk: Mutex::new(Desk::new(running)),
@@ -131,7 +132,23 @@ impl Console {
             events,
             failure: Mutex::new(None),
             load: Mutex::new(None),
-        })
+        });
+        console.report_start();
+        console
+    }
+
+    fn report_start(self: &Arc<Self>) {
+        let console = Arc::downgrade(self);
+        started::report(
+            self.paths.root().to_path_buf(),
+            self.versions.app.clone(),
+            self.log.clone(),
+            move || {
+                let console = console.upgrade()?;
+                let running = console.services.read().unwrap().is_some();
+                running.then(|| console.status())
+            },
+        );
     }
 
     pub fn status(&self) -> Status {

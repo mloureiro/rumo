@@ -14,7 +14,7 @@ function isExecutable(file: string): boolean {
 
 export function resourcesProblems(resources: string): string[] {
   const problems: string[] = [];
-  for (const relative of [LAYOUT.api, LAYOUT.cli, LAYOUT.keychainHelper]) {
+  for (const relative of [LAYOUT.api, LAYOUT.cli, LAYOUT.keychainHelper, LAYOUT.updater]) {
     if (!isExecutable(path.join(resources, relative)))
       problems.push(`${relative} is missing or not executable in ${resources}`);
   }

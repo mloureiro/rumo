@@ -16,9 +16,12 @@ use rumo_server_core::handover::CommandRunner;
 use rumo_server_core::headless::serve_with;
 use rumo_server_core::keychain_helper::{digest, helper_record, installed_helper, moved_marker};
 use rumo_server_core::keychain_protocol::refuse_prompts_in_this_process;
+use rumo_server_core::lock::InstanceLock;
 use rumo_server_core::login_item::Build;
 use rumo_server_core::opener::Opener;
 use rumo_server_core::overrides::Overrides;
+use rumo_server_core::updates::journal::{By, Job, Journal, Kind, Step, When};
+use rumo_server_core::updates::started::Report;
 use serde_json::Value;
 
 #[derive(Default)]
@@ -72,7 +75,7 @@ fn host(bed: &Bed) -> Host {
 fn start(host: &Host) -> Box<Running> {
     match app::start(host).unwrap() {
         Start::Running(running) => running,
-        Start::AlreadyRunning => panic!("the root is already locked"),
+        Start::AlreadyRunning | Start::HandedToUpdater => panic!("the root is already locked"),
     }
 }
 
@@ -780,4 +783,55 @@ fn server_app_110_a_control_answer_without_the_load_leaves_the_row_as_it_was() {
 
     assert_eq!(label, "API: Running");
     assert!(asked.load(Ordering::SeqCst) > 0);
+}
+
+#[test]
+fn server_app_147_an_app_an_updater_waits_for_reports_how_it_started() {
+    let bed = Bed::new();
+    let host = host(&bed);
+    let paths = host.root().unwrap().paths();
+    let journal = Journal {
+        job: Some(Job {
+            kind: Kind::Server,
+            when: When::Now,
+            by: By::Owner,
+            queued_at: "q".to_string(),
+            step: Step::Starting,
+            from: "0.0.0".to_string(),
+            to: "0.0.1".to_string(),
+            tasks: Vec::new(),
+            swap: None,
+            extra: Default::default(),
+        }),
+        ..Journal::default()
+    };
+    journal.save(&paths.update_journal()).unwrap();
+    let _updater = InstanceLock::acquire(&paths.updater_lock()).unwrap();
+    let running = start(&host);
+    let (mut input, read) = UnixStream::pair().unwrap();
+    let report = paths.clone();
+    let closer = std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut found = None;
+        while found.is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+            found = Report::read(&report);
+        }
+        input.write_all(b"quit\n").unwrap();
+        found
+    });
+    let mut out = Vec::new();
+    serve_with(
+        &running,
+        io::BufReader::new(read),
+        &mut out,
+        Arc::new(Recorder::default()),
+        Arc::new(RunnerRecorder::default()),
+        &|| None,
+    );
+
+    let found = closer.join().unwrap().expect("a report");
+    assert_eq!(found.version, running.versions.app);
+    assert_eq!(found.pid, std::process::id());
+    assert!(!found.api && !found.worker);
 }

@@ -34,6 +34,7 @@ function inputs(): { sources: Sources; out: string } {
       api: file('rumo-api', 'api'),
       cli: file('rumo', 'cli'),
       keychainHelper: file('rumo-keychain', 'helper'),
+      updater: file('rumo-updater', 'updater'),
       updateKey: join(root, 'update-key.pub'),
       web: join(root, 'web'),
       migrations: file('journal.json', '{"entries":[{"tag":"0001_first"}]}'),
@@ -78,5 +79,14 @@ describe('the Keychain helper in the bundle', () => {
     writeFileSync(sources.updateKey, 'the public key');
     await assemble({ sources, out, sign: false, commit: null });
     expect(read(out, 'update-key.pub')).toBe('the public key');
+  });
+});
+
+describe('the updater in the bundle', () => {
+  it('[server-app-148] is copied as an executable beside the other programs', async () => {
+    const { sources, out } = inputs();
+    await assemble({ sources, out, sign: false, commit: null });
+    expect(read(out, LAYOUT.updater)).toBe('updater');
+    expect(statSync(join(out, LAYOUT.updater)).mode & 0o111).not.toBe(0);
   });
 });

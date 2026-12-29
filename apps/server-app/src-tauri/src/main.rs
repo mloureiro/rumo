@@ -48,7 +48,7 @@ fn main() -> ExitCode {
                 tray::run(*running);
                 ExitCode::SUCCESS
             }
-            Ok(Start::AlreadyRunning) => ExitCode::SUCCESS,
+            Ok(Start::AlreadyRunning | Start::HandedToUpdater) => ExitCode::SUCCESS,
             Err(error) => {
                 let _ = writeln!(io::stderr(), "{error}");
                 exit(1)

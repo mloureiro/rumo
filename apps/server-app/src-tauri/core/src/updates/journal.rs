@@ -1,5 +1,5 @@
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +13,8 @@ pub const FORMAT: u64 = 1;
 pub enum Kind {
     Server,
     Web,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,6 +22,8 @@ pub enum Kind {
 pub enum When {
     Idle,
     Now,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,6 +31,8 @@ pub enum When {
 pub enum By {
     Owner,
     Auto,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,6 +46,8 @@ pub enum Step {
     Replacing,
     Starting,
     Returning,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +56,8 @@ pub enum Verdict {
     Updated,
     WentBack,
     Failed,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,6 +67,8 @@ pub enum TaskState {
     MovedOn,
     Nudged,
     Missing,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -78,6 +90,23 @@ pub struct LastCheck {
     pub extra: Fields,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Swap {
+    pub app: PathBuf,
+    pub staged: PathBuf,
+    pub data_dir: PathBuf,
+    pub backup_dir: PathBuf,
+    pub worker_ran: bool,
+    pub back: bool,
+    pub copy: Option<String>,
+    pub schema_before: Option<String>,
+    pub going_back: Option<String>,
+    pub restored: Option<u64>,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Job {
@@ -90,6 +119,8 @@ pub struct Job {
     pub to: String,
     #[serde(default)]
     pub tasks: Vec<String>,
+    #[serde(default)]
+    pub swap: Option<Swap>,
     #[serde(flatten)]
     pub extra: Fields,
 }
