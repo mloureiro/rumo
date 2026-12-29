@@ -557,6 +557,11 @@ The bundled page reaches its servers only through named Rust commands:
 
 - A tray-only Tauri app supervising the API executable and the CLI's listener, watcher and dispatch tick. The API
   binds `127.0.0.1:<port>` directly; there is no front.
+- The API is given up after three quick restarts; the worker never is. The app reads the worker pair on a thread of
+  its own, and a worker that is not up 30 s after the API is healthy is published as stopped, with a reason: Keychain
+  access, the credentials command, a crash or a preparation that failed. It is tried again every 60 s, a refused
+  Keychain read is only repeated once it would raise no dialog, and an open dialog is left open. The worker's
+  credentials command leaves a mark under `run/`, with no value in it, which tells a waiting dialog from a crash.
 - Backups hold the API over the control channel.
 - Settings add `remoteHosts` and `requestSignature` for remote devices; a remote host needs the signature on
   (server-app-089). The tray's "Pair a device…" shows a pairing code (server-app-090).

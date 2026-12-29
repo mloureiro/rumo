@@ -51,3 +51,4 @@ pub mod worker_actions;
 pub mod worker_folders;
 pub mod worker_paths;
 pub mod worker_setup;
+pub mod worker_stop;

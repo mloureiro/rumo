@@ -1,17 +1,60 @@
 mod common;
 
 use std::fs;
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
-use common::worker::{Rig, eventually, read};
+use common::worker::{Rig, SERVICE, eventually, ms, read};
+use rumo_server_core::app::Host;
+use rumo_server_core::cli_run::ProcessCli;
 use rumo_server_core::cli_wrapper::{REFUSED_COMMANDS, REFUSED_EXIT_CODE, prepare_base};
-use rumo_server_core::status::RowState;
-use rumo_server_core::worker::NOT_CONNECTED;
+use rumo_server_core::credential_flow::{run_command, write_pair};
+use rumo_server_core::credentials::{CredentialError, CredentialStore};
+use rumo_server_core::login_item::Build;
+use rumo_server_core::overrides::Overrides;
+use rumo_server_core::status::{RowState, Status};
+use rumo_server_core::worker::{NOT_CONNECTED, Worker};
+use rumo_server_core::worker_actions::connect_worker;
 use rumo_server_core::worker_paths::{
     INHERITED, WorkerPaths, fallback_tail, path_value, worker_env,
 };
+use rumo_server_core::worker_setup::WorkerSetup;
+use rumo_server_core::worker_stop::{Mark, MarkState, Reason, Stop};
+
+fn status(worker: &Worker) -> Status {
+    worker.merge(Status::initial())
+}
+
+fn stopped(worker: &Worker) -> Option<Stop> {
+    status(worker).worker_stop
+}
+
+fn log_lines(rig: &Rig, part: &str) -> usize {
+    read(&rig.setup.app_paths.app_log())
+        .lines()
+        .filter(|line| line.contains(part))
+        .count()
+}
+
+fn wait_file(rig: &Rig, suffix: &str) -> PathBuf {
+    rig.dir.path().join(format!("credentials.json{suffix}"))
+}
+
+fn started_with(setup: WorkerSetup) -> Worker {
+    let setup = Arc::new(setup);
+    Worker::start(
+        Arc::clone(&setup),
+        Arc::new(ProcessCli::new(setup)),
+        Arc::new(|| true),
+        Arc::new(|| {}),
+    )
+}
 
 fn pid_of(rig: &Rig, unit: &str) -> Option<i32> {
     rig.log()
@@ -260,9 +303,11 @@ fn server_app_057_a_failed_init_leaves_the_worker_stopped_with_the_reason() {
     rig.enrol();
     let worker = rig.worker();
 
-    assert!(eventually(10, || worker.row().text.starts_with("error")));
+    assert!(eventually(10, || stopped(&worker).is_some()));
+    let stop = stopped(&worker).unwrap();
+    assert_eq!(stop.reason, Reason::Setup);
+    assert!(stop.detail.contains("401"), "{}", stop.detail);
     assert_eq!(rig.count("listen start"), 0);
-    assert!(worker.row().text.contains("401"));
     drop(worker);
 }
 
@@ -458,4 +503,290 @@ fn server_app_149_a_quit_while_suspended_still_pauses_the_runs_that_go_on() {
     worker.shutdown();
 
     assert_eq!(rig.count("shutdown --grace"), 1, "{:?}", rig.log());
+}
+
+#[test]
+fn server_app_178_a_read_that_blocks_shows_stopped_after_the_limit_and_starts_once_answered() {
+    let rig = Rig::new("");
+    rig.enrol();
+    fs::write(wait_file(&rig, ".wait"), "").unwrap();
+    let started = Instant::now();
+    let mut worker = rig.worker();
+
+    sleep(ms(500));
+    assert_eq!(worker.row().text, "Starting");
+    assert_eq!(stopped(&worker), None);
+    let refused = connect_worker(&worker, "abm_good", "abk1_good");
+    assert_eq!(
+        refused["message"],
+        "macOS is waiting for an answer about the Keychain"
+    );
+
+    assert!(eventually(10, || stopped(&worker).is_some()));
+    assert!(started.elapsed() >= rig.setup.durations.worker_deadline);
+    let stop = stopped(&worker).unwrap();
+    assert_eq!((stop.reason, stop.refused), (Reason::Keychain, false));
+    assert_eq!(worker.row().state, RowState::Failed);
+    assert_eq!(
+        worker.row().text,
+        "Stopped \u{2014} waiting for Keychain access"
+    );
+    assert!(!status(&worker).worker_up);
+    sleep(ms(300));
+
+    fs::remove_file(wait_file(&rig, ".wait")).unwrap();
+
+    assert!(eventually(10, || status(&worker).worker_up));
+    assert_eq!(stopped(&worker), None);
+    assert_eq!(rig.count("listen start"), 1);
+    assert_eq!(log_lines(&rig, "worker stopped (keychain)"), 1);
+    assert_eq!(log_lines(&rig, "worker is up again after"), 1);
+    worker.shutdown();
+}
+
+#[test]
+fn server_app_179_quit_does_not_wait_for_a_read_that_is_still_open() {
+    let rig = Rig::new("");
+    rig.enrol();
+    fs::write(wait_file(&rig, ".wait"), "").unwrap();
+    let mut worker = rig.worker();
+    assert!(eventually(10, || stopped(&worker).is_some()));
+
+    let asked = Instant::now();
+    worker.suspend();
+    assert_eq!(stopped(&worker), None, "a suspended worker is not stopped");
+    worker.shutdown();
+
+    assert!(asked.elapsed() < Duration::from_secs(1));
+    fs::remove_file(wait_file(&rig, ".wait")).unwrap();
+}
+
+#[test]
+fn server_app_180_the_time_does_not_run_while_the_api_is_not_healthy() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let healthy = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&healthy);
+    let worker = rig.worker_gated(Arc::new(move || seen.load(Ordering::SeqCst)));
+
+    sleep(rig.setup.durations.worker_deadline + ms(300));
+    assert_eq!(stopped(&worker), None);
+    healthy.store(true, Ordering::SeqCst);
+
+    let until = Instant::now() + rig.setup.durations.worker_deadline;
+    while Instant::now() < until {
+        assert_eq!(stopped(&worker), None);
+        sleep(ms(20));
+    }
+    assert!(status(&worker).worker_up);
+    drop(worker);
+}
+
+#[test]
+fn server_app_181_a_mac_with_no_worker_is_never_stopped() {
+    let rig = Rig::new("");
+    let worker = rig.worker();
+
+    sleep(rig.setup.durations.worker_deadline + ms(300));
+
+    assert_eq!(worker.row().state, RowState::Off);
+    assert_eq!(stopped(&worker), None);
+    assert_eq!(log_lines(&rig, "worker stopped"), 0);
+    drop(worker);
+}
+
+struct Refusing {
+    inner: Arc<dyn CredentialStore>,
+    refused: Arc<AtomicBool>,
+    reads: Arc<AtomicUsize>,
+}
+
+impl CredentialStore for Refusing {
+    fn get(&self, service: &str, account: &str) -> Result<Option<String>, CredentialError> {
+        if account == "worker-token" {
+            self.reads.fetch_add(1, Ordering::SeqCst);
+        }
+        if account == "worker-token" && self.refused.load(Ordering::SeqCst) {
+            return Err(CredentialError::new("Keychain: User canceled").as_refused());
+        }
+        self.inner.get(service, account)
+    }
+
+    fn set(&self, service: &str, account: &str, value: &str) -> Result<(), CredentialError> {
+        self.inner.set(service, account, value)
+    }
+
+    fn delete(&self, service: &str, account: &str) -> Result<(), CredentialError> {
+        self.inner.delete(service, account)
+    }
+}
+
+#[test]
+fn server_app_182_a_refused_read_is_looked_at_without_asking_and_read_once_it_would_not_ask() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let refused = Arc::new(AtomicBool::new(true));
+    let reads = Arc::new(AtomicUsize::new(0));
+    let looks = Arc::new(AtomicUsize::new(0));
+    let mut setup = (*rig.setup).clone();
+    setup.store = Arc::new(Refusing {
+        inner: rig.store.clone(),
+        refused: Arc::clone(&refused),
+        reads: Arc::clone(&reads),
+    });
+    let (would_ask, seen) = (Arc::clone(&refused), Arc::clone(&looks));
+    setup.unasked = Arc::new(move || {
+        seen.fetch_add(1, Ordering::SeqCst);
+        if would_ask.load(Ordering::SeqCst) {
+            Err("macOS would ask before the Keychain can be read".to_string())
+        } else {
+            Ok(())
+        }
+    });
+    let worker = started_with(setup);
+
+    assert!(eventually(10, || looks.load(Ordering::SeqCst) >= 3));
+    assert_eq!(reads.load(Ordering::SeqCst), 1);
+    let stop = stopped(&worker).unwrap();
+    assert_eq!((stop.reason, stop.refused), (Reason::Keychain, true));
+
+    refused.store(false, Ordering::SeqCst);
+
+    assert!(eventually(10, || status(&worker).worker_up));
+    assert_eq!(stopped(&worker), None);
+    assert_eq!(log_lines(&rig, "worker stopped"), 1);
+    drop(worker);
+}
+
+#[test]
+fn server_app_183_before_the_move_a_refused_read_is_asked_again_only_after_the_long_wait() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let reads = Arc::new(AtomicUsize::new(0));
+    let mut setup = (*rig.setup).clone();
+    setup.store = Arc::new(Refusing {
+        inner: rig.store.clone(),
+        refused: Arc::new(AtomicBool::new(true)),
+        reads: Arc::clone(&reads),
+    });
+    setup.can_look = Arc::new(|| false);
+    setup.unasked = Arc::new(|| panic!("there is nothing to look at"));
+    let started = Instant::now();
+    let worker = started_with(setup);
+
+    assert!(eventually(10, || reads.load(Ordering::SeqCst) >= 3));
+
+    assert!(started.elapsed() >= rig.setup.durations.worker_ask_again);
+    drop(worker);
+}
+
+#[test]
+fn server_app_184_a_preparation_that_fails_is_tried_again() {
+    let rig = Rig::new("");
+    rig.enrol();
+    let aside = rig.dir.path().join("aside");
+    fs::rename(&rig.setup.cli_source, &aside).unwrap();
+    let worker = rig.worker();
+    assert!(eventually(10, || stopped(&worker).is_some()));
+    assert_eq!(stopped(&worker).unwrap().reason, Reason::Setup);
+
+    fs::rename(&aside, &rig.setup.cli_source).unwrap();
+
+    assert!(eventually(10, || status(&worker).worker_up));
+    assert_eq!(stopped(&worker), None);
+    drop(worker);
+}
+
+#[test]
+fn server_app_185_a_process_that_exits_is_tried_again_after_the_quick_restarts_until_it_stays() {
+    let rig = Rig::new("");
+    let access = rig.dir.path().join("access");
+    let conf = rig.dir.path().join("resources/cli/board.conf");
+    let mut board = fs::OpenOptions::new().append(true).open(conf).unwrap();
+    writeln!(board, "LISTEN_NEEDS='{}'", access.display()).unwrap();
+    rig.enrol();
+    let worker = rig.worker();
+
+    assert!(eventually(10, || rig.count("listen start") >= 6));
+    let stop = stopped(&worker).unwrap();
+    assert_eq!(stop.reason, Reason::Crash);
+    assert_eq!(
+        worker.row().text,
+        "Stopped \u{2014} it exits when it starts"
+    );
+    assert!(status(&worker).gave_up.worker);
+
+    fs::write(&access, "").unwrap();
+
+    assert!(eventually(10, || status(&worker).worker_up));
+    assert_eq!(stopped(&worker), None);
+    assert!(!status(&worker).gave_up.worker);
+    assert_eq!(log_lines(&rig, "worker stopped"), 1);
+    drop(worker);
+}
+
+#[test]
+fn server_app_186_the_credentials_mark_of_the_failed_process_gives_the_reason() {
+    let rig = Rig::new(
+        r#"LISTEN_NEEDS=/nonexistent
+LISTEN_MARK='{"state":"failed","at":"2026-01-01T00:00:00.000Z","error":"no such item"}'"#,
+    );
+    rig.enrol();
+    let worker = rig.worker();
+
+    assert!(eventually(10, || stopped(&worker).is_some()));
+    let stop = stopped(&worker).unwrap();
+
+    assert_eq!(stop.reason, Reason::Credentials);
+    assert_eq!(stop.detail, "no such item");
+    drop(worker);
+}
+
+#[test]
+fn server_app_187_the_credentials_command_marks_its_read_without_the_values() {
+    let rig = Rig::new("");
+    let root = rig.dir.path().join("app-root");
+    let host = Host {
+        home: rig.dir.path().join("home"),
+        login_name: "ines".to_string(),
+        root_env: Some(root.clone().into_os_string()),
+        overrides: Overrides {
+            credential_store_file: Some(rig.dir.path().join("credentials.json")),
+            ..Overrides::default()
+        },
+        build: Build::Debug,
+        executable: PathBuf::from("/x/board"),
+    };
+    let service = host.root().unwrap().keychain_service();
+    write_pair(
+        rig.store.as_ref(),
+        &service,
+        false,
+        &common::worker::good_pair(),
+    )
+    .unwrap();
+    let mark = root.join("run/worker-credentials.json");
+    assert_ne!(service, SERVICE);
+
+    fs::write(wait_file(&rig, ".wait"), "").unwrap();
+    std::thread::scope(|scope| {
+        let read = scope.spawn(|| run_command(&host, false, &mut Vec::new()));
+        assert!(eventually(10, || {
+            Mark::read(&mark).is_some_and(|mark| mark.state == MarkState::Asking)
+        }));
+        fs::remove_file(wait_file(&rig, ".wait")).unwrap();
+        assert_eq!(read.join().unwrap(), 0);
+    });
+    assert_eq!(Mark::read(&mark).unwrap().state, MarkState::Ok);
+    assert!(!fs::read_to_string(&mark).unwrap().contains("abm_"));
+
+    fs::write(wait_file(&rig, ".refuse"), "").unwrap();
+    assert_eq!(run_command(&host, false, &mut Vec::new()), 1);
+    let failed = Mark::read(&mark).unwrap();
+    assert_eq!(failed.state, MarkState::Failed);
+    assert!(failed.error.unwrap().contains("refuses to be read"));
+
+    fs::remove_file(&mark).unwrap();
+    assert_eq!(run_command(&host, true, &mut Vec::new()), 1);
+    assert_eq!(Mark::read(&mark), None, "a pending read writes no mark");
 }

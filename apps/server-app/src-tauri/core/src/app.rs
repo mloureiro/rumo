@@ -205,6 +205,8 @@ pub fn start(host: &Host) -> io::Result<Start> {
         store: Arc::clone(&setup.store),
         store_file: host.overrides.credential_store_file.clone(),
         move_credentials: credentials.mover(root.keychain_service(), app_log.clone()),
+        unasked: Arc::clone(&keychain),
+        can_look: credentials.can_look(),
         quitting: Arc::clone(&credentials.quitting),
         cli_source: host.resources_dir().join(CLI_RELATIVE),
         executable: host.executable.clone(),

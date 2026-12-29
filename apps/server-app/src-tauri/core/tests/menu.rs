@@ -20,6 +20,9 @@ fn status(api: Row, worker: Row) -> Status {
         worker,
         gave_up: GaveUp::default(),
         blocked: None,
+        worker_up: false,
+        worker_stop: None,
+        pair_unknown: false,
     }
 }
 

@@ -13,6 +13,8 @@ TICK_EXIT=0
 SHUTDOWN_FAIL=0
 IGNORE_TERM_WATCH=0
 INIT_CHECKS_FAIL=0
+LISTEN_NEEDS=
+LISTEN_MARK=
 [ -f "$CONF" ] && . "$CONF"
 
 note() { echo "$*" >> "$LOG"; }
@@ -50,6 +52,10 @@ case "$command" in
         fi
         env | sort > "$WORKER/$sub.env"
         note "$sub start $$"
+        if [ "$sub" = listen ] && [ -n "$LISTEN_NEEDS" ] && [ ! -e "$LISTEN_NEEDS" ]; then
+          [ -n "$LISTEN_MARK" ] && echo "$LISTEN_MARK" > "$WORKER/../run/worker-credentials.json"
+          exit 1
+        fi
         while :; do sleep 1 & wait $!; done
         ;;
       dispatch)
