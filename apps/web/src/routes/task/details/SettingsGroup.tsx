@@ -43,7 +43,7 @@ import { LabelsEditor } from './LabelsEditor.js';
 import { LaneField } from './LaneField.js';
 import { LockedValue } from './LockedValue.js';
 import { LockMark } from './LockMark.js';
-import { PlaceRow } from './PlaceRow.js';
+import { PlaceRow, type LastRun } from './PlaceRow.js';
 
 const ICON = 'var(--rumo-icon-md)';
 const FOLLOW_UPS_MARK = 'followUps';
@@ -59,7 +59,7 @@ export function SettingsGroup(props: {
   readonly marks: SaveMarks;
   readonly projectName: string | null;
   readonly offline: OfflineMachine | null;
-  readonly lastMachine: string | null;
+  readonly lastRun: LastRun | null;
   readonly now: number;
 }): ReactNode {
   const { view, data, actions, marks, projectName, offline } = props;
@@ -204,7 +204,7 @@ export function SettingsGroup(props: {
             marks={marks}
             projectName={projectName}
             offline={offline}
-            lastMachine={props.lastMachine}
+            lastRun={props.lastRun}
             now={props.now}
             lockedReason={reasonOf('place')}
           />

@@ -1,0 +1,1 @@
+ALTER TABLE "transcript_run" ADD COLUMN "directory_id" uuid;

@@ -68,7 +68,7 @@ export function DetailsSidebar(props: {
         marks={marks}
         projectName={props.projectName}
         offline={props.offline}
-        lastMachine={props.runs?.at(-1)?.machine ?? null}
+        lastRun={props.runs?.at(-1) ?? null}
         now={now}
       />
       <ContextGroup usage={usage} />

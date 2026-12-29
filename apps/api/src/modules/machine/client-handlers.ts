@@ -152,7 +152,9 @@ export const clientHandlers = (): HandlerTable => ({
   'client.transcript.runs': ({ input, principal, context }) =>
     context.services.database.withOwner(principal.owner, async (tx) => {
       await taskExists(tx, input.id);
-      return { runs: await listRuns(tx, input.id) };
+      return {
+        runs: await listRuns(tx, input.id, { withDirectory: input.withDirectory === true }),
+      };
     }),
 
   'client.transcript.events': ({ input, principal, context }) =>
