@@ -1802,6 +1802,7 @@
 
 .rumo-task-page[data-compact] .rumo-transcript-event .rumo-task-actions {
   margin-top: var(--rumo-space-4);
+  padding-bottom: var(--rumo-space-3);
 }
 
 @media (pointer: coarse) {
@@ -1823,6 +1824,7 @@
 
   .rumo-transcript-event .rumo-task-actions {
     margin-top: var(--rumo-space-4);
+    padding-bottom: var(--rumo-space-3);
   }
 }
 
