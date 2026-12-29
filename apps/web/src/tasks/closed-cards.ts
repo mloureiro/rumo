@@ -33,10 +33,8 @@ export interface ClosedCards {
   retry(): Promise<unknown>;
 }
 
-export function useClosedCards(read: ClosedRead): ClosedCards {
+function useClosedQuery(projectId: string | null, read: ClosedRead) {
   const page = usePage();
-  const { projectId } = useProjectFilter();
-  const { epicId } = useEpicFilter();
   const queryClient = useQueryClient();
   const now = useNow(CLOSED_POLL_MS);
   const queryKey = [...closedKey(page?.serverId ?? '', page?.keys.keyId ?? ''), projectId ?? 'all'];
@@ -44,7 +42,7 @@ export function useClosedCards(read: ClosedRead): ClosedCards {
   // Every change on the board marks this list as old, and a bar that only counts it must not read it each time.
   const countDue =
     held?.data === undefined || (held.isInvalidated && now - held.dataUpdatedAt >= CLOSED_POLL_MS);
-  const closed = useQuery({
+  return useQuery({
     queryKey,
     enabled: page !== null && (read === 'live' || (read === 'counted' && countDue)),
     refetchInterval: read === 'live' ? CLOSED_POLL_MS : false,
@@ -74,6 +72,19 @@ export function useClosedCards(read: ClosedRead): ClosedCards {
       return cards.sort(newestFirst);
     },
   });
+}
+
+export function useClosedCount(projectId: string): number | undefined {
+  return useClosedQuery(projectId, 'counted').data?.filter(
+    (card) => card.task.projectId === projectId,
+  ).length;
+}
+
+export function useClosedCards(read: ClosedRead): ClosedCards {
+  const page = usePage();
+  const { projectId } = useProjectFilter();
+  const { epicId } = useEpicFilter();
+  const closed = useClosedQuery(projectId, read);
   const filtering = epicId !== null && page?.features.includes(EPICS_FEATURE) === true;
   const cards = useMemo(
     () => (filtering ? closed.data?.filter((card) => card.task.epicId === epicId) : closed.data),
