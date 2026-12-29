@@ -103,10 +103,24 @@ describe('publishing', () => {
     expect(calls.find((args) => args[1] === 'edit')).toContain('--latest=false');
   });
 
-  it('[repo-020] removes the draft a failed run left before trying again', () => {
-    const { gh, writes } = github([], [{ id: 9, tag_name: 'web-v0.0.7', draft: true }]);
+  it('[repo-020] removes every draft that failed runs left of the part it publishes', () => {
+    const draft = (id: number, tag_name: string): Listed => ({ id, tag_name, draft: true });
+    const { gh, writes } = github(
+      [],
+      [
+        draft(1, 'web-v0.0.6'),
+        draft(2, 'web-v0.0.7'),
+        draft(3, 'server-app-v0.0.6'),
+        draft(4, 'web-v0.0.6-notes'),
+        draft(5, 'cli-v0.0.6'),
+        { id: 6, tag_name: 'web-v0.0.5', draft: false },
+      ],
+    );
     publishRelease(publication(gh, built('0.0.7', ['web'])));
-    expect(writes[0]).toBe('-X DELETE repos/owner/name/releases/9');
+    expect(writes.filter((write) => write.startsWith('-X DELETE'))).toEqual([
+      '-X DELETE repos/owner/name/releases/1',
+      '-X DELETE repos/owner/name/releases/2',
+    ]);
   });
 
   it.each([

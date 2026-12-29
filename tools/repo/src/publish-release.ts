@@ -31,6 +31,7 @@ interface ListedRelease {
 }
 
 interface Pending {
+  readonly part: PublishedPart;
   readonly tag: string;
   readonly folder: string;
 }
@@ -92,13 +93,14 @@ function pendingRelease(
     publication.log(`${tag}: this version or a newer one is already published`);
     return [];
   }
-  return [{ tag, folder }];
+  return [{ part, tag, folder }];
 }
 
-function create(publication: Publication, { tag, folder }: Pending): void {
+function create(publication: Publication, { part, tag, folder }: Pending): void {
   const { gh, repository, commit } = publication;
+  const ofThisPart = new RegExp(`^${part}-v\\d+\\.\\d+\\.\\d+$`);
   for (const release of listedReleases(publication))
-    if (release.draft && release.tag_name === tag)
+    if (release.draft && ofThisPart.test(release.tag_name))
       gh(['api', '-X', 'DELETE', `repos/${repository}/releases/${release.id}`]);
   const files = readdirSync(folder)
     .sort()
