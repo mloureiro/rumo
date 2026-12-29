@@ -256,6 +256,17 @@ test.describe('Copy under a message', () => {
     expect(reached).toBe(false);
   });
 
+  test('[web-654] shows with no hover and keeps its 44 px target in the compact layout with a mouse @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await openPlain(page, { prompt: 'Do the thing' });
+    await page.mouse.move(0, 0);
+
+    await expectTargetBand(page, page.getByRole('button', { name: NOTE }));
+    await expectTargetBand(page, page.getByRole('button', { name: 'Copy prompt as markdown' }));
+  });
+
   test('[web-654] shows on hover and on keyboard focus of the message and moves nothing @desktop', async ({
     page,
   }) => {
@@ -281,6 +292,28 @@ test.describe('Copy under a message', () => {
     await button.focus();
     await expect(button).toHaveCSS('opacity', '1');
     expect(await message.boundingBox()).toEqual(resting);
+  });
+
+  test('[web-654] shows on hover and on keyboard focus of a reply in Runs @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const drawer = await openRuns(page);
+    const button = drawer.getByRole('button', { name: REPLY });
+    const item = drawer.locator('.rumo-transcript-event[data-kind="text"]');
+    await page.mouse.move(0, 0);
+
+    await expect(button).toHaveCSS('opacity', '0');
+    const resting = await item.boundingBox();
+
+    await item.hover();
+    await expect(button).toHaveCSS('opacity', '1');
+    expect(await item.boundingBox()).toEqual(resting);
+
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('opacity', '0');
+    await button.focus();
+    await expect(button).toHaveCSS('opacity', '1');
   });
 });
 
