@@ -613,12 +613,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
             { ...shape, directoryId: current.task.directoryId },
             text,
           ),
-          previous: await sealNote(
-            keys,
-            id,
-            'comment',
-            previousText(current.title, current.prompt),
-          ),
+          previous: await sealNote(keys, id, 'event', previousText(current.title, current.prompt)),
         });
       }),
     applyPolish: ({ polishId, title, text }) =>
@@ -641,7 +636,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
           previous: await sealNote(
             keys,
             parent.id,
-            'comment',
+            'event',
             previousText(oldTitle ?? '', old.text),
           ),
         });
