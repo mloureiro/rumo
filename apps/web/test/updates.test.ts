@@ -115,7 +115,11 @@ describe('Settings › Updates, the first card', () => {
     expect(first.getByRole('alert')).toHaveTextContent(
       'The checksum does not match. Nothing was changed.',
     );
-    expect(first.getByText('Move Rumo Server to Applications.')).toBeInTheDocument();
+    expect(
+      first.getByText(
+        /^Move Rumo Server to Applications\. On the Mac, quit Rumo Server, move it to/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('[web-637] queues an update behind the running tasks, naming them by title', async () => {
@@ -125,7 +129,7 @@ describe('Settings › Updates, the first card', () => {
     const first = await card('Version 0.0.2 is ready');
     expect(await first.findByRole('link', { name: 'Import the suppliers' })).toBeInTheDocument();
     expect(first.getByText(/1 task is running on this Mac/)).toBeInTheDocument();
-    expect(first.getByText(/may not act as you/)).toBeInTheDocument();
+    expect(first.getByText(/turn on May act as me for this Mac/)).toBeInTheDocument();
     expect(buttons(first)).toEqual(['Check now', 'Update now', 'Update when no task runs']);
 
     world.update = updateState({
@@ -216,6 +220,159 @@ describe('Settings › Updates, the first card', () => {
     await card('Updating to version 0.0.2');
     const last = await card(/ended in a way this page does not know/);
     expect(last.getByText('State not known')).toBeInTheDocument();
+  });
+});
+
+describe('Settings › Updates, what a restart would cut', () => {
+  const twoMachines = async () => {
+    world.machines = [
+      { name: 'laptop', clientStatus: 'current' },
+      { name: 'desk', clientStatus: 'current' },
+    ];
+    await running('task-a', 'Import the suppliers');
+    await world.seed({
+      id: 'task-b',
+      title: 'Count the boxes',
+      status: 'running',
+      overrides: { machine: 'desk' },
+    });
+  };
+
+  it('[web-639] gives no number when it cannot tell which tasks are on this Mac, and names them', async () => {
+    await twoMachines();
+    world.update = updateState({ latest: { server: '0.0.2', web: null } });
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'Update now' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Update now?' }));
+    expect(
+      dialog.getByText(/^The tasks running on this Mac are paused and continue after/),
+    ).toBeInTheDocument();
+    const names = within(dialog.getByRole('list', { name: 'Tasks that are paused' }));
+    expect(names.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Import the suppliers on laptop',
+      'Count the boxes on desk',
+    ]);
+  });
+
+  it('[web-639] counts the tasks the server says are on this Mac', async () => {
+    await twoMachines();
+    world.update = updateState({ job: updateJob({ waitingFor: ['task-a'] }) });
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: 'Update now' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Update now?' }));
+    expect(dialog.getByText(/^1 running task is paused/)).toBeInTheDocument();
+    expect(dialog.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('[web-639] gives no number when going back with more than one machine', async () => {
+    await twoMachines();
+    world.update = updateState({ result: updateResult(), canGoBack: '0.0.1' });
+    const { user } = render();
+    await screen.findByRole('cell', { name: 'desk' }).catch(() => undefined);
+    await user.click(await screen.findByRole('button', { name: 'Go back to 0.0.1' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Go back to 0.0.1?' }));
+    expect(dialog.getByText(/The tasks running on this Mac are paused/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['one machine', false, /^Pausing 1 task and copying the data$/],
+    ['two machines', true, /^Pausing the tasks on this Mac and copying the data$/],
+  ])('[web-637] names the running step with %s', async (_name, two, label) => {
+    if (two) await twoMachines();
+    else await running('task-a', 'Import the suppliers');
+    world.update = updateState({ job: updateJob({ step: 'stopping', when: 'now' }) });
+    render();
+    await waitFor(() =>
+      expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(label),
+    );
+    expect(screen.getByText('Downloaded and checked')).toBeInTheDocument();
+  });
+
+  it.each(['ready', 'queued'])(
+    '[web-637] says nothing about a restart when the server cannot update, %s',
+    async (kind) => {
+      await running('task-a', 'Import the suppliers');
+      world.update = updateState({
+        latest: { server: '0.0.2', web: null },
+        job: kind === 'queued' ? updateJob({ waitingFor: ['task-a'] }) : null,
+        blocked: { code: 'folder', message: 'the folder /x cannot be written', stops: 'all' },
+      });
+      render();
+      const first = await card(/^Version 0\.0\.2/);
+      expect(first.getByText(/such as Applications in your home folder/)).toBeInTheDocument();
+      expect(first.queryByText(/The server restarts\.|It installs when/)).toBeNull();
+      expect(first.queryByRole('link')).toBeNull();
+      expect(first.queryByText(/May act as me/)).toBeNull();
+      expect(buttons(first)).toEqual(kind === 'queued' ? ['Cancel update'] : ['Check now']);
+    },
+  );
+});
+
+describe('Settings › Updates, going back and trust', () => {
+  it('[web-644] offers to go back beside a later update that did not work', async () => {
+    world.update = updateState({
+      latest: { server: '0.0.2', web: null },
+      result: updateResult({ outcome: 'failed', reason: 'offline' }),
+      canGoBack: '0.0.0',
+    });
+    render();
+    const first = await card('Version 0.0.2 was not installed');
+    expect(buttons(first)).toEqual(['Check now', 'Go back to 0.0.0', 'Try again']);
+  });
+
+  it.each([
+    ['after an update', 'updated', 1],
+    ['after one that did not work', 'failed', 0],
+  ] as const)('[web-644] says why it cannot go back only %s', async (_name, outcome, lines) => {
+    world.update = updateState({
+      installed: '0.0.2',
+      result: updateResult({ outcome }),
+      goBackRefused: 'version 0.0.1 cannot read the data as it is now',
+    });
+    render();
+    await screen.findByRole('table', { name: 'Versions' });
+    await card(/0\.0\.2/);
+    expect(
+      screen.queryAllByText(
+        'Version 0.0.1 cannot read the data as it is now. The manual says how to go back by hand.',
+      ),
+    ).toHaveLength(lines);
+    expect(screen.queryByRole('button', { name: /^Go back/ })).toBeNull();
+  });
+
+  it.each([
+    ['signature', updateState({ trust: 'signature' }), 'Downloads are signed.'],
+    ['checksum', updateState(), 'Downloads are checked by checksum, not signed.'],
+    [
+      'unknown',
+      updateState({ trust: 'unknown' }),
+      'This page does not know how downloads are checked.',
+    ],
+    [
+      'a queued update',
+      updateState({ job: updateJob({ waitingFor: ['task-a'] }) }),
+      'Checked 1 h ago. Downloads are checked by checksum, not signed.',
+    ],
+  ])('[web-645] says which check the downloads get: %s', async (_name, state, line) => {
+    world.update = state;
+    render();
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+});
+
+describe('Settings › Updates, the versions of every part', () => {
+  it('[web-646] lists the server app and the CLI of each machine that reports one', async () => {
+    world.machines = [
+      { name: 'laptop', clientStatus: 'current', clientVersion: '0.3.1' },
+      { name: 'old', clientStatus: 'current', clientVersion: '0.1.0', revokedAt: isoAt(0) },
+    ];
+    world.update = updateState({ installed: '0.0.7' });
+    render();
+    const row = async (name: string) =>
+      (await screen.findByRole('rowheader', { name })).closest('tr')!;
+    expect(await row('Server app')).toHaveTextContent('0.0.7');
+    expect(await row('CLI on laptop')).toHaveTextContent('0.3.1');
+    expect(screen.queryByRole('rowheader', { name: 'CLI on old' })).toBeNull();
   });
 });
 
@@ -337,6 +494,7 @@ describe('the shell notices about updates', () => {
     );
     await first.user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
+    expect(document.activeElement).not.toBe(document.body);
     await waitFor(() => expect(world.documentWrites).toHaveLength(1));
     first.unmount();
 

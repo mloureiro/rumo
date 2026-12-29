@@ -1,8 +1,6 @@
 import type { UiUpdateState } from '@rumo/contract';
-import { Button } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import { ArrowCounterClockwise } from '../../components/icons.js';
 import { Notice } from '../../components/index.js';
 import { useNow } from '../../time/clock.js';
 import {
@@ -10,11 +8,15 @@ import {
   resultSummary,
   resultTitle,
   sentence,
+  stopsAll,
   fullSentence,
   whenText,
   type TitleOf,
 } from '../../updates/index.js';
+import { GoBack } from './GoBack.js';
 import { UpdateTaskRows, verdictRows } from './UpdateTaskRows.js';
+
+export const BY_HAND_TEXT = 'The manual says how to go back by hand.';
 
 export function LastUpdateCard(props: {
   readonly state: UiUpdateState;
@@ -26,6 +28,11 @@ export function LastUpdateCard(props: {
   const now = useNow();
   const { result, job, canGoBack } = state;
   if (result === null || firstCard(state).kind === 'failed') return null;
+  // The server also gives a reason when there is nothing to go back from, after a failed update.
+  const refused =
+    canGoBack === null && job === null && result.outcome === 'updated' && state.goBackRefused !== ''
+      ? state.goBackRefused
+      : null;
   const failed = result.outcome === 'failed' || result.outcome === 'went-back';
   return (
     <section className="rumo-settings-card rumo-update-card" aria-labelledby="last-update">
@@ -43,20 +50,15 @@ export function LastUpdateCard(props: {
         rows={verdictRows(result.tasks)}
         titleOf={titleOf}
       />
-      {canGoBack === null || job !== null ? null : (
+      {canGoBack === null || job !== null || stopsAll(state) ? null : (
         <div className="rumo-update-actions">
-          <Button
-            variant="default"
-            className="rumo-button-accent"
-            leftSection={
-              <ArrowCounterClockwise size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-            }
-            loading={props.busy}
-            onClick={props.onBack}
-          >
-            {`Go back to ${canGoBack}`}
-          </Button>
+          <GoBack to={canGoBack} busy={props.busy} onClick={props.onBack} />
         </div>
+      )}
+      {refused === null ? null : (
+        <p className="rumo-update-text rumo-settings-muted">
+          {fullSentence(refused)} {BY_HAND_TEXT}
+        </p>
       )}
     </section>
   );

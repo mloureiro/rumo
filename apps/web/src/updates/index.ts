@@ -10,6 +10,8 @@ export {
   resultTitle,
   sentence,
   fullSentence,
+  stopsAll,
+  footnote,
   updateSteps,
   whenText,
 } from './update-model.js';

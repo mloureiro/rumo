@@ -6,6 +6,7 @@ import { currentBridge } from '../../bridge/index.js';
 import { BUILD_COMMIT } from '../../build-info.js';
 import { CloudSlash, Copy } from '../../components/icons.js';
 import { Notice } from '../../components/index.js';
+import { useMachinePresence } from '../../components/machines/index.js';
 import { useServers } from '../../servers/index.js';
 import { PART_VERSION } from '../../version.js';
 import { shortCommit, versionLabel } from '../../version-label.js';
@@ -29,9 +30,17 @@ const reportOf = (rows: readonly Row[]): string =>
     .map((row) => `${row.name}: ${row.version}, commit ${row.commit}, contract ${row.contract}`)
     .join('\n');
 
-export function VersionsCard(): ReactNode {
+const reportedBuild = (name: string, version: string): Row => ({
+  name,
+  version: versionLabel(version, null),
+  commit: UNKNOWN_COMMIT,
+  contract: UNKNOWN_COMMIT,
+});
+
+export function VersionsCard({ appVersion }: { readonly appVersion: string | null }): ReactNode {
   const { active, connectionOf } = useServers();
   const [copy, setCopy] = useState<'copied' | 'refused' | null>(null);
+  const machines = useMachinePresence().machines ?? [];
   const view = active === null ? null : connectionOf(active.id);
   const server = view !== null && 'server' in view ? view.server : null;
   const rows: Row[] = [
@@ -51,6 +60,12 @@ export function VersionsCard(): ReactNode {
             contract: String(server.server.contract),
           },
         ]),
+    ...(appVersion === null ? [] : [reportedBuild('Server app', appVersion)]),
+    ...machines.flatMap(({ machine }) =>
+      machine.revokedAt === null && machine.clientVersion !== null
+        ? [reportedBuild(`CLI on ${machine.name}`, machine.clientVersion)]
+        : [],
+    ),
   ];
   const copyReport = (): void => {
     navigator.clipboard.writeText(reportOf(rows)).then(
@@ -101,7 +116,12 @@ export function VersionsCard(): ReactNode {
             >
               {row.commit === UNKNOWN_COMMIT ? row.commit : shortCommit(row.commit)}
             </td>
-            <td data-label="Contract">{row.contract}</td>
+            <td
+              className={row.contract === UNKNOWN_COMMIT ? 'rumo-table-quiet' : undefined}
+              data-label="Contract"
+            >
+              {row.contract}
+            </td>
           </tr>
         ))}
       </SettingsTable>

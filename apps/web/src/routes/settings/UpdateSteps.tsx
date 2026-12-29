@@ -13,7 +13,7 @@ export function UpdateSteps({ steps }: { readonly steps: readonly Step[] }): Rea
         const Glyph = MARKS[step.state];
         return (
           <li
-            key={step.label}
+            key={step.label.split(' ').at(-1)}
             data-state={step.state}
             aria-current={step.state === 'current' ? 'step' : undefined}
           >

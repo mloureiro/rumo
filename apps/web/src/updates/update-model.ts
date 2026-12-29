@@ -13,6 +13,9 @@ export const canStillCancel = (job: UiUpdateJob): boolean => BEFORE_STOP.has(job
 export const mayBeRestarting = (job: UiUpdateJob): boolean =>
   !BEFORE_STOP.has(job.step) || job.when === 'now' || job.waitingFor.length === 0;
 
+export const stopsAll = (state: UiUpdateState): boolean =>
+  state.blocked !== null && state.blocked.stops !== 'auto';
+
 export type FirstCard =
   | { readonly kind: 'latest' }
   | { readonly kind: 'ready'; readonly to: string }
@@ -58,22 +61,42 @@ const STEP_AT: Readonly<Record<UiUpdateJob['step'], number | null>> = {
 
 const STARTING_AT = 2;
 
-export function updateSteps(job: UiUpdateJob, tasks: number, silent: boolean): readonly Step[] {
+const pausing = (tasks: number | null): string => {
+  if (tasks === null) return 'the tasks on this Mac';
+  return tasks === 1 ? '1 task' : `${tasks} tasks`;
+};
+
+// `tasks` is null when the page cannot tell how many of the running tasks are on this Mac.
+export function updateSteps(
+  job: UiUpdateJob,
+  tasks: number | null,
+  silent: boolean,
+): readonly Step[] {
   const labels = [
-    'Downloaded and checked',
+    { doing: 'Downloading and checking', done: 'Downloaded and checked' },
     tasks === 0
-      ? 'Copied the data'
-      : `Paused ${tasks === 1 ? '1 task' : `${tasks} tasks`} and copied the data`,
-    `Starting version ${job.to}`,
-    ...(tasks === 0 ? [] : ['Checking that the tasks came back']),
+      ? { doing: 'Copying the data', done: 'Copied the data' }
+      : {
+          doing: `Pausing ${pausing(tasks)} and copying the data`,
+          done: `Paused ${pausing(tasks)} and copied the data`,
+        },
+    { doing: `Starting version ${job.to}`, done: `Started version ${job.to}` },
+    ...(tasks === 0
+      ? []
+      : [
+          {
+            doing: 'Checking that the tasks came back',
+            done: 'Checked that the tasks came back',
+          },
+        ]),
   ];
   const heard = STEP_AT[job.step];
   const reached = silent ? Math.max(heard ?? 0, STARTING_AT) : heard;
   const current = reached === null ? null : Math.min(reached, labels.length - 1);
-  return labels.map((label, index) => ({
-    label,
-    state: current === null || index > current ? 'pending' : index === current ? 'current' : 'done',
-  }));
+  return labels.map(({ doing, done }, index) => {
+    if (current === null || index > current) return { label: doing, state: 'pending' };
+    return index === current ? { label: doing, state: 'current' } : { label: done, state: 'done' };
+  });
 }
 
 export const whenText = (iso: string, now: number): string => {
@@ -103,11 +126,27 @@ export function checkedText(state: UiUpdateState, now: number): string {
   return at === null ? 'Checked' : `Checked ${agoText(at, now)}`;
 }
 
-export const runningTasks = (count: number): string =>
-  count === 1 ? '1 running task is' : `${count} running tasks are`;
+export function pausedAndContinued(count: number | null): string {
+  if (count === null)
+    return 'The tasks running on this Mac are paused and continue after the restart.';
+  return count === 1
+    ? '1 running task is paused and continues after the restart.'
+    : `${count} running tasks are paused and continue after the restart.`;
+}
 
-export const pausedAndContinued = (count: number): string =>
-  `${runningTasks(count)} paused and ${count === 1 ? 'continues' : 'continue'} after the restart.`;
+const TRUST: Readonly<Record<UiUpdateState['trust'], string>> = {
+  signature: 'Downloads are signed.',
+  checksum: 'Downloads are checked by checksum, not signed.',
+  unknown: 'This page does not know how downloads are checked.',
+};
+
+export function footnote(state: UiUpdateState, now: number): string {
+  const card = firstCard(state).kind;
+  // These two first cards have no line that says when the server was last looked at.
+  const checked =
+    card === 'queued' || card === 'failed' ? `${fullSentence(checkedText(state, now))} ` : '';
+  return `${checked}${TRUST[state.trust]}`;
+}
 
 export function resultSummary(tasks: readonly UiUpdateTask[]): string {
   const total = tasks.length;

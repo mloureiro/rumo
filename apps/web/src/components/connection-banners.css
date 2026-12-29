@@ -5,6 +5,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A notice with a button is as tall as the button, and its text belongs in the middle of it. */
+.rumo-update-banner .rumo-notice {
+  align-items: center;
+}
+
 .rumo-connection-text {
   font-weight: 600;
 }

@@ -14,6 +14,7 @@ import {
   mayBeRestarting,
   resultTitle,
   sentence,
+  stopsAll,
   fullSentence,
   updateSteps,
   whenText,
@@ -21,13 +22,16 @@ import {
   type TitleOf,
   type UpdateAction,
 } from '../../updates/index.js';
+import { GoBack } from './GoBack.js';
 import { UpdateSteps } from './UpdateSteps.js';
 import { UpdateTaskRows, verdictRows, type TaskRow } from './UpdateTaskRows.js';
 
 export const NOT_BACK_TEXT =
   'The server has not come back yet. Look at Rumo Server in the menu bar of the Mac.';
 export const NO_CONTINUA_TEXT =
-  'A task that does not continue by itself may need you after the update: this Mac\'s machine may not act as you, so Rumo cannot send it "continua".';
+  'If a task does not continue by itself, you continue it. To let Rumo do it, turn on May act as me for this Mac in Settings, Machines.';
+export const FOLDER_STEP =
+  'On the Mac, quit Rumo Server, move it to a folder your user can change, such as Applications in your home folder, and open it again.';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -44,10 +48,8 @@ export interface UpdateCardProps {
   readonly headingRef: Ref<HTMLHeadingElement>;
   readonly onAction: (action: UpdateAction) => void;
   readonly onNow: () => void;
+  readonly onBack: () => void;
 }
-
-const stops = (state: UiUpdateState): boolean =>
-  state.blocked !== null && state.blocked.stops !== 'auto';
 
 function heading(card: FirstCard): string {
   switch (card.kind) {
@@ -116,7 +118,7 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
   const { state, busy, running, onAction, onNow } = props;
   const tasksRun = running.length > 0;
   let row: ReactNode = null;
-  if (card.kind === 'ready' && !stops(state)) {
+  if (card.kind === 'ready' && !stopsAll(state)) {
     row = tasksRun ? (
       <>
         <Act key="now" action="now" busy={busy} icon={download} onClick={onNow}>
@@ -145,7 +147,7 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
         <Act key="cancel" action="cancel" busy={busy} plain onClick={() => onAction('cancel')}>
           Cancel update
         </Act>
-        {card.kind === 'queued' ? (
+        {card.kind === 'queued' && !stopsAll(state) ? (
           <Act key="now" action="now" busy={busy} icon={download} onClick={onNow}>
             Update now
           </Act>
@@ -153,18 +155,30 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
       </>
     );
   }
-  if (card.kind === 'failed' && state.latest.server !== null && !stops(state)) {
-    row = (
-      <Act
-        key="idle"
-        action="idle"
-        busy={busy}
-        icon={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
-        onClick={() => onAction('idle')}
-      >
-        Try again
-      </Act>
-    );
+  // The card of the last update is not there beside a failure, so going back is offered here.
+  if (card.kind === 'failed' && !stopsAll(state)) {
+    const back = state.canGoBack;
+    const again = state.latest.server !== null;
+    if (back !== null || again) {
+      row = (
+        <>
+          {back === null ? null : (
+            <GoBack to={back} busy={busy === 'back'} onClick={props.onBack} />
+          )}
+          {again ? (
+            <Act
+              key="idle"
+              action="idle"
+              busy={busy}
+              icon={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
+              onClick={() => onAction('idle')}
+            >
+              Try again
+            </Act>
+          ) : null}
+        </>
+      );
+    }
   }
   return row === null ? null : <div className="rumo-update-actions">{row}</div>;
 }
@@ -173,6 +187,8 @@ function Body({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }
   const { running, titleOf } = props;
   const now = useNow(5_000);
   const where = props.oneMachine ? ' on this Mac' : '';
+  // Nothing is going to restart, so nothing is said about a restart or its tasks.
+  if ((card.kind === 'ready' || card.kind === 'queued') && stopsAll(props.state)) return null;
   if (card.kind === 'ready') {
     const count = running.length;
     return (
@@ -211,7 +227,8 @@ function Body({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }
   if (card.kind === 'working') {
     const { job } = card;
     const silent = props.silentSince !== null && mayBeRestarting(job);
-    const tasks = job.tasks.length === 0 ? running.length : job.tasks.length;
+    const listed = running.length === 0 || props.oneMachine ? running.length : null;
+    const tasks = job.tasks.length === 0 ? listed : job.tasks.length;
     const judged = job.tasks.filter((task) => task.state !== null);
     return (
       <>
@@ -269,8 +286,11 @@ export function UpdateCard(props: UpdateCardProps): ReactNode {
           </Button>
         ) : null}
       </div>
-      {stops(state) ? (
-        <Notice tone="warn">{fullSentence(state.blocked?.message ?? '')}</Notice>
+      {stopsAll(state) ? (
+        <Notice tone="warn">
+          {fullSentence(state.blocked?.message ?? '')}
+          {state.blocked?.code === 'folder' ? ` ${FOLDER_STEP}` : ''}
+        </Notice>
       ) : null}
       <Body {...props} card={card} />
       <Actions {...props} card={card} />

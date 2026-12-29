@@ -13,6 +13,7 @@ import {
 import { useMachinePresence } from '../../components/machines/index.js';
 import {
   actionFailure,
+  footnote,
   mayBeRestarting,
   pausedAndContinued,
   useRunningTasks,
@@ -21,6 +22,7 @@ import {
   useUpdateAction,
   type UpdateAction,
 } from '../../updates/index.js';
+import { useNow } from '../../time/clock.js';
 import { LastUpdateCard } from './LastUpdateCard.js';
 import { Unavailable } from './settings-parts.js';
 import { UpdateCard } from './UpdateCard.js';
@@ -67,18 +69,26 @@ export function UpdatesPanel(): ReactNode {
     action.mutate(next, { onSettled: () => setAsked(null) });
   };
 
+  const now = useNow();
+  const oneMachine = machines !== undefined && machines.length <= 1;
+  const machineOf = (id: string): string | null =>
+    (machines?.length ?? 0) > 1
+      ? (running.find((card) => card.task.id === id)?.task.machine ?? null)
+      : null;
   const rows: TaskRow[] = running.map((card) => ({
     id: card.task.id,
     end: (
       <span className="rumo-update-end">
-        {(machines?.length ?? 0) > 1 ? (
-          <span className="rumo-settings-muted">{card.task.machine}</span>
-        ) : null}
+        <span className="rumo-settings-muted">{machineOf(card.task.id)}</span>
         <StatusBadge status="running" />
       </span>
     ),
   }));
-  const tasksCut = state?.job?.waitingFor.length || running.length;
+  // The ids the server gave are on this Mac. A running task of this page is only when there is one machine.
+  const waitingFor = state?.job?.waitingFor ?? [];
+  const tasksCut = waitingFor.length > 0 ? waitingFor : running.map((card) => card.task.id);
+  const countCut = waitingFor.length > 0 || oneMachine ? tasksCut.length : null;
+  const countRunning = oneMachine ? running.length : null;
   const restarting = state?.job !== undefined && state.job !== null && mayBeRestarting(state.job);
   const readFailed = loadFailed(query) && !restarting;
   const failure = actionFailure(action.variables, action.error, state);
@@ -102,7 +112,7 @@ export function UpdatesPanel(): ReactNode {
             <UpdateCard
               state={state}
               running={rows}
-              oneMachine={(machines?.length ?? 0) <= 1}
+              oneMachine={oneMachine}
               mayNeedYou={
                 (machines?.length ?? 0) > 0 && machines?.every((one) => !one.machine.grant) === true
               }
@@ -111,8 +121,9 @@ export function UpdatesPanel(): ReactNode {
               busy={busy}
               headingRef={heading}
               onAction={run}
+              onBack={() => setAsked('back')}
               onNow={() => {
-                if (tasksCut > 0) setAsked('now');
+                if (tasksCut.length > 0) setAsked('now');
                 else run('now');
               }}
             />
@@ -122,6 +133,7 @@ export function UpdatesPanel(): ReactNode {
               busy={busy === 'back'}
               onBack={() => setAsked('back')}
             />
+            <p className="rumo-settings-note">{footnote(state, now)}</p>
           </>
         )}
       </>
@@ -131,7 +143,7 @@ export function UpdatesPanel(): ReactNode {
   return (
     <div className="rumo-settings-block">
       {body()}
-      <VersionsCard />
+      <VersionsCard appVersion={state?.installed ?? null} />
       <ConfirmDialog
         opened={asked !== null}
         title={asked === 'back' ? `Go back to ${state?.canGoBack ?? ''}?` : 'Update now?'}
@@ -146,13 +158,29 @@ export function UpdatesPanel(): ReactNode {
         }
         busy={action.isPending}
         blocked={silent}
+        {...(asked === 'now'
+          ? {
+              note: (
+                <ul className="rumo-update-cut" aria-label="Tasks that are paused">
+                  {tasksCut.map((id) => (
+                    <li key={id}>
+                      {titleOf(id) ?? id}
+                      {machineOf(id) === null ? null : (
+                        <span className="rumo-settings-muted"> on {machineOf(id)}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ),
+            }
+          : {})}
         onConfirm={() => {
           if (asked !== null) run(asked);
         }}
       >
         {asked === 'back'
-          ? `The server restarts. Your data stays as it is.${running.length === 0 ? '' : ` ${pausedAndContinued(running.length)}`}`
-          : `${pausedAndContinued(tasksCut)} What each one is doing at this moment is cut.`}
+          ? `The server restarts. Your data stays as it is.${running.length === 0 ? '' : ` ${pausedAndContinued(countRunning)}`}`
+          : `${pausedAndContinued(countCut)} What each one is doing at this moment is cut.`}
       </ConfirmDialog>
     </div>
   );
