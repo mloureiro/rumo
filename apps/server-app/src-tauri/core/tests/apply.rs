@@ -32,7 +32,11 @@ const STUB: &str = env!("CARGO_BIN_EXE_stub_app");
 const UPDATER: &str = env!("CARGO_BIN_EXE_rumo-updater");
 const OLD: &str = "0.0.5";
 const NEW: &str = "0.0.6";
-const TIMINGS: &str = "lock=1500,report=1500,start=1500,stop=300,relaunch=5000,poll=20";
+// Each is waited out only when the test expects it to expire; otherwise it must outlast a slow runner.
+const PATIENT: Duration = Duration::from_secs(30);
+const EXPIRES: Duration = Duration::from_millis(1500);
+// Long enough for the new app to start, migrate and report, and be waited out after that.
+const EXPIRES_AFTER_A_START: Duration = Duration::from_secs(6);
 const DATA: &str = "rows of the owner\n";
 
 fn executable(file: &Path, text: &str) {
@@ -67,6 +71,8 @@ fn processes() -> Vec<(u32, String)> {
 
 struct Bed {
     dir: TempDir,
+    lock: Duration,
+    report: Duration,
 }
 
 impl Drop for Bed {
@@ -85,6 +91,8 @@ impl Bed {
     fn new() -> Bed {
         let bed = Bed {
             dir: tempfile::tempdir().unwrap(),
+            lock: PATIENT,
+            report: PATIENT,
         };
         fs::create_dir_all(bed.data()).unwrap();
         fs::write(bed.data().join("db"), DATA).unwrap();
@@ -188,7 +196,15 @@ impl Bed {
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", self.path("home"))
             .env("RUMO_E2E", "1")
-            .env("RUMO_UPDATE_TIMINGS", TIMINGS)
+            .env(
+                "RUMO_UPDATE_TIMINGS",
+                format!(
+                    "lock={},report={},start=1500,stop=300,relaunch={},poll=20",
+                    self.lock.as_millis(),
+                    self.report.as_millis(),
+                    PATIENT.as_millis()
+                ),
+            )
             .env("RUMO_OPEN_PROGRAM", self.path("open.sh"))
             .stdin(Stdio::null());
         command
@@ -348,7 +364,12 @@ fn server_app_136_a_version_that_never_reports_is_swapped_back_and_held() {
         ("s2", "silent deaf", "did not start"),
         ("s2", "crash", "did not start"),
     ] {
-        let bed = Bed::new();
+        let mut bed = Bed::new();
+        bed.report = if behaviour == "noapi" {
+            EXPIRES_AFTER_A_START
+        } else {
+            EXPIRES
+        };
         bed.installed_and_staged(new_schema, behaviour);
         let elsewhere = bed.path("Elsewhere/Rumo Server.app");
         bed.bundle(&elsewhere, NEW, "s1", "good");
@@ -383,7 +404,8 @@ fn server_app_136_a_version_that_never_reports_is_swapped_back_and_held() {
 
 #[test]
 fn server_app_136_the_data_stays_as_it_is_when_its_format_did_not_change() {
-    let bed = Bed::new();
+    let mut bed = Bed::new();
+    bed.report = EXPIRES;
     bed.installed_and_staged("s1", "silent");
     bed.update(false);
     let mut updater = bed.updater(Some("launched"));
@@ -401,7 +423,10 @@ fn server_app_136_the_data_stays_as_it_is_when_its_format_did_not_change() {
 #[test]
 fn server_app_137_the_worker_counts_only_when_it_ran_before() {
     for (worker_ran, wanted) in [(false, NEW), (true, OLD)] {
-        let bed = Bed::new();
+        let mut bed = Bed::new();
+        if worker_ran {
+            bed.report = EXPIRES;
+        }
         bed.installed_and_staged("s1", "noworker");
         bed.update(worker_ran);
 
@@ -412,7 +437,10 @@ fn server_app_137_the_worker_counts_only_when_it_ran_before() {
 }
 
 fn killed_then_started_again(point: &str, behaviour: &str) -> Bed {
-    let bed = Bed::new();
+    let mut bed = Bed::new();
+    if behaviour != "good" {
+        bed.report = EXPIRES_AFTER_A_START;
+    }
     bed.installed_and_staged("s2", behaviour);
     bed.update(true);
     let mut updater = bed.updater(Some(point));
@@ -498,7 +526,8 @@ fn server_app_138_killed_while_going_back_the_next_start_finishes_going_back() {
 
 #[test]
 fn server_app_139_an_app_that_never_stops_changes_nothing() {
-    let bed = Bed::new();
+    let mut bed = Bed::new();
+    bed.lock = EXPIRES;
     bed.installed_and_staged("s2", "good");
     let mut app = bed.start_app();
     until("the old app", || {
@@ -522,7 +551,8 @@ fn server_app_139_an_app_that_never_stops_changes_nothing() {
 
 #[test]
 fn server_app_139_a_process_of_the_api_that_stays_keeps_the_data_from_being_copied() {
-    let bed = Bed::new();
+    let mut bed = Bed::new();
+    bed.lock = EXPIRES;
     bed.installed_and_staged("s2", "good");
     let api = bed
         .app()
@@ -699,7 +729,10 @@ fn server_app_146_the_login_item_is_used_only_when_it_starts_this_app_of_the_def
     let opener = dir.path().join("open.sh");
     executable(
         &opener,
-        &format!("#!/bin/sh\necho \"$@\" >> '{}'\n", asked.display()),
+        &format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n",
+            asked.display()
+        ),
     );
     let ours = app.join(bundle::EXECUTABLE_RELATIVE);
     let home = dir.path().join("home");
