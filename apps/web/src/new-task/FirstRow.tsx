@@ -2,13 +2,14 @@ import type { Priority } from '@rumo/contract';
 import type { ReactNode } from 'react';
 
 import { PriorityPill } from '../components/index.js';
-import { RunsOn, type RunsOnValue } from '../components/runs-on/index.js';
+import { RunsOn, type OfflineRule, type RunsOnValue } from '../components/runs-on/index.js';
 import type { ProjectOption } from './new-task-data.js';
 import { ProjectPill } from './ProjectPill.js';
 
 export interface FirstRowPlace {
   readonly value: RunsOnValue;
   readonly projectLabel: string;
+  readonly offlineRule: OfflineRule | undefined;
   readonly onChange: (value: RunsOnValue) => void;
   readonly onLeave: () => void;
 }

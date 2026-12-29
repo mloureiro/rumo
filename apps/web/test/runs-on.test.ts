@@ -138,7 +138,7 @@ afterEach(() => {
 });
 
 describe('Runs on', () => {
-  it('[web-111] lists Any machine first, then each machine with its online state and its directories', async () => {
+  it('[web-111] lists Any machine first, then each directory with the machine it is on', async () => {
     const { user } = mount(MAC_MINI_RUMO);
 
     const list = await openList(user);
@@ -147,12 +147,12 @@ describe('Runs on', () => {
       .getAllByRole('option')
       .map((option) => option.textContent);
     expect(rows).toEqual([
-      expect.stringContaining('Any machine'),
-      '~/code/rumo',
-      '~/workspace/rumo',
-      '~/workspace/rumo-docs',
+      'Any machine',
+      'laptop · ~/code/rumo',
+      'mac-mini · ~/workspace/rumo',
+      'mac-mini · ~/workspace/rumo-docs',
     ]);
-    expect(within(list).getAllByText('online')).toHaveLength(2);
+    expect(within(list).queryByText(/^Offline/)).toBeNull();
     expect(within(list).getByRole('option', { name: /Any machine/ })).toHaveAttribute(
       'aria-selected',
       'false',
@@ -195,9 +195,12 @@ describe('Runs on', () => {
 
     const paths = within(list)
       .getAllByRole('option')
-      .map((option) => option.textContent);
+      .map((option) => option.getAttribute('aria-label'));
     expect(paths.slice(1)).toEqual(['/z', '/a']);
-    expect(within(list).getByText('offline, last seen 3 h ago')).toBeInTheDocument();
+    expect(within(list).getByText('Offline · last seen 3 h ago')).toBeInTheDocument();
+    expect(within(list).getByRole('option', { name: '/a' })).toHaveAccessibleDescription(
+      'Offline · last seen 3 h ago',
+    );
   });
 
   it('[web-111] says what Any machine does and what a pinned choice does', async () => {
@@ -290,8 +293,8 @@ describe('Runs on', () => {
 
     const list = await openList(user);
 
-    expect(within(list).queryByText('laptop')).toBeNull();
-    expect(within(list).getByText('mac-mini')).toBeInTheDocument();
+    expect(within(list).queryByRole('group', { name: 'laptop' })).toBeNull();
+    expect(within(list).getByRole('group', { name: 'mac-mini' })).toBeInTheDocument();
   });
 
   it('[web-111] says the project cannot be pinned and links to its page when no machine has a directory', async () => {
@@ -384,7 +387,7 @@ describe('Runs on', () => {
     await waitFor(() =>
       expect(within(list).getByText('Its directories could not be loaded.')).toBeInTheDocument(),
     );
-    expect(within(list).getByText('laptop')).toBeInTheDocument();
+    expect(within(list).getByRole('group', { name: 'laptop' })).toBeInTheDocument();
     await user.click(within(list).getByRole('option', { name: '~/workspace/rumo' }));
     expect(changes).toEqual([MAC_MINI_RUMO]);
   });
@@ -522,7 +525,8 @@ describe('a refused machine in Runs on', () => {
     const list = await openList(user);
 
     await waitFor(() => expect(within(list).getAllByText(REASON)).toHaveLength(2));
-    const refused = within(list).getByRole('option', { name: /^~\/workspace\/rumo ?This server/ });
+    const refused = within(list).getByRole('option', { name: '~/workspace/rumo' });
+    expect(refused).toHaveAccessibleDescription(REASON);
     expect(refused).toHaveAttribute('data-combobox-disabled');
     await user.keyboard('workspace{Enter}');
 

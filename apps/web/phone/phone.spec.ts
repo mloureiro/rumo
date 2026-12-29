@@ -1009,7 +1009,7 @@ for (const width of [375, 768]) {
 
 test.describe('the two kinds of chip', () => {
   for (const tag of ['', ' @desktop']) {
-    test(`[web-234] New task's summary chip is 26 px tall and a task page label chip keeps its look${tag}`, async ({
+    test(`[web-234] New task's summary chip is 22 px tall and a task page label chip keeps its look${tag}`, async ({
       page,
     }) => {
       await start(page, await chipsWorld(), '/tasks/chips?tab=details');
@@ -1047,7 +1047,7 @@ test.describe('the two kinds of chip', () => {
       await dialog.getByRole('button', { name: 'More options' }).click();
       const summary = dialog.locator('.rumo-more-summary > span').first();
       await expect(summary).toContainText('beta');
-      expect((await summary.boundingBox())?.height).toBe(26);
+      expect((await summary.boundingBox())?.height).toBe(22);
     });
   }
 });

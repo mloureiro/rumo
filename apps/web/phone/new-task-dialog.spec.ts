@@ -88,7 +88,7 @@ test.describe('disabled filled buttons', () => {
 });
 
 test.describe('New task', () => {
-  test('[web-533] on a phone the first row is one pill per line, with Create task in view', async ({
+  test('[web-533] on a phone the pills wrap side by side at the touch height, with Create task in view', async ({
     page,
   }) => {
     await start(page);
@@ -102,8 +102,9 @@ test.describe('New task', () => {
     const boxes = await Promise.all(pills.map((pill) => pill.boundingBox()));
 
     const [priority, project] = boxes;
-    expect(project?.y).toBeGreaterThanOrEqual((priority?.y ?? 0) + (priority?.height ?? 0));
-    expect(project?.x).toBe(priority?.x);
+    expect(project?.y).toBe(priority?.y);
+    expect(project?.x).toBeGreaterThanOrEqual((priority?.x ?? 0) + (priority?.width ?? 0));
+    for (const box of boxes) expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
     await expect(create).toBeInViewport({ ratio: 1 });
   });
 

@@ -16,8 +16,8 @@ import { ServerUnavailable, type ServerClient } from '../transport/client.js';
 import { fetchProjectEntries } from '../projects/fetch-projects.js';
 import { DEPENDENCIES_FEATURE, FOLLOW_UP_FEATURE, boardKey } from '../tasks/task-list.js';
 import { attempt } from '../tasks/card-model.js';
-import { parseSharedAgents } from '../tasks/agents-model.js';
-import { useMachineCatalogs } from '../components/machines/index.js';
+import { parseSharedAgents, type SharedAgent } from '../tasks/agents-model.js';
+import { useMachineCatalogs, type MachineCatalogs } from '../components/machines/index.js';
 import { lanesByMachineOf, type Lane } from '../tasks/catalog-model.js';
 
 export interface Option {
@@ -33,7 +33,8 @@ export interface ProjectOption extends Option {
 export interface NewTaskOptions {
   readonly projects: readonly ProjectOption[];
   readonly lanesByMachine: ReadonlyMap<string, readonly Lane[]> | undefined;
-  readonly agents: readonly string[] | undefined;
+  readonly agents: readonly SharedAgent[] | undefined;
+  readonly catalogs: MachineCatalogs | undefined;
   readonly schedules: readonly Option[];
   readonly directoriesEnabled: boolean;
   readonly dependenciesEnabled: boolean;
@@ -85,13 +86,13 @@ export function useNewTaskOptions(): NewTaskOptions | null {
   const agents = useQuery({
     queryKey: [...base, 'shared-agents'],
     enabled: enabled && features.includes('shared-agents'),
-    queryFn: async (): Promise<string[]> => {
+    queryFn: async (): Promise<readonly SharedAgent[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];
       const { document } = await callRoute(client, sharedClientAgentsRoute, {});
       if (document === null) return [];
       const text = await attempt(keys, bindings.sharedAgents(document.version), document.document);
-      return parseSharedAgents(text).map((agent) => agent.name);
+      return parseSharedAgents(text);
     },
   });
 
@@ -130,6 +131,7 @@ export function useNewTaskOptions(): NewTaskOptions | null {
     projects: projects.data ?? [],
     lanesByMachine,
     agents: agents.data,
+    catalogs: catalogs.data,
     schedules: schedules.data ?? [],
     directoriesEnabled: features.includes('directories'),
     dependenciesEnabled: features.includes(DEPENDENCIES_FEATURE),

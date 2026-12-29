@@ -1,15 +1,9 @@
-import { Box, Text, Textarea, UnstyledButton } from '@mantine/core';
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { Textarea } from '@mantine/core';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { isSubmitKey } from '../../../components/platform.js';
-import { matchSkills, slashTokenAt, type Skill } from '../../../tasks/catalog-model.js';
+import { SkillList, useSkillList } from '../../../components/skill-list/index.js';
+import type { Skill } from '../../../tasks/catalog-model.js';
 
 const ONE_LINE_MAX_PX = 44;
 
@@ -26,15 +20,9 @@ export function ReplyField(props: {
   readonly field: RefObject<HTMLTextAreaElement | null>;
 }): ReactNode {
   const { value, onChange, onSubmit, onTall, suggestion, skills, field } = props;
-  const [caret, setCaret] = useState(0);
-  const [active, setActive] = useState(0);
-  const [dismissed, setDismissed] = useState<string | null>(null);
+  const list = useSkillList({ value, skills, field, onChange });
   const tallAt = useRef<number | null>(null);
 
-  const token = slashTokenAt(value, caret);
-  const matches = token === null ? [] : matchSkills(skills, token.query);
-  const listed = token !== null && matches.length > 0 && dismissed !== `${token.start}:${value}`;
-  const selected = Math.min(active, Math.max(0, matches.length - 1));
   const ghost = value === '' && suggestion !== null;
 
   useLayoutEffect(() => {
@@ -46,41 +34,14 @@ export function ReplyField(props: {
     onTall(tallAt.current !== null);
   }, [value, onTall, field]);
 
-  const choose = (skill: Skill): void => {
-    if (token === null) return;
-    const inserted = `/${skill.name} `;
-    const next = `${value.slice(0, token.start)}${inserted}${value.slice(token.end)}`;
-    const position = token.start + inserted.length;
-    onChange(next);
-    setCaret(position);
-    requestAnimationFrame(() => field.current?.setSelectionRange(position, position));
-  };
-
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (isSubmitKey(event)) {
       event.preventDefault();
       onSubmit();
       return;
     }
-    if (listed) {
-      const picked = matches[selected];
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        const step = event.key === 'ArrowDown' ? 1 : matches.length - 1;
-        setActive((selected + step) % matches.length);
-        return;
-      }
-      if ((event.key === 'Enter' || event.key === 'Tab') && picked !== undefined) {
-        event.preventDefault();
-        choose(picked);
-        return;
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setDismissed(`${token.start}:${value}`);
-        return;
-      }
-    }
+    list.onKeyDown(event);
+    if (event.defaultPrevented) return;
     if (event.key === 'Tab' && !event.shiftKey && ghost) {
       event.preventDefault();
       onChange(suggestion);
@@ -89,50 +50,7 @@ export function ReplyField(props: {
 
   return (
     <>
-      {listed ? (
-        <Box
-          role="listbox"
-          aria-label="Skills"
-          mb={4}
-          style={{
-            maxHeight: '30dvh',
-            overflowY: 'auto',
-            border: '1px solid var(--mantine-color-default-border)',
-            borderRadius: 'var(--mantine-radius-sm)',
-            background: 'var(--mantine-color-body)',
-          }}
-        >
-          {matches.map((skill, index) => (
-            <UnstyledButton
-              key={skill.name}
-              role="option"
-              aria-selected={index === selected}
-              tabIndex={-1}
-              w="100%"
-              px="xs"
-              py={4}
-              style={
-                index === selected
-                  ? { background: 'var(--mantine-primary-color-light)' }
-                  : undefined
-              }
-              onMouseDown={(event) => {
-                event.preventDefault();
-                choose(skill);
-              }}
-            >
-              <Text size="sm" fw={500} span>
-                /{skill.name}
-              </Text>
-              {skill.description === null ? null : (
-                <Text size="xs" c="dimmed" span ml="xs">
-                  {skill.description}
-                </Text>
-              )}
-            </UnstyledButton>
-          ))}
-        </Box>
-      ) : null}
+      <SkillList list={list} />
       <Textarea
         ref={field}
         aria-label="Reply"
@@ -146,10 +64,9 @@ export function ReplyField(props: {
         placeholder={ghost ? suggestion : props.placeholder}
         onChange={(event) => {
           onChange(event.currentTarget.value);
-          setCaret(event.currentTarget.selectionStart);
-          setActive(0);
+          list.typed(event.currentTarget.selectionStart);
         }}
-        onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+        onSelect={(event) => list.moved(event.currentTarget.selectionStart)}
         onKeyDown={onKeyDown}
       />
     </>

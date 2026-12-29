@@ -10,14 +10,15 @@ import {
   type PillOption,
   type WaitsChip,
 } from '../components/index.js';
-import { CaretDown, CaretRight, Cpu, Tag } from '../components/icons.js';
+import { EntityGlyph } from '../components/IconGlyph.js';
+import { CaretDown, CaretRight, Tag } from '../components/icons.js';
 import { EpicGlyph, type EpicEntry } from '../epics/index.js';
 import type { NewTaskOptions } from './new-task-data.js';
 import {
+  MORE_OPTIONS_DEFAULTS,
   moreOptionsOpen,
   moreOptionsSummary,
   splitLabels,
-  titled,
   type FormProblems,
   type NewTaskForm,
 } from './new-task-model.js';
@@ -59,6 +60,8 @@ export function MoreOptions(props: {
   const forced = problems.lane !== undefined || problems.agent !== undefined;
   const open = chosen || forced;
   const labels = splitLabels(form.labels);
+  const summary = moreOptionsSummary(form, waits === null ? 0 : waits.chips.length);
+  const epicIcon = epic?.entries.find((entry) => entry.id === epic.value)?.icon ?? null;
   const Caret = open ? CaretDown : CaretRight;
 
   return (
@@ -83,109 +86,93 @@ export function MoreOptions(props: {
               </span>
             ))}
             <span className="rumo-more-text">
-              {moreOptionsSummary(
-                form,
-                epic === null ? null : epic.label,
-                waits === null ? 0 : waits.chips.length,
+              {epic?.label == null ? null : (
+                <>
+                  Epic: <EntityGlyph value={epicIcon} />
+                  {epic.label}
+                  {summary === '' ? null : ' · '}
+                </>
               )}
+              {summary === '' && epic?.label == null ? MORE_OPTIONS_DEFAULTS : summary}
             </span>
           </div>
         )}
       </div>
       {open ? (
-        <div id={panelId} className="rumo-more-groups">
-          <fieldset>
-            <legend>
-              <Cpu size={ICON} weight="bold" aria-hidden="true" />
-              How it runs
-            </legend>
-            <div className="rumo-more-grid">
-              <NativeSelect
-                label="Model"
-                value={form.model}
-                data={[
-                  { value: '', label: 'Default' },
-                  ...MODEL_ALIASES.map((model) => ({ value: model.value, label: model.label })),
-                ]}
-                onChange={(event) => onChange({ model: event.currentTarget.value })}
+        <div id={panelId} className="rumo-more-grid">
+          <NativeSelect
+            label="Model"
+            value={form.model}
+            data={[
+              { value: '', label: 'Default' },
+              ...MODEL_ALIASES.map((model) => ({ value: model.value, label: model.label })),
+            ]}
+            onChange={(event) => onChange({ model: event.currentTarget.value })}
+          />
+          <NativeSelect
+            label="Effort"
+            value={form.effort}
+            data={[{ value: '', label: 'default' }, ...EFFORTS]}
+            onChange={(event) =>
+              onChange({ effort: event.currentTarget.value as NewTaskForm['effort'] })
+            }
+          />
+          <LanePicker
+            lanesByMachine={options.lanesByMachine}
+            pinned={pinnedMachine}
+            value={form.lane}
+            error={problems.lane}
+            onChange={(lane) => onChange({ lane })}
+          />
+          <div data-span="3">
+            <AgentPicker
+              agents={options.agents}
+              value={form.agent}
+              error={problems.agent}
+              onChange={(agent) => onChange({ agent })}
+            />
+          </div>
+          <TagsInput
+            label="Labels"
+            data-span={epic === null ? '3' : undefined}
+            placeholder={labels.length === 0 ? 'Add a label, Enter to keep it' : undefined}
+            value={labels}
+            onChange={(next) => onChange({ labels: next.join(', ') })}
+          />
+          {epic === null ? null : (
+            <Input.Wrapper label="Epic" data-span="2" className="rumo-more-epic">
+              <DetailPill
+                label="Epic"
+                value={epic.value}
+                options={epic.choices}
+                icon={(value) => (
+                  <EpicGlyph epic={epic.entries.find((entry) => entry.id === value)} />
+                )}
+                {...(epic.action === undefined ? {} : { action: epic.action })}
+                onPick={epic.onPick}
               />
-              <NativeSelect
-                label="Effort"
-                value={form.effort}
-                data={[
-                  { value: '', label: 'Default' },
-                  ...EFFORTS.map((effort) => ({ value: effort, label: titled(effort) })),
-                ]}
-                onChange={(event) =>
-                  onChange({ effort: event.currentTarget.value as NewTaskForm['effort'] })
-                }
+            </Input.Wrapper>
+          )}
+          {waits === null ? null : (
+            <Input.Wrapper label="Waits for" data-span="2" className="rumo-more-waits">
+              <WaitsForControl
+                chips={waits.chips}
+                scope={waits.scope}
+                busy={false}
+                onAdd={waits.onAdd}
+                onRemove={waits.onRemove}
               />
-              <AgentPicker
-                agents={options.agents}
-                value={form.agent}
-                error={problems.agent}
-                onChange={(agent) => onChange({ agent })}
+            </Input.Wrapper>
+          )}
+          <AutoDoneSwitch checked={form.autoDone} onChange={(autoDone) => onChange({ autoDone })} />
+          {offersFollowUps ? (
+            <div data-span={waits === null ? '2' : '3'}>
+              <StartsFollowUpsSwitch
+                checked={form.startsFollowUps}
+                onChange={(startsFollowUps) => onChange({ startsFollowUps })}
               />
-              <LanePicker
-                lanesByMachine={options.lanesByMachine}
-                pinned={pinnedMachine}
-                value={form.lane}
-                error={problems.lane}
-                onChange={(lane) => onChange({ lane })}
-              />
-              <AutoDoneSwitch
-                checked={form.autoDone}
-                onChange={(autoDone) => onChange({ autoDone })}
-              />
-              {offersFollowUps ? (
-                <StartsFollowUpsSwitch
-                  checked={form.startsFollowUps}
-                  onChange={(startsFollowUps) => onChange({ startsFollowUps })}
-                />
-              ) : null}
             </div>
-          </fieldset>
-          <fieldset>
-            <legend>
-              <Tag size={ICON} weight="bold" aria-hidden="true" />
-              What it belongs to
-            </legend>
-            <div className="rumo-more-stack">
-              <TagsInput
-                label="Labels"
-                placeholder={labels.length === 0 ? 'Add a label, Enter to keep it' : undefined}
-                value={labels}
-                onChange={(next) => onChange({ labels: next.join(', ') })}
-              />
-              {epic === null ? null : (
-                <Input.Wrapper label="Epic">
-                  <div>
-                    <DetailPill
-                      label="Epic"
-                      value={epic.value}
-                      options={epic.choices}
-                      icon={(value) => (
-                        <EpicGlyph epic={epic.entries.find((entry) => entry.id === value)} />
-                      )}
-                      {...(epic.action === undefined ? {} : { action: epic.action })}
-                      onPick={epic.onPick}
-                    />
-                  </div>
-                </Input.Wrapper>
-              )}
-              {waits === null ? null : (
-                <Input.Wrapper label="Waits for">
-                  <WaitsForControl
-                    chips={waits.chips}
-                    scope={waits.scope}
-                    busy={false}
-                    onAdd={waits.onAdd}
-                    onRemove={waits.onRemove}
-                  />
-                </Input.Wrapper>
-              )}
-            </div>
-          </fieldset>
+          ) : null}
         </div>
       ) : null}
     </section>

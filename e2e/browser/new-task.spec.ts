@@ -148,7 +148,7 @@ test.describe('new task form', () => {
       await openMoreOptions(page);
       await typeLabel(page, values.label);
       await dialog.getByLabel('Model', { exact: true }).selectOption({ label: 'Opus' });
-      await dialog.getByLabel('Effort', { exact: true }).selectOption({ label: 'High' });
+      await dialog.getByLabel('Effort', { exact: true }).selectOption('high');
       const lane = await chooseOrType(page, NEW_TASK_FIELDS.lane, values.lane);
       const agent = await chooseOrType(page, NEW_TASK_FIELDS.agent, values.agent);
       await setAutoDone(page);
@@ -505,6 +505,7 @@ test.describe('drafts', () => {
       await (await editor.open(page)).fill(text);
       expect((await draftEntries(page, text)).length).toBeGreaterThan(0);
 
+      await closeNewTask(page);
       await chooseAccountItem(page, BOARD_NAMES.lock);
       await expect(passphraseField(page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
       await assertEmptyEverywhere(page, text);
@@ -531,6 +532,7 @@ test.describe('drafts after sign-out', () => {
     await (await openNewTask(page)).fill(text);
     expect((await draftEntries(page, text)).length).toBeGreaterThan(0);
 
+    await closeNewTask(page);
     await chooseAccountItem(page, BOARD_NAMES.signOut);
 
     await expect(boardLink(page)).toHaveCount(0, { timeout: UI_TIMEOUT_MS });

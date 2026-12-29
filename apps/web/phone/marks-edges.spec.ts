@@ -129,7 +129,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       );
     });
 
-    test('[web-123] the New task dialog carries the float edge and the float shadow @desktop', async ({
+    test('[web-123] the New task dialog carries the float edge and the float shadow and dims the page @desktop', async ({
       page,
     }) => {
       await start(page, new PhoneWorld());
@@ -144,7 +144,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         ),
       );
       expect(await computed(dialog, 'borderTopWidth')).toBe('0px');
-      expect(await computed(dialog, 'pointerEvents')).toBe('auto');
+      await expect(page.locator('.mantine-Modal-overlay')).toBeVisible();
     });
 
     test('[web-149] a control that cannot be used draws its label and icon in the disabled text colour at full opacity @desktop', async ({
