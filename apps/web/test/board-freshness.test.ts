@@ -264,6 +264,27 @@ describe('the time of the last read', () => {
     expect(shownTime()).toHaveTextContent(/^Last read /);
   });
 
+  it('[web-625] counts the 30 s again from the moment a hidden board is shown', async () => {
+    await openLive('/');
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const changeVisibility = () =>
+      act(
+        async () => void document.dispatchEvent(new Event('visibilitychange', { bubbles: true })),
+      );
+    await changeVisibility();
+    holding = true;
+    await advance(60_000);
+    const before = lists.length;
+
+    visibility.mockReturnValue('visible');
+    await changeVisibility();
+    await advance(5_000);
+
+    expect(lists.length).toBeGreaterThan(before);
+    expect(warning()).not.toBeInTheDocument();
+    expect(shownTime()).toHaveTextContent(/^Up to date · /);
+  });
+
   it('[web-625] does not count marking proposals seen as a read', async () => {
     world.features = ['proposal-seen'];
     await world.seed({

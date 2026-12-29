@@ -137,6 +137,7 @@ describe('a live reload', () => {
   const watching = async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const asked = { list: 0, projects: 0 };
+    const server = { state: 'old' };
     for (const [name, queryKey] of [
       ['list', list],
       ['projects', projects],
@@ -145,15 +146,16 @@ describe('a live reload', () => {
         queryKey,
         queryFn: async () => {
           asked[name] += 1;
+          const seen = server.state;
           await new Promise((resolve) => setTimeout(resolve, READ));
           if (fails) throw new Error('down');
-          return { same: true };
+          return { seen };
         },
       });
       observer.subscribe(() => undefined);
     }
     await after(READ);
-    return { asked, client, live: createLiveReload(client, 'server', 'key') };
+    return { asked, client, server, live: createLiveReload(client, 'server', 'key') };
   };
 
   it('[web-624] asks nothing else after a task list read that failed', async () => {
@@ -181,6 +183,52 @@ describe('a live reload', () => {
     await after(READ + 10 * GAP);
 
     expect(asked.list).toBe(3);
+    live.stop();
+  });
+
+  it('[web-622] reads a change that a read started during the rest does not carry', async () => {
+    const { client, server, live } = await watching();
+    void client.invalidateQueries({ queryKey: list });
+    live.changed();
+    await after(READ + GAP - READ / 2);
+    void client.invalidateQueries({ queryKey: list });
+    await after(READ / 4);
+    server.state = 'new';
+    live.changed();
+    await after(10 * GAP);
+
+    expect(client.getQueryData(list)).toEqual({ seen: 'new' });
+    live.stop();
+  });
+
+  it('[web-622] still reads when writes start a read during every rest, and lets that read end', async () => {
+    const { asked, client, server, live } = await watching();
+    const write = () => void client.invalidateQueries({ queryKey: list });
+    const betweenWrites = GAP + READ / 2;
+    write();
+    live.changed();
+    for (let count = 0; count < 3; count += 1) {
+      await after(betweenWrites);
+      write();
+    }
+
+    server.state = 'replacing';
+    await after(READ / 2);
+    const before = 1;
+    const written = 4;
+    expect(asked.list).toBe(before + written + 1);
+
+    server.state = 'later';
+    for (let count = 0; count < 4; count += 1) {
+      live.changed();
+      await after(READ / 4);
+    }
+
+    expect(client.getQueryData(list)).toEqual({ seen: 'replacing' });
+    expect(asked.list).toBe(before + written + 1);
+    await after(10 * GAP);
+    expect(client.getQueryData(list)).toEqual({ seen: 'later' });
+    expect(asked.list).toBe(before + written + 2);
     live.stop();
   });
 

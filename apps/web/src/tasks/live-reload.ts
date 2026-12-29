@@ -7,6 +7,7 @@ import { boardKey, tasksKey } from './task-list.js';
 
 export const RELOAD_GAP_MS = 1_000;
 export const REFERENCE_GAP_MS = 15_000;
+const MAX_WAITS = 3;
 
 const OTHER_TASK_READS: readonly (readonly string[])[] = [
   ['page', 'closed'],
@@ -32,15 +33,17 @@ export function createLiveReload(
   let stopped = false;
 
   const read = async (filters: QueryFilters, rest: Rest): Promise<void> => {
+    const inFlight = () =>
+      queryClient.getQueryCache().findAll({ ...filters, fetchStatus: 'fetching' });
     // A read that started before the change can carry the old state, and would be handed back.
-    const inFlight = queryClient.getQueryCache().findAll({ ...filters, fetchStatus: 'fetching' });
-    if (inFlight.length > 0) {
-      await Promise.allSettled(inFlight.map((query) => query.promise));
+    for (let waits = 0; waits < MAX_WAITS && inFlight().length > 0; waits += 1) {
+      await Promise.allSettled(inFlight().map((query) => query.promise));
       // Read again in the same tick, and a failed read's error is gone before any screen showed it.
       await rest(RELOAD_GAP_MS);
     }
     if (stopped) return;
-    await queryClient.invalidateQueries(filters, { cancelRefetch: false });
+    // Reads can overlap every wait: the last one is then cancelled, as it can predate a change.
+    await queryClient.invalidateQueries(filters, { cancelRefetch: inFlight().length > 0 });
   };
 
   const isTaskRead = (key: readonly unknown[]): boolean =>

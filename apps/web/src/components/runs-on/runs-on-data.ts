@@ -5,7 +5,7 @@ import { useRef } from 'react';
 
 import { callRoute } from '../../auth/api.js';
 import { useKeys } from '../../keys/index.js';
-import { boardKey } from '../../tasks/task-list.js';
+import { boardKey, referencePoll } from '../../tasks/task-list.js';
 import { attempt } from '../../tasks/card-model.js';
 import { useNow } from '../../time/clock.js';
 import { featuresOf, useServers } from '../../servers/index.js';
@@ -84,6 +84,7 @@ export function useRunsOnData(projectId: string): RunsOnData {
     queries: names.map((machine) => ({
       queryKey: [...base, 'directories', machine, projectId, withLastUsed],
       enabled,
+      refetchInterval: referencePoll,
       queryFn: async ({ signal }): Promise<readonly RunsOnDirectory[]> => {
         const client = clientRef.current;
         if (client === null || keys === null) return [];
