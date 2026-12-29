@@ -36,3 +36,8 @@
   font-size: var(--rumo-text-caption);
   line-height: var(--rumo-text-caption-line);
 }
+
+.rumo-auto-dialog-foot > .rumo-silent-reason {
+  justify-content: flex-start;
+  margin-block-end: var(--rumo-space-2);
+}
