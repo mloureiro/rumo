@@ -703,7 +703,10 @@ fn server_app_184_a_preparation_that_fails_is_tried_again() {
 #[test]
 fn server_app_185_a_process_that_exits_is_tried_again_after_the_quick_restarts_until_it_stays() {
     let mut rig = Rig::new("");
-    Arc::make_mut(&mut rig.setup).durations.worker_settled = Duration::from_secs(3);
+    let durations = &mut Arc::make_mut(&mut rig.setup).durations;
+    durations.worker_settled = Duration::from_secs(3);
+    // Only the spent restarts may declare the stop, however slowly the shells start.
+    durations.worker_deadline = Duration::from_secs(60);
     let access = rig.dir.path().join("access");
     let conf = rig.dir.path().join("resources/cli/board.conf");
     let mut board = fs::OpenOptions::new().append(true).open(conf).unwrap();
@@ -731,10 +734,12 @@ fn server_app_185_a_process_that_exits_is_tried_again_after_the_quick_restarts_u
 
 #[test]
 fn server_app_186_the_credentials_mark_of_the_failed_process_gives_the_reason() {
-    let rig = Rig::new(
+    let mut rig = Rig::new(
         r#"LISTEN_NEEDS=/nonexistent
 LISTEN_MARK='{"state":"failed","at":"2026-01-01T00:00:00.000Z","error":"no such item"}'"#,
     );
+    // A listener that is slow to exit must not count as settled.
+    Arc::make_mut(&mut rig.setup).durations.worker_settled = Duration::from_secs(60);
     rig.enrol();
     let worker = rig.worker();
 
