@@ -101,9 +101,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('[web-122] a quiet button is drawn in the accent text and hovers on the raised accent tint @desktop', async ({
       page,
     }) => {
-      await serve(page.context(), new PhoneWorld());
-      await page.goto('/');
-      const button = page.getByRole('button', { name: 'Use a recovery key instead' });
+      await serve(page.context(), await controlsWorld());
+      await openAt(page, '/list');
+      const button = page.getByRole('button', { name: 'Mark all seen' });
       await expect(button).toBeVisible();
       const label = button.locator('.mantine-Button-label');
       expect(await computed(label, 'color')).toBe(
@@ -271,7 +271,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
-test('[web-124] the Waiting column is outlined in its own step in dark @desktop', async ({
+test('[web-124] the Waiting column is outlined as Running is in dark @desktop', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -281,9 +281,8 @@ test('[web-124] the Waiting column is outlined in its own step in dark @desktop'
   await start(page, world);
   const column = page.getByRole('region', { name: /^Waiting\b/ });
   await expect(column).toBeVisible();
-  expect(await computed(column, 'borderTopColor')).toBe(
-    await tokenValue(page, 'borderTopColor', 'var(--rumo-status-waiting-border)'),
-  );
+  const running = page.getByRole('region', { name: /^Running\b/ });
+  expect(await computed(column, 'borderTopColor')).toBe(await computed(running, 'borderTopColor'));
 });
 
 async function expectTokenSizedIcons(page: Page, headerToken: string): Promise<void> {

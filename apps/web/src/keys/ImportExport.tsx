@@ -3,6 +3,7 @@ import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import type { Keys } from '@rumo/sealing';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
+import { GateActions, pressSubmit } from '../components/gate-parts.js';
 import { CaretLeft, Check, Kanban, UploadSimple } from '../components/icons.js';
 import { failureSentence } from '../components/index.js';
 import { Notice } from '../components/Notice.js';
@@ -23,6 +24,7 @@ import {
 import { failureOf, notStartedSentence, stoppedSentence } from './import-failure.js';
 import type { ImportProgressReport } from './import-progress.js';
 import { ImportProgress } from './ImportProgress.js';
+import { placedError } from './key-field.js';
 import { useKeys } from './KeysProvider.js';
 import { PassphraseField } from './PassphraseField.js';
 
@@ -44,20 +46,22 @@ function SkippedResult(props: { readonly result: Skipped }): ReactNode {
         file again in Settings, under Account, adds only what is missing.
       </Text>
       {error === null ? null : <Notice tone="danger">{error}</Notice>}
-      <Button
-        autoFocus
-        loading={busy}
-        leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-        onClick={() => {
-          setBusy(true);
-          setError(null);
-          void adopt(props.result.keys)
-            .catch((cause: unknown) => setError(failureSentence(KEY_NOT_STORED, cause)))
-            .finally(() => setBusy(false));
-        }}
-      >
-        Done
-      </Button>
+      <GateActions>
+        <Button
+          autoFocus
+          loading={busy}
+          leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          onClick={() => {
+            setBusy(true);
+            setError(null);
+            void adopt(props.result.keys)
+              .catch((cause: unknown) => setError(failureSentence(KEY_NOT_STORED, cause)))
+              .finally(() => setBusy(false));
+          }}
+        >
+          Done
+        </Button>
+      </GateActions>
     </Stack>
   );
 }
@@ -160,10 +164,17 @@ export function ImportExport(props: {
     setFocusTarget(null);
   }, [busy, focusTarget]);
 
+  const placed = placedError(error);
+
   if (skipped !== null) return <SkippedResult result={skipped} />;
 
   return (
-    <form ref={form} onSubmit={(event) => void submit(event)} aria-label="Import an account export">
+    <form
+      ref={form}
+      onSubmit={(event) => void submit(event)}
+      onKeyDown={pressSubmit}
+      aria-label="Import an account export"
+    >
       <Stack gap="sm">
         <Title order={1}>Import an account export</Title>
         <Text>
@@ -180,50 +191,63 @@ export function ImportExport(props: {
           value={passphrase}
           onChange={setPassphrase}
           autoComplete="current-password"
+          error={placed.at('passphrase')}
         />
-        {error === null ? null : <Notice tone="danger">{error}</Notice>}
+        {placed.elsewhere === null ? null : <Notice tone="danger">{placed.elsewhere}</Notice>}
         {restored === null ? null : (
           <Text>
             Your key is restored on this server. You can also open the board now and import the same
             file later in Settings, under Account.
           </Text>
         )}
-        <Button
-          ref={importButton}
-          type="submit"
-          loading={busy}
-          disabled={file === null || passphrase === '' || opening}
-          leftSection={<UploadSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-        >
-          Import
-        </Button>
-        {restored === null ? (
+        <GateActions keys>
           <Button
-            variant="subtle"
-            disabled={busy}
-            leftSection={<CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-            onClick={props.onBack}
+            ref={importButton}
+            type="submit"
+            loading={busy}
+            disabled={file === null || passphrase === '' || opening}
+            leftSection={
+              <UploadSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            }
           >
-            Back
+            Import
           </Button>
-        ) : (
-          <Button
-            ref={boardButton}
-            variant="subtle"
-            loading={opening}
-            disabled={busy}
-            leftSection={<Kanban size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-            onClick={() => {
-              setOpening(true);
-              setError(null);
-              void adopt(restored)
-                .catch((cause: unknown) => setError(failureSentence(KEY_NOT_STORED, cause)))
-                .finally(() => setOpening(false));
-            }}
-          >
-            Open the board
-          </Button>
-        )}
+        </GateActions>
+        <GateActions>
+          {restored === null ? (
+            <Button
+              variant="subtle"
+              color="var(--rumo-text)"
+              size="xs"
+              disabled={busy}
+              leftSection={
+                <CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+              }
+              onClick={props.onBack}
+            >
+              Back
+            </Button>
+          ) : (
+            <Button
+              ref={boardButton}
+              variant="subtle"
+              color="var(--rumo-text)"
+              size="xs"
+              loading={opening}
+              disabled={busy}
+              leftSection={<Kanban size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+              onClick={() => {
+                setOpening(true);
+                setError(null);
+                void adopt(restored)
+                  .catch((cause: unknown) => setError(failureSentence(KEY_NOT_STORED, cause)))
+                  .finally(() => setOpening(false));
+              }}
+            >
+              Open the board
+            </Button>
+          )}
+        </GateActions>
         <ImportProgress progress={progress} />
       </Stack>
     </form>

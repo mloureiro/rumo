@@ -2,7 +2,7 @@ import type { UiTask } from '@rumo/contract';
 
 import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import { QUIET_AFTER_MS } from '../board/badges.js';
-import { queuedReason } from '../board/card-reason.js';
+import { offlineSentence, queuedReason } from '../board/card-reason.js';
 import { parseTime } from '../../time/format.js';
 import { parseQuestions, type Question } from './question-model.js';
 import { unmetOf, type TaskView, type ThreadEntry } from './task-model.js';
@@ -11,6 +11,7 @@ export type PanelKind = 'closed' | 'running' | 'backlog' | 'todo' | 'reply';
 
 export interface OpenQuestion {
   readonly noteId: string;
+  readonly askedAt: string;
   readonly source: string;
   readonly questions: readonly Question[] | null;
 }
@@ -88,6 +89,44 @@ export function startNotice(
   return `Woken. ${resumes ?? starts}`;
 }
 
+export function queueNotice(
+  view: Pick<TaskView, 'task' | 'dependencies'>,
+  now: number,
+  offline: OfflineMachine | null,
+): string | null {
+  const { task } = view;
+  const queued = panelKind(task) === 'todo' && !isProposal(task);
+  const waits = unmetOf(view).length > 0;
+  const notBefore = parseTime(task.notBefore);
+  const delayed = notBefore !== null && notBefore > now;
+  if (!queued || startNotice(view, now, offline) !== null) return null;
+  if (task.paused) {
+    const next = `The next run resumes the agent's session${task.machine === null ? '' : ` on ${task.machine}`}.`;
+    const resumes = task.next === 'resume' && !waits && offline === null;
+    return [
+      'Paused to free its slot.',
+      resumes ? next : null,
+      offlineNotice(task, waits, offline, now),
+    ]
+      .filter((part) => part !== null)
+      .join(' ');
+  }
+  if (!delayed && !waits && task.held === true) {
+    return 'Waits for a slot: its schedule runs at its limit of cards at once.';
+  }
+  return offlineNotice(task, waits, offline, now);
+}
+
+function offlineNotice(
+  task: Pick<UiTask, 'machine'>,
+  waits: boolean,
+  offline: OfflineMachine | null,
+  now: number,
+): string | null {
+  if (waits || offline === null || task.machine === null) return null;
+  return offlineSentence(task.machine, offline, now);
+}
+
 export function canEditPrompt(view: TaskView): boolean {
   const { task } = view;
   return (
@@ -123,6 +162,7 @@ export function openQuestionOf(view: TaskView): OpenQuestion | null {
   const source = asked.questions;
   return {
     noteId: asked.note.id,
+    askedAt: asked.note.createdAt,
     source: source ?? '',
     questions: source === null ? null : parseQuestions(source),
   };
@@ -198,8 +238,6 @@ export function untilText(target: number, now: number): string {
   if (days === 1) return `tomorrow ${time}`;
   return `${at.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
 }
-
-export const fullTime = (target: number): string => new Date(target).toLocaleString();
 
 export const oneLine = (text: string, limit: number): string => {
   const first = text.split(/\r?\n/).find((line) => line.trim() !== '') ?? '';

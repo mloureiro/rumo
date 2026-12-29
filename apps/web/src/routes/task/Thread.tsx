@@ -1,27 +1,31 @@
-import { Box, Button, Group, Stack, Text } from '@mantine/core';
+import { Box, Stack, Text } from '@mantine/core';
 import { useEffect, useRef, type ReactNode } from 'react';
 
+import { Check, Clock, LockSimple, Stop } from '../../components/icons.js';
 import { Markdown } from '../../components/index.js';
-import { agoText, parseTime } from '../../time/format.js';
-import type { PolishRewrite, PolishState } from './action-model.js';
+import { parseTime } from '../../time/format.js';
 import { CollapsedText } from './CollapsedText.js';
+import { PolishCard, type PolishSupport } from './PolishCard.js';
 import { showQuestionCard } from './question-card.js';
+import { QUESTION_HINT } from './QuestionCards.js';
 import { alignNewest, isAtEnd, keepNewestAligned, scrollerOf } from './scroll-newest.js';
 import { ThreadEvent } from './ThreadEvent.js';
-import { describeValue, type RelatedTask, type ThreadEntry } from './task-model.js';
-
-export interface PolishSupport {
-  stateOf(entry: ThreadEntry): PolishState;
-  apply(entry: ThreadEntry, rewrite: PolishRewrite): void;
-}
+import {
+  UNREADABLE_PROMPT,
+  describeValue,
+  type RelatedTask,
+  type ThreadEntry,
+} from './task-model.js';
+import { momentText } from './task-top-model.js';
+import { WhoLine } from './WhoLine.js';
 
 const AUTHOR_LABELS = { user: 'You', agent: 'Agent', system: 'System', server: 'Server' } as const;
 const KIND_LABELS = {
-  comment: null,
+  comment: 'Comment',
   question: 'Question',
   answer: 'Answer',
-  event: null,
-  polish: 'Polish suggestion',
+  event: 'Event',
+  polish: 'Polish',
 } as const;
 
 const parseJson = (source: string): unknown => {
@@ -92,90 +96,79 @@ function answersText(source: string): string {
     .join('\n');
 }
 
-function deliveryLabel(entry: ThreadEntry): string | null {
-  const { note } = entry;
-  if (note.author !== 'user') return null;
-  if (note.queued === true) return 'Queued';
-  if (note.pending === true) return 'Sending';
-  if (note.deliveredAt !== undefined) return 'Delivered';
-  return null;
-}
-
-function PolishBody(props: {
-  readonly entry: ThreadEntry;
-  readonly polish: PolishSupport;
-}): ReactNode {
-  const { entry, polish } = props;
-  const state = polish.stateOf(entry);
-  if (!state.usable) {
-    return (
-      <Stack gap={4}>
-        <Markdown>{entry.body ?? ''}</Markdown>
-        <Text size="xs" c="dimmed">
-          {state.reason}
-        </Text>
-      </Stack>
-    );
-  }
-  return (
-    <Stack gap="xs">
-      <Text size="sm" fw={600}>
-        {state.rewrite.title}
-      </Text>
-      <Markdown>{state.rewrite.prompt}</Markdown>
-      <Group>
-        <Button size="xs" variant="default" onClick={() => polish.apply(entry, state.rewrite)}>
-          Apply polished prompt
-        </Button>
-      </Group>
-    </Stack>
+function Delivery(props: { readonly entry: ThreadEntry; readonly now: number }): ReactNode {
+  const { note } = props.entry;
+  const mark = (Glyph: typeof Clock, text: string): ReactNode => (
+    <span className="rumo-task-delivery">
+      <span aria-hidden="true">·</span>
+      <Glyph size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+      {text}
+    </span>
   );
+  if (note.author !== 'user') return null;
+  if (note.queued === true) return mark(Clock, 'Queued');
+  if (note.pending === true) return mark(Clock, 'Sending…');
+  const delivered = parseTime(note.deliveredAt ?? null);
+  return delivered === null ? null : mark(Check, `Delivered ${momentText(delivered, props.now)}`);
 }
 
 function NoteView(props: {
   readonly entry: ThreadEntry;
   readonly now: number;
-  readonly polish: PolishSupport | null;
-  readonly card: ReactNode;
+  readonly owner: string;
+  readonly stops: boolean;
+  readonly open: OpenQuestionCard | null;
 }): ReactNode {
-  const { entry, now, polish, card } = props;
+  const { entry, now, owner, stops, open } = props;
   const { note } = entry;
-  const kind = KIND_LABELS[note.kind];
-  const delivery = deliveryLabel(entry);
-  const created = parseTime(note.createdAt);
+  const by = note.by ?? undefined;
+  const other = note.author === 'user' && by !== undefined && by !== owner ? by : null;
   return (
     <article
-      className="rumo-task-note-entry"
+      className="rumo-task-message"
       aria-label={`${AUTHOR_LABELS[note.author]} note`}
       data-author={note.author}
       data-kind={note.kind}
     >
-      <div className="rumo-task-entry-head">
-        <span className="rumo-task-entry-author">{note.by ?? AUTHOR_LABELS[note.author]}</span>
-        {kind === null ? null : <span className="rumo-task-badge">{kind}</span>}
-        {delivery === null ? null : <span className="rumo-task-badge">{delivery}</span>}
-        {created === null ? null : (
-          <span className="rumo-task-entry-time">{agoText(created, now)}</span>
-        )}
-      </div>
-      {card ?? (
-        <>
+      {open?.bare === true ? null : (
+        <WhoLine
+          author={other ?? AUTHOR_LABELS[note.author]}
+          by={by}
+          robot={note.author === 'agent'}
+          kind={KIND_LABELS[note.kind]}
+          createdAt={note.createdAt}
+          now={now}
+          before={
+            stops ? (
+              <span className="rumo-task-tag">
+                <Stop size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+                Stop &amp; send
+              </span>
+            ) : null
+          }
+          after={
+            open === null ? (
+              <Delivery entry={entry} now={now} />
+            ) : (
+              <span className="rumo-task-question-hint">· {QUESTION_HINT}</span>
+            )
+          }
+        />
+      )}
+      {open?.card ?? (
+        <div className="rumo-task-bubble">
           {entry.body === null ? (
-            <Text size="sm" c="dimmed">
-              This note could not be read.
-            </Text>
-          ) : note.kind === 'polish' && polish !== null ? (
-            <PolishBody entry={entry} polish={polish} />
+            <p className="rumo-task-quiet">This note could not be read.</p>
           ) : (
             <Markdown>{entry.body}</Markdown>
           )}
           {entry.questions === null ? null : <Questions source={entry.questions} />}
-        </>
-      )}
-      {entry.answers === null ? null : (
-        <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-          {answersText(entry.answers)}
-        </Text>
+          {entry.answers === null ? null : (
+            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+              {answersText(entry.answers)}
+            </Text>
+          )}
+        </div>
       )}
     </article>
   );
@@ -184,25 +177,35 @@ function NoteView(props: {
 const PROMPT_LINES_HINT = 'Show full prompt';
 
 function PromptEntry(props: {
-  readonly author: string;
-  readonly text: string;
-  readonly at: number | null;
-  readonly now: number;
+  readonly text: string | null;
   readonly collapsible: boolean;
 }): ReactNode {
-  const { author, text, at, now, collapsible } = props;
+  const { text, collapsible } = props;
   return (
-    <article className="rumo-task-note-entry" aria-label="Prompt" data-kind="prompt">
-      <div className="rumo-task-entry-head">
-        <span className="rumo-task-entry-author">{author}</span>
-        <span className="rumo-task-entry-time">
-          Prompt{at === null ? '' : `, ${agoText(at, now)}`}
-        </span>
-      </div>
-      <CollapsedText text={text} collapsible={collapsible} moreLabel={PROMPT_LINES_HINT} />
+    <article className="rumo-task-prompt" aria-label="Prompt" data-kind="prompt">
+      <span className="rumo-overline" data-size="md">
+        Prompt
+      </span>
+      {text === null ? (
+        <p>
+          <LockSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />{' '}
+          <span className="rumo-task-unreadable">{UNREADABLE_PROMPT}</span>
+        </p>
+      ) : (
+        <CollapsedText text={text} collapsible={collapsible} moreLabel={PROMPT_LINES_HINT} />
+      )}
     </article>
   );
 }
+
+export interface OpenQuestionCard {
+  readonly noteId: string;
+  readonly card: ReactNode;
+  readonly bare: boolean;
+}
+
+const isEvent = ({ note }: ThreadEntry): boolean =>
+  note.kind === 'event' || note.author === 'server' || note.author === 'system';
 
 export function Thread(props: {
   readonly shown: boolean;
@@ -211,13 +214,10 @@ export function Thread(props: {
   readonly entries: readonly ThreadEntry[];
   readonly followUps: readonly RelatedTask[];
   readonly now: number;
-  readonly prompt: {
-    readonly author: string;
-    readonly text: string;
-    readonly at: number | null;
-  } | null;
+  readonly prompt: string | null;
+  readonly stopNoteId: string | null;
   readonly polish?: PolishSupport | null;
-  readonly openQuestion?: { readonly noteId: string; readonly card: ReactNode } | null;
+  readonly openQuestion?: OpenQuestionCard | null;
   readonly owner: string;
   readonly notices?: ReactNode;
 }): ReactNode {
@@ -267,24 +267,12 @@ export function Thread(props: {
   }, [shown, entries.length]);
   return (
     <Box component="section" aria-label="Thread">
-      <Stack gap="xs">
+      <div className="rumo-task-thread">
         {props.notices}
-        {prompt === null ? null : (
-          <PromptEntry
-            author={prompt.author}
-            text={prompt.text}
-            at={prompt.at}
-            now={now}
-            collapsible={entries.length > 0}
-          />
-        )}
-        {entries.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            No notes yet.
-          </Text>
-        ) : null}
+        <PromptEntry text={prompt} collapsible={entries.length > 0} />
+        {entries.length === 0 ? <p className="rumo-task-quiet">No notes yet.</p> : null}
         {entries.map((entry) =>
-          entry.note.kind === 'event' ? (
+          isEvent(entry) ? (
             <ThreadEvent
               key={entry.note.id}
               entry={entry}
@@ -293,18 +281,21 @@ export function Thread(props: {
               owner={props.owner}
               now={now}
             />
+          ) : entry.note.kind === 'polish' && polish !== null && entry.body !== null ? (
+            <PolishCard key={entry.note.id} entry={entry} polish={polish} now={now} />
           ) : (
             <NoteView
               key={entry.note.id}
               entry={entry}
               now={now}
-              polish={polish}
-              card={entry.note.id === openQuestion?.noteId ? openQuestion.card : null}
+              owner={props.owner}
+              stops={entry.note.id === props.stopNoteId}
+              open={entry.note.id === openQuestion?.noteId ? openQuestion : null}
             />
           ),
         )}
         <div ref={end} />
-      </Stack>
+      </div>
     </Box>
   );
 }

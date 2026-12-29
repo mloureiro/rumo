@@ -1,11 +1,12 @@
 import { listClientTasksRoute } from '@rumo/contract';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import { loadFailed } from '../components/index.js';
 import { useEpicFilter } from '../epics/epic-filter.js';
 import { usePage } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
+import { useNow } from '../time/clock.js';
 import { parseTime } from '../time/format.js';
 import { decryptCard, type BoardCard } from './card-model.js';
 import { EPICS_FEATURE, boardKey, leanList, withEpic } from './task-list.js';
@@ -18,20 +19,35 @@ export const closedKey = (serverId: string, keyId: string) =>
 export const newestFirst = (left: BoardCard, right: BoardCard): number =>
   (parseTime(right.task.updatedAt) ?? 0) - (parseTime(left.task.updatedAt) ?? 0);
 
+export type ClosedRead = 'live' | 'counted' | 'never';
+
+export function closedChanged(queryClient: QueryClient, serverId: string, keyId: string): void {
+  const queryKey = closedKey(serverId, keyId);
+  queryClient.setQueriesData<BoardCard[]>({ queryKey }, (cards) => cards, { updatedAt: 0 });
+  void queryClient.invalidateQueries({ queryKey });
+}
+
 export interface ClosedCards {
   readonly cards: readonly BoardCard[] | undefined;
   readonly failed: boolean;
   retry(): Promise<unknown>;
 }
 
-export function useClosedCards(enabled: boolean): ClosedCards {
+export function useClosedCards(read: ClosedRead): ClosedCards {
   const page = usePage();
   const { projectId } = useProjectFilter();
   const { epicId } = useEpicFilter();
+  const queryClient = useQueryClient();
+  const now = useNow(CLOSED_POLL_MS);
+  const queryKey = [...closedKey(page?.serverId ?? '', page?.keys.keyId ?? ''), projectId ?? 'all'];
+  const held = queryClient.getQueryState(queryKey);
+  // Every change on the board marks this list as old, and a bar that only counts it must not read it each time.
+  const countDue =
+    held?.data === undefined || (held.isInvalidated && now - held.dataUpdatedAt >= CLOSED_POLL_MS);
   const closed = useQuery({
-    queryKey: [...closedKey(page?.serverId ?? '', page?.keys.keyId ?? ''), projectId ?? 'all'],
-    enabled: enabled && page !== null,
-    refetchInterval: CLOSED_POLL_MS,
+    queryKey,
+    enabled: page !== null && (read === 'live' || (read === 'counted' && countDue)),
+    refetchInterval: read === 'live' ? CLOSED_POLL_MS : false,
     refetchOnWindowFocus: true,
     queryFn: async ({ signal }): Promise<BoardCard[]> => {
       if (page === null) return [];

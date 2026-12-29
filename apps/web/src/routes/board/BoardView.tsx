@@ -17,13 +17,13 @@ export function BoardView(props: { readonly heading: string }): ReactNode {
       setExpanded((current) => ({ ...current, [section]: open })),
     [],
   );
-  const withClosed = tier === 'phone' ? expanded.closed : states.closed !== 'rail';
+  const closedShown = tier === 'phone' ? expanded.closed : states.closed !== 'rail';
   return (
     <>
       <VisuallyHidden>
         <Title order={1}>{props.heading}</Title>
       </VisuallyHidden>
-      <BoardSources withClosed={withClosed}>
+      <BoardSources closedRead={closedShown ? 'live' : 'counted'}>
         {(sources, several) => (
           <Board
             sources={sources}

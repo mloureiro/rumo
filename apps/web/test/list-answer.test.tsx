@@ -15,7 +15,7 @@ import { Toasts } from '../src/components/index.js';
 import { ListAnswer } from '../src/routes/list/ListAnswer.js';
 import { createBrowserRegistry, useServers, type ConnectionCheck } from '../src/servers/index.js';
 import { POLL_MS } from '../src/tasks/task-list.js';
-import { OWNER_KEYS, frozenClock } from './board-world.js';
+import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { toastOf } from './page-helpers.js';
 import { PAGE_ORIGIN, renderApp } from './render.js';
 import { media } from './setup.js';
@@ -595,18 +595,22 @@ describe('leaving the panel', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('[web-598] ignores Esc from a menu that is outside the panel in the document', async () => {
-    media.phone = true;
-    await world.seed({ id: ID, title: 'Ship it', status: 'needs-me' });
+  it('[web-598] ignores Esc from a dialog that is outside the panel in the document', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Ship it',
+      status: 'running',
+      overrides: { lastActiveAt: isoAt(-minutes(30)) },
+    });
     const { user, container, onClose } = mount();
-    await user.click(await screen.findByRole('button', { name: 'More' }));
-    const menu = await screen.findByRole('menu');
-    const home = menu.parentElement as HTMLElement;
+    await user.click(await screen.findByRole('button', { name: 'Take back' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Take the task back?' });
+    const home = dialog.parentElement as HTMLElement;
 
-    // Mantine renders its portals in place under test, so the menu is moved out by hand.
-    container.append(menu);
-    fireEvent.keyDown(menu, { key: 'Escape' });
-    home.append(menu);
+    // Mantine renders its portals in place under test, so the dialog is moved out by hand.
+    container.append(dialog);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    home.append(dialog);
 
     expect(onClose).not.toHaveBeenCalled();
   });

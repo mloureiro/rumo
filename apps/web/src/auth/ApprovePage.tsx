@@ -5,7 +5,8 @@ import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { GateCard } from '../components/GateCard.js';
-import { ShieldCheck } from '../components/icons.js';
+import { GateActions } from '../components/gate-parts.js';
+import { Check } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { ServerStatePanel, panelFor } from '../components/ServerStatePanel.js';
 import { usePageTitle } from '../components/page-title.js';
@@ -104,26 +105,22 @@ export function ApprovePage(): ReactNode {
             <Text>
               Another browser asks to sign in to {active.name}. Approve only if it shows this code.
             </Text>
-            {shownCode === null ? null : (
-              <Code fz="xl" fw={700} ta="center">
-                {shownCode}
-              </Code>
-            )}
+            {shownCode === null ? null : <Code className="rumo-gate-code">{shownCode}</Code>}
             {described.isError ? (
               <Notice tone="danger">
                 {failureSentence(NOT_LOADED, described.error, CODE_REASONS)}
               </Notice>
             ) : null}
             {failure === null ? null : <Notice tone="danger">{failure}</Notice>}
-            <Button
-              disabled={shownCode === null}
-              leftSection={
-                <ShieldCheck size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-              }
-              onClick={() => void approve()}
-            >
-              Approve
-            </Button>
+            <GateActions>
+              <Button
+                disabled={shownCode === null}
+                leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+                onClick={() => void approve()}
+              >
+                Approve
+              </Button>
+            </GateActions>
           </>
         )}
       </Stack>

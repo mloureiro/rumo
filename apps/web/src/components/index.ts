@@ -23,6 +23,8 @@ export type { LayoutTier } from './layout-tier.js';
 export { useViewportInset } from './viewport-inset.js';
 export { usePressGuard } from './press-guard.js';
 export { ProductMark } from './ProductMark.js';
+export { ServersButton } from './ServersButton.js';
+export { GateHeadProvider } from './gate-head.js';
 export { settingsBlocked, useShellState } from './shell-state.js';
 export { ConnectionBanners } from './ConnectionBanners.js';
 export { useNotificationPermission } from './notification-permission.js';

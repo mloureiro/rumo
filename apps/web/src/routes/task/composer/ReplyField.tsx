@@ -19,6 +19,7 @@ export function ReplyField(props: {
   readonly onSubmit: () => void;
   readonly onTall: (tall: boolean) => void;
   readonly placeholder: string;
+  readonly title: string | undefined;
   readonly suggestion: string | null;
   readonly skills: readonly Skill[];
   readonly maxHeight: string;
@@ -135,6 +136,8 @@ export function ReplyField(props: {
       <Textarea
         ref={field}
         aria-label="Reply"
+        title={props.title}
+        data-ghost={ghost ? '' : undefined}
         classNames={{ input: 'rumo-reply-input' }}
         styles={{ input: { maxHeight: props.maxHeight } }}
         autosize

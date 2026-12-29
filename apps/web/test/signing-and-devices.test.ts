@@ -185,6 +185,7 @@ describe('pairing', () => {
     const { user } = open(board);
     await pairWith(user, 'ZZZZ-9999');
     expect(await screen.findByRole('alert')).toHaveTextContent(/refused or has expired/i);
+    expect(screen.getByLabelText('Pairing code')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText('Pairing code')).toBeInTheDocument();
     expect(await loadSigningKey(HOME.id)).toBeNull();
   });

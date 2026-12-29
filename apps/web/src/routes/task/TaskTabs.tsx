@@ -41,7 +41,9 @@ export function TaskTabs(props: {
       aria-current={tab === to ? 'page' : undefined}
     >
       {name}
-      {count === null ? null : <span className="rumo-task-count">{` ${count}`}</span>}
+      {count === null || count === 0 ? null : (
+        <span className="rumo-task-count">{` ${count}`}</span>
+      )}
     </Link>
   );
   return (

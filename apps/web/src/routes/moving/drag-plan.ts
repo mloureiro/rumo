@@ -79,7 +79,7 @@ export const PROPOSAL_ONLY = 'Start it in Todo, or drop it on Closed to discard 
 
 const PROPOSAL_BOXES: readonly MoveBox[] = ['proposals', 'todo', 'closed'];
 
-const refusalOf = (from: MoveBox, box: MoveBox): string | null => {
+export const refusalOf = (from: MoveBox, box: MoveBox): string | null => {
   if (from === 'proposals') return PROPOSAL_BOXES.includes(box) ? null : PROPOSAL_ONLY;
   if (box === 'running' || box === 'waiting') return ONLY_WORKER;
   return box === 'proposals' ? ONLY_AGENT : null;

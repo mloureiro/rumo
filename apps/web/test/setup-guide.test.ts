@@ -137,6 +137,9 @@ describe('the set-up guide in the board place', () => {
       'Declare a folder on the machine, then name its project.',
     );
     expect(stepOf('First task')).toHaveTextContent('Run "Say hi" to check it all works.');
+    const waiting = within(stepOf('First task')).getByRole('button', { name: 'Create task' });
+    expect(waiting).toBeDisabled();
+    expect(waiting).toHaveAccessibleDescription('Add a project with a folder first.');
     expect(screen.queryByRole('heading', { name: 'No tasks yet' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Set-up is not finished/)).not.toBeInTheDocument();
     const filled = screen
@@ -253,6 +256,9 @@ describe('the set-up guide in the board place', () => {
     expect(folder).toHaveDisplayValue('/work/rumo on laptop');
     expect(stepOf('Project')).toHaveTextContent('Next');
     expect(project.getByRole('button', { name: 'Add project' })).toBeDisabled();
+    expect(project.getByRole('button', { name: 'Add project' })).toHaveAccessibleDescription(
+      'Name the project and choose a folder.',
+    );
   });
 
   it('[web-261] groups the folders by machine when two machines declared one and waits for a pick', async () => {

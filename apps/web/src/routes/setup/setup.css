@@ -3,7 +3,7 @@
   flex-direction: column;
   gap: var(--rumo-space-3);
   width: 100%;
-  max-width: 40rem;
+  max-width: 47.5rem;
   margin-inline: auto;
 }
 
@@ -17,24 +17,23 @@
 }
 
 .rumo-setup-lead {
-  max-width: 60ch;
-  margin: 0;
-  color: var(--rumo-text-muted);
-  font-size: var(--rumo-text-heading);
+  margin: calc(-1 * var(--rumo-space-2)) 0 0;
+  color: var(--rumo-text);
+  font-size: var(--rumo-text-small);
   line-height: var(--rumo-text-body-line);
 }
 
 .rumo-setup-steps {
   display: flex;
   flex-direction: column;
-  gap: var(--rumo-space-2);
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .rumo-setup-step {
-  padding: var(--rumo-space-3) var(--rumo-space-4);
+  padding: 14px var(--rumo-space-4);
   border: 1px solid var(--rumo-border-subtle);
   border-radius: var(--rumo-radius-lg);
   background: var(--rumo-surface-raised);
@@ -43,41 +42,52 @@
 }
 
 .rumo-setup-step[data-mark='next'] {
-  border-color: var(--rumo-accent);
+  border-color: var(--rumo-accent-border);
+  box-shadow: 0 0 0 3px var(--rumo-accent-subtle);
 }
 
 .rumo-setup-row {
   display: flex;
   align-items: center;
-  gap: var(--rumo-space-2);
+  gap: var(--rumo-space-3);
   min-width: 0;
 }
 
-.rumo-setup-row > svg {
+.rumo-setup-number {
+  display: grid;
   flex: none;
-  color: var(--rumo-text-muted);
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text);
+  font-size: var(--rumo-text-dense);
+  font-weight: 700;
 }
 
-.rumo-setup-step[data-mark='done'] .rumo-setup-row > svg {
+.rumo-setup-step[data-mark='done'] .rumo-setup-number {
+  background: var(--rumo-status-done-subtle);
   color: var(--rumo-status-done);
 }
 
-.rumo-setup-step[data-mark='next'] .rumo-setup-row > svg {
-  color: var(--rumo-accent-text);
+.rumo-setup-step[data-mark='next'] .rumo-setup-number {
+  background: var(--rumo-accent);
+  color: var(--rumo-text-on-accent);
 }
 
 .rumo-setup-name {
   margin: 0;
   color: var(--rumo-text-strong);
-  font-size: var(--rumo-text-small);
-  font-weight: 600;
-  line-height: var(--rumo-text-small-line);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.25;
 }
 
 .rumo-setup-word {
   margin-inline-start: auto;
-  padding: 0 var(--rumo-space-2);
-  border-radius: var(--rumo-radius-full);
+  padding: 2px var(--rumo-space-2);
+  border-radius: 10px;
   background: var(--rumo-surface-sunken);
   color: var(--rumo-text);
   font-size: var(--rumo-text-caption);
@@ -97,11 +107,9 @@
 
 .rumo-setup-summary {
   margin: var(--rumo-space-1) 0 0;
-  padding-inline-start: calc(var(--rumo-icon-md) + var(--rumo-space-2));
-  overflow: hidden;
-  color: var(--rumo-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-inline-start: calc(28px + var(--rumo-space-3));
+  color: var(--rumo-text);
+  overflow-wrap: anywhere;
 }
 
 .rumo-setup-summary a,
@@ -115,7 +123,7 @@
   flex-direction: column;
   gap: var(--rumo-space-3);
   margin-top: var(--rumo-space-3);
-  padding-inline-start: calc(var(--rumo-icon-md) + var(--rumo-space-2));
+  padding-inline-start: calc(28px + var(--rumo-space-3));
 }
 
 .rumo-setup-stack {
@@ -144,12 +152,6 @@
   grid-column: 1 / -1;
 }
 
-@media (min-width: 48em) {
-  .rumo-setup-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 .rumo-setup-path[data-picked],
 .rumo-setup-path option {
   font-family: var(--rumo-font-mono);
@@ -157,6 +159,20 @@
 
 .rumo-setup-path option[value=''] {
   font-family: var(--rumo-font-sans);
+}
+
+.rumo-setup-example {
+  padding: 10px var(--rumo-space-3);
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-md);
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-dense);
+}
+
+.rumo-setup-example strong {
+  display: block;
+  margin-bottom: 3px;
 }
 
 .rumo-setup-actions {
@@ -209,6 +225,11 @@
 }
 
 @media (max-width: 47.99em) {
+  .rumo-setup-step {
+    padding: var(--rumo-space-3);
+  }
+
+  .rumo-setup-summary,
   .rumo-setup-body {
     padding-inline-start: 0;
   }

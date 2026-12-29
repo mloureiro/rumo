@@ -15,7 +15,7 @@ import {
 } from '../../projects/declared-directories.js';
 import { STEP_ORDER, type SetupState, type StepKey } from '../../setup/index.js';
 import { useTaskList } from '../../tasks/task-list.js';
-import { SetupFirstTask, taskHref } from './SetupFirstTask.js';
+import { SetupFirstTask, SetupTaskPreview, taskHref } from './SetupFirstTask.js';
 import { SetupMachineStep } from './SetupMachineStep.js';
 import { SetupProjectForm } from './SetupProjectForm.js';
 import { SetupStep, type StepMark } from './SetupStep.js';
@@ -29,6 +29,8 @@ const NAMES: Readonly<Record<StepKey, string>> = {
   project: 'Project',
   'first-task': 'First task',
 };
+
+const SAYS_ITS_OWN: readonly StepKey[] = ['machine', 'first-task'];
 
 const ICON = 'var(--rumo-icon-md)';
 const LEAD =
@@ -168,6 +170,7 @@ export function SetupGuide(props: {
   };
 
   const bodyOf = (key: StepKey): ReactNode => {
+    if (key === 'first-task' && markOf(key) === 'later') return <SetupTaskPreview />;
     if (markOf(key) !== 'next') return undefined;
     const step = state.steps[key];
     switch (key) {
@@ -205,7 +208,7 @@ export function SetupGuide(props: {
       name={NAMES[key]}
       mark={markOf(key)}
       word={wordOf(key)}
-      summary={summaries[key]}
+      summary={SAYS_ITS_OWN.includes(key) && markOf(key) === 'next' ? undefined : summaries[key]}
       summaryTitle={summaryTexts[key]}
     >
       {bodyOf(key)}

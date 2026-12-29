@@ -1,7 +1,9 @@
 import { authHandoffFinishRoute } from '@rumo/contract';
-import { Anchor, Code, Stack, Text } from '@mantine/core';
+import { Button, Code, Stack, Text } from '@mantine/core';
 import { useEffect, useRef, type ReactNode } from 'react';
 
+import { GateActions } from '../components/gate-parts.js';
+import { Clock, Hourglass, Link } from '../components/icons.js';
 import { CLIENT_TOKEN_NAME, type ServerEntry } from '../servers/index.js';
 import { serverNamespace } from '../storage/index.js';
 import { ApiError } from '../session/api-error.js';
@@ -117,17 +119,28 @@ export function HandoffWaiting(props: {
   }, [handoff]);
 
   return (
-    <Stack gap="xs" role="status" aria-label="Waiting for approval">
+    <Stack gap="sm" role="status" aria-label="Waiting for approval">
       <Text>Open the link below in a browser where you are signed in and approve this code.</Text>
-      <Code fz="xl" fw={700} style={{ letterSpacing: '0.1em' }}>
-        {handoff.code}
-      </Code>
-      <Anchor href={handoff.link} target="_blank" rel="noopener noreferrer">
-        Open the approval page
-      </Anchor>
-      <Text size="sm" c="dimmed">
-        This page signs in as soon as the code is approved.
-      </Text>
+      <Code className="rumo-gate-code">{handoff.code}</Code>
+      <GateActions>
+        <Button
+          component="a"
+          href={handoff.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          leftSection={<Link size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+        >
+          Open the approval page
+        </Button>
+      </GateActions>
+      <p className="rumo-gate-note">
+        <Clock size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+        <span>The code works for 10 minutes.</span>
+      </p>
+      <p className="rumo-gate-note">
+        <Hourglass size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+        <span>This page signs in as soon as the code is approved.</span>
+      </p>
     </Stack>
   );
 }

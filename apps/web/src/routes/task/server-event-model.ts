@@ -49,6 +49,7 @@ export type EventKind =
   | 'woken'
   | 'watch'
   | 'resumed'
+  | 'note'
   | 'edited'
   | 'other';
 
@@ -64,7 +65,9 @@ const SERVER_EVENTS: readonly (readonly [RegExp, EventKind])[] = [
 
 const WORKER_PAUSE = /^(?:Paused on |rumo: paused)/u;
 
-export function eventKindOf(author: string, body: string): EventKind {
+const WORKER_STARTED = /^Started in the /u;
+
+export function eventKindOf(author: string, body: string, noteKind = 'event'): EventKind {
   if (author === 'user') return 'edited';
   const event = parseServerEvent(body);
   if (event?.type === 'moved') return { moved: event.to };
@@ -75,5 +78,7 @@ export function eventKindOf(author: string, body: string): EventKind {
   if (body.trim() === 'Stopped by you.') return 'stop';
   if (WORKER_PAUSE.test(body)) return 'pause';
   if (isWakeText(body)) return 'watch';
+  if (WORKER_STARTED.test(body)) return 'other';
+  if (noteKind !== 'event') return 'note';
   return 'failure';
 }

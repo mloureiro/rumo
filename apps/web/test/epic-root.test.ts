@@ -22,4 +22,8 @@ describe('rootOf()', () => {
   ])('[web-566] returns %s', (_name, cards, expected) => {
     expect(rootOf(cards, 'e1')?.task.id ?? null).toBe(expected);
   });
+
+  it('[web-566] takes a task whose parent is gone as the root once every task is loaded', () => {
+    expect(rootOf([card('a', 'gone'), card('b', 'a')], 'e1', true)?.task.id).toBe('a');
+  });
 });

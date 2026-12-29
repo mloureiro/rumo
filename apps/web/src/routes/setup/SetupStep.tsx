@@ -1,22 +1,9 @@
 import type { ReactNode } from 'react';
 
-import { ArrowCircleRight, Circle, CheckCircle } from '../../components/icons.js';
-import type { StepKey } from '../../setup/index.js';
+import { Check } from '../../components/icons.js';
+import { STEP_ORDER, type StepKey } from '../../setup/index.js';
 
 export type StepMark = 'done' | 'next' | 'later';
-
-const ICON = 'var(--rumo-icon-md)';
-
-function Glyph(props: { readonly mark: StepMark }): ReactNode {
-  switch (props.mark) {
-    case 'done':
-      return <CheckCircle size={ICON} weight="fill" aria-hidden="true" />;
-    case 'next':
-      return <ArrowCircleRight size={ICON} weight="bold" aria-hidden="true" />;
-    case 'later':
-      return <Circle size={ICON} weight="bold" aria-hidden="true" />;
-  }
-}
 
 export function SetupStep(props: {
   readonly stepKey: StepKey;
@@ -36,19 +23,28 @@ export function SetupStep(props: {
       aria-current={mark === 'next' ? 'step' : undefined}
     >
       <div className="rumo-setup-row">
-        <Glyph mark={mark} />
+        <span className="rumo-setup-number" aria-hidden="true">
+          {mark === 'done' ? (
+            <Check size="var(--rumo-icon-md)" weight="bold" />
+          ) : (
+            STEP_ORDER.indexOf(props.stepKey) + 1
+          )}
+        </span>
         <h3 className="rumo-setup-name">{props.name}</h3>
-        {props.word === null ? null : <span className="rumo-setup-word">{props.word}</span>}
+        {props.word === null ? (
+          <span className="rumo-setup-word" aria-hidden="true">
+            —
+          </span>
+        ) : (
+          <span className="rumo-setup-word">{props.word}</span>
+        )}
       </div>
-      {children === undefined ? (
-        props.summary === undefined ? null : (
-          <p className="rumo-setup-summary" title={props.summaryTitle}>
-            {props.summary}
-          </p>
-        )
-      ) : (
-        <div className="rumo-setup-body">{children}</div>
+      {props.summary === undefined ? null : (
+        <p className="rumo-setup-summary" title={props.summaryTitle}>
+          {props.summary}
+        </p>
       )}
+      {children === undefined ? null : <div className="rumo-setup-body">{children}</div>}
     </li>
   );
 }
