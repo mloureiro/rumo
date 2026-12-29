@@ -83,6 +83,7 @@ export function DetailsSidebar(props: {
       <WatchesGroup view={view} actions={actions} />
       <RunsGroup
         runs={props.runs}
+        thread={view.thread}
         params={props.params}
         live={view.task.status === 'running'}
         now={now}

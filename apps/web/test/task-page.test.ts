@@ -1578,6 +1578,20 @@ describe('the Details column', () => {
     await waitFor(() => expect(line.textContent).toBe(text));
   });
 
+  it('[web-636] says under a failed run why it failed', async () => {
+    await world.seed({ id: ID, title: 'Broken', status: 'needs-me' });
+    await world.seedRun(ID, 'run-first-0001', []);
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'system', kind: 'event', body: 'No directory on this machine. Add one.' },
+    ]);
+    openTask();
+
+    const details = await screen.findByRole('complementary', { name: 'Details' });
+    expect(await within(details).findByRole('link', { name: /^Run 1 laptop/ })).toHaveTextContent(
+      'Failed: No directory on this machine.',
+    );
+  });
+
   it('[web-521] names the task it was forked from and links every run', async () => {
     await world.seed({ id: 'source', title: 'The source', status: 'done' });
     await world.seed({

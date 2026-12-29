@@ -17,11 +17,12 @@ import {
   loadingEpicOptions,
   NewEpicDialog,
   newEpicAction,
+  rootOf,
 } from '../../../epics/index.js';
 import { EntityGlyph } from '../../../components/IconGlyph.js';
 import { STARTS_FOLLOW_UPS_LABEL } from '../../../new-task/StartsFollowUpsSwitch.js';
 import { isOpenProposal } from '../../../tasks/card-model.js';
-import { EPICS_FEATURE } from '../../../tasks/task-list.js';
+import { EPICS_FEATURE, useTaskList } from '../../../tasks/task-list.js';
 import { DetailRow } from '../DetailRow.js';
 import {
   AGENT_LOCK,
@@ -50,6 +51,7 @@ const FOLLOW_UPS_MARK = 'followUps';
 const STARTS_ALONE = 'They start without you.';
 const ALSO_STARTS = 'Turning it on starts the proposals here too.';
 const CHOSEN_NOTE = 'apply when chosen';
+const ROOT_NOTE = '(root)';
 const NEXT_RUN_NOTE = 'model, effort: next run';
 
 export function SettingsGroup(props: {
@@ -64,6 +66,7 @@ export function SettingsGroup(props: {
 }): ReactNode {
   const { view, data, actions, marks, projectName, offline } = props;
   const { task } = view;
+  const cards = useTaskList().tasks.data;
   const [creatingEpic, setCreatingEpic] = useState(false);
   const [epicNote, setEpicNote] = useState('');
 
@@ -82,6 +85,11 @@ export function SettingsGroup(props: {
   const epicsOffered =
     data.features.includes(EPICS_FEATURE) && !(data.epics === undefined && data.epicsFailed);
   const epicList = data.epics ?? [];
+  const isRoot =
+    view.epicId !== null &&
+    cards !== undefined &&
+    rootOf([...cards, { task: { ...task, epicId: view.epicId } }], view.epicId)?.task.id ===
+      task.id;
   const epicsLoading = data.epics === undefined;
   const projectGlyph = (id: string): ReactNode => (
     <EntityGlyph
@@ -151,6 +159,7 @@ export function SettingsGroup(props: {
               }
               disabled={epicsLoading}
               saving={saving('epic')}
+              note={isRoot && !epicsLoading ? ROOT_NOTE : undefined}
               icon={(value) =>
                 value === DEFAULT_VALUE ? null : (
                   <EpicGlyph epic={epicList.find((epic) => epic.id === value)} />
