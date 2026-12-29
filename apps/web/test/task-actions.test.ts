@@ -56,10 +56,6 @@ const panelButtonNames = async () =>
   within(await panel())
     .getAllByRole('button')
     .map((button) => button.getAttribute('aria-label') ?? labelOf(button));
-const openMore = async (user: ReturnType<typeof renderApp>['user']) =>
-  user.click(await panelButton('More'));
-const moreItemNames = async () =>
-  (await screen.findAllByRole('menuitem')).map((item) => item.textContent ?? '');
 const stubPlatform = (platform: string) =>
   vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
 
@@ -1109,15 +1105,15 @@ describe('action panel groups', () => {
     expect(await filledNames()).toEqual(['Send']);
   });
 
-  it('[web-114] a phone keeps Comment in More and shows no hint', async () => {
+  it('[web-114] a phone shows Comment once there is text and never a hint', async () => {
     media.phone = true;
     await world.seed({ id: ID, title: 'Finished', status: 'needs-me' });
     const { user } = openTask();
 
-    expect(await panelButtonNames()).toEqual(['More', 'Mark done', 'Send & continue']);
-    expect(within(await panel()).queryByText('sends')).not.toBeInTheDocument();
-    await openMore(user);
-    expect(await moreItemNames()).toEqual(['Comment']);
+    expect(await panelButtonNames()).toEqual(['Mark done', 'Send & continue']);
+    await user.type(await replyBox(), 'text');
+    expect(await panelButtonNames()).toEqual(['Comment', 'Mark done', 'Send & continue']);
+    expect((await panel()).querySelector('kbd')).toBeNull();
   });
 
   it('[web-114] a proposal starts with Discard and ends with Comment and a filled Start', async () => {
@@ -1134,7 +1130,7 @@ describe('action panel groups', () => {
     expect(screen.getByTitle('Proposed by an agent')).toHaveTextContent('Proposed');
   });
 
-  it('[web-050] on a phone Take back asks first from the dots menu', async () => {
+  it('[web-050] on a phone Take back asks first', async () => {
     media.phone = true;
     await world.seed({
       id: ID,
@@ -1143,8 +1139,7 @@ describe('action panel groups', () => {
       overrides: { lastActiveAt: isoAt(-minutes(30)) },
     });
     const { user } = openTask();
-    await openMore(user);
-    await user.click(await screen.findByRole('menuitem', { name: 'Take back' }));
+    await user.click(await panelButton('Take back'));
 
     const dialog = await screen.findByRole('dialog', { name: 'Take the task back?' });
     expect(world.commandsTo(takeBackClientTaskRoute)).toEqual([]);
@@ -1160,7 +1155,7 @@ describe('action panel groups', () => {
     expect(await filledNames()).toEqual(['Comment']);
   });
 
-  describe('the queued line for a pinned task', () => {
+  describe('the notice of a queued task', () => {
     const seedPinned = (overrides: Record<string, unknown>) =>
       world.seed({
         id: ID,
@@ -1168,7 +1163,10 @@ describe('action panel groups', () => {
         status: 'todo',
         overrides: { machine: 'laptop', directoryId: DIRECTORY_REPO, ...overrides },
       });
-    const line = async () => (await panel()).querySelector('.rumo-task-line')?.textContent;
+    const notices = async () => {
+      await panel();
+      return screen.queryAllByRole('note').map((note) => note.textContent.trim());
+    };
 
     beforeEach(() => {
       world.features = [...world.features, 'machine-presence'];
@@ -1183,43 +1181,26 @@ describe('action panel groups', () => {
       openTask();
 
       await waitFor(async () =>
-        expect(await line()).toBe(
-          'Queued. laptop is offline, last seen 10 min ago. The task waits for it.',
-        ),
+        expect(await notices()).toEqual([
+          'laptop is offline, last seen 10 min ago. This task waits for it.',
+        ]),
       );
     });
 
-    it('[web-121] names the machine that starts it when it is online', async () => {
-      world.machines = [
-        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
-      ];
-      await seedPinned({});
+    it.each([
+      ['its machine is online', { lastSeenAt: isoAt(-minutes(1)) }, {}],
+      [
+        'any machine may take it',
+        { lastSeenAt: isoAt(-minutes(1)) },
+        { machine: null, directoryId: null },
+      ],
+    ])('[web-121] says only queued when %s', async (_name, machine, overrides) => {
+      world.machines = [{ name: 'laptop', clientStatus: 'current', ...machine }];
+      await seedPinned(overrides);
       openTask();
 
-      await waitFor(async () => expect(await line()).toBe('Queued. laptop starts it.'));
-    });
-
-    it('[web-121] keeps the next free worker for an unpinned task', async () => {
-      world.machines = [
-        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(1)) },
-      ];
-      await seedPinned({ machine: null, directoryId: null });
-      openTask();
-
-      await waitFor(async () =>
-        expect(await line()).toBe('Queued. The next free worker starts it.'),
-      );
-    });
-
-    it('[web-121] names the pinned machine without the presence feature', async () => {
-      world.features = world.features.filter((feature) => feature !== 'machine-presence');
-      world.machines = [
-        { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(60)) },
-      ];
-      await seedPinned({});
-      openTask();
-
-      await waitFor(async () => expect(await line()).toBe('Queued. laptop starts it.'));
+      expect(await screen.findByText('queued')).toBeInTheDocument();
+      expect(await notices()).toEqual([]);
     });
 
     it.each([
@@ -1240,7 +1221,7 @@ describe('action panel groups', () => {
         await seedPinned({ paused: true, next: 'resume', machine, directoryId });
         openTask();
 
-        await waitFor(async () => expect(await line()).toBe(text));
+        await waitFor(async () => expect(await notices()).toEqual([text]));
       },
     );
   });
@@ -1409,9 +1390,9 @@ describe('a stopping run', () => {
 
 describe('the key hint on Send', () => {
   it.each([
-    ['while the run is active', 1, true],
-    ['while Take back is offered', 45, false],
-  ])('[web-050] is on Send %s only when nothing else needs the room', async (_, quiet, hinted) => {
+    ['while the run is active', 1],
+    ['while Take back is offered', 45],
+  ])('[web-050] is on Send %s', async (_, quiet) => {
     await world.seed({
       id: ID,
       title: 'Busy',
@@ -1420,7 +1401,7 @@ describe('the key hint on Send', () => {
     });
     openTask();
 
-    expect((await panelButton('Send')).querySelector('kbd') !== null).toBe(hinted);
+    expect((await panelButton('Send')).querySelector('kbd')).not.toBeNull();
   });
 });
 
@@ -1490,7 +1471,7 @@ describe('an open question in the box', () => {
     const { user } = openTask();
 
     expect(await screen.findByText('The question cannot be read')).toBeVisible();
-    expect(await panelButtonNames()).toEqual(['Comment', 'Mark done', 'Send & continue']);
+    expect(await panelButtonNames()).toEqual(['Comment', 'Send & continue']);
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(world.commandsTo(dismissQuestionClientTaskRoute)).toHaveLength(1));
   });

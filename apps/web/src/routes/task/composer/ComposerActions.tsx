@@ -1,14 +1,13 @@
-import { Button, Menu } from '@mantine/core';
+import { Button, type ButtonProps } from '@mantine/core';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 
-import { DotsThree } from '../../../components/icons.js';
 import { TakeBackDialog } from '../../../components/index.js';
 import { submitKeys } from '../../../components/platform.js';
 import type { ComposerActionId, ComposerLayout } from './composer-layout.js';
 
 export interface ComposerAction {
   readonly label: string;
-  readonly icon: ReactNode;
+  readonly icon: ReactNode | null;
   readonly disabled: boolean;
   readonly title?: string;
   readonly run: () => void;
@@ -16,7 +15,14 @@ export interface ComposerAction {
 
 export type ComposerActionSpecs = Readonly<Record<ComposerActionId, ComposerAction>>;
 
-const DANGER: readonly ComposerActionId[] = ['discard', 'takeBack'];
+type Tone = Pick<ButtonProps, 'variant' | 'color' | 'className'>;
+
+const TONES: Readonly<Partial<Record<ComposerActionId, Tone>>> = {
+  discard: { variant: 'subtle', color: 'var(--rumo-danger)' },
+  takeBack: { variant: 'default', className: 'rumo-task-danger-button' },
+  dismiss: { variant: 'subtle', color: 'var(--rumo-text)' },
+};
+const PRIMARY: Tone = { variant: 'filled', className: 'rumo-task-primary' };
 
 export function ComposerActions(props: {
   readonly layout: ComposerLayout;
@@ -29,7 +35,7 @@ export function ComposerActions(props: {
   const { layout, specs, phone } = props;
   const [takingBack, setTakingBack] = useState(false);
   const [modifier, enter] = submitKeys();
-  const hinted = !phone && !layout.offered.includes('takeBack');
+  const hinted = !phone;
   const press = (id: ComposerActionId): void => {
     if (id === 'takeBack') setTakingBack(true);
     else specs[id].run();
@@ -38,11 +44,7 @@ export function ComposerActions(props: {
   const button = (id: ComposerActionId): ReactNode => {
     const spec = specs[id];
     const filled = id === layout.primary;
-    const tone = DANGER.includes(id)
-      ? ({ variant: 'subtle', color: 'var(--rumo-danger)' } as const)
-      : filled
-        ? ({ variant: 'filled', className: 'rumo-task-primary' } as const)
-        : ({ variant: 'default' } as const);
+    const tone = TONES[id] ?? (filled ? PRIMARY : { variant: 'default' });
     return (
       <Button
         key={id}
@@ -69,35 +71,6 @@ export function ComposerActions(props: {
 
   return (
     <>
-      {layout.menu.length === 0 ? null : (
-        <Menu position="top-start" withinPortal>
-          <Menu.Target>
-            <Button
-              variant="default"
-              className="rumo-composer-more"
-              aria-label="More"
-              onPointerDown={props.onPress}
-              onClickCapture={props.onActivate}
-            >
-              <DotsThree size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-            </Button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            {layout.menu.map((id) => (
-              <Menu.Item
-                key={id}
-                leftSection={specs[id].icon}
-                {...(DANGER.includes(id) ? { color: 'var(--rumo-danger)' } : {})}
-                disabled={specs[id].disabled}
-                onClickCapture={props.onActivate}
-                onClick={() => press(id)}
-              >
-                {specs[id].label}
-              </Menu.Item>
-            ))}
-          </Menu.Dropdown>
-        </Menu>
-      )}
       {layout.start.map(button)}
       {layout.end.map(button)}
       <TakeBackDialog

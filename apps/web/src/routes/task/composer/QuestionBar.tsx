@@ -42,8 +42,13 @@ export function QuestionBar(props: {
               data-empty={given === '' ? '' : undefined}
               onClick={() => props.onShowCard(questionCardId(noteId, index))}
             >
-              <span>{question.header === '' ? `Question ${index + 1}` : question.header}:</span>{' '}
-              {given === '' ? 'Not answered' : given}
+              <span className="rumo-composer-chip-name">
+                {question.header === '' ? `Question ${index + 1}` : question.header}
+                <span className="rumo-task-hidden">:</span>
+              </span>{' '}
+              <span className="rumo-composer-chip-value">
+                {given === '' ? 'Not answered' : given}
+              </span>
             </button>
           </li>
         );

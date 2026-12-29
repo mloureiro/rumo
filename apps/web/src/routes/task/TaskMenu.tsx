@@ -19,7 +19,7 @@ const ICON = 'var(--rumo-icon-md)';
 
 export interface TaskMenuItems {
   readonly onMarkDone: (() => void) | null;
-  readonly onRename: () => void;
+  readonly onRename: (() => void) | null;
   readonly onEditPrompt: (() => void) | null;
   readonly onStop: (() => void) | null;
   readonly onRerun: (() => void) | null;

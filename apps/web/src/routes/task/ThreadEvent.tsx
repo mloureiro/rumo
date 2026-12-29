@@ -20,18 +20,20 @@ import {
   Clock,
   Eye,
   GitBranch,
+  Info,
   PaperPlaneRight,
   Pause,
   Stop,
-  WarningCircle,
+  Warning,
 } from '../../components/icons.js';
 import { firstSentence, restOfNote } from '../../tasks/failure.js';
-import { eventTimeText, fullDateText, parseTime } from '../../time/format.js';
+import { fullDateText, parseTime } from '../../time/format.js';
+import { momentText } from './task-top-model.js';
 import { eventKindOf, parseServerEvent, type EventKind } from './server-event-model.js';
 import type { RelatedTask, ThreadEntry } from './task-model.js';
 
 const ICONS: Readonly<Record<Exclude<EventKind, { readonly moved: unknown }>, typeof Stop>> = {
-  failure: WarningCircle,
+  failure: Warning,
   stop: Stop,
   pause: Pause,
   priority: ArrowUp,
@@ -44,8 +46,11 @@ const ICONS: Readonly<Record<Exclude<EventKind, { readonly moved: unknown }>, ty
   woken: Alarm,
   watch: Eye,
   resumed: PaperPlaneRight,
+  note: Info,
   other: Check,
 };
+
+const FILLED: readonly EventKind[] = ['done', 'pause', 'stop'];
 
 function EventIcon(props: { readonly kind: EventKind }): ReactNode {
   const { kind } = props;
@@ -58,7 +63,13 @@ function EventIcon(props: { readonly kind: EventKind }): ReactNode {
     >
       <Glyph
         size="var(--rumo-icon-md)"
-        weight={typeof kind === 'string' ? 'bold' : STATUS_LOOKS[kind.moved].weight}
+        weight={
+          typeof kind !== 'string'
+            ? STATUS_LOOKS[kind.moved].weight
+            : FILLED.includes(kind)
+              ? 'fill'
+              : 'bold'
+        }
       />
     </span>
   );
@@ -127,10 +138,10 @@ export function ThreadEvent(props: {
   const who =
     note.by === null || note.by === undefined ? null : note.by === owner ? 'you' : note.by;
   const created = parseTime(note.createdAt);
-  const kind = eventKindOf(note.author, body ?? '');
+  const kind = eventKindOf(note.author, body ?? '', note.kind);
   const [open, setOpen] = useState(false);
   const restId = useId();
-  const long = kind === 'failure' || kind === 'watch';
+  const long = kind === 'failure' || kind === 'watch' || kind === 'note';
   const full = long ? (body?.trim() ?? '') : '';
   const rest = restOfNote(full);
   return (
@@ -151,11 +162,16 @@ export function ThreadEvent(props: {
             followed={who !== null || created !== null}
           />
         )}
-        {who === null ? null : <span className="rumo-task-event-who"> · {who}</span>}
+        {who === null ? null : (
+          <span className="rumo-task-event-who">
+            {note.author === 'server' ? ' by ' : ' · '}
+            {who}
+          </span>
+        )}
         {created === null ? null : (
           <time dateTime={note.createdAt} title={fullDateText(created)}>
             {' '}
-            · {eventTimeText(created, now)}
+            · {momentText(created, now)}
           </time>
         )}
         {rest === '' ? null : (

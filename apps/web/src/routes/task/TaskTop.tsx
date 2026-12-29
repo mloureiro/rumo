@@ -3,20 +3,58 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { Link, useLocation } from 'react-router';
 
 import {
+  PriorityBadge,
   SaveMark,
   StatusBadge,
+  useCompactShell,
   useFailure,
   usePhone,
   type SaveMarks,
 } from '../../components/index.js';
-import { ArrowLeft, Question, Robot, Sparkle } from '../../components/icons.js';
+import {
+  ArrowLeft,
+  Eye,
+  LockSimple,
+  Pause,
+  Question,
+  Repeat,
+  Robot,
+  Sparkle,
+} from '../../components/icons.js';
 import { IconPicker } from '../../new-task/IconPicker.js';
 import { useRecentIcons } from '../../pages/index.js';
+import { UNREADABLE_TITLE } from '../../tasks/card-model.js';
 import { backTarget } from '../../tasks/task-origin.js';
+import { fullDateText } from '../../time/format.js';
 import '../../new-task/new-task.css';
 import type { TaskActions } from './task-data.js';
 import { TaskMenu, type TaskMenuItems } from './TaskMenu.js';
 import type { TaskView } from './task-model.js';
+import { topTagsOf, topTimeOf, type TopTag, type TopTagKind } from './task-top-model.js';
+
+const TITLE_FROM_SCHEDULE = 'The title comes from its schedule';
+
+const TAG_ICONS: Readonly<Partial<Record<TopTagKind, typeof Eye>>> = {
+  question: Question,
+  proposed: Sparkle,
+  'started-by-agent': Robot,
+  watches: Eye,
+  repeat: Repeat,
+  paused: Pause,
+};
+
+function TopTagMark(props: { readonly tag: TopTag }): ReactNode {
+  const { kind, label, title } = props.tag;
+  const Glyph = TAG_ICONS[kind];
+  return (
+    <span className="rumo-task-tag" data-kind={kind} title={title}>
+      {Glyph === undefined ? null : (
+        <Glyph size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+      )}
+      {label}
+    </span>
+  );
+}
 
 function RenameForm(props: {
   readonly title: string;
@@ -78,6 +116,36 @@ function RenameForm(props: {
   );
 }
 
+function TitleText(props: { readonly view: TaskView; readonly onRename: () => void }): ReactNode {
+  const { view, onRename } = props;
+  const unreadable = view.title === UNREADABLE_TITLE;
+  const lock = <LockSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />;
+  if (view.task.scheduleId !== null) {
+    return (
+      <span className="rumo-task-title-text" title={TITLE_FROM_SCHEDULE}>
+        <span className={unreadable ? 'rumo-task-unreadable' : undefined}>{view.title}</span> {lock}
+        <span className="rumo-task-hidden">{TITLE_FROM_SCHEDULE}</span>
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="rumo-task-title-text rumo-task-title-button"
+      title={view.title}
+      onClick={onRename}
+    >
+      {unreadable ? (
+        <>
+          <span className="rumo-task-unreadable">{view.title}</span> {lock}
+        </>
+      ) : (
+        view.title
+      )}
+    </button>
+  );
+}
+
 export function TaskTop(props: {
   readonly view: TaskView;
   readonly actions: TaskActions;
@@ -86,14 +154,17 @@ export function TaskTop(props: {
   readonly tabs: ReactNode;
   readonly menu: Omit<TaskMenuItems, 'onRename'>;
   readonly busy: boolean;
+  readonly now: number;
 }): ReactNode {
-  const { view, actions, marks, titleRef, tabs, menu, busy } = props;
+  const { view, actions, marks, titleRef, tabs, menu, busy, now } = props;
   const { task } = view;
   const [renaming, setRenaming] = useState(false);
   const renamed = useRef(false);
   const recentIcons = useRecentIcons();
   const back = backTarget(useLocation().state);
   const phone = usePhone();
+  const compact = useCompactShell();
+  const time = topTimeOf(view, now);
   useEffect(() => {
     if (renaming || !renamed.current) return;
     renamed.current = false;
@@ -103,72 +174,74 @@ export function TaskTop(props: {
     renamed.current = true;
     setRenaming(false);
   };
+  const rename = (): void => setRenaming(true);
+  const actionsMenu = (
+    <TaskMenu items={{ ...menu, onRename: task.scheduleId === null ? rename : null }} busy={busy} />
+  );
 
   return (
     <header className="rumo-task-top" data-renaming={renaming ? '' : undefined}>
-      {phone ? null : (
-        <Link
-          to={back.to}
-          className="rumo-task-icon-button rumo-task-back"
-          aria-label={`Back to ${back.name}`}
-        >
-          <ArrowLeft size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-        </Link>
-      )}
-      <IconPicker
-        value={view.icon ?? ''}
-        recent={recentIcons.icons}
-        onChange={(icon) => {
-          recentIcons.record(icon);
-          void marks.apply('icon', () => actions.setIcon(icon));
-        }}
-      />
-      {renaming ? (
-        <RenameForm
-          title={view.title}
-          onSave={actions.rename}
-          onDone={endRename}
-          onCancel={endRename}
-        />
-      ) : (
-        <h1 className="rumo-task-title" ref={titleRef} tabIndex={-1}>
-          <button
-            type="button"
-            className="rumo-task-title-button"
-            title={view.title}
-            onClick={() => setRenaming(true)}
+      <div className="rumo-task-bar">
+        {compact && !phone ? (
+          <Link
+            to={back.to}
+            className="rumo-task-icon-button rumo-task-back"
+            aria-label={`Back to ${back.name}`}
           >
-            {view.title}
-          </button>
-        </h1>
-      )}
-      <StatusBadge
-        className="rumo-task-state"
-        status={task.closed ? 'closed' : task.status}
-        role="status"
-        aria-label="Task status"
-      />
-      <SaveMark marks={marks} name="icon" />
-      {task.openQuestion ? (
-        <span className="rumo-task-badge rumo-task-tag" title="Question">
-          <Question size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-          <span>Question</span>
-        </span>
-      ) : null}
-      {task.proposed ? (
-        <span className="rumo-task-badge rumo-task-tag" title="Proposed by an agent">
-          <Sparkle size="var(--rumo-icon-sm)" weight="fill" aria-hidden="true" />
-          <span>Proposed</span>
-        </span>
-      ) : null}
-      {task.createdBy === 'agent' && !task.proposed ? (
-        <span className="rumo-task-badge rumo-task-tag" title="Started by agent">
-          <Robot size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-          <span>Started by agent</span>
-        </span>
-      ) : null}
+            <ArrowLeft size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
+          </Link>
+        ) : null}
+        <IconPicker
+          value={view.icon ?? ''}
+          {...(task.icon !== null && view.icon === null
+            ? { empty: <LockSimple size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" /> }
+            : {})}
+          recent={recentIcons.icons}
+          onChange={(icon) => {
+            recentIcons.record(icon);
+            void marks.apply('icon', () => actions.setIcon(icon));
+          }}
+        />
+        {renaming ? (
+          <RenameForm
+            title={view.title}
+            onSave={actions.rename}
+            onDone={endRename}
+            onCancel={endRename}
+          />
+        ) : (
+          <h1 className="rumo-task-title" ref={titleRef} tabIndex={-1}>
+            <TitleText view={view} onRename={rename} />
+          </h1>
+        )}
+        {compact ? actionsMenu : null}
+      </div>
+      <div className="rumo-task-state-line">
+        <StatusBadge
+          className="rumo-task-state"
+          status={task.closed ? 'closed' : task.status}
+          role="status"
+          aria-label="Task status"
+        />
+        {time === null ? null : (
+          <span
+            className="rumo-task-since"
+            title={time.at === null ? undefined : fullDateText(time.at)}
+          >
+            {time.dot === undefined ? null : (
+              <span className="rumo-live-dot" data-state={time.dot} aria-hidden="true" />
+            )}
+            {time.text}
+          </span>
+        )}
+        <SaveMark marks={marks} name="icon" />
+        {topTagsOf(view).map((tag) => (
+          <TopTagMark key={tag.kind} tag={tag} />
+        ))}
+        <PriorityBadge priority={task.priority} />
+      </div>
       {tabs}
-      <TaskMenu items={{ ...menu, onRename: () => setRenaming(true) }} busy={busy} />
+      {compact ? null : actionsMenu}
     </header>
   );
 }

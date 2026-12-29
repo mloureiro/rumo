@@ -11,17 +11,13 @@ import {
 } from 'react';
 
 import {
-  Alarm,
-  ArrowUDownLeft,
   ArrowUUpLeft,
-  ChatText,
   Check,
-  CheckCircle,
-  Circle,
   LockSimple,
   PaperPlaneRight,
   Play,
   Stop,
+  Warning,
   X,
 } from '../../../components/icons.js';
 import { usePhone, usePressGuard, useViewportInset } from '../../../components/index.js';
@@ -42,7 +38,6 @@ import { composerLayout, composerState, type ComposerActionId } from './composer
 import { ComposerActions, type ComposerActionSpecs } from './ComposerActions.js';
 import { QuestionBar } from './QuestionBar.js';
 import { ReplyField } from './ReplyField.js';
-import { StatusLine } from './StatusLine.js';
 
 const ICON = 'var(--rumo-icon-md)';
 const FIELD_SHARE = 0.38;
@@ -74,7 +69,7 @@ export function Composer(props: {
   readonly onStartAnyway: () => void;
   readonly onShowCard: (cardId: string) => void;
 }): ReactNode {
-  const { view, actions, answer, skills, offline, submitWithin } = props;
+  const { view, actions, answer, skills, submitWithin } = props;
   const { task } = view;
   const now = useNow(10_000);
   const phone = usePhone();
@@ -118,7 +113,7 @@ export function Composer(props: {
   const notBefore = parseTime(task.notBefore);
   const state = composerState({
     task,
-    question: asked !== null,
+    question: open === null ? null : asked === null ? 'unreadable' : 'readable',
     blocked: unmetOf(view).length > 0,
     delayed: notBefore !== null && notBefore > now,
   });
@@ -205,7 +200,7 @@ export function Composer(props: {
 
   const textual = (
     label: string,
-    icon: ReactNode,
+    icon: ReactNode | null,
     call: (text: string) => Promise<boolean>,
   ): ComposerActionSpecs[ComposerActionId] => ({
     label,
@@ -216,7 +211,7 @@ export function Composer(props: {
   });
   const plain = (
     label: string,
-    icon: ReactNode,
+    icon: ReactNode | null,
     call: () => void,
     reason: string | null = null,
   ): ComposerActionSpecs[ComposerActionId] => ({
@@ -228,17 +223,13 @@ export function Composer(props: {
   });
   const command = (call: () => Promise<boolean>) => (): void => void run(call);
   const stopping = state === 'stopping' ? ALREADY_STOPPING : null;
-  const stopAndSend = textual('Stop & send', glyph(Stop), (text) => actions.stop(text));
+  const stopAndSend = textual('Stop & send', null, (text) => actions.stop(text));
 
   const specs: ComposerActionSpecs = {
-    comment: textual('Comment', glyph(ChatText), (text) => actions.reply(text, false)),
+    comment: textual('Comment', null, (text) => actions.reply(text, false)),
     send: textual('Send', glyph(PaperPlaneRight), (text) => actions.send(text)),
-    sendAndContinue: textual('Send & continue', glyph(PaperPlaneRight), (text) =>
-      actions.reply(text, true),
-    ),
-    reopenAndSend: textual('Reopen & send', glyph(PaperPlaneRight), (text) =>
-      actions.reply(text, true),
-    ),
+    sendAndContinue: textual('Send & continue', null, (text) => actions.reply(text, true)),
+    reopenAndSend: textual('Reopen & send', null, (text) => actions.reply(text, true)),
     stopAndSend:
       stopping === null ? stopAndSend : { ...stopAndSend, disabled: true, title: stopping },
     stop: plain(
@@ -247,14 +238,14 @@ export function Composer(props: {
       command(() => actions.stop()),
       stopping,
     ),
-    takeBack: plain('Take back', glyph(ArrowUDownLeft), command(actions.takeBack)),
-    markDone: plain('Mark done', glyph(CheckCircle), command(actions.done)),
-    wakeNow: plain('Wake now', glyph(Alarm), command(actions.wakeNow)),
+    takeBack: plain('Take back', glyph(Warning), command(actions.takeBack)),
+    markDone: plain('Mark done', glyph(Check), command(actions.done)),
+    wakeNow: plain('Wake now', glyph(Play), command(actions.wakeNow)),
     runNow: plain('Run now', glyph(Play), command(actions.runNow)),
     startAnyway: plain('Start anyway', glyph(Play), props.onStartAnyway),
     moveToTodo: plain(
       'Move to Todo',
-      glyph(Circle),
+      null,
       command(() => actions.move('todo')),
       view.prompt === null ? PROMPT_UNREADABLE : null,
     ),
@@ -271,12 +262,12 @@ export function Composer(props: {
     ),
     dismiss: plain(
       'Dismiss',
-      glyph(X),
+      null,
       command(() => actions.dismiss(asked?.noteId ?? '')),
     ),
     submitAnswer: {
       label: 'Submit answer',
-      icon: glyph(PaperPlaneRight),
+      icon: null,
       disabled: !answerable || held,
       ...(unanswered === null ? {} : { title: unanswered }),
       run: () => {
@@ -319,7 +310,13 @@ export function Composer(props: {
         <QuestionBar answer={asked} onShowCard={props.onShowCard} />
       )}
       <div className="rumo-composer-row" data-stacked={phone || tall ? '' : undefined}>
-        <div className="rumo-composer-field" data-panel-body>
+        <div
+          className="rumo-composer-field"
+          data-panel-body
+          onClick={(event) => {
+            if (event.target === event.currentTarget) field.current?.focus();
+          }}
+        >
           <ReplyField
             field={field}
             value={message}
@@ -327,6 +324,7 @@ export function Composer(props: {
             onSubmit={primary}
             onTall={measured}
             placeholder={layout.placeholder}
+            title={layout.title}
             suggestion={suggestion}
             skills={skills}
             maxHeight={
@@ -345,7 +343,6 @@ export function Composer(props: {
           />
         </div>
       </div>
-      <StatusLine view={view} state={state} offline={offline} now={now} />
       {suggestion === null || message !== '' || phone ? null : (
         <p className="rumo-composer-note">
           <kbd className="rumo-composer-key">Tab</kbd> accepts the agent&apos;s suggested reply

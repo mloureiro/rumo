@@ -7,7 +7,7 @@ import {
 import { bindings, open } from '@rumo/sealing';
 import { Box, Button, Code, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 
 import { callRoute } from '../../auth/api.js';
 import {
@@ -28,7 +28,9 @@ import {
   UNREADABLE_EVENT,
   buildItems,
   decodeEvent,
+  inputLine,
   mergeEvents,
+  sizeText,
   type DecodedEvent,
   type ToolItem,
   type TranscriptItem,
@@ -120,11 +122,34 @@ function ToolOutput(props: {
   return <Code block>{output.data}</Code>;
 }
 
-const inputLine = (input: unknown): string => {
-  if (input === null || typeof input !== 'object' || Object.keys(input).length === 0) return '';
-  const line = JSON.stringify(input);
-  return line.length > 80 ? `${line.slice(0, 79)}…` : line;
-};
+function OutputBox(props: {
+  readonly data: TaskData;
+  readonly taskId: string;
+  readonly runId: string;
+  readonly result: NonNullable<ToolItem['result']>;
+}): ReactNode {
+  const { data, taskId, runId, result } = props;
+  const [opened, setOpened] = useState(false);
+  const Caret = opened ? CaretDown : CaretRight;
+  const label = [
+    'Output',
+    result.size === null ? null : sizeText(result.size),
+    opened ? null : 'loads when opened',
+  ].filter((part) => part !== null);
+  return (
+    <div className="rumo-transcript-output">
+      <UnstyledButton
+        className="rumo-transcript-output-toggle"
+        aria-expanded={opened}
+        onClick={() => setOpened((current) => !current)}
+      >
+        <Caret size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+        {label.join(' · ')}
+      </UnstyledButton>
+      {opened ? <ToolOutput data={data} taskId={taskId} runId={runId} seq={result.seq} /> : null}
+    </div>
+  );
+}
 
 function ToolCall(props: {
   readonly tool: ToolItem;
@@ -138,32 +163,36 @@ function ToolCall(props: {
   const summary = inputLine(tool.input);
   const Caret = opened ? CaretDown : CaretRight;
   return (
-    <Stack gap={4}>
+    <div>
       <UnstyledButton
         className="rumo-transcript-tool rumo-transcript-event"
         onClick={() => setOpened((current) => !current)}
         aria-expanded={opened}
       >
         <TerminalWindow size={ICON} weight="bold" aria-hidden="true" />
-        <Caret size={ICON} weight="bold" aria-hidden="true" />
-        <span className="rumo-transcript-tag">{tool.name}</span>
+        <Caret size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+        <span className="rumo-task-tag">{tool.name}</span>
         <code>{summary}</code>
-        {tool.result?.failed === true ? <span>(failed)</span> : null}
+        {tool.result?.failed === true ? (
+          <span className="rumo-transcript-failed">(failed)</span>
+        ) : null}
         {live && tool.result === null ? (
-          <span className="rumo-transcript-quiet">no result yet</span>
+          <span className="rumo-transcript-quiet">
+            <span className="rumo-live-dot" data-state="live" aria-hidden="true" /> no result yet
+          </span>
         ) : null}
       </UnstyledButton>
       {opened ? (
-        <Box ml="md">
+        <div className="rumo-transcript-opened">
           <Code block>{JSON.stringify(tool.input, null, 2)}</Code>
           {tool.result?.hasOutput === true ? (
-            <ToolOutput data={data} taskId={taskId} runId={runId} seq={tool.result.seq} />
+            <OutputBox data={data} taskId={taskId} runId={runId} result={tool.result} />
           ) : (
             <Text size="xs">No output was recorded.</Text>
           )}
-        </Box>
+        </div>
       ) : null}
-    </Stack>
+    </div>
   );
 }
 
@@ -193,11 +222,22 @@ function Items(props: {
             </div>
           );
         }
-        if (item.subagent) {
-          const label = item.description ?? item.name;
-          return (
-            <Box
-              key={item.seq}
+        const call = (
+          <ToolCall
+            key={item.seq}
+            tool={item}
+            data={data}
+            taskId={taskId}
+            runId={runId}
+            live={live}
+          />
+        );
+        if (!item.subagent) return call;
+        const label = item.description ?? item.name;
+        return (
+          <Fragment key={item.seq}>
+            {call}
+            <div
               role="group"
               aria-label={`Subagent: ${label}`}
               className="rumo-transcript-subagent"
@@ -207,18 +247,8 @@ function Items(props: {
                 Subagent: {label}
               </span>
               <Items items={item.children} data={data} taskId={taskId} runId={runId} live={live} />
-            </Box>
-          );
-        }
-        return (
-          <ToolCall
-            key={item.seq}
-            tool={item}
-            data={data}
-            taskId={taskId}
-            runId={runId}
-            live={live}
-          />
+            </div>
+          </Fragment>
         );
       })}
     </Stack>
@@ -306,15 +336,21 @@ export function RunsTab(props: {
                     >
                       <b>{`Run ${index + 1}`}</b>
                       <span className="rumo-transcript-quiet">
-                        {runMeta(run, started, now, live && run.id === newest)}
+                        {runMeta(run, started, now, false)}
                       </span>
+                      {live && run.id === newest ? (
+                        <span className="rumo-transcript-quiet">
+                          <span className="rumo-live-dot" data-state="live" aria-hidden="true" />{' '}
+                          live
+                        </span>
+                      ) : null}
                     </UnstyledButton>
                   </li>
                 );
               })}
             </ul>
             <Button
-              className="rumo-task-text-action"
+              className="rumo-task-slim-button"
               size="compact-sm"
               variant="default"
               leftSection={<X size={ICON} weight="bold" aria-hidden="true" />}

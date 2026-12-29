@@ -35,16 +35,21 @@ export interface ThreadEntry {
   readonly suggestion: string | null;
 }
 
+export const UNREADABLE_PROMPT = 'The prompt of this task cannot be read.';
+
 export interface RelatedTask extends Pick<
   UiTask,
   'id' | 'status' | 'proposed' | 'createdBy' | 'closed'
 > {
   readonly title: string;
+  readonly icon: string | null;
 }
 
 export interface Dependency {
   readonly id: string;
   readonly title: string;
+  readonly icon: string | null;
+  readonly state: string | null;
   readonly status: BadgeStatus;
   readonly met: boolean;
 }
@@ -155,15 +160,41 @@ export function parseWatches(
 }
 
 async function relatedOf(keys: Keys, task: UiTask): Promise<RelatedTask> {
-  const title = await attemptTaskField(keys, 'title', task, task.title);
+  const [title, icon] = await Promise.all([
+    attemptTaskField(keys, 'title', task, task.title),
+    attemptTaskField(keys, 'icon', task, task.icon),
+  ]);
   const { id, status, proposed, createdBy, closed } = task;
-  return { id, status, proposed, createdBy, closed, title: title ?? UNREADABLE_TITLE };
+  return {
+    id,
+    status,
+    proposed,
+    createdBy,
+    closed,
+    title: title ?? UNREADABLE_TITLE,
+    icon: icon === null || icon === '' ? null : icon,
+  };
+}
+
+function stateOf(task: UiTask): string | null {
+  if (task.closed) return null;
+  if (task.openQuestion) return 'Question';
+  if (task.status === 'running' && task.stopRequested === true) return 'Stopping';
+  if (task.proposed) return 'Proposed';
+  return null;
 }
 
 async function dependencyOf(keys: Keys, task: UiTask): Promise<Dependency> {
-  const { title } = await relatedOf(keys, task);
+  const { title, icon } = await relatedOf(keys, task);
   const met = task.status === 'done';
-  return { id: task.id, title, status: !met && task.closed ? 'closed' : task.status, met };
+  return {
+    id: task.id,
+    title,
+    icon,
+    state: stateOf(task),
+    status: !met && task.closed ? 'closed' : task.status,
+    met,
+  };
 }
 
 async function entryOf(keys: Keys, taskId: string, note: UiThreadNote): Promise<ThreadEntry> {
@@ -220,10 +251,10 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
   ]);
 
   const alerts: string[] = [];
-  if (title === null) alerts.push('The title could not be read.');
+  if (title === null) alerts.push('The title of this task cannot be read.');
   if (task.icon !== null && icon === null) alerts.push('The icon could not be read.');
   if (task.labels !== null && labels === null) alerts.push('The labels could not be read.');
-  if (prompt === null) alerts.push('The prompt could not be read.');
+  if (prompt === null) alerts.push(UNREADABLE_PROMPT);
   if (task.legacyDirectory !== null && legacyDirectory === null) {
     alerts.push('The working directory could not be read.');
   }
@@ -231,7 +262,6 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
   const prs = task.prs.map((pr, index): TaskPr => {
     const source = prTexts[index] ?? null;
     if (source === null) {
-      alerts.push('A pull request could not be read.');
       return { id: pr.id, label: 'Unreadable pull request', url: null, state: pr.state };
     }
     return { id: pr.id, ...parsePr(source), state: pr.state };
@@ -246,13 +276,6 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
         ...watch,
         stopping: watch.id !== null && task.watchStops.includes(watch.id),
       }));
-    }
-  }
-
-  for (const entry of thread) {
-    if (entry.body === null) {
-      alerts.push('A note in the thread could not be read.');
-      break;
     }
   }
 
