@@ -342,6 +342,87 @@ A build without the helper reads only the old items, which the move left as they
 
 Expected: going back never needs the Keychain to be edited by hand.
 
+## Updates: what is on disk
+
+The updater (`rumo-updater`) replaces the app while the app is not running. It logs each step to
+`<root>/logs/updater.log`.
+
+| Path                                      | Holds                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------- |
+| `<root>/updates/state.json`               | The journal: the update in progress and the last result                   |
+| `<root>/updates/preferences.json`         | Auto-update and the versions held back after they failed                  |
+| `<root>/updates/bin/rumo-updater`         | The copy of the updater that runs                                         |
+| `<root>/updates/previous/<version>/`      | The app that was replaced, without `.app` in its name so it is not listed |
+| `<root>/updates/started.json`             | What the new app reported to the updater                                  |
+| `<backups>/pre-update-<version>-<stamp>/` | The data as it was before the update, the newest two                      |
+| `<data>.replaced/`                        | What a version that failed had written, until the next good update        |
+| `/Applications/.rumo-server-update/`      | The downloaded app, beside the installed one, until it is swapped in      |
+
+`<root>/libexec` belongs to the Keychain helper. No update touches it.
+
+## Updates: going back by hand
+
+Needed only when neither app can do it, for example a new version that cannot run at all together with a power cut
+before the updater gave up on it.
+
+1. Quit the app and check that `pgrep -fl "Rumo Server.app"` prints nothing.
+2. Read the last lines of `<root>/logs/updater.log`, then remove `<root>/updates/state.json`, so that no update is
+   resumed at the next start.
+3. `mv "<app>" "<app>.failed"`, then `ditto "<root>/updates/previous/<version>" "<app>"`.
+4. If `<root>/data-schema-version` differs from
+   `<app>/Contents/Resources/resources/api/schema-version`, restore the newest `pre-update-<version>-<stamp>` copy as in
+   "Restore from a backup", and write the app's schema version into `<root>/data-schema-version`.
+5. Open the app and delete `<app>.failed`.
+
+## Updates: the App Management permission
+
+macOS can refuse a program that changes an app in `/Applications` (System Settings, Privacy & Security, App Management).
+An ad-hoc signed app has no Team ID, so it is not exempt for sure. This was not measured. The updater is safe either way:
+a refused swap changes nothing, the old app is started again and the result names the switch.
+
+To measure it, at the Mac, on a copy of the app and never on the installed one:
+
+1. Build twice with two different versions, `A` and `B` (`node tools/repo/src/stamp.ts <version>`, then
+   `pnpm --filter @rumo/server-app run assemble --build` and `pnpm --filter @rumo/server-app bundle`). Keep both
+   bundles, and discard what `stamp.ts` changed.
+2. `ditto "<bundle A>" "/Applications/Rumo Server Test.app"`. Choose a root `R` and a free port, and write
+   `{"port": <port>, "startAtLogin": false}` into `R/settings.json`.
+3. `mkdir -p R/updates/previous/<B>` and `ditto "<bundle B>" R/updates/previous/<B>`. The test asks the app to go back
+   from `A` to `B`, which swaps its bundle the same way an update does.
+4. Write `R/updates/state.json`:
+
+   ```json
+   {
+     "v": 1,
+     "job": {
+       "kind": "server",
+       "when": "now",
+       "by": "owner",
+       "queuedAt": "2026-01-01T00:00:00.000Z",
+       "step": "starting",
+       "from": "<B>",
+       "to": "<A>",
+       "swap": {
+         "app": "/Applications/Rumo Server Test.app",
+         "staged": "/Applications/.rumo-server-update/<A>/Rumo Server.app",
+         "dataDir": "R/data",
+         "backupDir": "R/backups",
+         "goingBack": "measuring the permission"
+       }
+     }
+   }
+   ```
+
+5. `mkdir -p R/updates/bin` and copy `<bundle A>/Contents/Resources/resources/updater/rumo-updater` there.
+6. Start the copy the way the Finder would, so that macOS holds the app responsible and not the terminal:
+   `open -n --env RUMO_SERVER_ROOT=R "/Applications/Rumo Server Test.app"`. It quits at once and the updater swaps in
+   `B`.
+7. Note what appears on the screen, what `R/logs/updater.log` and the result in `R/updates/state.json` say, and the
+   version in the bundle's `Info.plist`.
+8. If it was refused, turn the switch on and repeat from step 2. Then repeat with a third build in place of `B`: does
+   the permission hold for another ad-hoc build? The answer decides whether a Developer ID is needed.
+9. Remove `/Applications/Rumo Server Test.app`, `/Applications/.rumo-server-update` if it is there, and `R`.
+
 ## 062: launchd relaunch
 
 New macOS user only, release build installed in `/Applications`, `startAtLogin` left at its default.
