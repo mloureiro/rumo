@@ -6,6 +6,7 @@ export type { EpicEntry } from './fetch-epics.js';
 export { epicOptions, loadingEpicOptions } from './epic-options.js';
 export { EpicGlyph } from './EpicGlyph.js';
 export { EpicLine } from './EpicLine.js';
+export { rootOf } from './epic-root.js';
 export { NewEpicDialog } from './NewEpicDialog.js';
 export { NEW_EPIC_LABEL, newEpicAction } from './new-epic-action.js';
 export { useEpics } from './use-epics.js';

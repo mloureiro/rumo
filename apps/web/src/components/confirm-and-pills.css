@@ -56,6 +56,12 @@
   line-height: calc(1em + var(--rumo-space-1));
 }
 
+.rumo-detail-pill-note {
+  flex: none;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-small);
+}
+
 .rumo-detail-pill-end {
   display: inline-grid;
   flex: none;
