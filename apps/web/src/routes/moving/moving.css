@@ -16,19 +16,13 @@
 
 /* A space shorter than the empty box it replaces moves the box's edge from under the pointer. */
 .rumo-col[data-empty='true'] .rumo-col-body > :is(.rumo-drop-place, .rumo-drop-gap) {
-  min-height: 72px;
+  min-height: 58px;
 }
 
 .rumo-col[data-empty='true']:is([data-column='todo'], [data-column='backlog'])
   .rumo-col-body
   > :is(.rumo-drop-place, .rumo-drop-gap) {
   min-height: 84px;
-}
-
-.rumo-col[data-layout='section'][data-empty='true']
-  .rumo-col-body
-  > :is(.rumo-drop-place, .rumo-drop-gap) {
-  margin: var(--rumo-space-2);
 }
 
 /* The browser's scroll anchoring would scroll to make up for the space put above what is visible. */
@@ -98,8 +92,28 @@
   .rumo-grip {
     width: var(--rumo-touch-target);
     height: var(--rumo-touch-target);
-    margin-block: -11px;
+    margin-block: -12px;
     margin-inline-end: -8px;
+  }
+}
+
+@media (min-width: 48em) and (hover: hover) and (pointer: fine) {
+  .rumo-card .rumo-grip {
+    position: absolute;
+    top: 7px;
+    right: 6px;
+    z-index: 1;
+    margin: 0;
+    background: var(--rumo-surface-raised);
+    opacity: 0;
+  }
+
+  .rumo-card .rumo-grip:is(:hover, :focus-visible, [aria-expanded='true'], [aria-pressed='true']) {
+    background: var(--rumo-surface-sunken);
+  }
+
+  .rumo-card:is(:hover, :focus-within, [data-picked='true']) .rumo-grip {
+    opacity: 1;
   }
 }
 
@@ -144,6 +158,49 @@
 
 :root:has(.rumo-phone-nav) .rumo-key-hint {
   bottom: calc(var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-2));
+}
+
+.rumo-drag-hint {
+  position: fixed;
+  bottom: var(--rumo-space-4);
+  left: 50%;
+  z-index: 75;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 16px);
+  padding: 7px 14px;
+  color: var(--rumo-text);
+  font-size: var(--rumo-text-caption);
+  white-space: nowrap;
+  background: var(--rumo-surface-raised);
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-md);
+  box-shadow: var(--rumo-shadow-float);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.rumo-drag-hint > svg,
+.rumo-drag-hint > span {
+  flex: none;
+}
+
+.rumo-drag-hint > b {
+  overflow: hidden;
+  color: var(--rumo-text-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+:root:has(.rumo-phone-nav) .rumo-drag-hint {
+  bottom: calc(var(--rumo-bottom-bar-h) + env(safe-area-inset-bottom) + var(--rumo-space-3));
+}
+
+@media (hover: none) {
+  .rumo-drag-hint > .rumo-drag-hint-key {
+    display: none;
+  }
 }
 
 /* A card scrolled to by the keyboard must clear the bar, in the board's own scroller too. */

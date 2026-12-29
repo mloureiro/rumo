@@ -49,7 +49,7 @@ export function ListPage(): ReactNode {
         List
       </VisuallyHidden>
       <EpicLine />
-      <BoardSources withClosed={shown.includes('closed')}>
+      <BoardSources closedRead={shown.includes('closed') ? 'live' : 'never'}>
         {(sources: readonly SourceData[], several) => (
           <ListView
             sources={sources}

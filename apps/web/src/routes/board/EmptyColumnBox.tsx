@@ -17,7 +17,7 @@ export function EmptyColumnBox(props: { readonly box: BoardBox }): ReactNode {
         aria-label={`New task in ${boxLabel(box)}`}
         onClick={() => open({ when: box === 'todo' ? 'now' : 'backlog' })}
       >
-        <Plus size={36} weight="bold" aria-hidden="true" />
+        <Plus size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
       </button>
     );
   }

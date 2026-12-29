@@ -111,7 +111,7 @@ describe('project filter', () => {
     await waitFor(async () => expect(await pill()).toHaveTextContent('Bravo'));
   });
 
-  it('[web-081] a project with nothing open names itself, counts the tasks elsewhere and offers all projects', async () => {
+  it('[web-081] a project with nothing open keeps its empty columns, and the scope menu goes back to all projects', async () => {
     world.rows.push({
       id: PROJECT_CHARLIE,
       name: 'Charlie',
@@ -124,11 +124,9 @@ describe('project filter', () => {
 
     await choose(user, 'Charlie');
 
-    expect(
-      await screen.findByRole('heading', { name: 'No open tasks in Charlie' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('3 open tasks are in other projects.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Show all projects' }));
+    expect(await screen.findByRole('region', { name: 'Todo 0' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Needs me 0' })).toBeInTheDocument();
+    await choose(user, 'All projects');
     expect(await screen.findByText('Bravo chore')).toBeInTheDocument();
     expect(await pill()).toHaveTextContent('All projects');
   });
