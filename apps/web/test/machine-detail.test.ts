@@ -605,7 +605,7 @@ describe('the machine page on the middle tier', () => {
 });
 
 describe('the machine page on a phone', () => {
-  it('[web-118] shows both badges under the header, only the last seen and grant in Status, and feed actions in a menu', async () => {
+  it('[web-118] shows both badges under the header, only the last seen and grant in Status, and the feed actions as buttons', async () => {
     media.phone = true;
     const { user } = render('/settings/machines/mac-mini');
 
@@ -617,9 +617,7 @@ describe('the machine page on a phone', () => {
     expect(screen.getByText('Read-only here:', { exact: false })).toBeInTheDocument();
 
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
-    expect(row.queryByRole('button', { name: /^Pause / })).not.toBeInTheDocument();
-    await user.click(row.getByRole('button', { name: 'Actions of github-issues' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Pause' }));
+    await user.click(row.getByRole('button', { name: 'Pause github-issues' }));
     await waitFor(() => expect(world.feedRequests).toHaveLength(1));
   });
 

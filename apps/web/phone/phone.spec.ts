@@ -380,8 +380,7 @@ test.describe('phone journeys', () => {
     await expect(page.getByRole('region', { name: 'Runs of github-issues' })).toBeVisible();
     await fitsViewport(page);
 
-    await page.getByRole('button', { name: 'Actions of github-issues' }).click();
-    await page.getByRole('menuitem', { name: 'Pause' }).click();
+    await page.getByRole('button', { name: 'Pause github-issues' }).click();
     await expect.poll(() => world.feedRequests).toHaveLength(1);
     await fitsViewport(page);
   });
@@ -473,7 +472,7 @@ test.describe('the middle tier at 768 px', () => {
     expect((box?.x ?? 0) + (box?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(768);
   });
 
-  test('a schedule line is muted and stays clear of its machine @desktop', async ({ page }) => {
+  test('a schedule row keeps its directory clear of its actions @desktop', async ({ page }) => {
     const world = await seededWorld();
     world.directories = [{ id: DIRECTORY_REPO, path: '~/workspace/rumo', machine: 'laptop' }];
     await world.seedSchedule({
@@ -483,24 +482,18 @@ test.describe('the middle tier at 768 px', () => {
       directoryId: DIRECTORY_REPO,
     });
     await start(page, world, '/automation');
-    const line = page.locator('.rumo-auto-meta').first();
-    await expect(line).toBeVisible();
-    const found = await painted(line, '--rumo-text-muted');
-    expect(found.label).toBe(found.token);
+    await expect(page.locator('.rumo-auto-path').first()).toBeVisible();
     const path = await page.locator('.rumo-auto-path').first().boundingBox();
-    const machine = await page.locator('.rumo-auto-machine').first().boundingBox();
-    expect((path?.y ?? 0) + (path?.height ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(
-      machine?.y ?? 0,
-    );
     const actions = await page.locator('.rumo-auto-actions').first().boundingBox();
-    expect((path?.x ?? 0) + (path?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(
-      actions?.x ?? 0,
-    );
+    const clear =
+      (path?.x ?? 0) + (path?.width ?? Number.POSITIVE_INFINITY) <= (actions?.x ?? 0) ||
+      (path?.y ?? 0) + (path?.height ?? Number.POSITIVE_INFINITY) <= (actions?.y ?? 0);
+    expect(clear).toBe(true);
   });
 });
 
 test.describe('the schedules table', () => {
-  test('[web-542] a schedule directory sits under its machine without overlap @desktop', async ({
+  test('[web-542] a schedule names its machine and directory inside its own column @desktop', async ({
     page,
   }) => {
     const world = await seededWorld();
@@ -513,12 +506,9 @@ test.describe('the schedules table', () => {
     });
     await start(page, world, '/automation');
     await expect(page.locator('.rumo-auto-path').first()).toBeVisible();
-    const path = await page.locator('.rumo-auto-path').first().boundingBox();
-    const machine = await page.locator('.rumo-auto-machine').first().boundingBox();
-    expect(Math.abs((path?.x ?? Number.NaN) - (machine?.x ?? 0))).toBeLessThanOrEqual(1);
-    expect((machine?.y ?? Number.NaN) + (machine?.height ?? 0)).toBeLessThanOrEqual(
-      (path?.y ?? 0) + 1,
-    );
+    const place = await page.locator('.rumo-auto-place-text').first().boundingBox();
+    const next = await page.locator('.rumo-auto-next').first().boundingBox();
+    expect((place?.x ?? Number.NaN) + (place?.width ?? 0)).toBeLessThanOrEqual(next?.x ?? 0);
   });
 });
 

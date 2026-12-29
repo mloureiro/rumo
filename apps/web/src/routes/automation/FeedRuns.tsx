@@ -1,13 +1,21 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { CheckCircle, Clock, Info, WarningCircle } from '../../components/icons.js';
+import { Check, Clock, Key, Prohibit, Warning } from '../../components/icons.js';
 import { usePhone } from '../../components/index.js';
-import { countParts, runState, runWhen, shortId, taskLines } from './automation-model.js';
+import { EntityGlyph } from '../../components/IconGlyph.js';
+import {
+  countParts,
+  runState,
+  runWhen,
+  shortId,
+  taskLines,
+  type RunState,
+} from './automation-model.js';
 import { useTaskTitles } from './feed-data.js';
 import type { Feed, FeedRunView } from './feed-model.js';
 
-const ICON = 'var(--rumo-icon-md)';
+const ICON = 'var(--rumo-icon-sm)';
 
 export const FOOT_LINE =
   'Task links are kept for the newest run only; earlier runs show their counts.';
@@ -16,6 +24,17 @@ export const unavailableLine = (machine: string): string =>
   `History needs a newer CLI on ${machine}.`;
 export const noRunLine = (machine: string): string =>
   `No run yet. It first runs at ${machine}'s next check, or now with Run now.`;
+
+export const renewLine = (machine: string): string =>
+  `Renew the token in ${machine}'s feed config. Feeds are read-only here.`;
+
+const REFUSED_TOKEN = /\b401\b|unauthori[sz]ed/i;
+
+const OUTCOME_ICONS: Readonly<Record<RunState, ReactNode>> = {
+  ok: <Check size={ICON} weight="bold" aria-hidden="true" />,
+  failed: <Warning size={ICON} weight="bold" aria-hidden="true" />,
+  invalid: <Prohibit size={ICON} weight="bold" aria-hidden="true" />,
+};
 
 const OUTCOME_WORDS = { ok: 'OK', failed: 'Failed', invalid: 'Invalid' } as const;
 
@@ -38,7 +57,8 @@ function TaskLinks(props: {
                   {shortId(id)}
                 </span>
               ) : (
-                <Link key={id} to={`/tasks/${id}`} className="rumo-run-link">
+                <Link key={id} to={`/tasks/${id}`} className="rumo-auto-link">
+                  <EntityGlyph value={entry?.icon ?? null} />
                   {entry?.title ?? shortId(id)}
                 </Link>
               );
@@ -50,7 +70,7 @@ function TaskLinks(props: {
   );
 }
 
-function RunBox(props: {
+function RunRow(props: {
   readonly run: FeedRunView;
   readonly now: number;
   readonly titles: ReturnType<typeof useTaskTitles> | null;
@@ -61,24 +81,16 @@ function RunBox(props: {
   return (
     <li className="rumo-run">
       <div className="rumo-run-when">
-        <span>{when.absolute}</span>
-        <span className="rumo-run-ago">{when.relative}</span>
+        <span>{when.absolute}</span> · <span>{when.relative}</span>
       </div>
       <span className="rumo-run-outcome" data-state={state}>
-        {state === 'ok' ? (
-          <CheckCircle size={ICON} weight="fill" aria-hidden="true" />
-        ) : (
-          <WarningCircle size={ICON} weight="fill" aria-hidden="true" />
-        )}
+        {OUTCOME_ICONS[state]}
         {OUTCOME_WORDS[state]}
       </span>
       <span className="rumo-run-counts">
-        {countParts(run).map((part, index) => (
-          <span key={part.label}>
-            {index === 0 ? '' : ' · '}
-            <strong>{part.count}</strong> {part.label}
-          </span>
-        ))}
+        {countParts(run)
+          .map((part) => `${part.count} ${part.label}`)
+          .join(' · ')}
       </span>
       {state !== 'ok' && run.error !== null ? <p className="rumo-run-error">{run.error}</p> : null}
       {titles === null ? null : <TaskLinks run={run} titles={titles} />}
@@ -98,33 +110,36 @@ export function FeedRuns(props: {
   const titles = useTaskTitles(newest?.tasks.map((task) => task.id) ?? []);
   return (
     <div id={id} role="region" aria-label={`Runs of ${feed.name}`} className="rumo-feed-runs">
+      <div className="rumo-feed-runs-caption">
+        <strong>Last runs</strong>
+        {feed.history === 'available' ? <span>Up to 10, kept by {machine}</span> : null}
+      </div>
       {newest === undefined ? (
+        <p className="rumo-feed-line">{noRunLine(machine)}</p>
+      ) : (
+        <ol className="rumo-run-list">
+          {feed.runs.map((run, index) => (
+            <RunRow key={run.at} run={run} now={now} titles={index === 0 ? titles : null} />
+          ))}
+        </ol>
+      )}
+      {newest !== undefined &&
+      runState(newest) !== 'ok' &&
+      REFUSED_TOKEN.test(newest.error ?? '') ? (
+        <p className="rumo-feed-line">
+          <Key size={ICON} weight="bold" aria-hidden="true" />
+          {renewLine(machine)}
+        </p>
+      ) : null}
+      {newest !== undefined && feed.history === 'unavailable' ? (
         <p className="rumo-feed-line">
           <Clock size={ICON} weight="bold" aria-hidden="true" />
-          {noRunLine(machine)}
+          {unavailableLine(machine)}
         </p>
-      ) : (
-        <>
-          <div className="rumo-feed-runs-caption">
-            <span>Last runs</span>
-            {feed.history === 'available' ? <span>Up to 10, kept by {machine}</span> : null}
-          </div>
-          <ol className="rumo-run-list">
-            {feed.runs.map((run, index) => (
-              <RunBox key={run.at} run={run} now={now} titles={index === 0 ? titles : null} />
-            ))}
-          </ol>
-          {feed.history === 'unavailable' ? (
-            <p className="rumo-feed-line">
-              <Info size={ICON} weight="bold" aria-hidden="true" />
-              {unavailableLine(machine)}
-            </p>
-          ) : null}
-          {feed.runs.length > 1 ? (
-            <p className="rumo-feed-foot">{phone ? FOOT_LINE_PHONE : FOOT_LINE}</p>
-          ) : null}
-        </>
-      )}
+      ) : null}
+      {feed.runs.length > 1 ? (
+        <p className="rumo-feed-foot">{phone ? FOOT_LINE_PHONE : FOOT_LINE}</p>
+      ) : null}
     </div>
   );
 }

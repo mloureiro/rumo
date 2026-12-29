@@ -81,19 +81,20 @@ describe('Automation page, schedules', () => {
     const current = '99999999-9999-4999-8999-999999999999';
     world.schedules = world.schedules.map((entry) => ({ ...entry, occurrenceTaskId: current }));
     const { user } = render('/automation');
-    const row = within(await rowOf('Nightly build'));
+    await rowOf('Nightly build');
     expect(screen.queryByText('build it')).not.toBeInTheDocument();
 
-    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+    await user.click(screen.getByRole('link', { name: 'Nightly build' }));
 
-    const details = within(row.getByRole('region', { name: 'Details of Nightly build' }));
-    expect(details.getByText('build it')).toBeInTheDocument();
-    expect(details.getByRole('link', { name: 'Current task' })).toHaveAttribute(
+    expect(await screen.findByText('build it')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Nightly build' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Current task' })).toHaveAttribute(
       'href',
       `/tasks/${current}`,
     );
 
-    await user.click(row.getByRole('button', { name: 'Hide details of Nightly build' }));
+    await user.click(screen.getByRole('link', { name: 'Schedules' }));
+    await rowOf('Nightly build');
     expect(screen.queryByText('build it')).not.toBeInTheDocument();
   });
 
@@ -112,28 +113,30 @@ describe('Automation page, schedules', () => {
       entry.id === FIRST ? { ...entry, occurrenceTaskId: 'n1' } : entry,
     );
     const { user } = render('/automation');
-    const row = within(await rowOf('Nightly build'));
+    await rowOf('Nightly build');
 
-    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+    await user.click(screen.getByRole('link', { name: 'Nightly build' }));
+    await screen.findByRole('heading', { level: 1, name: 'Nightly build' });
 
-    const list = within(await row.findByRole('list', { name: 'Tasks of Nightly build' }));
+    const list = within(await screen.findByRole('list', { name: 'Tasks of Nightly build' }));
     expect(list.getAllByRole('link').map((link) => link.textContent)).toEqual(['Build today']);
     expect(list.getByRole('link')).toHaveAttribute('href', '/tasks/n1');
     expect(list.getByText('Running')).toBeInTheDocument();
-    expect(row.queryByRole('link', { name: 'Current task' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Current task' })).not.toBeInTheDocument();
   });
 
-  it('[web-542] an opened schedule with no task in the list shows no task heading', async () => {
+  it('[web-542] an opened schedule with no task in the list says there are no open tasks', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     await world.seed({ id: 'x1', title: 'Unrelated chore' });
     const { user } = render('/automation');
-    const row = within(await rowOf('Nightly build'));
+    await rowOf('Nightly build');
 
-    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+    await user.click(screen.getByRole('link', { name: 'Nightly build' }));
+    await screen.findByRole('heading', { level: 1, name: 'Nightly build' });
 
-    await waitFor(() => expect(world.taskLists.length).toBeGreaterThan(0));
-    expect(row.queryByText('Tasks')).not.toBeInTheDocument();
-    expect(row.queryByRole('list')).not.toBeInTheDocument();
+    expect(await screen.findByText('No open tasks.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Tasks of Nightly build' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Unrelated chore')).not.toBeInTheDocument();
   });
 
   it('[web-542] a task list that could not be loaded is said in the opened schedule, with Try again', async () => {
@@ -141,15 +144,16 @@ describe('Automation page, schedules', () => {
     await world.seed({ id: 'n1', title: 'Build today', overrides: { scheduleId: FIRST } });
     world.failing.add('task-list');
     const { user } = render('/automation');
-    const row = within(await rowOf('Nightly build'));
-    await user.click(row.getByRole('button', { name: 'Show details of Nightly build' }));
+    await rowOf('Nightly build');
+    await user.click(screen.getByRole('link', { name: 'Nightly build' }));
+    await screen.findByRole('heading', { level: 1, name: 'Nightly build' });
 
-    expect(await row.findByText('The tasks could not be loaded.')).toBeInTheDocument();
+    expect(await screen.findByText('The tasks could not be loaded.')).toBeInTheDocument();
     world.failing.delete('task-list');
-    await user.click(row.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await row.findByRole('link', { name: 'Build today' })).toBeInTheDocument();
-    expect(row.queryByText('The tasks could not be loaded.')).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Build today' })).toBeInTheDocument();
+    expect(screen.queryByText('The tasks could not be loaded.')).not.toBeInTheDocument();
   });
 
   it('[web-067] deletes a schedule only after the confirmation', async () => {
@@ -310,21 +314,22 @@ describe('Automation page, schedules', () => {
     expect(await screen.findByText('Nightly build v2')).toBeInTheDocument();
   });
 
-  it('[web-131] picks the priority from the pill and sends it', async () => {
+  it('[web-131] picks the priority from its segments and sends it', async () => {
     await world.seedSchedule({ id: FIRST, title: 'Nightly build' });
     const { user } = render('/automation');
     await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
     const dialog = within(await screen.findByRole('dialog'));
 
-    await user.click(dialog.getByRole('combobox', { name: 'Priority: Normal' }));
-    const list = await screen.findByRole('listbox', { name: 'Priority' });
-    expect(
-      within(list)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Urgent', 'High', 'Normal', 'Low']);
-    await user.click(within(list).getByRole('option', { name: 'High' }));
-    expect(dialog.getByRole('combobox', { name: 'Priority: High' })).toBeInTheDocument();
+    const list = within(dialog.getByRole('radiogroup', { name: 'Priority' }));
+    expect(list.getAllByRole('radio').map((option) => option.getAttribute('value'))).toEqual([
+      'urgent',
+      'high',
+      'normal',
+      'low',
+    ]);
+    expect(list.getByRole('radio', { name: 'Normal' })).toBeChecked();
+    await user.click(list.getByRole('radio', { name: 'High' }));
+    expect(list.getByRole('radio', { name: 'High' })).toBeChecked();
     await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
 
     await waitFor(() =>
@@ -334,6 +339,92 @@ describe('Automation page, schedules', () => {
     );
     const sent = world.writes.find((write) => write.path === updateClientScheduleRoute.path)?.body;
     expect(sent?.priority).toBe('high');
+  });
+
+  const editNightly = async (fields: object) => {
+    await world.seedSchedule({ id: FIRST, title: 'Nightly build', icon: '🌙' });
+    world.schedules = world.schedules.map((entry) => ({ ...entry, ...fields }));
+    const { user } = render('/automation');
+    await user.click(within(await rowOf('Nightly build')).getByRole('button', { name: /^Edit / }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const save = async () => {
+      await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+      const sent = () =>
+        world.writes.find((write) => write.path === updateClientScheduleRoute.path)?.body;
+      await waitFor(() => expect(sent()).toBeDefined());
+      return sent();
+    };
+    return { user, dialog, save };
+  };
+
+  it('[web-576] Edit schedule sends a new interval, start, last day, limit, model and effort', async () => {
+    const { user, dialog, save } = await editNightly({ everyMs: 6 * 3_600_000 });
+    const type = async (label: string, text: string) => {
+      const field = dialog.getByLabelText(label);
+      await user.clear(field);
+      await user.type(field, text);
+    };
+
+    expect(dialog.getByLabelText('Every')).toHaveValue('6');
+    expect(dialog.getByLabelText('Unit')).toHaveValue('h');
+    await type('Every', '2');
+    await user.selectOptions(dialog.getByLabelText('Unit'), 'd');
+    await type('Starts', '2027-01-05T07:30');
+    await user.click(dialog.getByRole('radio', { name: 'On …' }));
+    await type('Last day', '2027-02-28');
+    await type('Max at once', '2');
+    await user.selectOptions(dialog.getByLabelText('Model'), 'haiku');
+    await user.selectOptions(dialog.getByLabelText('Effort'), 'low');
+
+    expect(await save()).toMatchObject({
+      repeat: { everyMs: 2 * 86_400_000 },
+      at: new Date('2027-01-05T07:30').toISOString(),
+      until: new Date('2027-02-28T23:59:59.999').toISOString(),
+      runsLeft: null,
+      maxConcurrent: 2,
+      model: 'haiku',
+      effort: 'low',
+    });
+  });
+
+  it('[web-576] an edit that leaves the timing alone sends the end as it was, and no new start', async () => {
+    const { save } = await editNightly({
+      remaining: 3,
+      until: '2027-01-31T12:00:00.000Z',
+      occurrenceTaskId: '99999999-9999-4999-8999-999999999999',
+    });
+
+    const sent = await save();
+
+    expect(sent).toMatchObject({ runsLeft: 4, until: '2027-01-31T12:00:00.000Z' });
+    expect(sent).not.toHaveProperty('at');
+    expect(sent?.icon).toBe(world.schedules[0]?.icon);
+  });
+
+  it('[web-576] a number out of range is said under its field and nothing is written', async () => {
+    const { user, dialog } = await editNightly({});
+
+    await user.clear(dialog.getByLabelText('Every'));
+    await user.click(dialog.getByRole('radio', { name: 'After … runs' }));
+    await user.type(dialog.getByLabelText('Max at once'), 'many');
+    await user.click(dialog.getByRole('button', { name: 'Save schedule' }));
+
+    expect(dialog.getByText('Give a whole number, up to 10 years.')).toBeInTheDocument();
+    expect(dialog.getByText('Give a whole number of runs.')).toBeInTheDocument();
+    expect(dialog.getByLabelText('Max at once')).toBeInvalid();
+    expect(world.writes).toHaveLength(0);
+  });
+
+  it('[web-576] a schedule on a cron rule shows the rule as text and keeps it on save', async () => {
+    const { dialog, save } = await editNightly({
+      everyMs: null,
+      cron: '0 9 * * 1-5',
+      timezone: 'Europe/Lisbon',
+    });
+
+    expect(dialog.queryByLabelText('Every')).not.toBeInTheDocument();
+    expect(dialog.getByText('0 9 * * 1-5 (Europe/Lisbon)')).toBeInTheDocument();
+    expect((await save())?.repeat).toEqual({ cron: '0 9 * * 1-5', timezone: 'Europe/Lisbon' });
   });
 
   it('[web-131] turns auto-done on with the labelled switch and sends it', async () => {
