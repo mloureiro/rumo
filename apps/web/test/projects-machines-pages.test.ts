@@ -91,7 +91,7 @@ describe('the project page', () => {
 
     const epics = within(await screen.findByRole('list', { name: 'Epics' }));
     expect(epics.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      expect.stringMatching(/^Launch.*1 open task.*1 needs me$/),
+      expect.stringMatching(/^Launch.*1 open.*1 needs me$/),
     ]);
     const closed = within(screen.getByRole('list', { name: 'Closed epics' }));
     expect(closed.getByRole('listitem')).toHaveTextContent(/^Retired.*Closed /);
@@ -148,7 +148,7 @@ describe('what the project cards count', () => {
     );
     expect(epics.getByText('1', { selector: '.rumo-settings-count-text' })).toBeInTheDocument();
     const schedules = within(await screen.findByRole('region', { name: 'Schedules' }));
-    expect(schedules.getByText('1', { selector: '.rumo-settings-count-text' })).toBeInTheDocument();
+    expect(schedules.getByRole('link', { name: '1 schedule' })).toBeInTheDocument();
   });
 });
 

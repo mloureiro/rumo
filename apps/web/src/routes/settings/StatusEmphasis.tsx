@@ -1,6 +1,5 @@
 import { useId, type ReactNode } from 'react';
 
-import { Kanban } from '../../components/icons.js';
 import { usePhone } from '../../components/index.js';
 import { Segments } from '../../new-task/index.js';
 import {
@@ -30,13 +29,14 @@ export function StatusEmphasis(): ReactNode {
   const heading = useId();
   if (phone) return null;
   return (
-    <SettingsSection id={heading} icon={Kanban} title="Status emphasis" help={EMPHASIS_LEAD}>
+    <SettingsSection id={heading} title="Status emphasis" help={EMPHASIS_LEAD} scope="device">
       <ul className="rumo-emphasis-rows">
         {WIDTH_KEYS.map((key) => (
           <li key={key} className="rumo-emphasis-row">
             <span aria-hidden="true">{nameOf(key)}</span>
             <Segments
               label={nameOf(key)}
+              small
               value={states[key]}
               options={CHOICES.map((choice) => ({ ...choice, icon: null }))}
               onChange={(next) => set(key, next)}

@@ -41,7 +41,11 @@ export function ProjectGlyphPicker(props: {
 }
 
 export function ProjectControls(
-  props: ProjectControlProps & { readonly project: ProjectEntry; readonly menu: boolean },
+  props: ProjectControlProps & {
+    readonly project: ProjectEntry;
+    readonly menu: boolean;
+    readonly head?: boolean;
+  },
 ): ReactNode {
   const { project } = props;
   const { id, label, archived, isDefault } = project;
@@ -97,7 +101,7 @@ export function ProjectControls(
         <Button
           variant="subtle"
           color="var(--rumo-danger)"
-          size="compact-sm"
+          size="xs"
           leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
           aria-label={`Delete ${label}`}
           loading={props.checking}
@@ -109,8 +113,10 @@ export function ProjectControls(
       )}
       {isDefault ? null : (
         <Button
-          variant="default"
-          size="compact-sm"
+          {...(props.head && archived
+            ? { variant: 'default', className: 'rumo-button-accent' }
+            : { variant: 'subtle', color: 'var(--rumo-text)' })}
+          size="xs"
           leftSection={<ArchiveGlyph size={ICON} weight="bold" aria-hidden="true" />}
           aria-label={`${archiveLabel} ${label}`}
           loading={props.archiving}
@@ -121,8 +127,10 @@ export function ProjectControls(
         </Button>
       )}
       <Button
-        variant="default"
-        size="compact-sm"
+        {...(props.head && !archived
+          ? { variant: 'default' }
+          : { variant: 'subtle', color: 'var(--rumo-text)' })}
+        size="xs"
         leftSection={<PencilSimple size={ICON} weight="bold" aria-hidden="true" />}
         aria-label={`Rename ${label}`}
         data-focus={`rename:${id}`}

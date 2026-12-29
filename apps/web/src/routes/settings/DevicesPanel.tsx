@@ -1,4 +1,5 @@
 import { revokeClientDeviceRoute, type UiDevice } from '@rumo/contract';
+import { Button } from '@mantine/core';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 
@@ -14,14 +15,15 @@ import {
   failureSentence,
   useFailure,
 } from '../../components/index.js';
-import { LookBadge } from '../../components/LookBadge.js';
 import { useServers } from '../../servers/index.js';
 import { loadSigningKey, removeSigningKey } from '../../signing/index.js';
 import { useNow } from '../../time/clock.js';
-import { DEVICE_KIND_LOOKS, THIS_DEVICE_LOOK, usageMeta } from './account-model.js';
+import { addedOn, agoText, parseTime } from '../../time/format.js';
+import { DEVICE_KIND_NAMES } from './account-model.js';
 import { useDevices } from './device-data.js';
 import { PasskeysSection } from './PasskeysSection.js';
-import { RowAction, SettingsRow, SettingsRows, Unavailable } from './settings-parts.js';
+import { Unavailable } from './settings-parts.js';
+import { SettingsTable, type TableColumn } from './SettingsTable.js';
 
 export const NO_DEVICES = 'This server does not manage devices.';
 export const DEVICES_FAILED = 'The devices could not be loaded.';
@@ -29,6 +31,12 @@ export const DEVICES_LEAD =
   'The signing keys this server accepts for your account. A revoked device has to pair or sign in again.';
 
 const ICON = 'var(--rumo-icon-md)';
+const COLUMNS: readonly TableColumn[] = [
+  { label: 'Device' },
+  { label: 'Added' },
+  { label: 'Last used' },
+  { label: 'Actions', hidden: true },
+];
 
 export function DevicesPanel(): ReactNode {
   const { clientOf, recheck } = useServers();
@@ -86,34 +94,43 @@ export function DevicesPanel(): ReactNode {
           {list === undefined && !listFailed ? <LoadingShape shape="rows" /> : null}
         </div>
         {list === undefined || list.length === 0 ? null : (
-          <SettingsRows label="Devices">
+          <SettingsTable label="Devices" columns={COLUMNS}>
             {list.map((device) => {
-              const look = DEVICE_KIND_LOOKS[device.kind];
+              const used = parseTime(device.lastUsedAt);
               return (
-                <SettingsRow
-                  key={device.keyId}
-                  label={device.label}
-                  lead={look.icon}
-                  title={device.label}
-                  badges={
-                    <>
-                      <LookBadge look={look} />
-                      {device.keyId === own.data ? <LookBadge look={THIS_DEVICE_LOOK} /> : null}
-                    </>
-                  }
-                  meta={usageMeta(device.createdAt, device.lastUsedAt, now)}
-                  end={
-                    <RowAction
-                      name={device.label}
-                      label="Revoke"
-                      icon={<Prohibit size={ICON} weight="bold" aria-hidden="true" />}
+                <tr key={device.keyId}>
+                  <td>
+                    <div>
+                      <strong className="rumo-device-name">{device.label}</strong>
+                      {device.keyId === own.data ? (
+                        <span className="rumo-settings-tag" data-tone="ok">
+                          This device
+                        </span>
+                      ) : null}
+                      <div className="rumo-table-sub">{DEVICE_KIND_NAMES[device.kind]}</div>
+                    </div>
+                  </td>
+                  <td className="rumo-dir-used" data-label="Added">
+                    {addedOn(device.createdAt)}
+                  </td>
+                  <td className="rumo-dir-used" data-label="Last used">
+                    {used === null ? 'Never' : agoText(used, now)}
+                  </td>
+                  <td className="rumo-table-end">
+                    <Button
+                      variant="subtle"
+                      color="var(--rumo-danger)"
+                      size="xs"
+                      aria-label={`Revoke ${device.label}`}
                       onClick={() => setRevoking(device)}
-                    />
-                  }
-                />
+                    >
+                      Revoke
+                    </Button>
+                  </td>
+                </tr>
               );
             })}
-          </SettingsRows>
+          </SettingsTable>
         )}
       </div>
       <PasskeysSection />

@@ -1,13 +1,7 @@
-import { Button, Checkbox } from '@mantine/core';
+import { ActionIcon, Button, Switch } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
-import {
-  ArrowCounterClockwise,
-  CheckCircle,
-  FloppyDisk,
-  Plus,
-  Trash,
-} from '../../components/icons.js';
+import { ArrowCounterClockwise, Plus, Trash } from '../../components/icons.js';
 import { ConfirmDialog, LoadFailed, LoadingShape, Notice } from '../../components/index.js';
 import type { DocumentName, LoadedDocument } from '../../pages/index.js';
 import {
@@ -23,6 +17,8 @@ import { OrderedRules, type RuleOrder } from './OrderedRules.js';
 import { Unavailable } from './settings-parts.js';
 
 export const SAVE_FAILED_TEXT = 'The rules could not be saved.';
+export const NOTHING_TO_SAVE = 'No changes to save.';
+export const NOTHING_TO_DISCARD = 'No changes to discard.';
 export const ORDER_LEAD = 'The first rule that matches wins. Drag a rule to change the order.';
 
 const ICON = 'var(--rumo-icon-md)';
@@ -44,10 +40,9 @@ export interface RulesKind<Rule> {
 
 function SaveState(props: {
   readonly editor: RulesEditor<unknown>;
-  readonly version: number;
   readonly invalid: number;
 }): ReactNode {
-  const { editor, version, invalid } = props;
+  const { editor, invalid } = props;
   if (editor.conflict) {
     return (
       <span className="rumo-rules-state" data-tone="danger">
@@ -69,13 +64,7 @@ function SaveState(props: {
       </span>
     );
   }
-  if (version === 0) return <span className="rumo-rules-state">No changes to save.</span>;
-  return (
-    <span className="rumo-rules-state" data-tone="ok">
-      <CheckCircle size={ICON} weight="fill" aria-hidden="true" />
-      Version {version}, all changes saved
-    </span>
-  );
+  return <span className="rumo-reason">{NOTHING_TO_SAVE}</span>;
 }
 
 function RulesFooter<Rule>(props: {
@@ -91,6 +80,7 @@ function RulesFooter<Rule>(props: {
   const savedNotice = useRef<HTMLDivElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const shown = saved && !editor.dirty;
+  const nothingToDiscard = !editor.dirty && !editor.conflict;
   useEffect(() => {
     if (!shown || !focusSaved.current) return;
     focusSaved.current = false;
@@ -99,47 +89,53 @@ function RulesFooter<Rule>(props: {
   }, [shown, focusSaved]);
   return (
     <div className="rumo-rules-footer">
-      {editor.error === null ? null : <Notice tone="danger">{editor.error}</Notice>}
+      {editor.error === null ? null : (
+        <Notice tone={editor.conflict ? 'warn' : 'danger'}>{editor.error}</Notice>
+      )}
       {shown ? (
         <div ref={savedNotice} tabIndex={-1}>
           <Notice tone="ok">Saved. Version {version} applies everywhere you use Rumo.</Notice>
         </div>
       ) : null}
-      <div className="rumo-settings-actions" data-split="">
-        <div className="rumo-rules-start">
+      <div className="rumo-rules-actions">
+        <div className="rumo-with-reason">
           <Button
             variant="subtle"
             color="var(--rumo-danger)"
-            disabled={!editor.dirty && !editor.conflict}
-            leftSection={<ArrowCounterClockwise size={ICON} weight="bold" aria-hidden="true" />}
+            size="xs"
+            disabled={nothingToDiscard}
             onClick={() => setAsking(true)}
           >
             Discard changes
           </Button>
-          <SaveState editor={editor as RulesEditor<unknown>} version={version} invalid={invalid} />
+          {nothingToDiscard ? <span className="rumo-reason">{NOTHING_TO_DISCARD}</span> : null}
         </div>
         <div className="rumo-rules-end">
           <Button
             variant="default"
+            size="xs"
             leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
             onClick={() => editor.change([...editor.rules, kind.blank])}
           >
             Add rule
           </Button>
-          <Button
-            ref={saveButton}
-            variant="default"
-            color="var(--rumo-accent-text)"
-            loading={editor.saving}
-            disabled={!editor.dirty || editor.conflict || invalid > 0}
-            leftSection={<FloppyDisk size={ICON} weight="bold" aria-hidden="true" />}
-            onClick={() => {
-              focusSaved.current = document.activeElement === saveButton.current;
-              void editor.save();
-            }}
-          >
-            Save rules
-          </Button>
+          <div className="rumo-with-reason" data-end="">
+            <Button
+              ref={saveButton}
+              variant="default"
+              className="rumo-button-accent"
+              size="xs"
+              loading={editor.saving}
+              disabled={!editor.dirty || editor.conflict || invalid > 0}
+              onClick={() => {
+                focusSaved.current = document.activeElement === saveButton.current;
+                void editor.save();
+              }}
+            >
+              Save rules
+            </Button>
+            <SaveState editor={editor as RulesEditor<unknown>} invalid={invalid} />
+          </div>
         </div>
       </div>
       <ConfirmDialog
@@ -200,35 +196,32 @@ function Editor<Rule extends { readonly ignoreCase: boolean }>(props: {
         data-landing={order?.landing ?? undefined}
       >
         {order?.grip}
-        <div className="rumo-rule-fields">
-          {props.fields(
-            rule,
-            index,
-            (change) => update(index, change),
-            kind.isBlank(rule) ? null : (problems[index] ?? null),
-          )}
-        </div>
-        <div className="rumo-rule-foot">
-          <Checkbox
-            label="Ignore case"
-            aria-label={`Ignore case ${number}`}
-            checked={rule.ignoreCase}
-            onChange={(event) =>
-              update(index, { ignoreCase: event.currentTarget.checked } as Partial<Rule>)
-            }
-          />
-          <div className="rumo-rule-actions">
-            <Button
-              variant="subtle"
-              color="var(--rumo-danger)"
-              aria-label={`Remove rule ${number}`}
-              leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
-              onClick={() => editor.change(rules.filter((_, at) => at !== index))}
-            >
-              Remove
-            </Button>
-            {order?.menu}
-          </div>
+        {props.fields(
+          rule,
+          index,
+          (change) => update(index, change),
+          kind.isBlank(rule) ? null : (problems[index] ?? null),
+        )}
+        <Switch
+          className="rumo-rule-case"
+          label="Ignore case"
+          labelPosition={order === null ? 'right' : 'left'}
+          aria-label={`Ignore case ${number}`}
+          checked={rule.ignoreCase}
+          onChange={(event) =>
+            update(index, { ignoreCase: event.currentTarget.checked } as Partial<Rule>)
+          }
+        />
+        <div className="rumo-rule-actions">
+          <ActionIcon
+            variant="subtle"
+            color="var(--rumo-text)"
+            aria-label={`Remove rule ${number}`}
+            onClick={() => editor.change(rules.filter((_, at) => at !== index))}
+          >
+            <Trash size={ICON} weight="bold" aria-hidden="true" />
+          </ActionIcon>
+          {order?.menu}
         </div>
       </section>
     );
@@ -236,9 +229,14 @@ function Editor<Rule extends { readonly ignoreCase: boolean }>(props: {
   return (
     <div className="rumo-settings-block">
       <div className="rumo-settings-sheet">
-        <div className="rumo-settings-sheet-body">
-          <p className="rumo-settings-note">{kind.lead}</p>
-          {kind.ordered === undefined ? null : <p className="rumo-settings-note">{ORDER_LEAD}</p>}
+        <div className="rumo-rules-head">
+          <div>
+            <p>{kind.lead}</p>
+            {kind.ordered === undefined ? null : <p>{ORDER_LEAD}</p>}
+          </div>
+          {load.loaded.version === 0 ? null : (
+            <span className="rumo-settings-tag">Version {load.loaded.version}</span>
+          )}
         </div>
         {rules.length === 0 ? (
           <div className="rumo-settings-sheet-body">
@@ -257,7 +255,7 @@ function Editor<Rule extends { readonly ignoreCase: boolean }>(props: {
             {card}
           </OrderedRules>
         )}
-        <div className="rumo-settings-sheet-body">{props.extra(rules)}</div>
+        {props.extra(rules)}
         <div className="rumo-settings-sheet-body">
           <RulesFooter
             kind={kind}

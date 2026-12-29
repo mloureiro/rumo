@@ -5,21 +5,13 @@ import {
   LoadFailed,
   LoadingShape,
   PriorityBadge,
+  STATUS_LOOKS,
   StatusBadge,
   loadFailed,
   useCompactShell,
 } from '../../components/index.js';
 import { EntityGlyph } from '../../components/IconGlyph.js';
-import {
-  ArrowRight,
-  CalendarDots,
-  CaretRight,
-  Clock,
-  FolderOpen,
-  Kanban,
-  Repeat,
-  Rss,
-} from '../../components/icons.js';
+import { ArrowRight, CaretRight, Clock, FolderOpen, Repeat } from '../../components/icons.js';
 import {
   offlineMachine,
   usageHoldUntil,
@@ -48,6 +40,7 @@ import { SettingsSection } from './settings-parts.js';
 export const NO_PINNED =
   'No schedule is pinned to this machine. Unpinned schedules run on any machine.';
 
+const HOLD = 'Usage hold';
 const ICON = 'var(--rumo-icon-md)';
 
 const TASK_ORDER = ['running', 'todo', 'waiting'] as const;
@@ -55,6 +48,7 @@ const TASK_ORDER = ['running', 'todo', 'waiting'] as const;
 export function MachineTasksSection(props: {
   readonly present: PresentMachine;
   readonly onlineWithinSeconds: number | null;
+  readonly projects: readonly ProjectEntry[] | undefined;
 }): ReactNode {
   const { present, onlineWithinSeconds } = props;
   const machine = present.machine.name;
@@ -89,26 +83,45 @@ export function MachineTasksSection(props: {
   );
   if (here.length === 0 && !failed) return null;
   return (
-    <SettingsSection id="rumo-machine-tasks" icon={Kanban} title="Tasks here">
+    <SettingsSection id="rumo-machine-tasks" title="Tasks here">
       {failed ? (
         <LoadFailed onRetry={() => void tasks.refetch()}>The tasks could not be loaded.</LoadFailed>
       ) : null}
       {here.length === 0 ? null : (
         <ul className="rumo-settings-rows" aria-label="Tasks here">
-          {here.map((card) => (
-            <li key={card.task.id} className="rumo-settings-row-item">
-              <div className="rumo-settings-row-body">
-                <Link className="rumo-machine-task" to={`/tasks/${card.task.id}`}>
-                  {card.title}
-                </Link>
-                <span className="rumo-settings-row-meta">
-                  <StatusBadge status={card.task.status} />
-                  <span>{noteOf(card)}</span>
-                  <PriorityBadge priority={card.task.priority} />
-                </span>
-              </div>
-            </li>
-          ))}
+          {here.map((card) => {
+            const look = STATUS_LOOKS[card.task.status];
+            const note = noteOf(card);
+            const project = props.projects?.find((entry) => entry.id === card.task.projectId);
+            return (
+              <li key={card.task.id} className="rumo-settings-row-item">
+                <look.icon
+                  size={ICON}
+                  weight={look.weight}
+                  style={{ color: look.color }}
+                  aria-hidden="true"
+                />
+                <div className="rumo-settings-row-body">
+                  <Link className="rumo-machine-task" to={`/tasks/${card.task.id}`}>
+                    <EntityGlyph value={card.icon} />
+                    <span>{card.title}</span>
+                  </Link>
+                  <span className="rumo-settings-row-meta">
+                    <StatusBadge status={card.task.status} shape="tag" />
+                    {project === undefined ? null : <span>{project.label}</span>}
+                    {note === null ? null : note.startsWith(HOLD) ? (
+                      <span className="rumo-settings-tag" data-tone="warning">
+                        {note}
+                      </span>
+                    ) : (
+                      <span>{note}</span>
+                    )}
+                    <PriorityBadge priority={card.task.priority} shape="tag" />
+                  </span>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </SettingsSection>
@@ -130,7 +143,6 @@ export function MachineFeedsSection(props: {
       aria-labelledby="rumo-machine-feeds"
     >
       <div className="rumo-settings-section-head">
-        <Rss size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-feeds">Feeds on this machine</h2>
         {count === undefined || count === 0 ? null : (
           <span className="rumo-settings-count-text">{count}</span>
@@ -242,7 +254,6 @@ export function MachineSchedulesSection(props: {
       aria-labelledby="rumo-machine-schedules"
     >
       <div className="rumo-settings-section-head">
-        <CalendarDots size={ICON} weight="bold" aria-hidden="true" />
         <h2 id="rumo-machine-schedules">Schedules pinned here</h2>
         {pinned === undefined || pinned.length === 0 ? null : (
           <span className="rumo-settings-count-text">{pinned.length}</span>

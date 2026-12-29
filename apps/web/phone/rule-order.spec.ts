@@ -79,7 +79,7 @@ for (const width of [375, 768]) {
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await openTitles(page);
-    const box = page.getByRole('checkbox', { name: 'Ignore case 1' });
+    const box = page.getByRole('switch', { name: 'Ignore case 1' });
     const label = page.getByText('Ignore case').first();
     await label.scrollIntoViewIfNeeded();
     const bounds = await label.boundingBox();

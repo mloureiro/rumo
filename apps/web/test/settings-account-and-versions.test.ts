@@ -135,7 +135,7 @@ describe('Settings › Devices passkeys', () => {
     const { user } = render();
     await openSettings(user, 'Devices');
     await user.click(
-      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove Laptop key' }),
+      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove passkey Laptop key' }),
     );
     const dialog = within(await screen.findByRole('dialog'));
     expect(world.passkeys).toHaveLength(1);
@@ -155,7 +155,7 @@ describe('Settings › Devices passkeys', () => {
     expect(screen.queryByRole('button', { name: 'Add passkey' })).not.toBeInTheDocument();
     expect(screen.getByText(PASSKEY_NOT_IN_APP).closest('[role]')).toBeNull();
     expect(
-      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove Laptop key' }),
+      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove passkey Laptop key' }),
     ).toBeInTheDocument();
   });
 
@@ -188,7 +188,7 @@ describe('Settings › Devices passkeys', () => {
     const { user } = render();
     await openSettings(user, 'Devices');
     await user.click(
-      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove Laptop key' }),
+      within(await rowOf('Laptop key')).getByRole('button', { name: 'Remove passkey Laptop key' }),
     );
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Remove passkey' }));

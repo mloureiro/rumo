@@ -90,7 +90,7 @@ describe('Settings › Projects', () => {
     const archived = await screen.findByRole('list', { name: /^Archived projects of / });
     expect(within(archived).getByText('Old API')).toBeInTheDocument();
     expect(within(archived).getByText(/^Archived \d{1,2} \w+ 2026$/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Archived' }).parentElement).toHaveTextContent('1');
+    expect(screen.getByRole('heading', { name: 'Archived' })).toBeInTheDocument();
   });
 
   it('[web-083] a project is created from the page with its name and icon sealed', async () => {
@@ -729,7 +729,7 @@ describe('the project page actions', () => {
     await user.click(await button('Archive Bravo'));
 
     await waitFor(async () => expect(await button('Unarchive Bravo')).toHaveFocus());
-    expect(screen.getByText(/^Archived \w/)).toBeInTheDocument();
+    expect(screen.getByText(/^Archived \d/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Change icon for Bravo' })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/settings/projects/${PROJECT_BRAVO}`);
 

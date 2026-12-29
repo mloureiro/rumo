@@ -1,4 +1,4 @@
-import { listClientDirectoriesRoute } from '@rumo/contract';
+import { advertisedCliClientMachinesRoute, listClientDirectoriesRoute } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -13,21 +13,28 @@ import { usePage, type Page } from '../../pages/index.js';
 import { useSchedules, type ScheduleView, type SchedulesData } from '../automation/index.js';
 import { attempt } from '../../tasks/card-model.js';
 import { usageLines, usageWindows, type UsageWindow } from './machine-model.js';
-import { UNREADABLE_DIRECTORY } from '../../projects/declared-directories.js';
+import { PROJECT_DIRECTORIES, UNREADABLE_DIRECTORY } from '../../projects/declared-directories.js';
 
 export interface MachineDirectory {
   readonly id: string;
   readonly path: string;
   readonly repo: string | null;
   readonly projectId: string;
+  readonly lastUsedAt: string | null;
 }
+
+const offersLastUsed = (page: Page | null): boolean =>
+  page?.features.includes(PROJECT_DIRECTORIES) === true;
 
 const directoriesQuery = (page: Page | null, machine: string) => ({
   queryKey: [...(page?.base ?? []), 'machine-directories', machine],
   enabled: page !== null && page.features.includes('directories'),
   queryFn: async (): Promise<readonly MachineDirectory[]> => {
     if (page === null) return [];
-    const answer = await page.call(listClientDirectoriesRoute, { machine });
+    const answer = await page.call(listClientDirectoriesRoute, {
+      machine,
+      ...(offersLastUsed(page) ? { withLastUsed: 'true' as const } : {}),
+    });
     const opened = await Promise.all(
       answer.directories.map(async (directory): Promise<MachineDirectory> => ({
         id: directory.id,
@@ -36,6 +43,7 @@ const directoriesQuery = (page: Page | null, machine: string) => ({
           UNREADABLE_DIRECTORY,
         repo: await attempt(page.keys, bindings.directoryRepo(directory.id), directory.repo),
         projectId: directory.projectId,
+        lastUsedAt: directory.lastUsedAt ?? null,
       })),
     );
     return opened.sort((a, b) => a.path.localeCompare(b.path));
@@ -44,6 +52,7 @@ const directoriesQuery = (page: Page | null, machine: string) => ({
 
 export interface MachineDirectories {
   readonly offered: boolean;
+  readonly showLastUsed: boolean;
   readonly directories: readonly MachineDirectory[] | undefined;
   readonly failed: boolean;
   retry(): Promise<unknown>;
@@ -54,10 +63,22 @@ export function useMachineDirectories(machine: string): MachineDirectories {
   const listing = useQuery(directoriesQuery(page, machine));
   return {
     offered: page?.features.includes('directories') === true,
+    showLastUsed: offersLastUsed(page),
     directories: listing.data,
     failed: loadFailed(listing),
     retry: () => listing.refetch(),
   };
+}
+
+export function useVersionToInstall(wanted: boolean): string | null {
+  const page = usePage();
+  const advertised = useQuery({
+    queryKey: [...(page?.base ?? []), 'machine-advertised-cli'],
+    enabled: page !== null && wanted,
+    queryFn: async (): Promise<string | null> =>
+      page === null ? null : (await page.call(advertisedCliClientMachinesRoute, {})).version,
+  });
+  return advertised.data ?? null;
 }
 
 export function useReloadPresence(): () => Promise<unknown> {
