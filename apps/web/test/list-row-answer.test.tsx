@@ -15,6 +15,7 @@ import { frozenClock, isoAt, minutes } from './board-world.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
 import { renderApp } from './render.js';
 import { chooseEpic, chooseProject } from './scope.js';
+import { silentServer } from './silent-server.js';
 import { media } from './setup.js';
 import { openTwoServers } from './two-servers.js';
 
@@ -777,37 +778,7 @@ describe('a row the owner answered', () => {
 });
 
 describe('the open row of a server that stops answering', () => {
-  it('[web-599] goes with its server and opens again with its text when it is back', async () => {
-    let down = false;
-    const { user, b } = await openTwoServers(
-      '/list?status=needs-me',
-      { id: 'b1', title: 'On B', status: 'needs-me' },
-      async (_a, other) => {
-        other.eventsStatus = 500;
-      },
-    );
-    const check = b.check;
-    vi.spyOn(b, 'check').mockImplementation((server, transport) =>
-      down ? Promise.resolve({ state: 'unreachable' }) : check(server, transport),
-    );
-    await user.type(await open(user, 'On B'), 'for B');
-
-    down = true;
-    b.failReads = true;
-    act(() => void window.dispatchEvent(new Event('focus')));
-    await advance(10_000);
-    await waitFor(() => expect(panels()).toEqual([]));
-
-    down = false;
-    b.failReads = false;
-    act(() => void window.dispatchEvent(new Event('focus')));
-    await advance(10_000);
-
-    expect(await replyBox()).toHaveValue('for B');
-  });
-
-  it('[web-613] moves nothing when its server brings the open row back', async () => {
-    let down = false;
+  it('[web-599] stays open with its text and moves nothing while its server is silent and after', async () => {
     const scrolled = scrolledRows();
     const { user, b } = await openTwoServers(
       '/list?status=needs-me',
@@ -816,27 +787,20 @@ describe('the open row of a server that stops answering', () => {
         other.eventsStatus = 500;
       },
     );
-    const check = b.check;
-    vi.spyOn(b, 'check').mockImplementation((server, transport) =>
-      down ? Promise.resolve({ state: 'unreachable' }) : check(server, transport),
-    );
-    await open(user, 'On B');
-    await advance(100);
+    const server = silentServer({ check: b.check, fetch: b.fetch });
+    vi.spyOn(b, 'check').mockImplementation(server.check);
+    const box = await open(user, 'On B');
+    await user.type(box, 'for B');
     const rows = () => scrolled.filter((element) => element.matches('.rumo-list-row')).length;
     expect(rows()).toBe(1);
 
-    down = true;
-    b.failReads = true;
-    act(() => void window.dispatchEvent(new Event('focus')));
-    await advance(10_000);
-    await waitFor(() => expect(panels()).toEqual([]));
-    down = false;
-    b.failReads = false;
-    act(() => void window.dispatchEvent(new Event('focus')));
-    await advance(10_000);
-    await replyBox();
-    await advance(100);
+    await server.fallSilent();
+    expect(screen.getByText('Server B is not answering. Rumo retries on its own.')).toBeVisible();
+    expect(await replyBox()).toBe(box);
 
+    await server.answerAgain();
+    expect(await replyBox()).toBe(box);
+    expect(box).toHaveValue('for B');
     expect(rows()).toBe(1);
   });
 });

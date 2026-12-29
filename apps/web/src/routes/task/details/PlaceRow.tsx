@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import type { OfflineMachine } from '../../../components/machines/index.js';
 import { homePath, RunsOn, type RunsOnValue } from '../../../components/runs-on/index.js';
 import { Desktop, Shuffle, Warning, WifiSlash } from '../../../components/icons.js';
-import { ConfirmDialog, type SaveMarks } from '../../../components/index.js';
+import { ConfirmDialog, useSilentReason, type SaveMarks } from '../../../components/index.js';
 import { agoText } from '../../../time/format.js';
 import { DetailRow } from '../DetailRow.js';
 import { ANY_MACHINE_TEXT, placeTarget } from '../details-model.js';
@@ -41,6 +41,7 @@ export function PlaceRow(props: {
   const pinnedPath = pathOf(task.directoryId) ?? view.legacyDirectory;
   const legacyOnly = task.directoryId === null ? view.legacyDirectory : null;
   const locked = lockedReason !== undefined;
+  const silent = useSilentReason('Drop session and change');
 
   const place = (next: RunsOnValue): void =>
     void marks.apply('runs-on', () => actions.configure({ place: next }));
@@ -114,6 +115,7 @@ export function PlaceRow(props: {
         onClose={() => setAsking(false)}
         confirmLabel="Drop session and change"
         confirmIcon={<Warning size={ICON} weight="bold" aria-hidden="true" />}
+        blocked={silent}
         onConfirm={() => {
           setAsking(false);
           place(pending);

@@ -6,8 +6,8 @@ import { PROPOSAL_SEEN_FEATURE, useTaskListOwnedIf } from '../tasks/task-list.js
 import type { ScopeServer, ServerLink } from './scope-model.js';
 
 export const linkOf = (view: ConnectionView): ServerLink => {
-  if (view.state === 'up') return 'online';
-  return isNotAnswering(view) ? 'silent' : 'other';
+  if (isNotAnswering(view)) return 'silent';
+  return view.state === 'up' ? 'online' : 'other';
 };
 
 interface Reported {

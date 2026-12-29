@@ -1,5 +1,5 @@
 import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { GateCard } from '../components/GateCard.js';
 import { FieldFailure } from '../components/FieldFailure.js';
@@ -14,6 +14,8 @@ import { CaretLeft, LockSimpleOpen } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { failureSentence, type OwnReasons } from '../components/request-failure.js';
+import { SilentReason } from '../components/SilentReason.js';
+import { useSilentReason } from '../components/use-silent-reason.js';
 import { useServers } from '../servers/index.js';
 import {
   KeyProblem,
@@ -56,8 +58,11 @@ function PassphraseForm(props: {
   const { owner, error, busy, run, adopt } = useUnlock(props.owner, NOT_UNLOCKED);
   const placed = placedError(error);
   const [passphrase, setPassphrase] = useState('');
+  const silent = useSilentReason('Unlock');
+  const silentId = useId();
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+    if (silent !== null) return;
     void run(async (client) => {
       const unlocked = await unlockWithPassphrase(client, owner, passphrase);
       await adopt(unlocked.keys, unlocked.dataKey);
@@ -77,10 +82,13 @@ function PassphraseForm(props: {
           error={placed.at('passphrase')}
         />
         {placed.elsewhere === null ? null : <Notice tone="danger">{placed.elsewhere}</Notice>}
+        <SilentReason id={silentId} reason={silent} />
         <GateActions keys>
           <Button
             type="submit"
             loading={busy}
+            disabled={silent !== null}
+            aria-describedby={silent === null ? undefined : silentId}
             leftSection={
               <LockSimpleOpen size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
             }
@@ -107,8 +115,11 @@ function RecoveryForm(props: { readonly owner: string; readonly onBack: () => vo
   const [recoveryKey, setRecoveryKey] = useState('');
   const [passphrase, setPassphrase] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const silent = useSilentReason('Set passphrase and open');
+  const silentId = useId();
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+    if (silent !== null) return;
     const problem = passphraseCheck(passphrase, confirmation);
     if (problem !== null) {
       setError(problem);
@@ -156,8 +167,14 @@ function RecoveryForm(props: { readonly owner: string; readonly onBack: () => vo
           error={placed.at('confirmation')}
         />
         {placed.elsewhere === null ? null : <Notice tone="danger">{placed.elsewhere}</Notice>}
+        <SilentReason id={silentId} reason={silent} />
         <GateActions keys>
-          <Button type="submit" loading={busy}>
+          <Button
+            type="submit"
+            loading={busy}
+            disabled={silent !== null}
+            aria-describedby={silent === null ? undefined : silentId}
+          >
             Set passphrase and open
           </Button>
         </GateActions>

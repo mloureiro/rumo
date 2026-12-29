@@ -19,6 +19,7 @@ import {
   useFailure,
   usePhone,
   useSaveMarks,
+  useSilentReason,
 } from '../../components/index.js';
 import { refusalOf } from '../../components/runs-on/runs-on-model.js';
 import { REISSUE_NOT_IN_APP, useMachineActions } from '../../machines/index.js';
@@ -245,6 +246,8 @@ function RevokeBlock(props: {
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
   const failed = failure !== null;
+  const confirmLabel = failed ? 'Try again' : 'Revoke machine';
+  const silent = useSilentReason(confirmLabel);
   const confirm = (): void => {
     setBusy(true);
     clear();
@@ -283,7 +286,7 @@ function RevokeBlock(props: {
         opened={asking}
         title={`Revoke ${name}?`}
         onClose={close}
-        confirmLabel={failed ? 'Try again' : 'Revoke machine'}
+        confirmLabel={confirmLabel}
         confirmIcon={
           failed ? (
             <ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />
@@ -292,6 +295,7 @@ function RevokeBlock(props: {
           )
         }
         busy={busy}
+        blocked={silent}
         error={failure?.sentence}
         onConfirm={confirm}
       >

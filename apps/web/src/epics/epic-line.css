@@ -118,7 +118,8 @@
   justify-content: flex-end;
 }
 
-.rumo-epic-line[data-editing] > .rumo-form-failure {
+.rumo-epic-line[data-editing] > .rumo-form-failure,
+.rumo-epic-line[data-editing] > .rumo-silent-reason {
   justify-content: flex-start;
   padding-inline-start: calc(34px + var(--rumo-space-2));
 }
@@ -139,7 +140,8 @@
     height: var(--rumo-touch-target);
   }
 
-  .rumo-epic-line[data-editing] > .rumo-form-failure {
+  .rumo-epic-line[data-editing] > .rumo-form-failure,
+  .rumo-epic-line[data-editing] > .rumo-silent-reason {
     padding-inline-start: calc(var(--rumo-touch-target) + var(--rumo-space-2));
   }
 }

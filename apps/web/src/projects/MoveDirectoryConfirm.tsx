@@ -1,8 +1,10 @@
 import { Button, Modal } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import { useConfirmSheet } from '../components/ConfirmDialog.js';
 import { ArrowRight } from '../components/icons.js';
+import { SilentReason } from '../components/SilentReason.js';
+import { useSilentReason } from '../components/use-silent-reason.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -14,6 +16,8 @@ export function MoveDirectoryConfirm(props: {
   readonly onConfirm: () => void;
 }): ReactNode {
   const sheet = useConfirmSheet();
+  const silent = useSilentReason('Move with them');
+  const silentId = useId();
   return (
     <Modal
       opened={props.opened}
@@ -22,6 +26,7 @@ export function MoveDirectoryConfirm(props: {
       {...sheet}
     >
       <p className="rumo-confirm">Tasks and schedules that use this folder move with it.</p>
+      <SilentReason id={silentId} reason={silent} />
       <div className="rumo-confirm-actions">
         <Button variant="subtle" color="var(--rumo-text)" data-autofocus onClick={props.onCancel}>
           Cancel
@@ -30,6 +35,8 @@ export function MoveDirectoryConfirm(props: {
           variant="default"
           color="var(--rumo-accent-text)"
           leftSection={<ArrowRight size={ICON} weight="bold" aria-hidden="true" />}
+          disabled={silent !== null}
+          aria-describedby={silent === null ? undefined : silentId}
           onClick={props.onConfirm}
         >
           Move with them
