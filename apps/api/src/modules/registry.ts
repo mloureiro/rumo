@@ -16,6 +16,7 @@ import { signInModule } from './sign-in/index.js';
 import { webModule } from './web/index.js';
 
 export const MODULES = [
+  accessLogModule,
   buildModule,
   databaseModule,
   signInModule,
@@ -28,7 +29,6 @@ export const MODULES = [
   feedsModule,
   webModule,
   cleanupModule,
-  accessLogModule,
 ] as const;
 
 export type RegisteredModule = (typeof MODULES)[number];

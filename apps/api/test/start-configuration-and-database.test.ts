@@ -557,18 +557,20 @@ describe('access log', () => {
     return join(folder, 'access.log');
   };
 
-  it('[api-112] with ACCESS_LOG set one line per request holds method, path without query and status', async () => {
+  it('[api-112] with ACCESS_LOG set one line per request holds time, method, path without query, status and duration', async () => {
     const file = logFile();
     const { app } = await started(noLoginEnv({ ACCESS_LOG: file }));
     await app.inject({ url: '/healthz?probe=1' });
     await app.inject({ method: 'POST', url: '/api/client/me', payload: '{}' });
     await app.inject({ url: '/missing' });
     await vi.waitFor(() =>
-      expect(readFileSync(file, 'utf8').trim().split('\n')).toEqual([
-        'GET /healthz 200',
-        'POST /api/client/me 415',
-        'GET /missing 404',
-      ]),
+      expect(readFileSync(file, 'utf8').trim().split('\n')).toEqual(
+        ['GET /healthz 200', 'POST /api/client/me 415', 'GET /missing 404'].map((request) =>
+          expect.stringMatching(
+            new RegExp(`^\\d{4}-\\d\\d-\\d\\dT[\\d:]{8}\\.\\d{3}Z ${request} \\d+ms$`),
+          ),
+        ),
+      ),
     );
   });
 
