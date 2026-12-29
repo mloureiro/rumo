@@ -1,5 +1,5 @@
 import { CONTRACT, MIN_SERVER } from '@rumo/contract';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RumoBridge } from '../src/bridge/index.js';
@@ -215,11 +215,9 @@ describe('not-answering banner', () => {
   it('[web-538] the row of a server that stopped answering says when it last answered', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let now = Date.parse('2026-01-01T10:00:00Z');
-    const check = vi.fn(upCheck);
-    const server = silentServer({ check });
+    const server = silentServer();
     renderApp({ path: '/settings/servers', check: server.check, clock: () => now });
-    await waitFor(() => expect(check).toHaveBeenCalled());
-    await act(async () => void (await check.mock.results[0]?.value));
+    await screen.findByText('No sign-in needed');
     now += 8 * 60_000;
     await server.fallSilent();
     const row = (await screen.findByText('Last answer 8 min ago')).closest('li');
