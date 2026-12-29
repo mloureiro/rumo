@@ -113,7 +113,7 @@ fn remove_folder(folder: &Path) -> io::Result<()> {
 
 fn tool(program: &str, args: Vec<OsString>, cancel: &AtomicBool) -> Result<Output, String> {
     let env = [("PATH".to_string(), "/usr/bin:/bin".to_string())];
-    run_cancellable(Path::new(program), &args, &env, TOOL_LIMIT, cancel)
+    run_cancellable(program, Path::new(program), &args, &env, TOOL_LIMIT, cancel)
 }
 
 fn unpack(archive: &Path, into: &Path, cancel: &AtomicBool) -> Result<(), String> {

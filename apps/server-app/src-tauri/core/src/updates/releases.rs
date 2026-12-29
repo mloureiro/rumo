@@ -138,7 +138,7 @@ impl Releases {
         limit: Duration,
         cancel: &AtomicBool,
     ) -> Result<String, String> {
-        let output = run_cancellable(&self.program, &args, &self.env, limit, cancel)?;
+        let output = run_cancellable("the CLI", &self.program, &args, &self.env, limit, cancel)?;
         if output.code == 0 {
             Ok(output.stdout)
         } else {

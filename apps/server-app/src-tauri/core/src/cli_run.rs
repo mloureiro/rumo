@@ -66,10 +66,18 @@ pub fn run_program(
     env: &[(String, String)],
     timeout: Duration,
 ) -> Result<Output, String> {
-    run_cancellable(program, args, env, timeout, &AtomicBool::new(false))
+    run_cancellable(
+        "the CLI",
+        program,
+        args,
+        env,
+        timeout,
+        &AtomicBool::new(false),
+    )
 }
 
 pub fn run_cancellable(
+    what: &str,
     program: &std::path::Path,
     args: &[std::ffi::OsString],
     env: &[(String, String)],
@@ -89,13 +97,12 @@ pub fn run_cancellable(
     let stdout = drain(child.stdout.take().ok_or("no stdout")?);
     let stderr = drain(child.stderr.take().ok_or("no stderr")?);
     let started = Instant::now();
-    let name = program.file_name().unwrap_or_default().to_string_lossy();
     let status = loop {
         let stopped = if cancel.load(Ordering::Relaxed) {
             Some(CANCELLED.to_string())
         } else {
             (started.elapsed() >= timeout)
-                .then(|| format!("{name} timed out after {} s", timeout.as_secs()))
+                .then(|| format!("{what} timed out after {} s", timeout.as_secs()))
         };
         match child.try_wait() {
             Ok(Some(status)) => break status,
