@@ -152,6 +152,64 @@ test.describe('the task page top and prompt', () => {
   });
 });
 
+test.describe('Copy under a message', () => {
+  const NOTE = 'Copy agent note as markdown';
+
+  test('[web-654] shows on a phone with no hover, and a press anywhere in 44 px reaches it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openPlain(page, { prompt: 'Do the thing' });
+    const buttons = [
+      page.getByRole('button', { name: NOTE }),
+      page.getByRole('button', { name: 'Copy prompt as markdown' }),
+    ];
+
+    for (const button of buttons) {
+      await expect(button).toBeVisible();
+      await expect(button).toHaveCSS('opacity', '1');
+      const box = await button.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      const centre = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+      for (const y of [centre - 21, centre + 21]) {
+        const hit = await page.evaluate(
+          ([x, top]) =>
+            document.elementFromPoint(x as number, top as number)?.closest('button')?.className,
+          [(box?.x ?? 0) + (box?.width ?? 0) / 2, y],
+        );
+        expect(hit).toBe('rumo-task-copy');
+      }
+    }
+  });
+
+  test('[web-654] shows on hover and on keyboard focus of the message and moves nothing @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openPlain(page, { prompt: 'Do the thing' });
+    const button = page.getByRole('button', { name: NOTE });
+    const message = page.getByRole('article', { name: 'Agent note' });
+    await page.mouse.move(0, 0);
+
+    await expect(button).toHaveCSS('opacity', '0');
+    const resting = await message.boundingBox();
+    await expect(page.getByRole('button', { name: 'Copy prompt as markdown' })).toHaveCSS(
+      'opacity',
+      '1',
+    );
+
+    await message.hover();
+    await expect(button).toHaveCSS('opacity', '1');
+    expect(await message.boundingBox()).toEqual(resting);
+
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('opacity', '0');
+    await button.focus();
+    await expect(button).toHaveCSS('opacity', '1');
+    expect(await message.boundingBox()).toEqual(resting);
+  });
+});
+
 test.describe('renaming on a phone', () => {
   test.use({ viewport: { width: 375, height: 700 } });
 
