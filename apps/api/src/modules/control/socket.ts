@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 
 import { codeHash, FLOW_TTL_MS, newFlowId, newPairingCode } from '../../auth/index.js';
 import type { Clock } from '../../clock.js';
+import type { Load } from '../access-log/load.js';
 import type { HoldableDatabase } from '../database/index.js';
 import type { ApiConfig } from '../registry.js';
 import type { OpenStreams } from '../../streams.js';
@@ -14,6 +15,7 @@ export interface ControlTarget {
   gate: HoldGate;
   database: HoldableDatabase;
   streams: OpenStreams;
+  load: Load;
 }
 
 export interface ControlSocket {
@@ -63,7 +65,11 @@ const resume = async (target: ControlTarget): Promise<Answer> => {
 };
 
 const status = (target: ControlTarget): Answer =>
-  answer(200, { ok: true, state: target.gate.isHeld() ? 'held' : 'running' });
+  answer(200, {
+    ok: true,
+    state: target.gate.isHeld() ? 'held' : 'running',
+    requests: target.load.read(),
+  });
 
 const COMMANDS: Record<string, (target: ControlTarget) => Promise<Answer> | Answer> = {
   '/pair-code': pairCode,

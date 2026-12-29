@@ -1,5 +1,5 @@
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 
@@ -99,7 +99,48 @@ impl LogFile {
         if self.size() >= self.limit {
             self.rotate()?;
         }
-        Ok(())
+        self.trim_previous()
+    }
+
+    pub fn cut_if_full(&self) -> io::Result<()> {
+        let _guard = self.locked()?;
+        let size = self.size();
+        if size < self.limit {
+            return Ok(());
+        }
+        let mut source = File::open(&self.path)?;
+        self.replace_previous(|copy| {
+            io::copy(&mut (&mut source).take(size), copy)?;
+            let arrived = source.metadata()?.len().saturating_sub(size);
+            io::copy(&mut (&mut source).take(arrived), copy)?;
+            Ok(())
+        })?;
+        OpenOptions::new().write(true).open(&self.path)?.set_len(0)
+    }
+
+    fn trim_previous(&self) -> io::Result<()> {
+        let previous = self.previous_generation();
+        let size = fs::metadata(&previous).map_or(0, |meta| meta.len());
+        if size <= self.limit {
+            return Ok(());
+        }
+        let mut source = BufReader::new(File::open(&previous)?);
+        source.seek(SeekFrom::Start(size - self.limit - 1))?;
+        source.skip_until(b'\n')?;
+        self.replace_previous(|copy| io::copy(&mut source, copy).map(|_| ()))
+    }
+
+    fn replace_previous(&self, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+        let mut name = self.path.clone().into_os_string();
+        name.push(".cut");
+        let temporary = PathBuf::from(name);
+        let written = File::create(&temporary)
+            .and_then(|mut copy| fill(&mut copy))
+            .and_then(|()| fs::rename(&temporary, self.previous_generation()));
+        if written.is_err() {
+            let _ = fs::remove_file(&temporary);
+        }
+        written
     }
 
     pub fn append(&self, line: &str) -> io::Result<()> {

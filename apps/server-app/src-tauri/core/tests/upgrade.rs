@@ -267,6 +267,7 @@ impl Rig {
                 startup_deadline: Duration::from_secs(5),
                 stop_grace: Duration::from_millis(300),
                 tick: Duration::from_millis(5),
+                log_check: Duration::from_secs(10),
             },
             run_dir: self.dir.path().join("run"),
         }

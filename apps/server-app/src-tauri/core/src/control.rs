@@ -33,6 +33,25 @@ pub enum ApiState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Load {
+    pub per_minute: u64,
+    pub last_answer_ms: Option<u64>,
+}
+
+impl Load {
+    fn read(requests: &Value) -> Option<Load> {
+        let last_answer_ms = match requests.get("lastAnswerMs")? {
+            Value::Null => None,
+            value => Some(value.as_u64()?),
+        };
+        Some(Load {
+            per_minute: requests.get("perMinute")?.as_u64()?,
+            last_answer_ms,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Timeouts {
     pub command: Duration,
     pub hold: Duration,
@@ -82,6 +101,14 @@ impl ControlClient {
             Some("held") => Ok(ApiState::Held),
             _ => Err(ControlError::new("the API sent an unknown status")),
         }
+    }
+
+    pub fn load(&self) -> Option<Load> {
+        let reply = self.command("status", self.timeouts.command).ok()?;
+        if reply.body.get("state").and_then(Value::as_str) != Some("running") {
+            return None;
+        }
+        Load::read(reply.body.get("requests")?)
     }
 
     pub fn pair_code(&self) -> Result<String, ControlError> {

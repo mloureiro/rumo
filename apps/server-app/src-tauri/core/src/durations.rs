@@ -13,6 +13,7 @@ pub struct Durations {
     pub startup_deadline: Duration,
     pub stop_grace: Duration,
     pub tick: Duration,
+    pub log_check: Duration,
 }
 
 impl Durations {
@@ -31,6 +32,7 @@ impl Durations {
             startup_deadline: Duration::from_secs(120),
             stop_grace: Duration::from_secs(10),
             tick: Duration::from_millis(100),
+            log_check: Duration::from_secs(10),
         }
     }
 
@@ -56,6 +58,7 @@ impl Durations {
                 "startupDeadline" => durations.startup_deadline = millis,
                 "grace" => durations.stop_grace = millis,
                 "tick" => durations.tick = millis,
+                "logCheck" => durations.log_check = millis,
                 _ => return None,
             }
         }

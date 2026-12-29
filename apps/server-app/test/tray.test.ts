@@ -447,7 +447,7 @@ describe('tray menu, handover and pairing through the headless runner', () => {
     const before = Date.now();
     const answer = await ask(session, 'pair-device', 'pair-code');
 
-    expect(fake.commands).toEqual(['pair-code']);
+    expect(fake.commands).toEqual(['status', 'pair-code']);
     expect(answer).toMatchObject({ type: 'pair-code', code: 'WXYZ-2345', validForSeconds: 600 });
     const expires = Date.parse(answer['expiresAt'] as string);
     expect(expires).toBeGreaterThan(before + 590_000);

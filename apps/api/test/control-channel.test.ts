@@ -127,6 +127,16 @@ describe('control channel', () => {
     expect((await control(socket, 'status')).body).toMatchObject({ state: 'running' });
   });
 
+  it('[api-158] status answers the requests of the last minute and the last duration', async () => {
+    const { socket, started } = await boot();
+    const requests = async () => (await control(socket, 'status')).body.requests;
+    expect(await requests()).toEqual({ perMinute: 0, lastAnswerMs: null });
+    await (await fetch(`${started.url}/healthz`)).text();
+    await vi.waitFor(async () =>
+      expect(await requests()).toEqual({ perMinute: 1, lastAnswerMs: expect.any(Number) }),
+    );
+  });
+
   it('[api-111] a held API answers 503 with the data headers except on /healthz and serves again after resume', async () => {
     const { socket, started } = await boot();
     const version = `${started.url}/api/version`;
