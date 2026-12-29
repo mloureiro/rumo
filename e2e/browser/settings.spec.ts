@@ -216,7 +216,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
       expect(renewed.ok).toBe(true);
     });
 
-    test('[web-069] revoking a machine removes it', async ({ browser }) => {
+    test('[web-069] revoking a machine lists it as revoked and refuses it', async ({ browser }) => {
       const { user, key } = await prepare();
       const name = unique('revoked');
       const machine = await enrolledMachine(harness.board, user, { key, name, init: false });
@@ -230,7 +230,7 @@ test.describe('[web-069] [web-070] [web-073] Settings', () => {
         .click();
 
       await expect(page).toHaveURL(/\/settings\/machines$/);
-      await expect(rowOf(page, name)).toHaveCount(0);
+      await expect(rowOf(page, name)).toContainText('Revoked');
       const stored = (await machineList(user)).find((entry) => entry.name === name);
       expect(stored === undefined || stored.revokedAt !== null).toBe(true);
       const refused = await call(server(), 'machine.list-tasks', {}, machineToken(machine.token));

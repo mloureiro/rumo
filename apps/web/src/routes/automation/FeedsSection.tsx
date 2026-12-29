@@ -12,6 +12,7 @@ import {
   Pause,
   Play,
   Prohibit,
+  Question,
   Repeat,
   Warning,
   WifiSlash,
@@ -25,6 +26,7 @@ import {
 } from '../../components/index.js';
 import {
   CLI_LOOKS,
+  RevokedTag,
   machineHref,
   useMachinePresence,
   type PresentMachine,
@@ -235,6 +237,45 @@ function MachineHead(props: {
   );
 }
 
+export function UnreadableFeeds(props: { readonly children: string }): ReactNode {
+  return (
+    <p className="rumo-auto-card-body rumo-auto-unreadable">
+      <LockSimple size={ICON} weight="bold" aria-hidden="true" />
+      <span>{props.children}</span>
+    </p>
+  );
+}
+
+function RevokedGroup(props: {
+  readonly present: PresentMachine;
+  readonly now: number;
+}): ReactNode {
+  const { machine, lastSeenAt } = props.present;
+  return (
+    <section className="rumo-auto-card" aria-label={machine.name}>
+      <div className="rumo-auto-card-head">
+        <h3>
+          <Link className="rumo-auto-machine-link" to={machineHref(machine.name)}>
+            {machine.name}
+          </Link>
+        </h3>
+        <RevokedTag machine={machine} />
+        <span className="rumo-auto-presence">
+          {lastSeenAt === null ? (
+            <>
+              <Question size={ICON} weight="bold" aria-hidden="true" />
+              Never seen
+            </>
+          ) : (
+            `Last seen ${agoText(lastSeenAt, props.now)}`
+          )}
+        </span>
+      </div>
+      <UnreadableFeeds>{UNREADABLE_FEEDS}</UnreadableFeeds>
+    </section>
+  );
+}
+
 function MachineGroup(props: {
   readonly group: MachineFeeds;
   readonly info: PresentMachine | undefined;
@@ -278,10 +319,7 @@ function MachineGroup(props: {
           ))}
         </ul>
       ) : (
-        <p className="rumo-auto-card-body rumo-auto-unreadable">
-          <LockSimple size={ICON} weight="bold" aria-hidden="true" />
-          <span>{head ? UNREADABLE_FEEDS : unreadableOn(group.name)}</span>
-        </p>
+        <UnreadableFeeds>{head ? UNREADABLE_FEEDS : unreadableOn(group.name)}</UnreadableFeeds>
       )}
     </section>
   );
@@ -301,19 +339,22 @@ export function FeedList(props: {
     machineHead = true,
     empty = <p className="rumo-auto-note">{NO_FEEDS}</p>,
   } = props;
-  const machines = useMachinePresence().machines ?? [];
+  const presence = useMachinePresence();
+  const machines = presence.machines ?? [];
   const { refusals } = useRunsOnData('');
   if (data === null) return null;
   if (!data.offered) return <p className="rumo-auto-note">{NO_FEEDS_SERVER}</p>;
   const groups = data.machines === undefined ? [] : feedGroups(data.machines, machine);
+  const revoked =
+    machineHead && machine === null && data.machines !== undefined ? presence.revoked : [];
   return (
     <>
       {data.failed ? (
         <LoadFailed onRetry={data.retry}>The feeds could not be loaded.</LoadFailed>
       ) : null}
       {data.machines === undefined && !data.failed ? <LoadingShape shape="rows" /> : null}
-      {data.machines !== undefined && groups.length === 0 ? empty : null}
-      {groups.length === 0 ? null : (
+      {data.machines !== undefined && groups.length + revoked.length === 0 ? empty : null}
+      {groups.length + revoked.length === 0 ? null : (
         <div className={machineHead ? 'rumo-auto-cards' : 'rumo-auto-list'}>
           {groups.map((group) => (
             <MachineGroup
@@ -325,6 +366,9 @@ export function FeedList(props: {
               head={machineHead}
               refusal={refusals.get(group.name)}
             />
+          ))}
+          {revoked.map((present) => (
+            <RevokedGroup key={present.machine.name} present={present} now={now} />
           ))}
         </div>
       )}

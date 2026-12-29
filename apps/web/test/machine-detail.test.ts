@@ -869,16 +869,16 @@ describe('the machine page skills and lanes', () => {
     expect(screen.queryByText('The skills and lanes could not be loaded.')).not.toBeInTheDocument();
   });
 
-  it('[web-575] shows neither card for a revoked machine', async () => {
-    world.catalogs = [{ name: 'mac-mini', catalog }];
+  it('[web-575] says a revoked machine publishes no skills and no lanes', async () => {
+    world.catalogs = [];
     world.machines = world.machines.map((machine) =>
       machine.name === 'mac-mini' ? { ...machine, revokedAt: isoAt(-minutes(5)) } : machine,
     );
     render('/settings/machines/mac-mini');
 
-    expect(await screen.findByText('No machine named mac-mini.')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Skills' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Lanes' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/^Revoked /)).toBeInTheDocument();
+    expect(await screen.findByText('No skills published.')).toBeInTheDocument();
+    expect(screen.getByText('No lanes published.')).toBeInTheDocument();
   });
 });
 

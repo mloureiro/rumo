@@ -1,0 +1,15 @@
+.rumo-revoked-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 6px;
+  border-radius: var(--rumo-radius-sm);
+  background: var(--rumo-surface-sunken);
+  color: var(--rumo-text);
+  font-size: var(--rumo-text-tag);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: var(--rumo-text-caption-line);
+  white-space: nowrap;
+}
