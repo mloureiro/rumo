@@ -538,6 +538,7 @@ fn server_app_178_a_read_that_blocks_shows_stopped_after_the_limit_and_starts_on
 
     assert!(eventually(10, || status(&worker).worker_up));
     assert_eq!(stopped(&worker), None);
+    assert!(eventually(10, || rig.count("listen start") >= 1));
     assert_eq!(rig.count("listen start"), 1);
     assert_eq!(log_lines(&rig, "worker stopped (keychain)"), 1);
     assert_eq!(log_lines(&rig, "worker is up again after"), 1);
@@ -563,8 +564,9 @@ fn server_app_179_quit_does_not_wait_for_a_read_that_is_still_open() {
 
 #[test]
 fn server_app_180_the_time_does_not_run_while_the_api_is_not_healthy() {
-    let rig = Rig::new("");
+    let mut rig = Rig::new("");
     rig.enrol();
+    Arc::make_mut(&mut rig.setup).durations.worker_deadline = Duration::from_secs(5);
     let healthy = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&healthy);
     let worker = rig.worker_gated(Arc::new(move || seen.load(Ordering::SeqCst)));
@@ -699,7 +701,8 @@ fn server_app_184_a_preparation_that_fails_is_tried_again() {
 
 #[test]
 fn server_app_185_a_process_that_exits_is_tried_again_after_the_quick_restarts_until_it_stays() {
-    let rig = Rig::new("");
+    let mut rig = Rig::new("");
+    Arc::make_mut(&mut rig.setup).durations.worker_settled = Duration::from_secs(3);
     let access = rig.dir.path().join("access");
     let conf = rig.dir.path().join("resources/cli/board.conf");
     let mut board = fs::OpenOptions::new().append(true).open(conf).unwrap();
@@ -734,10 +737,11 @@ LISTEN_MARK='{"state":"failed","at":"2026-01-01T00:00:00.000Z","error":"no such 
     rig.enrol();
     let worker = rig.worker();
 
-    assert!(eventually(10, || stopped(&worker).is_some()));
+    assert!(eventually(10, || {
+        stopped(&worker).is_some_and(|stop| stop.reason == Reason::Credentials)
+    }));
     let stop = stopped(&worker).unwrap();
 
-    assert_eq!(stop.reason, Reason::Credentials);
     assert_eq!(stop.detail, "no such item");
     drop(worker);
 }
@@ -951,5 +955,55 @@ fn server_app_200_an_init_the_keychain_refused_is_not_tried_as_a_failed_preparat
     assert_eq!((stop.reason, stop.refused), (Reason::Keychain, true));
     sleep(rig.setup.durations.worker_retry * 3);
     assert_eq!(read(&calls).lines().count(), 1);
+    drop(worker);
+}
+
+#[test]
+fn server_app_201_an_answer_that_comes_after_a_suspend_starts_nothing() {
+    let rig = Rig::new("");
+    rig.enrol();
+    fs::write(wait_file(&rig, ".wait"), "").unwrap();
+    let worker = rig.worker();
+    sleep(ms(200));
+
+    worker.suspend();
+    fs::remove_file(wait_file(&rig, ".wait")).unwrap();
+    sleep(ms(700));
+
+    assert_eq!(rig.log(), Vec::<String>::new());
+    worker.resume();
+    assert!(eventually(10, || status(&worker).worker_up));
+    drop(worker);
+}
+
+#[test]
+fn server_app_202_a_mark_left_before_a_start_does_not_explain_its_exit() {
+    let rig = Rig::new("LISTEN_NEEDS=/nonexistent");
+    rig.enrol();
+    let mut setup = (*rig.setup).clone();
+    setup.durations.restart_delays = vec![ms(1000), ms(100), ms(100)];
+    // Only the spent restarts may declare the stop, however slowly the shells run.
+    setup.durations.worker_deadline = Duration::from_secs(60);
+    setup.durations.worker_settled = Duration::from_secs(60);
+    let worker = started_with(setup);
+    assert!(eventually(10, || log_lines(&rig, "crash 1 will restart") == 1));
+
+    Mark::write(
+        &rig.setup.app_paths.credentials_mark(),
+        MarkState::Asking,
+        None,
+        false,
+    )
+    .unwrap();
+
+    assert!(eventually(20, || {
+        log_lines(&rig, "gave up after 4 crashes") == 1 && stopped(&worker).is_some()
+    }));
+    assert_eq!(stopped(&worker).unwrap().reason, Reason::Crash);
+    assert_eq!(
+        log_lines(&rig, "crash 1 will restart"),
+        1,
+        "the restarts went on"
+    );
     drop(worker);
 }

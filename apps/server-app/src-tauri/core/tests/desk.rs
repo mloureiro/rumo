@@ -926,6 +926,24 @@ fn server_app_158_while_the_updater_owns_the_journal_the_app_leaves_it_alone() {
     assert_eq!(state["result"]["outcome"], "updated");
 }
 
+#[test]
+fn server_app_203_a_quit_while_the_updater_owns_the_journal_writes_nothing() {
+    let bed = Bed::new();
+    bed.write(&Journal {
+        job: Some(job(Step::Starting, When::Now, By::Owner, &[])),
+        ..Journal::default()
+    });
+    let file = bed.fake.paths.update_journal();
+    let before = fs::read(&file).unwrap();
+    let desk = bed.desk_at(NEW);
+    bed.fake.start_run("t1");
+
+    desk.stop();
+    drop(desk);
+
+    assert_eq!(fs::read(&file).unwrap(), before);
+}
+
 fn ended(outcome: Verdict, extra: Value) -> JobResult {
     JobResult {
         kind: Kind::Server,
