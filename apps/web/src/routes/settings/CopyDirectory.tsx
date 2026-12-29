@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { Check, Copy } from '../../components/icons.js';
 import { useCopy } from '../../components/index.js';
+import '../../components/copy-refused.css';
 
 const ICON = 'var(--rumo-icon-md)';
 
