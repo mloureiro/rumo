@@ -287,7 +287,6 @@ export function Composer(props: {
     },
   };
 
-  // Start only opens its dialog, so it never waits and the line cannot be about it.
   const waiting = layout.primary === 'start' ? layout.sender : layout.primary;
   const silent = useSilentReason(specs[waiting].label);
   const silentId = useId();
