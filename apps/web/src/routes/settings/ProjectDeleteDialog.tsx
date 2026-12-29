@@ -16,7 +16,11 @@ export interface DeleteRequest {
   readonly hasTasks: boolean;
 }
 
-const CHOICE = { root: 'rumo-delete-choice', label: 'rumo-delete-choice-label' };
+const CHOICE = {
+  root: 'rumo-delete-choice',
+  label: 'rumo-delete-choice-label',
+  inner: 'rumo-delete-choice-mark',
+};
 
 const runningSentence = (count: number): string =>
   count === 1 ? 'A task in this project is running' : `${count} tasks in this project are running`;

@@ -31,3 +31,11 @@
   position: absolute;
   inset: 0;
 }
+
+.rumo-delete-choice-mark {
+  z-index: 1;
+}
+
+.rumo-delete-choice-mark input:not(:checked) {
+  border-color: var(--rumo-border-strong);
+}
