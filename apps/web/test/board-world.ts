@@ -127,7 +127,7 @@ export interface WorldMachine {
 export class BoardWorld extends FakeBoard {
   tasks: UiTaskListItem[] = [];
   machines: WorldMachine[] = [];
-  projects: { id: string; name: string; archived?: boolean }[] = [];
+  projects: { id: string; name: string; icon?: string; archived?: boolean }[] = [];
   features: string[] = [];
   onlineWithinSeconds: number | undefined;
   listStatus = 200;
@@ -376,7 +376,10 @@ export class BoardWorld extends FakeBoard {
         this.projects.map(async (project, position) => ({
           id: project.id,
           name: await seal(keys, bindings.projectName(project.id), project.name),
-          icon: null,
+          icon:
+            project.icon === undefined
+              ? null
+              : await seal(keys, bindings.projectIcon(project.id), project.icon),
           position,
           isDefault: position === 0,
           archivedAt: project.archived === true ? at(-hours(1)) : null,

@@ -43,8 +43,10 @@ const boardMachinesOf = (snapshot: MachineSnapshot) => ({
   onlineWithinSeconds: snapshot.onlineWithinSeconds,
 });
 
-const projectNamesOf = (entries: readonly ProjectEntry[]): ReadonlyMap<string, string> =>
-  new Map(entries.map((entry) => [entry.id, entry.label]));
+const projectLooksOf = (entries: readonly ProjectEntry[]) => ({
+  names: new Map(entries.map((entry) => [entry.id, entry.label])),
+  icons: new Map(entries.map((entry) => [entry.id, entry.icon])),
+});
 
 const NO_MACHINES: readonly BoardMachine[] = [];
 
@@ -56,6 +58,7 @@ export interface BoardData {
   readonly machines: readonly BoardMachine[];
   readonly onlineWithinSeconds: number | null;
   readonly projectNames: ReadonlyMap<string, string> | null;
+  readonly projectIcons: ReadonlyMap<string, string | null> | null;
   readonly refreshFailed: boolean;
   readonly neverLoaded: boolean;
   readonly readAt: number;
@@ -77,7 +80,7 @@ export function useBoardData(): BoardData | null {
   const withProjects = features.includes('projects');
 
   const machines = useMachineList(boardMachinesOf);
-  const projects = useProjectEntries(projectNamesOf);
+  const projects = useProjectEntries(projectLooksOf);
 
   const filtering = filter !== null && withProjects;
   const inProject = useMemo(
@@ -90,7 +93,7 @@ export function useBoardData(): BoardData | null {
     [inProject, epicId, epicFiltering],
   );
   const hidden = filtering ? (tasks.data?.length ?? 0) - (inProject?.length ?? 0) : 0;
-  const filterName = filter === null ? null : (projects.data?.get(filter) ?? null);
+  const filterName = filter === null ? null : (projects.data?.names.get(filter) ?? null);
 
   const neverLoaded = tasks.data === undefined && loadFailed(tasks);
 
@@ -105,7 +108,8 @@ export function useBoardData(): BoardData | null {
             cards,
             machines: machines.data?.machines ?? NO_MACHINES,
             onlineWithinSeconds: machines.data?.onlineWithinSeconds ?? null,
-            projectNames: withProjects && projects.data !== undefined ? projects.data : null,
+            projectNames: withProjects ? (projects.data?.names ?? null) : null,
+            projectIcons: withProjects ? (projects.data?.icons ?? null) : null,
             refreshFailed: tasks.isError && tasks.data !== undefined,
             neverLoaded,
             readAt: tasks.dataUpdatedAt,

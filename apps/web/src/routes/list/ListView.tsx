@@ -1,7 +1,7 @@
 import { Button } from '@mantine/core';
 import { Fragment, useCallback, useMemo, type ReactNode } from 'react';
 
-import { CheckCircle, Checks } from '../../components/icons.js';
+import { CheckCircle, GitMerge } from '../../components/icons.js';
 import { LoadFailed, LoadingWords, usePhone } from '../../components/index.js';
 import { LastRead } from '../../components/LastRead.js';
 import { offlineMachine, usageHoldUntil } from '../../components/machines/index.js';
@@ -171,7 +171,9 @@ export function ListView(props: {
       (candidate) =>
         candidate.serverId === card.serverId && candidate.task.id === card.task.parentId,
     );
-    return parent === undefined ? null : { id: parent.task.id, title: parent.title };
+    return parent === undefined
+      ? null
+      : { id: parent.task.id, title: parent.title, icon: parent.icon };
   };
 
   const offlineOf = (card: BoardCard) => {
@@ -320,6 +322,7 @@ export function ListView(props: {
   const rowProps = (card: BoardCard, group: ListKey): ListRowProps => {
     const source = sourceOf(card);
     const names = source?.projectNames ?? null;
+    const name = names?.get(card.task.projectId);
     return {
       card,
       group,
@@ -327,9 +330,9 @@ export function ListView(props: {
       phone,
       unseen: unseenOf(card),
       serverName: several ? (source?.serverName ?? null) : null,
-      projectName:
-        projectFilter === null && names !== null && names.size > 1
-          ? (names.get(card.task.projectId) ?? null)
+      project:
+        projectFilter === null && names !== null && names.size > 1 && name !== undefined
+          ? { name, icon: source?.projectIcons?.get(card.task.projectId) ?? null }
           : null,
       origin: group === 'proposals' ? originOf(card) : null,
       usageHoldUntil: usageHoldOf(card),
@@ -420,7 +423,7 @@ export function ListView(props: {
   };
 
   const onlyNeedsMe = filter.length === 1 && filter[0] === 'needs-me';
-  const nothingNeeded = onlyNeedsMe && !loading && drawnOf('needs-me').length === 0;
+  const nothingNeeded = onlyNeedsMe && !loading && !unloaded && drawnOf('needs-me').length === 0;
 
   const emptyOf = (key: ListKey): ReactNode => {
     if (cardsOf(key).length > 0) return null;
@@ -441,11 +444,7 @@ export function ListView(props: {
   const headActionOf = (key: ListKey): ReactNode => {
     if (key === 'proposals' && unseen.length > 0) {
       return (
-        <Button
-          variant="subtle"
-          leftSection={<Checks size={ICON} weight="bold" aria-hidden="true" />}
-          onClick={markAllSeen}
-        >
+        <Button variant="subtle" color="var(--rumo-text)" onClick={markAllSeen}>
           Mark all seen
         </Button>
       );
@@ -456,7 +455,8 @@ export function ListView(props: {
         <Button
           ref={leaveMerged}
           variant="subtle"
-          leftSection={<CheckCircle size={ICON} weight="bold" aria-hidden="true" />}
+          color="var(--rumo-text)"
+          leftSection={<GitMerge size={ICON} weight="bold" aria-hidden="true" />}
           aria-disabled={moving || undefined}
           {...(moving ? { 'data-disabled': true } : {})}
           onClick={() => {
@@ -476,6 +476,12 @@ export function ListView(props: {
         <Fragment key={key}>
           {moved === null ? null : <ul className="rumo-list-rows">{rowsFor(key)}</ul>}
           <div className="rumo-list-blank">
+            <CheckCircle
+              size="var(--rumo-icon-lg)"
+              weight="fill"
+              color="var(--rumo-status-done)"
+              aria-hidden="true"
+            />
             <h2 tabIndex={-1} data-heading={key}>
               Nothing needs you.
             </h2>

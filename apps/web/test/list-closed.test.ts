@@ -72,6 +72,45 @@ describe('the Closed group', () => {
     );
   });
 
+  const seedShut = (id: number, title: string, serverText?: string) =>
+    world.seedTask({
+      id: `77777777-7777-4777-8777-77777777777${id}`,
+      title,
+      status: 'done',
+      overrides: {
+        closed: true,
+        lastNote: {
+          createdAt: '2026-11-25T11:00:00.000Z',
+          preview: null,
+          author: serverText === undefined ? 'user' : 'server',
+          kind: serverText === undefined ? 'comment' : 'event',
+          ...(serverText === undefined ? {} : { serverText }),
+        },
+      },
+    });
+
+  it('[web-474] a row the cleanup closed says why, and no other last note does', async () => {
+    world.features = ['server-note-text'];
+    await seedShut(1, 'Aged', 'Closed after 7 days in Done.');
+    await seedShut(2, 'By hand', 'Closed.');
+    await seedShut(3, 'Marked', 'Marked done.');
+    await seedShut(4, 'Commented');
+    render(CLOSED);
+
+    expect(await rowOf('Aged')).toHaveTextContent('Closed after 7 days in Done.');
+    expect(await rowOf('By hand')).not.toHaveTextContent('Closed');
+    expect(await rowOf('Marked')).not.toHaveTextContent('Marked done');
+    expect(await rowOf('Commented')).not.toHaveTextContent('Closed');
+  });
+
+  it('[web-474] asks no server for the note text that does not offer it', async () => {
+    await seedShut(1, 'Aged', 'Closed after 7 days in Done.');
+    render(CLOSED);
+
+    expect(await rowOf('Aged')).not.toHaveTextContent('Closed after');
+    expect(world.taskLists.filter((query) => query.includes('withServerNote'))).toEqual([]);
+  });
+
   it('[web-232] a closed list that could not be loaded shows a danger notice with Try again, which loads it', async () => {
     await world.seedTask({
       id: '77777777-7777-4777-8777-777777777771',
