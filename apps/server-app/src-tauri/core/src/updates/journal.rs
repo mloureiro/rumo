@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -163,6 +164,8 @@ pub struct Journal {
     pub result: Option<JobResult>,
     pub app_management: bool,
     pub nudged: Vec<String>,
+    // The tasks "continua" could not be sent to, with what the owner is told.
+    pub unsent: BTreeMap<String, String>,
     #[serde(flatten)]
     pub extra: Fields,
 }
@@ -178,6 +181,7 @@ impl Default for Journal {
             result: None,
             app_management: false,
             nudged: Vec::new(),
+            unsent: BTreeMap::new(),
             extra: Fields::new(),
         }
     }
@@ -195,6 +199,7 @@ impl Journal {
             result: document::take(&mut fields, "result", log),
             app_management: document::take(&mut fields, "appManagement", log).unwrap_or_default(),
             nudged: document::take(&mut fields, "nudged", log).unwrap_or_default(),
+            unsent: document::take(&mut fields, "unsent", log).unwrap_or_default(),
             extra: fields,
         }
     }

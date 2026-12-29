@@ -10,9 +10,11 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use common::worker::eventually;
+use rumo_server_core::lock::InstanceLock;
 use rumo_server_core::log_file::{AppLog, LogFile};
 use rumo_server_core::paths::AppPaths;
 use rumo_server_core::updates::apply::{APP_MANAGEMENT, NOTED};
+use rumo_server_core::updates::command::describe;
 use rumo_server_core::updates::desk::{Desk, Folders, Place, Request, Surroundings, Timings};
 use rumo_server_core::updates::document::Fields;
 use rumo_server_core::updates::journal::{
@@ -35,6 +37,7 @@ struct Fake {
     newest: Mutex<Result<Option<String>, String>>,
     launch: Mutex<Result<(), String>>,
     staging_blocked: AtomicBool,
+    download: Mutex<Result<(), String>>,
     stages: AtomicUsize,
     failures: Mutex<Vec<String>>,
     run_at_suspend: Mutex<Option<String>>,
@@ -67,6 +70,13 @@ impl Fake {
 
     fn end_run(&self, task: &str) {
         fs::remove_file(self.run_dir().join(format!("{task}.lane"))).unwrap();
+    }
+
+    // This process stands in for the one of the run.
+    fn run_has_a_process(&self, task: &str) {
+        self.start_run(task);
+        let pid = std::process::id().to_string();
+        fs::write(self.run_dir().join(format!("{task}.pid")), pid).unwrap();
     }
 
     fn task_is(&self, task: &str, status: &str) {
@@ -133,6 +143,7 @@ impl Surroundings for Around {
             }
             sleep(Duration::from_millis(5));
         }
+        self.0.download.lock().unwrap().clone()?;
         Ok(into.join(version).join("Rumo Server.app"))
     }
 
@@ -197,6 +208,7 @@ impl Bed {
             newest: Mutex::new(Ok(Some(NEW.to_string()))),
             launch: Mutex::new(Ok(())),
             staging_blocked: AtomicBool::new(false),
+            download: Mutex::new(Ok(())),
             stages: AtomicUsize::new(0),
             failures: Mutex::default(),
             run_at_suspend: Mutex::new(None),
@@ -548,6 +560,7 @@ fn server_app_157_a_noted_task_that_stays_in_todo_gets_continua_once_and_the_res
         bed.fake.task_is(task, "todo");
     }
     bed.fake.task_is("ran", "running");
+    bed.fake.run_has_a_process("ran");
     bed.fake.task_is("asked", "needs-me");
     bed.write(&Journal {
         job: Some(job(
@@ -567,6 +580,7 @@ fn server_app_157_a_noted_task_that_stays_in_todo_gets_continua_once_and_the_res
     drop(desk);
     let desk = bed.desk_at(NEW);
     sleep(Duration::from_millis(100));
+    bed.fake.run_has_a_process("slow");
     bed.fake.task_is("slow", "running");
 
     let state = wait_for(&desk, "the result", |state| state["job"].is_null());
@@ -576,10 +590,10 @@ fn server_app_157_a_noted_task_that_stays_in_todo_gets_continua_once_and_the_res
     assert_eq!(
         state["result"]["tasks"],
         json!([
-            { "id": "ran", "state": "back" },
-            { "id": "asked", "state": "moved-on" },
-            { "id": "stuck", "state": "missing" },
-            { "id": "slow", "state": "back" },
+            { "id": "ran", "state": "back", "continua": false, "reason": null },
+            { "id": "asked", "state": "moved-on", "continua": false, "reason": null },
+            { "id": "stuck", "state": "missing", "continua": true, "reason": NO_EFFECT },
+            { "id": "slow", "state": "back", "continua": true, "reason": null },
         ])
     );
     let result = bed.journal().result.unwrap();
@@ -609,27 +623,231 @@ fn server_app_157_a_task_in_line_because_the_machine_is_full_is_never_told_to_co
         "job-running"
     );
 
+    bed.fake.run_has_a_process("queued");
     bed.fake.task_is("queued", "running");
     let state = wait_for(&desk, "the result", |state| state["job"].is_null());
     assert_eq!(state["result"]["tasks"][0]["state"], "back");
 }
 
-#[test]
-fn server_app_157_a_reply_that_is_refused_is_kept_with_its_reason() {
-    let bed = Bed::new();
-    bed.fake.task_is("t1", "todo");
-    *bed.fake.reply.lock().unwrap() = Err("may not act as you yet".to_string());
-    bed.write(&Journal {
-        job: Some(job(Step::Returning, When::Now, By::Owner, &["t1"])),
+const NO_EFFECT: &str =
+    "\"continua\" was sent and the task did not start again. Continue the task yourself";
+const NO_PROCESS: &str =
+    "the board says it is running, but this Mac has no process for it. Check the task on the board";
+
+fn returning(tasks: &[&str]) -> Journal {
+    Journal {
+        job: Some(job(Step::Returning, When::Now, By::Owner, tasks)),
         ..Journal::default()
-    });
+    }
+}
+
+fn result_tasks(desk: &Desk) -> Value {
+    wait_for(desk, "the result", |state| state["job"].is_null())["result"]["tasks"].clone()
+}
+
+#[test]
+fn server_app_171_a_task_the_board_says_runs_is_not_back_without_a_process_here() {
+    let bed = Bed::new();
+    bed.fake.task_is("t1", "running");
+    bed.fake.start_run("t1");
+    bed.write(&returning(&["t1"]));
     let desk = bed.desk_at(NEW);
 
-    wait_for(&desk, "the result", |state| state["job"].is_null());
+    sleep(Duration::from_millis(300));
+    assert_eq!(step(&desk.state()), "returning");
+    assert_eq!(desk.state()["job"]["tasks"][0]["state"], Value::Null);
+
+    bed.fake.task_is("t1", "needs-me");
+    assert_eq!(result_tasks(&desk)[0]["state"], "moved-on");
+    assert_eq!(bed.fake.count("continua t1"), 0);
+}
+
+#[test]
+fn server_app_172_a_refused_continua_says_what_to_do_in_the_status_and_in_the_terminal() {
+    let grant = "this machine (mac) may not act as you yet. Grant it in Settings \u{203a} Machines on the board (https://a-rather-long-name.example.com:8443/boards/everything), then run the command again.";
+    for (answer, expected) in [
+        (
+            grant.to_string(),
+            "this machine may not act as you yet. Grant it in Settings \u{203a} Machines on the board, then continue the task yourself"
+                .to_string(),
+        ),
+        (
+            "x".repeat(240),
+            format!(
+                "\"continua\" could not be sent ({}). Continue the task yourself",
+                "x".repeat(120)
+            ),
+        ),
+    ] {
+        let bed = Bed::new();
+        bed.fake.task_is("t1", "todo");
+        *bed.fake.reply.lock().unwrap() = Err(answer);
+        bed.write(&returning(&["t1"]));
+        let desk = bed.desk_at(NEW);
+
+        let tasks = result_tasks(&desk);
+
+        assert!(expected.chars().count() <= 240, "{expected}");
+        assert_eq!(
+            tasks,
+            json!([{ "id": "t1", "state": "missing", "continua": true, "reason": expected }])
+        );
+        assert_eq!(bed.journal().result.unwrap().tasks[0].extra["reason"], expected);
+        let printed = describe(&desk.state());
+        assert!(printed.contains(&"tasks: t1 (missing)".to_string()), "{printed:?}");
+        assert!(printed.contains(&format!("  t1: {expected}")), "{printed:?}");
+    }
+}
+
+#[test]
+fn server_app_172_a_refused_continua_is_still_told_after_a_restart() {
+    let bed = Bed::new();
+    bed.fake.task_is("t1", "todo");
+    bed.fake.task_is("other", "running");
+    *bed.fake.reply.lock().unwrap() = Err("offline".to_string());
+    bed.write(&returning(&["t1", "other"]));
+    let desk = bed.desk_at(NEW);
+    wait_for(&desk, "the refusal", |state| {
+        state["job"]["tasks"][0]["reason"].is_string()
+    });
+    desk.stop();
+    drop(desk);
+
+    bed.fake.task_is("other", "done");
+    let desk = bed.desk_at(NEW);
+
+    assert_eq!(
+        result_tasks(&desk)[0]["reason"],
+        "\"continua\" could not be sent (offline). Continue the task yourself"
+    );
+}
+
+#[test]
+fn server_app_172_a_task_given_up_after_the_time_limit_says_what_was_last_seen() {
+    let bed = Bed::new();
+    bed.fake.slots.store(1, Ordering::SeqCst);
+    bed.fake.run_has_a_process("elsewhere");
+    bed.fake.task_is("in-line", "todo");
+    bed.fake.task_is("stalled", "running");
+    bed.write(&returning(&["in-line", "stalled", "unread"]));
+    let mut place = bed.place(NEW);
+    place.timings.follow = Duration::from_millis(500);
+    let started = Instant::now();
+    let desk = Desk::start(place, Arc::new(Around(Arc::clone(&bed.fake))));
+
+    let tasks = result_tasks(&desk);
+
+    assert!(started.elapsed() >= Duration::from_millis(500));
+    assert_eq!(
+        tasks,
+        json!([
+            {
+                "id": "in-line",
+                "state": "missing",
+                "continua": false,
+                "reason": "it was not seen running within an hour of the restart. Check the task on the board",
+            },
+            { "id": "stalled", "state": "missing", "continua": false, "reason": NO_PROCESS },
+            {
+                "id": "unread",
+                "state": "missing",
+                "continua": false,
+                "reason": "the task could not be read (no answer). Check it on the board",
+            },
+        ])
+    );
+}
+
+#[test]
+fn server_app_172_a_task_given_up_for_a_newer_update_says_so() {
+    let bed = Bed::new();
+    bed.fake.task_is("t1", "todo");
+    bed.fake.slots.store(0, Ordering::SeqCst);
+    bed.write(&Journal {
+        result: Some(ended(Verdict::WentBack, json!({ NOTED: ["t1"] }))),
+        ..Journal::default()
+    });
+    bed.fake.staging_blocked.store(true, Ordering::SeqCst);
+    let desk = bed.desk();
+
+    desk.ask(Request::Start(When::Now)).unwrap();
 
     let task = &bed.journal().result.unwrap().tasks[0];
     assert_eq!(task.state, TaskState::Missing);
-    assert_eq!(task.extra["reason"], "may not act as you yet");
+    assert_eq!(
+        task.extra["reason"],
+        "another update was started before it was seen running again. Check the task on the board"
+    );
+}
+
+#[test]
+fn server_app_173_a_download_that_fails_ends_the_update_with_its_reason_and_stops_nothing() {
+    let bed = Bed::new();
+    *bed.fake.download.lock().unwrap() = Err("the download stopped".to_string());
+    let desk = bed.desk();
+
+    desk.ask(Request::Start(When::Now)).unwrap();
+
+    let state = wait_for(&desk, "the result", |state| state["result"].is_object());
+    assert_eq!(state["result"]["outcome"], "failed");
+    assert_eq!(state["result"]["reason"], "the download stopped");
+    assert_eq!(state["job"], Value::Null);
+    assert!(describe(&state).contains(&format!(
+        "last update: {OLD} to {NEW}, failed: the download stopped"
+    )));
+    assert_eq!(bed.fake.calls(), Vec::<String>::new());
+}
+
+#[test]
+fn server_app_175_an_updater_that_ended_while_the_new_app_is_starting_is_started_again() {
+    let bed = Bed::new();
+    bed.write(&Journal {
+        job: Some(job(Step::Starting, When::Now, By::Owner, &[])),
+        ..Journal::default()
+    });
+    fs::create_dir_all(bed.fake.paths.updater_lock().parent().unwrap()).unwrap();
+    let running = InstanceLock::acquire(&bed.fake.paths.updater_lock()).unwrap();
+    let desk = bed.desk_at(NEW);
+
+    sleep(Duration::from_millis(200));
+    assert_eq!(bed.fake.count("launch Starting "), 0);
+    drop(running);
+
+    until_called(&bed, "launch Starting ");
+    sleep(Duration::from_millis(100));
+    assert_eq!(bed.fake.count("launch Starting "), 1);
+    assert_eq!(step(&desk.state()), "starting");
+}
+
+#[test]
+fn server_app_175_an_updater_that_cannot_be_started_again_ends_the_update_with_its_reason() {
+    let bed = Bed::new();
+    bed.write(&Journal {
+        job: Some(job(Step::Starting, When::Now, By::Owner, &[])),
+        ..Journal::default()
+    });
+    *bed.fake.launch.lock().unwrap() = Err("the updater cannot be started".to_string());
+    let desk = bed.desk_at(NEW);
+
+    let state = wait_for(&desk, "the result", |state| state["result"].is_object());
+
+    assert_eq!(state["result"]["outcome"], "failed");
+    assert_eq!(state["result"]["reason"], "the updater cannot be started");
+}
+
+#[test]
+fn server_app_177_a_damaged_preferences_file_is_not_read_again_at_every_tick() {
+    let bed = Bed::new();
+    let file = bed.fake.paths.update_preferences();
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, "{").unwrap();
+    let desk = bed.desk_at(OLD);
+
+    sleep(Duration::from_millis(200));
+    desk.ask(Request::Status).unwrap();
+
+    let log = fs::read_to_string(bed.fake.paths.app_log()).unwrap();
+    assert_eq!(log.matches("is damaged").count(), 1, "{log}");
 }
 
 #[test]
@@ -676,6 +894,7 @@ fn ended(outcome: Verdict, extra: Value) -> JobResult {
 fn server_app_160_after_going_back_the_noted_tasks_are_looked_for_and_the_failure_is_shown() {
     let bed = Bed::new();
     bed.fake.task_is("t1", "running");
+    bed.fake.run_has_a_process("t1");
     bed.write(&Journal {
         result: Some(ended(Verdict::WentBack, json!({ NOTED: ["t1"] }))),
         ..Journal::default()
@@ -688,7 +907,7 @@ fn server_app_160_after_going_back_the_noted_tasks_are_looked_for_and_the_failur
     });
     assert_eq!(
         state["result"]["tasks"],
-        json!([{ "id": "t1", "state": "back" }])
+        json!([{ "id": "t1", "state": "back", "continua": false, "reason": null }])
     );
     assert_eq!(state["result"]["outcome"], "went-back");
     assert!(!bed.journal().result.unwrap().extra.contains_key(NOTED));

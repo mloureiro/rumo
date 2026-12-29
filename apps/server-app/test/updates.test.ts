@@ -14,7 +14,14 @@ import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RESOURCES_DIR } from '../scripts/layout.ts';
-import { agentsOf, missing, startApp, type RealApp, type StartOptions } from './real.js';
+import {
+  agentsOf,
+  mentioning,
+  missing,
+  startApp,
+  type RealApp,
+  type StartOptions,
+} from './real.js';
 import { binary, environment, readIfPresent, until } from './support.js';
 
 const OLD = '0.0.0';
@@ -34,6 +41,20 @@ function infoPlist(version: string): string {
     .map(([key, value]) => `<key>${key}</key><string>${value}</string>`)
     .join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>${body}</dict></plist>\n`;
+}
+
+// The stand-in ends a resumed session at once. This one stays, as a session at work does.
+function keepResumedSessionsRunning(toolDir: string): void {
+  const claude = join(toolDir, 'claude');
+  const resumed = join(toolDir, 'resumed-session.mjs');
+  writeFileSync(resumed, 'setInterval(() => undefined, 1000);\n');
+  writeFileSync(
+    claude,
+    readFileSync(claude, 'utf8').replace(
+      'exec ',
+      `case " $* " in *" --resume "*) exec "${process.execPath}" "${resumed}" "$@" ;; esac\nexec `,
+    ),
+  );
 }
 
 function makeApp(app: string, version: string): string {
@@ -127,6 +148,7 @@ interface Journal {
     outcome: string;
     to: string;
     reason?: string;
+    back?: boolean;
     tasks: { id: string; state: string }[];
   } | null;
 }
@@ -143,7 +165,11 @@ describe('an update of the server with the real binaries', { timeout: 420_000 },
     for (const source of sources.splice(0)) source.close();
     for (const app of apps.splice(0).reverse()) {
       // The new version and the updater are not children of this process.
-      for (const agent of agentsOf(app.scratch)) spawnSync('/bin/kill', ['-9', `${agent.pid}`]);
+      const agents = [
+        ...agentsOf(app.scratch),
+        ...mentioning(join(app.toolDir, 'resumed-session')),
+      ];
+      for (const agent of agents) spawnSync('/bin/kill', ['-9', `${agent.pid}`]);
       app.dispose();
     }
   });
@@ -263,6 +289,7 @@ export RUMO_APP_VERSION
       expect(versionOnDisk()).toBe(version);
     };
 
+    keepResumedSessionsRunning(app.toolDir);
     await app.enrol();
     const directory = join(app.scratch, 'work');
     mkdirSync(directory, { recursive: true });
@@ -304,9 +331,13 @@ export RUMO_APP_VERSION
     const paused = notes.findIndex((text) => text.includes('paused because the machine shut down'));
     expect(paused, notes.join('\n')).toBeGreaterThan(-1);
     expect(notes.slice(paused), 'it started again').toContain('Started in the general lane.');
-    // The stand-in ends a resumed session at once, so the card may have moved on by the first look.
-    expect(journal()?.result?.tasks).toEqual([expect.objectContaining({ id: second })]);
-    expect(['back', 'moved-on']).toContain(journal()?.result?.tasks[0]?.state);
+    expect(journal()?.result?.tasks).toEqual([{ id: second, state: 'back' }]);
     expect(await update('status')).toContain('last update: 0.0.1 to 0.0.2, updated');
+
+    expect(await update('back'), log()).toContain('update to 0.0.1');
+
+    await updatedTo('0.0.1');
+    expect(journal()?.result?.back).toBe(true);
+    expect(journal()?.result?.tasks).toEqual([{ id: second, state: 'back' }]);
   });
 });

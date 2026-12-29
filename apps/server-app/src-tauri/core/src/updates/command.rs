@@ -42,6 +42,16 @@ fn tasks(list: Option<&Value>) -> String {
         .join(", ")
 }
 
+fn reasons(list: Option<&Value>) -> impl Iterator<Item = String> {
+    list.and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|task| {
+            let reason = task.get("reason")?.as_str()?;
+            Some(format!("  {}: {reason}", text(task, "id")))
+        })
+}
+
 pub fn describe(state: &Value) -> Vec<String> {
     let mut lines = vec![format!("installed: {}", text(state, "installed"))];
     let check = &state["lastCheck"];
@@ -74,6 +84,7 @@ pub fn describe(state: &Value) -> Vec<String> {
         let noted = tasks(job.get("tasks"));
         if !noted.is_empty() {
             lines.push(format!("tasks: {noted}"));
+            lines.extend(reasons(job.get("tasks")));
         }
     }
     let result = &state["result"];
@@ -91,6 +102,7 @@ pub fn describe(state: &Value) -> Vec<String> {
         let noted = tasks(result.get("tasks"));
         if !noted.is_empty() {
             lines.push(format!("tasks: {noted}"));
+            lines.extend(reasons(result.get("tasks")));
         }
     }
     if let Some(message) = state["blocked"]["message"].as_str() {

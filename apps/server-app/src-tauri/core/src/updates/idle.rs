@@ -36,6 +36,11 @@ fn is_alive(pid_file: &Path) -> bool {
             || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM))
 }
 
+// A lane record alone proves nothing: a forced stop leaves it behind.
+pub fn has_process(run_dir: &Path, task: &str) -> bool {
+    is_alive(&run_dir.join(format!("{task}.pid")))
+}
+
 // The gap between two tasks must not count as idle.
 #[derive(Debug, Default)]
 pub struct Hold {

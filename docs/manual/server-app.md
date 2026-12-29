@@ -364,6 +364,8 @@ A queued update is kept across restarts, and takes the newest version there is w
 After the restart the app looks for each task it paused. A task still in To do after 5 minutes, with a free slot, is
 told `continua` once. That needs the worker's machine to act as you (Settings, Machines). Without it the result lists the
 task as `missing`, and you continue it yourself.
+A task counts as `back` only when this Mac has a process for it.
+`update status` prints under the tasks why each `missing` one did not come back.
 
 ## Updates: what is on disk
 
@@ -380,7 +382,7 @@ The updater (`rumo-updater`) replaces the app while the app is not running. It l
 | `<root>/updates/downloads/`               | A download in progress, removed at the next start                         |
 | `<root>/run/app.sock`                     | Where the running app answers the `update` commands                       |
 | `<backups>/pre-update-<version>-<stamp>/` | The data as it was before the update, the newest two                      |
-| `<data>.replaced/`                        | What a version that failed had written, until the next good update        |
+| `<data>.rumo-update-replaced/`            | What a version that failed had written, until the next good update        |
 | `/Applications/.rumo-server-update/`      | The downloaded app, beside the installed one, until it is swapped in      |
 
 `<root>/libexec` belongs to the Keychain helper. No update touches it.

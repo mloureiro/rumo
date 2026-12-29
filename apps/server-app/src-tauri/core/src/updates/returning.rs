@@ -9,6 +9,8 @@ const DEFAULT_SLOTS: usize = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Seen {
     Running,
+    // The board says it runs and this machine has no process for it.
+    Stalled,
     MovedOn,
     Todo,
 }
@@ -74,6 +76,11 @@ pub fn judge(
     match seen {
         Seen::Running => Judgment::Settle(TaskState::Back),
         Seen::MovedOn => Judgment::Settle(TaskState::MovedOn),
+        // The next dispatch tick starts it again or moves it on.
+        Seen::Stalled => {
+            tracked.todo_since = None;
+            Judgment::Wait
+        }
         Seen::Todo => {
             if let Some(nudged) = tracked.nudged_at {
                 return if now.duration_since(nudged) >= patience.nudge {
