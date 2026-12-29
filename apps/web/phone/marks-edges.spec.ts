@@ -101,9 +101,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('[web-122] a quiet button is drawn in the accent text and hovers on the raised accent tint @desktop', async ({
       page,
     }) => {
-      await serve(page.context(), new PhoneWorld());
-      await page.goto('/');
-      const button = page.getByRole('button', { name: 'Use a recovery key instead' });
+      await serve(page.context(), await controlsWorld());
+      await openAt(page, '/list');
+      const button = page.getByRole('button', { name: 'Mark all seen' });
       await expect(button).toBeVisible();
       const label = button.locator('.mantine-Button-label');
       expect(await computed(label, 'color')).toBe(
