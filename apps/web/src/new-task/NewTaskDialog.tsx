@@ -216,6 +216,11 @@ function Fields(props: {
 
   const create = async (): Promise<void> => {
     if (!canCreate) return;
+    const shown = JSON.stringify({ ...form, projectId: sentProject(options.projects, projectId) });
+    if (shown !== raw) {
+      editDraft();
+      setRaw(shown);
+    }
     await submit(
       async (id) => {
         const request = {

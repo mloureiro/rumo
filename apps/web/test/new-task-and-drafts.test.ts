@@ -21,6 +21,7 @@ import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js
 import { json } from './fake-board.js';
 import { lockBehindDialogs, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
+import { chooseProject } from './scope.js';
 import { media } from './setup.js';
 import { advance } from './silent-server.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO, PROJECT_WORK, TaskWorld } from './task-world.js';
@@ -835,6 +836,45 @@ describe('a task sent again', () => {
     await closed();
     expect(sentIds()[1]).toBe(sentIds()[0]);
     expect(draftKeys()).toEqual([]);
+  });
+
+  it('[web-638] another column from the button that opens New task counts as a change', async () => {
+    await world.seed({ id: 't1', title: 'Asks', status: 'needs-me' });
+    world.fates.push('answer-lost');
+    const { user } = render();
+    let dialog = await openForm(
+      user,
+      await screen.findByRole('button', { name: 'New task in Backlog' }),
+    );
+    await user.type(promptOf(dialog), 'parked');
+    await user.click(createButton(dialog));
+    await lineOf(dialog);
+    await cancel(user, dialog);
+    dialog = await openForm(user, screen.getByRole('button', { name: 'New task in Todo' }));
+    expect(within(dialog).getByRole('radio', { name: 'Now' })).toBeChecked();
+
+    await user.click(createButton(dialog));
+
+    expect(await lineOf(dialog)).toBe(OUTDATED);
+    expect(sentIds()[1]).toBe(sentIds()[0]);
+  });
+
+  it('[web-638] another project chosen in the header counts as a change', async () => {
+    world.directories = [
+      { id: DIRECTORY_REPO, path: '/work/repo' },
+      { id: DIRECTORY_DOCS, path: '/work/docs', projectId: PROJECT_WORK },
+    ];
+    world.fates.push('answer-lost');
+    const { user, dialog } = await tried('for a project');
+    await lineOf(dialog);
+    await cancel(user, dialog);
+    await chooseProject(user, 'Work');
+    const reopened = await openAgain(user);
+
+    await user.click(createButton(reopened));
+
+    expect(await lineOf(reopened)).toBe(OUTDATED);
+    expect(sentIds()[1]).toBe(sentIds()[0]);
   });
 
   it('[web-638] another epic picked after a try counts as a change', async () => {

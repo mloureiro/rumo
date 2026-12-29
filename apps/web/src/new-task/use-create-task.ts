@@ -43,7 +43,6 @@ export function useCreateTask(props: {
     clear();
     const retried = attempts.current() !== null;
     const attempt = attempts.begin();
-    // Reading a draft under another base than it was written with removes it.
     const readDraft = (): string =>
       JSON.stringify(draftParts.map((part) => drafts?.read(part, draftBase)));
     const sentDraft = readDraft();
@@ -51,7 +50,6 @@ export function useCreateTask(props: {
       const { sent, answer } = await send(attempt.id);
       const latest = attempts.current() ?? attempt;
       const outdated = settleCreate(sent, answer, latest) === 'outdated';
-      // A dialog closed meanwhile keeps the attempt, so that the next try says it.
       if (outdated && shown.current) {
         attempts.end();
         report(
