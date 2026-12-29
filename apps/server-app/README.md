@@ -33,7 +33,9 @@ Spike outcome (Tauri `=2.12.6`, Rust 1.100, Darwin 27.2).
 - **Single instance** is `flock(LOCK_EX | LOCK_NB)` on `<root>/app.lock`, released by the kernel when the process
   dies, so a crash never leaves a stale lock. The Tauri single-instance plugin is not used.
 - **Log rotation** serialises writers (threads and processes) with `flock` on a `<log>.lock` sidecar, because a
-  lock on the log itself would follow the renamed inode.
+  lock on the log itself would follow the renamed inode. A running child's log cannot be renamed, since the child
+  writes to the open file: every 10 s a full one is copied to `.1` and emptied, and a line written between the two is
+  lost.
 - **Gotchas.** `regex` needs its `unicode` feature for `(?i)`. SIGTERM on the tray process ends it without Quit
   logic; signal handling arrives with the supervisor. The tray icon is the bundle icon (placeholder artwork copied
   from the client app) until the tray iteration. Keychain prompts on ad-hoc rebuilds stay a manual check.

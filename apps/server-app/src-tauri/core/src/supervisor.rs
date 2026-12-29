@@ -161,6 +161,7 @@ struct Live {
     stable: bool,
     misses: u32,
     next_probe: Instant,
+    next_log_check: Instant,
     probe: Option<Receiver<bool>>,
 }
 
@@ -445,6 +446,7 @@ fn start_node(
                 stable: false,
                 misses: 0,
                 next_probe: now + durations.startup_probe_interval,
+                next_log_check: now + durations.log_check,
                 probe: None,
             }));
         }
@@ -548,6 +550,12 @@ pub(crate) fn advance_node(
             {
                 live.stable = true;
                 node.crashes = 0;
+            }
+            if now >= live.next_log_check {
+                live.next_log_check = now + durations.log_check;
+                if let Err(error) = LogFile::new(node.spec.log.clone()).cut_if_full() {
+                    log.error(&format!("{} log not cut: {error}", node.spec.name));
+                }
             }
             let Some(port) = node.spec.health_port else {
                 return;

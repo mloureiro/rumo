@@ -1,6 +1,7 @@
 import type { AnyRoute } from '@rumo/contract';
 
 import type { Principal } from '../auth/index.js';
+import type { Load } from '../modules/access-log/load.js';
 import type { HoldGate } from '../modules/control/hold-gate.js';
 import type { VerifiedSignature } from '../modules/request-signature/verify.js';
 
@@ -15,5 +16,6 @@ declare module 'fastify' {
   }
   interface FastifyInstance {
     hold: HoldGate;
+    load: Load;
   }
 }

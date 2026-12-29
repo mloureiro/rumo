@@ -5,6 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use rumo_server_core::activity::Busy;
 use rumo_server_core::backup_desk::BackupView;
+use rumo_server_core::control::Load;
 use rumo_server_core::menu::{
     Failure, Inputs, ItemId, Menu, TITLE, confirmation, status_word, worker_failure,
 };
@@ -61,6 +62,7 @@ fn build_remote(status: &Status, request_signature: bool, remote: bool, busy: &[
         remote,
         busy,
         failure: None,
+        load: None,
         now: now(),
     })
 }
@@ -77,6 +79,7 @@ fn with_failure(item: ItemId, reason: &str) -> Menu {
             item,
             reason: reason.to_string(),
         }),
+        load: None,
         now: now(),
     })
 }
@@ -282,6 +285,7 @@ fn server_app_102_the_last_backup_reads_as_an_age_rounded_half_up_like_the_board
             remote: false,
             busy: &[],
             failure: None,
+            load: None,
             now: now(),
         })
         .item(ItemId::LastBackup)
@@ -319,6 +323,7 @@ fn server_app_102_a_backup_stamp_in_the_future_reads_just_now() {
         remote: false,
         busy: &[],
         failure: None,
+        load: None,
         now: now(),
     });
     assert_eq!(menu.item(ItemId::LastBackup).label, "Last backup: just now");
@@ -338,6 +343,7 @@ fn server_app_102_a_backup_stamp_that_does_not_parse_keeps_the_absolute_form_or_
             remote: false,
             busy: &[],
             failure: None,
+            load: None,
             now: now(),
         })
         .item(ItemId::LastBackup)
@@ -631,6 +637,7 @@ fn server_app_011_the_status_rows_and_the_last_backup_row_read_from_the_state() 
             remote: false,
             busy: &[],
             failure: None,
+            load: None,
             now: now(),
         })
     };
@@ -732,6 +739,7 @@ fn server_app_096_attention_follows_a_failed_backup_alone_and_the_menu_carries_n
             remote: false,
             busy: &[],
             failure: None,
+            load: None,
             now: now(),
         })
     };
@@ -743,4 +751,78 @@ fn server_app_096_attention_follows_a_failed_backup_alone_and_the_menu_carries_n
     let json = failed.to_json();
     assert!(json.get("badge").is_none());
     assert!(json.get("title").is_none());
+}
+
+#[test]
+fn server_app_110_the_api_row_carries_the_load_only_while_the_api_runs() {
+    let load = |per_minute, last_answer_ms| {
+        Some(Load {
+            per_minute,
+            last_answer_ms,
+        })
+    };
+    let api = |state, text: &str| status(Row::new(state, text), Row::new(RowState::Off, "Off"));
+    let up = api(RowState::Running, "Running");
+    let starting = api(RowState::Starting, "Starting");
+    let backing_up = BackupView {
+        in_progress: true,
+        ..BackupView::default()
+    };
+    let idle = BackupView::default();
+    let cases = [
+        (
+            &up,
+            &idle,
+            load(42, Some(12)),
+            "API: Running \u{b7} 42 requests/min \u{b7} last answer 12 ms",
+        ),
+        (
+            &up,
+            &idle,
+            load(0, None),
+            "API: Running \u{b7} 0 requests/min",
+        ),
+        (
+            &up,
+            &idle,
+            load(1, Some(999)),
+            "API: Running \u{b7} 1 request/min \u{b7} last answer 999 ms",
+        ),
+        (
+            &up,
+            &idle,
+            load(999, Some(1_000)),
+            "API: Running \u{b7} 999 requests/min \u{b7} last answer 1.0 s",
+        ),
+        (
+            &up,
+            &idle,
+            load(17_752, Some(1_432)),
+            "API: Running \u{b7} 17,752 requests/min \u{b7} last answer 1.4 s",
+        ),
+        (
+            &up,
+            &idle,
+            load(1_000_000, None),
+            "API: Running \u{b7} 1,000,000 requests/min",
+        ),
+        (&up, &idle, None, "API: Running"),
+        (&up, &backing_up, load(42, Some(12)), "API: Running"),
+        (&starting, &idle, load(42, Some(12)), "API: Starting"),
+    ];
+    for (status, backup, load, expected) in cases {
+        let menu = Menu::build(&Inputs {
+            status,
+            backup,
+            versions: &versions(),
+            request_signature: true,
+            remote: false,
+            busy: &[],
+            failure: None,
+            load,
+            now: now(),
+        });
+        assert_eq!(menu.item(ItemId::ApiStatus).label, expected);
+        assert!(!menu.attention);
+    }
 }
