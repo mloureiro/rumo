@@ -915,8 +915,8 @@ fn server_app_205_the_workers_look_covers_only_the_pair_and_the_desks_every_item
         } else {
             Ok(())
         };
-        assert_eq!(worker(), expected, "{account}");
-        assert_eq!(desk(), Err(LookFailure::WouldAsk), "{account}");
+        assert_eq!(worker(), expected);
+        assert_eq!(desk(), Err(LookFailure::WouldAsk));
     }
 }
 
