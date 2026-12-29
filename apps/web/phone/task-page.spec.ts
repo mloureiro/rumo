@@ -176,9 +176,14 @@ test.describe('Copy under a message', () => {
     const box = await button.boundingBox();
     const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
     const bottom = await text.evaluate((element, column) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const rects: DOMRect[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+      }
       const bottom = Math.max(...rects.map((rect) => rect.bottom));
       const onLastLine = rects.filter(
         (rect) => rect.bottom > bottom - 2 && rect.left <= column && column <= rect.right,
