@@ -54,13 +54,13 @@ function Inspector(props: {
   readonly settledBy: (serverId: string) => number;
   readonly onState: (serverId: string, state: KeysState) => void;
 }): null {
-  const { serverId, up, nonce, inspect } = props;
+  const { serverId, up, away, nonce, inspect } = props;
   const latest = useRef(props);
   latest.current = props;
   const checkedNonce = useRef(nonce);
   useEffect(() => {
     if (!up) {
-      if (!latest.current.away) latest.current.onState(serverId, IDLE);
+      if (!away) latest.current.onState(serverId, IDLE);
       return undefined;
     }
     const client = latest.current.clientOf(serverId);
@@ -88,7 +88,7 @@ function Inspector(props: {
     return () => {
       cancelled = true;
     };
-  }, [up, serverId, nonce, inspect]);
+  }, [up, away, serverId, nonce, inspect]);
   return null;
 }
 

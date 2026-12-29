@@ -2,6 +2,7 @@ import { createClientTaskRoute } from '@rumo/contract';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HANDOFF_POLL_MS } from '../src/auth/HandoffWaiting.js';
 import { CONNECT_TIMEOUT_MS } from '../src/servers/index.js';
 import { fixedRegistry, json } from './fake-board.js';
 import { frozenClock } from './board-world.js';
@@ -44,6 +45,39 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+const gate = (board: KeyBoard, options: Partial<RenderOptions> = {}) => {
+  const server = silentServer({ fetch: board.fetch });
+  vi.stubGlobal('fetch', board.fetch);
+  const view = renderApp({
+    check: 'real',
+    inspectKeys: 'real',
+    kdf: TEST_KDF,
+    registry: fixedRegistry([HOME]),
+    ...options,
+  });
+  return { ...view, server };
+};
+
+const endSessionInSilence = async (
+  board: KeyBoard,
+  server: ReturnType<typeof gate>['server'],
+): Promise<void> => {
+  await server.fallSilent();
+  board.session = 'none';
+  await server.answerAgain();
+  await screen.findByRole('button', { name: 'Sign in with your browser' });
+};
+
+const signInAgain = async (
+  board: KeyBoard,
+  user: ReturnType<typeof renderApp>['user'],
+): Promise<void> => {
+  await user.click(screen.getByRole('button', { name: 'Sign in with your browser' }));
+  await screen.findByRole('status', { name: 'Waiting for approval' });
+  board.approve();
+  await advance(HANDOFF_POLL_MS + 100);
+};
 
 const open = (path = '/', options: Partial<RenderOptions> = {}) => {
   const server = silentServer({ check: world.check, fetch: world.fetch });
@@ -184,6 +218,39 @@ describe('a session that ended while its server was silent', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('A queued task')).toBeNull();
   });
+
+  it('[web-628] asks the next account for its own key after Set up encryption', async () => {
+    const board = new KeyBoard({ setup: null, session: 'valid' });
+    const { user, server } = gate(board);
+    await screen.findByLabelText('Confirm passphrase');
+
+    await endSessionInSilence(board, server);
+    board.owner = 'another-owner';
+    board.setup = GOLDEN.setup;
+    await signInAgain(board, user);
+
+    expect(await screen.findByRole('button', { name: 'Unlock' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Confirm passphrase')).toBeNull();
+  });
+
+  it('[web-628] drops the keys of an unlocked page whose session ended', async () => {
+    let failing = false;
+    const board = new KeyBoard({ session: 'valid' });
+    const { user, server } = gate(board, {
+      inspectKeys: async (input) => {
+        if (failing) throw new TypeError('Failed to fetch');
+        return alreadyUnlocked(input);
+      },
+    });
+    await screen.findByRole('heading', { name: 'Board' });
+
+    await endSessionInSilence(board, server);
+    failing = true;
+    await signInAgain(board, user);
+
+    expect(await screen.findByText(/encryption key could not be checked/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Board' })).toBeNull();
+  });
 });
 
 describe('proof that a server answers', () => {
@@ -322,18 +389,6 @@ describe('what stays on screen', () => {
 });
 
 describe('a gate screen while its server is silent', () => {
-  const gate = (board: KeyBoard) => {
-    const server = silentServer({ fetch: board.fetch });
-    vi.stubGlobal('fetch', board.fetch);
-    const view = renderApp({
-      check: 'real',
-      inspectKeys: 'real',
-      kdf: TEST_KDF,
-      registry: fixedRegistry([HOME]),
-    });
-    return { ...view, server };
-  };
-
   const throughSilence = async (server: ReturnType<typeof gate>['server']): Promise<void> => {
     await server.fallSilent();
     expect(
