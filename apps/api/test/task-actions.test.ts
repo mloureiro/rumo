@@ -995,7 +995,7 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       expect(detail.followUps.map((entry) => entry.id)).toEqual(['fork-1']);
     });
 
-    it('[api-160] the same fork sent twice makes one fork', async () => {
+    it('[api-164] the same fork sent twice makes one fork', async () => {
       const board = await newBoard();
       await board.seedMachine('m1');
       const parent = await board.running();

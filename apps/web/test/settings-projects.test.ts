@@ -138,7 +138,7 @@ describe('Settings › Projects', () => {
     ['answer-lost', 'The connection to the server was lost.'],
     ['never-answers', 'The server took too long to answer.'],
   ] as const)(
-    '[web-641] a project create with %s is sent again with the same id and the form closes',
+    '[web-646] a project create with %s is sent again with the same id and the form closes',
     async (fate, reason) => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       world.answerFates.set(createClientProjectRoute.path, fate);

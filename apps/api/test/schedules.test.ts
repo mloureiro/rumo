@@ -137,7 +137,7 @@ describe.each(TARGETS)('schedules on $name', (target) => {
       ).toBe('not-found');
     });
 
-    it('[api-161] the same schedule id twice makes one schedule and one occurrence and answers both', async () => {
+    it('[api-165] the same schedule id twice makes one schedule and one occurrence and answers both', async () => {
       const board = await newBoard();
       const first = await board.add({ id: 'twice' });
       const again = await board.add({ id: 'twice' });
@@ -148,7 +148,7 @@ describe.each(TARGETS)('schedules on $name', (target) => {
       expect(await board.use((tx) => tx.select({ id: task.id }).from(task))).toHaveLength(1);
     });
 
-    it('[api-161] a repeat of an after schedule answers it with no task', async () => {
+    it('[api-165] a repeat of an after schedule answers it with no task', async () => {
       const board = await newBoard();
       const upstream = await board.add({ everyMs: MINUTE });
       const after = {

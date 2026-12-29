@@ -228,7 +228,7 @@ const sealed = () => ({ title: envelope(), input: envelope() });
 
 const REPEATS: { title: string; first: string[]; arrange: Command }[] = [
   {
-    title: '[api-160] client tasks/create announces the first create and nothing on the repeat',
+    title: '[api-164] client tasks/create announces the first create and nothing on the repeat',
     first: ['change', 'tasks'],
     arrange: async () => {
       const input = { id: uniqueName('made'), ...sealed() };
@@ -236,7 +236,7 @@ const REPEATS: { title: string; first: string[]; arrange: Command }[] = [
     },
   },
   {
-    title: '[api-160] add-task announces the first create and nothing on the repeat',
+    title: '[api-164] add-task announces the first create and nothing on the repeat',
     first: ['change', 'tasks'],
     arrange: async ({ token }) => {
       const input = { id: uniqueName('added'), ...sealed() };
@@ -244,7 +244,7 @@ const REPEATS: { title: string; first: string[]; arrange: Command }[] = [
     },
   },
   {
-    title: '[api-160] client tasks/fork announces the first create and nothing on the repeat',
+    title: '[api-164] client tasks/fork announces the first create and nothing on the repeat',
     first: ['change', 'tasks'],
     arrange: async (machine) => {
       const { id: parentId } = await runningTask(machine, { sessionId: randomUUID() });
@@ -254,7 +254,7 @@ const REPEATS: { title: string; first: string[]; arrange: Command }[] = [
   },
   {
     title:
-      '[api-161] client tasks/create of a repeating task announces the first create and nothing on the repeat',
+      '[api-165] client tasks/create of a repeating task announces the first create and nothing on the repeat',
     first: ['change', 'tasks'],
     arrange: async () => {
       const input = { id: uniqueName('nightly'), ...sealed(), when: { every: 3_600_000 } };
@@ -262,7 +262,7 @@ const REPEATS: { title: string; first: string[]; arrange: Command }[] = [
     },
   },
   {
-    title: '[api-161] add-schedule announces the first create and nothing on the repeat',
+    title: '[api-165] add-schedule announces the first create and nothing on the repeat',
     first: ['change', 'tasks'],
     arrange: async ({ token }) => {
       const input = { id: uniqueName('hourly'), ...sealed(), everyMs: 3_600_000 };
@@ -289,7 +289,7 @@ const REPEATS: { title: string; first: string[]; arrange: Command }[] = [
     },
   },
   {
-    title: '[api-162] projects/create announces the first create and nothing on the repeat',
+    title: '[api-166] projects/create announces the first create and nothing on the repeat',
     first: ['change'],
     arrange: async () => {
       const input = { id: randomUUID(), name: envelope(), icon: null };

@@ -233,7 +233,7 @@ describe.each(TARGETS)('projects, directories, keys and settings on $name', (tar
         expect(refused.code).toBe('23505');
       });
 
-      it('[api-162] the same project id twice answers {} both times and keeps the first name', async () => {
+      it('[api-166] the same project id twice answers {} both times and keeps the first name', async () => {
         const id = await makeProject(alice, { position: 6 });
         const named = async () =>
           (await read(alice, 'projects/list')).body.projects.filter((entry) => entry.id === id);

@@ -115,7 +115,7 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
       expect(rows).toHaveLength(1);
     });
 
-    it('[api-160] the same id twice answers the first task with created false and keeps the first title', async () => {
+    it('[api-164] the same id twice answers the first task with created false and keeps the first title', async () => {
       const board = await newBoard();
       const create = (title: string) =>
         board.use((tx) => createTask(tx, { id: 'same', title, input: envelope() }));
@@ -126,7 +126,7 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
       expect(await board.use((tx) => listTasks(tx))).toEqual([first.task]);
     });
 
-    it('[api-160] an id taken by a task of another parent, fork source or schedule is a conflict', async () => {
+    it('[api-164] an id taken by a task of another parent, fork source or schedule is a conflict', async () => {
       const board = await newBoard();
       const { task: parent } = await board.add();
       const draft = { id: 'child', title: envelope(), input: envelope(), parentId: parent.id };
@@ -139,7 +139,7 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
         expect(await refusal(work())).toBe('conflict');
     });
 
-    it('[api-160] a repeat does not write again the dependencies cleared since', async () => {
+    it('[api-164] a repeat does not write again the dependencies cleared since', async () => {
       const board = await newBoard();
       const { task: blocker } = await board.add();
       const draft = { id: 'held', title: envelope(), input: envelope(), waitsFor: [blocker.id] };
@@ -149,7 +149,7 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
       expect(await board.use((tx) => tx.select().from(taskDependency))).toEqual([]);
     });
 
-    it('[api-160] two owners with the same id each have their own task', async () => {
+    it('[api-164] two owners with the same id each have their own task', async () => {
       const [mine, theirs] = [await newBoard(), await newBoard()];
       const draft = { id: 'shared-id', title: envelope(), input: envelope() };
       const first = await mine.use((tx) => createTask(tx, draft));

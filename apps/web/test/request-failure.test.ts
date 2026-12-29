@@ -138,7 +138,7 @@ describe('createFailureSentence', () => {
     ['a refusal after a try', api(400), true, `${LEAD} The server refused the request.`],
   ];
 
-  it.each(SENTENCES)('[web-640] %s', (_name, cause, retried, sentence) => {
+  it.each(SENTENCES)('[web-645] %s', (_name, cause, retried, sentence) => {
     expect(createFailureSentence('epic', LEAD, cause, retried)).toBe(sentence);
   });
 });

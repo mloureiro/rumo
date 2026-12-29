@@ -72,7 +72,7 @@ describe('task routes on pglite', () => {
     expect(again.json()).toMatchObject({ created: false, task: { id: 'dup-1' } });
   });
 
-  it('[api-160] tasks/create sent twice with one id answers the same task both times and lists it once', async () => {
+  it('[api-164] tasks/create sent twice with one id answers the same task both times and lists it once', async () => {
     const draft = { id: 'sent-twice', title: envelope(), input: envelope() };
     const first = await client('tasks/create', draft);
     const again = await client('tasks/create', { ...draft, title: envelope(41) });

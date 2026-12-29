@@ -317,7 +317,7 @@ describe('fork', () => {
     ['answer-lost', 'The connection to the server was lost.'],
     ['never-answers', 'The server took too long to answer.'],
   ] as const)(
-    '[web-644] a fork with %s is sent again with the same id, also after reopening, and the form closes',
+    '[web-649] a fork with %s is sent again with the same id, also after reopening, and the form closes',
     async (fate, reason) => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       world.answerFates.set(forkClientTaskRoute.path, fate);
@@ -339,7 +339,7 @@ describe('fork', () => {
     },
   );
 
-  it('[web-645] instructions changed after a try that made the fork say so, and the next Fork has a new id', async () => {
+  it('[web-650] instructions changed after a try that made the fork say so, and the next Fork has a new id', async () => {
     world.answerFates.set(forkClientTaskRoute.path, 'answer-lost');
     const { user, dialog } = await forkable();
     await within(dialog).findByRole('alert');
