@@ -28,6 +28,9 @@ pub const BUNDLED_UPDATER: &str = "updater/rumo-updater";
 pub const STAGING_FOLDER: &str = ".rumo-server-update";
 pub const APP_MANAGEMENT: &str = "app-management";
 pub const NOTED: &str = "noted";
+// Both are removed by name, next to a data folder the owner chooses.
+const REPLACED: &str = "rumo-update-replaced";
+const RESTORING: &str = "rumo-update-restoring";
 const INTERRUPTED: &str = "the update was interrupted before the app was replaced";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -223,7 +226,7 @@ pub fn stage_previous(paths: &AppPaths, app: &Path) -> Result<PathBuf, String> {
     Ok(staged)
 }
 
-fn record_end(
+pub(crate) fn record_end(
     paths: &AppPaths,
     log: &AppLog,
     job: &Job,
@@ -326,7 +329,7 @@ pub fn hand_over_at_start(paths: &AppPaths, log: &AppLog) -> bool {
 
 impl Updater<'_> {
     pub fn run(&self) {
-        let _only = match InstanceLock::acquire(&self.paths.updater_lock()) {
+        let _only = match lock::acquire_at_start(&self.paths.updater_lock()) {
             Ok(Acquired::Held(lock)) => lock,
             Ok(Acquired::AlreadyRunning) => {
                 self.log
@@ -628,7 +631,7 @@ impl Updater<'_> {
             hold(&self.paths, &self.log, &task.job.from);
         }
         self.backups(&task).prune_pre_update(&self.log);
-        let _ = bundle::remove(&beside(&self.data_dir(&task), "replaced"));
+        let _ = bundle::remove(&beside(&self.data_dir(&task), REPLACED));
         let kept = self.previous_of(&task.job.from);
         if bundle::version(&kept).as_deref() != Some(task.job.from.as_str()) {
             return;
@@ -689,7 +692,7 @@ impl Updater<'_> {
             return Ok(());
         }
         let data = self.data_dir(task);
-        let staged = beside(&data, "restoring");
+        let staged = beside(&data, RESTORING);
         let failed = |error: io::Error| format!("the data copy could not be put back: {error}");
         let inode = |path: &Path| fs::metadata(path).ok().map(|found| found.ino());
         let swapped = task.swap.restored.is_some() && inode(&data) == task.swap.restored;
@@ -715,7 +718,7 @@ impl Updater<'_> {
         }
         // What the failed version wrote is kept until the next good update.
         if staged.exists() {
-            bundle::relocate(&staged, &beside(&data, "replaced")).map_err(failed)?;
+            bundle::relocate(&staged, &beside(&data, REPLACED)).map_err(failed)?;
         }
         Ok(())
     }

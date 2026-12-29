@@ -298,7 +298,10 @@ fn server_app_135_a_good_update_keeps_the_old_app_and_two_copies_of_the_data() {
     }
     let older = bed.paths().update_previous().join("0.0.4");
     bed.bundle(&older, "0.0.4", "s1", "good");
-    fs::write(bed.root().join("data.replaced"), "").ok();
+    let replaced = bed.root().join("data.rumo-update-replaced");
+    fs::create_dir_all(&replaced).unwrap();
+    let owners = bed.root().join("data.replaced");
+    fs::create_dir_all(&owners).unwrap();
     let mut app = bed.start_app();
     until("the old app", || {
         lock::is_held(&bed.paths().lock_file()).unwrap()
@@ -323,6 +326,8 @@ fn server_app_135_a_good_update_keeps_the_old_app_and_two_copies_of_the_data() {
     let kept = bed.paths().update_previous().join(OLD);
     assert!(bed.whole(&kept) && !older.exists());
     assert!(!staging_folder(&bed.app()).exists());
+    assert!(!replaced.exists(), "what an earlier failed version wrote");
+    assert!(owners.exists(), "a folder of the owner stays");
     let copies = bed.copies();
     assert_eq!(copies.len(), 2, "{copies:?}");
     let copy = copies.iter().find(|name| name.contains(OLD)).unwrap();
@@ -485,7 +490,7 @@ fn server_app_138_killed_while_going_back_the_next_start_finishes_going_back() {
         assert_eq!(bed.data_text(), DATA, "{point}");
         let record = fs::read_to_string(bed.root().join("data-schema-version")).unwrap();
         assert_eq!(record, "s1\n", "{point}");
-        let replaced = fs::read_to_string(bed.root().join("data.replaced/db")).unwrap();
+        let replaced = fs::read_to_string(bed.root().join("data.rumo-update-replaced/db")).unwrap();
         assert!(replaced.contains("migrated by 0.0.6"), "{point}");
         assert_eq!(bed.held(), [NEW], "{point}");
     }
