@@ -8,6 +8,7 @@ import {
 } from '../src/components/request-failure.js';
 import { ApiError } from '../src/session/index.js';
 import { MissingFeatureError, ServerUnavailable } from '../src/transport/client.js';
+import { NoAnswerError } from '../src/transport/deadline.js';
 
 const api = (status: number, code: string | null = 'x'): ApiError =>
   new ApiError(status, code, 'a phrase meant for logs');
@@ -25,6 +26,7 @@ const CASES: readonly (readonly [string, unknown, FailureKind, string])[] = [
   ['a 502', api(502, null), 'server', 'The server could not finish the request.'],
   ['a 504', api(504, null), 'slow', 'The server took too long to answer.'],
   ['a 408', api(408), 'slow', 'The server took too long to answer.'],
+  ['a read with no answer', new NoAnswerError(), 'slow', 'The server took too long to answer.'],
   ['a 429', api(429), 'busy', 'The server is handling too many requests.'],
   ['a 401', api(401, 'key-unknown'), 'signed-out', 'Your sign-in on this server has ended.'],
   ['a 412', api(412), 'outdated', 'This server needs a newer version of this app.'],

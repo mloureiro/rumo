@@ -44,10 +44,10 @@ export function useProjects(): ProjectsData | null {
   const list = useQuery({
     queryKey: [...(page?.base ?? []), 'project-list'],
     enabled: page !== null && offered,
-    queryFn: async (): Promise<ProjectEntry[]> => {
+    queryFn: async ({ signal }): Promise<ProjectEntry[]> => {
       const client = active === null ? null : clientOf(active.id);
       if (client === null || page === null) return [];
-      return fetchProjectEntries(client, page.keys);
+      return fetchProjectEntries(client, page.keys, { signal });
     },
   });
   if (page === null || !offered) return null;

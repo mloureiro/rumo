@@ -11,6 +11,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { appRoutes } from '../src/app/index.js';
+import { READ_TIMEOUT_MS } from '../src/auth/api.js';
 import { POLL_MS } from '../src/tasks/task-list.js';
 import { frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
@@ -30,6 +31,7 @@ let world: TaskWorld;
 let modes: Map<string, Mode>;
 let held: (() => void)[];
 let asked: string[];
+let signals: Map<string, AbortSignal>;
 
 const down = (): Response =>
   new Response(JSON.stringify({ error: { code: 'internal', message: 'down' } }), {
@@ -42,6 +44,7 @@ const gated = async (input: string | URL, init?: RequestInit): Promise<Response>
   const path = url.searchParams.get('closed') === 'true' ? `${url.pathname}?closed` : url.pathname;
   const mode = modes.get(path) ?? 'ok';
   asked.push(path);
+  if (init?.signal) signals.set(path, init.signal);
   if (mode === 'fail') return down();
   if (mode === 'hold') {
     await new Promise<void>((resolve) => held.push(resolve));
@@ -87,6 +90,7 @@ beforeEach(async () => {
   modes = new Map();
   held = [];
   asked = [];
+  signals = new Map();
 });
 
 afterEach(() => {
@@ -281,5 +285,53 @@ describe('a first load of a task that failed', () => {
     await release();
 
     await waitFor(() => expect(screen.queryByText(words)).toBeNull());
+  });
+});
+
+describe('a read of the server', () => {
+  it('[web-626] that is never answered ends, and the next poll brings the cards', async () => {
+    world.eventsStatus = 500;
+    modes.set(listClientTasksRoute.path, 'hold');
+    open('/');
+    await waitFor(() => expect(timesAsked(listClientTasksRoute.path)).toBe(1));
+
+    await advance(READ_TIMEOUT_MS);
+
+    expect(await screen.findByText(BOARD_WORDS)).toBeInTheDocument();
+    expect(signals.get(listClientTasksRoute.path)?.aborted).toBe(true);
+
+    modes.delete(listClientTasksRoute.path);
+    await advance(POLL_MS);
+
+    expect(await screen.findByText('Ship it')).toBeInTheDocument();
+    expect(screen.queryByText(BOARD_WORDS)).toBeNull();
+  });
+
+  it('[web-620] is aborted when its screen is left, and coming back loads it', async () => {
+    modes.set(getClientTaskRoute.path, 'hold');
+    const { router } = open(`/tasks/${ID}`);
+    await waitFor(() => expect(timesAsked(getClientTaskRoute.path)).toBe(1));
+    const first = signals.get(getClientTaskRoute.path);
+    expect(first?.aborted).toBe(false);
+
+    await act(() => router.navigate('/'));
+
+    expect(first?.aborted).toBe(true);
+
+    modes.delete(getClientTaskRoute.path);
+    await act(() => router.navigate(`/tasks/${ID}`));
+
+    expect(await screen.findByRole('heading', { name: /Ship it/ })).toBeInTheDocument();
+  });
+
+  it('[web-621] is made while the browser reports no network', async () => {
+    onlineManager.setOnline(false);
+    try {
+      open('/');
+
+      expect(await screen.findByText('Ship it')).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

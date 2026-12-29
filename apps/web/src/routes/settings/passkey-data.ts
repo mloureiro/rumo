@@ -35,8 +35,8 @@ export function usePasskeys(): PasskeysData | null {
   const list = useQuery({
     queryKey: key,
     enabled: page !== null,
-    queryFn: async () =>
-      page === null ? [] : (await page.call(listClientPasskeysRoute, {})).passkeys,
+    queryFn: async ({ signal }) =>
+      page === null ? [] : (await page.call(listClientPasskeysRoute, {}, { signal })).passkeys,
   });
   const settled = (): Promise<void> => queryClient.invalidateQueries({ queryKey: key });
   const add = useMutation({

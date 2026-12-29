@@ -208,7 +208,7 @@ export function useTaskData(id: string): TaskData | null {
 
   const stream = useStreamState(scope, keys === null || !hasClient ? null : clientRef.current);
 
-  const detail = useQuery({
+  const detail = useQuery<TaskView>({
     queryKey: taskKey(scope, keyId, id),
     enabled,
     refetchInterval: (query) => {
@@ -220,17 +220,22 @@ export function useTaskData(id: string): TaskData | null {
     },
     retry: (count, error) =>
       !(error instanceof ApiError && error.code === 'not-found') && count < 2,
-    queryFn: async (): Promise<TaskView> => {
+    queryFn: async ({ signal }): Promise<TaskView> => {
       const client = clientRef.current;
       if (client === null || keys === null) throw new ServerUnavailable();
       return decryptTask(
         keys,
-        await callRoute(client, getClientTaskRoute, {
-          id,
-          ...withEpic(features),
-          ...withWaitsFor(features),
-          ...withFollowUpStart(features),
-        }),
+        await callRoute(
+          client,
+          getClientTaskRoute,
+          {
+            id,
+            ...withEpic(features),
+            ...withWaitsFor(features),
+            ...withFollowUpStart(features),
+          },
+          { signal },
+        ),
       );
     },
   });
@@ -240,20 +245,20 @@ export function useTaskData(id: string): TaskData | null {
   const projects = useQuery({
     queryKey: [...boardKey(scope, keyId), 'projects'],
     enabled: enabled && features.includes('projects'),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const client = clientRef.current;
       if (client === null || keys === null) return new Map<string, string>();
-      return fetchProjectNames(client, keys);
+      return fetchProjectNames(client, keys, { signal });
     },
   });
 
   const directories = useQuery({
     queryKey: [...boardKey(scope, keyId), 'directories'],
     enabled: enabled && features.includes('directories'),
-    queryFn: async (): Promise<DirectoryOption[]> => {
+    queryFn: async ({ signal }): Promise<DirectoryOption[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];
-      const answer = await callRoute(client, listClientDirectoriesRoute, {});
+      const answer = await callRoute(client, listClientDirectoriesRoute, {}, { signal });
       const options: DirectoryOption[] = [];
       for (const directory of answer.directories) {
         const path = await attempt(keys, bindings.directoryPath(directory.id), directory.path);
@@ -269,10 +274,10 @@ export function useTaskData(id: string): TaskData | null {
   const links = useQuery({
     queryKey: [...boardKey(scope, keyId), 'links'],
     enabled: enabled && features.includes('link-rules'),
-    queryFn: async (): Promise<readonly LinkRule[]> => {
+    queryFn: async ({ signal }): Promise<readonly LinkRule[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];
-      const { document } = await callRoute(client, getClientLinksRoute, {});
+      const { document } = await callRoute(client, getClientLinksRoute, {}, { signal });
       if (document === null) return [];
       const text = await attempt(keys, bindings.links(document.version), document.document);
       return text === null ? [] : parseLinkRules(text);

@@ -11,9 +11,9 @@ export function useSharedAgents() {
   const query = useQuery({
     queryKey: [...(page?.base ?? []), 'shared-agents'],
     enabled: page !== null && offered,
-    queryFn: async (): Promise<SharedAgent[] | 'unreadable'> => {
+    queryFn: async ({ signal }): Promise<SharedAgent[] | 'unreadable'> => {
       if (page === null) return [];
-      const { document } = await page.call(sharedClientAgentsRoute, {});
+      const { document } = await page.call(sharedClientAgentsRoute, {}, { signal });
       if (document === null) return [];
       try {
         const text = await open(

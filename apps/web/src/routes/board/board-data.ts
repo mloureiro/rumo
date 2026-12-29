@@ -81,13 +81,14 @@ export function useBoardData(): BoardData | null {
     queryKey: [...boardKey(scope, keyId), 'machines'],
     enabled,
     refetchInterval: stream !== 'open' ? MACHINES_POLL_MS : presence ? PRESENCE_REFRESH_MS : false,
-    queryFn: async (): Promise<MachineSnapshot> => {
+    queryFn: async ({ signal }): Promise<MachineSnapshot> => {
       const client = clientRef.current;
       if (client === null || keys === null) return { machines: [], onlineWithinSeconds: null };
       const answer = await callRoute(
         client,
         listClientMachinesRoute,
         presence ? { withPresence: 'true' } : {},
+        { signal },
       );
       const listed = await Promise.all(
         answer.machines
@@ -120,10 +121,10 @@ export function useBoardData(): BoardData | null {
   const projects = useQuery({
     queryKey: [...boardKey(scope, keyId), 'projects'],
     enabled: enabled && withProjects,
-    queryFn: async (): Promise<Map<string, string>> => {
+    queryFn: async ({ signal }): Promise<Map<string, string>> => {
       const client = clientRef.current;
       if (client === null || keys === null) return new Map();
-      return fetchProjectNames(client, keys);
+      return fetchProjectNames(client, keys, { signal });
     },
   });
 

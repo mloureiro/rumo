@@ -49,12 +49,13 @@ export function useDeclaredDirectories(
     queries: names.map((machine) => ({
       queryKey: [...(page?.base ?? []), DECLARED_DIRECTORIES, machine, withLastUsed],
       enabled: page !== null && offered && machines !== undefined,
-      queryFn: async (): Promise<readonly DeclaredDirectory[]> => {
+      queryFn: async ({ signal }): Promise<readonly DeclaredDirectory[]> => {
         if (page === null) return [];
-        const answer = await page.call(listClientDirectoriesRoute, {
-          machine,
-          ...(withLastUsed ? { withLastUsed: 'true' as const } : {}),
-        });
+        const answer = await page.call(
+          listClientDirectoriesRoute,
+          { machine, ...(withLastUsed ? { withLastUsed: 'true' as const } : {}) },
+          { signal },
+        );
         const opened = await Promise.all(
           answer.directories.map(async (directory): Promise<DeclaredDirectory> => ({
             id: directory.id,
@@ -97,9 +98,9 @@ export function useProjectDirectoryCountsQuery(): UseQueryResult<ReadonlyMap<str
   return useQuery({
     queryKey: [...(page?.base ?? []), 'project-directory-counts'],
     enabled: page !== null && page.features.includes(PROJECT_DIRECTORIES),
-    queryFn: async (): Promise<ReadonlyMap<string, number>> => {
+    queryFn: async ({ signal }): Promise<ReadonlyMap<string, number>> => {
       if (page === null) return new Map();
-      const answer = await page.call(listClientDirectoriesRoute, {});
+      const answer = await page.call(listClientDirectoriesRoute, {}, { signal });
       const counts = new Map<string, number>();
       for (const directory of answer.directories) {
         counts.set(directory.projectId, (counts.get(directory.projectId) ?? 0) + 1);

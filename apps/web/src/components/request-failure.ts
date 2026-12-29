@@ -1,6 +1,7 @@
 import { UnreadableAnswerError } from '../auth/api.js';
 import { ApiError } from '../session/index.js';
 import { MissingFeatureError, ServerUnavailable } from '../transport/client.js';
+import { NoAnswerError } from '../transport/deadline.js';
 
 export type FailureKind =
   | 'connection'
@@ -61,6 +62,7 @@ const apiKindOf = ({ status, code }: ApiError): FailureKind => {
 
 export const failureKindOf = (cause: unknown): FailureKind => {
   if (cause instanceof TypeError) return 'connection';
+  if (cause instanceof NoAnswerError) return 'slow';
   if (cause instanceof UnreadableAnswerError) return 'unreadable';
   if (cause instanceof ServerUnavailable) return 'unavailable';
   if (cause instanceof MissingFeatureError) return 'not-offered';

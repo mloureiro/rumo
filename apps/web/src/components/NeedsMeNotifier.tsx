@@ -54,15 +54,17 @@ export function NeedsMeNotifier(): ReactNode {
     enabled: watching,
     refetchInterval: stream === 'open' ? false : ATTENTION_POLL_MS,
     refetchIntervalInBackground: true,
-    queryFn: async (): Promise<Waiting[]> => {
+    queryFn: async ({ signal }): Promise<Waiting[]> => {
       if (page === null) return [];
       if (page.features.includes('attention')) {
-        const { tasks } = await page.call(clientAttentionRoute, {});
+        const { tasks } = await page.call(clientAttentionRoute, {}, { signal });
         return Promise.all(
           tasks.map(async ({ id }) => {
             const cached = titles.current.get(id);
             if (cached !== undefined) return { id, title: cached };
-            const detail = await page.call(getClientTaskRoute, { id }).catch(() => null);
+            const detail = await page
+              .call(getClientTaskRoute, { id }, { signal })
+              .catch(() => null);
             if (detail === null) return { id, title: 'A task' };
             const title =
               (await attemptTaskField(page.keys, 'title', detail.task, detail.task.title)) ??
@@ -72,7 +74,7 @@ export function NeedsMeNotifier(): ReactNode {
           }),
         );
       }
-      const answer = await page.call(listClientTasksRoute, {});
+      const answer = await page.call(listClientTasksRoute, {}, { signal });
       const needing = answer.tasks.filter((task) => task.status === 'needs-me');
       return Promise.all(
         needing.map(async (task) => ({

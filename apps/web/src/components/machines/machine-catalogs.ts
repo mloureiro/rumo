@@ -13,10 +13,10 @@ export function useMachineCatalogs() {
   return useQuery({
     queryKey: [...(page === null ? [] : boardKey(page.serverId, page.keys.keyId)), 'catalogs'],
     enabled: page !== null,
-    queryFn: async (): Promise<MachineCatalogs> => {
+    queryFn: async ({ signal }): Promise<MachineCatalogs> => {
       const published = new Map<string, string | null>();
       if (page === null) return published;
-      const answer = await page.call(catalogsClientMachinesRoute, {});
+      const answer = await page.call(catalogsClientMachinesRoute, {}, { signal });
       for (const entry of answer.catalogs) {
         if (entry.catalog === null) continue;
         published.set(

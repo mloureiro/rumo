@@ -50,10 +50,10 @@ export function useEpics(): EpicsData | null {
   const list = useQuery({
     queryKey: [...(page?.base ?? []), 'epic-list'],
     enabled: page !== null && offered,
-    queryFn: async (): Promise<EpicEntry[]> => {
+    queryFn: async ({ signal }): Promise<EpicEntry[]> => {
       const client = active === null ? null : clientOf(active.id);
       if (client === null || page === null) return [];
-      return fetchEpicEntries(client, page.keys);
+      return fetchEpicEntries(client, page.keys, { signal });
     },
   });
   if (page === null || !offered) return null;

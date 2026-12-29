@@ -47,11 +47,12 @@ export function useMachinePresence(): MachinePresence {
     ],
     enabled: page !== null,
     refetchInterval: presence ? PRESENCE_REFRESH_MS : false,
-    queryFn: async (): Promise<Snapshot> => {
+    queryFn: async ({ signal }): Promise<Snapshot> => {
       if (page === null) return { machines: [], onlineWithinSeconds: null };
       const answer = await page.call(
         listClientMachinesRoute,
         presence ? { withPresence: 'true' } : {},
+        { signal },
       );
       return {
         machines: answer.machines.filter((machine) => machine.revokedAt === null),

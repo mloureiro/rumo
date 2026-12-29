@@ -25,9 +25,9 @@ export interface MachineDirectory {
 const directoriesQuery = (page: Page | null, machine: string) => ({
   queryKey: [...(page?.base ?? []), 'machine-directories', machine],
   enabled: page !== null && page.features.includes('directories'),
-  queryFn: async (): Promise<readonly MachineDirectory[]> => {
+  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<readonly MachineDirectory[]> => {
     if (page === null) return [];
-    const answer = await page.call(listClientDirectoriesRoute, { machine });
+    const answer = await page.call(listClientDirectoriesRoute, { machine }, { signal });
     const opened = await Promise.all(
       answer.directories.map(async (directory): Promise<MachineDirectory> => ({
         id: directory.id,

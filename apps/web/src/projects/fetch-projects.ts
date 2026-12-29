@@ -1,7 +1,7 @@
 import { listClientProjectsRoute } from '@rumo/contract';
 import { bindings, open, type Keys } from '@rumo/sealing';
 
-import { callRoute } from '../auth/api.js';
+import { callRoute, type RequestOptions } from '../auth/api.js';
 import type { ServerClient } from '../transport/client.js';
 
 export const DEFAULT_PROJECT_LABEL = 'Default';
@@ -34,8 +34,9 @@ async function openField(
 export async function fetchProjectEntries(
   client: ServerClient,
   keys: Keys,
+  options?: RequestOptions,
 ): Promise<ProjectEntry[]> {
-  const answer = await callRoute(client, listClientProjectsRoute, {});
+  const answer = await callRoute(client, listClientProjectsRoute, {}, options);
   const entries = await Promise.all(
     answer.projects.map(async (project): Promise<ProjectEntry> => {
       const name = await openField(keys, bindings.projectName(project.id), project.name);
@@ -63,7 +64,8 @@ export async function fetchProjectEntries(
 export async function fetchProjectNames(
   client: ServerClient,
   keys: Keys,
+  options?: RequestOptions,
 ): Promise<Map<string, string>> {
-  const entries = await fetchProjectEntries(client, keys);
+  const entries = await fetchProjectEntries(client, keys, options);
   return new Map(entries.map((entry) => [entry.id, entry.label]));
 }

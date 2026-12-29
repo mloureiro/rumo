@@ -103,10 +103,12 @@ export function useTaskListOwnedIf(owner: boolean): TaskList {
     queryKey: tasksKey(scope, keyId),
     enabled,
     refetchInterval: retryFirstLoad(interval),
-    queryFn: async (): Promise<BoardCard[]> => {
+    queryFn: async ({ signal }): Promise<BoardCard[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];
-      const answer = await callRoute(client, listClientTasksRoute, listRequest(features));
+      const answer = await callRoute(client, listClientTasksRoute, listRequest(features), {
+        signal,
+      });
       const withContext = features.includes(CONTEXT_FEATURE);
       const cards = await Promise.all(
         answer.tasks.map(async (task) => ({
