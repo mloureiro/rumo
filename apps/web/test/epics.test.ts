@@ -334,7 +334,7 @@ describe('New epic from the header', () => {
     ['answer-lost', 'The connection to the server was lost.'],
     ['never-answers', 'The server took too long to answer.'],
   ] as const)(
-    '[web-646] an epic create with %s is sent again with the same id and the form closes',
+    '[web-674] an epic create with %s is sent again with the same id and the form closes',
     async (fate, reason) => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       offerEpicsWithoutTask();
@@ -1209,7 +1209,7 @@ describe('the epic in New task', () => {
     expect((await created(user, dialog)).epicId).toBe(epic?.body.id);
   });
 
-  it('[web-647] an epic created in New task is picked while the board list never answers', async () => {
+  it('[web-675] an epic created in New task is picked while the board list never answers', async () => {
     offerEpicsWithoutTask();
     let listHangs = false;
     vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) =>

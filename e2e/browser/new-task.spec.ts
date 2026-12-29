@@ -298,7 +298,7 @@ test.describe('new task Runs on', () => {
 test.describe('a create whose answer was lost', () => {
   const harness = useBoard({ parts: ['api', 'web', 'cli'], features: [], auth: 'no-login' });
 
-  test('[web-651] a second Create task after a lost answer leaves one task and one card', async ({
+  test('[web-679] a second Create task after a lost answer leaves one task and one card', async ({
     page,
   }) => {
     const account = await seedAccount(harness.board);

@@ -14,7 +14,7 @@ const CASES: readonly (readonly [string, { title: string } | null, boolean, Crea
 ];
 
 describe('settleCreate', () => {
-  it.each(CASES)('[web-643] an answer with %s', (_name, answer, edited, outcome) => {
+  it.each(CASES)('[web-671] an answer with %s', (_name, answer, edited, outcome) => {
     expect(settleCreate(SENT, answer, { id: 'x', edited })).toBe(outcome);
   });
 });

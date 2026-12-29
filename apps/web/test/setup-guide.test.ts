@@ -434,7 +434,7 @@ describe('the set-up guide in the board place', () => {
     expect(toastOf()).toHaveTextContent(sentence);
   });
 
-  it('[web-648] after a lost answer the first task is sent again with the same id and the form closes', async () => {
+  it('[web-676] after a lost answer the first task is sent again with the same id and the form closes', async () => {
     world.machines = [seen()];
     world.directories = [{ id: DIRECTORY_REPO, path: '/work/rumo', machine: 'laptop' }];
     await world.seedProjects([{ id: PROJECT_HOME_ID, name: 'rumo', icon: null, isDefault: true }]);
@@ -452,7 +452,7 @@ describe('the set-up guide in the board place', () => {
     expect(world.created[1]?.id).toBe(world.created[0]?.id);
   });
 
-  it('[web-648] after a lost answer the project is sent again with the same id and its folder moves in', async () => {
+  it('[web-676] after a lost answer the project is sent again with the same id and its folder moves in', async () => {
     await seedWithArchivedFolder('Home');
     world.answerFates.set(createClientProjectRoute.path, 'answer-lost');
     const { user } = render();

@@ -771,7 +771,7 @@ describe('a task sent again', () => {
   const OUTDATED =
     'An earlier try already created this task, maybe without your latest changes. Create task again adds a second one.';
 
-  it('[web-642] after a lost answer the second click sends the same id and closes on the first task', async () => {
+  it('[web-670] after a lost answer the second click sends the same id and closes on the first task', async () => {
     world.fates.push('answer-lost');
     const { user, dialog } = await tried('one task');
     expect(await lineOf(dialog)).toBe(
@@ -787,7 +787,7 @@ describe('a task sent again', () => {
   });
 
   it.each(['Cancel and reopen', 'a page reload'])(
-    '[web-642] the id survives %s',
+    '[web-670] the id survives %s',
     async (between) => {
       world.fates.push('answer-lost');
       let view = await tried('one task');
@@ -808,7 +808,7 @@ describe('a task sent again', () => {
     },
   );
 
-  it('[web-643] a draft changed after a try that made the task says so, and only the next click makes a second', async () => {
+  it('[web-671] a draft changed after a try that made the task says so, and only the next click makes a second', async () => {
     world.fates.push('answer-lost');
     const { user, dialog } = await tried('first words');
     await lineOf(dialog);
@@ -825,7 +825,7 @@ describe('a task sent again', () => {
     expect(sentIds()[2]).not.toBe(sentIds()[0]);
   });
 
-  it('[web-643] a try the server never got lets the changed draft make the task', async () => {
+  it('[web-671] a try the server never got lets the changed draft make the task', async () => {
     world.fates.push('never-arrives');
     const { user, dialog } = await tried('first words');
     await lineOf(dialog);
@@ -838,7 +838,7 @@ describe('a task sent again', () => {
     expect(draftKeys()).toEqual([]);
   });
 
-  it('[web-643] another column from the button that opens New task counts as a change', async () => {
+  it('[web-671] another column from the button that opens New task counts as a change', async () => {
     await world.seed({ id: 't1', title: 'Asks', status: 'needs-me' });
     world.fates.push('answer-lost');
     const { user } = render();
@@ -859,7 +859,7 @@ describe('a task sent again', () => {
     expect(sentIds()[1]).toBe(sentIds()[0]);
   });
 
-  it('[web-643] another project chosen in the header counts as a change', async () => {
+  it('[web-671] another project chosen in the header counts as a change', async () => {
     world.directories = [
       { id: DIRECTORY_REPO, path: '/work/repo' },
       { id: DIRECTORY_DOCS, path: '/work/docs', projectId: PROJECT_WORK },
@@ -878,7 +878,7 @@ describe('a task sent again', () => {
   });
 
   it.each(['never-arrives', 'answer-lost'] as const)(
-    '[web-643] the default project picked under another header project stays picked when the try %s',
+    '[web-671] the default project picked under another header project stays picked when the try %s',
     async (fate) => {
       world.fates.push(fate);
       const { user } = render();
@@ -901,7 +901,7 @@ describe('a task sent again', () => {
     },
   );
 
-  it('[web-643] another epic picked after a try counts as a change', async () => {
+  it('[web-671] another epic picked after a try counts as a change', async () => {
     world.features.push('epics', 'epics-without-task');
     world.epics = [{ id: '55555555-5555-4555-8555-555555555551', name: 'Launch' }];
     world.fates.push('answer-lost');
@@ -916,7 +916,7 @@ describe('a task sent again', () => {
     expect(await lineOf(dialog)).toBe(OUTDATED);
   });
 
-  it('[web-644] an answer that arrives after Cancel and reopen leaves the shown text with its id', async () => {
+  it('[web-672] an answer that arrives after Cancel and reopen leaves the shown text with its id', async () => {
     const release = hold();
     const { user, dialog } = await tried('slow one');
     await waitFor(() => expect(world.created).toHaveLength(1));
@@ -932,7 +932,7 @@ describe('a task sent again', () => {
     expect(sentIds()[1]).toBe(sentIds()[0]);
   });
 
-  it('[web-644] text changed in the reopened dialog survives the late answer', async () => {
+  it('[web-672] text changed in the reopened dialog survives the late answer', async () => {
     const release = hold();
     const { user, dialog } = await tried('slow one');
     await waitFor(() => expect(world.created).toHaveLength(1));
@@ -952,7 +952,7 @@ describe('a task sent again', () => {
     expect(await lineOf(again)).toBe(OUTDATED);
   });
 
-  it('[web-644] the dialog closes on the answer while the board list never answers', async () => {
+  it('[web-672] the dialog closes on the answer while the board list never answers', async () => {
     const view = render();
     const dialog = await openForm(view.user);
     await view.user.type(promptOf(dialog), 'go');
@@ -963,7 +963,7 @@ describe('a task sent again', () => {
     await closed();
   });
 
-  it('[web-645] with no answer the button is free again after the time limit', async () => {
+  it('[web-673] with no answer the button is free again after the time limit', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     hold();
     const { dialog } = await tried('no answer');
@@ -979,7 +979,7 @@ describe('a task sent again', () => {
     expect(promptOf(dialog)).toHaveValue('no answer');
   });
 
-  it('[web-645] a conflict on a second try says to check the board, and the third takes a new id', async () => {
+  it('[web-673] a conflict on a second try says to check the board, and the third takes a new id', async () => {
     world.fates.push('never-arrives', 'conflict');
     const { user, dialog } = await tried('old server');
     await lineOf(dialog);
@@ -998,7 +998,7 @@ describe('a task sent again', () => {
   });
 
   it.each(['a create', 'emptying the form'])(
-    '[web-642] after %s the next task has a new id',
+    '[web-670] after %s the next task has a new id',
     async (between) => {
       if (between === 'emptying the form') world.fates.push('never-arrives');
       let view = await tried('first');
