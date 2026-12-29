@@ -5,10 +5,12 @@ import { Link, useLocation } from 'react-router';
 import {
   PriorityBadge,
   SaveMark,
+  SilentReason,
   StatusBadge,
   useCompactShell,
   useFailure,
   usePhone,
+  useSilentReason,
   type SaveMarks,
 } from '../../components/index.js';
 import {
@@ -66,13 +68,15 @@ function RenameForm(props: {
   const { failure, report, clear } = useFailure();
   const [busy, setBusy] = useState(false);
   const errorId = useId();
+  const silent = useSilentReason('Save title');
+  const silentId = useId();
   const trimmed = value.trim();
   return (
     <form
       className="rumo-task-rename"
       onSubmit={(event) => {
         event.preventDefault();
-        if (trimmed === '' || busy) return;
+        if (trimmed === '' || busy || silent !== null) return;
         setBusy(true);
         clear();
         void props.onSave(trimmed).then((reason) => {
@@ -103,7 +107,12 @@ function RenameForm(props: {
         <Button type="button" variant="subtle" color="var(--rumo-text)" onClick={props.onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={trimmed === ''} aria-disabled={busy || undefined}>
+        <Button
+          type="submit"
+          disabled={trimmed === '' || silent !== null}
+          aria-disabled={busy || undefined}
+          aria-describedby={silent === null ? undefined : silentId}
+        >
           Save title
         </Button>
       </div>
@@ -112,6 +121,7 @@ function RenameForm(props: {
           {failure.sentence}
         </p>
       )}
+      <SilentReason id={silentId} reason={silent} />
     </form>
   );
 }

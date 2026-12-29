@@ -11,7 +11,10 @@ export type {
   ConnectionState,
   ConnectionStateName,
   ConnectionView,
+  Silence,
 } from './connection.js';
+export { SILENT_AFTER_FAILURES, SILENT_AFTER_MS, NO_REACH, heard, missed } from './reach.js';
+export type { Reach } from './reach.js';
 export {
   DOWN_INTERVAL_MS,
   UP_INTERVAL_MS,

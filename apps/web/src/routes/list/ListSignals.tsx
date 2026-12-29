@@ -81,6 +81,7 @@ export function ListSignals(props: {
           <TakeBack
             size="compact-sm"
             machine={card.task.machine}
+            serverId={card.serverId}
             disabled={props.busy.has(cardUid(card))}
             onConfirm={() => props.onTakeBack(card)}
           />

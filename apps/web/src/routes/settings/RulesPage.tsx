@@ -1,8 +1,15 @@
 import { ActionIcon, Button, Switch } from '@mantine/core';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { ArrowCounterClockwise, Plus, Trash } from '../../components/icons.js';
-import { ConfirmDialog, LoadFailed, LoadingShape, Notice } from '../../components/index.js';
+import {
+  ConfirmDialog,
+  LoadFailed,
+  LoadingShape,
+  Notice,
+  SilentReason,
+  useSilentReason,
+} from '../../components/index.js';
 import type { DocumentName, LoadedDocument } from '../../pages/index.js';
 import {
   CHANGED_ELSEWHERE,
@@ -81,6 +88,8 @@ function RulesFooter<Rule>(props: {
   const saveButton = useRef<HTMLButtonElement>(null);
   const shown = saved && !editor.dirty;
   const nothingToDiscard = !editor.dirty && !editor.conflict;
+  const silent = useSilentReason('Save rules');
+  const silentId = useId();
   useEffect(() => {
     if (!shown || !focusSaved.current) return;
     focusSaved.current = false;
@@ -97,6 +106,7 @@ function RulesFooter<Rule>(props: {
           <Notice tone="ok">Saved. Version {version} applies everywhere you use Rumo.</Notice>
         </div>
       ) : null}
+      <SilentReason id={silentId} reason={silent} />
       <div className="rumo-rules-actions">
         <div className="rumo-with-reason">
           <Button
@@ -126,7 +136,8 @@ function RulesFooter<Rule>(props: {
               className="rumo-button-accent"
               size="xs"
               loading={editor.saving}
-              disabled={!editor.dirty || editor.conflict || invalid > 0}
+              disabled={!editor.dirty || editor.conflict || invalid > 0 || silent !== null}
+              aria-describedby={silent === null ? undefined : silentId}
               onClick={() => {
                 focusSaved.current = document.activeElement === saveButton.current;
                 void editor.save();
@@ -287,7 +298,8 @@ export function RulesPage<Rule extends { readonly ignoreCase: boolean }>(props: 
   const focusSaved = useRef(false);
   if (load.page !== null && !load.offered) return <Unavailable>{kind.notOffered}</Unavailable>;
   const failed = `The ${kind.noun} could not be loaded.`;
-  if (load.failed || (load.loaded !== undefined && !isReadable(kind.codec, load.loaded.text))) {
+  const lost = load.failed && load.loaded === undefined;
+  if (lost || (load.loaded !== undefined && !isReadable(kind.codec, load.loaded.text))) {
     return <LoadFailed onRetry={() => load.reload()}>{failed}</LoadFailed>;
   }
   if (load.loaded === undefined) return <LoadingShape shape="card" />;

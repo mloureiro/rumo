@@ -1,9 +1,11 @@
 import { Button } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
 
+import { describedBy } from '../components/described-by.js';
 import { FormFailure } from '../components/FormFailure.js';
 import { CircleDashed, Clock, Lightning, Play } from '../components/icons.js';
 import { submitKeys } from '../components/platform.js';
+import { SilentReason } from '../components/SilentReason.js';
 import { useNow } from '../time/clock.js';
 import {
   whenSentence,
@@ -26,13 +28,15 @@ export function Footer(props: {
   readonly problems: FormProblems;
   readonly waitsFor: number;
   readonly reason: string | null;
+  readonly silent: string | null;
   readonly submitting: boolean;
   readonly failure: string | null;
   readonly onChange: (change: Partial<NewTaskForm>) => void;
   readonly onCancel: () => void;
 }): ReactNode {
-  const { phone, form, reason } = props;
+  const { phone, form, reason, silent } = props;
   const reasonId = useId();
+  const silentId = useId();
   const sentence = whenSentence(form, props.waitsFor, useNow());
   const Icon = WHEN_ICONS[form.when];
   return (
@@ -64,9 +68,12 @@ export function Footer(props: {
         )}
         <Button
           type="submit"
-          disabled={reason !== null || props.submitting}
+          disabled={reason !== null || silent !== null || props.submitting}
           loading={props.submitting}
-          aria-describedby={reason === null ? undefined : reasonId}
+          aria-describedby={describedBy(
+            reason === null ? null : reasonId,
+            silent === null ? null : silentId,
+          )}
           rightSection={
             phone ? undefined : (
               <kbd className="rumo-new-task-keys" aria-hidden="true">
@@ -79,6 +86,7 @@ export function Footer(props: {
         </Button>
       </div>
       <FormFailure reason={props.failure} />
+      <SilentReason id={silentId} reason={silent} />
     </div>
   );
 }
