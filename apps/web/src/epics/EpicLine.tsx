@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../components/badge-maps.js';
@@ -9,6 +9,7 @@ import { Trash } from '../components/icons.js';
 import { useLayoutTier } from '../components/layout-tier.js';
 import { LookBadge } from '../components/LookBadge.js';
 import { failureSentence } from '../components/request-failure.js';
+import { SilentReason } from '../components/SilentReason.js';
 import { useFailure } from '../components/use-failure.js';
 import { useSilentReason } from '../components/use-silent-reason.js';
 import { focusScopePill } from '../scope/focus-scope-pill.js';
@@ -95,6 +96,8 @@ function Line(props: { readonly epic: EpicEntry; readonly actions: EpicActions }
   const { failure: reported, report, clear } = useFailure<Doing>();
   const failed = reported?.key ?? null;
   const silent = useSilentReason('Delete epic');
+  const saveSilent = useSilentReason('Save');
+  const saveSilentId = useId();
 
   const run = async (doing: Doing, call: () => Promise<void>): Promise<boolean> => {
     setBusy(doing);
@@ -163,6 +166,8 @@ function Line(props: { readonly epic: EpicEntry; readonly actions: EpicActions }
         <EpicNameField
           epic={epic}
           saving={busy === 'name' || busy === 'icon'}
+          silent={saveSilent !== null}
+          describedBy={saveSilent === null ? undefined : saveSilentId}
           onSave={save}
           onCancel={stopRenaming}
         />
@@ -191,6 +196,7 @@ function Line(props: { readonly epic: EpicEntry; readonly actions: EpicActions }
         </div>
       )}
       <FormFailure reason={failed === 'delete' ? null : (reported?.sentence ?? null)} />
+      <SilentReason id={saveSilentId} reason={renaming ? saveSilent : null} />
       <ConfirmDialog
         opened={confirming}
         title="Delete epic"

@@ -11,6 +11,8 @@ import type { EpicChanges } from './use-epics.js';
 export function EpicNameField(props: {
   readonly epic: EpicEntry;
   readonly saving: boolean;
+  readonly silent: boolean;
+  readonly describedBy: string | undefined;
   readonly onSave: (changes: EpicChanges) => Promise<void>;
   readonly onCancel: () => void;
 }): ReactNode {
@@ -26,7 +28,7 @@ export function EpicNameField(props: {
   }, []);
   const trimmed = name.trim();
   const save = async (): Promise<void> => {
-    if (saving || trimmed === '') return;
+    if (saving || props.silent || trimmed === '') return;
     const changes: EpicChanges = {
       ...(trimmed === before.name ? {} : { name: trimmed }),
       ...(icon === before.icon ? {} : { icon: icon === '' ? null : icon }),
@@ -88,7 +90,8 @@ export function EpicNameField(props: {
           size="compact-sm"
           leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
           loading={saving}
-          disabled={trimmed === ''}
+          disabled={trimmed === '' || props.silent}
+          aria-describedby={props.describedBy}
         >
           Save
         </Button>
