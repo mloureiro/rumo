@@ -184,7 +184,7 @@ export const JOURNEY_NAMES = {
   icon: /icon/i,
   create: /^(create|add)( task)?$/i,
   label: /labels?/i,
-  addLabel: /^add$/i,
+  addLabel: /^new label$/i,
   notifications: /notify me when a task needs me/i,
 } as const;
 

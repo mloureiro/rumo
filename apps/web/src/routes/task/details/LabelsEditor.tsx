@@ -66,7 +66,7 @@ export function LabelsEditor(props: {
           ) : (
             <button type="button" className="rumo-chip-add" onClick={() => setAdding(true)}>
               <Plus size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-              Add
+              New label
             </button>
           )}
         </li>

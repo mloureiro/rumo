@@ -2,8 +2,8 @@ import type { WireTranscriptRun } from '@rumo/contract';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { OfflineMachine } from '../../../components/machines/index.js';
-import { SidebarSimple } from '../../../components/icons.js';
-import { usePhone, type SaveMarks } from '../../../components/index.js';
+import { CaretLeft, CaretRight } from '../../../components/icons.js';
+import { type SaveMarks } from '../../../components/index.js';
 import { deviceStore } from '../../../storage/index.js';
 import { useContextUsage } from '../ContextBar.js';
 import type { TaskActions, TaskData } from '../task-data.js';
@@ -40,12 +40,11 @@ export function DetailsSidebar(props: {
   readonly compact: boolean;
   readonly projectName: string | null;
   readonly offline: OfflineMachine | null;
-  readonly runs: readonly WireTranscriptRun[];
+  readonly runs: readonly WireTranscriptRun[] | undefined;
   readonly params: URLSearchParams;
   readonly now: number;
 }): ReactNode {
   const { view, data, actions, marks, taskId, live, compact, now } = props;
-  const phone = usePhone();
   const usage = useContextUsage(data, taskId, live);
   const [collapsed, setCollapsed] = useCollapsed();
   const toggle = useRef<HTMLButtonElement>(null);
@@ -67,9 +66,10 @@ export function DetailsSidebar(props: {
         data={data}
         actions={actions}
         marks={marks}
-        phone={phone}
         projectName={props.projectName}
         offline={props.offline}
+        lastMachine={props.runs?.at(-1)?.machine ?? null}
+        now={now}
       />
       <ContextGroup usage={usage} />
       <RelationsGroup
@@ -77,12 +77,16 @@ export function DetailsSidebar(props: {
         data={data}
         actions={actions}
         marks={marks}
-        phone={phone}
         projectName={props.projectName}
       />
       <PullRequestsGroup view={view} actions={actions} />
       <WatchesGroup view={view} actions={actions} />
-      <RunsGroup runs={props.runs} params={props.params} live={live} now={now} />
+      <RunsGroup
+        runs={props.runs}
+        params={props.params}
+        live={view.task.status === 'running'}
+        now={now}
+      />
       <OriginGroup view={view} now={now} />
     </>
   );
@@ -111,9 +115,11 @@ export function DetailsSidebar(props: {
           }
           onClick={() => collapse(false)}
         >
-          <SidebarSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+          <CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
           <span className="rumo-details-bar-name">Details</span>
-          {percent === undefined ? null : <span>{percent}%</span>}
+          {percent === undefined ? null : (
+            <span className="rumo-details-bar-count">{percent}%</span>
+          )}
         </button>
       ) : (
         <>
@@ -125,7 +131,7 @@ export function DetailsSidebar(props: {
             title="Hide details"
             onClick={() => collapse(true)}
           >
-            <SidebarSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            <CaretRight size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
           </button>
           {groups}
         </>

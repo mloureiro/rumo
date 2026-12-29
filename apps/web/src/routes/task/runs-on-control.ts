@@ -1,7 +1,16 @@
 const RUNS_ON = '.rumo-details [role="combobox"][aria-label^="Runs on"]';
 const COLLAPSED = '.rumo-details-bar';
 
+const CLOSED_GROUP =
+  '.rumo-details-group:has([aria-label^="Runs on"]) [aria-expanded="false"].rumo-details-toggle';
+
 const focusRunsOn = (): boolean => {
+  const closed = document.querySelector<HTMLElement>(CLOSED_GROUP);
+  if (closed !== null) {
+    closed.click();
+    requestAnimationFrame(focusRunsOn);
+    return true;
+  }
   const control = document.querySelector<HTMLElement>(RUNS_ON);
   control?.scrollIntoView({ block: 'center' });
   control?.focus({ preventScroll: true });

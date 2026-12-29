@@ -127,8 +127,9 @@ export function TaskPicker(props: {
   readonly disabledReason: string | null;
   readonly reasonId?: string;
   readonly busy: boolean;
+  readonly label?: string;
 }): ReactNode {
-  const { scope, onPick, disabledReason, reasonId, busy } = props;
+  const { label, scope, onPick, disabledReason, reasonId, busy } = props;
   const inert = busy || disabledReason !== null;
   const phone = usePhone();
   const listId = useId();
@@ -155,7 +156,7 @@ export function TaskPicker(props: {
         <button
           type="button"
           className="rumo-chip-add"
-          aria-label="Add task to wait for"
+          aria-label={label === undefined ? 'Add task to wait for' : undefined}
           aria-haspopup="listbox"
           aria-expanded={combobox.dropdownOpened}
           aria-controls={combobox.dropdownOpened ? listId : undefined}
@@ -168,7 +169,7 @@ export function TaskPicker(props: {
           }}
         >
           <Plus size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-          Add
+          {label ?? 'Add'}
         </button>
       </Combobox.Target>
       <Combobox.Dropdown className="rumo-task-picker-menu">

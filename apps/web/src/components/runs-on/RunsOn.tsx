@@ -33,6 +33,7 @@ import './runs-on.css';
 const ANY_VALUE = 'any';
 const DIRECTORY_PREFIX = 'dir:';
 const TYPEAHEAD_RESET_MS = 800;
+const CALM_KINDS: readonly Consequence['kind'][] = ['any', 'pinned', 'pinned-offline'];
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -160,7 +161,7 @@ export function RunsOn(props: {
   readonly onChange: (value: RunsOnValue) => void;
   readonly keepUnlisted?: { readonly path: string | null };
   readonly onLeave?: () => void;
-  readonly hidePinnedLine?: boolean;
+  readonly problemsOnly?: boolean;
   readonly named?: boolean;
 }): ReactNode {
   const { value: stored, projectId, projectLabel, onChange, keepUnlisted, onLeave } = props;
@@ -225,7 +226,7 @@ export function RunsOn(props: {
     consequence.kind === 'pinned-offline' ||
     (consequence.kind === 'pinned-refused' && found?.group.online === false);
   const interactive = data.state === 'ready';
-  const lineShown = !(props.hidePinnedLine === true && consequence.kind === 'pinned');
+  const lineShown = !(props.problemsOnly === true && CALM_KINDS.includes(consequence.kind));
   const unpinnable = interactive && data.groups.length === 0;
 
   const summary =

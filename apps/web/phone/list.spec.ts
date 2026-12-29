@@ -831,7 +831,7 @@ for (const [width, height, tag] of [
     await openListOn(page, '/list?status=needs-me', world);
     const row = page.getByRole('listitem', { name: 'The row below' });
     await row.getByRole('button', { name: 'Reply', exact: true }).click();
-    const link = row.getByRole('link', { name: 'rumo#412' });
+    const link = row.getByRole('link', { name: 'acme/rumo#412' });
     const icon = link.locator('xpath=preceding-sibling::*[1]');
 
     const [ofLink, ofIcon] = [await edges(link), await edges(icon)];

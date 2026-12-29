@@ -88,9 +88,9 @@ async function chipsWorld(): Promise<PhoneWorld> {
 
 const chipControls = (page: Page): Locator[] => [
   page.getByRole('button', { name: 'Remove label alpha' }).locator('..'),
-  page.getByRole('button', { name: 'Stop waiting for The blocker' }).locator('..'),
-  page.getByRole('button', { name: 'Add', exact: true }),
-  page.getByRole('button', { name: 'Add task to wait for' }),
+  page.getByRole('button', { name: 'Stop waiting for The blocker' }),
+  page.getByRole('button', { name: 'New label' }),
+  page.getByRole('button', { name: 'Waits for…' }),
 ];
 
 const bar = (page: Page): Locator => page.getByRole('navigation', { name: 'Main' });
@@ -617,10 +617,14 @@ async function undersizedTargets(page: Page): Promise<readonly Undersized[]> {
     const toggled = (control: Element): boolean =>
       control.getAttribute('role') === 'switch' ||
       (control instanceof HTMLInputElement && ['checkbox', 'radio'].includes(control.type));
-    const reachOf = (control: Element): number => {
+    const reachOf = (
+      control: Element,
+      before: 'top' | 'left',
+      after: 'bottom' | 'right',
+    ): number => {
       const style = getComputedStyle(control, '::after');
       if (style.content === 'none' || style.position !== 'absolute') return 0;
-      return Math.max(0, -Number.parseFloat(style.top) - Number.parseFloat(style.bottom));
+      return Math.max(0, -Number.parseFloat(style[before]) - Number.parseFloat(style[after]));
     };
     const boxOf = (control: Element): Element => {
       const host = control.closest('.rumo-task-option-row, .rumo-composer-field');
@@ -642,8 +646,8 @@ async function undersizedTargets(page: Page): Promise<readonly Undersized[]> {
       if (box.width === 0 || box.height === 0) continue;
       const field = !toggled(control) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(control.tagName);
       const iconOnly = !field && (control.textContent ?? '').trim() === '' && row === control;
-      const short = box.height + reachOf(row) < minimum - 0.01;
-      const narrow = iconOnly && box.width < minimum - 0.01;
+      const short = box.height + reachOf(row, 'top', 'bottom') < minimum - 0.01;
+      const narrow = iconOnly && box.width + reachOf(row, 'left', 'right') < minimum - 0.01;
       if (short || narrow) {
         const name = control.getAttribute('aria-label') ?? (control.textContent ?? '').trim();
         found.push({
@@ -852,14 +856,14 @@ for (const width of [375, 768]) {
       await expectTouchSized(page);
     });
 
-    test('[web-154] a Labels chip, a Waits for chip and both Add buttons are 44 px tall', async ({
+    test('[web-154] a Labels chip, a task waited for, New label and Waits for… meet the target', async ({
       page,
     }) => {
       await start(page, await chipsWorld(), '/tasks/chips?tab=details');
       for (const control of chipControls(page)) {
         await expect(control).toBeVisible();
-        expect((await control.boundingBox())?.height).toBe(44);
       }
+      await expectTouchSized(page);
     });
 
     test('[web-127] a detail pill with its options open meets the target', async ({ page }) => {
@@ -930,8 +934,10 @@ for (const width of [375, 768]) {
       await start(page, await seededWorld());
       await openTask(page, 'Home chore');
       await page.getByRole('link', { name: 'Details' }).click();
+      await page.getByRole('combobox', { name: /^Lane:/ }).click();
+      await page.getByRole('option', { name: 'Other lane…' }).click();
       await expect(page.getByRole('textbox', { name: 'Lane' })).toBeVisible();
-      const add = page.getByRole('button', { name: 'Add', exact: true });
+      const add = page.getByRole('button', { name: 'New label' });
       await expect(add).toBeVisible();
       await expectTouchSized(page);
       await add.click();
@@ -1016,11 +1022,11 @@ test.describe('the two kinds of chip', () => {
           };
         }),
       ).toEqual({
-        height: desktop ? 28 : 44,
-        fontWeight: '600',
-        fontSize: '13.5px',
+        height: desktop ? 24 : 28,
+        fontWeight: '500',
+        fontSize: '12px',
         whiteSpace: 'nowrap',
-        padding: '0px 4px 0px 12px',
+        padding: '0px 3px 0px 9px',
         gap: '4px',
       });
 
@@ -1039,13 +1045,13 @@ test.describe('the two kinds of chip', () => {
 });
 
 test.describe('targets at the desktop width', () => {
-  test('[web-154] a Labels chip, a Waits for chip and both Add buttons keep the pill height @desktop', async ({
+  test('[web-154] a Labels chip, a task waited for, New label and Waits for… keep the badge height @desktop', async ({
     page,
   }) => {
     await start(page, await chipsWorld(), '/tasks/chips?tab=details');
     for (const control of chipControls(page)) {
       await expect(control).toBeVisible();
-      expect((await control.boundingBox())?.height).toBe(28);
+      expect((await control.boundingBox())?.height).toBeLessThanOrEqual(26);
     }
   });
 

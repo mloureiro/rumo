@@ -88,6 +88,8 @@ export interface DirectoryOption {
 export interface ProjectOption {
   readonly id: string;
   readonly name: string;
+  readonly icon: string | null;
+  readonly archived: boolean;
 }
 
 export interface FollowUpProposal {
@@ -191,10 +193,10 @@ const TITLE_FROM_SCHEDULE: OwnReasons = {
 const NO_SKILLS: readonly Skill[] = [];
 const NO_LANES: ReadonlyMap<string, readonly Lane[]> = new Map();
 const NO_RULES: readonly LinkRule[] = [];
-const NO_PROJECTS: { id: string; name: string }[] = [];
+const NO_PROJECTS: readonly ProjectOption[] = [];
 
 const projectOptionsOf = (entries: readonly ProjectEntry[]) =>
-  entries.map(({ id, label }) => ({ id, name: label }));
+  entries.map(({ id, label, icon, archived }) => ({ id, name: label, icon, archived }));
 
 const previousText = (title: string, prompt: string): string =>
   `Previous title: ${title}\n\nPrevious prompt:\n\n${prompt}`;
