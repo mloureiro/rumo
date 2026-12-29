@@ -439,6 +439,9 @@ describe('a gate screen while its server is silent', () => {
     const { user, server } = gate(new KeyBoard({ signature: true }));
     const field = await screen.findByLabelText('Pairing code');
     await user.type(field, PAIR_CODE);
+    expect(screen.getByText('Online')).toBeInTheDocument();
+    await server.fallSilent();
+    expect(screen.queryByText('Online')).toBeNull();
 
     await throughSilence(server);
 

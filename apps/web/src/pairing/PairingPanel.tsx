@@ -13,7 +13,7 @@ import { usePageTitle } from '../components/page-title.js';
 import { failureSentence, type OwnReasons } from '../components/request-failure.js';
 import { SilentReason } from '../components/SilentReason.js';
 import { useSilentReason } from '../components/use-silent-reason.js';
-import { useServers, type ServerEntry } from '../servers/index.js';
+import { isNotAnswering, useServers, type ServerEntry } from '../servers/index.js';
 import { ApiError } from '../session/index.js';
 import { prepareSigningKey } from '../signing/index.js';
 
@@ -32,7 +32,7 @@ const IN_APP_PAIRING_REASONS: OwnReasons = {
 };
 
 export function PairingPanel({ server }: { readonly server: ServerEntry }): ReactNode {
-  const { clientOf, transportContext, markPaired } = useServers();
+  const { clientOf, transportContext, markPaired, connectionOf } = useServers();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +79,7 @@ export function PairingPanel({ server }: { readonly server: ServerEntry }): Reac
   const refused = error === PAIR_REFUSED ? error : null;
 
   return (
-    <GateCard server={server} online>
+    <GateCard server={server} online={!isNotAnswering(connectionOf(server.id))}>
       <form
         onSubmit={(event) => void submit(event)}
         onKeyDown={pressSubmit}
