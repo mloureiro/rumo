@@ -162,6 +162,11 @@
   word-break: normal;
 }
 
+.markdown-code pre:focus-visible {
+  border-radius: 0 0 var(--rumo-radius-md) var(--rumo-radius-md);
+  outline-offset: calc(var(--rumo-focus-ring-width) * -1);
+}
+
 .markdown-code pre code {
   display: block;
   min-height: 1lh;
@@ -259,6 +264,14 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.rumo-list-bubble .markdown {
+  --markdown-code-surface: var(--rumo-surface-raised);
+}
+
+.rumo-task-prompt .markdown > :where(p) {
+  margin: 0 0 var(--rumo-space-3);
 }
 
 .markdown > :first-child {

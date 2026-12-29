@@ -1,6 +1,6 @@
 import { Anchor, Box } from '@mantine/core';
 import { createContext, useContext, useId, useMemo, type ReactNode } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 
@@ -12,6 +12,26 @@ import './markdown.css';
 
 // rehype-sanitize prefixes every id but leaves in-page hrefs alone, so footnote links must carry the prefix themselves.
 const SANITIZED_ID_PREFIX = 'user-content-';
+
+const COMPONENTS: Components = {
+  a: ({ href, children }) =>
+    href?.startsWith('#') === true ? (
+      <Anchor inherit href={`#${SANITIZED_ID_PREFIX}${href.slice(1)}`}>
+        {children}
+      </Anchor>
+    ) : (
+      <Anchor inherit href={href} target="_blank" rel="noopener noreferrer nofollow">
+        {children}
+      </Anchor>
+    ),
+  h2: ({ children }) => <h2>{children}</h2>,
+  img: ({ alt }) => <span>{alt ?? ''}</span>,
+  pre: ({ node }) => <CodeBlock {...(node === undefined ? {} : { node })} />,
+  table: ({ children }) => <TableScroll>{children}</TableScroll>,
+  input: ({ type, checked }) => (
+    <TaskMark {...(type === undefined ? {} : { type })} checked={checked === true} />
+  ),
+};
 
 const LinkRulesContext = createContext<readonly LinkRule[]>([]);
 
@@ -35,25 +55,7 @@ export function Markdown(props: { readonly children: string }): ReactNode {
         remarkPlugins={remarkPlugins}
         remarkRehypeOptions={{ clobberPrefix: footnotePrefix }}
         rehypePlugins={[rehypeSanitize]}
-        components={{
-          a: ({ href, children }) =>
-            href?.startsWith('#') === true ? (
-              <Anchor inherit href={`#${SANITIZED_ID_PREFIX}${href.slice(1)}`}>
-                {children}
-              </Anchor>
-            ) : (
-              <Anchor inherit href={href} target="_blank" rel="noopener noreferrer nofollow">
-                {children}
-              </Anchor>
-            ),
-          h2: ({ children }) => <h2>{children}</h2>,
-          img: ({ alt }) => <span>{alt ?? ''}</span>,
-          pre: ({ node }) => <CodeBlock {...(node === undefined ? {} : { node })} />,
-          table: ({ children }) => <TableScroll>{children}</TableScroll>,
-          input: ({ type, checked }) => (
-            <TaskMark {...(type === undefined ? {} : { type })} checked={checked === true} />
-          ),
-        }}
+        components={COMPONENTS}
       >
         {props.children}
       </ReactMarkdown>
