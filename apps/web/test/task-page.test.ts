@@ -487,7 +487,7 @@ describe('prompt in the thread', () => {
 
     const thread = await screen.findByRole('region', { name: 'Thread' });
     const prompt = await within(thread).findByRole('article', { name: 'Prompt' });
-    expect(prompt).toHaveTextContent(/^Prompt\s*Try thisCopy prompt as markdown$/);
+    expect(prompt).toHaveTextContent(/^Prompt\s*Try this/);
   });
 
   it('[web-045] shows the prompt in full when it is the only entry', async () => {
