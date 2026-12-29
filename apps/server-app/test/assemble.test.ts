@@ -38,7 +38,7 @@ function inputs(): { sources: Sources; out: string } {
 const read = (out: string, relative: string): string => readFileSync(join(out, relative), 'utf8');
 
 describe('the build identity in the bundle', () => {
-  it('[server-app-110] holds the commit and the contract version beside the API version', async () => {
+  it('[server-app-111] holds the commit and the contract version beside the API version', async () => {
     const { sources, out } = inputs();
     await assemble({ sources, out, sign: false, commit: 'a'.repeat(40) });
     expect(read(out, LAYOUT.apiCommit)).toBe(`${'a'.repeat(40)}\n`);
@@ -46,7 +46,7 @@ describe('the build identity in the bundle', () => {
     expect(read(out, LAYOUT.apiVersion)).toBe('0.0.7\n');
   });
 
-  it('[server-app-110] has no commit file when the commit is not known', async () => {
+  it('[server-app-111] has no commit file when the commit is not known', async () => {
     const { sources, out } = inputs();
     await assemble({ sources, out, sign: false, commit: null });
     expect(existsSync(join(out, LAYOUT.apiCommit))).toBe(false);

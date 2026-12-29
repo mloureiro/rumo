@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use rumo_server_core::durations::Durations;
 use rumo_server_core::health;
-use rumo_server_core::log_file::{AppLog, LogFile};
+use rumo_server_core::log_file::{AppLog, LogFile, ROTATE_AT_BYTES};
 use rumo_server_core::orphans;
 use rumo_server_core::paths::AppPaths;
 use rumo_server_core::process_group::group_is_alive;
@@ -36,6 +36,7 @@ fn fast() -> Durations {
         startup_deadline: Duration::from_secs(5),
         stop_grace: ms(300),
         tick: ms(5),
+        log_check: ms(20),
     }
 }
 
@@ -765,7 +766,7 @@ fn env_of(spec: &spec::ChildSpec) -> Vec<(&str, &str)> {
 }
 
 #[test]
-fn server_app_110_the_api_is_told_its_version_and_commit_and_not_the_cli_version() {
+fn server_app_111_the_api_is_told_its_version_and_commit_and_not_the_cli_version() {
     let dir = tempfile::tempdir().unwrap();
     let paths = AppPaths::new(&dir.path().join("root"));
     let settings = settings_in(&paths, "{}");
@@ -912,4 +913,31 @@ fn server_app_034_a_missing_api_executable_is_reported_on_the_row_without_a_cras
     let supervisor = rig.start(plan);
     assert_eq!(supervisor.status().api.text, error);
     assert_eq!(supervisor.status().api.state, RowState::Failed);
+}
+
+#[test]
+fn server_app_071_the_log_of_a_child_that_never_restarts_stays_within_twice_the_limit() {
+    let rig = Rig::new();
+    rig.write("api", "");
+    rig.write("worker", "health=none\nchatter_bytes=65536");
+    let supervisor = rig.start(rig.plan(true, fast()));
+    let log = LogFile::new(rig.path("logs/worker.log"));
+    let size = |path: &Path| fs::metadata(path).map_or(0, |meta| meta.len());
+
+    let mut largest = 0;
+    let mut cuts = 0;
+    let mut previous = 0;
+    let cut_twice = eventually(60, || {
+        let current = size(log.path());
+        largest = largest.max(current).max(size(&log.previous_generation()));
+        cuts += u32::from(current < previous);
+        previous = current;
+        cuts >= 2
+    });
+    let starts = rig.starts("worker").len();
+    supervisor.stop();
+
+    assert!(cut_twice, "{cuts} cuts, {largest} bytes\n{}", rig.app_log());
+    assert!(largest <= 2 * ROTATE_AT_BYTES, "{largest}");
+    assert_eq!(starts, 1);
 }

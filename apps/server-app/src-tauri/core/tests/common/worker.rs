@@ -36,6 +36,7 @@ pub fn fast() -> Durations {
         startup_deadline: Duration::from_secs(5),
         stop_grace: ms(300),
         tick: ms(5),
+        log_check: ms(10_000),
     }
 }
 

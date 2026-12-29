@@ -352,6 +352,7 @@ pub fn run(running: Running) {
             app.manage(windows::PairShown::default());
             app.manage(running);
             let handle = app.handle().clone();
+            let measured = Arc::clone(&console);
             refresh(&handle, &console);
             thread::spawn(move || {
                 while changed.recv().is_ok() {
@@ -362,6 +363,7 @@ pub fn run(running: Running) {
             thread::spawn(move || {
                 loop {
                     thread::sleep(MINUTE);
+                    measured.refresh_load();
                     if tick.send(()).is_err() {
                         return;
                     }

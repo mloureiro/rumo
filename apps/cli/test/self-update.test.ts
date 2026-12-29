@@ -57,7 +57,7 @@ describe('rumo self-update', () => {
     expect(readPendingMigration(m.state)).toMatchObject({ from: '0.0.0', to: '1.0.0' });
   });
 
-  it('[cli-124] finds its release behind 300 others and stops asking once it did', async () => {
+  it('[cli-125] finds its release behind 300 others and stops asking once it did', async () => {
     const others = Array.from({ length: 300 }, (_, at) => ({
       version: `0.0.${at}`,
       tagPrefix: 'web-v',
@@ -73,7 +73,7 @@ describe('rumo self-update', () => {
     expect(entry.server.seen).toHaveLength(4);
   });
 
-  it('[cli-124] gives up after 5 pages of 100', async () => {
+  it('[cli-125] gives up after 5 pages of 100', async () => {
     const others = Array.from({ length: 500 }, (_, at) => ({
       version: `0.0.${at}`,
       tagPrefix: 'web-v',
@@ -85,7 +85,7 @@ describe('rumo self-update', () => {
     expect(entry.server.seen).toHaveLength(5);
   });
 
-  it('[cli-124] asks the public list for 100 releases a page', () => {
+  it('[cli-125] asks the public list for 100 releases a page', () => {
     expect(new URL(releasesUrl({})).searchParams.get('per_page')).toBe('100');
   });
 

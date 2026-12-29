@@ -213,7 +213,7 @@ describe('the install script', () => {
     expect(result.output).toContain('installed rumo 1.0.0');
   });
 
-  it('[cli-125] finds the CLI release behind a full page of releases of other parts', async () => {
+  it('[cli-126] finds the CLI release behind a full page of releases of other parts', async () => {
     const others = Array.from({ length: 100 }, (_, index) => ({
       version: `0.0.${index}`,
       tagPrefix: 'web-v',

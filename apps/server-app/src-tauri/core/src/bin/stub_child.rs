@@ -167,8 +167,20 @@ fn main() {
             eprintln!("stub crashing");
             std::process::exit(1);
         }
-        None => loop {
-            sleep(Duration::from_secs(3600));
+        None => match config
+            .get("chatter_bytes")
+            .and_then(|size| size.parse().ok())
+        {
+            Some(size) => {
+                let line = "x".repeat(size);
+                loop {
+                    println!("{line}");
+                    sleep(Duration::from_millis(10));
+                }
+            }
+            None => loop {
+                sleep(Duration::from_secs(3600));
+            },
         },
     }
 }

@@ -69,6 +69,7 @@ export const startServer = async (env: Env, options: StartOptions = {}): Promise
         gate: app.hold,
         database,
         streams: services.streams,
+        load: app.load,
       });
     } catch (error) {
       await app.close();
