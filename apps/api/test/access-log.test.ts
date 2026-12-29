@@ -124,8 +124,8 @@ describe('slow request warning', () => {
   const serve = async (accessLog: string | null): Promise<string> => {
     const app = Fastify();
     const context = { config: { accessLog }, clock: systemClock } as unknown as ServerContext;
-    await registerAccessLog(app, context, { slowMs: 50 });
-    const wait = () => new Promise((resolve) => setTimeout(resolve, 60));
+    await registerAccessLog(app, context, { slowMs: 500 });
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 550));
     app.get('/slow', async () => {
       await wait();
       return {};
@@ -154,11 +154,13 @@ describe('slow request warning', () => {
       await (await fetch(`${url}/quick`)).text();
       await (await fetch(`${url}/stream`)).text();
       await (await fetch(`${url}/slow?token=secret`)).text();
-      await vi.waitFor(() => expect(stderr).not.toHaveLength(0));
+      await vi.waitFor(() => {
+        expect(stderr).not.toHaveLength(0);
+        expect(lines(file)).toHaveLength(logged ? 3 : 0);
+      });
       expect(stderr).toEqual([
         expect.stringMatching(new RegExp(`^${TIME} WARN slow request GET /slow 200 \\d+ms\\n$`)),
       ]);
-      expect(lines(file)).toHaveLength(logged ? 3 : 0);
       expect(lines(file).join()).not.toContain('secret');
     },
   );
