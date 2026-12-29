@@ -166,14 +166,23 @@ describe('handshake in the CLI', () => {
     return { machine, proxy };
   }
 
+  // The API appends a line after its answer left, in request order: a marker on disk means the earlier lines are too.
+  async function loggedMarker(name: string): Promise<number> {
+    await fetch(new URL(`/${name}`, harness.board.url));
+    const at = (): number => readLines(accessLog).findIndex((line) => line.includes(`/${name}`));
+    await expect.poll(at).toBeGreaterThanOrEqual(0);
+    return at();
+  }
+
   it('[cli-004] the first call of a process is the version command, before any other @matrix', async () => {
     await prepare();
     const machine = await enrolledMachine(harness.board, user, { key, name: 'first-call' });
-    const before = readLines(accessLog).length;
+    const enrolled = await loggedMarker('enrolled');
     const result = await machine.cli(['tasks', '--json']);
     expect(result.code).toBe(0);
+    const ran = await loggedMarker('ran');
     const machineCalls = readLines(accessLog)
-      .slice(before)
+      .slice(enrolled + 1, ran)
       .filter((line) => line.includes('/api/machine/'));
     expect(machineCalls.length).toBeGreaterThan(0);
     expect(machineCalls[0]).toMatch(/POST\s+\/api\/machine\/version\b/);
