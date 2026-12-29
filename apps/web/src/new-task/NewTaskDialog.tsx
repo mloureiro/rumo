@@ -92,8 +92,8 @@ function Fields(props: {
   const lastDirectory = useLastDirectoryStore();
   const recentIcons = useRecentIcons();
   const { submitting, failure, clearFailure, editDraft, emptyDraft, submit } = useCreateTask({
+    noun: 'task',
     draftName: DRAFT_NAME,
-    create: options.create,
     clearDraft: () => setRaw(''),
     onDone: onCreated,
   });
@@ -131,9 +131,8 @@ function Fields(props: {
           ...(epics.canCreate ? { action: newEpicAction(() => onCreatingEpic(true)) } : {}),
           onPick: pickEpic,
         };
-  const createEpic = async (name: string, icon: string | null): Promise<void> => {
+  const createEpic = async (id: string, name: string, icon: string | null): Promise<void> => {
     if (epics === null) throw new ServerUnavailable();
-    const id = crypto.randomUUID();
     await epics.actions.create({ id, projectId, name, icon });
     pickEpic(id);
   };
@@ -218,22 +217,25 @@ function Fields(props: {
   const create = async (): Promise<void> => {
     if (!canCreate) return;
     await submit(
-      async (id) => ({
-        ...(await buildCreate(
-          options.keys,
-          {
-            ...offered,
-            projectId: sentProject(options.projects, projectId),
-            directoryId: place?.directoryId ?? '',
-            machine: place?.machine ?? '',
-          },
-          id,
-        )),
-        ...(epicId === '' ? {} : { epicId }),
-        ...(waitsChoice === null || picked.length === 0
-          ? {}
-          : { waitsFor: picked.map((chip) => chip.id) }),
-      }),
+      async (id) => {
+        const request = {
+          ...(await buildCreate(
+            options.keys,
+            {
+              ...offered,
+              projectId: sentProject(options.projects, projectId),
+              directoryId: place?.directoryId ?? '',
+              machine: place?.machine ?? '',
+            },
+            id,
+          )),
+          ...(epicId === '' ? {} : { epicId }),
+          ...(waitsChoice === null || picked.length === 0
+            ? {}
+            : { waitsFor: picked.map((chip) => chip.id) }),
+        };
+        return { sent: request, answer: await options.create(request) };
+      },
       () => {
         if (place !== null) lastDirectory?.write(place);
       },

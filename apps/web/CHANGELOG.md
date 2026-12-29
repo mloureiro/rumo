@@ -28,6 +28,10 @@ the dialog or reloading the page, gets the first task. When that try made the ta
 dialog says so and keeps the text. Create task ends on the server's answer, without waiting for the board, and gives up
 after 20 seconds with a line that says the task may exist.
 
+Fork works the same way: its draft keeps one id until the fork is made. New epic, New project and the two forms of the
+set-up guide send one id for as long as they are open, so a second click after a lost answer makes nothing twice. These
+creates also give up after 20 seconds, and none of them waits for the board to reload.
+
 It declares contract level 1 and the sealing package it was built with, and states clearly when a server is too old or
 too new. The build writes `dist/version.json` with the part version and the contract level.
 

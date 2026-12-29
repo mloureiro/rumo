@@ -56,6 +56,7 @@ export { ErrorBoundaryPanel } from './ErrorBoundaryPanel.js';
 export { ToastProvider, Toasts, createToastHub, useToastHub, useToasts } from './toasts.js';
 export type { Toast, ToastHub, ToastLife } from './toasts.js';
 export { useFailure } from './use-failure.js';
+export { useCreateId } from './use-create-id.js';
 export type { Failure } from './use-failure.js';
 export { LinkRulesProvider, Markdown } from './Markdown.js';
 export { linkTargets, parseLinkRules } from './link-rules.js';
