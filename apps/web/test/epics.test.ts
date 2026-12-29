@@ -820,6 +820,39 @@ describe('the epic row on the task page', () => {
     expect(world.epicChanges.at(-1)).toEqual({ id: TASK_OPEN, epicId: null });
   });
 
+  it('[web-634] a closed task that its epic starts from is marked too', async () => {
+    await world.seed({
+      id: TASK_RETIRED,
+      title: 'Retired work',
+      status: 'done',
+      overrides: { ...inAlpha(EPIC_RETIRED), closed: true },
+    });
+    render(`/tasks/${TASK_RETIRED}`);
+    expect(
+      await screen.findByRole('combobox', { name: 'Epic: Retired · closed (root)' }),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-634] only the task the epic starts from is marked as its root', async () => {
+    await world.seed({
+      id: TASK_OPEN,
+      title: 'Orchestrate',
+      status: 'todo',
+      overrides: inAlpha(EPIC_CLEANUP),
+    });
+    world.parentOf.set('c1', TASK_OPEN);
+    Object.assign(world.tasks.find((task) => task.id === 'c1') ?? {}, { parentId: TASK_OPEN });
+    const { user } = render(`/tasks/${TASK_OPEN}`);
+    expect(
+      await screen.findByRole('combobox', { name: 'Epic: Cleanup (root)' }),
+    ).toBeInTheDocument();
+
+    const details = screen.getByRole('complementary', { name: 'Details' });
+    await user.click(await within(details).findByRole('link', { name: 'Cleanup todo' }));
+    expect(await screen.findByRole('heading', { name: 'Cleanup todo' })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Epic: Cleanup' })).toBeInTheDocument();
+  });
+
   it('[web-141] offers a closed epic only while it is the current value', async () => {
     await world.seed({
       id: TASK_RETIRED,
@@ -829,16 +862,18 @@ describe('the epic row on the task page', () => {
     });
     const { user } = render(`/tasks/${TASK_RETIRED}`);
 
-    await user.click(await screen.findByRole('combobox', { name: 'Epic: Retired · closed' }));
+    await user.click(
+      await screen.findByRole('combobox', { name: 'Epic: Retired · closed (root)' }),
+    );
     expect(await screen.findByRole('option', { name: 'Retired · closed' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
     await user.click(screen.getByRole('option', { name: 'Cleanup' }));
-    await screen.findByRole('combobox', { name: 'Epic: Cleanup' });
+    await screen.findByRole('combobox', { name: /^Epic: Cleanup/ });
     await screen.findByText('Saved');
 
-    await user.click(screen.getByRole('combobox', { name: 'Epic: Cleanup' }));
+    await user.click(screen.getByRole('combobox', { name: /^Epic: Cleanup/ }));
     await screen.findByRole('option', { name: 'Launch' });
     expect(screen.queryByRole('option', { name: /Retired/ })).not.toBeInTheDocument();
   });
@@ -914,7 +949,9 @@ describe('New epic from the task page', () => {
     expect(within(dialog).getByText('This task and its follow-ups join it.')).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Payments{Enter}');
 
-    expect(await screen.findByRole('combobox', { name: 'Epic: Payments' })).toBe(await epicRow());
+    expect(await screen.findByRole('combobox', { name: 'Epic: Payments (root)' })).toBe(
+      await epicRow(),
+    );
     expect(await screen.findByText('Saved')).toBeInTheDocument();
     const [write] = epicCreates();
     expect(write?.body.taskId).toBe(TASK_OPEN);
@@ -955,10 +992,10 @@ describe('New epic from the task page', () => {
     await waitFor(() => expect(epicCreates()).toHaveLength(1));
     world.push('changed');
 
-    await screen.findByRole('combobox', { name: 'Epic: Payments' });
+    await screen.findByRole('combobox', { name: 'Epic: Payments (root)' });
     watch.disconnect();
-    expect(seen).not.toContain('Epic: Unknown epic');
-    expect(seen.at(-1)).toBe('Epic: Payments');
+    expect(seen.join()).not.toContain('Unknown epic');
+    expect(seen.at(-1)).toBe('Epic: Payments (root)');
   });
 
   it('[web-413] Create epic waits for a name, and a refusal keeps the dialog open with the name and the sentence under it', async () => {

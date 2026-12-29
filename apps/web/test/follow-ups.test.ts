@@ -109,6 +109,25 @@ describe('the Follow-ups section', () => {
     }
   });
 
+  it('[web-635] a proposal not looked at reads Unseen and a queued follow-up with an open blocker reads waits', async () => {
+    world.features = ['follow-up-start', 'proposal-seen', 'dependencies'];
+    await world.seed({ id: 'open', title: 'Blocker', status: 'running' });
+    await followUp('f1', 'Queued', { status: 'todo' });
+    await followUp('f2', 'Free', { status: 'todo' });
+    await proposal('f3', 'New idea');
+    await followUp('f4', 'Known idea', {
+      status: 'backlog',
+      overrides: { ...PROPOSAL, proposalSeenAt: '2026-01-01T00:00:00.000Z' },
+    });
+    world.dependencies.set('f1', ['open']);
+    openTask();
+
+    await waitFor(async () => expect(await rowOf('Queued')).toHaveTextContent(/waits$/));
+    expect(await rowOf('New idea')).toHaveTextContent('ProposedUnseen');
+    expect(await rowOf('Free')).not.toHaveTextContent('waits');
+    expect(await rowOf('Known idea')).not.toHaveTextContent('Unseen');
+  });
+
   it('[web-466] Details names the parent', async () => {
     await world.seed({ id: 'root', title: 'Root', status: 'needs-me' });
     world.parentOf.set(ID, 'root');
