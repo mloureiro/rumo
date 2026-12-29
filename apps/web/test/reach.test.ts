@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { NO_REACH, heard, missed, type Reach, type Silence } from '../src/servers/index.js';
+import { observed, type Transport } from '../src/transport/index.js';
 
 const UNREACHABLE: Silence = { state: 'unreachable' };
 const TIMEOUT: Silence = { state: 'timeout' };
@@ -90,5 +91,19 @@ const CASES: readonly [string, readonly Step[], Silence | null][] = [
 describe('when a server that has answered is called silent', () => {
   it.each(CASES)('[web-627] %s', (_name, steps, silence) => {
     expect(run(steps).silence).toEqual(silence);
+  });
+});
+
+describe('what counts as an answer of the server', () => {
+  it('[web-627] does not count the page a followed redirect ended on', async () => {
+    const wall = Object.defineProperty(new Response('<html></html>'), 'redirected', {
+      value: true,
+    });
+    const transport: Transport = { kind: 'same-origin', fetch: async () => wall };
+    const onAnswer = vi.fn();
+
+    await observed(transport, onAnswer).fetch('/api/client/tasks', {});
+
+    expect(onAnswer).not.toHaveBeenCalled();
   });
 });

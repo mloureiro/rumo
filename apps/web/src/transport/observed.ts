@@ -8,7 +8,7 @@ export const observed = (transport: Transport, onAnswer: () => void): Transport 
   kind: transport.kind,
   fetch: async (path, init) => {
     const response = await transport.fetch(path, init);
-    if (isFromServer(response.status)) onAnswer();
+    if (!response.redirected && isFromServer(response.status)) onAnswer();
     return response;
   },
 });
