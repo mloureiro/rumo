@@ -3,6 +3,7 @@ import { Button, Text, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type ChangeEvent,
@@ -12,7 +13,14 @@ import {
 
 import { downloadText } from '../../components/download.js';
 import { DownloadSimple, Trash, UploadSimple } from '../../components/icons.js';
-import { Notice, failureSentence, useFailure, type OwnReasons } from '../../components/index.js';
+import {
+  Notice,
+  SilentReason,
+  failureSentence,
+  useFailure,
+  useSilentReason,
+  type OwnReasons,
+} from '../../components/index.js';
 import { useClock } from '../../time/clock.js';
 import { KeyProblem } from '../../keys/actions.js';
 import {
@@ -61,6 +69,8 @@ function DataSection(): ReactNode {
   const [progress, setProgress] = useState<ImportProgressReport | null>(null);
   const importButton = useRef<HTMLButtonElement>(null);
   const [importEnded, setImportEnded] = useState(false);
+  const silent = useSilentReason('Export');
+  const silentId = useId();
   useEffect(() => {
     if (!importEnded || busy !== null) return;
     importButton.current?.focus();
@@ -116,7 +126,7 @@ function DataSection(): ReactNode {
     const chosen = event.currentTarget.files?.item(0) ?? null;
     event.currentTarget.value = '';
     const client = clientOf(active.id);
-    if (chosen === null || client === null) return;
+    if (chosen === null || client === null || silent !== null) return;
     run(
       'import',
       async () => {
@@ -156,13 +166,15 @@ function DataSection(): ReactNode {
               <Unavailable>{IMPORT_NOT_IN_APP}</Unavailable>
             </div>
           ) : null}
+          <SilentReason id={silentId} reason={silent} />
           <div className="rumo-settings-actions">
             {inApp ? null : (
               <Button
                 ref={importButton}
                 variant="default"
                 loading={busy === 'import'}
-                disabled={busy === 'export'}
+                disabled={busy === 'export' || silent !== null}
+                aria-describedby={silent === null ? undefined : silentId}
                 leftSection={<UploadSimple size={ICON} weight="bold" aria-hidden="true" />}
                 onClick={() => file.current?.click()}
               >
@@ -173,7 +185,8 @@ function DataSection(): ReactNode {
               variant="default"
               className="rumo-button-accent"
               loading={busy === 'export'}
-              disabled={busy === 'import'}
+              disabled={busy === 'import' || silent !== null}
+              aria-describedby={silent === null ? undefined : silentId}
               leftSection={<DownloadSimple size={ICON} weight="bold" aria-hidden="true" />}
               onClick={exportAccount}
             >
@@ -209,11 +222,14 @@ function DeleteDialog(props: {
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
   const summary = useAccountSummary(props.opened);
+  const silent = useSilentReason('Delete account');
+  const silentId = useId();
   if (page === null || active === null) return null;
   const owner = page.keys.owner;
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+    if (silent !== null) return;
     setBusy(true);
     clear();
     page
@@ -259,6 +275,7 @@ function DeleteDialog(props: {
             data-autofocus
           />
           {failure === null ? null : <Notice tone="danger">{failure.sentence}</Notice>}
+          <SilentReason id={silentId} reason={silent} />
         </>
       }
       footer={
@@ -267,7 +284,8 @@ function DeleteDialog(props: {
           variant="subtle"
           color="var(--rumo-danger)"
           loading={busy}
-          disabled={typed !== owner}
+          disabled={typed !== owner || silent !== null}
+          aria-describedby={silent === null ? undefined : silentId}
           leftSection={<Trash size={ICON} weight="bold" aria-hidden="true" />}
         >
           Delete account

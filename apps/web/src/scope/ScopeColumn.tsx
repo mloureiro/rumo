@@ -48,8 +48,8 @@ export interface ColumnFocus {
 }
 
 export const linkOf = (view: ConnectionView): ServerLink => {
-  if (view.state === 'up') return 'online';
-  return isNotAnswering(view) ? 'silent' : 'other';
+  if (isNotAnswering(view)) return 'silent';
+  return view.state === 'up' ? 'online' : 'other';
 };
 
 const STATUS = {

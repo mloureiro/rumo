@@ -1,14 +1,16 @@
 import { PRIORITIES, type Priority } from '@rumo/contract';
 import { Button, Group, Input, Modal, NativeSelect, Textarea, TextInput } from '@mantine/core';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { CalendarBlank, Check } from '../../components/icons.js';
 import {
   FormFailure,
   PRIORITY_LABELS,
+  SilentReason,
   failureSentence,
   useFailure,
   usePhone,
+  useSilentReason,
 } from '../../components/index.js';
 import {
   placeBlock,
@@ -95,6 +97,8 @@ function EditForm(props: {
   const [busy, setBusy] = useState(false);
   const runsOn = useRunsOnData(projectId);
   const blocked = placeBlock(runsOn, place) !== null;
+  const silent = useSilentReason('Save schedule');
+  const silentId = useId();
 
   const changeTitle = (next: string): void => {
     setTitle(next);
@@ -119,6 +123,7 @@ function EditForm(props: {
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+    if (silent !== null) return;
     clear();
     const missingTitle = title.trim() === '';
     const missingPrompt = text.trim() === '';
@@ -322,6 +327,7 @@ function EditForm(props: {
         </div>
       </div>
       <Group gap="xs" justify={phone ? 'flex-start' : 'flex-end'} className="rumo-form-footer">
+        <SilentReason id={silentId} reason={silent} />
         <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
           Cancel
         </Button>
@@ -330,7 +336,8 @@ function EditForm(props: {
           variant="default"
           className="rumo-auto-accent"
           loading={busy}
-          disabled={blocked}
+          disabled={blocked || silent !== null}
+          aria-describedby={silent === null ? undefined : silentId}
           leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
         >
           Save schedule
