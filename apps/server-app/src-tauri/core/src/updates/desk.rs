@@ -86,7 +86,6 @@ impl Timings {
     }
 }
 
-// Everything the desk does outside its own files.
 pub trait Surroundings: Send + Sync + 'static {
     // `None` while an action of the app is running. Whatever is returned keeps new ones out.
     fn hold_actions(&self) -> Option<Box<dyn Any + Send>>;
@@ -109,7 +108,6 @@ pub trait Surroundings: Send + Sync + 'static {
 #[derive(Debug, Clone)]
 pub struct Place {
     pub paths: AppPaths,
-    // `None` for an app that does not run from a bundle, which nothing can replace.
     pub app: Option<PathBuf>,
     pub installed: String,
     pub folders: Result<Folders, String>,
@@ -265,7 +263,6 @@ struct Engine {
     stopping: Arc<AtomicBool>,
     journal: Journal,
     owned: bool,
-    // Set once the updater is started: the app is on its way out.
     handed: Option<Box<dyn Any + Send>>,
     next_check: Instant,
     last_check: Option<Instant>,
@@ -277,7 +274,6 @@ struct Engine {
     hold: Hold,
     next_poll: Instant,
     follow: Follow,
-    // The journal in memory is ahead of the file, so the app must not be left without it.
     stop_received: bool,
 }
 
@@ -378,7 +374,6 @@ impl Engine {
         self.take_over();
     }
 
-    // A job that had not stopped anything yet starts again from the download.
     fn restore(&mut self) {
         let Some(job) = &mut self.journal.job else {
             self.clear_leftovers();
@@ -425,7 +420,6 @@ impl Engine {
         let _ = fs::remove_dir_all(self.place.paths.update_downloads());
     }
 
-    // What the updater, or the app before this one, left to be done.
     fn take_over(&mut self) {
         let Some(result) = &self.journal.result else {
             return;
@@ -494,7 +488,6 @@ impl Engine {
         }
     }
 
-    // Reads the file again while the updater owns it.
     fn reload(&mut self) {
         self.journal = Journal::load(&self.place.paths.update_journal(), &self.place.log);
         if !updater_has_it(&self.journal) {
@@ -679,7 +672,6 @@ impl Engine {
 
     fn queue(&mut self, when: When) -> Result<(), Refusal> {
         if let Some(job) = &mut self.journal.job {
-            // Only a queued "when idle" can become "now".
             if before_stopping(job.step) && job.when == When::Idle && when == When::Now {
                 job.when = When::Now;
                 job.by = By::Owner;
@@ -723,7 +715,6 @@ impl Engine {
     }
 
     fn add_job(&mut self, when: When, to: String, swap: Option<Swap>) -> Result<(), Refusal> {
-        // Following the tasks of the last result ends where a new job begins.
         self.settle_result();
         self.journal.nudged.clear();
         self.journal.job = Some(Job {
@@ -889,7 +880,6 @@ impl Engine {
         Ok(())
     }
 
-    // The only way to a stopped app. Every way out that does not stop it resumes the worker.
     fn commit(&mut self) {
         let Some(ticket) = self.around.hold_actions() else {
             return;
@@ -937,7 +927,6 @@ impl Engine {
                 self.around.quit();
             }
             Err(reason) => {
-                // Nothing was stopped, so there is nothing to look for afterwards.
                 if let Some(job) = &mut self.journal.job {
                     job.tasks.clear();
                 }
@@ -947,7 +936,6 @@ impl Engine {
         }
     }
 
-    // Before the stop: nothing was changed.
     fn fail(&mut self, reason: &str) {
         let Some(job) = self.journal.job.take() else {
             return;

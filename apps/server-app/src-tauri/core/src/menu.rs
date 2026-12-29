@@ -330,7 +330,6 @@ impl Menu {
             item(ItemId::Quit, "Quit", true),
         ];
         let failure_row = inputs.failure.and_then(|failure| {
-            // An update has no item of its own: only its failure is shown.
             let action = match failure.item {
                 ItemId::Update => "Update",
                 id => &table.iter().find(|row| row.id == id)?.label,

@@ -44,7 +44,6 @@ const LOAD_TIMEOUT: Duration = Duration::from_secs(2);
 pub enum Event {
     Changed,
     Menu,
-    // The app has to end now, because an update waits for it.
     Quit,
     Reply(Value),
 }

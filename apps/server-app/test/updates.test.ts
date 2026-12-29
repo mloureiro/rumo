@@ -56,7 +56,6 @@ interface Source {
   close(): void;
 }
 
-// The releases of the server app, served as GitHub serves them.
 async function releaseSource(scratch: string): Promise<Source> {
   const releases = new Map<string, string>();
   let base = '';

@@ -13,7 +13,6 @@ pub enum Seen {
     Todo,
 }
 
-// The answer of `rumo show <id> --json`.
 pub fn seen(answer: &str) -> Option<Seen> {
     let value: Value = serde_json::from_str(answer).ok()?;
     let task = value.get("task")?;

@@ -37,7 +37,6 @@ struct Fake {
     staging_blocked: AtomicBool,
     stages: AtomicUsize,
     failures: Mutex<Vec<String>>,
-    // Run records written while the worker is being suspended.
     run_at_suspend: Mutex<Option<String>>,
     tasks: Mutex<HashMap<String, String>>,
     slots: AtomicUsize,
@@ -242,7 +241,6 @@ impl Bed {
         )
     }
 
-    // A desk that knows there is a newer version.
     fn desk(&self) -> Desk {
         let desk = self.desk_at(OLD);
         desk.ask(Request::Check).unwrap();
@@ -307,7 +305,6 @@ fn server_app_150_an_idle_update_waits_for_the_run_and_then_for_the_hold_before_
     assert_eq!(bed.fake.count("suspend"), 0);
 
     bed.fake.end_run("t1");
-    // A run that starts before the hold is over begins the hold again.
     sleep(HOLD / 2);
     bed.fake.start_run("t2");
     sleep(HOLD * 2);
@@ -404,7 +401,6 @@ fn server_app_152_a_queue_survives_a_restart_and_takes_the_newest_version_there_
     assert!(!left.exists());
     assert!(!downloads.exists());
 
-    // A check that finds a newer one while it waits downloads that one.
     *bed.fake.newest.lock().unwrap() = Ok(Some("0.0.8".to_string()));
     desk.ask(Request::Check).unwrap();
     wait_for(&desk, "the newest", |state| {
@@ -539,7 +535,6 @@ fn server_app_156_an_updater_that_cannot_start_leaves_the_worker_running() {
     until_called(&bed, "resume");
     assert_eq!(bed.fake.count("quit"), 0);
     assert!(!bed.journal().result.unwrap().extra.contains_key(NOTED));
-    // Nothing holds the app's actions any more, and another try is taken.
     assert_eq!(bed.fake.count("release"), 1);
     *bed.fake.launch.lock().unwrap() = Ok(());
     desk.ask(Request::Start(When::Now)).unwrap();
@@ -568,7 +563,6 @@ fn server_app_157_a_noted_task_that_stays_in_todo_gets_continua_once_and_the_res
     until_called(&bed, "continua slow");
     assert_eq!(bed.journal().nudged.len(), 2);
 
-    // A restart in the middle must not send it again.
     desk.stop();
     drop(desk);
     let desk = bed.desk_at(NEW);
@@ -657,7 +651,6 @@ fn server_app_158_while_the_updater_owns_the_journal_the_app_leaves_it_alone() {
     sleep(Duration::from_millis(100));
     assert_eq!(fs::read(&file).unwrap(), before);
 
-    // The updater's last write hands it over.
     let mut journal = bed.journal();
     journal.job.as_mut().unwrap().step = Step::Returning;
     bed.write(&journal);
@@ -717,7 +710,6 @@ fn server_app_161_a_replacement_macos_refused_is_remembered_until_an_update_goes
     assert_eq!(desk.state()["blocked"]["stops"], "auto");
     assert!(bed.journal().app_management);
 
-    // Another failure does not lift it, and the owner can still update by hand.
     desk.stop();
     drop(desk);
     let mut journal = bed.journal();

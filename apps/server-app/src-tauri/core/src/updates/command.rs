@@ -104,7 +104,6 @@ struct Session<'a> {
 }
 
 impl Session<'_> {
-    // The state, or why the app refused.
     fn ask(&self, command: &str, when: Option<&str>) -> Result<Value, String> {
         let mut answer = socket::ask(self.socket, command, when)
             .map_err(|error| format!("Rumo Server does not answer, is it running? ({error})"))?;

@@ -12,7 +12,6 @@ use crate::worker_setup::WorkerSetup;
 
 const CONTINUE: &str = "continua";
 
-// The half of the desk's surroundings that needs no window and no running worker.
 pub struct Tools {
     pub releases: Releases,
     pub worker: WorkerSetup,
@@ -49,7 +48,7 @@ impl Tools {
         staging::stage(&fetched, into, cancel).map(|staged| staged.app)
     }
 
-    // The bundled CLI with the worker's profile, as the wrapper runs it.
+    // Not the wrapper in the worker's bin, which refuses some commands.
     fn rumo(&self, args: &[&str], limit: Duration, cancel: &AtomicBool) -> Result<String, String> {
         let env = self.worker.env(&fallback_tail(&self.worker.home));
         let args: Vec<OsString> = args.iter().map(Into::into).collect();

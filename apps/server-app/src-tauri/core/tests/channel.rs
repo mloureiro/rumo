@@ -63,7 +63,6 @@ impl Bed {
         self.asked.lock().unwrap().clone()
     }
 
-    // The answer to these bytes, or `None` when the app hangs up without one.
     fn send(&self, bytes: &[u8]) -> Option<Value> {
         let mut stream = UnixStream::connect(self.socket()).unwrap();
         stream

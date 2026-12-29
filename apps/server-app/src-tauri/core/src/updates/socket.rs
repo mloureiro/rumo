@@ -25,7 +25,6 @@ pub type Handler = Arc<dyn Fn(Request) -> Answer + Send + Sync>;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Rules {
-    // Only this user's processes are answered.
     pub owner: u32,
     pub client_limit: Duration,
 }
@@ -219,7 +218,6 @@ impl Drop for Server {
     }
 }
 
-// The answer of the running app to one request.
 pub fn ask(path: &Path, command: &str, when: Option<&str>) -> io::Result<Value> {
     let mut stream = UnixStream::connect(path)?;
     stream.set_read_timeout(Some(Duration::from_secs(70)))?;

@@ -136,7 +136,6 @@ export interface StartOptions {
     port: number;
   }) => Promise<void>;
   bundle?: boolean;
-  // An app bundle of the test's own, which finds its resources inside itself.
   program?: () => string;
   dumpApiEnvironment?: boolean;
   env?: Record<string, string>;
