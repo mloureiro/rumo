@@ -11,9 +11,10 @@ export function RelatedItem(props: {
   readonly icon: string | null;
   readonly status: BadgeStatus | null;
   readonly state?: string | null;
+  readonly mark?: string | null;
   readonly children?: ReactNode;
 }): ReactNode {
-  const { id, title, icon, status, state = null, children } = props;
+  const { id, title, icon, status, state = null, mark = null, children } = props;
   return (
     <div className="rumo-details-item">
       <span className="rumo-details-item-main">
@@ -23,6 +24,7 @@ export function RelatedItem(props: {
         </Link>
         {status === null ? null : <StatusBadge status={status} />}
         {state === null ? null : <span className="rumo-task-waits-state">{state}</span>}
+        {mark === null ? null : <span className="rumo-task-waits-state">{mark}</span>}
       </span>
       {children}
     </div>

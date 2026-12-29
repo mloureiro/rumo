@@ -20,6 +20,7 @@ export function DetailPill(props: {
   readonly tone?: (value: string) => string | undefined;
   readonly action?: PillAction;
   readonly named?: boolean;
+  readonly note?: string | undefined;
 }): ReactNode {
   const {
     label,
@@ -32,6 +33,7 @@ export function DetailPill(props: {
     tone,
     action,
     named = false,
+    note,
   } = props;
   const phone = usePhone();
   const listId = useId();
@@ -57,7 +59,7 @@ export function DetailPill(props: {
           type="button"
           className="rumo-detail-pill"
           role="combobox"
-          aria-label={`${label}: ${shown}`}
+          aria-label={`${label}: ${note === undefined ? shown : `${shown} ${note}`}`}
           aria-haspopup="listbox"
           aria-expanded={combobox.dropdownOpened}
           aria-controls={listId}
@@ -72,6 +74,7 @@ export function DetailPill(props: {
           {named ? <span className="rumo-pill-name">{label}</span> : null}
           {icon?.(value)}
           <span className="rumo-detail-pill-text">{shown}</span>
+          {note === undefined ? null : <span className="rumo-detail-pill-note">{note}</span>}
           <span className="rumo-detail-pill-end" data-saving={saving ? '' : undefined}>
             <CaretDown
               className="rumo-detail-pill-caret"
