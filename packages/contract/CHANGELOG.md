@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.17.0
+
+The `schedule-project` feature marks a server that can move a schedule to another project. `schedules/update` takes an optional `projectId`; without it the schedule keeps its project. The `place` of the same request must be in the project the schedule ends up in. The pending occurrence that has not started goes with the schedule and leaves its epic; an occurrence that already started stays where it is. An unknown project answers `not-found` and an archived one `conflict`. A client sends `projectId` only when the server advertises the feature, because an older server refuses the unknown key. The machine command `edit-schedule` does not change. The contract level stays 1.
+
 ## 1.15.0
 
 The `apply-polish` feature marks a server that applies a polished prompt: `tasks/apply-polish` was declared and answered `unavailable` on every earlier server. The route now sits behind the feature, so a client says that an older server does not offer it. The request and the answer do not change. The client route `revision` is removed with no stub: nothing called it and no server ever served it. The contract level stays 1.

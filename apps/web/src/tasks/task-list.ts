@@ -61,6 +61,8 @@ export const FOLLOW_UP_FEATURE = 'follow-up-start';
 export const withFollowUpStart = (features: readonly string[]): { withFollowUpStart?: 'true' } =>
   features.includes(FOLLOW_UP_FEATURE) ? { withFollowUpStart: 'true' } : {};
 
+export const SCHEDULE_PROJECT_FEATURE = 'schedule-project';
+
 export const listRequest = (
   features: readonly string[],
 ): {
