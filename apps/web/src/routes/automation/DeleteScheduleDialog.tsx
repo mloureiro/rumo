@@ -1,8 +1,16 @@
 import { Button, Modal } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 
 import { Trash } from '../../components/icons.js';
-import { Notice, failureSentence, useFailure, type OwnReasons } from '../../components/index.js';
+import {
+  Notice,
+  SilentReason,
+  failureSentence,
+  useFailure,
+  useRestoreFocus,
+  useSilentReason,
+  type OwnReasons,
+} from '../../components/index.js';
 import { useConfirmSheet } from '../../components/ConfirmDialog.js';
 import type { ScheduleView } from './schedule-model.js';
 
@@ -21,6 +29,10 @@ export function DeleteScheduleDialog(props: {
   const { failure, report, clear } = useFailure();
   const sheet = useConfirmSheet();
   const phoneSheet = sheet.centered === false;
+  const silent = useSilentReason('Delete');
+  const silentId = useId();
+  const remove = useRef<HTMLButtonElement>(null);
+  useRestoreFocus(remove, silent !== null);
   const close = (): void => {
     clear();
     onClose();
@@ -59,14 +71,18 @@ export function DeleteScheduleDialog(props: {
       </p>
       <div className="rumo-auto-dialog-foot">
         {failure === null ? null : <Notice tone="danger">{failure.sentence}</Notice>}
+        <SilentReason id={silentId} reason={silent} />
         <div className="rumo-failure-actions">
           <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
             Cancel
           </Button>
           <Button
+            ref={remove}
             variant="subtle"
             color="var(--rumo-danger)"
             aria-disabled={busy || undefined}
+            disabled={silent !== null}
+            aria-describedby={silent === null ? undefined : silentId}
             leftSection={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
             onClick={confirm}
           >

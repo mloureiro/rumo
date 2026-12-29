@@ -1,7 +1,13 @@
 import { Button, Modal, Stack, Text, TextInput, Textarea } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
-import { FormFailure, Markdown, useFailure } from '../../components/index.js';
+import {
+  FormFailure,
+  Markdown,
+  SilentReason,
+  useFailure,
+  useSilentReason,
+} from '../../components/index.js';
 import { Check, GitFork } from '../../components/icons.js';
 import { useDraft } from '../../drafts/index.js';
 import type { PolishRewrite } from './action-model.js';
@@ -32,6 +38,8 @@ function PromptForm(props: {
   const [text, setText] = useState(textDraft === '' ? props.initial.text : textDraft);
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
+  const silent = useSilentReason(props.submitLabel);
+  const silentId = useId();
   const ready = title.trim() !== '' && text.trim() !== '';
   const changeTitle = (next: string): void => {
     setTitle(next);
@@ -67,7 +75,7 @@ function PromptForm(props: {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (!ready || busy) return;
+        if (!ready || busy || silent !== null) return;
         setBusy(true);
         clear();
         void props.onSubmit({ title: title.trim(), text }).then((reason) => {
@@ -86,10 +94,12 @@ function PromptForm(props: {
         {props.textFirst === true ? [textField, titleField] : [titleField, textField]}
         <div className="rumo-failure-foot">
           <FormFailure reason={failure?.sentence ?? null} />
+          <SilentReason id={silentId} reason={silent} />
           <div className="rumo-failure-actions">
             <Button
               type="submit"
-              disabled={!ready}
+              disabled={!ready || silent !== null}
+              aria-describedby={silent === null ? undefined : silentId}
               aria-disabled={busy || undefined}
               leftSection={props.submitIcon}
             >
@@ -157,6 +167,8 @@ export function PolishDialog(props: {
   const { rewrite } = props;
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
+  const silent = useSilentReason('Apply prompt');
+  const silentId = useId();
   const close = (): void => {
     clear();
     props.onClose();
@@ -179,12 +191,15 @@ export function PolishDialog(props: {
           <Markdown>{rewrite.prompt}</Markdown>
           <div className="rumo-failure-foot">
             <FormFailure reason={failure?.sentence ?? null} />
+            <SilentReason id={silentId} reason={silent} />
             <div className="rumo-failure-actions">
               <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
                 Cancel
               </Button>
               <Button
                 aria-disabled={busy || undefined}
+                disabled={silent !== null}
+                aria-describedby={silent === null ? undefined : silentId}
                 leftSection={glyph(Check)}
                 onClick={() => {
                   if (busy) return;

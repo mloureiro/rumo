@@ -3,15 +3,18 @@ import { useState, type ReactNode } from 'react';
 
 import { ConfirmDialog } from './ConfirmDialog.js';
 import { ArrowUDownLeft } from './icons.js';
+import { useSilentReason } from './use-silent-reason.js';
 
 const icon = <ArrowUDownLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />;
 
 export function TakeBackDialog(props: {
   readonly opened: boolean;
   readonly machine: string | null;
+  readonly serverId?: string | undefined;
   readonly onClose: () => void;
   readonly onConfirm: () => void;
 }): ReactNode {
+  const blocked = useSilentReason('Take back', props.serverId);
   return (
     <ConfirmDialog
       opened={props.opened}
@@ -20,6 +23,7 @@ export function TakeBackDialog(props: {
       confirmLabel="Take back"
       confirmIcon={icon}
       onConfirm={props.onConfirm}
+      blocked={blocked}
     >
       The agent has been quiet for a while, so {props.machine ?? 'its worker'} may be off. The task
       moves to Needs me. If the worker is still alive, its result is dropped.
@@ -29,6 +33,7 @@ export function TakeBackDialog(props: {
 
 export function TakeBack(props: {
   readonly machine: string | null;
+  readonly serverId?: string | undefined;
   readonly onConfirm: () => void;
   readonly size?: ButtonProps['size'];
   readonly disabled?: boolean;
@@ -50,6 +55,7 @@ export function TakeBack(props: {
       <TakeBackDialog
         opened={asking}
         machine={props.machine}
+        serverId={props.serverId}
         onClose={() => setAsking(false)}
         onConfirm={() => {
           setAsking(false);

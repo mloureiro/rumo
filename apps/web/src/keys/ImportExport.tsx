@@ -1,11 +1,11 @@
 import { unlockKeys } from '@rumo/sealing';
 import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import type { Keys } from '@rumo/sealing';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { GateActions, pressSubmit } from '../components/gate-parts.js';
 import { CaretLeft, Check, Kanban, UploadSimple } from '../components/icons.js';
-import { failureSentence } from '../components/index.js';
+import { failureSentence, SilentReason, useSilentReason } from '../components/index.js';
 import { Notice } from '../components/Notice.js';
 import { featuresOf, useServers } from '../servers/index.js';
 import { AccountKeyTaken, KEY_NOT_STORED, KeyProblem, WRONG_PASSPHRASE } from './actions.js';
@@ -99,11 +99,13 @@ export function ImportExport(props: {
   const [skipped, setSkipped] = useState<Skipped | null>(null);
   const [restored, setRestored] = useState<Keys | null>(null);
   const [progress, setProgress] = useState<ImportProgressReport | null>(null);
+  const silent = useSilentReason('Import');
+  const silentId = useId();
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     const client = active === null ? null : clientOf(active.id);
-    if (active === null || client === null || file === null) return;
+    if (active === null || client === null || file === null || silent !== null) return;
     setBusy(true);
     setError(null);
     let stored = restored;
@@ -200,12 +202,14 @@ export function ImportExport(props: {
             file later in Settings, under Account.
           </Text>
         )}
+        <SilentReason id={silentId} reason={silent} />
         <GateActions keys>
           <Button
             ref={importButton}
             type="submit"
             loading={busy}
-            disabled={file === null || passphrase === '' || opening}
+            disabled={file === null || passphrase === '' || opening || silent !== null}
+            aria-describedby={silent === null ? undefined : silentId}
             leftSection={
               <UploadSimple size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
             }

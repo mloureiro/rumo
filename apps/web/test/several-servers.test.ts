@@ -1,6 +1,6 @@
 import { CONTRACT, MIN_SERVER } from '@rumo/contract';
-import { act, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { RumoBridge } from '../src/bridge/index.js';
 import {
@@ -20,8 +20,10 @@ import {
   checkReturning,
   renderApp,
   serverVersion,
+  upCheck,
   versionDocument,
 } from './render.js';
+import { silentServer } from './silent-server.js';
 
 const answering = (document: unknown, status = 200): Transport => ({
   kind: 'same-origin',
@@ -176,6 +178,8 @@ describe('connection check states', () => {
 });
 
 describe('not-answering banner', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('[web-531] a server that never answered shows no last answer', async () => {
     renderApp({ check: checkReturning({ state: 'unreachable' }) });
     expect(await screen.findByText(NOT_ANSWERING)).toBeInTheDocument();
@@ -183,19 +187,16 @@ describe('not-answering banner', () => {
   });
 
   it('[web-531] a server that answered says when, and the banner goes once it is back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let now = Date.parse('2026-01-01T10:00:00Z');
-    let healthy = true;
-    const check = vi.fn(async (): Promise<ConnectionState> =>
-      healthy ? { state: 'up', server: serverVersion() } : { state: 'unreachable' },
-    );
-    renderApp({ check, clock: () => now });
+    const check = vi.fn(upCheck);
+    const server = silentServer({ check });
+    renderApp({ check: server.check, clock: () => now });
     await waitFor(() => expect(check).toHaveBeenCalled());
     now += 8 * 60_000;
-    healthy = false;
-    window.dispatchEvent(new Event('focus'));
+    await server.fallSilent();
     expect(await screen.findByText('Last answer 8 min ago')).toBeInTheDocument();
-    healthy = true;
-    window.dispatchEvent(new Event('focus'));
+    await server.answerAgain();
     await waitFor(() => expect(screen.queryByText(NOT_ANSWERING)).not.toBeInTheDocument());
   });
 
@@ -212,19 +213,30 @@ describe('not-answering banner', () => {
   });
 
   it('[web-538] the row of a server that stopped answering says when it last answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let now = Date.parse('2026-01-01T10:00:00Z');
-    let healthy = true;
-    const check = vi.fn(async (): Promise<ConnectionState> =>
-      healthy ? { state: 'up', server: serverVersion() } : { state: 'unreachable' },
-    );
-    renderApp({ path: '/settings/servers', check, clock: () => now });
+    const check = vi.fn(upCheck);
+    const server = silentServer({ check });
+    renderApp({ path: '/settings/servers', check: server.check, clock: () => now });
     await waitFor(() => expect(check).toHaveBeenCalled());
     await act(async () => void (await check.mock.results[0]?.value));
     now += 8 * 60_000;
-    healthy = false;
-    window.dispatchEvent(new Event('focus'));
+    await server.fallSilent();
     const row = (await screen.findByText('Last answer 8 min ago')).closest('li');
     expect(row).toHaveTextContent('Not answering, retrying');
+  });
+
+  it('[web-538] the row of a server that fell silent is not marked fine and says nothing about signing in', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const server = silentServer();
+    renderApp({ path: '/settings/servers', check: server.check });
+    const row = (await screen.findByText('No sign-in needed')).closest('li') as HTMLElement;
+    expect(within(row).getByText('Online')).toHaveAttribute('data-tone', 'ok');
+
+    await server.fallSilent();
+
+    expect(within(row).getByText('Not answering, retrying')).toHaveAttribute('data-tone', 'silent');
+    expect(within(row).queryByText('No sign-in needed')).toBeNull();
   });
 
   it('[web-531] two servers that are down have one banner each, under their names', async () => {

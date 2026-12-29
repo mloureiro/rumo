@@ -34,7 +34,7 @@ export interface RowNotice {
 }
 
 export const signInWord = (view: ConnectionView, name: string | null): string | null => {
-  if (view.state !== 'up') return null;
+  if (isNotAnswering(view) || view.state !== 'up') return null;
   if (view.server.session === 'valid') return name === null ? 'Signed in' : `Signed in as ${name}`;
   return view.server.requestSignature ? 'Paired, no sign-in' : 'No sign-in needed';
 };
@@ -203,7 +203,11 @@ export function ServerRow(props: {
               <span
                 className="rumo-servers-health"
                 data-tone={
-                  view.state === 'up' ? 'ok' : view.state === 'checking' ? undefined : 'silent'
+                  view.state === 'checking'
+                    ? undefined
+                    : view.state === 'up' && !isNotAnswering(view)
+                      ? 'ok'
+                      : 'silent'
                 }
               >
                 {stateWord}

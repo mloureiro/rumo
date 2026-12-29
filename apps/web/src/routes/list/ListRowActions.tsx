@@ -113,6 +113,7 @@ export function ListRowActions(props: {
       <div className="rumo-list-actions">
         <TakeBack
           machine={card.task.machine}
+          serverId={card.serverId}
           disabled={busy}
           onConfirm={() => commands.takeBack(card)}
         />
