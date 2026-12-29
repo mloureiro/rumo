@@ -742,7 +742,10 @@ describe.each(TARGETS)('task actions on $name', (target) => {
         expect(await setup.snapshot()).toEqual(before);
       };
 
-      await refused(await polishSetup(board, { createdBy: 'agent' }), 'forbidden');
+      const proposal = await polishSetup(board, { createdBy: 'agent' });
+      await refused(proposal, 'forbidden');
+      await set(proposal.parent.id, { proposed: false });
+      await refused(proposal, 'forbidden');
       const scheduled = await polishSetup(board);
       await set(scheduled.parent.id, { scheduleId: 'nightly' });
       await refused(scheduled, 'conflict');
