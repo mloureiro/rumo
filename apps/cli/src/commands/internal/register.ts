@@ -132,8 +132,10 @@ export function registerInternal(
     .argument('<task>', 'the claimed task to run')
     .description('Run the agent of one claimed task')
     .action(async (task: string, _options: unknown, command: Command) => {
-      const code = await runWorker(withContext(command), task);
-      if (code !== 0) throw new ReportedFailure(code);
+      await runStamped(withContext(command), async (ctx) => {
+        const code = await runWorker(ctx, task);
+        if (code !== 0) throw new ReportedFailure(code);
+      });
     });
 
   internal

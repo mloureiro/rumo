@@ -104,17 +104,20 @@ function linesOf(text: string): string[] {
 describe('times in the logs', () => {
   const unreachable: typeof fetch = () => Promise.reject(new TypeError('fetch failed'));
 
-  it.each(['dispatch', 'listen', 'watch'])(
+  it.each([['dispatch'], ['listen'], ['watch'], ['worker', 'taskAAAA']])(
     '[cli-124] every line of internal %s starts with the UTC time',
-    async (unit) => {
+    async (...unit) => {
       const stop = new AbortController();
       const rigged = await rig({ env: PROCESS, fetch: unreachable, interrupt: stop.signal });
       const output = () => rigged.cli.stdout() + rigged.cli.stderr();
-      const done = rigged.cli.run('internal', unit);
+      const done = rigged.cli.run('internal', ...unit);
       await until(() => output() !== '', 'a line');
       stop.abort();
-      await done;
-      for (const line of linesOf(output())) expect(line).toMatch(STAMPED);
+      expect(await done).toBe(unit[0] === 'dispatch' || unit[0] === 'worker' ? 1 : 0);
+      for (const line of linesOf(output())) {
+        expect(line).toMatch(STAMPED);
+        expect(line.replace(STAMPED, '')).not.toMatch(STAMPED);
+      }
     },
   );
 
