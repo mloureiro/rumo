@@ -100,6 +100,11 @@ pub fn api_spec(
             "ACCESS_LOG".to_string(),
             paths.access_log().display().to_string(),
         ),
+        (
+            "APP_SOCKET".to_string(),
+            paths.app_socket().display().to_string(),
+        ),
+        ("SERVER_OWNER".to_string(), settings.user_name.clone()),
     ]);
     for (key, file) in [
         ("BUILD_VERSION", API_VERSION_FILE),

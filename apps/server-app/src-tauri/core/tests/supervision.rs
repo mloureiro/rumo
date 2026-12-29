@@ -748,6 +748,8 @@ fn server_app_074_the_api_gets_exactly_its_local_configuration() {
         ),
         ("CONTROL_SOCKET", format!("{root}/run/api.sock")),
         ("ACCESS_LOG", format!("{root}/logs/access.log")),
+        ("APP_SOCKET", format!("{root}/run/app.sock")),
+        ("SERVER_OWNER", "ines".to_string()),
     ];
     let actual: Vec<(&str, String)> = spec
         .env
