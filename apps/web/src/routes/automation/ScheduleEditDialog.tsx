@@ -295,10 +295,10 @@ function EditForm(props: {
         <AutoDoneSwitch checked={autoDone} onChange={setAutoDone} />
         <div className="rumo-auto-form-wide">
           <FormFailure reason={failure?.sentence ?? null} />
-          <SilentReason id={silentId} reason={silent} />
         </div>
       </div>
       <Group gap="xs" justify={phone ? 'flex-start' : 'flex-end'} className="rumo-form-footer">
+        <SilentReason id={silentId} reason={silent} />
         <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
           Cancel
         </Button>

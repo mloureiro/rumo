@@ -31,6 +31,11 @@
   margin-top: var(--rumo-space-2);
 }
 
+.rumo-form-footer > .rumo-silent-reason {
+  flex: 1 0 100%;
+  justify-content: inherit;
+}
+
 .rumo-task-rename > .rumo-silent-reason {
   flex: 1 0 100%;
   justify-content: flex-start;
