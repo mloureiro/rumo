@@ -21,6 +21,8 @@ use tauri::menu::{
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, Wry};
 
+use crate::notifications::Notifications;
+
 const TRAY_ID: &str = "main";
 const MINUTE: Duration = Duration::from_secs(60);
 const TRAY_ICON: &[u8] = include_bytes!("../icons/tray@2x.png");
@@ -89,6 +91,9 @@ fn show_failure(handle: &AppHandle, root: &Root, menu: &Menu) {
 }
 
 fn refresh(handle: &AppHandle, console: &Console) {
+    if let Some(notifications) = handle.try_state::<Notifications>() {
+        notifications.follow(console.status());
+    }
     let menu = console.menu();
     if let Some(items) = handle.try_state::<Items>() {
         apply(&items.0, &menu);
@@ -346,6 +351,7 @@ pub fn run(running: Running) {
             running.app_log.info("tray ready");
 
             let first_run = running.first_run;
+            app.manage(Notifications::open(running.app_log.clone()));
             app.manage(Items(items));
             app.manage(Root {
                 menu: native_menu,

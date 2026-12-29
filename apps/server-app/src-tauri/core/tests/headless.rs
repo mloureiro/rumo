@@ -10,7 +10,9 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use common::Bed;
+use common::worker::{eventually, good_pair};
 use rumo_server_core::app::{self, Host, Running, Start};
+use rumo_server_core::credential_flow::write_pair;
 use rumo_server_core::durations::Durations;
 use rumo_server_core::handover::CommandRunner;
 use rumo_server_core::headless::serve_with;
@@ -523,6 +525,52 @@ fn server_app_120_quit_and_sigterm_end_the_run_while_the_helper_waits_for_an_ans
         let text = String::from_utf8(out).unwrap();
         assert!(text.trim_end().ends_with(r#"{"type":"quit"}"#), "{text}");
     }
+}
+
+#[test]
+fn server_app_191_a_stopped_worker_prints_its_alert_and_takes_it_back_at_quit() {
+    let bed = Bed::new();
+    let mut host = stub_host(&bed);
+    host.overrides.durations =
+        Durations::parse("grace=300,tick=5,startupProbe=10,workerDeadline=300");
+    let store = bed.store();
+    let service = host.root().unwrap().keychain_service();
+    write_pair(&store, &service, false, &good_pair()).unwrap();
+    fs::write(bed.dir.path().join("credentials.json.wait"), "").unwrap();
+    let running = start(&host);
+    let (mut keep_open, reader) = UnixStream::pair().unwrap();
+    let log = running.paths.app_log();
+    let writer = std::thread::spawn(move || {
+        let stopped = eventually(10, || {
+            fs::read_to_string(&log)
+                .unwrap_or_default()
+                .contains("worker stopped (keychain)")
+        });
+        std::thread::sleep(Duration::from_millis(200));
+        keep_open.write_all(b"quit\n").unwrap();
+        assert!(stopped);
+        keep_open
+    });
+
+    let mut out = Vec::new();
+    serve_with(
+        &running,
+        io::BufReader::new(reader),
+        &mut out,
+        Arc::new(Recorder::default()),
+        Arc::new(RunnerRecorder::default()),
+        &|| None,
+    );
+    let _open = writer.join().unwrap();
+
+    let alerts: Vec<String> = String::from_utf8(out)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|event| event["type"] == "alert")
+        .map(|event| event["alert"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(alerts, ["show", "withdraw"]);
 }
 
 #[test]

@@ -1,6 +1,7 @@
 pub mod account;
 pub mod actions;
 pub mod activity;
+pub mod alerts;
 pub mod app;
 pub mod backup;
 pub mod backup_desk;

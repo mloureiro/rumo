@@ -13,6 +13,7 @@ use rumo_server_core::status::{GaveUp, Row, RowState, Status};
 use rumo_server_core::timestamp;
 use rumo_server_core::versions::Versions;
 use rumo_server_core::worker::NOT_CONNECTED;
+use rumo_server_core::worker_stop::{Reason, Stop};
 
 fn status(api: Row, worker: Row) -> Status {
     Status {
@@ -582,6 +583,32 @@ fn server_app_015_rows_that_are_still_coming_up_or_off_do_not_count_as_failing()
         );
         assert!(!build(&calm, false, &[]).attention, "{state:?}");
     }
+}
+
+#[test]
+fn server_app_189_a_stopped_worker_has_its_row_the_alert_icon_and_restart_worker() {
+    let mut stopped = status(
+        Row::new(RowState::Running, "Running"),
+        Row::new(RowState::Failed, Reason::Keychain.row_text()),
+    );
+    stopped.pair_unknown = true;
+    stopped.worker_stop = Some(Stop {
+        reason: Reason::Keychain,
+        refused: false,
+        detail: String::new(),
+        since: "2026-12-07T11:59:00.000Z".to_string(),
+    });
+
+    let menu = build(&stopped, false, &[]);
+
+    let text = "Stopped \u{2014} waiting for Keychain access";
+    assert_eq!(
+        menu.item(ItemId::WorkerStatus).label,
+        format!("Worker: {text}")
+    );
+    assert!(menu.attention);
+    assert_eq!(menu.tooltip, text);
+    assert!(menu.item(ItemId::RestartWorker).enabled);
 }
 
 #[test]
