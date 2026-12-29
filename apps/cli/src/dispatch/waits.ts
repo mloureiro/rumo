@@ -1,4 +1,9 @@
-import { ackWatchStopsRoute, getTaskRoute } from '@rumo/contract';
+import {
+  ackWatchStopsRoute,
+  getTaskRoute,
+  setWatchesRoute,
+  type WireTaskListItem,
+} from '@rumo/contract';
 
 import type { OpenTask } from '../commands/tasks/open.js';
 import { publishWatches } from '../watch/publish.js';
@@ -6,7 +11,7 @@ import { WAIT_WATCH_NAME } from '../watch/shapes.js';
 import { WatchStore } from '../watch/store.js';
 import { WAKE_MARKER, eventText, wakeTask } from '../watch/wake.js';
 import { ApiError } from '../transport/errors.js';
-import { TASK_LOOKUPS_PER_TICK } from './limits.js';
+import { TASK_LOOKUPS_PER_TICK, WATCH_DROP_BUDGET_MS } from './limits.js';
 import type { TickEnv } from './env.js';
 
 type Dropped = 'done' | 'closed' | 'gone' | 'backlog';
@@ -22,18 +27,31 @@ export async function dropFinishedWatches(
   env: TickEnv,
   store: WatchStore,
   listed: readonly OpenTask[],
+  budgetMs = WATCH_DROP_BUDGET_MS,
 ): Promise<void> {
   const shown = new Map(listed.map((task) => [task.id, task]));
+  if (!env.ctx.dryRun) {
+    store.pruneEmpty((id) => {
+      const task = shown.get(id);
+      return task !== undefined && dropReason(task.wire) === undefined;
+    });
+  }
+  const deadline = env.now().getTime() + budgetMs;
   let lookups = 0;
   for (const id of store.tasks()) {
+    if (env.now().getTime() >= deadline) {
+      env.log('WARN dropping watches stopped: the time budget of the step is spent');
+      return;
+    }
     let reason: Dropped | undefined;
-    const task = shown.get(id);
-    if (task !== undefined) reason = dropReason(task.wire);
+    let wire: WireTaskListItem | undefined = shown.get(id)?.wire;
+    if (wire !== undefined) reason = dropReason(wire);
     else if (lookups >= TASK_LOOKUPS_PER_TICK) continue;
     else {
       lookups += 1;
       try {
-        reason = dropReason(await env.s.query(getTaskRoute, { id }));
+        wire = await env.s.query(getTaskRoute, { id });
+        reason = dropReason(wire);
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 404)) continue;
         reason = 'gone';
@@ -42,9 +60,22 @@ export async function dropFinishedWatches(
     if (reason === undefined) continue;
     env.log(`DROP-WATCHES ${id} its task is ${reason}`);
     if (env.ctx.dryRun) continue;
-    store.dropTask(id);
-    store.removeEvents(id);
-    if (reason !== 'gone') await publishWatches(env.s, store, id, env.log);
+    if (
+      wire !== undefined &&
+      wire.watches !== null &&
+      wire.machine === env.s.machine &&
+      env.s.supports('watches')
+    ) {
+      try {
+        await env.s.command(setWatchesRoute, { id, watches: null });
+      } catch (error) {
+        env.log(
+          `WARN clearing the watches of ${id} failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        continue;
+      }
+    }
+    store.forget(id);
   }
 }
 
