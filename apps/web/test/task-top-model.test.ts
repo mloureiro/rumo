@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { closedNote, stopNoteOf, topTagsOf, topTimeOf } from '../src/routes/task/task-top-model.js';
+import {
+  closedNote,
+  eventText,
+  stopNoteOf,
+  topTagsOf,
+  topTimeOf,
+} from '../src/routes/task/task-top-model.js';
 import type { TaskView, ThreadEntry } from '../src/routes/task/task-model.js';
 
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');
@@ -99,6 +105,20 @@ describe('topTagsOf()', () => {
     ]);
     expect(labels({ status: 'todo', paused: true, borrowed: true })).toEqual(['Paused']);
     expect(labels({ status: 'running', paused: true, borrowed: true })).toEqual(['Borrowed']);
+  });
+});
+
+describe('eventText()', () => {
+  it('[web-515] writes a start time as people read it', () => {
+    const text = eventText('Start time set to 2026-12-22T08:00:00.000Z.', NOW);
+
+    expect(text).toMatch(/^Start time set to .*22.*\d{1,2}:\d{2}/);
+    expect(text).not.toContain('T08');
+    expect(eventText('Start time cleared.', NOW)).toBe('Start time cleared.');
+  });
+
+  it('[web-515] leaves the name of the CLI out of what it wrote', () => {
+    expect(eventText('rumo: watch CI timed out', NOW)).toBe('Watch CI timed out');
   });
 });
 

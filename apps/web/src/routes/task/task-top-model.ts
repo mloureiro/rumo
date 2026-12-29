@@ -35,6 +35,14 @@ export function momentText(at: number, now: number): string {
   return yesterday ? `yesterday ${eventTimeText(at, at)}` : eventTimeText(at, now);
 }
 
+const START_TIME = /^Start time set to (\d{4}-\S+Z)\.$/u;
+
+export function eventText(body: string, now: number): string {
+  const at = parseTime(START_TIME.exec(body)?.[1] ?? null);
+  if (at !== null) return `Start time set to ${momentText(at, now)}.`;
+  return body.replace(/^rumo: (\w)/u, (_, first: string) => first.toUpperCase());
+}
+
 const lastTimeOf = (
   thread: readonly ThreadEntry[],
   matches: (entry: ThreadEntry) => boolean,

@@ -34,6 +34,8 @@ export function QuestionBar(props: {
     <ul ref={list} className="rumo-composer-chips" aria-label="Your answers">
       {questions.map((question, index) => {
         const given = chips[index] ?? '';
+        const header = question.header === '' ? `Question ${index + 1}` : question.header;
+        const shown = given === '' ? 'Not answered' : given;
         return (
           <li key={index}>
             <button
@@ -43,12 +45,10 @@ export function QuestionBar(props: {
               onClick={() => props.onShowCard(questionCardId(noteId, index))}
             >
               <span className="rumo-composer-chip-name">
-                {question.header === '' ? `Question ${index + 1}` : question.header}
-                <span className="rumo-task-hidden">:</span>
+                {header}
+                <span className="rumo-composer-chip-colon">:</span>
               </span>{' '}
-              <span className="rumo-composer-chip-value">
-                {given === '' ? 'Not answered' : given}
-              </span>
+              <span className="rumo-composer-chip-value">{shown}</span>
             </button>
           </li>
         );

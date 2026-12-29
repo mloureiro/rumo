@@ -86,6 +86,7 @@ export function Composer(props: {
   const pressedFromField = useRef(false);
   const pressedByKey = useRef(false);
   const [acted, setActed] = useState(0);
+  const [cleared, setCleared] = useState(0);
   const pressed = (): void => {
     pressedFromField.current = document.activeElement === field.current;
   };
@@ -119,7 +120,7 @@ export function Composer(props: {
   });
   const hasText = message.trim() !== '';
   const layout = composerLayout(state, { phone, hasText, quiet: canTakeBack(task, now) });
-  const blocks = usePressGuard([state, ...layout.offered].join(' '));
+  const blocks = usePressGuard([state, phone ? cleared : 0, ...layout.offered].join(' '));
 
   const activate = (event: MouseEvent): void => {
     if (blocks(event)) event.stopPropagation();
@@ -158,7 +159,10 @@ export function Composer(props: {
       }
       // A box mounted again since the send has its own text, which only the stored draft shows.
       const stored = drafts?.read(replyDraftName(task.id)) ?? text;
-      if (consumesText && written.current === text && stored === text) setMessage('');
+      if (consumesText && written.current === text && stored === text) {
+        setMessage('');
+        setCleared((count) => count + 1);
+      }
       if (refocus) setActed((count) => count + 1);
     } finally {
       setBusy(false);
@@ -332,7 +336,14 @@ export function Composer(props: {
             }
           />
         </div>
-        <div className="rumo-composer-actions" data-panel-foot onPointerDown={keepFocus}>
+        <div
+          className="rumo-composer-actions"
+          data-panel-foot
+          onPointerDown={keepFocus}
+          onMouseDown={(event) => {
+            if (blocks(event)) event.preventDefault();
+          }}
+        >
           <ComposerActions
             layout={layout}
             specs={specs}

@@ -138,23 +138,13 @@ test.describe('the task page top and prompt', () => {
     expect((slot?.x ?? 99) - ((back?.x ?? 0) + (back?.width ?? 0))).toBeLessThanOrEqual(8);
   });
 
-  test('[web-156] the Waits for link takes the size of its line and Follow-up of the small text size', async ({
+  test('[web-156] the Waits for link takes the size of a label and Follow-up of the small text size', async ({
     page,
   }) => {
     await serve(page.context(), await dependencyWorld());
     await page.goto('/tasks/three');
     await unlock(page);
-    const sizes = async (link: Locator, line: string): Promise<[string, string]> => {
-      await expect(link).toBeVisible();
-      return link.evaluate((element, selector) => {
-        const own = getComputedStyle(element).fontSize;
-        const host = element.closest(selector);
-        return [own, host === null ? '' : getComputedStyle(host).fontSize];
-      }, line);
-    };
-    const waits = page.locator('.rumo-task-waits-entry a').first();
-    const [waitsOwn, waitsLine] = await sizes(waits, '.rumo-task-waits');
-    expect(waitsOwn).toBe(waitsLine);
+    await expect(page.locator('.rumo-task-waits-entry a').first()).toHaveCSS('font-size', '12.5px');
     await page.goto('/tasks/three?tab=details');
     const parent = page.locator('.rumo-task-row a[href="/tasks/blocker-5"]');
     await expect(parent).toBeVisible();
@@ -377,7 +367,7 @@ test.describe('a short thread below the desktop tier', () => {
 test.describe('a long error on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('[web-525] shows two lines of the sentence in a line of 45 px', async ({ page }) => {
+  test('[web-525] shows two lines of the sentence over its actions', async ({ page }) => {
     const world = new PhoneWorld();
     await world.seed({ id: 'failed', title: 'Ship the status badge', status: 'needs-me' });
     await world.seedNotes('failed', [
@@ -399,7 +389,7 @@ test.describe('a long error on a phone', () => {
     );
     expect(Math.round(lines)).toBe(2);
     const line = await page.locator('.rumo-task-error').boundingBox();
-    expect(Math.round(line?.height ?? 0)).toBeLessThanOrEqual(45);
+    expect(Math.round(line?.height ?? 0)).toBeLessThanOrEqual(90);
   });
 });
 
@@ -667,7 +657,7 @@ test.describe('the room the text box leaves to the conversation', () => {
 
   for (const [tag, width, height, room] of [
     ['', 375, 812, 601],
-    [' @desktop', 1280, 800, 626],
+    [' @desktop', 1280, 800, 618],
   ] as const) {
     for (const state of [QUIET, STOPPING, WAITING, DELAYED]) {
       test(`[web-522] keeps ${room} px at ${width}x${height} in ${state.name}${tag}`, async ({

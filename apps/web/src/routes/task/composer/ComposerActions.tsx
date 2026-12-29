@@ -20,7 +20,7 @@ type Tone = Pick<ButtonProps, 'variant' | 'color' | 'className'>;
 const TONES: Readonly<Partial<Record<ComposerActionId, Tone>>> = {
   discard: { variant: 'subtle', color: 'var(--rumo-danger)' },
   takeBack: { variant: 'default', className: 'rumo-task-danger-button' },
-  dismiss: { variant: 'subtle', color: 'var(--rumo-text)' },
+  dismiss: { variant: 'subtle', color: 'var(--rumo-text-strong)' },
 };
 const PRIMARY: Tone = { variant: 'filled', className: 'rumo-task-primary' };
 

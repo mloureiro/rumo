@@ -29,7 +29,7 @@ import {
 } from '../../components/icons.js';
 import { firstSentence, restOfNote } from '../../tasks/failure.js';
 import { fullDateText, parseTime } from '../../time/format.js';
-import { momentText } from './task-top-model.js';
+import { eventText, momentText } from './task-top-model.js';
 import { eventKindOf, parseServerEvent, type EventKind } from './server-event-model.js';
 import type { RelatedTask, ThreadEntry } from './task-model.js';
 
@@ -90,6 +90,7 @@ function Sentence(props: {
   readonly body: string;
   readonly followUps: readonly RelatedTask[];
   readonly followed: boolean;
+  readonly now: number;
 }): ReactNode {
   const event = parseServerEvent(props.body);
   const stop = props.followed ? '' : '.';
@@ -125,7 +126,8 @@ function Sentence(props: {
       </>
     );
   }
-  return props.followed ? props.body.replace(/(?<!\.)\.$/u, '') : props.body;
+  const text = eventText(props.body, props.now);
+  return props.followed ? text.replace(/(?<!\.)\.$/u, '') : text;
 }
 
 export function ThreadEvent(props: {
@@ -162,6 +164,7 @@ export function ThreadEvent(props: {
           <Sentence
             body={full === '' ? body : headline}
             followUps={followUps}
+            now={now}
             followed={who !== null || created !== null}
           />
         )}

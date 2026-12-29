@@ -114,7 +114,7 @@ export function ErrorLine(props: {
             className="rumo-task-slim-button rumo-task-error-toggle"
             size="compact-sm"
             variant="subtle"
-            color="var(--rumo-text)"
+            color="var(--rumo-text-strong)"
             aria-label="Details of the error"
             aria-expanded={open}
             aria-controls={detailsId}

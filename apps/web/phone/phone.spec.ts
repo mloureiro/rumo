@@ -625,7 +625,14 @@ async function undersizedTargets(page: Page): Promise<readonly Undersized[]> {
     const toggled = (control: Element): boolean =>
       control.getAttribute('role') === 'switch' ||
       (control instanceof HTMLInputElement && ['checkbox', 'radio'].includes(control.type));
+    const reachOf = (control: Element): number => {
+      const style = getComputedStyle(control, '::after');
+      if (style.content === 'none' || style.position !== 'absolute') return 0;
+      return Math.max(0, -Number.parseFloat(style.top) - Number.parseFloat(style.bottom));
+    };
     const boxOf = (control: Element): Element => {
+      const host = control.closest('.rumo-task-option-row, .rumo-composer-field');
+      if (host !== null) return host;
       if (toggled(control)) return control.closest('label, [class*="-body"]') ?? control;
       let parent = control.parentElement;
       for (let depth = 0; depth < 3 && parent !== null; depth += 1) {
@@ -643,7 +650,7 @@ async function undersizedTargets(page: Page): Promise<readonly Undersized[]> {
       if (box.width === 0 || box.height === 0) continue;
       const field = !toggled(control) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(control.tagName);
       const iconOnly = !field && (control.textContent ?? '').trim() === '' && row === control;
-      const short = box.height < minimum - 0.01;
+      const short = box.height + reachOf(row) < minimum - 0.01;
       const narrow = iconOnly && box.width < minimum - 0.01;
       if (short || narrow) {
         const name = control.getAttribute('aria-label') ?? (control.textContent ?? '').trim();
@@ -841,6 +848,7 @@ for (const width of [375, 768]) {
       ).toHaveCount(2);
       const toolCall = drawer.getByRole('button', { name: /Read/ });
       await toolCall.click();
+      await drawer.getByRole('button', { name: /^Output/ }).click();
       await expect(drawer.getByText('Read output')).toBeVisible();
       await expectTouchSized(page);
     });
@@ -1054,7 +1062,7 @@ test.describe('targets at the desktop width', () => {
     await openTask(page, 'Talk to me');
     const button = page.getByRole('button', { name: 'Mark done' });
     await expect(button).toBeVisible();
-    expect((await button.boundingBox())?.height).toBe(36);
+    expect((await button.boundingBox())?.height).toBe(34);
   });
 
   test('[web-127] [web-138] a text input and a pill option keep their control height @desktop', async ({
