@@ -11,5 +11,5 @@ export type PriorityBadgeProps = Omit<LookBadgeProps, 'look' | 'label'> & {
 export function PriorityBadge(props: PriorityBadgeProps): ReactNode {
   const { priority, ...rest } = props;
   const look = PRIORITY_LOOKS[priority];
-  return look === undefined ? null : <LookBadge look={look} {...rest} />;
+  return look === undefined ? null : <LookBadge look={look} shape="tag" {...rest} />;
 }

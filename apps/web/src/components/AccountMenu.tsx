@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Menu, Text } from '@mantine/core';
+import { ActionIcon, Menu, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { LockMenuItem } from '../keys/index.js';
 import { ServersDialog } from '../servers-dialog/index.js';
 import { ColorSchemeItems } from './ColorSchemeItems.js';
-import { CaretDown, HardDrives, Keyboard, UserCircle } from './icons.js';
+import { HardDrives, Keyboard, UserCircle } from './icons.js';
 import { useCompactShell } from './layout-tier.js';
 import { SERVERS_PATH } from './nav-items.js';
 import { isNewTaskKey, useNewTask } from './new-task.js';
@@ -51,12 +51,15 @@ export function AccountMenu(): ReactNode {
               <UserCircle size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
             </ActionIcon>
           ) : (
-            <Button ref={trigger} variant="default" aria-label="Account" px="xs">
-              <Group component="span" gap={4} wrap="nowrap">
-                <UserCircle size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-                <CaretDown size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-              </Group>
-            </Button>
+            <ActionIcon
+              ref={trigger}
+              variant="default"
+              size="var(--rumo-control-h)"
+              className="rumo-header-box"
+              aria-label="Account"
+            >
+              <UserCircle size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
+            </ActionIcon>
           )}
         </Menu.Target>
         <Menu.Dropdown>

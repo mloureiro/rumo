@@ -1,18 +1,46 @@
 .rumo-header {
   min-height: var(--rumo-header-h);
+  padding: 0 var(--rumo-space-3) 0 14px;
   background: var(--rumo-surface-raised);
   border-bottom: 1px solid var(--rumo-border-subtle);
 }
 
+.rumo-header-start {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--rumo-space-3);
+  min-width: 0;
+}
+
+.rumo-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.rumo-mark[data-compact] {
+  justify-content: center;
+  width: var(--rumo-touch-target);
+  height: var(--rumo-touch-target);
+  margin: 0 -8px;
+}
+
+.rumo-nav {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
 .rumo-nav-link {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  align-self: stretch;
-  gap: var(--rumo-space-2);
-  padding: 0 var(--rumo-space-3);
+  gap: 7px;
+  min-height: var(--rumo-control-h);
+  padding: 0 10px;
+  border-radius: var(--rumo-radius-md);
   color: var(--rumo-text);
-  font-size: var(--rumo-text-small);
+  font-size: var(--rumo-text-body);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -26,52 +54,85 @@
   outline-offset: calc(var(--rumo-focus-ring-width) * -1);
 }
 
-.rumo-nav-link[aria-current='page'] {
+.rumo-nav-link[aria-current] {
+  background: var(--rumo-accent-subtle-raised);
   color: var(--rumo-accent-text);
 }
 
-.rumo-nav-link[aria-current='page']::after {
-  content: '';
-  position: absolute;
-  inset: auto var(--rumo-space-3) -1px;
-  height: 2px;
-  background: var(--rumo-accent);
+.rumo-header-box.rumo-header-box {
+  border-color: var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-md);
+  color: var(--rumo-text);
 }
 
-.rumo-nav-separator {
-  align-self: center;
-  width: 1px;
-  height: 24px;
-  margin: 0 var(--rumo-space-1);
-  background: var(--rumo-border-subtle);
-}
-
-.rumo-gear[aria-current='page'] {
+.rumo-header-box[aria-current='page'] {
+  border-color: var(--rumo-accent-border);
+  background: var(--rumo-accent-subtle-raised);
   color: var(--rumo-accent-text);
-  background: var(--rumo-accent-subtle);
-  box-shadow: 0 0 0 1px var(--rumo-accent);
 }
 
-.rumo-drilled-back {
+.rumo-header-new.rumo-header-new {
+  --button-padding-x: var(--rumo-space-3);
+
+  border-radius: var(--rumo-radius-md);
+  font-weight: 550;
+}
+
+.rumo-header-new-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  border: 1px solid color-mix(in oklch, currentcolor 60%, transparent);
+  border-radius: var(--rumo-radius-sm);
+  font-family: inherit;
+  font-size: var(--rumo-text-micro);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.rumo-header-new-key::before {
+  content: attr(data-key);
+}
+
+.rumo-header-new-compact.rumo-header-new-compact {
+  border: 5px solid transparent;
+  border-radius: calc(var(--rumo-radius-md) + 5px);
+  background-clip: padding-box;
+}
+
+.rumo-header-new-compact[data-variant='default'] {
+  box-shadow: inset 0 0 0 1px var(--rumo-border-control);
+}
+
+.rumo-header-back {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--rumo-space-1);
-  min-height: var(--rumo-touch-target);
-  color: var(--rumo-accent-text);
-  font-size: var(--rumo-text-small);
-  font-weight: 600;
-  text-decoration: none;
+  justify-content: center;
+  width: var(--rumo-touch-target);
+  height: var(--rumo-touch-target);
+  border-radius: var(--rumo-radius-md);
+  color: var(--rumo-text);
 }
 
-.rumo-drilled-title {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--rumo-text-strong);
-  font-size: var(--rumo-text-title);
-  font-weight: 600;
-  line-height: var(--rumo-text-title-line);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@media (max-width: 74.99em) {
+  .rumo-header-start {
+    gap: var(--rumo-space-2);
+  }
+}
+
+.rumo-header[data-phone] {
+  gap: 1px;
+  padding: 0 3px 0 var(--rumo-space-2);
+}
+
+.rumo-header[data-phone] > .rumo-header-start {
+  gap: 6px;
+}
+
+.rumo-header[data-phone] > .rumo-header-start:has(> .rumo-header-back) {
+  gap: 1px;
+  margin-left: -5px;
 }

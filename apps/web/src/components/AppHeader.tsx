@@ -1,12 +1,12 @@
 import { ActionIcon, Group } from '@mantine/core';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
+import { Link, NavLink, matchPath, useLocation, useMatch } from 'react-router';
 
 import { ScopeMenu } from '../scope/index.js';
+import { TASK_ROUTE, backTarget } from '../tasks/task-origin.js';
 import { AccountMenu } from './AccountMenu.js';
 import './app-header.css';
-import { useDrilledHeader, type DrilledHeader } from './drilled-header.js';
-import { CaretLeft, GearSix } from './icons.js';
+import { ArrowLeft, GearSix } from './icons.js';
 import { useCompactShell, usePhone } from './layout-tier.js';
 import { NAV_ITEMS, SETTINGS_PATH } from './nav-items.js';
 import { NewTaskButton } from './new-task.js';
@@ -14,21 +14,22 @@ import { ProductMark } from './ProductMark.js';
 import { useShellState } from './shell-state.js';
 
 function NavLinks(): ReactNode {
+  const { pathname } = useLocation();
+  const onTask = matchPath(TASK_ROUTE, pathname) !== null;
   return NAV_ITEMS.map((item) => {
     const Glyph = item.icon;
+    const board = item.to === '/';
+    const here = matchPath({ path: item.to, end: board }, pathname) !== null;
+    const current = here ? 'page' : board && onTask ? 'true' : undefined;
     return (
-      <NavLink key={item.to} className="rumo-nav-link" to={item.to} end={item.to === '/'}>
-        {({ isActive }) => (
-          <>
-            <Glyph
-              size="var(--rumo-icon-md)"
-              weight={isActive ? 'fill' : 'bold'}
-              aria-hidden="true"
-            />
-            {item.label}
-          </>
-        )}
-      </NavLink>
+      <Link key={item.to} className="rumo-nav-link" to={item.to} aria-current={current}>
+        <Glyph
+          size="var(--rumo-icon-md)"
+          weight={current === undefined ? 'bold' : 'fill'}
+          aria-hidden="true"
+        />
+        {item.label}
+      </Link>
     );
   });
 }
@@ -39,27 +40,22 @@ function SettingsGear(): ReactNode {
     <ActionIcon
       component={NavLink}
       to={SETTINGS_PATH}
-      variant="subtle"
-      color="var(--rumo-text)"
-      size="lg"
-      className="rumo-gear"
+      variant="default"
+      size="var(--rumo-control-h)"
+      className="rumo-header-box"
       aria-label="Settings"
     >
-      <GearSix size="var(--rumo-icon-lg)" weight={current ? 'fill' : 'bold'} aria-hidden="true" />
+      <GearSix size="var(--rumo-icon-md)" weight={current ? 'fill' : 'bold'} aria-hidden="true" />
     </ActionIcon>
   );
 }
 
-function DrilledTitle(props: { readonly header: DrilledHeader }): ReactNode {
-  const { back, title } = props.header;
+function TaskBack(): ReactNode {
+  const back = backTarget(useLocation().state);
   return (
-    <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-      <Link className="rumo-drilled-back" to={back.to}>
-        <CaretLeft size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
-        {back.label}
-      </Link>
-      <h1 className="rumo-drilled-title">{title}</h1>
-    </Group>
+    <Link className="rumo-header-back" to={back.to} aria-label={`Back to ${back.name}`}>
+      <ArrowLeft size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
+    </Link>
   );
 }
 
@@ -86,7 +82,7 @@ function useHeaderHeight(): RefObject<HTMLDivElement | null> {
 export function AppHeader(): ReactNode {
   const compact = useCompactShell();
   const phone = usePhone();
-  const drilled = useDrilledHeader();
+  const onTask = useMatch(TASK_ROUTE) !== null;
   const { reduced } = useShellState();
   const headerRef = useHeaderHeight();
   if (reduced) {
@@ -97,7 +93,6 @@ export function AppHeader(): ReactNode {
         className="rumo-header"
         justify="space-between"
         wrap="nowrap"
-        px="md"
       >
         <ProductMark compact={compact} />
         <AccountMenu />
@@ -112,28 +107,17 @@ export function AppHeader(): ReactNode {
       justify="space-between"
       wrap="nowrap"
       gap="xs"
-      px="md"
-      py={compact ? 'xs' : 0}
+      data-phone={phone ? '' : undefined}
     >
-      {compact && drilled !== null ? (
-        <DrilledTitle header={drilled} />
-      ) : compact ? (
-        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-          <ProductMark compact />
-          <ScopeMenu />
-        </Group>
-      ) : (
-        <Group gap="md" wrap="nowrap" align="stretch" style={{ alignSelf: 'stretch', minWidth: 0 }}>
-          <Group gap="md" wrap="nowrap" style={{ minWidth: 0 }}>
-            <ProductMark />
-            <ScopeMenu />
-          </Group>
-          <span className="rumo-nav-separator" aria-hidden="true" />
-          <Group component="nav" aria-label="Main" gap={0} wrap="nowrap" align="stretch">
+      <div className="rumo-header-start">
+        {phone && onTask ? <TaskBack /> : <ProductMark compact={compact} />}
+        <ScopeMenu />
+        {compact ? null : (
+          <nav className="rumo-nav" aria-label="Main">
             <NavLinks />
-          </Group>
-        </Group>
-      )}
+          </nav>
+        )}
+      </div>
       <Group gap="xs" wrap="nowrap">
         {compact ? null : <SettingsGear />}
         {phone ? null : <AccountMenu />}

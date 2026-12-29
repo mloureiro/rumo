@@ -28,7 +28,7 @@ export function Markdown(props: { readonly children: string }): ReactNode {
         rehypePlugins={[rehypeSanitize]}
         components={{
           a: ({ href, children }) => (
-            <Anchor href={href} target="_blank" rel="noopener noreferrer nofollow">
+            <Anchor inherit href={href} target="_blank" rel="noopener noreferrer nofollow">
               {children}
             </Anchor>
           ),

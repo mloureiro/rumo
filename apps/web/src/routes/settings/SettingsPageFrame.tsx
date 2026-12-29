@@ -24,13 +24,11 @@ export function SettingsPageFrame(props: {
       <header className="rumo-settings-head">
         <div className="rumo-settings-head-text">
           {compact ? null : crumb}
-          {compact && titleEnd === undefined ? null : (
-            <div className="rumo-settings-title-row">
-              {props.titleStart}
-              {compact ? null : <h1 className="rumo-settings-title">{title}</h1>}
-              {titleEnd}
-            </div>
-          )}
+          <div className="rumo-settings-title-row">
+            {props.titleStart}
+            <h1 className="rumo-settings-title">{title}</h1>
+            {titleEnd}
+          </div>
           {tag === null ? null : (
             <p className="rumo-settings-scope">
               <tag.icon size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />

@@ -2,14 +2,14 @@ import type { CSSVariablesResolver } from '@mantine/core';
 
 const ROLES = {
   '--mantine-color-body': 'var(--rumo-surface-page)',
-  '--mantine-color-text': 'var(--rumo-text)',
+  '--mantine-color-text': 'var(--rumo-text-strong)',
   '--mantine-color-bright': 'var(--rumo-text-strong)',
   '--mantine-color-dimmed': 'var(--rumo-text-muted)',
   '--mantine-color-placeholder': 'var(--rumo-text-muted)',
   '--mantine-color-default': 'var(--rumo-surface-raised)',
   '--mantine-color-default-hover': 'var(--rumo-surface-sunken)',
-  '--mantine-color-default-color': 'var(--rumo-text)',
-  '--mantine-color-default-border': 'var(--rumo-border-strong)',
+  '--mantine-color-default-color': 'var(--rumo-text-strong)',
+  '--mantine-color-default-border': 'var(--rumo-border-subtle)',
   '--mantine-color-anchor': 'var(--rumo-accent-text)',
   '--mantine-color-disabled-color': 'var(--rumo-text-disabled)',
   '--mantine-color-error': 'var(--rumo-danger)',

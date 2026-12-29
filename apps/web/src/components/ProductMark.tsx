@@ -50,11 +50,13 @@ export function ProductMark({ compact = false }: { readonly compact?: boolean })
       aria-label={compact ? 'Rumo' : 'Rumo, board'}
       underline="never"
       c="var(--rumo-text-strong)"
+      className="rumo-mark"
+      data-compact={compact ? '' : undefined}
     >
       <Group component="span" gap="xs" wrap="nowrap">
         <Mark />
         {compact ? null : (
-          <Text component="span" fz="var(--rumo-text-title)" fw={600} lh={1}>
+          <Text component="span" fz={15} fw={700} lh={1}>
             Rumo
           </Text>
         )}

@@ -238,25 +238,19 @@ describe('project menu', () => {
     expect(screen.queryByText('Bravo chore')).not.toBeInTheDocument();
   });
 
-  it('[web-082] the pill stays in place, disabled, on Settings and on a task page', async () => {
+  it('[web-082] the pill stays in place and usable on Settings and on a task page', async () => {
     const { user } = render();
     await screen.findByText('Home chore');
     await choose(user, 'Alpha');
     await user.click(screen.getByRole('link', { name: 'Settings' }));
-    await waitFor(async () => expect(await pill()).toBeDisabled());
+    await screen.findByRole('navigation', { name: 'Settings' });
+    expect(await pill()).toBeEnabled();
     expect(await pill()).toHaveTextContent('Alpha');
     await user.click(screen.getByRole('link', { name: 'Rumo, board' }));
     await user.click(await screen.findByRole('link', { name: 'Alpha chore' }));
-    await waitFor(async () => expect(await pill()).toBeDisabled());
+    await screen.findByRole('heading', { level: 1, name: 'Alpha chore' });
+    expect(await pill()).toBeEnabled();
     expect(await pill()).toHaveTextContent('Alpha');
-  });
-
-  it('[web-082] the pill is disabled from its first render on Settings and on a task page', async () => {
-    const settings = render('/settings');
-    expect(await pill()).toBeDisabled();
-    settings.unmount();
-    render(`/tasks/${TASK_HOME}`);
-    expect(await pill()).toBeDisabled();
   });
 
   it('[web-082] on a phone the pill opens the same menu as a sheet', async () => {
