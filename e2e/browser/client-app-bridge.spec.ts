@@ -197,7 +197,9 @@ test.describe('client app sessions through the native bridge', () => {
         .not.toEqual([]);
       expect((await indexedDbRows(client.page, `rumo:${serverId}`)).length).toBeGreaterThan(0);
 
-      await client.page.getByRole('button', { name: /close dialog/i }).click();
+      const newTaskDialog = client.page.getByRole('dialog', { name: 'New task' });
+      await newTaskDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(newTaskDialog).toBeHidden({ timeout: UI_TIMEOUT_MS });
       await chooseAccountItem(client.page, BRIDGE_NAMES.signOut);
       await expect.poll(() => host.tokenFor(serverId), { timeout: UI_TIMEOUT_MS }).toBeUndefined();
       await expect(signInButton(client.page)).toBeVisible({ timeout: UI_TIMEOUT_MS });
