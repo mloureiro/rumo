@@ -1,11 +1,14 @@
 import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
+import { describedBy } from '../components/described-by.js';
 import { GateCard } from '../components/GateCard.js';
 import { GateActions } from '../components/gate-parts.js';
 import { Trash } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
+import { SilentReason } from '../components/SilentReason.js';
+import { useSilentReason } from '../components/use-silent-reason.js';
 import { useServers } from '../servers/index.js';
 import { useKeys } from './KeysProvider.js';
 import type { KeysState } from './inspect.js';
@@ -19,6 +22,8 @@ export function ForgetScreen(props: {
   const { active } = useServers();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  const silent = useSilentReason('Forget key');
+  const silentId = useId();
   usePageTitle('Key changed');
   const { stored, owner } = props.state;
   const differsBy = stored.owner === owner ? 'a different key' : 'a different account';
@@ -39,6 +44,7 @@ export function ForgetScreen(props: {
           autoComplete="off"
           spellCheck={false}
         />
+        <SilentReason id={silentId} reason={silent} />
         <GateActions
           reason={typed === FORGET_WORD ? null : `Type ${FORGET_WORD} to confirm.`}
           reasonId="forget-reason"
@@ -46,8 +52,11 @@ export function ForgetScreen(props: {
           <Button
             className="rumo-gate-danger"
             color="var(--rumo-danger)"
-            disabled={typed !== FORGET_WORD}
-            aria-describedby={typed === FORGET_WORD ? undefined : 'forget-reason'}
+            disabled={typed !== FORGET_WORD || silent !== null}
+            aria-describedby={describedBy(
+              silent === null ? null : silentId,
+              typed === FORGET_WORD ? null : 'forget-reason',
+            )}
             loading={busy}
             leftSection={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
             onClick={() => {

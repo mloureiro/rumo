@@ -1,6 +1,6 @@
 import { publicPairRoute } from '@rumo/contract';
 import { Button, Stack, Text, TextInput, Title } from '@mantine/core';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { callRoute } from '../auth/api.js';
 import { WHEN_TOO_MANY } from '../auth/own-reasons.js';
@@ -11,6 +11,8 @@ import { DeviceMobile } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { usePageTitle } from '../components/page-title.js';
 import { failureSentence, type OwnReasons } from '../components/request-failure.js';
+import { SilentReason } from '../components/SilentReason.js';
+import { useSilentReason } from '../components/use-silent-reason.js';
 import { useServers, type ServerEntry } from '../servers/index.js';
 import { ApiError } from '../session/index.js';
 import { prepareSigningKey } from '../signing/index.js';
@@ -34,10 +36,13 @@ export function PairingPanel({ server }: { readonly server: ServerEntry }): Reac
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const silent = useSilentReason('Pair', server.id);
+  const silentId = useId();
   usePageTitle('Pairing needed');
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
+    if (silent !== null) return;
     setBusy(true);
     setError(null);
     try {
@@ -101,11 +106,13 @@ export function PairingPanel({ server }: { readonly server: ServerEntry }): Reac
             spellCheck={false}
           />
           {error === null || refused !== null ? null : <Notice tone="danger">{error}</Notice>}
+          <SilentReason id={silentId} reason={silent} />
           <GateActions keys>
             <Button
               type="submit"
               loading={busy}
-              disabled={code.trim() === ''}
+              disabled={code.trim() === '' || silent !== null}
+              aria-describedby={silent === null ? undefined : silentId}
               leftSection={
                 <DeviceMobile size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
               }

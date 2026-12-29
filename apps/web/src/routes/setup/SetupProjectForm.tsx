@@ -1,6 +1,7 @@
 import { Button, NativeSelect, TextInput, type ComboboxStringGroupData } from '@mantine/core';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
+import { describedBy } from '../../components/described-by.js';
 import { GATE_FIELD_ORDER, GateActions } from '../../components/gate-parts.js';
 import { FolderSimplePlus } from '../../components/icons.js';
 import {
@@ -132,9 +133,6 @@ function ProjectFormBody(props: {
   const ready = !declared.failed && filled && !busy && silent === null;
 
   const waits = !declared.failed && !busy && !filled;
-  const describedBy = [silent === null ? null : silentId, waits ? 'add-project-reason' : null]
-    .filter((id) => id !== null)
-    .join(' ');
 
   const moveInto = async (
     moved: DeclaredDirectory,
@@ -220,7 +218,10 @@ function ProjectFormBody(props: {
         <Button
           type="submit"
           disabled={!ready}
-          aria-describedby={describedBy === '' ? undefined : describedBy}
+          aria-describedby={describedBy(
+            silent === null ? null : silentId,
+            waits ? 'add-project-reason' : null,
+          )}
           loading={busy}
           leftSection={<FolderSimplePlus size={ICON} weight="bold" aria-hidden="true" />}
         >

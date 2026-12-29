@@ -1,7 +1,7 @@
 import { authHandoffApproveRoute, authHandoffDescribeRoute } from '@rumo/contract';
 import { Button, Code, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { GateCard } from '../components/GateCard.js';
@@ -11,6 +11,8 @@ import { Notice } from '../components/Notice.js';
 import { ServerStatePanel, panelFor } from '../components/ServerStatePanel.js';
 import { usePageTitle } from '../components/page-title.js';
 import { failureSentence, type OwnReasons } from '../components/request-failure.js';
+import { SilentReason } from '../components/SilentReason.js';
+import { useSilentReason } from '../components/use-silent-reason.js';
 import { useServers } from '../servers/index.js';
 import { callRoute } from './api.js';
 import { SignInPage } from './SignInPage.js';
@@ -29,6 +31,8 @@ export function ApprovePage(): ReactNode {
   const flow = params.get('flow') ?? code;
   const [approved, setApproved] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const silent = useSilentReason('Approve');
+  const silentId = useId();
   usePageTitle('Approve sign-in');
 
   const view = active === null ? null : connectionOf(active.id);
@@ -112,9 +116,11 @@ export function ApprovePage(): ReactNode {
               </Notice>
             ) : null}
             {failure === null ? null : <Notice tone="danger">{failure}</Notice>}
+            <SilentReason id={silentId} reason={silent} />
             <GateActions>
               <Button
-                disabled={shownCode === null}
+                disabled={shownCode === null || silent !== null}
+                aria-describedby={silent === null ? undefined : silentId}
                 leftSection={<Check size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
                 onClick={() => void approve()}
               >
