@@ -1084,6 +1084,21 @@ describe('ConfirmDialog', () => {
 
     expect(confirm).toHaveFocus();
   });
+
+  it('[web-629] gives the focus back to Delete in Delete schedule', async () => {
+    const { user, server } = open('/automation');
+    const { button } = await ROWS.find((row) => row.name === 'Delete schedule')!.fill(user);
+    await advance(500);
+    act(() => button.focus());
+
+    await server.fallSilent();
+    // Chromium drops the focus of a button that turns disabled; the test DOM keeps it.
+    act(() => (document.activeElement as HTMLElement).blur());
+    await server.answerAgain();
+
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(button).toHaveFocus();
+  });
 });
 
 const SOURCE = join(import.meta.dirname, '..', 'src');

@@ -1,5 +1,5 @@
 import { Button, Modal } from '@mantine/core';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 
 import { Trash } from '../../components/icons.js';
 import {
@@ -7,6 +7,7 @@ import {
   SilentReason,
   failureSentence,
   useFailure,
+  useRestoreFocus,
   useSilentReason,
   type OwnReasons,
 } from '../../components/index.js';
@@ -30,6 +31,8 @@ export function DeleteScheduleDialog(props: {
   const phoneSheet = sheet.centered === false;
   const silent = useSilentReason('Delete');
   const silentId = useId();
+  const remove = useRef<HTMLButtonElement>(null);
+  useRestoreFocus(remove, silent !== null);
   const close = (): void => {
     clear();
     onClose();
@@ -74,6 +77,7 @@ export function DeleteScheduleDialog(props: {
             Cancel
           </Button>
           <Button
+            ref={remove}
             variant="subtle"
             color="var(--rumo-danger)"
             aria-disabled={busy || undefined}

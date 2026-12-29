@@ -62,6 +62,7 @@ export { ConfirmDialog } from './ConfirmDialog.js';
 export { TakeBack, TakeBackDialog } from './TakeBack.js';
 export { SilentReason } from './SilentReason.js';
 export { useSilentReason } from './use-silent-reason.js';
+export { useRestoreFocus } from './use-restore-focus.js';
 export { DetailPill } from './DetailPill.js';
 export { PriorityPill } from './PriorityPill.js';
 export { optionLabel } from './pill-option.js';
