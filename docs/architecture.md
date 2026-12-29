@@ -289,7 +289,10 @@ backup (server-app-035) and `pair-code` for "Pair a device…".
 
 - Driver `memory`: an in-process emitter. Driver `postgres`: `LISTEN/NOTIFY` on one channel per owner, for
   several replicas (api-024).
-- The client stream sends an empty `changed` event after any committed write of that owner and pings every 25 s.
+- A write is announced only when it changed something a client shows: a command that leaves its rows as they were
+  announces nothing, and reading a run's inbox never does (api-153). A heartbeat that only proves liveness tells
+  the clients at most once per clock minute (api-154).
+- The client stream sends an empty `changed` event after such a write of that owner and pings every 25 s.
   With `?project=<id>` it sends `changed` only for commits that touched that project or owner-wide data (api-104).
 - The machine stream sends an empty `tasks` event, debounced 500 ms, after dispatch-relevant commits (api-094).
 - `GET /api/client/attention` returns the owner's Needs-me task ids with project id and the time they entered
