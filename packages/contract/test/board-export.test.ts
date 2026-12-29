@@ -291,6 +291,15 @@ describe('BoardExport', () => {
     expect(task(set(rows.task, { startsFollowUps: 'yes' })).success).toBe(false);
   });
 
+  it('[contract-030] a run row carries its directory and still parses without the key', () => {
+    const run = (row: unknown) =>
+      boardExportRecord.safeParse({ owner, table: 'transcript_run', row });
+    expect(run(rows.transcript_run).success).toBe(true);
+    for (const directoryId of [null, '11111111-1111-4111-8111-111111111111'])
+      expect(run(set(rows.transcript_run, { directoryId })).success).toBe(true);
+    expect(run(set(rows.transcript_run, { directoryId: '/work/repo' })).success).toBe(false);
+  });
+
   it('[contract-013] the header names its format version and its source', () => {
     expect(boardExportHeader.safeParse({ ...header, version: 2 }).success).toBe(false);
     expect(boardExportHeader.safeParse({ ...header, format: 'other' }).success).toBe(false);

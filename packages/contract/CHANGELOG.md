@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+The `run-directory` feature marks a server that keeps the directory each run started in. `transcript/runs` takes an optional `withDirectory`, and with `withDirectory=true` every run carries `directoryId`, the id of the directory the task had when the run sent its first events, or null when it had none or the run is older than the feature. The id names a row of `directories/list`; the path stays sealed there. `BoardExport` run rows accept an optional `directoryId`, so an older export still imports; `account/export` puts it on a run row only when the request sets `withRunDirectory=true`, because an older client parses its export strictly. A client sends either flag only when the server advertises the feature, because an older server refuses the unknown key. The contract level stays 1.
+
 ## 1.15.0
 
 The `apply-polish` feature marks a server that applies a polished prompt: `tasks/apply-polish` was declared and answered `unavailable` on every earlier server. The route now sits behind the feature, so a client says that an older server does not offer it. The request and the answer do not change. The client route `revision` is removed with no stub: nothing called it and no server ever served it. The contract level stays 1.

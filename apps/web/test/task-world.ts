@@ -105,7 +105,10 @@ const taskOnly = (task: UiTaskListItem) =>
 
 export class TaskWorld extends BoardWorld {
   readonly threads = new Map<string, unknown[]>();
-  readonly runs = new Map<string, { id: string; machine: string; startedAt: string }[]>();
+  readonly runs = new Map<
+    string,
+    { id: string; machine: string; startedAt: string; directoryId?: string }[]
+  >();
   readonly events = new Map<string, StoredEvent[]>();
   directories: {
     id: string;
@@ -216,10 +219,16 @@ export class TaskWorld extends BoardWorld {
     runId: string,
     events: readonly SeedEvent[] = [],
     startedAt: string = isoAt(-hours(1)),
+    directoryId?: string,
   ): Promise<void> {
     this.runs.set(taskId, [
       ...(this.runs.get(taskId) ?? []),
-      { id: runId, machine: 'laptop', startedAt },
+      {
+        id: runId,
+        machine: 'laptop',
+        startedAt,
+        ...(directoryId === undefined ? {} : { directoryId }),
+      },
     ]);
     await this.addEvents(taskId, runId, events);
   }
@@ -358,8 +367,9 @@ export class TaskWorld extends BoardWorld {
     if (method === 'GET' && path === clientTranscriptRunsRoute.path) {
       const runs = this.runs.get(query.get('id') ?? '') ?? [];
       return json(200, {
-        runs: runs.map((run) => ({
+        runs: runs.map(({ directoryId = null, ...run }) => ({
           ...run,
+          ...(query.get('withDirectory') === 'true' ? { directoryId } : {}),
           sessionId: null,
           resumed: false,
           lastEventAt: run.startedAt,
