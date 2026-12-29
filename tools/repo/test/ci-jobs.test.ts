@@ -48,4 +48,12 @@ describe('CI jobs', () => {
     expect(job).toContain('run: pnpm --filter @rumo/web run phone');
     expect(job).toMatch(/playwright install[^\n]* chromium webkit/);
   });
+
+  it('[repo-022] the soak run has its own job, with a longer window on schedule and manual runs', () => {
+    const job = jobBlock('soak');
+    expect(job).toContain("if: needs.changes.outputs.soak == 'true'");
+    expect(job).toContain('run: pnpm --filter @rumo/e2e e2e:soak');
+    expect(job).toMatch(/SOAK_WINDOW_S: .*schedule.*workflow_dispatch.*'300' \|\| '120'/);
+    expect(ci).toContain('soak: ${{ steps.plan.outputs.soak }}');
+  });
 });
