@@ -35,6 +35,14 @@ import {
   createPostgresDatabase,
   type PostgresDatabase,
 } from './integration/targets.js';
+import {
+  call,
+  issue,
+  seedTask,
+  startBoard,
+  uniqueName,
+  type MachineBoard,
+} from './machine-support.js';
 import { envelope, seedUser, taskValues } from './integration/support.js';
 
 const FAST = { pingMs: 60, debounceMs: 40 };
@@ -105,6 +113,7 @@ interface Node {
 }
 
 const nodes: Node[] = [];
+const boards: MachineBoard[] = [];
 const readers: Reader[] = [];
 
 const node = async (options: {
@@ -148,6 +157,7 @@ const opened = async (url: string, headers?: Record<string, string>) => {
 afterEach(async () => {
   for (const reader of readers.splice(0)) reader.close();
   await Promise.all(nodes.splice(0).map((each) => each.stop()));
+  await Promise.all(boards.splice(0).map((each) => each.close()));
 });
 
 const MACHINE_AUTH = { authorization: `Bearer ${MACHINE_TOKEN}` };
@@ -194,7 +204,10 @@ describe('client event stream', () => {
     await everything.until((text) => text.includes(': open'));
 
     await publishChange(server.bus, 'owner', { projectId: randomUUID() });
+    await everything.until((text) => count(text, 'event: changed') === 1);
     await publishChange(server.bus, 'owner', { projectId });
+    await everything.until((text) => count(text, 'event: changed') === 2);
+    await filtered.until((text) => count(text, 'event: changed') === 1);
     await publishChange(server.bus, 'owner');
     await everything.until((text) => count(text, 'event: changed') === 3);
     await filtered.until((text) => count(text, 'event: changed') === 2);
@@ -235,7 +248,7 @@ describe('client event stream', () => {
     expect(again.status).toBe(401);
   });
 
-  it('[api-095] ends at once on an owner-wide change once its session is gone, while a live session gets changed', async () => {
+  it('[api-095] ends within the window on an owner-wide change once its session is gone, while a live session gets changed', async () => {
     const signedOut = new Set<string>();
     const credentials: CredentialStore = {
       findSession: async (hash) => ({ owner: 'owner', expired: signedOut.has(hash) }),
@@ -267,6 +280,98 @@ describe('client event stream', () => {
     await stream.until((text) => text.includes(': open'));
     server.services.streams.endAll();
     expect(await stream.ended()).toBe(true);
+  });
+});
+
+describe('client event stream windows', () => {
+  const changes = (reader: Reader): number => count(reader.text(), 'event: changed');
+
+  it('[api-155] sends one changed for all the changes of a window', async () => {
+    const server = await node({});
+    const stream = await opened(`${server.url}/api/client/events`);
+    await stream.until((text) => text.includes(': open'));
+    for (let index = 0; index < 40; index += 1) await publishChange(server.bus, 'owner');
+    await stream.until((text) => text.includes('event: changed'));
+    await pause(FAST.debounceMs * 3);
+    expect(changes(stream)).toBe(1);
+  });
+
+  it('[api-155] keeps sending, once per window, while changes continue', async () => {
+    const server = await node({ timings: { pingMs: 60_000, debounceMs: 200 } });
+    const stream = await opened(`${server.url}/api/client/events`);
+    await stream.until((text) => text.includes(': open'));
+    const deadline = Date.now() + 10_000;
+    let published = 0;
+    while (changes(stream) < 2 && Date.now() < deadline) {
+      await publishChange(server.bus, 'owner');
+      published += 1;
+      await pause(10);
+    }
+    expect(changes(stream)).toBeGreaterThanOrEqual(2);
+    expect(changes(stream)).toBeLessThan(published);
+  });
+
+  it('[api-155] checks the session once for a window, and keeps a change that arrives during the check', async () => {
+    let lookups = 0;
+    let held: Promise<void> = Promise.resolve();
+    const credentials: CredentialStore = {
+      findSession: async () => {
+        lookups += 1;
+        await held;
+        return { owner: 'owner', expired: false };
+      },
+      findMachine: async () => null,
+    };
+    const server = await node({
+      env: loginEnv(),
+      credentials,
+      timings: { pingMs: 60_000, debounceMs: 40 },
+    });
+    const stream = await opened(`${server.url}/api/client/events`, {
+      authorization: `Bearer ${CLIENT_TOKEN}`,
+    });
+    await stream.until((text) => text.includes(': open'));
+    lookups = 0;
+    let release = (): void => undefined;
+    held = new Promise((resolve) => {
+      release = resolve;
+    });
+
+    for (let index = 0; index < 40; index += 1) await publishChange(server.bus, 'owner');
+    while (lookups === 0) await pause(5);
+    await pause(FAST.debounceMs * 3);
+    expect(lookups).toBe(1);
+    expect(changes(stream)).toBe(0);
+
+    await publishChange(server.bus, 'owner');
+    release();
+    await stream.until((text) => count(text, 'event: changed') === 2);
+    expect(lookups).toBe(2);
+  });
+
+  it('[api-155] sends nothing for watches set to what they were, and one changed for a real change', async () => {
+    const board = await startBoard();
+    boards.push(board);
+    const url = await board.app.listen({ host: '127.0.0.1', port: 0 });
+    const name = uniqueName('box');
+    const token = await issue(board, name);
+    const id = uniqueName('task');
+    await seedTask(board, { id, status: 'running', machine: name, runId: uniqueName('run') });
+    const stream = await opened(`${url}/api/client/events`);
+    await stream.until((text) => text.includes(': open'));
+    const setWatches = async (watches: string | null) => {
+      const reply = await call(board, 'machine.set-watches', { id, watches }, { token });
+      expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+    };
+
+    for (let index = 0; index < 40; index += 1) await setWatches(null);
+    await pause(DEFAULT_TIMINGS.debounceMs * 2);
+    expect(changes(stream)).toBe(0);
+
+    await setWatches(envelope());
+    await stream.until((text) => text.includes('event: changed'));
+    await pause(DEFAULT_TIMINGS.debounceMs * 2);
+    expect(changes(stream)).toBe(1);
   });
 });
 

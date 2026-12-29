@@ -7,6 +7,7 @@ import {
   attemptTaskField,
   openPrompt,
   parseLabels,
+  publishedWatches,
   UNREADABLE_TITLE,
   type Blocker,
   type InputShape,
@@ -131,22 +132,25 @@ export function parsePr(source: string): { label: string; url: string | null } {
   return { label: prLabelOf(trimmed), url: httpUrl(trimmed) };
 }
 
+const AGENT_NAMED_KINDS: readonly unknown[] = ['command', 'stream', 'timer'];
+
+function watchText({ name, kind, label }: Record<string, unknown>): string {
+  const given = text(name);
+  const described = text(label);
+  if (given === null || described === null) return described ?? given ?? 'Unreadable watch';
+  return AGENT_NAMED_KINDS.includes(kind) && given !== described
+    ? `${given} · ${described}`
+    : described;
+}
+
 export function parseWatches(
   source: string,
 ): readonly { id: string | null; text: string }[] | null {
-  const parsed = parseJson(source);
-  if (!Array.isArray(parsed)) return null;
-  return parsed.map((entry: unknown) => {
-    if (typeof entry === 'string') return { id: null, text: entry };
-    const body = record(entry);
-    const label =
-      text(body.description) ??
-      text(body.text) ??
-      text(body.summary) ??
-      text(body.title) ??
-      text(body.label) ??
-      JSON.stringify(entry);
-    return { id: text(body.id), text: label };
+  const published = publishedWatches(source);
+  if (published === null) return null;
+  return published.map((entry) => {
+    const watch = record(entry);
+    return { id: text(watch.id), text: watchText(watch) };
   });
 }
 
@@ -192,7 +196,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
     prompt,
     legacyDirectory,
     prTexts,
-    watchText,
+    watchesText,
     thread,
     followUps,
     parent,
@@ -235,7 +239,7 @@ export async function decryptTask(keys: Keys, detail: UiTaskDetail): Promise<Tas
 
   let watches: TaskWatch[] = [];
   if (task.watches !== null) {
-    const parsed = watchText === null ? null : parseWatches(watchText);
+    const parsed = watchesText === null ? null : parseWatches(watchesText);
     if (parsed === null) alerts.push('The watches could not be read.');
     else {
       watches = parsed.map((watch) => ({

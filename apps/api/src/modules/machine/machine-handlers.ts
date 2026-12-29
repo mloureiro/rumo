@@ -72,43 +72,43 @@ export const machineHandlers = (): HandlerTable => ({
   },
 
   'machine.set-catalog': async ({ input, principal, context }) => {
-    await context.services.database.withOwner(principal.owner, (tx) =>
+    const differs = await context.services.database.withOwner(principal.owner, (tx) =>
       storeDocument(tx, principal.machineId, 'catalog', {
         document: input.catalog,
         index: input.index,
       }),
     );
-    await announceChange(context.services.events, principal.owner);
+    if (differs) await announceChange(context.services.events, principal.owner);
     return {};
   },
 
   'machine.set-usage': async ({ input, principal, context }) => {
-    await context.services.database.withOwner(principal.owner, (tx) =>
+    const differs = await context.services.database.withOwner(principal.owner, (tx) =>
       storeDocument(tx, principal.machineId, 'usage', {
         document: input.usage,
         index: input.index,
       }),
     );
-    await announceChange(context.services.events, principal.owner);
+    if (differs) await announceChange(context.services.events, principal.owner);
     return {};
   },
 
   'machine.set-feeds': async ({ input, principal, context }) => {
-    await context.services.database.withOwner(principal.owner, (tx) =>
+    const differs = await context.services.database.withOwner(principal.owner, (tx) =>
       storeDocument(tx, principal.machineId, 'feeds', {
         document: input.feeds,
         index: input.index,
       }),
     );
-    await announceChange(context.services.events, principal.owner);
+    if (differs) await announceChange(context.services.events, principal.owner);
     return {};
   },
 
   'machine.ack-feed-requests': async ({ input, principal, context }) => {
-    await context.services.database.withOwner(principal.owner, (tx) =>
+    const removed = await context.services.database.withOwner(principal.owner, (tx) =>
       ackFeedRequests(tx, principal.machineId, input.requests),
     );
-    await announceChange(context.services.events, principal.owner);
+    if (removed) await announceChange(context.services.events, principal.owner);
     return {};
   },
 
@@ -149,7 +149,8 @@ export const machineHandlers = (): HandlerTable => ({
     const applied = await context.services.database.withOwner(principal.owner, (tx) =>
       applyTitleRule(tx, input),
     );
-    await announceTaskChange(context.services.events, principal.owner);
+    if (applied.icon || applied.labels || applied.title)
+      await announceTaskChange(context.services.events, principal.owner);
     return applied;
   },
 
@@ -165,7 +166,7 @@ export const machineHandlers = (): HandlerTable => ({
       }),
     );
     if (appended.contextProjectId !== null)
-      await announceTaskChange(context.services.events, principal.owner, appended.contextProjectId);
+      await announceChange(context.services.events, principal.owner, appended.contextProjectId);
     return {};
   },
 });

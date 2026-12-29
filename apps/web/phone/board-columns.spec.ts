@@ -324,6 +324,32 @@ test('[web-499] a short column keeps its name while the board scrolls, and takes
   await expect.poll(() => world.moves.map((move) => move.status)).toEqual(['needs-me']);
 });
 
+const edgesOf = (head: Locator): Promise<{ bottom: string; corner: string }> =>
+  head.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { bottom: style.borderBottomWidth, corner: style.borderBottomLeftRadius };
+  });
+
+test('[web-499] a column name is a closed box only once its own box has passed @desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await open(page);
+  const main = page.locator('main');
+  const short = headOf(page, 'backlog');
+  const long = headOf(page, 'todo');
+  await expect.poll(() => edgesOf(short)).toEqual({ bottom: '0px', corner: '0px' });
+
+  await main.evaluate((element) => element.scrollBy(0, 600));
+
+  await expect.poll(() => edgesOf(short)).toEqual({ bottom: '1px', corner: '10px' });
+  expect(await edgesOf(long)).toEqual({ bottom: '0px', corner: '0px' });
+
+  await main.evaluate((element) => element.scrollTo(0, 0));
+
+  await expect.poll(() => edgesOf(short)).toEqual({ bottom: '0px', corner: '0px' });
+});
+
 test('[web-499] on a board of short columns each box ends at its last card and nothing scrolls @desktop', async ({
   page,
 }) => {

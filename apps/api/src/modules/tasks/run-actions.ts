@@ -53,19 +53,22 @@ const reportedBy = (
     by: caller.machine,
   });
 
+const minuteOf = (time: Date): number => Math.floor(time.getTime() / 60_000);
+
 export const heartbeatTask = async (
   tx: ScopedDatabase,
   id: string,
   beat: { lane: string; borrowed: boolean },
   caller: TaskCaller,
-): Promise<boolean> => {
+  now: Date = new Date(),
+): Promise<'placement' | 'liveness' | null> => {
   const [before] = await tx
-    .select({ lane: task.lane, borrowed: task.borrowed })
+    .select({ lane: task.lane, borrowed: task.borrowed, lastActiveAt: task.lastActiveAt })
     .from(task)
     .where(eq(task.id, id));
   const beaten = await tx
     .update(task)
-    .set({ lane: beat.lane, borrowed: beat.borrowed, lastActiveAt: new Date() })
+    .set({ lane: beat.lane, borrowed: beat.borrowed, lastActiveAt: now })
     .where(
       and(
         eq(task.id, id),
@@ -77,9 +80,12 @@ export const heartbeatTask = async (
     .returning({ id: task.id });
   if (beaten.length === 0) {
     await getTask(tx, id);
-    return false;
+    return null;
   }
-  return before?.lane !== beat.lane || before.borrowed !== beat.borrowed;
+  if (before?.lane !== beat.lane || before.borrowed !== beat.borrowed) return 'placement';
+  const last = before.lastActiveAt;
+  if (last === null || minuteOf(last) !== minuteOf(now)) return 'liveness';
+  return null;
 };
 
 export const pauseTask = async (
@@ -248,22 +254,27 @@ export const ackRunMessages = async (
   id: string,
   ack: { ids: readonly string[]; stop: boolean },
   caller: TaskCaller,
-): Promise<void> => {
+): Promise<boolean> => {
   const current = await lockTask(tx, id);
   requireRunOf(current, caller);
-  if (ack.ids.length > 0)
-    await tx
-      .update(note)
-      .set({ pending: false, deliveredAt: new Date() })
-      .where(
-        and(
-          eq(note.taskId, id),
-          eq(note.author, 'user'),
-          isNull(note.deliveredAt),
-          inArray(note.id, [...ack.ids]),
-        ),
-      );
-  if (ack.stop) await tx.update(task).set({ stopRequestedAt: null }).where(eq(task.id, id));
+  const delivered =
+    ack.ids.length === 0
+      ? []
+      : await tx
+          .update(note)
+          .set({ pending: false, deliveredAt: new Date() })
+          .where(
+            and(
+              eq(note.taskId, id),
+              eq(note.author, 'user'),
+              isNull(note.deliveredAt),
+              inArray(note.id, [...ack.ids]),
+            ),
+          )
+          .returning({ id: note.id });
+  const stopCleared = ack.stop && current.stopRequestedAt !== null;
+  if (stopCleared) await tx.update(task).set({ stopRequestedAt: null }).where(eq(task.id, id));
+  return delivered.length > 0 || stopCleared;
 };
 
 export const attachSession = async (
