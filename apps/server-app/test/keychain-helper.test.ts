@@ -11,7 +11,7 @@ const DEPENDENCIES = [
   'security-framework',
   'security-framework-sys',
 ];
-const FROZEN = '8c4d6892f562a23bf5497d815221a01eb55c3b64133ea51161c9ee2dec8cbdb4';
+const FROZEN = '6f9e7c1306495b20f7af51976430c78e6781730adeb43edcfe22cbedb169029d';
 const COST = [
   'rumo-keychain is built from something that changed.',
   'An installed copy is never replaced while its version stays, so this change reaches no existing install.',

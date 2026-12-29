@@ -96,7 +96,7 @@ pub fn run_command(host: &Host, pending: bool, out: &mut impl Write) -> i32 {
             return 1;
         }
     };
-    let store = open_store(&host.overrides, root.path(), &host.resources_dir()).store;
+    let store = open_store(&host.overrides, &root, &host.resources_dir()).store;
     match read_pair(store.as_ref(), &root.keychain_service(), pending) {
         Ok(Some(pair)) => {
             let _ = out.write_all(render_command_output(&pair).as_bytes());

@@ -101,6 +101,7 @@ impl Rig {
             store: store.clone() as Arc<dyn CredentialStore>,
             store_file: Some(dir.path().join("credentials.json")),
             move_credentials: Arc::new(|| {}),
+            quitting: Arc::default(),
             cli_source: cli,
             executable: app,
             home: dir.path().join("home"),

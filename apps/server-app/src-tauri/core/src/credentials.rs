@@ -147,12 +147,15 @@ mod keychain {
 
     const ITEM_NOT_FOUND: i32 = -25300;
 
+    use crate::keychain_protocol::refuse_the_real_service;
+
     fn failure(error: security_framework::base::Error) -> CredentialError {
         CredentialError::new(format!("Keychain: {error}"))
     }
 
     impl CredentialStore for KeychainStore {
         fn get(&self, service: &str, account: &str) -> Result<Option<String>, CredentialError> {
+            refuse_the_real_service(service);
             match get_generic_password(service, account) {
                 Ok(bytes) => String::from_utf8(bytes)
                     .map(Some)
@@ -163,10 +166,12 @@ mod keychain {
         }
 
         fn set(&self, service: &str, account: &str, value: &str) -> Result<(), CredentialError> {
+            refuse_the_real_service(service);
             set_generic_password(service, account, value.as_bytes()).map_err(failure)
         }
 
         fn delete(&self, service: &str, account: &str) -> Result<(), CredentialError> {
+            refuse_the_real_service(service);
             match delete_generic_password(service, account) {
                 Err(error) if error.code() != ITEM_NOT_FOUND => Err(failure(error)),
                 _ => Ok(()),

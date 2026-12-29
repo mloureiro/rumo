@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use crate::credentials::CredentialStore;
 use crate::durations::Durations;
@@ -20,6 +21,7 @@ pub struct WorkerSetup {
     pub store: Arc<dyn CredentialStore>,
     pub store_file: Option<PathBuf>,
     pub move_credentials: Arc<dyn Fn() + Send + Sync>,
+    pub quitting: Arc<AtomicBool>,
     pub cli_source: PathBuf,
     pub executable: PathBuf,
     pub home: PathBuf,

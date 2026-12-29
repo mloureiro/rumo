@@ -2,27 +2,30 @@ mod common;
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::process::Command;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
 
 use common::Bed;
 use common::worker::{Rig, eventually, good_pair};
 use rumo_server_core::credential_flow::{read_pair, write_pair};
 use rumo_server_core::credentials::{
     ACCOUNTS, CredentialError, CredentialStore, FIRST_PASSKEY_ADDED, FileStore,
-    PENDING_WORKER_TOKEN, WORKER_DATA_KEY, WORKER_TOKEN,
+    PENDING_WORKER_TOKEN, SIGNUP_TOKEN, WORKER_DATA_KEY, WORKER_TOKEN,
 };
 use rumo_server_core::keychain_helper::{
-    Helper, HelperStore, Move, Readiness, installed_helper, move_to_helper, moved_service,
+    Helper, HelperStore, Move, Readiness, digest, helper_record, installed_helper, is_damaged,
+    move_to_helper, moved_service, open_store,
 };
 use rumo_server_core::keychain_protocol::{
     ACCOUNTS as HELPER_ACCOUNTS, EXIT_ABSENT, EXIT_OK, EXIT_REFUSED, EXIT_USAGE, EXIT_WOULD_ASK,
-    Items, MAX_VALUE_BYTES, SERVICE, run,
+    Items, MAX_VALUE_BYTES, SERVICE, frame, run,
 };
 use rumo_server_core::log_file::{AppLog, LogFile};
+use rumo_server_core::overrides::Overrides;
 use rumo_server_core::paths::IDENTIFIER;
 use rumo_server_core::status::RowState;
 use rumo_server_core::worker::Worker;
@@ -238,25 +241,101 @@ fn server_app_114_after_the_move_a_write_goes_to_the_new_items_and_a_delete_to_b
 }
 
 #[test]
-fn server_app_114_before_the_move_a_delete_reaches_the_new_items_only_once_the_helper_exists() {
+fn server_app_114_with_no_helper_and_no_marker_a_delete_removes_the_new_items_itself() {
+    let moving = Moving::new();
+    let target = moved_service(&moving.service);
+    moving.put_old(WORKER_TOKEN, "old");
+    moving
+        .old
+        .set(&target, WORKER_TOKEN, "left-behind")
+        .unwrap();
+
+    moving.store.delete(&moving.service, WORKER_TOKEN).unwrap();
+
+    assert_eq!(moving.old_value(WORKER_TOKEN), None);
+    assert_eq!(moving.old.get(&target, WORKER_TOKEN).unwrap(), None);
+}
+
+#[test]
+fn server_app_114_once_the_helper_exists_a_delete_goes_through_it() {
     let moving = Moving::new();
     let root = moving.bed.default_root();
-    moving.put_old(FIRST_PASSKEY_ADDED, "1");
+    fs::create_dir_all(installed_helper(root.path()).parent().unwrap()).unwrap();
+    fs::write(installed_helper(root.path()), "").unwrap();
     moving.put_new(FIRST_PASSKEY_ADDED, "1");
 
     moving
         .store
         .delete(&moving.service, FIRST_PASSKEY_ADDED)
         .unwrap();
-    assert_eq!(moving.new_value(FIRST_PASSKEY_ADDED).as_deref(), Some("1"));
 
-    fs::create_dir_all(installed_helper(root.path()).parent().unwrap()).unwrap();
-    fs::write(installed_helper(root.path()), "").unwrap();
-    moving
-        .store
-        .delete(&moving.service, FIRST_PASSKEY_ADDED)
-        .unwrap();
     assert_eq!(moving.new_value(FIRST_PASSKEY_ADDED), None);
+}
+
+#[test]
+fn server_app_112_an_empty_old_item_is_not_moved_and_does_not_stop_the_move() {
+    let moving = Moving::new();
+    moving.put_old(SIGNUP_TOKEN, "");
+    moving.put_old(WORKER_TOKEN, "token");
+
+    assert_eq!(moving.run().unwrap(), Move::Done(1));
+    assert_eq!(moving.new_value(SIGNUP_TOKEN), None);
+}
+
+struct Unanswered {
+    asked: mpsc::Sender<()>,
+    answer: Mutex<mpsc::Receiver<()>>,
+}
+
+impl CredentialStore for Unanswered {
+    fn get(&self, _: &str, _: &str) -> Result<Option<String>, CredentialError> {
+        let _ = self.asked.send(());
+        let _ = self.answer.lock().unwrap().recv();
+        Ok(None)
+    }
+
+    fn set(&self, _: &str, _: &str, _: &str) -> Result<(), CredentialError> {
+        Ok(())
+    }
+
+    fn delete(&self, _: &str, _: &str) -> Result<(), CredentialError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn server_app_119_while_the_move_waits_for_its_dialog_other_calls_say_so_instead_of_waiting() {
+    let bed = Bed::new();
+    let root = bed.default_root();
+    fs::create_dir_all(root.path()).unwrap();
+    let (asked, was_asked) = mpsc::channel();
+    let (answer, answered) = mpsc::channel();
+    let store = Arc::new(HelperStore::new(
+        Box::new(Unanswered {
+            asked,
+            answer: Mutex::new(answered),
+        }),
+        Box::new(FileStore::new(bed.dir.path().join("new.json"))),
+        root.path(),
+    ));
+    let mover = Arc::clone(&store);
+    let moving = std::thread::spawn(move || mover.move_items("svc"));
+    was_asked.recv().unwrap();
+
+    let started = Instant::now();
+    for refused in [
+        store.set("svc", SIGNUP_TOKEN, "value"),
+        store.delete("svc", SIGNUP_TOKEN),
+        store.get("svc", SIGNUP_TOKEN).map(|_| ()),
+    ] {
+        let error = refused.unwrap_err().to_string();
+        assert!(error.contains("waiting for an answer"), "{error}");
+    }
+    assert!(started.elapsed() < Duration::from_secs(10));
+
+    drop(answer);
+    moving.join().unwrap().unwrap();
+    store.set("svc", SIGNUP_TOKEN, "value").unwrap();
 }
 
 #[test]
@@ -280,6 +359,47 @@ fn server_app_113_nothing_is_moved_while_the_helper_cannot_be_installed() {
 }
 
 #[test]
+fn server_app_113_a_helper_that_cannot_run_leaves_the_old_items_in_use_and_no_marker() {
+    let moving = Moving::new();
+    let root = moving.bed.default_root();
+    let program = installed_helper(root.path());
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    let body = "#!/bin/sh\nkill -9 $$\n";
+    fs::write(&program, body).unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(helper_record(root.path()), digest(body.as_bytes())).unwrap();
+    let helper = Helper::new(program, moving.bed.dir.path().join("none"));
+    let log_file = moving.bed.dir.path().join("app.log");
+    let log = AppLog::new(LogFile::new(log_file.clone()));
+
+    move_to_helper(&helper, &moving.store, &moving.service, &log);
+
+    assert!(!moving.store.moved());
+    let text = fs::read_to_string(log_file).unwrap();
+    assert!(text.contains("Keychain items not moved"), "{text}");
+    assert!(text.contains("stopped by a signal"), "{text}");
+}
+
+#[test]
+fn server_app_117_only_proof_of_damage_condemns_the_installed_copy() {
+    let hash = digest(b"helper");
+    let unasked = || panic!("a record makes codesign unnecessary");
+
+    assert!(!is_damaged(b"helper", Some(&hash), unasked));
+    assert!(is_damaged(b"changed", Some(&hash), unasked));
+    assert!(is_damaged(b"helper", None, || Some(false)));
+    assert!(!is_damaged(b"helper", None, || Some(true)));
+    assert!(!is_damaged(b"helper", None, || None));
+}
+
+#[test]
+#[should_panic(expected = "the Keychain service of the installed app")]
+fn server_app_122_a_test_build_cannot_open_the_installed_apps_keychain_service() {
+    let bed = Bed::new();
+    open_store(&Overrides::default(), &bed.default_root(), bed.dir.path());
+}
+
+#[test]
 fn server_app_113_the_worker_runs_the_move_before_it_first_reads_the_pair() {
     let rig = Rig::new("");
     let mut setup = (*rig.setup).clone();
@@ -300,6 +420,31 @@ fn server_app_113_the_worker_runs_the_move_before_it_first_reads_the_pair() {
     );
 
     assert!(eventually(5, || worker.row().state == RowState::Starting));
+}
+
+#[test]
+fn server_app_120_quitting_does_not_wait_for_a_read_that_is_never_answered() {
+    let rig = Rig::new("");
+    let mut setup = (*rig.setup).clone();
+    let (asked, was_asked) = mpsc::channel();
+    let (_keep, answered) = mpsc::channel();
+    setup.store = Arc::new(Unanswered {
+        asked,
+        answer: Mutex::new(answered),
+    });
+    let setup = Arc::new(setup);
+    let mut worker = Worker::start(
+        Arc::clone(&setup),
+        Arc::new(rumo_server_core::cli_run::ProcessCli::new(setup)),
+        Arc::new(|| true),
+        Arc::new(|| {}),
+    );
+    was_asked.recv().unwrap();
+
+    let started = Instant::now();
+    worker.shutdown();
+
+    assert!(started.elapsed() < Duration::from_secs(5));
 }
 
 #[derive(Default)]
@@ -334,6 +479,10 @@ impl Items for Fake {
     }
 }
 
+fn set(items: &mut Fake, service: &str, value: &[u8]) -> i32 {
+    ask(items, &["set", service, WORKER_TOKEN], &frame(value)).0
+}
+
 fn ask(items: &mut Fake, args: &[&str], input: &[u8]) -> (i32, Vec<u8>) {
     let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
     let mut out = Vec::new();
@@ -349,10 +498,7 @@ fn server_app_115_the_helper_answers_only_for_its_own_service_and_the_six_accoun
     let mut items = Fake::default();
     let rooted = format!("{SERVICE}.root:/tmp/elsewhere");
     for service in [SERVICE, rooted.as_str()] {
-        assert_eq!(
-            ask(&mut items, &["set", service, WORKER_TOKEN], b"v").0,
-            EXIT_OK
-        );
+        assert_eq!(set(&mut items, service, b"v"), EXIT_OK);
     }
     for command in ["get", "set", "delete", "check"] {
         for (service, account) in [
@@ -362,7 +508,7 @@ fn server_app_115_the_helper_answers_only_for_its_own_service_and_the_six_accoun
             ("com.apple.account", WORKER_TOKEN),
             (SERVICE, "another-account"),
         ] {
-            let (code, out) = ask(&mut items, &[command, service, account], b"v");
+            let (code, out) = ask(&mut items, &[command, service, account], &frame(b"v"));
             assert_eq!(code, EXIT_REFUSED, "{command} {service} {account}");
             assert!(out.is_empty());
         }
@@ -374,20 +520,33 @@ fn server_app_115_the_helper_answers_only_for_its_own_service_and_the_six_accoun
 #[test]
 fn server_app_115_values_pass_unchanged_and_check_says_when_a_read_would_ask() {
     let mut items = Fake::default();
-    for value in [&b""[..], b"token\n", b" two\nlines \r\n"] {
-        assert_eq!(
-            ask(&mut items, &["set", SERVICE, WORKER_TOKEN], value).0,
-            EXIT_OK
-        );
+    for value in [&b"token\n"[..], b" two\nlines \r\n", b"7\nx"] {
+        assert_eq!(set(&mut items, SERVICE, value), EXIT_OK);
         assert_eq!(
             ask(&mut items, &["get", SERVICE, WORKER_TOKEN], b""),
             (EXIT_OK, value.to_vec())
         );
     }
     let long = vec![b'a'; MAX_VALUE_BYTES + 1];
+    assert_eq!(set(&mut items, SERVICE, &long), EXIT_REFUSED);
+    for incomplete in [
+        &b""[..],
+        b"0\n",
+        b"5",
+        b"5\n",
+        b"5\nabc",
+        b"2\nabc",
+        b"secret",
+    ] {
+        assert_eq!(
+            ask(&mut items, &["set", SERVICE, WORKER_TOKEN], incomplete).0,
+            EXIT_REFUSED,
+            "{incomplete:?}"
+        );
+    }
     assert_eq!(
-        ask(&mut items, &["set", SERVICE, WORKER_TOKEN], &long).0,
-        EXIT_REFUSED
+        ask(&mut items, &["get", SERVICE, WORKER_TOKEN], b""),
+        (EXIT_OK, b"7\nx".to_vec())
     );
     assert_eq!(
         ask(&mut items, &["get", SERVICE, WORKER_DATA_KEY], b"").0,
@@ -417,12 +576,59 @@ fn server_app_115_the_built_helper_states_its_version_and_refuses_before_it_read
     assert!(refused.stdout.is_empty());
 }
 
+fn gone(pid: i32) -> bool {
+    eventually(5, || unsafe { libc::kill(pid, 0) } != 0)
+}
+
+// `set` reads its value before it touches the Keychain, so a helper left waiting for it asks nothing.
+fn helper_under_a_shell(script: &str) -> (std::process::Child, i32) {
+    let mut shell = Command::new("/bin/sh")
+        .args(["-c", script, "sh", env!("CARGO_BIN_EXE_rumo-keychain")])
+        .arg(format!("{SERVICE}.root:/nonexistent/test-root"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(shell.stdout.as_mut().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    (shell, line.trim().parse().unwrap())
+}
+
+#[test]
+fn server_app_121_the_helper_ends_when_its_caller_is_killed() {
+    let (mut shell, helper) =
+        helper_under_a_shell(r#"exec 3<&0; "$1" set "$2" worker-token <&3 & echo $!; wait"#);
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(unsafe { libc::kill(helper, 0) }, 0, "it must be waiting");
+    let _input = shell.stdin.take();
+
+    shell.kill().unwrap();
+    shell.wait().unwrap();
+
+    assert!(gone(helper));
+}
+
+// Linux may hand an orphan to a subreaper, which the helper cannot tell from its caller.
+#[cfg(target_os = "macos")]
+#[test]
+fn server_app_121_the_helper_ends_at_once_when_its_caller_is_already_gone() {
+    let (mut shell, helper) = helper_under_a_shell(
+        r#"exec 3<&0; (sleep 1; exec "$1" set "$2" worker-token <&3) >/dev/null & echo $!"#,
+    );
+    let _input = shell.stdin.take();
+    shell.wait().unwrap();
+
+    assert!(gone(helper));
+}
+
 const STUB: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
 echo "$@" >> "$dir/argv.log"
 case "$1" in
   get) [ -f "$dir/$2.$3" ] || exit 3; cat "$dir/$2.$3" ;;
-  set) cat > "$dir/$2.$3" ;;
+  set) read -r length; cat > "$dir/$2.$3" ;;
   delete) rm -f "$dir/$2.$3" ;;
   check) exit 4 ;;
 esac
@@ -440,7 +646,7 @@ fn server_app_115_the_app_sends_values_on_stdin_and_never_as_an_argument() {
     let dir = tempfile::tempdir().unwrap();
     let helper = Helper::new(stub(dir.path(), STUB), PathBuf::from("/nowhere"));
 
-    for value in ["", "secret-value\n"] {
+    for value in ["secret-value", "secret-value\n"] {
         helper.set("svc", WORKER_TOKEN, value).unwrap();
         assert_eq!(
             helper.get("svc", WORKER_TOKEN).unwrap().as_deref(),
@@ -469,6 +675,7 @@ fn server_app_116_a_helper_nobody_answers_is_stopped_after_the_limit() {
     let error = helper.get("svc", WORKER_TOKEN).unwrap_err().to_string();
 
     assert!(error.contains("no answer"), "{error}");
+    assert!(error.contains("quit and reopen"), "{error}");
 }
 
 #[cfg(target_os = "macos")]
@@ -535,6 +742,60 @@ mod installed {
             .unwrap()
             .map(|entry| entry.unwrap().file_name())
             .collect();
-        assert!(left.is_empty(), "{left:?}");
+        assert_eq!(left, ["rumo-keychain.sha256"]);
+    }
+
+    fn attributes(file: &Path) -> String {
+        let listed = Command::new("/usr/bin/xattr").arg(file).output().unwrap();
+        String::from_utf8(listed.stdout).unwrap()
+    }
+
+    fn mark(file: &Path, name: &str, value: &str) {
+        let marked = Command::new("/usr/bin/xattr")
+            .args(["-wx", name, value])
+            .arg(file)
+            .status()
+            .unwrap();
+        assert!(marked.success());
+    }
+
+    const FINDER_INFO: &str = "0000000000000000 4000000000000000 0000000000000000 0000000000000000";
+    const QUARANTINE: &str = "30303831 3b30303030 3030303b 536166617269 3b";
+
+    #[test]
+    fn server_app_117_a_copy_with_no_record_that_verifies_is_kept_whatever_its_attributes() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("root");
+        let program = installed_helper(&root);
+        let source = signed_copy(dir.path(), "helper");
+        Helper::new(program.clone(), source).install().unwrap();
+        let record = helper_record(&root);
+        let written = fs::read_to_string(&record).unwrap();
+        fs::remove_file(&record).unwrap();
+        mark(&program, "com.apple.FinderInfo", FINDER_INFO);
+        let other = signed_copy(dir.path(), "another-build");
+
+        let kept = Helper::new(program.clone(), other).install().unwrap();
+
+        assert_eq!(kept, Installed::Kept);
+        assert_eq!(fs::read_to_string(&record).unwrap(), written);
+    }
+
+    #[test]
+    fn server_app_117_the_quarantine_flag_reaches_neither_a_new_copy_nor_stays_on_a_kept_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let program = installed_helper(&dir.path().join("root"));
+        let source = signed_copy(dir.path(), "helper");
+        mark(&source, "com.apple.quarantine", QUARANTINE);
+        assert!(attributes(&source).contains("com.apple.quarantine"));
+        let helper = Helper::new(program.clone(), source);
+
+        assert_eq!(helper.install().unwrap(), Installed::Copied);
+        assert!(!attributes(&program).contains("com.apple.quarantine"));
+
+        mark(&program, "com.apple.quarantine", QUARANTINE);
+        assert_eq!(helper.install().unwrap(), Installed::Kept);
+        assert!(!attributes(&program).contains("com.apple.quarantine"));
+        helper.can_run().unwrap();
     }
 }

@@ -129,8 +129,7 @@ pub fn start(host: &Host) -> io::Result<Start> {
     let first_run = matches!(created, Ok(true));
     let settings = created.and_then(|_| Settings::load(&paths, &host.login_name));
     let resources = host.resources_dir();
-    let credentials = keychain_helper::open_store(&host.overrides, root.path(), &resources);
-    credentials.install_helper(&app_log);
+    let credentials = keychain_helper::open_store(&host.overrides, &root, &resources);
     let setup = SetupPlace {
         paths: paths.clone(),
         login_name: host.login_name.clone(),
@@ -186,6 +185,7 @@ pub fn start(host: &Host) -> io::Result<Start> {
         store: Arc::clone(&setup.store),
         store_file: host.overrides.credential_store_file.clone(),
         move_credentials: credentials.mover(root.keychain_service(), app_log.clone()),
+        quitting: Arc::clone(&credentials.quitting),
         cli_source: host.resources_dir().join(CLI_RELATIVE),
         executable: host.executable.clone(),
         home: host.home.clone(),
@@ -243,8 +243,7 @@ pub fn run_uninstall(host: &Host, delete_data: bool, out: &mut dyn Write) -> i32
             return 1;
         }
     };
-    let credentials =
-        keychain_helper::open_store(&host.overrides, root.path(), &host.resources_dir());
+    let credentials = keychain_helper::open_store(&host.overrides, &root, &host.resources_dir());
     let launch_agents_dir = host.launch_agents_dir();
     let environment = uninstall::Environment {
         root: &root,
@@ -274,8 +273,7 @@ pub fn run_setup(
         paths: root.paths(),
         login_name: host.login_name.clone(),
         service: root.keychain_service(),
-        store: keychain_helper::open_store(&host.overrides, root.path(), &host.resources_dir())
-            .store,
+        store: keychain_helper::open_store(&host.overrides, &root, &host.resources_dir()).store,
     };
     crate::setup::run_command(&place, command, out, err)
 }

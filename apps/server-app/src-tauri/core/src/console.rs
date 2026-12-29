@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
 use std::time::{Duration, SystemTime};
@@ -50,6 +51,7 @@ pub struct Console {
     versions: Versions,
     settings: RwLock<Result<Settings, SettingsError>>,
     setup: SetupPlace,
+    quitting: Arc<AtomicBool>,
     resources: PathBuf,
     control_socket: PathBuf,
     paths: AppPaths,
@@ -119,6 +121,7 @@ impl Console {
             versions: running.versions.clone(),
             settings: RwLock::new(running.settings.clone()),
             setup: running.setup.clone(),
+            quitting: Arc::clone(&running.worker.quitting),
             resources: running.resources.clone(),
             control_socket: spec::control_socket(&running.paths),
             paths: running.paths.clone(),
@@ -246,6 +249,7 @@ impl Console {
     }
 
     pub fn request_quit(&self) {
+        self.quitting.store(true, Ordering::SeqCst);
         self.begin_quit();
         self.desk.lock().unwrap().cancel();
     }

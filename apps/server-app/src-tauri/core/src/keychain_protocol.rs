@@ -32,6 +32,29 @@ const INTERACTION_NOT_ALLOWED: i32 = -25308;
 // An item made by another program answers this instead of -25308 when prompts are off.
 const AUTHORIZATION_FAILED: i32 = -25293;
 
+// A debug aid for the test builds, which must never reach the items of an installed app.
+pub fn refuse_the_real_service(service: &str) {
+    assert!(
+        !cfg!(all(debug_assertions, feature = "forbid-real-keychain"))
+            || (service != SERVICE && Some(service) != SERVICE.strip_suffix(".v2")),
+        "a test build would open the Keychain service of the installed app: {service}"
+    );
+}
+
+// The value of `set` is sent behind its length, so that a caller which dies half way stores nothing.
+pub fn frame(value: &[u8]) -> Vec<u8> {
+    let mut framed = format!("{}\n", value.len()).into_bytes();
+    framed.extend_from_slice(value);
+    framed
+}
+
+fn framed_value(input: &[u8]) -> Option<&[u8]> {
+    let end = input.iter().position(|byte| *byte == b'\n')?;
+    let length: usize = std::str::from_utf8(&input[..end]).ok()?.parse().ok()?;
+    let value = &input[end + 1..];
+    ((1..=MAX_VALUE_BYTES).contains(&length) && value.len() == length).then_some(value)
+}
+
 pub trait Items {
     fn get(&mut self, service: &str, account: &str) -> Result<Option<Vec<u8>>, i32>;
     fn set(&mut self, service: &str, account: &str, value: &[u8]) -> Result<(), i32>;
@@ -98,15 +121,15 @@ pub fn run(
             Err(status) => failed(err, status),
         },
         "set" => {
-            let mut value = Vec::new();
-            let limit = MAX_VALUE_BYTES as u64 + 1;
-            if input.take(limit).read_to_end(&mut value).is_err() {
+            let mut received = Vec::new();
+            let limit = MAX_VALUE_BYTES as u64 + 16;
+            if input.take(limit).read_to_end(&mut received).is_err() {
                 return refused(err, "the value could not be read");
             }
-            if value.len() > MAX_VALUE_BYTES {
-                return refused(err, "the value is too long");
-            }
-            match items.set(service, account, &value) {
+            let Some(value) = framed_value(&received) else {
+                return refused(err, "the value is empty, too long or incomplete");
+            };
+            match items.set(service, account, value) {
                 Ok(()) => EXIT_OK,
                 Err(status) => failed(err, status),
             }
