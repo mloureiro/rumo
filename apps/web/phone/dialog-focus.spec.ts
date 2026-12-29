@@ -207,7 +207,7 @@ test.describe('a dialog returns focus to what opened it', () => {
       dialog,
       () => opener.click(),
       opener,
-      dialog.locator('.mantine-Modal-close'),
+      dialog.getByRole('button', { name: 'Cancel' }),
     );
   });
 

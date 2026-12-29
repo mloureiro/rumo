@@ -1,15 +1,12 @@
-import { Anchor, Button } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
 
-import { PROPOSED_LOOK } from '../../components/badge-maps.js';
 import { FormFailure } from '../../components/FormFailure.js';
 import { Play } from '../../components/icons.js';
-import { StatusBadge, useFailure } from '../../components/index.js';
-import { LookBadge } from '../../components/LookBadge.js';
+import { useFailure } from '../../components/index.js';
 import { isOpenProposal } from '../../tasks/card-model.js';
 import { useMarkSeen } from '../list/proposal-seen.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
+import { RelatedItem } from './details/RelatedItem.js';
 import type { FollowUpProposal, TaskActions, TaskData } from './task-data.js';
 import type { RelatedTask, TaskView } from './task-model.js';
 
@@ -21,36 +18,28 @@ function FollowUpRow(props: {
 }): ReactNode {
   const { followUp, busy, error } = props;
   return (
-    <li className="rumo-followup" data-follow-up={followUp.id}>
-      <div className="rumo-followup-line">
+    <li data-follow-up={followUp.id}>
+      <RelatedItem
+        id={followUp.id}
+        title={followUp.title}
+        icon={followUp.icon}
+        status={followUp.closed ? 'closed' : followUp.status}
+        state={followUp.state}
+      >
         {isOpenProposal(followUp) ? (
-          <LookBadge look={PROPOSED_LOOK} />
-        ) : (
-          <StatusBadge status={followUp.closed ? 'closed' : followUp.status} />
-        )}
-        <Anchor
-          className="rumo-followup-title"
-          inherit
-          component={Link}
-          to={`/tasks/${followUp.id}`}
-          title={followUp.title}
-        >
-          <span className="rumo-followup-title-text">{followUp.title}</span>
-        </Anchor>
-        {isOpenProposal(followUp) ? (
-          <Button
-            variant="default"
-            leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          <button
+            type="button"
+            className="rumo-details-start"
             aria-disabled={busy || undefined}
-            {...(busy ? { 'data-disabled': true } : {})}
             onClick={() => {
               if (!busy) props.onStart();
             }}
           >
+            <Play size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
             Start
-          </Button>
+          </button>
         ) : null}
-      </div>
+      </RelatedItem>
       <FormFailure reason={error} />
     </li>
   );
@@ -103,7 +92,7 @@ export function FollowUps(props: {
 
   return (
     <>
-      <ul className="rumo-followups-list" ref={list}>
+      <ul className="rumo-details-items" ref={list}>
         {followUps.map((followUp) => (
           <FollowUpRow
             key={followUp.id}

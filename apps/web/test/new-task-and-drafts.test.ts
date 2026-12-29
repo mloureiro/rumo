@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RumoBridge } from '../src/bridge/types.js';
 import { MORE_OPTIONS_DEFAULTS } from '../src/new-task/new-task-model.js';
 import { draftStore, textHash } from '../src/storage/index.js';
-import { OWNER_KEYS, frozenClock, hours, isoAt } from './board-world.js';
+import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
 import { json } from './fake-board.js';
 import { lockBehindDialogs, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
@@ -194,7 +194,7 @@ describe('new task form', () => {
 
       expect(header).toHaveAttribute('data-variant', 'default');
       expect(header).toHaveAttribute('aria-expanded', 'true');
-      await user.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
       expect(header).toHaveAttribute('data-variant', 'filled');
       expect(header).toHaveAttribute('aria-expanded', 'false');
@@ -277,7 +277,7 @@ describe('new task form', () => {
     await openMore(user, dialog);
     await user.type(form.getByRole('combobox', { name: 'Labels' }), 'bug{Enter}ui{Enter}');
     await user.selectOptions(form.getByLabelText('Model'), 'Opus');
-    await user.selectOptions(form.getByLabelText('Effort'), 'High');
+    await user.selectOptions(form.getByLabelText('Effort'), 'high');
     await user.type(form.getByLabelText('Lane'), 'fast');
     await user.type(form.getByLabelText('Agent'), 'e2e-agent');
     await user.click(form.getByRole('switch', { name: 'Auto-done' }));
@@ -478,8 +478,7 @@ describe('new task form', () => {
     await chooseWhen(user, dialog, 'Repeating');
     await user.selectOptions(form.getByLabelText('Repeat'), 'Cron schedule');
     await user.type(form.getByLabelText('Crons'), '0 9 * * *{Enter}30 17 * * *');
-    await user.clear(form.getByLabelText('Timezone'));
-    await user.type(form.getByLabelText('Timezone'), 'Europe/Lisbon');
+    await user.selectOptions(form.getByLabelText('Timezone'), 'Europe/Lisbon');
     await user.click(createButton(dialog));
 
     expect((await submitted()).when).toEqual({
@@ -528,6 +527,10 @@ describe('new task form', () => {
   });
 
   it('[web-084] changing the project resets Runs on to Any machine', async () => {
+    world.directories = [
+      { id: DIRECTORY_REPO, path: '/work/docs' },
+      { id: DIRECTORY_DOCS, path: '/work/site', projectId: PROJECT_WORK },
+    ];
     const { user } = render();
     const dialog = await openForm(user);
     await pinTo(user, dialog, '/work/docs');
@@ -543,7 +546,10 @@ describe('new task form', () => {
     world.catalogs = [
       { name: 'laptop', catalog: JSON.stringify({ lanes: [{ name: 'ui', default: true }] }) },
     ];
-    world.sharedAgents = { version: 1, text: JSON.stringify([{ name: 'reviewer', prompt: 'x' }]) };
+    world.sharedAgents = {
+      version: 1,
+      text: JSON.stringify([{ name: 'reviewer', prompt: 'x', description: 'Reads the diff.' }]),
+    };
     const { user } = render();
     const dialog = await openForm(user);
     await user.type(promptOf(dialog), 'go');
@@ -553,6 +559,7 @@ describe('new task form', () => {
     await user.click(await screen.findByRole('option', { name: 'ui' }));
     await user.click(await within(dialog).findByRole('combobox', { name: 'Agent' }));
     await user.click(await screen.findByRole('option', { name: 'reviewer' }));
+    expect(within(dialog).getByText('Reads the diff.')).toBeInTheDocument();
     await user.click(createButton(dialog));
 
     const sent = await submitted();
@@ -576,7 +583,7 @@ describe('new task form', () => {
     vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
     const { user } = render();
     const dialog = await openForm(user);
-    expect(within(dialog).getByText('⌘')).toBeInTheDocument();
+    expect(within(dialog).getByText('⌘⏎')).toBeInTheDocument();
     await user.type(promptOf(dialog), 'go');
 
     await user.keyboard('{Control>}{Enter}{/Control}');
@@ -752,6 +759,100 @@ describe('last directory', () => {
     expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: Any machine');
   });
 
+  describe('when the machines with a folder are away', () => {
+    beforeEach(() => {
+      world.features.push('machine-presence');
+      world.onlineWithinSeconds = 270;
+      world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-hours(3)) }];
+    });
+
+    it('[web-630] with no machine connected the task can be created and the line says it waits', async () => {
+      const { user } = render();
+      const dialog = await openForm(user);
+      await user.type(promptOf(dialog), 'go');
+
+      expect(
+        await within(dialog).findByText(
+          'No machine is connected. The task waits in Todo until one is.',
+        ),
+      ).toBeInTheDocument();
+      expect(createButton(dialog)).toBeEnabled();
+    });
+
+    it('[web-630] with another machine connected Now is blocked, and Later and a pinned folder are not', async () => {
+      world.directories = [{ id: DIRECTORY_REPO, path: '/work/repo', machine: 'laptop' }];
+      world.machines.push({
+        name: 'desktop',
+        clientStatus: 'current',
+        lastSeenAt: isoAt(-minutes(1)),
+      });
+      const { user } = render();
+      const dialog = await openForm(user);
+      await user.type(promptOf(dialog), 'go');
+
+      expect(
+        await within(dialog).findByText(/laptop has one and is offline, last seen 3 h ago/),
+      ).toBeInTheDocument();
+      expect(createButton(dialog)).toBeDisabled();
+      expect(createButton(dialog)).toHaveAccessibleDescription(
+        'No connected machine has a folder for Home.',
+      );
+
+      await chooseWhen(user, dialog, 'Backlog');
+      expect(createButton(dialog)).toBeEnabled();
+      await chooseWhen(user, dialog, 'Now');
+      await pinTo(user, dialog, '/work/repo');
+      expect(createButton(dialog)).toBeEnabled();
+    });
+  });
+
+  it('[web-631] an empty prompt keeps Create task off and says so beside it', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+
+    expect(createButton(dialog)).toHaveAccessibleDescription('Write the prompt.');
+    await user.type(promptOf(dialog), 'go');
+    expect(createButton(dialog)).toBeEnabled();
+    expect(within(dialog).queryByText('Write the prompt.')).toBeNull();
+  });
+
+  it('[web-632] typing / in the prompt lists the skills, and Escape closes only the list', async () => {
+    world.catalogs = [
+      {
+        name: 'laptop',
+        catalog: JSON.stringify({ skills: [{ name: 'review' }, { name: 'audit' }] }),
+      },
+    ];
+    const { user } = render();
+    const dialog = await openForm(user);
+    await waitFor(() => expect(world.requests.some((r) => r.includes('catalogs'))).toBe(true));
+    await user.type(promptOf(dialog), 'please /re');
+
+    const list = await within(dialog).findByRole('listbox', { name: 'Skills' });
+    expect(within(list).getByRole('option')).toHaveTextContent('/reviewlaptop');
+    await user.keyboard('{Escape}');
+    expect(within(dialog).queryByRole('listbox', { name: 'Skills' })).toBeNull();
+    expect(dialog).toBeInTheDocument();
+
+    await user.type(promptOf(dialog), 'v{Enter}');
+    expect(promptOf(dialog)).toHaveValue('please /review ');
+    expect(world.created).toEqual([]);
+  });
+
+  it('[web-633] a press outside closes the dialog and keeps the draft', async () => {
+    const { user } = render();
+    const header = await within(await screen.findByRole('banner')).findByRole('button', {
+      name: 'New task',
+    });
+    const dialog = await openForm(user, header);
+    await user.type(promptOf(dialog), 'keep me');
+
+    await user.click(document.querySelector('.mantine-Modal-overlay') as HTMLElement);
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
+    expect(promptOf(await openForm(user, header))).toHaveValue('keep me');
+  });
+
   describe('when the project cannot run a task', () => {
     const HOME = '11111111-1111-4111-8111-111111111111';
 
@@ -762,7 +863,8 @@ describe('last directory', () => {
       await user.type(promptOf(dialog), 'go');
 
       expect(createButton(dialog)).toBeDisabled();
-      expect(within(dialog).getByText(/Home has no directory yet\./)).toBeInTheDocument();
+      expect(createButton(dialog)).toHaveAccessibleDescription('Home has no directory yet.');
+      expect(runsOnPill(dialog)).toHaveAccessibleName('Runs on: no directory');
       await user.click(within(dialog).getByRole('link', { name: 'Add a directory' }));
 
       expect(router.state.location.pathname).toBe(`/settings/projects/${HOME}`);

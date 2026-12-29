@@ -9,9 +9,8 @@ import { media } from './setup.js';
 import { TaskWorld } from './task-world.js';
 
 const ID = 'parent';
-const DESCRIPTION =
-  'The tasks its agent creates start without your Start and may mark themselves done.';
-const ALSO_STARTS = 'Turning it on also starts the proposals already under this task.';
+const DESCRIPTION = 'They start without you.';
+const ALSO_STARTS = 'Turning it on starts the proposals here too.';
 const PROPOSAL = { status: 'backlog', createdBy: 'agent', proposed: true } as const;
 
 let world: TaskWorld;
@@ -40,7 +39,7 @@ const rowOf = async (title: string): Promise<HTMLElement> => {
   return link.closest('li') as HTMLElement;
 };
 
-const settings = () => screen.findByRole('region', { name: 'Settings' });
+const settings = () => screen.findByRole('complementary', { name: 'Details' });
 
 const theSwitch = async () =>
   within(await settings()).findByRole('switch', { name: 'Agent may start its follow-ups' });
@@ -56,7 +55,7 @@ afterEach(() => {
 });
 
 describe('the Follow-ups section', () => {
-  it('[web-464] a task with no follow-ups has the switch in Settings and no list', async () => {
+  it('[web-464] a task with no follow-ups has the switch in Details and no list', async () => {
     openTask();
 
     expect(await theSwitch()).not.toBeChecked();
@@ -110,7 +109,7 @@ describe('the Follow-ups section', () => {
     }
   });
 
-  it('[web-466] Details keeps Follow-up of', async () => {
+  it('[web-466] Details names the parent', async () => {
     await world.seed({ id: 'root', title: 'Root', status: 'needs-me' });
     world.parentOf.set(ID, 'root');
     await followUp('f1', 'First', { status: 'todo' });
@@ -118,11 +117,11 @@ describe('the Follow-ups section', () => {
 
     await rowOf('First');
     const details = screen.getByRole('complementary', { name: 'Details' });
-    expect(details).toHaveTextContent('Follow-up of');
-    expect(within(details).getByRole('link', { name: 'Root' })).toHaveAttribute(
-      'href',
-      '/tasks/root',
-    );
+    expect(
+      within(within(details).getByRole('region', { name: 'Parent' })).getByRole('link', {
+        name: 'Root',
+      }),
+    ).toHaveAttribute('href', '/tasks/root');
   });
 
   it('[web-465] below 75em the Details tab lists them at once under their count', async () => {

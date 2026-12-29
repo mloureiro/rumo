@@ -15,7 +15,10 @@ import {
 import { bindings, seal, type Keys, type Origin } from '@rumo/sealing';
 
 import { inputBinding, serializeLabels } from '../tasks/card-model.js';
-import type { Lane } from '../tasks/catalog-model.js';
+import { homePath } from '../components/runs-on/home-path.js';
+import type { PlaceBlock, RunsOnGroup, RunsOnValue } from '../components/runs-on/index.js';
+import type { ListedSkill } from '../components/skill-list/index.js';
+import { catalogOf, type Lane } from '../tasks/catalog-model.js';
 import { eventTimeText } from '../time/format.js';
 
 export const WHEN_KINDS = ['now', 'backlog', 'later', 'repeating'] as const;
@@ -299,6 +302,60 @@ function firstTaskSentence(repeat: RepeatKind, at: string | null): string {
     : ` Its first task starts ${at}.`;
 }
 
+const BLOCK_REASONS: Record<PlaceBlock, (project: string) => string> = {
+  'no-machine': () => 'Add a machine first.',
+  'no-directory': (project) => `${project} has no directory yet.`,
+  'any-refused': () => 'No machine can take it.',
+  'any-untakeable': () => 'Pick a directory.',
+};
+
+export function createReason(
+  form: NewTaskForm,
+  problems: FormProblems,
+  place: {
+    readonly block: PlaceBlock | null;
+    readonly holderOffline: boolean;
+    readonly project: string;
+  },
+): string | null {
+  if (form.prompt.trim() === '') return 'Write the prompt.';
+  if (place.block !== null) return BLOCK_REASONS[place.block](place.project);
+  if (place.holderOffline) return `No connected machine has a folder for ${place.project}.`;
+  if (form.when === 'later' && problems.startAt !== undefined) return problems.startAt;
+  if (problems.lane !== undefined || problems.agent !== undefined) return 'Check More options.';
+  return Object.keys(problems).length > 0 ? 'Check Repeating.' : null;
+}
+
+export function skillsFor(
+  catalogs: ReadonlyMap<string, string | null> | undefined,
+  groups: readonly RunsOnGroup[],
+  place: RunsOnValue,
+): readonly ListedSkill[] {
+  const listed = new Map<string, ListedSkill>();
+  const inScope = groups.filter(
+    (group) => group.refused === undefined && (place === null || group.machine === place.machine),
+  );
+  for (const { machine, listing } of inScope) {
+    const source = catalogs?.get(machine);
+    if (source == null) continue;
+    const paths = (listing.status === 'ready' ? listing.directories : [])
+      .filter((directory) => place === null || directory.id === place.directoryId)
+      .map((directory) => directory.path);
+    for (const { directory, skills } of catalogOf(source)?.skillGroups ?? []) {
+      if (directory !== null && !paths.includes(directory)) continue;
+      const from = directory === null ? machine : homePath(directory);
+      for (const skill of skills) {
+        if (!listed.has(skill.name)) listed.set(skill.name, { ...skill, from });
+      }
+    }
+  }
+  return [...listed.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export const timezoneChoices = (current: string): readonly string[] => [
+  ...new Set([current, 'UTC', ...Intl.supportedValuesOf('timeZone')].filter((zone) => zone !== '')),
+];
+
 export function formProblems(form: NewTaskForm): FormProblems {
   const problems: { -readonly [K in keyof FormProblems]: FormProblems[K] } = {};
   if (form.lane !== '' && !laneName.safeParse(form.lane).success) {
@@ -404,8 +461,6 @@ export function agentOptions(
   );
 }
 
-export const titled = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
-
 export const MORE_OPTIONS_DEFAULTS = 'Model, effort, agent, lane and auto-done at their defaults';
 
 type MoreOptionsFields = Pick<
@@ -426,24 +481,19 @@ export function chosenEpic(
     : '';
 }
 
-export function moreOptionsSummary(
-  form: MoreOptionsFields,
-  epic: string | null = null,
-  waitsFor = 0,
-): string {
+export function moreOptionsSummary(form: MoreOptionsFields, waitsFor = 0): string {
   const parts = [
-    epic === null ? null : `Epic ${epic}`,
     waitsFor > 0 ? `waits for ${waitsFor}` : null,
     form.model === ''
       ? null
       : (MODEL_ALIASES.find((model) => model.value === form.model)?.label ?? form.model),
-    form.effort === '' ? null : `${titled(form.effort)} effort`,
+    form.effort === '' ? null : `${form.effort} effort`,
     form.agent === '' ? null : `Agent ${form.agent}`,
     form.lane === '' ? null : `Lane ${form.lane}`,
     form.autoDone ? 'Auto-done' : null,
     form.startsFollowUps ? 'Starts follow-ups' : null,
   ].filter((part) => part !== null);
-  return parts.length === 0 ? MORE_OPTIONS_DEFAULTS : parts.join(' · ');
+  return parts.join(' · ');
 }
 
 export const moreOptionsOpen = (form: MoreOptionsFields, problems: FormProblems): boolean =>

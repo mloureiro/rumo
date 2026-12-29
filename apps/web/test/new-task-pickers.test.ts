@@ -140,7 +140,7 @@ describe('LanePicker and AgentPicker', () => {
     const onChange = vi.fn();
     const view = inProvider(
       createElement(AgentPicker, {
-        agents: ['architect'],
+        agents: [{ name: 'architect', description: 'Draws the plan.', facts: [] }],
         value: '',
         error: undefined,
         onChange,

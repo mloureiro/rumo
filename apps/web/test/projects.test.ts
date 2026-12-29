@@ -354,7 +354,7 @@ describe('directories per project', () => {
     const paths = within(list)
       .getAllByRole('option')
       .slice(1)
-      .map((option) => option.textContent);
+      .map((option) => option.getAttribute('aria-label'));
     await user.keyboard('{Escape}');
     return paths;
   };

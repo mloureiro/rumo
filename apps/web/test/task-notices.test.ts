@@ -68,6 +68,6 @@ describe('notices in the conversation', () => {
 
     await open(world);
 
-    expect(screen.getByText('Running in lane quick')).toBeInTheDocument();
+    expect(screen.getByText(/· running in quick$/)).toBeInTheDocument();
   });
 });

@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 
 import type { OfflineMachine } from '../../../components/machines/index.js';
-import { RunsOn, type RunsOnValue } from '../../../components/runs-on/index.js';
+import { homePath, RunsOn, type RunsOnValue } from '../../../components/runs-on/index.js';
 import { Desktop, Shuffle, Warning, WifiSlash } from '../../../components/icons.js';
 import { ConfirmDialog, type SaveMarks } from '../../../components/index.js';
+import { agoText } from '../../../time/format.js';
 import { DetailRow } from '../DetailRow.js';
 import { ANY_MACHINE_TEXT, placeTarget } from '../details-model.js';
 import type { TaskActions, TaskData } from '../task-data.js';
@@ -19,9 +20,12 @@ export function PlaceRow(props: {
   readonly marks: SaveMarks;
   readonly projectName: string | null;
   readonly offline: OfflineMachine | null;
+  readonly lastMachine: string | null;
+  readonly now: number;
   readonly lockedReason: string | undefined;
 }): ReactNode {
-  const { view, data, actions, marks, projectName, offline, lockedReason } = props;
+  const { view, data, actions, marks, projectName, offline, lastMachine, now, lockedReason } =
+    props;
   const { task } = view;
   const [pending, setPending] = useState<RunsOnValue>(null);
   const [asking, setAsking] = useState(false);
@@ -57,13 +61,27 @@ export function PlaceRow(props: {
         marks={marks}
         name="runs-on"
         note={
-          locked && pinnedPath !== null ? (
-            <p className="rumo-task-note rumo-details-path" title={pinnedPath}>
-              <bdi dir="ltr">{pinnedPath}</bdi>
-            </p>
-          ) : !locked && legacyOnly !== null ? (
-            <p className="rumo-task-note rumo-task-path">{legacyOnly}</p>
-          ) : null
+          <>
+            {pinnedPath !== null && (value !== null || locked || legacyOnly !== null) ? (
+              <p className="rumo-details-under rumo-task-path" title={pinnedPath}>
+                {homePath(pinnedPath)}
+              </p>
+            ) : task.machine === null ? (
+              <p className="rumo-details-under">
+                {lastMachine === null
+                  ? 'the first free one takes it'
+                  : `last run on ${lastMachine}`}
+              </p>
+            ) : null}
+            {offline === null ? null : (
+              <p className="rumo-details-under" data-tone="offline">
+                <WifiSlash size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />{' '}
+                {offline.lastSeenAt === null
+                  ? 'offline, never seen'
+                  : `offline, last seen ${agoText(offline.lastSeenAt, now)}`}
+              </p>
+            )}
+          </>
         }
       >
         {locked ? (
@@ -78,17 +96,6 @@ export function PlaceRow(props: {
             }
           >
             {task.machine ?? ANY_MACHINE_TEXT}
-            {offline === null ? null : (
-              <>
-                <WifiSlash
-                  className="rumo-details-offline"
-                  size={ICON}
-                  weight="bold"
-                  aria-hidden="true"
-                />
-                offline
-              </>
-            )}
           </LockedValue>
         ) : (
           <RunsOn
@@ -97,7 +104,7 @@ export function PlaceRow(props: {
             projectLabel={projectName ?? 'this project'}
             keepUnlisted={{ path: pinnedPath }}
             onChange={choose}
-            hidePinnedLine
+            problemsOnly
           />
         )}
       </DetailRow>

@@ -138,8 +138,19 @@ describe('context usage on the task page', () => {
 
     const bar = await screen.findByRole('meter', { name: /context/i });
     expect(bar).toHaveAttribute('aria-valuenow', '25');
-    expect(within(bar).getByLabelText(/auto-compact/i)).toBeVisible();
-    expect(screen.getByText(/200k/)).toBeInTheDocument();
+    expect(screen.getByText('Auto-compact at 80%')).toBeVisible();
+    expect(screen.queryByText('Past the auto-compact point')).toBeNull();
+    expect(screen.getByText('25% of 200k tokens used')).toBeInTheDocument();
+  });
+
+  it('[web-060] says so once the context is past the auto-compact point', async () => {
+    world.features = ['transcripts', 'context-usage'];
+    world.reading = await used(162_000);
+    await world.seed({ id: ID, title: 'Full task', status: 'needs-me' });
+    open(`/tasks/${ID}`);
+
+    expect(await screen.findByText('81% of 200k tokens used')).toBeInTheDocument();
+    expect(screen.getByText('Past the auto-compact point')).toBeInTheDocument();
   });
 
   it('[web-520] the collapsed Details bar says how full the context is', async () => {
@@ -163,7 +174,7 @@ describe('context usage on the task page', () => {
     await world.seed({ id: ID, title: 'Big window task', status: 'needs-me' });
     open(`/tasks/${ID}`);
 
-    expect(await screen.findByText('85.2k of 1M, 8.5%')).toBeInTheDocument();
+    expect(await screen.findByText('8.5% of 1M tokens used')).toBeInTheDocument();
   });
 
   it.each(UNKNOWN_WINDOWS)(
@@ -174,7 +185,7 @@ describe('context usage on the task page', () => {
       await world.seed({ id: ID, title: 'Unmeasured task', status: 'needs-me' });
       open(`/tasks/${ID}`);
 
-      const text = await screen.findByText('85.2k tokens used', { selector: 'p' });
+      const text = await screen.findByText('85.2k tokens used');
       expect(screen.queryByRole('meter')).not.toBeInTheDocument();
       expect(text.closest('section')).not.toHaveTextContent('%');
     },

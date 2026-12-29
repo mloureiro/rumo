@@ -1,9 +1,9 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 
 import { FormFailure, useFailure, type Failure } from '../../components/index.js';
-import { GitMerge, GitPullRequest, Prohibit, Stop, X } from '../../components/icons.js';
+import { Eye, GitMerge, GitPullRequest, LockSimple, Prohibit, X } from '../../components/icons.js';
 import type { TaskActions } from './task-data.js';
-import type { TaskPr, TaskWatch } from './task-model.js';
+import { UNREADABLE_PR, type TaskPr, type TaskWatch } from './task-model.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -18,17 +18,20 @@ const lookOf = (pr: TaskPr) => (pr.state === null ? null : PR_LOOKS[pr.state]);
 export function PullRequestMark(props: { readonly pr: TaskPr }): ReactNode {
   const { pr } = props;
   const look = lookOf(pr);
-  const Glyph = look?.icon ?? GitPullRequest;
+  const unreadable = pr.url === null && pr.label === UNREADABLE_PR;
+  const Glyph = unreadable ? LockSimple : (look?.icon ?? GitPullRequest);
   return (
     <>
       <Glyph
         size={ICON}
         weight="bold"
         aria-hidden="true"
-        style={{ color: look?.color ?? 'var(--rumo-text-muted)' }}
+        style={{ color: (unreadable ? undefined : look?.color) ?? 'var(--rumo-text-muted)' }}
       />
       {pr.url === null ? (
-        <span className="rumo-task-pr-link">{pr.label}</span>
+        <span className="rumo-task-pr-link" data-unreadable={unreadable ? '' : undefined}>
+          {pr.label}
+        </span>
       ) : (
         <a
           className="rumo-task-pr-link"
@@ -48,16 +51,12 @@ function PullRequestRow(props: { readonly pr: TaskPr; readonly onRemove: () => v
   const { pr } = props;
   const look = lookOf(pr);
   return (
-    <li className="rumo-task-pr">
+    <li className="rumo-task-pr" style={{ '--pr-color': look?.color } as CSSProperties}>
       <PullRequestMark pr={pr} />
-      {look === null ? null : (
-        <span className="rumo-task-pr-state" style={{ color: look.color }}>
-          {look.label}
-        </span>
-      )}
+      {look === null ? null : <span className="rumo-task-hidden">{look.label}</span>}
       <button
         type="button"
-        className="rumo-task-icon-button"
+        className="rumo-details-remove"
         aria-label={`Remove pull request ${pr.label}`}
         onClick={props.onRemove}
       >
@@ -113,18 +112,20 @@ export function WatchList(props: {
       {props.watches.map((watch, index) => (
         <Fragment key={watch.id ?? index}>
           <li className="rumo-task-watch">
-            <span>{watch.text}</span>
+            <span className="rumo-task-watch-name">
+              <Eye size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+              {watch.text}
+            </span>
             <button
               type="button"
-              className="rumo-task-text-action"
-              aria-label={`Stop watch ${watch.text}`}
+              className="rumo-task-watch-stop"
+              aria-label={`${watch.stopping ? 'Stopping' : 'Stop watch'} ${watch.text}`}
               disabled={watch.id === null || watch.stopping}
               onClick={() => {
                 if (watch.id !== null) stop(watch.id);
               }}
             >
-              <Stop size={ICON} weight="bold" aria-hidden="true" />
-              {watch.stopping ? 'Stopping' : 'Stop'}
+              {watch.stopping ? 'Stopping' : 'Stop watch'}
             </button>
           </li>
           {failureAfter(failure, watch.id)}

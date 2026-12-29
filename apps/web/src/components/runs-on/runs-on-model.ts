@@ -130,6 +130,14 @@ export type Consequence =
   | { readonly kind: 'no-directory' }
   | { readonly kind: 'any-untakeable' };
 
+export type OfflineConsequence =
+  | {
+      readonly kind: 'holder-offline';
+      readonly machine: string;
+      readonly lastSeenAt: number | null;
+    }
+  | { readonly kind: 'none-connected' };
+
 export type PlaceBlock = 'no-machine' | 'no-directory' | 'any-refused' | 'any-untakeable';
 
 export const hasDirectory = (groups: readonly RunsOnGroup[]): boolean => groups.length > 0;
@@ -145,6 +153,31 @@ export const anyMachineCanTake = (groups: readonly RunsOnGroup[]): boolean =>
 
 export const allRefused = (groups: readonly RunsOnGroup[]): string | undefined =>
   groups.every((group) => group.refused !== undefined) ? groups[0]?.refused : undefined;
+
+export const isConnected = (
+  machines: readonly RunsOnMachine[],
+  onlineWithinSeconds: number | null,
+  now: number,
+): boolean =>
+  onlineWithinSeconds !== null &&
+  machines.some(
+    (machine) =>
+      machine.clientStatus !== 'incompatible' &&
+      isOnline(machine.lastSeenAt, onlineWithinSeconds, now),
+  );
+
+export function offlineConsequence(
+  groups: readonly RunsOnGroup[],
+  connected: boolean,
+): OfflineConsequence | null {
+  const able = groups.filter((group) => group.refused === undefined);
+  const [holder] = able;
+  if (holder === undefined || able.some((group) => group.online !== false)) return null;
+  if (able.some((group) => group.listing.status !== 'ready')) return null;
+  return connected
+    ? { kind: 'holder-offline', machine: holder.machine, lastSeenAt: holder.lastSeenAt }
+    : { kind: 'none-connected' };
+}
 
 export function placeBlock(
   facts: {

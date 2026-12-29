@@ -16,7 +16,10 @@ import {
   anyMachineCanTake,
   groupsOf,
   hasDirectory,
+  isConnected,
+  offlineConsequence,
   refusalOf,
+  type OfflineConsequence,
   type MachineDirectories,
   type RunsOnDirectory,
   type RunsOnGroup,
@@ -32,9 +35,10 @@ export interface RunsOnData {
   readonly anyMachineCanTake: boolean;
   readonly allRefused: string | undefined;
   readonly refusals: ReadonlyMap<string, string>;
+  readonly offline: OfflineConsequence | null;
 }
 
-const UNREADABLE_DIRECTORY = 'Unreadable directory';
+export const UNREADABLE_DIRECTORY = 'Unreadable directory';
 
 export function useRunsOnData(projectId: string): RunsOnData {
   const { active, clientOf, connectionOf } = useServers();
@@ -136,6 +140,7 @@ export function useRunsOnData(projectId: string): RunsOnData {
     anyMachineCanTake: true,
     allRefused: undefined,
     refusals,
+    offline: null,
   };
   if (!known || keys === null) return { state: 'loading', groups: [], loaded: false, now, ...open };
   if (!supported) return { state: 'unsupported', groups: [], loaded: true, now, ...open };
@@ -153,5 +158,6 @@ export function useRunsOnData(projectId: string): RunsOnData {
     anyMachineCanTake: withLastUsed ? anyMachineCanTake(groups) : true,
     allRefused: allRefused(groups),
     refusals,
+    offline: offlineConsequence(groups, isConnected(machines, presence.onlineWithinSeconds, now)),
   };
 }

@@ -129,7 +129,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       );
     });
 
-    test('[web-123] the New task dialog carries the float edge and the float shadow @desktop', async ({
+    test('[web-123] the New task dialog carries the float edge and the float shadow and dims the page @desktop', async ({
       page,
     }) => {
       await start(page, new PhoneWorld());
@@ -144,7 +144,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         ),
       );
       expect(await computed(dialog, 'borderTopWidth')).toBe('0px');
-      expect(await computed(dialog, 'pointerEvents')).toBe('auto');
+      await expect(page.locator('.mantine-Modal-overlay')).toBeVisible();
     });
 
     test('[web-149] a control that cannot be used draws its label and icon in the disabled text colour at full opacity @desktop', async ({
@@ -160,7 +160,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       };
 
       await openAt(page, '/tasks/full');
-      await expectDisabled(page.getByRole('button', { name: 'Add task to wait for' }));
+      await expectDisabled(page.getByRole('button', { name: 'Waits for…' }));
 
       await moveTo(page, '/tasks/busy');
       await expect(page.getByRole('heading', { name: 'Busy task' })).toBeVisible();
@@ -233,7 +233,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
           option: '.rumo-runs-on-option',
         },
         {
-          opener: page.getByRole('button', { name: 'Add task to wait for' }),
+          opener: page.getByRole('button', { name: 'Waits for…' }),
           option: '.rumo-task-picker-option',
         },
       ];

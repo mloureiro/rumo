@@ -55,11 +55,14 @@ function ContextMeter(props: { readonly limit: ContextLimit }): ReactNode {
       aria-valuenow={percent}
       aria-valuetext={`${percent}% used`}
     >
-      <div className="rumo-task-meter-fill" style={{ width: `${percent}%` }} />
+      <div
+        className="rumo-task-meter-fill"
+        data-full={percent >= AUTO_COMPACT_PERCENT ? '' : undefined}
+        style={{ width: `${percent}%` }}
+      />
       <div
         className="rumo-task-meter-mark"
-        role="img"
-        aria-label={`Auto-compact at ${AUTO_COMPACT_PERCENT}%`}
+        aria-hidden="true"
         style={{ left: `${AUTO_COMPACT_PERCENT}%` }}
       />
     </div>
@@ -72,11 +75,15 @@ export function ContextBar(props: { readonly usage: ContextUsage }): ReactNode {
   return (
     <div className="rumo-task-context">
       {limit === null ? null : <ContextMeter limit={limit} />}
-      <p className="rumo-task-context-text">
-        {limit === null
-          ? contextSummary(usage)
-          : `${tokensText(usage.used)} of ${tokensText(limit.window)}, ${limit.percent}%`}
+      <p className="rumo-task-context-text" title={`${tokensText(usage.used)} tokens`}>
+        <span>{contextSummary(usage)}</span>
+        {limit === null ? null : (
+          <span className="rumo-task-context-mark">Auto-compact at {AUTO_COMPACT_PERCENT}%</span>
+        )}
       </p>
+      {limit !== null && limit.percent >= AUTO_COMPACT_PERCENT ? (
+        <p className="rumo-task-context-past">Past the auto-compact point</p>
+      ) : null}
     </div>
   );
 }

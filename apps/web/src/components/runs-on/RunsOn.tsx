@@ -10,14 +10,14 @@ import {
   Check,
   Desktop,
   Info,
+  LockSimple,
   Shuffle,
   Warning,
-  WarningCircle,
   WifiSlash,
 } from '../icons.js';
 import { usePhone } from '../layout-tier.js';
-import { GroupHeader } from './GroupHeader.js';
-import { useRunsOnData } from './runs-on-data.js';
+import { homePath } from './home-path.js';
+import { UNREADABLE_DIRECTORY, useRunsOnData } from './runs-on-data.js';
 import {
   consequenceOf,
   directoryOf,
@@ -26,6 +26,8 @@ import {
   splitPath,
   typeaheadMatch,
   type Consequence,
+  type OfflineConsequence,
+  type RunsOnGroup,
   type RunsOnValue,
 } from './runs-on-model.js';
 import './runs-on.css';
@@ -33,11 +35,15 @@ import './runs-on.css';
 const ANY_VALUE = 'any';
 const DIRECTORY_PREFIX = 'dir:';
 const TYPEAHEAD_RESET_MS = 800;
+const CALM_KINDS: readonly (Consequence | OfflineConsequence)['kind'][] = [
+  'any',
+  'pinned',
+  'pinned-offline',
+];
 
 const ICON = 'var(--rumo-icon-md)';
 
 export const ANY_MACHINE = 'Any machine';
-export const ANY_DESCRIPTION = 'The first free machine with a folder in this project takes it.';
 export const NO_MACHINE_LINE = 'No machine is connected yet.';
 export const ADD_MACHINE = 'Add a machine';
 export const MACHINES_FAILED_LINE =
@@ -49,12 +55,18 @@ export const ADD_DIRECTORY = 'Add a directory';
 export const ANY_UNTAKEABLE_LINE =
   'No machine can pick a folder for Any machine yet. Pick a directory for this task.';
 
+export const NONE_CONNECTED_LINE = 'No machine is connected. The task waits in Todo until one is.';
+const NO_DIRECTORY = 'no directory';
+
 const lastSeen = (lastSeenAt: number | null, now: number): string =>
   lastSeenAt === null ? 'never' : agoText(lastSeenAt, now);
 
+export type OfflineRule = 'blocks' | 'waits';
+
 function Line(props: {
   readonly id: string;
-  readonly consequence: Consequence;
+  readonly consequence: Consequence | OfflineConsequence;
+  readonly offlineRule: OfflineRule | undefined;
   readonly now: number;
   readonly prose: boolean;
   readonly projectId: string;
@@ -66,11 +78,11 @@ function Line(props: {
     case 'pinned':
       return (
         <p id={id} className="rumo-runs-on-line" data-tone="info">
-          <Info size={ICON} weight="bold" aria-hidden="true" />
+          <Desktop size={ICON} weight="bold" aria-hidden="true" />
           <span>
             Only <strong>{consequence.machine}</strong> runs it, in{' '}
             <strong className="rumo-runs-on-path" data-prose={prose ? '' : undefined}>
-              {consequence.path}
+              {homePath(consequence.path)}
             </strong>
             .
           </span>
@@ -96,14 +108,14 @@ function Line(props: {
     case 'any-refused':
       return (
         <p id={id} className="rumo-runs-on-line" data-tone="danger">
-          <WarningCircle size={ICON} weight="bold" aria-hidden="true" />
+          <Warning size={ICON} weight="bold" aria-hidden="true" />
           <span>{consequence.sentence}</span>
         </p>
       );
     case 'no-machine':
       return (
         <p id={id} className="rumo-runs-on-line" data-tone="danger">
-          <WarningCircle size={ICON} weight="bold" aria-hidden="true" />
+          <Warning size={ICON} weight="bold" aria-hidden="true" />
           <span>
             {NO_MACHINE_LINE}{' '}
             <Link to={SETUP_HREF} className="rumo-runs-on-link" onClick={props.onLeave}>
@@ -122,14 +134,14 @@ function Line(props: {
     case 'any':
       return (
         <p id={id} className="rumo-runs-on-line" data-tone="info">
-          <Info size={ICON} weight="bold" aria-hidden="true" />
+          <Shuffle size={ICON} weight="bold" aria-hidden="true" />
           <span>The first free machine with a folder in this project takes it.</span>
         </p>
       );
     case 'no-directory':
       return (
         <p id={id} className="rumo-runs-on-line" data-tone="danger">
-          <WarningCircle size={ICON} weight="bold" aria-hidden="true" />
+          <Warning size={ICON} weight="bold" aria-hidden="true" />
           <span>
             {props.projectLabel} has no directory yet.{' '}
             <Link
@@ -143,14 +155,70 @@ function Line(props: {
           </span>
         </p>
       );
+    case 'none-connected':
+      return (
+        <p id={id} className="rumo-runs-on-line" data-tone="warning">
+          <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
+          <span>{NONE_CONNECTED_LINE}</span>
+        </p>
+      );
+    case 'holder-offline':
+      return (
+        <p
+          id={id}
+          className="rumo-runs-on-line"
+          data-tone={props.offlineRule === 'blocks' ? 'danger' : 'warning'}
+        >
+          <Warning size={ICON} weight="bold" aria-hidden="true" />
+          <span>
+            No connected machine has a folder for {props.projectLabel}. {consequence.machine} has
+            one and is offline, last seen {lastSeen(consequence.lastSeenAt, now)}.{' '}
+            <Link
+              to={projectPageHref(props.projectId)}
+              className="rumo-runs-on-link"
+              onClick={props.onLeave}
+            >
+              {ADD_DIRECTORY}
+            </Link>
+          </span>
+        </p>
+      );
     case 'any-untakeable':
       return (
         <p id={id} className="rumo-runs-on-line" data-tone="danger">
-          <WarningCircle size={ICON} weight="bold" aria-hidden="true" />
+          <Warning size={ICON} weight="bold" aria-hidden="true" />
           <span>{ANY_UNTAKEABLE_LINE}</span>
         </p>
       );
   }
+}
+
+function OptionText(props: {
+  readonly group: RunsOnGroup;
+  readonly path: string;
+  readonly state: string | null;
+}): ReactNode {
+  const { group, path, state } = props;
+  return (
+    <span className="rumo-runs-on-option-text">
+      <span className="rumo-runs-on-option-name">
+        <strong>{group.machine}</strong>
+        <span className="rumo-runs-on-sep"> · </span>
+        {path === UNREADABLE_DIRECTORY ? (
+          <em className="rumo-runs-on-unreadable">
+            <LockSimple size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
+            {path}
+          </em>
+        ) : (
+          <span title={path}>{homePath(path)}</span>
+        )}
+      </span>
+      {state === null ? null : <span className="rumo-runs-on-description">{state}</span>}
+      {group.refused === undefined ? null : (
+        <span className="rumo-runs-on-refused">{group.refused}</span>
+      )}
+    </span>
+  );
 }
 
 export function RunsOn(props: {
@@ -160,8 +228,9 @@ export function RunsOn(props: {
   readonly onChange: (value: RunsOnValue) => void;
   readonly keepUnlisted?: { readonly path: string | null };
   readonly onLeave?: () => void;
-  readonly hidePinnedLine?: boolean;
+  readonly problemsOnly?: boolean;
   readonly named?: boolean;
+  readonly offlineRule?: OfflineRule | undefined;
 }): ReactNode {
   const { value: stored, projectId, projectLabel, onChange, keepUnlisted, onLeave } = props;
   const data = useRunsOnData(projectId);
@@ -212,7 +281,7 @@ export function RunsOn(props: {
   const unlistedPath =
     unlisted === null ? undefined : (keepUnlisted?.path ?? `a directory outside ${projectLabel}`);
   const block = placeBlock(data, found === null && unlisted === null ? null : value);
-  const consequence = consequenceOf(
+  const placed = consequenceOf(
     data.state,
     value,
     data.groups,
@@ -221,52 +290,61 @@ export function RunsOn(props: {
       : { path: unlistedPath, refused: data.refusals.get(unlisted.machine) },
     block,
   );
+  const consequence =
+    placed.kind === 'any' && props.offlineRule !== undefined ? (data.offline ?? placed) : placed;
   const offline =
     consequence.kind === 'pinned-offline' ||
     (consequence.kind === 'pinned-refused' && found?.group.online === false);
   const interactive = data.state === 'ready';
-  const lineShown = !(props.hidePinnedLine === true && consequence.kind === 'pinned');
+  const lineShown = !(props.problemsOnly === true && CALM_KINDS.includes(consequence.kind));
   const unpinnable = interactive && data.groups.length === 0;
+
+  const withoutPlace = props.named === true && unpinnable;
+  const blocked =
+    block !== null || (consequence.kind === 'holder-offline' && props.offlineRule === 'blocks');
 
   const summary =
     found !== null
-      ? `${found.group.machine} ${found.directory.path}`
+      ? `${found.group.machine} ${homePath(found.directory.path)}`
       : unlisted !== null
-        ? `${unlisted.machine} ${unlistedPath}`
-        : ANY_MACHINE;
+        ? `${unlisted.machine} ${homePath(unlistedPath ?? '')}`
+        : withoutPlace
+          ? NO_DIRECTORY
+          : ANY_MACHINE;
   const outside = unlisted !== null && keepUnlisted?.path == null;
   const pillMachine = found?.group.machine ?? unlisted?.machine ?? null;
   const pillPath = found?.directory.path ?? unlistedPath ?? null;
   const pillName = props.named === true ? <span className="rumo-pill-name">Runs on</span> : null;
-  const pillBody =
-    pillMachine === null || pillPath === null ? (
-      <>
-        <Shuffle size={ICON} weight="bold" aria-hidden="true" />
-        <span className="rumo-runs-on-machine">{ANY_MACHINE}</span>
-      </>
-    ) : (
-      <>
-        {offline ? (
-          <WifiSlash size={ICON} weight="bold" data-offline="" aria-hidden="true" />
+  const pillBody = withoutPlace ? (
+    <span className="rumo-runs-on-machine">—</span>
+  ) : pillMachine === null || pillPath === null ? (
+    <>
+      <Shuffle size={ICON} weight="bold" aria-hidden="true" />
+      <span className="rumo-runs-on-machine">{ANY_MACHINE}</span>
+    </>
+  ) : (
+    <>
+      {offline ? (
+        <WifiSlash size={ICON} weight="bold" data-offline="" aria-hidden="true" />
+      ) : (
+        <Desktop size={ICON} weight="bold" aria-hidden="true" />
+      )}
+      <span className="rumo-runs-on-machine">{pillMachine}</span>
+      <span className="rumo-runs-on-sep" aria-hidden="true">
+        ·
+      </span>
+      <span className="rumo-runs-on-path" title={pillPath} data-prose={outside ? '' : undefined}>
+        {outside ? (
+          pillPath
         ) : (
-          <Desktop size={ICON} weight="bold" aria-hidden="true" />
+          <>
+            <span className="rumo-runs-on-path-head">{splitPath(homePath(pillPath)).head}</span>
+            <span className="rumo-runs-on-path-tail">{splitPath(homePath(pillPath)).tail}</span>
+          </>
         )}
-        <span className="rumo-runs-on-machine">{pillMachine}</span>
-        <span className="rumo-runs-on-sep" aria-hidden="true">
-          ·
-        </span>
-        <span className="rumo-runs-on-path" title={pillPath} data-prose={outside ? '' : undefined}>
-          {outside ? (
-            pillPath
-          ) : (
-            <>
-              <span className="rumo-runs-on-path-head">{splitPath(pillPath).head}</span>
-              <span className="rumo-runs-on-path-tail">{splitPath(pillPath).tail}</span>
-            </>
-          )}
-        </span>
-      </>
-    );
+      </span>
+    </>
+  );
 
   const choose = (option: string): void => {
     combobox.closeDropdown();
@@ -313,7 +391,7 @@ export function RunsOn(props: {
       ) : (
         <Combobox
           store={combobox}
-          width={phone ? 'calc(100vw - 32px)' : 340}
+          width={phone ? 'calc(100vw - 32px)' : 420}
           position="bottom-start"
           onOptionSubmit={choose}
         >
@@ -322,6 +400,7 @@ export function RunsOn(props: {
               type="button"
               className="rumo-runs-on-pill"
               role="combobox"
+              data-blocked={blocked ? '' : undefined}
               aria-label={`Runs on: ${summary}`}
               aria-haspopup="listbox"
               aria-expanded={combobox.dropdownOpened}
@@ -347,64 +426,57 @@ export function RunsOn(props: {
                 data-any=""
               >
                 <Shuffle size={ICON} weight="bold" aria-hidden="true" />
-                <span className="rumo-runs-on-option-text">
-                  <span>{ANY_MACHINE}</span>
-                  <span className="rumo-runs-on-description">{ANY_DESCRIPTION}</span>
-                </span>
+                <strong className="rumo-runs-on-option-text">{ANY_MACHINE}</strong>
                 {value === null ? <Check size={ICON} weight="bold" aria-hidden="true" /> : null}
               </Combobox.Option>
-              {data.groups.map((group) => (
-                <Combobox.Group
-                  key={group.machine}
-                  label={
-                    <GroupHeader
-                      machine={group.machine}
-                      online={group.online}
-                      lastSeenAt={group.lastSeenAt}
-                      now={data.now}
-                    />
-                  }
-                  classNames={{ groupLabel: 'rumo-runs-on-group-label' }}
-                >
-                  {group.listing.status === 'loading' ? (
-                    <p className="rumo-runs-on-row-note" role="presentation">
-                      {LOADING_DIRECTORIES}
-                    </p>
-                  ) : null}
-                  {group.listing.status === 'failed' ? (
-                    <p className="rumo-runs-on-row-note" role="presentation">
-                      {DIRECTORIES_FAILED}
-                    </p>
-                  ) : null}
-                  {group.listing.status === 'ready'
-                    ? group.listing.directories.map((entry) => {
+              {data.groups.map((group) => {
+                const state =
+                  group.online === false
+                    ? `Offline · last seen ${lastSeen(group.lastSeenAt, data.now)}`
+                    : null;
+                const spoken = [state, group.refused].filter((part) => part != null).join('. ');
+                return (
+                  <Combobox.Group
+                    key={group.machine}
+                    label={group.machine}
+                    classNames={{ groupLabel: 'rumo-runs-on-hidden-label' }}
+                  >
+                    {group.listing.status === 'ready' ? (
+                      group.listing.directories.map((entry) => {
                         const selected = isPinned(group.machine, entry.id);
+                        const Glyph = group.online === false ? WifiSlash : Desktop;
                         return (
                           <Combobox.Option
                             key={entry.id}
                             value={`${DIRECTORY_PREFIX}${entry.id}`}
                             active={selected}
                             aria-selected={selected}
+                            aria-label={homePath(entry.path)}
+                            aria-description={spoken === '' ? undefined : spoken}
                             className="rumo-runs-on-option"
                             disabled={group.refused !== undefined}
                           >
-                            {group.refused === undefined ? (
-                              <span className="rumo-runs-on-path">{entry.path}</span>
-                            ) : (
-                              <span className="rumo-runs-on-option-text">
-                                <span className="rumo-runs-on-path">{entry.path}</span>
-                                <span className="rumo-runs-on-description">{group.refused}</span>
-                              </span>
-                            )}
+                            <Glyph size={ICON} weight="bold" aria-hidden="true" />
+                            <OptionText group={group} path={entry.path} state={state} />
                             {selected ? (
                               <Check size={ICON} weight="bold" aria-hidden="true" />
                             ) : null}
                           </Combobox.Option>
                         );
                       })
-                    : null}
-                </Combobox.Group>
-              ))}
+                    ) : (
+                      <p className="rumo-runs-on-row-note" role="presentation">
+                        <strong>{group.machine}</strong>{' '}
+                        <span>
+                          {group.listing.status === 'loading'
+                            ? LOADING_DIRECTORIES
+                            : DIRECTORIES_FAILED}
+                        </span>
+                      </p>
+                    )}
+                  </Combobox.Group>
+                );
+              })}
             </Combobox.Options>
             {unpinnable ? (
               <>
@@ -428,6 +500,7 @@ export function RunsOn(props: {
         <Line
           id={lineId}
           consequence={consequence}
+          offlineRule={props.offlineRule}
           now={data.now}
           prose={outside}
           projectId={projectId}
