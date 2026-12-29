@@ -1,0 +1,108 @@
+import { MantineProvider } from '@mantine/core';
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { LinkRulesProvider, Markdown } from '../src/components/Markdown.js';
+import type { LinkRule } from '../src/components/link-rules.js';
+
+const show = (source: string, rules: readonly LinkRule[] = []) =>
+  render(
+    <MantineProvider env="test">
+      <LinkRulesProvider rules={rules}>
+        <Markdown>{source}</Markdown>
+      </LinkRulesProvider>
+    </MantineProvider>,
+  );
+
+const TABLE = '| name | size |\n| --- | ---: |\n| a | 1 |\n| b | 2 |';
+
+describe('markdown, GitHub flavour', () => {
+  it('[web-637] renders a table inside a focusable region named Table', () => {
+    show(TABLE);
+
+    const region = screen.getByRole('region', { name: 'Table' });
+    expect(region).toHaveAttribute('tabindex', '0');
+    expect(within(region).getByRole('table')).toBeInTheDocument();
+    expect(within(region).getAllByRole('row')).toHaveLength(3);
+  });
+
+  it('[web-637] renders task items as Done and Not done marks with no form control', () => {
+    const { container } = show('- [x] shipped\n- [ ] pending\n- plain');
+
+    expect(screen.getAllByRole('img', { name: 'Done' })).toHaveLength(1);
+    expect(screen.getAllByRole('img', { name: 'Not done' })).toHaveLength(1);
+    expect(container.querySelector('input')).toBeNull();
+    expect(container.querySelectorAll('li')).toHaveLength(3);
+  });
+
+  it('[web-637] strikes text through', () => {
+    const { container } = show('this is ~~gone~~ now');
+
+    expect(container.querySelector('del')).toHaveTextContent('gone');
+  });
+
+  it('[web-637] links a bare address like a written link', () => {
+    show('open https://example.test/page and [written](https://example.test/other)');
+
+    const bare = screen.getByRole('link', { name: 'https://example.test/page' });
+    const written = screen.getByRole('link', { name: 'written' });
+    expect(bare).toHaveAttribute('target', '_blank');
+    expect(bare).toHaveAttribute('rel', written.getAttribute('rel'));
+    expect(bare.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+  });
+
+  it('[web-637] does not link an autolinked address a second time and still applies rules outside code', () => {
+    show('see https://tracker.example/browse/ABC-1 and ABC-2 and `ABC-3`', [
+      { pattern: 'ABC-(\\d+)', url: 'https://other.example/$1' },
+    ]);
+
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'ABC-2' })).toHaveAttribute(
+      'href',
+      'https://other.example/2',
+    );
+    expect(screen.queryByRole('link', { name: 'ABC-3' })).not.toBeInTheDocument();
+  });
+
+  it('[web-637] makes a footnote reference an in-page link and keeps two messages ids apart', () => {
+    const note = 'claim[^1]\n\n[^1]: the source';
+    const { container } = render(
+      <MantineProvider env="test">
+        <Markdown>{note}</Markdown>
+        <Markdown>{note}</Markdown>
+      </MantineProvider>,
+    );
+
+    const references = container.querySelectorAll<HTMLAnchorElement>('sup a');
+    expect(references).toHaveLength(2);
+    for (const reference of references) {
+      expect(reference).not.toHaveAttribute('target');
+      expect(container.querySelector(reference.hash)).not.toBeNull();
+    }
+    expect(references[0]?.getAttribute('href')).not.toBe(references[1]?.getAttribute('href'));
+    const ids = [...container.querySelectorAll('[id]')].map((element) => element.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('markdown, structure', () => {
+  it('[web-638] keeps the six heading levels as their own elements under the markdown root', () => {
+    const { container } = show(
+      '# one\n\n## two\n\n### three\n\n#### four\n\n##### five\n\n###### six',
+    );
+
+    const root = container.querySelector('.markdown');
+    expect(root).not.toBeNull();
+    expect(
+      screen.getAllByRole('heading').map((heading) => [heading.tagName, heading.textContent]),
+    ).toEqual([
+      ['H1', 'one'],
+      ['H2', 'two'],
+      ['H3', 'three'],
+      ['H4', 'four'],
+      ['H5', 'five'],
+      ['H6', 'six'],
+    ]);
+    expect(root).toContainElement(screen.getByRole('heading', { name: 'six' }));
+  });
+});

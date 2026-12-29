@@ -777,8 +777,8 @@
   background: var(--rumo-accent-subtle);
 }
 
-.rumo-task-bubble .markdown pre {
-  background: var(--rumo-surface-raised);
+.rumo-task-bubble .markdown {
+  --markdown-code-surface: var(--rumo-surface-raised);
 }
 
 .rumo-task-prompt {
