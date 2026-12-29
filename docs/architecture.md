@@ -345,6 +345,7 @@ backup (server-app-035) and `pair-code` for "Pair a device…".
   title rule, heartbeat, transcript) is announced only when it changed something a client shows, and reading a
   run's inbox never is (api-153). `set-watches` wakes the machines when it removes the last watch. A heartbeat
   that only proves liveness tells the clients at most once per clock minute (api-154).
+- A create sent again under an id it already used writes nothing and is not announced (api-164 to api-166).
 - The client stream sends an empty `changed` event after an announced write of that owner and pings every 25 s.
   With `?project=<id>` it sends `changed` only for commits that touched that project or owner-wide data (api-104).
   Like the machine stream it coalesces: one `changed` for all changes within 500 ms, sent once per window while

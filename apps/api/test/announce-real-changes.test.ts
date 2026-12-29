@@ -298,7 +298,7 @@ const REPEATS: { title: string; first: string[]; arrange: Command }[] = [
   },
 ];
 
-describe('announcements of a repeated create', () => {
+describe('[api-164] [api-165] [api-166] announcements of a repeated create', () => {
   it.each(REPEATS)('$title', async ({ first, arrange }) => {
     const command = await arrange(await enrolled());
     expect(await heardFrom(command)).toEqual(first);
