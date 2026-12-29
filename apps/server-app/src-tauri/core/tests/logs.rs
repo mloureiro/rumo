@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -139,6 +140,49 @@ fn server_app_071_a_log_that_is_already_full_is_rotated_before_a_child_appends_t
     fs::write(log.path(), "short").unwrap();
     log.rotate_if_full().unwrap();
     assert_eq!(fs::read_to_string(log.path()).unwrap(), "short");
+}
+
+#[test]
+fn server_app_071_a_full_log_is_cut_under_a_writer_that_keeps_it_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let log = LogFile::with_limit(dir.path().join("api.log"), 100);
+    let mut writer = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log.path())
+        .unwrap();
+    writer.write_all(&[b'a'; 99]).unwrap();
+    log.cut_if_full().unwrap();
+    assert!(!log.previous_generation().exists());
+
+    writer.write_all(b"\n").unwrap();
+    log.cut_if_full().unwrap();
+    writer.write_all(b"next\n").unwrap();
+
+    assert_eq!(fs::read_to_string(log.path()).unwrap(), "next\n");
+    assert_eq!(
+        fs::read_to_string(log.previous_generation()).unwrap(),
+        format!("{}\n", "a".repeat(99))
+    );
+}
+
+#[test]
+fn server_app_071_an_earlier_generation_above_the_limit_keeps_its_last_whole_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    for (width, kept) in [(10, 10), (30, 3)] {
+        let log = LogFile::with_limit(dir.path().join(format!("{width}.log")), 100);
+        let lines: Vec<String> = (0..40)
+            .map(|index| format!("{index:0>w$}\n", w = width - 1))
+            .collect();
+        fs::write(log.previous_generation(), lines.concat()).unwrap();
+
+        log.rotate_if_full().unwrap();
+
+        assert_eq!(
+            fs::read_to_string(log.previous_generation()).unwrap(),
+            lines[40 - kept..].concat()
+        );
+    }
 }
 
 #[test]
