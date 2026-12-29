@@ -18,6 +18,8 @@ export interface ReleaseServer {
   readonly listUrl: string;
 }
 
+const PAGE_SIZE = 100;
+
 export const sha256 = (content: string): string =>
   createHash('sha256').update(content).digest('hex');
 
@@ -29,8 +31,9 @@ export async function startReleaseServer(releases: readonly FakeRelease[]): Prom
     `${release.tagPrefix ?? 'cli-v'}${release.version}`;
   const server = await startServer((request) => {
     if (request.path.startsWith('/releases')) {
+      const page = Number(new URL(request.path, base).searchParams.get('page') ?? '1');
       return {
-        body: releases.map((release) => {
+        body: releases.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((release) => {
           const target = release.target ?? 'linux-x64';
           return {
             tag_name: tagOf(release),

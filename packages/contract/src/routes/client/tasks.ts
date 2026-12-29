@@ -114,6 +114,7 @@ export const applyPolishClientTaskRoute = clientCommand('tasks/apply-polish', {
   request: uiTaskApplyPolish,
   response: uiTask,
   errors: guardedWrite,
+  feature: 'apply-polish',
 });
 
 export const editClientTaskRoute = clientCommand('tasks/edit', {

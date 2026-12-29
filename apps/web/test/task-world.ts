@@ -44,6 +44,7 @@ export interface SeedNote {
   readonly id: string;
   readonly author: 'user' | 'agent' | 'system' | 'server';
   readonly kind?: NoteKind;
+  readonly sealedAs?: NoteKind;
   readonly body: string;
   readonly by?: string | null;
   readonly questions?: unknown;
@@ -170,7 +171,12 @@ export class TaskWorld extends BoardWorld {
       const field = (name: 'note.body' | 'note.questions' | 'note.answers') =>
         note.author === 'server'
           ? null
-          : bindings.note({ field: name, taskId, author: note.author, kind });
+          : bindings.note({
+              field: name,
+              taskId,
+              author: note.author,
+              kind: note.sealedAs ?? kind,
+            });
       const bodyBinding = field('note.body');
       const questionsBinding = field('note.questions');
       const answersBinding = field('note.answers');

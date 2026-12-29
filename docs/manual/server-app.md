@@ -3,9 +3,16 @@
 Steps that no automated test can drive, because they need the real tray, the macOS Keychain, launchd, a second Mac
 or the owner's real data. Each entry names the requirement row it covers in
 `requirements/catalogue/server-app.md`. The walk runs once per release on a Mac with macOS 14 or later, against a
-built app: the `Rumo Server` zip attached to the `server-app-v<version>` release (unzip it outside `/tmp`), or a
+built app: `rumo-server-app.zip` of the `server-app-v<version>` release (unzip it outside `/tmp`), or a
 local build (`pnpm --filter @rumo/server-app bundle`, then open
 `apps/server-app/src-tauri/target/release/bundle/macos/Rumo Server.app`).
+
+## Where the published app is
+
+The repository's [Releases](https://github.com/mloureiro/rumo/releases) page. Each `server-app-v<version>` release holds
+`rumo-server-app.zip`, `release.json` and `SHA256SUMS`; the newest 20 are kept. Check the download with
+`grep rumo-server-app.zip SHA256SUMS | shasum -a 256 -c` in the folder that holds both. Releases exist only while
+publishing is turned on (see `docs/architecture.md`).
 
 Terms used below:
 

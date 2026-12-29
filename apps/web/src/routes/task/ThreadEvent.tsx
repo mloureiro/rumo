@@ -21,6 +21,7 @@ import {
   Eye,
   GitBranch,
   Info,
+  NotePencil,
   PaperPlaneRight,
   Pause,
   Stop,
@@ -47,6 +48,7 @@ const ICONS: Readonly<Record<Exclude<EventKind, { readonly moved: unknown }>, ty
   watch: Eye,
   resumed: PaperPlaneRight,
   note: Info,
+  edited: NotePencil,
   other: Check,
 };
 
@@ -141,9 +143,10 @@ export function ThreadEvent(props: {
   const kind = eventKindOf(note.author, body ?? '', note.kind);
   const [open, setOpen] = useState(false);
   const restId = useId();
-  const long = kind === 'failure' || kind === 'watch' || kind === 'note';
+  const long = kind === 'failure' || kind === 'watch' || kind === 'note' || kind === 'edited';
   const full = long ? (body?.trim() ?? '') : '';
-  const rest = restOfNote(full);
+  const headline = kind === 'edited' ? (full.split('\n')[0] ?? '') : firstSentence(full);
+  const rest = kind === 'edited' ? full.slice(headline.length).trim() : restOfNote(full);
   return (
     <article
       className="rumo-task-event"
@@ -157,7 +160,7 @@ export function ThreadEvent(props: {
           'This note could not be read.'
         ) : (
           <Sentence
-            body={full === '' ? body : firstSentence(full)}
+            body={full === '' ? body : headline}
             followUps={followUps}
             followed={who !== null || created !== null}
           />

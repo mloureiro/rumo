@@ -71,6 +71,10 @@ test.describe('runs tab and context bar', () => {
     await expect(toolCall).toBeVisible();
     await expect(tab.getByText('Read output')).toHaveCount(0);
     await toolCall.click();
+    // The compatibility matrix also runs this journey against a client that shows the output at once.
+    const output = tab.getByRole('button', { name: /^Output/ });
+    await expect(output.or(tab.getByText('Read output'))).toBeVisible();
+    if (await output.isVisible()) await output.click();
     await expect(tab.getByText('Read output')).toBeVisible();
 
     const subagent = tab.getByRole('group', { name: /subagent/i });

@@ -10,9 +10,4 @@ export const meRoute = clientQuery('me', {
     .strict(),
 });
 
-export const revisionRoute = clientQuery('revision', {
-  request: z.object({}).strict(),
-  response: z.object({ revision: z.string().max(256).nullable() }).strict(),
-});
-
-export const clientTopRoutes = [meRoute, revisionRoute] as const;
+export const clientTopRoutes = [meRoute] as const;

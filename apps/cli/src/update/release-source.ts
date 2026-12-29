@@ -22,6 +22,8 @@ export interface Release {
 
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
 const FETCH_TIMEOUT_MS = 30_000;
+const PAGE_SIZE = 100;
+const MAX_PAGES = 5;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export function parseSemver(text: string): [number, number, number] | null {
@@ -52,7 +54,7 @@ export function releasesUrl(env: Readonly<Record<string, string | undefined>>): 
   const raw =
     override !== undefined && override !== ''
       ? override
-      : `https://api.github.com/repos/${RELEASE_REPOSITORY}/releases?per_page=30`;
+      : `https://api.github.com/repos/${RELEASE_REPOSITORY}/releases?per_page=${PAGE_SIZE}`;
   assertFetchable(raw, RELEASES_URL_ENV);
   return raw;
 }
@@ -98,11 +100,14 @@ export function parseReleases(json: unknown): Release[] {
   return releases.sort((a, b) => compareVersions(b.version, a.version));
 }
 
-export async function fetchReleases(
-  fetchFn: typeof fetch,
-  env: Readonly<Record<string, string | undefined>>,
-): Promise<Release[]> {
-  const url = releasesUrl(env);
+function pageUrl(url: string, page: number): string {
+  if (page === 1) return url;
+  const next = new URL(url);
+  next.searchParams.set('page', String(page));
+  return next.href;
+}
+
+async function fetchPage(fetchFn: typeof fetch, url: string): Promise<unknown> {
   let response: Response;
   try {
     response = await fetchFn(url, {
@@ -114,13 +119,24 @@ export async function fetchReleases(
     throw new CliError(`could not reach the release list at ${url} (${reason})`);
   }
   if (!response.ok) throw new CliError(`the release list answered ${response.status}`);
-  let json: unknown;
   try {
-    json = await response.json();
+    return await response.json();
   } catch {
     throw new CliError('the release list is not JSON');
   }
-  return parseReleases(json);
+}
+
+export async function fetchReleases(
+  fetchFn: typeof fetch,
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<Release[]> {
+  const url = releasesUrl(env);
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const json = await fetchPage(fetchFn, pageUrl(url, page));
+    const releases = parseReleases(json);
+    if (releases.length > 0 || (json as unknown[]).length < PAGE_SIZE) return releases;
+  }
+  return [];
 }
 
 export async function newestRelease(

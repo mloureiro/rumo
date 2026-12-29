@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::paths::AppPaths;
 use crate::redact::MASK;
 use crate::settings::Settings;
+use crate::versions::{self, API_COMMIT_FILE, API_VERSION_FILE};
 
 pub const API_RELATIVE: &str = "api/rumo-api";
 pub const WEB_RELATIVE: &str = "web";
@@ -100,6 +101,14 @@ pub fn api_spec(
             paths.access_log().display().to_string(),
         ),
     ]);
+    for (key, file) in [
+        ("BUILD_VERSION", API_VERSION_FILE),
+        ("GIT_SHA", API_COMMIT_FILE),
+    ] {
+        if let Some(value) = versions::stamp_at(&resources.join(file)) {
+            env.push((key.to_string(), value));
+        }
+    }
     if settings.request_signature {
         env.push(("REQUEST_SIGNATURE".to_string(), "on".to_string()));
     }

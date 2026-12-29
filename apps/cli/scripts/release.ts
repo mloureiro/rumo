@@ -4,10 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { CLI_ROOT } from './bundle.ts';
-import { RELEASE_DIR, compile } from './compile.ts';
 import { planRelease, releaseCommands } from './release-plan.ts';
-import { RELEASE_TARGETS, assetFile } from './targets.ts';
+import { CLI_ROOT, RELEASE_TARGETS, assetFile } from './targets.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -49,6 +47,8 @@ if (values['dry-run'] === true) {
 }
 
 if (values['no-build'] !== true && values['dry-run'] !== true) {
+  // Loaded here: it needs esbuild, and --no-build has to work where the CLI's dependencies are not installed.
+  const { RELEASE_DIR, compile } = await import('./compile.ts');
   const sums: string[] = [];
   for (const target of RELEASE_TARGETS) {
     const built = compile(target);

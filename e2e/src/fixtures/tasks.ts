@@ -17,6 +17,7 @@ export interface TaskInput {
   readonly priority?: 'urgent' | 'high' | 'normal' | 'low';
   readonly lane?: string;
   readonly autoDone?: boolean;
+  readonly parentId?: string;
 }
 
 export interface CreatedTask {
@@ -55,6 +56,7 @@ export async function createTask(
       ...(input.priority === undefined ? {} : { priority: input.priority }),
       ...(input.lane === undefined ? {} : { lane: input.lane }),
       ...(input.autoDone === undefined ? {} : { autoDone: input.autoDone }),
+      ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
     },
     options,
   );

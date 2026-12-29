@@ -256,6 +256,37 @@ describe('task action routes on pglite', () => {
     expect((await machine('edit-prompt', { id, ...edit })).statusCode).toBe(409);
   });
 
+  it('[api-159] a polish note a machine posts is applied to its parent through the client route', async () => {
+    await client('tasks/create', {
+      id: 'polish-1',
+      title: sealed(41),
+      input: sealed(42),
+      when: 'backlog',
+    });
+    await machine('add-task', {
+      id: 'polisher-1',
+      title: sealed(41),
+      input: sealed(42),
+      parentId: 'polish-1',
+    });
+    await machine('add-note', { id: 'polisher-1', ...note(), kind: 'polish' });
+    const [polish] = (await machine('read-notes', { id: 'polisher-1' })).json().notes;
+
+    const applied = await client('tasks/apply-polish', {
+      id: 'polish-1',
+      polishId: polish.id,
+      title: sealed(51),
+      input: sealed(52),
+      previous: note(53),
+    });
+    expect(applied.statusCode).toBe(200);
+    expect(applied.json()).toMatchObject({ title: sealed(51), input: sealed(52) });
+    const detail = (
+      await app.inject({ url: '/api/client/tasks/get?id=polish-1', headers: CONTRACT_HEADERS })
+    ).json();
+    expect(detail.thread.at(-1)).toMatchObject({ author: 'user', kind: 'event', body: sealed(53) });
+  });
+
   it('[api-071] configure and set-project change settings, project and directory together', async () => {
     const created = await client('tasks/create', {
       id: 'cfg-1',

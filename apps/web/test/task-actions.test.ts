@@ -62,7 +62,7 @@ const stubPlatform = (platform: string) =>
 const noteText = async (
   taskId: string,
   sealedNote: unknown,
-  kind: 'comment' | 'answer' = 'comment',
+  kind: 'comment' | 'answer' | 'event' = 'comment',
 ) => {
   const note = sealedNote as { body: string; preview: string };
   const keys = await OWNER_KEYS;
@@ -110,7 +110,14 @@ async function seedQuestion(questions: readonly unknown[] = [COLOUR]): Promise<U
 
 beforeEach(() => {
   world = new TaskWorld({ session: 'not-required' });
-  world.features = ['projects', 'directories', 'transcripts', 'forks', 'link-rules'];
+  world.features = [
+    'projects',
+    'directories',
+    'transcripts',
+    'forks',
+    'link-rules',
+    'apply-polish',
+  ];
 });
 
 afterEach(() => {
@@ -176,7 +183,7 @@ describe('edit prompt', () => {
         String(sent.input),
       ),
     ).toBe('New prompt text');
-    const previous = await noteText(ID, sent.previous);
+    const previous = await noteText(ID, sent.previous, 'event');
     expect(previous.body).toContain('Old prompt text');
     expect(previous.body).toContain('Old title');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -404,7 +411,7 @@ describe('polish', () => {
         String(sent.input),
       ),
     ).toBe('A **clearer** prompt');
-    expect((await noteText(PARENT, sent.previous)).body).toContain('rough notes');
+    expect((await noteText(PARENT, sent.previous, 'event')).body).toContain('rough notes');
   });
 
   it('[web-230] a refused Apply prompt keeps the dialog open with the reason beside Apply prompt and in the toast', async () => {
@@ -422,6 +429,20 @@ describe('polish', () => {
       'The prompt could not be applied. The server refused it in its current state.',
     );
     expect(screen.getByRole('dialog', { name: 'Apply the polished prompt?' })).toBeInTheDocument();
+  });
+
+  it('[web-046] a server without apply-polish keeps the dialog open and says it does not offer it', async () => {
+    world.features = world.features.filter((feature) => feature !== 'apply-polish');
+    await seedPolish();
+    const { user } = openTask();
+    await user.click(await screen.findByRole('button', { name: 'Apply polished prompt' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Apply the polished prompt?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Apply prompt' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'The prompt could not be applied. This server does not offer it.',
+    );
+    expect(world.commandsTo(applyPolishClientTaskRoute)).toEqual([]);
   });
 
   it('[web-046] cancelling the confirmation sends nothing', async () => {

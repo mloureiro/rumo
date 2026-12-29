@@ -348,6 +348,44 @@ describe('events in the conversation', () => {
   });
 });
 
+describe('the old text of an edited prompt', () => {
+  const OLD = 'Previous title: Fix it. Then ship\n\nPrevious prompt:\n\nrough notes';
+
+  it.each([
+    ['an event', 'event'],
+    ['a comment, as the browser once did', 'comment'],
+  ] as const)(
+    '[web-619] shows the old title, and the old prompt behind Show details, when sealed as %s',
+    async (_name, sealedAs) => {
+      await world.seed({ id: ID, title: 'Sharper', status: 'backlog' });
+      await world.seedNotes(ID, [
+        { id: 'n1', author: 'user', kind: 'event', sealedAs, body: OLD, by: 'owner' },
+      ]);
+      const { user } = openTask();
+
+      const thread = await screen.findByRole('region', { name: 'Thread' });
+      const event = await within(thread).findByRole('article', { name: /note$/ });
+      expect(event).toHaveTextContent(/^Previous title: Fix it\. Then ship · you · /);
+      expect(within(event).getByText(/rough notes/)).not.toBeVisible();
+      await user.click(within(event).getByRole('button', { name: 'Show details' }));
+      expect(within(event).getByText(/rough notes/)).toBeVisible();
+      expect(screen.queryByText('Parts of this task cannot be read here')).not.toBeInTheDocument();
+    },
+  );
+
+  it('[web-619] does not read a comment of the user that was sealed as an event', async () => {
+    await world.seed({ id: ID, title: 'Sharper', status: 'backlog' });
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'user', kind: 'comment', sealedAs: 'event', body: 'Hidden words' },
+    ]);
+    openTask();
+
+    const thread = await screen.findByRole('region', { name: 'Thread' });
+    expect(await within(thread).findByText('This note could not be read.')).toBeInTheDocument();
+    expect(within(thread).queryByText('Hidden words')).not.toBeInTheDocument();
+  });
+});
+
 describe('a closed task', () => {
   it('[web-514] says Closed in its top line whatever its status', async () => {
     await world.seed({ id: ID, title: 'Shut', status: 'done', overrides: { closed: true } });

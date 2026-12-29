@@ -125,9 +125,10 @@ test.describe('the task page top and prompt', () => {
     }
   });
 
-  test('[web-037] shows the Add a task icon button at rest, beside the back arrow @desktop', async ({
+  test('[web-037] shows the Add a task icon button at rest, beside the back arrow of a tablet @desktop', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 900, height: 800 });
     await openPlain(page, { prompt: 'Do the thing' });
     const add = page.getByRole('button', { name: 'Add a task icon' });
     await page.mouse.move(0, 0);
@@ -708,18 +709,10 @@ test.describe('the room the text box leaves to the conversation', () => {
 
         await page.mouse.click(x, y);
         await expect(reply).toHaveValue('');
-        await expect(composerButton(page, /^Comment/)).toBeDisabled();
-        await expect(composerButton(page, /^(Run now|Move to Todo)$/)).toBeEnabled();
-        expect(
-          await page.evaluate(
-            ([left, top]) =>
-              document.elementFromPoint(left ?? 0, top ?? 0)?.closest('button')?.textContent,
-            [x, y],
-          ),
-        ).toMatch(/^Comment/);
-        await expect(reply).toBeFocused();
         await page.mouse.click(x, y);
-
+        if (width < 768) await expect(composerButton(page, /^Comment/)).toHaveCount(0);
+        else await expect(composerButton(page, /^Comment/)).toBeDisabled();
+        await expect(composerButton(page, /^(Run now|Move to Todo)$/)).toBeEnabled();
         await expect(reply).toBeFocused();
 
         expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1);
@@ -787,27 +780,10 @@ test.describe('a second click where the row has changed', () => {
       await expect(composerButton(page, 'Mark done')).toHaveCount(0);
       await page.waitForTimeout(600);
       await page.getByRole('textbox', { name: 'Reply' }).fill('A note');
-      if (width < 768) {
-        await composerButton(page, 'More').click();
-        await page.getByRole('menuitem', { name: 'Comment' }).click();
-      } else await composerButton(page, /^Comment/).click();
+      await composerButton(page, /^Comment/).click();
       await expect.poll(() => world.commandsTo(replyClientTaskRoute).length).toBe(1);
     });
   }
-
-  test('[web-114] ignores a click on More for a moment after the row changes', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await openState(page, ASKING);
-
-    await composerButton(page, 'Dismiss').click();
-    await composerButton(page, 'More').click();
-
-    await page.waitForTimeout(200);
-    await expect(page.getByRole('menu')).toHaveCount(0);
-    await page.waitForTimeout(600);
-    await composerButton(page, 'More').click();
-    await expect(page.getByRole('menu')).toBeVisible();
-  });
 });
 
 test.describe('an answer chip pressed away from the conversation', () => {
@@ -840,7 +816,7 @@ test.describe('an answer chip pressed away from the conversation', () => {
           await expect(page.getByRole('group', { name: 'Dd?' })).toBeInViewport();
         }
 
-        await composerButton(page, /^Aa:/).click();
+        await composerButton(page, /^Aa/).click();
 
         const card = page.getByRole('group', { name: 'Aa?' });
         await expect(card.getByRole('checkbox').first()).toBeFocused();

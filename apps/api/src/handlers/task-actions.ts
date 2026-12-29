@@ -9,6 +9,7 @@ import {
   addNote,
   addTaskPr,
   answerQuestion,
+  applyPolish,
   askTask,
   attachSession,
   configureTask,
@@ -298,6 +299,12 @@ export const createTaskActionHandlers =
         write(principal.owner, async (tx) => {
           const { id, ...edit } = input;
           const row = await editPrompt(tx, id, edit, { by: principal.owner });
+          return uiOne(tx, request, row);
+        }),
+
+      'client.tasks.apply-polish': ({ input, principal, request }) =>
+        write(principal.owner, async (tx, touched) => {
+          const row = await applyPolish(tx, input, { by: principal.owner }, touched);
           return uiOne(tx, request, row);
         }),
 
