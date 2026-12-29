@@ -1,9 +1,9 @@
-import { cpSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { stamp } from '../src/stamp.js';
-import { emptyRepository, run, write } from './git-fixture.js';
+import { emptyRepository, run } from './git-fixture.js';
 
 const repository = fileURLToPath(new URL('../../..', import.meta.url));
 const folders: string[] = [];
@@ -23,12 +23,6 @@ function checkout(): string {
     cpSync(path.join(repository, file), path.join(root, file), { recursive: true });
   for (const part of STAMPED_PARTS) for (const file of COMMON) copy(`apps/${part}/${file}`);
   for (const file of CARGO) copy(`apps/server-app/${file}`);
-  copy('apps/cli/src');
-  symlinkSync(
-    path.join(repository, 'apps/cli/node_modules'),
-    path.join(root, 'apps/cli/node_modules'),
-  );
-  write(root, '.gitignore', 'node_modules\n');
   run(root, 'add', '.');
   run(root, 'commit', '-q', '-m', 'Copy the parts');
   return root;
