@@ -6,6 +6,7 @@ import { usePage } from './use-page.js';
 
 export const NOTIFICATIONS_SETTING = 'notifications.desktop';
 export const RECENT_ICONS_SETTING = 'icons.recent';
+export const LAST_EXPORT_SETTING = 'account.lastExportAt';
 export const RECENT_ICONS_LIMIT = 24;
 
 export type SettingsValue = Readonly<Record<string, unknown>>;
