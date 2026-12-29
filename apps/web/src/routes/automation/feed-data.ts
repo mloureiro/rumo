@@ -86,6 +86,7 @@ export function useFeeds(): FeedsData | null {
 export interface TaskTitle {
   readonly id: string;
   readonly title: string | null;
+  readonly icon: string | null;
   readonly missing: boolean;
 }
 
@@ -93,20 +94,34 @@ export function useTaskTitles(ids: readonly string[]): ReadonlyMap<string, TaskT
   const page = usePage();
   const results = useQueries({
     queries: ids.map((id) => ({
-      queryKey: [...(page?.base ?? []), 'task-title', id],
+      queryKey: [...(page?.base ?? []), 'task-heading', id],
       enabled: page !== null,
       retry: false,
-      queryFn: async ({ signal }): Promise<string> => {
-        if (page === null) return UNREADABLE_TITLE;
+      queryFn: async ({
+        signal,
+      }): Promise<{ readonly title: string; readonly icon: string | null }> => {
+        if (page === null) return { title: UNREADABLE_TITLE, icon: null };
         const { task } = await page.call(getClientTaskRoute, { id }, { signal });
-        return (await attemptTaskField(page.keys, 'title', task, task.title)) ?? UNREADABLE_TITLE;
+        const [title, icon] = await Promise.all([
+          attemptTaskField(page.keys, 'title', task, task.title),
+          attemptTaskField(page.keys, 'icon', task, task.icon ?? null),
+        ]);
+        return { title: title ?? UNREADABLE_TITLE, icon };
       },
     })),
   });
   return new Map(
     ids.map((id, index) => {
       const result = results[index];
-      return [id, { id, title: result?.data ?? null, missing: result?.isError === true }];
+      return [
+        id,
+        {
+          id,
+          title: result?.data?.title ?? null,
+          icon: result?.data?.icon ?? null,
+          missing: result?.isError === true,
+        },
+      ];
     }),
   );
 }

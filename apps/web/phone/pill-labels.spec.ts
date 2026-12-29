@@ -75,7 +75,7 @@ for (const size of ['', ' @desktop']) {
     await page.goto('/automation');
     await page.getByRole('button', { name: 'Edit' }).first().click();
     await expect(page.getByRole('dialog', { name: 'Edit schedule' })).toBeVisible();
-    await expectWholeLabels(page, 'Urgent', 'shopping-app');
+    await expectWholeLabels(page, 'shopping-app');
 
     await page.goto('/settings/machines/laptop');
     await expectWholeLabels(page, 'Billing gaps');

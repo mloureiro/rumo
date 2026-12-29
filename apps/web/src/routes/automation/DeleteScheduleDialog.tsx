@@ -1,13 +1,8 @@
-import { Button, Modal, Stack, Text } from '@mantine/core';
+import { Button, Modal } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { Trash } from '../../components/icons.js';
-import {
-  FormFailure,
-  failureSentence,
-  useFailure,
-  type OwnReasons,
-} from '../../components/index.js';
+import { Notice, failureSentence, useFailure, type OwnReasons } from '../../components/index.js';
 import { useConfirmSheet } from '../../components/ConfirmDialog.js';
 import type { ScheduleView } from './schedule-model.js';
 
@@ -52,32 +47,33 @@ export function DeleteScheduleDialog(props: {
       onClose={close}
       title="Delete schedule"
       centered={!phoneSheet}
+      size={480}
       classNames={{
         ...sheet.classNames,
         content: phoneSheet ? 'rumo-auto-dialog rumo-confirm-sheet' : 'rumo-auto-dialog',
         title: 'rumo-auto-dialog-title',
       }}
     >
-      <Stack>
-        <Text>{view?.title} will stop creating tasks. Tasks it already created stay.</Text>
-        <div className="rumo-failure-foot">
-          <FormFailure reason={failure?.sentence ?? null} />
-          <div className="rumo-failure-actions">
-            <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
-              Cancel
-            </Button>
-            <Button
-              variant="subtle"
-              color="var(--rumo-danger)"
-              aria-disabled={busy || undefined}
-              leftSection={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-              onClick={confirm}
-            >
-              Delete
-            </Button>
-          </div>
+      <p className="rumo-auto-delete-text">
+        {view?.title} will stop creating tasks. Tasks it already created stay.
+      </p>
+      <div className="rumo-auto-dialog-foot">
+        {failure === null ? null : <Notice tone="danger">{failure.sentence}</Notice>}
+        <div className="rumo-failure-actions">
+          <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            variant="subtle"
+            color="var(--rumo-danger)"
+            aria-disabled={busy || undefined}
+            leftSection={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+            onClick={confirm}
+          >
+            Delete
+          </Button>
         </div>
-      </Stack>
+      </div>
     </Modal>
   );
 }

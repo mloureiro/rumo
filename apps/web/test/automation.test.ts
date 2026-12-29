@@ -178,7 +178,7 @@ describe('Automation machine filter', () => {
     ).toEqual([expect.stringContaining('Nightly audit')]);
     expect(within(await list('Any machine')).getByText('Release notes')).toBeInTheDocument();
     expect(screen.queryByText('Rebuild index')).not.toBeInTheDocument();
-    expect(await screen.findByText('3 that mac-mini may run')).toBeInTheDocument();
+    expect(await screen.findByText('3')).toHaveClass('rumo-auto-count');
   });
 
   it('[web-115] with a machine in the URL, feeds show that machine only', async () => {
@@ -373,7 +373,6 @@ describe('Automation schedules', () => {
     const audit = within((await screen.findByText('Nightly audit')).closest('li') as HTMLElement);
     expect(audit.getByText('mac-mini')).toBeInTheDocument();
     expect(audit.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Nightly audit',
       'Delete',
       'Edit',
       'Pause',
@@ -486,16 +485,13 @@ describe('Automation feeds', () => {
     expect(world.feedRequests).toHaveLength(1);
   });
 
-  it('[web-133] on a phone a feed row keeps its actions in a menu and leaves out the integration line', async () => {
+  it('[web-133] on a phone a feed row offers the same two buttons', async () => {
     media.phone = true;
     const { user } = render('/automation?view=feeds');
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
 
-    expect(row.queryByRole('button', { name: /^Pause / })).not.toBeInTheDocument();
-    expect(row.queryByText('tools:github › open-issues')).not.toBeInTheDocument();
-
-    await user.click(row.getByRole('button', { name: 'Actions of github-issues' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Pause' }));
+    expect(row.getByRole('button', { name: 'Run now github-issues' })).toBeInTheDocument();
+    await user.click(row.getByRole('button', { name: 'Pause github-issues' }));
 
     await waitFor(() => expect(world.feedRequests).toHaveLength(1));
     await waitFor(() => expect(row.getByRole('status')).toHaveTextContent('Request sent'));
@@ -598,13 +594,56 @@ describe('Automation feeds', () => {
   it('[web-116] a failed run shows its error and the row says when it failed', async () => {
     const { user } = render('/automation?view=feeds');
     const row = within((await screen.findByText('sentry-errors')).closest('li') as HTMLElement);
-    expect(row.getByText('Last run 1 h ago, failed')).toBeInTheDocument();
+    expect(row.getByText(/^Last run 1 h ago,/)).toHaveTextContent('Last run 1 h ago, failed');
 
     await user.click(row.getByRole('button', { name: 'Show runs of sentry-errors' }));
 
     const region = within(await row.findByRole('region', { name: 'Runs of sentry-errors' }));
     expect(region.getByText('Failed')).toBeInTheDocument();
     expect(region.getByText('401 Unauthorized: token expired')).toBeInTheDocument();
+    expect(region.getByText(/^Renew the token in /)).toBeInTheDocument();
+  });
+
+  it('[web-116] an invalid run reads apart from a failed one', async () => {
+    world.feedMachines = [];
+    publish(
+      'studio',
+      JSON.stringify({
+        feeds: [
+          feed('linear-assigned', {
+            last: run(5, counts(0, 0, 0), {
+              ok: false,
+              invalid: true,
+              error: 'The feed config has no team key.',
+            }),
+            history: [],
+          }),
+        ],
+      }),
+    );
+    const { user } = render('/automation?view=feeds');
+    const row = within((await screen.findByText('linear-assigned')).closest('li') as HTMLElement);
+    expect(row.getByText(/^Last run 6 min ago,/)).toHaveTextContent('Last run 6 min ago, invalid');
+
+    await user.click(row.getByRole('button', { name: 'Show runs of linear-assigned' }));
+
+    const region = within(await row.findByRole('region', { name: 'Runs of linear-assigned' }));
+    expect(region.getByText('Invalid')).toBeInTheDocument();
+    expect(region.queryByText(/^Renew the token/)).not.toBeInTheDocument();
+  });
+
+  it('[web-116] a machine the server refuses says why beside its inert feed buttons', async () => {
+    world.machines = world.machines.map((machine) =>
+      machine.name === 'mac-mini' ? { ...machine, clientStatus: 'incompatible' } : machine,
+    );
+    const { user } = render('/automation?view=feeds');
+    const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);
+    const pause = row.getByRole('button', { name: 'Pause github-issues' });
+
+    await waitFor(() => expect(pause).toHaveAttribute('aria-disabled', 'true'));
+    expect(pause).toHaveAccessibleDescription(/mac-mini/);
+    await user.click(pause);
+    expect(world.feedRequests).toHaveLength(0);
   });
 
   it('[web-116] a machine on an older CLI shows its last run and says history needs a newer CLI', async () => {
@@ -807,16 +846,64 @@ describe('what a schedule row shows', () => {
     ).toBeInTheDocument();
   });
 
+  it('[web-576] an ended schedule is dimmed and says why Edit and Pause do nothing', async () => {
+    change(NIGHTLY, { ended: true, remaining: 0 });
+    const { user } = render('/automation');
+    const nightly = await row('Nightly audit');
+
+    expect(nightly).toHaveAttribute('data-dim');
+    const edit = within(nightly).getByRole('button', { name: 'Edit Nightly audit' });
+    expect(edit).toHaveAttribute('aria-disabled', 'true');
+    expect(edit).toHaveAccessibleDescription('This schedule has ended');
+    await user.click(edit);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await row('Work report')).not.toHaveAttribute('data-dim');
+  });
+
+  it('[web-576] a row shows its newest three tasks and links to the rest', async () => {
+    for (const id of ['n1', 'n2', 'n3', 'n4']) {
+      await world.seed({ id, title: `Audit ${id}`, overrides: { scheduleId: NIGHTLY } });
+    }
+    render('/automation');
+
+    const tasks = within(await screen.findByRole('list', { name: 'Tasks of Nightly audit' }));
+    expect(tasks.getAllByRole('listitem')).toHaveLength(4);
+    expect(tasks.getByRole('link', { name: '1 more' })).toHaveAttribute(
+      'href',
+      `/automation?schedule=${NIGHTLY}`,
+    );
+  });
+
   it('[web-576] an opened schedule shows its limit, model, effort and auto-done', async () => {
     change(NIGHTLY, { maxConcurrent: 2, model: 'my-model', effort: 'low', autoDone: true });
     const { user } = render('/automation');
 
-    await user.click(await screen.findByRole('button', { name: 'Show details of Nightly audit' }));
+    await user.click(await screen.findByRole('link', { name: 'Nightly audit' }));
 
-    const details = within(screen.getByRole('region', { name: 'Details of Nightly audit' }));
-    for (const text of ['Max at once: 2', 'Model: my-model', 'Effort: Low', 'Auto-done']) {
-      expect(details.getByText(text)).toBeInTheDocument();
-    }
+    expect(await screen.findByRole('heading', { name: 'Max at once: 2' })).toBeInTheDocument();
+    const facts = within(screen.getByRole('region', { name: 'Settings' }));
+    const shown = facts
+      .getAllByRole('term')
+      .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+    expect(shown).toEqual([
+      ['Priority', 'Normal'],
+      ['Model', 'my-model'],
+      ['Effort', 'low'],
+      ['Auto-done', 'On'],
+    ]);
+  });
+
+  it('[web-576] an opened schedule names the schedule that follows it', async () => {
+    change(NOTES, { everyMs: null, after: { scheduleId: NIGHTLY, delayMs: 1_800_000 } });
+    render(`/automation?schedule=${NIGHTLY}`);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Release notes runs 30 min after this' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
+      'href',
+      `/automation?schedule=${NOTES}`,
+    );
   });
 
   it('[web-576] a feed machine links to its page and says when its CLI is incompatible', async () => {

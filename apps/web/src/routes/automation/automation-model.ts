@@ -1,16 +1,26 @@
-import { agoText, parseTime } from '../../time/format.js';
+import { agoText, dayTimeText, parseTime } from '../../time/format.js';
 import type { Feed, FeedOutcome, FeedRunView, FeedTaskRef, MachineFeeds } from './feed-model.js';
 import type { ScheduleView } from './schedule-model.js';
 
 export const ALL_MACHINES = 'All machines';
 export const MACHINE_PARAM = 'machine';
 export const VIEW_PARAM = 'view';
+export const SCHEDULE_PARAM = 'schedule';
 export const FEEDS_HREF = `/automation?${VIEW_PARAM}=feeds`;
 
 export type AutomationView = 'schedules' | 'feeds';
 
 export const viewOf = (value: string | null): AutomationView =>
   value === 'feeds' ? 'feeds' : 'schedules';
+
+export function scheduleHref(id: string | null, search: string): string {
+  const query = new URLSearchParams(search);
+  query.delete(VIEW_PARAM);
+  query.delete(SCHEDULE_PARAM);
+  if (id !== null) query.set(SCHEDULE_PARAM, id);
+  const text = query.toString();
+  return text === '' ? '/automation' : `/automation?${text}`;
+}
 
 export function carryQuery(href: string, search: string): { pathname: string; search: string } {
   const [pathname = href, own] = href.split('?');
@@ -74,15 +84,6 @@ export function feedGroups(
   );
 }
 
-export const scheduleCount = (
-  count: number,
-  project: string | null,
-  machine: string | null,
-): string =>
-  `${count}${project === null ? '' : ` in ${project}`}${
-    machine === null ? '' : ` that ${machine} may run`
-  }`;
-
 export const feedCount = (groups: readonly MachineFeeds[], machine: string | null): string => {
   const total = groups.reduce((sum, group) => sum + group.feeds.length, 0);
   if (machine !== null) return `${total} on ${machine}`;
@@ -106,10 +107,15 @@ const dayStart = (time: number): number => {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 };
 
+const clockOf = (date: Date): string => `${two(date.getHours())}:${two(date.getMinutes())}`;
+
+export const momentText = (at: number, now: number): string =>
+  dayStart(at) === dayStart(now) ? clockOf(new Date(at)) : dayTimeText(at);
+
 export function runWhen(run: FeedRunView, now: number): { absolute: string; relative: string } {
   const at = parseTime(run.startedAt ?? run.at) ?? now;
   const date = new Date(at);
-  const clock = `${two(date.getHours())}:${two(date.getMinutes())}`;
+  const clock = clockOf(date);
   const days = Math.round((dayStart(now) - dayStart(at)) / 86_400_000);
   const day =
     days === 0
@@ -120,15 +126,26 @@ export function runWhen(run: FeedRunView, now: number): { absolute: string; rela
   return { absolute: `${day} ${clock}`, relative: agoText(at, now) };
 }
 
+const plainName = (text: string): string => text.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-');
+
+export function feedLabel(feed: Pick<Feed, 'name' | 'integration' | 'action'>): {
+  readonly text: string;
+  readonly name: string | null;
+} {
+  const { name, integration, action } = feed;
+  if (integration === null || action === null) return { text: name, name: null };
+  const text = `${integration} › ${action}`;
+  return { text, name: plainName(text) === plainName(name) ? null : name };
+}
+
 export type RunState = 'ok' | 'failed' | 'invalid';
 
 export const runState = (run: FeedRunView): RunState =>
   run.invalid ? 'invalid' : run.ok ? 'ok' : 'failed';
 
-export interface RunSummary {
-  readonly state: RunState | 'never';
-  readonly text: string;
-}
+export type RunSummary =
+  | { readonly state: 'never'; readonly text: string }
+  | { readonly state: RunState; readonly text: string; readonly outcome: string };
 
 export function lastRunSummary(feed: Feed, now: number): RunSummary {
   const [newest] = feed.runs;
@@ -136,7 +153,7 @@ export function lastRunSummary(feed: Feed, now: number): RunSummary {
   const state = runState(newest);
   const ago = agoText(parseTime(newest.startedAt ?? newest.at) ?? now, now);
   const outcome = state === 'ok' ? 'OK' : state === 'failed' ? 'failed' : 'invalid';
-  return { state, text: `Last run ${ago}, ${outcome}` };
+  return { state, text: `Last run ${ago}`, outcome };
 }
 
 export interface CountPart {
