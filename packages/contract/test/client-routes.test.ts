@@ -5,6 +5,7 @@ import {
   CLIENT_BODY_LIMIT,
   clientEvent,
   clientRoutes,
+  FEATURES,
   listClientTasksRoute,
   MAX_SEEN_IDS,
   routeByName,
@@ -592,6 +593,19 @@ describe('client routes: tasks, schedules, transcript, me, revision, events', ()
       }).success,
     ).toBe(false);
     expect(parse(request, { id: schedule, title: sealed, input: sealed }).success).toBe(false);
+  });
+
+  it('[contract-031] schedules/update takes an optional project and edit-schedule takes none', () => {
+    expect(FEATURES).toContain('schedule-project');
+    const { request } = route('client.schedules.update');
+    expect(parse(request, { ...scheduleUpdate, projectId: uuid }).success).toBe(true);
+    expect(parse(request, { ...scheduleUpdate, projectId: null }).success).toBe(false);
+    const edit = routeByName('machine.edit-schedule')!.request;
+    const { id, title, input, ...settings } = scheduleUpdate;
+    expect(parse(edit, { id, title, input, settings }).success).toBe(true);
+    expect(
+      parse(edit, { id, title, input, settings: { ...settings, projectId: uuid } }).success,
+    ).toBe(false);
   });
 
   it('[contract-003] schedule routes carry the scheduling module and the schedules feature', () => {

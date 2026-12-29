@@ -34,6 +34,7 @@ export const accountExportQuery = z
     cursor: z.string().min(1).max(1024).optional(),
     snapshot: accountSnapshotId.optional(),
     withFollowUpStart: queryBoolean.optional(),
+    withRunDirectory: queryBoolean.optional(),
   })
   .strict();
 

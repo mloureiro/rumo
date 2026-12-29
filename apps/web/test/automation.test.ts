@@ -243,6 +243,29 @@ describe('Automation machine filter', () => {
     expect(await screen.findByText('Nightly audit')).toBeInTheDocument();
   });
 
+  it('[web-639] a revoked machine has a card after the others, only while every machine shows', async () => {
+    world.machines = [
+      { name: 'old-laptop', clientStatus: 'unknown', revokedAt: isoAt(-minutes(60)) },
+      ...world.machines,
+    ];
+    const { user } = render('/automation?view=feeds');
+
+    const card = await screen.findByRole('region', { name: 'old-laptop' });
+    expect(card).toHaveTextContent(
+      /^old-laptopRevoked .*Never seenThe feeds of this machine cannot be read here\.$/,
+    );
+    expect(within(card).getByRole('link', { name: 'old-laptop' })).toHaveAttribute(
+      'href',
+      '/settings/machines/old-laptop',
+    );
+    expect(card.parentElement?.lastElementChild).toBe(card);
+
+    await user.click(screen.getByRole('combobox', { name: 'Machine' }));
+    expect(screen.queryByRole('option', { name: /old-laptop/ })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: /laptop/ }));
+    await waitFor(() => expect(card).not.toBeInTheDocument());
+  });
+
   it('[web-115] a machine with no feeds gets a note about feeds only, which clears the filter', async () => {
     const { user } = render('/automation?view=feeds&machine=studio');
 

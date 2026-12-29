@@ -22,4 +22,4 @@ export {
   SNAPSHOT_LIFETIME_MS,
 } from './snapshot.js';
 export { accountSummary, deleteAccount } from './summary.js';
-export { withoutFollowUpStart } from './rows.js';
+export { withoutField } from './rows.js';

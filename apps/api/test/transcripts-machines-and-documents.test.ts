@@ -12,6 +12,7 @@ import {
   blind,
   call,
   envelope,
+  giveDirectory,
   issue,
   listen,
   seedTask,
@@ -110,6 +111,35 @@ describe('transcripts', () => {
       4991, 4992, 4993, 4994, 4995, 4996, 4997, 4999,
     ]);
     expect(listed.body.events.every((entry) => entry.kind !== 'context')).toBe(true);
+  });
+
+  it('[api-162] a run keeps the directory its task had when it started, told only to a client that asks', async () => {
+    const { name, token } = await enrolled();
+    const started = await giveDirectory(board, name);
+    const taskId = uniqueName('task');
+    await seedTask(board, { id: taskId, machine: name, directoryId: started });
+    const runId = uniqueName('run');
+    await upload(token, taskId, runId, [event(0)]);
+    await board.database.withOwner(OWNER, (tx) =>
+      tx
+        .update(schema.task)
+        .set({ machine: null, directoryId: null })
+        .where(eq(schema.task.id, taskId)),
+    );
+    await upload(token, taskId, runId, [event(1)]);
+    const loose = uniqueName('run');
+    await upload(token, taskId, loose, [event(0)], { startedAt: '2026-01-02T00:00:00.000Z' });
+
+    const asked = await call(board, 'client.transcript.runs', {
+      id: taskId,
+      withDirectory: 'true',
+    } as never);
+    expect(asked.body.runs).toMatchObject([
+      { id: loose, directoryId: null },
+      { id: runId, directoryId: started },
+    ]);
+    const plain = await call(board, 'client.transcript.runs', { id: taskId });
+    expect(plain.body.runs.filter((run) => 'directoryId' in run)).toEqual([]);
   });
 
   it('[api-081] refuses more than 5000 events and an unknown task', async () => {

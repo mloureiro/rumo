@@ -392,7 +392,7 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       app: FastifyInstance,
       table: AccountTable,
       snapshot?: string,
-      asked: { withFollowUpStart?: 'true' } = {},
+      asked: { withFollowUpStart?: 'true'; withRunDirectory?: 'true' } = {},
     ): Promise<unknown[]> => {
       const rows: unknown[] = [];
       let cursor: string | undefined;
@@ -536,6 +536,16 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       } finally {
         await call(sourceApp, '/api/client/account/snapshot-release', { snapshot });
       }
+    });
+
+    it('[api-162] run rows carry their directory only when the export asks for it', async () => {
+      const plain = (await exportAll(sourceApp, 'transcript_run')) as object[];
+      expect(plain.length).toBeGreaterThan(0);
+      expect(plain.filter((row) => 'directoryId' in row)).toEqual([]);
+      const full = (await exportAll(sourceApp, 'transcript_run', undefined, {
+        withRunDirectory: 'true',
+      })) as object[];
+      expect(full.filter((row) => !('directoryId' in row))).toEqual([]);
     });
 
     it('[api-099] export follows its cursor across pages and refuses a cursor from another table', async () => {

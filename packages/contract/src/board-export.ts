@@ -346,6 +346,7 @@ const transcriptRunRow = z
     startedAt: exportTime,
     lastEventAt: exportTime,
     eventCount: count,
+    directoryId: nullable(directoryId).optional(),
   })
   .strict();
 

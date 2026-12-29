@@ -1,3 +1,4 @@
+import type { WireTranscriptRun } from '@rumo/contract';
 import { useState, type ReactNode } from 'react';
 
 import type { OfflineMachine } from '../../../components/machines/index.js';
@@ -13,6 +14,8 @@ import { LockedValue } from './LockedValue.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
+export type LastRun = Pick<WireTranscriptRun, 'machine' | 'directoryId'>;
+
 export function PlaceRow(props: {
   readonly view: TaskView;
   readonly data: TaskData;
@@ -20,12 +23,11 @@ export function PlaceRow(props: {
   readonly marks: SaveMarks;
   readonly projectName: string | null;
   readonly offline: OfflineMachine | null;
-  readonly lastMachine: string | null;
+  readonly lastRun: LastRun | null;
   readonly now: number;
   readonly lockedReason: string | undefined;
 }): ReactNode {
-  const { view, data, actions, marks, projectName, offline, lastMachine, now, lockedReason } =
-    props;
+  const { view, data, actions, marks, projectName, offline, lastRun, now, lockedReason } = props;
   const { task } = view;
   const [pending, setPending] = useState<RunsOnValue>(null);
   const [asking, setAsking] = useState(false);
@@ -39,6 +41,7 @@ export function PlaceRow(props: {
       ? null
       : (data.directories.find((directory) => directory.id === directoryId)?.path ?? null);
   const pinnedPath = pathOf(task.directoryId) ?? view.legacyDirectory;
+  const lastPath = pathOf(lastRun?.directoryId ?? null);
   const legacyOnly = task.directoryId === null ? view.legacyDirectory : null;
   const locked = lockedReason !== undefined;
 
@@ -68,9 +71,21 @@ export function PlaceRow(props: {
               </p>
             ) : task.machine === null ? (
               <p className="rumo-details-under">
-                {lastMachine === null
-                  ? 'the first free one takes it'
-                  : `last run on ${lastMachine}`}
+                {lastRun === null ? (
+                  'the first free one takes it'
+                ) : (
+                  <>
+                    last run on {lastRun.machine}
+                    {lastPath === null ? null : (
+                      <>
+                        {' · '}
+                        <span className="rumo-task-path" title={lastPath}>
+                          {homePath(lastPath)}
+                        </span>
+                      </>
+                    )}
+                  </>
+                )}
               </p>
             ) : null}
             {offline === null ? null : (

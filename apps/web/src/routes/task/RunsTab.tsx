@@ -21,7 +21,7 @@ import {
 } from '../../components/icons.js';
 import { loadFailed, LoadingShape, Markdown } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
-import { boardKey, retryFirstLoad } from '../../tasks/task-list.js';
+import { boardKey, retryFirstLoad, RUN_DIRECTORY_FEATURE } from '../../tasks/task-list.js';
 import { agoText, fullDateText, parseTime } from '../../time/format.js';
 import type { TaskData } from './task-data.js';
 import {
@@ -290,7 +290,17 @@ export function useRuns(
     queryFn: async ({ signal }): Promise<WireTranscriptRun[]> => {
       const client = clientOf(data.serverId);
       if (client === null) return [];
-      const answer = await callRoute(client, clientTranscriptRunsRoute, { id: taskId }, { signal });
+      const answer = await callRoute(
+        client,
+        clientTranscriptRunsRoute,
+        {
+          id: taskId,
+          ...(data.features.includes(RUN_DIRECTORY_FEATURE)
+            ? { withDirectory: 'true' as const }
+            : {}),
+        },
+        { signal },
+      );
       return byStart(answer.runs);
     },
   });

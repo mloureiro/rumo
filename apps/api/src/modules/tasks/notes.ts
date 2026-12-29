@@ -16,7 +16,7 @@ export const addNote = async (
   const [row] = await tx
     .insert(note)
     .values({
-      id: randomUUID(),
+      id: draft.id ?? randomUUID(),
       taskId,
       author: draft.author,
       kind: draft.kind,
