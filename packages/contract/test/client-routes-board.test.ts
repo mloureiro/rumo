@@ -427,6 +427,17 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(request, { table: 'task', withFollowUpStart: 'yes' }).success).toBe(false);
   });
 
+  it('[contract-030] a run list and an account export take an optional flag that asks for the directory of a run', () => {
+    expect(FEATURES).toContain('run-directory');
+    const runs = route('client.transcript.runs').request;
+    expect(parse(runs, { id: 't1', withDirectory: 'true' }).success).toBe(true);
+    expect(parse(runs, { id: 't1', withDirectory: 'yes' }).success).toBe(false);
+    const exported = route('client.account.export').request;
+    expect(parse(exported, { table: 'transcript_run', withRunDirectory: 'true' }).success).toBe(
+      true,
+    );
+  });
+
   it('[contract-029] applying a polished prompt is a feature of its route and the revision route is gone', () => {
     expect(FEATURES).toContain('apply-polish');
     expect(route('client.tasks.apply-polish').feature).toBe('apply-polish');

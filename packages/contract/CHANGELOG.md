@@ -4,6 +4,10 @@
 
 The `schedule-project` feature marks a server that can move a schedule to another project. `schedules/update` takes an optional `projectId`; without it the schedule keeps its project. The `place` of the same request must be in the project the schedule ends up in. The pending occurrence that has not started goes with the schedule and leaves its epic; an occurrence that already started stays where it is. An unknown project answers `not-found` and an archived one `conflict`. A client sends `projectId` only when the server advertises the feature, because an older server refuses the unknown key. The machine command `edit-schedule` does not change. The contract level stays 1.
 
+## 1.16.0
+
+The `run-directory` feature marks a server that keeps the directory each run started in. `transcript/runs` takes an optional `withDirectory`, and with `withDirectory=true` every run carries `directoryId`, the id of the directory the task had when the run sent its first events, or null when it had none or the run is older than the feature. The id names a row of `directories/list`; the path stays sealed there. `BoardExport` run rows accept an optional `directoryId`, so an older export still imports; `account/export` puts it on a run row only when the request sets `withRunDirectory=true`, because an older client parses its export strictly. A client sends either flag only when the server advertises the feature, because an older server refuses the unknown key. The contract level stays 1.
+
 ## 1.15.0
 
 The `apply-polish` feature marks a server that applies a polished prompt: `tasks/apply-polish` was declared and answered `unavailable` on every earlier server. The route now sits behind the feature, so a client says that an older server does not offer it. The request and the answer do not change. The client route `revision` is removed with no stub: nothing called it and no server ever served it. The contract level stays 1.

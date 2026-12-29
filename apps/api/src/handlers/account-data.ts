@@ -12,7 +12,7 @@ import {
   snapshotPage,
   takeSnapshot,
   userKeyId,
-  withoutFollowUpStart,
+  withoutField,
 } from '../modules/board-export/index.js';
 import { announceRevoked, announceTaskChange } from '../modules/events/index.js';
 import { isTrue } from './tasks.js';
@@ -40,9 +40,13 @@ export const accountDataHandlers: HandlerSet = ({ services }) => ({
         ? exportPage(tx, principal.owner, input.table, input.cursor)
         : snapshotPage(tx, principal.owner, input.snapshot, input.table, input.cursor),
     );
-    return isTrue(input.withFollowUpStart)
-      ? page
-      : { ...page, rows: withoutFollowUpStart(page.rows) };
+    const refused = [
+      ...(input.table === 'task' && !isTrue(input.withFollowUpStart) ? ['startsFollowUps'] : []),
+      ...(input.table === 'transcript_run' && !isTrue(input.withRunDirectory)
+        ? ['directoryId']
+        : []),
+    ];
+    return { ...page, rows: refused.reduce(withoutField, page.rows) };
   },
   'client.account.snapshot': async ({ principal }) => ({
     snapshot: await services.database.withOwner(

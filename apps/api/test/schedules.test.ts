@@ -438,10 +438,11 @@ describe.each(TARGETS)('schedules on $name', (target) => {
 
       await board.due(card.id);
       await board.use((tx) => claimTask(tx, card.id, 'm1'));
-      expect(await move(board.projectId)).toMatchObject({
-        pending: 'started',
-        schedule: { projectId: board.projectId },
-      });
+      const back = await move(board.projectId);
+      expect(back).toMatchObject({ pending: 'updated', schedule: { projectId: board.projectId } });
+      expect(back.schedule.occurrenceTaskId).not.toBe(card.id);
+      const following = await board.use((tx) => getTask(tx, back.schedule.occurrenceTaskId!));
+      expect(following.projectId).toBe(board.projectId);
       expect((await board.use((tx) => getTask(tx, card.id))).projectId).toBe(other);
     });
 

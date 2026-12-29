@@ -4,6 +4,8 @@ import { Link, useLocation } from 'react-router';
 
 import { Terminal } from '../../../components/icons.js';
 import { agoText, fullDateText, parseTime } from '../../../time/format.js';
+import { runFailuresOf } from '../run-failures.js';
+import type { ThreadEntry } from '../task-model.js';
 import { tabSearch } from '../TaskTabs.js';
 import { DetailsGroup } from './DetailsGroup.js';
 
@@ -24,13 +26,15 @@ const metaOf = (
 
 export function RunsGroup(props: {
   readonly runs: readonly WireTranscriptRun[] | undefined;
+  readonly thread: readonly ThreadEntry[];
   readonly params: URLSearchParams;
   readonly live: boolean;
   readonly now: number;
 }): ReactNode {
-  const { runs, params, live, now } = props;
+  const { runs, thread, params, live, now } = props;
   const state: unknown = useLocation().state;
   if (runs === undefined) return null;
+  const failures = runFailuresOf(thread, runs);
   return (
     <DetailsGroup name="Runs" region={false} {...(runs.length === 0 ? {} : { note: runs.length })}>
       {runs.length === 0 ? (
@@ -41,6 +45,7 @@ export function RunsGroup(props: {
         <ul className="rumo-details-items">
           {runs.map((run, index) => {
             const started = parseTime(run.startedAt);
+            const failure = failures.get(run.id);
             return (
               <li key={run.id}>
                 <Link
@@ -54,6 +59,9 @@ export function RunsGroup(props: {
                   <span className="rumo-details-run-meta">
                     {metaOf(run, started, now, live && index === runs.length - 1)}
                   </span>
+                  {failure === undefined ? null : (
+                    <span className="rumo-details-run-failure">{`Failed: ${failure}`}</span>
+                  )}
                 </Link>
               </li>
             );

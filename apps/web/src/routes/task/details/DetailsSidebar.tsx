@@ -68,7 +68,7 @@ export function DetailsSidebar(props: {
         marks={marks}
         projectName={props.projectName}
         offline={props.offline}
-        lastMachine={props.runs?.at(-1)?.machine ?? null}
+        lastRun={props.runs?.at(-1) ?? null}
         now={now}
       />
       <ContextGroup usage={usage} />
@@ -83,6 +83,7 @@ export function DetailsSidebar(props: {
       <WatchesGroup view={view} actions={actions} />
       <RunsGroup
         runs={props.runs}
+        thread={view.thread}
         params={props.params}
         live={view.task.status === 'running'}
         now={now}

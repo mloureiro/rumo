@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { NoteText } from '@rumo/contract';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
@@ -114,11 +116,10 @@ export const failTask = async (
 ): Promise<{ applied: boolean; row: TaskRow }> => {
   const current = await lockTask(tx, id);
   if (notHeldBy(current, caller, 'running') !== undefined) return { applied: false, row: current };
+  // A client takes the last note of a task in Needs me as the reason its run failed.
+  const row = await transitionTask(tx, current, { to: 'needs-me', by: 'machine' });
   await reportedBy(tx, id, message, caller);
-  return {
-    applied: true,
-    row: await transitionTask(tx, current, { to: 'needs-me', by: 'machine' }),
-  };
+  return { applied: true, row };
 };
 
 export const stoppedTask = async (
@@ -189,11 +190,9 @@ export const wakeTask = async (
   const current = await lockTask(tx, id);
   if (notHeldBy(current, { machine: caller.machine }, 'waiting') !== undefined)
     return { applied: false, row: current };
+  const row = await transitionTask(tx, current, { to: 'todo', place: 'top', by: 'machine' });
   await reportedBy(tx, id, message, caller);
-  return {
-    applied: true,
-    row: await transitionTask(tx, current, { to: 'todo', place: 'top', by: 'machine' }),
-  };
+  return { applied: true, row };
 };
 
 export const askTask = async (
@@ -207,19 +206,20 @@ export const askTask = async (
     throw new ApiError('forbidden', 'an agent proposed this task; only the user starts it');
   const refused = notHeldBy(current, caller, 'running');
   if (refused !== undefined) throw new ApiError('conflict', refused);
-  const question = await addNote(tx, id, {
+  const questionId = randomUUID();
+  await transitionTask(tx, current, {
+    to: 'needs-me',
+    by: 'agent',
+    set: { openQuestionNoteId: questionId },
+  });
+  return addNote(tx, id, {
+    id: questionId,
     author: 'agent',
     kind: 'question',
     body: asked.body,
     questions: asked.questions,
     by: caller.machine,
   });
-  await transitionTask(tx, current, {
-    to: 'needs-me',
-    by: 'agent',
-    set: { openQuestionNoteId: question.id },
-  });
-  return question;
 };
 
 export interface RunInbox {

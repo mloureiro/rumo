@@ -1564,6 +1564,34 @@ describe('the Details column', () => {
     expect(screen.getAllByRole('region', { name: 'Runs' })).toHaveLength(1);
   });
 
+  it.each([
+    ['the folder', DIRECTORY_REPO, 'last run on laptop · /work/repo'],
+    ['no folder when it is gone', '99999999-9999-4999-8999-999999999999', 'last run on laptop'],
+  ])('[web-637] says where the last run was, with %s', async (_name, directoryId, text) => {
+    world.features = [...world.features, 'run-directory'];
+    await world.seed({ id: ID, title: 'Anywhere', status: 'needs-me' });
+    await world.seedRun(ID, 'run-first-0001', [], undefined, directoryId);
+    openTask();
+
+    const details = await screen.findByRole('complementary', { name: 'Details' });
+    const line = await within(details).findByText(/^last run on laptop/);
+    await waitFor(() => expect(line.textContent).toBe(text));
+  });
+
+  it('[web-636] says under a failed run why it failed', async () => {
+    await world.seed({ id: ID, title: 'Broken', status: 'needs-me' });
+    await world.seedRun(ID, 'run-first-0001', []);
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'system', kind: 'event', body: 'No directory on this machine. Add one.' },
+    ]);
+    openTask();
+
+    const details = await screen.findByRole('complementary', { name: 'Details' });
+    expect(await within(details).findByRole('link', { name: /^Run 1 laptop/ })).toHaveTextContent(
+      'Failed: No directory on this machine.',
+    );
+  });
+
   it('[web-521] names the task it was forked from and links every run', async () => {
     await world.seed({ id: 'source', title: 'The source', status: 'done' });
     await world.seed({

@@ -15,7 +15,11 @@ const tellsNothingOfTheRun = ({ note, body }: ThreadEntry): boolean => {
   if (note.author === 'user') return true;
   if (note.author !== 'server' || body === null) return false;
   const event = parseServerEvent(body);
-  return event?.type === 'priority' || event?.type === 'follow-up-started';
+  return (
+    event?.type === 'priority' ||
+    event?.type === 'follow-up-started' ||
+    (event?.type === 'moved' && event.from === 'running')
+  );
 };
 
 export function runErrorOf(view: TaskView): TaskError | null {
