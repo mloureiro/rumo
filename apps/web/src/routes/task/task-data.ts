@@ -50,15 +50,17 @@ import { featuresOf, useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import {
   POLL_MS,
-  retryFirstLoad,
   boardKey,
   taskKey,
+  livePoll,
+  referencePoll,
   withEpic,
   withFollowUpStart,
   withWaitsFor,
 } from '../../tasks/task-list.js';
 import { useStreamState } from '../../tasks/use-event-stream.js';
-import { fetchProjectNames } from '../../projects/fetch-projects.js';
+import type { ProjectEntry } from '../../projects/fetch-projects.js';
+import { useProjectEntries } from '../../projects/use-projects.js';
 import { useEpics, type EpicActions, type EpicEntry } from '../../epics/index.js';
 import {
   attempt,
@@ -189,6 +191,10 @@ const TITLE_FROM_SCHEDULE: OwnReasons = {
 const NO_SKILLS: readonly Skill[] = [];
 const NO_LANES: ReadonlyMap<string, readonly Lane[]> = new Map();
 const NO_RULES: readonly LinkRule[] = [];
+const NO_PROJECTS: { id: string; name: string }[] = [];
+
+const projectOptionsOf = (entries: readonly ProjectEntry[]) =>
+  entries.map(({ id, label }) => ({ id, name: label }));
 
 const previousText = (title: string, prompt: string): string =>
   `Previous title: ${title}\n\nPrevious prompt:\n\n${prompt}`;
@@ -212,12 +218,12 @@ export function useTaskData(id: string): TaskData | null {
     queryKey: taskKey(scope, keyId, id),
     enabled,
     refetchInterval: (query) => {
-      const otherwise = stream === 'open' ? false : POLL_MS;
       const { error } = query.state;
-      return error instanceof ApiError && error.code === 'not-found'
-        ? otherwise
-        : retryFirstLoad(otherwise)(query);
+      if (!(error instanceof ApiError && error.code === 'not-found'))
+        return livePoll(stream)(query);
+      return stream === 'open' ? false : POLL_MS;
     },
+    refetchOnWindowFocus: true,
     retry: (count, error) =>
       !(error instanceof ApiError && error.code === 'not-found') && count < 2,
     queryFn: async ({ signal }): Promise<TaskView> => {
@@ -242,19 +248,12 @@ export function useTaskData(id: string): TaskData | null {
 
   const epics = useEpics();
 
-  const projects = useQuery({
-    queryKey: [...boardKey(scope, keyId), 'projects'],
-    enabled: enabled && features.includes('projects'),
-    queryFn: async ({ signal }) => {
-      const client = clientRef.current;
-      if (client === null || keys === null) return new Map<string, string>();
-      return fetchProjectNames(client, keys, { signal });
-    },
-  });
+  const projects = useProjectEntries(projectOptionsOf);
 
   const directories = useQuery({
     queryKey: [...boardKey(scope, keyId), 'directories'],
     enabled: enabled && features.includes('directories'),
+    refetchInterval: referencePoll,
     queryFn: async ({ signal }): Promise<DirectoryOption[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];
@@ -274,6 +273,7 @@ export function useTaskData(id: string): TaskData | null {
   const links = useQuery({
     queryKey: [...boardKey(scope, keyId), 'links'],
     enabled: enabled && features.includes('link-rules'),
+    refetchInterval: referencePoll,
     queryFn: async ({ signal }): Promise<readonly LinkRule[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];
@@ -283,12 +283,6 @@ export function useTaskData(id: string): TaskData | null {
       return text === null ? [] : parseLinkRules(text);
     },
   });
-
-  const projectOptions = useMemo(
-    () =>
-      [...(projects.data ?? new Map<string, string>())].map(([pid, name]) => ({ id: pid, name })),
-    [projects.data],
-  );
 
   const directoryPath = (() => {
     const task = detail.data?.task;
@@ -321,7 +315,7 @@ export function useTaskData(id: string): TaskData | null {
         : error === null
           ? LOAD_FAILED
           : failureSentence(LOAD_FAILED, error, LOAD_UNREADABLE),
-    projects: projectOptions,
+    projects: projects.data ?? NO_PROJECTS,
     epics: epics?.epics,
     epicsFailed: epics?.failed === true,
     epicsFetching: epics?.fetching === true,

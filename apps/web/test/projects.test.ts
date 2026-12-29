@@ -1,5 +1,5 @@
 import { createClientProjectRoute } from '@rumo/contract';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,6 +15,7 @@ import {
   scopePill as pill,
 } from './scope.js';
 import { media } from './setup.js';
+import { REFERENCE_GAP_MS, RELOAD_GAP_MS } from '../src/tasks/live-reload.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO } from './task-world.js';
 
 const TASK_HOME = '88888888-8888-4888-8888-888888888881';
@@ -49,7 +50,12 @@ beforeEach(async () => {
   });
 });
 
+// A change that leaves the task list identical waits out the rest of the read at the stream's opening.
+const pastTheRest = () =>
+  act(async () => void (await vi.advanceTimersByTimeAsync(REFERENCE_GAP_MS + RELOAD_GAP_MS)));
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -141,13 +147,16 @@ describe('project filter', () => {
   });
 
   it('[web-081] a chosen project that is archived elsewhere falls back to all projects', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const { user } = render();
     await screen.findByText('Home chore');
     await choose(user, 'Alpha');
     await waitFor(() => expect(screen.queryByText('Bravo chore')).not.toBeInTheDocument());
     const row = world.rows.find((candidate) => candidate.id === PROJECT_ALPHA);
     if (row !== undefined) row.archived = true;
+    await pastTheRest();
     world.push('changed');
+    await pastTheRest();
     expect(await screen.findByText('Bravo chore')).toBeInTheDocument();
     expect(await pill()).toHaveTextContent('All projects');
     expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toEqual([]);

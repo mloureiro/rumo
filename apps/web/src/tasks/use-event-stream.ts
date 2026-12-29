@@ -5,14 +5,8 @@ import { joinEventStream } from './event-stream.js';
 
 export type StreamState = 'unknown' | 'open' | 'down';
 
-export function useEventStream(
-  serverId: string,
-  client: ServerClient | null,
-  onChanged: () => void,
-): StreamState {
+export function useStreamState(serverId: string, client: ServerClient | null): StreamState {
   const [state, setState] = useState<StreamState>('unknown');
-  const changed = useRef(onChanged);
-  changed.current = onChanged;
   const clientRef = useRef(client);
   clientRef.current = client;
   const ready = client !== null;
@@ -20,14 +14,9 @@ export function useEventStream(
     const current = clientRef.current;
     if (!ready || current === null) return undefined;
     return joinEventStream(serverId, current, {
-      changed: () => changed.current(),
+      changed: () => undefined,
       state: setState,
     });
   }, [serverId, ready]);
   return state;
 }
-
-export const ignoreChange = (): void => undefined;
-
-export const useStreamState = (serverId: string, client: ServerClient | null): StreamState =>
-  useEventStream(serverId, client, ignoreChange);

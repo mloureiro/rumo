@@ -28,6 +28,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -667,7 +668,7 @@ describe('Settings › Notifications', () => {
     expect(world.taskLists.slice(listsBefore).some(readsInput)).toBe(false);
   }, 20_000);
 
-  it('[web-073] stops polling the attention list while the event stream is open and reads it again on a change', async () => {
+  it('[web-073] does not poll the attention list every few seconds while the event stream is open, and reads it at once on a change', async () => {
     world.features = [...world.features, 'attention'];
     await world.setDocument('settings', JSON.stringify({ notifications: { desktop: true } }), 1);
     const { shown } = grant('granted');
@@ -691,6 +692,32 @@ describe('Settings › Notifications', () => {
     await waitFor(() => expect(shown).toHaveLength(1));
     expect(shown[0]?.title).toBe('Answer me');
   }, 20_000);
+
+  it('[web-623] notifies within 15 s from a hidden tab when the open stream says nothing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    world.features = [...world.features, 'attention'];
+    await world.setDocument('settings', JSON.stringify({ notifications: { desktop: true } }), 1);
+    const { shown } = grant('granted');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    render('/list?status=closed');
+    await screen.findByRole('heading', { name: 'Closed' });
+    await waitFor(() => expect(world.attentionPolls).toBeGreaterThan(0));
+    await advance(2_000);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await act(async () => void window.dispatchEvent(new Event('visibilitychange')));
+    await world.seedTask({
+      id: '88888888-8888-4888-8888-888888888885',
+      title: 'Answer me',
+      status: 'needs-me',
+    });
+
+    await advance(15_000);
+
+    await waitFor(() => expect(shown).toHaveLength(1));
+    expect(shown[0]?.title).toBe('Answer me');
+    expect(world.eventStreamsOpened).toBe(1);
+  });
 
   it('[web-073] shares one event stream with the board instead of opening its own', async () => {
     world.features = [...world.features, 'attention'];

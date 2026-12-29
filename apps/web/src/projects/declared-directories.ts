@@ -5,6 +5,7 @@ import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query
 import { loadFailed } from '../components/LoadFailed.js';
 import { usePage } from '../pages/index.js';
 import { attempt } from '../tasks/card-model.js';
+import { referencePoll } from '../tasks/task-list.js';
 
 export const PROJECT_DIRECTORIES = 'project-directories';
 export const UNREADABLE_DIRECTORY = 'Unreadable directory';
@@ -49,6 +50,7 @@ export function useDeclaredDirectories(
     queries: names.map((machine) => ({
       queryKey: [...(page?.base ?? []), DECLARED_DIRECTORIES, machine, withLastUsed],
       enabled: page !== null && offered && machines !== undefined,
+      refetchInterval: referencePoll,
       queryFn: async ({ signal }): Promise<readonly DeclaredDirectory[]> => {
         if (page === null) return [];
         const answer = await page.call(
@@ -98,6 +100,7 @@ export function useProjectDirectoryCountsQuery(): UseQueryResult<ReadonlyMap<str
   return useQuery({
     queryKey: [...(page?.base ?? []), 'project-directory-counts'],
     enabled: page !== null && page.features.includes(PROJECT_DIRECTORIES),
+    refetchInterval: referencePoll,
     queryFn: async ({ signal }): Promise<ReadonlyMap<string, number>> => {
       if (page === null) return new Map();
       const answer = await page.call(listClientDirectoriesRoute, {}, { signal });

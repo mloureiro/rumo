@@ -1,7 +1,7 @@
 import { listClientTasksRoute } from '@rumo/contract';
 import type { Keys } from '@rumo/sealing';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { useRef, type MutableRefObject } from 'react';
+import { useEffect, useRef, type MutableRefObject } from 'react';
 
 import { callRoute } from '../auth/api.js';
 import { useKeys } from '../keys/index.js';
@@ -9,15 +9,34 @@ import { featuresOf, useServers } from '../servers/index.js';
 import type { ServerClient } from '../transport/client.js';
 import { countProposals, decryptCard, resolveBlockers, type BoardCard } from './card-model.js';
 import { CONTEXT_FEATURE } from './context-model.js';
-import { ignoreChange, useEventStream, type StreamState } from './use-event-stream.js';
+import { joinLiveReload } from './live-reload.js';
+import { useStreamState, type StreamState } from './use-event-stream.js';
 
 export const POLL_MS = 5_000;
+export const SAFETY_POLL_MS = 15_000;
+export const REFERENCE_POLL_MS = 60_000;
 export const LEAN_LIST_FEATURE = 'lean-task-list';
 
 export const retryFirstLoad =
   (otherwise: number | false) =>
   (query: { readonly state: { readonly data: unknown; readonly errorUpdateCount: number } }) =>
     query.state.data === undefined && query.state.errorUpdateCount > 0 ? POLL_MS : otherwise;
+
+interface Polled {
+  readonly state: {
+    readonly data: unknown;
+    readonly error: Error | null;
+    readonly errorUpdateCount: number;
+  };
+}
+
+const pollUnlessFailed = (healthy: number) => (query: Polled) =>
+  retryFirstLoad(query.state.error === null ? healthy : POLL_MS)(query);
+
+export const livePoll = (stream: StreamState) =>
+  pollUnlessFailed(stream === 'open' ? SAFETY_POLL_MS : POLL_MS);
+
+export const referencePoll = pollUnlessFailed(REFERENCE_POLL_MS);
 
 export const leanList = (features: readonly string[]): { withoutInput?: 'true' } =>
   features.includes(LEAN_LIST_FEATURE) ? { withoutInput: 'true' } : {};
@@ -89,20 +108,20 @@ export function useTaskListOwnedIf(owner: boolean): TaskList {
   const scope = serverId ?? '';
   const features = serverId === null ? [] : featuresOf(connectionOf(serverId));
 
-  const stream = useEventStream(
-    scope,
-    keys === null || !hasClient ? null : clientRef.current,
-    owner
-      ? () => void queryClient.invalidateQueries({ queryKey: boardKey(scope, keyId) })
-      : ignoreChange,
-  );
-  const interval = owner && stream !== 'open' ? POLL_MS : false;
+  const stream = useStreamState(scope, keys === null || !hasClient ? null : clientRef.current);
   const enabled = keys !== null && hasClient;
+
+  useEffect(() => {
+    const client = clientRef.current;
+    if (!owner || !enabled || client === null) return undefined;
+    return joinLiveReload(queryClient, scope, keyId, client);
+  }, [owner, enabled, queryClient, scope, keyId]);
 
   const tasks = useQuery({
     queryKey: tasksKey(scope, keyId),
     enabled,
-    refetchInterval: retryFirstLoad(interval),
+    refetchInterval: owner ? livePoll(stream) : retryFirstLoad(false),
+    refetchOnWindowFocus: true,
     queryFn: async ({ signal }): Promise<BoardCard[]> => {
       const client = clientRef.current;
       if (client === null || keys === null) return [];

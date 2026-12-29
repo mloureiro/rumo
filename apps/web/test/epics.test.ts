@@ -27,6 +27,7 @@ import {
   scopePill,
 } from './scope.js';
 import { media } from './setup.js';
+import { REFERENCE_GAP_MS, RELOAD_GAP_MS } from '../src/tasks/live-reload.js';
 
 const EPIC_LAUNCH = '55555555-5555-4555-8555-555555555551';
 const EPIC_CLEANUP = '55555555-5555-4555-8555-555555555552';
@@ -84,7 +85,12 @@ beforeEach(async () => {
   for (const task of tasks) await world.seed(task);
 });
 
+// A change that leaves the task list identical waits out the rest of the read at the stream's opening.
+const pastTheRest = () =>
+  act(async () => void (await vi.advanceTimersByTimeAsync(REFERENCE_GAP_MS + RELOAD_GAP_MS)));
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -202,10 +208,13 @@ describe('epic pill and filter', () => {
   });
 
   it('[web-139] a chosen epic deleted elsewhere falls back to all epics and leaves nothing stored', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     await inAlphaWithLaunch();
     expect(Object.keys(localStorage).filter((key) => FILTER_KEY.test(key))).toHaveLength(1);
     world.epicRows = world.epicRows.filter((row) => row.id !== EPIC_LAUNCH);
+    await pastTheRest();
     world.push('changed');
+    await pastTheRest();
 
     expect(await scopeNaming('Alpha')).toBeInTheDocument();
     expect(await screen.findByText('Cleanup todo')).toBeInTheDocument();
@@ -517,6 +526,7 @@ describe('the epic line', () => {
   });
 
   it('[web-567] a refetch while editing never replaces what was typed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const { user } = await inAlphaWithLaunch();
     const field = await startRename(user);
     await user.clear(field);
@@ -524,7 +534,9 @@ describe('the epic line', () => {
     const launch = launchRow();
     if (launch === undefined) throw new Error('no launch epic');
     launch.name = 'Renamed elsewhere';
+    await pastTheRest();
     world.push('changed');
+    await pastTheRest();
 
     expect(
       await screen.findByRole('button', { name: 'Scope: localhost, Alpha, Renamed elsewhere' }),

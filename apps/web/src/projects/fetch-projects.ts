@@ -60,12 +60,3 @@ export async function fetchProjectEntries(
   );
   return entries.sort((left, right) => left.position - right.position);
 }
-
-export async function fetchProjectNames(
-  client: ServerClient,
-  keys: Keys,
-  options?: RequestOptions,
-): Promise<Map<string, string>> {
-  const entries = await fetchProjectEntries(client, keys, options);
-  return new Map(entries.map((entry) => [entry.id, entry.label]));
-}

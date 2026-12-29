@@ -32,6 +32,7 @@ export function useClosedCards(enabled: boolean): ClosedCards {
     queryKey: [...closedKey(page?.serverId ?? '', page?.keys.keyId ?? ''), projectId ?? 'all'],
     enabled: enabled && page !== null,
     refetchInterval: CLOSED_POLL_MS,
+    refetchOnWindowFocus: true,
     queryFn: async ({ signal }): Promise<BoardCard[]> => {
       if (page === null) return [];
       const answer = await page.call(

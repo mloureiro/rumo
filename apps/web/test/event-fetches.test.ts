@@ -1,7 +1,21 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  clientEventsRoute,
+  clientTranscriptContextRoute,
+  clientTranscriptEventsRoute,
+  clientTranscriptRunsRoute,
+  getClientSettingsRoute,
+  getClientTaskRoute,
+  listClientDirectoriesRoute,
+  listClientEpicsRoute,
+  listClientMachinesRoute,
+  listClientProjectsRoute,
+  listClientTasksRoute,
+} from '@rumo/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
+import { REFERENCE_GAP_MS, RELOAD_GAP_MS } from '../src/tasks/live-reload.js';
 import { BoardWorld, frozenClock } from './board-world.js';
 import { openSettings } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
@@ -13,6 +27,7 @@ const TASK = '99999999-9999-4999-8999-999999999991';
 const QUIET_MS = 400;
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -121,6 +136,7 @@ describe('one change event, one fetch', () => {
     );
     const check: ConnectionCheck = async (server, transport) =>
       (server.id === added.entry.id ? b : a).check(server, transport);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const { user } = renderApp({
       registry,
       check,
@@ -136,9 +152,13 @@ describe('one change event, one fetch', () => {
       await within(groupB).findByRole('button', { name: rowNamed('Bravo') }),
     ).toBeInTheDocument();
     await settled(b);
+    // Past the rest that the read at the stream's opening starts.
+    await advance(REFERENCE_GAP_MS + RELOAD_GAP_MS);
     const listsBefore = b.projectLists;
     expect(await requestsAfterEvent(b)).toBe(1);
-    expect(b.projectLists).toBeGreaterThan(listsBefore);
+    // A slow load ends the earlier read late, so the gap after it can still be running.
+    await advance(REFERENCE_GAP_MS);
+    await waitFor(() => expect(b.projectLists).toBeGreaterThan(listsBefore));
   });
 
   it('[web-082] shows a project renamed on Settings in the pill and the open menu without a reload', async () => {
@@ -164,5 +184,121 @@ describe('one change event, one fetch', () => {
       await within(menu).findByRole('button', { name: rowNamed('Alpha prime') }),
     ).toBeInTheDocument();
     expect(within(menu).queryByRole('button', { name: rowNamed('Alpha') })).toBeNull();
+  });
+});
+
+const REFERENCES_AT_LEAST = [
+  listClientProjectsRoute.path,
+  listClientMachinesRoute.path,
+  listClientEpicsRoute.path,
+  listClientDirectoriesRoute.path,
+  getClientSettingsRoute.path,
+];
+const TASK_READS: readonly string[] = [
+  listClientTasksRoute.path,
+  getClientTaskRoute.path,
+  clientTranscriptRunsRoute.path,
+  clientTranscriptEventsRoute.path,
+  clientTranscriptContextRoute.path,
+];
+
+const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+const pathsOf = (world: ProjectsWorld, from: number): string[] =>
+  world.calls.slice(from).map((call) => call.path);
+
+const timesIn = (paths: readonly string[], path: string): number =>
+  paths.filter((asked) => asked === path).length;
+
+const openTaskPage = async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const world = await projectsWorld();
+  world.features = ['projects', 'epics', 'directories', 'link-rules', 'settings-document'];
+  vi.stubGlobal('fetch', world.fetch);
+  renderApp({ path: `/tasks/${TASK}`, check: world.check, clock: frozenClock });
+  expect(await screen.findByRole('heading', { name: 'Home chore' })).toBeInTheDocument();
+  await waitFor(() => expect(world.eventStreamsOpened).toBe(1));
+  // Past the rest that the read at the stream's opening starts.
+  await advance(REFERENCE_GAP_MS + 1_000);
+  const references = [
+    ...new Set(pathsOf(world, 0).filter((path) => !TASK_READS.includes(path))),
+  ].filter((path) => path !== clientEventsRoute.path);
+  expect(references).toEqual(expect.arrayContaining(REFERENCES_AT_LEAST));
+  return { world, references };
+};
+
+describe('a change reads what changed', () => {
+  it('[web-624] reads the task list for a task change, and no reference route', async () => {
+    const { world, references } = await openTaskPage();
+    world.tasks[0]!.status = 'needs-me';
+    const from = world.calls.length;
+
+    await act(async () => world.push('changed'));
+    await waitFor(() => expect(timesIn(pathsOf(world, from), getClientTaskRoute.path)).toBe(1));
+    await advance(2_000);
+
+    const asked = pathsOf(world, from);
+    expect(timesIn(asked, listClientTasksRoute.path)).toBe(1);
+    expect(asked.filter((path) => references.includes(path))).toEqual([]);
+  });
+
+  it.each([
+    ['one change', 1],
+    ['ten changes in a second', 10],
+  ])(
+    '[web-624] asks each reference route once after %s that left the task list identical',
+    async (_name, changes) => {
+      const { world, references } = await openTaskPage();
+      const from = world.calls.length;
+
+      for (let count = 0; count < changes; count += 1) {
+        await act(async () => world.push('changed'));
+        await advance(100);
+      }
+      await waitFor(() =>
+        expect(references.filter((path) => timesIn(pathsOf(world, from), path) === 0)).toEqual([]),
+      );
+      await advance(2_000);
+
+      const asked = pathsOf(world, from);
+      expect(references.map((path) => [path, timesIn(asked, path)])).toEqual(
+        references.map((path) => [path, 1]),
+      );
+    },
+  );
+
+  it('[web-624] shows a project renamed with a task change after the 60 s poll', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const world = await projectsWorld();
+    vi.stubGlobal('fetch', world.fetch);
+    const { user } = renderApp({ check: world.check, clock: frozenClock });
+    expect(await screen.findByText('Home chore')).toBeInTheDocument();
+    await chooseProject(user, 'Alpha');
+    await advance(REFERENCE_GAP_MS + 1_000);
+
+    world.tasks[0]!.status = 'needs-me';
+    world.rows = world.rows.map((row) =>
+      row.id === PROJECT_ALPHA ? { ...row, name: 'Alpha prime' } : row,
+    );
+    await act(async () => world.push('changed'));
+    await advance(20_000);
+    expect(screen.getByRole('button', { name: 'Scope: Alpha' })).toBeInTheDocument();
+    await advance(45_000);
+
+    expect(await screen.findByRole('button', { name: 'Scope: Alpha prime' })).toBeInTheDocument();
+  });
+
+  it('[web-624] asks for the projects and the machines once when the board loads', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const world = await projectsWorld();
+    world.features = ['projects', 'machine-presence'];
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ check: world.check, clock: frozenClock });
+    expect(await screen.findByText('Home chore')).toBeInTheDocument();
+    await advance(3_000);
+
+    const asked = pathsOf(world, 0);
+    expect(timesIn(asked, listClientProjectsRoute.path)).toBe(1);
+    expect(timesIn(asked, listClientMachinesRoute.path)).toBe(1);
   });
 });

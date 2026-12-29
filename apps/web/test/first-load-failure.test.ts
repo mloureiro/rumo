@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { appRoutes } from '../src/app/index.js';
 import { READ_TIMEOUT_MS } from '../src/auth/api.js';
+import { RELOAD_GAP_MS } from '../src/tasks/live-reload.js';
 import { POLL_MS } from '../src/tasks/task-list.js';
 import { frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
@@ -237,6 +238,8 @@ describe('a first load of a task that failed', () => {
   it('[web-618] does not ask again for a task that was not found, with the stream open', async () => {
     open('/tasks/missing');
     await screen.findByText('Task not found', {}, { timeout: 8_000 });
+    // Past the one read that the stream's opening queues behind the first load.
+    await advance(RELOAD_GAP_MS * 2);
     const before = timesAsked(getClientTaskRoute.path);
 
     await advance(POLL_MS * 2);

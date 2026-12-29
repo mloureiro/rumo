@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { usePage } from '../../pages/index.js';
 import { parseSharedAgents, type SharedAgent } from '../../tasks/agents-model.js';
+import { referencePoll } from '../../tasks/task-list.js';
 
 export function useSharedAgents() {
   const page = usePage();
@@ -11,6 +12,7 @@ export function useSharedAgents() {
   const query = useQuery({
     queryKey: [...(page?.base ?? []), 'shared-agents'],
     enabled: page !== null && offered,
+    refetchInterval: referencePoll,
     queryFn: async ({ signal }): Promise<SharedAgent[] | 'unreadable'> => {
       if (page === null) return [];
       const { document } = await page.call(sharedClientAgentsRoute, {}, { signal });
