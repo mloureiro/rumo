@@ -26,6 +26,11 @@ const PAGE_SIZE = 100;
 const MAX_PAGES = 5;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
+export function limitedSignal(ms: number, interrupt: AbortSignal | undefined): AbortSignal {
+  const timeout = AbortSignal.timeout(ms);
+  return interrupt === undefined ? timeout : AbortSignal.any([timeout, interrupt]);
+}
+
 export function parseSemver(text: string): [number, number, number] | null {
   const match = SEMVER.exec(text);
   return match === null ? null : [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -86,14 +91,14 @@ function assetsOf(value: unknown): ReleaseAsset[] {
   });
 }
 
-export function parseReleases(json: unknown): Release[] {
+export function parseReleases(json: unknown, prefix: string = RELEASE_TAG_PREFIX): Release[] {
   if (!Array.isArray(json)) throw new CliError('the release list is not a JSON array');
   const releases: Release[] = [];
   for (const entry of json as unknown[]) {
     if (!isRecord(entry) || entry.draft === true || entry.prerelease === true) continue;
     const tag = entry.tag_name;
-    if (typeof tag !== 'string' || !tag.startsWith(RELEASE_TAG_PREFIX)) continue;
-    const version = tag.slice(RELEASE_TAG_PREFIX.length);
+    if (typeof tag !== 'string' || !tag.startsWith(prefix)) continue;
+    const version = tag.slice(prefix.length);
     if (parseSemver(version) === null) continue;
     releases.push({ version, tag, assets: assetsOf(entry.assets) });
   }
@@ -107,12 +112,16 @@ function pageUrl(url: string, page: number): string {
   return next.href;
 }
 
-async function fetchPage(fetchFn: typeof fetch, url: string): Promise<unknown> {
+async function fetchPage(
+  fetchFn: typeof fetch,
+  url: string,
+  interrupt: AbortSignal | undefined,
+): Promise<unknown> {
   let response: Response;
   try {
     response = await fetchFn(url, {
       headers: { accept: 'application/vnd.github+json' },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      signal: limitedSignal(FETCH_TIMEOUT_MS, interrupt),
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -129,11 +138,13 @@ async function fetchPage(fetchFn: typeof fetch, url: string): Promise<unknown> {
 export async function fetchReleases(
   fetchFn: typeof fetch,
   env: Readonly<Record<string, string | undefined>>,
+  prefix: string = RELEASE_TAG_PREFIX,
+  interrupt?: AbortSignal,
 ): Promise<Release[]> {
   const url = releasesUrl(env);
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const json = await fetchPage(fetchFn, pageUrl(url, page));
-    const releases = parseReleases(json);
+    const json = await fetchPage(fetchFn, pageUrl(url, page), interrupt);
+    const releases = parseReleases(json, prefix);
     if (releases.length > 0 || (json as unknown[]).length < PAGE_SIZE) return releases;
   }
   return [];
