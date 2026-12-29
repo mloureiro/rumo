@@ -57,6 +57,53 @@ Rules ([ADR-0001](adr/0001-dependency-rule-and-versioning.md)):
   history in the checkout), the cell fails the job. The job ends with "compatibility matrix: <n> of 4 cells
   compared".
 
+### Publishing the server app and the browser client
+
+The server app and the browser client are published from every green `main`, without tags or manifest commits made by
+hand. `.github/workflows/publish.yml` does it, and it lands **switched off**.
+
+**Turning it on.** Create the repository variable `PUBLISH_RELEASES` with the value `true`, exactly (Settings › Secrets
+and variables › Actions › Variables, or `gh variable set PUBLISH_RELEASES --body true`). Delete the variable to turn it
+off. While it is off, a push to `main` ends green and builds and publishes nothing.
+
+**What triggers what.**
+
+| Trigger                                                                | Builds                   | Publishes   |
+| ---------------------------------------------------------------------- | ------------------------ | ----------- |
+| The `CI` workflow succeeds for a push to `main` of this repository, on | the parts the plan names | those parts |
+| The same, off                                                          | nothing                  | nothing     |
+| `workflow_dispatch` of `Publish` (dry run, variable not needed)        | both parts, as artifacts | never       |
+| Scheduled or manual CI, another branch, a fork, a failed CI            | nothing                  | nothing     |
+
+A `workflow_run` workflow starts only from the file on `main`, so neither the real run nor the dry run exists before the
+file is merged.
+
+**Version and tag.** `<major>.<minor>.<n>`: major and minor from the part's manifest, `n` the first-parent commit count
+of `main`. It is written into the checkout of the build job and never committed. Tags are `server-app-v<version>` and
+`web-v<version>`, created by GitHub when the release is made public.
+
+**The plan** (`tools/repo/src/publish-plan.ts`) compares the commit with the newest published tag of each part, so a
+failed run is covered by the next one. A version that is not newer than that tag is not published: an older commit that
+finishes late ends green and changes nothing.
+
+| Part           | Published when one of these changed (tests, docs and changelogs alone do not count)     |
+| -------------- | --------------------------------------------------------------------------------------- |
+| Server app     | `apps/server-app`, `apps/api`, `apps/cli`, `packages/*`, the lockfile, root build files |
+| Browser client | `apps/web`, `assets/tokens`, `packages/*`, the lockfile, root build files               |
+
+**Files of a release.** `rumo-server-app.zip` (the ad-hoc signed app) or `rumo-web.zip` (the built site, `index.html`
+at the root), `release.json` (`part`, `version`, `commit`, `contract`, `contractVersion`, `schemaVersion`, the last one
+`null` for the browser client), `SHA256SUMS` over both, and `SHA256SUMS.minisig` once the publish key exists.
+
+**Order.** Each release is a draft until its files are uploaded. A draft left by a failed run holds no tag and is
+replaced on the next attempt. Releases are never marked "latest". The newest 20 releases of each of the two parts stay;
+older ones are deleted with their tags. `cli-v*`, `contract-v*` and `sealing-v*` are never touched.
+
+**Signing.** Without `apps/server-app/update-key.pub` nothing is signed. With it, `SHA256SUMS` is signed with the tag as
+trusted comment and checked against that public key, and a missing `PUBLISH_MINISIGN_KEY` or
+`PUBLISH_MINISIGN_PASSWORD` secret fails the run before any release exists. `scripts/keys/minisign-init.sh publish`
+creates the pair and prints how to create the secrets.
+
 ## 2. Contract
 
 ([ADR-0002](adr/0002-contract-style-and-handshake.md))
