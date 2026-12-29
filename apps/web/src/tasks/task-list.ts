@@ -62,7 +62,6 @@ export const withFollowUpStart = (features: readonly string[]): { withFollowUpSt
   features.includes(FOLLOW_UP_FEATURE) ? { withFollowUpStart: 'true' } : {};
 
 export const RUN_DIRECTORY_FEATURE = 'run-directory';
-export const SCHEDULE_PROJECT_FEATURE = 'schedule-project';
 
 export const listRequest = (
   features: readonly string[],
