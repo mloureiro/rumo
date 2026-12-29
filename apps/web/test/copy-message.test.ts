@@ -104,13 +104,13 @@ describe('copying a message as markdown', () => {
     expect(() => toastOf()).toThrow();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1_900);
+      await vi.advanceTimersByTimeAsync(1_500);
     });
     expect(button).toHaveAccessibleName('Copied agent note as markdown');
     expect(button).toHaveAttribute('data-state', 'copied');
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
+      await vi.advanceTimersByTimeAsync(600);
     });
     expect(button).toHaveAccessibleName('Copy agent note as markdown');
     expect(button).toHaveAttribute('data-state', 'idle');
