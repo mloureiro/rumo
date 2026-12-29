@@ -81,3 +81,22 @@ fn server_app_159_an_update_starts_only_alone_and_keeps_every_other_action_out()
     }
     assert!(activity.begin(Busy::Quit).is_ok());
 }
+
+#[test]
+fn server_app_174_an_open_dialog_keeps_an_update_out_and_no_other_action() {
+    let (_dir, activity, _) = activity();
+    let dialog = activity.begin(Busy::Dialog).unwrap();
+
+    assert_eq!(activity.begin(Busy::Update).err(), Some(Busy::Dialog));
+    assert!(!activity.is_busy());
+    for other in [Busy::Enrolment, Busy::Backup, Busy::Recovery] {
+        drop(activity.begin(other).unwrap());
+    }
+    drop(dialog);
+
+    let update = activity.begin(Busy::Update).unwrap();
+    assert_eq!(activity.begin(Busy::Dialog).err(), Some(Busy::Update));
+    drop(update);
+    activity.begin(Busy::Quit).unwrap().keep();
+    assert_eq!(activity.begin(Busy::Dialog).err(), Some(Busy::Quit));
+}

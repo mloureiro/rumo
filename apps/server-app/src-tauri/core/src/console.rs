@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::{Value, json};
 
 use crate::actions::Action;
-use crate::activity::{Activity, Busy};
+use crate::activity::{Activity, Busy, Ticket};
 use crate::app::Running;
 use crate::backup::Outcome;
 use crate::backup_desk::{BackupView, Desk};
@@ -428,6 +428,11 @@ impl Console {
         }
     }
 
+    // `None` when the app is on its way out, and no dialog is opened then.
+    pub fn hold_for_dialog(&self) -> Option<Ticket> {
+        self.activity.begin(Busy::Dialog).ok()
+    }
+
     pub fn request_quit(&self) {
         self.quitting.request();
         self.begin_quit();
@@ -617,7 +622,7 @@ impl Console {
         }
     }
 
-    fn finish_backup(&self, outcome: &Outcome, held: Option<crate::activity::Ticket>) {
+    fn finish_backup(&self, outcome: &Outcome, held: Option<Ticket>) {
         self.desk.lock().unwrap().finish(outcome);
         if outcome.resume_failed
             && let Some(services) = self.services.read().unwrap().as_ref()

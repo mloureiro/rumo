@@ -1,4 +1,11 @@
+#[cfg(target_os = "macos")]
+use std::sync::Arc;
+
+#[cfg(target_os = "macos")]
+use rumo_server_core::console::Console;
 use tauri::AppHandle;
+#[cfg(target_os = "macos")]
+use tauri::Manager;
 
 #[cfg(target_os = "macos")]
 fn panel() -> Option<String> {
@@ -22,6 +29,7 @@ fn panel() -> Option<String> {
 
 #[cfg(target_os = "macos")]
 pub fn folder(app: &AppHandle) -> Option<String> {
+    let _held = app.state::<Arc<Console>>().hold_for_dialog()?;
     let (sender, receiver) = std::sync::mpsc::channel();
     let scheduled = app.run_on_main_thread(move || {
         let _ = sender.send(panel());

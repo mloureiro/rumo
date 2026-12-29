@@ -11,6 +11,8 @@ pub enum Busy {
     Backup,
     Recovery,
     Update,
+    // A dialog of the tray app holds its main thread, so an update must not quit under it.
+    Dialog,
     Quit,
 }
 
@@ -21,21 +23,25 @@ impl Busy {
             Busy::Backup => "a backup is running",
             Busy::Recovery => "a recovery action is running",
             Busy::Update => "an update is starting",
+            Busy::Dialog => "a dialog is open",
             Busy::Quit => "the app is quitting",
         }
     }
 }
 
 fn conflicts(wanted: Busy, active: &[Busy]) -> Option<Busy> {
+    let mut actions = active.iter().copied().filter(|kind| *kind != Busy::Dialog);
     match wanted {
         Busy::Quit => None,
-        Busy::Enrolment => active.iter().copied().find(|kind| {
+        Busy::Dialog => actions.find(|kind| matches!(kind, Busy::Update | Busy::Quit)),
+        Busy::Update => active.first().copied(),
+        Busy::Enrolment => actions.find(|kind| {
             matches!(
                 kind,
                 Busy::Enrolment | Busy::Recovery | Busy::Update | Busy::Quit
             )
         }),
-        Busy::Backup | Busy::Recovery | Busy::Update => active.first().copied(),
+        Busy::Backup | Busy::Recovery => actions.next(),
     }
 }
 
@@ -65,12 +71,18 @@ impl Activity {
         }))
     }
 
+    // The actions that run. An open dialog is not one.
     pub fn active(&self) -> Vec<Busy> {
-        self.0.active.lock().unwrap().clone()
+        let active = self.0.active.lock().unwrap();
+        active
+            .iter()
+            .copied()
+            .filter(|kind| *kind != Busy::Dialog)
+            .collect()
     }
 
     pub fn is_busy(&self) -> bool {
-        !self.0.active.lock().unwrap().is_empty()
+        !self.active().is_empty()
     }
 
     pub fn begin(&self, kind: Busy) -> Result<Ticket, Busy> {
