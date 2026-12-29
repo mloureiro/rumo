@@ -17,6 +17,7 @@ export const LAYOUT = {
   apiContractVersion: 'api/contract-version',
   cliVersion: 'cli/version',
   cli: 'cli/rumo',
+  keychainHelper: 'keychain/rumo-keychain',
   web: 'web',
 } as const;
 
@@ -27,6 +28,7 @@ export const DEFAULT_SOURCES = {
   api: path.join(REPO_ROOT, 'apps/api/dist/rumo-api'),
   cli: path.join(REPO_ROOT, 'apps/cli/dist/release/rumo-darwin-arm64'),
   web: path.join(REPO_ROOT, 'apps/web/dist'),
+  keychainHelper: path.join(PART_ROOT, 'src-tauri/target/release/rumo-keychain'),
   apiManifest: path.join(REPO_ROOT, 'apps/api/package.json'),
   cliManifest: path.join(REPO_ROOT, 'apps/cli/package.json'),
   contractManifest: path.join(REPO_ROOT, 'packages/contract/package.json'),
