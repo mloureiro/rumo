@@ -5,6 +5,7 @@ import { Check, Clock, LockSimple, Stop } from '../../components/icons.js';
 import { Markdown } from '../../components/index.js';
 import { parseTime } from '../../time/format.js';
 import { CollapsedText } from './CollapsedText.js';
+import { CopyMarkdown } from './CopyMarkdown.js';
 import { PolishCard, type PolishSupport } from './PolishCard.js';
 import { showQuestionCard } from './question-card.js';
 import { QUESTION_HINT } from './QuestionCards.js';
@@ -170,6 +171,14 @@ function NoteView(props: {
           )}
         </div>
       )}
+      {open === null && entry.body !== null && entry.body !== '' ? (
+        <div className="rumo-task-actions">
+          <CopyMarkdown
+            text={entry.body}
+            what={note.author === 'user' ? 'your note' : 'agent note'}
+          />
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -192,7 +201,12 @@ function PromptEntry(props: {
           <span className="rumo-task-unreadable">{UNREADABLE_PROMPT}</span>
         </p>
       ) : (
-        <CollapsedText text={text} collapsible={collapsible} moreLabel={PROMPT_LINES_HINT} />
+        <CollapsedText
+          text={text}
+          collapsible={collapsible}
+          moreLabel={PROMPT_LINES_HINT}
+          actions={text === '' ? undefined : <CopyMarkdown text={text} what="prompt" />}
+        />
       )}
     </article>
   );
