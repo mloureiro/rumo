@@ -344,6 +344,24 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       ).toBe('not-found');
     });
 
+    it('[api-154] a heartbeat reports a new placement, a new clock minute or nothing', async () => {
+      const board = await newBoard();
+      const running = await board.running();
+      const caller = { machine: 'm1', run: running.runId! };
+      const minute = Math.floor(Date.now() / MINUTE) * MINUTE;
+      const beat = (lane: string, after: number, by = caller) =>
+        board.use((tx) =>
+          heartbeatTask(tx, running.id, { lane, borrowed: false }, by, new Date(minute + after)),
+        );
+      expect(await beat('lane-a', 0)).toBe('placement');
+      expect(await beat('lane-a', MINUTE - 1)).toBeNull();
+      expect(await beat('lane-a', MINUTE)).toBe('liveness');
+      expect(await beat('lane-b', MINUTE)).toBe('placement');
+      expect(await beat('lane-b', 2 * MINUTE, { machine: 'm1', run: 'older-run' })).toBeNull();
+      await board.quiet(running.id, null);
+      expect(await beat('lane-b', 2 * MINUTE)).toBe('liveness');
+    });
+
     it('[api-067] pause puts the task back at the top of todo, fenced by machine and run', async () => {
       const board = await newBoard();
       const running = await board.running();

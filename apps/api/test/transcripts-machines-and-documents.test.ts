@@ -72,7 +72,7 @@ const upload = async (
   );
 
 describe('transcripts', () => {
-  it('[api-095] a stored context event announces a task change for the project, other events do not', async () => {
+  it('[api-095] a stored context event announces a change of the project to clients alone, other events do not', async () => {
     const { token } = await enrolled();
     const taskId = uniqueName('task');
     await seedTask(board, { id: taskId });
@@ -83,8 +83,7 @@ describe('transcripts', () => {
     expect(heard).toEqual([]);
 
     expect((await upload(token, taskId, runId, [event(2, 'context')])).status).toBe(200);
-    expect(heard).toContainEqual({ kind: 'tasks' });
-    expect(heard).toContainEqual({ kind: 'change', projectId: board.projectId });
+    expect(heard).toEqual([{ kind: 'change', projectId: board.projectId }]);
   });
 
   it('[api-081] accepts 5000 sealed events in one call, idempotent per run and seq, keeping context events out of lists and counts', async () => {

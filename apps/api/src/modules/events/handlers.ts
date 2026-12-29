@@ -5,6 +5,7 @@ import { authenticateClient, authenticateMachine, type Principal } from '../../a
 import { project, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { HandlerSet } from '../../http/handler.js';
+import { coalesce } from './coalesce.js';
 import { openStream, type Timings } from './stream.js';
 
 export const DEFAULT_TIMINGS: Timings = {
@@ -44,38 +45,44 @@ export const eventsHandlers =
       }
       const recheck = (): Promise<boolean> =>
         stillValid(() => authenticateClient(context, request));
-      return openStream(reply, context, owner, timings, (send, end) => ({
-        onMessage: (message) => {
-          if (message.kind === 'resync') send('changed');
-          else if (message.kind === 'change' && message.projectId === undefined)
-            void recheck().then(
-              (valid) => (valid ? send('changed') : end()),
-              () => send('changed'),
-            );
-          else if (
-            message.kind === 'change' &&
-            (filter === undefined || message.projectId === filter)
-          )
+      return openStream(reply, context, owner, timings, (send, end) => {
+        let recheckDue = false;
+        const changes = coalesce(timings.debounceMs, () => {
+          if (!recheckDue) {
             send('changed');
-        },
-        recheck,
-      }));
+            return;
+          }
+          recheckDue = false;
+          void recheck().then(
+            (valid) => (valid ? send('changed') : end()),
+            () => send('changed'),
+          );
+        });
+        return {
+          onMessage: (message) => {
+            if (message.kind === 'resync') changes.schedule();
+            else if (message.kind === 'change' && message.projectId === undefined) {
+              recheckDue = true;
+              changes.schedule();
+            } else if (
+              message.kind === 'change' &&
+              (filter === undefined || message.projectId === filter)
+            )
+              changes.schedule();
+          },
+          recheck,
+          dispose: changes.dispose,
+        };
+      });
     },
 
     'machine.events': async ({ request, reply }) => {
       const principal = authenticated(request.principal);
       return openStream(reply, context, principal.owner, timings, (send, end) => {
-        let pending: NodeJS.Timeout | null = null;
-        const schedule = (): void => {
-          if (pending !== null) return;
-          pending = setTimeout(() => {
-            pending = null;
-            send('tasks');
-          }, timings.debounceMs);
-        };
+        const tasks = coalesce(timings.debounceMs, () => send('tasks'));
         return {
           onMessage: (message) => {
-            if (message.kind === 'tasks' || message.kind === 'resync') schedule();
+            if (message.kind === 'tasks' || message.kind === 'resync') tasks.schedule();
             else if (
               message.kind === 'revoked' &&
               principal.kind === 'machine' &&
@@ -84,9 +91,7 @@ export const eventsHandlers =
               end();
           },
           recheck: () => stillValid(() => authenticateMachine(context, request)),
-          dispose: () => {
-            if (pending !== null) clearTimeout(pending);
-          },
+          dispose: tasks.dispose,
         };
       });
     },

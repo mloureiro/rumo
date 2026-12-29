@@ -12,6 +12,7 @@ import { BOX_LOOKS, type BoardBox } from './boxes.js';
 import { CardView } from './CardView.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { EmptyColumnBox } from './EmptyColumnBox.js';
+import { useNameAlone } from './use-name-alone.js';
 
 export interface LoadFailure {
   readonly key: string;
@@ -102,6 +103,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   const setHead = useCallback((node: HTMLElement | null) => {
     head.current = node;
   }, []);
+  const alone = useNameAlone(head, body, layout === 'column' && !collapsed);
   const leaveButton = useCallback(
     (node: HTMLButtonElement | null) => () => {
       if (node === null || node !== document.activeElement) return;
@@ -175,7 +177,12 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
           />
         </button>
       ) : (
-        <div ref={setHead} className="rumo-col-head" tabIndex={-1}>
+        <div
+          ref={setHead}
+          className="rumo-col-head"
+          tabIndex={-1}
+          data-alone={alone ? 'true' : undefined}
+        >
           {heading}
           {props.actions}
         </div>
