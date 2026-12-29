@@ -38,7 +38,13 @@ import {
   setAutoDone,
 } from '../src/steps/new-task-dialog.js';
 import { chooseAccountItem } from '../src/steps/account-menu.js';
-import { NAMES as TASK_PAGE, panelButton, questionForm, replyBox } from '../src/steps/task-page.js';
+import {
+  NAMES as TASK_PAGE,
+  detailPill,
+  panelButton,
+  questionForm,
+  replyBox,
+} from '../src/steps/task-page.js';
 
 async function chooseProject(page: Page, name: string): Promise<void> {
   await newTaskDialog(page)
@@ -178,7 +184,7 @@ test.describe('new task form', () => {
       for (const shown of [title, projectName, values.prompt, values.label, values.icon]) {
         await expect(page.getByText(shown).first()).toBeVisible({ timeout: UI_TIMEOUT_MS });
       }
-      await expect(page.getByLabel(NEW_TASK_FIELDS.lane)).toHaveValue(lane, {
+      await expect(detailPill(page, 'Lane')).toHaveAccessibleName(`Lane: ${lane}`, {
         timeout: UI_TIMEOUT_MS,
       });
 
