@@ -26,7 +26,7 @@ import { directoryOf, useRunsOnData } from '../../components/runs-on/index.js';
 import type { ProjectEntry } from '../../projects/index.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { parseTime } from '../../time/format.js';
-import { modelOptions, titled } from '../task/details-model.js';
+import { modelOptions } from '../task/details-model.js';
 import { momentText, scheduleHref } from './automation-model.js';
 import { useScheduleControls } from './schedule-controls.js';
 import type { SchedulesData } from './schedule-data.js';
@@ -162,7 +162,7 @@ export function ScheduleDetail(props: {
   const facts: readonly (readonly [string, string])[] = [
     ['Priority', PRIORITY_LABELS[wire.priority]],
     ['Model', model?.label ?? 'Default'],
-    ['Effort', wire.effort === null ? 'Default' : titled(wire.effort)],
+    ['Effort', wire.effort ?? 'Default'],
     ['Auto-done', wire.autoDone ? 'On' : 'Off'],
   ];
   return (

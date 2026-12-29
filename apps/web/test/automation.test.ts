@@ -888,7 +888,7 @@ describe('what a schedule row shows', () => {
     expect(shown).toEqual([
       ['Priority', 'Normal'],
       ['Model', 'my-model'],
-      ['Effort', 'Low'],
+      ['Effort', 'low'],
       ['Auto-done', 'On'],
     ]);
   });
