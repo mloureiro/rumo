@@ -35,6 +35,7 @@ describe('client route table', () => {
           "GET /api/client/transcript/events",
           "GET /api/client/transcript/output",
           "GET /api/client/transcript/runs",
+          "GET /api/client/update/get",
           "POST /api/client/account/delete",
           "POST /api/client/account/import",
           "POST /api/client/account/snapshot",
@@ -92,6 +93,11 @@ describe('client route table', () => {
           "POST /api/client/tasks/take-back",
           "POST /api/client/tasks/wake-now",
           "POST /api/client/title-rules/set",
+          "POST /api/client/update/auto",
+          "POST /api/client/update/back",
+          "POST /api/client/update/cancel",
+          "POST /api/client/update/check",
+          "POST /api/client/update/start",
         ]
       `);
   });

@@ -33,6 +33,7 @@ export const FEATURE_LABELS = {
   'cross-project-order': 'order across projects',
   'server-note-text': 'server notes in task lists',
   'apply-polish': 'applying a polished prompt',
+  'server-update': 'server updates',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

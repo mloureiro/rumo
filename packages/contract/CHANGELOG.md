@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0
+
+The `server-update` feature marks a server that can update itself through the server app it runs in. The client routes `update/get`, `update/check`, `update/start`, `update/cancel`, `update/back` and `update/auto` are behind it and are for the owner of the server only; every one answers the state of the updates, `uiUpdateState`. No request names a version, a path or an address. A refusal answers 409 with one of the new error codes `update-job-running`, `update-nothing-newer`, `update-blocked`, `update-too-late`, `update-no-job`, `update-cannot-go-back`, `update-failed` and `update-auto-unavailable`, or with `conflict` for a reason this version does not know. `update/auto` answers `update-auto-unavailable` and `auto` in the state is null until automatic updates exist. Unlike every other answer the state is not strict: a key it does not know is dropped and a value it does not know reads as `unknown`, because the server app can be newer than the contract. The contract level stays 1.
+
 ## 1.15.0
 
 The `apply-polish` feature marks a server that applies a polished prompt: `tasks/apply-polish` was declared and answered `unavailable` on every earlier server. The route now sits behind the feature, so a client says that an older server does not offer it. The request and the answer do not change. The client route `revision` is removed with no stub: nothing called it and no server ever served it. The contract level stays 1.

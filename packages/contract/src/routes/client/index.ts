@@ -15,3 +15,4 @@ export * from './settings.js';
 export * from './tasks.js';
 export * from './top.js';
 export * from './transcript.js';
+export * from './update.js';

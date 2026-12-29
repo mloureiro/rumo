@@ -16,6 +16,7 @@ import {
   clientTaskRoutes,
   clientTopRoutes,
   clientTranscriptRoutes,
+  clientUpdateRoutes,
 } from './client/index.js';
 import {
   machineDirectoryRoutes,
@@ -64,6 +65,7 @@ export const routes = [
   ...clientSettingsRoutes,
   clientAttentionRoute,
   ...clientDeviceRoutes,
+  ...clientUpdateRoutes,
   clientEventsRoute,
   ...publicRouteList,
   ...authRouteList,
