@@ -155,6 +155,9 @@ test.describe('the epic line', () => {
     });
     expect(scrolled).toBeGreaterThan(0);
     expect((await line.boundingBox())?.x).toBe(before?.x);
+    await expect
+      .poll(() => main.evaluate((node) => node.scrollHeight - node.clientHeight))
+      .toBeGreaterThanOrEqual(60);
     await main.evaluate((node) => node.scrollBy(0, 60));
     await expect
       .poll(async () => (await line.boundingBox())?.y)
