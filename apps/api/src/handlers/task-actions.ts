@@ -231,8 +231,10 @@ export const createTaskActionHandlers =
         ),
 
       'machine.set-watches': ({ input, principal }) =>
-        writeReported(principal.owner, announceChange, (tx) =>
-          setTaskWatches(tx, input.id, input.watches, principal.machineId),
+        writeReported(
+          principal.owner,
+          input.watches === null ? announceTaskChange : announceChange,
+          (tx) => setTaskWatches(tx, input.id, input.watches, principal.machineId),
         ),
 
       'machine.ack-watch-stops': ({ input, principal }) =>

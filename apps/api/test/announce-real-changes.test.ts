@@ -103,6 +103,15 @@ const CASES: { title: string; first: string[]; arrange: Command }[] = [
     },
   },
   {
+    title: 'set-watches with null on a stored text',
+    first: ['change', 'tasks'],
+    arrange: async (machine) => {
+      const { id } = await runningTask(machine, { watches: envelope(60, 'O') });
+      const { token } = machine;
+      return () => ok(call(board, 'machine.set-watches', { id, watches: null }, { token }));
+    },
+  },
+  {
     title: 'ack-watch-stops',
     first: ['change'],
     arrange: async (machine) => {

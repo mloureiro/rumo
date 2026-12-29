@@ -289,10 +289,11 @@ backup (server-app-035) and `pair-code` for "Pair a device…".
 
 - Driver `memory`: an in-process emitter. Driver `postgres`: `LISTEN/NOTIFY` on one channel per owner, for
   several replicas (api-024).
-- A write is announced only when it changed something a client shows: a command that leaves its rows as they were
-  announces nothing, and reading a run's inbox never does (api-153). A heartbeat that only proves liveness tells
-  the clients at most once per clock minute (api-154).
-- The client stream sends an empty `changed` event after such a write of that owner and pings every 25 s.
+- A command a machine sends by itself (watches, acknowledgements, pull-request states, usage, catalogue, feeds,
+  title rule, heartbeat, transcript) is announced only when it changed something a client shows, and reading a
+  run's inbox never is (api-153). `set-watches` wakes the machines when it removes the last watch. A heartbeat
+  that only proves liveness tells the clients at most once per clock minute (api-154).
+- The client stream sends an empty `changed` event after an announced write of that owner and pings every 25 s.
   With `?project=<id>` it sends `changed` only for commits that touched that project or owner-wide data (api-104).
   Like the machine stream it coalesces: one `changed` for all changes within 500 ms, sent once per window while
   changes continue (api-155). The session is checked once, before the `changed` of a window that holds an owner-wide
