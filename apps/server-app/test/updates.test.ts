@@ -5,7 +5,6 @@ import {
   constants,
   cpSync,
   createReadStream,
-  existsSync,
   mkdirSync,
   readFileSync,
   statSync,
@@ -19,16 +18,8 @@ import { agentsOf, missing, startApp, type RealApp, type StartOptions } from './
 import { binary, environment, readIfPresent, until } from './support.js';
 
 const OLD = '0.0.0';
-const TARGET = join(import.meta.dirname, '../src-tauri/target/debug');
-const UPDATER = join(TARGET, 'rumo-updater');
-
 const skipped: string | undefined =
-  process.platform !== 'darwin'
-    ? 'only macOS replaces an app'
-    : (missing ??
-      (existsSync(UPDATER)
-        ? undefined
-        : 'the updater is not built: run `pnpm --filter @rumo/server-app test:cargo`'));
+  process.platform === 'darwin' ? missing : 'only macOS replaces an app';
 
 function infoPlist(version: string): string {
   const entries = {
@@ -53,7 +44,6 @@ function makeApp(app: string, version: string): string {
     mode: constants.COPYFILE_FICLONE,
     filter: (source) => !source.endsWith('update-key.pub'),
   });
-  cpSync(UPDATER, join(contents, 'Resources/resources/updater/rumo-updater'));
   cpSync(binary as string, join(contents, 'MacOS/rumo-server'));
   writeFileSync(join(contents, 'Info.plist'), infoPlist(version));
   execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'ignore' });
