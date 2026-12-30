@@ -12,9 +12,11 @@ import {
 import { bindings, seal } from '@rumo/sealing';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { CREATE_TIMEOUT_MS } from '../auth/api.js';
 import { loadFailed } from '../components/LoadFailed.js';
 import { useServers } from '../servers/index.js';
 import { usePage } from '../pages/use-page.js';
+import { withDeadline } from '../transport/deadline.js';
 import { boardKey, leanList, referencePoll } from '../tasks/task-list.js';
 import { fetchProjectEntries, type ProjectEntry } from './fetch-projects.js';
 
@@ -64,12 +66,18 @@ export function useProjects(): ProjectsData | null {
   };
   const actions: ProjectActions = {
     create: async ({ id, name, icon }) => {
-      await page.call(createClientProjectRoute, {
+      const request = {
         id,
         name: await seal(keys, bindings.projectName(id), name),
         icon: icon === null ? null : await seal(keys, bindings.projectIcon(id), icon),
-      });
-      await changed();
+      };
+      try {
+        await withDeadline(CREATE_TIMEOUT_MS, undefined, (signal) =>
+          page.call(createClientProjectRoute, request, { signal }),
+        );
+      } finally {
+        void changed();
+      }
     },
     rename: async (id, name) => {
       await page.call(updateClientProjectRoute, {

@@ -8,7 +8,7 @@ import { ArrowSquareOut, Plus } from '../../components/icons.js';
 import {
   Notice,
   SilentReason,
-  failureSentence,
+  useCreateId,
   useFailure,
   useSilentReason,
 } from '../../components/index.js';
@@ -17,7 +17,6 @@ import { buildCreate, emptyForm } from '../../new-task/new-task-model.js';
 import { useNewTaskOptions } from '../../new-task/new-task-data.js';
 import { SAY_HI_PROMPT, SAY_HI_TITLE, type StepState } from '../../setup/index.js';
 import type { BoardCard } from '../../tasks/card-model.js';
-import { newTaskId } from '../../tasks/new-task-id.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -62,6 +61,7 @@ export function SetupFirstTask(props: {
   const focusWhenShown = useRef(false);
   const silent = useSilentReason('Create task');
   const silentId = useId();
+  const created = useCreateId('task', 'The task could not be created.');
 
   const taskId = createdId ?? (step.kind === 'running' ? step.taskId : null);
   const card =
@@ -106,7 +106,7 @@ export function SetupFirstTask(props: {
     clear();
     focusWhenShown.current = true;
     try {
-      const id = newTaskId();
+      const { id } = created;
       props.onCreated?.(id);
       const request = await buildCreate(
         options.keys,
@@ -117,7 +117,7 @@ export function SetupFirstTask(props: {
       setCreatedId(id);
     } catch (cause) {
       focusWhenShown.current = false;
-      report(failureSentence('The task could not be created.', cause));
+      report(created.failureOf(cause));
     } finally {
       setBusy(false);
     }

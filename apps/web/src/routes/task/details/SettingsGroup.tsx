@@ -301,8 +301,8 @@ export function SettingsGroup(props: {
         opened={creatingEpic}
         onClose={() => setCreatingEpic(false)}
         note={epicNote}
-        create={async (name, icon) => {
-          await actions.createEpic(name, icon);
+        create={async (id, name, icon) => {
+          await actions.createEpic(id, name, icon);
           void marks.apply('epic', async () => true);
         }}
       />

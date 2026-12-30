@@ -65,7 +65,7 @@ export const createTaskHandlers =
         }),
 
       'machine.add-task': ({ input, principal }) =>
-        write(principal.owner, async (tx, touched) => {
+        write(principal.owner, async (tx, touched, unchanged) => {
           const { notBefore, run, ...draft } = input;
           const { task, created } = await createTask(
             tx,
@@ -75,6 +75,7 @@ export const createTaskHandlers =
             },
             { caller: { machine: principal.machineId, run } },
           );
+          if (!created) unchanged();
           if (task.parentId !== null && !task.proposed && task.createdBy === 'agent')
             touched.add((await getTask(tx, task.parentId)).projectId);
           const [wire] = await presentWireTasks(tx, [task]);
@@ -135,14 +136,15 @@ export const createTaskHandlers =
         if (isRepeating(when)) {
           if (!scheduling)
             throw new ApiError('not-enabled', 'scheduling is switched off on this server');
-          return write(principal.owner, async (tx) => {
+          return write(principal.owner, async (tx, _touched, unchanged) => {
             const added = await addSchedule(tx, draftOfRepeating(input, when));
+            if (!added.created) unchanged();
             const [ui] = added.task === null ? [] : await presentUiTasks(tx, [added.task]);
             return { task: ui ?? null };
           });
         }
-        return write(principal.owner, async (tx) => {
-          const { task } = await createTask(tx, {
+        return write(principal.owner, async (tx, _touched, unchanged) => {
+          const { task, created } = await createTask(tx, {
             ...fields,
             ...(lane === undefined ? {} : { lane }),
             ...(projectId === undefined ? {} : { projectId }),
@@ -156,6 +158,7 @@ export const createTaskHandlers =
               : {}),
             createdBy: 'user',
           });
+          if (!created) unchanged();
           const [ui] = await presentUiTasks(tx, [task]);
           return { task: ui! };
         });

@@ -11,6 +11,9 @@ import { bindings, open } from '@rumo/sealing';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CREATE_TIMEOUT_MS } from '../src/auth/api.js';
+import { advance } from './silent-server.js';
+
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
 import type { KeyInspector } from '../src/keys/inspect.js';
 import { OWNER_KEYS, frozenClock } from './board-world.js';
@@ -124,11 +127,41 @@ describe('Settings › Projects', () => {
     await user.type(within(dialog).getByLabelText('Name'), 'Charlie');
     await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
 
-    const sentence = 'The project could not be created. The server could not finish the request.';
+    const sentence =
+      'The server could not finish the request. The project may have been created. Trying again will not make a second one.';
     expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
     expect(toastOf()).toHaveTextContent(sentence);
     expect(screen.getByRole('dialog', { name: 'New project' })).toBeInTheDocument();
   });
+
+  it.each([
+    ['answer-lost', 'The connection to the server was lost.'],
+    ['never-answers', 'The server took too long to answer.'],
+  ] as const)(
+    '[web-674] a project create with %s is sent again with the same id and the form closes',
+    async (fate, reason) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      world.answerFates.set(createClientProjectRoute.path, fate);
+      const { user } = render();
+      await user.click(await screen.findByRole('button', { name: 'New project' }));
+      const dialog = await screen.findByRole('dialog', { name: 'New project' });
+      await user.type(within(dialog).getByLabelText('Name'), 'Charlie');
+      await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
+      await waitFor(() => expect(writesTo(createClientProjectRoute.path)).toHaveLength(1));
+      if (fate === 'never-answers') await advance(CREATE_TIMEOUT_MS);
+      expect(
+        await within(dialog).findByText(
+          `${reason} The project may have been created. Trying again will not make a second one.`,
+        ),
+      ).toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      const [first, second] = writesTo(createClientProjectRoute.path);
+      expect(second?.body.id).toBe(first?.body.id);
+    },
+  );
 
   it('[web-269] New project picks its icon with the picker beside Name and seals a Phosphor icon', async () => {
     const { user } = render();

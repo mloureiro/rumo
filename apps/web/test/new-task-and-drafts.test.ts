@@ -1,7 +1,9 @@
 import {
   answerClientTaskRoute,
   createClientTaskRoute,
+  listClientEpicsRoute,
   listClientMachinesRoute,
+  listClientTasksRoute,
   listClientSchedulesRoute,
   replyClientTaskRoute,
   sharedClientAgentsRoute,
@@ -11,6 +13,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CREATE_TIMEOUT_MS } from '../src/auth/api.js';
 import type { RumoBridge } from '../src/bridge/types.js';
 import { MORE_OPTIONS_DEFAULTS } from '../src/new-task/new-task-model.js';
 import { draftStore, textHash } from '../src/storage/index.js';
@@ -18,7 +21,9 @@ import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js
 import { json } from './fake-board.js';
 import { lockBehindDialogs, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
+import { chooseProject } from './scope.js';
 import { media } from './setup.js';
+import { advance } from './silent-server.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO, PROJECT_WORK, TaskWorld } from './task-world.js';
 
 const SCHEDULE = '66666666-6666-4666-8666-666666666666';
@@ -28,6 +33,30 @@ class NewTaskWorld extends TaskWorld {
   sharedAgents: { version: number; text: string } | null = null;
   machinesFail = false;
   createAnswer: Response | null = null;
+  readonly fates: ('answer-lost' | 'never-arrives' | 'conflict')[] = [];
+  createHeld: Promise<void> | null = null;
+  listHangs = false;
+  epics: { id: string; name: string }[] = [];
+
+  private async create(body: Record<string, unknown>): Promise<Response> {
+    const fate = this.fates.shift();
+    if (fate === 'never-arrives') throw new TypeError('Failed to fetch');
+    if (fate === 'conflict') {
+      return json(409, { error: { code: 'conflict', message: 'The id is taken.' } });
+    }
+    const id = String(body.id);
+    const first =
+      this.tasks.find((task) => task.id === id) ??
+      Object.assign(await this.seed({ id, title: 'made' }), { title: String(body.title) });
+    await this.createHeld;
+    if (fate === 'answer-lost') throw new TypeError('Failed to fetch');
+    const task = Object.fromEntries(
+      Object.entries(first).filter(
+        ([key]) => !['lastNote', 'context', 'proposalSeenAt', 'epicId'].includes(key),
+      ),
+    );
+    return json(200, { task });
+  }
 
   protected override async answer(
     method: string,
@@ -36,7 +65,26 @@ class NewTaskWorld extends TaskWorld {
   ): Promise<Response> {
     if (method === 'POST' && path === createClientTaskRoute.path) {
       this.created.push(body ?? {});
-      return this.createAnswer?.clone() ?? json(200, { task: null });
+      return this.createAnswer?.clone() ?? this.create(body ?? {});
+    }
+    if (this.listHangs && method === 'GET' && path === listClientTasksRoute.path) {
+      return new Promise<Response>(() => undefined);
+    }
+    if (method === 'GET' && path === listClientEpicsRoute.path) {
+      const keys = await OWNER_KEYS;
+      return json(200, {
+        epics: await Promise.all(
+          this.epics.map(async ({ id, name }) => ({
+            id,
+            projectId: '11111111-1111-4111-8111-111111111111',
+            name: await seal(keys, bindings.epicName(id), name),
+            icon: null,
+            closedAt: null,
+            createdAt: isoAt(-hours(1)),
+            updatedAt: isoAt(-hours(1)),
+          })),
+        ),
+      });
     }
     if (this.machinesFail && method === 'GET' && path === listClientMachinesRoute.path) {
       return json(500, { error: { code: 'unavailable', message: 'down' } });
@@ -175,6 +223,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -325,7 +374,7 @@ describe('new task form', () => {
 
     const line = await within(dialog).findByRole('alert');
     expect(line).toHaveTextContent(
-      "The server's answer could not be read. The task may have been created: check the board.",
+      "The server's answer could not be read. The task may have been created. Trying again will not make a second one.",
     );
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     expect(toastOf()).not.toBe(line);
@@ -680,6 +729,295 @@ describe('new task form', () => {
     await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Runs on' })).toBeNull());
     expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
   });
+});
+
+describe('a task sent again', () => {
+  const sentIds = (): unknown[] => world.created.map((request) => request.id);
+  const closed = () =>
+    waitFor(() => expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull());
+  // An empty board draws a New task button of its own, once its list has loaded.
+  const openAgain = async (user: UserEvent) =>
+    openForm(user, within(screen.getByRole('banner')).getByRole('button', { name: 'New task' }));
+  const lineOf = async (dialog: HTMLElement) =>
+    (await within(dialog).findByRole('alert')).textContent;
+
+  const tried = async (prompt: string) => {
+    const view = render();
+    const dialog = await openForm(view.user);
+    await view.user.type(promptOf(dialog), prompt);
+    await view.user.click(createButton(dialog));
+    return { ...view, dialog };
+  };
+
+  const hold = (): (() => void) => {
+    let release: () => void = () => undefined;
+    world.createHeld = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return release;
+  };
+
+  const boardReads = (): number =>
+    world.requests.filter((request) => request.startsWith(`GET ${listClientTasksRoute.path}`))
+      .length;
+
+  const cancel = async (user: UserEvent, dialog: HTMLElement): Promise<void> => {
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await closed();
+  };
+
+  const attemptKeys = (): string[] => draftKeys().filter((key) => key.endsWith(':attempt'));
+
+  const OUTDATED =
+    'An earlier try already created this task, maybe without your latest changes. Create task again adds a second one.';
+
+  it('[web-670] after a lost answer the second click sends the same id and closes on the first task', async () => {
+    world.fates.push('answer-lost');
+    const { user, dialog } = await tried('one task');
+    expect(await lineOf(dialog)).toBe(
+      'The connection to the server was lost. The task may have been created. Trying again will not make a second one.',
+    );
+
+    await user.click(createButton(dialog));
+
+    await closed();
+    expect(sentIds()).toHaveLength(2);
+    expect(new Set(sentIds()).size).toBe(1);
+    expect(draftKeys()).toEqual([]);
+  });
+
+  it.each(['Cancel and reopen', 'a page reload'])(
+    '[web-670] the id survives %s',
+    async (between) => {
+      world.fates.push('answer-lost');
+      let view = await tried('one task');
+      await lineOf(view.dialog);
+      if (between === 'a page reload') {
+        view.unmount();
+        const next = render();
+        view = { ...next, dialog: await openForm(next.user) };
+      } else {
+        await cancel(view.user, view.dialog);
+        view = { ...view, dialog: await openAgain(view.user) };
+      }
+
+      await view.user.click(createButton(view.dialog));
+
+      await closed();
+      expect(sentIds()[1]).toBe(sentIds()[0]);
+    },
+  );
+
+  it('[web-671] a draft changed after a try that made the task says so, and only the next click makes a second', async () => {
+    world.fates.push('answer-lost');
+    const { user, dialog } = await tried('first words');
+    await lineOf(dialog);
+    await user.type(promptOf(dialog), ' and more');
+
+    await user.click(createButton(dialog));
+
+    expect(await lineOf(dialog)).toBe(OUTDATED);
+    expect(promptOf(dialog)).toHaveValue('first words and more');
+    expect(sentIds()[1]).toBe(sentIds()[0]);
+
+    await user.click(createButton(dialog));
+    await closed();
+    expect(sentIds()[2]).not.toBe(sentIds()[0]);
+  });
+
+  it('[web-671] a try the server never got lets the changed draft make the task', async () => {
+    world.fates.push('never-arrives');
+    const { user, dialog } = await tried('first words');
+    await lineOf(dialog);
+    await user.type(promptOf(dialog), ' and more');
+
+    await user.click(createButton(dialog));
+
+    await closed();
+    expect(sentIds()[1]).toBe(sentIds()[0]);
+    expect(draftKeys()).toEqual([]);
+  });
+
+  it('[web-671] another column from the button that opens New task counts as a change', async () => {
+    await world.seed({ id: 't1', title: 'Asks', status: 'needs-me' });
+    world.fates.push('answer-lost');
+    const { user } = render();
+    let dialog = await openForm(
+      user,
+      await screen.findByRole('button', { name: 'New task in Backlog' }),
+    );
+    await user.type(promptOf(dialog), 'parked');
+    await user.click(createButton(dialog));
+    await lineOf(dialog);
+    await cancel(user, dialog);
+    dialog = await openForm(user, screen.getByRole('button', { name: 'New task in Todo' }));
+    expect(within(dialog).getByRole('radio', { name: 'Now' })).toBeChecked();
+
+    await user.click(createButton(dialog));
+
+    expect(await lineOf(dialog)).toBe(OUTDATED);
+    expect(sentIds()[1]).toBe(sentIds()[0]);
+  });
+
+  it('[web-671] another project chosen in the header counts as a change', async () => {
+    world.directories = [
+      { id: DIRECTORY_REPO, path: '/work/repo' },
+      { id: DIRECTORY_DOCS, path: '/work/docs', projectId: PROJECT_WORK },
+    ];
+    world.fates.push('answer-lost');
+    const { user, dialog } = await tried('for a project');
+    await lineOf(dialog);
+    await cancel(user, dialog);
+    await chooseProject(user, 'Work');
+    const reopened = await openAgain(user);
+
+    await user.click(createButton(reopened));
+
+    expect(await lineOf(reopened)).toBe(OUTDATED);
+    expect(sentIds()[1]).toBe(sentIds()[0]);
+  });
+
+  it.each(['never-arrives', 'answer-lost'] as const)(
+    '[web-671] the default project picked under another header project stays picked when the try %s',
+    async (fate) => {
+      world.fates.push(fate);
+      const { user } = render();
+      await chooseProject(user, 'Work');
+      const dialog = await openForm(user);
+      await user.click(within(dialog).getByRole('button', { name: /^Project: / }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Home' }));
+      await user.type(promptOf(dialog), 'for home');
+      await user.click(createButton(dialog));
+      await lineOf(dialog);
+      expect(within(dialog).getByRole('button', { name: /^Project: / })).toHaveAccessibleName(
+        'Project: Home',
+      );
+
+      await user.click(createButton(dialog));
+
+      await closed();
+      expect(sentIds()[1]).toBe(sentIds()[0]);
+      expect(world.created[1]).not.toHaveProperty('projectId');
+    },
+  );
+
+  it('[web-671] another epic picked after a try counts as a change', async () => {
+    world.features.push('epics', 'epics-without-task');
+    world.epics = [{ id: '55555555-5555-4555-8555-555555555551', name: 'Launch' }];
+    world.fates.push('answer-lost');
+    const { user, dialog } = await tried('with an epic');
+    await lineOf(dialog);
+    await openMore(user, dialog);
+    await user.click(await within(dialog).findByRole('combobox', { name: /^Epic: / }));
+    await user.click(await screen.findByRole('option', { name: /Launch/ }));
+
+    await user.click(createButton(dialog));
+
+    expect(await lineOf(dialog)).toBe(OUTDATED);
+  });
+
+  it('[web-672] an answer that arrives after Cancel and reopen leaves the shown text with its id', async () => {
+    const release = hold();
+    const { user, dialog } = await tried('slow one');
+    await waitFor(() => expect(world.created).toHaveLength(1));
+    await cancel(user, dialog);
+    const reopened = await openAgain(user);
+
+    release();
+    await waitFor(() => expect(draftKeys()).toEqual([]));
+    expect(promptOf(reopened)).toHaveValue('slow one');
+    await user.click(createButton(reopened));
+
+    await closed();
+    expect(sentIds()[1]).toBe(sentIds()[0]);
+  });
+
+  it('[web-672] text changed in the reopened dialog survives the late answer', async () => {
+    const release = hold();
+    const { user, dialog } = await tried('slow one');
+    await waitFor(() => expect(world.created).toHaveLength(1));
+    await cancel(user, dialog);
+    const reopened = await openAgain(user);
+    await user.type(promptOf(reopened), ', changed');
+    const reads = boardReads();
+
+    release();
+    await waitFor(() => expect(boardReads()).toBeGreaterThan(reads));
+
+    expect(screen.getByRole('dialog', { name: 'New task' })).toBeInTheDocument();
+    await cancel(user, reopened);
+    const again = await openAgain(user);
+    expect(promptOf(again)).toHaveValue('slow one, changed');
+    await user.click(createButton(again));
+    expect(await lineOf(again)).toBe(OUTDATED);
+  });
+
+  it('[web-672] the dialog closes on the answer while the board list never answers', async () => {
+    const view = render();
+    const dialog = await openForm(view.user);
+    await view.user.type(promptOf(dialog), 'go');
+    world.listHangs = true;
+
+    await view.user.click(createButton(dialog));
+
+    await closed();
+  });
+
+  it('[web-673] with no answer the button is free again after the time limit', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    hold();
+    const { dialog } = await tried('no answer');
+    await waitFor(() => expect(world.created).toHaveLength(1));
+    expect(createButton(dialog)).toBeDisabled();
+
+    await advance(CREATE_TIMEOUT_MS);
+
+    expect(await lineOf(dialog)).toBe(
+      'The server took too long to answer. The task may have been created. Trying again will not make a second one.',
+    );
+    expect(createButton(dialog)).toBeEnabled();
+    expect(promptOf(dialog)).toHaveValue('no answer');
+  });
+
+  it('[web-673] a conflict on a second try says to check the board, and the third takes a new id', async () => {
+    world.fates.push('never-arrives', 'conflict');
+    const { user, dialog } = await tried('old server');
+    await lineOf(dialog);
+    await user.click(createButton(dialog));
+    await waitFor(async () =>
+      expect(await lineOf(dialog)).toBe(
+        'The task could not be created. The server refused it in its current state. An earlier try may have created it: check the board.',
+      ),
+    );
+
+    await user.click(createButton(dialog));
+
+    await closed();
+    expect(sentIds()[1]).toBe(sentIds()[0]);
+    expect(sentIds()[2]).not.toBe(sentIds()[0]);
+  });
+
+  it.each(['a create', 'emptying the form'])(
+    '[web-670] after %s the next task has a new id',
+    async (between) => {
+      if (between === 'emptying the form') world.fates.push('never-arrives');
+      let view = await tried('first');
+      if (between === 'emptying the form') {
+        await lineOf(view.dialog);
+        await view.user.clear(promptOf(view.dialog));
+        expect(attemptKeys()).toEqual([]);
+      } else {
+        await closed();
+        view = { ...view, dialog: await openAgain(view.user) };
+      }
+
+      await view.user.type(promptOf(view.dialog), 'second');
+      await view.user.click(createButton(view.dialog));
+
+      await closed();
+      expect(sentIds()[1]).not.toBe(sentIds()[0]);
+    },
+  );
 });
 
 describe('last directory', () => {
@@ -1132,9 +1470,16 @@ describe('drafts', () => {
 
   it('[web-064] Lock clears every draft', async () => {
     await world.seed({ id: ID, title: 'Needs a reply', status: 'needs-me' });
+    world.fates.push('never-arrives');
+    const first = render();
+    const dialog = await openForm(first.user);
+    await first.user.type(promptOf(dialog), 'never sent');
+    await first.user.click(createButton(dialog));
+    await within(dialog).findByRole('alert');
+    first.unmount();
     const { user } = openTask();
     await user.type(await replyBox(), 'to be locked away');
-    expect(draftKeys()).toHaveLength(1);
+    expect(draftKeys()).toContainEqual(expect.stringMatching(/:new:attempt$/));
 
     await lockBehindDialogs();
     await waitFor(() => expect(draftKeys()).toEqual([]));
