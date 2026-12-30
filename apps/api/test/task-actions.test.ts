@@ -30,6 +30,7 @@ import {
   sendToTask,
   setTaskClosed,
   setTaskPrStates,
+  setTaskPriority,
   setTaskProject,
   setTaskWatches,
   stopTask,
@@ -45,6 +46,7 @@ import {
 } from '../src/modules/tasks/index.js';
 import { addNote } from '../src/modules/tasks/notes.js';
 import { presentListItems } from '../src/modules/tasks/present.js';
+import { recordServerEvent } from '../src/modules/tasks/server-events.js';
 import { claimTask } from './fixtures/runnable.js';
 import { TARGETS, type OpenedTarget } from './integration/targets.js';
 import { envelope, rowsOf, seedUser } from './integration/support.js';
@@ -109,7 +111,24 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       };
       const quiet = (id: string, at: Date | null) =>
         use((tx) => tx.update(task).set({ lastActiveAt: at }).where(eq(task.id, id)));
-      return { owner, projectId, use, add, running, notesOf, seedMachine, seedDirectory, quiet };
+      const lastOf = async (id: string) => {
+        const [item] = await use(async (tx) =>
+          presentListItems(tx, [await getTask(tx, id)], { withServerNote: true }),
+        );
+        return item!.lastNote;
+      };
+      return {
+        owner,
+        projectId,
+        use,
+        add,
+        running,
+        notesOf,
+        lastOf,
+        seedMachine,
+        seedDirectory,
+        quiet,
+      };
     };
 
     it('[api-064] take-back works only on a running task quiet for 20 minutes and moves it to needs-me', async () => {
@@ -163,20 +182,97 @@ describe.each(TARGETS)('task actions on $name', (target) => {
     it('[api-161] a list item keeps the message beside a move into or out of a run as its last note', async () => {
       const board = await newBoard();
       const said = { ...message(), author: 'agent', kind: 'comment', by: 'm1' } as const;
-      const lastOf = async (id: string) => {
-        const [item] = await board.use(async (tx) =>
-          presentListItems(tx, [await getTask(tx, id)], { withServerNote: true }),
-        );
-        return item!.lastNote;
-      };
       const { id } = await board.running();
-      expect(await lastOf(id)).toBeNull();
+      expect(await board.lastOf(id)).toBeNull();
       await board.use((tx) => addNote(tx, id, said));
       await board.use((tx) => updateTask(tx, id, { status: 'needs-me' }, { machine: 'm1' }));
-      expect(await lastOf(id)).toMatchObject({ author: 'agent', kind: 'comment' });
+      expect(await board.lastOf(id)).toMatchObject({ author: 'agent', kind: 'comment' });
       await board.use((tx) => setTaskClosed(tx, id, true, user));
-      expect(await lastOf(id)).toMatchObject({ author: 'server', serverText: 'Closed.' });
+      expect(await board.lastOf(id)).toMatchObject({ author: 'server', serverText: 'Closed.' });
     });
+
+    type Board = Awaited<ReturnType<typeof newBoard>>;
+    type Step = (board: Board, id: string) => Promise<unknown>;
+
+    const agent = { machine: 'm1' };
+    const fail: Step = (board, id) => board.use((tx) => failTask(tx, id, message(), agent));
+    const ask: Step = (board, id) =>
+      board.use((tx) => askTask(tx, id, { ...message(), questions: envelope() }, agent));
+    const ownerComment: Step = (board, id) =>
+      board.use((tx) => replyToTask(tx, { id, message: message(), resume: false }, user));
+    const agentComment: Step = (board, id) =>
+      board.use((tx) => addMachineNote(tx, id, message(), agent));
+    const changePriority: Step = (board, id) =>
+      board.use((tx) => setTaskPriority(tx, id, 'high', user));
+    const applyPrompt: Step = async (board, id) => {
+      const writer = await board.add({ parentId: id });
+      const polishId = randomUUID();
+      await board.use((tx) =>
+        addMachineNote(tx, writer.id, { ...message(), kind: 'polish', noteId: polishId }, agent),
+      );
+      await board.use((tx) =>
+        applyPolish(
+          tx,
+          { id, polishId, title: envelope(), input: envelope(), previous: message() },
+          user,
+          new Set(),
+        ),
+      );
+    };
+    const startFollowUp: Step = (board, id) =>
+      board.use((tx) =>
+        recordServerEvent(tx, id, { type: 'follow-up-started', id: 'follow-up' }, null),
+      );
+    const takeBack: Step = (board, id) =>
+      board.use((tx) => takeBackTask(tx, id, user, new Date(Date.now() + 21 * MINUTE)));
+    const continueByReply: Step = (board, id) =>
+      board.use((tx) => replyToTask(tx, { id, message: message(), resume: true }, user));
+    const claim: Step = (board, id) => board.use((tx) => claimTask(tx, id, 'm1'));
+    const endSilently: Step = (board, id) =>
+      board.use((tx) => updateTask(tx, id, { status: 'needs-me' }, agent));
+    const close: Step = (board, id) => board.use((tx) => setTaskClosed(tx, id, true, user));
+
+    const failure = { author: 'system', kind: 'event' };
+    const question = { author: 'agent', kind: 'question' };
+    const closed = { author: 'server', serverText: 'Closed.' };
+    const run = async (board: Board) => (await board.running()).id;
+    const neverRun = async (board: Board) => (await board.add({ status: 'needs-me' })).id;
+
+    it.each([
+      ['fail, owner comment', run, [fail, ownerComment], failure],
+      ['fail, priority change', run, [fail, changePriority], failure],
+      ['fail, applied prompt', run, [fail, applyPrompt], failure],
+      ['fail, follow-up started', run, [fail, startFollowUp], failure],
+      [
+        'take-back, owner comment',
+        run,
+        [takeBack, ownerComment],
+        {
+          author: 'server',
+          serverText: 'Taken back from m1: no sign of life for 20 minutes.',
+        },
+      ],
+      ['question, owner comment', run, [ask, ownerComment], question],
+      ['question, agent comment', run, [ask, agentComment], question],
+      ['fail, agent comment', run, [fail, agentComment], { author: 'agent', kind: 'comment' }],
+      [
+        'fail, then a later run that ends without a word',
+        run,
+        [fail, continueByReply, claim, endSilently],
+        { author: 'user', kind: 'comment' },
+      ],
+      ['no run, owner comment', neverRun, [ownerComment], { author: 'user', kind: 'comment' }],
+      ['fail, owner comment, closed', run, [fail, ownerComment, close], closed],
+      ['question, owner comment, closed', run, [ask, ownerComment, close], closed],
+    ])(
+      '[api-185] the last note of a task in needs-me after %s',
+      async (_, start, steps, expected) => {
+        const board = await newBoard();
+        const id = await start(board);
+        for (const step of steps) await step(board, id);
+        expect(await board.lastOf(id)).toMatchObject(expected);
+      },
+    );
 
     it('[api-064] a running task that never reported activity can be taken back', async () => {
       const board = await newBoard();

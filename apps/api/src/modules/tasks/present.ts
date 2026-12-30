@@ -1,10 +1,10 @@
 import type { UiTaskListItem, WireTask, WireTaskPr } from '@rumo/contract';
-import { and, asc, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, notInArray, notLike, or, sql } from 'drizzle-orm';
 
 import { note, taskPr, transcriptEvent, transcriptRun } from '../../db/schema/index.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { unmetOf } from '../dependencies/queries.js';
-import { RUN_MOVE_BODIES } from './server-events.js';
+import { isTakeBack, QUIET_EVENT_PATTERNS, RUN_MOVE_BODIES } from './server-events.js';
 import type { TaskRow } from './types.js';
 import { toUiTask, toWireTask } from './wire.js';
 
@@ -120,6 +120,62 @@ export const presentUiTasks = async (
   return rows.map((row) => toUiTask(row, prs.get(row.id)));
 };
 
+const noteColumns = {
+  taskId: note.taskId,
+  createdAt: note.createdAt,
+  preview: note.preview,
+  author: note.author,
+  kind: note.kind,
+  serverText: sql<string | null>`case when ${note.author} = 'server' then ${note.body} end`,
+};
+
+const lastNotesOf = async (tx: ScopedDatabase, rows: readonly TaskRow[]) => {
+  const latest = await tx
+    .selectDistinctOn([note.taskId], noteColumns)
+    .from(note)
+    .where(
+      and(
+        inArray(
+          note.taskId,
+          rows.map((row) => row.id),
+        ),
+        notInArray(note.body, RUN_MOVE_BODIES),
+      ),
+    )
+    .orderBy(note.taskId, desc(note.createdAt));
+  const byTask = new Map(latest.map((row) => [row.taskId, row]));
+
+  const hidden = rows.filter((row) => {
+    if (row.status !== 'needs-me' || row.closed) return false;
+    const author = byTask.get(row.id)?.author;
+    return row.openQuestionNoteId !== null || author === 'user' || author === 'server';
+  });
+  if (hidden.length === 0) return byTask;
+
+  const questionIds = hidden.flatMap((row) => row.openQuestionNoteId ?? []);
+  const unaskedIds = hidden.filter((row) => row.openQuestionNoteId === null).map((row) => row.id);
+  const picked = await tx
+    .selectDistinctOn([note.taskId], noteColumns)
+    .from(note)
+    .where(
+      or(
+        inArray(note.id, questionIds),
+        and(
+          inArray(note.taskId, unaskedIds),
+          ne(note.author, 'user'),
+          or(
+            ne(note.author, 'server'),
+            and(...QUIET_EVENT_PATTERNS.map((pattern) => notLike(note.body, pattern))),
+          ),
+        ),
+      ),
+    )
+    .orderBy(note.taskId, desc(note.createdAt));
+  for (const found of picked)
+    if (found.serverText === null || isTakeBack(found.serverText)) byTask.set(found.taskId, found);
+  return byTask;
+};
+
 export const presentListItems = async (
   tx: ScopedDatabase,
   rows: readonly TaskRow[],
@@ -139,27 +195,7 @@ export const presentListItems = async (
           rows.map((row) => row.id),
         )
       : new Map<string, string[]>();
-  const latest = await tx
-    .selectDistinctOn([note.taskId], {
-      taskId: note.taskId,
-      createdAt: note.createdAt,
-      preview: note.preview,
-      author: note.author,
-      kind: note.kind,
-      serverText: sql<string | null>`case when ${note.author} = 'server' then ${note.body} end`,
-    })
-    .from(note)
-    .where(
-      and(
-        inArray(
-          note.taskId,
-          rows.map((row) => row.id),
-        ),
-        notInArray(note.body, RUN_MOVE_BODIES),
-      ),
-    )
-    .orderBy(note.taskId, desc(note.createdAt));
-  const byTask = new Map(latest.map((row) => [row.taskId, row]));
+  const byTask = await lastNotesOf(tx, rows);
   const contexts = await contextsOf(tx, rows);
   const seenAt = new Map(rows.map((row) => [row.id, row.proposalSeenAt?.toISOString() ?? null]));
   const epicIds = new Map(rows.map((row) => [row.id, row.epicId]));

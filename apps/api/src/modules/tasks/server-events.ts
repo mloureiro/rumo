@@ -22,6 +22,16 @@ export type ServerEvent =
   | { type: 'follow-up-started'; id: string }
   | { type: 'taken-back'; machine: string | null };
 
+const TAKE_BACK_OPENING = 'Taken back from ';
+
+export const isTakeBack = (body: string): boolean => body.startsWith(TAKE_BACK_OPENING);
+
+export const QUIET_EVENT_PATTERNS = [
+  'Priority % → %.',
+  'Follow-up % started by itself.',
+  'Moved from running to %.',
+] as const;
+
 export const formatServerEvent = (event: ServerEvent): string => {
   switch (event.type) {
     case 'done':
@@ -49,7 +59,7 @@ export const formatServerEvent = (event: ServerEvent): string => {
     case 'follow-up-started':
       return `Follow-up ${event.id} started by itself.`;
     case 'taken-back':
-      return `Taken back from ${event.machine ?? 'its worker'}: no sign of life for ${TAKE_BACK_MINUTES} minutes.`;
+      return `${TAKE_BACK_OPENING}${event.machine ?? 'its worker'}: no sign of life for ${TAKE_BACK_MINUTES} minutes.`;
   }
 };
 
