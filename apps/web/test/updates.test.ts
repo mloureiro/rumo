@@ -368,7 +368,7 @@ describe('Settings › Updates, going back and trust', () => {
       updateState({ job: updateJob({ waitingFor: ['task-a'] }) }),
       'Checked 1 h ago. Downloads are checked by checksum, not signed.',
     ],
-  ])('[web-650] says which check the downloads get: %s', async (_name, state, line) => {
+  ])('[web-655] says which check the downloads get: %s', async (_name, state, line) => {
     world.update = state;
     render();
     expect(await screen.findByText(line)).toBeInTheDocument();
@@ -376,7 +376,7 @@ describe('Settings › Updates, going back and trust', () => {
 });
 
 describe('Settings › Updates, the versions of every part', () => {
-  it('[web-651] lists the server app and the CLI of each machine that reports one', async () => {
+  it('[web-656] lists the server app and the CLI of each machine that reports one', async () => {
     world.machines = [
       { name: 'laptop', clientStatus: 'current', clientVersion: '0.3.1' },
       { name: 'old', clientStatus: 'current', clientVersion: '0.1.0', revokedAt: isoAt(0) },
