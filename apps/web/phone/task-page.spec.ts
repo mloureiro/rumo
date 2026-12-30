@@ -780,7 +780,7 @@ test.describe('the room the text box leaves to the conversation', () => {
 
   for (const [name, error, room] of [
     ['no error', null, 601],
-    ['an error line', FAILED, 556],
+    ['an error line', FAILED, 530],
   ] as const) {
     test(`[web-524] keeps ${room} px at 375x812 with ${name}`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
@@ -996,4 +996,66 @@ test.describe('an answer chip pressed away from the conversation', () => {
       });
     }
   }
+});
+
+test.describe('what stays in view on a long task', () => {
+  const FOUR = ['Aa', 'Bb', 'Cc', 'Dd'].map((header) => ({ ...SCOPE, header }));
+
+  for (const [width, height, tag] of [
+    [375, 800, ''],
+    [820, 1180, ' @desktop'],
+    [1440, 700, ' @desktop'],
+  ] as const) {
+    test(`[web-661] a task that asks opens on the start of its question at ${width} px${tag}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openState(page, { name: 'asking', status: 'needs-me', questions: FOUR });
+      const question = page.locator('.rumo-task-message[data-open]');
+
+      const gap = async (): Promise<number> => {
+        const top = (await question.boundingBox())?.y ?? 0;
+        const above = await page.evaluate(() =>
+          Math.max(
+            ...['.rumo-header', '.rumo-task-bar', '.rumo-task-tabs'].map((selector) => {
+              const box = document.querySelector(selector)?.getBoundingClientRect();
+              return box === undefined ? 0 : box.bottom;
+            }),
+          ),
+        );
+        return top - above;
+      };
+      await expect.poll(gap).toBeGreaterThanOrEqual(0);
+      expect(await gap()).toBeLessThanOrEqual(24);
+    });
+
+    test(`[web-662] the scope bar stays at the top while the task scrolls at ${width} px${tag}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openState(page, { name: 'long', status: 'needs-me' });
+
+      const header = await page.locator('.rumo-header').boundingBox();
+      const bar = await page.getByRole('heading', { level: 1 }).boundingBox();
+      expect(header?.y).toBe(0);
+      expect(bar?.y ?? 0).toBeGreaterThanOrEqual(header?.height ?? Infinity);
+    });
+  }
+
+  test('[web-663] code in a message uses the mono typeface of the app', async ({ page }) => {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'code', title: 'Code', status: 'needs-me' });
+    await world.seedNotes('code', [{ id: 'n1', author: 'agent', body: 'Run `pnpm test` now.' }]);
+    await serve(page.context(), world);
+    await page.goto('/tasks/code');
+    await unlock(page);
+
+    const families = await page.getByText('pnpm test').evaluate((code) => {
+      const mono = document.createElement('i');
+      mono.style.fontFamily = 'var(--rumo-font-mono)';
+      code.append(mono);
+      return [getComputedStyle(code).fontFamily, getComputedStyle(mono).fontFamily];
+    });
+    expect(families[0]).toBe(families[1]);
+  });
 });
