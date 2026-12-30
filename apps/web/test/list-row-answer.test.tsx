@@ -176,6 +176,7 @@ describe('opening a row of Needs me', () => {
   it('[web-590] closes the open row for another, and keeps its text for later', async () => {
     const { user } = openList();
     await user.type(await open(user, 'Pick a colour'), 'half an answer');
+
     await user.click(await answerButton('Check the copy'));
 
     expect(await screen.findByText('Done, have a look.')).toBeInTheDocument();
@@ -569,6 +570,7 @@ describe('an open row whose task moves for another reason', () => {
     await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
     expect(group('Waiting')).toHaveAccessibleName('Waiting 1');
     expect(group('Waiting').querySelector('.rumo-empty-box')).toBeNull();
+
     await user.click(await answerButton('Check the copy'));
 
     expect(panels()).toEqual([]);
@@ -1170,6 +1172,7 @@ describe('a message sent again from the List', () => {
       await user.type(await open(user, 'Check the copy'), 'carry on');
       changeTask('t2', { status });
       await poll();
+      await within(panelOf('Check the copy')).findByRole('button', { name: button });
       // A press that lands as the buttons change is dropped.
       await advance(1_000);
       world.answerFates.set(route.path, 'answer-lost');
