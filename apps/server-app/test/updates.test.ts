@@ -181,6 +181,91 @@ describe('an update of the server with the real binaries', { timeout: 420_000 },
     expect(journal()?.result?.tasks).toEqual([{ id: second, state: 'back' }]);
   });
 
+  it('[server-app-230] turned on with a task running, a release that appears is installed when the task ends with nobody asking, and none is once it is off', async () => {
+    const { app, source, installed, env } = await startUpdatableApp({
+      released: false,
+      deskTimings: 'first=1000,every=2000,spread=0,gap=0,poll=200,hold=1000,look=500,tick=100',
+    });
+    apps.push(app);
+    sources.push(source);
+    const update = (...args: string[]): Promise<string> =>
+      new Promise((resolve) => {
+        execFile(
+          binary as string,
+          ['update', ...args],
+          { encoding: 'utf8', env: environment(app.root, env), timeout: 60_000 },
+          (error, stdout, stderr) => resolve(error === null ? stdout : `refused: ${stderr}`),
+        );
+      });
+    const journal = (): (Journal & { job: { by?: string; to?: string } | null }) | undefined => {
+      const text = readIfPresent(join(app.root, 'updates/state.json'));
+      return text === undefined ? undefined : (JSON.parse(text) as Journal);
+    };
+    const statusOf = (id: string): string | undefined => {
+      const listed = app.board(['tasks', '--json']);
+      if (listed.code !== 0) return undefined;
+      return (JSON.parse(listed.stdout) as { id: string; status: string }[]).find(
+        (task) => task.id === id,
+      )?.status;
+    };
+    const versionOnDisk = (): string =>
+      execFileSync(
+        '/usr/bin/plutil',
+        [
+          '-extract',
+          'CFBundleShortVersionString',
+          'raw',
+          '-o',
+          '-',
+          join(installed, 'Contents/Info.plist'),
+        ],
+        { encoding: 'utf8' },
+      ).trim();
+
+    keepResumedSessionsRunning(app.toolDir);
+    await app.enrol();
+    const directory = join(app.scratch, 'work');
+    mkdirSync(directory, { recursive: true });
+    expect(app.board(['dirs', 'add', directory]).code).toBe(0);
+    const made = app.board(
+      ['schedule', '--json', '--title', 'card', '--auto-done', '#stub: sleep 30'],
+      { cwd: directory },
+    );
+    expect(made.code, made.stderr).toBe(0);
+    const id = (JSON.parse(made.stdout) as { id: string }).id;
+    await until(() => statusOf(id) === 'running', 'the card running', 90);
+
+    expect(await update('status')).toContain('updates by itself: off');
+    expect(await update('auto', 'on')).toContain('updates by itself: on');
+    const released = Date.now();
+    source.publish('0.0.1');
+
+    await until(() => journal()?.job?.by === 'auto', 'the job made by itself', 90);
+    expect(statusOf(id)).toBe('running');
+    expect(versionOnDisk()).toBe(OLD);
+    await until(
+      () => journal()?.job === null && journal()?.result?.to === '0.0.1',
+      'the update',
+      180,
+    );
+    const took = Date.now() - released;
+    expect(journal()?.result?.outcome, journal()?.result?.reason).toBe('updated');
+    expect(versionOnDisk()).toBe('0.0.1');
+    expect(journal()?.result?.tasks).toEqual([]);
+    expect(['needs-me', 'done'], 'the run ended on its own').toContain(statusOf(id));
+
+    await until(
+      async () => (await update('auto', 'off')).includes('updates by itself: off'),
+      'the switch off',
+      60,
+    );
+    source.publish('0.0.2');
+    await until(async () => (await update('status')).includes('newer version: 0.0.2'), '0.0.2', 60);
+    await new Promise((resolve) => setTimeout(resolve, took));
+    expect(journal()?.job).toBeNull();
+    expect(versionOnDisk()).toBe('0.0.1');
+  });
+
   it('[server-app-220] a newer browser client is put in place while a task runs, and no request, task or API process is lost', async () => {
     let source: WebSource | undefined;
     const env: Record<string, string> = {
