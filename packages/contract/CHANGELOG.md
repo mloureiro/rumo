@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.0
+
+The update state says what is needed to update the browser client by itself. `installedWeb` is the version the server serves. `latest.web` is a newer one, and `latest.webWithServer` is true when this server cannot serve it, so it comes with a server update. `canGoBackWeb` is the version `update/back` returns the browser client to; when it is set, `back` does that and leaves the server as it is. `running` lists the ids of the tasks that run on the server's own computer. All of them are optional, because an older server app sends none. A job or a result of `kind: web` is the browser client's. No route, request or feature changes, and the contract level stays 1.
+
 ## 1.18.0
 
 The `server-update` feature marks a server that can update itself through the server app it runs in. The client routes `update/get`, `update/check`, `update/start`, `update/cancel`, `update/back` and `update/auto` are behind it and are for the owner of the server only; every one answers the state of the updates, `uiUpdateState`. No request names a version, a path or an address. A refusal answers 409 with one of the new error codes `update-job-running`, `update-nothing-newer`, `update-blocked`, `update-too-late`, `update-no-job`, `update-cannot-go-back`, `update-failed` and `update-auto-unavailable`, or with `conflict` for a reason this version does not know. `update/auto` answers `update-auto-unavailable` and `auto` in the state is null until automatic updates exist. Unlike every other answer the state is not strict: a key it does not know is dropped and a value it does not know reads as `unknown`, because the server app can be newer than the contract. The contract level stays 1.

@@ -57,7 +57,12 @@ export const uiUpdateResult = z.object({
 export const uiUpdateState = z.object({
   v: z.number(),
   installed: z.string(),
-  latest: z.object({ server: z.string().nullable(), web: z.string().nullable() }),
+  installedWeb: z.string().nullable().optional(),
+  latest: z.object({
+    server: z.string().nullable(),
+    web: z.string().nullable(),
+    webWithServer: z.boolean().optional(),
+  }),
   lastCheck: z
     .object({
       at: z.string(),
@@ -81,6 +86,8 @@ export const uiUpdateState = z.object({
     .nullable(),
   canGoBack: z.string().nullable(),
   goBackRefused: z.string().nullable(),
+  canGoBackWeb: z.string().nullable().optional(),
+  running: z.array(z.string()).optional(),
 });
 
 export type UiUpdateTask = z.output<typeof uiUpdateTask>;
