@@ -277,7 +277,7 @@ describe('enrolment refusals', () => {
         label: 'wrong token',
         url: board.url,
         options: { token: foreignToken() } as const,
-        reason: /(token|credential|unauthori[sz]ed|401)/i,
+        reason: /(token|credential|unauthori[sz]ed|\b401\b)/i,
         notReason: /(key id|key-id|keyid|unreachable|could not (reach|connect)|connection)/i,
       },
       {
@@ -285,14 +285,14 @@ describe('enrolment refusals', () => {
         url: board.url,
         options: { dataKey: encodeDataKey(generateDataKey()) } as const,
         reason: /(key id|key-id|keyid)/i,
-        notReason: /(unauthori[sz]ed|401|unreachable|could not (reach|connect)|connection)/i,
+        notReason: /(unauthori[sz]ed|\b401\b|unreachable|could not (reach|connect)|connection)/i,
       },
       {
         label: 'unreachable board',
         url: unreachable.url,
         options: {} as const,
         reason: /(unreachable|could not (reach|connect)|connection|ECONN)/i,
-        notReason: /(key id|key-id|keyid|unauthori[sz]ed|401)/i,
+        notReason: /(key id|key-id|keyid|unauthori[sz]ed|\b401\b)/i,
       },
     ];
     try {
