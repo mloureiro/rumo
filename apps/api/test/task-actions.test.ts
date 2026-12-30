@@ -8,6 +8,7 @@ import type { ScopedDatabase } from '../src/modules/database/index.js';
 import {
   ackRunMessages,
   ackWatchStops,
+  addMachineNote,
   addTaskPr,
   answerQuestion,
   applyPolish,
@@ -1308,6 +1309,221 @@ describe.each(TARGETS)('task actions on $name', (target) => {
         tx.select({ id: note.id }).from(note).where(eq(note.taskId, child.id)),
       );
       expect(rows).toHaveLength(1);
+    });
+
+    const snapshot = async (board: Awaited<ReturnType<typeof newBoard>>, id: string) => ({
+      row: await board.use((tx) => getTask(tx, id)),
+      notes: await board.notesOf(id),
+    });
+
+    const unchangedBy = async <T>(
+      board: Awaited<ReturnType<typeof newBoard>>,
+      id: string,
+      repeat: () => Promise<T>,
+    ): Promise<T> => {
+      const before = await snapshot(board, id);
+      const answer = await repeat();
+      expect(await snapshot(board, id)).toEqual(before);
+      return answer;
+    };
+
+    const commentsOf = async (board: Awaited<ReturnType<typeof newBoard>>, id: string) =>
+      (await board.notesOf(id)).filter((entry) => entry.author === 'user');
+
+    const sessionRun = async (board: Awaited<ReturnType<typeof newBoard>>) => {
+      const running = await board.running();
+      await board.use((tx) =>
+        updateTask(tx, running.id, { sessionId: randomUUID() }, { machine: 'm1' }),
+      );
+      return { id: running.id, run: running.runId! };
+    };
+
+    const draftOf = (id: string) => ({ id, message: message(), noteId: randomUUID() });
+
+    it('[api-172] a comment sent twice is one note with the id of the request', async () => {
+      const board = await newBoard();
+      const { id } = await board.add({ status: 'needs-me' });
+      const comment = { ...draftOf(id), resume: false };
+      await board.use((tx) => replyToTask(tx, comment, user));
+      await unchangedBy(board, id, () => board.use((tx) => replyToTask(tx, comment, user)));
+      expect((await commentsOf(board, id)).map((entry) => entry.id)).toEqual([comment.noteId]);
+    });
+
+    it('[api-172] a resuming reply sent again resumes once, also after a claim and after the run ended', async () => {
+      const board = await newBoard();
+      const { id } = await board.add({ status: 'needs-me' });
+      await board.add();
+      const reply = { ...draftOf(id), resume: true };
+      const again = () =>
+        unchangedBy(board, id, () => board.use((tx) => replyToTask(tx, reply, user)));
+      await board.use((tx) => replyToTask(tx, reply, user));
+      expect((await again()).status).toBe('todo');
+      await board.use((tx) => claimTask(tx, id, 'm1'));
+      expect((await again()).status).toBe('running');
+      await board.use((tx) => failTask(tx, id, message(), { machine: 'm1' }));
+      expect((await again()).status).toBe('needs-me');
+      expect(await commentsOf(board, id)).toHaveLength(1);
+    });
+
+    it('[api-172] a send to a running agent sent twice leaves one message in the run inbox', async () => {
+      const board = await newBoard();
+      const { id, run } = await sessionRun(board);
+      const send = draftOf(id);
+      await board.use((tx) => sendToTask(tx, send, user));
+      await unchangedBy(board, id, () => board.use((tx) => sendToTask(tx, send, user)));
+      const inbox = await board.use((tx) => readRunInbox(tx, id, { machine: 'm1', run }));
+      expect(inbox.messages.map((entry) => entry.id)).toEqual([send.noteId]);
+    });
+
+    it('[api-172] a send the run got stays one note when it comes again as a send or a resuming reply', async () => {
+      const board = await newBoard();
+      const { id, run } = await sessionRun(board);
+      const send = draftOf(id);
+      await board.use((tx) => sendToTask(tx, send, user));
+      await board.use((tx) =>
+        ackRunMessages(tx, id, { ids: [send.noteId], stop: false }, { machine: 'm1', run }),
+      );
+      await board.use((tx) => updateTask(tx, id, { status: 'needs-me' }, { machine: 'm1', run }));
+      const sent = await unchangedBy(board, id, () =>
+        board.use((tx) => sendToTask(tx, send, user)),
+      );
+      expect(sent.status).toBe('needs-me');
+      const replied = await unchangedBy(board, id, () =>
+        board.use((tx) => replyToTask(tx, { ...send, resume: true }, user)),
+      );
+      expect(replied.status).toBe('needs-me');
+      expect(await commentsOf(board, id)).toHaveLength(1);
+    });
+
+    it('[api-172] a stop with a message sent twice while the run is on writes one note', async () => {
+      const board = await newBoard();
+      const { id } = await sessionRun(board);
+      const stop = draftOf(id);
+      await board.use((tx) => stopTask(tx, stop, user));
+      const again = await unchangedBy(board, id, () => board.use((tx) => stopTask(tx, stop, user)));
+      expect(again.stopMessageId).toBe(stop.noteId);
+      expect(await commentsOf(board, id)).toHaveLength(1);
+    });
+
+    it('[api-172] a stop sent again after the run stopped into a queued resume leaves it queued', async () => {
+      const board = await newBoard();
+      const { id, run } = await sessionRun(board);
+      const stop = draftOf(id);
+      await board.use((tx) => stopTask(tx, stop, user));
+      await board.use((tx) => stoppedTask(tx, id, message(), { machine: 'm1', run }));
+      const again = await unchangedBy(board, id, () => board.use((tx) => stopTask(tx, stop, user)));
+      expect(again).toMatchObject({ status: 'todo', next: 'resume' });
+      expect(await commentsOf(board, id)).toHaveLength(1);
+    });
+
+    it('[api-173] a note id held by another task or another author is a conflict that writes nothing', async () => {
+      const board = await newBoard();
+      const { id } = await board.add({ status: 'needs-me' });
+      const other = await board.add({ status: 'needs-me' });
+      const draft = { body: envelope(), by: 'owner' };
+      const elsewhere = await board.use((tx) =>
+        addNote(tx, other.id, { ...draft, author: 'user', kind: 'comment' }),
+      );
+      const agent = await board.use((tx) =>
+        addNote(tx, id, { ...draft, author: 'agent', kind: 'comment' }),
+      );
+      const answer = await board.use((tx) =>
+        addNote(tx, id, { ...draft, author: 'user', kind: 'answer', answers: envelope() }),
+      );
+      for (const taken of [elsewhere, agent, answer])
+        await unchangedBy(board, id, async () =>
+          expect(
+            await refusal(
+              board.use((tx) =>
+                replyToTask(tx, { id, message: message(), resume: true, noteId: taken.id }, user),
+              ),
+            ),
+          ).toBe('conflict'),
+        );
+    });
+
+    it('[api-173] the same note id of two owners gives each a note of its own', async () => {
+      const noteId = randomUUID();
+      for (const board of [await newBoard(), await newBoard()]) {
+        const { id } = await board.add({ status: 'needs-me' });
+        await board.use((tx) =>
+          replyToTask(tx, { id, message: message(), resume: false, noteId }, user),
+        );
+        expect((await commentsOf(board, id)).map((entry) => entry.id)).toEqual([noteId]);
+      }
+    });
+
+    it('[api-174] the same text sent twice without a note id is two notes', async () => {
+      const board = await newBoard();
+      const { id } = await board.add({ status: 'needs-me' });
+      const comment = { id, message: message(), resume: false };
+      await board.use((tx) => replyToTask(tx, comment, user));
+      await board.use((tx) => replyToTask(tx, comment, user));
+      expect(await commentsOf(board, id)).toHaveLength(2);
+    });
+
+    it('[api-175] a wake sent again is applied once, and the add-note that follows it writes nothing', async () => {
+      const board = await newBoard();
+      const { id, run } = await sessionRun(board);
+      const caller = { machine: 'm1' };
+      const noteId = randomUUID();
+      await board.use((tx) =>
+        waitTask(
+          tx,
+          id,
+          { ...message(), wakeAt: new Date(Date.now() + 60 * MINUTE), check: false },
+          { ...caller, run },
+        ),
+      );
+      const wake = () => board.use((tx) => wakeTask(tx, id, message(), caller, noteId));
+      expect((await wake()).applied).toBe(true);
+      expect((await unchangedBy(board, id, wake)).applied).toBe(true);
+      await board.use((tx) => claimTask(tx, id, 'm1'));
+      expect(await unchangedBy(board, id, wake)).toMatchObject({
+        applied: true,
+        row: { status: 'running' },
+      });
+      await unchangedBy(board, id, () =>
+        board.use((tx) =>
+          addMachineNote(tx, id, { ...message(), author: 'system', noteId }, caller),
+        ),
+      );
+      const written = (await board.notesOf(id)).filter((entry) => entry.id === noteId);
+      expect(written.map((entry) => entry.kind)).toEqual(['event']);
+
+      const comment = { ...draftOf(id), resume: false };
+      await board.use((tx) => replyToTask(tx, comment, user));
+      await unchangedBy(board, id, async () =>
+        expect(
+          await refusal(board.use((tx) => wakeTask(tx, id, message(), caller, comment.noteId))),
+        ).toBe('conflict'),
+      );
+    });
+
+    it('[api-176] an add-note sent again writes one note, and a note id of another author or kind is a conflict', async () => {
+      const board = await newBoard();
+      const { id } = await board.add({ status: 'needs-me' });
+      const caller = { machine: 'm1' };
+      const add = (input: Parameters<typeof addMachineNote>[2]) =>
+        board.use((tx) => addMachineNote(tx, id, input, caller));
+      const system = { ...message(), author: 'system', noteId: randomUUID() } as const;
+      const agent = { ...message(), author: 'agent', noteId: randomUUID() } as const;
+      const polish = { ...message(), kind: 'polish', noteId: randomUUID() } as const;
+      for (const input of [system, agent, polish]) {
+        await add(input);
+        await unchangedBy(board, id, () => add(input));
+      }
+      const comment = { ...draftOf(id), resume: false };
+      await board.use((tx) => replyToTask(tx, comment, user));
+      const taken = [
+        { ...agent, noteId: comment.noteId },
+        { ...polish, noteId: agent.noteId },
+      ];
+      for (const input of taken)
+        await unchangedBy(board, id, async () =>
+          expect(await refusal(add(input))).toBe('conflict'),
+        );
+      expect((await board.notesOf(id)).map((entry) => entry.id)).toHaveLength(4);
     });
   });
 });

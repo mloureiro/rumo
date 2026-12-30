@@ -4,6 +4,7 @@ import type { UiThreadNote, WireNote } from '@rumo/contract';
 import { asc, eq } from 'drizzle-orm';
 
 import { note, task } from '../../db/schema/index.js';
+import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { getTask } from './queries.js';
 import type { NoteDraft, NoteRow } from './types.js';
@@ -34,6 +35,22 @@ export const addNote = async (
     .returning();
   await tx.update(task).set({ updatedAt: new Date() }).where(eq(task.id, taskId));
   return row!;
+};
+
+const isUserComment = (found: NoteRow): boolean =>
+  found.author === 'user' && found.kind === 'comment';
+
+export const isRepeat = async (
+  tx: ScopedDatabase,
+  taskId: string,
+  noteId: string | undefined,
+  same: (found: NoteRow) => boolean = isUserComment,
+): Promise<boolean> => {
+  if (noteId === undefined) return false;
+  const [found] = await tx.select().from(note).where(eq(note.id, noteId));
+  if (found === undefined) return false;
+  if (found.taskId === taskId && same(found)) return true;
+  throw new ApiError('conflict', 'that note id is already taken');
 };
 
 export const readNotes = async (tx: ScopedDatabase, taskId: string): Promise<NoteRow[]> => {
