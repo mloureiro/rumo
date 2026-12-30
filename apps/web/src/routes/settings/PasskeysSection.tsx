@@ -17,6 +17,7 @@ import {
   useSilentReason,
   type OwnReasons,
 } from '../../components/index.js';
+import { GATE_FIELD_ORDER } from '../../components/gate-parts.js';
 import { Fingerprint, Plus, Trash } from '../../components/icons.js';
 import { useServers } from '../../servers/index.js';
 import { useNow } from '../../time/clock.js';
@@ -91,14 +92,19 @@ function AddDialog(props: {
           <TextInput
             label="Name"
             description="To tell your passkeys apart."
+            inputWrapperOrder={GATE_FIELD_ORDER}
             value={name}
             onChange={(event) => setName(event.currentTarget.value)}
             data-autofocus
           />
-          {error === null ? null : <Notice tone="danger">{error}</Notice>}
           <Text size="sm" c="dimmed">
             Your browser asks for your fingerprint, face or security key next.
           </Text>
+        </>
+      }
+      notes={
+        <>
+          {error === null ? null : <Notice tone="danger">{error}</Notice>}
           <SilentReason id={silentId} reason={silent} />
         </>
       }

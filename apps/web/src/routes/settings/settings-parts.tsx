@@ -1,9 +1,9 @@
-import { Button, Group, Modal, Stack } from '@mantine/core';
+import { Button, Modal } from '@mantine/core';
 import type { Icon } from '@phosphor-icons/react';
 import type { FormEvent, ReactNode } from 'react';
 
+import { DialogBody, DialogFoot, useDialogFrame } from '../../components/DialogFrame.js';
 import { Info } from '../../components/icons.js';
-import { SheetBar, usePhone } from '../../components/index.js';
 import { SCOPE_TAGS, type SettingsScope } from './settings-sections.js';
 
 const ICON = 'var(--rumo-icon-md)';
@@ -119,35 +119,28 @@ export function DangerButton(props: {
   );
 }
 
+const FORM_WIDTH = 520;
+
 export function FormModal(props: {
   readonly opened: boolean;
   readonly onClose: () => void;
   readonly title: string;
   readonly onSubmit: (event: FormEvent) => void;
   readonly fields: ReactNode;
+  readonly notes?: ReactNode;
   readonly footer: ReactNode;
 }): ReactNode {
-  const sheet = usePhone();
+  const frame = useDialogFrame(FORM_WIDTH);
   return (
-    <Modal
-      opened={props.opened}
-      onClose={props.onClose}
-      {...(sheet
-        ? { fullScreen: true, withCloseButton: false }
-        : { title: props.title, centered: true })}
-      classNames={sheet ? { content: 'rumo-sheet', body: 'rumo-sheet-body' } : {}}
-    >
-      <form onSubmit={props.onSubmit} className={sheet ? 'rumo-sheet-form' : undefined}>
-        {sheet ? <SheetBar title={props.title} onClose={props.onClose} /> : null}
-        <Stack className={sheet ? 'rumo-sheet-fields' : undefined}>{props.fields}</Stack>
-        <Group justify="flex-end" className={sheet ? 'rumo-sheet-footer' : 'rumo-form-footer'}>
-          {sheet ? null : (
-            <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
-              Cancel
-            </Button>
-          )}
+    <Modal opened={props.opened} onClose={props.onClose} title={props.title} {...frame}>
+      <form onSubmit={props.onSubmit} className="rumo-dialog-form">
+        <DialogBody>{props.fields}</DialogBody>
+        <DialogFoot notes={props.notes}>
+          <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
+            Cancel
+          </Button>
           {props.footer}
-        </Group>
+        </DialogFoot>
       </form>
     </Modal>
   );

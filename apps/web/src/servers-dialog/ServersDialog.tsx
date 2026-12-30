@@ -1,13 +1,14 @@
-import { Button, Group, Modal, Stack } from '@mantine/core';
+import { Button, Modal } from '@mantine/core';
 import { useRef, useState, type ReactNode } from 'react';
 
+import { DialogBody, DialogFoot, useDialogFrame } from '../components/DialogFrame.js';
 import { Plus } from '../components/icons.js';
-import { usePhone } from '../components/layout-tier.js';
 import { useServers } from '../servers/index.js';
 import { AddServerDialog } from './AddServerDialog.js';
 import { ServerList, useServerNotices } from './ServerList.js';
 import './servers-dialog.css';
 
+const WIDTH = 620;
 const ICON = 'var(--rumo-icon-md)';
 
 export function ServersDialog(props: {
@@ -16,7 +17,7 @@ export function ServersDialog(props: {
 }): ReactNode {
   const { select } = useServers();
   const [adding, setAdding] = useState(false);
-  const phone = usePhone();
+  const frame = useDialogFrame(WIDTH);
   const heading = useRef<HTMLSpanElement>(null);
   const notices = useServerNotices(heading);
 
@@ -30,12 +31,11 @@ export function ServersDialog(props: {
             Servers
           </span>
         }
-        size="lg"
-        fullScreen={phone}
+        {...frame}
         className="rumo-servers-dialog"
         closeOnEscape={!adding}
       >
-        <Stack gap="sm">
+        <DialogBody>
           <ServerList
             notices={notices}
             onOpen={(server) => {
@@ -43,16 +43,19 @@ export function ServersDialog(props: {
               props.onClose();
             }}
           />
-          <Group justify="flex-end">
-            <Button
-              variant="default"
-              leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
-              onClick={() => setAdding(true)}
-            >
-              Add server
-            </Button>
-          </Group>
-        </Stack>
+        </DialogBody>
+        <DialogFoot>
+          <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
+            Close
+          </Button>
+          <Button
+            variant="default"
+            leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
+            onClick={() => setAdding(true)}
+          >
+            Add server
+          </Button>
+        </DialogFoot>
       </Modal>
       <AddServerDialog
         opened={props.opened && adding}

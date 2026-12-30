@@ -3,6 +3,7 @@ import { machineName } from '@rumo/contract';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
 import { DialogBody, DialogFoot } from '../components/DialogFrame.js';
+import { GATE_FIELD_ORDER } from '../components/gate-parts.js';
 import { Key, Plus } from '../components/icons.js';
 import {
   Notice,
@@ -137,6 +138,7 @@ export function IssueMachineForm(props: {
           <TextInput
             label="Name"
             description={NAME_HELP}
+            inputWrapperOrder={GATE_FIELD_ORDER}
             value={name}
             error={nameError}
             onChange={(event) => {

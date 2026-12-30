@@ -299,6 +299,7 @@ export function SettingsGroup(props: {
       </div>
       <NewEpicDialog
         opened={creatingEpic}
+        project={data.projects.find((project) => project.id === task.projectId)?.name}
         onClose={() => setCreatingEpic(false)}
         note={epicNote}
         create={async (id, name, icon) => {
