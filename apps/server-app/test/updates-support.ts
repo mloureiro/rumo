@@ -129,6 +129,8 @@ export interface UpdatableApp {
 export interface UpdatableOptions {
   readonly deskTimings?: string;
   readonly released?: boolean;
+  // The journal of an install that an update already went through on.
+  readonly updatedBefore?: boolean;
 }
 
 export async function startUpdatableApp(options: UpdatableOptions = {}): Promise<UpdatableApp> {
@@ -143,7 +145,11 @@ export async function startUpdatableApp(options: UpdatableOptions = {}): Promise
   const app = await startApp({
     env,
     program: () => join(installed, 'Contents/MacOS/rumo-server'),
-    prepare: async ({ scratch }) => {
+    prepare: async ({ root, scratch }) => {
+      if (options.updatedBefore === true) {
+        mkdirSync(join(root, 'updates'), { recursive: true });
+        writeFileSync(join(root, 'updates/state.json'), JSON.stringify({ v: 1, installed: OLD }));
+      }
       source = await releaseSource(scratch);
       installed = makeApp(join(scratch, 'apps/Rumo Server Copy.app'), OLD);
       const opener = join(scratch, 'open.sh');

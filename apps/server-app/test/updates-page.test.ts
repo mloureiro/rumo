@@ -89,6 +89,7 @@ describe('the Updates page on a server that updates itself', { timeout: 420_000 
   it('[server-app-231] turned on in the page, a release that appears is installed and shown with nothing pressed', async () => {
     const { app, source } = await startUpdatableApp({
       released: false,
+      updatedBefore: true,
       deskTimings: 'first=1000,every=2000,spread=0,gap=0,poll=200,hold=1000,look=500,tick=100',
     });
     apps.push(app);
