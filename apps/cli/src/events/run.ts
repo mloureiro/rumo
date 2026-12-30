@@ -159,12 +159,12 @@ export async function runEvents(deps: EventsDeps): Promise<number> {
         const response = await deps.openStream(attempt.signal);
         failures = 0;
         requestNow();
-        for await (const message of readSse(
+        for await (const item of readSse(
           response.body as ReadableStream<Uint8Array>,
           attempt.signal,
         )) {
           rearm();
-          if (message.event === 'tasks') requestSoon();
+          if (item.type === 'message' && item.message.event === 'tasks') requestSoon();
         }
       } catch (error) {
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {

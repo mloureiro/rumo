@@ -126,6 +126,7 @@ export interface ApiStub {
   ): Promise<WireNote>;
   patch(id: string, change: Partial<WireTask>): void;
   emitTasks(): void;
+  pingStreams(): void;
   streamCount(): number;
   endStreams(): void;
   refuseToken(): void;
@@ -1251,6 +1252,9 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     },
     emitTasks: () => {
       for (const response of streams) response.write('event: tasks\ndata: {}\n\n');
+    },
+    pingStreams: () => {
+      for (const response of streams) response.write(': ping\n\n');
     },
     streamCount: () => streams.size,
     endStreams: () => {
