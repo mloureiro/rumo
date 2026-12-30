@@ -893,7 +893,10 @@ fn server_app_204_a_look_tells_a_read_that_would_ask_from_no_answer() {
 #[test]
 fn server_app_223_with_the_move_unfinished_the_look_says_macos_would_ask() {
     let dir = tempfile::tempdir().unwrap();
-    let helper = Helper::new(stub(dir.path(), "#!/bin/sh\nexit 0\n"), PathBuf::from("/nowhere"));
+    let helper = Helper::new(
+        stub(dir.path(), "#!/bin/sh\nexit 0\n"),
+        PathBuf::from("/nowhere"),
+    );
     let store = HelperStore::new(
         Box::new(FileStore::new(dir.path().join("old.json"))),
         Box::new(helper.clone()),
