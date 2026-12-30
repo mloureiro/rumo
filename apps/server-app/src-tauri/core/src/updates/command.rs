@@ -54,19 +54,37 @@ fn reasons(list: Option<&Value>) -> impl Iterator<Item = String> {
 
 pub fn describe(state: &Value) -> Vec<String> {
     let mut lines = vec![format!("installed: {}", text(state, "installed"))];
+    if let Some(web) = state["installedWeb"].as_str() {
+        lines.push(format!("browser client: {web}"));
+    }
     let check = &state["lastCheck"];
-    lines.push(
-        match (state["latest"]["server"].as_str(), check["ok"].as_bool()) {
-            (Some(newer), _) => format!("newer version: {newer}"),
-            (None, Some(true)) => format!("up to date, checked {}", text(check, "at")),
-            (None, _) => "newer version: unknown".to_string(),
-        },
-    );
+    let web = state["latest"]["web"].as_str();
+    let with_server = state["latest"]["webWithServer"] == true;
+    match (state["latest"]["server"].as_str(), check["ok"].as_bool()) {
+        (Some(newer), _) => lines.push(format!("newer version: {newer}")),
+        (None, Some(true)) if web.is_none() || with_server => {
+            lines.push(format!("up to date, checked {}", text(check, "at")));
+        }
+        (None, Some(true)) => {}
+        (None, _) => lines.push("newer version: unknown".to_string()),
+    }
+    if let Some(web) = web {
+        lines.push(match with_server {
+            true => format!("newer browser client: {web}, it comes with a server update"),
+            false => format!("newer browser client: {web}"),
+        });
+    }
     if check["ok"] == false {
         lines.push(format!("the last check failed: {}", text(check, "reason")));
     }
     let job = &state["job"];
-    if job.is_object() {
+    if job["kind"] == "web" {
+        lines.push(format!(
+            "browser client update to {}: {}",
+            text(job, "to"),
+            text(job, "step")
+        ));
+    } else if job.is_object() {
         lines.push(format!(
             "update to {}: {} ({})",
             text(job, "to"),
@@ -89,8 +107,12 @@ pub fn describe(state: &Value) -> Vec<String> {
     }
     let result = &state["result"];
     if result.is_object() {
+        let part = match result["kind"] == "web" {
+            true => "browser client ",
+            false => "",
+        };
         let mut line = format!(
-            "last update: {} to {}, {}",
+            "last update: {part}{} to {}, {}",
             text(result, "from"),
             text(result, "to"),
             text(result, "outcome")

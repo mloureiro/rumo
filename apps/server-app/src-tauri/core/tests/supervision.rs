@@ -17,6 +17,7 @@ use rumo_server_core::settings::Settings;
 use rumo_server_core::spec::{self, ChildSpec};
 use rumo_server_core::status::{RowState, Status};
 use rumo_server_core::supervisor::{Plan, Supervisor};
+use rumo_server_core::updates::web_slot::WebSlot;
 use tempfile::TempDir;
 
 const STUB: &str = env!("CARGO_BIN_EXE_stub_child");
@@ -758,6 +759,16 @@ fn server_app_074_the_api_gets_exactly_its_local_configuration() {
         .map(|(key, value)| (key.as_str(), value.clone()))
         .collect();
     assert_eq!(actual, expected);
+
+    let bundled = resources(dir.path()).join("web");
+    fs::create_dir(&bundled).unwrap();
+    WebSlot::new(&paths, &bundled).settle().unwrap();
+    let linked = spec::api_spec(&settings, &paths, &resources(dir.path()), None).unwrap();
+    let web_root = linked.env.iter().find(|(key, _)| key == "WEB_ROOT");
+    assert_eq!(
+        web_root.map(|(_, value)| value.clone()),
+        Some(format!("{root}/web/current"))
+    );
     assert_eq!(spec.health_port, Some(4999));
 }
 

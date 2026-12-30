@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use crate::cli_run::{SHORT, reason_of, run_cancellable};
 use crate::keychain_helper::Unasked;
-use crate::updates::releases::{Part, Releases, Trust, newest_after};
+use crate::updates::releases::{NewerWeb, Part, Releases, Trust, newer_web, newest_after};
 use crate::updates::staging;
 use crate::worker_paths::fallback_tail;
 use crate::worker_setup::WorkerSetup;
@@ -46,6 +46,23 @@ impl Tools {
             cancel,
         )?;
         staging::stage(&fetched, into, cancel).map(|staged| staged.app)
+    }
+
+    pub fn newer_web(
+        &self,
+        installed: &str,
+        server_contract: &str,
+        cancel: &AtomicBool,
+    ) -> Result<Option<NewerWeb>, String> {
+        let releases = self.releases.list_web(server_contract, installed, cancel)?;
+        Ok(newer_web(&releases, installed))
+    }
+
+    pub fn stage_web(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<(), String> {
+        let fetched =
+            self.releases
+                .fetch(Part::Web, version, &self.downloads.join(version), cancel)?;
+        staging::stage_web(&fetched, into, cancel)
     }
 
     // Not the wrapper in the worker's bin, which refuses some commands.

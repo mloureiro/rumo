@@ -77,6 +77,9 @@ pub enum TaskState {
 pub struct Latest {
     pub server: Option<String>,
     pub web: Option<String>,
+    // True when `web` needs more than this server has, so only a server update brings it.
+    #[serde(rename = "webWithServer")]
+    pub web_with_server: bool,
     #[serde(flatten)]
     pub extra: Fields,
 }
@@ -191,6 +194,8 @@ pub struct Journal {
     pub job: Option<Job>,
     pub result: Option<JobResult>,
     pub restart: Option<Restart>,
+    // The version going back returns the browser client to, while it was the last thing updated.
+    pub web_back: Option<String>,
     pub app_management: bool,
     pub nudged: Vec<String>,
     // The tasks "continua" could not be sent to, with what the owner is told.
@@ -209,6 +214,7 @@ impl Default for Journal {
             job: None,
             result: None,
             restart: None,
+            web_back: None,
             app_management: false,
             nudged: Vec::new(),
             unsent: BTreeMap::new(),
@@ -228,6 +234,7 @@ impl Journal {
             job: document::take(&mut fields, "job", log),
             result: document::take(&mut fields, "result", log),
             restart: document::take(&mut fields, "restart", log),
+            web_back: document::take(&mut fields, "webBack", log),
             app_management: document::take(&mut fields, "appManagement", log).unwrap_or_default(),
             nudged: document::take(&mut fields, "nudged", log).unwrap_or_default(),
             unsent: document::take(&mut fields, "unsent", log).unwrap_or_default(),

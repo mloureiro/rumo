@@ -21,7 +21,7 @@ use rumo_server_core::updates::idle::Hold;
 use rumo_server_core::updates::journal::{
     By, Job, JobResult, Journal, Kind, Restart, Step, Swap, TaskState, Verdict, When,
 };
-use rumo_server_core::updates::releases::Trust;
+use rumo_server_core::updates::releases::{NewerWeb, Trust};
 use rumo_server_core::worker_stop::{Reason, Stop};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -48,6 +48,15 @@ struct Fake {
     reply: Mutex<Result<(), String>>,
     down: AtomicBool,
     stop: Mutex<Option<Stop>>,
+    newer_web: Mutex<Option<NewerWeb>>,
+}
+
+fn page(folder: &Path, version: &str, contract: &str) {
+    fs::create_dir_all(folder.join("assets")).unwrap();
+    fs::write(folder.join("index.html"), version).unwrap();
+    fs::write(folder.join(format!("assets/{version}.js")), version).unwrap();
+    let stamp = json!({ "version": version, "contract": 1, "contractVersion": contract });
+    fs::write(folder.join("version.json"), stamp.to_string()).unwrap();
 }
 
 impl Fake {
@@ -178,6 +187,22 @@ impl Surroundings for Around {
         Ok(into.join(version).join("Rumo Server.app"))
     }
 
+    fn newer_web(&self, _: &str, _: &str, _: &AtomicBool) -> Result<Option<NewerWeb>, String> {
+        Ok(self.0.newer_web.lock().unwrap().clone())
+    }
+
+    fn stage_web(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<(), String> {
+        while self.0.staging_blocked.load(Ordering::SeqCst) {
+            if cancel.load(Ordering::SeqCst) {
+                return Err("cancelled".to_string());
+            }
+            sleep(Duration::from_millis(5));
+        }
+        self.0.download.lock().unwrap().clone()?;
+        page(into, version, version);
+        Ok(())
+    }
+
     fn launch_updater(&self) -> Result<(), String> {
         let journal = Journal::load(&self.0.paths.update_journal(), &log(&self.0.paths));
         let job = journal.job.unwrap();
@@ -248,7 +273,9 @@ impl Bed {
             reply: Mutex::new(Ok(())),
             down: AtomicBool::new(false),
             stop: Mutex::default(),
+            newer_web: Mutex::default(),
         });
+        page(&dir.path().join("bundled"), OLD, NEW);
         Bed { dir, fake, app }
     }
 
@@ -258,6 +285,7 @@ impl Bed {
         Place {
             app: Some(self.app.clone()),
             installed: installed.to_string(),
+            bundled_web: self.dir.path().join("bundled"),
             folders: Ok(Folders {
                 data: paths.root().join("data"),
                 backups: paths.root().join("backups"),
@@ -1325,4 +1353,224 @@ fn server_app_195_a_later_restart_sends_continua_again_and_says_why_it_could_not
         "this machine may not act as you yet. Grant it in Settings \u{203a} Machines on the board, then continue the task yourself"
     );
     assert!(bed.journal().unsent.is_empty());
+}
+
+fn web_bed(with_server: bool) -> Bed {
+    let bed = Bed::new();
+    *bed.fake.newest.lock().unwrap() = Ok(None);
+    *bed.fake.newer_web.lock().unwrap() = Some(NewerWeb {
+        version: NEW.to_string(),
+        with_server,
+    });
+    bed
+}
+
+fn checked(bed: &Bed) -> Desk {
+    let desk = bed.desk_at(OLD);
+    desk.ask(Request::Check).unwrap();
+    wait_for(&desk, "the check", |state| state["latest"]["web"] == NEW);
+    desk
+}
+
+fn served(bed: &Bed) -> String {
+    fs::read_to_string(bed.fake.paths.root().join("web/current/index.html")).unwrap()
+}
+
+fn web_updated(desk: &Desk) -> Value {
+    wait_for(desk, "the browser client", |state| {
+        state["job"].is_null() && state["result"]["kind"] == "web"
+    })
+}
+
+#[test]
+fn server_app_211_a_newer_browser_client_applies_at_once_and_touches_no_task() {
+    for when in [When::Now, When::Idle] {
+        let bed = web_bed(false);
+        bed.fake.start_run("t1");
+        let desk = checked(&bed);
+        let state = desk.state();
+        assert_eq!(state["installedWeb"], OLD);
+        assert_eq!(state["latest"]["server"], Value::Null);
+        assert_eq!(state["latest"]["webWithServer"], false);
+        assert_eq!(served(&bed), OLD);
+
+        desk.ask(Request::Start(when)).unwrap();
+
+        let state = web_updated(&desk);
+        assert_eq!(state["result"]["outcome"], "updated");
+        assert_eq!(state["installedWeb"], NEW);
+        assert_eq!(state["latest"]["web"], Value::Null);
+        assert_eq!(state["canGoBackWeb"], OLD);
+        assert_eq!(served(&bed), NEW);
+        assert_eq!(bed.fake.calls(), Vec::<String>::new());
+        assert_eq!(desk.ask(Request::Status).unwrap()["running"], json!(["t1"]));
+        let lines = describe(&state);
+        assert!(
+            lines.contains(&format!("browser client: {NEW}")),
+            "{lines:?}"
+        );
+        assert!(
+            lines.contains(&format!(
+                "last update: browser client {OLD} to {NEW}, updated"
+            )),
+            "{lines:?}"
+        );
+    }
+}
+
+#[test]
+fn server_app_211_a_browser_client_that_needs_a_newer_server_is_said_and_not_applied() {
+    let bed = web_bed(true);
+    let desk = checked(&bed);
+
+    assert_eq!(desk.state()["latest"]["webWithServer"], true);
+    let lines = describe(&desk.state());
+    assert!(
+        lines.contains(&format!(
+            "newer browser client: {NEW}, it comes with a server update"
+        )),
+        "{lines:?}"
+    );
+    let refusal = desk.ask(Request::Start(When::Now)).unwrap_err();
+    assert_eq!(refusal.code, "nothing-newer");
+    assert_eq!(served(&bed), OLD);
+}
+
+#[test]
+fn server_app_211_a_server_update_takes_the_place_of_a_browser_client_one() {
+    let bed = web_bed(false);
+    bed.fake.start_run("t1");
+    let desk = checked(&bed);
+    bed.fake.staging_blocked.store(true, Ordering::SeqCst);
+    desk.ask(Request::Start(When::Idle)).unwrap();
+    wait_for(&desk, "the download", |state| step(state) == "downloading");
+    assert_eq!(
+        desk.ask(Request::Start(When::Idle)).unwrap_err().code,
+        "job-running"
+    );
+
+    *bed.fake.newest.lock().unwrap() = Ok(Some(NEW.to_string()));
+    desk.ask(Request::Check).unwrap();
+    wait_for(&desk, "the server release", |state| {
+        state["latest"]["server"] == NEW
+    });
+    let state = desk.ask(Request::Start(When::Idle)).unwrap();
+    assert_eq!(state["job"]["kind"], "server");
+
+    bed.fake.staging_blocked.store(false, Ordering::SeqCst);
+    wait_for(&desk, "the server download", |state| {
+        step(state) == "waiting"
+    });
+    assert_eq!(served(&bed), OLD);
+}
+
+#[test]
+fn server_app_211_a_browser_client_update_is_cancelled_or_fails_with_its_reason() {
+    let bed = web_bed(false);
+    let desk = checked(&bed);
+    bed.fake.staging_blocked.store(true, Ordering::SeqCst);
+    desk.ask(Request::Start(When::Now)).unwrap();
+    wait_for(&desk, "the download", |state| step(state) == "downloading");
+    assert_eq!(desk.ask(Request::Cancel).unwrap()["job"], Value::Null);
+    bed.fake.staging_blocked.store(false, Ordering::SeqCst);
+
+    *bed.fake.download.lock().unwrap() = Err("the checksum does not match".to_string());
+    desk.ask(Request::Start(When::Now)).unwrap();
+    let state = web_updated(&desk);
+    assert_eq!(state["result"]["outcome"], "failed");
+    assert_eq!(state["result"]["reason"], "the checksum does not match");
+    assert_eq!(state["canGoBackWeb"], Value::Null);
+    assert_eq!(served(&bed), OLD);
+}
+
+#[test]
+fn server_app_212_back_returns_the_browser_client_when_it_was_the_last_thing_updated() {
+    let bed = web_bed(false);
+    let desk = checked(&bed);
+    desk.ask(Request::Start(When::Now)).unwrap();
+    web_updated(&desk);
+
+    let state = desk.ask(Request::Back).unwrap();
+
+    assert_eq!(state["job"], Value::Null);
+    assert_eq!(state["result"]["back"], true);
+    assert_eq!(state["result"]["to"], OLD);
+    assert_eq!(state["installedWeb"], OLD);
+    assert_eq!(state["canGoBackWeb"], Value::Null);
+    assert_eq!(served(&bed), OLD);
+    let preferences = fs::read(bed.fake.paths.update_preferences()).unwrap();
+    let preferences: Value = serde_json::from_slice(&preferences).unwrap();
+    assert_eq!(preferences["heldWeb"], json!([NEW]));
+    assert_eq!(desk.ask(Request::Back).unwrap_err().code, "cannot-go-back");
+    drop(desk);
+    assert_eq!(bed.desk_at(OLD).state()["installedWeb"], OLD);
+}
+
+#[test]
+fn server_app_213_a_queued_browser_client_update_survives_a_restart() {
+    let bed = web_bed(false);
+    let queued = |step| {
+        Some(Job {
+            kind: Kind::Web,
+            swap: None,
+            ..job(step, When::Now, By::Owner, &[])
+        })
+    };
+    bed.write(&Journal {
+        job: queued(Step::Downloading),
+        ..Journal::default()
+    });
+
+    let desk = bed.desk_at(OLD);
+
+    let state = web_updated(&desk);
+    assert_eq!(state["result"]["outcome"], "updated");
+    assert_eq!(served(&bed), NEW);
+    drop(desk);
+
+    // A stop between the swap and the result.
+    let mut journal = bed.journal();
+    journal.result = None;
+    journal.job = queued(Step::Replacing);
+    bed.write(&journal);
+    let state = bed.desk_at(OLD).state();
+    assert_eq!(state["job"], Value::Null);
+    assert_eq!(state["result"]["outcome"], "updated");
+    assert_eq!(served(&bed), NEW);
+}
+
+#[test]
+fn server_app_209_a_folder_removed_under_a_running_app_points_back_to_its_own_copy() {
+    let bed = web_bed(false);
+    let desk = checked(&bed);
+    desk.ask(Request::Start(When::Now)).unwrap();
+    web_updated(&desk);
+
+    fs::remove_dir_all(bed.fake.paths.root().join("web")).unwrap();
+
+    wait_for(&desk, "the link", |state| state["installedWeb"] == OLD);
+    assert_eq!(served(&bed), OLD);
+}
+
+#[test]
+fn server_app_150_a_run_that_starts_during_the_hold_starts_it_again() {
+    let bed = Bed::new();
+    let mut place = bed.place(OLD);
+    place.timings.hold = Duration::from_secs(1);
+    let desk = Desk::start(place, Arc::new(Around(Arc::clone(&bed.fake))));
+    desk.ask(Request::Check).unwrap();
+    wait_for(&desk, "the check", |state| state["latest"]["server"] == NEW);
+    desk.ask(Request::Start(When::Idle)).unwrap();
+    wait_for(&desk, "the wait", |state| step(state) == "waiting");
+
+    sleep(Duration::from_millis(500));
+    bed.fake.start_run("t1");
+    wait_for(&desk, "the run", |state| {
+        state["job"]["waitingFor"] == json!(["t1"])
+    });
+    let ended = Instant::now();
+    bed.fake.end_run("t1");
+
+    until_called(&bed, "quit");
+    assert!(ended.elapsed() >= Duration::from_secs(1));
 }

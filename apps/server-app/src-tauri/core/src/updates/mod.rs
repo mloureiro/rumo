@@ -14,3 +14,4 @@ pub mod returning;
 pub mod socket;
 pub mod staging;
 pub mod started;
+pub mod web_slot;
