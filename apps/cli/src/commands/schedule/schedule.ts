@@ -216,7 +216,7 @@ export type Keyed =
   | { result: 'created' | 'requeued' | 'rescheduled'; task: WireTask }
   | { result: 'exists'; reason: ExistsReason; task: WireTask };
 
-async function systemNote(s: Session, id: string, text: string): Promise<void> {
+export async function systemNote(s: Session, id: string, text: string): Promise<void> {
   const note = await sealedNote(s.keys, id, 'system', 'comment', text);
   await s.command(addNoteRoute, {
     id,

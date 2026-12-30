@@ -5,6 +5,7 @@ import { schedule } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { resolveProject } from '../tasks/create.js';
+import { getTask } from '../tasks/queries.js';
 import type { TaskRow } from '../tasks/types.js';
 import { materializeNext } from './occurrence.js';
 import { requirePlace } from './place.js';
@@ -16,7 +17,7 @@ export const addSchedule = async (
   tx: ScopedDatabase,
   draft: ScheduleDraft,
   now: Date = new Date(),
-): Promise<{ schedule: ScheduleView; task: TaskRow | null }> => {
+): Promise<{ schedule: ScheduleView; task: TaskRow | null; created: boolean }> => {
   requireRule({ ...draft, ...(draft.after === undefined ? {} : { after: draft.after }) });
   const projectId = await resolveProject(tx, draft.projectId);
   if (draft.machine !== undefined && draft.directoryId !== undefined)
@@ -64,13 +65,19 @@ export const addSchedule = async (
     })
     .onConflictDoNothing()
     .returning();
-  if (!inserted) throw new ApiError('conflict', 'that schedule id is already taken');
-  if (draft.after !== undefined) return { schedule: await viewOf(tx, inserted.id), task: null };
+  if (!inserted) {
+    const stored = await viewOf(tx, draft.id);
+    const pending =
+      stored.occurrenceTaskId === null ? null : await getTask(tx, stored.occurrenceTaskId);
+    return { schedule: stored, task: pending, created: false };
+  }
+  if (draft.after !== undefined)
+    return { schedule: await viewOf(tx, inserted.id), task: null, created: true };
   const first = await materializeNext(tx, inserted, now);
   if (!first)
     throw new ApiError(
       'bad-request',
       'the schedule would never run: nothing matches before its end',
     );
-  return { schedule: await viewOf(tx, inserted.id), task: first };
+  return { schedule: await viewOf(tx, inserted.id), task: first, created: true };
 };

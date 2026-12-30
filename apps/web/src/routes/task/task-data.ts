@@ -26,13 +26,14 @@ import {
   wakeNowClientTaskRoute,
   type Effort,
   type Priority,
+  type RouteRequest,
 } from '@rumo/contract';
 import { bindings, seal, type Keys } from '@rumo/sealing';
 import { notifyManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
-import { callRoute } from '../../auth/api.js';
+import { callRoute, CREATE_TIMEOUT_MS } from '../../auth/api.js';
 import {
   failureKindOf,
   failureSentence,
@@ -48,6 +49,8 @@ import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
+import { withDeadline } from '../../transport/deadline.js';
+import type { SentCreate } from '../../new-task/use-create-task.js';
 import {
   POLL_MS,
   boardKey,
@@ -74,7 +77,6 @@ import {
 import { useMachineCatalogs } from '../../components/machines/index.js';
 import { lanesByMachineOf, skillsOf, type Lane, type Skill } from '../../tasks/catalog-model.js';
 import { sealAnswers, sealNote } from './compose.js';
-import { newTaskId } from '../../tasks/new-task-id.js';
 import type { Answer, Question } from './question-model.js';
 import { formatAnswers } from './question-model.js';
 import { decryptTask, unmetOf, type TaskView } from './task-model.js';
@@ -142,7 +144,7 @@ export interface TaskActions {
   }): Promise<boolean>;
   setProject(projectId: string): Promise<boolean>;
   setEpic(epicId: string | null): Promise<boolean>;
-  createEpic(name: string, icon: string | null): Promise<void>;
+  createEpic(id: string, name: string, icon: string | null): Promise<void>;
   setWaitsFor(waitsFor: readonly string[]): Promise<WaitsOutcome>;
   setLabels(labels: readonly string[]): Promise<boolean>;
   setIcon(icon: string | null): Promise<boolean>;
@@ -168,7 +170,7 @@ export interface TaskActions {
     note: string,
   ): Promise<boolean>;
   dismiss(noteId: string): Promise<boolean>;
-  fork(input: { title: string; text: string }): Promise<string | null>;
+  fork(forkId: string, input: { title: string; text: string }): Promise<SentCreate>;
   editPrompt(input: { title: string; text: string }): Promise<string | null>;
   applyPolish(input: { polishId: string; title: string; text: string }): Promise<string | null>;
 }
@@ -362,6 +364,18 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
       () => null,
       (error: unknown) => failureSentence(lead, error, own),
     );
+  const forking = useMutation({
+    mutationFn: (request: RouteRequest<typeof forkClientTaskRoute>) =>
+      withDeadline(CREATE_TIMEOUT_MS, undefined, (signal) =>
+        callRoute(clientFor(), forkClientTaskRoute, request, { signal }),
+      ),
+    meta: INLINE_ERROR,
+    // A try whose answer was lost may still have made the fork. Success reloads from the client.
+    onError: () =>
+      void queryClient.invalidateQueries({
+        queryKey: boardKey(data.serverId, data.keys.keyId),
+      }),
+  });
   const panelFailure = useFailure<boolean>();
   const [again, setAgain] = useState<(() => void) | null>(null);
   const command = (
@@ -438,9 +452,9 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         callRoute(client, setProjectClientTaskRoute, { id, projectId, directoryId: null }),
       ),
     setEpic: (epicId) => writeEpic((actions) => actions.setTaskEpic(id, epicId)),
-    createEpic: async (name, icon) => {
+    createEpic: async (epicId, name, icon) => {
       if (epics === null) throw new ServerUnavailable();
-      await epics.actions.create({ id: crypto.randomUUID(), taskId: id, name, icon });
+      await epics.actions.create({ id: epicId, taskId: id, name, icon });
     },
     setWaitsFor: (waitsFor) =>
       setting
@@ -578,24 +592,23 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
       command((client) =>
         callRoute(client, dismissQuestionClientTaskRoute, { id, questionNoteId: noteId }),
       ),
-    fork: ({ title, text }) =>
-      send('The fork could not be created.', async (client) => {
-        const parent = taskOf();
-        const shape = parent.promptShape;
-        if (shape === null) throw new Error('The prompt of this task cannot be read.');
-        const forkId = newTaskId();
-        const forkShape = { forkOf: id, agent: shape.agent, directoryId: parent.task.directoryId };
-        return callRoute(client, forkClientTaskRoute, {
-          id: forkId,
-          parentId: id,
-          title: await seal(keys, bindings.title({ task: forkId }), title),
-          input: await sealPromptAsUser(keys, forkId, forkShape, text),
-          directoryId: parent.task.directoryId,
-          ...(shape.agent === null
-            ? {}
-            : { agent: await seal(keys, bindings.agent({ task: forkId }), shape.agent) }),
-        });
-      }),
+    fork: async (forkId, { title, text }) => {
+      const parent = taskOf();
+      const shape = parent.promptShape;
+      if (shape === null) throw new Error('The prompt of this task cannot be read.');
+      const forkShape = { forkOf: id, agent: shape.agent, directoryId: parent.task.directoryId };
+      const request = {
+        id: forkId,
+        parentId: id,
+        title: await seal(keys, bindings.title({ task: forkId }), title),
+        input: await sealPromptAsUser(keys, forkId, forkShape, text),
+        directoryId: parent.task.directoryId,
+        ...(shape.agent === null
+          ? {}
+          : { agent: await seal(keys, bindings.agent({ task: forkId }), shape.agent) }),
+      };
+      return { sent: request, answer: await forking.mutateAsync(request) };
+    },
     editPrompt: ({ title, text }) =>
       send('The prompt could not be saved.', async (client) => {
         const current = taskOf();

@@ -19,10 +19,10 @@ export const scheduleHandlers: HandlerSet = (context) => {
     owner: string,
     work: (
       tx: ScopedDatabase,
-    ) => Promise<{ projectId: string; leftProjectId?: string | null; result: T }>,
+    ) => Promise<{ projectId: string | null; leftProjectId?: string | null; result: T }>,
   ): Promise<T> => {
     const { projectId, leftProjectId = null, result } = await database.withOwner(owner, work);
-    await announceTaskChange(events, owner, projectId);
+    if (projectId !== null) await announceTaskChange(events, owner, projectId);
     if (leftProjectId !== null) await announceChange(events, owner, leftProjectId);
     return result;
   };
@@ -37,7 +37,7 @@ export const scheduleHandlers: HandlerSet = (context) => {
         const added = await addSchedule(tx, input);
         const [wire] = added.task === null ? [] : await presentWireTasks(tx, [added.task]);
         return {
-          projectId: added.schedule.projectId,
+          projectId: added.created ? added.schedule.projectId : null,
           result: { schedule: toWireSchedule(added.schedule), task: wire ?? null },
         };
       }),

@@ -16,7 +16,7 @@ import {
 import { bindings, open, seal, type Binding, type Keys } from '@rumo/sealing';
 
 import { OWNER_KEYS, hours, isoAt } from './board-world.js';
-import { json } from './fake-board.js';
+import { fated, json } from './fake-board.js';
 import { PagesWorld } from './pages-world.js';
 
 export const PROJECT_HOME_ID = '11111111-1111-4111-8111-111111111111';
@@ -89,6 +89,7 @@ export class ProjectsWorld extends PagesWorld {
       if (projectId === undefined) {
         return json(404, { error: { code: 'not-found', message: 'No such task.' } });
       }
+      if (this.epicRows.some((candidate) => candidate.id === id)) return json(200, {});
       this.epicRows.push({
         id,
         projectId,
@@ -156,7 +157,7 @@ export class ProjectsWorld extends PagesWorld {
       deleteClientEpicRoute.path,
     ];
     if (method === 'POST' && epicWrites.includes(path)) {
-      return this.epicWrite(path, body ?? {});
+      return fated(this.answerFates, path, await this.epicWrite(path, body ?? {}));
     }
     const projectWrites: readonly string[] = [
       createClientProjectRoute.path,
@@ -172,14 +173,16 @@ export class ProjectsWorld extends PagesWorld {
     switch (path) {
       case createClientProjectRoute.path:
         this.writes.push({ path, body: request });
-        this.rows.push({
-          id: String(request.id),
-          name: await opened(keys, bindings.projectName(String(request.id)), request.name),
-          icon: await opened(keys, bindings.projectIcon(String(request.id)), request.icon),
-          isDefault: false,
-          archived: false,
-        });
-        return json(200, {});
+        if (row === undefined) {
+          this.rows.push({
+            id: String(request.id),
+            name: await opened(keys, bindings.projectName(String(request.id)), request.name),
+            icon: await opened(keys, bindings.projectIcon(String(request.id)), request.icon),
+            isDefault: false,
+            archived: false,
+          });
+        }
+        return fated(this.answerFates, path, json(200, {}));
       case updateClientProjectRoute.path:
         this.writes.push({ path, body: request });
         if (row === undefined) return notFound();

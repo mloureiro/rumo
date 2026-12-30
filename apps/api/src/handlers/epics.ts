@@ -20,10 +20,10 @@ export const epicHandlers = (context: ServerContext): HandlerTable => {
     (announce: typeof announceChange) =>
     async (
       owner: string,
-      work: (tx: ScopedDatabase) => Promise<string>,
+      work: (tx: ScopedDatabase) => Promise<string | null>,
     ): Promise<Record<string, never>> => {
       const projectId = await database.withOwner(owner, work);
-      await announce(events, owner, projectId);
+      if (projectId !== null) await announce(events, owner, projectId);
       return {};
     };
   const epicChange = change(announceChange);

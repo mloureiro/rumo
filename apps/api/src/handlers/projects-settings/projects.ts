@@ -7,6 +7,7 @@ import { ApiError } from '../../errors.js';
 import type { HandlerTable } from '../../http/handler.js';
 import type { ScopedDatabase } from '../../modules/database/index.js';
 import { announceChange } from '../../modules/events/index.js';
+import { reportedWriter } from '../task-writer.js';
 import { isForeignKeyViolation } from './database-errors.js';
 
 type ProjectRow = typeof project.$inferSelect;
@@ -76,6 +77,8 @@ export const projectHandlers = (context: ServerContext): HandlerTable => {
     return result;
   };
 
+  const writeReported = reportedWriter(context.services);
+
   return {
     'client.projects.list': ({ principal }) =>
       database.withOwner(principal.owner, (tx) => listProjects(tx)),
@@ -84,17 +87,20 @@ export const projectHandlers = (context: ServerContext): HandlerTable => {
       database.withOwner(principal.owner, (tx) => listProjects(tx)),
 
     'client.projects.create': ({ input, principal }) =>
-      write(principal.owner, input.id, async (tx) => {
-        const [top] = await tx.select({ top: max(project.position) }).from(project);
-        const position = input.position ?? Math.min((top?.top ?? -1) + 1, MAX_PROJECT_POSITION);
-        const created = await tx
-          .insert(project)
-          .values({ id: input.id, name: input.name, icon: input.icon, position })
-          .onConflictDoNothing()
-          .returning({ id: project.id });
-        if (created.length === 0) throw new ApiError('conflict', 'that project id is taken');
-        return {};
-      }),
+      writeReported(
+        principal.owner,
+        (bus, owner) => announceChange(bus, owner, input.id),
+        async (tx) => {
+          const [top] = await tx.select({ top: max(project.position) }).from(project);
+          const position = input.position ?? Math.min((top?.top ?? -1) + 1, MAX_PROJECT_POSITION);
+          const created = await tx
+            .insert(project)
+            .values({ id: input.id, name: input.name, icon: input.icon, position })
+            .onConflictDoNothing()
+            .returning({ id: project.id });
+          return created.length > 0;
+        },
+      ),
 
     'client.projects.update': ({ input, principal }) =>
       write(principal.owner, input.id, async (tx) => {

@@ -5,9 +5,9 @@ import { DialogBody, DialogFoot, useDialogFrame } from '../components/DialogFram
 import { iconLabel } from '../components/icon-label.js';
 import { FolderSimple } from '../components/icons.js';
 import {
-  failureSentence,
   Notice,
   SilentReason,
+  useCreateId,
   useFailure,
   useSilentReason,
 } from '../components/index.js';
@@ -18,7 +18,7 @@ import { useRecentIcons } from '../pages/index.js';
 const WIDTH = 520;
 
 function CreateForm(props: {
-  readonly create: (name: string, icon: string | null) => Promise<void>;
+  readonly create: (id: string, name: string, icon: string | null) => Promise<void>;
   readonly onClose: () => void;
 }): ReactNode {
   const [name, setName] = useState('');
@@ -28,6 +28,7 @@ function CreateForm(props: {
   const { failure, report, clear } = useFailure();
   const silent = useSilentReason('Create project');
   const silentId = useId();
+  const created = useCreateId('project', 'The project could not be created.');
   const ready = name.trim() !== '' && !busy && silent === null;
   return (
     <form
@@ -38,10 +39,10 @@ function CreateForm(props: {
         setBusy(true);
         clear();
         void props
-          .create(name.trim(), icon === '' ? null : icon)
+          .create(created.id, name.trim(), icon === '' ? null : icon)
           .then(props.onClose)
           .catch((error: unknown) => {
-            report(failureSentence('The project could not be created.', error));
+            report(created.failureOf(error));
             setBusy(false);
           });
       }}
@@ -64,7 +65,10 @@ function CreateForm(props: {
             label="Name"
             value={name}
             error={failure?.sentence ?? null}
-            onChange={(event) => setName(event.currentTarget.value)}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+              clear();
+            }}
             data-autofocus
           />
         </div>
@@ -91,7 +95,7 @@ function CreateForm(props: {
 export function NewProjectDialog(props: {
   readonly opened: boolean;
   readonly onClose: () => void;
-  readonly create: (name: string, icon: string | null) => Promise<void>;
+  readonly create: (id: string, name: string, icon: string | null) => Promise<void>;
 }): ReactNode {
   const frame = useDialogFrame(WIDTH);
   return (

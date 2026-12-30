@@ -21,6 +21,9 @@ import { notifyManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CREATE_TIMEOUT_MS } from '../src/auth/api.js';
+import { advance } from './silent-server.js';
+
 import { SAVED_MS } from '../src/components/save-marks.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { renderApp } from './render.js';
@@ -284,6 +287,78 @@ describe('fork', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Instructions' })).toHaveValue(
       'Second pass',
     );
+  });
+
+  const forkable = async () => {
+    await world.seed({
+      id: ID,
+      title: 'Parent',
+      status: 'done',
+      overrides: { sessionId: SESSION, directoryId: DIRECTORY_REPO, machine: 'laptop' },
+    });
+    const view = openTask();
+    await chooseTaskMenuItem(view.user, 'Fork');
+    const dialog = await screen.findByRole('dialog', { name: 'Fork' });
+    await view.user.type(
+      within(dialog).getByRole('textbox', { name: 'Instructions' }),
+      'Second pass',
+    );
+    await view.user.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Follow-up');
+    await view.user.click(within(dialog).getByRole('button', { name: 'Fork' }));
+    return { ...view, dialog };
+  };
+
+  const forkIds = () => world.commandsTo(forkClientTaskRoute).map((body) => body.id);
+
+  const forkClosed = () =>
+    waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  it.each([
+    ['answer-lost', 'The connection to the server was lost.'],
+    ['never-answers', 'The server took too long to answer.'],
+  ] as const)(
+    '[web-677] a fork with %s is sent again with the same id, also after reopening, and the form closes',
+    async (fate, reason) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      world.answerFates.set(forkClientTaskRoute.path, fate);
+      const { user, dialog } = await forkable();
+      await waitFor(() => expect(forkIds()).toHaveLength(1));
+      if (fate === 'never-answers') await advance(CREATE_TIMEOUT_MS);
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        `${reason} The fork may have been created. Trying again will not make a second one.`,
+      );
+      await user.click(screen.getByRole('button', { name: 'Close dialog' }));
+      await forkClosed();
+      await chooseTaskMenuItem(user, 'Fork');
+      const reopened = await screen.findByRole('dialog', { name: 'Fork' });
+
+      await user.click(within(reopened).getByRole('button', { name: 'Fork' }));
+
+      await forkClosed();
+      expect(forkIds()[1]).toBe(forkIds()[0]);
+    },
+  );
+
+  it('[web-678] instructions changed after a try that made the fork say so, and the next Fork has a new id', async () => {
+    world.answerFates.set(forkClientTaskRoute.path, 'answer-lost');
+    const { user, dialog } = await forkable();
+    await within(dialog).findByRole('alert');
+    const instructions = within(dialog).getByRole('textbox', { name: 'Instructions' });
+    await user.type(instructions, ' and more');
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Fork' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'An earlier try already created this fork, maybe without your latest changes. Fork again adds a second one.',
+    );
+    expect(instructions).toHaveValue('Second pass and more');
+    expect(forkIds()[1]).toBe(forkIds()[0]);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Fork' }));
+
+    await forkClosed();
+    expect(forkIds()[2]).not.toBe(forkIds()[0]);
   });
 
   it('[web-043] a task without a session or a server without forks offers no Fork', async () => {
