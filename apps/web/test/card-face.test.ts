@@ -105,7 +105,15 @@ describe('the three zones of a card', () => {
       { status: 'todo', machine: 'mac' },
       { labels: ['infra', 'api'], blockers: [{ id: 'a', title: 'Ship', status: 'running' }] },
     );
-    const { container } = show({ card, offline: { lastSeenAt: FROZEN_NOW - hours(3) } });
+    const { container } = show({
+      card,
+      offline: {
+        lastSeenAt: FROZEN_NOW - hours(3),
+        stopped: null,
+        running: false,
+        overPause: false,
+      },
+    });
 
     const sentence = 'mac is offline, last seen 3 h ago. This task waits for it.';
     expect(screen.getByRole('link', { name: 'x' })).toHaveAccessibleDescription(

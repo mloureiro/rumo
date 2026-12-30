@@ -165,6 +165,7 @@ export function TaskTop(props: {
   readonly menu: Omit<TaskMenuItems, 'onRename'>;
   readonly busy: boolean;
   readonly now: number;
+  readonly halted: boolean;
 }): ReactNode {
   const { view, actions, marks, titleRef, tabs, menu, busy, now } = props;
   const { task } = view;
@@ -174,7 +175,7 @@ export function TaskTop(props: {
   const back = backTarget(useLocation().state);
   const phone = usePhone();
   const compact = useCompactShell();
-  const time = topTimeOf(view, now);
+  const time = props.halted ? null : topTimeOf(view, now);
   useEffect(() => {
     if (renaming || !renamed.current) return;
     renamed.current = false;

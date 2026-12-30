@@ -12,6 +12,7 @@ export function GroupHeader(props: {
   readonly machine: string;
   readonly online: boolean | null;
   readonly lastSeenAt: number | null;
+  readonly stopped: boolean;
   readonly now: number;
 }): ReactNode {
   const { machine, online, lastSeenAt, now } = props;
@@ -28,7 +29,7 @@ export function GroupHeader(props: {
       {online === false ? (
         <span className="rumo-runs-on-group-state" data-state="offline">
           <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
-          offline, last seen {lastSeen(lastSeenAt, now)}
+          {props.stopped ? 'stopped' : `offline, last seen ${lastSeen(lastSeenAt, now)}`}
         </span>
       ) : null}
     </span>

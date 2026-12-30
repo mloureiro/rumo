@@ -3,6 +3,7 @@ import type { UiTaskListItem } from '@rumo/contract';
 import { parseTime } from '../../time/format.js';
 import { isOnline } from '../runs-on/runs-on-model.js';
 import { isPinned, type PinnedTask } from './pinned-offline.js';
+import type { ReportedStop } from './worker-stop.js';
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -54,6 +55,7 @@ export interface HoldingMachine {
   readonly openTasks: ReadonlySet<string>;
   readonly incompatible: boolean;
   readonly lastSeenAt: number | null;
+  readonly stopped: ReportedStop;
 }
 
 export function usageHoldUntil(
@@ -69,6 +71,7 @@ export function usageHoldUntil(
     (machine) =>
       machine.openTasks.has(task.id) &&
       !machine.incompatible &&
+      !machine.stopped &&
       (onlineWithinSeconds === null || isOnline(machine.lastSeenAt, onlineWithinSeconds, now)),
   );
   if (canStartNow) return null;

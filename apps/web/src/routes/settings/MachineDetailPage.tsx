@@ -26,6 +26,7 @@ import { REISSUE_NOT_IN_APP, useMachineActions } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
 import {
   RevokedTag,
+  stoppedPageSentence,
   useMachinePresence,
   type PresentMachine,
   type UiMachine,
@@ -342,7 +343,12 @@ export function MachineDetailPage(): ReactNode {
   const { word, since } = presenceWord(present, now);
   const status = present.machine.clientStatus;
   const revoked = present.machine.revokedAt !== null;
-  const offline = present.lastSeenAt !== null && present.online === false;
+  const silent = present.lastSeenAt !== null && present.online === false;
+  const away = present.stopped
+    ? stoppedPageSentence(name, present.stopped)
+    : silent
+      ? offlineNotice(name, since)
+      : null;
   const cli = revoked ? null : cliNotice(present.machine, versionToInstall);
   const tone = status === 'incompatible' ? 'danger' : 'warning';
   return (
@@ -383,7 +389,7 @@ export function MachineDetailPage(): ReactNode {
           </div>
         </div>
       ) : null}
-      {offline || cli !== null ? (
+      {away !== null || cli !== null ? (
         <div className="rumo-settings-notice" role="status" data-tone={tone}>
           <WarningCircle
             size={ICON}
@@ -392,7 +398,7 @@ export function MachineDetailPage(): ReactNode {
             aria-label={tone === 'danger' ? 'Error' : 'Warning'}
           />
           <div>
-            {offline ? <p>{offlineNotice(name, since)}</p> : null}
+            {away === null ? null : <p>{away}</p>}
             {cli === null ? null : <p>{cli}</p>}
           </div>
         </div>

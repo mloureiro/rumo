@@ -12,8 +12,9 @@ use crate::activity::{Activity, Busy, Ticket};
 use crate::app::Running;
 use crate::backup::Outcome;
 use crate::backup_desk::{BackupView, Desk};
+use crate::board_report::{self, BoardReporter, WorkerReport};
 use crate::control::{ControlClient, Load, Timeouts};
-use crate::enrol::{EnrolError, EnrolForm, FormView};
+use crate::enrol::{self, EnrolError, EnrolForm, FormView};
 use crate::handover::{self, CommandRunner};
 use crate::log_file::AppLog;
 use crate::menu::{Confirmation, Failure, Inputs, ItemId, Menu, worker_connected};
@@ -250,6 +251,7 @@ impl Console {
             load: Mutex::new(None),
         });
         console.report_start();
+        console.report_to_board(running);
         console.start_updates(running);
         console
     }
@@ -323,6 +325,29 @@ impl Console {
                 running.then(|| console.status())
             },
         );
+    }
+
+    fn report_to_board(self: &Arc<Self>, running: &Running) {
+        let console = Arc::downgrade(self);
+        let config = running.worker.paths.profile_config();
+        let client = ControlClient::new(self.control_socket.clone());
+        board_report::follow(BoardReporter::new(client, self.log.clone()), move || {
+            let console = console.upgrade()?;
+            console.services.read().unwrap().as_ref()?;
+            let status = console.status();
+            let report = console.settings().ok().and_then(|settings| {
+                let machine = enrol::machine_in(&config)?;
+                Some(WorkerReport::of(
+                    &settings.user_name,
+                    &machine,
+                    status.worker_stop.as_ref(),
+                ))
+            });
+            Some(board_report::Seen {
+                api_healthy: status.api.state == RowState::Running,
+                report,
+            })
+        });
     }
 
     pub fn status(&self) -> Status {

@@ -98,15 +98,14 @@ export function queueNotice(
   const waits = unmetOf(view).length > 0;
   const notBefore = parseTime(task.notBefore);
   const delayed = notBefore !== null && notBefore > now;
+  if (offline?.running === true) return offlineNotice(task, false, offline, now);
   if (!queued || startNotice(view, now, offline) !== null) return null;
   if (task.paused) {
+    const named = offlineNotice(task, waits, offline, now);
+    if (named !== null && offline?.overPause === true) return `Paused. ${named}`;
     const next = `The next run resumes the agent's session${task.machine === null ? '' : ` on ${task.machine}`}.`;
     const resumes = task.next === 'resume' && !waits && offline === null;
-    return [
-      'Paused to free its slot.',
-      resumes ? next : null,
-      offlineNotice(task, waits, offline, now),
-    ]
+    return ['Paused to free its slot.', resumes ? next : null, named]
       .filter((part) => part !== null)
       .join(' ');
   }
