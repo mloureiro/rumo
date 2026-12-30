@@ -64,9 +64,9 @@ export const waitRoute = machineCommand('wait', {
 });
 
 export const wakeRoute = machineCommand('wake', {
-  request: z.object({ ...taskRef, ...noteText.shape }).strict(),
+  request: z.object({ ...taskRef, ...noteText.shape, noteId: noteId.optional() }).strict(),
   response: appliedResult,
-  errors: ['not-found'],
+  errors: ['not-found', 'conflict'],
 });
 
 export const machineRunRoutes = [

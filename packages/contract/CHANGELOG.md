@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.0
+
+The `message-note-id` feature marks a server that takes the id of a message's note from the sender, so a message sent again after a lost answer is written once. `tasks/reply`, `tasks/send` and `tasks/stop`, the machine commands `reply`, `send`, `stop`, `add-note` and `wake`, take an optional `noteId`; `stop` refuses one with no `message`. A repeat of a note the task already has answers as a success with the task as it is now, whatever its state: no note, no move, no resume and no stop. An id taken by a note of another task or another author answers `conflict`, which `add-note` and `wake` now declare. A client sends `noteId` only when the server advertises the feature, because an older server refuses the unknown key. No answer changes shape. The contract level stays 1.
+
 ## 1.18.0
 
 The `server-update` feature marks a server that can update itself through the server app it runs in. The client routes `update/get`, `update/check`, `update/start`, `update/cancel`, `update/back` and `update/auto` are behind it and are for the owner of the server only; every one answers the state of the updates, `uiUpdateState`. No request names a version, a path or an address. A refusal answers 409 with one of the new error codes `update-job-running`, `update-nothing-newer`, `update-blocked`, `update-too-late`, `update-no-job`, `update-cannot-go-back`, `update-failed` and `update-auto-unavailable`, or with `conflict` for a reason this version does not know. `update/auto` answers `update-auto-unavailable` and `auto` in the state is null until automatic updates exist. Unlike every other answer the state is not strict: a key it does not know is dropped and a value it does not know reads as `unknown`, because the server app can be newer than the contract. The contract level stays 1.

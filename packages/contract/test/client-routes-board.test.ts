@@ -558,6 +558,27 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(get, { id: 'task-1', withFollowUpStart: 'true' }).success).toBe(true);
   });
 
+  it('[contract-034] a message can carry the id of its note, on the browser routes and on the machine commands', () => {
+    expect(FEATURES).toContain('message-note-id');
+    const message = { body: sealed };
+    const requests = {
+      'client.tasks.reply': { id: 'task-1', message, resume: true },
+      'client.tasks.send': { id: 'task-1', message },
+      'client.tasks.stop': { id: 'task-1', message },
+      'machine.add-note': { id: 'task-1', ...message },
+      'machine.wake': { id: 'task-1', ...message },
+    };
+    for (const [name, request] of Object.entries(requests)) {
+      const schema = route(name).request;
+      expect(parse(schema, request).success, name).toBe(true);
+      expect(parse(schema, { ...request, noteId: uuid }).success, name).toBe(true);
+      expect(parse(schema, { ...request, noteId: 'not an id' }).success, name).toBe(false);
+    }
+    const stop = route('client.tasks.stop').request;
+    expect(parse(stop, { id: 'task-1' }).success).toBe(true);
+    expect(parse(stop, { id: 'task-1', noteId: uuid }).success).toBe(false);
+  });
+
   it('[contract-003] passkey names are 1 to 200 characters', () => {
     const { request } = route('client.passkeys.rename');
     expect(parse(request, { id: 'abc', name: 'a'.repeat(200) }).success).toBe(true);
