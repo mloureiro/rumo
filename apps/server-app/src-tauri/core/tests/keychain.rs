@@ -891,6 +891,21 @@ fn server_app_204_a_look_tells_a_read_that_would_ask_from_no_answer() {
 }
 
 #[test]
+fn server_app_223_with_the_move_unfinished_the_look_says_macos_would_ask() {
+    let dir = tempfile::tempdir().unwrap();
+    let helper = Helper::new(stub(dir.path(), "#!/bin/sh\nexit 0\n"), PathBuf::from("/nowhere"));
+    let store = HelperStore::new(
+        Box::new(FileStore::new(dir.path().join("old.json"))),
+        Box::new(helper.clone()),
+        dir.path(),
+    );
+
+    let look = readable_unasked(&helper, &store, "svc", &WORKER_ACCOUNTS);
+
+    assert_eq!(look, Err(LookFailure::WouldAsk));
+}
+
+#[test]
 fn server_app_205_the_workers_look_covers_only_the_pair_and_the_desks_every_item() {
     let dir = tempfile::tempdir().unwrap();
     let root = Root::resolve(Some(dir.path().join("root").as_os_str()), dir.path()).unwrap();

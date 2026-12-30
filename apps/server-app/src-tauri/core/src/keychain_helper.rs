@@ -550,7 +550,8 @@ pub const WORKER_ACCOUNTS: [&str; 2] = [WORKER_TOKEN, WORKER_DATA_KEY];
 
 pub type Unasked = Arc<dyn Fn() -> Result<(), LookFailure> + Send + Sync>;
 
-// Fails where a read would put a dialog on the screen. Before the move there is no item to ask about.
+// Fails where a read would put a dialog on the screen. Before the move the items can be read only by
+// the ad-hoc build that stored them, so macOS asks the next one.
 pub fn readable_unasked(
     helper: &Helper,
     store: &HelperStore,
@@ -558,7 +559,7 @@ pub fn readable_unasked(
     accounts: &[&str],
 ) -> Result<(), LookFailure> {
     if !store.moved() {
-        return Ok(());
+        return Err(LookFailure::WouldAsk);
     }
     let target = moved_service(service);
     for account in accounts {
