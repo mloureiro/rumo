@@ -45,6 +45,7 @@ export const accountDataHandlers: HandlerSet = ({ services }) => ({
       ...(input.table === 'transcript_run' && !isTrue(input.withRunDirectory)
         ? ['directoryId']
         : []),
+      ...(input.table === 'epic' && !isTrue(input.withEpicRoot) ? ['rootTaskId'] : []),
     ];
     return { ...page, rows: refused.reduce(withoutField, page.rows) };
   },

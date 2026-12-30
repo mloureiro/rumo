@@ -168,6 +168,7 @@ const epicRow = z
     projectId,
     name: sealedField('epic.name'),
     icon: nullable(sealedField('epic.icon')),
+    rootTaskId: nullable(taskId).optional(),
     closedAt: nullable(exportTime),
     createdAt: exportTime,
     updatedAt: exportTime,

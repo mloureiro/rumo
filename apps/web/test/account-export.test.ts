@@ -186,6 +186,19 @@ describe('account export', () => {
     },
   );
 
+  it.each([
+    { features: FEATURES, asked: ['epic'] },
+    { features: FEATURES.filter((feature) => feature !== 'epic-root'), asked: [] },
+  ])(
+    '[web-699] asks for the root task of an epic on the reads $asked, only where the server offers it',
+    async ({ features, asked }) => {
+      const { page, calls } = snapshotPage({ features });
+      await buildAccountExport(page, 'owner', '1.0.0', new Date(0));
+      const asking = calls.filter((entry) => 'withEpicRoot' in entry.input);
+      expect(asking.map((entry) => entry.input.table)).toEqual(asked);
+    },
+  );
+
   it('[web-330] releases the snapshot after a failed page and keeps the page error', async () => {
     const { page, calls } = snapshotPage({ failPage: true });
 

@@ -107,7 +107,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
     'epic',
     schema.epic,
     ['id'],
-    same('id', 'projectId', 'name', 'icon', 'closedAt', 'createdAt', 'updatedAt'),
+    same('id', 'projectId', 'name', 'icon', 'rootTaskId', 'closedAt', 'createdAt', 'updatedAt'),
   ),
   spec(
     'directory',
