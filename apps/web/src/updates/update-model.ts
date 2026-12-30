@@ -155,7 +155,8 @@ export const whenText = (iso: string, now: number): string => {
   return `${dayText(at)} at ${time}`;
 };
 
-export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+export const sentence = (text: string): string =>
+  text.startsWith('macOS') ? text : text.charAt(0).toUpperCase() + text.slice(1);
 
 export const fullSentence = (text: string): string =>
   /[.!?]$/.test(text) ? sentence(text) : `${sentence(text)}.`;
@@ -186,12 +187,70 @@ const TRUST: Readonly<Record<UiUpdateState['trust'], string>> = {
   unknown: 'This page does not know how downloads are checked.',
 };
 
+export const trustText = (state: UiUpdateState): string => TRUST[state.trust];
+
 export function footnote(state: UiUpdateState, now: number): string {
   const card = firstCard(state).kind;
   // These two first cards have no line that says when the server was last looked at.
   const checked =
-    card === 'queued' || card === 'failed' ? `${fullSentence(checkedText(state, now))} ` : '';
-  return `${checked}${TRUST[state.trust]}`;
+    card === 'queued' || card === 'failed' ? fullSentence(checkedText(state, now)) : '';
+  // Where there is a switch, the line about the downloads sits under it.
+  const trust = state.auto === null ? trustText(state) : '';
+  return [checked, trust].filter((line) => line !== '').join(' ');
+}
+
+// The label of the button that does this update by hand, as the card shows it now.
+export function byHandLabel(state: UiUpdateState, tasksRun: boolean): string {
+  const card = firstCard(state);
+  if (card.kind === 'failed') return 'Try again';
+  return card.kind === 'ready' && card.part === 'server' && !tasksRun ? 'Update' : 'Update now';
+}
+
+// Why the switch does not do the update on offer, and what to do about it.
+export function leftToOwnerText(state: UiUpdateState, button: string): string | null {
+  const { blocked, job } = state;
+  if (blocked === null || blocked.stops !== 'auto') return null;
+  if (job !== null && !canStillCancel(job)) return null;
+  const version = state.latest.server;
+  const own = fullSentence(blocked.message);
+  switch (blocked.code) {
+    case 'keychain':
+      return `macOS would ask for permission to read the worker's keys. Use ${button} once while you are at the Mac, and choose Always Allow.`;
+    case 'app-management':
+      return `macOS does not let Rumo Server replace itself yet. On the Mac, open System Settings, Privacy & Security, App Management, and turn on Rumo Server. Then use ${button} once: turning it on is not enough.`;
+    case 'disk':
+      return `${own} Free some space on the Mac.`;
+    case 'needs-keychain':
+      return version === null
+        ? own
+        : `Version ${version} needs you at the Mac: macOS asks for permission to read the worker's keys. Use ${button} there, and choose Always Allow.`;
+    case 'tried':
+      return version === null
+        ? own
+        : `The update to ${version} did not work, so it is not tried again by itself. A newer version will be.`;
+    case 'cancelled':
+      return version === null
+        ? own
+        : `You cancelled the update to ${version}. A newer version installs by itself.`;
+    default:
+      return own;
+  }
+}
+
+export function wentBackText(state: UiUpdateState): string | null {
+  const card = firstCard(state);
+  if (card.kind !== 'ready') return null;
+  const held = card.part === 'web' ? (state.heldWeb ?? []) : state.held;
+  if (!held.includes(card.to)) return null;
+  return state.auto === true
+    ? 'You went back from this version, so it does not install by itself.'
+    : 'You went back from this version.';
+}
+
+// A button under the title of one part names the other part when it goes that one back.
+export function goBackLabel(result: UiUpdateResult, target: BackTarget): string {
+  if (isWeb(result) === (target.part === 'web')) return target.to;
+  return target.part === 'web' ? `browser client ${target.to}` : `server ${target.to}`;
 }
 
 export function resultSummary(tasks: readonly UiUpdateTask[]): string {

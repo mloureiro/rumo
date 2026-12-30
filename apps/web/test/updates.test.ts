@@ -745,6 +745,227 @@ describe('Settings › Updates, through the restart', () => {
   });
 });
 
+describe('Settings › Updates, by itself', () => {
+  const newer = { server: '0.0.2', web: null };
+  const CHECKSUM = 'Downloads are checked by checksum, not signed.';
+  const toggle = () => screen.findByRole('switch', { name: 'Update by itself' });
+  const under = async () => within((await toggle()).closest('.rumo-settings-card') as HTMLElement);
+  const idle = (switched: HTMLElement) =>
+    waitFor(() => expect(switched).not.toHaveAttribute('aria-busy', 'true'));
+
+  it('[web-721] turns on and off on change, with the line about the downloads under it', async () => {
+    world.update = updateState({ auto: false });
+    const { user } = render();
+    const switched = await toggle();
+    expect(switched).not.toBeChecked();
+    expect((await under()).getByText(CHECKSUM)).toBeInTheDocument();
+    expect(screen.getAllByText(CHECKSUM)).toHaveLength(1);
+
+    world.update = updateState({ auto: true });
+    await user.click(switched);
+    await idle(switched);
+    expect(switched).toBeChecked();
+    expect(switched).toHaveFocus();
+    world.update = updateState({ auto: false });
+    await user.keyboard(' ');
+    await waitFor(() => expect(switched).not.toBeChecked());
+    expect(world.asked).toEqual(['auto {"on":true}', 'auto {"on":false}']);
+  });
+
+  it('[web-721] has no switch on a server app without one', async () => {
+    world.update = updateState({ auto: null });
+    render();
+    expect(await screen.findByText(CHECKSUM)).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('[web-722] shows that it is working, and a read in between does not flip it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    world.update = updateState({ auto: false });
+    let answer: () => void = () => undefined;
+    const plain = world.fetch.getMockImplementation()!;
+    world.fetch.mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/update/auto'))
+        await new Promise<void>((resolve) => (answer = resolve));
+      return plain(input, init);
+    });
+    const { user } = render();
+    const switched = await toggle();
+    await user.click(switched);
+    expect(switched).toBeChecked();
+    expect(switched).toHaveAttribute('aria-busy', 'true');
+
+    const reads = world.reads;
+    await advance(31_000);
+    expect(world.reads).toBeGreaterThan(reads);
+    expect(switched).toBeChecked();
+
+    world.update = updateState({ auto: true });
+    await act(async () => answer());
+    await idle(switched);
+    expect(switched).toBeChecked();
+  });
+
+  it('[web-723] goes back with the reason when the server refuses', async () => {
+    world.update = updateState({ auto: false });
+    world.refusal = {
+      status: 409,
+      code: 'update-job-running',
+      message: 'an update is being installed',
+    };
+    const { user } = render();
+    await user.click(await toggle());
+    expect(await (await under()).findByRole('alert')).toHaveTextContent(
+      'An update is being installed.',
+    );
+    expect(await toggle()).not.toBeChecked();
+  });
+
+  it('[web-724] shows a switch turned on elsewhere at the next read', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    world.update = updateState({ auto: false });
+    render();
+    const switched = await toggle();
+    world.update = updateState({ auto: true });
+    await advance(31_000);
+    await waitFor(() => expect(switched).toBeChecked());
+  });
+
+  const blocked = (code: string, message = 'the words of the server') => ({
+    code,
+    message,
+    stops: 'auto' as const,
+  });
+
+  it.each([
+    [
+      'the Keychain',
+      blocked('keychain'),
+      "macOS would ask for permission to read the worker's keys. Use Update once while you are at the Mac, and choose Always Allow.",
+    ],
+    [
+      'App Management',
+      blocked('app-management'),
+      'macOS does not let Rumo Server replace itself yet. On the Mac, open System Settings, Privacy & Security, App Management, and turn on Rumo Server. Then use Update once: turning it on is not enough.',
+    ],
+    [
+      'the disk',
+      blocked('disk', 'not enough free disk: 1700 MB needed, 300 MB free'),
+      'Not enough free disk: 1700 MB needed, 300 MB free. Free some space on the Mac.',
+    ],
+    [
+      'a new permission',
+      blocked('needs-keychain'),
+      "Version 0.0.2 needs you at the Mac: macOS asks for permission to read the worker's keys. Use Update there, and choose Always Allow.",
+    ],
+    [
+      'a try that did not work',
+      blocked('tried'),
+      'The update to 0.0.2 did not work, so it is not tried again by itself. A newer version will be.',
+    ],
+    [
+      'a cancelled one',
+      blocked('cancelled'),
+      'You cancelled the update to 0.0.2. A newer version installs by itself.',
+    ],
+    ['a reason this page does not know', blocked('new-one', 'macOS said no'), 'macOS said no.'],
+  ])('[web-725] says under the switch what to do about %s', async (_name, reason, text) => {
+    world.update = updateState({ auto: true, latest: newer, blocked: reason });
+    render();
+    expect((await under()).getByText(text)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Update now', true, updateState({ auto: true, latest: newer })],
+    [
+      'Try again',
+      false,
+      updateState({
+        auto: true,
+        latest: newer,
+        result: updateResult({ outcome: 'failed', reason: 'refused' }),
+      }),
+    ],
+  ])('[web-725] names the button the card has: %s', async (button, busyMac, state) => {
+    if (busyMac) await running('task-a', 'Fix the badge');
+    world.update = { ...state, blocked: blocked('keychain') };
+    render();
+    await screen.findByRole('button', { name: button });
+    expect((await under()).getByText(new RegExp(`Use ${button} once`))).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'keeps it from a switch that is off',
+      updateState({ auto: false, latest: newer, blocked: blocked('disk') }),
+      0,
+    ],
+    [
+      'shows it once when it stops every update',
+      updateState({
+        auto: true,
+        latest: newer,
+        blocked: { code: 'no-app', message: 'the words of the server', stops: 'all' },
+      }),
+      1,
+    ],
+  ])('[web-726] a reason: %s', async (_name, state, times) => {
+    world.update = state;
+    render();
+    await toggle();
+    expect(screen.queryAllByText(/the words of the server/i)).toHaveLength(times);
+  });
+
+  it.each([
+    [
+      'the server',
+      updateState({ latest: newer, held: ['0.0.2'] }),
+      'You went back from this version.',
+    ],
+    [
+      'the browser client, with the switch on',
+      updateState({ auto: true, latest: { server: null, web: '0.0.4' }, heldWeb: ['0.0.4'] }),
+      'You went back from this version, so it does not install by itself.',
+    ],
+  ])('[web-727] says that he went back from the version of %s', async (_name, state, line) => {
+    world.update = state;
+    render();
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['says what Cancel does with the switch on', true, 1],
+    ['says nothing about it with the switch off', false, 0],
+  ])('[web-728] %s', async (_name, auto, lines) => {
+    world.update = updateState({ auto, job: updateJob({ by: 'auto', waitingFor: ['task-a'] }) });
+    render();
+    const first = await card('Version 0.0.2 waits for 1 task');
+    expect(buttons(first)).toEqual(['Cancel update', 'Update now']);
+    expect(
+      first.queryAllByText('Cancel skips 0.0.2. A newer version still installs by itself.'),
+    ).toHaveLength(lines);
+  });
+
+  it('[web-729] names the browser client on its way back under a server update', async () => {
+    world.update = updateState({ result: updateResult(), canGoBackWeb: '0.0.0' });
+    render();
+    const last = await card('Updated from 0.0.1 to 0.0.2');
+    expect(buttons(last)).toEqual(['Go back to browser client 0.0.0']);
+  });
+
+  it('[web-730] tells the owner on the board of an update by itself that went back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    world.update = updateState({ auto: true });
+    render('/');
+    await waitFor(() => expect(world.reads).toBeGreaterThan(0));
+    world.update = updateState({ auto: true, result: updateResult({ outcome: 'went-back' }) });
+    await advance(31_000);
+    expect(
+      await screen.findByText('The update to 0.0.2 did not work. The previous version is running.'),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('the shell notices about updates', () => {
   const FAILED = 'The update to 0.0.2 did not work. The previous version is running.';
 
@@ -777,7 +998,7 @@ describe('the shell notices about updates', () => {
 
   it('[web-685] tells the owner that an update has waited for a day', async () => {
     world.update = updateState({
-      job: updateJob({ queuedAt: isoAt(-hours(25)), waitingFor: ['task-a'] }),
+      job: updateJob({ by: 'auto', queuedAt: isoAt(-hours(25)), waitingFor: ['task-a'] }),
     });
     render('/');
     expect(

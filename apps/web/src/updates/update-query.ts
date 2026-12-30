@@ -1,4 +1,5 @@
 import {
+  autoClientUpdateRoute,
   backClientUpdateRoute,
   cancelClientUpdateRoute,
   checkClientUpdateRoute,
@@ -43,7 +44,8 @@ export function useUpdate({ page }: { readonly page: boolean }) {
       if (notTheOwner(state.error)) return false;
       if (state.data !== undefined && (state.data.job !== null || state.data.checking))
         return JOB_POLL_MS;
-      return page ? PAGE_POLL_MS : false;
+      // By itself a job appears with nobody pressing anything, and the shell tells of it.
+      return page || state.data?.auto === true ? PAGE_POLL_MS : false;
     },
   });
   const availability: Availability = !known
@@ -59,7 +61,7 @@ export function useUpdate({ page }: { readonly page: boolean }) {
 export const useHeldUpdate = (serverId: string) =>
   useQuery<UiUpdateState>({ queryKey: updateKey(serverId), queryFn: skipToken });
 
-export type UpdateAction = 'check' | 'idle' | 'now' | 'cancel' | 'back';
+export type UpdateAction = 'check' | 'idle' | 'now' | 'cancel' | 'back' | 'auto-on' | 'auto-off';
 
 export function useUpdateAction(serverId: string | null) {
   const { clientOf } = useServers();
@@ -72,6 +74,8 @@ export function useUpdateAction(serverId: string | null) {
       if (action === 'check') return callRoute(client, checkClientUpdateRoute, {});
       if (action === 'cancel') return callRoute(client, cancelClientUpdateRoute, {});
       if (action === 'back') return callRoute(client, backClientUpdateRoute, {});
+      if (action === 'auto-on' || action === 'auto-off')
+        return callRoute(client, autoClientUpdateRoute, { on: action === 'auto-on' });
       return callRoute(client, startClientUpdateRoute, { when: action });
     },
     onSuccess: async (state) => {
@@ -86,16 +90,28 @@ export function useUpdateAction(serverId: string | null) {
 
 const unsure = (error: unknown): boolean => !(error instanceof ApiError) || error.status >= 500;
 
+function took(action: UpdateAction, state: UiUpdateState): boolean {
+  switch (action) {
+    case 'check':
+      return false;
+    case 'cancel':
+      return state.job === null;
+    case 'auto-on':
+      return state.auto === true;
+    case 'auto-off':
+      return state.auto === false;
+    default:
+      return state.job !== null;
+  }
+}
+
 export function actionFailure(
   action: UpdateAction | undefined,
   error: unknown,
   state: UiUpdateState | undefined,
 ): string | null {
   if (action === undefined || error === null) return null;
-  const done =
-    state !== undefined &&
-    (action === 'cancel' ? state.job === null : action === 'check' ? false : state.job !== null);
-  if (unsure(error) && done) return null;
+  if (unsure(error) && state !== undefined && took(action, state)) return null;
   return error instanceof ApiError
     ? error.message
     : 'The server did not answer. Try again in a moment.';

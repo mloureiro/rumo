@@ -1,4 +1,5 @@
 import {
+  autoClientUpdateRoute,
   backClientUpdateRoute,
   cancelClientUpdateRoute,
   checkClientUpdateRoute,
@@ -90,6 +91,7 @@ export class UpdatesWorld extends PagesWorld {
         checkClientUpdateRoute,
         startClientUpdateRoute,
         cancelClientUpdateRoute,
+        autoClientUpdateRoute,
         backClientUpdateRoute,
       ].find((route) => route.path === pathname);
       if (command === undefined) return answer!(input, init);

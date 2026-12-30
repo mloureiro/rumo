@@ -10,6 +10,7 @@ import {
   sentence,
   stopsAll,
   fullSentence,
+  goBackLabel,
   goBackTarget,
   isWeb,
   whenText,
@@ -62,7 +63,7 @@ export function LastUpdateCard(props: {
         <div className="rumo-update-actions">
           <GoBack
             to={target.to}
-            {...(isWeb(result) && target.part === 'server' ? { label: `server ${target.to}` } : {})}
+            label={goBackLabel(result, target)}
             busy={props.busy}
             onClick={props.onBack}
           />

@@ -10,7 +10,9 @@ import {
   canStillCancel,
   checkedText,
   comesWithServer,
+  goBackLabel,
   goBackTarget,
+  wentBackText,
   installedWebOf,
   isWeb,
   firstCard,
@@ -38,6 +40,8 @@ export const APP_SILENT_TEXT =
 export const NO_RESTART_TEXT = 'Nothing restarts and no task stops.';
 export const WEB_CHANGE_TEXT = `${NO_RESTART_TEXT} An open page changes when you reload it.`;
 export const WEB_READY_TEXT = `The browser client is Rumo as you open it in a browser. ${WEB_CHANGE_TEXT}`;
+export const cancelSkipsText = (version: string): string =>
+  `Cancel skips ${version}. A newer version still installs by itself.`;
 export const WITH_SERVER_TEXT = 'A new browser client comes with the next server update.';
 export const FOLDER_STEP =
   'On the Mac, quit Rumo Server, move it to a folder your user can change, such as Applications in your home folder, and open it again.';
@@ -165,6 +169,7 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
   const { state, busy, running, onAction, onNow } = props;
   const tasksRun = running.length > 0;
   let row: ReactNode = null;
+  let note: string | null = null;
   if (card.kind === 'ready' && card.part === 'web') {
     row = (
       <Act key="idle" action="idle" busy={busy} icon={download} onClick={() => onAction('idle')}>
@@ -196,6 +201,8 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
   }
   if (card.kind === 'queued' || (card.kind === 'working' && canStillCancel(card.job))) {
     if (card.kind === 'working' && card.job.when === 'now' && !isWeb(card.job)) return null;
+    if (state.auto === true && !isWeb(card.job) && !card.job.back)
+      note = cancelSkipsText(card.job.to);
     row = (
       <>
         <CancelUpdate
@@ -221,7 +228,12 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
       row = (
         <>
           {back === null ? null : (
-            <GoBack to={back.to} busy={busy === 'back'} onClick={props.onBack} />
+            <GoBack
+              to={back.to}
+              label={goBackLabel(card.result, back)}
+              busy={busy === 'back'}
+              onClick={props.onBack}
+            />
           )}
           {again ? (
             <Act
@@ -238,7 +250,13 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
       );
     }
   }
-  return row === null ? null : <div className="rumo-update-actions">{row}</div>;
+  if (row === null) return null;
+  return (
+    <>
+      {note === null ? null : <p className="rumo-update-text rumo-settings-muted">{note}</p>}
+      <div className="rumo-update-actions">{row}</div>
+    </>
+  );
 }
 
 function Body({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }): ReactNode {
@@ -322,6 +340,7 @@ export function UpdateCard(props: UpdateCardProps): ReactNode {
   const { state, busy } = props;
   const now = useNow();
   const card = firstCard(state);
+  const wentBack = wentBackText(state);
   const webOnly =
     (card.kind === 'ready' && card.part === 'web') || (card.kind === 'working' && isWeb(card.job));
   return (
@@ -355,6 +374,7 @@ export function UpdateCard(props: UpdateCardProps): ReactNode {
           {state.blocked?.code === 'folder' ? ` ${FOLDER_STEP}` : ''}
         </Notice>
       ) : null}
+      {wentBack === null ? null : <p className="rumo-update-text">{wentBack}</p>}
       <Body {...props} card={card} />
       {comesWithServer(state) && card.kind !== 'working' ? (
         <p className="rumo-update-text">{WITH_SERVER_TEXT}</p>

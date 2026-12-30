@@ -13,6 +13,7 @@ import {
 import { useMachinePresence } from '../../components/machines/index.js';
 import {
   actionFailure,
+  byHandLabel,
   footnote,
   goBackTarget,
   mayBeRestarting,
@@ -26,6 +27,7 @@ import {
 } from '../../updates/index.js';
 import { isNotAnswering, useServers } from '../../servers/index.js';
 import { useNow } from '../../time/clock.js';
+import { AutoUpdateCard } from './AutoUpdateCard.js';
 import { CutList } from './CutList.js';
 import { LastUpdateCard } from './LastUpdateCard.js';
 import { Unavailable } from './settings-parts.js';
@@ -112,6 +114,8 @@ export function UpdatesPanel(): ReactNode {
   const failure = actionFailure(action.variables, action.error, state);
   const busy = action.isPending ? action.variables : null;
 
+  const note = state === undefined ? '' : footnote(state, now);
+
   const body = (): ReactNode => {
     if (availability === 'hosted') return <Unavailable>{HOSTED_TEXT}</Unavailable>;
     if (availability === 'forbidden') return <Unavailable>{NOT_OWNER_TEXT}</Unavailable>;
@@ -153,7 +157,14 @@ export function UpdatesPanel(): ReactNode {
               busy={busy === 'back'}
               onBack={() => setAsked('back')}
             />
-            <p className="rumo-settings-note">{footnote(state, now)}</p>
+            {note === '' ? null : <p className="rumo-settings-note">{note}</p>}
+            {state.auto === null ? null : (
+              <AutoUpdateCard
+                serverId={serverId}
+                state={state}
+                byHand={byHandLabel(state, rows.length > 0)}
+              />
+            )}
           </>
         )}
       </>
