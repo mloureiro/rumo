@@ -14,8 +14,9 @@ import {
   type ControlTarget,
 } from '../src/modules/control/index.js';
 import type { Env } from '../src/modules/index.js';
+import { openDatabase, type Database } from '../src/modules/database/index.js';
 import { createWorkerReport } from '../src/modules/machine/index.js';
-import { startServer, type Started } from '../src/start.js';
+import { startServer, type StartOptions, type Started } from '../src/start.js';
 import { CONTRACT_HEADERS, JSON_HEADERS } from './helpers.js';
 import { call, issue, listen, OWNER, startBoard } from './machine-support.js';
 import { newSigner } from './signing.js';
@@ -29,8 +30,9 @@ interface Running {
 }
 
 const running: { started: Started; dir: string }[] = [];
+const blockedWrites: (() => void)[] = [];
 
-const boot = async (extra: Env = {}): Promise<Running> => {
+const boot = async (extra: Env = {}, options: StartOptions = {}): Promise<Running> => {
   const dir = mkdtempSync(join(tmpdir(), 'ab-ctl-'));
   const socket = join(dir, 'c.sock');
   const env: Env = {
@@ -41,12 +43,13 @@ const boot = async (extra: Env = {}): Promise<Running> => {
     CONTROL_SOCKET: socket,
     ...extra,
   };
-  const started = await startServer(env, { write: () => undefined });
+  const started = await startServer(env, { write: () => undefined, ...options });
   running.push({ started, dir });
   return { started, env, socket };
 };
 
 afterEach(async () => {
+  for (const release of blockedWrites.splice(0)) release();
   for (const { started, dir } of running.splice(0)) {
     await started.close();
     rmSync(dir, { recursive: true, force: true });
@@ -73,6 +76,55 @@ const control = (
     call.on('error', reject);
     call.end(body);
   });
+
+const signal = () => {
+  let open = (): void => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open };
+};
+
+const bootWithSlowWrite = async () => {
+  const reached = signal();
+  const release = signal();
+  blockedWrites.push(release.open);
+  let armed = false;
+  const board = await boot(
+    { REQUEST_SIGNATURE: 'off' },
+    {
+      openDatabase: async (config) => {
+        const database = await openDatabase(config);
+        const withOwner: Database['withOwner'] = async (...args) => {
+          if (armed) {
+            armed = false;
+            reached.open();
+            await release.opened;
+          }
+          return database.withOwner(...args);
+        };
+        return { ...database, withOwner };
+      },
+    },
+  );
+  const post = () => {
+    armed = true;
+    const client = request(`${board.started.url}/api/client/machines/issue`, {
+      method: 'POST',
+      headers: { ...JSON_HEADERS, ...CONTRACT_HEADERS },
+    });
+    const answered = new Promise<number | undefined>((resolve) => {
+      client.on('response', (response) => {
+        response.resume();
+        resolve(response.statusCode);
+      });
+      client.on('error', () => resolve(undefined));
+    });
+    client.end(JSON.stringify({ name: 'mac' }));
+    return { client, answered };
+  };
+  return { ...board, reached: reached.opened, release: release.open, post };
+};
 
 const captured = async (
   work: () => Promise<number>,
@@ -205,6 +257,41 @@ describe('control channel', () => {
     expect(drained).toBe(true);
     gate.release();
     expect(gate.isHeld()).toBe(false);
+  });
+
+  it('[api-111] hold answers after a client left a POST whose body was read, and keeps what it wrote', async () => {
+    const { socket, started, reached, release, post } = await bootWithSlowWrite();
+    const { client } = post();
+    await reached;
+    client.destroy();
+    await vi.waitFor(async () =>
+      expect((await control(socket, 'status')).body.requests).toMatchObject({ perMinute: 1 }),
+    );
+    release();
+    expect((await control(socket, 'hold')).body).toEqual({ ok: true });
+    await control(socket, 'resume');
+    const listed = await fetch(`${started.url}/api/client/machines/list`, {
+      headers: CONTRACT_HEADERS,
+    });
+    expect(await listed.json()).toMatchObject({ machines: [{ name: 'mac' }] });
+  });
+
+  it('[api-111] hold waits for a POST whose client is still there', async () => {
+    const { socket, reached, release, post } = await bootWithSlowWrite();
+    const { answered } = post();
+    await reached;
+    let drained = false;
+    const holding = control(socket, 'hold').then((answer) => {
+      drained = true;
+      return answer.body;
+    });
+    await vi.waitFor(async () =>
+      expect((await control(socket, 'status')).body).toMatchObject({ state: 'held' }),
+    );
+    expect(drained).toBe(false);
+    release();
+    expect(await answered).toBe(200);
+    expect(await holding).toEqual({ ok: true });
   });
 
   const stop = { reason: 'keychain', since: '2026-12-29T12:48:02.000Z' } as const;
