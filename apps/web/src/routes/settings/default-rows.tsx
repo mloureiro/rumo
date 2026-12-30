@@ -36,7 +36,7 @@ export function DefaultRows(props: {
 }): ReactNode {
   const { data, projectId } = props;
   const marks = useSaveMarks();
-  const { failure, note, clear } = useFailure();
+  const { failure, report, clear } = useFailure();
   const [pending, setPending] = useState<Partial<Record<RunDefaultField, string>>>({});
 
   const pick = (field: RunDefaultField, value: string): void => {
@@ -48,7 +48,7 @@ export function DefaultRows(props: {
         .then(
           () => true,
           (cause: unknown) => {
-            note(failureSentence(DEFAULT_NOT_SAVED, cause));
+            report(failureSentence(DEFAULT_NOT_SAVED, cause));
             return null;
           },
         )

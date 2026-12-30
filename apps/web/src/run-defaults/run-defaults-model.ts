@@ -76,14 +76,19 @@ export function runDefaultOptions(
   return [{ value: NO_RUN_DEFAULT, label: noneLabel }, ...known, ...unlisted];
 }
 
+function newTaskFirstLabel(field: RunDefaultField, applied: RunDefaults | undefined): string {
+  if (applied === undefined) return 'Default';
+  const value = applied[field];
+  return value === null ? CLAUDE_DEFAULT : `Default (${valueLabel(field, value)})`;
+}
+
 export function newTaskRunOptions(
   field: RunDefaultField,
-  applied: RunDefaults,
+  applied: RunDefaults | undefined,
   chosen: string,
 ): readonly PillOption[] {
-  const value = applied[field];
-  const first = value === null ? CLAUDE_DEFAULT : `Default (${valueLabel(field, value)})`;
-  const options = runDefaultOptions(field, first, null);
+  const value = applied?.[field] ?? null;
+  const options = runDefaultOptions(field, newTaskFirstLabel(field, applied), null);
   return value === null && chosen !== NONE_CHOICE
     ? options
     : [...options, { value: NONE_CHOICE, label: CLAUDE_DEFAULT }];

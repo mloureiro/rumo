@@ -189,7 +189,7 @@ describe('Settings › Task defaults', () => {
     );
   });
 
-  it('[web-741] a save that fails puts the stored value back and says so in the card, with no toast', async () => {
+  it('[web-741] a save that fails puts the stored value back and says so in the card and in one toast', async () => {
     world.runDefaults.account = { model: 'opus', effort: null };
     world.failing.add('run-defaults-write');
     const { user } = render();
@@ -202,7 +202,7 @@ describe('Settings › Task defaults', () => {
       /^The default could not be saved\./,
     );
     expect(await pill('Model')).toHaveTextContent('Opus');
-    expect(toasts()).toHaveLength(0);
+    expect(toasts()).toHaveLength(1);
   });
 
   it('[web-742] lists the projects with their own values, in project order, each linked to its page', async () => {

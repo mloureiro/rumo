@@ -45,6 +45,7 @@ class NewTaskWorld extends TaskWorld {
   listHangs = false;
   epics: { id: string; name: string }[] = [];
   homeDefaults: { model: string | null; effort: 'high' | null } = { model: null, effort: null };
+  runDefaultsFail = false;
 
   private async create(body: Record<string, unknown>): Promise<Response> {
     const fate = this.fates.shift();
@@ -76,6 +77,7 @@ class NewTaskWorld extends TaskWorld {
       return this.createAnswer?.clone() ?? this.create(body ?? {});
     }
     if (method === 'GET' && path === getClientRunDefaultsRoute.path) {
+      if (this.runDefaultsFail) return json(500, {});
       return json(200, {
         account: { model: null, effort: null },
         projects: [{ projectId: PROJECT_HOME, ...this.homeDefaults }],
@@ -374,6 +376,28 @@ describe('new task form', () => {
     await second.user.click(createButton(reopened));
 
     expect(await submitted()).not.toHaveProperty('model');
+  });
+
+  it('[web-757] names no default while the defaults cannot be read, beside a kept none', async () => {
+    world.features.push('run-defaults');
+    world.homeDefaults = { model: 'opus', effort: null };
+    const first = render();
+    const dialog = await openForm(first.user);
+    await openMore(first.user, dialog);
+    await chooseNone(first.user, dialog);
+    first.unmount();
+
+    world.runDefaultsFail = true;
+    const second = render();
+    const reopened = await openForm(second.user);
+    const labels = (label: 'Model' | 'Effort') =>
+      choicesOf(reopened, label).map((option) => option.textContent);
+
+    expect(within(reopened).getByLabelText('Model')).toHaveDisplayValue('Claude Code default');
+    expect(labels('Model')[0]).toBe('Default');
+    expect(labels('Model').filter((label) => label === 'Claude Code default')).toHaveLength(1);
+    expect(labels('Effort')[0]).toBe('Default');
+    expect(labels('Effort')).not.toContain('Claude Code default');
   });
 
   it('[web-061] sends every field sealed, with the prompt bound to the directory and agent', async () => {

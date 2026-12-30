@@ -348,7 +348,7 @@ function Fields(props: {
             problems={problems}
             options={options}
             pinnedMachine={place?.machine ?? null}
-            applied={applied ?? NO_DEFAULTS}
+            applied={applied}
             epic={epicChoice}
             waits={waitsChoice}
             onChange={change}

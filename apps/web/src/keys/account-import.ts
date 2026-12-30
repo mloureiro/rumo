@@ -2,6 +2,7 @@ import {
   BoardExportError,
   MAX_ACCOUNT_IMPORT_ROWS,
   getClientKeysRoute,
+  getClientRunDefaultsRoute,
   importClientAccountRoute,
   parseBoardExportLine,
   setClientRunDefaultsRoute,
@@ -189,14 +190,17 @@ const storeAccountDefaults = async (
   );
   if (user === undefined) return;
   const { defaultModel, defaultEffort } = user.row;
-  const given = {
-    ...(defaultModel ? { model: defaultModel } : {}),
-    ...(defaultEffort ? { effort: defaultEffort } : {}),
-  };
-  if (Object.keys(given).length === 0) return;
-  await callRoute(client, setClientRunDefaultsRoute, given).catch((cause: unknown) => {
+  if (!defaultModel && !defaultEffort) return;
+  const stopped = (cause: unknown): never => {
     throw new ImportStopped(cause);
-  });
+  };
+  const { account } = await callRoute(client, getClientRunDefaultsRoute, {}).catch(stopped);
+  const unset = {
+    ...(defaultModel && account.model === null ? { model: defaultModel } : {}),
+    ...(defaultEffort && account.effort === null ? { effort: defaultEffort } : {}),
+  };
+  if (Object.keys(unset).length === 0) return;
+  await callRoute(client, setClientRunDefaultsRoute, unset).catch(stopped);
 };
 
 export const importExportedRows = async (

@@ -50,7 +50,7 @@ export function MoreOptions(props: {
   readonly problems: FormProblems;
   readonly options: NewTaskOptions;
   readonly pinnedMachine: string | null;
-  readonly applied: RunDefaults;
+  readonly applied: RunDefaults | undefined;
   readonly epic: EpicChoice | null;
   readonly waits: WaitsChoice | null;
   readonly onChange: (change: Partial<NewTaskForm>) => void;
