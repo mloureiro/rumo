@@ -32,3 +32,10 @@ header tables kept equal by tests.
 ## Rows affected
 
 server-app-010, 012, 017, 024, 028, 034, 035, 057, 070, 073, 075 … 083; api-107 … api-112 (new); web-079.
+
+## Note, 2026-12-30
+
+The browser client can now change while the API runs. `WEB_ROOT` can be a link that is renamed over: the API resolves it
+on each request, serves that request from the one folder it found, and checks containment against that folder. A missing
+or refused asset answers `no-store`, because it can exist after the next swap. The server app owns the link and the
+downloaded copies.
