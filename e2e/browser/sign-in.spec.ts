@@ -435,7 +435,8 @@ test.describe('another server', () => {
       await approval.close();
       expect(new URL(page.url()).origin, `the client after the ${method} button`).toBe(a.origin);
     }
-    await expect(page.getByRole('button', { name: HANDOFF_BUTTON })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the approval page' })).toBeVisible();
+    await expect(page.getByRole('button', { name: HANDOFF_BUTTON })).toBeHidden();
   });
 
   test('[web-103] approving there signs the client in without reload and it holds an abc_ token for that server and no cookie', async ({
@@ -464,7 +465,7 @@ test.describe('another server', () => {
     const navigations = watchMainFrame(page);
 
     await approveFrom(browser, approver, b.url, code as string, flow as string);
-    await expect(page.getByRole('button', { name: HANDOFF_BUTTON })).toBeHidden({
+    await expect(page.getByRole('status', { name: 'Waiting for approval' })).toBeHidden({
       timeout: 20_000,
     });
     navigations.stop();
