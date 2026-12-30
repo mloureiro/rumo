@@ -5,12 +5,7 @@ import { compat, CONTRACT, FEATURES, MIN_CLIENT, MIN_SERVER } from '@rumo/contra
 import { Command, InvalidArgumentError } from 'commander';
 
 import { CliError, UsageError } from '../../errors.js';
-import {
-  assetUrl,
-  downloadAsset,
-  readAsset,
-  verifiedChecksums,
-} from '../../update/download.js';
+import { assetUrl, downloadAsset, readAsset, verifiedChecksums } from '../../update/download.js';
 import {
   compareVersions,
   fetchReleases,
@@ -53,13 +48,7 @@ const releasesOf = (ctx: Context, part: Part): Promise<Release[]> =>
 async function servedBy(ctx: Context, release: Release, serverContract: string): Promise<boolean> {
   const listing = release.assets.find((asset) => asset.name === MANIFEST);
   if (listing === undefined) return false;
-  const text = await readAsset(
-    ctx.rt,
-    listing.url,
-    MAX_MANIFEST_BYTES,
-    MANIFEST,
-    ctx.rt.interrupt,
-  );
+  const text = await readAsset(ctx.rt, listing.url, MAX_MANIFEST_BYTES, MANIFEST, ctx.rt.interrupt);
   let manifest: {
     part?: unknown;
     version?: unknown;
@@ -240,7 +229,11 @@ export function registerRelease(
   release
     .command('fetch')
     .requiredOption('--part <part>', 'server-app or web', partOf)
-    .requiredOption('--version <version>', 'the version to download, x.y.z', semverOption('--version'))
+    .requiredOption(
+      '--version <version>',
+      'the version to download, x.y.z',
+      semverOption('--version'),
+    )
     .requiredOption('--into <folder>', 'where the files go')
     .option('--public-key <file>', 'refuse a release this minisign key did not sign')
     .description('Download one release and check its checksums and signature')

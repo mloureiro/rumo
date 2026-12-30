@@ -170,3 +170,74 @@ export function disposeApps(apps: RealApp[], sources: Source[]): void {
     app.dispose();
   }
 }
+
+export interface WebSource {
+  url: string;
+  // Releases the bundled browser client as `version`, with its page marked and one asset of its own.
+  publish(version: string): void;
+  close(): void;
+}
+
+export async function webReleaseSource(scratch: string): Promise<WebSource> {
+  const releases = new Map<string, string>();
+  const names = ['rumo-web.zip', 'release.json', 'SHA256SUMS'];
+  let base = '';
+  const sha = (content: Buffer | string): string =>
+    createHash('sha256').update(content).digest('hex');
+  const publish = (version: string): void => {
+    const folder = join(scratch, 'web-release', version);
+    const site = join(folder, 'site');
+    cpSync(join(RESOURCES_DIR, 'web'), site, { recursive: true });
+    const stamp = JSON.parse(readFileSync(join(site, 'version.json'), 'utf8')) as {
+      contract: number;
+      contractVersion: string;
+    };
+    writeFileSync(join(site, 'version.json'), JSON.stringify({ ...stamp, version }));
+    writeFileSync(join(site, 'index.html'), `<html>browser client ${version}</html>`);
+    writeFileSync(join(site, 'assets', `marker-${version}.js`), version);
+    const archive = join(folder, 'rumo-web.zip');
+    execFileSync('/usr/bin/zip', ['-qr', archive, '.'], { cwd: site });
+    const manifest = JSON.stringify({
+      part: 'web',
+      version,
+      commit: 'test',
+      contract: stamp.contract,
+      contractVersion: stamp.contractVersion,
+      schemaVersion: null,
+    });
+    writeFileSync(join(folder, 'release.json'), manifest);
+    writeFileSync(
+      join(folder, 'SHA256SUMS'),
+      `${sha(readFileSync(archive))}  rumo-web.zip\n${sha(manifest)}  release.json\n`,
+    );
+    releases.set(version, folder);
+  };
+  const server: Server = createServer((request, response) => {
+    const [, first = '', name = ''] = (request.url ?? '').split('?')[0]?.split('/') ?? [];
+    if (first === 'releases') {
+      response.setHeader('content-type', 'application/json');
+      response.end(
+        JSON.stringify(
+          [...releases.keys()].map((version) => ({
+            tag_name: `web-v${version}`,
+            assets: names.map((asset) => ({
+              name: asset,
+              browser_download_url: `${base}/${version}/${asset}`,
+            })),
+          })),
+        ),
+      );
+      return;
+    }
+    const folder = releases.get(first);
+    if (folder === undefined || !names.includes(name)) {
+      response.writeHead(404).end();
+      return;
+    }
+    createReadStream(join(folder, name)).pipe(response);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`;
+  return { url: `${base}/releases`, publish, close: () => server.close() };
+}

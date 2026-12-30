@@ -1403,7 +1403,6 @@ fn server_app_211_a_newer_browser_client_applies_at_once_and_touches_no_task() {
         assert_eq!(state["canGoBackWeb"], OLD);
         assert_eq!(served(&bed), NEW);
         assert_eq!(bed.fake.calls(), Vec::<String>::new());
-        assert_eq!(desk.ask(Request::Status).unwrap()["running"], json!(["t1"]));
         let lines = describe(&state);
         assert!(
             lines.contains(&format!("browser client: {NEW}")),
@@ -1573,4 +1572,15 @@ fn server_app_150_a_run_that_starts_during_the_hold_starts_it_again() {
 
     until_called(&bed, "quit");
     assert!(ended.elapsed() >= Duration::from_secs(1));
+}
+
+#[test]
+fn server_app_214_the_state_lists_the_tasks_running_at_the_moment_it_is_asked() {
+    let bed = Bed::new();
+    let desk = bed.desk();
+    assert_eq!(desk.ask(Request::Status).unwrap()["running"], json!([]));
+
+    bed.fake.start_run("t1");
+
+    assert_eq!(desk.ask(Request::Status).unwrap()["running"], json!(["t1"]));
 }
