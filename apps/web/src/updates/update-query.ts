@@ -13,7 +13,9 @@ import { INLINE_ERROR } from '../app/query-client.js';
 import { callRoute } from '../auth/api.js';
 import { featuresOf, useServers } from '../servers/index.js';
 import { ApiError } from '../session/api-error.js';
+import { useTaskList } from '../tasks/task-list.js';
 import { ServerUnavailable } from '../transport/client.js';
+import { canStillCancel } from './update-model.js';
 
 export const UPDATE_FEATURE = 'server-update';
 export const JOB_POLL_MS = 2_000;
@@ -32,6 +34,13 @@ export function useUpdate({ page }: { readonly page: boolean }) {
   const view = serverId === null ? undefined : connectionOf(serverId);
   const known = view !== undefined && 'server' in view;
   const offered = featuresOf(view).includes(UPDATE_FEATURE);
+  const { tasks } = useTaskList();
+  const runs = (id: string): boolean =>
+    tasks.data === undefined ||
+    tasks.data.some(({ task }) => task.id === id && task.status === 'running' && !task.closed);
+  // Such a wait can last hours. Once none of its tasks runs, the server stops within seconds.
+  const waits = (job: UiUpdateState['job']): boolean =>
+    job !== null && job.when === 'idle' && canStillCancel(job) && job.waitingFor.some(runs);
   const query = useQuery({
     queryKey: updateKey(serverId ?? ''),
     enabled: serverId !== null && offered,
@@ -42,10 +51,11 @@ export function useUpdate({ page }: { readonly page: boolean }) {
     },
     refetchInterval: ({ state }) => {
       if (notTheOwner(state.error)) return false;
-      if (state.data !== undefined && (state.data.job !== null || state.data.checking))
+      const { data } = state;
+      if (data !== undefined && (data.checking || (data.job !== null && !waits(data.job))))
         return JOB_POLL_MS;
       // By itself a job appears with nobody pressing anything, and the shell tells of it.
-      return page || state.data?.auto === true ? PAGE_POLL_MS : false;
+      return page || data?.auto === true || (data?.job ?? null) !== null ? PAGE_POLL_MS : false;
     },
   });
   const availability: Availability = !known
