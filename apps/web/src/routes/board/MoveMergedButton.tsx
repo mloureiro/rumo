@@ -1,4 +1,4 @@
-import { Button } from '@mantine/core';
+import { Button, type ButtonProps } from '@mantine/core';
 import { useId, type ReactNode, type Ref } from 'react';
 
 import { GitMerge } from '../../components/icons.js';
@@ -11,6 +11,7 @@ export function MoveMergedButton(props: {
   readonly moving: boolean;
   readonly silentServer: string | null;
   readonly onMove: (() => void) | undefined;
+  readonly look: ButtonProps;
 }): ReactNode {
   const { count, moving, silentServer } = props;
   const reason = useSilentReason('Move merged to Done', silentServer ?? undefined);
@@ -21,10 +22,8 @@ export function MoveMergedButton(props: {
     <>
       <Button
         ref={props.ref}
-        className="rumo-col-merged"
         variant="subtle"
-        size="compact-sm"
-        fullWidth
+        {...props.look}
         leftSection={<GitMerge size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
         aria-disabled={blocked || undefined}
         aria-describedby={silent === null ? undefined : reasonId}
