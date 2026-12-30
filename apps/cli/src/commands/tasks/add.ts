@@ -9,7 +9,7 @@ import {
 } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 
-import { UsageError } from '../../errors.js';
+import { CliError, UsageError } from '../../errors.js';
 import {
   checkedIcon,
   checkedLabels,
@@ -17,6 +17,7 @@ import {
   checkedSize,
   parsePriority,
 } from '../../domain/rules.js';
+import { localTime } from '../../domain/time.js';
 import {
   coveringDirectory,
   readLocalDirectories,
@@ -27,6 +28,7 @@ import {
 import { readNoteFile } from '../../input/note-file.js';
 import type { Session } from '../../transport/session.js';
 import type { Context } from '../context.js';
+import { attemptOnce, isUnanswered, type AttemptKind } from './attempt.js';
 import { checkedProject } from './list.js';
 import {
   backlogLink,
@@ -117,9 +119,84 @@ export async function place(
   return { directoryId: pick?.id ?? null, projectId: project };
 }
 
+function drawTaskId(): string {
+  let id = newTaskId();
+  while (!taskId.safeParse(id).success) id = newTaskId();
+  return id;
+}
+
+const ADD_ATTEMPTS: AttemptKind = {
+  folder: 'add-attempts',
+  newId: drawTaskId,
+  isId: (value): value is string => taskId.safeParse(value).success,
+  repeats: (at) =>
+    `rumo: the same task got no answer at ${localTime(new Date(at))}, so this repeats that one and it is added once`,
+};
+
+interface Card {
+  readonly title: string;
+  readonly prompt: string;
+  readonly parentId: string | undefined;
+  readonly waitsFor: readonly string[];
+  readonly priority: TaskDraft['priority'];
+  readonly lane: string | undefined;
+  readonly projectId: string | undefined;
+  readonly directoryId: string | null;
+  readonly icon: string | undefined;
+  readonly labels: readonly string[];
+}
+
+function contentOf(ctx: Context, card: Card): readonly unknown[] {
+  return [
+    ctx.runTask,
+    card.parentId ?? null,
+    card.title,
+    card.prompt,
+    card.waitsFor.length === 0 ? null : card.waitsFor,
+    card.priority ?? null,
+    card.lane ?? null,
+    card.projectId ?? null,
+    card.directoryId,
+    card.icon ?? null,
+    card.labels.length === 0 ? null : card.labels,
+  ];
+}
+
+async function draftOf(s: Session, id: string, card: Card): Promise<TaskDraft> {
+  const { parentId, waitsFor, priority, lane, projectId, directoryId, icon, labels } = card;
+  return {
+    id,
+    title: await seal(s.keys, bindings.title({ task: id }), card.title),
+    input: await seal(
+      s.keys,
+      bindings.input({
+        origin: { task: id },
+        creator: 'agent',
+        forkOf: null,
+        agent: null,
+        directoryId,
+      }),
+      card.prompt,
+    ),
+    createdBy: 'agent',
+    machine: s.machine,
+    ...(parentId === undefined ? {} : { parentId }),
+    ...(waitsFor.length === 0 ? {} : { waitsFor: [...waitsFor] }),
+    ...(priority === undefined ? {} : { priority }),
+    ...(lane === undefined ? {} : { lane }),
+    ...(projectId === undefined ? {} : { projectId }),
+    ...(directoryId === null ? {} : { directoryId }),
+    ...(icon === undefined ? {} : { icon: await seal(s.keys, bindings.icon({ task: id }), icon) }),
+    ...(labels.length === 0
+      ? {}
+      : { labels: await seal(s.keys, bindings.labels({ task: id }), JSON.stringify(labels)) }),
+  };
+}
+
 interface Added {
   readonly id: string;
   readonly status: WireTask['status'] | undefined;
+  readonly created: boolean | undefined;
   readonly waits: boolean;
 }
 
@@ -137,6 +214,11 @@ function announce(ctx: Context, s: Session, added: Added, json: boolean): void {
   if (proposal) {
     confirm(ctx, `proposed ${id} ${url}`);
     confirm(ctx, `It waits in Backlog for the user's Start: ${backlogLink(s)}`);
+    return;
+  }
+  if (added.created === false && status !== 'todo') {
+    confirm(ctx, `added ${id} ${url}`);
+    confirm(ctx, `It was added by an earlier try and its status is now ${status}.`);
     return;
   }
   confirm(ctx, `started ${id} ${url}`);
@@ -184,42 +266,37 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
     defaultProject: readLocalDirectories(ctx.dirs.config).defaultProject,
   });
 
-  let id = newTaskId();
-  while (!taskId.safeParse(id).success) id = newTaskId();
-  const draft: TaskDraft = {
-    id,
-    title: await seal(s.keys, bindings.title({ task: id }), title),
-    input: await seal(
-      s.keys,
-      bindings.input({
-        origin: { task: id },
-        creator: 'agent',
-        forkOf: null,
-        agent: null,
-        directoryId,
-      }),
-      prompt,
-    ),
-    createdBy: 'agent',
-    machine: s.machine,
-    ...(parent === undefined ? {} : { parentId: parent.id }),
-    ...(waitsFor.length === 0 ? {} : { waitsFor }),
-    ...(priority === undefined ? {} : { priority }),
-    ...(lane === undefined ? {} : { lane }),
-    ...(project === undefined ? {} : { projectId: project }),
-    ...(directoryId === null ? {} : { directoryId }),
-    ...(icon === undefined ? {} : { icon: await seal(s.keys, bindings.icon({ task: id }), icon) }),
-    ...(labels === undefined || labels.length === 0
-      ? {}
-      : { labels: await seal(s.keys, bindings.labels({ task: id }), JSON.stringify(labels)) }),
+  const card: Card = {
+    title,
+    prompt,
+    parentId: parent?.id,
+    waitsFor,
+    priority,
+    lane,
+    projectId: project,
+    directoryId,
+    icon,
+    labels: labels ?? [],
   };
   const proof =
     parent !== undefined && s.supports('follow-up-start') ? fenceOf(ctx, parent.id) : {};
-  const answer = await s.command(addTaskRoute, { ...draft, ...proof });
+  const send = async (id: string) => ({
+    id,
+    answer: await s.command(addTaskRoute, { ...(await draftOf(s, id, card)), ...proof }),
+  });
+  const { id, answer } = await (
+    ctx.dryRun ? send(drawTaskId()) : attemptOnce(ctx, ADD_ATTEMPTS, contentOf(ctx, card), send)
+  ).catch((error: unknown) => {
+    if (!isUnanswered(error)) throw error;
+    throw new CliError(
+      `${error.message}. The task may have been added. Run the same command again within 10 minutes: it is added once.`,
+      error.exitCode,
+    );
+  });
   announce(
     ctx,
     s,
-    { id, status: answer?.task.status, waits: waitsFor.length > 0 },
+    { id, status: answer?.task.status, created: answer?.created, waits: waitsFor.length > 0 },
     options.json === true,
   );
 }
