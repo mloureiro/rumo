@@ -1,3 +1,4 @@
+import type { UiUpdateState } from '@rumo/contract';
 import { Anchor } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -7,7 +8,8 @@ import { Notice } from '../components/Notice.js';
 import { focusPageStart } from '../components/page-start.js';
 import { settingAt, useSettings } from '../pages/index.js';
 import { useNow } from '../time/clock.js';
-import { failedResult, waitedADay } from './update-model.js';
+import { PageNotice } from './PageNotice.js';
+import { failedResult, isWeb, waitedADay } from './update-model.js';
 import { useUpdate } from './update-query.js';
 
 export const UPDATES_PATH = '/settings/updates';
@@ -20,34 +22,20 @@ interface Told {
   readonly text: string;
 }
 
-export function UpdateNotice({ hidden }: { readonly hidden: boolean }): ReactNode {
-  const { availability, query } = useUpdate({ page: false });
-  const settings = useSettings({ inlineError: true });
-  const now = useNow();
-  const { pathname } = useLocation();
-  const [closedHere, setClosedHere] = useState<readonly string[]>([]);
-  const state = query.data;
-  if (hidden || availability !== 'offered' || state === undefined || settings === null) return null;
-  if (pathname.replace(/\/$/, '') === UPDATES_PATH) return null;
-  if (settings.offered && settings.settings === undefined && !settings.failed) return null;
-
-  const closed = (notice: Told): boolean =>
-    closedHere.includes(notice.mark) ||
-    (settings.settings !== undefined &&
-      settingAt(settings.settings, notice.setting) === notice.mark);
-
+function toldAbout(state: UiUpdateState, now: number): readonly Told[] {
   const failed = failedResult(state);
   const waiting = waitedADay(state, now);
-  const told: Told[] = [
+  const did = (): string => {
+    if (failed === null) return '';
+    if (isWeb(failed)) {
+      return `${failed.back ? `Going back to browser client ${failed.to}` : `The browser client update to ${failed.to}`} did not work. The previous version is still served.`;
+    }
+    return `${failed.back ? `Going back to ${failed.to}` : `The update to ${failed.to}`} did not work. The previous version is running.`;
+  };
+  return [
     ...(failed === null
       ? []
-      : [
-          {
-            setting: CLOSED_FAILURE_SETTING,
-            mark: failed.endedAt,
-            text: `${failed.back ? `Going back to ${failed.to}` : `The update to ${failed.to}`} did not work. The previous version is running.`,
-          },
-        ]),
+      : [{ setting: CLOSED_FAILURE_SETTING, mark: failed.endedAt, text: did() }]),
     ...(waiting === null
       ? []
       : [
@@ -58,8 +46,31 @@ export function UpdateNotice({ hidden }: { readonly hidden: boolean }): ReactNod
           },
         ]),
   ];
-  const notice = told.find((one) => !closed(one));
-  if (notice === undefined) return null;
+}
+
+export function UpdateNotice(props: {
+  readonly hidden: boolean;
+  readonly newPage: boolean;
+}): ReactNode {
+  const { availability, query } = useUpdate({ page: false });
+  const settings = useSettings({ inlineError: true });
+  const now = useNow();
+  const { pathname } = useLocation();
+  const [closedHere, setClosedHere] = useState<readonly string[]>([]);
+  const state = query.data;
+  if (props.hidden) return null;
+  const otherwise = props.newPage ? <PageNotice /> : null;
+  if (availability !== 'offered' || state === undefined || settings === null) return otherwise;
+  if (pathname.replace(/\/$/, '') === UPDATES_PATH) return otherwise;
+  if (settings.offered && settings.settings === undefined && !settings.failed) return otherwise;
+
+  const closed = (notice: Told): boolean =>
+    closedHere.includes(notice.mark) ||
+    (settings.settings !== undefined &&
+      settingAt(settings.settings, notice.setting) === notice.mark);
+
+  const notice = toldAbout(state, now).find((one) => !closed(one));
+  if (notice === undefined) return otherwise;
   const close = (): void => {
     // The button goes away with the notice, which would leave the focus on the page's body.
     focusPageStart();

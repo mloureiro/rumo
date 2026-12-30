@@ -9,37 +9,66 @@ const BEFORE_STOP: ReadonlySet<UiUpdateJob['step']> = new Set(['queued', 'downlo
 
 export const canStillCancel = (job: UiUpdateJob): boolean => BEFORE_STOP.has(job.step);
 
+export const isWeb = (of: { readonly kind: UiUpdateJob['kind'] }): boolean => of.kind === 'web';
+
+export const UPDATING_TEXT = 'Rumo Server is updating. It comes back in a moment.';
+
 // The app can stop the API before any read reports `stopping`, so a job with nothing left to wait for counts too.
 export const mayBeRestarting = (job: UiUpdateJob): boolean =>
-  !BEFORE_STOP.has(job.step) || job.when === 'now' || job.waitingFor.length === 0;
+  !isWeb(job) && (!BEFORE_STOP.has(job.step) || job.when === 'now' || job.waitingFor.length === 0);
 
 export const stopsAll = (state: UiUpdateState): boolean =>
   state.blocked !== null && state.blocked.stops !== 'auto';
 
 export type FirstCard =
   | { readonly kind: 'latest' }
-  | { readonly kind: 'ready'; readonly to: string }
+  | { readonly kind: 'ready'; readonly to: string; readonly part: 'server' | 'web' }
   | { readonly kind: 'queued'; readonly job: UiUpdateJob }
   | { readonly kind: 'working'; readonly job: UiUpdateJob }
   | { readonly kind: 'failed'; readonly result: UiUpdateResult };
 
+export const installedWebOf = (state: UiUpdateState): string =>
+  state.installedWeb ?? state.installed;
+
 const didNotWork = (state: UiUpdateState, result: UiUpdateResult): boolean =>
-  (result.outcome === 'failed' || result.outcome === 'went-back') && result.to !== state.installed;
+  (result.outcome === 'failed' || result.outcome === 'went-back') &&
+  result.to !== (isWeb(result) ? installedWebOf(state) : state.installed);
+
+// A newer version than the one that failed has its own card.
+const stillTheLatest = (state: UiUpdateState, result: UiUpdateResult): boolean => {
+  const { server, web } = state.latest;
+  if (isWeb(result)) return server === null && (web === null || web === result.to || result.back);
+  return server === null || server === result.to || result.back;
+};
 
 export function firstCard(state: UiUpdateState): FirstCard {
   const { job, result } = state;
-  const latest = state.latest.server;
+  const { server, web, webWithServer } = state.latest;
   if (job !== null) {
     const queued = canStillCancel(job) && job.when === 'idle' && job.waitingFor.length > 0;
     return { kind: queued ? 'queued' : 'working', job };
   }
-  if (
-    result !== null &&
-    didNotWork(state, result) &&
-    (latest === null || latest === result.to || result.back)
-  )
+  if (result !== null && didNotWork(state, result) && stillTheLatest(state, result))
     return { kind: 'failed', result };
-  return latest === null ? { kind: 'latest' } : { kind: 'ready', to: latest };
+  if (server !== null) return { kind: 'ready', to: server, part: 'server' };
+  if (web !== null && webWithServer !== true) return { kind: 'ready', to: web, part: 'web' };
+  return { kind: 'latest' };
+}
+
+export const comesWithServer = (state: UiUpdateState): boolean =>
+  state.latest.web !== null &&
+  (state.latest.webWithServer === true || state.latest.server !== null);
+
+export interface BackTarget {
+  readonly part: 'server' | 'web';
+  readonly to: string;
+}
+
+// While the browser client can go back, `back` takes only that back.
+export function goBackTarget(state: UiUpdateState): BackTarget | null {
+  const web = state.canGoBackWeb ?? null;
+  if (web !== null) return { part: 'web', to: web };
+  return state.canGoBack === null ? null : { part: 'server', to: state.canGoBack };
 }
 
 export interface Step {
@@ -66,12 +95,33 @@ const pausing = (tasks: number | null): string => {
   return tasks === 1 ? '1 task' : `${tasks} tasks`;
 };
 
+const marked = (
+  labels: readonly { readonly doing: string; readonly done: string }[],
+  current: number | null,
+): readonly Step[] =>
+  labels.map(({ doing, done }, index) => {
+    if (current === null || index > current) return { label: doing, state: 'pending' };
+    return index === current ? { label: doing, state: 'current' } : { label: done, state: 'done' };
+  });
+
+const webSteps = (job: UiUpdateJob): readonly Step[] => {
+  const heard = STEP_AT[job.step];
+  return marked(
+    [
+      { doing: 'Downloading and checking', done: 'Downloaded and checked' },
+      { doing: 'Replacing the browser client', done: 'Replaced the browser client' },
+    ],
+    heard === null ? null : Math.min(heard, 1),
+  );
+};
+
 // `tasks` is null when the page cannot tell how many of the running tasks are on this Mac.
 export function updateSteps(
   job: UiUpdateJob,
   tasks: number | null,
   silent: boolean,
 ): readonly Step[] {
+  if (isWeb(job)) return webSteps(job);
   const labels = [
     { doing: 'Downloading and checking', done: 'Downloaded and checked' },
     tasks === 0
@@ -93,10 +143,7 @@ export function updateSteps(
   const heard = STEP_AT[job.step];
   const reached = silent ? Math.max(heard ?? 0, STARTING_AT) : heard;
   const current = reached === null ? null : Math.min(reached, labels.length - 1);
-  return labels.map(({ doing, done }, index) => {
-    if (current === null || index > current) return { label: doing, state: 'pending' };
-    return index === current ? { label: doing, state: 'current' } : { label: done, state: 'done' };
-  });
+  return marked(labels, current);
 }
 
 export const whenText = (iso: string, now: number): string => {
@@ -163,8 +210,22 @@ export function resultSummary(tasks: readonly UiUpdateTask[]): string {
   return `${were} and ${total === 2 ? 'both' : 'all'} came back`;
 }
 
+function webResultTitle({ outcome, back, from, to }: UiUpdateResult): string {
+  if (outcome === 'updated')
+    return back
+      ? `Went back to version ${to} of the browser client`
+      : `Updated the browser client from ${from} to ${to}`;
+  if (outcome === 'failed')
+    return back
+      ? `Going back to browser client ${to} did not work`
+      : `Version ${to} of the browser client was not installed`;
+  if (outcome === 'went-back') return `Version ${to} of the browser client did not start`;
+  return `The browser client update to version ${to} ended in a way this page does not know`;
+}
+
 export function resultTitle(result: UiUpdateResult): string {
   const { outcome, back, from, to } = result;
+  if (isWeb(result)) return webResultTitle(result);
   if (outcome === 'updated')
     return back ? `Went back from ${from} to ${to}` : `Updated from ${from} to ${to}`;
   if (outcome === 'failed')
