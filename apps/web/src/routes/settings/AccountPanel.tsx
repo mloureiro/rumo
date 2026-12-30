@@ -290,14 +290,10 @@ function DeleteDialog(props: {
             onChange={(event) => setTyped(event.currentTarget.value)}
             data-autofocus
           />
-        </>
-      }
-      notes={
-        <>
           {failure === null ? null : <Notice tone="danger">{failure.sentence}</Notice>}
-          <SilentReason id={silentId} reason={silent} />
         </>
       }
+      notes={<SilentReason id={silentId} reason={silent} />}
       footer={
         <Button
           type="submit"

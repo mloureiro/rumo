@@ -97,17 +97,13 @@ function AddDialog(props: {
             onChange={(event) => setName(event.currentTarget.value)}
             data-autofocus
           />
+          {error === null ? null : <Notice tone="danger">{error}</Notice>}
           <Text size="sm" c="dimmed">
             Your browser asks for your fingerprint, face or security key next.
           </Text>
         </>
       }
-      notes={
-        <>
-          {error === null ? null : <Notice tone="danger">{error}</Notice>}
-          <SilentReason id={silentId} reason={silent} />
-        </>
-      }
+      notes={<SilentReason id={silentId} reason={silent} />}
       footer={
         <Button
           type="submit"
