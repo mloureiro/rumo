@@ -11,6 +11,7 @@ import {
   useBottomBar,
   useShellState,
   ConnectionBanners,
+  StoppedWorkerNotice,
   ErrorBoundaryPanel,
   LeaveGuardProvider,
   MORE_PATH,
@@ -93,6 +94,7 @@ export function Shell(): ReactNode {
               <EpicFilterGuard />
               <AppHeader />
               <ConnectionBanners />
+              <StoppedWorkerNotice />
               <Box
                 component="main"
                 style={{

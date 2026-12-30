@@ -8,6 +8,7 @@ import type { OfflineMachine } from '../../components/machines/index.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { useListOrigin } from '../../tasks/task-origin.js';
 import { offlineSentence } from '../board/card-reason.js';
+import { canTakeBack } from '../task/action-model.js';
 import './list.css';
 import { timeOf } from './list-time.js';
 import { SmallIcon } from './SmallIcon.js';
@@ -45,6 +46,18 @@ export function ListSignals(props: {
 }): ReactNode {
   const { now, unseen, offline, silent, onOpen } = props;
   if (unseen === 0 && offline.length === 0 && silent.length === 0) return null;
+  const takeBack = (card: BoardCard): ReactNode => (
+    <>
+      <TakeBack
+        size="compact-sm"
+        machine={card.task.machine}
+        serverId={card.serverId}
+        disabled={props.busy.has(cardUid(card))}
+        onConfirm={() => props.onTakeBack(card)}
+      />
+      <FormFailure reason={props.failureOf(cardUid(card))} />
+    </>
+  );
   return (
     <ul className="rumo-list-signals" aria-label="Signals">
       {unseen === 0 ? null : (
@@ -56,12 +69,18 @@ export function ListSignals(props: {
         </li>
       )}
       {offline.map(({ card, offline: machine }) => (
-        <li key={cardUid(card)} className="rumo-list-signal" data-signal="offline">
+        <li
+          key={cardUid(card)}
+          className="rumo-list-signal"
+          data-signal="offline"
+          data-row={machine.running ? cardUid(card) : undefined}
+        >
           <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
           <span>
             <TaskLink card={card} onOpen={onOpen} />{' '}
             {offlineSentence(card.task.machine ?? '', machine, now)}
           </span>
+          {canTakeBack(card.task, now) ? takeBack(card) : null}
         </li>
       ))}
       {silent.map((card) => (
@@ -75,14 +94,7 @@ export function ListSignals(props: {
           <span>
             <TaskLink card={card} onOpen={onOpen} /> {timeOf(card, now)}
           </span>
-          <TakeBack
-            size="compact-sm"
-            machine={card.task.machine}
-            serverId={card.serverId}
-            disabled={props.busy.has(cardUid(card))}
-            onConfirm={() => props.onTakeBack(card)}
-          />
-          <FormFailure reason={props.failureOf(cardUid(card))} />
+          {takeBack(card)}
         </li>
       ))}
     </ul>

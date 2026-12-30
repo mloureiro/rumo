@@ -222,8 +222,9 @@ function MachineHead(props: {
       {info?.online === false ? (
         <span className="rumo-auto-presence">
           <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
-          offline
-          {info.lastSeenAt === null ? '' : `, last seen ${agoText(info.lastSeenAt, now)}`}
+          {info.stopped
+            ? 'stopped'
+            : `offline${info.lastSeenAt === null ? '' : `, last seen ${agoText(info.lastSeenAt, now)}`}`}
         </span>
       ) : null}
       {info?.machine.clientStatus === 'incompatible' ? (

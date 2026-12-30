@@ -61,7 +61,7 @@ function MachineCell(props: {
       {offline ? (
         <span className="rumo-presence" data-size="sm">
           <span className="rumo-presence-dot" aria-hidden="true" />
-          Offline
+          {props.present?.stopped ? 'Stopped' : 'Offline'}
         </span>
       ) : null}
       {props.present?.machine.clientStatus === 'incompatible' ? (
@@ -154,6 +154,7 @@ function CandidateList(props: {
             machine={group.machine}
             online={present?.online ?? null}
             lastSeenAt={present?.lastSeenAt ?? null}
+            stopped={Boolean(present?.stopped)}
             now={props.now}
           />
         }

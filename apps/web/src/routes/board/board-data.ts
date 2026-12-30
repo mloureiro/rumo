@@ -16,6 +16,7 @@ import {
   usageOpen,
   useMachineList,
   type MachineSnapshot,
+  type ReportedStop,
 } from '../../components/machines/index.js';
 import { parseTime } from '../../time/format.js';
 import { applyMove } from './columns.js';
@@ -30,10 +31,12 @@ export interface BoardMachine {
   readonly heldUntil: ReadonlyMap<string, number>;
   readonly openTasks: ReadonlySet<string>;
   readonly lastSeenAt: number | null;
+  readonly stopped: ReportedStop;
 }
 
 const boardMachinesOf = (snapshot: MachineSnapshot) => ({
-  machines: snapshot.machines.map(({ machine, usage }): BoardMachine => ({
+  machines: snapshot.machines.map(({ machine, usage, stopped }): BoardMachine => ({
+    stopped,
     name: machine.name,
     incompatible: machine.clientStatus === 'incompatible',
     lastSeenAt: parseTime(machine.lastSeenAt),

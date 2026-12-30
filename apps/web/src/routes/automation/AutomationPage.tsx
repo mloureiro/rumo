@@ -100,7 +100,11 @@ export function AutomationPage(): ReactNode {
   const groups = scheduleGroups(schedules?.schedules ?? [], machine);
   const shownFeeds = feeds?.machines === undefined ? null : feedGroups(feeds.machines, machine);
   const options = machineOptions(
-    machines.map((entry) => ({ name: entry.machine.name, online: entry.online })),
+    machines.map((entry) => ({
+      name: entry.machine.name,
+      online: entry.online,
+      stopped: Boolean(entry.stopped),
+    })),
     schedules?.schedules ?? [],
     feeds?.machines ?? [],
     machine,
@@ -200,7 +204,7 @@ export function AutomationPage(): ReactNode {
                   {found?.online === true ? <span className="rumo-auto-state">online</span> : null}
                   {found?.online === false ? (
                     <span className="rumo-auto-state" data-offline="">
-                      offline
+                      {found.stopped === true ? 'stopped' : 'offline'}
                     </span>
                   ) : null}
                   {checked === true ? (

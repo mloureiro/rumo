@@ -111,6 +111,23 @@ describe('the machine page status', () => {
     expect(screen.queryByText(/has not checked in/)).not.toBeInTheDocument();
   });
 
+  it('[web-693] a machine whose worker is stopped shows Stopped, since when, and one notice', async () => {
+    world.features = [...world.features, 'stopped-workers'];
+    world.stoppedWorkers = [{ name: 'laptop', reason: 'crash', since: isoAt(-minutes(360)) }];
+    render('/settings/machines/laptop');
+
+    const status = within(await screen.findByRole('region', { name: 'Status' }));
+    expect(status.getByText('Stopped')).toBeInTheDocument();
+    expect(status.getByText('Stopped 6 h ago')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'laptop is stopped: it exits when it starts. Tasks that run there wait until it is back.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/has not checked in/)).toBeNull();
+    expect(screen.queryByText(/offline/i)).toBeNull();
+  });
+
   it('[web-118] an offline machine with an outdated CLI explains what waits and what to update', async () => {
     render('/settings/machines/laptop');
 

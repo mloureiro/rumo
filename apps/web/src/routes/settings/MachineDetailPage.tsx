@@ -26,6 +26,7 @@ import { REISSUE_NOT_IN_APP, useMachineActions } from '../../machines/index.js';
 import { useServers } from '../../servers/index.js';
 import {
   RevokedTag,
+  stoppedPageSentence,
   useMachinePresence,
   type PresentMachine,
   type UiMachine,
@@ -152,9 +153,11 @@ function StatusBlock(props: {
       <dl className="rumo-machine-facts-grid" data-phone={phone ? '' : undefined}>
         {compact ? (
           <>
-            <dt>{since === null ? 'Added' : 'Last seen'}</dt>
+            <dt>{since === null ? 'Added' : present.stopped ? 'Stopped' : 'Last seen'}</dt>
             <dd>
-              {since === null ? addedOn(machine.createdAt) : since.replace(/^Last seen /, '')}
+              {since === null
+                ? addedOn(machine.createdAt)
+                : since.replace(/^(Last seen|Stopped) /, '')}
             </dd>
           </>
         ) : (
@@ -359,7 +362,12 @@ export function MachineDetailPage(): ReactNode {
   const { word, since } = presenceWord(present, now);
   const status = present.machine.clientStatus;
   const revoked = present.machine.revokedAt !== null;
-  const offline = present.lastSeenAt !== null && present.online === false;
+  const silent = present.lastSeenAt !== null && present.online === false;
+  const away = present.stopped
+    ? stoppedPageSentence(name, present.stopped)
+    : silent
+      ? offlineNotice(name, since)
+      : null;
   const cli = revoked ? null : cliNotice(present.machine, versionToInstall);
   const tone = status === 'incompatible' ? 'danger' : 'warning';
   return (
@@ -401,7 +409,7 @@ export function MachineDetailPage(): ReactNode {
           </div>
         </div>
       ) : null}
-      {offline || cli !== null ? (
+      {away !== null || cli !== null ? (
         <div className="rumo-settings-notice" role="status" data-tone={tone}>
           <WarningCircle
             size={ICON}
@@ -410,7 +418,7 @@ export function MachineDetailPage(): ReactNode {
             aria-label={tone === 'danger' ? 'Error' : 'Warning'}
           />
           <div>
-            {offline ? <p>{offlineNotice(name, since)}</p> : null}
+            {away === null ? null : <p>{away}</p>}
             {cli === null ? null : <p>{cli}</p>}
           </div>
         </div>

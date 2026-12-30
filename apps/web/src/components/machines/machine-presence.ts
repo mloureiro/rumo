@@ -11,8 +11,10 @@ import { useNow } from '../../time/clock.js';
 import { parseTime } from '../../time/format.js';
 import { loadFailed } from '../LoadFailed.js';
 import { isOnline } from '../runs-on/runs-on-model.js';
+import type { ReportedStop } from './worker-stop.js';
 
 export const MACHINE_PRESENCE_FEATURE = 'machine-presence';
+export const STOPPED_WORKERS_FEATURE = 'stopped-workers';
 export const PRESENCE_REFRESH_MS = 60_000;
 export const MACHINES_POLL_MS = 15_000;
 
@@ -22,6 +24,7 @@ export interface PresentMachine {
   readonly machine: UiMachine;
   readonly lastSeenAt: number | null;
   readonly online: boolean | null;
+  readonly stopped: ReportedStop;
 }
 
 export interface MachinePresence {
@@ -40,6 +43,7 @@ export const machinePresenceKey = (serverId: string, keyId: string): readonly un
 export interface ListedMachine {
   readonly machine: UiMachine;
   readonly usage: string | null;
+  readonly stopped: ReportedStop;
 }
 
 export interface MachineSnapshot {
@@ -56,10 +60,12 @@ export function useMachineList<T = MachineSnapshot>(select?: (snapshot: MachineS
     page === null ? null : clientOf(page.serverId),
   );
   const presence = page?.features.includes(MACHINE_PRESENCE_FEATURE) === true;
+  const stops = page?.features.includes(STOPPED_WORKERS_FEATURE) === true;
   return useQuery({
     queryKey: [
       ...(page === null ? [] : machinePresenceKey(page.serverId, page.keys.keyId)),
       presence,
+      stops,
     ],
     enabled: page !== null,
     refetchInterval: (query) =>
@@ -70,9 +76,17 @@ export function useMachineList<T = MachineSnapshot>(select?: (snapshot: MachineS
       if (page === null) return { machines: [], revoked: [], onlineWithinSeconds: null };
       const answer = await page.call(
         listClientMachinesRoute,
-        presence ? { withPresence: 'true' } : {},
+        {
+          ...(presence ? { withPresence: 'true' as const } : {}),
+          ...(stops ? { withStoppedWorkers: 'true' as const } : {}),
+        },
         { signal },
       );
+      const stopOf = (name: string): ReportedStop => {
+        if (!stops) return undefined;
+        const found = answer.stoppedWorkers?.find((worker) => worker.name === name);
+        return found === undefined ? null : { reason: found.reason, since: parseTime(found.since) };
+      };
       const listed = await Promise.all(
         answer.machines
           .filter((machine) => machine.revokedAt === null)
@@ -83,6 +97,7 @@ export function useMachineList<T = MachineSnapshot>(select?: (snapshot: MachineS
               bindings.machineDocument('machine.usage', machine.name),
               machine.usage,
             ),
+            stopped: stopOf(machine.name),
           })),
       );
       return {
@@ -99,18 +114,21 @@ export function useMachinePresence(): MachinePresence {
   const list = useMachineList();
   const within = list.data?.onlineWithinSeconds ?? null;
   return {
-    machines: list.data?.machines.map(({ machine }) => {
+    machines: list.data?.machines.map(({ machine, stopped }) => {
       const lastSeenAt = parseTime(machine.lastSeenAt);
+      const answering = within === null ? null : isOnline(lastSeenAt, within, now);
       return {
         machine,
         lastSeenAt,
-        online: within === null ? null : isOnline(lastSeenAt, within, now),
+        online: stopped ? false : answering,
+        stopped,
       };
     }),
     revoked: (list.data?.revoked ?? []).map((machine) => ({
       machine,
       lastSeenAt: parseTime(machine.lastSeenAt),
       online: null,
+      stopped: undefined,
     })),
     failed: loadFailed(list),
     onlineWithinSeconds: within,

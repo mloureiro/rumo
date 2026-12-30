@@ -100,6 +100,7 @@ const machine = (
   openTasks: new Set(),
   incompatible: false,
   lastSeenAt: now,
+  stopped: undefined,
   ...changes,
 });
 

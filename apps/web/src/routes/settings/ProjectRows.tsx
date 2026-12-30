@@ -43,9 +43,14 @@ export const directoryCount = (count: number | undefined): string | null =>
 export interface FolderState {
   readonly unreadable: number;
   readonly offlineOn: string | null;
+  readonly awayWord: 'stopped' | 'offline';
 }
 
-export const NO_FOLDER_STATE: FolderState = { unreadable: 0, offlineOn: null };
+export const NO_FOLDER_STATE: FolderState = {
+  unreadable: 0,
+  offlineOn: null,
+  awayWord: 'offline',
+};
 
 function DirectoriesFact(props: {
   readonly count: number | undefined;
@@ -65,7 +70,7 @@ function DirectoriesFact(props: {
     return (
       <span data-tone="warning">
         <Warning size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
-        {text}, on {folders.offlineOn} (offline)
+        {text}, on {folders.offlineOn} ({folders.awayWord})
       </span>
     );
   }

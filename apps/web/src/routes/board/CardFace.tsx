@@ -176,7 +176,7 @@ export function CardFace(props: CardFaceProps): ReactNode {
           reason={reason}
           twoLines={task.status === 'needs-me'}
           offlineNote={offlineNote}
-          pulsing={pulses(card, now)}
+          pulsing={offline === null && pulses(card, now)}
         />
       )}
       {!footed ? null : (
