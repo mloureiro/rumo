@@ -9,12 +9,13 @@
       "m": 8192,
       "t": 1,
       "p": 1,
-      "salt": "yfrlwFJp-Uy8T0p3RhFUKg",
-      "wrapped": "abw1.wPti69GZTuV7PDTGY1X47cByaopmnpC_wpy8yYiSMIRnHuavjAIbnwF5flnjlLth1mdNMGHoVxecDDP3"
+      "salt": "uyeo3TduiID9YEHmzXSkIA",
+      "wrapped": "abw1.UFjTx8i_FAVpzB4viAok1XRnFMXYznpjML7ycyXz9vt1pneXERk97xZuQIJc03D9DM7Eh6tjubuOpmMT"
     },
     {
       "kind": "recovery",
       "wrapped": "abw1.85kPVDFlVTfKiQGaoHgCTR4pX7LqqOecz3qkllgiC2CvZw4ED6gwKCtTWTmMogLgnWRNoVN4rXvMaxX9"
     }
-  ]
+  ],
+  "passphrase": "correct horse battery staple"
 }

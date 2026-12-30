@@ -219,6 +219,7 @@ naming the variables involved (api-021).
 | feeds             | `FEEDS` (`on`, `off`)                                                                                                                                             | `on`                      | api-023, 092          |
 | web               | `WEB_ROOT` (a directory holding the browser client's build)                                                                                                       | unset: no static files    | api-108–110           |
 | control           | `CONTROL_SOCKET` (a Unix socket path)                                                                                                                             | unset: no control channel | api-111, 120          |
+| updates           | `APP_SOCKET` (the server app's Unix socket), `SERVER_OWNER` (a user name)                                                                                         | unset: no server updates  | api-167–171           |
 | access log        | `ACCESS_LOG` (a file path): lines of `<UTC time> <METHOD> <path> <status> <n>ms`, rotated to `.1` at 10 MiB; from 1,000 ms a `WARN` on stderr, with or without it | unset                     | api-112, 156–158      |
 | tls (conditional) | `TLS_CERT`, `TLS_KEY`, or `TLS_SELF_SIGNED_DIR`                                                                                                                   | unset                     | api-124               |
 
@@ -336,6 +337,10 @@ With `CONTROL_SOCKET` set, the API listens on a Unix socket (mode 600) for local
 `hold` (finish in-flight requests, close the database, answer 503 with the data headers on every route except
 `/healthz`), `resume`, `pair-code`, and `status` (api-111). The server app uses `hold` and `resume` around a
 backup (server-app-035) and `pair-code` for "Pair a device…".
+
+### Server updates
+
+With `APP_SOCKET` and `SERVER_OWNER` set, which the server app does for the API it starts, the API offers the feature `server-update` and serves the `update/*` client routes to that user only. Each route sends one command to the app over the socket, waits at most 5 s and answers the app's state; no request names a version or an address, and the app decides what is installed. No answer is a 503. A refusal is a 409 whose code says why, except `busy` and `stopping`, which are 503. A hosted API has neither variable.
 
 ### Events
 

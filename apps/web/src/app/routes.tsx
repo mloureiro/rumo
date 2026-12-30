@@ -67,6 +67,7 @@ export const appRoutes = createRoutesFromElements(
         <Route path="machines/:name" element={<MachineDetailPage />} />
         <Route path="projects/:id" element={<ProjectDetailPage />} />
         <Route path="feeds" element={<FeedsRedirect />} />
+        <Route path="versions" element={<Navigate to="/settings/updates" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route path="more" element={<MorePage />} />

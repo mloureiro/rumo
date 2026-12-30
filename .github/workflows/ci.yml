@@ -215,6 +215,7 @@ jobs:
       - run: pnpm --filter @rumo/server-app build:binary
       - run: pnpm --filter @rumo/server-app bundle
       - run: pnpm --filter @rumo/server-app sign:check
+      - run: pnpm --filter @rumo/server-app exec playwright install chromium
       - run: pnpm --filter @rumo/server-app test
       - run: ditto -c -k --keepParent "apps/server-app/src-tauri/target/release/bundle/macos/Rumo Server.app" "$RUNNER_TEMP/rumo-server-app.zip"
       - uses: actions/upload-artifact@v4
