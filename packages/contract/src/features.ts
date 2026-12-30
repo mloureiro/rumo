@@ -36,6 +36,7 @@ export const FEATURE_LABELS = {
   'run-directory': 'the directory of each run',
   'schedule-project': 'moving a schedule to another project',
   'server-update': 'server updates',
+  'message-note-id': 'messages that can be sent again',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

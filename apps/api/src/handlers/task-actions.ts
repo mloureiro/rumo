@@ -6,7 +6,7 @@ import {
   TASK_VOCABULARY,
   ackRunMessages,
   ackWatchStops,
-  addNote,
+  addMachineNote,
   addTaskPr,
   answerQuestion,
   applyPolish,
@@ -176,10 +176,14 @@ export const createTaskActionHandlers =
 
       'machine.wake': ({ input, principal, request }) =>
         write(principal.owner, async (tx) => {
-          const { id, ...message } = input;
-          const { applied, row } = await wakeTask(tx, id, message, {
-            machine: principal.machineId,
-          });
+          const { id, noteId, ...message } = input;
+          const { applied, row } = await wakeTask(
+            tx,
+            id,
+            message,
+            { machine: principal.machineId },
+            noteId,
+          );
           return { applied, task: await wireOne(tx, request, row) };
         }),
 
@@ -192,16 +196,8 @@ export const createTaskActionHandlers =
 
       'machine.add-note': ({ input, principal }) =>
         write(principal.owner, async (tx) => {
-          const { id, author = 'agent', kind = 'comment', body, preview, suggestion } = input;
-          await readNotes(tx, id);
-          await addNote(tx, id, {
-            author,
-            kind,
-            body,
-            preview: preview ?? null,
-            suggestion,
-            by: principal.machineId,
-          });
+          const { id, ...note } = input;
+          await addMachineNote(tx, id, note, { machine: principal.machineId });
           return {};
         }),
 

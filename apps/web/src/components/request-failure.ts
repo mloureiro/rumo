@@ -83,6 +83,20 @@ export const OUTCOME_UNKNOWN: readonly FailureKind[] = [
   'server',
 ];
 
+const unknownReason = (kind: FailureKind): string =>
+  kind === 'unreadable' ? UNREADABLE : REASONS[kind];
+
+export const NOTHING_CHANGED = 'Nothing was changed.';
+
+export const messageFailureSentence = (cause: unknown, repeatable: boolean): string => {
+  const kind = failureKindOf(cause);
+  if (!OUTCOME_UNKNOWN.includes(kind)) return failureSentence(NOTHING_CHANGED, cause);
+  const next = repeatable
+    ? 'Sending it again will not repeat it.'
+    : 'Check the conversation before sending it again.';
+  return `${unknownReason(kind)} The message may have been sent. ${next}`;
+};
+
 export type CreatedNoun = 'task' | 'epic' | 'project' | 'fork';
 
 export const createFailureSentence = (
@@ -93,8 +107,7 @@ export const createFailureSentence = (
 ): string => {
   const kind = failureKindOf(cause);
   if (OUTCOME_UNKNOWN.includes(kind)) {
-    const reason = kind === 'unreadable' ? UNREADABLE : REASONS[kind];
-    return `${reason} The ${noun} may have been created. Trying again will not make a second one.`;
+    return `${unknownReason(kind)} The ${noun} may have been created. Trying again will not make a second one.`;
   }
   if (kind === 'conflict' && retried) {
     return `${lead} ${REASONS.conflict} An earlier try may have created it: check the board.`;

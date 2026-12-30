@@ -95,6 +95,12 @@ const COMMANDS: readonly string[] = [
   wakeNowClientTaskRoute.path,
 ];
 
+const MESSAGE_PATHS: readonly string[] = [
+  replyClientTaskRoute.path,
+  sendClientTaskRoute.path,
+  stopClientTaskRoute.path,
+];
+
 const taskOnly = (task: UiTaskListItem) =>
   Object.fromEntries(
     Object.entries(task).filter(
@@ -134,6 +140,7 @@ export class TaskWorld extends BoardWorld {
   holdCatalogs: Promise<void> | null = null;
   failCommand: string | null = null;
   readonly answerFates = new Map<string, AnswerFate>();
+  readonly neverArrives = new Set<string>();
   private readonly forkTitles = new Map<string, string>();
   holdWrites: Promise<void> | null = null;
   holdReads: Promise<void> | null = null;
@@ -403,6 +410,7 @@ export class TaskWorld extends BoardWorld {
     }
     if (method === 'POST' && COMMANDS.includes(path)) {
       this.commands.push({ path, body: body ?? {} });
+      if (this.neverArrives.delete(path)) throw new TypeError('Failed to fetch');
       if (this.failCommand === path) {
         return json(409, { error: { code: 'conflict', message: 'The task changed.' } });
       }
@@ -417,6 +425,24 @@ export class TaskWorld extends BoardWorld {
       }
       if (task === undefined)
         return json(404, { error: { code: 'not-found', message: 'no task' } });
+      if (MESSAGE_PATHS.includes(path) && typeof body?.noteId === 'string') {
+        const thread = (this.threads.get(task.id) ?? []) as { id: string }[];
+        if (thread.some((note) => note.id === body.noteId)) {
+          return fated(this.answerFates, path, json(200, taskOnly(task)));
+        }
+        this.threads.set(task.id, [
+          ...thread,
+          {
+            id: body.noteId,
+            preview: null,
+            createdAt: isoAt(0),
+            kind: 'comment',
+            author: 'user',
+            by: null,
+            body: (body.message as { body: string }).body,
+          },
+        ]);
+      }
       if (path === setClosedClientTaskRoute.path) task.closed = body?.closed === true;
       if (path === rerunClientTaskRoute.path) task.status = 'todo';
       if (path === answerClientTaskRoute.path) task.status = 'todo';
@@ -432,7 +458,7 @@ export class TaskWorld extends BoardWorld {
         task.title = String(body?.title);
         task.input = String(body?.input);
       }
-      return json(200, taskOnly(task));
+      return fated(this.answerFates, path, json(200, taskOnly(task)));
     }
     if (method === 'POST') {
       const task = this.tasks.find((candidate) => candidate.id === body?.id);

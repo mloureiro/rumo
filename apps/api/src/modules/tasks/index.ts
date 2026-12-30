@@ -33,6 +33,7 @@ export {
 export {
   MAX_WAIT_DAYS,
   ackRunMessages,
+  addMachineNote,
   askTask,
   attachSession,
   failTask,
