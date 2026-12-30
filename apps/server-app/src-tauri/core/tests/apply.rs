@@ -456,7 +456,8 @@ fn server_app_136_a_version_that_never_reports_is_swapped_back_and_held() {
         assert_eq!(bed.data_text(), DATA, "{behaviour}");
         let record = fs::read_to_string(bed.root().join("data-schema-version")).unwrap();
         assert_eq!(record, "s1\n");
-        assert_eq!(bed.running().len(), 1);
+        // A second copy opened while the first was slow to start exits once it finds the lock taken.
+        until("one app to be left", || bed.running().len() == 1);
         assert_eq!(bed.copies().len(), 1);
         assert!(
             other.try_wait().unwrap().is_none(),
