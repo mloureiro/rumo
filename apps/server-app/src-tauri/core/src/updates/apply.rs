@@ -17,11 +17,13 @@ use crate::spec::run_dir;
 use crate::timestamp;
 use crate::updates::bundle;
 use crate::updates::document::{Fields, sync_folder};
+use crate::updates::idle::{self, Hold};
 use crate::updates::journal::{Job, JobResult, Journal, Kind, Step, Swap, Verdict};
 use crate::updates::launch::Launcher;
 use crate::updates::preferences::Preferences;
 use crate::updates::releases::version_numbers;
 use crate::updates::staging::{self, app_name};
+use crate::updates::started::Report;
 use crate::upgrade::{self, RECORD_FILE};
 use crate::worker_stop::Reason;
 
@@ -38,6 +40,7 @@ const INTERRUPTED: &str = "the update was interrupted before the app was replace
 pub struct Limits {
     pub lock: Duration,
     pub report: Duration,
+    pub steady: Duration,
     pub start: Duration,
     pub stop: Duration,
     pub relaunch: Duration,
@@ -49,6 +52,7 @@ impl Limits {
         Limits {
             lock: Duration::from_secs(150),
             report: Duration::from_secs(180),
+            steady: Duration::from_secs(30),
             start: Duration::from_secs(30),
             stop: Duration::from_secs(60),
             relaunch: Duration::from_secs(10 * 60),
@@ -64,6 +68,7 @@ impl Limits {
             match key {
                 "lock" => limits.lock = value,
                 "report" => limits.report = value,
+                "steady" => limits.steady = value,
                 "start" => limits.start = value,
                 "stop" => limits.stop = value,
                 "relaunch" => limits.relaunch = value,
@@ -89,6 +94,7 @@ pub enum Point {
     DataSwapped,
     DataRestored,
     SwappedBack,
+    Ended,
 }
 
 impl Point {
@@ -105,6 +111,7 @@ impl Point {
             Point::DataSwapped => "data-swapped",
             Point::DataRestored => "data-restored",
             Point::SwappedBack => "swapped-back",
+            Point::Ended => "ended",
         }
     }
 }
@@ -120,6 +127,15 @@ pub struct Updater<'a> {
 struct Task {
     job: Job,
     swap: Swap,
+}
+
+impl Task {
+    fn current(&self) -> Job {
+        Job {
+            swap: Some(self.swap.clone()),
+            ..self.job.clone()
+        }
+    }
 }
 
 struct Previous {
@@ -156,6 +172,44 @@ pub fn launch_updater(paths: &AppPaths, resources: &Path) -> Result<(), String> 
     };
     copied().map_err(|error| format!("the updater cannot be copied: {error}"))?;
     spawn_updater(paths)
+}
+
+pub(crate) fn wait_until(limit: Duration, poll: Duration, mut done: impl FnMut() -> bool) -> bool {
+    let started = Instant::now();
+    loop {
+        if done() {
+            return true;
+        }
+        if started.elapsed() >= limit {
+            return false;
+        }
+        sleep(poll);
+    }
+}
+
+// Not by process: the old app may still be exiting after it let the lock go.
+pub(crate) fn app_is_up(paths: &AppPaths) -> bool {
+    lock::is_held(&paths.lock_file()).unwrap_or(false)
+}
+
+pub(crate) fn launch(
+    paths: &AppPaths,
+    launcher: &dyn Launcher,
+    limits: Limits,
+    log: &AppLog,
+    app: &Path,
+) {
+    log.info(&format!("starting {}", app.display()));
+    if let Err(error) = launcher.start(app) {
+        log.error(&format!("the app was not started: {error}"));
+    }
+    if wait_until(limits.start, limits.poll, || app_is_up(paths)) {
+        return;
+    }
+    log.info("the app is not up, opening it");
+    if let Err(error) = launcher.open(app) {
+        log.error(&format!("the app was not opened: {error}"));
+    }
 }
 
 // In its own session, so that it outlives the app and a signal to the app's group misses it.
@@ -373,10 +427,7 @@ impl Updater<'_> {
     fn save(&self, task: &Task) -> Result<(), String> {
         let file = self.paths.update_journal();
         let mut journal = Journal::load(&file, &self.log);
-        journal.job = Some(Job {
-            swap: Some(task.swap.clone()),
-            ..task.job.clone()
-        });
+        journal.job = Some(task.current());
         journal
             .save(&file)
             .map_err(|error| format!("the journal cannot be written: {error}"))
@@ -394,19 +445,6 @@ impl Updater<'_> {
         }
     }
 
-    fn wait_until(&self, limit: Duration, mut done: impl FnMut() -> bool) -> bool {
-        let started = Instant::now();
-        loop {
-            if done() {
-                return true;
-            }
-            if started.elapsed() >= limit {
-                return false;
-            }
-            sleep(self.limits.poll);
-        }
-    }
-
     fn sweep(&self) {
         orphans::sweep(
             &run_dir(&self.paths),
@@ -416,24 +454,18 @@ impl Updater<'_> {
         );
     }
 
-    // Not by process: the old app may still be exiting after it let the lock go.
     fn app_is_up(&self) -> bool {
-        lock::is_held(&self.paths.lock_file()).unwrap_or(false)
+        app_is_up(&self.paths)
     }
 
     fn launch(&self, task: &Task) {
-        let app = &task.swap.app;
-        self.log.info(&format!("starting {}", app.display()));
-        if let Err(error) = self.launcher.start(app) {
-            self.log.error(&format!("the app was not started: {error}"));
-        }
-        if self.wait_until(self.limits.start, || self.app_is_up()) {
-            return;
-        }
-        self.log.info("the app is not up, opening it");
-        if let Err(error) = self.launcher.open(app) {
-            self.log.error(&format!("the app was not opened: {error}"));
-        }
+        launch(
+            &self.paths,
+            self.launcher,
+            self.limits,
+            &self.log,
+            &task.swap.app,
+        );
     }
 
     // Nothing was replaced: the installed app is started again once it has let go.
@@ -441,12 +473,13 @@ impl Updater<'_> {
         record_end(
             &self.paths,
             &self.log,
-            &task.job,
+            &task.current(),
             Verdict::Failed,
             reason,
             code,
         );
-        let free = lock.is_some() || self.wait_until(self.limits.relaunch, || !self.app_is_up());
+        let free = lock.is_some()
+            || wait_until(self.limits.relaunch, self.limits.poll, || !self.app_is_up());
         drop(lock);
         if free {
             self.launch(task);
@@ -457,12 +490,18 @@ impl Updater<'_> {
         (self.reached)(Point::Waiting);
         self.log.info("waiting for the app to stop");
         let mut lock = None;
-        self.wait_until(self.limits.lock, || {
+        wait_until(self.limits.lock, self.limits.poll, || {
             lock = self.take_app();
             lock.is_some()
         });
+        // An app started meanwhile may have recorded the end, so it is no longer ours to touch.
+        if !self.is_still_ours(&task) {
+            self.log.info("the update ended while waiting for the app");
+            return;
+        }
         let Some(lock) = lock else {
-            return self.give_up(&task, "the app did not stop in time", None, None);
+            let lock = self.stop_app(&task);
+            return self.give_up(&task, "the app did not stop in time", None, lock);
         };
         (self.reached)(Point::Locked);
         self.sweep();
@@ -507,6 +546,16 @@ impl Updater<'_> {
         (self.reached)(Point::Swapped);
         drop(lock);
         self.watch(task);
+    }
+
+    fn is_still_ours(&self, task: &Task) -> bool {
+        Journal::load(&self.paths.update_journal(), &self.log)
+            .job
+            .is_some_and(|job| {
+                job.kind == Kind::Server
+                    && job.queued_at == task.job.queued_at
+                    && matches!(job.step, Step::Stopping | Step::Copying | Step::Replacing)
+            })
     }
 
     fn data_dir(&self, task: &Task) -> PathBuf {
@@ -564,7 +613,7 @@ impl Updater<'_> {
             record_end(
                 &self.paths,
                 &self.log,
-                &task.job,
+                &task.current(),
                 Verdict::Failed,
                 reason,
                 None,
@@ -585,35 +634,63 @@ impl Updater<'_> {
         }
         (self.reached)(Point::Launched);
         self.log.info("waiting for the new version to report");
-        let mut seen = None;
-        let good = self.wait_until(self.limits.report, || {
-            let report = crate::updates::started::Report::read(&self.paths).filter(|report| {
-                report.version == task.job.to
-                    && bundle::app_processes(&task.swap.app).contains(&report.pid)
-            });
-            // Going back does not answer a Keychain dialog, and restarts the app once more.
-            let good = report.as_ref().is_some_and(|report| {
-                report.api
-                    && (report.worker
-                        || !task.swap.worker_ran
-                        || report.stopped.as_deref() == Some(Reason::Keychain.name()))
-            });
-            seen = report.or(seen.take());
-            good
-        });
-        if good {
+        let Err(failure) = self.hold_report(&task) else {
             return self.finish(task);
-        }
-        let failure = match seen {
-            None => "did not start",
-            Some(report) if !report.api => "did not bring up the API",
-            Some(_) => "did not start the worker",
         };
+        // The new version may have started tasks, which going back stops too.
+        for run in idle::runs(&run_dir(&self.paths)) {
+            if !task.job.tasks.contains(&run) {
+                task.job.tasks.push(run);
+            }
+        }
         task.swap.going_back = Some(format!("version {} {failure}", task.job.to));
         if let Err(reason) = self.save(&task) {
             return self.give_up(&task, &reason, None, None);
         }
         self.go_back(task);
+    }
+
+    fn hold_report(&self, task: &Task) -> Result<(), &'static str> {
+        let asked = Instant::now();
+        let mut hold = Hold::default();
+        let mut holding = None;
+        let mut seen = None;
+        let mut was_good = false;
+        loop {
+            let report = Report::read(&self.paths).filter(|report| {
+                report.version == task.job.to
+                    && bundle::app_processes(&task.swap.app).contains(&report.pid)
+            });
+            // Going back does not answer a Keychain dialog, and restarts the app once more.
+            let good = report
+                .as_ref()
+                .filter(|report| {
+                    report.api
+                        && (report.worker
+                            || !task.swap.worker_ran
+                            || report.stopped.as_deref() == Some(Reason::Keychain.name()))
+                })
+                .map(|report| report.pid);
+            seen = report.or(seen.take());
+            was_good |= good.is_some();
+            if good != holding {
+                hold.reset();
+                holding = good.filter(|_| asked.elapsed() < self.limits.report);
+            }
+            if holding.is_some() && hold.observe(true, Instant::now(), self.limits.steady) {
+                return Ok(());
+            }
+            if holding.is_none() && asked.elapsed() >= self.limits.report {
+                break;
+            }
+            sleep(self.limits.poll);
+        }
+        Err(match seen {
+            _ if was_good => "started but did not stay up",
+            None => "did not start",
+            Some(report) if !report.api => "did not bring up the API",
+            Some(_) => "did not start the worker",
+        })
     }
 
     // Old copies and old apps go only once the new version has proved itself.
@@ -625,10 +702,7 @@ impl Updater<'_> {
         let file = self.paths.update_journal();
         let mut journal = Journal::load(&file, &self.log);
         journal.installed = Some(task.job.to.clone());
-        journal.job = Some(Job {
-            swap: Some(task.swap.clone()),
-            ..task.job.clone()
-        });
+        journal.job = Some(task.current());
         if let Err(error) = journal.save(&file) {
             self.log
                 .error(&format!("the journal cannot be written: {error}"));
@@ -659,7 +733,7 @@ impl Updater<'_> {
         let app = &task.swap.app;
         let mut lock = None;
         let asked = Instant::now();
-        self.wait_until(self.limits.lock, || {
+        wait_until(self.limits.lock, self.limits.poll, || {
             let running = bundle::app_processes(app);
             let signal = if asked.elapsed() >= self.limits.stop {
                 libc::SIGKILL
@@ -770,11 +844,12 @@ impl Updater<'_> {
         record_end(
             &self.paths,
             &self.log,
-            &task.job,
+            &task.current(),
             Verdict::WentBack,
             &why,
             None,
         );
+        (self.reached)(Point::Ended);
         drop(lock);
         self.launch(&task);
     }
