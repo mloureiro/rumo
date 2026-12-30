@@ -5,7 +5,7 @@ import { note, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { createTask } from './create.js';
-import { addNote } from './notes.js';
+import { addNote, isRepeat } from './notes.js';
 import { getTask, lockTask } from './queries.js';
 import { TAKE_BACK_MINUTES, recordServerEvent } from './server-events.js';
 import { transitionTask } from './transition.js';
@@ -27,11 +27,12 @@ const continueTask = (tx: ScopedDatabase, current: TaskRow): Promise<TaskRow> =>
 const userComment = (
   tx: ScopedDatabase,
   taskId: string,
-  message: NoteText,
+  { message, noteId }: { message: NoteText; noteId?: string | undefined },
   actor: Actor,
   pending = false,
 ) =>
   addNote(tx, taskId, {
+    id: noteId,
     author: 'user',
     kind: 'comment',
     body: message.body,
@@ -86,37 +87,46 @@ export const dismissQuestion = async (
 
 export const replyToTask = async (
   tx: ScopedDatabase,
-  input: { id: string; message: NoteText; resume: boolean },
+  input: { id: string; message: NoteText; resume: boolean; noteId?: string | undefined },
   actor: Actor,
 ): Promise<TaskRow> => {
   const current = await lockTask(tx, input.id);
+  if (await isRepeat(tx, current.id, input.noteId)) return current;
   if (input.resume) requireNotRunning(current);
-  await userComment(tx, current.id, input.message, actor);
+  await userComment(tx, current.id, input, actor);
   return input.resume ? continueTask(tx, current) : getTask(tx, current.id);
 };
 
 export const sendToTask = async (
   tx: ScopedDatabase,
-  input: { id: string; message: NoteText },
+  input: { id: string; message: NoteText; noteId?: string | undefined },
   actor: Actor,
 ): Promise<TaskRow> => {
   const current = await lockTask(tx, input.id);
+  if (await isRepeat(tx, current.id, input.noteId)) return current;
   if (current.status !== 'running') return replyToTask(tx, { ...input, resume: true }, actor);
-  await userComment(tx, current.id, input.message, actor, true);
+  await userComment(tx, current.id, input, actor, true);
   return getTask(tx, current.id);
 };
 
 export const stopTask = async (
   tx: ScopedDatabase,
-  input: { id: string; message?: NoteText | undefined },
+  input: { id: string; message?: NoteText | undefined; noteId?: string | undefined },
   actor: Actor,
 ): Promise<TaskRow> => {
   const current = await lockTask(tx, input.id);
+  if (await isRepeat(tx, current.id, input.noteId)) return current;
   if (current.status === 'running') {
     const message =
       input.message === undefined
         ? undefined
-        : await userComment(tx, current.id, input.message, actor, true);
+        : await userComment(
+            tx,
+            current.id,
+            { message: input.message, noteId: input.noteId },
+            actor,
+            true,
+          );
     const [row] = await tx
       .update(task)
       .set({
