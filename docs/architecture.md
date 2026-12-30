@@ -338,7 +338,8 @@ the IPC origin, because all server traffic goes through the bridge.
 With `CONTROL_SOCKET` set, the API listens on a Unix socket (mode 600) for local administration by its wrapper:
 `hold` (finish in-flight requests, close the database, answer 503 with the data headers on every route except
 `/healthz`), `resume`, `pair-code`, `status` (api-111) and `worker`. The server app uses `hold` and `resume`
-around a backup (server-app-035) and `pair-code` for "Pair a device…".
+around a backup (server-app-035) and `pair-code` for "Pair a device…". A request is in flight until its response
+closes, so one whose client left no longer counts, even while its handler is still running.
 
 `worker` is the one command with a body: `{ owner, machine, stopped: { reason, since } | null }`, at most 4 KB
 (api-177). The server app sends it when the state of its worker changes, when the API is healthy again and every
