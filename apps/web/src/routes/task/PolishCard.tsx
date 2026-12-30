@@ -63,15 +63,18 @@ export function PolishCard(props: {
           <Sparkle size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
           Polish suggestion
         </span>
+        <span className="rumo-task-polish-version">Version</span>
         <WhoLine
           author="Agent"
           by={entry.note.by ?? undefined}
           robot={false}
-          kind="Polish"
           createdAt={entry.note.createdAt}
           now={now}
         />
       </div>
+      {ofParent ? (
+        <p className="rumo-task-polish-what">A clearer title and prompt for the parent task.</p>
+      ) : null}
       {ofParent ? (
         <p className="rumo-task-polish-for">
           For{' '}

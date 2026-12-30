@@ -2,14 +2,9 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { agentsOf, keySetup, missing, type RealApp } from './real.js';
+import { agentsOf, keySetup, missing, type RealApp, keepResumedSessionsRunning } from './real.js';
 import { until } from './support.js';
-import {
-  disposeApps,
-  keepResumedSessionsRunning,
-  startUpdatableApp,
-  type Source,
-} from './updates-support.js';
+import { disposeApps, startUpdatableApp, type Source } from './updates-support.js';
 
 const skipped: string | undefined =
   process.platform === 'darwin' ? missing : 'only macOS replaces an app';
@@ -29,7 +24,7 @@ describe('the Updates page on a server that updates itself', { timeout: 420_000 
     disposeApps(apps, sources);
   });
 
-  it('[server-app-178] the page stays open through an update queued behind a task and through one forced, and shows the task that came back', async () => {
+  it('[server-app-207] the page stays open through an update queued behind a task and through one forced, and shows the task that came back', async () => {
     const { app, source } = await startUpdatableApp();
     apps.push(app);
     sources.push(source);

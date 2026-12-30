@@ -1,5 +1,5 @@
 use std::any::Any;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::path::{Path, PathBuf};
@@ -18,17 +18,20 @@ use crate::updates::apply::{self, APP_MANAGEMENT, NOTED};
 use crate::updates::document::Fields;
 use crate::updates::idle::{self, Hold};
 use crate::updates::journal::{
-    By, Job, JobResult, Journal, Kind, LastCheck, Step, Swap, TaskResult, TaskState, Verdict, When,
+    By, Job, JobResult, Journal, Kind, LastCheck, Restart, Step, StopSeen, Swap, TaskResult,
+    TaskState, Verdict, When,
 };
 use crate::updates::preferences::Preferences;
 use crate::updates::releases::{Trust, version_numbers};
 use crate::updates::returning::{self, Judgment, Patience, Seen, Tracked};
 use crate::updates::staging;
 use crate::worker_paths::WorkerPaths;
+use crate::worker_stop::Stop;
 
 const ASK_LIMIT: Duration = Duration::from_secs(60);
 // A failure older than this is history; a restart does not bring its row back.
 const FAILURE_SHOWN_FOR: Duration = Duration::from_secs(24 * 60 * 60);
+const STOPPED_AT: &str = "stoppedAt";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Timings {
@@ -90,6 +93,8 @@ pub trait Surroundings: Send + Sync + 'static {
     // `None` while an action of the app is running. Whatever is returned keeps new ones out.
     fn hold_actions(&self) -> Option<Box<dyn Any + Send>>;
     fn worker_running(&self) -> bool;
+    fn worker_up(&self) -> bool;
+    fn worker_stop(&self) -> Option<Stop>;
     fn suspend_worker(&self);
     fn resume_worker(&self);
     fn keychain_ready(&self) -> Result<(), String>;
@@ -244,8 +249,17 @@ struct Preparing {
     cancel: Arc<AtomicBool>,
 }
 
+// Where the tasks that are looked for come from, one at a time and in this order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Job,
+    Result,
+    Restart,
+}
+
 #[derive(Default)]
 struct Follow {
+    source: Option<Source>,
     since: Option<Instant>,
     next: Option<Instant>,
     looking: bool,
@@ -305,6 +319,10 @@ struct Engine {
     // The updater still writes the preferences and the kept apps for a moment after it hands back.
     updater_ending: bool,
     follow: Follow,
+    // What the worker was last seen to be, while a task or a restart waits for it.
+    worker_up: bool,
+    worker_stopped: Option<StopSeen>,
+    started_at: String,
     stop_received: bool,
 }
 
@@ -326,12 +344,47 @@ fn is_back(job: &Job) -> bool {
     job.swap.as_ref().is_some_and(|swap| swap.back)
 }
 
-fn noted(result: &JobResult) -> Vec<String> {
-    result
-        .extra
+fn noted(record: &Fields) -> Vec<String> {
+    record
         .get(NOTED)
         .and_then(|ids| serde_json::from_value(ids.clone()).ok())
         .unwrap_or_default()
+}
+
+fn is_returning(job: &Job) -> bool {
+    job.kind == Kind::Server && job.step == Step::Returning
+}
+
+fn is_open(restart: &Restart) -> bool {
+    restart.ended_at.is_none()
+}
+
+fn summary(tasks: &[TaskResult]) -> String {
+    let listed = |state: TaskState, said: &str| {
+        let ids: Vec<String> = tasks
+            .iter()
+            .filter(|task| task.state == state)
+            .map(
+                |task| match task.extra.get("reason").and_then(Value::as_str) {
+                    Some(reason) => format!("{} ({reason})", task.id),
+                    None => task.id.clone(),
+                },
+            )
+            .collect();
+        (!ids.is_empty()).then(|| format!("{said} {}", ids.join(", ")))
+    };
+    let parts: Vec<String> = [
+        listed(TaskState::Back, "back"),
+        listed(TaskState::MovedOn, "moved on"),
+        listed(TaskState::Missing, "missing"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    match parts.is_empty() {
+        true => "no task was running".to_string(),
+        false => parts.join("; "),
+    }
 }
 
 fn task_view(task: &TaskResult) -> Value {
@@ -407,6 +460,9 @@ impl Engine {
             resumed: false,
             updater_ending: false,
             follow: Follow::default(),
+            worker_up: false,
+            worker_stopped: None,
+            started_at: timestamp::now(),
             stop_received: false,
         }
     }
@@ -430,6 +486,7 @@ impl Engine {
         }
         self.restore();
         self.take_over();
+        self.note_start();
     }
 
     fn restore(&mut self) {
@@ -531,6 +588,10 @@ impl Engine {
         if let Some(preparing) = &self.preparing {
             preparing.cancel.store(true, Ordering::SeqCst);
         }
+        // Before the services stop: the runs are in the folder only until then.
+        if self.stopping.load(Ordering::SeqCst) {
+            self.note_stop();
+        }
         for worker in self.workers.drain(..) {
             let _ = worker.join();
         }
@@ -619,22 +680,185 @@ impl Engine {
             self.start_check(now);
             changed = true;
         }
-        match self.journal.job.as_ref().map(|job| (job.kind, job.step)) {
-            Some((Kind::Server, Step::Queued | Step::Downloading | Step::Waiting)) => {
-                changed |= self.advance_to_stop(now);
-            }
-            Some((Kind::Server, Step::Returning)) => changed |= self.follow(now),
-            None if self
-                .journal
-                .result
-                .as_ref()
-                .is_some_and(|result| !noted(result).is_empty()) =>
-            {
-                changed |= self.follow(now)
-            }
-            _ => {}
+        changed |= self.see_worker();
+        if let Some((Kind::Server, Step::Queued | Step::Downloading | Step::Waiting)) =
+            self.journal.job.as_ref().map(|job| (job.kind, job.step))
+        {
+            changed |= self.advance_to_stop(now);
+        }
+        if self.owned
+            && let Some(source) = self.source()
+        {
+            changed |= self.follow(source, now);
         }
         changed
+    }
+
+    fn see_worker(&mut self) -> bool {
+        if self.source().is_none() {
+            return false;
+        }
+        let up = self.around.worker_up();
+        let stopped = self.around.worker_stop().map(|stop| StopSeen {
+            reason: stop.reason.name().to_string(),
+            detail: stop.detail,
+            since: stop.since,
+            extra: Fields::new(),
+        });
+        let mut changed = up != self.worker_up || stopped != self.worker_stopped;
+        self.worker_up = up;
+        self.worker_stopped = stopped.clone();
+        // The fix for the stop may be a new version, so an update does not wait for it.
+        if stopped.is_some() && self.journal.job.as_ref().is_some_and(is_returning) {
+            self.leave_returning();
+            changed = true;
+        }
+        if let Some(restart) = &mut self.journal.restart
+            && is_open(restart)
+            && restart.up_at.is_none()
+        {
+            if up {
+                restart.up_at = Some(timestamp::now());
+            } else if stopped.is_some() && restart.stop != stopped {
+                restart.stop = stopped;
+            } else {
+                return changed;
+            }
+            self.save();
+            changed = true;
+        }
+        changed
+    }
+
+    fn leave_returning(&mut self) {
+        let Some(job) = &self.journal.job else {
+            return;
+        };
+        let (pending, done): (Vec<String>, Vec<String>) = job
+            .tasks
+            .iter()
+            .cloned()
+            .partition(|id| !self.follow.settled.contains_key(id));
+        let next = Restart {
+            stopped_at: job
+                .extra
+                .get(STOPPED_AT)
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            started_at: Some(self.started_at.clone()),
+            from: job.from.clone(),
+            to: job.to.clone(),
+            ..Restart::default()
+        };
+        let done = self.task_results(&done, None);
+        if !pending.is_empty() {
+            self.open_restart(next, &pending);
+        }
+        self.end_job(done);
+    }
+
+    // A restart that is still open keeps what it has, and takes the tasks of this stop as well.
+    fn open_restart(&mut self, mut next: Restart, ids: &[String]) {
+        let mut pending = Vec::new();
+        if let Some(open) = self.journal.restart.take().filter(is_open) {
+            pending = noted(&open.extra);
+            next.stop = open.stop.filter(|_| open.up_at.is_none());
+            next.tasks = open.tasks;
+            next.extra = open.extra;
+            if self.follow.source == Some(Source::Restart) {
+                for id in &pending {
+                    if let Some(state) = self.follow.settled.get(id) {
+                        next.tasks.push(self.task_result(id, *state, None));
+                    }
+                }
+                pending.retain(|id| !self.follow.settled.contains_key(id));
+                self.follow = Follow::default();
+            }
+        }
+        pending.retain(|id| !ids.contains(id));
+        pending.extend_from_slice(ids);
+        next.tasks.retain(|task| !ids.contains(&task.id));
+        next.extra.insert(NOTED.to_string(), pending.into());
+        self.journal.restart = Some(next);
+    }
+
+    // A task that was running has used up any "continua" sent to it before.
+    fn forget_sent(&mut self, ids: &[String]) {
+        self.journal.nudged.retain(|id| !ids.contains(id));
+        self.journal.unsent.retain(|id, _| !ids.contains(id));
+    }
+
+    // The tasks some record is still waiting for.
+    fn open_ids(&self) -> BTreeSet<String> {
+        let journal = &self.journal;
+        let job = journal.job.iter().flat_map(|job| job.tasks.clone());
+        let result = journal
+            .result
+            .iter()
+            .flat_map(|result| noted(&result.extra));
+        let restart = journal
+            .restart
+            .iter()
+            .filter(|restart| is_open(restart))
+            .flat_map(|restart| noted(&restart.extra));
+        job.chain(result).chain(restart).collect()
+    }
+
+    // What was written about a task goes with the last record that waits for it, so that a later
+    // restart can send it "continua" again.
+    fn prune_sent(&mut self) {
+        let open = self.open_ids();
+        self.journal.nudged.retain(|id| open.contains(id));
+        self.journal.unsent.retain(|id, _| open.contains(id));
+    }
+
+    fn note_stop(&mut self) {
+        if !self.owned {
+            return;
+        }
+        let runs = self.runs();
+        let has_worker = self.around.worker_up() || self.around.worker_stop().is_some();
+        let open = self.journal.restart.as_ref().is_some_and(is_open);
+        if runs.is_empty() && !open && !has_worker {
+            return;
+        }
+        self.forget_sent(&runs);
+        let next = Restart {
+            stopped_at: Some(timestamp::now()),
+            from: self.place.installed.clone(),
+            to: self.place.installed.clone(),
+            ..Restart::default()
+        };
+        self.open_restart(next, &runs);
+        self.prune_sent();
+        self.save();
+    }
+
+    // Read before the worker's first tick, which clears the records of the runs that are gone.
+    fn note_start(&mut self) {
+        let installed = self.place.installed.clone();
+        if let Some(restart) = &mut self.journal.restart
+            && is_open(restart)
+            && restart.started_at.is_none()
+        {
+            restart.started_at = Some(self.started_at.clone());
+            restart.to = installed;
+        } else {
+            let runs = self.runs();
+            if runs.is_empty() {
+                return;
+            }
+            self.forget_sent(&runs);
+            let next = Restart {
+                started_at: Some(self.started_at.clone()),
+                from: installed.clone(),
+                to: installed,
+                ..Restart::default()
+            };
+            self.open_restart(next, &runs);
+            self.prune_sent();
+        }
+        self.save();
     }
 
     fn advance_to_stop(&mut self, now: Instant) -> bool {
@@ -815,7 +1039,15 @@ impl Engine {
         }
     }
 
+    // Tasks that wait for a worker that is not up do not hold a new update back.
+    fn release_returning(&mut self) {
+        if self.journal.job.as_ref().is_some_and(is_returning) && !self.around.worker_up() {
+            self.leave_returning();
+        }
+    }
+
     fn queue(&mut self, when: When) -> Result<(), Refusal> {
+        self.release_returning();
         if let Some(job) = &mut self.journal.job {
             if before_stopping(job.step) && job.when == When::Idle && when == When::Now {
                 job.when = When::Now;
@@ -840,6 +1072,7 @@ impl Engine {
     }
 
     fn queue_back(&mut self) -> Result<(), Refusal> {
+        self.release_returning();
         if self.journal.job.is_some() {
             return Err(Refusal::new(
                 "job-running",
@@ -861,8 +1094,7 @@ impl Engine {
 
     fn add_job(&mut self, when: When, to: String, swap: Option<Swap>) -> Result<(), Refusal> {
         self.settle_result(Some(SUPERSEDED));
-        self.journal.nudged.clear();
-        self.journal.unsent.clear();
+        self.prune_sent();
         self.journal.job = Some(Job {
             kind: Kind::Server,
             when,
@@ -1048,11 +1280,14 @@ impl Engine {
         let Some(job) = &mut self.journal.job else {
             return;
         };
-        job.tasks = runs;
+        job.tasks = runs.clone();
+        job.extra
+            .insert(STOPPED_AT.to_string(), timestamp::now().into());
         job.step = Step::Stopping;
         if let Some(swap) = &mut job.swap {
             swap.worker_ran = worker_ran;
         }
+        self.forget_sent(&runs);
         let launched = if self.save() {
             self.around.launch_updater()
         } else {
@@ -1102,26 +1337,80 @@ impl Engine {
         self.around.failed(reason);
     }
 
-    fn followed(&self) -> Vec<String> {
-        match (&self.journal.job, &self.journal.result) {
-            (Some(job), _) if job.step == Step::Returning => job.tasks.clone(),
-            (None, Some(result)) => noted(result),
-            _ => Vec::new(),
+    fn source(&self) -> Option<Source> {
+        if self.journal.job.as_ref().is_some_and(is_returning) {
+            Some(Source::Job)
+        } else if self
+            .journal
+            .result
+            .as_ref()
+            .is_some_and(|result| !noted(&result.extra).is_empty())
+        {
+            Some(Source::Result)
+        } else if self
+            .journal
+            .restart
+            .as_ref()
+            .is_some_and(|restart| is_open(restart) && restart.started_at.is_some())
+        {
+            Some(Source::Restart)
+        } else {
+            None
         }
     }
 
-    fn follow(&mut self, now: Instant) -> bool {
+    fn followed(&self, source: Source) -> Vec<String> {
+        let journal = &self.journal;
+        match source {
+            Source::Job => journal.job.as_ref().map(|job| job.tasks.clone()),
+            Source::Result => journal.result.as_ref().map(|result| noted(&result.extra)),
+            Source::Restart => journal
+                .restart
+                .as_ref()
+                .map(|restart| noted(&restart.extra)),
+        }
+        .unwrap_or_default()
+    }
+
+    fn follow(&mut self, source: Source, now: Instant) -> bool {
+        if self.follow.source != Some(source) {
+            self.follow = Follow {
+                source: Some(source),
+                ..Follow::default()
+            };
+        }
         let pending: Vec<String> = self
-            .followed()
+            .followed(source)
             .into_iter()
             .filter(|id| !self.follow.settled.contains_key(id))
             .collect();
-        let since = *self.follow.since.get_or_insert(now);
-        if pending.is_empty() || now.duration_since(since) >= self.place.timings.follow {
-            self.settle();
+        // A restart with nothing left to look for still ends only once the worker is up.
+        let waits_for_up = source == Source::Restart
+            && self
+                .journal
+                .restart
+                .as_ref()
+                .is_some_and(|restart| restart.up_at.is_none());
+        if pending.is_empty() && !waits_for_up {
+            self.settle(source);
             return true;
         }
-        if self.follow.looking || self.follow.next.is_some_and(|next| now < next) {
+        // The time a task has to come back counts only while the worker is up.
+        if !self.around.worker_up() {
+            self.follow.since = None;
+            self.follow.next = None;
+            self.follow.tasks.clear();
+            return false;
+        }
+        let since = *self.follow.since.get_or_insert(now);
+        if now.duration_since(since) >= self.place.timings.follow {
+            self.settle(source);
+            return true;
+        }
+        if pending.is_empty()
+            || self.follow.looking
+            || self.follow.next.is_some_and(|next| now < next)
+        {
             return false;
         }
         self.follow.looking = true;
@@ -1148,9 +1437,13 @@ impl Engine {
 
     fn looked(&mut self, seen: Looked, slots: usize) {
         self.follow.looking = false;
-        if !self.owned {
+        let Some(source) = self.follow.source else {
+            return;
+        };
+        if !self.owned || !self.around.worker_up() {
             return;
         }
+        let followed = self.followed(source);
         let now = Instant::now();
         let at_limit = self.runs().len() >= slots;
         let patience = Patience {
@@ -1159,6 +1452,9 @@ impl Engine {
         };
         let run_dir = WorkerPaths::new(self.place.paths.root()).run();
         for (id, found) in seen {
+            if !followed.contains(&id) {
+                continue;
+            }
             let found = found.map(|seen| match seen {
                 Seen::Running if !idle::has_process(&run_dir, &id) => Seen::Stalled,
                 seen => seen,
@@ -1209,6 +1505,9 @@ impl Engine {
         self.place
             .log
             .error(&format!("\"continua\" was not sent to {id}: {reason}"));
+        if !self.open_ids().contains(&id) {
+            return;
+        }
         self.journal.unsent.insert(id.clone(), refused(&reason));
         self.follow.settled.insert(id, TaskState::Missing);
         self.save();
@@ -1263,24 +1562,55 @@ impl Engine {
     }
 
     fn settle_result(&mut self, given_up: Option<&str>) {
-        let ids = self.journal.result.as_ref().map(noted).unwrap_or_default();
-        if !ids.is_empty() {
-            let tasks = self.task_results(&ids, given_up);
-            if let Some(result) = &mut self.journal.result {
-                result.tasks = tasks;
-                result.extra.remove(NOTED);
-            }
+        let ids = self
+            .journal
+            .result
+            .as_ref()
+            .map(|result| noted(&result.extra))
+            .unwrap_or_default();
+        if ids.is_empty() {
+            return;
+        }
+        let tasks = self.task_results(&ids, given_up);
+        if let Some(result) = &mut self.journal.result {
+            result.tasks = tasks;
+            result.extra.remove(NOTED);
         }
         self.follow = Follow::default();
     }
 
-    fn settle(&mut self) {
-        if self.journal.job.is_none() {
-            self.settle_result(None);
-            self.save();
-            return;
+    fn settle(&mut self, source: Source) {
+        match source {
+            Source::Job => {
+                let tasks = self.task_results(&self.followed(source), None);
+                self.end_job(tasks);
+            }
+            Source::Result => {
+                self.settle_result(None);
+                self.prune_sent();
+                self.save();
+            }
+            Source::Restart => self.end_restart(),
         }
-        let tasks = self.task_results(&self.followed(), None);
+    }
+
+    fn end_restart(&mut self) {
+        let given_up = self.task_results(&self.followed(Source::Restart), None);
+        let Some(restart) = &mut self.journal.restart else {
+            return;
+        };
+        restart.tasks.extend(given_up);
+        restart.extra.remove(NOTED);
+        restart.ended_at = Some(timestamp::now());
+        self.place
+            .log
+            .info(&format!("restart: {}", summary(&restart.tasks)));
+        self.follow = Follow::default();
+        self.prune_sent();
+        self.save();
+    }
+
+    fn end_job(&mut self, tasks: Vec<TaskResult>) {
         let Some(job) = self.journal.job.take() else {
             return;
         };
@@ -1305,7 +1635,44 @@ impl Engine {
             extra,
         });
         self.follow = Follow::default();
+        self.prune_sent();
         self.save();
+    }
+
+    // A task of a record that is being followed, with its verdict when there is one.
+    fn followed_view(&self, id: &str) -> Value {
+        match self.follow.settled.get(id) {
+            Some(state) => task_view(&self.task_result(id, *state, None)),
+            None => json!({ "id": id, "state": Value::Null }),
+        }
+    }
+
+    fn restart_view(&self, restart: &Restart) -> Value {
+        let tasks: Vec<Value> = restart
+            .tasks
+            .iter()
+            .map(task_view)
+            .chain(
+                noted(&restart.extra)
+                    .iter()
+                    .map(|id| self.followed_view(id)),
+            )
+            .collect();
+        json!({
+            "stoppedAt": restart.stopped_at,
+            "startedAt": restart.started_at,
+            "upAt": restart.up_at,
+            "endedAt": restart.ended_at,
+            "from": restart.from,
+            "to": restart.to,
+            "stop": restart.stop.as_ref().map(|stop| json!({
+                "reason": stop.reason,
+                "detail": stop.detail,
+                "since": stop.since,
+            })),
+            "workerUp": self.worker_up,
+            "tasks": tasks,
+        })
     }
 
     fn publish(&self) {
@@ -1323,14 +1690,7 @@ impl Engine {
             } else {
                 Vec::new()
             };
-            let tasks: Vec<Value> = job
-                .tasks
-                .iter()
-                .map(|id| match self.follow.settled.get(id) {
-                    Some(state) => task_view(&self.task_result(id, *state, None)),
-                    None => json!({ "id": id, "state": Value::Null }),
-                })
-                .collect();
+            let tasks: Vec<Value> = job.tasks.iter().map(|id| self.followed_view(id)).collect();
             json!({
                 "kind": job.kind,
                 "when": job.when,
@@ -1375,6 +1735,12 @@ impl Engine {
             "checking": self.checking,
             "job": job,
             "result": result,
+            "restart": journal.restart.as_ref().map(|restart| self.restart_view(restart)),
+            "openTasks": self
+                .open_ids()
+                .into_iter()
+                .filter(|id| !self.follow.settled.contains_key(id))
+                .collect::<Vec<_>>(),
             "auto": Value::Null,
             "held": self.preferences.held,
             "trust": match self.around.trust() {

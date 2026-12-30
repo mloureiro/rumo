@@ -1,14 +1,20 @@
-import { Anchor, Button, Group, Modal, Stack, Textarea } from '@mantine/core';
+import { Anchor, Button, Modal, Textarea } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
+import { pressSubmit } from '../../components/gate-parts.js';
+import { DialogBody, DialogFoot, useDialogFrame } from '../../components/DialogFrame.js';
 import { HourglassSimple, Play } from '../../components/icons.js';
+import { submitKeys } from '../../components/platform.js';
+import { usePhone } from '../../components/layout-tier.js';
 import { SilentReason } from '../../components/SilentReason.js';
 import { useSilentReason } from '../../components/use-silent-reason.js';
 import { useDraft } from '../../drafts/index.js';
 import type { Blocker } from '../../tasks/card-model.js';
 import './proposal-start.css';
+
+const WIDTH = 600;
 
 export interface ProposalStart {
   readonly id: string;
@@ -82,6 +88,7 @@ function StartForm(props: {
   const [draft, setDraft] = useDraft(`proposal:${props.id}`, props.initial);
   const [text, setText] = useState(draft === '' ? props.initial : draft);
   const { onStartAnyway } = props;
+  const phone = usePhone();
   const empty = text.trim() === '';
   const silent = useSilentReason('Start', props.serverId);
   const silentId = useId();
@@ -89,6 +96,8 @@ function StartForm(props: {
   const describedBy = silent === null ? undefined : silentId;
   return (
     <form
+      className="rumo-dialog-form"
+      onKeyDown={pressSubmit}
       onSubmit={(event) => {
         event.preventDefault();
         if (silent !== null) return;
@@ -96,7 +105,7 @@ function StartForm(props: {
         props.onStart(text);
       }}
     >
-      <Stack>
+      <DialogBody>
         {props.blockers.length === 0 ? null : (
           <WaitsNote blockers={props.blockers} onOpen={props.onOpenTask} />
         )}
@@ -111,40 +120,40 @@ function StartForm(props: {
           }}
           data-autofocus
         />
-        <SilentReason id={silentId} reason={silent} />
-        <Group className="rumo-start-actions" justify="flex-end" wrap="nowrap" gap="xs">
-          <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
-            Cancel
-          </Button>
-          <div
-            className="rumo-start-confirm"
-            data-blocked={props.blockers.length > 0 && onStartAnyway !== undefined}
+      </DialogBody>
+      <DialogFoot notes={<SilentReason id={silentId} reason={silent} />}>
+        <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
+          Cancel
+        </Button>
+        {props.blockers.length === 0 || onStartAnyway === undefined ? null : (
+          <Button
+            variant="default"
+            disabled={blocked}
+            aria-describedby={describedBy}
+            onClick={() => {
+              setDraft('');
+              onStartAnyway(text);
+            }}
           >
-            {props.blockers.length === 0 || onStartAnyway === undefined ? null : (
-              <Button
-                variant="default"
-                disabled={blocked}
-                aria-describedby={describedBy}
-                leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-                onClick={() => {
-                  setDraft('');
-                  onStartAnyway(text);
-                }}
-              >
-                Start anyway
-              </Button>
-            )}
-            <Button
-              type="submit"
-              disabled={blocked}
-              aria-describedby={describedBy}
-              leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-            >
-              Start
-            </Button>
-          </div>
-        </Group>
-      </Stack>
+            Start anyway
+          </Button>
+        )}
+        <Button
+          type="submit"
+          disabled={blocked}
+          aria-describedby={describedBy}
+          leftSection={<Play size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          rightSection={
+            phone ? undefined : (
+              <kbd className="rumo-start-keys" aria-hidden="true">
+                {submitKeys().join('')}
+              </kbd>
+            )
+          }
+        >
+          Start
+        </Button>
+      </DialogFoot>
     </form>
   );
 }
@@ -158,13 +167,14 @@ export function ProposalStartDialog(props: {
   readonly onOpenTask?: () => void;
 }): ReactNode {
   const { proposal } = props;
+  const frame = useDialogFrame(WIDTH);
   return (
     <Modal
       opened={proposal !== null}
       onClose={props.onClose}
       title={proposal === null ? '' : `Start proposal: ${proposal.title}`}
-      size="lg"
-      centered
+      {...frame}
+      withCloseButton
     >
       {proposal === null ? null : (
         <StartForm

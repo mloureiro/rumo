@@ -107,7 +107,7 @@ export function SetupMachineStep(props: { readonly waitingFor: string | null }):
       ) : (
         <>
           {shown === null ? null : (
-            <ShownToken shown={shown} layout="inline" adding onClose={() => undefined} />
+            <ShownToken shown={shown} layout="inline" onClose={() => undefined} />
           )}
           <div className="rumo-setup-actions">
             <WaitHint>Waiting for {name} to connect…</WaitHint>

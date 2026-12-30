@@ -2,15 +2,16 @@ import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { agentsOf, missing, startApp, type RealApp, type StartOptions } from './real.js';
-import { binary, environment, readIfPresent, until } from './support.js';
 import {
-  disposeApps,
+  agentsOf,
   keepResumedSessionsRunning,
-  OLD,
-  startUpdatableApp,
-  type Source,
-} from './updates-support.js';
+  missing,
+  startApp,
+  type RealApp,
+  type StartOptions,
+} from './real.js';
+import { binary, environment, readIfPresent, until } from './support.js';
+import { disposeApps, OLD, startUpdatableApp, type Source } from './updates-support.js';
 
 const skipped: string | undefined =
   process.platform === 'darwin' ? missing : 'only macOS replaces an app';

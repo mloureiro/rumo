@@ -148,6 +148,20 @@ function writeTool(directory: string, name: string, script: string): void {
   chmodSync(file, 0o755);
 }
 
+// The stand-in ends a resumed session at once. This one stays, as a session at work does.
+export function keepResumedSessionsRunning(toolDir: string): void {
+  const claude = join(toolDir, 'claude');
+  const resumed = join(toolDir, 'resumed-session.mjs');
+  writeFileSync(resumed, 'setInterval(() => undefined, 1000);\n');
+  writeFileSync(
+    claude,
+    readFileSync(claude, 'utf8').replace(
+      'exec ',
+      `case " $* " in *" --resume "*) exec "${process.execPath}" "${resumed}" "$@" ;; esac\nexec `,
+    ),
+  );
+}
+
 export async function startApp(options: StartOptions = {}): Promise<RealApp> {
   const scratch = options.reuse?.scratch ?? mkdtempSync(join(tmpdir(), 'sa-real-'));
   const root = join(scratch, 'root');

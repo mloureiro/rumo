@@ -36,7 +36,7 @@ async function refuse(page: Page, path: string): Promise<void> {
   );
 }
 
-async function opened(page: Page, name: 'New project' | 'New epic'): Promise<Locator> {
+async function opened(page: Page, name: 'New project' | 'New epic in Alpha'): Promise<Locator> {
   const dialog = page.getByRole('dialog', { name });
   await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
   return dialog;
@@ -54,7 +54,7 @@ async function endEveryWay(
 ): Promise<void> {
   const ends = [
     async () => page.keyboard.press('Escape'),
-    async (dialog: Locator) => dialog.locator('.mantine-Modal-close').click(),
+    async (dialog: Locator) => dialog.getByRole('button', { name: 'Cancel' }).click(),
     async () => {
       await page.keyboard.type('Charlie');
       await page.keyboard.press('Enter');
@@ -69,14 +69,14 @@ async function endEveryWay(
 }
 
 test.describe('New project returns focus', () => {
-  test('[web-450] from the header, Escape, the close button and a create each return focus to the scope pill @desktop', async ({
+  test('[web-450] from the header, Escape, Cancel and a create each return focus to the scope pill @desktop', async ({
     page,
   }) => {
     await start(page, '/', 1280);
     await endEveryWay(page, () => openFromHeader(page), scopePill(page));
   });
 
-  test('[web-450] from Settings, Escape, the close button and a create each return focus to New project @desktop', async ({
+  test('[web-450] from Settings, Escape, Cancel and a create each return focus to New project @desktop', async ({
     page,
   }) => {
     await start(page, '/settings/projects', 1280);
@@ -123,7 +123,7 @@ test.describe('the icon stays beside Name', () => {
     await refuse(page, createClientEpicRoute.path);
     await chooseProject(page, 'Alpha');
     await openNewEpicFromScope(page);
-    await expectLevelThroughRefusal(page, await opened(page, 'New epic'));
+    await expectLevelThroughRefusal(page, await opened(page, 'New epic in Alpha'));
   });
 });
 

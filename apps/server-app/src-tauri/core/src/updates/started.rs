@@ -20,6 +20,9 @@ pub struct Report {
     pub pid: u32,
     pub api: bool,
     pub worker: bool,
+    // The reason of a worker that is published as stopped.
+    #[serde(default)]
+    pub stopped: Option<String>,
 }
 
 impl Report {
@@ -29,6 +32,10 @@ impl Report {
             pid: std::process::id(),
             api: status.api.state == RowState::Running,
             worker: status.worker.state == RowState::Running,
+            stopped: status
+                .worker_stop
+                .as_ref()
+                .map(|stop| stop.reason.name().to_string()),
         }
     }
 

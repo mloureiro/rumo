@@ -37,6 +37,7 @@ fn fast() -> Durations {
         stop_grace: ms(300),
         tick: ms(5),
         log_check: ms(20),
+        ..Durations::production()
     }
 }
 

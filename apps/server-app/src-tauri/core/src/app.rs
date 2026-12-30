@@ -6,8 +6,9 @@ use std::sync::Arc;
 use crate::account;
 use crate::backup::Backups;
 use crate::cli::SetupCommand;
+use crate::credentials::ACCOUNTS;
 use crate::durations::Durations;
-use crate::keychain_helper::{self, Unasked};
+use crate::keychain_helper::{self, Unasked, WORKER_ACCOUNTS};
 use crate::keychain_protocol;
 use crate::launchctl::SystemLaunchctl;
 use crate::lock::{self, Acquired, InstanceLock};
@@ -192,7 +193,7 @@ pub fn start(host: &Host) -> io::Result<Start> {
         run_dir: spec::run_dir(&paths),
     };
 
-    let keychain = credentials.unasked(root.keychain_service());
+    let keychain = credentials.unasked(root.keychain_service(), &ACCOUNTS);
     let mut versions = Versions::read(&host.resources_dir());
     if let Some(version) = &host.overrides.app_version {
         versions.app = version.clone();
@@ -205,6 +206,8 @@ pub fn start(host: &Host) -> io::Result<Start> {
         store: Arc::clone(&setup.store),
         store_file: host.overrides.credential_store_file.clone(),
         move_credentials: credentials.mover(root.keychain_service(), app_log.clone()),
+        unasked: credentials.unasked(root.keychain_service(), &WORKER_ACCOUNTS),
+        can_look: credentials.can_look(),
         quitting: Arc::clone(&credentials.quitting),
         cli_source: host.resources_dir().join(CLI_RELATIVE),
         executable: host.executable.clone(),

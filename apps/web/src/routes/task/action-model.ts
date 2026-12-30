@@ -67,8 +67,7 @@ export function resumeSentence(
     !offline &&
     (notBefore === null || notBefore <= now) &&
     view.dependencies.every((dependency) => dependency.met);
-  if (!resumes) return null;
-  return `The next run resumes the agent's session${task.machine === null ? '' : ` on ${task.machine}`}.`;
+  return resumes ? 'At the top of Todo: it resumes its session when a machine is free.' : null;
 }
 
 export function startNotice(

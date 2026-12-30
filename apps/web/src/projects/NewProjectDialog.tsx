@@ -1,13 +1,21 @@
-import { Button, Group, Modal, Stack, TextInput } from '@mantine/core';
+import { Button, Modal, TextInput } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
+import { DialogBody, DialogFoot, useDialogFrame } from '../components/DialogFrame.js';
 import { iconLabel } from '../components/icon-label.js';
 import { FolderSimple } from '../components/icons.js';
-import { failureSentence, SilentReason, useFailure, useSilentReason } from '../components/index.js';
-import { usePhone } from '../components/layout-tier.js';
+import {
+  failureSentence,
+  Notice,
+  SilentReason,
+  useFailure,
+  useSilentReason,
+} from '../components/index.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
 import { useRecentIcons } from '../pages/index.js';
+
+const WIDTH = 520;
 
 function CreateForm(props: {
   readonly create: (name: string, icon: string | null) => Promise<void>;
@@ -23,6 +31,7 @@ function CreateForm(props: {
   const ready = name.trim() !== '' && !busy && silent === null;
   return (
     <form
+      className="rumo-dialog-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready) return;
@@ -37,7 +46,7 @@ function CreateForm(props: {
           });
       }}
     >
-      <Stack>
+      <DialogBody>
         <div className="rumo-new-task-title">
           <IconPicker
             value={icon}
@@ -59,17 +68,22 @@ function CreateForm(props: {
             data-autofocus
           />
         </div>
-        <SilentReason id={silentId} reason={silent} />
-        <Group justify="flex-end">
-          <Button
-            type="submit"
-            disabled={!ready}
-            aria-describedby={silent === null ? undefined : silentId}
-          >
-            Create project
-          </Button>
-        </Group>
-      </Stack>
+        <Notice tone="info">
+          Add a directory next: tasks of a project run only in its folders.
+        </Notice>
+      </DialogBody>
+      <DialogFoot notes={<SilentReason id={silentId} reason={silent} />}>
+        <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          disabled={!ready}
+          aria-describedby={silent === null ? undefined : silentId}
+        >
+          Create project
+        </Button>
+      </DialogFoot>
     </form>
   );
 }
@@ -79,9 +93,9 @@ export function NewProjectDialog(props: {
   readonly onClose: () => void;
   readonly create: (name: string, icon: string | null) => Promise<void>;
 }): ReactNode {
-  const phone = usePhone();
+  const frame = useDialogFrame(WIDTH);
   return (
-    <Modal opened={props.opened} onClose={props.onClose} title="New project" centered={!phone}>
+    <Modal opened={props.opened} onClose={props.onClose} title="New project" {...frame}>
       <CreateForm create={props.create} onClose={props.onClose} />
     </Modal>
   );
