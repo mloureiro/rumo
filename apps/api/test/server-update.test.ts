@@ -141,27 +141,27 @@ describe('server updates', () => {
     }
   };
 
-  it('[api-164] the owner reads the state and each route asks the server app its own command', async () => {
+  it('[api-167] the owner reads the state and each route asks the server app its own command', async () => {
     await started(loginEnv(served()), owned('ines'));
     await ownerIsServed(CLIENT_TOKEN);
   });
 
-  it('[api-164] another user gets 403 on every route and the server app is not asked', async () => {
+  it('[api-167] another user gets 403 on every route and the server app is not asked', async () => {
     await started(loginEnv(served()), owned('grace'));
     await everyRoute(CLIENT_TOKEN, 403);
   });
 
-  it('[api-164] a machine token gets 401 on every route', async () => {
+  it('[api-167] a machine token gets 401 on every route', async () => {
     await started(loginEnv(served()), owned('ines'));
     await everyRoute(MACHINE_TOKEN, 401);
   });
 
-  it('[api-164] a request with no session gets 401 on every route', async () => {
+  it('[api-167] a request with no session gets 401 on every route', async () => {
     await started(loginEnv(served()), owned('ines'));
     await everyRoute(undefined, 401);
   });
 
-  it('[api-164] without login the configured user is served as the owner', async () => {
+  it('[api-167] without login the configured user is served as the owner', async () => {
     await started(noLoginEnv(served({ NO_LOGIN_USER: 'ines' })));
     await ownerIsServed(undefined);
   });
@@ -170,20 +170,20 @@ describe('server updates', () => {
     ['neither variable', {}],
     ['only APP_SOCKET', { APP_SOCKET: '/tmp/app.sock' }],
     ['only SERVER_OWNER', { SERVER_OWNER: 'owner' }],
-  ])('[api-165] with %s the feature is not served and every route is 404', async (_, env) => {
+  ])('[api-168] with %s the feature is not served and every route is 404', async (_, env) => {
     const { app: api } = await started(noLoginEnv(env));
     const version = await api.inject({ method: 'GET', url: '/api/version' });
     expect(version.json().features).not.toContain('server-update');
     await everyRoute(undefined, 404);
   });
 
-  it('[api-165] with both variables the feature is served', async () => {
+  it('[api-168] with both variables the feature is served', async () => {
     const { app: api } = await started(noLoginEnv(served()));
     const version = await api.inject({ method: 'GET', url: '/api/version' });
     expect(version.json().features).toContain('server-update');
   });
 
-  it('[api-166] a server app that does not answer gets 503 after 5 s and the API goes on', async () => {
+  it('[api-169] a server app that does not answer gets 503 after 5 s and the API goes on', async () => {
     const { app: api } = await started(noLoginEnv(served({ SERVER_OWNER: 'owner' })));
     reply = null;
     const from = Date.now();
@@ -201,7 +201,7 @@ describe('server updates', () => {
     ['hangs up', (client: Socket) => client.end(), 'does not answer'],
     ['answers with no JSON', (client: Socket) => client.end('nonsense\n'), 'cannot be read'],
     ['answers with another shape', answers({ ok: true, state: null }), 'cannot be read'],
-  ])('[api-166] a server app that %s gets 503', async (_, behaviour, message) => {
+  ])('[api-169] a server app that %s gets 503', async (_, behaviour, message) => {
     await started(
       noLoginEnv(
         served({
@@ -228,7 +228,7 @@ describe('server updates', () => {
     ['busy', 503, 'unavailable'],
     ['stopping', 503, 'unavailable'],
     ['a-later-reason', 409, 'conflict'],
-  ])('[api-167] the refusal %s answers %i %s with its text', async (refusal, status, code) => {
+  ])('[api-170] the refusal %s answers %i %s with its text', async (refusal, status, code) => {
     await started(noLoginEnv(served({ SERVER_OWNER: 'owner' })));
     const message = `the app says ${refusal}`;
     reply = answers({ ok: false, error: { code: refusal, message }, state: STATE });
@@ -237,7 +237,7 @@ describe('server updates', () => {
     expect(response.json()).toEqual({ error: { code, message } });
   });
 
-  it('[api-168] a body with a version or an address is refused and nothing is asked', async () => {
+  it('[api-171] a body with a version or an address is refused and nothing is asked', async () => {
     await started(noLoginEnv(served({ SERVER_OWNER: 'owner' })));
     for (const route of ROUTES.filter((candidate) => candidate.method === 'POST')) {
       for (const extra of [{ version: '9.9.9' }, { url: 'https://example.com' }]) {

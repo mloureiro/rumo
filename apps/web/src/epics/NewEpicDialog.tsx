@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { DialogBody, DialogFoot, useDialogFrame } from '../components/DialogFrame.js';
 import { iconLabel } from '../components/icon-label.js';
 import { Stack as EpicIcon } from '../components/icons.js';
-import { failureSentence, SilentReason, useFailure, useSilentReason } from '../components/index.js';
+import { SilentReason, useCreateId, useFailure, useSilentReason } from '../components/index.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
 import { useRecentIcons } from '../pages/index.js';
@@ -12,7 +12,7 @@ import { useRecentIcons } from '../pages/index.js';
 const WIDTH = 480;
 
 interface Props {
-  readonly create: (name: string, icon: string | null) => Promise<void>;
+  readonly create: (id: string, name: string, icon: string | null) => Promise<void>;
   readonly onClose: () => void;
   readonly note?: string;
 }
@@ -25,6 +25,7 @@ function CreateForm({ create, onClose, note }: Props): ReactNode {
   const { failure, report, clear } = useFailure();
   const silent = useSilentReason('Create epic');
   const silentId = useId();
+  const created = useCreateId('epic', 'The epic could not be created.');
   const ready = name.trim() !== '' && !busy && silent === null;
   return (
     <form
@@ -34,10 +35,10 @@ function CreateForm({ create, onClose, note }: Props): ReactNode {
         if (!ready) return;
         setBusy(true);
         clear();
-        void create(name.trim(), icon === '' ? null : icon)
+        void create(created.id, name.trim(), icon === '' ? null : icon)
           .then(onClose)
           .catch((error: unknown) => {
-            report(failureSentence('The epic could not be created.', error));
+            report(created.failureOf(error));
             setBusy(false);
           });
       }}
@@ -58,7 +59,10 @@ function CreateForm({ create, onClose, note }: Props): ReactNode {
             label="Name"
             value={name}
             error={failure?.sentence ?? null}
-            onChange={(event) => setName(event.currentTarget.value)}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+              clear();
+            }}
             data-autofocus
           />
         </div>

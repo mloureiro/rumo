@@ -219,7 +219,7 @@ naming the variables involved (api-021).
 | feeds             | `FEEDS` (`on`, `off`)                                                                                                                                             | `on`                      | api-023, 092          |
 | web               | `WEB_ROOT` (a directory holding the browser client's build)                                                                                                       | unset: no static files    | api-108–110           |
 | control           | `CONTROL_SOCKET` (a Unix socket path)                                                                                                                             | unset: no control channel | api-111, 120          |
-| updates           | `APP_SOCKET` (the server app's Unix socket), `SERVER_OWNER` (a user name)                                                                                         | unset: no server updates  | api-164–168           |
+| updates           | `APP_SOCKET` (the server app's Unix socket), `SERVER_OWNER` (a user name)                                                                                         | unset: no server updates  | api-167–171           |
 | access log        | `ACCESS_LOG` (a file path): lines of `<UTC time> <METHOD> <path> <status> <n>ms`, rotated to `.1` at 10 MiB; from 1,000 ms a `WARN` on stderr, with or without it | unset                     | api-112, 156–158      |
 | tls (conditional) | `TLS_CERT`, `TLS_KEY`, or `TLS_SELF_SIGNED_DIR`                                                                                                                   | unset                     | api-124               |
 
@@ -350,6 +350,7 @@ With `APP_SOCKET` and `SERVER_OWNER` set, which the server app does for the API 
   title rule, heartbeat, transcript) is announced only when it changed something a client shows, and reading a
   run's inbox never is (api-153). `set-watches` wakes the machines when it removes the last watch. A heartbeat
   that only proves liveness tells the clients at most once per clock minute (api-154).
+- A create sent again under an id it already used writes nothing and is not announced (api-164 to api-166).
 - The client stream sends an empty `changed` event after an announced write of that owner and pings every 25 s.
   With `?project=<id>` it sends `changed` only for commits that touched that project or owner-wide data (api-104).
   Like the machine stream it coalesces: one `changed` for all changes within 500 ms, sent once per window while

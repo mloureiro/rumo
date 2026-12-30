@@ -5,7 +5,15 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { fixedClock } from '../src/clock.js';
-import { directory, machine, note, project, schedule, task } from '../src/db/schema/index.js';
+import {
+  directory,
+  machine,
+  note,
+  project,
+  schedule,
+  task,
+  taskDependency,
+} from '../src/db/schema/index.js';
 import type { ScopedDatabase } from '../src/modules/database/index.js';
 import {
   createTask,
@@ -107,14 +115,49 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
       expect(rows).toHaveLength(1);
     });
 
-    it('[api-055] a taken id without a matching dedupe key is a conflict', async () => {
+    it('[api-164] the same id twice answers the first task with created false and keeps the first title', async () => {
       const board = await newBoard();
-      await board.use((tx) => createTask(tx, { id: 'same', title: envelope(), input: envelope() }));
-      expect(
-        await refusal(
-          board.use((tx) => createTask(tx, { id: 'same', title: envelope(), input: envelope() })),
-        ),
-      ).toBe('conflict');
+      const create = (title: string) =>
+        board.use((tx) => createTask(tx, { id: 'same', title, input: envelope() }));
+      const first = await create(envelope(41));
+      const again = await create(envelope(42));
+      expect(again.created).toBe(false);
+      expect(again.task).toEqual(first.task);
+      expect(await board.use((tx) => listTasks(tx))).toEqual([first.task]);
+    });
+
+    it('[api-164] an id taken by a task of another parent, fork source or schedule is a conflict', async () => {
+      const board = await newBoard();
+      const { task: parent } = await board.add();
+      const draft = { id: 'child', title: envelope(), input: envelope(), parentId: parent.id };
+      await board.use((tx) => createTask(tx, draft));
+      for (const work of [
+        () => board.use((tx) => createTask(tx, { ...draft, parentId: undefined })),
+        () => board.use((tx) => createTask(tx, draft, { forkOf: parent.id })),
+        () => board.use((tx) => createTask(tx, draft, { scheduleId: 'nightly' })),
+      ])
+        expect(await refusal(work())).toBe('conflict');
+    });
+
+    it('[api-164] a repeat does not write again the dependencies cleared since', async () => {
+      const board = await newBoard();
+      const { task: blocker } = await board.add();
+      const draft = { id: 'held', title: envelope(), input: envelope(), waitsFor: [blocker.id] };
+      await board.use((tx) => createTask(tx, draft));
+      await board.use((tx) => tx.delete(taskDependency).where(eq(taskDependency.taskId, draft.id)));
+      await board.use((tx) => createTask(tx, draft));
+      expect(await board.use((tx) => tx.select().from(taskDependency))).toEqual([]);
+    });
+
+    it('[api-164] two owners with the same id each have their own task', async () => {
+      const [mine, theirs] = [await newBoard(), await newBoard()];
+      const draft = { id: 'shared-id', title: envelope(), input: envelope() };
+      const first = await mine.use((tx) => createTask(tx, draft));
+      const second = await theirs.use((tx) => createTask(tx, draft));
+      expect([first.created, second.created]).toEqual([true, true]);
+      expect((await theirs.use((tx) => listTasks(tx))).map((row) => row.owner)).toEqual([
+        theirs.owner,
+      ]);
     });
 
     it('[api-056] an agent-created task is a backlog proposal that only the user starts, with the prompt sealed again', async () => {

@@ -7,7 +7,7 @@ import { CliError } from '../../errors.js';
 import { readConfigObject } from '../../config/file.js';
 import { isRecord } from '../../domain/values.js';
 import { parseScheduleArgs } from '../../scheduling/args.js';
-import { checkedFields, scheduleKeyed } from '../schedule/schedule.js';
+import { checkedFields, scheduleKeyed, systemNote } from '../schedule/schedule.js';
 import { asOwner } from '../user/support.js';
 import type { Context } from '../context.js';
 import { loadMarketplace, pinProblem } from '../../plugins/load.js';
@@ -78,6 +78,11 @@ async function listItems(ctx: Context, feed: FeedConfig) {
   return items;
 }
 
+async function sayWhyClosed(s: Session, id: string, feed: FeedConfig): Promise<void> {
+  const reason = `Closed by the feed ${feed.integration} › ${feed.action}: the item is gone.`;
+  await systemNote(s, id, reason).catch(() => undefined);
+}
+
 export async function runFeed(ctx: Context, s: Session, feed: FeedConfig): Promise<FeedRun> {
   const state = readFeedState(ctx.dirs, feed.name);
   const counts = { listed: 0, created: 0, requeued: 0, rescheduled: 0, closed: 0, failed: 0 };
@@ -126,6 +131,7 @@ export async function runFeed(ctx: Context, s: Session, feed: FeedConfig): Promi
           await asOwner(s, id, () => s.command(setClosedRoute, { id, closed: true }));
           counts.closed += 1;
           touched(id, 'closed');
+          await sayWhyClosed(s, id, feed);
         }
         delete items[key];
       } catch {

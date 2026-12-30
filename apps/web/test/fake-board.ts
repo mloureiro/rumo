@@ -155,6 +155,20 @@ export class FakeBoard {
   }
 }
 
+export type AnswerFate = 'answer-lost' | 'never-answers';
+
+export const fated = (
+  fates: Map<string, AnswerFate>,
+  path: string,
+  response: Response,
+): Response | Promise<Response> => {
+  const fate = fates.get(path);
+  fates.delete(path);
+  if (fate === 'answer-lost') throw new TypeError('Failed to fetch');
+  if (fate === 'never-answers') return new Promise<Response>(() => undefined);
+  return response;
+};
+
 export class MemoryChannel {
   readonly posted: SessionMessage[] = [];
   private readonly listeners = new Set<(message: SessionMessage) => void>();

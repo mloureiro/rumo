@@ -4,7 +4,6 @@ export {
   fetchProjectEntries,
 } from './fetch-projects.js';
 export type { ProjectEntry } from './fetch-projects.js';
-export { newProjectId } from './new-project-id.js';
 export { NewProjectDialog } from './NewProjectDialog.js';
 export { ProjectFilterGuard } from './ProjectFilterGuard.js';
 export { ProjectFilterProvider, useProjectFilter } from './project-filter.js';
