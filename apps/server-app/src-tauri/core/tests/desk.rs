@@ -45,6 +45,7 @@ struct Fake {
     failures: Mutex<Vec<String>>,
     run_at_suspend: Mutex<Option<String>>,
     tasks: Mutex<HashMap<String, String>>,
+    notes: Mutex<HashMap<String, Value>>,
     slots: AtomicUsize,
     reply: Mutex<Result<(), String>>,
     down: AtomicBool,
@@ -118,6 +119,19 @@ impl Fake {
             .lock()
             .unwrap()
             .insert(task.to_string(), status.to_string());
+    }
+
+    fn task_ran(&self, task: &str, notes: &[(&str, &str)]) {
+        self.task_is(task, "needs-me");
+        let notes: Vec<Value> = [("server", "Moved from todo to running.")]
+            .iter()
+            .chain(notes)
+            .map(|(author, text)| json!({ "author": author, "kind": "event", "text": text }))
+            .collect();
+        self.notes
+            .lock()
+            .unwrap()
+            .insert(task.to_string(), notes.into());
     }
 }
 
@@ -230,8 +244,11 @@ impl Surroundings for Around {
 
     fn show_task(&self, id: &str, _: &AtomicBool) -> Result<String, String> {
         let status = self.0.tasks.lock().unwrap().get(id).cloned();
+        let notes = self.0.notes.lock().unwrap().get(id).cloned();
         status
-            .map(|status| json!({ "task": { "status": status, "closed": false } }).to_string())
+            .map(|status| {
+                json!({ "task": { "status": status, "closed": false }, "notes": notes }).to_string()
+            })
             .ok_or_else(|| "no answer".to_string())
     }
 
@@ -278,6 +295,7 @@ impl Bed {
             failures: Mutex::default(),
             run_at_suspend: Mutex::new(None),
             tasks: Mutex::default(),
+            notes: Mutex::default(),
             slots: AtomicUsize::new(3),
             reply: Mutex::new(Ok(())),
             down: AtomicBool::new(false),
@@ -862,6 +880,84 @@ fn server_app_172_a_task_given_up_for_a_newer_update_says_so() {
     assert_eq!(
         task.extra["reason"],
         "another update was started before it was seen running again. Check the task on the board"
+    );
+}
+
+const ENDED: (&str, &str) = ("server", "Moved from running to needs-me.");
+const LOST: (&str, &str) = ("system", "The worker is no longer running.");
+const FAILED: &str =
+    "its run failed (The worker is no longer running). Check the task on the board";
+
+fn all_over(bed: &Bed) -> [&'static str; 3] {
+    bed.fake.task_ran("asked", &[ENDED]);
+    bed.fake.task_ran("lost", &[ENDED, LOST]);
+    bed.fake.task_ran(
+        "moved",
+        &[
+            (
+                "system",
+                "rumo: paused because the machine shut down; it resumes later",
+            ),
+            ("server", "Moved from running to todo."),
+            ("server", "Moved from todo to needs-me."),
+        ],
+    );
+    ["asked", "lost", "moved"]
+}
+
+fn verdicts() -> Value {
+    json!([
+        { "id": "asked", "state": "back", "continua": false, "reason": null },
+        { "id": "lost", "state": "missing", "continua": false, "reason": FAILED },
+        { "id": "moved", "state": "moved-on", "continua": false, "reason": null },
+    ])
+}
+
+fn told_to_continue(bed: &Bed) -> bool {
+    let calls = bed.fake.calls();
+    calls.iter().any(|call| call.starts_with("continua"))
+}
+
+#[test]
+fn server_app_233_runs_over_before_the_first_look_of_a_restart_are_recorded_as_they_ended() {
+    let bed = Bed::new();
+    bed.write(&open_restart(&all_over(&bed)));
+    let desk = bed.desk_at(NEW);
+
+    let state = wait_for(&desk, "the end", |state| {
+        state["restart"]["endedAt"].is_string()
+    });
+
+    assert_eq!(state["restart"]["tasks"], verdicts());
+    let log = fs::read_to_string(bed.fake.paths.app_log()).unwrap();
+    let said = format!("restart: back asked; moved on moved; missing lost ({FAILED})");
+    assert!(log.contains(&said), "{log}");
+    assert!(!told_to_continue(&bed));
+}
+
+#[test]
+fn server_app_233_runs_over_before_the_first_look_of_an_update_are_recorded_as_they_ended() {
+    let bed = Bed::new();
+    bed.write(&returning(&all_over(&bed)));
+    let desk = bed.desk_at(NEW);
+
+    assert_eq!(result_tasks(&desk), verdicts());
+    assert!(!told_to_continue(&bed));
+}
+
+#[test]
+fn server_app_233_a_task_told_to_continue_that_then_failed_says_that_it_failed() {
+    let bed = Bed::new();
+    bed.fake.task_ran("lost", &[ENDED, LOST]);
+    bed.write(&Journal {
+        nudged: vec!["lost".to_string()],
+        ..returning(&["lost"])
+    });
+    let desk = bed.desk_at(NEW);
+
+    assert_eq!(
+        result_tasks(&desk),
+        json!([{ "id": "lost", "state": "missing", "continua": true, "reason": FAILED }])
     );
 }
 

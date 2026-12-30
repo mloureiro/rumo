@@ -302,7 +302,7 @@ const SUPERSEDED: &str =
 const GRANT_REFUSAL: &str = "may not act as you yet";
 const ERROR_SHOWN: usize = 120;
 
-fn shortened(error: &str) -> String {
+pub(super) fn shortened(error: &str) -> String {
     error.chars().take(ERROR_SHOWN).collect()
 }
 
@@ -2108,6 +2108,8 @@ impl Engine {
         if seen == Some(&Ok(Seen::Stalled)) {
             "the board says it is running, but this Mac has no process for it. Check the task on the board"
                 .to_string()
+        } else if let Some(Ok(Seen::Failed(words))) = seen {
+            format!("its run failed ({words}). Check the task on the board")
         } else if self.journal.nudged.iter().any(|sent| sent == id) {
             "\"continua\" was sent and the task did not start again. Continue the task yourself"
                 .to_string()
