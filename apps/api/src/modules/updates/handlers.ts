@@ -22,11 +22,6 @@ export const updateHandlers: HandlerSet = () => ({
     askApp(socketFor(context, principal), { command: 'cancel' }),
   'client.update.back': ({ context, principal }) =>
     askApp(socketFor(context, principal), { command: 'back' }),
-  'client.update.auto': ({ context, principal }) => {
-    socketFor(context, principal);
-    throw new ApiError(
-      'update-auto-unavailable',
-      'automatic updates are not available on this server yet',
-    );
-  },
+  'client.update.auto': ({ input, context, principal }) =>
+    askApp(socketFor(context, principal), { command: 'auto', on: input.on }),
 });

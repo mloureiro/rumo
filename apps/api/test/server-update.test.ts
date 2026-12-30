@@ -45,7 +45,7 @@ const ROUTES = [
   },
   { action: 'cancel', method: 'POST', body: {}, sends: { command: 'cancel' } },
   { action: 'back', method: 'POST', body: {}, sends: { command: 'back' } },
-  { action: 'auto', method: 'POST', body: { on: true }, sends: null },
+  { action: 'auto', method: 'POST', body: { on: true }, sends: { command: 'auto', on: true } },
 ] as const;
 
 type UpdateRoute = (typeof ROUTES)[number];
@@ -129,15 +129,9 @@ describe('server updates', () => {
     for (const route of ROUTES) {
       asked = [];
       const response = await call(route, token);
-      if (route.sends === null) {
-        expect(response.statusCode).toBe(409);
-        expect(response.json().error.code).toBe('update-auto-unavailable');
-        expect(asked).toEqual([]);
-      } else {
-        expect(response.statusCode, route.action).toBe(200);
-        expect(response.json()).toEqual(STATE);
-        expect(asked).toEqual([route.sends]);
-      }
+      expect(response.statusCode, route.action).toBe(200);
+      expect(response.json()).toEqual(STATE);
+      expect(asked).toEqual([route.sends]);
     }
   };
 
@@ -195,6 +189,16 @@ describe('server updates', () => {
     expect(Date.now() - from).toBeGreaterThanOrEqual(4900);
     expect(Date.now() - from).toBeLessThan(10_000);
   }, 20_000);
+
+  it('[api-184] a server app that does not know the switch answers as not having it', async () => {
+    await started(noLoginEnv(served({ SERVER_OWNER: 'owner' })));
+    reply = answers({ ok: false, error: { code: 'invalid', message: 'not a request' } });
+    const auto = await call(ROUTES[5]);
+    expect(auto.statusCode).toBe(409);
+    expect(auto.json().error.code).toBe('update-auto-unavailable');
+    const check = await call(ROUTES[1]);
+    expect(check.json().error.code).toBe('conflict');
+  });
 
   it.each([
     ['is not there', null, 'does not answer'],

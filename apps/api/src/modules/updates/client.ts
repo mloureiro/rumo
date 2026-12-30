@@ -6,7 +6,9 @@ import { z } from 'zod';
 import { ApiError } from '../../errors.js';
 
 export type AppCommand =
-  { command: 'status' | 'check' | 'cancel' | 'back' } | { command: 'start'; when: 'idle' | 'now' };
+  | { command: 'status' | 'check' | 'cancel' | 'back' }
+  | { command: 'start'; when: 'idle' | 'now' }
+  | { command: 'auto'; on: boolean };
 
 const APP_LIMIT_MS = 5000;
 const MAX_ANSWER_BYTES = 1024 * 1024;
@@ -68,6 +70,12 @@ export const askApp = async (socketPath: string, command: AppCommand): Promise<U
   const answer = parsed(await readLine(socketPath, `${JSON.stringify(command)}\n`));
   if (answer.ok) return answer.state;
   const { code, message } = answer.error;
+  // A server app from before the switch cannot read the request at all.
+  if (command.command === 'auto' && code === 'invalid')
+    throw new ApiError(
+      'update-auto-unavailable',
+      'automatic updates are not available on this server yet',
+    );
   throw new ApiError(
     PASSING.has(code) ? 'unavailable' : (REFUSALS.get(code) ?? 'conflict'),
     message,
