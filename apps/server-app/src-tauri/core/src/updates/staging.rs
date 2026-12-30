@@ -39,13 +39,38 @@ pub fn app_name() -> String {
 // The downloaded files are used up whether the archive is taken or refused.
 pub fn stage(download: &Fetched, into: &Path, cancel: &AtomicBool) -> Result<Staged, String> {
     let staged = unpack_checked(download, into, cancel);
+    discard_download(download);
+    staged
+}
+
+pub fn stage_web(download: &Fetched, into: &Path, cancel: &AtomicBool) -> Result<(), String> {
+    let unpacked = archive::entries(&download.archive)
+        .and_then(|entries| archive::check_plain_names(&entries))
+        .and_then(|()| {
+            remove_folder(into)
+                .and_then(|()| {
+                    fs::DirBuilder::new()
+                        .recursive(true)
+                        .mode(0o700)
+                        .create(into)
+                })
+                .map_err(|error| format!("{} cannot be written: {error}", into.display()))
+        })
+        .and_then(|()| unpack(&download.archive, into, cancel));
+    discard_download(download);
+    if unpacked.is_err() {
+        let _ = fs::remove_dir_all(into);
+    }
+    unpacked
+}
+
+fn discard_download(download: &Fetched) {
     for file in [&download.archive, &download.manifest] {
         let _ = fs::remove_file(file);
     }
     if let Some(folder) = download.archive.parent() {
         let _ = fs::remove_dir(folder);
     }
-    staged
 }
 
 // Removes only the names staging itself makes, because `into` sits beside the installed app.

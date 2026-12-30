@@ -39,6 +39,9 @@ creates also give up after 20 seconds, and none of them waits for the board to r
 It declares contract level 1 and the sealing package it was built with, and states clearly when a server is too old or
 too new. The build writes `dist/version.json` with the part version and the contract level.
 
+Settings › Updates shows and starts updates of a server that runs on a Mac, of the server or of the browser client
+alone, and an open tab says when a new version of its page is ready. Nothing reloads by itself.
+
 Release steps for `web-v1.0.0`:
 
 1. Set `version` in `apps/web/package.json` and `PART_VERSION` in `apps/web/src/version.ts` to `1.0.0`, and update

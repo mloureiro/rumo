@@ -49,6 +49,15 @@ pub enum Trust {
 pub struct Release {
     pub version: String,
     pub tag: String,
+    // Set on the browser client releases the CLI compared with the server's contract.
+    #[serde(default)]
+    pub compatible: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewerWeb {
+    pub version: String,
+    pub with_server: bool,
 }
 
 #[derive(Deserialize)]
@@ -85,6 +94,22 @@ pub fn newest_after<'a>(releases: &'a [Release], installed: &str) -> Option<&'a 
         .filter(|(numbers, _)| *numbers > installed)
         .max_by_key(|(numbers, _)| *numbers)
         .map(|(_, release)| release)
+}
+
+// The newest release this server can serve. When none of the newer ones can be, the newest of them.
+pub fn newer_web(releases: &[Release], installed: &str) -> Option<NewerWeb> {
+    let served: Vec<Release> = releases
+        .iter()
+        .filter(|release| release.compatible == Some(true))
+        .cloned()
+        .collect();
+    let found = |releases, with_server| {
+        newest_after(releases, installed).map(|release| NewerWeb {
+            version: release.version.clone(),
+            with_server,
+        })
+    };
+    found(&served, false).or_else(|| found(releases, true))
 }
 
 fn discard(folder: &Path, part: Part) {
@@ -148,11 +173,31 @@ impl Releases {
 
     pub fn list(&self, part: Part, cancel: &AtomicBool) -> Result<Vec<Release>, String> {
         let args = ["internal", "release", "list", "--part", part.name()];
-        let text = self.call(
-            args.iter().map(Into::into).collect(),
-            self.list_limit,
-            cancel,
-        )?;
+        self.listed(args.iter().map(Into::into).collect(), cancel)
+    }
+
+    pub fn list_web(
+        &self,
+        server_contract: &str,
+        newer_than: &str,
+        cancel: &AtomicBool,
+    ) -> Result<Vec<Release>, String> {
+        let args = [
+            "internal",
+            "release",
+            "list",
+            "--part",
+            Part::Web.name(),
+            "--server-contract",
+            server_contract,
+            "--newer-than",
+            newer_than,
+        ];
+        self.listed(args.iter().map(Into::into).collect(), cancel)
+    }
+
+    fn listed(&self, args: Vec<OsString>, cancel: &AtomicBool) -> Result<Vec<Release>, String> {
+        let text = self.call(args, self.list_limit, cancel)?;
         serde_json::from_str::<Listing>(&text)
             .map(|listing| listing.releases)
             .map_err(|error| format!("the release list of the CLI cannot be read: {error}"))

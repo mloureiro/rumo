@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::paths::AppPaths;
 use crate::redact::MASK;
 use crate::settings::Settings;
+use crate::updates::web_slot::WebSlot;
 use crate::versions::{self, API_COMMIT_FILE, API_VERSION_FILE};
 
 pub const API_RELATIVE: &str = "api/rumo-api";
@@ -50,6 +51,15 @@ pub fn control_socket(paths: &AppPaths) -> PathBuf {
     run_dir(paths).join("api.sock")
 }
 
+// The link a newer browser client is put behind. Without it, the copy inside the app is served.
+fn web_root(paths: &AppPaths, resources: &Path) -> PathBuf {
+    let link = WebSlot::new(paths, &resources.join(WEB_RELATIVE)).link();
+    match link.is_dir() {
+        true => link,
+        false => resources.join(WEB_RELATIVE),
+    }
+}
+
 fn host_of(origin: &str) -> &str {
     origin.strip_prefix("https://").unwrap_or(origin)
 }
@@ -90,7 +100,7 @@ pub fn api_spec(
         ("ALLOWED_HOSTS".to_string(), hosts.join(",")),
         (
             "WEB_ROOT".to_string(),
-            resources.join(WEB_RELATIVE).display().to_string(),
+            web_root(paths, resources).display().to_string(),
         ),
         (
             "CONTROL_SOCKET".to_string(),

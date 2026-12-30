@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.22.0
+
+The update state says what is needed to update the browser client by itself. `installedWeb` is the version the server serves. `latest.web` is a newer one, and `latest.webWithServer` is true when this server cannot serve it, so it comes with a server update. `canGoBackWeb` is the version `update/back` returns the browser client to; when it is set, `back` does that and leaves the server as it is. `running` lists the ids of the tasks that run on the server's own computer. All of them are optional, because an older server app sends none. A job or a result of `kind: web` is the browser client's. No route, request or feature changes, and the contract level stays 1.
+
 ## 1.21.0
 
 The `epic-root` feature marks a server that keeps the task an epic was made from. `epics/list` takes an optional `withRoot`, and with `withRoot=true` every epic carries `rootTaskId`: the id of that task while it is in the epic, or null when it left the epic, was deleted, or was never known, as for an epic made with no task or before the feature. `BoardExport` epic rows accept an optional `rootTaskId`, so an older export still imports; `account/export` puts it on an epic row only when the request sets `withEpicRoot=true`, because an older client parses its export strictly. A client sends either flag only when the server advertises the feature, because an older server refuses the unknown key. `epics/create` does not change. The contract level stays 1.

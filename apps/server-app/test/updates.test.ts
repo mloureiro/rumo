@@ -1,5 +1,5 @@
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -11,7 +11,14 @@ import {
   type StartOptions,
 } from './real.js';
 import { binary, environment, readIfPresent, until } from './support.js';
-import { disposeApps, OLD, startUpdatableApp, type Source } from './updates-support.js';
+import {
+  disposeApps,
+  OLD,
+  startUpdatableApp,
+  webReleaseSource,
+  type Source,
+  type WebSource,
+} from './updates-support.js';
 
 const skipped: string | undefined =
   process.platform === 'darwin' ? missing : 'only macOS replaces an app';
@@ -29,7 +36,7 @@ interface Journal {
 
 describe('an update of the server with the real binaries', { timeout: 420_000 }, () => {
   const apps: RealApp[] = [];
-  const sources: Source[] = [];
+  const sources: (Source | WebSource)[] = [];
 
   beforeEach((context) => {
     if (skipped !== undefined) context.skip(skipped);
@@ -172,5 +179,93 @@ describe('an update of the server with the real binaries', { timeout: 420_000 },
     await updatedTo('0.0.1');
     expect(journal()?.result?.back).toBe(true);
     expect(journal()?.result?.tasks).toEqual([{ id: second, state: 'back' }]);
+  });
+
+  it('[server-app-220] a newer browser client is put in place while a task runs, and no request, task or API process is lost', async () => {
+    let source: WebSource | undefined;
+    const env: Record<string, string> = {
+      RUMO_KEYCHAIN_PROMPTS: 'off',
+      RUMO_DESK_TIMINGS: 'gap=0,poll=200,tick=100',
+    };
+    const app = await started({
+      env,
+      prepare: async ({ scratch }) => {
+        source = await webReleaseSource(scratch);
+        sources.push(source);
+        source.publish('0.0.5');
+        env['RUMO_RELEASES_URL'] = source.url;
+      },
+    });
+    const update = (...args: string[]): Promise<string> =>
+      new Promise((resolve) => {
+        execFile(
+          binary as string,
+          ['update', ...args],
+          { encoding: 'utf8', env: environment(app.root, env), timeout: 60_000 },
+          (error, stdout, stderr) => resolve(error === null ? stdout : `refused: ${stderr}`),
+        );
+      });
+    const apiProcess = (): string => readFileSync(join(app.root, 'run/api.pid'), 'utf8');
+    const statusOf = (id: string): string | undefined => {
+      const listed = app.board(['tasks', '--json']);
+      if (listed.code !== 0) return undefined;
+      return (JSON.parse(listed.stdout) as { id: string; status: string }[]).find(
+        (task) => task.id === id,
+      )?.status;
+    };
+    const page = async (): Promise<string> => (await fetch(`${app.url}/`)).text();
+
+    keepResumedSessionsRunning(app.toolDir);
+    await app.enrol();
+    const directory = join(app.scratch, 'work');
+    mkdirSync(directory, { recursive: true });
+    expect(app.board(['dirs', 'add', directory]).code).toBe(0);
+    const made = app.board(
+      ['schedule', '--json', '--title', 'card', '--auto-done', '#stub: sleep 300'],
+      { cwd: directory },
+    );
+    expect(made.code, made.stderr).toBe(0);
+    const id = (JSON.parse(made.stdout) as { id: string }).id;
+    await until(() => statusOf(id) === 'running', 'the card running', 90);
+    await until(() => agentsOf(app.scratch).length > 0, 'the stub claude process', 60);
+    const agents = agentsOf(app.scratch).map((agent) => agent.pid);
+    const api = apiProcess();
+    const before = await page();
+    const oldAsset = /\/assets\/[\w.-]+\.js/.exec(before)?.[0];
+    expect(oldAsset, before).toBeDefined();
+
+    const failed: string[] = [];
+    let answered = 0;
+    let updating = true;
+    const ask = async (path: string): Promise<void> => {
+      while (updating) {
+        const answer = await fetch(`${app.url}${path}`);
+        await answer.arrayBuffer();
+        answered += 1;
+        if (answer.status !== 200) failed.push(`${path} ${answer.status}`);
+      }
+    };
+    const steady = ['/', oldAsset as string, '/version.json', '/healthz'].map(ask);
+
+    expect(await update('now')).toContain('browser client update to 0.0.5');
+    await until(async () => (await page()).includes('browser client 0.0.5'), 'the new page', 90);
+    updating = false;
+    await Promise.all(steady);
+
+    expect(failed).toEqual([]);
+    expect(answered).toBeGreaterThan(0);
+    expect(apiProcess()).toBe(api);
+    expect(agentsOf(app.scratch).map((agent) => agent.pid)).toEqual(agents);
+    expect(statusOf(id)).toBe('running');
+    expect(await (await fetch(`${app.url}/assets/marker-0.0.5.js`)).text()).toBe('0.0.5');
+    expect((await fetch(`${app.url}${oldAsset}`)).status).toBe(200);
+    const status = await update('status');
+    expect(status).toContain('browser client: 0.0.5');
+    expect(status).toContain(`last update: browser client ${OLD} to 0.0.5, updated`);
+    expect(status).not.toContain('tasks:');
+
+    expect(await update('back')).toContain(`browser client: ${OLD}`);
+    expect(await page()).toBe(before);
+    expect(apiProcess()).toBe(api);
   });
 });

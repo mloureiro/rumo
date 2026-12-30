@@ -29,7 +29,7 @@ use crate::spec;
 use crate::status::{RowState, Status};
 use crate::updates::desk::{Desk as UpdateDesk, Folders, Place, Surroundings};
 use crate::updates::host::{self, Tools};
-use crate::updates::releases::{Releases, Trust};
+use crate::updates::releases::{NewerWeb, Releases, Trust};
 use crate::updates::{apply, bundle, socket, started};
 use crate::versions::Versions;
 use crate::worker::{NOT_CONNECTED, Worker};
@@ -147,6 +147,19 @@ impl Surroundings for AppSurroundings {
 
     fn show_task(&self, id: &str, cancel: &AtomicBool) -> Result<String, String> {
         self.tools.show_task(id, cancel)
+    }
+
+    fn newer_web(
+        &self,
+        installed: &str,
+        server_contract: &str,
+        cancel: &AtomicBool,
+    ) -> Result<Option<NewerWeb>, String> {
+        self.tools.newer_web(installed, server_contract, cancel)
+    }
+
+    fn stage_web(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<(), String> {
+        self.tools.stage_web(version, into, cancel)
     }
 
     fn reply_to_task(&self, id: &str, cancel: &AtomicBool) -> Result<(), String> {
@@ -271,6 +284,7 @@ impl Console {
         let app = bundle::of_executable(&running.worker.executable);
         let place = Place {
             paths: self.paths.clone(),
+            bundled_web: resources.join(spec::WEB_RELATIVE),
             installed: app
                 .as_deref()
                 .and_then(bundle::version)

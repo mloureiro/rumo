@@ -41,27 +41,34 @@ const safeSegments = (rawPath: string): string[] | null => {
   return segments;
 };
 
-export const openRoot = async (root: string) => {
-  const real = await realpath(root);
-  const inside = (path: string): boolean => path === real || path.startsWith(real + sep);
-
-  const existingFile = async (candidate: string): Promise<string | null> => {
-    try {
-      const resolved = (await stat(candidate)).isDirectory() ? join(candidate, INDEX) : candidate;
-      const path = await realpath(resolved);
-      return inside(path) && (await stat(path)).isFile() ? path : null;
-    } catch {
-      return null;
-    }
-  };
-
-  return async (rawPath: string, asset: boolean): Promise<Resolved> => {
+// The root can be a link that is swapped while the API runs, so each request resolves it once and
+// serves from what it found.
+export const openRoot =
+  (root: string) =>
+  async (rawPath: string, asset: boolean): Promise<Resolved> => {
     const segments = safeSegments(rawPath);
     if (segments === null) return { kind: 'refused' };
+    let real: string;
+    try {
+      real = await realpath(root);
+    } catch {
+      return { kind: 'missing' };
+    }
+    const inside = (path: string): boolean => path === real || path.startsWith(real + sep);
+
+    const existingFile = async (candidate: string): Promise<string | null> => {
+      try {
+        const resolved = (await stat(candidate)).isDirectory() ? join(candidate, INDEX) : candidate;
+        const path = await realpath(resolved);
+        return inside(path) && (await stat(path)).isFile() ? path : null;
+      } catch {
+        return null;
+      }
+    };
+
     const found = await existingFile(join(real, ...segments));
     if (found !== null) return { kind: 'file', path: found };
     if (asset) return { kind: 'missing' };
     const page = await existingFile(join(real, INDEX));
     return page === null ? { kind: 'missing' } : { kind: 'file', path: page };
   };
-};

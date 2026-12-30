@@ -10,6 +10,9 @@ use crate::updates::document::{self, Fields};
 pub struct Preferences {
     pub auto: bool,
     pub held: Vec<String>,
+    // The browser client versions the owner went back from.
+    #[serde(rename = "heldWeb")]
+    pub held_web: Vec<String>,
     #[serde(flatten)]
     pub extra: Fields,
 }
@@ -20,6 +23,7 @@ impl Preferences {
         Preferences {
             auto: document::take(&mut fields, "auto", log).unwrap_or_default(),
             held: document::take(&mut fields, "held", log).unwrap_or_default(),
+            held_web: document::take(&mut fields, "heldWeb", log).unwrap_or_default(),
             extra: fields,
         }
     }

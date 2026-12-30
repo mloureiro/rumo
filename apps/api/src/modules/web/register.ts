@@ -11,6 +11,7 @@ const API_ROOT = '/api';
 const API_PREFIX = `${API_ROOT}/`;
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const REVALIDATE = 'no-cache';
+const UNCACHED = 'no-store';
 const PLAIN = 'text/plain; charset=utf-8';
 
 const rawPathOf = (request: FastifyRequest): string => (request.raw.url ?? '/').split('?')[0]!;
@@ -34,10 +35,11 @@ const requestedSelection = (request: FastifyRequest, size: number) => {
 export const registerWeb = async (app: FastifyInstance, context: ServerContext): Promise<void> => {
   const root = context.config.web;
   if (root === null) return;
-  const resolve = await openRoot(root);
+  const resolve = openRoot(root);
 
+  // An asset that is not there now can be there after the next swap of the root, so it is not kept.
   const answer = (reply: FastifyReply, cache: string, status: number, body?: string) => {
-    reply.code(status).header('cache-control', cache);
+    reply.code(status).header('cache-control', cache === IMMUTABLE ? UNCACHED : cache);
     if (body !== undefined) reply.header('content-type', PLAIN);
     return reply.send(body ?? '');
   };

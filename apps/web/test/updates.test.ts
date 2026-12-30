@@ -35,6 +35,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// New task repeats the reason beside its button, so the line above the page is asked for by itself.
+const inBanner = { selector: '.rumo-connection-text' };
+
 describe('Settings › Updates, the first card', () => {
   it.each([
     [
@@ -42,6 +45,13 @@ describe('Settings › Updates, the first card', () => {
       updateState(),
       'You have the latest version',
       /Version 0\.0\.1 · Checked 1 h ago/,
+      ['Check now'],
+    ],
+    [
+      'the latest of a browser client ahead of the server',
+      updateState({ installedWeb: '0.0.4' }),
+      'You have the latest version',
+      /Server 0\.0\.1 · Browser client 0\.0\.4 · Checked 1 h ago/,
       ['Check now'],
     ],
     [
@@ -223,6 +233,163 @@ describe('Settings › Updates, the first card', () => {
   });
 });
 
+describe('Settings › Updates, the browser client', () => {
+  const onlyWeb = { installedWeb: '0.0.1', latest: { server: null, web: '0.0.4' } };
+  const LATER = 'A new browser client comes with the next server update.';
+
+  it.each([
+    [
+      'only the browser client is newer',
+      onlyWeb,
+      'Version 0.0.4 of the browser client is ready',
+      ['Check now', 'Update browser client'],
+      false,
+    ],
+    [
+      'only the server is newer',
+      { latest: { server: '0.0.3', web: null } },
+      'Version 0.0.3 is ready',
+      ['Check now', 'Update'],
+      false,
+    ],
+    [
+      'both are newer',
+      { latest: { server: '0.0.3', web: '0.0.4' } },
+      'Version 0.0.3 is ready',
+      ['Check now', 'Update'],
+      false,
+    ],
+    [
+      'the browser client comes with a server update',
+      { latest: { server: null, web: '0.0.4', webWithServer: true } },
+      'You have the latest version',
+      ['Check now'],
+      true,
+    ],
+  ])('[web-717] when %s offers that and no more', async (_name, over, title, expected, later) => {
+    world.update = updateState(over);
+    render();
+    const first = await card(title);
+    expect(buttons(first)).toEqual(expected);
+    expect(first.queryByText(LATER) !== null).toBe(later);
+  });
+
+  it('[web-717] updates it with no question, even on a server that cannot replace itself', async () => {
+    await running('task-a', 'Import the suppliers');
+    world.update = updateState({
+      ...onlyWeb,
+      blocked: { code: 'folder', message: 'move Rumo Server to Applications', stops: 'all' },
+    });
+    const { user } = render();
+    const first = await card('Version 0.0.4 of the browser client is ready');
+    expect(
+      first.getByText(
+        'The browser client is Rumo as you open it in a browser. Nothing restarts and no task stops. An open page changes when you reload it.',
+      ),
+    ).toBeInTheDocument();
+    expect(first.queryByText(/Rumo Server to Applications/)).not.toBeInTheDocument();
+    await user.click(first.getByRole('button', { name: 'Update browser client' }));
+    await waitFor(() => expect(world.asked).toEqual(['start {"when":"idle"}']));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('[web-718] shows its own steps, and no restart, also when the server is silent', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    world.update = updateState({
+      installedWeb: '0.0.1',
+      job: updateJob({ kind: 'web', when: 'now', step: 'downloading', to: '0.0.4' }),
+    });
+    const server = silentServer({ check: world.check, fetch: world.fetch });
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ path: '/settings/updates', check: server.check });
+    const first = await card('Updating the browser client to version 0.0.4');
+    expect(first.getAllByRole('listitem').map((step) => step.textContent)).toEqual([
+      'Downloading and checking',
+      'Replacing the browser client',
+    ]);
+    expect(buttons(first)).toEqual(['Cancel update']);
+    expect(first.getByText('Nothing restarts and no task stops.')).toBeInTheDocument();
+
+    await server.fallSilent();
+    expect(screen.getByText(/is not answering\. Rumo retries/)).toBeInTheDocument();
+    expect(screen.queryByText(/is updating|server restarts|is restarting/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['takes it to the title when it was there', true],
+    ['leaves it alone when it was elsewhere', false],
+  ])('[web-720] when Cancel update goes away by itself, %s', async (_name, onCancel) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const job = updateJob({ kind: 'web', when: 'now', step: 'downloading', to: '0.0.4' });
+    world.update = updateState({ installedWeb: '0.0.1', job });
+    render();
+    const first = await card('Updating the browser client to version 0.0.4');
+    const elsewhere = screen.getAllByRole('link')[0]!;
+    const focused = onCancel ? first.getByRole('button', { name: 'Cancel update' }) : elsewhere;
+    act(() => focused.focus());
+
+    world.update = updateState({ installedWeb: '0.0.1', job: { ...job, step: 'replacing' } });
+    await advance(3_000);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Cancel update' })).not.toBeInTheDocument(),
+    );
+    const title = screen.getByRole('heading', {
+      name: 'Updating the browser client to version 0.0.4',
+    });
+    expect(document.activeElement).toBe(onCancel ? title : elsewhere);
+  });
+
+  it('[web-719] says what was updated and goes it back with nothing restarting', async () => {
+    world.update = updateState({
+      installedWeb: '0.0.4',
+      result: updateResult({ kind: 'web', from: '0.0.1', to: '0.0.4' }),
+      canGoBackWeb: '0.0.1',
+      canGoBack: '0.0.0',
+    });
+    const { user } = render();
+    const last = await card('Updated the browser client from 0.0.1 to 0.0.4');
+    expect(last.getByText(/No task was stopped/)).toBeInTheDocument();
+    expect(buttons(last)).toEqual(['Go back to 0.0.1']);
+    await user.click(last.getByRole('button', { name: 'Go back to 0.0.1' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Go back to browser client 0.0.1?' }),
+    );
+    expect(
+      dialog.getByText(
+        'Nothing restarts and no task stops. An open page changes when you reload it.',
+      ),
+    ).toBeInTheDocument();
+    world.update = updateState({
+      installedWeb: '0.0.1',
+      result: updateResult({ kind: 'web', from: '0.0.4', to: '0.0.1', back: true }),
+      canGoBack: '0.0.0',
+    });
+    await user.click(dialog.getByRole('button', { name: 'Go back' }));
+    const after = await card('Went back to version 0.0.1 of the browser client');
+    expect(buttons(after)).toEqual(['Go back to server 0.0.0']);
+    expect(world.asked).toEqual(['back {}']);
+  });
+
+  it('[web-719] shows one that failed, though the server has the same number', async () => {
+    world.update = updateState({
+      installed: '0.0.4',
+      installedWeb: '0.0.1',
+      latest: { server: null, web: '0.0.4' },
+      result: updateResult({
+        kind: 'web',
+        outcome: 'failed',
+        from: '0.0.1',
+        to: '0.0.4',
+        reason: 'the checksum does not match',
+      }),
+    });
+    render();
+    const first = await card('Version 0.0.4 of the browser client was not installed');
+    expect(first.getByText(/You have 0\.0\.1/)).toBeInTheDocument();
+    expect(buttons(first)).toEqual(['Check now', 'Try again']);
+  });
+});
+
 describe('Settings › Updates, what a restart would cut', () => {
   const twoMachines = async () => {
     world.machines = [
@@ -253,6 +420,25 @@ describe('Settings › Updates, what a restart would cut', () => {
       'Import the suppliers on laptop',
       'Count the boxes on desk',
     ]);
+  });
+
+  it('[web-682] counts and lists only the tasks the server says run on this Mac', async () => {
+    await twoMachines();
+    world.update = updateState({ latest: { server: '0.0.2', web: null }, running: ['task-a'] });
+    const { user } = render();
+    const first = await card('Version 0.0.2 is ready');
+    expect(first.getByText(/1 task is running on this Mac\./)).toBeInTheDocument();
+    expect(await first.findByRole('link', { name: 'Import the suppliers' })).toBeInTheDocument();
+    expect(first.queryByText('Count the boxes')).not.toBeInTheDocument();
+    expect(first.queryByText(/Those on this Mac/)).not.toBeInTheDocument();
+    await user.click(first.getByRole('button', { name: 'Update now' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Update now?' }));
+    expect(dialog.getByText(/^1 running task is paused/)).toBeInTheDocument();
+    expect(
+      within(dialog.getByRole('list', { name: 'Tasks that are paused' }))
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual(['Import the suppliers']);
   });
 
   it('[web-682] counts the tasks the server says are on this Mac', async () => {
@@ -466,14 +652,14 @@ describe('Settings › Updates, through the restart', () => {
     const current = () => screen.getByRole('listitem', { current: 'step' });
     expect(current()).toHaveTextContent('Starting version 0.0.2');
     expect(
-      await screen.findByText('Rumo Server is updating. It comes back in a moment.'),
+      await screen.findByText('Rumo Server is updating. It comes back in a moment.', inBanner),
     ).toBeInTheDocument();
     expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument();
     expect(screen.queryByText(/has not come back yet/)).not.toBeInTheDocument();
 
     vi.setSystemTime(Date.now() + 3 * 60_000);
     await advance(1_000);
-    expect(screen.getByText(/is updating/)).toBeInTheDocument();
+    expect(screen.getByText(/is updating/, inBanner)).toBeInTheDocument();
     expect(screen.queryByText(/is not answering\. Rumo retries/)).not.toBeInTheDocument();
 
     vi.setSystemTime(Date.now() + 60_000);
@@ -493,6 +679,37 @@ describe('Settings › Updates, through the restart', () => {
     expect(screen.queryByText(/is not answering|is updating/)).not.toBeInTheDocument();
   });
 
+  it('[web-681] says the app is silent when the server answers and the update read does not', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    world.update = updateState({ job: updateJob({ step: 'stopping', when: 'now' }) });
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ path: '/settings/updates', check: world.check });
+    await card('Updating to version 0.0.2');
+    world.refusal = { status: 503, code: 'unavailable', message: 'the server app does not answer' };
+    world.reading = false;
+    await advance(5 * 60_000);
+    expect(
+      screen.getByText(/Rumo works, but the Rumo Server app on the Mac does not answer\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/has not come back yet/)).not.toBeInTheDocument();
+  });
+
+  it('[web-681] says the same in New task as in the line above the page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    world.update = updateState({ job: updateJob({ step: 'stopping', when: 'now' }) });
+    const server = silentServer({ check: world.check, fetch: world.fetch });
+    vi.stubGlobal('fetch', world.fetch);
+    const { user } = renderApp({ path: '/', check: server.check });
+    await waitFor(() => expect(world.reads).toBeGreaterThan(0));
+    await user.click((await screen.findAllByRole('button', { name: /new task/i }))[0]!);
+    await server.fallSilent();
+    const dialog = within(screen.getByRole('dialog'));
+    expect(
+      dialog.getByText('Rumo Server is updating. It comes back in a moment.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/is not answering/)).not.toBeInTheDocument();
+  });
+
   it('[web-681] gives up at once on a tab that slept through the limit', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     world.update = updateState({ job: updateJob({ step: 'stopping', when: 'now' }) });
@@ -503,7 +720,7 @@ describe('Settings › Updates, through the restart', () => {
     await waitFor(() => expect(world.reads).toBeGreaterThan(0));
     await advance(100);
     await server.fallSilent();
-    expect(await screen.findByText(/is updating/)).toBeInTheDocument();
+    expect(await screen.findByText(/is updating/, inBanner)).toBeInTheDocument();
 
     // The wall clock moves and no timer fires, as while a Mac or a phone sleeps.
     vi.setSystemTime(Date.now() + 60 * 60_000);

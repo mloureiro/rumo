@@ -85,6 +85,18 @@ describe('client routes: updates', () => {
     expect(uiUpdateState.parse(state)).toEqual(state);
   });
 
+  it('[contract-037] carries what a browser client update needs, and reads a state without it', () => {
+    const web = {
+      ...state,
+      installedWeb: '0.0.4',
+      latest: { server: null, web: '0.0.6', webWithServer: true },
+      canGoBackWeb: '0.0.3',
+      running: ['n0KSbrxO'],
+    };
+    expect(uiUpdateState.parse(web)).toEqual(web);
+    expect(uiUpdateState.parse(state)).not.toHaveProperty('running');
+  });
+
   it('[contract-033] a key the contract does not know is dropped at every level', () => {
     const extra = { restart: { tasks: [] } };
     const newer = {

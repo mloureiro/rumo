@@ -5,6 +5,7 @@ import { ArrowCounterClockwise } from '../../components/icons.js';
 
 export function GoBack(props: {
   readonly to: string;
+  readonly label?: string;
   readonly busy: boolean;
   readonly onClick: () => void;
 }): ReactNode {
@@ -18,7 +19,7 @@ export function GoBack(props: {
       loading={props.busy}
       onClick={props.onClick}
     >
-      {`Go back to ${props.to}`}
+      {`Go back to ${props.label ?? props.to}`}
     </Button>
   );
 }

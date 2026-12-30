@@ -6,6 +6,7 @@ import {
   cpSync,
   createReadStream,
   mkdirSync,
+  readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
@@ -161,7 +162,7 @@ export RUMO_APP_VERSION
   return { app, source: source as Source, installed, env };
 }
 
-export function disposeApps(apps: RealApp[], sources: Source[]): void {
+export function disposeApps(apps: RealApp[], sources: { close(): void }[]): void {
   for (const source of sources.splice(0)) source.close();
   for (const app of apps.splice(0).reverse()) {
     // The new version and the updater are not children of this process.
@@ -169,4 +170,95 @@ export function disposeApps(apps: RealApp[], sources: Source[]): void {
     for (const agent of agents) spawnSync('/bin/kill', ['-9', `${agent.pid}`]);
     app.dispose();
   }
+}
+
+// The released page carries its version in the built script, so a copy of the bundle gets it written in,
+// under new names because a browser keeps an asset for ever.
+function stampPage(site: string, version: string): void {
+  const assets = join(site, 'assets');
+  const own = join(assets, version);
+  const names = readdirSync(assets);
+  mkdirSync(own);
+  let stamped = 0;
+  for (const name of names) {
+    const content = readFileSync(join(assets, name), 'utf8');
+    stamped += content.split(`\`${OLD}\``).length - 1;
+    writeFileSync(join(own, name), content.replaceAll(`\`${OLD}\``, `\`${version}\``));
+  }
+  if (stamped === 0) throw new Error(`the built page does not carry ${OLD}`);
+  const index = join(site, 'index.html');
+  writeFileSync(index, readFileSync(index, 'utf8').replaceAll('/assets/', `/assets/${version}/`));
+}
+
+export interface WebSource {
+  url: string;
+  // Releases the bundled browser client as `version`, with its page marked and one asset of its own.
+  // `working` keeps a page that runs and was built as that version.
+  publish(version: string, working?: boolean): void;
+  close(): void;
+}
+
+export async function webReleaseSource(scratch: string): Promise<WebSource> {
+  const releases = new Map<string, string>();
+  const names = ['rumo-web.zip', 'release.json', 'SHA256SUMS'];
+  let base = '';
+  const sha = (content: Buffer | string): string =>
+    createHash('sha256').update(content).digest('hex');
+  const publish = (version: string, working = false): void => {
+    const folder = join(scratch, 'web-release', version);
+    const site = join(folder, 'site');
+    cpSync(join(RESOURCES_DIR, 'web'), site, { recursive: true });
+    const stamp = JSON.parse(readFileSync(join(site, 'version.json'), 'utf8')) as {
+      contract: number;
+      contractVersion: string;
+    };
+    writeFileSync(join(site, 'version.json'), JSON.stringify({ ...stamp, version }));
+    if (working) stampPage(site, version);
+    else writeFileSync(join(site, 'index.html'), `<html>browser client ${version}</html>`);
+    writeFileSync(join(site, 'assets', `marker-${version}.js`), version);
+    const archive = join(folder, 'rumo-web.zip');
+    execFileSync('/usr/bin/zip', ['-qr', archive, '.'], { cwd: site });
+    const manifest = JSON.stringify({
+      part: 'web',
+      version,
+      commit: 'test',
+      contract: stamp.contract,
+      contractVersion: stamp.contractVersion,
+      schemaVersion: null,
+    });
+    writeFileSync(join(folder, 'release.json'), manifest);
+    writeFileSync(
+      join(folder, 'SHA256SUMS'),
+      `${sha(readFileSync(archive))}  rumo-web.zip\n${sha(manifest)}  release.json\n`,
+    );
+    releases.set(version, folder);
+  };
+  const server: Server = createServer((request, response) => {
+    const [, first = '', name = ''] = (request.url ?? '').split('?')[0]?.split('/') ?? [];
+    if (first === 'releases') {
+      response.setHeader('content-type', 'application/json');
+      response.end(
+        JSON.stringify(
+          [...releases.keys()].map((version) => ({
+            tag_name: `web-v${version}`,
+            assets: names.map((asset) => ({
+              name: asset,
+              browser_download_url: `${base}/${version}/${asset}`,
+            })),
+          })),
+        ),
+      );
+      return;
+    }
+    const folder = releases.get(first);
+    if (folder === undefined || !names.includes(name)) {
+      response.writeHead(404).end();
+      return;
+    }
+    createReadStream(join(folder, name)).pipe(response);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`;
+  return { url: `${base}/releases`, publish, close: () => server.close() };
 }

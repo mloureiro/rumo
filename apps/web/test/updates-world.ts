@@ -63,6 +63,11 @@ export class UpdatesWorld extends PagesWorld {
   refusal: { status: number; code: string; message: string } | null = null;
   readonly asked: string[] = [];
   reads = 0;
+  // What `/version.json` answers, and how often it was asked for.
+  page: () => Response = () => new Response(null, { status: 404 });
+  pageAsks = 0;
+  // False: the update state cannot be read, while the server itself answers.
+  reading = true;
 
   constructor() {
     super({ session: 'not-required' });
@@ -70,8 +75,13 @@ export class UpdatesWorld extends PagesWorld {
     const answer = this.fetch.getMockImplementation();
     this.fetch.mockImplementation(async (input, init) => {
       const { pathname } = new URL(String(input), 'http://localhost');
+      if (pathname === '/version.json') {
+        this.pageAsks += 1;
+        return this.page();
+      }
       if (pathname === getClientUpdateRoute.path) {
         this.reads += 1;
+        if (!this.reading) return this.refused();
         return this.refusal === null || this.refusal.status !== 403
           ? json(200, this.update)
           : this.refused();

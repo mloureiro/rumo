@@ -22,9 +22,10 @@ use crate::updates::journal::{
     TaskState, Verdict, When,
 };
 use crate::updates::preferences::Preferences;
-use crate::updates::releases::{Trust, version_numbers};
+use crate::updates::releases::{NewerWeb, Trust, version_numbers};
 use crate::updates::returning::{self, Judgment, Patience, Seen, Tracked};
 use crate::updates::staging;
+use crate::updates::web_slot::WebSlot;
 use crate::worker_paths::WorkerPaths;
 use crate::worker_stop::Stop;
 
@@ -102,6 +103,14 @@ pub trait Surroundings: Send + Sync + 'static {
     fn trust(&self) -> Trust;
     fn newest(&self, installed: &str, cancel: &AtomicBool) -> Result<Option<String>, String>;
     fn stage(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<PathBuf, String>;
+    fn newer_web(
+        &self,
+        installed: &str,
+        server_contract: &str,
+        cancel: &AtomicBool,
+    ) -> Result<Option<NewerWeb>, String>;
+    // Puts the files of that browser client release in `into`.
+    fn stage_web(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<(), String>;
     fn launch_updater(&self) -> Result<(), String>;
     fn quit(&self);
     fn failed(&self, reason: &str);
@@ -115,6 +124,8 @@ pub struct Place {
     pub paths: AppPaths,
     pub app: Option<PathBuf>,
     pub installed: String,
+    // The browser client inside the app.
+    pub bundled_web: PathBuf,
     pub folders: Result<Folders, String>,
     pub log: AppLog,
     pub timings: Timings,
@@ -159,6 +170,7 @@ enum Message {
     Ask(Request, Sender<Answer>),
     Checked {
         newest: Result<Option<String>, String>,
+        web: Result<Option<NewerWeb>, String>,
         keychain: Result<(), String>,
     },
     Prepared(u64, Prepared),
@@ -174,6 +186,7 @@ pub struct Desk {
     sender: Sender<Message>,
     state: Arc<Mutex<Value>>,
     cancel: Arc<AtomicBool>,
+    run_dir: PathBuf,
     thread: Mutex<Option<JoinHandle<()>>>,
     thread_id: ThreadId,
 }
@@ -183,6 +196,7 @@ impl Desk {
         let (sender, inbox) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let state = Arc::new(Mutex::new(Value::Null));
+        let run_dir = WorkerPaths::new(place.paths.root()).run();
         let mut engine = Engine::new(
             place,
             around,
@@ -199,6 +213,7 @@ impl Desk {
             sender,
             state,
             cancel,
+            run_dir,
             thread: Mutex::new(Some(thread)),
             thread_id,
         }
@@ -210,6 +225,14 @@ impl Desk {
     }
 
     pub fn ask(&self, request: Request) -> Answer {
+        let mut answer = self.answer_to(request)?;
+        if let Some(state) = answer.as_object_mut() {
+            state.insert("running".to_string(), json!(idle::runs(&self.run_dir)));
+        }
+        Ok(answer)
+    }
+
+    fn answer_to(&self, request: Request) -> Answer {
         if request == Request::Status {
             return Ok(self.state());
         }
@@ -301,6 +324,7 @@ struct Engine {
     journal: Journal,
     owned: bool,
     handed: Option<Box<dyn Any + Send>>,
+    web: WebSlot,
     next_check: Instant,
     last_check: Option<Instant>,
     checking: bool,
@@ -436,6 +460,7 @@ impl Engine {
         let journal = Journal::load(&place.paths.update_journal(), &place.log);
         let now = Instant::now();
         Engine {
+            web: WebSlot::new(&place.paths, &place.bundled_web),
             next_check: now + place.timings.first_check,
             next_poll: now,
             owned: !updater_has_it(&journal),
@@ -484,12 +509,39 @@ impl Engine {
         if !self.owned {
             return;
         }
+        self.settle_web();
         self.restore();
         self.take_over();
         self.note_start();
     }
 
+    fn settle_web(&mut self) -> bool {
+        match self.web.settle() {
+            Ok(false) => false,
+            Ok(true) => {
+                self.place
+                    .log
+                    .info("the browser client inside the app is served");
+                true
+            }
+            Err(error) => {
+                self.place
+                    .log
+                    .error(&format!("the browser client link cannot be made: {error}"));
+                false
+            }
+        }
+    }
+
     fn restore(&mut self) {
+        if self
+            .journal
+            .job
+            .as_ref()
+            .is_some_and(|job| job.kind == Kind::Web)
+        {
+            return self.restore_web();
+        }
         let Some(job) = &mut self.journal.job else {
             self.clear_leftovers();
             return;
@@ -528,6 +580,33 @@ impl Engine {
         self.save();
     }
 
+    fn restore_web(&mut self) {
+        let installed = self.web.installed();
+        let Some(job) = &mut self.journal.job else {
+            return;
+        };
+        let known = matches!(job.step, Step::Queued | Step::Downloading | Step::Replacing)
+            && job.when != When::Unknown
+            && job.by != By::Unknown;
+        let done = version_numbers(&job.to)
+            .zip(installed.as_deref().and_then(version_numbers))
+            .is_some_and(|(to, installed)| to <= installed);
+        // The link was swapped and the app stopped before it wrote the result.
+        if known && self.web.is_serving(&job.to) {
+            self.end_web_job();
+        } else if !known || done {
+            self.place.log.info(&format!(
+                "a queued browser client update to {} is dropped",
+                job.to
+            ));
+            self.journal.job = None;
+        } else {
+            job.step = Step::Queued;
+        }
+        self.clear_leftovers();
+        self.save();
+    }
+
     fn clear_leftovers(&self) {
         if let Some(app) = &self.place.app {
             staging::clean(&apply::staging_folder(app), None);
@@ -542,7 +621,7 @@ impl Engine {
         let before = self.journal.app_management;
         if result.extra.get("code").and_then(Value::as_str) == Some(APP_MANAGEMENT) {
             self.journal.app_management = true;
-        } else if result.outcome == Verdict::Updated {
+        } else if result.kind == Kind::Server && result.outcome == Verdict::Updated {
             self.journal.app_management = false;
         }
         let recent = timestamp::parse(&result.ended_at)
@@ -605,7 +684,11 @@ impl Engine {
                 let state = self.state.lock().unwrap().clone();
                 let _ = reply.send(outcome.map(|()| state));
             }
-            Message::Checked { newest, keychain } => self.checked(newest, keychain),
+            Message::Checked {
+                newest,
+                web,
+                keychain,
+            } => self.checked(newest, web, keychain),
             Message::Prepared(id, prepared) => self.prepared(id, prepared),
             Message::Looked { seen, slots } => self.looked(seen, slots),
             Message::Replied(id, outcome) => self.replied(id, outcome),
@@ -681,10 +764,16 @@ impl Engine {
             changed = true;
         }
         changed |= self.see_worker();
-        if let Some((Kind::Server, Step::Queued | Step::Downloading | Step::Waiting)) =
-            self.journal.job.as_ref().map(|job| (job.kind, job.step))
-        {
-            changed |= self.advance_to_stop(now);
+        // A folder removed by hand leaves the link with no page behind it.
+        if !self.web.is_whole() {
+            changed |= self.settle_web();
+        }
+        match self.journal.job.as_ref().map(|job| (job.kind, job.step)) {
+            Some((Kind::Server, Step::Queued | Step::Downloading | Step::Waiting)) => {
+                changed |= self.advance_to_stop(now);
+            }
+            Some((Kind::Web, Step::Queued | Step::Downloading)) => changed |= self.prepare_web(),
+            _ => {}
         }
         if self.owned
             && let Some(source) = self.source()
@@ -918,14 +1007,30 @@ impl Engine {
         let sender = self.sender.clone();
         let cancel = Arc::clone(&self.stopping);
         let installed = self.place.installed.clone();
+        let page = self.web.installed().zip(self.web.server());
         self.workers.push(thread::spawn(move || {
             let newest = around.newest(&installed, &cancel);
+            let web = match page {
+                Some((installed, server)) => {
+                    around.newer_web(&installed, &server.contract_version, &cancel)
+                }
+                None => Ok(None),
+            };
             let keychain = around.keychain_ready();
-            let _ = sender.send(Message::Checked { newest, keychain });
+            let _ = sender.send(Message::Checked {
+                newest,
+                web,
+                keychain,
+            });
         }));
     }
 
-    fn checked(&mut self, newest: Result<Option<String>, String>, keychain: Result<(), String>) {
+    fn checked(
+        &mut self,
+        newest: Result<Option<String>, String>,
+        web: Result<Option<NewerWeb>, String>,
+        keychain: Result<(), String>,
+    ) {
         self.checking = false;
         self.keychain = keychain;
         if !self.owned {
@@ -937,18 +1042,18 @@ impl Engine {
             .last_check
             .as_ref()
             .and_then(|check| check.good_at.clone());
-        let (ok, reason) = match newest {
-            Ok(newest) => {
-                self.journal.latest.server = newest;
-                (true, None)
-            }
-            Err(reason) => {
-                self.place
-                    .log
-                    .error(&format!("the check for a newer version failed: {reason}"));
-                (false, Some(reason))
-            }
-        };
+        let server_failed = newest.map(|newest| self.journal.latest.server = newest);
+        let web_failed = web.map(|web| {
+            self.journal.latest.web_with_server = web.as_ref().is_some_and(|web| web.with_server);
+            self.journal.latest.web = web.map(|web| web.version);
+        });
+        let reason = server_failed.and(web_failed).err();
+        if let Some(reason) = &reason {
+            self.place
+                .log
+                .error(&format!("the check for a newer version failed: {reason}"));
+        }
+        let ok = reason.is_none();
         self.journal.last_check = Some(LastCheck {
             good_at: if ok { Some(at.clone()) } else { good_before },
             at,
@@ -1048,6 +1153,18 @@ impl Engine {
 
     fn queue(&mut self, when: When) -> Result<(), Refusal> {
         self.release_returning();
+        let server = self.newer_server();
+        // A server update brings its own copy of the browser client, so it takes the place of one.
+        let replaces = server.is_some()
+            && self
+                .journal
+                .job
+                .as_ref()
+                .is_some_and(|job| job.kind == Kind::Web && before_stopping(job.step));
+        if replaces {
+            self.can_start()?;
+            self.drop_job();
+        }
         if let Some(job) = &mut self.journal.job {
             if before_stopping(job.step) && job.when == When::Idle && when == When::Now {
                 job.when = When::Now;
@@ -1060,15 +1177,74 @@ impl Engine {
                 "an update is already queued or running",
             ));
         }
+        let newer_web = self.newer_web().filter(|web| !web.with_server);
+        if let (None, Some(web)) = (&server, newer_web) {
+            return self.queue_web(web.version);
+        }
         self.can_start()?;
-        let to = self
-            .journal
+        let to = server
+            .ok_or_else(|| Refusal::new("nothing-newer", "there is no newer version to install"))?;
+        self.add_job(when, to, None)
+    }
+
+    fn newer_server(&self) -> Option<String> {
+        self.journal
             .latest
             .server
             .clone()
             .filter(|latest| version_numbers(latest) > version_numbers(&self.place.installed))
-            .ok_or_else(|| Refusal::new("nothing-newer", "there is no newer version to install"))?;
-        self.add_job(when, to, None)
+    }
+
+    fn newer_web(&self) -> Option<NewerWeb> {
+        let installed = version_numbers(&self.web.installed()?)?;
+        let version = self.journal.latest.web.clone()?;
+        (version_numbers(&version)? > installed).then_some(NewerWeb {
+            version,
+            with_server: self.journal.latest.web_with_server,
+        })
+    }
+
+    // The tasks of the last update are still followed in its result, which this would replace.
+    fn result_is_free(&self) -> Result<(), Refusal> {
+        let followed = self
+            .journal
+            .result
+            .as_ref()
+            .is_some_and(|result| !noted(&result.extra).is_empty());
+        match followed {
+            true => Err(Refusal::new(
+                "job-running",
+                "the tasks of the last update are still being looked for",
+            )),
+            false => Ok(()),
+        }
+    }
+
+    // It touches no task, so it waits for nothing.
+    fn queue_web(&mut self, to: String) -> Result<(), Refusal> {
+        self.result_is_free()?;
+        self.journal.job = Some(Job {
+            kind: Kind::Web,
+            when: When::Now,
+            by: By::Owner,
+            queued_at: timestamp::now(),
+            step: Step::Queued,
+            from: self.web.installed().unwrap_or_default(),
+            to,
+            tasks: Vec::new(),
+            swap: None,
+            extra: Fields::new(),
+        });
+        self.keep_job()
+    }
+
+    fn keep_job(&mut self) -> Result<(), Refusal> {
+        if self.save() {
+            Ok(())
+        } else {
+            self.journal.job = None;
+            Err(Refusal::new("failed", "the update cannot be written down"))
+        }
     }
 
     fn queue_back(&mut self) -> Result<(), Refusal> {
@@ -1078,6 +1254,10 @@ impl Engine {
                 "job-running",
                 "an update is already queued or running",
             ));
+        }
+        if let Some(to) = self.web_back() {
+            self.result_is_free()?;
+            return self.go_back_web(to);
         }
         self.can_start()?;
         let to = apply::can_go_back(&self.place.paths)
@@ -1090,6 +1270,59 @@ impl Engine {
                 ..Swap::default()
             }),
         )
+    }
+
+    fn web_back(&self) -> Option<String> {
+        let to = self.journal.web_back.clone()?;
+        let usable = self.web.serves_release()
+            && self.web.installed().as_ref() != Some(&to)
+            && self.web.copy_of(&to).is_some();
+        usable.then_some(to)
+    }
+
+    fn go_back_web(&mut self, to: String) -> Result<(), Refusal> {
+        let from = self.web.installed().unwrap_or_default();
+        let target = self
+            .web
+            .copy_of(&to)
+            .ok_or_else(|| Refusal::new("cannot-go-back", "there is no previous version"))?;
+        self.web
+            .serve(&target)
+            .map_err(|error| Refusal::new("failed", error.to_string()))?;
+        self.hold_web(&from);
+        self.place
+            .log
+            .info(&format!("the browser client went back from {from} to {to}"));
+        let now = timestamp::now();
+        let mut extra = Fields::new();
+        extra.insert("back".to_string(), true.into());
+        self.journal.web_back = None;
+        self.journal.result = Some(JobResult {
+            kind: Kind::Web,
+            outcome: Verdict::Updated,
+            reason: None,
+            from,
+            to,
+            started_at: now.clone(),
+            ended_at: now,
+            tasks: Vec::new(),
+            extra,
+        });
+        self.save();
+        Ok(())
+    }
+
+    fn hold_web(&mut self, version: &str) {
+        let file = self.place.paths.update_preferences();
+        self.preferences = Preferences::load(&file, &self.place.log);
+        if !self.preferences.held_web.iter().any(|held| held == version) {
+            self.preferences.held_web.push(version.to_string());
+        }
+        if let Err(error) = self.preferences.save(&file) {
+            self.place
+                .log
+                .error(&format!("version {version} cannot be held back: {error}"));
+        }
     }
 
     fn add_job(&mut self, when: When, to: String, swap: Option<Swap>) -> Result<(), Refusal> {
@@ -1110,12 +1343,7 @@ impl Engine {
         self.hold.reset();
         self.next_poll = Instant::now();
         self.observe_runs();
-        if self.save() {
-            Ok(())
-        } else {
-            self.journal.job = None;
-            Err(Refusal::new("failed", "the update cannot be written down"))
-        }
+        self.keep_job()
     }
 
     fn cancel(&mut self) -> Result<(), Refusal> {
@@ -1125,6 +1353,11 @@ impl Engine {
         if !before_stopping(job.step) {
             return Err(Refusal::new("too-late", "the update is being installed"));
         }
+        self.drop_job();
+        Ok(())
+    }
+
+    fn drop_job(&mut self) {
         self.journal.job = None;
         if let Some(preparing) = self.preparing.take() {
             preparing.cancel.store(true, Ordering::SeqCst);
@@ -1133,7 +1366,6 @@ impl Engine {
         if self.workers.is_empty() {
             self.clear_leftovers();
         }
-        Ok(())
     }
 
     fn prepare(&mut self) -> bool {
@@ -1179,6 +1411,77 @@ impl Engine {
         true
     }
 
+    fn prepare_web(&mut self) -> bool {
+        // A cancelled download may still be writing where this one will.
+        if self.preparing.is_some() || !self.workers.is_empty() {
+            return false;
+        }
+        let Some(job) = &mut self.journal.job else {
+            return false;
+        };
+        job.step = Step::Downloading;
+        let to = job.to.clone();
+        self.save();
+        self.prepared_count += 1;
+        let id = self.prepared_count;
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.preparing = Some(Preparing {
+            id,
+            cancel: Arc::clone(&cancel),
+        });
+        let around = Arc::clone(&self.around);
+        let sender = self.sender.clone();
+        let web = self.web.clone();
+        self.workers.push(thread::spawn(move || {
+            let prepared = around
+                .stage_web(&to, &web.partial(&to), &cancel)
+                .and_then(|()| web.install(&to))
+                .map(|release| (to, release));
+            let _ = sender.send(Message::Prepared(id, prepared));
+        }));
+        true
+    }
+
+    fn replace_web(&mut self, release: &Path) {
+        let previous = self.web.served();
+        if let Some(job) = &mut self.journal.job {
+            job.step = Step::Replacing;
+        }
+        self.save();
+        if let Err(error) = self.web.serve(release) {
+            return self.fail(&format!("the browser client cannot be replaced: {error}"));
+        }
+        let keep: Vec<&Path> = [Some(release), previous.as_deref()]
+            .into_iter()
+            .flatten()
+            .collect();
+        self.web.prune(&keep);
+        self.end_web_job();
+    }
+
+    fn end_web_job(&mut self) {
+        let Some(job) = self.journal.job.take() else {
+            return;
+        };
+        self.place.log.info(&format!(
+            "the browser client was updated from {} to {}",
+            job.from, job.to
+        ));
+        self.journal.web_back = Some(job.from.clone());
+        self.journal.result = Some(JobResult {
+            kind: job.kind,
+            outcome: Verdict::Updated,
+            reason: None,
+            from: job.from,
+            to: job.to,
+            started_at: job.queued_at,
+            ended_at: timestamp::now(),
+            tasks: Vec::new(),
+            extra: Fields::new(),
+        });
+        self.save();
+    }
+
     fn prepared(&mut self, id: u64, prepared: Prepared) {
         if self
             .preparing
@@ -1192,6 +1495,14 @@ impl Engine {
             Ok(prepared) => prepared,
             Err(reason) => return self.fail(&reason),
         };
+        if self
+            .journal
+            .job
+            .as_ref()
+            .is_some_and(|job| job.kind == Kind::Web)
+        {
+            return self.replace_web(&staged);
+        }
         let (Some(app), Ok(folders), Some(job)) = (
             self.place.app.clone(),
             self.place.folders.clone(),
@@ -1623,6 +1934,7 @@ impl Engine {
             .info(&format!("updated from {} to {}", job.from, job.to));
         self.journal.installed = Some(job.to.clone());
         self.journal.app_management = false;
+        self.journal.web_back = None;
         self.journal.result = Some(JobResult {
             kind: job.kind,
             outcome: Verdict::Updated,
@@ -1684,6 +1996,7 @@ impl Engine {
         let journal = &self.journal;
         let installed = &self.place.installed;
         let newer = |version: &&String| version_numbers(version) > version_numbers(installed);
+        let newer_web = self.newer_web();
         let job = journal.job.as_ref().map(|job| {
             let waiting_for = if before_stopping(job.step) && job.when == When::Idle {
                 self.waiting_for.clone()
@@ -1722,9 +2035,11 @@ impl Engine {
         json!({
             "v": journal.v,
             "installed": installed,
+            "installedWeb": self.web.installed(),
             "latest": {
                 "server": journal.latest.server.as_ref().filter(newer),
-                "web": journal.latest.web,
+                "web": newer_web.as_ref().map(|web| &web.version),
+                "webWithServer": newer_web.as_ref().is_some_and(|web| web.with_server),
             },
             "lastCheck": journal.last_check.as_ref().map(|check| json!({
                 "at": check.at,
@@ -1753,6 +2068,7 @@ impl Engine {
                 "stops": if all { "all" } else { "auto" },
             })),
             "canGoBack": self.go_back.as_ref().ok(),
+            "canGoBackWeb": self.web_back(),
             "goBackRefused": self.go_back.as_ref().err(),
         })
     }

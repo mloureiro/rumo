@@ -201,6 +201,11 @@ describe('server updates', () => {
     ['hangs up', (client: Socket) => client.end(), 'does not answer'],
     ['answers with no JSON', (client: Socket) => client.end('nonsense\n'), 'cannot be read'],
     ['answers with another shape', answers({ ok: true, state: null }), 'cannot be read'],
+    [
+      'answers more than 1 MiB',
+      answers({ ok: true, state: { ...STATE, held: ['0'.repeat(1024 * 1024)] } }),
+      'does not answer',
+    ],
   ])('[api-169] a server app that %s gets 503', async (_, behaviour, message) => {
     await started(
       noLoginEnv(

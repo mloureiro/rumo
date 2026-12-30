@@ -10,6 +10,8 @@ import {
   sentence,
   stopsAll,
   fullSentence,
+  goBackTarget,
+  isWeb,
   whenText,
   type TitleOf,
 } from '../../updates/index.js';
@@ -27,10 +29,15 @@ export function LastUpdateCard(props: {
   const { state, titleOf } = props;
   const now = useNow();
   const { result, job, canGoBack } = state;
+  const target = goBackTarget(state);
   if (result === null || firstCard(state).kind === 'failed') return null;
   // The server also gives a reason when there is nothing to go back from, after a failed update.
   const refused =
-    canGoBack === null && job === null && result.outcome === 'updated' && state.goBackRefused !== ''
+    !isWeb(result) &&
+    canGoBack === null &&
+    job === null &&
+    result.outcome === 'updated' &&
+    state.goBackRefused !== ''
       ? state.goBackRefused
       : null;
   const failed = result.outcome === 'failed' || result.outcome === 'went-back';
@@ -39,7 +46,8 @@ export function LastUpdateCard(props: {
       <div className="rumo-update-head-text">
         <h2 id="last-update">{resultTitle(result)}</h2>
         <p className="rumo-update-line">
-          {sentence(whenText(result.endedAt, now))} · {resultSummary(result.tasks)}
+          {sentence(whenText(result.endedAt, now))} ·{' '}
+          {isWeb(result) ? 'No task was stopped' : resultSummary(result.tasks)}
         </p>
       </div>
       {failed && result.reason !== null ? (
@@ -50,9 +58,14 @@ export function LastUpdateCard(props: {
         rows={verdictRows(result.tasks)}
         titleOf={titleOf}
       />
-      {canGoBack === null || job !== null || stopsAll(state) ? null : (
+      {target === null || job !== null || (target.part === 'server' && stopsAll(state)) ? null : (
         <div className="rumo-update-actions">
-          <GoBack to={canGoBack} busy={props.busy} onClick={props.onBack} />
+          <GoBack
+            to={target.to}
+            {...(isWeb(result) && target.part === 'server' ? { label: `server ${target.to}` } : {})}
+            busy={props.busy}
+            onClick={props.onBack}
+          />
         </div>
       )}
       {refused === null ? null : (

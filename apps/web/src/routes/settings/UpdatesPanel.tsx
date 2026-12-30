@@ -14,6 +14,7 @@ import { useMachinePresence } from '../../components/machines/index.js';
 import {
   actionFailure,
   footnote,
+  goBackTarget,
   mayBeRestarting,
   pausedAndContinued,
   useRunningTasks,
@@ -23,11 +24,12 @@ import {
   useUpdateAction,
   type UpdateAction,
 } from '../../updates/index.js';
+import { isNotAnswering, useServers } from '../../servers/index.js';
 import { useNow } from '../../time/clock.js';
 import { CutList } from './CutList.js';
 import { LastUpdateCard } from './LastUpdateCard.js';
 import { Unavailable } from './settings-parts.js';
-import { UpdateCard } from './UpdateCard.js';
+import { UpdateCard, WEB_CHANGE_TEXT } from './UpdateCard.js';
 import type { TaskRow } from './UpdateTaskRows.js';
 import { VersionsCard } from './VersionsCard.js';
 import './updates.css';
@@ -45,7 +47,10 @@ export function UpdatesPanel(): ReactNode {
   const action = useUpdateAction(serverId);
   const running = useRunningTasks();
   const { machines } = useMachinePresence();
+  // An older server app does not say which tasks are on this Mac.
+  const here = state?.running;
   const titleOf = useTaskTitles([
+    ...(here ?? []),
     ...(state?.job?.waitingFor ?? []),
     ...(state?.job?.tasks.map((task) => task.id) ?? []),
     ...(state?.result?.tasks.map((task) => task.id) ?? []),
@@ -72,30 +77,36 @@ export function UpdatesPanel(): ReactNode {
   };
 
   const now = useNow();
+  const { connectionOf } = useServers();
+  const view = serverId === null ? undefined : connectionOf(serverId);
+  const serverAnswers = view !== undefined && !isNotAnswering(view);
   const tooLong = useSilentTooLong(serverId, query.dataUpdatedAt);
   const oneMachine = machines !== undefined && machines.length <= 1;
   const machineOf = (id: string): string | null =>
-    (machines?.length ?? 0) > 1
+    here === undefined && (machines?.length ?? 0) > 1
       ? (running.find((card) => card.task.id === id)?.task.machine ?? null)
       : null;
-  const rows: TaskRow[] = running.map((card) => ({
-    id: card.task.id,
+  const runningHere = here ?? running.map((card) => card.task.id);
+  const rows: TaskRow[] = runningHere.map((id) => ({
+    id,
     end: (
       <span className="rumo-update-end">
-        <span className="rumo-settings-muted">{machineOf(card.task.id)}</span>
+        <span className="rumo-settings-muted">{machineOf(id)}</span>
         <StatusBadge status="running" />
       </span>
     ),
   }));
   // The ids the server gave are on this Mac. A running task of this page is only when there is one machine.
+  const allHere = here !== undefined || oneMachine;
   const waitingFor = state?.job?.waitingFor ?? [];
-  const tasksCut = waitingFor.length > 0 ? waitingFor : running.map((card) => card.task.id);
-  const countCut = waitingFor.length > 0 || oneMachine ? tasksCut.length : null;
-  const countRunning = oneMachine ? running.length : null;
-  // Going back has no job yet, so no ids from the server.
-  const listed =
-    asked === 'back' ? running.map((card) => card.task.id) : asked === 'now' ? tasksCut : [];
-  const allMachines = asked === 'back' ? !oneMachine : countCut === null;
+  const tasksCut = waitingFor.length > 0 ? waitingFor : runningHere;
+  const countCut = waitingFor.length > 0 || allHere ? tasksCut.length : null;
+  const countRunning = allHere ? runningHere.length : null;
+  const back = state === undefined ? null : goBackTarget(state);
+  const webBack = asked === 'back' && back?.part === 'web';
+  // Going back has no job yet, so no ids of its own.
+  const listed = asked === 'back' && !webBack ? runningHere : asked === 'now' ? tasksCut : [];
+  const allMachines = asked === 'back' ? !allHere : countCut === null;
   const restarting = state?.job !== undefined && state.job !== null && mayBeRestarting(state.job);
   const readFailed = loadFailed(query) && !restarting;
   const failure = actionFailure(action.variables, action.error, state);
@@ -119,7 +130,8 @@ export function UpdatesPanel(): ReactNode {
             <UpdateCard
               state={state}
               running={rows}
-              oneMachine={oneMachine}
+              allHere={allHere}
+              serverAnswers={serverAnswers}
               mayNeedYou={
                 (machines?.length ?? 0) > 0 && machines?.every((one) => !one.machine.grant) === true
               }
@@ -154,7 +166,11 @@ export function UpdatesPanel(): ReactNode {
       <VersionsCard appVersion={state?.installed ?? null} />
       <ConfirmDialog
         opened={asked !== null}
-        title={asked === 'back' ? `Go back to ${state?.canGoBack ?? ''}?` : 'Update now?'}
+        title={
+          asked === 'back'
+            ? `Go back to ${webBack ? 'browser client ' : ''}${back?.to ?? ''}?`
+            : 'Update now?'
+        }
         onClose={() => setAsked(null)}
         confirmLabel={asked === 'back' ? 'Go back' : 'Update now'}
         confirmIcon={
@@ -182,9 +198,11 @@ export function UpdatesPanel(): ReactNode {
               ),
             })}
       >
-        {asked === 'back'
-          ? `The server restarts. Your data stays as it is.${running.length === 0 ? '' : ` ${pausedAndContinued(countRunning)}`}`
-          : `${pausedAndContinued(countCut)} What each one is doing at this moment is cut.`}
+        {asked !== 'back'
+          ? `${pausedAndContinued(countCut)} What each one is doing at this moment is cut.`
+          : webBack
+            ? WEB_CHANGE_TEXT
+            : `The server restarts. Your data stays as it is.${runningHere.length === 0 ? '' : ` ${pausedAndContinued(countRunning)}`}`}
       </ConfirmDialog>
     </div>
   );

@@ -145,6 +145,66 @@ describe('rumo internal release list', () => {
   );
 });
 
+describe('rumo internal release list --server-contract', () => {
+  const web = (version: string, manifest: Record<string, unknown> | string = {}): Entry => ({
+    tag: `web-v${version}`,
+    files: {
+      'release.json':
+        typeof manifest === 'string'
+          ? manifest
+          : JSON.stringify({
+              part: 'web',
+              version,
+              contract: 1,
+              contractVersion: '1.4.0',
+              ...manifest,
+            }),
+    },
+  });
+
+  const listed = async (entries: readonly Entry[], extra: string[] = []) => {
+    const test = cli(await source(entries));
+    const args = ['internal', 'release', 'list', '--part', 'web', '--server-contract', '1.4.0'];
+    expect(await runCli([...args, ...extra], test.rt), test.captured.stderr).toBe(0);
+    const { releases } = JSON.parse(test.captured.stdout) as {
+      releases: { version: string; compatible?: boolean }[];
+    };
+    return Object.fromEntries(releases.map((one) => [one.version, one.compatible ?? 'not read']));
+  };
+
+  it.each<[string, Entry, boolean]>([
+    ['the same contract version', web('0.0.9'), true],
+    ['an older contract version', web('0.0.9', { contractVersion: '1.3.9' }), true],
+    ['a newer contract version', web('0.0.9', { contractVersion: '1.10.0' }), false],
+    ['another contract number', web('0.0.9', { contract: 2 }), false],
+    ['no contract version', web('0.0.9', { contractVersion: undefined }), false],
+    ['a manifest of another part', web('0.0.9', { part: 'server-app' }), false],
+    ['a manifest of another version', web('0.0.9', { version: '0.0.8' }), false],
+    ['a manifest that is not JSON', web('0.0.9', '{'), false],
+    ['no manifest', { tag: 'web-v0.0.9' }, false],
+  ])('[cli-139] marks a browser client release with %s', async (_, entry, compatible) => {
+    expect(await listed([entry])).toEqual({ '0.0.9': compatible });
+  });
+
+  it('[cli-139] reads from the newest down to the first it can serve, and none that is not newer', async () => {
+    const newer = web('0.0.9', { contractVersion: '1.5.0' });
+    const releases = [web('0.0.7'), web('0.0.8'), newer];
+    expect(await listed(releases)).toEqual({ '0.0.9': false, '0.0.8': true, '0.0.7': 'not read' });
+    expect(await listed(releases, ['--newer-than', '0.0.8'])).toEqual({
+      '0.0.9': false,
+      '0.0.8': 'not read',
+      '0.0.7': 'not read',
+    });
+  });
+
+  it('[cli-139] reads no more than five releases', async () => {
+    const releases = ['1', '2', '3', '4', '5', '6'].map((patch) =>
+      web(`0.0.${patch}`, { contract: 2 }),
+    );
+    expect(await listed(releases)).toMatchObject({ '0.0.2': false, '0.0.1': 'not read' });
+  });
+});
+
 describe('rumo internal release fetch', () => {
   it('[cli-128] downloads the archive and release.json of the asked version after their checksums match', async () => {
     const test = cli(

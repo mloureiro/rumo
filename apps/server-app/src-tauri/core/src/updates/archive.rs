@@ -9,7 +9,6 @@ const END_LENGTH: usize = 22;
 const ENTRY_LENGTH: usize = 46;
 const MAX_COMMENT: usize = 0xFFFF;
 const MAX_DIRECTORY: u32 = 16 * 1024 * 1024;
-const UNIX: u8 = 3;
 const TYPE_MASK: u32 = 0o170_000;
 const DIRECTORY: u32 = 0o040_000;
 const REGULAR: u32 = 0o100_000;
@@ -62,11 +61,8 @@ pub fn entries(archive: &Path) -> Result<Vec<Entry>, String> {
         }
         let name_length = number(header, 28, 2) as usize;
         let rest = number(header, 30, 2) as usize + number(header, 32, 2) as usize;
-        let mode = if header[5] == UNIX {
-            number(header, 38, 4) >> 16
-        } else {
-            0
-        };
+        // `ditto` follows the mode whatever system the entry names, so that byte is not looked at.
+        let mode = number(header, 38, 4) >> 16;
         let name = directory
             .get(at + ENTRY_LENGTH..at + ENTRY_LENGTH + name_length)
             .ok_or_else(broken)?;
@@ -90,31 +86,40 @@ pub fn entries(archive: &Path) -> Result<Vec<Entry>, String> {
 }
 
 // Names are compared without case because the Mac's disk does: `A` and `a` are one file there.
+fn check_name(entry: &Entry, seen: &mut HashSet<String>) -> Result<String, String> {
+    let name = entry.name.strip_suffix('/').unwrap_or(&entry.name);
+    let refused = |why: &str| format!("the archive entry {:?} {why}", entry.name);
+    if !name
+        .bytes()
+        .all(|byte| (b' '..=b'~').contains(&byte) && byte != b'\\')
+    {
+        return Err(refused("has characters that are not allowed"));
+    }
+    if name.split('/').any(|part| matches!(part, "" | "." | "..")) {
+        return Err(refused("is not a plain path inside the folder"));
+    }
+    let folded = name.to_ascii_lowercase();
+    if !seen.insert(folded.clone()) {
+        return Err(refused("is there twice"));
+    }
+    Ok(folded)
+}
+
 pub fn check_names(entries: &[Entry], top: &str) -> Result<(), String> {
     let attributes = format!("._{top}");
     let mut seen = HashSet::new();
     let mut links = HashSet::new();
     for entry in entries {
         let name = entry.name.strip_suffix('/').unwrap_or(&entry.name);
-        let refused = |why: &str| format!("the archive entry {:?} {why}", entry.name);
-        if !name
-            .bytes()
-            .all(|byte| (b' '..=b'~').contains(&byte) && byte != b'\\')
-        {
-            return Err(refused("has characters that are not allowed"));
-        }
-        if name.split('/').any(|part| matches!(part, "" | "." | "..")) {
-            return Err(refused("is not a plain path inside the folder"));
-        }
+        let folded = check_name(entry, &mut seen)?;
         if name != attributes && name.split('/').next() != Some(top) {
-            return Err(refused(&format!("is outside {top}")));
+            return Err(format!(
+                "the archive entry {:?} is outside {top}",
+                entry.name
+            ));
         }
-        let folded = name.to_ascii_lowercase();
         if entry.link {
-            links.insert(folded.clone());
-        }
-        if !seen.insert(folded) {
-            return Err(refused("is there twice"));
+            links.insert(folded);
         }
     }
     for name in &seen {
@@ -123,6 +128,18 @@ pub fn check_names(entries: &[Entry], top: &str) -> Result<(), String> {
             .any(|(at, _)| links.contains(&name[..at]))
         {
             return Err(format!("the archive entry {name:?} goes through a link"));
+        }
+    }
+    Ok(())
+}
+
+// The browser client is files and folders only: a link could lead the API anywhere.
+pub fn check_plain_names(entries: &[Entry]) -> Result<(), String> {
+    let mut seen = HashSet::new();
+    for entry in entries {
+        check_name(entry, &mut seen)?;
+        if entry.link {
+            return Err(format!("the archive entry {:?} is a link", entry.name));
         }
     }
     Ok(())

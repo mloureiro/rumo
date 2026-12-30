@@ -129,6 +129,10 @@ impl AppPaths {
         self.root.join("run/worker-credentials.json")
     }
 
+    pub fn web_dir(&self) -> PathBuf {
+        self.root.join("web")
+    }
+
     pub fn updates_dir(&self) -> PathBuf {
         self.root.join("updates")
     }

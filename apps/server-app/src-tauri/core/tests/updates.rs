@@ -6,15 +6,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use rumo_server_core::app::replaced_by;
 use rumo_server_core::cli_run::CANCELLED;
 use rumo_server_core::log_file::{AppLog, LogFile};
 use rumo_server_core::paths::AppPaths;
 use rumo_server_core::updates::journal::{
-    By, Job, JobResult, Journal, Kind, LastCheck, Restart, Step, StopSeen, TaskResult, TaskState,
-    Verdict, When,
+    By, Job, JobResult, Journal, Kind, LastCheck, Latest, Restart, Step, StopSeen, TaskResult,
+    TaskState, Verdict, When,
 };
 use rumo_server_core::updates::preferences::Preferences;
-use rumo_server_core::updates::releases::{Part, Release, Releases, Trust, newest_after};
+use rumo_server_core::updates::releases::{
+    NewerWeb, Part, Release, Releases, Trust, newer_web, newest_after,
+};
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
@@ -106,6 +109,12 @@ fn full_journal() -> Journal {
             }),
             ..Restart::default()
         }),
+        web_back: Some("0.0.3".to_string()),
+        latest: Latest {
+            web: Some("0.0.6".to_string()),
+            web_with_server: true,
+            ..Latest::default()
+        },
         ..Journal::default()
     }
 }
@@ -119,6 +128,8 @@ fn server_app_126_the_journal_is_read_back_as_written_with_the_names_the_page_ex
     assert_eq!(Journal::load(&file, &bed.log()), full_journal());
     let written: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
     assert_eq!(written["v"], 1);
+    assert_eq!(written["webBack"], "0.0.3");
+    assert_eq!(written["latest"]["webWithServer"], true);
     assert_eq!(written["lastCheck"]["reason"], "offline");
     assert_eq!(written["job"]["queuedAt"], "2026-12-29T10:00:00.000Z");
     assert_eq!(written["result"]["outcome"], "went-back");
@@ -229,6 +240,7 @@ fn server_app_128_only_a_version_newer_than_the_installed_one_is_offered() {
         .map(|version| Release {
             version: (*version).to_string(),
             tag: format!("server-app-v{version}"),
+            compatible: None,
         })
         .collect();
     let offered = |installed| newest_after(&releases, installed).map(|r| r.version.as_str());
@@ -237,6 +249,51 @@ fn server_app_128_only_a_version_newer_than_the_installed_one_is_offered() {
     assert_eq!(offered("0.0.10"), None);
     assert_eq!(offered("0.1.0"), None);
     assert_eq!(offered("unknown"), None);
+}
+
+#[test]
+fn server_app_215_the_newest_browser_client_this_server_can_serve_wins_over_a_newer_one() {
+    let listed = |marks: &[(&str, Option<bool>)]| -> Vec<Release> {
+        marks
+            .iter()
+            .map(|(version, compatible)| Release {
+                version: (*version).to_string(),
+                tag: format!("web-v{version}"),
+                compatible: *compatible,
+            })
+            .collect()
+    };
+    let found = |version: &str, with_server| {
+        Some(NewerWeb {
+            version: version.to_string(),
+            with_server,
+        })
+    };
+
+    let mixed = listed(&[("0.0.9", Some(false)), ("0.0.8", Some(true))]);
+    assert_eq!(newer_web(&mixed, "0.0.5"), found("0.0.8", false));
+    assert_eq!(newer_web(&mixed, "0.0.8"), found("0.0.9", true));
+    let unread = listed(&[("0.0.9", Some(false)), ("0.0.8", None)]);
+    assert_eq!(newer_web(&unread, "0.0.5"), found("0.0.9", true));
+    assert_eq!(newer_web(&mixed, "0.0.9"), None);
+}
+
+#[test]
+fn server_app_219_an_app_whose_bundle_was_swapped_under_it_is_told_apart() {
+    let bed = Bed::new();
+    let app = bed.dir.path().join("Rumo Server.app");
+    let executable = app.join("Contents/MacOS/rumo-server");
+    bed.file(
+        &app.join("Contents/Info.plist"),
+        "<plist><dict><key>CFBundleShortVersionString</key>\n<string>0.0.6</string></dict></plist>",
+    );
+
+    assert_eq!(replaced_by(&executable, "0.0.5").as_deref(), Some("0.0.6"));
+    assert_eq!(replaced_by(&executable, "0.0.6"), None);
+    assert_eq!(
+        replaced_by(&bed.dir.path().join("rumo-server"), "0.0.5"),
+        None
+    );
 }
 
 #[test]
@@ -393,7 +450,8 @@ mod with_the_real_cli {
             listed,
             [Release {
                 version: "0.0.5".to_string(),
-                tag: "server-app-v0.0.5".to_string()
+                tag: "server-app-v0.0.5".to_string(),
+                compatible: None,
             }]
         );
 

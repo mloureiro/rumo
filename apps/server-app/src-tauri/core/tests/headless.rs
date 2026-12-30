@@ -77,7 +77,9 @@ fn host(bed: &Bed) -> Host {
 fn start(host: &Host) -> Box<Running> {
     match app::start(host).unwrap() {
         Start::Running(running) => running,
-        Start::AlreadyRunning | Start::HandedToUpdater => panic!("the root is already locked"),
+        Start::AlreadyRunning | Start::HandedToUpdater | Start::Replaced => {
+            panic!("the root is already locked")
+        }
     }
 }
 

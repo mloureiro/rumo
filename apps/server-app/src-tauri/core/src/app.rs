@@ -22,8 +22,10 @@ use crate::spec;
 use crate::supervisor::{Plan, StartGate};
 use crate::uninstall;
 use crate::updates::apply;
+use crate::updates::bundle;
 use crate::updates::command::{self, UpdateCommand};
 use crate::updates::desk::Timings;
+use crate::updates::web_slot::WebSlot;
 use crate::upgrade::Upgrade;
 use crate::versions::Versions;
 use crate::worker_paths::WorkerPaths;
@@ -123,6 +125,13 @@ pub enum Start {
     Running(Box<Running>),
     AlreadyRunning,
     HandedToUpdater,
+    Replaced,
+}
+
+// An app opened in the instant an update swapped the bundle runs the code that is gone.
+pub fn replaced_by(executable: &Path, own: &str) -> Option<String> {
+    let found = bundle::of_executable(executable).and_then(|app| bundle::version(&app))?;
+    (found != own).then_some(found)
 }
 
 pub fn start(host: &Host) -> io::Result<Start> {
@@ -136,6 +145,18 @@ pub fn start(host: &Host) -> io::Result<Start> {
     let access_log = LogFile::new(paths.access_log());
     app_log.info(&format!("starting, root {}", root.path().display()));
     let _ = access_log.rotate_if_full();
+    let mut own = Versions::read(&host.resources_dir()).app;
+    if let Some(version) = &host.overrides.app_version {
+        own = version.clone();
+    }
+    // A host can name an executable other than this process, and then there is nothing to compare.
+    let this = std::env::current_exe().is_ok_and(|current| current == host.executable);
+    if let Some(found) = replaced_by(&host.executable, &own).filter(|_| this) {
+        app_log.info(&format!(
+            "quit, this is version {own} and the app on the disk is {found}"
+        ));
+        return Ok(Start::Replaced);
+    }
     if apply::hand_over_at_start(&paths, &app_log) {
         app_log.info("quit, the updater has to finish first");
         return Ok(Start::HandedToUpdater);
@@ -167,6 +188,11 @@ pub fn start(host: &Host) -> io::Result<Start> {
             }
         }
         Err(error) => app_log.error(&format!("settings refused: {error}")),
+    }
+
+    // Before the API starts, which refuses a root that is not there.
+    if let Err(error) = WebSlot::new(&paths, &resources.join(spec::WEB_RELATIVE)).settle() {
+        app_log.error(&format!("the browser client link cannot be made: {error}"));
     }
 
     let plan = Plan {
@@ -336,6 +362,10 @@ pub fn run_headless(
         }
         Ok(Start::HandedToUpdater) => {
             crate::headless::emit(out, &serde_json::json!({ "type": "updating" }));
+            0
+        }
+        Ok(Start::Replaced) => {
+            crate::headless::emit(out, &serde_json::json!({ "type": "replaced" }));
             0
         }
         Ok(Start::AlreadyRunning) => {
