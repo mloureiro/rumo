@@ -19,6 +19,9 @@ export interface SseMessage {
   readonly data: string;
 }
 
+export type SseItem =
+  { readonly type: 'message'; readonly message: SseMessage } | { readonly type: 'comment' };
+
 export const MAX_SSE_LINE = 1024 * 1024;
 
 const LINE_BREAK = /\r\n|\n|\r/;
@@ -26,7 +29,7 @@ const LINE_BREAK = /\r\n|\n|\r/;
 export async function* readSse(
   body: ReadableStream<Uint8Array>,
   signal?: AbortSignal,
-): AsyncGenerator<SseMessage> {
+): AsyncGenerator<SseItem> {
   const reader = body.getReader();
   const stop = (): void => {
     void reader.cancel().catch(() => undefined);
@@ -37,15 +40,15 @@ export async function* readSse(
   let event = '';
   let data: string[] = [];
 
-  const handle = (line: string): SseMessage | null => {
+  const handle = (line: string): SseItem | null => {
     if (line === '') {
       const ready = data.length > 0 || event !== '';
       const message = { event: event === '' ? 'message' : event, data: data.join('\n') };
       event = '';
       data = [];
-      return ready ? message : null;
+      return ready ? { type: 'message', message } : null;
     }
-    if (line.startsWith(':')) return null;
+    if (line.startsWith(':')) return { type: 'comment' };
     const colon = line.indexOf(':');
     const field = colon < 0 ? line : line.slice(0, colon);
     let value = colon < 0 ? '' : line.slice(colon + 1);
@@ -67,8 +70,8 @@ export async function* readSse(
         throw new CliError('the event stream sent a line longer than 1 MiB');
       }
       for (const line of lines) {
-        const message = handle(line);
-        if (message !== null) yield message;
+        const item = handle(line);
+        if (item !== null) yield item;
       }
     }
   } finally {

@@ -93,7 +93,7 @@ beforeEach(async () => {
 });
 
 describe('the run default routes', () => {
-  it('[api-185] a change writes only the keys it names, null clears, and only projects with a default are listed', async () => {
+  it('[api-186] a change writes only the keys it names, null clears, and only projects with a default are listed', async () => {
     const empty = { account: { model: null, effort: null }, projects: [] };
     expect(await defaults()).toEqual(empty);
 
@@ -110,7 +110,7 @@ describe('the run default routes', () => {
     expect(await defaults()).toEqual(empty);
   });
 
-  it('[api-185] a project of another owner is not found and keeps no default', async () => {
+  it('[api-186] a project of another owner is not found and keeps no default', async () => {
     const theirs = randomUUID();
     await board.database.withOwner('stranger', async (tx) => {
       await tx.insert(schema.appUser).values({ username: 'stranger' });
@@ -128,7 +128,7 @@ describe('the run default routes', () => {
     expect(stored?.model).toBeNull();
   });
 
-  it('[api-185] a project change is announced and an account change is not', async () => {
+  it('[api-186] a project change is announced and an account change is not', async () => {
     const heard = await listen(board);
     await set({ model: 'opus' });
     expect(heard).toEqual([]);
@@ -136,7 +136,7 @@ describe('the run default routes', () => {
     expect(heard.map((message) => message.kind)).toEqual(['change']);
   });
 
-  it('[api-185] the database holds a default model to the shape of a model name', async () => {
+  it('[api-186] the database holds a default model to the shape of a model name', async () => {
     await expect(
       databaseError(
         board.database.withOwner(OWNER, (tx) =>
@@ -148,7 +148,7 @@ describe('the run default routes', () => {
 });
 
 describe('the fill at creation', () => {
-  it('[api-186] a task takes the account default, and the project default one field at a time', async () => {
+  it('[api-187] a task takes the account default, and the project default one field at a time', async () => {
     await set({ model: 'opus', effort: 'high' });
     await set({ projectId: side, model: 'sonnet' });
 
@@ -163,18 +163,18 @@ describe('the fill at creation', () => {
     });
   });
 
-  it('[api-186] with no default anywhere a task has no model and no effort', async () => {
+  it('[api-187] with no default anywhere a task has no model and no effort', async () => {
     expect(await runOfTask(await createTask())).toEqual({ model: null, effort: null });
   });
 
-  it('[api-186] a task an agent adds takes the default', async () => {
+  it('[api-187] a task an agent adds takes the default', async () => {
     await set({ model: 'opus' });
     const id = uniqueName('follow');
     await ok(call(board, 'machine.add-task', { id, ...sealed(), createdBy: 'agent' }, { token }));
     expect(await runOfTask(id)).toEqual({ model: 'opus', effort: null });
   });
 
-  it('[api-186] a schedule takes the default, from a machine or a repeating create, and so does its first occurrence', async () => {
+  it('[api-187] a schedule takes the default, from a machine or a repeating create, and so does its first occurrence', async () => {
     await set({ model: 'opus', effort: 'high' });
     await set({ projectId: side, effort: 'low' });
     const added = uniqueName('hourly');
@@ -198,7 +198,7 @@ describe('the fill at creation', () => {
     }
   });
 
-  it('[api-187] an explicit null is stored as none, for a task, a schedule and its occurrence', async () => {
+  it('[api-188] an explicit null is stored as none, for a task, a schedule and its occurrence', async () => {
     await set({ model: 'opus', effort: 'high' });
     const none = { model: null, effort: null };
 
@@ -208,7 +208,7 @@ describe('the fill at creation', () => {
     expect(await runOfTask(stored.occurrence)).toEqual(none);
   });
 
-  it('[api-187] a fork copies a parent with no model, whatever the default is', async () => {
+  it('[api-188] a fork copies a parent with no model, whatever the default is', async () => {
     const parentId = uniqueName('parent');
     await seedTask(board, {
       id: parentId,
@@ -222,7 +222,7 @@ describe('the fill at creation', () => {
     expect(await runOfTask(id)).toEqual({ model: null, effort: null });
   });
 
-  it('[api-187] a later change of the default reaches no existing task or schedule', async () => {
+  it('[api-188] a later change of the default reaches no existing task or schedule', async () => {
     await set({ model: 'opus', effort: 'high' });
     const taskId = await createTask();
     const scheduleId = await createRepeating();

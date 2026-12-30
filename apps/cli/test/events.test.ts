@@ -291,15 +291,66 @@ describe('the event loop', () => {
     expect(listed).toBe(3);
   });
 
-  it('[cli-023] reads server-sent events split across chunks and ignores comments', async () => {
+  it('[cli-023] keeps a stream that carries only pings, and opens a silent one again', async () => {
+    const abort = new AbortController();
+    const encoder = new TextEncoder();
+    const streams = new Set<ReadableStreamDefaultController<Uint8Array>>();
+    let opened = 0;
+    const logs: string[] = [];
+    const reconnects = (): number => logs.filter((line) => line.includes('reconnecting')).length;
+    const done = runEvents({
+      openStream: () => {
+        opened += 1;
+        let held: ReadableStreamDefaultController<Uint8Array>;
+        return Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                held = controller;
+                streams.add(controller);
+              },
+              cancel() {
+                streams.delete(held);
+              },
+            }),
+          ),
+        );
+      },
+      list: () => Promise.resolve([]),
+      readNotes: () => Promise.resolve([]),
+      fetchLeft: () => Promise.resolve(null),
+      filter: { tasks: [], statuses: [], types: [], actors: [] },
+      emit: () => undefined,
+      log: (line) => logs.push(line),
+      now: () => new Date(),
+      signal: abort.signal,
+      timing: { debounceMs: 1, pollMs: 60_000, backoffBaseMs: 1, backoffMaxMs: 2, idleMs: 300 },
+    });
+    const pings = setInterval(() => {
+      for (const stream of streams) stream.enqueue(encoder.encode(': ping\n\n'));
+    }, 50);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      expect(opened).toBe(1);
+      expect(reconnects()).toBe(0);
+    } finally {
+      clearInterval(pings);
+    }
+    await until(() => opened === 2, 'the silent stream to be opened again');
+    expect(reconnects()).toBe(1);
+    abort.abort();
+    expect(await done).toBe(0);
+  });
+
+  it('[cli-023] reads server-sent events and comments split across chunks', async () => {
     const seen: string[] = [];
-    for await (const message of readSse(
+    for await (const item of readSse(
       streamOf([': ping\n\nevent: tas', 'ks\ndata: {}\r\n\r\nevent: other\ndata: x\ndata: y\n\n'])
         .body as ReadableStream<Uint8Array>,
     )) {
-      seen.push(`${message.event}:${message.data}`);
+      seen.push(item.type === 'message' ? `${item.message.event}:${item.message.data}` : item.type);
     }
-    expect(seen).toEqual(['tasks:{}', 'other:x\ny']);
+    expect(seen).toEqual(['comment', 'tasks:{}', 'other:x\ny']);
   });
 
   it('[cli-023] stops reading an event stream that sends a line without end', async () => {

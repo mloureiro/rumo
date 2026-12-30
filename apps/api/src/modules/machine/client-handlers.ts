@@ -1,5 +1,5 @@
 import type { HandlerTable } from '../../http/handler.js';
-import { announceChange, announceRevoked } from '../events/index.js';
+import { announceChange, announceRevoked, announceTaskChange } from '../events/index.js';
 import { ApiError } from '../../errors.js';
 import { isoOrNull } from './machine-handlers.js';
 import {
@@ -125,10 +125,10 @@ export const clientHandlers = (): HandlerTable => ({
     })),
 
   'client.feeds.request': async ({ input, principal, context }) => {
-    await context.services.database.withOwner(principal.owner, (tx) =>
+    const queued = await context.services.database.withOwner(principal.owner, (tx) =>
       requestFeed(tx, input.machine, input),
     );
-    await announceChange(context.services.events, principal.owner);
+    if (queued) await announceTaskChange(context.services.events, principal.owner);
     return {};
   },
 

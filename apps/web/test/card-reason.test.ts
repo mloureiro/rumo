@@ -21,6 +21,11 @@ const blockers: readonly Blocker[] = [
   { id: 'a', title: 'Ship the API', status: 'running' },
   { id: 'b', title: 'Write the docs', status: 'todo' },
 ];
+const questionNote = {
+  createdAt: isoAt(0),
+  author: 'agent',
+  kind: 'question',
+} as const;
 const failureNote = {
   createdAt: isoAt(0),
   preview: null,
@@ -45,8 +50,21 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'an open question that cannot be read',
-    task: { status: 'needs-me', openQuestion: true },
+    task: {
+      status: 'needs-me',
+      openQuestion: true,
+      lastNote: { ...questionNote, preview: 'sealed with another key' },
+    },
     reason: 'needs-me locked: The question cannot be read',
+  },
+  {
+    name: 'an open question sent with no text for the card',
+    task: {
+      status: 'needs-me',
+      openQuestion: true,
+      lastNote: { ...questionNote, preview: null },
+    },
+    reason: 'needs-me question: Waits for your answer',
   },
   {
     name: 'a failed run shows the first sentence of its note',

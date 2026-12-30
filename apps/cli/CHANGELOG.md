@@ -5,3 +5,5 @@
 Not released
 
 - A watch event is one note: it carries its own id to `wake` and `add-note` when the server advertises `message-note-id`, so an event sent again after a lost answer is not written twice. Several pending events of a waiting task are a note each instead of one joined note, and a resumed run does not hand its agent an event that its prompt already has. `rumo comment`, `polish`, `reply`, `send` and `stop` with a text, run again within 10 minutes of a try that got no answer, are written once on such a server, and the command says when a message may have been written.
+- `rumo add`, run again within 10 minutes of a try that got no answer, is one card: it sends the same task id and says that it repeats. When the card has moved past Todo by then, it names the status. A refused repeat, of an add or of a message, keeps the id of the earlier try.
+- The listener and `rumo events` keep a quiet event stream open: a ping from the server counts as traffic, so only a stream with no bytes for 75 s is opened again. A quiet machine no longer ticks every 76 s, and `rumo events` no longer prints a reconnecting line on a quiet board.

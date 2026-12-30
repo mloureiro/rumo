@@ -1329,6 +1329,26 @@ describe('the listener', () => {
     await done;
   });
 
+  it('[cli-065] keeps a stream that carries only pings, and opens a silent one again', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const ticks = { count: 0 };
+    const opened = (): number =>
+      rigged.stub.commands().filter((command) => command === 'events').length;
+    const { stop, done } = listener(rigged, ticks, { idleMs: 300 });
+    await until(() => rigged.stub.streamCount() === 1 && ticks.count === 1, 'the first tick');
+    const pings = setInterval(() => rigged.stub.pingStreams(), 50);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      expect(opened()).toBe(1);
+      expect(ticks.count).toBe(1);
+    } finally {
+      clearInterval(pings);
+    }
+    await until(() => opened() === 2 && ticks.count === 2, 'the silent stream to be opened again');
+    stop.abort();
+    await done;
+  });
+
   it('[cli-065] exits 1 once the server no longer serves its token', async () => {
     const rigged = await rig({ env: PROCESS });
     const { done } = listener(rigged, { count: 0 });

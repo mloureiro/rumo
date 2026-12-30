@@ -121,7 +121,7 @@ describe.each(TARGETS)('board import on $name', (target) => {
       await opened.cleanup();
     });
 
-    it('[api-188] imports the run defaults of the account and of a project', async () => {
+    it('[api-189] imports the run defaults of the account and of a project', async () => {
       const run = { defaultModel: 'opus', defaultEffort: 'high' };
       const records = syntheticRecords({ owner: 'defaults-import' }).map((record) =>
         record.table === 'user' || record.table === 'project'
@@ -593,7 +593,7 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       expect(full.filter((row) => !('directoryId' in row))).toEqual([]);
     });
 
-    it('[api-188] project rows carry their run defaults only when the export asks for them, and an import keeps them', async () => {
+    it('[api-189] project rows carry their run defaults only when the export asks for them, and an import keeps them', async () => {
       await source.database.withOwner(owner, (tx) =>
         tx
           .update(schema.project)

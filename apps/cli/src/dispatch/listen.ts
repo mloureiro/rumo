@@ -313,9 +313,9 @@ async function hold(
       onConnect();
       rearm();
       if (response.body !== null) {
-        for await (const message of readSse(response.body, connection.signal)) {
+        for await (const item of readSse(response.body, connection.signal)) {
           rearm();
-          if (message.event === 'tasks') onTasks();
+          if (item.type === 'message' && item.message.event === 'tasks') onTasks();
         }
       }
     } catch (error) {

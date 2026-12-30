@@ -338,7 +338,8 @@ the IPC origin, because all server traffic goes through the bridge.
 With `CONTROL_SOCKET` set, the API listens on a Unix socket (mode 600) for local administration by its wrapper:
 `hold` (finish in-flight requests, close the database, answer 503 with the data headers on every route except
 `/healthz`), `resume`, `pair-code`, `status` (api-111) and `worker`. The server app uses `hold` and `resume`
-around a backup (server-app-035) and `pair-code` for "Pair a device…".
+around a backup (server-app-035) and `pair-code` for "Pair a device…". A request is in flight until its response
+closes, so one whose client left no longer counts, even while its handler is still running.
 
 `worker` is the one command with a body: `{ owner, machine, stopped: { reason, since } | null }`, at most 4 KB
 (api-177). The server app sends it when the state of its worker changes, when the API is healthy again and every
@@ -357,8 +358,9 @@ The app can also update by itself, a switch that is off until the owner turns it
   several replicas (api-024).
 - A command a machine sends by itself (watches, acknowledgements, pull-request states, usage, catalogue, feeds,
   title rule, heartbeat, transcript) is announced only when it changed something a client shows, and reading a
-  run's inbox never is (api-153). `set-watches` wakes the machines when it removes the last watch. A heartbeat
-  that only proves liveness tells the clients at most once per clock minute (api-154).
+  run's inbox never is (api-153). `set-watches` wakes the machines when it removes the last watch. A new feed request
+  (pause, resume, run) wakes them too, and a repeat of one that still waits announces nothing. A heartbeat that only
+  proves liveness tells the clients at most once per clock minute (api-154).
 - A create sent again under an id it already used writes nothing and is not announced (api-164 to api-166).
 - The client stream sends an empty `changed` event after an announced write of that owner and pings every 25 s.
   With `?project=<id>` it sends `changed` only for commits that touched that project or owner-wide data (api-104).

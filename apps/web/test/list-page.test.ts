@@ -238,6 +238,29 @@ describe('rows', () => {
 
     expect(router.state.location.pathname).toBe('/tasks/n1');
   });
+
+  it('[web-490] a question sent with no text has its tag and no line, locked or not', async () => {
+    await world.seed({
+      id: 'n1',
+      title: 'Asked',
+      status: 'needs-me',
+      overrides: {
+        openQuestion: true,
+        lastNote: {
+          createdAt: isoAt(-minutes(5)),
+          preview: null,
+          author: 'agent',
+          kind: 'question',
+        },
+      },
+    });
+    openList('/list?status=needs-me');
+
+    const row = await rowOf('Asked');
+    expect(within(row).getByText('Question')).toBeVisible();
+    expect(row).not.toHaveTextContent('The question cannot be read');
+    expect(row).not.toHaveTextContent('Waits for your answer');
+  });
 });
 
 describe('a take-back in the List', () => {

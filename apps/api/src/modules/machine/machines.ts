@@ -253,7 +253,7 @@ export const requestFeed = async (
   tx: ScopedDatabase,
   name: string,
   request: { action: FeedAction; id: string },
-): Promise<void> => {
+): Promise<boolean> => {
   const [row] = await tx
     .select({ requests: machine.feedRequests })
     .from(machine)
@@ -261,7 +261,7 @@ export const requestFeed = async (
     .for('update');
   if (row === undefined) throw new ApiError('not-found', `no machine ${name}`);
   const wanted = `${request.action}:${request.id}`;
-  if (row.requests.includes(wanted)) return;
+  if (row.requests.includes(wanted)) return false;
   const opposite = OPPOSITE[request.action];
   const kept = row.requests.filter(
     (pending) => opposite === undefined || pending !== `${opposite}:${request.id}`,
@@ -275,4 +275,5 @@ export const requestFeed = async (
     .update(machine)
     .set({ feedRequests: [...kept, wanted] })
     .where(eq(machine.id, name));
+  return true;
 };
