@@ -180,7 +180,7 @@ pub fn confirmation(id: ItemId) -> Option<Confirmation> {
 }
 
 pub fn worker_connected(status: &Status) -> bool {
-    status.worker.state != RowState::Off
+    status.worker.state != RowState::Off && (!status.pair_unknown || status.worker_stop.is_some())
 }
 
 fn age_text(then: SystemTime, now: SystemTime) -> String {

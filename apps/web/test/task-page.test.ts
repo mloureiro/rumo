@@ -487,7 +487,7 @@ describe('prompt in the thread', () => {
 
     const thread = await screen.findByRole('region', { name: 'Thread' });
     const prompt = await within(thread).findByRole('article', { name: 'Prompt' });
-    expect(prompt).toHaveTextContent(/^Prompt\s*Try this$/);
+    expect(prompt).toHaveTextContent(/^Prompt\s*Try this/);
   });
 
   it('[web-045] shows the prompt in full when it is the only entry', async () => {
@@ -535,7 +535,7 @@ describe('follow-ups that started by themselves', () => {
     [
       'a session to resume',
       { next: 'resume', machine: 'mac' },
-      "Woken. The next run resumes the agent's session on mac.",
+      'Woken. At the top of Todo: it resumes its session when a machine is free.',
     ],
   ] as const)('[web-494] a woken task in Todo with %s says so', async (_name, overrides, text) => {
     await world.seed({
@@ -977,6 +977,30 @@ describe('runs on', () => {
     );
   });
 
+  it.each([
+    ['one watch', [CI_WATCH], 'Its watch CI #412 stops.'],
+    [
+      'two watches',
+      [CI_WATCH, { ...CI_WATCH, id: 'fedcba9876543210', label: 'Review on #412' }],
+      'Its watches CI #412 and Review on #412 stop.',
+    ],
+  ])('[web-660] says before the move that %s of the task stops', async (_name, watches, text) => {
+    await world.seed({
+      id: ID,
+      title: 'Watching',
+      status: 'needs-me',
+      watches,
+      overrides: { directoryId: DIRECTORY_REPO, machine: 'laptop', sessionId: SESSION },
+    });
+    const { user } = openTask();
+    await screen.findByRole('combobox', { name: 'Runs on: laptop /work/repo' });
+
+    await pickDirectory(user, '/work/docs');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Change where it runs' });
+    expect(within(dialog).getByText(text)).toBeInTheDocument();
+  });
+
   it('[web-039] opens a task pinned to an unlisted directory without unpinning it', async () => {
     world.directories = [{ id: DIRECTORY_REPO, path: '/work/repo', projectId: PROJECT_WORK }];
     await world.seed({
@@ -1412,6 +1436,32 @@ describe('thread', () => {
     expect(scrolled).toHaveBeenCalledTimes(2);
   });
 
+  it('[web-661] opens on the start of an open question', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Asking',
+      status: 'needs-me',
+      overrides: { openQuestion: true },
+    });
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'agent', body: 'First note' },
+      {
+        id: 'q1',
+        author: 'agent',
+        kind: 'question',
+        body: 'Questions',
+        questions: [{ header: 'Colour', question: 'Which?', multiSelect: false, options: [] }],
+      },
+    ]);
+    const scrolled = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView');
+    openTask();
+
+    await waitFor(() => expect(scrolled).toHaveBeenCalled());
+    expect(scrolled.mock.calls[0]).toEqual([{ block: 'start' }]);
+    expect(scrolled).not.toHaveBeenCalledWith({ block: 'end' });
+    expect(scrolled.mock.contexts[0]).toHaveAttribute('data-kind', 'question');
+  });
+
   it('[web-045] leaves the view alone for a note that arrives while the reader is higher up', async () => {
     await world.seed({ id: ID, title: 'Long thread', status: 'running' });
     await world.seedNotes(ID, [{ id: 'n1', author: 'agent', body: 'First note' }]);
@@ -1592,6 +1642,18 @@ describe('the Details column', () => {
     );
   });
 
+  it('[web-636] says once that a run failed', async () => {
+    await world.seed({ id: ID, title: 'Broken', status: 'needs-me' });
+    await world.seedRun(ID, 'run-first-0001', []);
+    await world.seedNotes(ID, [
+      { id: 'n1', author: 'system', kind: 'event', body: 'Run failed: no disk space.' },
+    ]);
+    openTask();
+
+    const details = await screen.findByRole('complementary', { name: 'Details' });
+    expect(await within(details).findByText('Failed: no disk space.')).toBeInTheDocument();
+  });
+
   it('[web-521] names the task it was forked from and links every run', async () => {
     await world.seed({ id: 'source', title: 'The source', status: 'done' });
     await world.seed({
@@ -1634,7 +1696,11 @@ describe('runs tab', () => {
       {
         seq: 3,
         kind: 'tool_use',
-        data: { id: 'tu2', name: 'Task', input: { description: 'stub subagent' } },
+        data: {
+          id: 'tu2',
+          name: 'Task',
+          input: { description: 'stub work', subagent_type: 'reviewer' },
+        },
       },
       { seq: 4, kind: 'text', data: { type: 'text', text: 'subagent work' }, parent: 'tu2' },
       { seq: 5, kind: 'tool_result', data: { toolUseId: 'tu2' }, output: 'subagent finished' },
@@ -1660,7 +1726,7 @@ describe('runs tab', () => {
     );
     expect(await within(drawer).findByText('Read output')).toBeInTheDocument();
 
-    const subagent = within(drawer).getByRole('group', { name: /subagent/i });
+    const subagent = within(drawer).getByRole('group', { name: 'Subagent: reviewer' });
     expect(within(subagent).getByText('subagent work')).toBeInTheDocument();
 
     await user.click(within(runs[0] as HTMLElement).getByRole('button'));

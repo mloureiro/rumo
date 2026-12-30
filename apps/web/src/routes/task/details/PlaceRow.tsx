@@ -14,6 +14,14 @@ import { LockedValue } from './LockedValue.js';
 
 const ICON = 'var(--rumo-icon-md)';
 
+const LIST = new Intl.ListFormat('en');
+
+const watchesStop = (watches: TaskView['watches']): string | null => {
+  if (watches.length === 0) return null;
+  const names = LIST.format(watches.map(({ text }) => text));
+  return watches.length === 1 ? `Its watch ${names} stops.` : `Its watches ${names} stop.`;
+};
+
 export type LastRun = Pick<WireTranscriptRun, 'machine' | 'directoryId'>;
 
 export function PlaceRow(props: {
@@ -57,6 +65,8 @@ export function PlaceRow(props: {
     }
     place(next);
   };
+
+  const stopping = watchesStop(view.watches);
 
   return (
     <>
@@ -139,6 +149,7 @@ export function PlaceRow(props: {
         This task has a session on {task.machine ?? 'a machine'}. Running it on{' '}
         {placeTarget(pending?.machine ?? null, pathOf(pending?.directoryId ?? null))} drops that
         session: the next run starts fresh there.
+        {stopping === null ? null : <span className="rumo-details-watch-stops">{stopping}</span>}
       </ConfirmDialog>
     </>
   );

@@ -5,6 +5,8 @@ use std::io;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
 pub use crate::keychain_protocol::{
     ACCOUNTS, FIRST_PASSKEY_ADDED, PENDING_WORKER_DATA_KEY, PENDING_WORKER_TOKEN, SIGNUP_TOKEN,
@@ -12,17 +14,39 @@ pub use crate::keychain_protocol::{
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CredentialError(String);
+pub struct CredentialError {
+    message: String,
+    refused: bool,
+}
 
 impl CredentialError {
     pub fn new(message: impl Into<String>) -> CredentialError {
-        CredentialError(message.into())
+        CredentialError {
+            message: message.into(),
+            refused: false,
+        }
     }
+
+    pub fn as_refused(self) -> CredentialError {
+        CredentialError {
+            refused: true,
+            ..self
+        }
+    }
+
+    pub fn is_refused(&self) -> bool {
+        self.refused
+    }
+}
+
+// errSecUserCanceled, errSecAuthFailed and errSecInteractionNotAllowed.
+pub fn is_refusal_status(status: i32) -> bool {
+    matches!(status, -128 | -25293 | -25308)
 }
 
 impl fmt::Display for CredentialError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.message)
     }
 }
 
@@ -30,7 +54,7 @@ impl std::error::Error for CredentialError {}
 
 impl From<io::Error> for CredentialError {
     fn from(error: io::Error) -> CredentialError {
-        CredentialError(error.to_string())
+        CredentialError::new(error.to_string())
     }
 }
 
@@ -100,10 +124,26 @@ impl FileStore {
     pub fn path(&self) -> &Path {
         &self.path
     }
+
+    fn beside(&self, suffix: &str) -> PathBuf {
+        let mut name = self.path.clone().into_os_string();
+        name.push(suffix);
+        PathBuf::from(name)
+    }
 }
 
 impl CredentialStore for FileStore {
+    // The two files stand in for a Keychain dialog that is open or was refused. Only the test
+    // overrides open this store.
     fn get(&self, service: &str, account: &str) -> Result<Option<String>, CredentialError> {
+        while self.beside(".wait").exists() {
+            thread::sleep(Duration::from_millis(20));
+        }
+        if self.beside(".refuse").exists() {
+            return Err(
+                CredentialError::new("the credential file refuses to be read").as_refused(),
+            );
+        }
         let _guard = self.lock()?;
         Ok(self
             .read()?
@@ -143,14 +183,19 @@ mod keychain {
         delete_generic_password, get_generic_password, set_generic_password,
     };
 
-    use super::{CredentialError, CredentialStore, KeychainStore};
+    use super::{CredentialError, CredentialStore, KeychainStore, is_refusal_status};
 
     const ITEM_NOT_FOUND: i32 = -25300;
 
     use crate::keychain_protocol::refuse_the_real_service;
 
     fn failure(error: security_framework::base::Error) -> CredentialError {
-        CredentialError::new(format!("Keychain: {error}"))
+        let failed = CredentialError::new(format!("Keychain: {error}"));
+        if is_refusal_status(error.code()) {
+            failed.as_refused()
+        } else {
+            failed
+        }
     }
 
     impl CredentialStore for KeychainStore {

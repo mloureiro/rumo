@@ -1,6 +1,7 @@
 pub mod account;
 pub mod actions;
 pub mod activity;
+pub mod alerts;
 pub mod app;
 pub mod backup;
 pub mod backup_desk;
@@ -51,3 +52,4 @@ pub mod worker_actions;
 pub mod worker_folders;
 pub mod worker_paths;
 pub mod worker_setup;
+pub mod worker_stop;

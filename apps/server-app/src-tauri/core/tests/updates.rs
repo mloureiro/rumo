@@ -10,7 +10,8 @@ use rumo_server_core::cli_run::CANCELLED;
 use rumo_server_core::log_file::{AppLog, LogFile};
 use rumo_server_core::paths::AppPaths;
 use rumo_server_core::updates::journal::{
-    By, Job, JobResult, Journal, Kind, LastCheck, Step, TaskResult, TaskState, Verdict, When,
+    By, Job, JobResult, Journal, Kind, LastCheck, Restart, Step, StopSeen, TaskResult, TaskState,
+    Verdict, When,
 };
 use rumo_server_core::updates::preferences::Preferences;
 use rumo_server_core::updates::releases::{Part, Release, Releases, Trust, newest_after};
@@ -95,6 +96,16 @@ fn full_journal() -> Journal {
             }],
             extra: Map::new(),
         }),
+        restart: Some(Restart {
+            started_at: Some("2026-12-29T10:00:00.000Z".to_string()),
+            from: "0.0.4".to_string(),
+            to: "0.0.4".to_string(),
+            stop: Some(StopSeen {
+                reason: "keychain".to_string(),
+                ..StopSeen::default()
+            }),
+            ..Restart::default()
+        }),
         ..Journal::default()
     }
 }
@@ -112,6 +123,9 @@ fn server_app_126_the_journal_is_read_back_as_written_with_the_names_the_page_ex
     assert_eq!(written["job"]["queuedAt"], "2026-12-29T10:00:00.000Z");
     assert_eq!(written["result"]["outcome"], "went-back");
     assert_eq!(written["result"]["tasks"][0]["state"], "moved-on");
+    assert_eq!(written["restart"]["startedAt"], "2026-12-29T10:00:00.000Z");
+    assert_eq!(written["restart"]["stoppedAt"], Value::Null);
+    assert_eq!(written["restart"]["stop"]["reason"], "keychain");
     assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1);
 }
 
@@ -151,11 +165,20 @@ fn server_app_126_fields_a_newer_version_wrote_are_kept_and_one_it_cannot_read_c
     assert_eq!(journal.installed.as_deref(), Some("0.0.4"));
     assert_eq!(journal.latest.server.as_deref(), Some("0.0.5"));
     assert_eq!(journal.job, None);
+    assert_eq!(journal.restart, None);
 
     journal.save(&file).unwrap();
     let written: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
     assert_eq!(written["channel"], "beta");
     assert_eq!(written["latest"]["note"], 7);
+
+    bed.file(
+        &file,
+        &json!({ "restart": { "from": "0.0.4", "why": 7 } }).to_string(),
+    );
+    Journal::load(&file, &bed.log()).save(&file).unwrap();
+    let written: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    assert_eq!(written["restart"]["why"], 7);
 }
 
 #[test]

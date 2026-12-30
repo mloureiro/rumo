@@ -153,6 +153,34 @@ pub struct JobResult {
     pub extra: Fields,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StopSeen {
+    pub reason: String,
+    pub detail: String,
+    pub since: String,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
+// The last time the app stopped and started again, however that happened. A task with no verdict yet
+// is only an id, under the key `noted`, as in a result.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Restart {
+    // `None` when the app did not stop cleanly.
+    pub stopped_at: Option<String>,
+    pub started_at: Option<String>,
+    pub up_at: Option<String>,
+    pub ended_at: Option<String>,
+    pub from: String,
+    pub to: String,
+    pub stop: Option<StopSeen>,
+    pub tasks: Vec<TaskResult>,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Journal {
@@ -162,6 +190,7 @@ pub struct Journal {
     pub last_check: Option<LastCheck>,
     pub job: Option<Job>,
     pub result: Option<JobResult>,
+    pub restart: Option<Restart>,
     pub app_management: bool,
     pub nudged: Vec<String>,
     // The tasks "continua" could not be sent to, with what the owner is told.
@@ -179,6 +208,7 @@ impl Default for Journal {
             last_check: None,
             job: None,
             result: None,
+            restart: None,
             app_management: false,
             nudged: Vec::new(),
             unsent: BTreeMap::new(),
@@ -197,6 +227,7 @@ impl Journal {
             last_check: document::take(&mut fields, "lastCheck", log),
             job: document::take(&mut fields, "job", log),
             result: document::take(&mut fields, "result", log),
+            restart: document::take(&mut fields, "restart", log),
             app_management: document::take(&mut fields, "appManagement", log).unwrap_or_default(),
             nudged: document::take(&mut fields, "nudged", log).unwrap_or_default(),
             unsent: document::take(&mut fields, "unsent", log).unwrap_or_default(),

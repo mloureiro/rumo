@@ -105,6 +105,25 @@ pub fn describe(state: &Value) -> Vec<String> {
             lines.extend(reasons(result.get("tasks")));
         }
     }
+    let restart = &state["restart"];
+    if restart.is_object() {
+        lines.push(format!("last restart: {}", text(restart, "startedAt")));
+        let noted = tasks(restart.get("tasks"));
+        if !noted.is_empty() {
+            lines.push(format!("tasks: {noted}"));
+            lines.extend(reasons(restart.get("tasks")));
+        }
+        if restart["endedAt"].is_null() {
+            lines.push(if restart["workerUp"] == true {
+                "waiting for the tasks to run again".to_string()
+            } else {
+                match restart["stop"]["reason"].as_str() {
+                    Some(reason) => format!("waiting for the worker, stopped ({reason})"),
+                    None => "waiting for the worker".to_string(),
+                }
+            });
+        }
+    }
     if let Some(message) = state["blocked"]["message"].as_str() {
         lines.push(format!("blocked: {message}"));
     }

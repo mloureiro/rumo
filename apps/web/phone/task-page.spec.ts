@@ -152,6 +152,177 @@ test.describe('the task page top and prompt', () => {
   });
 });
 
+test.describe('Copy under a message', () => {
+  const NOTE = 'Copy agent note as markdown';
+  const REPLY = 'Copy reply as markdown';
+
+  async function expectTargetBand(page: Page, button: Locator): Promise<void> {
+    await expect(button).toBeVisible();
+    await expect(button).toHaveCSS('opacity', '1');
+    const box = await button.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    const centre = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    for (const y of [centre - 21, centre + 21]) {
+      const hit = await page.evaluate(
+        ([x, top]) =>
+          document.elementFromPoint(x as number, top as number)?.closest('button')?.className,
+        [(box?.x ?? 0) + (box?.width ?? 0) / 2, y],
+      );
+      expect(hit).toBe('rumo-task-copy');
+    }
+  }
+
+  async function lastLineReachesCopy(page: Page, text: Locator, button: Locator): Promise<boolean> {
+    const box = await button.boundingBox();
+    const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+    const bottom = await text.evaluate((element, column) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const rects: DOMRect[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+      }
+      const bottom = Math.max(...rects.map((rect) => rect.bottom));
+      const onLastLine = rects.filter(
+        (rect) => rect.bottom > bottom - 2 && rect.left <= column && column <= rect.right,
+      );
+      return onLastLine.length > 0 ? bottom : null;
+    }, x);
+    expect(bottom).not.toBeNull();
+    return page.evaluate(
+      ([column, edge]) =>
+        document
+          .elementFromPoint(column as number, (edge as number) - 1)
+          ?.closest('.rumo-task-copy') !== null,
+      [x, bottom],
+    );
+  }
+
+  async function openRuns(page: Page): Promise<Locator> {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'task-runs', title: 'Runs task', status: 'todo', prompt: 'Do it' });
+    await world.seedRun('task-runs', 'run-first-0001', [
+      {
+        seq: 0,
+        kind: 'text',
+        data: {
+          type: 'text',
+          text: 'The [link](https://x.test) opens the last line of this reply, which ends on plain words.',
+        },
+      },
+    ]);
+    await serve(page.context(), world);
+    await page.goto('/tasks/task-runs?tab=runs');
+    await unlock(page);
+    const drawer = page.getByRole('region', { name: 'Runs' });
+    if (!(await drawer.isVisible())) {
+      await page.getByRole('button', { name: 'Task actions menu' }).first().click();
+      await page.getByRole('menuitem', { name: 'Transcript' }).click();
+    }
+    await expect(drawer.getByRole('button', { name: REPLY })).toBeAttached();
+    return drawer;
+  }
+
+  test('[web-654] shows on a phone with no hover, and a press anywhere in 44 px reaches it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openPlain(page, { prompt: 'Do the thing' });
+
+    await expectTargetBand(page, page.getByRole('button', { name: NOTE }));
+    await expectTargetBand(page, page.getByRole('button', { name: 'Copy prompt as markdown' }));
+  });
+
+  test('[web-654] a press on the last line of the prompt does not reach Copy on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openPlain(page, { prompt: 'Do the thing' });
+
+    const reached = await lastLineReachesCopy(
+      page,
+      page.getByRole('article', { name: 'Prompt' }).locator('.rumo-task-prompt-body'),
+      page.getByRole('button', { name: 'Copy prompt as markdown' }),
+    );
+    expect(reached).toBe(false);
+  });
+
+  test('[web-654] a press on the last line of a reply in Runs does not reach Copy on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const drawer = await openRuns(page);
+    const button = drawer.getByRole('button', { name: REPLY });
+    await expectTargetBand(page, button);
+
+    const reached = await lastLineReachesCopy(page, drawer.locator('.markdown').last(), button);
+    expect(reached).toBe(false);
+  });
+
+  test('[web-654] shows with no hover and keeps its 44 px target in the compact layout with a mouse @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await openPlain(page, { prompt: 'Do the thing' });
+    await page.mouse.move(0, 0);
+
+    await expectTargetBand(page, page.getByRole('button', { name: NOTE }));
+    await expectTargetBand(page, page.getByRole('button', { name: 'Copy prompt as markdown' }));
+  });
+
+  test('[web-654] shows on hover and on keyboard focus of the message and moves nothing @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openPlain(page, { prompt: 'Do the thing' });
+    const button = page.getByRole('button', { name: NOTE });
+    const message = page.getByRole('article', { name: 'Agent note' });
+    await page.mouse.move(0, 0);
+
+    await expect(button).toHaveCSS('opacity', '0');
+    const resting = await message.boundingBox();
+    await expect(page.getByRole('button', { name: 'Copy prompt as markdown' })).toHaveCSS(
+      'opacity',
+      '1',
+    );
+
+    await message.hover();
+    await expect(button).toHaveCSS('opacity', '1');
+    expect(await message.boundingBox()).toEqual(resting);
+
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('opacity', '0');
+    await button.focus();
+    await expect(button).toHaveCSS('opacity', '1');
+    expect(await message.boundingBox()).toEqual(resting);
+  });
+
+  test('[web-654] shows on hover and on keyboard focus of a reply in Runs @desktop', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const drawer = await openRuns(page);
+    const button = drawer.getByRole('button', { name: REPLY });
+    const item = drawer.locator('.rumo-transcript-event[data-kind="text"]');
+    await page.mouse.move(0, 0);
+
+    await expect(button).toHaveCSS('opacity', '0');
+    const resting = await item.boundingBox();
+
+    await item.hover();
+    await expect(button).toHaveCSS('opacity', '1');
+    expect(await item.boundingBox()).toEqual(resting);
+
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('opacity', '0');
+    await button.focus();
+    await expect(button).toHaveCSS('opacity', '1');
+    expect(await item.boundingBox()).toEqual(resting);
+  });
+});
+
 test.describe('renaming on a phone', () => {
   test.use({ viewport: { width: 375, height: 700 } });
 
@@ -609,7 +780,7 @@ test.describe('the room the text box leaves to the conversation', () => {
 
   for (const [name, error, room] of [
     ['no error', null, 601],
-    ['an error line', FAILED, 556],
+    ['an error line', FAILED, 530],
   ] as const) {
     test(`[web-524] keeps ${room} px at 375x812 with ${name}`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
@@ -825,4 +996,66 @@ test.describe('an answer chip pressed away from the conversation', () => {
       });
     }
   }
+});
+
+test.describe('what stays in view on a long task', () => {
+  const FOUR = ['Aa', 'Bb', 'Cc', 'Dd'].map((header) => ({ ...SCOPE, header }));
+
+  for (const [width, height, tag] of [
+    [375, 800, ''],
+    [820, 1180, ' @desktop'],
+    [1440, 700, ' @desktop'],
+  ] as const) {
+    test(`[web-661] a task that asks opens on the start of its question at ${width} px${tag}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openState(page, { name: 'asking', status: 'needs-me', questions: FOUR });
+      const question = page.locator('.rumo-task-message[data-open]');
+
+      const gap = async (): Promise<number> => {
+        const top = (await question.boundingBox())?.y ?? 0;
+        const above = await page.evaluate(() =>
+          Math.max(
+            ...['.rumo-header', '.rumo-task-bar', '.rumo-task-tabs'].map((selector) => {
+              const box = document.querySelector(selector)?.getBoundingClientRect();
+              return box === undefined ? 0 : box.bottom;
+            }),
+          ),
+        );
+        return top - above;
+      };
+      await expect.poll(gap).toBeGreaterThanOrEqual(0);
+      expect(await gap()).toBeLessThanOrEqual(24);
+    });
+
+    test(`[web-662] the scope bar stays at the top while the task scrolls at ${width} px${tag}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openState(page, { name: 'long', status: 'needs-me' });
+
+      const header = await page.locator('.rumo-header').boundingBox();
+      const bar = await page.getByRole('heading', { level: 1 }).boundingBox();
+      expect(header?.y).toBe(0);
+      expect(bar?.y ?? 0).toBeGreaterThanOrEqual(header?.height ?? Infinity);
+    });
+  }
+
+  test('[web-663] code in a message uses the mono typeface of the app', async ({ page }) => {
+    const world = new PhoneWorld();
+    await world.seed({ id: 'code', title: 'Code', status: 'needs-me' });
+    await world.seedNotes('code', [{ id: 'n1', author: 'agent', body: 'Run `pnpm test` now.' }]);
+    await serve(page.context(), world);
+    await page.goto('/tasks/code');
+    await unlock(page);
+
+    const families = await page.getByText('pnpm test').evaluate((code) => {
+      const mono = document.createElement('i');
+      mono.style.fontFamily = 'var(--rumo-font-mono)';
+      code.append(mono);
+      return [getComputedStyle(code).fontFamily, getComputedStyle(mono).fontFamily];
+    });
+    expect(families[0]).toBe(families[1]);
+  });
 });

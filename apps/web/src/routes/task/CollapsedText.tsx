@@ -7,8 +7,9 @@ export function CollapsedText(props: {
   readonly collapsible: boolean;
   readonly moreLabel: string;
   readonly reading?: boolean;
+  readonly actions?: ReactNode;
 }): ReactNode {
-  const { text, collapsible } = props;
+  const { text, collapsible, actions } = props;
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const body = useRef<HTMLDivElement>(null);
@@ -23,6 +24,19 @@ export function CollapsedText(props: {
     observer.observe(element);
     return () => observer.disconnect();
   }, [collapsed, text]);
+  const toggle =
+    collapsible && (cut || open) ? (
+      <button
+        type="button"
+        className="rumo-task-text-action"
+        data-reading={props.reading === true ? '' : undefined}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {open ? 'Show less' : props.moreLabel}
+      </button>
+    ) : null;
   return (
     <>
       <div
@@ -34,18 +48,14 @@ export function CollapsedText(props: {
       >
         <Markdown>{text}</Markdown>
       </div>
-      {collapsible && (cut || open) ? (
-        <button
-          type="button"
-          className="rumo-task-text-action"
-          data-reading={props.reading === true ? '' : undefined}
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen((current) => !current)}
-        >
-          {open ? 'Show less' : props.moreLabel}
-        </button>
-      ) : null}
+      {actions === undefined ? (
+        toggle
+      ) : (
+        <div className="rumo-task-actions">
+          {toggle}
+          {actions}
+        </div>
+      )}
     </>
   );
 }
