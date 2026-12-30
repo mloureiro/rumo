@@ -25,6 +25,7 @@ import { CaretRight as RawCaretRight } from '@phosphor-icons/react/dist/csr/Care
 import { ChatCircle as RawChatCircle } from '@phosphor-icons/react/dist/csr/ChatCircle';
 import { ChatText as RawChatText } from '@phosphor-icons/react/dist/csr/ChatText';
 import { Check as RawCheck } from '@phosphor-icons/react/dist/csr/Check';
+import { CheckSquare as RawCheckSquare } from '@phosphor-icons/react/dist/csr/CheckSquare';
 import { Columns as RawColumns } from '@phosphor-icons/react/dist/csr/Columns';
 import { Copy as RawCopy } from '@phosphor-icons/react/dist/csr/Copy';
 import { CheckCircle as RawCheckCircle } from '@phosphor-icons/react/dist/csr/CheckCircle';
@@ -122,6 +123,7 @@ import { MagnifyingGlass as RawMagnifyingGlass } from '@phosphor-icons/react/dis
 import { ArrowLeft as RawArrowLeft } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { GitBranch as RawGitBranch } from '@phosphor-icons/react/dist/csr/GitBranch';
 import { SidebarSimple as RawSidebarSimple } from '@phosphor-icons/react/dist/csr/SidebarSimple';
+import { Square as RawSquare } from '@phosphor-icons/react/dist/csr/Square';
 
 import { tokenSizedIcon } from './token-sized-icon.js';
 
@@ -152,6 +154,7 @@ export const CaretRight = tokenSizedIcon(RawCaretRight);
 export const ChatCircle = tokenSizedIcon(RawChatCircle);
 export const ChatText = tokenSizedIcon(RawChatText);
 export const Check = tokenSizedIcon(RawCheck);
+export const CheckSquare = tokenSizedIcon(RawCheckSquare);
 export const Columns = tokenSizedIcon(RawColumns);
 export const Copy = tokenSizedIcon(RawCopy);
 export const CheckCircle = tokenSizedIcon(RawCheckCircle);
@@ -249,3 +252,4 @@ export const MagnifyingGlass = tokenSizedIcon(RawMagnifyingGlass);
 export const ArrowLeft = tokenSizedIcon(RawArrowLeft);
 export const GitBranch = tokenSizedIcon(RawGitBranch);
 export const SidebarSimple = tokenSizedIcon(RawSidebarSimple);
+export const Square = tokenSizedIcon(RawSquare);
