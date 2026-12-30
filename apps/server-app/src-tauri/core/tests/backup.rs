@@ -282,7 +282,7 @@ fn server_app_036_a_failed_prune_is_logged_and_does_not_fail_the_backup() {
 }
 
 #[test]
-fn server_app_248_the_two_pre_upgrade_copies_with_the_newest_stamps_stay() {
+fn server_app_249_the_two_pre_upgrade_copies_with_the_newest_stamps_stay() {
     let bed = Bed::new();
     let others = [
         "manual-20100101T000000000Z",

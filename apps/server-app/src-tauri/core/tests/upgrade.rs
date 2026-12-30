@@ -174,7 +174,7 @@ fn with_older_copies(bed: &Bed) -> PathBuf {
 }
 
 #[test]
-fn server_app_248_an_upgrade_prunes_after_it_made_its_copy() {
+fn server_app_249_an_upgrade_prunes_after_it_made_its_copy() {
     let bed = Bed::new(Some("0004_relax"));
     bed.with_database();
     let backups = with_older_copies(&bed);
@@ -189,7 +189,7 @@ fn server_app_248_an_upgrade_prunes_after_it_made_its_copy() {
 }
 
 #[test]
-fn server_app_249_a_copy_that_failed_prunes_nothing() {
+fn server_app_250_a_copy_that_failed_prunes_nothing() {
     let bed = Bed::new(Some("0004_relax"));
     bed.with_database();
     let backups = with_older_copies(&bed);
@@ -204,7 +204,7 @@ fn server_app_249_a_copy_that_failed_prunes_nothing() {
 }
 
 #[test]
-fn server_app_249_a_copy_that_cannot_be_deleted_is_logged_and_the_start_goes_on() {
+fn server_app_250_a_copy_that_cannot_be_deleted_is_logged_and_the_start_goes_on() {
     let bed = Bed::new(Some("0004_relax"));
     bed.with_database();
     let backups = with_older_copies(&bed);

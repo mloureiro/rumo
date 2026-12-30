@@ -282,7 +282,7 @@ describe('an update of the server with the real binaries', { timeout: 420_000 },
     expect(versionOnDisk()).toBe('0.0.2');
   });
 
-  it('[server-app-250] a release that starts and dies goes back by itself, a newer one then waits for the owner, and his update ends the wait', async () => {
+  it('[server-app-251] a release that starts and dies goes back by itself, a newer one then waits for the owner, and his update ends the wait', async () => {
     const { app, source, installed, env } = await startUpdatableApp({
       released: false,
       updatedBefore: true,

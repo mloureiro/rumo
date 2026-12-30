@@ -2089,7 +2089,7 @@ fn desk_offered(bed: &Bed, version: &str) -> Desk {
 }
 
 #[test]
-fn server_app_241_after_a_version_went_back_no_newer_one_is_queued_by_itself_also_after_a_restart()
+fn server_app_242_after_a_version_went_back_no_newer_one_is_queued_by_itself_also_after_a_restart()
 {
     let bed = Bed::new();
     paused_after_new_went_back(&bed);
@@ -2105,7 +2105,7 @@ fn server_app_241_after_a_version_went_back_no_newer_one_is_queued_by_itself_als
 }
 
 #[test]
-fn server_app_242_the_pause_ends_with_an_update_of_the_owner_that_goes_through() {
+fn server_app_243_the_pause_ends_with_an_update_of_the_owner_that_goes_through() {
     let bed = Bed::new();
     paused_after_new_went_back(&bed);
     let desk = desk_offered(&bed, NEXT);
@@ -2128,7 +2128,7 @@ fn server_app_242_the_pause_ends_with_an_update_of_the_owner_that_goes_through()
 }
 
 #[test]
-fn server_app_242_the_pause_ends_with_the_switch_off_and_on_and_the_held_version_stays_out() {
+fn server_app_243_the_pause_ends_with_the_switch_off_and_on_and_the_held_version_stays_out() {
     let bed = Bed::new();
     paused_after_new_went_back(&bed);
     bed.fake.start_run("t1");
@@ -2145,7 +2145,7 @@ fn server_app_242_the_pause_ends_with_the_switch_off_and_on_and_the_held_version
 }
 
 #[test]
-fn server_app_243_the_pause_stays_through_an_update_of_the_owner_he_cancels_and_a_browser_client() {
+fn server_app_244_the_pause_stays_through_an_update_of_the_owner_he_cancels_and_a_browser_client() {
     let bed = web_bed(false);
     paused_after_new_went_back(&bed);
     bed.fake.start_run("t1");
@@ -2178,7 +2178,7 @@ fn downloading_by_itself(bed: &Bed) -> Desk {
 }
 
 #[test]
-fn server_app_245_room_for_two_copies_of_the_app_is_asked_before_the_download_and_one_after() {
+fn server_app_246_room_for_two_copies_of_the_app_is_asked_before_the_download_and_one_after() {
     let short = Bed::new();
     auto_on(&short);
     free(&short, 2499);
@@ -2198,7 +2198,7 @@ fn server_app_245_room_for_two_copies_of_the_app_is_asked_before_the_download_an
 }
 
 #[test]
-fn server_app_246_an_update_that_waits_is_dropped_only_when_the_disk_lost_the_room_it_still_needs()
+fn server_app_247_an_update_that_waits_is_dropped_only_when_the_disk_lost_the_room_it_still_needs()
 {
     let bed = Bed::new();
     auto_on(&bed);
@@ -2225,7 +2225,7 @@ fn server_app_246_an_update_that_waits_is_dropped_only_when_the_disk_lost_the_ro
 }
 
 #[test]
-fn server_app_247_a_check_during_a_download_does_not_drop_the_update_for_space() {
+fn server_app_248_a_check_during_a_download_does_not_drop_the_update_for_space() {
     let bed = Bed::new();
     let desk = downloading_by_itself(&bed);
 
@@ -2240,7 +2240,7 @@ fn server_app_247_a_check_during_a_download_does_not_drop_the_update_for_space()
 }
 
 #[test]
-fn server_app_247_a_check_that_began_before_the_download_does_not_judge_it() {
+fn server_app_248_a_check_that_began_before_the_download_does_not_judge_it() {
     let bed = web_bed(false);
     offers(&bed, NEW);
     auto_on(&bed);

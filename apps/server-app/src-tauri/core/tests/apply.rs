@@ -495,7 +495,7 @@ fn went_back() -> (String, String) {
 }
 
 #[test]
-fn server_app_244_a_version_that_could_not_be_taken_back_pauses_too() {
+fn server_app_245_a_version_that_could_not_be_taken_back_pauses_too() {
     let bed = Bed::new();
     bed.installed_and_staged("s1", "good");
     bed.bundle(&bed.app(), NEW, "s1", "good");
@@ -893,7 +893,7 @@ fn server_app_146_the_login_item_is_used_only_when_it_starts_this_app_of_the_def
 }
 
 #[test]
-fn server_app_233_a_version_that_dies_after_a_good_report_is_taken_back() {
+fn server_app_234_a_version_that_dies_after_a_good_report_is_taken_back() {
     let mut bed = Bed::new();
     bed.report = EXPIRES_AFTER_A_START;
     bed.steady = PATIENT;
@@ -915,7 +915,7 @@ fn server_app_233_a_version_that_dies_after_a_good_report_is_taken_back() {
 }
 
 #[test]
-fn server_app_234_a_good_report_that_breaks_off_has_to_last_again_from_the_start() {
+fn server_app_235_a_good_report_that_breaks_off_has_to_last_again_from_the_start() {
     for behaviour in ["falls=1000", "respawns=1000"] {
         let mut bed = Bed::new();
         bed.steady = Duration::from_secs(3);
@@ -934,7 +934,7 @@ fn server_app_234_a_good_report_that_breaks_off_has_to_last_again_from_the_start
 }
 
 #[test]
-fn server_app_235_a_good_report_that_began_in_time_is_let_last_past_the_report_time() {
+fn server_app_236_a_good_report_that_began_in_time_is_let_last_past_the_report_time() {
     let mut bed = Bed::new();
     bed.report = EXPIRES_AFTER_A_START;
     bed.steady = EXPIRES_AFTER_A_START + Duration::from_millis(500);
@@ -950,7 +950,7 @@ fn server_app_235_a_good_report_that_began_in_time_is_let_last_past_the_report_t
 }
 
 #[test]
-fn server_app_236_tasks_the_new_version_started_are_noted_when_it_is_taken_back() {
+fn server_app_237_tasks_the_new_version_started_are_noted_when_it_is_taken_back() {
     let mut bed = Bed::new();
     bed.report = EXPIRES_AFTER_A_START;
     bed.installed_and_staged("s1", "noapi lane");
@@ -999,7 +999,7 @@ fn each_point(points: &[&str], check: impl Fn(&str) + Sync) {
 }
 
 #[test]
-fn server_app_237_a_worker_killed_around_the_swap_is_started_again_and_the_update_finishes() {
+fn server_app_238_a_worker_killed_around_the_swap_is_started_again_and_the_update_finishes() {
     let points = [
         "waiting",
         "locked",
@@ -1024,7 +1024,7 @@ fn server_app_237_a_worker_killed_around_the_swap_is_started_again_and_the_updat
 }
 
 #[test]
-fn server_app_237_a_worker_killed_while_going_back_is_started_again_and_goes_back() {
+fn server_app_238_a_worker_killed_while_going_back_is_started_again_and_goes_back() {
     let points = [
         "going-back",
         "data-swapped",
@@ -1044,7 +1044,7 @@ fn server_app_237_a_worker_killed_while_going_back_is_started_again_and_goes_bac
 }
 
 #[test]
-fn server_app_238_a_worker_killed_after_the_end_was_recorded_leaves_the_app_running() {
+fn server_app_239_a_worker_killed_after_the_end_was_recorded_leaves_the_app_running() {
     let bed = worker_killed("ended", "noapi");
 
     bed.wait_for_server(OLD);
@@ -1088,7 +1088,7 @@ fn old_app_and_an_update() -> (Bed, Child) {
 }
 
 #[test]
-fn server_app_239_an_app_still_quitting_after_the_last_death_is_waited_for_and_started_again() {
+fn server_app_240_an_app_still_quitting_after_the_last_death_is_waited_for_and_started_again() {
     let (bed, app) = old_app_and_an_update();
     let mut app = Some(app);
     let mut quitting = None;
@@ -1112,7 +1112,7 @@ fn server_app_239_an_app_still_quitting_after_the_last_death_is_waited_for_and_s
 }
 
 #[test]
-fn server_app_239_an_app_that_never_quits_is_left_as_it_is_and_the_log_says_so() {
+fn server_app_240_an_app_that_never_quits_is_left_as_it_is_and_the_log_says_so() {
     let (bed, mut app) = old_app_and_an_update();
 
     guard_with_dying_workers(&bed, EXPIRES, || {});
@@ -1126,7 +1126,7 @@ fn server_app_239_an_app_that_never_quits_is_left_as_it_is_and_the_log_says_so()
 }
 
 #[test]
-fn server_app_239_an_update_ended_during_the_wait_leaves_the_app_that_runs_alone() {
+fn server_app_240_an_update_ended_during_the_wait_leaves_the_app_that_runs_alone() {
     let (bed, mut app) = old_app_and_an_update();
     let mut runs = 0;
     let mut ending = None;
@@ -1153,7 +1153,7 @@ fn server_app_239_an_update_ended_during_the_wait_leaves_the_app_that_runs_alone
 }
 
 #[test]
-fn server_app_239_a_worker_that_dies_each_time_is_run_three_times_and_the_app_is_started() {
+fn server_app_240_a_worker_that_dies_each_time_is_run_three_times_and_the_app_is_started() {
     for going_back in [None, Some("version 0.0.6 did not start".to_string())] {
         let bed = Bed::new();
         bed.installed_and_staged("s1", "good");
@@ -1175,7 +1175,7 @@ fn server_app_239_a_worker_that_dies_each_time_is_run_three_times_and_the_app_is
 }
 
 #[test]
-fn server_app_240_an_update_that_ended_while_the_updater_waited_signals_and_replaces_nothing() {
+fn server_app_241_an_update_that_ended_while_the_updater_waited_signals_and_replaces_nothing() {
     for app_quits in [false, true] {
         let mut bed = Bed::new();
         bed.lock = if app_quits {
