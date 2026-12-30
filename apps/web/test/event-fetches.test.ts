@@ -228,7 +228,7 @@ const openTaskPage = async () => {
 };
 
 describe('a change reads what changed', () => {
-  it('[web-624] reads the task list for a task change, and no reference route', async () => {
+  it('[web-624] reads the task list and the machines for a task change, and no other reference route', async () => {
     const { world, references } = await openTaskPage();
     world.tasks[0]!.status = 'needs-me';
     const from = world.calls.length;
@@ -239,7 +239,9 @@ describe('a change reads what changed', () => {
 
     const asked = pathsOf(world, from);
     expect(timesIn(asked, listClientTasksRoute.path)).toBe(1);
-    expect(asked.filter((path) => references.includes(path))).toEqual([]);
+    expect(asked.filter((path) => references.includes(path))).toEqual([
+      listClientMachinesRoute.path,
+    ]);
   });
 
   it.each([
@@ -290,7 +292,7 @@ describe('a change reads what changed', () => {
     ).toBeInTheDocument();
   });
 
-  it('[web-624] asks for the projects and the machines once when the board loads', async () => {
+  it('[web-624] asks for the projects once and the machines twice when the board loads', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const world = await projectsWorld();
     world.features = ['projects', 'machine-presence'];
@@ -301,6 +303,6 @@ describe('a change reads what changed', () => {
 
     const asked = pathsOf(world, 0);
     expect(timesIn(asked, listClientProjectsRoute.path)).toBe(1);
-    expect(timesIn(asked, listClientMachinesRoute.path)).toBe(1);
+    expect(timesIn(asked, listClientMachinesRoute.path)).toBe(2);
   });
 });

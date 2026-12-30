@@ -2,7 +2,7 @@ import { listClientTasksRoute } from '@rumo/contract';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createLiveReload } from '../src/tasks/live-reload.js';
+import { createLiveReload, MACHINES_GAP_MS } from '../src/tasks/live-reload.js';
 import { createReloader, type Reloader } from '../src/tasks/reloader.js';
 import { boardKey, tasksKey } from '../src/tasks/task-list.js';
 
@@ -229,6 +229,32 @@ describe('a live reload', () => {
     await after(10 * GAP);
     expect(client.getQueryData(list)).toEqual({ seen: 'later' });
     expect(asked.list).toBe(before + written + 2);
+    live.stop();
+  });
+
+  it('[web-624] reads the machines at most once every gap while the changes keep coming', async () => {
+    const { client, server, live } = await watching();
+    const machines: number[] = [];
+    new QueryObserver(client, {
+      queryKey: [...boardKey('server', 'key'), 'page', 'machine-presence'],
+      queryFn: async () => {
+        machines.push(Date.now());
+        await new Promise((resolve) => setTimeout(resolve, READ));
+        return {};
+      },
+    }).subscribe(() => undefined);
+    await after(READ);
+    machines.length = 0;
+
+    for (let change = 0; change < 60; change += 1) {
+      server.state = `change ${change}`;
+      live.changed();
+      await after(500);
+    }
+
+    const gaps = machines.slice(1).map((at, index) => at - machines[index]!);
+    expect(gaps.length).toBeGreaterThan(1);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(MACHINES_GAP_MS);
     live.stop();
   });
 

@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -1143,6 +1144,27 @@ describe('Settings › Updates, by itself', () => {
 describe('the shell notices about updates', () => {
   const FAILED = 'The update to 0.0.2 did not work. The previous version is running.';
 
+  const openShell = () => {
+    const mounted = vi.spyOn(QueryClient.prototype, 'mount');
+    const view = render('/');
+    const client = mounted.mock.contexts.at(-1) as QueryClient;
+    mounted.mockRestore();
+    return { ...view, client };
+  };
+
+  const noticesReady = async (client: QueryClient) => {
+    await waitFor(() => {
+      const read = client
+        .getQueryCache()
+        .getAll()
+        .filter((query) => query.state.data !== undefined)
+        .map((query) => query.queryKey);
+      expect(read.some((key) => key[0] === 'server-update')).toBe(true);
+      expect(read.some((key) => key.at(-1) === 'settings-document')).toBe(true);
+    });
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  };
+
   it('[web-685] keeps a closed notice closed after a reload, and shows a new failure', async () => {
     world.update = updateState({ result: updateResult({ outcome: 'went-back' }) });
     const first = render('/');
@@ -1157,9 +1179,8 @@ describe('the shell notices about updates', () => {
     await waitFor(() => expect(world.documentWrites).toHaveLength(1));
     first.unmount();
 
-    const again = render('/');
-    await waitFor(() => expect(world.reads).toBe(2));
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    const again = openShell();
+    await noticesReady(again.client);
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
     again.unmount();
 
@@ -1179,11 +1200,6 @@ describe('the shell notices about updates', () => {
       ...over,
     });
   const failedThat = updateResult({ outcome: 'failed' });
-
-  const boardSettled = async (before = 0) => {
-    await waitFor(() => expect(world.reads).toBeGreaterThan(before));
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
-  };
 
   it.each([
     ['the Keychain', stuck()],
@@ -1211,8 +1227,8 @@ describe('the shell notices about updates', () => {
     ['he cancelled it', stuck({}, 'cancelled')],
   ])('[web-735] says nothing of it when %s', async (_name, state) => {
     world.update = state;
-    render('/');
-    await boardSettled();
+    const { client } = openShell();
+    await noticesReady(client);
     expect(screen.queryByText(/cannot install by itself/)).not.toBeInTheDocument();
   });
 
@@ -1222,6 +1238,7 @@ describe('the shell notices about updates', () => {
     expect(await screen.findByText(FAILED)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(STUCK)).not.toBeInTheDocument();
+    await waitFor(() => expect(world.documentWrites).toHaveLength(1));
   });
 
   it('[web-735] comes after the failure of an older version', async () => {
@@ -1236,40 +1253,42 @@ describe('the shell notices about updates', () => {
     expect(
       await screen.findByText('Version 0.0.3 is ready but cannot install by itself.'),
     ).toBeInTheDocument();
+    await waitFor(() => expect(world.documentWrites).toHaveLength(1));
   });
 
   it('[web-736] keeps it dismissed for that reason until the installed version changes', async () => {
-    const shown = async (state: ReturnType<typeof updateState>) => {
+    const told = async (state: ReturnType<typeof updateState>) => {
       world.update = state;
-      const before = world.reads;
       const view = render('/');
-      await boardSettled(before);
-      const count = screen.queryAllByText(/cannot install by itself/).length;
-      return { view, count };
+      expect(await screen.findByText(STUCK)).toBeInTheDocument();
+      return view;
     };
-    const first = await shown(stuck());
-    expect(first.count).toBe(1);
-    await first.view.user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    const untold = async (state: ReturnType<typeof updateState>) => {
+      world.update = state;
+      const view = openShell();
+      await noticesReady(view.client);
+      expect(screen.queryByText(/cannot install by itself/)).not.toBeInTheDocument();
+      return view;
+    };
+
+    const first = await told(stuck());
+    await first.user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(STUCK)).not.toBeInTheDocument();
     await waitFor(() => expect(world.documentWrites).toHaveLength(1));
-    first.view.unmount();
+    first.unmount();
 
-    const newerVersion = await shown(stuck({ latest: { server: '0.0.3', web: null } }));
-    expect(newerVersion.count).toBe(0);
-    newerVersion.view.unmount();
+    const newerVersion = await untold(stuck({ latest: { server: '0.0.3', web: null } }));
+    newerVersion.unmount();
 
-    const otherReason = await shown(stuck({}, 'disk'));
-    expect(otherReason.count).toBe(1);
-    await otherReason.view.user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    const otherReason = await told(stuck({}, 'disk'));
+    await otherReason.user.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(world.documentWrites).toHaveLength(2));
-    otherReason.view.unmount();
+    otherReason.unmount();
 
-    const firstReason = await shown(stuck());
-    expect(firstReason.count).toBe(0);
-    firstReason.view.unmount();
+    const firstReason = await untold(stuck());
+    firstReason.unmount();
 
-    const updated = await shown(stuck({ installed: '0.0.15' }));
-    expect(updated.count).toBe(1);
+    await told(stuck({ installed: '0.0.15' }));
   });
 
   it('[web-685] tells the owner that an update has waited for a day', async () => {
